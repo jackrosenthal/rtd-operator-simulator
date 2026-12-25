@@ -20,7 +20,7 @@ use crate::crowding::PassUp;
 use crate::env::{Environment, Settings};
 use crate::event::*;
 use crate::generate::{self, Party};
-use crate::interior::{BikeStorage, Interior, SeatKind};
+use crate::interior::{BikeStorage, Doorway, Interior, SeatKind};
 use crate::meal::Meal;
 use crate::mind::{Cause, Emotion, Mind};
 use crate::outing::{Member, Neighbor, Outing};
@@ -181,6 +181,18 @@ impl VehicleCabin {
             .is_some_and(|d| *d > 0.85)
     }
 
+    /// The door beside the stands for bikes, if the vehicle has stands inside.
+    pub(crate) fn bike_door(&self) -> Option<usize> {
+        let car = self.cars.first()?;
+        let BikeStorage::Stands { first, .. } = car.bikes else {
+            return None;
+        };
+        let away = |d: &Doorway| (d.sill.x - first.x).abs();
+        let doors = car.doors.iter().enumerate();
+        let near = doors.min_by(|a, b| away(a.1).total_cmp(&away(b.1)));
+        near.map(|(n, _)| n)
+    }
+
     /// The vehicle stands where the rider wants to get off.
     pub(crate) fn stands_for(&self, r: &Rider) -> bool {
         let missed = (r.plan.missed || r.plan.off_here.is_some()) && self.speed < 0.2;
@@ -305,15 +317,7 @@ impl VehicleCabin {
     }
 
     pub(crate) fn bike_slots(&self) -> usize {
-        self.cars
-            .iter()
-            .map(|c| match c.bikes {
-                BikeStorage::None => 0,
-                BikeStorage::FrontRack { slots } | BikeStorage::Inside { slots, .. } => {
-                    slots.into()
-                }
-            })
-            .sum()
+        self.cars.iter().map(|c| c.bikes.slots()).sum()
     }
 }
 
@@ -594,7 +598,11 @@ impl World {
             .filter(|r| {
                 !matches!(
                     r.plan.phase,
-                    Phase::Riding | Phase::ToDoor | Phase::AtDoor | Phase::Emergency
+                    Phase::Riding
+                        | Phase::ToDoor
+                        | Phase::AtDoor
+                        | Phase::UnloadingBike
+                        | Phase::Emergency
                 )
             })
             .count()
@@ -606,6 +614,7 @@ impl World {
         self.aboard(vehicle)
             .filter(|r| match r.plan.phase {
                 Phase::ToPlace => r.person.needs_priority_seat() || r.person.stroller(),
+                Phase::UnloadingBike => r.activity.kind == ActivityKind::UnloadBike,
                 Phase::Riding | Phase::ToDoor | Phase::AtDoor | Phase::Emergency => false,
                 _ => true,
             })
@@ -625,10 +634,10 @@ impl World {
             .filter(|(r, cabin)| match r.plan.phase {
                 _ if r.steps_off() => true,
                 Phase::ToVehicle => !r.plan.turned_away,
-                Phase::Stowing | Phase::Retrieving | Phase::LoadingBike | Phase::UnloadingBike => {
-                    true
-                }
-                Phase::ToDoor | Phase::AtDoor | Phase::ReleasingStraps => {
+                Phase::Stowing | Phase::Retrieving | Phase::LoadingBike => true,
+                // Takes the bike off the rack, or out of a bay.
+                Phase::UnloadingBike if matches!(r.place, Place::Ground { .. }) => true,
+                Phase::ToDoor | Phase::AtDoor | Phase::ReleasingStraps | Phase::UnloadingBike => {
                     let here = cabin
                         .berthed
                         .is_some_and(|b| b >= usize::from(r.journey.destination));
@@ -643,6 +652,21 @@ impl World {
                 _ => false,
             })
             .map(|(r, _)| r)
+    }
+
+    /// Somebody with a bike waits at the shut door beside the stands for bikes.
+    pub fn bike_door_wanted(&self, vehicle: VehicleId) -> bool {
+        let Some(cabin) = self.cabin(vehicle) else {
+            return false;
+        };
+        cabin.bike_door().is_some_and(|door| {
+            !cabin.door_open(0, door)
+                && self.at_doors(vehicle).any(|r| {
+                    r.person.bike()
+                        && r.plan.door == door
+                        && matches!(r.plan.phase, Phase::ToVehicle | Phase::AtDoor)
+                })
+        })
     }
 
     /// Somebody who boards or leaves needs the ramp.
@@ -1410,7 +1434,10 @@ impl World {
         };
         self.cabins[c].load += 1;
         if self.riders[i].person.bike() {
-            let last = crate::interior::RACK_TRAYS.len() - 1;
+            let last = match self.cabins[c].bike_door() {
+                Some(_) => self.cabins[c].bike_slots().max(1) - 1,
+                None => crate::interior::RACK_TRAYS.len() - 1,
+            };
             self.riders[i].plan.tray = Some(self.cabins[c].bikes.len().min(last) as u8);
             self.cabins[c].bikes.push(self.riders[i].id);
             self.riders[i].plan.bike_loaded = true;

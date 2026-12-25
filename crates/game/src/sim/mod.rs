@@ -1556,6 +1556,10 @@ impl Sim {
             &EventKind::BagSetOut { claimed, .. } => RiderEventKind::BagSetOut { claimed },
             EventKind::BagRetrieved { .. } => RiderEventKind::BagRetrieved,
             EventKind::BagLeftOutside { .. } => RiderEventKind::BagLeftOutside,
+            // The rule about the parking brake protects people in front of the bus.
+            EventKind::BikeLoaded | EventKind::BikeUnloaded if self.spec.bikes_inside => {
+                return None;
+            }
             EventKind::BikeLoaded | EventKind::BikeUnloaded => RiderEventKind::BikeHandled,
             EventKind::BagForgotten { .. } => RiderEventKind::BagForgotten,
             &EventKind::TipOffered {

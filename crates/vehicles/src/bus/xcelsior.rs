@@ -370,7 +370,9 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     let sill = v3(-spec.doors[0].offset, -1.262, FLOOR);
     ramp_at(&mut m, detail, sill, 0.82, 1.18);
     signs(&mut m, &p, detail);
-    front_rack(&mut m, detail, v3(0.13, 0.0, 0.50), (Mat::Steel, 0xc9c8c4));
+    if !spec.bikes_inside {
+        front_rack(&mut m, detail, v3(0.13, 0.0, 0.50), (Mat::Steel, 0xc9c8c4));
+    }
     for (name, side) in [("right", -1.0f32), ("left", 1.0)] {
         let root = shell.side_patch(side < 0.0).at(v2(0.34, 2.50));
         let mount = if side > 0.0 {

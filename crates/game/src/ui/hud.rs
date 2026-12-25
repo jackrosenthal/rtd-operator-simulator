@@ -515,7 +515,12 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
                 .and_then(|t| t.next.first())
                 .is_some_and(|n| n.distance.abs() < 12.0);
             let fullness = sim.riders.fullness(PLAYER);
-            if open
+            if open && sim.riders.bike_door_wanted(PLAYER) {
+                format!(
+                    "A customer has a bike.  Open the rear door with {}.",
+                    k(Command::RearDoor)
+                )
+            } else if open
                 && fullness == Some(Fullness::Blocked)
                 && sim.riders.at_doors(PLAYER).next().is_some()
             {

@@ -1,6 +1,6 @@
 //! Passenger cabin of the New Flyer XD60, after photos of 9349 and 1812.
 
-use glam::{Affine3A, Vec2, Vec3};
+use glam::{Affine3A, Quat, Vec2, Vec3};
 use rtd_core::vehicle::VehicleSpec;
 use rtd_passengers::{
     BikeStorage, Doorway, Hold, Interior, SeatKind, SecurementArea, StandingSpot,
@@ -33,6 +33,13 @@ const CEILING: Ceiling = Ceiling {
 };
 const STYLE: SeatStyle = SeatStyle::Stainless;
 
+/// The number of bikes and the place are guesses; RTD publishes neither.
+const BIKES: BikeStorage = BikeStorage::Stands {
+    slots: 2,
+    first: Vec3::new(-12.53, 0.90, FLOOR),
+    step: Vec3::new(0.38, -0.42, 0.0),
+};
+
 struct Room {
     /// Seats ahead of the joint, and behind.
     seating: [Seating; 2],
@@ -42,6 +49,7 @@ struct Room {
     front: [f32; 2],
     middle: [f32; 2],
     securements: Vec<(f32, f32)>,
+    bikes: BikeStorage,
 }
 
 fn room(spec: &VehicleSpec, p: &Plan) -> Room {
@@ -72,8 +80,10 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
         b.bench(10.62, 2, side, FLOOR, WALL - 0.10, STYLE, reg);
     }
     b.pair(12.06, -1.0, FLOOR, WALL, STYLE, reg, false);
-    b.pair(12.06, 1.0, FLOOR, WALL, STYLE, reg, false);
-    if !p.metro {
+    if !spec.bikes_inside {
+        b.pair(12.06, 1.0, FLOOR, WALL, STYLE, reg, false);
+    }
+    if !p.metro && !spec.bikes_inside {
         b.pair(12.80, 1.0, FLOOR, WALL, STYLE, reg, false);
         b.pair(13.54, 1.0, FLOOR, WALL, STYLE, reg, false);
     }
@@ -89,6 +99,11 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
         front: [p.doors[0][1] + 0.05, 2.93],
         middle,
         securements: vec![(3.72, -1.0), (3.72, 1.0)],
+        bikes: if spec.bikes_inside {
+            BIKES
+        } else {
+            BikeStorage::FrontRack { slots: 2 }
+        },
     }
 }
 
@@ -361,6 +376,13 @@ fn rear_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         return;
     }
     feet(b, &r.seating[1]);
+    for (at, turn) in (0..r.bikes.slots()).filter_map(|k| r.bikes.stand(k)) {
+        bike_stand(b, at, turn);
+    }
+    if cab && matches!(r.bikes, BikeStorage::Stands { .. }) {
+        let at = v3(-13.1, WALL - 0.02, 1.16);
+        sign(b, "bike_zone", at, Vec3::NEG_Y, sign_size("bike_zone"));
+    }
     rails(b, JOINT[1] + 0.12, BACK - 1.1, cab);
     let door = p.doors[p.doors.len() - 1];
     door_panels(b, door, FLOOR, cab);
@@ -424,6 +446,56 @@ fn end_panel(b: &mut Builder, s: f32, side: f32) {
         ],
         0.07,
     );
+}
+
+/// Post with a cradle for the front wheel of a bike at `at`, and a loop with a
+/// ball handle, which closes over the wheel.
+fn bike_stand(b: &mut Builder, at: Vec3, turn: Quat) {
+    const HUB: Vec3 = Vec3::new(0.53, 0.0, 0.34);
+    let hub = at + turn * HUB;
+    let foot = hub.with_z(FLOOR);
+    // Around the hub, from straight ahead of the wheel and upward.
+    let around = |degrees: f32, radius: f32, side: f32| {
+        let (z, x) = degrees.to_radians().sin_cos();
+        HUB + v3(x * radius, side, z * radius)
+    };
+    b.set(Mat::Satin, 0x1d1e20);
+    b.block(
+        foot - v3(0.09, 0.07, 0.0),
+        foot + v3(0.09, 0.07, 0.012),
+        0.004,
+    );
+    b.tube(&[foot, hub - Vec3::Z * 0.40], 0.024, 12);
+    b.within(Affine3A::from_rotation_translation(turn, at), |b| {
+        for side in [-0.045f32, 0.045] {
+            let arc: Vec<Vec3> = (0..=8)
+                .map(|k| around(-140.0 + 15.0 * k as f32, 0.375, side))
+                .collect();
+            b.tube(&arc, 0.009, 8);
+            let arm: Vec<Vec3> = (0..=6)
+                .map(|k| around(-20.0 + 15.0 * k as f32, 0.385, side))
+                .collect();
+            b.tube(&arm, 0.007, 8);
+        }
+        for degrees in [-140.0f32, -95.0, -50.0, -20.0, 70.0] {
+            let ends = [-0.045, 0.045].map(|side| around(degrees, 0.38, side));
+            b.tube(&ends, 0.008, 8);
+        }
+        let ball = around(70.0, 0.40, 0.0);
+        b.tube(&[ball, ball + v3(0.03, 0.0, 0.07)], 0.007, 8);
+        b.lathe(
+            ball + v3(0.03, 0.0, 0.06),
+            Vec3::Z,
+            &[
+                (0.0, 0.0),
+                (0.016, 0.005),
+                (0.022, 0.022),
+                (0.016, 0.039),
+                (0.0, 0.044),
+            ],
+            14,
+        );
+    });
 }
 
 /// Panels and poles in front of and behind a rear door.
@@ -535,7 +607,7 @@ fn layout(spec: &VehicleSpec, p: &Plan, r: &Room) -> Interior {
             })
             .collect(),
         farebox: Some(v3(-0.80, -0.50, FLOOR)),
-        bikes: BikeStorage::FrontRack { slots: 2 },
+        bikes: r.bikes,
         ..Interior::default()
     };
     r.seating[0].fill(&mut out);

@@ -259,7 +259,7 @@ impl People {
         {
             self.work(sim, a, blend, warmth(&out), &mut near);
         }
-        self.lay_out_bags(scene, sim);
+        self.lay_out_bags(scene, sim, &poses);
         let sill = sim.riders.cabin(PLAYER).and_then(|c| c.ramp_sill());
         let edge = Edge {
             half: sim.spec.width / 2.0,
@@ -510,7 +510,7 @@ impl People {
     }
 
     /// Shows the bags on the ground, and those in open bays.
-    fn lay_out_bags(&mut self, scene: &mut Scene, sim: &Sim) {
+    fn lay_out_bags(&mut self, scene: &mut Scene, sim: &Sim, poses: &[(DVec3, DQuat)]) {
         let Some(tailor) = &self.tailor else { return };
         let mut all = Vec::new();
         let number = |r: RiderId, k: usize| r.0 * 16 + k as u64;
@@ -563,19 +563,30 @@ impl People {
             }
         }
         let rack = sim.cabins.first().map(|c| c.interior.bikes);
-        if matches!(rack, Some(BikeStorage::FrontRack { .. })) {
-            for r in sim.riders.riders() {
-                let Some(tray) = r.racked().filter(|_| r.journey.vehicle == Some(PLAYER)) else {
-                    continue;
-                };
-                let Some(prop) = bicycle(r) else { continue };
-                let at = DVec3::new(f64::from(RACK_TRAYS[tray]), 0.0, RACK_HEIGHT);
-                let at = Transform::new(
-                    bus.position + bus.orientation * at,
-                    bus.orientation.as_quat() * Quat::from_rotation_z(-FRAC_PI_2),
-                );
-                all.push((number(r.id, 15), prop, at));
-            }
+        for r in sim.riders.riders() {
+            let Some(tray) = r.racked().filter(|_| r.journey.vehicle == Some(PLAYER)) else {
+                continue;
+            };
+            let Some(prop) = bicycle(r) else { continue };
+            let (section, at, turn) = match rack {
+                Some(BikeStorage::FrontRack { .. }) => {
+                    let at = DVec3::new(f64::from(RACK_TRAYS[tray]), 0.0, RACK_HEIGHT);
+                    (0, at, Quat::from_rotation_z(-FRAC_PI_2))
+                }
+                Some(rack) => {
+                    let Some((at, turn)) = rack.stand(tray) else {
+                        continue;
+                    };
+                    let joint = f64::from(sim.spec.articulation.unwrap_or(0.0));
+                    (1, at.as_dvec3() + DVec3::X * joint, turn)
+                }
+                None => continue,
+            };
+            let Some(&(p, q)) = poses.get(section) else {
+                continue;
+            };
+            let at = Transform::new(p + q * at, q.as_quat() * turn);
+            all.push((number(r.id, 15), prop, at));
         }
         self.crowd.lay_out(scene, tailor, &all);
     }

@@ -1,4 +1,6 @@
-use glam::Vec3;
+use std::f32::consts::PI;
+
+use glam::{Quat, Vec3};
 use rtd_core::vehicle::{VehicleClass, VehicleSpec};
 use serde::{Deserialize, Serialize};
 
@@ -117,6 +119,52 @@ pub enum BikeStorage {
     FrontRack { slots: u8 },
     /// Floor space inside, at the given points.
     Inside { slots: u8, pos: Vec3 },
+    /// Stands inside, which hold the raised front wheels of bikes pointed to the
+    /// rear.  `first` is where the rear wheel of the bike farthest from the aisle
+    /// touches the floor, and `step` leads from each bike to the next.
+    Stands { slots: u8, first: Vec3, step: Vec3 },
+}
+
+impl BikeStorage {
+    /// Between a bike's wheels, and from the middle back to the rear wheel.
+    const WHEELBASE: f32 = 1.05;
+    const REAR_WHEEL: f32 = 0.52;
+    /// Meters by which a stand raises the front wheel.
+    const RAISED: f32 = 0.22;
+    /// From the bike to the person who pushes the bike, on its left.
+    const PUSHING: f32 = 0.46;
+
+    pub fn slots(&self) -> usize {
+        match *self {
+            Self::None => 0,
+            Self::FrontRack { slots } | Self::Inside { slots, .. } | Self::Stands { slots, .. } => {
+                slots.into()
+            }
+        }
+    }
+
+    /// Where a bike stands in `slot`: the point on the ground between the
+    /// wheels, and the turn from a bike which points forward.
+    pub fn stand(&self, slot: usize) -> Option<(Vec3, Quat)> {
+        let Self::Stands { first, step, .. } = *self else {
+            return None;
+        };
+        let pitch = (Self::RAISED / Self::WHEELBASE).asin();
+        let turn = Quat::from_rotation_z(PI) * Quat::from_rotation_y(-pitch);
+        let at = first + step * slot as f32 + turn * Vec3::X * Self::REAR_WHEEL;
+        Some((at, turn))
+    }
+
+    /// Where a person who faces the rear loads or unloads the bike in `slot`,
+    /// on the aisle's side of the bikes up to the slot `outer`.
+    pub fn beside(&self, slot: usize, outer: usize) -> Option<Vec3> {
+        let Self::Stands { first, step, .. } = *self else {
+            return None;
+        };
+        let near = first + step * slot.max(outer) as f32;
+        let along = first.x + step.x * slot as f32 - Self::WHEELBASE * 0.7;
+        Some(Vec3::new(along, near.y - Self::PUSHING, first.z))
+    }
 }
 
 impl Interior {
@@ -224,6 +272,13 @@ impl Interior {
                 BikeStorage::Inside {
                     slots: 2,
                     pos: Vec3::new(last + 0.6, 0.4, floor),
+                }
+            } else if spec.bikes_inside {
+                let door = spec.doors.last().map_or(-last, |d| d.offset);
+                BikeStorage::Stands {
+                    slots: 2,
+                    first: Vec3::new(0.7 - door, 0.9, floor),
+                    step: Vec3::new(0.38, -0.42, 0.0),
                 }
             } else {
                 BikeStorage::FrontRack { slots: 2 }

@@ -3015,14 +3015,14 @@ door_glass = [[13.23, 1.35, 13.69, 2.38], [12.52, 1.35, 13.01, 2.38], [5.69, 1.3
 evidence = "RTD's 2025 ad guide; 1801"
 
 [[body]]
-vehicles = ["newflyer-xd60-9300"]
+vehicles = ["newflyer-xd60-9300", "newflyer-xd60-9300-colfax"]
 view = "street"
 glass = [[0.25, 1.38, 1.41, 2.43], [1.59, 1.33, 2.79, 2.43], [2.86, 1.33, 4.54, 2.43], [4.62, 1.33, 5.96, 2.43], [6.38, 1.33, 7.73, 2.43], [7.79, 1.33, 8.99, 2.43], [10.79, 1.33, 12.14, 2.43], [12.21, 1.33, 13.89, 2.43], [13.97, 1.54, 15.65, 2.43], [15.73, 1.54, 17.41, 2.43]]
 grille = [[17.13, 0.41, 18.21, 1.3]]
 evidence = "9305, 9354, and RTD's 2025 ad guide"
 
 [[body]]
-vehicles = ["newflyer-xd60-9300"]
+vehicles = ["newflyer-xd60-9300", "newflyer-xd60-9300-colfax"]
 view = "curb"
 glass = [[15.72, 1.54, 17.4, 2.43], [13.95, 1.54, 15.65, 2.43], [10.78, 1.35, 12.13, 2.43], [7.75, 1.33, 8.97, 2.43], [6.34, 1.33, 7.68, 2.43], [4.58, 1.33, 5.92, 2.43], [2.81, 1.33, 4.5, 2.43], [1.54, 1.33, 2.74, 2.43]]
 door = [[12.41, 0.36, 13.81, 2.45], [0.25, 0.38, 1.49, 2.45]]
@@ -3048,7 +3048,7 @@ bumper = [[-1.295, 0.38, 1.295, 0.66]]
 evidence = "RTD's 2025 ad guide; 1802"
 
 [[body]]
-vehicles = ["newflyer-xd60-9300"]
+vehicles = ["newflyer-xd60-9300", "newflyer-xd60-9300-colfax"]
 view = "front"
 glass = [[-1.265, 1.48, 1.265, 3.01]]
 sign = [[-1.045, 2.72, 1.045, 3.03]]
@@ -3057,7 +3057,7 @@ bumper = [[-1.295, 0.34, 1.295, 0.66]]
 evidence = "RTD's 2025 ad guide"
 
 [[body]]
-vehicles = ["newflyer-xd60-9300"]
+vehicles = ["newflyer-xd60-9300", "newflyer-xd60-9300-colfax"]
 view = "rear"
 grille = [[-0.205, 2.74, 0.835, 3.04]]
 sign = [[-0.835, 2.75, -0.285, 3.11]]
@@ -3066,7 +3066,7 @@ bumper = [[-1.295, 0.38, 1.295, 0.66]]
 evidence = "RTD's 2025 ad guide; 1802"
 
 [[body]]
-vehicles = ["newflyer-xd60-1800", "newflyer-xd60-9300"]
+vehicles = ["newflyer-xd60-1800", "newflyer-xd60-9300", "newflyer-xd60-9300-colfax"]
 view = "sides"
 wheel = [[2.18, 0.5, 0.5], [8.0, 0.5, 0.5], [15.44, 0.5, 0.5]]
 
@@ -3494,7 +3494,7 @@ evidence = "1801, 1802, and 1812"
 
 [[livery]]
 id = "legacy-bus"
-vehicles = ["newflyer-xd60-9300"]
+vehicles = ["newflyer-xd60-9300", "newflyer-xd60-9300-colfax"]
 default = true
 base = "#F1F0EB"
 evidence = "9303, 9305, 9310, 9320, 9331, and 9354"

@@ -1,6 +1,6 @@
 //! Whole trips with the scripted driver.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use glam::DVec3;
 use rtd_core::assets;
@@ -444,6 +444,37 @@ fn bikes_beyond_the_rack_ride_in_a_bay() {
         assert_eq!(aboard, 0);
     }
     assert_eq!(most, 4);
+}
+
+#[test]
+fn bikes_ride_inside_beside_the_rear_door() {
+    let mut most = 0;
+    for seed in 0..6 {
+        let mut run = Run::default().seed(seed);
+        run.spec = "newflyer-xd60-9300-colfax";
+        run.settings.rates.bikes = 30.0;
+        let mut owners = BTreeSet::new();
+        let mut aboard = 0;
+        let events = run.go(|w| {
+            let bikes = w.aboard(BUS).filter(|r| r.person.bike());
+            owners.extend(bikes.map(|r| r.id));
+        });
+        for e in events {
+            match e.kind {
+                EventKind::BikeLoaded => aboard += 1,
+                EventKind::BikeUnloaded => aboard -= 1,
+                EventKind::Boarded { door } | EventKind::Alighted { door, .. }
+                    if owners.contains(&e.rider) =>
+                {
+                    assert_eq!(door, 1);
+                }
+                _ => {}
+            }
+            most = most.max(aboard);
+        }
+        assert_eq!(aboard, 0);
+    }
+    assert_eq!(most, 2);
 }
 
 /// Each trip's boardings in the shared packs, when this machine has them.

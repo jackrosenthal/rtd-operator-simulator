@@ -31,6 +31,9 @@ pub struct VehicleSpec {
     /// Distance of the articulation joint behind the front bumper.
     pub articulation: Option<f32>,
     pub doors: Vec<Door>,
+    /// Bicycles ride on racks inside, and the front bumper has no rack.
+    #[serde(default)]
+    pub bikes_inside: bool,
     /// Doors to the luggage bays under a coach's floor.
     #[serde(default)]
     pub luggage_doors: Vec<LuggageDoor>,

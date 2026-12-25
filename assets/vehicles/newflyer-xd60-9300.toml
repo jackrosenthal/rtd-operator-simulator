@@ -10,7 +10,10 @@ manufacturer = "New Flyer"
 model = "Xcelsior XD60"
 model_years = "2014-2016"
 class = "articulated-bus"
-fleet_numbers = ["9301-9398", "9401-9406"]
+fleet_numbers = [
+    "9305", "9311", "9318", "9327", "9329-9330", "9333-9366", "9368-9369",
+    "9387", "9389-9398",
+]
 length = 18.54
 width = 2.59
 height = 3.2

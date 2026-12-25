@@ -74,6 +74,7 @@ use = [
   { vehicle = "gillig-lf40-6000", except = ["6217-6228", "6229-6231", "6235"] },
   { vehicle = "gillig-lf40-6300" },
   { vehicle = "newflyer-xd60-9300" },
+  { vehicle = "newflyer-xd60-9300-colfax" },
 ]
 confidence = "confirmed"
 source = "gdt_buses"

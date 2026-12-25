@@ -1,0 +1,94 @@
+# Fleet numbers, seats, height, curb mass: https://www.greaterdenvertransit.com/rtdbuses/9300series/ (confirmed)
+# Wheelbases 229 in and 293 in, length, 42 ft turning radius: https://www.newflyer.com/site-content/uploads/2025/12/New-Flyer-Xcelsior-Brochure.pdf (confirmed)
+# Overhang split, joint, and door positions: measured from a side photo of bus 1801 (inferred, +-0.15 m)
+# The rear engine drives the third axle; the center axle is unpowered (confirmed for diesel Xcelsiors)
+# Track, wheel radius, standees, gross mass, Gillig floor height: assumed from typical figures
+# Two doors: front, and the middle of the rear section (confirmed from photos)
+# Racks inside instead of on the bumper: docs/research/vehicles.md, "Bicycle racks on Routes 15 and 15L" (confirmed)
+# Fleet numbers: buses with over 100 observed trips on Routes 15 and 15L since September 27, 2026 (inferred)
+# Seats: three pairs opposite the rear door gave way to the racks (inferred)
+id = "newflyer-xd60-9300-colfax"
+name = "New Flyer Xcelsior XD60 (9300 series, bike racks inside)"
+manufacturer = "New Flyer"
+model = "Xcelsior XD60"
+model_years = "2014-2016"
+class = "articulated-bus"
+bikes_inside = true
+fleet_numbers = [
+    "9301-9304", "9306-9310", "9312-9317", "9319-9326", "9328", "9331-9332", "9367",
+    "9370-9386", "9388", "9401-9406",
+]
+length = 18.54
+width = 2.59
+height = 3.2
+floor_height = 0.356
+curb_mass = 20600.0
+gross_mass = 30000.0
+seats = 51
+standees = 55
+wheelchair_positions = 2
+articulation = 9.88
+
+[[axles]]
+offset = 2.18
+track = 2.17
+wheel_radius = 0.48
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 8.0
+track = 1.94
+wheel_radius = 0.48
+steered = false
+driven = false
+dual = true
+
+[[axles]]
+offset = 15.44
+track = 1.94
+wheel_radius = 0.48
+steered = false
+driven = true
+dual = true
+
+[[doors]]
+offset = 0.92
+width = 1.05
+right_side = true
+kind = "swing-in"
+mobility_aid = "ramp"
+
+[[doors]]
+offset = 13.23
+width = 1.25
+right_side = true
+kind = "swing-out"
+
+[powertrain]
+type = "diesel"
+# confirmed: CPTDB roster (ISL9, ZF 6AP1700B)
+engine = "Cummins ISL9"
+# inferred: common 330 hp, 1100 lb-ft articulated rating
+power = 246000.0
+peak_torque = 1491.0
+idle_rpm = 700.0
+max_rpm = 2200.0
+transmission = "ZF EcoLife 6AP1700B, 6-speed automatic with retarder"
+gears = [3.364, 1.909, 1.421, 1.0, 0.72, 0.615]
+# assumed
+final_drive = 5.74
+
+[performance]
+# assumed
+top_speed = 27.0
+# Peak launch at full throttle with every seat taken.  A 12 m city bus peaked
+# at 1.9 to 2.2 m/s2: https://pmc.ncbi.nlm.nih.gov/articles/PMC10058401/
+acceleration = 1.5
+# inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
+service_brake = 4.2
+# assumed: ABS-limited stop on dry pavement.
+emergency_brake = 5.8
+# confirmed: 42 ft, body, aluminum wheels (brochure)
+turning_radius = 12.8

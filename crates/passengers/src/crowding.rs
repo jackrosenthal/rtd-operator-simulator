@@ -132,7 +132,10 @@ impl World {
                 Place::Aboard {
                     vehicle, car: k, ..
                 } if vehicle == cabin.id && usize::from(k) == car => {
-                    let leaving = matches!(r.plan.phase, Phase::ToDoor | Phase::AtDoor);
+                    let leaving = matches!(
+                        r.plan.phase,
+                        Phase::ToDoor | Phase::AtDoor | Phase::UnloadingBike
+                    );
                     if !r.person.takes_area() {
                         riders += i32::from(!leaving);
                     } else if r.securement.is_none() && !leaving {

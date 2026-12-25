@@ -1,7 +1,7 @@
 //! Furnishings: seats, poles, walls, ceilings, floors, and signs.
 
 use std::collections::HashMap;
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::sync::LazyLock;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
@@ -1508,6 +1508,121 @@ fn draw_signs() -> Signs {
         a.fill(0xa81f2b);
         a.label(v2(0.31, 0.038), 0.58, 0.036, 0xffffff, "EXTRA SPACE AREA");
         a.label(v2(0.31, 0.083), 0.50, 0.032, 0xf3cf3a, "Espacio adicional");
+    });
+    // After RTD's sticker, in its proportions.
+    add("bike_zone", 0.28, 0.216, 900.0, &|a| {
+        let (blue, white) = (0x2a3b84, 0xffffff);
+        let p = |x: f32, y: f32| v2(x, y) * (0.28 / 990.0);
+        let line = |a: &mut Art, x: f32, y: f32, height: f32, color: u32, text: &str| {
+            let height = height * (0.28 / 990.0);
+            a.text(Face::Regular, p(x, y), Align::Left, height, color, text);
+        };
+        // `x` and `y` are the hub of the front wheel, at the left.
+        let bike = |a: &mut Art, x: f32, y: f32, color: u32| {
+            for (dx, dy) in [(0.0, 0.0), (76.0, 26.0)] {
+                let rim: Vec<Vec2> = (0..20)
+                    .map(|i| Vec2::from_angle(i as f32 * TAU / 20.0) * 23.0)
+                    .map(|r| p(x + dx + r.x, y + dy + r.y))
+                    .collect();
+                a.outline(&rim, 0.0013, color);
+            }
+            let frame = [
+                (0.0, 0.0),
+                (32.0, -26.0),
+                (66.0, -10.0),
+                (76.0, 26.0),
+                (42.0, 22.0),
+                (32.0, -26.0),
+            ];
+            a.line(&frame.map(|(dx, dy)| p(x + dx, y + dy)), 0.0014, color);
+            let bar = [(32.0, -26.0), (26.0, -36.0), (40.0, -34.0)];
+            a.line(&bar.map(|(dx, dy)| p(x + dx, y + dy)), 0.0014, color);
+        };
+        a.fill(white);
+        a.rect(p(22.0, 22.0), p(968.0, 683.0), blue);
+        for x in [68.0, 147.0] {
+            a.circle(p(x, 150.0), 26.0 * 0.28 / 990.0, white);
+            a.circle(p(x, 150.0), 21.0 * 0.28 / 990.0, blue);
+        }
+        a.circle(p(130.0, 82.0), 12.0 * 0.28 / 990.0, white);
+        let rider = [
+            (147.0, 112.0),
+            (118.0, 100.0),
+            (92.0, 118.0),
+            (110.0, 160.0),
+        ];
+        a.line(&rider.map(|(x, y)| p(x, y)), 0.0022, white);
+        a.label(p(570.0, 122.0), 0.208, 0.0150, white, "BIKE PARKING ZONE");
+        a.rect(p(53.0, 234.0), p(711.0, 655.0), white);
+        a.label(
+            p(382.0, 275.0),
+            0.140,
+            0.0078,
+            blue,
+            "BIKE RACK INSTRUCTIONS",
+        );
+        for (y, title) in [
+            (311.0, "LOADING YOUR BICYCLE"),
+            (485.0, "UNLOADING YOUR BICYCLE"),
+        ] {
+            a.rect(p(76.0, y), p(688.0, y + 23.0), blue);
+            line(a, 84.0, y + 17.0, 12.0, white, title);
+            bike(a, 158.0, y + 84.0, blue);
+            bike(a, 430.0, y + 84.0, blue);
+        }
+        for (x, y, rows) in [
+            (258.0, 386.0, ["1. Set front", "tire on rack", ""]),
+            (
+                522.0,
+                372.0,
+                ["2. Push forward", "until secured", "in wheel loop"],
+            ),
+            (258.0, 560.0, ["1. Push wheel", "loop away", "from tire"]),
+            (530.0, 560.0, ["2. Roll front tire out", "of the rack", ""]),
+        ] {
+            for (k, row) in rows.iter().enumerate() {
+                line(a, x, y + 18.0 * k as f32, 11.0, blue, row);
+            }
+        }
+        line(a, 736.0, 262.0, 24.0, white, "SAFETY");
+        line(a, 736.0, 297.0, 24.0, white, "REMINDERS");
+        for (n, y, rows) in [
+            (
+                "1",
+                343.0,
+                &["Wait for the bus to", "fully stop before", "using the rack"][..],
+            ),
+            (
+                "2",
+                426.0,
+                &[
+                    "Notify the operator",
+                    "if you need more",
+                    "time to properly",
+                    "secure your bike",
+                ],
+            ),
+            (
+                "3",
+                523.0,
+                &[
+                    "Customers are",
+                    "responsible for",
+                    "loading and",
+                    "unloading",
+                    "their bikes",
+                ],
+            ),
+        ] {
+            a.circle(p(754.0, y), 17.0 * 0.28 / 990.0, white);
+            a.label(p(754.0, y), 0.008, 0.0062, blue, n);
+            for (k, row) in rows.iter().enumerate() {
+                line(a, 787.0, y - 3.0 + 18.5 * k as f32, 11.5, white, row);
+            }
+        }
+        line(a, 23.0, 731.0, 15.0, blue, "rtd-denver.com/bike-n-ride");
+        line(a, 782.0, 732.0, 16.0, blue, "Bike-n-Ride");
+        a.rect(p(931.0, 706.0), p(968.0, 743.0), 0xce0e2d);
     });
     let upright = |a: &mut Art, text: &str| {
         a.fill(0xc0262c);

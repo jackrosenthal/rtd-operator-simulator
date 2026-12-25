@@ -191,6 +191,7 @@ pub struct Vehicle {
     pub class: VehicleClass,
     pub length: f32,
     pub combustion: bool,
+    /// On the front.
     pub bike_rack: bool,
     /// Cars in a train, or 1 for a bus.
     pub cars: u8,
@@ -210,10 +211,11 @@ impl Vehicle {
                 spec.powertrain,
                 Powertrain::Diesel { .. } | Powertrain::DieselHybrid { .. }
             ),
-            bike_rack: matches!(
-                spec.class,
-                VehicleClass::TransitBus | VehicleClass::ShuttleBus | VehicleClass::Cutaway
-            ),
+            bike_rack: !spec.bikes_inside
+                && !matches!(
+                    spec.class,
+                    VehicleClass::LightRail | VehicleClass::CommuterRail
+                ),
             cars: 1,
             doors_right: spec.doors.iter().map(|d| d.right_side).collect(),
             announcements: true,
