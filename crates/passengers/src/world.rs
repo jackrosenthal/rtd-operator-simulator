@@ -421,6 +421,8 @@ pub(crate) struct Plan {
     pub missed: bool,
     pub shouted: bool,
     pub bike_loaded: bool,
+    /// Takes the bike out of the stand for a while, for another one behind.
+    pub makes_way: bool,
     /// On the front rack.
     pub tray: Option<u8>,
     /// The bay for a bike which found the front rack full.
@@ -1140,6 +1142,7 @@ impl World {
                 missed: false,
                 shouted: false,
                 bike_loaded: false,
+                makes_way: false,
                 tray: None,
                 bike_bay: None,
                 strapped: false,

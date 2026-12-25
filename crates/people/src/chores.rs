@@ -4,11 +4,11 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Quat, Vec3};
-use rtd_passengers::{ActivityKind as A, BagKind, LuggageBay, STANDOFF, at_work};
+use rtd_passengers::{ActivityKind as A, BagKind, BikeStorage, LuggageBay, STANDOFF, at_work};
 use rtd_render::Transform;
 
 use crate::acts::{Manner, envelope};
-use crate::carry::{Spot, bottom, reach};
+use crate::carry::{AXLE, BIKE_SIDE, Spot, bottom, reach};
 use crate::noise::{lerp, smoothstep};
 use crate::plan::Plan;
 use crate::props::Prop;
@@ -26,7 +26,7 @@ pub(crate) struct Hung {
 }
 
 impl Hung {
-    fn new(at: Vec3, turn: Quat) -> Self {
+    pub fn new(at: Vec3, turn: Quat) -> Self {
         Self {
             at,
             turn,
@@ -101,7 +101,11 @@ pub(crate) fn chore(
                 1.0 - s
             };
             *busy = [true; 2];
-            vec![(prop, bike(p, stage, m, s))]
+            let spot = match stage.target {
+                Some(at) => bike_stand(p, stage, stage.local(at), s),
+                None => bike(p, stage, m, s),
+            };
+            vec![(prop, spot)]
         }
         A::StowBag | A::RetrieveBag => {
             let bags: Vec<Prop> = left
@@ -187,6 +191,29 @@ fn stoop(p: &mut Plan, m: &Manner, k: f32) {
     p.nod += 0.10 + 0.12 * k;
     p.stagger += 0.16 * k;
     p.stance += 0.08 * k;
+}
+
+/// Raises the front wheel, pushes the bike into a stand inside a bus at `goal`,
+/// and closes the loop over the wheel.  The rear wheel stays on the floor.
+fn bike_stand(p: &mut Plan, stage: &Stage, goal: Vec3, s: f32) -> Spot {
+    let raised = smoothstep(0.30, 0.45, s);
+    let hop = envelope((s - 0.25) / 0.25, 0.4, 0.3);
+    let pitch = (goal.z / AXLE).clamp(0.0, 1.0).asin() * raised + 0.06 * hop;
+    // The person walks along, and only the last bit is the bike's.
+    let last = smoothstep(0.9, 1.0, BikeStorage::moved(s));
+    let mut at = (Vec3::Y * BIKE_SIDE).lerp(goal, last);
+    at.z = AXLE * pitch.sin();
+    let hung = Hung::new(at, Quat::from_rotation_y(-pitch));
+
+    let (grip, saddle) = (Vec3::new(0.30, 0.27, 1.01), Vec3::new(-0.24, 0.0, 0.98));
+    let ball = Vec3::new(0.70, 0.0, 0.80);
+    reach(p, 0, stage, hung.point(grip), Vec3::Y);
+    let shuts = envelope((s - 0.60) / 0.36, 0.35, 0.35);
+    let right = saddle.lerp(ball, shuts) + Vec3::Z * 0.12 * (PI * shuts).sin();
+    reach(p, 1, stage, hung.point(right), Vec3::X);
+    p.turn -= 0.10;
+    p.lean += 0.10 * hop + 0.14 * shuts;
+    Spot::Held(hung)
 }
 
 /// Pulls the rack down, lifts the bike on, and swings the support arm over

@@ -44,13 +44,15 @@ impl Rider {
         self.plan.phase == crate::world::Phase::Arriving
     }
 
-    /// The tray of the front rack, as an index into `RACK_TRAYS`, while nobody
-    /// holds the rider's bike.
+    /// The place for the rider's bike: an index into `RACK_TRAYS`, or a slot of
+    /// `BikeStorage::Stands`.
+    pub fn tray(&self) -> Option<usize> {
+        self.plan.tray.map(usize::from)
+    }
+
+    /// The same, while nobody holds the bike.
     pub fn racked(&self) -> Option<usize> {
-        self.plan
-            .tray
-            .map(usize::from)
-            .filter(|_| self.bike_rides())
+        self.tray().filter(|_| self.bike_rides())
     }
 
     fn bike_rides(&self) -> bool {

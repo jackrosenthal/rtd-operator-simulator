@@ -47,6 +47,8 @@ pub struct Actor {
     anchor: u64,
     frame: Transform,
     props: Vec<Carried>,
+    /// Heights of the wheels of a pushed bike, in the frame: rear and front.
+    wheels: Option<[f32; 2]>,
     /// Meters rolled, for wheels.
     rolled: f32,
     posed: Solved,
@@ -156,6 +158,7 @@ impl Actor {
             anchor: 0,
             frame: Transform::default(),
             props: Vec::new(),
+            wheels: None,
             rolled: 0.0,
             palette: sk.palette(&posed),
             posed,
@@ -216,19 +219,27 @@ impl Actor {
         let sk = &character.skeleton;
         let m = self.manner;
         self.time += dt;
-        let step = Step {
-            phase: self.gait.phase(),
-            going: self.gait.walking(),
-        };
-        self.rolled += stage.speed * dt;
-        let goal = act(stage, &m, step, self.time);
-
         let fresh = self.eased.is_none();
         if self.anchor != stage.anchor && !fresh {
             self.rebase(stage);
         }
         self.anchor = stage.anchor;
         self.frame = stage.frame;
+        let bike = stage
+            .props
+            .iter()
+            .any(|p| matches!(p, Prop::Bicycle { .. }));
+        self.wheels = bike.then(|| self.roll(stage, floor, dt));
+        let step = Step {
+            phase: self.gait.phase(),
+            going: self.gait.walking(),
+            wheels: self
+                .wheels
+                .map_or([0.0; 2], |w| w.map(|z| z - stage.position.z)),
+        };
+        self.rolled += stage.speed * dt;
+        let goal = act(stage, &m, step, self.time);
+
         let eased = self.eased.get_or_insert_with(|| Eased::new(goal.plan));
         eased.chase(&goal.plan, goal.rate, dt);
         let plan = eased.now;
@@ -300,6 +311,19 @@ impl Actor {
         self.stood = stage.position.z;
         self.palette = sk.palette(&self.posed);
         self.place(stage);
+    }
+
+    /// Lifts each wheel of a pushed bike before a step or a gap.
+    fn roll(&self, stage: &Stage, floor: &dyn Fn(Vec3) -> f32, dt: f32) -> [f32; 2] {
+        let turn = Quat::from_rotation_z(stage.facing);
+        let ground = |x| floor(stage.position + turn * Vec3::new(x, carry::BIKE_SIDE, 0.0));
+        [0, 1].map(|k| {
+            let axle = [-carry::AXLE, carry::AXLE][k];
+            let to = [0.0, 0.2, 0.4].map(|ahead| ground(axle + ahead));
+            let to = to.into_iter().fold(f32::MIN, f32::max);
+            let was = self.wheels.map_or(to, |w| w[k]);
+            to + (was - to) * (-dt * 14.0).exp()
+        })
     }
 
     /// Moves props along, easing between the hand, the lap, and the floor.
@@ -399,7 +423,9 @@ impl Actor {
         self.gait.rebase(turn, shift);
         // A vehicle's floor is seldom level.
         let was = turn.inverse() * (stage.position - shift);
-        self.base = (turn * was.with_z(self.base) + shift).z;
+        let height = |z| (turn * was.with_z(z) + shift).z;
+        self.wheels = self.wheels.map(|w| w.map(height));
+        self.base = height(self.base);
         if let Some(e) = &mut self.eased {
             for a in &mut e.now.arms {
                 a.at = (turn * Vec3::from(a.at) + shift).to_array();

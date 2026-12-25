@@ -134,6 +134,13 @@ impl BikeStorage {
     /// From the bike to the person who pushes the bike, on its left.
     const PUSHING: f32 = 0.46;
 
+    /// Share of the way to a stand, from `s` = 0 with the bike in hand to 1 with
+    /// the bike in the stand.
+    pub fn moved(s: f32) -> f32 {
+        let t = ((s - 0.2) / 0.3).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
+
     pub fn slots(&self) -> usize {
         match *self {
             Self::None => 0,
@@ -155,15 +162,21 @@ impl BikeStorage {
         Some((at, turn))
     }
 
-    /// Where a person who faces the rear loads or unloads the bike in `slot`,
-    /// on the aisle's side of the bikes up to the slot `outer`.
-    pub fn beside(&self, slot: usize, outer: usize) -> Option<Vec3> {
+    /// Where a person who faces the rear loads or unloads the bike in `slot`.
+    /// `s` is as for [`Self::moved`].  One who makes way for another bike takes
+    /// this one back to the joint, where the aisle is wide.
+    pub fn beside(&self, slot: usize, makes_way: bool, s: f32) -> Option<Vec3> {
         let Self::Stands { first, step, .. } = *self else {
             return None;
         };
-        let near = first + step * slot.max(outer) as f32;
-        let along = first.x + step.x * slot as f32 - Self::WHEELBASE * 0.7;
-        Some(Vec3::new(along, near.y - Self::PUSHING, first.z))
+        let wheel = first + step * slot as f32;
+        let to = wheel - Vec3::new(Self::WHEELBASE * 0.5, Self::PUSHING, 0.0);
+        let from = if makes_way {
+            first + Vec3::new(1.63, -1.05, 0.0)
+        } else {
+            to + Vec3::X * 0.45
+        };
+        Some(from.lerp(to, Self::moved(s)))
     }
 }
 

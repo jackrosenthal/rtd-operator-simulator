@@ -36,11 +36,18 @@ pub(crate) enum Spot {
     Trail(usize),
     /// Pushed, ridden, or walked beside, at `(x, y)`.
     Roll(f32, f32),
+    /// A bike on its wheels, on the right.
+    Pushed,
     /// Against the chest.
     Arms,
     /// Worked with both hands.
     Held(Hung),
 }
+
+/// From the middle of a bike to each axle.
+pub(crate) const AXLE: f32 = 0.52;
+/// From the person who pushes a bike to the bike.
+pub(crate) const BIKE_SIDE: f32 = -0.46;
 
 /// The walk, for canes and crutches that keep time with the feet.
 #[derive(Clone, Copy, Debug, Default)]
@@ -49,6 +56,16 @@ pub(crate) struct Step {
     pub phase: f32,
     /// 0 stands to 1 walks.
     pub going: f32,
+    /// Heights of the rear and the front wheel of a pushed bike, from the
+    /// person's position.
+    pub wheels: [f32; 2],
+}
+
+/// Where a person pushes a bike.
+pub(crate) fn pushed([rear, front]: [f32; 2]) -> Hung {
+    let pitch = ((front - rear) / (2.0 * AXLE)).clamp(-0.5, 0.5).asin();
+    let at = Vec3::new(0.0, BIKE_SIDE, (rear + front) * 0.5);
+    Hung::new(at, Quat::from_rotation_y(-pitch))
 }
 
 /// Tip of a cane or a crutch, and the hand above, in the person's axes.
@@ -209,19 +226,19 @@ pub(crate) fn carry(
             Hold::Roll => match prop {
                 Prop::Bicycle { .. } if !sits => {
                     // On the right, away from the curb's traffic.
-                    let y = -0.46;
+                    let hung = pushed(step.wheels);
                     for (k, at) in [
-                        (0, Vec3::new(0.30, y + 0.27, 1.01)),
-                        (1, Vec3::new(-0.24, y, 0.98)),
+                        (0, Vec3::new(0.30, 0.27, 1.01)),
+                        (1, Vec3::new(-0.24, 0.0, 0.98)),
                     ] {
                         if !busy_now[k] {
                             let bar = if k == 0 { Vec3::Y } else { Vec3::X };
-                            reach(p, k, stage, at, bar);
+                            reach(p, k, stage, hung.point(at), bar);
                             busy_now[k] = true;
                         }
                     }
                     p.turn -= 0.10;
-                    Spot::Roll(0.0, y)
+                    Spot::Pushed
                 }
                 Prop::Stroller { folded: true, .. } if !sits => {
                     let hung = Hung::stroller(1.0);
@@ -706,6 +723,7 @@ pub(crate) fn place(
             }
             (ground(x, y), Quat::IDENTITY)
         }
+        Spot::Pushed => return pushed(step.wheels).transform(),
         Spot::Held(h) => {
             return Transform {
                 position: (h.at + Vec3::Z * floor).as_dvec3(),

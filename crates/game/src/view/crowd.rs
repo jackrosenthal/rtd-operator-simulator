@@ -831,6 +831,10 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
         ActivityKind::PayCash => cabin.farebox,
         // Above the slot, where the fingers meet the paper.
         ActivityKind::TakeTicket => cabin.printer.map(|p| p + Vec3::Z * 0.05),
+        ActivityKind::LoadBike | ActivityKind::UnloadBike => {
+            let slot = r.tray().and_then(|t| cabin.interior.bikes.stand(t));
+            slot.map(|(at, _)| at)
+        }
         _ => None,
     };
     if r.cues.gaze == Gaze::Operator {

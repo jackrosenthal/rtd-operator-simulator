@@ -44,6 +44,14 @@ const LIFT_SPEED: f32 = 0.12;
 /// Share of the usual pace on ramps and through doors.
 const UP_AND_DOWN: f32 = 0.8;
 
+/// Meters which a person with a bike on the right keeps to the left in a door.
+const BIKE_ASIDE: f32 = 0.23;
+/// Meters from the doorsill, outside and inside, where a person turns with a
+/// bike, clear of the open leaves.
+const BIKE_TURNS: [f32; 2] = [1.7, 0.95];
+/// Share of the usual pace with a bike in a door.
+const WITH_BIKE: f32 = 0.55;
+
 /// A lift carries a rider between these points.
 fn upright(from: DVec3, to: DVec3) -> bool {
     let way = to - from;
@@ -1025,9 +1033,16 @@ impl World {
             // Out of the way of the ramp.
             spot = cabin.to_world(car, foot - Vec3::X * 0.8 * k.min(1) as f32);
         }
+        let bike = self.pushes_bike(i);
+        if bike && k == 0 {
+            let at = self.in_door(i, c, true, BIKE_TURNS[0]).with_z(0.0);
+            spot = cabin.to_world(car, at);
+        }
+        // Bikes start square to the door.
+        let (near, at_door) = if bike { (0.03, 0.05) } else { (0.35, 0.5) };
         let bus = cabin.bus();
         let away = (spot - self.position(i)).length();
-        if away > 0.35 {
+        if away > near {
             let hurry = if away > 15.0 { 1.5 } else { 1.1 };
             let pace = self.riders[i].person.body.pace * hurry;
             self.riders[i].plan.path = VecDeque::from([spot]);
@@ -1112,7 +1127,7 @@ impl World {
             })
         });
         let cabin = &self.cabins[c];
-        if away < 0.5
+        if away < at_door
             && open
             && !cabin.line_waits
             && clear
@@ -1219,7 +1234,8 @@ impl World {
         let slow = self.slowness(i);
         let mut service = if pays { self.fare_time(i) } else { 1.4 };
         let paying = (service - 0.6).max(0.7);
-        let stand = self.beside_stand(i, c);
+        self.move_up_at_stands(i, c);
+        let stand = self.beside_stand(i, c, 0.0);
         if stand.is_some() {
             // The rider pays later, on the way to a seat.
             service = 2.5;
@@ -1262,14 +1278,22 @@ impl World {
         let from = cabin.to_car(car, self.position(i)).with_z(sill.z);
         let mut path = match foot {
             Some(_) => cabin.way_up(car, door),
-            None => vec![sill],
+            None => vec![self.in_door(i, c, true, 0.0)],
         };
+        if stand.is_some() {
+            path.push(self.in_door(i, c, true, -BIKE_TURNS[1]));
+        }
         path.push(inside);
         let heading = cabin.heading(car) as f32;
+        let pace = self.door_pace(i);
         let r = &mut self.riders[i];
         if foot.is_none() {
-            let way = from.distance(sill) + sill.distance(inside);
-            step = step.max(way / (UP_AND_DOWN * r.person.body.pace));
+            let starts = std::iter::once(&from).chain(&path);
+            let way: f32 = starts.zip(&path).map(|(a, b)| a.distance(*b)).sum();
+            step = step.max(way / pace);
+        }
+        if stand.is_some() {
+            self.cabins[c].door_free[car][door] = clock + f64::from(step);
         }
         r.place = Place::Aboard {
             vehicle,
@@ -1325,7 +1349,7 @@ impl World {
         if self.riders[i].plan.timer > 0.0 {
             return;
         }
-        if self.beside_stand(i, c).is_some() {
+        if self.beside_stand(i, c, 0.0).is_some() {
             self.riders[i].plan.phase = Phase::LoadingBike;
             self.riders[i].plan.timer = f32::INFINITY;
             return;
@@ -1924,7 +1948,7 @@ impl World {
 
     fn head_for_door(&mut self, i: usize, c: usize) {
         if self.riders[i].plan.bike_loaded
-            && let Some(stand) = self.beside_stand(i, c)
+            && let Some(stand) = self.beside_stand(i, c, 1.0)
         {
             self.release_place(i, c);
             self.route_inside(i, c, stand);
@@ -1972,9 +1996,18 @@ impl World {
         let car = self.riders[i].plan.car;
         let sill = self.cabins[c].cars[car].doors[door].sill;
         self.release_place(i, c);
-        self.route_inside(i, c, Vec3::new(sill.x, sill.y * 0.5, sill.z));
+        self.riders[i].plan.door = door;
+        if self.pushes_bike(i) {
+            let to = self.in_door(i, c, false, -BIKE_TURNS[1]);
+            if self.cabins[c].bike_door() == Some(door) {
+                self.riders[i].plan.path = VecDeque::from([to.as_dvec3()]);
+            } else {
+                self.route_inside(i, c, to);
+            }
+        } else {
+            self.route_inside(i, c, Vec3::new(sill.x, sill.y * 0.5, sill.z));
+        }
         let r = &mut self.riders[i];
-        r.plan.door = door;
         r.plan.phase = Phase::ToDoor;
         r.plan.strapped = false;
         r.plan.asleep = false;
@@ -2005,7 +2038,7 @@ impl World {
     fn stand_at_door(&mut self, i: usize, c: usize, dt: f32, queues: &Queues) {
         let clock = self.clock;
         if !self.riders[i].plan.path.is_empty() {
-            let pace = UP_AND_DOWN * self.riders[i].person.body.pace;
+            let pace = self.door_pace(i);
             if self.travel(i, pace, dt) {
                 self.alight(i, c);
                 let r = &mut self.riders[i];
@@ -2093,12 +2126,44 @@ impl World {
         }
     }
 
+    fn pushes_bike(&self, i: usize) -> bool {
+        self.riders[i].person.bike() && !self.riders[i].plan.bike_loaded
+    }
+
+    fn door_pace(&self, i: usize) -> f32 {
+        let share = if self.pushes_bike(i) {
+            WITH_BIKE
+        } else {
+            UP_AND_DOWN
+        };
+        share * self.riders[i].person.body.pace
+    }
+
+    /// In body axes, the way of a rider on foot through the door, `out` meters
+    /// outside of the sill.
+    fn in_door(&self, i: usize, c: usize, inward: bool, out: f32) -> Vec3 {
+        let plan = &self.riders[i].plan;
+        let sill = self.cabins[c].cars[plan.car].doors[plan.door].sill;
+        let side = sill.y.signum();
+        let at = sill + Vec3::Y * side * out;
+        if !self.pushes_bike(i) {
+            return at;
+        }
+        let ahead = if inward { -side } else { side };
+        at - Vec3::X * ahead * BIKE_ASIDE
+    }
+
     fn step_off(&mut self, i: usize, c: usize) {
         let (car, door) = (self.riders[i].plan.car, self.riders[i].plan.door);
         let time = self.time_to_alight(i, c);
-        let cabin = &mut self.cabins[c];
-        cabin.door_free[car][door] = self.clock + f64::from(time);
-        let path = [cabin.cars[car].doors[door].sill, cabin.beside(car, door)];
+        let sill = self.in_door(i, c, false, 0.0);
+        let out = if self.pushes_bike(i) {
+            self.in_door(i, c, false, BIKE_TURNS[0])
+        } else {
+            self.cabins[c].beside(car, door)
+        };
+        self.cabins[c].door_free[car][door] = self.clock + f64::from(time);
+        let path = [sill, out];
         self.riders[i].plan.path = path.map(|p| p.as_dvec3()).into();
         self.set_activity(i, ActivityKind::StepOff, Some(time));
     }
@@ -2111,8 +2176,12 @@ impl World {
         if self.crowding(c) > CROWDED {
             time *= 1.2;
         }
-        if self.riders[i].person.stroller() {
+        let r = &self.riders[i];
+        if r.person.stroller() {
             time += 1.0;
+        }
+        if self.pushes_bike(i) {
+            time += 2.0;
         }
         if self.riders[i].person.wheeled() {
             time = 4.5 / self.riders[i].person.body.pace + 2.0;
@@ -2132,6 +2201,10 @@ impl World {
         let foot = cabin.ramp_foot(car, door).filter(|_| wheeled);
         let out = match foot {
             Some(foot) => cabin.to_world(car, foot),
+            None if self.pushes_bike(i) => {
+                let at = self.in_door(i, c, false, BIKE_TURNS[0]).with_z(0.0);
+                cabin.to_world(car, at)
+            }
             None => cabin.outside(car, door),
         };
         let berth = cabin.berthed;
@@ -2256,20 +2329,77 @@ impl World {
         self.moving(i);
     }
 
-    /// Where a rider loads or unloads a bike at a stand inside the bus.
-    fn beside_stand(&self, i: usize, c: usize) -> Option<Vec3> {
-        let cabin = &self.cabins[c];
-        let slot = usize::from(self.riders[i].plan.tray?);
-        let others = cabin.bikes.iter().filter_map(|b| self.index(*b));
-        let racked = others.filter_map(|k| self.riders[k].racked());
-        let outer = racked.max().unwrap_or(0);
-        cabin.cars.first()?.bikes.beside(slot, outer)
+    /// Where a rider loads or unloads a bike at a stand inside the bus.  `s` is
+    /// as for [`BikeStorage::moved`].
+    fn beside_stand(&self, i: usize, c: usize, s: f32) -> Option<Vec3> {
+        let plan = &self.riders[i].plan;
+        let bikes = self.cabins[c].cars.first()?.bikes;
+        bikes.beside(plan.tray?.into(), plan.makes_way, s)
+    }
+
+    /// Others with a place for a bike in the vehicle.
+    fn others_with_bikes(&self, i: usize, c: usize) -> impl Iterator<Item = usize> {
+        let bikes = self.cabins[c].bikes.iter().filter_map(|b| self.index(*b));
+        bikes.filter(move |&k| k != i)
+    }
+
+    /// The bikes fill the stands from the window, whoever comes first.
+    fn move_up_at_stands(&mut self, i: usize, c: usize) {
+        if self.cabins[c].bike_door().is_none() || self.riders[i].plan.tray.is_none() {
+            return;
+        }
+        let tray = |k: usize| self.riders[k].plan.tray;
+        let outside = |k: &usize| matches!(self.riders[*k].place, Place::Ground { .. });
+        let free = self.others_with_bikes(i, c).filter(outside);
+        let first = free.min_by_key(|&k| tray(k)).filter(|&k| tray(k) < tray(i));
+        if let Some(k) = first {
+            let (mine, other) = (tray(i), tray(k));
+            self.riders[i].plan.tray = other;
+            self.riders[k].plan.tray = mine;
+        }
+    }
+
+    /// Whether a rider at the stands has to wait for somebody else's bike.  Asks
+    /// the owner of a bike in the way to make way.
+    fn waits_at_stands(&mut self, i: usize, c: usize) -> bool {
+        let mine = &self.riders[i].plan;
+        let mut asked = None;
+        let mut waits = false;
+        for k in self.others_with_bikes(i, c) {
+            let r = &self.riders[k];
+            let works = matches!(
+                r.activity.kind,
+                ActivityKind::LoadBike | ActivityKind::UnloadBike
+            );
+            let blocks = mine.bike_loaded && r.plan.bike_loaded && r.plan.tray > mine.tray;
+            // Who made way goes first, once the other bike is out.
+            let back = !mine.bike_loaded && r.plan.makes_way;
+            waits |= works || blocks || back;
+            if blocks && r.plan.phase == Phase::Riding {
+                asked = Some(k);
+            }
+        }
+        if mine.makes_way && !mine.bike_loaded {
+            let leaves = |r: &Rider| matches!(r.plan.phase, Phase::ToDoor | Phase::AtDoor);
+            waits = self.riders.iter().any(|r| {
+                r.journey.vehicle == Some(self.cabins[c].id)
+                    && matches!(r.place, Place::Aboard { .. })
+                    && r.person.bike()
+                    && (leaves(r) && !r.plan.bike_loaded || r.plan.phase == Phase::UnloadingBike)
+            });
+        }
+        if let Some(k) = asked {
+            self.riders[k].plan.makes_way = !self.cabins[c].stands_for(&self.riders[k]);
+            self.head_for_door(k, c);
+        }
+        waits
     }
 
     /// Puts a bike in a stand inside the bus, or takes one out while the bus
     /// stands.
     fn handle_bike_inside(&mut self, i: usize, c: usize, dt: f32) {
         let loading = self.riders[i].plan.phase == Phase::LoadingBike;
+        let makes_way = self.riders[i].plan.makes_way;
         if self.riders[i].plan.timer == f32::INFINITY {
             let pace = self.aisle_pace(i, c);
             if !self.riders[i].plan.path.is_empty() && !self.walk(i, pace, dt) {
@@ -2280,13 +2410,44 @@ impl World {
                 return;
             }
             let cabin = &self.cabins[c];
-            if cabin.speed > 0.1 || !loading && !cabin.stands_for(&self.riders[i]) {
+            let here = cabin.stands_for(&self.riders[i]);
+            if cabin.speed > 0.1 || !loading && !here && !makes_way {
                 self.set_activity(i, ActivityKind::Stand, None);
+                return;
+            }
+            if self.waits_at_stands(i, c) {
+                if !loading {
+                    // Behind the door, out of the way.
+                    let cabin = &self.cabins[c];
+                    let door = cabin.bike_door().unwrap_or(0);
+                    let door = cabin.cars[0].doors[door].sill;
+                    let to = Vec3::new(door.x - 0.6, 0.0, door.z).as_dvec3();
+                    if to.distance(self.position(i)) > 0.05 {
+                        self.riders[i].plan.path = VecDeque::from([to]);
+                        self.moving(i);
+                        return;
+                    }
+                }
+                self.set_activity(i, ActivityKind::Stand, None);
+                return;
+            }
+            if loading && makes_way && here {
+                self.leave_with_bike(i, c);
+                return;
+            }
+            let start = if loading { 0.0 } else { 1.0 };
+            let to = self.beside_stand(i, c, start).map(|p| p.as_dvec3());
+            if let Some(to) = to.filter(|p| p.distance(self.position(i)) > 0.05) {
+                self.riders[i].plan.path = VecDeque::from([to]);
+                self.moving(i);
                 return;
             }
             // The front wheels point to the rear.
             self.riders[i].facing = std::f32::consts::PI;
-            let t = self.riders[i].plan.rng.random_range(6.0..11.0);
+            let mut t = self.riders[i].plan.rng.random_range(6.0..11.0);
+            if makes_way {
+                t += 3.0;
+            }
             self.riders[i].plan.timer = t;
             let kind = if loading {
                 ActivityKind::LoadBike
@@ -2297,17 +2458,27 @@ impl World {
             self.set_activity(i, kind, Some(t));
             return;
         }
+        self.roll_bike(i, c, loading, dt);
         if self.riders[i].plan.timer > 0.0 {
             return;
         }
         self.riders[i].plan.bike_loaded = loading;
+        if makes_way {
+            if loading {
+                self.riders[i].plan.makes_way = false;
+                self.find_place(i, c);
+            } else {
+                // The other bike's place is free from now on.
+                let plan = &mut self.riders[i].plan;
+                plan.tray = plan.tray.map(|t| t.saturating_sub(1));
+                plan.phase = Phase::LoadingBike;
+                plan.timer = f32::INFINITY;
+                self.set_activity(i, ActivityKind::Stand, None);
+            }
+            return;
+        }
         if !loading {
-            self.emit(i, EventKind::BikeUnloaded);
-            let id = self.riders[i].id;
-            self.riders[i].plan.tray = None;
-            self.cabins[c].bikes.retain(|b| *b != id);
-            let door = self.cabins[c].bike_door().unwrap_or(0);
-            self.go_out_by(i, c, door);
+            self.leave_with_bike(i, c);
             return;
         }
         self.emit(i, EventKind::BikeLoaded);
@@ -2319,6 +2490,32 @@ impl World {
         } else {
             self.find_place(i, c);
         }
+    }
+
+    fn leave_with_bike(&mut self, i: usize, c: usize) {
+        self.emit(i, EventKind::BikeUnloaded);
+        let id = self.riders[i].id;
+        self.riders[i].plan.tray = None;
+        self.riders[i].plan.makes_way = false;
+        self.cabins[c].bikes.retain(|b| *b != id);
+        let door = self.cabins[c].bike_door().unwrap_or(0);
+        self.go_out_by(i, c, door);
+    }
+
+    /// Walks the last steps to a stand with the bike, or backward from there.
+    fn roll_bike(&mut self, i: usize, c: usize, loading: bool, dt: f32) {
+        let a = &self.riders[i].activity;
+        let s = a.duration.map_or(1.0, |t| a.elapsed / t);
+        let s = if loading { s } else { 1.0 - s };
+        let Some(to) = self.beside_stand(i, c, s) else {
+            return;
+        };
+        let r = &mut self.riders[i];
+        let Place::Aboard { pos, .. } = &mut r.place else {
+            return;
+        };
+        r.speed = (pos.x - to.x) / dt;
+        *pos = to.with_z(pos.z);
     }
 
     /// With the rack full, a bike may ride in a coach's bay.
