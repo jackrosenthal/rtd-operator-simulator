@@ -154,7 +154,11 @@ fn fs(in: Screen) -> @location(0) vec4f {
     s.retro = select(g2.b, 0.0, indoor);
     s.lamps = select(1.0, g2.b * 2.0, indoor);
     s.model = u32(g2.a * 255.0 + 0.5);
-    s.f0 = mix(vec3f(select(0.04, 0.026, s.model == MODEL_SKIN)), s.albedo, s.metallic);
+    var f0 = 0.04;
+    if s.model == MODEL_SKIN { f0 = 0.026; }
+    // Displays have an anti-reflective coat.
+    if s.model == MODEL_DISPLAY { f0 = 0.006; }
+    s.f0 = mix(vec3f(f0), s.albedo, s.metallic);
     // Land seen from afar shades its gloss, and has full roughness.
     if s.model == MODEL_STANDARD { s.f0 *= min((1.0 - s.roughness) * 40.0, 1.0); }
     // Fabric and milky glass, which are smoother than any leaf.

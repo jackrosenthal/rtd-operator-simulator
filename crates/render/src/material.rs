@@ -406,7 +406,7 @@ impl Material {
             emissive_map: Some(image),
             emissive: [nits; 3],
             weathered: false,
-            ..Self::plain([0.01; 3], 0.15)
+            ..Self::plain([0.01; 3], 0.35)
         }
     }
 

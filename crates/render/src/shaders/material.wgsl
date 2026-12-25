@@ -533,6 +533,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             }
         }
         case KIND_SCREEN: {
+            s.model = MODEL_DISPLAY;
             if m.params.x > 0.0 {
                 // Lit dots on a dark board.
                 let grid = uv * m.params.xy;

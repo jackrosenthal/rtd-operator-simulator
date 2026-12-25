@@ -1297,7 +1297,7 @@ impl Cab<'_> {
             });
         });
         self.part("lamp.validator", Some(0), xf, |b| {
-            b.set(Mat::LampWhite, 0xc9ccce);
+            b.set(Mat::Backlit, 0xc9ccce);
             b.sheet(
                 &Flat::new(Vec3::ZERO, Vec3::Y, Vec3::Z),
                 &Region::rounded(v2(-0.030, -0.058), v2(0.030, 0.002), 0.003, 2)

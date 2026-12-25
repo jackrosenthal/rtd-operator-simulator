@@ -167,6 +167,7 @@ const MODEL_UNLIT = 3u;
 const MODEL_SKIN = 4u;
 const MODEL_HAIR = 5u;
 const MODEL_CLOTH = 6u;
+const MODEL_DISPLAY = 7u;
 
 fn luminance(c: vec3f) -> f32 {
     return dot(c, vec3f(0.2126, 0.7152, 0.0722));

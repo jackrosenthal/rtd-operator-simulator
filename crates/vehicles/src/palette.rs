@@ -49,6 +49,8 @@ pub enum Mat {
     LampBlue,
     /// Ceiling light diffuser.
     LampCeiling,
+    /// Lit panel of a device, which dims in the dark as displays do.
+    Backlit,
     /// Clearcoated paint in the tint's color, whatever the livery.
     Gloss,
     /// Replaced per instance by a display, mirror, or paint.
@@ -154,6 +156,7 @@ pub fn entries() -> Vec<Entry> {
         LampGreen,
         LampBlue,
         LampCeiling,
+        Backlit,
         Gloss,
         Slot,
         Holes,
@@ -247,6 +250,10 @@ pub fn entries() -> Vec<Entry> {
                 LampGreen => lamp([60.0, 2400.0, 320.0]),
                 LampBlue => lamp([60.0, 260.0, 3000.0]),
                 LampCeiling => inside(lamp([2100.0, 2050.0, 1900.0])),
+                Backlit => inside(Material {
+                    shading: Shading::Screen { led: [0.0; 2] },
+                    ..lamp([500.0; 3])
+                }),
                 Slot => plain(0.2, 0.0),
                 Holes | Scuffs => Material {
                     shading: Shading::Decal { wear: 0.0 },
