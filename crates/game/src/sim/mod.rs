@@ -13,6 +13,7 @@ pub mod foot;
 pub mod leg;
 pub mod pilot;
 pub mod printer;
+mod roadside;
 pub mod shoulder;
 pub mod street;
 pub mod surface;
@@ -1269,44 +1270,35 @@ impl Sim {
     fn find_obstacles(&mut self, front: DVec2) {
         let Some(world) = &self.world else { return };
         let base = f64::from(self.spec.length) * 0.6;
-        let line: Vec<(DVec2, f64)> = match &self.leg.line {
+        let half = f64::from(self.spec.width) / 2.0;
+        let way: Vec<(DVec2, f64)> = match &self.leg.line {
             Line::Road(c) => (-20..=20)
                 .map(|i| {
                     let s = self.dist + f64::from(i);
-                    (c.at(s).0.truncate(), surface::CLEAR + c.cut(s, base))
+                    (c.at(s).0.truncate(), half + c.cut(s, base))
                 })
                 .collect(),
             Line::Rail(_) => return,
         };
-        // Mapped poles and fences sometimes stand where buses pass.  Barriers may
-        // stand closer, since those come from the lanes.
-        let closer = surface::CLEAR - f64::from(self.spec.width) / 2.0;
-        let in_lane = |o: &Obstacle| {
-            let (a, b) = (o.a, o.b);
-            let less = match o.kind {
-                ObstacleKind::Barrier | ObstacleKind::Slope => closer,
-                _ => 0.0,
-            };
-            let d = b - a;
-            line.iter().any(|&(p, reach)| {
-                let f = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
-                (a + d * f).distance(p) - o.radius < reach - less
-            })
-        };
-        let mut segments = Vec::new();
+        let mut found = Vec::new();
         let middle = front
             - (self.player.lead().orientation * DVec3::X).truncate() * f64::from(self.spec.length)
                 / 2.0;
         world.obstacles_near(middle, f64::from(self.spec.length) / 2.0 + 6.0, |o| {
-            if o.kind != ObstacleKind::Furniture && !in_lane(o) && !misplaced(world, o) {
-                segments.push(Segment {
-                    a: o.a,
-                    b: o.b,
-                    radius: o.radius,
-                    z: o.z,
-                });
+            if o.kind != ObstacleKind::Furniture && !misplaced(world, o) {
+                found.push(*o);
             }
         });
+        roadside::open_way(&mut found, &way, surface::CLEAR - half);
+        let segments: Vec<_> = found
+            .iter()
+            .map(|o| Segment {
+                a: o.a,
+                b: o.b,
+                radius: o.radius,
+                z: o.z,
+            })
+            .collect();
         if !(segments.is_empty() && self.obstacles.segments().is_empty()) {
             self.obstacles = Obstacles::new(segments);
         }
