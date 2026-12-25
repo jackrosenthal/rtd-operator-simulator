@@ -21,6 +21,7 @@ use crate::library::{Library, Loaded, Years, slot_of};
 use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::{Mesh, Vertex};
 use crate::noise::{lerp, smoothstep};
+use crate::toddler::TODDLER;
 use crate::{outfit, shoes};
 
 /// A person made of photographed parts.
@@ -119,6 +120,10 @@ fn body(list: &[Avatar], a: &Appearance, coat: Option<Coat>, r: &mut Pcg32) -> O
             continue;
         }
         if t.whole && f32::from(t.tone.abs_diff(a.look.skin_tone)) > 4.0 {
+            continue;
+        }
+        // Toddlers wear long pants and shoes.
+        if a.age < TODDLER && t.bare {
             continue;
         }
         let rank = wanted.iter().position(|w| t.outfits.iter().any(|o| o == w));
@@ -266,6 +271,7 @@ impl Build {
         let fat = (m - 1.0).max(0.0);
         // Children keep large heads, and long people have long legs.
         let head = size.powf(0.35).clamp(0.90, 1.05) * (1.0 + 0.012 * z());
+        let head = head * if a.age < TODDLER { 1.18 } else { 1.0 };
         let hand = size.powf(0.8);
         let leg = size.powf(1.12);
         let trunk = {
@@ -408,12 +414,14 @@ struct Features {
     young: f32,
 }
 
-/// From 0 for adults to 1 at 13.
+/// How much younger than the library's people of the same kind: from 0 for
+/// adults to 1 at 13, and more for toddlers, whom older children stand in for.
 fn youth(a: &Appearance) -> f32 {
-    if a.age < 14 {
-        return 0.0;
+    match a.age {
+        ..TODDLER => 2.6,
+        TODDLER..14 => 0.0,
+        age => smoothstep(19.5, 13.0, f32::from(age)),
     }
-    smoothstep(19.5, 13.0, f32::from(a.age))
 }
 
 impl Features {
@@ -426,7 +434,7 @@ impl Features {
             jaw: 0.045 * z() * k + 0.075 * full,
             long: 0.035 * z() * k,
             nose: [0.11 * z() * k, 0.0032 * z() * k, 0.0025 * z() * k],
-            cheek: 0.0016 * z() * k + 0.0055 * full,
+            cheek: 0.0016 * z() * k + 0.0055 * if a.age < TODDLER { 2.4 } else { full },
             chin: 0.0028 * z() * k,
             brow: 0.0016 * z() * k,
             lips: 0.10 * z() * k,
@@ -911,7 +919,7 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         })
     };
     let hidden = if turtleneck { 0.010 } else { 0.060 };
-    let gloves = a.look.warmth > 0.80 && r.random_bool(0.6)
+    let gloves = a.look.warmth > 0.80 && (r.random_bool(0.6) || a.age < TODDLER)
         || a.clothes == Clothes::Ski && a.look.warmth > 0.6;
     let barefoot = matches!(
         a.shoes,
@@ -927,13 +935,23 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         colors: &colors,
         far: m.far,
         gloves: (gloves && !list[b].about.gloves).then(|| {
-            let all = [
-                [30, 30, 32],
-                [42, 42, 46],
-                [70, 52, 40],
-                [48, 54, 66],
-                [84, 84, 86],
-            ];
+            let all = if a.age < TODDLER {
+                [
+                    [150, 42, 46],
+                    [44, 74, 128],
+                    [72, 74, 82],
+                    [184, 142, 58],
+                    [96, 66, 122],
+                ]
+            } else {
+                [
+                    [30, 30, 32],
+                    [42, 42, 46],
+                    [70, 52, 40],
+                    [48, 54, 66],
+                    [84, 84, 86],
+                ]
+            };
             (m.fabric(Fabric::Leather), all[r.random_range(0..5usize)])
         }),
         trousers: barefoot.then(|| {

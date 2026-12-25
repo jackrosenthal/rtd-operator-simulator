@@ -30,6 +30,12 @@ pub(crate) struct Manner {
     /// From the chest's joint to the front of the shoulders, over the
     /// clothes.
     pub bust: Vec3,
+    /// How far the clothes over the belly reach beyond `bust`.
+    pub belly: f32,
+    /// The left one, from the chest's joint.
+    pub shoulder: Vec3,
+    /// From the shoulder to the wrist, in meters.
+    pub arm: f32,
     pub warmth: f32,
     /// 0 to 1, fixed for the person, for choosing among habits.
     pub habit: f32,

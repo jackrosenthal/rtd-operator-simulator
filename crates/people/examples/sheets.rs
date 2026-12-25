@@ -15,6 +15,12 @@ use rtd_passengers::{
 use rtd_people::*;
 use rtd_render::*;
 
+const TOT: Child = Child {
+    look: 5,
+    tone: 3,
+    warm: true,
+};
+
 #[derive(Clone, Parser)]
 struct Args {
     #[arg(value_enum)]
@@ -647,7 +653,7 @@ impl Studio {
                     vec![bag(BagKind::Snowboard, blue, [1550, 300, 120])],
                     vec![Prop::Stroller {
                         color: blue,
-                        baby: true,
+                        child: Some(TOT),
                         folded: true,
                     }],
                     vec![Prop::Bicycle {
@@ -661,7 +667,7 @@ impl Studio {
                     }],
                     vec![Prop::Tote { color: blue }, Prop::Flowers],
                     vec![bag(BagKind::Duffel, blue, [750, 350, 350])],
-                    vec![Prop::Infant { color: blue }],
+                    vec![Prop::Infant(TOT)],
                     vec![Prop::Handbag { color: red }],
                     vec![Prop::PetCarrier { color: blue }],
                     vec![Prop::FoldingCart],
@@ -1189,7 +1195,7 @@ impl Studio {
                 FoldStroller,
                 6.0,
                 vec![Prop::Stroller {
-                    baby: true,
+                    child: Some(TOT),
                     folded: false,
                     color: [38, 66, 118],
                 }],
@@ -1214,7 +1220,7 @@ impl Studio {
                 SootheChild,
                 4.0,
                 vec![Prop::Stroller {
-                    baby: true,
+                    child: Some(TOT),
                     folded: false,
                     color: [38, 66, 118],
                 }],

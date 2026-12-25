@@ -8,6 +8,7 @@ use rtd_passengers::{ActivityKind as A, BagKind, BikeStorage, LuggageBay, STANDO
 use rtd_render::Transform;
 
 use crate::acts::{Manner, envelope};
+use crate::bones::Side;
 use crate::carry::{AXLE, BIKE_SIDE, Spot, bottom, reach};
 use crate::noise::{lerp, smoothstep};
 use crate::plan::Plan;
@@ -48,11 +49,13 @@ impl Hung {
         self.at + self.turn * (p * self.scale)
     }
 
-    /// Ahead of the person, from open at 0 to folded at 1.
-    pub fn stroller(fold: f32) -> Self {
+    /// Ahead of the person, from open at 0 to folded at 1.  With a child in the
+    /// other arm, `hand` keeps the frame away from the child's feet.
+    pub fn stroller(fold: f32, child: bool, hand: Side) -> Self {
+        let aside = if child { 0.28 * hand.sign() } else { 0.0 };
         Self {
             scale: folded(fold),
-            ..Self::new(Vec3::X * lerp(0.0, 0.16, fold), Quat::IDENTITY)
+            ..Self::new(Vec3::new(0.16, aside, 0.0) * fold, Quat::IDENTITY)
         }
     }
 }
@@ -157,9 +160,9 @@ pub(crate) fn chore(
             let prop = left.remove(i);
             let s = stage.progress(6.0);
             let fold = smoothstep(0.25, 0.65, s);
-            let hung = Hung::stroller(fold);
             // The free hand works the frame.
-            let baby = left.iter().any(|p| matches!(p, Prop::Infant { .. }));
+            let baby = left.iter().any(|p| matches!(p, Prop::Infant(_)));
+            let hung = Hung::stroller(fold, baby, m.hand);
             let main = crate::acts::index(m.hand);
             for (k, y) in [(0, 0.13), (1, -0.13)] {
                 if !baby || k == main {

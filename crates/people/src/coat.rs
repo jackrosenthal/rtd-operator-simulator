@@ -14,6 +14,7 @@ use crate::appearance::{Appearance, Clothes};
 use crate::bones::{BONES, Bone, Side};
 use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::{Mesh, Vertex};
+use crate::toddler::TODDLER;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Coat {
@@ -51,6 +52,7 @@ impl Coat {
             Outfit::Office | Outfit::Suit | Outfit::Dressy
         );
         match (a.clothes, a.look.outfit) {
+            _ if warm > COLD && a.age < TODDLER => Some(Puffer),
             (Clothes::Airport, _) if warm < COLD => None,
             (Clothes::Operator, _) if warm < 0.55 => None,
             (Clothes::Operator, _) => Some(Parka),

@@ -58,6 +58,7 @@ mod props;
 mod shape;
 mod shoes;
 mod stage;
+mod toddler;
 mod trim;
 mod wear;
 
@@ -68,6 +69,7 @@ pub use character::{Character, Tailor};
 pub use crowd::{Cast, Crowd, in_bay, on_ground};
 pub use props::{Joint, Model, Piece, Prop};
 pub use stage::{ABOARD, Grip, SeatShape, Stage, Task, Wheel, sky_aboard};
+pub use toddler::Child;
 
 #[cfg(test)]
 mod tests;

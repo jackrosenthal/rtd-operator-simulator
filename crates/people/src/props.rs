@@ -9,11 +9,14 @@ use rtd_passengers::{Bag, BagColor, BagKind, Guide, Item, Mobility, Rider, Visio
 use rtd_render::{Lod, MaterialId, MeshHandle, Uploader};
 
 use crate::bones::Bone;
+use crate::character::Cutter;
 use crate::kit::{Kit, Y, bent, v};
+use crate::library::Loaded;
 use crate::luggage;
 use crate::materials::{Fabric, Materials};
 use crate::mesh::Mesh;
 use crate::noise::lerp;
+use crate::toddler::{Child, Seat, Seated};
 
 /// Something carried, worn, pushed, or ridden, or the service animal beside a
 /// person.  Colors are sRGB.
@@ -75,9 +78,9 @@ pub enum Prop {
     },
     Stroller {
         color: [u8; 3],
-        /// With a baby in the seat.  People take the baby out to fold the
-        /// stroller, to soothe, and to sit.
-        baby: bool,
+        /// In the seat.  People take the child out to fold the stroller, to
+        /// soothe, and to sit.
+        child: Option<Child>,
         folded: bool,
     },
     PetCarrier {
@@ -85,10 +88,8 @@ pub enum Prop {
     },
     GuitarCase,
     ServiceDog,
-    /// A baby in a blanket.
-    Infant {
-        color: [u8; 3],
-    },
+    /// The child out of a stroller.
+    Infant(Child),
 }
 
 /// Where a prop's origin goes, and how the prop meets the body.
@@ -111,6 +112,14 @@ pub(crate) enum Hold {
 }
 
 impl Prop {
+    pub(crate) fn child(self) -> Option<Child> {
+        match self {
+            Prop::Infant(child) => Some(child),
+            Prop::Stroller { child, .. } => child,
+            _ => None,
+        }
+    }
+
     pub(crate) fn hold(self) -> Hold {
         use Prop::*;
         match self {
@@ -143,7 +152,7 @@ impl Prop {
             | Stroller { .. }
             | FoldingCart => Hold::Roll,
             ServiceDog => Hold::Heel,
-            Infant { .. } => Hold::Arms,
+            Infant(_) => Hold::Arms,
         }
     }
 
@@ -184,7 +193,7 @@ impl Prop {
             PetCarrier { .. } => v(0.45, 0.27, 0.28),
             GuitarCase => v(1.04, 0.13, 0.40),
             ServiceDog => v(1.0, 0.24, 0.80),
-            Infant { .. } => v(0.22, 0.22, 0.52),
+            Infant(_) => v(0.22, 0.22, 0.52),
         }
     }
 
@@ -243,7 +252,11 @@ impl Prop {
                     Item::Stroller { .. } => (
                         Prop::Stroller {
                             color: accent,
-                            baby: true,
+                            child: Some(Child {
+                                look: p.look.seed as u8,
+                                tone: p.look.skin_tone,
+                                warm: p.look.warmth > 0.5,
+                            }),
                             folded: rider.stroller_folded(),
                         },
                         1,
@@ -326,6 +339,8 @@ pub struct Piece {
     pub mesh: MeshHandle,
     pub pivot: Vec3,
     pub joint: Joint,
+    /// Colors of a person's skin, hair, and clothes.
+    pub(crate) colors: Option<[[f32; 3]; 7]>,
 }
 
 /// A prop's meshes, for drawing props which nobody holds, e.g., bikes on a
@@ -333,6 +348,8 @@ pub struct Piece {
 pub struct Model {
     pub pieces: Vec<Piece>,
     pub triangles: usize,
+    /// Images which the meshes use.
+    _parts: Vec<Arc<Loaded>>,
     uploader: Uploader,
 }
 
@@ -345,9 +362,14 @@ impl Drop for Model {
 }
 
 impl Model {
-    pub(crate) fn new(up: &Uploader, m: &Materials, prop: Prop) -> Arc<Self> {
+    pub(crate) fn new(
+        up: &Uploader,
+        m: &Materials,
+        prop: Prop,
+        child: Option<Seated>,
+    ) -> Arc<Self> {
         let mut triangles = 0;
-        let pieces = pieces(m, prop)
+        let mut pieces: Vec<Piece> = pieces(m, prop)
             .into_iter()
             .map(|(joint, pivot, mesh)| {
                 triangles += mesh.triangle_count();
@@ -369,12 +391,33 @@ impl Model {
                     mesh: up.upload_lods(&lods),
                     pivot,
                     joint,
+                    colors: None,
                 }
             })
             .collect();
+        let mut parts = Vec::new();
+        if let Some(c) = child {
+            triangles += c.levels[0].triangle_count();
+            let sizes = [0.17, 0.07, 0.03, 0.0015];
+            let lods: [Lod; 4] = std::array::from_fn(|i| Lod {
+                mesh: c.levels[i].finish(false),
+                screen_size: sizes[i],
+            });
+            pieces.push(Piece {
+                mesh: up.upload_lods(&lods),
+                pivot: match prop {
+                    Prop::Stroller { .. } => v(0.79, 0.0, 0.50),
+                    _ => Vec3::ZERO,
+                },
+                joint: Joint::Fixed,
+                colors: Some(c.colors),
+            });
+            parts = c.parts;
+        }
         Arc::new(Self {
             pieces,
             triangles,
+            _parts: parts,
             uploader: up.clone(),
         })
     }
@@ -383,7 +426,6 @@ impl Model {
 pub(crate) type Made = (Joint, Vec3, Mesh);
 
 const BLACK: [u8; 3] = [32, 32, 35];
-const BABY: [u8; 3] = [214, 168, 140];
 const STEEL: [u8; 3] = [196, 198, 202];
 const Q: Quat = Quat::IDENTITY;
 
@@ -936,7 +978,7 @@ pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
             }
         }
         Prop::Bicycle { color, electric } => bicycle(&mut k, &mut extra, color, electric),
-        Prop::Stroller { color, baby, .. } => stroller(&mut k, &mut extra, color, baby),
+        Prop::Stroller { color, .. } => stroller(&mut k, &mut extra, color),
         Prop::PetCarrier { color } => {
             let f = k.fabric(Fabric::Nylon);
             k.block(
@@ -986,69 +1028,8 @@ pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
             );
         }
         Prop::ServiceDog => dog(&mut k, &mut extra),
-        Prop::Infant { color } => {
-            let f = k.fabric(Fabric::Fleece);
-            // Upright against a shoulder at -x, with the face turned in.
-            k.sweep(
-                f,
-                color,
-                &[
-                    (v(0.0, 0.0, -0.15), [0.070, 0.062]),
-                    (v(0.012, 0.0, -0.06), [0.082, 0.074]),
-                    (v(0.008, 0.0, 0.05), [0.074, 0.066]),
-                    (v(-0.004, 0.0, 0.115), [0.046, 0.044]),
-                ],
-                18,
-            );
-            for s in [1.0, -1.0f32] {
-                // Knees drawn up, and arms around the shoulder.
-                k.sweep(
-                    f,
-                    color,
-                    &[
-                        (v(-0.005, s * 0.045, -0.165), [0.044, 0.044]),
-                        (v(0.018, s * 0.098, -0.150), [0.038, 0.038]),
-                        (v(-0.030, s * 0.112, -0.200), [0.032, 0.032]),
-                        (v(-0.052, s * 0.104, -0.262), [0.027, 0.027]),
-                        (v(-0.026, s * 0.108, -0.284), [0.025, 0.021]),
-                    ],
-                    10,
-                );
-                k.sweep(
-                    f,
-                    color,
-                    &[
-                        (v(0.004, s * 0.062, 0.076), [0.033, 0.033]),
-                        (v(-0.018, s * 0.106, 0.058), [0.028, 0.028]),
-                        (v(-0.066, s * 0.112, 0.082), [0.023, 0.023]),
-                    ],
-                    10,
-                );
-            }
-            let head = v(-0.022, 0.0, 0.180);
-            k.sweep(
-                m.skin,
-                BABY,
-                &[
-                    (head + v(-0.008, 0.0, -0.030), [0.046, 0.050]),
-                    (head + v(0.0, 0.0, 0.0), [0.059, 0.064]),
-                    (head + v(0.0, 0.0, 0.025), [0.060, 0.066]),
-                ],
-                18,
-            );
-            let knit = k.fabric(Fabric::Knit);
-            let hat = color.map(|c| 255 - (255 - c) / 3);
-            k.sweep(
-                knit,
-                hat,
-                &[
-                    (head + v(0.006, 0.0, 0.004), [0.064, 0.066]),
-                    (head + v(0.006, 0.0, 0.020), [0.066, 0.070]),
-                    (head + v(0.006, 0.0, 0.040), [0.062, 0.066]),
-                ],
-                18,
-            );
-        }
+        // `Model::new` adds children.
+        Prop::Infant(_) => return Vec::new(),
     }
     let mut out = vec![(Joint::Fixed, Vec3::ZERO, mesh)];
     out.extend(extra);
@@ -2000,7 +1981,7 @@ fn bicycle(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3], electric: bool) {
     }
 }
 
-fn stroller(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3], baby: bool) {
+fn stroller(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3]) {
     let m = k.m;
     for s in [1.0, -1.0f32] {
         piece(k, out, Joint::Wheel(0.13), v(0.50, s * 0.265, 0.13), |k| {
@@ -2098,85 +2079,6 @@ fn stroller(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3], baby: bool) {
         }
     }
     k.mesh.smooth(0);
-    if !baby {
-        return;
-    }
-    // Under a blanket, asleep in the shade of the canopy.
-    let fleece = k.fabric(Fabric::Fleece);
-    let pick = color.iter().map(|&c| usize::from(c)).sum::<usize>();
-    let blanket = [
-        [206, 188, 150],
-        [150, 176, 190],
-        [186, 150, 158],
-        [158, 178, 146],
-    ][pick % 4];
-    k.sweep(
-        fleece,
-        blanket,
-        &[
-            (v(0.98, 0.0, 0.50), [0.11, 0.05]),
-            (v(0.86, 0.0, 0.545), [0.13, 0.07]),
-            (v(0.75, 0.0, 0.63), [0.11, 0.075]),
-            (v(0.735, 0.0, 0.69), [0.075, 0.055]),
-        ],
-        14,
-    );
-    let skin = [BABY, [198, 150, 118], [142, 98, 72], [96, 64, 48]][pick / 4 % 4];
-    let shade = |f: f32| skin.map(|c| (f32::from(c) * f) as u8);
-    let at = v(0.712, 0.0, 0.757);
-    let (up, face) = (v(-0.543, 0.0, 0.84), v(0.84, 0.0, 0.543));
-    let point = |x: f32, y: f32, z: f32| at + face * x + Vec3::Y * y + up * z;
-    k.sweep(
-        k.m.skin,
-        skin,
-        &[
-            (point(0.004, 0.0, -0.034), [0.034, 0.034]),
-            (point(0.004, 0.0, -0.018), [0.052, 0.050]),
-            (point(0.0, 0.0, 0.004), [0.058, 0.055]),
-            (point(0.0, 0.0, 0.030), [0.056, 0.054]),
-        ],
-        18,
-    );
-    let mut spot = |color: [u8; 3], a: Vec3, b: Vec3, r: f32| {
-        k.sweep(k.m.skin, color, &[(a, [r; 2]), (b, [r; 2])], 8);
-    };
-    spot(
-        skin,
-        point(0.049, 0.0, -0.004),
-        point(0.052, 0.0, -0.013),
-        0.0075,
-    );
-    spot(
-        shade(0.72),
-        point(0.049, -0.008, -0.030),
-        point(0.049, 0.008, -0.030),
-        0.0035,
-    );
-    for s in [1.0, -1.0f32] {
-        spot(
-            skin,
-            point(0.030, s * 0.024, -0.020),
-            point(0.031, s * 0.026, -0.024),
-            0.019,
-        );
-        // Lashes of closed eyes.
-        spot(
-            shade(0.35),
-            point(0.0515, s * 0.013, 0.004),
-            point(0.0465, s * 0.029, 0.005),
-            0.0016,
-        );
-    }
-    k.sweep(
-        k.m.fabric(Fabric::Knit),
-        [[120, 150, 176], [212, 196, 160], [176, 110, 116]][pick % 3],
-        &[
-            (point(-0.010, 0.0, 0.018), [0.062, 0.060]),
-            (point(-0.006, 0.0, 0.034), [0.062, 0.060]),
-            (point(-0.006, 0.0, 0.052), [0.048, 0.046]),
-        ],
-        18,
-    );
 }
 
 /// A Labrador in a harness, sized to stand 0.57 m at the withers, with the
@@ -2374,17 +2276,22 @@ fn dog(k: &mut Kit, out: &mut Vec<Made>) {
     }
 }
 
+/// Children kept in memory while nobody has them.
+const SPARE: usize = 8;
+
 /// Models already made, shared by everybody.
 pub(crate) struct Shop {
     materials: Materials,
+    pub cutter: Cutter,
     uploader: Uploader,
     made: Mutex<Vec<(Prop, Arc<Model>)>>,
 }
 
 impl Shop {
-    pub fn new(uploader: &Uploader, materials: Materials) -> Self {
+    pub fn new(uploader: &Uploader, materials: Materials, cutter: Cutter) -> Self {
         Self {
             materials,
+            cutter,
             uploader: uploader.clone(),
             made: Mutex::default(),
         }
@@ -2400,8 +2307,23 @@ impl Shop {
             made.iter().find(|m| m.0 == prop).map(|m| m.1.clone())
         };
         find().unwrap_or_else(|| {
-            let model = Model::new(&self.uploader, &self.materials, prop);
-            self.made.lock().unwrap().push((prop, model.clone()));
+            let seat = match prop {
+                Prop::Stroller { .. } => Seat::Stroller,
+                _ => Seat::Bent,
+            };
+            let m = &self.materials;
+            let child = prop.child().map(|c| c.sit(&self.cutter, m, seat));
+            let model = Model::new(&self.uploader, m, prop, child);
+            let mut made = self.made.lock().unwrap();
+            // Few people push the same child.
+            let idle =
+                |m: &(Prop, Arc<Model>)| m.0.child().is_some() && Arc::strong_count(&m.1) == 1;
+            if made.iter().filter(|m| idle(m)).count() >= SPARE
+                && let Some(i) = made.iter().position(idle)
+            {
+                made.remove(i);
+            }
+            made.push((prop, model.clone()));
             model
         })
     }

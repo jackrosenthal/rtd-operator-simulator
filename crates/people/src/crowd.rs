@@ -37,17 +37,37 @@ struct Thing {
     prop: Prop,
     model: Arc<Model>,
     pieces: Vec<InstanceId>,
+    /// Of the people among the pieces.
+    poses: Vec<PoseId>,
 }
 
 impl Thing {
     fn new(scene: &mut Scene, prop: Prop, model: Arc<Model>, at: Transform) -> Self {
-        let add = |p: &crate::props::Piece| scene.add(Instance::new(p.mesh, at));
+        let mut poses = Vec::new();
+        let add = |p: &crate::props::Piece| {
+            let mut i = Instance::new(p.mesh, at);
+            if let Some(colors) = p.colors {
+                let pose = scene.add_pose(&[Affine3A::IDENTITY]);
+                poses.push(pose);
+                i.figure = Some(Figure {
+                    colors,
+                    ..Figure::new(pose)
+                });
+            }
+            scene.add(i)
+        };
         let pieces = model.pieces.iter().map(add).collect();
         Self {
             prop,
             model,
             pieces,
+            poses,
         }
+    }
+
+    fn leave(&self, scene: &mut Scene) {
+        self.pieces.iter().for_each(|&p| scene.remove(p));
+        self.poses.iter().for_each(|&p| scene.remove_pose(p));
     }
 }
 
@@ -137,7 +157,7 @@ impl Crowd {
         self.loose.retain(|id, t| {
             let stays = props.iter().any(|p| p.0 == *id && p.1 == t.prop);
             if !stays {
-                t.pieces.iter().for_each(|&p| scene.remove(p));
+                t.leave(scene);
             }
             stays
         });
@@ -186,13 +206,13 @@ impl Crowd {
                 f.morphs = m.actor.morphs();
                 f.sky = c.stage.sky;
             }
-            m.draw_things(scene, transform);
+            m.draw_things(scene, transform, c.stage.sky);
         }
     }
 }
 
 impl Member {
-    fn draw_things(&mut self, scene: &mut Scene, body: Transform) {
+    fn draw_things(&mut self, scene: &mut Scene, body: Transform, sky: f32) {
         let mut old = std::mem::take(&mut self.things);
         let (rolled, phase, going) = self.actor.motion();
         for (prop, local) in self.actor.props() {
@@ -221,21 +241,22 @@ impl Member {
                     scale: Vec3::ONE,
                 };
                 scene.set_transform(id, chain(body, chain(local, joint)));
+                if piece.colors.is_some()
+                    && let Some(f) = &mut scene.instance_mut(id).figure
+                {
+                    f.sky = sky;
+                }
             }
             self.things.push(thing);
         }
         for t in old {
-            for id in t.pieces {
-                scene.remove(id);
-            }
+            t.leave(scene);
         }
     }
 
     fn leave(&self, scene: &mut Scene) {
-        let things = self.things.iter().flat_map(|t| &t.pieces);
-        for &part in things.chain([&self.body]) {
-            scene.remove(part);
-        }
+        self.things.iter().for_each(|t| t.leave(scene));
+        scene.remove(self.body);
         scene.remove_pose(self.pose);
     }
 }

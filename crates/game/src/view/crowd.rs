@@ -12,8 +12,8 @@ use rtd_passengers::{
     Mobility, Place, RACK_TRAYS, Rider, RiderId, at_work,
 };
 use rtd_people::{
-    ABOARD, Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
-    in_bay, on_ground, sky_aboard,
+    ABOARD, Appearance, Cast, Character, Child, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor,
+    Task, in_bay, on_ground, sky_aboard,
 };
 use rtd_procgen::bystanders::{Bystander, Role};
 use rtd_render::{Camera, Scene, Transform, Uploader};
@@ -60,10 +60,27 @@ const RAMP: [f32; 2] = [0.45, 1.17];
 const MAKERS: usize = 3;
 
 /// Whom to make.
-enum Order {
-    Rider(RiderId, Box<Appearance>),
-    /// Id, kind, seed, and warmth of the clothes.
-    Shared(u64, Kind, u64, f32),
+struct Order {
+    id: u64,
+    looks: Looks,
+    /// What takes long to make as well.
+    props: Vec<Prop>,
+}
+
+enum Looks {
+    Rider(Box<Appearance>),
+    /// Kind, seed, and warmth of the clothes.
+    Shared(Kind, u64, f32),
+}
+
+impl Order {
+    fn shared(id: u64, kind: Kind, seed: u64, warmth: f32) -> Self {
+        Self {
+            id,
+            looks: Looks::Shared(kind, seed, warmth),
+            props: Vec::new(),
+        }
+    }
 }
 
 struct Known {
@@ -153,22 +170,21 @@ impl People {
         while self.busy < MAKERS
             && let Some(order) = self.waiting.pop()
         {
-            let wanted = match &order {
-                Order::Rider(id, _) => self.known.contains_key(id),
-                Order::Shared(id, ..) => self.walkers.contains_key(id),
+            let wanted = match &order.looks {
+                Looks::Rider(_) => self.known.contains_key(&RiderId(order.id)),
+                Looks::Shared(..) => self.walkers.contains_key(&order.id),
             };
             if !wanted {
                 continue;
             }
             let (tailor, out) = (tailor.clone(), self.out.clone());
             rayon::spawn_fifo(move || {
-                let made = match order {
-                    Order::Rider(id, looks) => (id.0, Arc::new(tailor.make(&looks))),
-                    Order::Shared(id, kind, seed, warmth) => {
-                        (id, tailor.pick(kind, seed, VARIETY, warmth))
-                    }
+                order.props.into_iter().for_each(|p| tailor.prepare(p));
+                let made = match order.looks {
+                    Looks::Rider(looks) => Arc::new(tailor.make(&looks)),
+                    Looks::Shared(kind, seed, warmth) => tailor.pick(kind, seed, VARIETY, warmth),
                 };
-                let _ = out.send(made);
+                let _ = out.send((order.id, made));
             });
             self.busy += 1;
         }
@@ -227,7 +243,11 @@ impl People {
             }
             let k = self.known.entry(r.id).or_insert_with(|| {
                 let looks = Box::new(Appearance::of(&r.person));
-                self.waiting.push(Order::Rider(r.id, looks));
+                self.waiting.push(Order {
+                    id: r.id.0,
+                    looks: Looks::Rider(looks),
+                    props: Prop::of(r),
+                });
                 Known { ground: at }
             });
             let mut floor = 0.0;
@@ -405,9 +425,11 @@ impl People {
         for (_, w) in &walkers {
             let id = WALKER + u64::from(w.id.0);
             known.entry(id).or_insert_with(|| {
-                let kind = kind(w.kind);
-                self.waiting
-                    .push(Order::Shared(id, kind, u64::from(w.look), warmth));
+                let order = Order::shared(id, kind(w.kind), u64::from(w.look), warmth);
+                self.waiting.push(Order {
+                    props: carried(w, warmth),
+                    ..order
+                });
                 w.position
             });
         }
@@ -436,17 +458,7 @@ impl People {
                 With::Cane => Mobility::Cane,
                 _ => Mobility::Unaided,
             };
-            let color = [[44, 62, 92], [120, 40, 44], [70, 72, 78]][w.look as usize % 3];
-            stage.props = match w.with {
-                With::Stroller => vec![Prop::Stroller {
-                    color,
-                    baby: true,
-                    folded: false,
-                }],
-                With::WhiteCane => vec![Prop::WhiteCane],
-                With::Dog => vec![Prop::ServiceDog],
-                _ => Vec::new(),
-            };
+            stage.props = carried(w, warmth);
             let floor = stage.position.z;
             near.push((id, stage, floor));
         }
@@ -465,7 +477,7 @@ impl People {
         let ground = sim.on_ground(pos);
         let anchor = *self.walkers.entry(AFOOT).or_insert_with(|| {
             let seat = super::fleet::PLAYER_SEAT;
-            let look = Order::Shared(AFOOT, Kind::Operator, seat, jacket(warmth));
+            let look = Order::shared(AFOOT, Kind::Operator, seat, jacket(warmth));
             self.waiting.push(look);
             ground
         });
@@ -614,7 +626,7 @@ impl People {
                         (kinds[look as usize % kinds.len()], weather)
                     }
                 };
-                self.waiting.push(Order::Shared(id, kind, look, warmth));
+                self.waiting.push(Order::shared(id, kind, look, warmth));
                 b.pos
             });
             let mut stage = Stage::standing(Transform::at(b.pos));
@@ -649,7 +661,7 @@ impl People {
         let id = OPERATOR + driver.id + coat;
         self.walkers.entry(id).or_insert_with(|| {
             self.waiting
-                .push(Order::Shared(id, Kind::Operator, driver.id, warmth));
+                .push(Order::shared(id, Kind::Operator, driver.id, warmth));
             DVec3::ZERO
         });
         let mut stage = Stage::standing(driver.frame);
@@ -690,6 +702,27 @@ impl People {
 fn bicycle(r: &Rider) -> Option<Prop> {
     let mut all = Prop::of(r).into_iter();
     all.find(|p| matches!(p, Prop::Bicycle { .. }))
+}
+
+fn carried(w: &Walker, warmth: f32) -> Vec<Prop> {
+    match w.with {
+        With::Stroller => {
+            let seed = u64::from(w.look) % VARIETY;
+            let adult = Appearance::seeded(seed, kind(w.kind), warmth);
+            vec![Prop::Stroller {
+                color: [[44, 62, 92], [120, 40, 44], [70, 72, 78]][w.look as usize % 3],
+                child: Some(Child {
+                    look: seed as u8,
+                    tone: adult.look.skin_tone,
+                    warm: warmth > 0.5,
+                }),
+                folded: false,
+            }]
+        }
+        With::WhiteCane => vec![Prop::WhiteCane],
+        With::Dog => vec![Prop::ServiceDog],
+        _ => Vec::new(),
+    }
 }
 
 /// Freezing weather calls for all layers.

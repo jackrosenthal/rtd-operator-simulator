@@ -54,6 +54,7 @@ pub struct Character {
     /// How far clothes and belly push the arms out, in radians.
     pub(crate) girth: f32,
     pub(crate) bust: Vec3,
+    pub(crate) belly: f32,
     pub(crate) warmth: f32,
     pub(crate) motions: Option<Arc<Motions>>,
     pub(crate) man: bool,
@@ -79,19 +80,33 @@ pub struct Tailor {
     /// Keeps a copy of each character's finest mesh, e.g., to look for
     /// people who reach through walls.
     pub keep: bool,
-    library: Option<Library>,
     motions: Option<Arc<Motions>>,
-    data: Data,
-    cage: Cage,
-    coords: Vec<Coord>,
     shop: Arc<Shop>,
     uploader: Uploader,
     made: Mutex<FxHashMap<(crate::Kind, u64, bool), Weak<Character>>>,
 }
 
-impl Tailor {
-    /// `dir` is the data directory.
-    pub fn new(uploader: &Uploader, dir: &Path) -> Result<Self> {
+/// Cuts people's meshes from the library, or else from the base mesh.
+pub(crate) struct Cutter {
+    library: Option<Library>,
+    data: Data,
+    cage: Cage,
+    coords: Vec<Coord>,
+}
+
+/// One person's meshes before the upload.
+pub(crate) struct Cut {
+    pub levels: [Mesh; LEVELS],
+    pack: Option<Mesh>,
+    pub skeleton: Skeleton,
+    pub colors: [[f32; 3]; 7],
+    pub parts: Vec<Arc<Loaded>>,
+    bust: Vec3,
+    belly: f32,
+}
+
+impl Cutter {
+    fn new(uploader: &Uploader, dir: &Path) -> Result<Self> {
         let data = Data::load()?;
         let cage = Cage::new(&data, data.part("cage"), 2);
         let joints = &data.points[data.vertices..];
@@ -104,56 +119,31 @@ impl Tailor {
                 coord(joints, data.points[v], &w)
             })
             .collect();
-        let shop = Shop::new(uploader, Materials::new(uploader)?);
-        // What hands take out on a whim.
-        [
-            Prop::Phone,
-            Prop::Card,
-            Prop::Cash,
-            Prop::Ticket,
-            Prop::Book,
-            Prop::Snack,
-        ]
-        .into_par_iter()
-        .for_each(|p| {
-            shop.model(p);
-        });
         let library = Library::open(uploader, dir)
             .inspect_err(|e| tracing::warn!("drawing simpler people: {e:#}"))
             .ok();
-        let motions = library
-            .as_ref()
-            .map(|l| Motions::new(l.clips(), l.avatars()));
         Ok(Self {
-            keep: false,
             library,
-            motions: motions.map(Arc::new),
-            shop: Arc::new(shop),
             data,
             cage,
             coords,
-            uploader: uploader.clone(),
-            made: Mutex::default(),
         })
     }
 
-    /// Fits a character of their own to `a`.
-    pub fn make(&self, a: &Appearance) -> Character {
+    pub fn cut(&self, m: &Materials, a: &Appearance) -> Cut {
         let Some(library) = &self.library else {
-            return self.sculpt(a);
+            return self.sculpt(m, a);
         };
-        let m = self.shop.materials();
         match avatar::fit(library, a, m) {
-            Ok(f) => self.photographed(a, f),
+            Ok(f) => self.photographed(m, a, f),
             Err(e) => {
                 tracing::warn!("drawing a simpler person: {e:#}");
-                self.sculpt(a)
+                self.sculpt(m, a)
             }
         }
     }
 
-    fn photographed(&self, a: &Appearance, f: Fitted) -> Character {
-        let m = self.shop.materials();
+    fn photographed(&self, m: &Materials, a: &Appearance, f: Fitted) -> Cut {
         let sk = f.skeleton;
         let eyes = [Bone::EyeL, Bone::EyeR].map(|b| sk.rest[b as usize]);
         let skull = Skull::photographed(&self.data, &self.coords, &f.skull, eyes);
@@ -183,6 +173,7 @@ impl Tailor {
         }
         let shell = Shell::new(&body);
         let bust = shell.bust(&sk);
+        let belly = shell.belly(&sk, bust);
         let mut over = Mesh::default();
         if f.barefoot {
             shoes::build(&mut over, m, &sk, a.shoes, [255; 3], 0.17);
@@ -238,16 +229,21 @@ impl Tailor {
             all.append(&level(i, &body, &far_body, &over, most));
             all
         });
-        let mut c = self.finish(&a, levels, pack, sk, f.colors, f.parts);
-        c.bust = bust;
-        c
+        Cut {
+            levels,
+            pack,
+            skeleton: sk,
+            colors: f.colors,
+            parts: f.parts,
+            bust,
+            belly,
+        }
     }
 
-    fn sculpt(&self, a: &Appearance) -> Character {
+    fn sculpt(&self, m: &Materials, a: &Appearance) -> Cut {
         let points = shape::shape(&self.data, a);
         let dress = Dress::choose(a);
         let sk = Skeleton::new(&points[self.data.vertices..], shoes::sole(a.shoes));
-        let m = self.shop.materials();
 
         let mut head = Mesh::default();
         let bare = |c: &Coord| outfit::exposed(&dress, c);
@@ -318,18 +314,65 @@ impl Tailor {
             all.append(&far(&body).simplified(BODY[i]));
             all
         });
-        self.finish(a, levels, pack, sk, dress.colors, Vec::new())
+        Cut {
+            levels,
+            pack,
+            skeleton: sk,
+            colors: dress.colors,
+            parts: Vec::new(),
+            bust: Vec3::new(0.1, 0.0, 0.10),
+            belly: 0.02,
+        }
+    }
+}
+
+impl Tailor {
+    /// `dir` is the data directory.
+    pub fn new(uploader: &Uploader, dir: &Path) -> Result<Self> {
+        let shop = Shop::new(
+            uploader,
+            Materials::new(uploader)?,
+            Cutter::new(uploader, dir)?,
+        );
+        // What hands take out on a whim.
+        [
+            Prop::Phone,
+            Prop::Card,
+            Prop::Cash,
+            Prop::Ticket,
+            Prop::Book,
+            Prop::Snack,
+        ]
+        .into_par_iter()
+        .for_each(|p| {
+            shop.model(p);
+        });
+        let library = shop.cutter.library.as_ref();
+        let motions = library.map(|l| Motions::new(l.clips(), l.avatars()));
+        Ok(Self {
+            keep: false,
+            motions: motions.map(Arc::new),
+            shop: Arc::new(shop),
+            uploader: uploader.clone(),
+            made: Mutex::default(),
+        })
     }
 
-    fn finish(
-        &self,
-        a: &Appearance,
-        mut levels: [Mesh; LEVELS],
-        pack: Option<Mesh>,
-        sk: Skeleton,
-        colors: [[f32; 3]; 7],
-        parts: Vec<Arc<Loaded>>,
-    ) -> Character {
+    /// Fits a character of their own to `a`.
+    pub fn make(&self, a: &Appearance) -> Character {
+        self.finish(a, self.shop.cutter.cut(self.shop.materials(), a))
+    }
+
+    fn finish(&self, a: &Appearance, cut: Cut) -> Character {
+        let Cut {
+            mut levels,
+            pack,
+            skeleton: sk,
+            colors,
+            parts,
+            bust,
+            belly,
+        } = cut;
         let backpack = pack.is_some();
         if let Some(mut pack) = pack {
             pack.on_joint(PACK);
@@ -364,7 +407,8 @@ impl Tailor {
             shop: self.shop.clone(),
             hips,
             girth,
-            bust: Vec3::new(0.1, 0.0, 0.10),
+            bust,
+            belly,
             warmth: a.look.warmth,
             motions: self.motions.clone(),
             man: avatar::man(a),
@@ -384,6 +428,15 @@ impl Tailor {
     /// The meshes of a prop, for drawing props which nobody holds.
     pub fn prop(&self, prop: Prop) -> Arc<Model> {
         self.shop.model(prop)
+    }
+
+    /// Makes what takes long before `prop` is drawn, also a stroller's child
+    /// out of the seat.
+    pub fn prepare(&self, prop: Prop) {
+        if let Some(child) = prop.child() {
+            self.shop.model(prop);
+            self.shop.model(Prop::Infant(child));
+        }
     }
 
     /// The same as triangles in the prop's axes, at rest.

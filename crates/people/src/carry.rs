@@ -15,6 +15,7 @@ use crate::noise::{bump, lerp, smoothstep};
 use crate::plan::Plan;
 use crate::props::{Hold, Prop};
 use crate::stage::Stage;
+use crate::toddler::{HUG, LAP, OnArm};
 
 /// Where a prop is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -163,7 +164,9 @@ pub(crate) fn carry(
     aid(p, stage, m, step, sits, &mut busy_now, &mut out);
 
     let mut load = [0u8; 2];
-    let mut lap = 0u8;
+    // A child takes the whole lap.
+    let child = props.iter().any(|p| matches!(p, Prop::Infant(_)));
+    let mut lap = if sits && child { 2u8 } else { 0 };
     let mut floor = 0;
     let mut beside = |sits: bool, wide: f32| {
         let spots: [(f32, f32); 5] = if sits {
@@ -195,9 +198,9 @@ pub(crate) fn carry(
             .find(|&k| !busy_now[k] && load[k] == 0);
         let spot = match prop.hold() {
             Hold::Arms => {
-                infant(p, off);
+                infant(p, m, off, sits);
                 busy_now[off] = true;
-                Spot::Arms
+                if sits { Spot::Lap(0) } else { Spot::Arms }
             }
             Hold::Heel => {
                 let y = if wheeled { 0.52 } else { 0.40 };
@@ -241,7 +244,7 @@ pub(crate) fn carry(
                     Spot::Pushed
                 }
                 Prop::Stroller { folded: true, .. } if !sits => {
-                    let hung = Hung::stroller(1.0);
+                    let hung = Hung::stroller(1.0, child, m.hand);
                     if !busy_now[main] {
                         let y = 0.13 * m.hand.sign();
                         reach(
@@ -521,40 +524,49 @@ fn embrace(p: &mut Plan, k: usize, size: Vec3) {
     a.flare = 0.3;
 }
 
-/// Moves a baby from the stroller into the arms.
+/// Moves a child from the stroller into the arms, which hold the child before
+/// anything else.
 fn take_out(props: &mut Vec<Prop>) {
     for i in 0..props.len() {
-        if let Prop::Stroller { baby, .. } = &mut props[i]
-            && std::mem::take(baby)
+        if let Prop::Stroller { child, .. } = &mut props[i]
+            && let Some(child) = child.take()
         {
-            props.push(BABY);
+            props.insert(0, Prop::Infant(child));
+            return;
         }
     }
 }
 
-const BABY: Prop = Prop::Infant {
-    color: [226, 214, 190],
-};
-
-/// A baby on the shoulder.
-fn infant(p: &mut Plan, k: usize) {
-    for (j, z, x) in [(k, -0.52, 0.36), (1 - k, -0.22, 0.44)] {
+/// A child on arm `k`, or on the lap.
+fn infant(p: &mut Plan, m: &Manner, k: usize, sits: bool) {
+    // Around bellies and thick coats, in lengths of the arm.
+    let out = ((m.bust.x + 0.6 * m.girth - 0.17) / (0.56 * m.scale)).max(0.0);
+    let held = OnArm::new(m, Side::BOTH[k]).hands();
+    for (n, j) in [k, 1 - k].into_iter().enumerate() {
         let a = &mut p.arms[j];
         if j != k && (a.hold > 0.5 || a.grip > 0.5) {
             continue;
         }
         a.rest = 0.0;
-        put(
-            a,
-            Side::BOTH[j],
-            [x, 0.30, z],
-            [0.15, 0.95, 0.25],
-            [-1.0, 0.1, 0.2],
-        );
+        let side = Side::BOTH[j];
+        if sits {
+            let [[x, y, z], fingers, palm] = HUG;
+            put(a, side, [x + out, y, z], fingers, palm);
+            a.flare = 0.35;
+        } else {
+            let inward = Vec3::new(1.0, -side.sign(), 1.0);
+            let shoulder = m.shoulder * Vec3::new(1.0, side.sign(), 1.0);
+            let [fist, fingers, palm] = held[n];
+            let reach = (fist - shoulder) / m.arm;
+            let [reach, fingers, palm] = [reach, fingers, palm].map(|v| (v * inward).to_array());
+            put(a, side, reach, fingers, palm);
+            a.flare = [0.05, 0.25][n];
+        }
         a.curl = [0.25, 0.3, 0.32, 0.35, 0.38];
-        a.flare = 0.25;
     }
-    p.lean -= 0.05;
+    if !sits {
+        p.lean -= 0.05;
+    }
 }
 
 /// Where each prop is drawn, relative to the person.
@@ -639,6 +651,13 @@ pub(crate) fn place(
             let z = x.cross(y);
             let q = Quat::from_mat3(&glam::Mat3::from_cols(x, y, z));
             (center + z * 0.035 + y * 0.01, q)
+        }
+        Spot::Lap(_) if matches!(prop, Prop::Infant(_)) => {
+            let (along, up) = LAP;
+            let hips = s.joint(Bone::ThighL).lerp(s.joint(Bone::ThighR), 0.5);
+            let knees = s.joint(Bone::CalfL).lerp(s.joint(Bone::CalfR), 0.5);
+            let lap = hips.lerp(knees, along) + Vec3::Z * (sk.seat * 0.55 + up);
+            (lap + Vec3::X * 0.3 * m.girth, Quat::IDENTITY)
         }
         Spot::Lap(nth) => {
             let hips = s.joint(Bone::ThighL).lerp(s.joint(Bone::ThighR), 0.5);
@@ -732,12 +751,8 @@ pub(crate) fn place(
             };
         }
         Spot::Arms => {
-            let shoulder = s.point(
-                Bone::Chest,
-                m.bust + Vec3::new(0.075, 0.07 * m.hand.other().sign(), -0.10),
-            );
-            let chest = s.turn(Bone::Chest);
-            (shoulder, chest * Quat::from_rotation_y(-0.10))
+            let h = OnArm::new(m, m.hand.other());
+            (s.point(Bone::Chest, h.seat), s.turn(Bone::Chest) * h.turn)
         }
     };
     Transform {

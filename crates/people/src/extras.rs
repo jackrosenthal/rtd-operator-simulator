@@ -63,6 +63,18 @@ impl Shell {
         from.with_x(front).with_y(0.0) - at(Bone::Chest).with_y(0.0)
     }
 
+    /// How far the clothes over the belly reach beyond [`Self::bust`].
+    pub fn belly(&self, sk: &Skeleton, bust: Vec3) -> f32 {
+        let from = sk.rest[Bone::Chest as usize].with_y(0.0) + bust;
+        let rays = (0..16).map(|i| {
+            let (row, col) = ((i / 4) as f32, (i % 4) as f32);
+            from + Vec3::new(0.0, 0.08 * col - 0.12, -0.30 - 0.08 * row)
+        });
+        rays.filter_map(|at| self.hit(at + Vec3::X * 0.5, at - Vec3::X * 0.3))
+            .map(|h| h.pos.x - from.x)
+            .fold(0.0, f32::max)
+    }
+
     /// Lays a grid of points on the body.  `ray` gives a start and an end by
     /// row and column, from 0 to 1.
     #[allow(clippy::too_many_arguments)]
