@@ -1557,8 +1557,11 @@ const RIMS: f32 = 60.0;
 /// Meters from which the farthest level stands for tracks, rocks, and the like.
 pub const LOCAL: f32 = rocks::REACH[1];
 
-/// Everything at ground level for one tile.  From `Middle` on, the pavement
-/// lacks the fine level, and at `Far` all else lacks the levels for near by.
+/// Meters at which blocks of stalls and tracks change to the next level.
+const BLOCKS: [f32; 3] = [45.0, FINE, 600.0];
+
+/// Everything at ground level for one tile, without levels which never show at
+/// the distance of `finest`.
 pub fn build(
     input: &TileInput,
     builder: &SurfaceBuilder,
@@ -1619,12 +1622,9 @@ pub fn build(
         merged(mesh, m)
     };
     let mut out = Vec::new();
-    // Only the pavement differs between near and middle.
-    let local = match finest {
-        Detail::Far => Detail::Far,
-        _ => Detail::Near,
-    };
-    let mut chunks = Chunks::new(local);
+    // Blocks take their farthest level closer by than a tile becomes `Middle`.
+    let near = finest == Detail::Near;
+    let mut chunks = Chunks::new(if near { Detail::Near } else { Detail::Far });
     {
         let sheets = &input.surface.sheets;
         let drapes: Vec<(u32, Drape)> = sheets.iter().map(|s| (s.part, Drape::new(s))).collect();
@@ -1635,18 +1635,20 @@ pub fn build(
             builder, sheets, &drapes, areas, origin, &terrain, m,
         ));
         if let Some((0, base)) = drapes.first() {
-            parking::build(&mut chunks, input, &urban.streets, base, m);
+            if near {
+                parking::build(&mut chunks, input, &urban.streets, base, m);
+            }
             out.extend(rocks::build(
                 input,
                 builder,
                 base,
                 cliffs.as_ref(),
                 m,
-                local,
+                finest,
             ));
         }
     }
-    out.extend(chunks.finish(origin, false, [45.0, 160.0, 600.0], m));
+    out.extend(chunks.finish(origin, false, BLOCKS, m));
     let mut place = |lods, cast_shadows| {
         out.push(Placed {
             lods,

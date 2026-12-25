@@ -85,12 +85,8 @@ fn blank() -> Mask {
     Mask::new(SIDE, SIDE).expect("a tile has cells")
 }
 
-/// Fills rings, whose holes are rings too.
+/// Fills counterclockwise rings, and leaves out clockwise holes.
 fn fill<'a>(mask: &mut Mask, rings: impl IntoIterator<Item = &'a [Vec2]>) {
-    fill_by(mask, rings, FillRule::EvenOdd);
-}
-
-fn fill_by<'a>(mask: &mut Mask, rings: impl IntoIterator<Item = &'a [Vec2]>, rule: FillRule) {
     let mut path = PathBuilder::new();
     for r in rings {
         let Some((first, rest)) = r.split_first() else {
@@ -102,7 +98,7 @@ fn fill_by<'a>(mask: &mut Mask, rings: impl IntoIterator<Item = &'a [Vec2]>, rul
         path.close();
     }
     if let Some(path) = path.finish() {
-        mask.fill_path(&path, rule, false, Transform::identity());
+        mask.fill_path(&path, FillRule::Winding, false, Transform::identity());
     }
 }
 
@@ -317,7 +313,8 @@ impl Room {
             street + if alley.is_some() { 25.0 } else { 0.0 }
         };
         let mut best: Option<(f32, Vec2, Vec2)> = None;
-        for &Side { a, d, len, .. } in sides.iter().filter(|s| !s.cut && s.len > WIDE) {
+        let long = sides.iter().filter(|s| !s.cut && s.len > WIDE);
+        for &Side { a, d, len, .. } in long.take(6) {
             for i in 0..=((len - WIDE) / STEP) as usize {
                 let p = a + d * (WIDE / 2.0 + i as f32 * STEP);
                 if !fits(p, d) {
@@ -407,9 +404,8 @@ impl Plan {
             lanes: blank(),
             taken: blank(),
         };
-        for l in &lots {
-            fill(&mut room.lots, l.rings.iter().map(Vec::as_slice));
-        }
+        let rings = lots.iter().flat_map(|l| &l.rings);
+        fill(&mut room.lots, rings.map(Vec::as_slice));
         if lots.is_empty() && extent == Extent::Lots {
             return Self {
                 lots,
@@ -419,20 +415,18 @@ impl Plan {
             };
         }
         let near = Near::new(&lots, extent);
+        let mut walls = Vec::new();
         for b in &tile.buildings {
-            let r = &b.footprint;
-            let rings: Vec<_> = std::iter::once(&r.outer).chain(&r.holes).collect();
-            let rings: Vec<Vec<Vec2>> = rings.iter().map(|r| local(r)).collect();
-            if near.meets(&rings[0]) {
-                fill(&mut room.walls, rings.iter().map(Vec::as_slice));
-            }
-        }
-        for a in tile.areas.iter().filter(|a| a.kind == AreaKind::Driveway) {
-            let outer = local(&a.shape.outer);
+            let outer = local(&b.footprint.outer);
             if near.meets(&outer) {
-                fill(&mut room.lanes, [&outer[..]]);
+                walls.push(outer);
+                walls.extend(b.footprint.holes.iter().map(|h| local(h)));
             }
         }
+        fill(&mut room.walls, walls.iter().map(Vec::as_slice));
+        let drives = tile.areas.iter().filter(|a| a.kind == AreaKind::Driveway);
+        let mut drives: Vec<Vec<Vec2>> = drives.map(|a| local(&a.shape.outer)).collect();
+        drives.retain(|d| near.meets(d));
         // Lanes over the lots, as start, unit direction, length, and half width.
         let mut lanes = Vec::new();
         let mut paved: Vec<[Vec2; 4]> = Vec::new();
@@ -461,9 +455,11 @@ impl Plan {
                 }
             }
         }
-        // Every strip winds the same way.
         let strips = paved.iter().map(|s| &s[..]);
-        fill_by(&mut room.lanes, strips, FillRule::Winding);
+        fill(
+            &mut room.lanes,
+            strips.chain(drives.iter().map(Vec::as_slice)),
+        );
         let (mut rows, mut bins) = (Vec::new(), Vec::new());
         for (lot, l) in lots.iter().enumerate() {
             let sides = sides(&l.rings);
