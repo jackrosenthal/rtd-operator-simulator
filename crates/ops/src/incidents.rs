@@ -5,6 +5,7 @@ use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
+pub use crate::breakdown::Trouble;
 use crate::storm::RoadState;
 
 /// The game must bring the incident about: close the stops, break the
@@ -23,6 +24,9 @@ pub enum Incident {
     /// The vehicle ahead runs late, and gaps need evening out.
     HeadwayHold,
     Equipment(Equipment),
+    /// The bus cannot go on until `Repaired`.
+    Breakdown(Trouble),
+    Repaired,
     /// Nobody waits at the relief point.
     NoRelief,
     /// Snow changes a mountain road, e.g., `Boulder Canyon`.
@@ -70,6 +74,10 @@ pub struct Rates {
     pub connection: f64,
     pub headway: f64,
     pub equipment: f64,
+    /// Low air and flat tires.  RTD reports one road call per 38,587 miles
+    /// (April 2025), or about 3,000 hours at 13 mph.  No source gives the share
+    /// of each cause, so half of the calls is a guess.
+    pub breakdown: f64,
     /// Chance per relief.
     pub no_relief: f64,
     /// Chance per pre-trip.
@@ -86,6 +94,7 @@ impl Default for Rates {
             connection: 0.12,
             headway: 0.06,
             equipment: 0.04,
+            breakdown: 0.5 / 3000.0,
             no_relief: 0.02,
             defect: 0.12,
             road_delay: 0.35,
@@ -100,6 +109,7 @@ impl Rates {
         connection: 0.0,
         headway: 0.0,
         equipment: 0.0,
+        breakdown: 0.0,
         no_relief: 0.0,
         defect: 0.0,
         road_delay: 0.0,
@@ -113,6 +123,7 @@ pub enum Kind {
     Connection,
     Headway,
     Equipment(Equipment),
+    Breakdown(Trouble),
 }
 
 /// Draws every incident of a shift up front, so the shift repeats for a seed.
@@ -132,6 +143,7 @@ impl Generator {
             (rates.connection, 1),
             (rates.headway, 2),
             (rates.equipment, 3),
+            (rates.breakdown, 4),
         ] {
             if rate <= 0.0 {
                 continue;
@@ -149,6 +161,9 @@ impl Generator {
                         0 => Kind::Detour,
                         1 => Kind::Connection,
                         2 => Kind::Headway,
+                        4 => Kind::Breakdown(
+                            [Trouble::LowAir, Trouble::FlatTire][rng.random_range(0..2)],
+                        ),
                         _ => Kind::Equipment(
                             [
                                 Equipment::Announcements,
@@ -176,6 +191,12 @@ impl Generator {
             .is_some_and(|(t, _)| *t <= time)
             .then(|| self.due.pop().map(|(_, k)| k))
             .flatten()
+    }
+
+    /// Adds a breakdown at a set time.
+    pub fn plan(&mut self, time: f64, trouble: Trouble) {
+        let at = self.due.partition_point(|d| d.0 > time);
+        self.due.insert(at, (time, Kind::Breakdown(trouble)));
     }
 
     pub fn chance(&mut self, p: f64) -> bool {

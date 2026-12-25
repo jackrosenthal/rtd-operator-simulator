@@ -26,6 +26,7 @@ standards = { title = "RTD Service Development Policies and Standards (July 2016
 otp_dashboard = { title = "RTD on-time performance dashboard", url = "https://www.rtd-denver.com/public-information-dashboards/on-time-performance" }
 ops_report = { title = "RTD Bus Operations report, September 2026", url = "https://cdn.rtd-denver.com/image/upload/v1795043358/Bus_Operations_September_2026_k0kflr.pdf" }
 gtfs = { title = "RTD GTFS, version Sep26-37508-26-27-20261222-123606", url = "https://www.rtd-denver.com/files/gtfs/google_transit.zip" }
+cfr_392 = { title = "49 CFR part 392", url = "https://www.ecfr.gov/current/title-49/part-392" }
 crs_106 = { title = "C.R.S. 42-4-106", url = "https://colorado.public.law/statutes/crs_42-4-106" }
 crs_705 = { title = "C.R.S. 42-4-705", url = "https://colorado.public.law/statutes/crs_42-4-705" }
 crs_707 = { title = "C.R.S. 42-4-707", url = "https://colorado.public.law/statutes/crs_42-4-707" }
@@ -1371,6 +1372,57 @@ confidence = "confirmed"
 source = "trailblazer"
 cite = "A7-A8; A26-A27, 1"
 explanation = "Secure the bus, care for the injured, send message 4 or 5, collect witness names, and wait for clearance."
+
+[[rule]]
+id = "disabled-bus-stop"
+title = "Stop at the nearest safe place"
+say = "Stop at the nearest safe place"
+category = "duty"
+trigger = "bus_disabled"
+require = [{ metric = "distance_driven_disabled", op = "<=", value = 2600, unit = "ft" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "assumed"
+source = "trailblazer_full"
+cite = "Section III, 11 and 70"
+explanation = "Low air or a flat tire: stop as soon as safely possible, out of traffic.  RTD gives no distance; half a mile is a guess."
+
+[[rule]]
+id = "disabled-bus"
+title = "Secure a disabled bus, and call"
+category = "duty"
+trigger = "bus_disabled"
+require = [
+    { metric = "bus_secured_at_scene", op = "==", value = true, unit = "bool" },
+    { metric = "transmission_in_neutral", op = "==", value = true, unit = "bool", when = ["low_air"] },
+    { metric = "message_8_sent", op = "==", value = true, unit = "bool", when = ["trouble_persists"] },
+    { metric = "departed_without_clearance", op = "==", value = false, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Section III, 11, 23, and 70"
+explanation = "Set the parking brake, and shift to neutral for a fast idle when the air is low.  Send message 8 when the trouble persists, and wait for the mechanic."
+
+[[rule]]
+id = "disabled-bus-warnings"
+title = "Warn traffic of a disabled bus"
+category = "duty"
+trigger = "bus_disabled"
+require = [
+    { metric = "four_ways_on", op = "==", value = true, unit = "bool" },
+    { metric = "reflectors_out_after", op = "<=", value = 10, unit = "min", when = ["stands_over_ten_minutes"] },
+]
+severity = "class_c"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "cfr_392"
+cite = "392.22; trailblazer_full Section III, 23"
+explanation = "Turn the four-ways on at once, and set the reflectors out within ten minutes."
 
 [[rule]]
 id = "interior-lights"

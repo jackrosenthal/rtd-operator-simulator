@@ -306,7 +306,7 @@ fn draw(world: &World, traffic: &Traffic, center: DVec2, width: f64) -> Pixmap {
     for p in traffic.props() {
         let color = match p.kind {
             PropKind::Cone | PropKind::Barrel => [255, 120, 20],
-            PropKind::Flare => [255, 40, 90],
+            PropKind::Flare | PropKind::Reflector => [255, 40, 90],
             _ => [255, 220, 0],
         };
         c.dot(p.position.truncate(), 0.5, color);

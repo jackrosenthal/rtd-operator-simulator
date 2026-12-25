@@ -317,10 +317,11 @@ impl View {
             self.scene.spray.extend(own);
         }
         let mut drivers = self.place_fleet(&Outdoors::of(sim, f), eye, dt, None);
-        let props = sim.street.as_ref().map_or(&[][..], |s| s.traffic.props());
+        let works = sim.street.as_ref().map_or(&[][..], |s| s.traffic.props());
+        let props = [works, &sim.warnings].concat();
         self.scene.label = "road work";
         self.props
-            .update(&mut self.scene, &self.palette, props, sim.time);
+            .update(&mut self.scene, &self.palette, &props, sim.time);
         if self.rig.mode != Mode::Seat {
             drivers.extend(fleet::Driver::player(sim, f));
         }

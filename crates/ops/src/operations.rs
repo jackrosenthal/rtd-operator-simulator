@@ -8,6 +8,7 @@ use jiff::civil::Date;
 use rtd_core::vehicle::Blinker;
 
 use crate::baggage::{Baggage, Moved};
+use crate::breakdown::{Breakdown, Progress};
 use crate::debrief::TripTally;
 use crate::dispatch::{
     Canned, Channel, ControlCenter, HoldReason, Instruction, Message, Reply, Topic,
@@ -15,7 +16,7 @@ use crate::dispatch::{
 use crate::driving::{Check, Driving, Job, dry_speed};
 use crate::fares::Farebox;
 use crate::findings::{Ledger, LedgerEvent, Sample, Scene};
-use crate::incidents::{Equipment, Generator, Incident, Kind, Rates};
+use crate::incidents::{Equipment, Generator, Incident, Kind, Rates, Trouble};
 use crate::input::{
     Action, Event, Glance, Observation, Place, RiderEvent, RiderEventKind, RoadSurface, Room, Sign,
     StopScene, Traction,
@@ -220,6 +221,7 @@ pub struct Operations {
     follow_ups: Vec<FollowUp>,
     layover: Option<Layover>,
     accident: Option<Accident>,
+    breakdown: Option<Breakdown>,
     unruly: Option<Unruly>,
     animals_asked: BTreeMap<u64, u32>,
     relief: Option<ReliefState>,
@@ -342,6 +344,7 @@ impl Operations {
             follow_ups: Vec::new(),
             layover: None,
             accident: None,
+            breakdown: None,
             unruly: None,
             animals_asked: BTreeMap::new(),
             relief: None,
@@ -506,6 +509,12 @@ impl Operations {
             fares: self.farebox.prompts(),
             duties: self.duties(),
             at_accident: self.at_accident(),
+            trouble: self
+                .breakdown
+                .as_ref()
+                .filter(|b| !b.repaired)
+                .map(|b| b.trouble),
+            reflectors_out: self.breakdown.as_ref().is_some_and(|b| b.reflectors_out),
             injury: self.accident.as_ref().is_some_and(|a| a.injury),
         }
     }
@@ -534,6 +543,9 @@ impl Operations {
             list.push(duty("Set the parking brake", a.secured));
             list.push(duty("Send message 4 or 5 about the accident", a.message));
             list.push(duty("Wait until the supervisor lets you go", false));
+        }
+        if let Some(b) = &self.breakdown {
+            list.extend(b.duties().into_iter().map(|(text, done)| duty(text, done)));
         }
         match self.phase {
             Phase::Report => list.push(duty("Sign in", self.signed_in.is_some())),
@@ -721,6 +733,7 @@ impl Operations {
         self.track(o);
         self.pull_forward(o);
         self.drive(o);
+        self.trouble(o);
         self.bays(o, dt);
         self.await_help(o, dt);
         self.snow(o, dt);
@@ -965,6 +978,35 @@ impl Operations {
                 a.left_early = true;
             }
         }
+    }
+
+    fn trouble(&mut self, o: &Observation<'_>) {
+        let odometer = self.driving.odometer();
+        let progress = self
+            .breakdown
+            .as_mut()
+            .map(|b| b.step(o, odometer, MOVED_OFF));
+        match progress {
+            Some(Progress::Recovered) => {
+                self.note(
+                    NoticeKind::Incident(Incident::Repaired),
+                    "The air pressure is back.  Go on when ready.",
+                );
+            }
+            Some(Progress::Over) => self.settle_breakdown(),
+            Some(Progress::Same) | None => {}
+        }
+    }
+
+    fn settle_breakdown(&mut self) {
+        if let Some(b) = self.breakdown.take().filter(Breakdown::standing) {
+            self.check_at(Check::new("bus_disabled", b.facts()), &b.scene);
+        }
+    }
+
+    /// Brings trouble about at a set time.
+    pub fn plan_trouble(&mut self, time: f64, trouble: Trouble) {
+        self.generator.plan(time, trouble);
     }
 
     // ------------------------------------------------ Trip and stops ----
@@ -2271,6 +2313,13 @@ impl Operations {
                 if let Some(u) = &mut self.unruly {
                     u.cleared = u.message;
                 }
+                if let Some(b) = self.breakdown.as_mut().filter(|b| b.called && !b.repaired) {
+                    b.repaired = true;
+                    self.note(
+                        NoticeKind::Incident(Incident::Repaired),
+                        "The repair is done.",
+                    );
+                }
             }
             _ => {}
         }
@@ -2310,6 +2359,18 @@ impl Operations {
                         channel: Channel::Voice,
                         text: "The supervisor is done with your scene.  You are clear to go."
                             .into(),
+                        instruction: Some(Instruction::ClearToDepart),
+                    });
+                }
+            }
+            Message::Canned(Canned::MechanicalOutOfService) => {
+                if let Some(b) = self.breakdown.as_mut().filter(|b| !b.called) {
+                    b.called = true;
+                    let wait = 900.0 + 60.0 * self.generator.pick(20) as f64;
+                    self.center.push(Reply {
+                        time: self.time + wait,
+                        channel: Channel::Voice,
+                        text: "The mechanic is done with your bus.  You are clear to go.".into(),
                         instruction: Some(Instruction::ClearToDepart),
                     });
                 }
@@ -2361,6 +2422,8 @@ impl Operations {
         let ready = self.in_service()
             && self.hold.is_none()
             && !self.active_detour
+            && !self.at_accident()
+            && self.breakdown.is_none()
             && self.tracker.as_ref().is_some_and(|t| t.begun());
         if !ready {
             return;
@@ -2455,6 +2518,23 @@ impl Operations {
                         seconds,
                     }),
                 });
+            }
+            Kind::Breakdown(trouble) => {
+                let class = self.piece().vehicle.class;
+                // Cutaways have hydraulic brakes.
+                let hydraulic = class == rtd_core::vehicle::VehicleClass::Cutaway;
+                if self.is_rail() || hydraulic && trouble == Trouble::LowAir {
+                    return;
+                }
+                self.breakdown = Some(Breakdown::new(
+                    trouble,
+                    self.scene(),
+                    self.driving.odometer(),
+                ));
+                self.note(
+                    NoticeKind::Incident(Incident::Breakdown(trouble)),
+                    trouble.describe(),
+                );
             }
             Kind::Equipment(e) => {
                 if e == Equipment::Announcements {
@@ -2772,7 +2852,9 @@ impl Operations {
     // ----------------------------------------------------- Follow-up ----
 
     fn schedule_reports(&mut self, o: &Observation<'_>) {
-        if !self.in_service() {
+        // The dispatcher already knows about a bus which cannot go on.
+        let known = self.at_accident() || self.breakdown.as_ref().is_some_and(|b| b.called);
+        if !self.in_service() || known {
             return;
         }
         let Some(t) = &self.tracker else { return };
@@ -3007,6 +3089,18 @@ impl Operations {
                 self.walked_around = true;
                 self.driving.walk_around();
             }
+            Action::SetReflectors(out) => match &mut self.breakdown {
+                Some(b) if b.standing() => {
+                    b.set_reflectors(out);
+                    let text = if out {
+                        "The reflectors stand behind the bus."
+                    } else {
+                        "The reflectors are back in their box."
+                    };
+                    self.note(NoticeKind::Info, text);
+                }
+                _ => self.refuse("Reflectors are for a disabled bus."),
+            },
             Action::SweepInterior => self.sweep(),
             Action::BriefRelief => self.briefed = true,
             Action::ChangeOperator => self.change_operator(),
@@ -3178,6 +3272,7 @@ impl Operations {
 
     fn end_piece(&mut self) {
         self.settle_accident();
+        self.settle_breakdown();
         let now = self.time;
         let events = self.ledger.flush(now);
         self.announce(events);
@@ -3277,6 +3372,7 @@ impl Operations {
     pub fn close(&mut self) {
         let now = self.time;
         self.settle_accident();
+        self.settle_breakdown();
         let events = self.ledger.flush(now);
         self.announce(events);
     }

@@ -18,6 +18,7 @@ mod roadside;
 pub mod shoulder;
 pub mod street;
 pub mod surface;
+mod trouble;
 pub mod turns;
 pub mod written;
 pub mod yield_light;
@@ -58,6 +59,7 @@ use rtd_physics::{Bus, Comfort, DT, RoadCondition, Train};
 use rtd_schedule::curated::Side;
 use rtd_schedule::directions::{Restroom, Routing, RoutingKind, WrittenTurn};
 use rtd_schedule::{Day, Schedule, VehicleIx};
+use rtd_traffic::Prop;
 use rtd_world::surface::halls::indoors;
 use rtd_world::surface::{Ground, Level};
 use rtd_world::{Focus, Obstacle, ObstacleKind, TileEvent, Turn, World};
@@ -234,6 +236,8 @@ pub struct Sim {
     pub autopilot: Option<Box<Autopilot>>,
     pub foot: Option<Foot>,
     pub tips: Vec<Tip>,
+    /// The reflectors which the operator set out.
+    pub warnings: Vec<Prop>,
     /// Loads bags for a player who would rather not.
     pub porter: Porter,
     pub automatic_bags: bool,
@@ -422,6 +426,7 @@ impl Sim {
             autopilot: autopilot.then(Box::default),
             foot: None,
             tips: Vec::new(),
+            warnings: Vec::new(),
             porter: Porter::default(),
             automatic_bags: false,
             printer,
@@ -1643,6 +1648,11 @@ impl Sim {
                 };
             }
         }
+        for n in &new {
+            if let NoticeKind::Incident(i) = &n.kind {
+                self.heed(i);
+            }
+        }
         self.notices.extend(new);
     }
 
@@ -2058,7 +2068,15 @@ impl Sim {
             }
         }
         self.print_for(&action);
+        let reflectors = match action {
+            Action::SetReflectors(out) => Some(out),
+            _ => None,
+        };
         let new = self.ops.act(action);
+        let refused = new.iter().any(|n| n.kind == NoticeKind::Refused);
+        if let Some(out) = reflectors.filter(|_| !refused) {
+            self.warnings = if out { self.reflectors() } else { Vec::new() };
+        }
         self.notices.extend(new);
     }
 

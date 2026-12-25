@@ -34,6 +34,8 @@ pub enum PropKind {
     /// A diamond sign which reads "Road work ahead".
     RoadWorkSign,
     Flare,
+    /// A warning triangle.
+    Reflector,
 }
 
 #[derive(Clone, Copy, Debug)]

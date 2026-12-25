@@ -35,13 +35,24 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Built |
 | 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Built |
 | 9 | Biohazard, and a bus trade | Open |
-| 11 | Low air | Open |
-| 70 | Flat tire | Open |
-| 23 | Reflectors behind a disabled bus | Open |
+| 11 | Low air | Built |
+| 70 | Flat tire | Built |
+| 23 | Reflectors behind a disabled bus | Built |
 | 71 | Tornado | Open |
 | 1 | Witnesses, and the two accident packets | Open |
 | 27, 42 | Lost articles with a tag, and eating aboard | Open |
 | 53 | Test ticket after the pre-trip | Done |
 | 69-84, 95 | Tickets from the printer: kinds, requests, upgrades, coupons, paper, and failures | Done |
 
+## Rates and guesses
+
+RTD reports one lost service road call per 38,587 miles in April 2025
+([Bus Operations Report][bor]).  At 13 mph, that is about 3,000 hours of
+driving.  No source gives the share of each cause.  The game lets low air and flat
+tires together make up half of the calls, which is a guess, and so is the half
+mile within which a disabled bus should stop.  The three reflectors stand as
+[49 CFR 392.22][cfr] requires.
+
+[bor]: https://cdn.rtd-denver.com/image/upload/v1750082023/Bus_Operations_Report_April_2025_eq7dtv.pdf
+[cfr]: https://www.ecfr.gov/current/title-49/section-392.22
 [tbf]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf

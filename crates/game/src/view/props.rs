@@ -180,6 +180,36 @@ pub fn meshes(p: &Palette, kind: PropKind) -> Vec<(MeshHandle, bool)> {
             b.tube(red, a, c, 0.012, 0.012, 8, true);
             lit.sphere(p.lamp(Lamp::SignalRed), c + Vec3::X * 0.03, 0.035, 8);
         }
+        PropKind::Reflector => {
+            // A federal warning triangle: sides of 20 inches, with an orange
+            // band inside a red one.
+            let red = Skin::new(p.sheeting, rgb(0xd0201c));
+            let middle = Vec3::Z * 0.22;
+            let corners = |r: f32, x: f32| {
+                [90.0f32, 210.0, 330.0].map(|a| {
+                    let (sin, cos) = a.to_radians().sin_cos();
+                    middle + Vec3::new(x, cos * r, sin * r)
+                })
+            };
+            for (skin, outer, inner) in [(red, 0.293, 0.22), (bright, 0.22, 0.15)] {
+                for x in [0.004f32, -0.004] {
+                    let (a, c) = (corners(outer, x), corners(inner, x));
+                    for i in 0..3 {
+                        let j = (i + 1) % 3;
+                        let mut face = [a[i], a[j], c[j], c[i]];
+                        if x < 0.0 {
+                            face.reverse();
+                        }
+                        b.quad(skin, face);
+                    }
+                }
+            }
+            for turn in [0.6f32, -0.6] {
+                let along = Vec3::new(turn.sin(), turn.cos(), 0.0) * 0.27;
+                let up = Vec3::Z * 0.02;
+                b.tube(black, up - along, up + along, 0.012, 0.012, 6, true);
+            }
+        }
     }
     let up = p.uploader();
     let load = |b: Builder| {

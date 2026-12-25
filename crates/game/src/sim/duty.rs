@@ -43,6 +43,9 @@ pub fn action(sim: &Sim, duty: &str) -> Option<Action> {
         "Send No Relief Operator, and wait three minutes" => {
             Action::Send(Message::Canned(Canned::NoRelief))
         }
+        "Send message 8 if the pressure stays low" | "Send message 8 about the tire" => {
+            Action::Send(Message::Canned(Canned::MechanicalOutOfService))
+        }
         "Call Control: the relief is late" => Action::Send(Message::RequestToTalk(None)),
         _ => return None,
     })

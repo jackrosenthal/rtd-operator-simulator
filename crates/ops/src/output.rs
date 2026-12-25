@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::dispatch::{Canned, Instruction, Reply};
 use crate::fares::FarePrompt;
-use crate::incidents::Incident;
+use crate::incidents::{Incident, Trouble};
 use crate::input::Sign;
 
 /// Where the operator is in the shift.  Trips count across the whole shift.
@@ -57,6 +57,10 @@ pub struct Status {
     pub duties: Vec<Duty>,
     /// An accident keeps the vehicle here until the supervisor is done.
     pub at_accident: bool,
+    /// What keeps the bus at the roadside, from the first sign until the bus
+    /// may go on.
+    pub trouble: Option<Trouble>,
+    pub reflectors_out: bool,
     /// Someone was hurt in the last accident.
     pub injury: bool,
 }

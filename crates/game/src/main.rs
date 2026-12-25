@@ -32,6 +32,7 @@ use clap::Parser;
 use rtd_core::pack::DataArgs;
 
 use headless::{Shot, WorkArgs};
+use rtd_ops::incidents::Trouble;
 use view::camera::Mode;
 
 /// Drive the buses and trains of the Regional Transportation District.
@@ -144,6 +145,9 @@ struct Cli {
     /// Meters along the trip where the vehicle appears.
     #[arg(long)]
     at: Option<f64>,
+    /// Bring trouble about after a minute: low-air or flat-tire.
+    #[arg(long, value_parser = headless::trouble, hide = true)]
+    trouble: Option<Trouble>,
     /// Meters of streets to load for a picture, up to the setting.  The game
     /// loads all of the setting.
     #[arg(long, default_value_t = 1200.0)]
@@ -248,6 +252,7 @@ fn main() -> Result<()> {
             distance: cli.distance,
             after: cli.after,
             at: cli.at,
+            trouble: cli.trouble,
             costs: cli.costs,
             frames: cli.frames,
             moving: cli.moving,
@@ -263,6 +268,7 @@ fn main() -> Result<()> {
             &cli.work,
             cli.trips,
             cli.at,
+            cli.trouble,
             cli.after,
             cli.verbose,
         );

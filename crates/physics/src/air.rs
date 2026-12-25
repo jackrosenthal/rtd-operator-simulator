@@ -26,6 +26,8 @@ pub struct AirBrakes {
     pub compressor_loaded: bool,
     /// Seconds remaining of the air dryer's purge blast after governor cut-out.
     pub purge: f64,
+    /// Air which each reservoir loses through a fault, in psi per second.
+    pub(crate) leak: f64,
     delayed: [f64; 2],
     spring_tripped: bool,
 }
@@ -38,6 +40,7 @@ impl AirBrakes {
             spring_hold: 0.0,
             compressor_loaded: false,
             purge: 0.0,
+            leak: 0.0,
             delayed: [0.0; 2],
             spring_tripped: false,
         }
@@ -80,7 +83,7 @@ impl AirBrakes {
         }
 
         for (i, reservoir) in self.reservoirs.iter_mut().enumerate() {
-            *reservoir = (*reservoir - LEAK_PER_SECOND * DT).max(0.0);
+            *reservoir = (*reservoir - (LEAK_PER_SECOND + self.leak) * DT).max(0.0);
             let target = demand.min(*reservoir);
             // The relay valve responds to the treadle signal, and then the
             // chamber fills.

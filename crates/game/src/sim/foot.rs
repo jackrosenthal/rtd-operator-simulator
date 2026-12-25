@@ -13,6 +13,8 @@ const ELBOW: f64 = 0.35;
 const REACH: f64 = 1.9;
 /// Seconds to look over one item of the inspection.
 const LOOK: f64 = 1.6;
+/// Seconds to pace off the reflectors' distances, and to come back.
+const PACE: f64 = 45.0;
 
 /// Something in reach.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,11 +31,14 @@ pub enum Target {
     Tip(RiderId, u32),
     /// Id of a section of the inspection.
     Section(String),
+    /// To set the reflectors out, or to pick them up.
+    Reflectors(bool),
 }
 
 #[derive(Clone, Debug)]
 struct Work {
-    section: String,
+    /// A section of the inspection, or the reflectors.
+    on: Target,
     left: f64,
     total: f64,
 }
@@ -237,10 +242,16 @@ impl Sim {
         if let Some(w) = &mut f.work {
             w.left -= TICK_DT;
             if w.left <= 0.0 {
-                let id = w.section.clone();
+                let on = w.on.clone();
                 f.work = None;
-                self.inspect(&id);
-                f.seen.push(id);
+                match on {
+                    Target::Section(id) => {
+                        self.inspect(&id);
+                        f.seen.push(id);
+                    }
+                    Target::Reflectors(out) => self.act(Action::SetReflectors(out)),
+                    _ => {}
+                }
             }
         }
         let b = body(self, f.pos);
@@ -371,6 +382,14 @@ impl Sim {
                 Target::Seat
             });
         }
+        let status = self.ops.status();
+        let rear = DVec2::new(-f64::from(self.spec.length), 0.0);
+        if (status.trouble.is_some() || status.reflectors_out) && b.distance(rear) < 3.0 {
+            let out = !status.reflectors_out;
+            if out || status.trouble.is_none() {
+                return Some(Target::Reflectors(out));
+            }
+        }
         let pre_trip = matches!(
             self.ops.phase(),
             rtd_ops::output::Phase::PreTrip | rtd_ops::output::Phase::Report
@@ -391,7 +410,12 @@ impl Sim {
         let f = self.foot.as_ref()?;
         if let Some(w) = &f.work {
             let done = 1.0 - w.left / w.total;
-            return Some(("Looking closely".into(), Some(done as f32)));
+            let text = match w.on {
+                Target::Reflectors(true) => "Setting the reflectors out",
+                Target::Reflectors(_) => "Picking the reflectors up",
+                _ => "Looking closely",
+            };
+            return Some((text.into(), Some(done as f32)));
         }
         let text = match f.target.as_ref()? {
             Target::Seat => "Board, and sit down".into(),
@@ -408,6 +432,8 @@ impl Sim {
             Target::Tip(_, cents) => {
                 format!("Decline the ${} tip politely", f64::from(*cents) / 100.0)
             }
+            Target::Reflectors(true) => "Set the reflectors out".into(),
+            Target::Reflectors(false) => "Pick the reflectors up".into(),
             Target::Section(id) => {
                 let list = &self.ops.inspection.list.section;
                 let title = &list.iter().find(|s| s.id == *id)?.title;
@@ -481,9 +507,20 @@ impl Sim {
                     && f.work.is_none()
                 {
                     f.work = Some(Work {
-                        section: id,
+                        on: Target::Section(id),
                         left: total,
                         total,
+                    });
+                }
+            }
+            Target::Reflectors(_) => {
+                if let Some(f) = &mut self.foot
+                    && f.work.is_none()
+                {
+                    f.work = Some(Work {
+                        on: target,
+                        left: PACE,
+                        total: PACE,
                     });
                 }
             }

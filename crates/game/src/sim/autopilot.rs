@@ -5,6 +5,7 @@ use rtd_core::geo;
 use rtd_core::vehicle::{Blinker, Gear, MobilityAid, VehicleClass, VehicleSpec};
 use rtd_core::world::Control;
 use rtd_ops::dispatch::{Canned, Instruction, Message, Reply, Topic};
+use rtd_ops::incidents::Trouble;
 use rtd_ops::input::{Action, Glance, Lead, PlatformSide, RailAspect, RoadSurface, Sign};
 use rtd_ops::output::Phase;
 use rtd_passengers::{
@@ -122,6 +123,14 @@ impl Record {
     }
 }
 
+/// A disabled bus at the roadside.
+#[derive(Clone, Copy, Debug)]
+struct Disabled {
+    since: f64,
+    /// When the operator sent message 8.
+    called: Option<f64>,
+}
+
 pub struct Autopilot {
     pilot: Pilot,
     goal: Goal,
@@ -169,6 +178,8 @@ pub struct Autopilot {
     roadside: Option<Bay>,
     /// An emergency aboard: the bus stands until dispatch clears it.
     standby: bool,
+    /// Where a disabled bus waits for the mechanic.
+    disabled: Option<Disabled>,
     /// The curb at the end of a drive without riders.
     arrival: Option<(LegKind, Bay)>,
     /// The way over a shoulder, past slow traffic.
@@ -217,6 +228,7 @@ impl Default for Autopilot {
             refused: None,
             roadside: None,
             standby: false,
+            disabled: None,
             arrival: None,
             bypass: None,
             crawled: 0.0,
@@ -284,6 +296,10 @@ impl Autopilot {
         }
         if bike {
             sim.controls.gear = Gear::Neutral;
+        }
+        if self.disabled.is_some() {
+            sim.controls.parking_brake = true;
+            sim.idle_fast();
         }
     }
 
@@ -401,11 +417,27 @@ impl Autopilot {
             ..Goal::default()
         };
         self.chain_up(sim);
-        if sim.ops.status().at_accident {
+        let status = sim.ops.status();
+        let trouble = status.trouble;
+        if status.at_accident {
             self.stay(sim);
             return;
         }
         self.reported = false;
+        if self.disabled.is_some() || trouble.is_some() {
+            let stuck =
+                matches!(self.task, Task::Leave { .. }) || sim.air().is_some_and(|p| p < 45.0);
+            if trouble.is_some() && self.disabled.is_none() && stuck && speed < 0.05 {
+                self.disabled = Some(Disabled {
+                    since: sim.time,
+                    called: None,
+                });
+            }
+            if self.disabled.is_some() {
+                self.wait_for_mechanic(sim, trouble);
+                return;
+            }
+        }
         match sim.ops.phase() {
             Phase::Report | Phase::PreTrip => {
                 self.goal.hold = true;
@@ -625,7 +657,8 @@ impl Autopilot {
                     }
                 }
                 self.set_bays(sim.dist, needed.then_some(next));
-                if self.stand_by(sim, left) || !self.standby && self.let_off(sim, left) {
+                let waits = self.standby || sim.ops.status().trouble.is_some();
+                if self.stand_by(sim, left) || !waits && self.let_off(sim, left) {
                     return;
                 }
                 self.obey(sim);
@@ -908,6 +941,16 @@ impl Autopilot {
     /// Stops for an emergency aboard, and opens every door.  True while the
     /// bus stands.
     fn stand_by(&mut self, sim: &mut Sim, left: f64) -> bool {
+        if sim.ops.status().trouble.is_some() {
+            let stands = self.pull_over(sim, left) == Some(true);
+            if stands {
+                self.disabled = Some(Disabled {
+                    since: sim.time,
+                    called: None,
+                });
+            }
+            return stands;
+        }
         let stands = self.standby && self.pull_over(sim, left) == Some(true);
         if stands {
             sim.controls.doors_open.fill(true);
@@ -921,6 +964,7 @@ impl Autopilot {
     /// first.
     fn pull_over(&mut self, sim: &mut Sim, left: f64) -> Option<bool> {
         const PAST: f64 = 6.0;
+        const RETURN: f64 = 30.0;
         let (dist, speed) = (sim.dist, sim.speed());
         self.roadside.take_if(|b| dist > b.dist + 2.0);
         if self.roadside.is_none() {
@@ -935,7 +979,12 @@ impl Autopilot {
                 course
                     .controls_ahead(dist - 40.0, left + 80.0)
                     .iter()
-                    .all(|c| mark < c.dist - PAST || mark - length > c.exit)
+                    .all(|c| {
+                        // The bus needs room to come back from the curb.
+                        let turns = course.turn(c) != Turn::Through;
+                        let short = if turns { RETURN } else { PAST };
+                        mark < c.dist - short || mark - length > c.exit
+                    })
             };
             let marks = || {
                 (0..)
@@ -947,7 +996,7 @@ impl Autopilot {
             // Between parked cars, the bus stops in the lane.
             let free = |m: &f64| {
                 sim.street.as_ref().is_none_or(|s| {
-                    [0.0, 24.0]
+                    [-14.0, 0.0, 24.0]
                         .iter()
                         .all(|on| !s.stop_taken(course, dist, m + on))
                 })
@@ -1590,6 +1639,41 @@ impl Autopilot {
         }
     }
 
+    /// Secures a disabled bus, calls when the trouble lasts, and drives on once
+    /// the trouble is over.
+    fn wait_for_mechanic(&mut self, sim: &mut Sim, trouble: Option<Trouble>) {
+        /// Seconds of fast idling before the operator calls about low air.
+        const TRIES: f64 = 180.0;
+        /// Seconds from the call until the reflectors stand.
+        const SETS: f64 = 120.0;
+        self.goal.hold = true;
+        self.goal.halt = true;
+        let Some(d) = &mut self.disabled else { return };
+        let Some(trouble) = trouble else {
+            if sim.ops.status().reflectors_out {
+                sim.act(Action::SetReflectors(false));
+            }
+            self.disabled = None;
+            self.roadside = None;
+            close_up(sim);
+            return;
+        };
+        sim.controls.blinker = Blinker::Hazard;
+        let lasts = trouble == Trouble::FlatTire || sim.time - d.since > TRIES;
+        match d.called {
+            None if lasts => {
+                d.called = Some(sim.time);
+                sim.act(Action::Send(Message::Canned(
+                    Canned::MechanicalOutOfService,
+                )));
+            }
+            Some(at) if sim.time - at > SETS && !sim.ops.status().reflectors_out => {
+                sim.act(Action::SetReflectors(true));
+            }
+            _ => {}
+        }
+    }
+
     /// Secures the vehicle after an accident, and reports.
     fn stay(&mut self, sim: &mut Sim) {
         self.goal.hold = true;
@@ -1636,6 +1720,8 @@ impl Autopilot {
         if let (Phase::InService { trip }, Some(t)) = (sim.ops.phase(), &status.trip)
             && t.deviation > if sim.rail() { 120.0 } else { 900.0 }
             && self.late_reported != Some(trip)
+            && self.disabled.is_none()
+            && !status.at_accident
         {
             self.late_reported = Some(trip);
             sim.act(Action::Send(if sim.rail() {

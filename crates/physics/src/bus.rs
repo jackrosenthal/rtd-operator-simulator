@@ -622,6 +622,13 @@ impl Bus {
         }
     }
 
+    /// Lets each reservoir lose this much more air, in psi per second.
+    pub fn set_air_leak(&mut self, psi: f64) {
+        if let Some(air) = &mut self.air {
+            air.leak = psi;
+        }
+    }
+
     /// Sets the mass of passengers and baggage in kilograms.  The suspension
     /// settles, and levels, over the following seconds.
     pub fn set_load(&mut self, mass: f64) {
@@ -734,7 +741,8 @@ impl Bus {
         self.step_load();
         self.step_steering(controls.steering);
 
-        let throttle = if interlock || !self.spring_brake_released() {
+        let held = interlock || !self.spring_brake_released();
+        let throttle = if held && controls.gear != Gear::Neutral {
             0.0
         } else {
             f64::from(controls.throttle).clamp(0.0, 1.0)

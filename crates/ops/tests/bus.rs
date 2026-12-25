@@ -2,11 +2,11 @@ mod rig;
 
 use rig::*;
 use rtd_core::time::ServiceTime;
-use rtd_core::vehicle::Blinker;
+use rtd_core::vehicle::{Blinker, Gear};
 use rtd_ops::career::Career;
 use rtd_ops::dispatch::{Canned, Instruction, Message, Topic};
 use rtd_ops::fares::FareEvent;
-use rtd_ops::incidents::Rates;
+use rtd_ops::incidents::{Rates, Trouble};
 use rtd_ops::input::*;
 use rtd_ops::output::{NoticeKind, Phase};
 use rtd_ops::plan::*;
@@ -582,6 +582,43 @@ fn a_collision_absorbs_its_cause() {
     let d = r.ops.debrief(&Career::default());
     assert_eq!(d.record.charges[0].severity, Severity::ClassA);
     assert_eq!(d.points, 8);
+}
+
+#[test]
+fn low_air_needs_a_stop_and_a_call_when_the_leak_persists() {
+    for (fills, calls) in [(true, false), (false, true), (false, false)] {
+        let mut r = one_trip();
+        r.begin(0);
+        r.ops.plan_trouble(r.time, Trouble::LowAir);
+        r.vehicle.air_pressure = [55.0; 2];
+        r.wait(2.0);
+        assert_eq!(r.ops.status().trouble, Some(Trouble::LowAir));
+        r.speed = 0.0;
+        r.controls.parking_brake = true;
+        r.controls.gear = Gear::Neutral;
+        r.controls.blinker = Blinker::Hazard;
+        r.wait(60.0);
+        if fills {
+            r.vehicle.air_pressure = [110.0; 2];
+            r.wait(1.0);
+            assert_eq!(r.ops.status().trouble, None);
+        }
+        if calls {
+            r.act(Action::Send(Message::Canned(
+                Canned::MechanicalOutOfService,
+            )));
+            r.act(Action::SetReflectors(true));
+            r.wait(2400.0);
+            assert_eq!(r.ops.status().trouble, None);
+        }
+        r.controls.parking_brake = false;
+        r.controls.gear = Gear::Drive;
+        r.controls.blinker = Blinker::Off;
+        r.speed = 5.0;
+        r.wait(10.0);
+        let broken = r.broken().contains(&"disabled-bus");
+        assert_eq!(broken, !fills && !calls);
+    }
 }
 
 #[test]

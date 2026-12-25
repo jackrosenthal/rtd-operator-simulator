@@ -492,6 +492,8 @@ pub enum Action {
     /// Reads the oldest unread message from the control center.
     AcknowledgeMessage,
     WalkAround,
+    /// Sets the reflectors out behind a disabled bus, or picks them up.
+    SetReflectors(bool),
     SweepInterior,
     /// Tells the relief operator about detours, defects, and stop requests.
     BriefRelief,

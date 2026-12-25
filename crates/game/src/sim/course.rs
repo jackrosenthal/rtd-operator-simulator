@@ -290,6 +290,15 @@ impl Course {
         self.station.get(i).copied().unwrap_or(false)
     }
 
+    /// Whether all lanes at `dist` go the same way.
+    pub fn one_way(&self, roads: &RoadGraph, dist: f64) -> bool {
+        let edge = self.path.leg_at(dist).and_then(|l| l.edge);
+        edge.is_some_and(|e| {
+            let lanes = &roads.edges[e as usize].lanes;
+            !lanes.is_empty() && lanes.iter().all(|a| a.forward == lanes[0].forward)
+        })
+    }
+
     pub fn at(&self, dist: f64) -> (DVec3, f64) {
         self.path.at(dist)
     }
