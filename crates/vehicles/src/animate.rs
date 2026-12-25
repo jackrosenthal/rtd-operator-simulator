@@ -19,6 +19,10 @@ pub enum Input {
     LuggageDoor(usize),
     /// Ramp or lift, 0 stowed to 1 deployed.
     Ramp,
+    /// Height of a lift's platform above the body origin.  While `Ramp` goes
+    /// from `from` to 1, the platform moves from the height `stow` to the
+    /// reading "lift".
+    Lift { stow: f32, from: f32 },
     /// Rotation of an axle in radians.
     Wheel(usize),
     /// Compression of an axle's suspension in meters.
@@ -160,6 +164,8 @@ pub struct Animator {
 }
 
 const FLASH: f32 = 0.70;
+/// Height of a lift's platform on level ground.
+const LOWERED: f32 = 0.06;
 const MPH: f32 = 2.236_936;
 /// Travel per second of the operator's barrier, whose latch opens first.
 const BARRIER: f32 = 0.6;
@@ -211,6 +217,11 @@ impl Animator {
                 Input::Door(i) => axle(&state.doors, *i),
                 Input::LuggageDoor(i) => axle(&state.luggage_doors, *i),
                 Input::Ramp => state.ramp,
+                Input::Lift { stow, from } => {
+                    let deck = signals.readings.get("lift").copied().unwrap_or(LOWERED);
+                    let t = ((state.ramp - from) / (1.0 - from)).clamp(0.0, 1.0);
+                    stow + (deck - stow) * t * t * (3.0 - 2.0 * t)
+                }
                 Input::Wheel(i) => axle(&state.wheel_rotation, *i),
                 Input::Suspension(i) => axle(&state.suspension, *i),
                 Input::Steer => state.steer_angle,

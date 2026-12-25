@@ -1375,6 +1375,24 @@ impl Sim {
         self.riding = Some(trip);
     }
 
+    /// Height of the ground under the platform of a lift that is out, in body
+    /// axes.  A platform across the edge of a curb rests on the curb, but not
+    /// on a wall.
+    fn lift_ground(&self) -> f32 {
+        let lead = self.player.lead();
+        let cabin = self.riders.cabin(PLAYER).filter(|_| lead.ramp > 0.0);
+        let Some((cabin, door)) = cabin.and_then(|c| Some((c, c.lift_door()?))) else {
+            return 0.0;
+        };
+        let sill = cabin.cars[0].doors[door].sill.as_dvec3();
+        let heights = [0.2, 0.75, 1.3].map(|out| {
+            let foot = DVec3::new(sill.x, sill.y + out * sill.y.signum(), 0.0);
+            let ground = self.on_ground(lead.position + lead.orientation * foot);
+            (lead.orientation.inverse() * (ground - lead.position)).z
+        });
+        heights.into_iter().fold(-0.3, f64::max).min(0.4) as f32
+    }
+
     fn step_riders(&mut self) {
         if let LegKind::Trip(trip) = self.leg.kind
             && self.riding != Some(trip)
@@ -1393,6 +1411,7 @@ impl Sim {
             cars: states,
             motion: self.peak,
             cabin_temperature: 20.0,
+            lift_ground: self.lift_ground(),
         };
         let input = self.riding.map(|_| input);
         self.riders

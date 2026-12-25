@@ -16,7 +16,7 @@ use crate::person::*;
 use crate::speech::Act;
 use crate::trip::axes;
 use crate::world::{Phase, VehicleInput, World, advance, hour_of};
-use crate::{RiderId, VehicleId};
+use crate::{Rider, RiderId, VehicleId};
 
 type Line = Vec<(f64, RiderId)>;
 
@@ -119,6 +119,39 @@ impl World {
         }
         self.watch_motion(c);
         self.automatic_driver_talk(c);
+        self.move_platform(c, v.lift_ground, dt);
+    }
+
+    /// The operator sends the platform of a lift to whoever needs it next.
+    fn move_platform(&mut self, c: usize, ground: f32, dt: f32) {
+        self.cabins[c].lift_ground = ground;
+        let cabin = &self.cabins[c];
+        let Some(door) = cabin.lift_door() else {
+            return;
+        };
+        let floor = cabin.cars[0].doors[door].sill.z;
+        let rest = cabin.rest();
+        let ramp = cabin.states.first().map_or(0.0, |s| s.ramp);
+        if ramp < 0.02 {
+            self.cabins[c].platform = rest;
+            return;
+        }
+        let of_cabin = |r: &&Rider| r.journey.vehicle == Some(cabin.id) && r.person.wheeled();
+        let rides = |r: &Rider| matches!(r.activity.kind, ActivityKind::TravelRamp { .. });
+        if ramp < 0.95 || self.riders.iter().filter(of_cabin).any(rides) {
+            return;
+        }
+        let leaves = |r: &Rider| r.plan.phase == Phase::AtDoor && cabin.stands_for(r);
+        let boards = |r: &Rider| r.plan.phase == Phase::ToVehicle && !r.plan.turned_away;
+        let goal = if self.riders.iter().filter(of_cabin).any(leaves) {
+            floor
+        } else if self.riders.iter().filter(of_cabin).any(boards) {
+            rest
+        } else {
+            return;
+        };
+        let way = LIFT_SPEED * dt;
+        self.cabins[c].platform += (goal - self.cabins[c].platform).clamp(-way, way);
     }
 
     fn watch_motion(&mut self, c: usize) {
@@ -649,7 +682,11 @@ impl World {
     fn travel(&mut self, i: usize, speed: f32, dt: f32) -> bool {
         let next = self.riders[i].plan.path.front();
         let rides = next.is_some_and(|&to| upright(self.position(i), to));
-        self.walk(i, if rides { LIFT_SPEED } else { speed }, dt)
+        let done = self.walk(i, if rides { LIFT_SPEED } else { speed }, dt);
+        if rides && let Some(c) = self.cabin_index(self.riders[i].journey.vehicle) {
+            self.cabins[c].platform = self.position(i).z as f32;
+        }
+        done
     }
 
     pub(crate) fn moving(&mut self, i: usize) {
@@ -1022,6 +1059,7 @@ impl World {
             && !ahead
             && !self.riders[i].plan.turned_away
             && (ready || stowed)
+            && (!wheeled || cabin.platform_at(car, door, true))
             && cabin.door_free[car][door] <= clock
         {
             if self.blocked(c, car) {
@@ -1131,7 +1169,7 @@ impl World {
         if wheeled {
             step = 5.5 / self.riders[i].person.body.pace + 1.5;
             if self.cabins[c].lift(car, door) {
-                step += sill.z / LIFT_SPEED;
+                step += (sill.z - self.cabins[c].rest()) / LIFT_SPEED;
             }
             service += step + 2.0;
         }
@@ -1877,11 +1915,9 @@ impl World {
         }
         let id = self.riders[i].id;
         let (car, door) = (self.riders[i].plan.car, self.riders[i].plan.door);
-        let destination = usize::from(self.riders[i].journey.destination);
         let cabin = &self.cabins[c];
         let plan = &self.riders[i].plan;
-        let missed = (plan.missed || plan.off_here.is_some()) && cabin.speed < 0.2;
-        if !missed && cabin.berthed.is_none_or(|b| b < destination) {
+        if !cabin.stands_for(&self.riders[i]) {
             self.riders[i].plan.timer = 5.0;
             return;
         }
@@ -1897,6 +1933,9 @@ impl World {
                     self.emit(i, EventKind::AssistanceNeeded(Assistance::Ramp));
                     self.set_activity(i, ActivityKind::WaitForRamp, None);
                 }
+                return;
+            }
+            if wheeled && ready && !cabin.platform_at(car, door, false) {
                 return;
             }
             let q = &queues[c][car][door].off;

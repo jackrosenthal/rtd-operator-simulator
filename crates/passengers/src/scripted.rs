@@ -173,6 +173,7 @@ impl ScriptedDriver {
             cars,
             motion: self.motion,
             cabin_temperature: self.cabin_temperature,
+            lift_ground: 0.0,
         }
     }
 

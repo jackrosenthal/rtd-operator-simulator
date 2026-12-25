@@ -478,6 +478,13 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
   the door slide or fold away.  **C** for the door, **I** for the seats [bus-mci]
 - The operator walks beside the lift with a hand control on a coiled cord.  **C**
   [bus-mci]
+- The outer flap lies on the ground, and stands up while the deck moves.  At the floor,
+  the inner flap folds down as a bridge to the coach.  **C** for the J4500
+  [manual](https://www.manualslib.com/manual/1239501/Mci-J4500.html?page=37), **I** for
+  the D4500
+- With the lift out, no door hangs in front of the side above the bay.  **C** [bus-mci]
+  Neither the photos nor the J4500 manual show where the bay's door goes.  The model
+  raises the door under the floor, which is an assumption.
 
 ## 16th Street FreeRide: BYD K10MR
 

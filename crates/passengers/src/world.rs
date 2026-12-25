@@ -52,7 +52,14 @@ pub struct VehicleInput<'a> {
     pub motion: Motion,
     /// Degrees Celsius inside.
     pub cabin_temperature: f32,
+    /// Height of the ground under a wheelchair lift, in body axes.
+    pub lift_ground: f32,
 }
+
+/// Meters from the sill to the middle of a lift's platform.
+const LIFT_REACH: f32 = 0.78;
+/// Height of a lift's platform above the ground that it rests on.
+const PLATFORM: f32 = 0.06;
 
 /// One vehicle's service, as riders use it.
 #[derive(Clone, Debug)]
@@ -104,6 +111,10 @@ pub struct VehicleCabin {
     pub(crate) line_waits: bool,
     /// The operator loaded bags at this stop.
     pub(crate) bags_loaded: bool,
+    /// Height of the ground under the lift, in body axes.
+    pub(crate) lift_ground: f32,
+    /// Height of the lift's platform while deployed, in body axes.
+    pub(crate) platform: f32,
     /// Multiplier of average demand on this trip's day.
     pub(crate) demand: f32,
     /// Average anxiety, frustration, and happiness on board.
@@ -166,6 +177,15 @@ impl VehicleCabin {
             .is_some_and(|d| *d > 0.85)
     }
 
+    /// The vehicle stands where the rider wants to get off.
+    pub(crate) fn stands_for(&self, r: &Rider) -> bool {
+        let missed = (r.plan.missed || r.plan.off_here.is_some()) && self.speed < 0.2;
+        missed
+            || self
+                .berthed
+                .is_some_and(|b| b >= usize::from(r.journey.destination))
+    }
+
     pub(crate) fn any_door_open(&self) -> bool {
         self.states
             .iter()
@@ -208,7 +228,12 @@ impl VehicleCabin {
     /// turn.  `None` for level doors.
     pub(crate) fn ramp_foot(&self, car: usize, door: usize) -> Option<Vec3> {
         let d = &self.cars[car].doors[door];
-        (d.ramp && !d.level).then(|| Vec3::new(d.sill.x, d.sill.y + 2.0 * d.sill.y.signum(), 0.0))
+        let z = if self.lift(car, door) {
+            self.lift_ground
+        } else {
+            0.0
+        };
+        (d.ramp && !d.level).then(|| Vec3::new(d.sill.x, d.sill.y + 2.0 * d.sill.y.signum(), z))
     }
 
     /// In body axes, the way of a wheelchair from `ramp_foot` to the sill.
@@ -217,8 +242,32 @@ impl VehicleCabin {
         if !self.lift(car, door) {
             return vec![sill];
         }
-        let platform = |z| Vec3::new(sill.x, sill.y + 0.7 * sill.y.signum(), z);
-        vec![platform(0.13), platform(sill.z), sill]
+        let on = |z| Vec3::new(sill.x, sill.y + LIFT_REACH * sill.y.signum(), z);
+        vec![on(self.rest()), on(sill.z), sill]
+    }
+
+    /// Height of the lift's platform on the ground, in body axes.
+    pub(crate) fn rest(&self) -> f32 {
+        self.lift_ground + PLATFORM
+    }
+
+    /// Whether a wheelchair can roll between this door's platform and the
+    /// ground, or the floor.
+    pub fn platform_at(&self, car: usize, door: usize, ground: bool) -> bool {
+        let sill = self.cars[car].doors[door].sill;
+        let goal = if ground { self.rest() } else { sill.z };
+        !self.lift(car, door) || (self.platform - goal).abs() < 0.01
+    }
+
+    /// The door of the lift, in the first car.
+    pub fn lift_door(&self) -> Option<usize> {
+        let doors = &self.cars.first()?.doors;
+        (0..doors.len()).find(|&n| self.lift(0, n))
+    }
+
+    /// Height of the lift's platform while deployed, in body axes.
+    pub fn platform(&self) -> f32 {
+        self.platform
     }
 
     pub(crate) fn bike_slots(&self) -> usize {
@@ -653,6 +702,8 @@ impl World {
             bay_lines: cars
                 .first()
                 .map_or(Vec::new(), |c| vec![BayLine::default(); c.bays.len()]),
+            lift_ground: 0.0,
+            platform: PLATFORM,
             demand,
             mood: [0.0; 3],
             noticed: Vec::new(),

@@ -953,8 +953,13 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
             );
         });
     }
-    let out = |t: f32| v3(0.0, -0.36 * ease(t, 0.40, 0.72), -0.70 * ease(t, 0.50, 1.0));
+    let out = |t: f32| v3(0.0, -0.36 * ease(t, 0.40, 0.72), 0.0);
     let foot = v3(c, -1.06, FLOOR + 0.01);
+    let lift = Input::Lift {
+        stow: foot.z,
+        from: 0.70,
+    };
+    let sink = |z: f32| v3(0.0, 0.0, z - foot.z);
     let frame = moving(m, &near, "lift", 0, foot, |b| {
         for k in [-1.0f32, 1.0] {
             let x = k * half;
@@ -977,10 +982,12 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
         );
     });
     m.drive(frame, Input::Ramp, keys(16, |t| (out(t), Quat::IDENTITY)));
+    m.drive(frame, lift.clone(), heights(|z| (sink(z), Quat::IDENTITY)));
     // Arms between the towers and the posts.
     let pivot = v3(c, -1.0, FLOOR + 0.80);
     let grip = v3(c, -1.06, FLOOR + 1.25);
     let reach = grip.distance(pivot);
+    let lean = |d: Vec3| -d.y.atan2(d.z);
     let arms = moving(m, &near, "lift.arms", 0, pivot, |b| {
         b.set(Mat::Satin, POST);
         for k in [-1.0f32, 1.0] {
@@ -996,8 +1003,19 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
         arms,
         Input::Ramp,
         keys(16, |t| {
-            let d = grip + out(t) - pivot;
-            (Vec3::ZERO, Quat::from_rotation_x(-d.y.atan2(d.z)))
+            (
+                Vec3::ZERO,
+                Quat::from_rotation_x(lean(grip + out(t) - pivot)),
+            )
+        }),
+    );
+    let across = grip + out(1.0) - pivot;
+    m.drive(
+        arms,
+        lift,
+        heights(|z| {
+            let turn = lean(across + sink(z)) - lean(across);
+            (Vec3::ZERO, Quat::from_rotation_x(turn))
         }),
     );
     // The deck, folded up against the posts.
@@ -1007,6 +1025,14 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
         platform(b, hinge, half - 0.045)
     });
     m.drive(deck, Input::Ramp, keys(12, |t| (Vec3::ZERO, unfold(t))));
+    // Outer roll stop, which lies on the ground.
+    let low = hinge + v3(0.0, -DECK, 0.0);
+    let w = half - 0.045;
+    let outer = moving(m, &near, "lift.outer", deck, low, |b| {
+        b.set(Mat::Satin, YELLOW);
+        b.block(low + v3(-w, -0.014, -0.01), low + v3(w, 0.0, 0.17), 0.004);
+    });
+    plate(m, outer, "lift.outer", 1.85);
     let shoulder = foot + v3(0.0, -0.06, 0.90);
     let rails = moving(m, &near, "lift.rails", frame, shoulder, |b| {
         for k in [-1.0f32, 1.0] {
@@ -1061,11 +1087,15 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
             (Vec3::ZERO, Quat::from_rotation_x(-1.50 * flat))
         }),
     );
+    plate(m, bridge, "lift.inner", -1.50);
 }
+
+/// Length of the lift's deck.
+const DECK: f32 = 1.18;
 
 /// Deck of black mesh in a yellow frame, reaching out from `at`.
 fn platform(b: &mut Builder, at: Vec3, w: f32) {
-    let d = 1.18;
+    let d = DECK;
     b.set(Mat::Floor, 0x3a3c3f);
     b.block(at + v3(-w, -d, -0.025), at + v3(w, 0.0, 0.0), 0.0);
     b.set(Mat::Satin, POST);
@@ -1104,9 +1134,6 @@ fn platform(b: &mut Builder, at: Vec3, w: f32) {
             );
         }
     }
-    // Outer roll stop.
-    b.set(Mat::Satin, YELLOW);
-    b.block(at + v3(-w, -d - 0.014, -0.01), at + v3(w, -d, 0.17), 0.004);
 }
 
 /// Rear lamps from the bottom: reverse, brake, and turn.

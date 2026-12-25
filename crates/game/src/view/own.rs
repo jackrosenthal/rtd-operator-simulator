@@ -125,6 +125,7 @@ impl Modeled {
         let lowered = self.signals.readings.entry("bike_rack".into()).or_default();
         let goal = if rack_down(sim) { 1.0 } else { 0.0 };
         *lowered += (goal - *lowered).clamp(-dt / 1.1, dt / 1.1);
+        show_lift(&mut self.signals, sim, dt);
         let paper = sim.printer.paper_out();
         self.signals.readings.insert("printer.ticket".into(), paper);
         yield_light::show(&mut self.signals, sim.yield_light.on(sim.controls.blinker));
@@ -425,5 +426,24 @@ impl Plain {
             }
             light.enabled = c.headlights;
         }
+    }
+}
+
+/// Puts the platform of a wheelchair lift where the riders use it.
+fn show_lift(signals: &mut Signals, sim: &Sim, dt: f32) {
+    let Some((cabin, door)) = sim
+        .riders
+        .cabin(PLAYER)
+        .and_then(|c| Some((c, c.lift_door()?)))
+    else {
+        return;
+    };
+    let readings = &mut signals.readings;
+    readings.insert("lift".into(), cabin.platform());
+    let out = sim.player.lead().ramp > 0.95;
+    for (name, ground) in [("lift.outer", true), ("lift.inner", false)] {
+        let flat = out && cabin.platform_at(0, door, ground);
+        let at = readings.entry(name.into()).or_default();
+        *at += (f32::from(u8::from(flat)) - *at).clamp(-dt / 0.8, dt / 0.8);
     }
 }

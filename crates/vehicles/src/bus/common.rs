@@ -672,6 +672,33 @@ pub fn keys(n: u32, f: impl Fn(f32) -> (Vec3, Quat)) -> Path {
     )
 }
 
+/// Samples `f` over the heights that a lift's platform reaches.
+pub fn heights(f: impl Fn(f32) -> (Vec3, Quat)) -> Path {
+    Path::Keys(
+        (0..=34)
+            .map(|i| {
+                let at = -0.25 + 0.05 * i as f32;
+                let (shift, turn) = f(at);
+                Key { at, shift, turn }
+            })
+            .collect(),
+    )
+}
+
+/// Turns a plate of a lift about its hinge along the vehicle, by `angle` when
+/// the reading `name` is 1.
+pub fn plate(m: &mut VehicleModel, node: usize, name: &str, angle: f32) {
+    m.drive(
+        node,
+        Input::Reading(name.into()),
+        Path::Dial {
+            axis: Vec3::X,
+            input: [0.0, 1.0],
+            angle: [0.0, angle],
+        },
+    );
+}
+
 /// 0 to 1 while `t` goes from `a` to `c`, with soft ends.
 pub fn ease(t: f32, a: f32, c: f32) -> f32 {
     let t = ((t - a) / (c - a)).clamp(0.0, 1.0);

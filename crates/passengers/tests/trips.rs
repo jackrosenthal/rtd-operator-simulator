@@ -260,8 +260,16 @@ fn only_wheelchair_users_take_the_lift_of_a_coach() {
         run.settings.rates.mobility_aids = 40.0;
         let mut wheeled = BTreeMap::new();
         let events = run.go(|w| {
+            let cabin = w.cabin(BUS).unwrap();
+            let edge = cabin.cars[0].doors[usize::from(LIFT)].sill.y;
             for r in w.aboard(BUS) {
                 wheeled.insert(r.id, r.person.wheeled());
+                if let Place::Aboard { pos, .. } = r.place
+                    && (pos.y - edge + 0.78).abs() < 0.01
+                {
+                    let gap = pos.z - cabin.platform();
+                    assert!(gap.abs() < 0.02, "{gap} m above the platform");
+                }
             }
         });
         for e in events {

@@ -3,7 +3,7 @@
 //! Measured from the side views in RTD's advertising guide, and from photos of
 //! 1509, 1518, 1526, 3608, 3635, and 3640.
 
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use rtd_core::vehicle::VehicleSpec;
@@ -1111,7 +1111,9 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
             (v3(-travel * back, -0.075 * out, 0.0), Quat::IDENTITY)
         }),
     );
-    // Lower door, which rises before the platform leaves the bay.
+    // Lower door, which opens before the platform leaves the bay.  Photos show
+    // that the open door hangs neither in front of the side nor below the bay,
+    // so this one goes up under the floor.
     let (d0, d1) = (4.25, 5.67);
     let mut near = detail.levels().to_vec();
     near.retain(|&l| l <= Level::Near);
@@ -1129,11 +1131,27 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
             }
         },
     );
-    m.drive(node, Input::Ramp, arm_path(-1.0, |t| ease(t, 0.0, 0.25)));
+    let tall = BAY[1] - BAY[0];
+    m.drive(
+        node,
+        Input::Ramp,
+        keys(24, |t| {
+            let a = FRAC_PI_2 * ease(t, 0.0, 0.25);
+            (
+                v3(0.0, tall * a.sin(), -0.05 * a.sin()),
+                Quat::from_rotation_x(-a),
+            )
+        }),
+    );
     let k = v3(-(d0 + d1) * 0.5, 0.0, 0.0);
     let pivot = v3(k.x, -1.12, 0.86);
     let length = 1.02;
-    let swing = |t: f32| 1.18 - 0.40 * ease(t, 0.62, 1.0);
+    let lift = Input::Lift {
+        stow: pivot.z - length * 1.18_f32.cos(),
+        from: 0.62,
+    };
+    // Angle of the arms from straight down, by the platform's height.
+    let swing = |z: f32| ((pivot.z - z) / length).clamp(-1.0, 1.0).acos();
     let carriage = moving(m, &near, "lift", 0, pivot, |b| {
         b.set(Mat::Satin, 0x2b2d31);
         for x in [-0.63, 0.55] {
@@ -1176,8 +1194,8 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
     });
     m.drive(
         arms,
-        Input::Ramp,
-        keys(12, |t| (Vec3::ZERO, Quat::from_rotation_x(-swing(t)))),
+        lift.clone(),
+        heights(|z| (Vec3::ZERO, Quat::from_rotation_x(-swing(z)))),
     );
     let floor = pivot + v3(0.0, 0.0, -length);
     let deck = moving(m, &near, "lift.platform", carriage, floor, |b| {
@@ -1185,16 +1203,35 @@ fn lift(m: &mut VehicleModel, p: &Plan, detail: Detail) {
     });
     m.drive(
         deck,
-        Input::Ramp,
-        keys(12, |t| {
-            (down(swing(t)) - v3(0.0, 0.0, -length), Quat::IDENTITY)
-        }),
+        lift,
+        heights(|z| (down(swing(z)) - v3(0.0, 0.0, -length), Quat::IDENTITY)),
     );
+    // The outer barrier lies on the ground, and the inner one on the floor.
+    let (w, d) = PLATFORM;
+    let low = floor + v3(0.0, -d, 0.0);
+    let outer = moving(m, &near, "lift.outer", deck, low, |b| {
+        b.set(Mat::Satin, 0xf2c51c);
+        b.block(low + v3(-w, -0.02, -0.03), low + v3(w, 0.0, 0.16), 0.006);
+    });
+    plate(m, outer, "lift.outer", 1.85);
+    let low = floor + v3(0.0, d, 0.0);
+    let inner = moving(m, &near, "lift.inner", deck, low, |b| {
+        b.set(Mat::Satin, 0xf2c51c);
+        b.block(
+            low + v3(-w + 0.05, 0.0, -0.01),
+            low + v3(w - 0.05, 0.02, 0.24),
+            0.006,
+        );
+    });
+    plate(m, inner, "lift.inner", -1.52);
 }
 
-/// Lift platform, 1.09 m wide, with the middle of the deck at `at`.
+/// Half the width and half the depth of the lift's platform.
+const PLATFORM: (f32, f32) = (0.53, 0.62);
+
+/// Lift platform, with the middle of the deck at `at`.
 fn platform(b: &mut Builder, at: Vec3) {
-    let (w, d) = (0.53, 0.62);
+    let (w, d) = PLATFORM;
     b.set(Mat::Floor, 0x8d9092);
     b.block(at + v3(-w, -d, -0.05), at + v3(w, d, 0.0), 0.008);
     b.set(Mat::Matte, 0xf0c21a);
@@ -1213,14 +1250,6 @@ fn platform(b: &mut Builder, at: Vec3) {
             0.0,
         );
     }
-    // Roll stops: the outer flap up, and the bridge plate to the bus.
-    b.set(Mat::Satin, 0xf2c51c);
-    b.block(at + v3(-w, -d - 0.02, -0.03), at + v3(w, -d, 0.16), 0.006);
-    b.block(
-        at + v3(-w + 0.05, d, -0.01),
-        at + v3(w - 0.05, d + 0.02, 0.24),
-        0.006,
-    );
     // Side curbs.
     b.set(Mat::Satin, 0x4a4d52);
     for x in [-w - 0.02, w - 0.01] {
