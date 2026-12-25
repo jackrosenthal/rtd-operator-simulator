@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
 use clap::Parser;
-use glam::{DVec2, DVec3, Vec2, Vec3};
+use glam::{DVec2, DVec3, Quat, Vec2, Vec3};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TileId};
 use rtd_core::network::{Mode, Network};
@@ -18,7 +18,7 @@ use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Library};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
-use rtd_procgen::{TileInput, buildings, landmarks};
+use rtd_procgen::{TileInput, buildings, landmarks, parking};
 use rtd_render::{MeshData, MeshHandle, Surface, Uploader};
 use rtd_world::surface::{Ground, SurfaceBuilder, TileSurface};
 
@@ -220,6 +220,17 @@ fn main() -> Result<()> {
                 for &i in &props.trees {
                     let at = props.instances[i].transform.position;
                     solid.add("tree", &trunk, |v| at + v.as_dvec3());
+                }
+                let mut car = Builder::new();
+                car.cuboid(
+                    Surface::Bark,
+                    Vec3::new(-2.3, -0.92, 0.0),
+                    Vec3::new(2.3, 0.92, 1.4),
+                );
+                let car = car.finish();
+                for s in parking::stalls(&input, &surfaces, &service) {
+                    let turn = Quat::from_rotation_z(s.heading);
+                    solid.add("parked car", &car, |v| (s.at + turn * v).as_dvec3());
                 }
                 for (name, meshes) in [("building", &built.meshes), ("station", &props.meshes)] {
                     for m in meshes {
