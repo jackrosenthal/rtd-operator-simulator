@@ -6,7 +6,7 @@ use wgpu::{BufferUsages, ShaderStages, TextureFormat, TextureUsages, TextureView
 
 use crate::camera::Camera;
 use crate::cull::Culling;
-use crate::draws::{CullView, Draws, ensure, split};
+use crate::draws::{CullView, Draws, FLAG_MOVES, FLAG_STILL, ensure, split};
 use crate::frame::{
     Cabin, DEPTH, FEATURE_AO, FEATURE_FULL, FEATURE_PRECIPITATION_MAP, FEATURE_PROBES,
     FEATURE_RAY_BOUNCES, FEATURE_RAY_LAMPS, FEATURE_RAY_REFLECTIONS, FEATURE_RAY_SUN,
@@ -90,6 +90,8 @@ pub struct Ui<'a> {
 
 const SPOT_RESOLUTION: u32 = 1024;
 const PRECIPITATION_RESOLUTION: u32 = 1024;
+/// Cascades drawn whole every frame.  The rest hold still things for longer.
+const NARROW: usize = 2;
 const COVER: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 const FOG_RANGE: f32 = 160.0;
 
@@ -124,14 +126,23 @@ struct Maps {
     cascade_array: wgpu::TextureView,
     spots: wgpu::Texture,
     spot_array: wgpu::TextureView,
-    precipitation: wgpu::TextureView,
-    cover: wgpu::TextureView,
+    /// Depth from above, and the share of light which comes through.
+    above: [wgpu::Texture; 2],
+    covers: [wgpu::TextureView; 2],
+    still: Still,
     views: wgpu::Texture,
     view_array: wgpu::TextureView,
     windshield: [wgpu::TextureView; 2],
     blank: wgpu::TextureView,
     blank_volume: wgpu::TextureView,
     blank_depth: wgpu::TextureView,
+}
+
+/// Maps with only the things that never move, to start each frame's from.
+struct Still {
+    /// The wide ones.
+    cascades: wgpu::Texture,
+    above: [wgpu::Texture; 2],
 }
 
 pub struct Renderer {
@@ -263,6 +274,8 @@ impl Renderer {
             || old.mirror_resolution != new.mirror_resolution
         {
             self.maps = Maps::new(&self.gpu, new);
+            self.cascades.clear();
+            self.above = None;
             self.mirror = None;
         }
         self.previous = None;
@@ -457,26 +470,23 @@ impl Renderer {
             lights::add_glints(&mut lights, scene, camera.position, s.glints as usize);
         }
         let now = shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution);
-        let all = redraw || self.cascades.len() != now.len();
-        // The far cascades alternate.
-        let drawn: Vec<usize> = (0..now.len())
-            .filter(|&i| all || i < 2 || i as u32 % 2 == index % 2)
-            .collect();
-        if all {
+        // Still things take turns in the wide maps.  Moving things join them
+        // every frame, or a vehicle would stand in the shade of the place
+        // where the vehicle was before.
+        let stirred = |p: &DVec3| p.distance(camera.position) < f64::from(s.shadow_distance);
+        let all = redraw || self.above.is_none() || scene.stirred.iter().any(stirred);
+        let due = |i: usize| all || i < NARROW || index % 4 == 2 * (i - NARROW) as u32;
+        if self.cascades.len() != now.len() {
             self.cascades = now;
         } else {
-            for (i, c) in now.into_iter().enumerate() {
-                if drawn.contains(&i) {
-                    self.cascades[i] = c;
-                }
+            for (i, c) in now.into_iter().enumerate().filter(|(i, _)| due(*i)) {
+                self.cascades[i] = c;
             }
         }
         let cascades = &self.cascades;
-        let falling = w.rain > 0.0 || w.snow > 0.0 || w.wetness > 0.0 || w.snow_cover > 0.0;
-        // The same depth from above shades the ground under vehicles, and
-        // keeps the sky's light out of tunnels.
-        let every = if falling || s.ambient_occlusion { 4 } else { 8 };
-        let from_above = redraw || self.above.is_none() || index.is_multiple_of(every);
+        // Depth from above shades the ground under vehicles, keeps the sky's
+        // light out of tunnels, and stops rain and snow.
+        let from_above = all || index % 8 == 1;
         if from_above {
             self.above = Some(shadows::precipitation(camera, PRECIPITATION_RESOLUTION));
         }
@@ -511,19 +521,31 @@ impl Renderer {
         let mut views = vec![main];
         let mut names = vec!["main"];
         let mut maps = Vec::new();
-        for &i in &drawn {
-            let c = &cascades[i];
-            maps.push(Map::Cascade(i));
+        for (i, c) in cascades.iter().enumerate() {
+            let c = c.seen_from(camera.position);
             // Wide cascades are too coarse to show fine models, and cheaper
             // settings blur the rest.
             let near = if s.lod_bias > 1.0 { 0.5 } else { 1.0 };
             let detail = [near, 0.75, 0.45, 0.25][i.min(3)] / s.lod_bias.max(1.0);
-            culls.push(
-                c.cull(camera, 0.004 + 0.004 * i as f32, lod)
-                    .coarser(detail),
-            );
-            views.push(ViewUniform::light(camera.position, c.render));
-            names.push(["sun 1", "sun 2", "sun 3", "sun 4"][i.min(3)]);
+            let cull = c
+                .cull(camera, 0.004 + 0.004 * i as f32, lod)
+                .coarser(detail);
+            let name = ["sun 1", "sun 2", "sun 3", "sun 4"][i.min(3)];
+            let mut add = |map, flags, name| {
+                maps.push(map);
+                culls.push(cull.only(flags));
+                views.push(ViewUniform::light(camera.position, c.render));
+                names.push(name);
+            };
+            if i < NARROW {
+                add(Map::Cascade(i), 0, name);
+                continue;
+            }
+            if due(i) {
+                add(Map::StillCascade(i), FLAG_STILL, name);
+            }
+            let name = ["sun 3, moving", "sun 4, moving"][(i - NARROW).min(1)];
+            add(Map::MovingCascade(i), FLAG_MOVES, name);
         }
         for spot in &lights.shadows {
             let c = &spot.camera;
@@ -539,11 +561,20 @@ impl Renderer {
             views.push(ViewUniform::light(c.position, c.projection(1.0) * c.view()));
             names.push("lamp");
         }
-        if let Some(c) = above.as_ref().filter(|_| from_above) {
-            maps.push(Map::Above);
-            culls.push(c.cull(camera, 0.01, lod).coarser(0.3));
-            views.push(ViewUniform::light(camera.position, c.render));
-            names.push("above");
+        if let Some(c) = above {
+            let c = c.seen_from(camera.position);
+            for (map, flags, name) in [
+                (Map::StillAbove, FLAG_STILL, "above"),
+                (Map::MovingAbove, FLAG_MOVES, "above, moving"),
+            ] {
+                if flags == FLAG_STILL && !from_above {
+                    continue;
+                }
+                maps.push(map);
+                culls.push(c.cull(camera, 0.01, lod).coarser(0.3).only(flags));
+                views.push(ViewUniform::light(camera.position, c.render));
+                names.push(name);
+            }
         }
         let mut grids = Grids::default();
         if s.probe_rays > 0 {
@@ -699,13 +730,13 @@ impl Renderer {
             index: self.index,
             offset: offset.to_array(),
             dt,
-            cascades: mats(&mut cascades.iter().map(|c| c.sample_from(camera.position))),
+            cascades: mats(&mut cascades.iter().map(|c| c.seen_from(camera.position).sample)),
             cascade_texel: of(|c| c.texel),
             cascade_depth: of(|c| c.depth),
             spots: lights.samples,
             precipitation: above
                 .as_ref()
-                .map_or(Mat4::IDENTITY, |c| c.sample_from(camera.position)),
+                .map_or(Mat4::IDENTITY, |c| c.seen_from(camera.position).sample),
             cascade_count: cascades.len() as u32,
             light_count: lights.in_grid as u32,
             features,
@@ -808,9 +839,15 @@ impl Renderer {
         let mut index = 1;
         let mut shadow = |encoder: &mut Recorder,
                           target: &wgpu::TextureView,
-                          cover: Option<&wgpu::TextureView>| {
-            let cover = cover.map(|c| color(c, Some(0.0)));
-            let mut pass = begin(encoder, "shadow", cover.as_slice(), depth(target, true));
+                          cover: Option<&wgpu::TextureView>,
+                          fresh: bool| {
+            let cover = cover.map(|c| color(c, fresh.then_some(0.0)));
+            let depth = if fresh {
+                depth(target, true)
+            } else {
+                depth_again(target)
+            };
+            let mut pass = begin(encoder, "shadow", cover.as_slice(), depth);
             self.geometry_pass(&mut pass, &plain, &views, &tables, index);
             for (pipeline, bucket) in self.pipelines.depth.iter().zip(CASTERS) {
                 pass.set_pipeline(cover.as_ref().map_or(pipeline, |_| &self.pipelines.cover));
@@ -820,19 +857,52 @@ impl Renderer {
             index += 1;
         };
         let layer = |t: &wgpu::Texture, i: usize| view_of(t, Dim::D2, 0..1, i as u32..i as u32 + 1);
+        let copy = |encoder: &mut Recorder, [from, to]: [&wgpu::Texture; 2], layers: [u32; 2]| {
+            let at = |texture, z| wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x: 0, y: 0, z },
+                aspect: wgpu::TextureAspect::All,
+            };
+            let size = wgpu::Extent3d {
+                depth_or_array_layers: 1,
+                ..from.size()
+            };
+            encoder.copy_texture_to_texture(at(from, layers[0]), at(to, layers[1]), size);
+        };
+        let still = &self.maps.still;
         for map in &plan.maps {
             let name = match map {
                 Map::Lamp(_) => "lamp shadows",
-                Map::Cascade(_) | Map::Above => "shadows",
                 Map::Relief => "global illumination",
+                _ => "shadows",
             };
             encoder.mark(name);
             match *map {
-                Map::Cascade(i) => shadow(encoder, &layer(&self.maps.cascades, i), None),
-                Map::Lamp(i) => shadow(encoder, &layer(&self.maps.spots, i), None),
-                Map::Above => {
+                Map::Cascade(i) => shadow(encoder, &layer(&self.maps.cascades, i), None, true),
+                Map::Lamp(i) => shadow(encoder, &layer(&self.maps.spots, i), None, true),
+                Map::StillCascade(i) => {
+                    shadow(encoder, &layer(&still.cascades, i - NARROW), None, true);
+                }
+                Map::MovingCascade(i) => {
+                    let all = &self.maps.cascades;
+                    copy(
+                        encoder,
+                        [&still.cascades, all],
+                        [(i - NARROW) as u32, i as u32],
+                    );
+                    shadow(encoder, &layer(all, i), None, false);
+                }
+                Map::StillAbove => {
+                    let [map, cover] = still.above.each_ref().map(view);
+                    shadow(encoder, &map, Some(&cover), true);
+                }
+                Map::MovingAbove => {
+                    for (from, to) in still.above.iter().zip(&self.maps.above) {
+                        copy(encoder, [from, to], [0, 0]);
+                    }
                     let [map, cover] = self.maps.covers();
-                    shadow(encoder, map, Some(cover));
+                    shadow(encoder, map, Some(cover), false);
                 }
                 Map::Relief => {}
             }
@@ -1337,8 +1407,11 @@ impl Renderer {
 
 enum Map {
     Cascade(usize),
+    StillCascade(usize),
+    MovingCascade(usize),
     Lamp(usize),
-    Above,
+    StillAbove,
+    MovingAbove,
     Relief,
 }
 
@@ -1399,19 +1472,33 @@ fn halton(mut i: u32, base: u32) -> f32 {
 impl Maps {
     fn new(gpu: &Gpu, s: &Settings) -> Self {
         let attach = TextureUsages::RENDER_ATTACHMENT;
-        let depth_array = |size, layers, label| {
+        let depth_array = |size, layers, usage, label| {
             TextureSpec {
                 size: (size, size, layers),
-                ..TextureSpec::new(size, size, DEPTH, attach)
+                ..TextureSpec::new(size, size, DEPTH, attach | usage)
             }
             .create(gpu, label)
         };
         let array =
             |t: &wgpu::Texture| view_of(t, Dim::D2Array, 0..1, 0..t.depth_or_array_layers());
-        let cascades = depth_array(s.shadow_resolution, 4, "cascades");
+        let (source, copy) = (TextureUsages::COPY_SRC, TextureUsages::COPY_DST);
+        let cascades = depth_array(s.shadow_resolution, 4, copy, "cascades");
+        let wide = 4 - NARROW as u32;
+        let above = |usage| {
+            [(DEPTH, "precipitation"), (COVER, "cover")].map(|(format, label)| {
+                let n = PRECIPITATION_RESOLUTION;
+                TextureSpec::new(n, n, format, attach | usage).create(gpu, label)
+            })
+        };
+        let still = Still {
+            cascades: depth_array(s.shadow_resolution, wide, source, "still cascades"),
+            above: above(source),
+        };
+        let above = above(copy);
         let spots = depth_array(
             SPOT_RESOLUTION,
             (s.shadowed_lights + s.shadowed_lamps).clamp(1, SHADOWS as u32),
+            TextureUsages::empty(),
             "spot shadows",
         );
         let m = s.mirror_resolution.max(1);
@@ -1434,20 +1521,9 @@ impl Maps {
             spots,
             view_array: array(&views),
             views,
-            precipitation: flat(
-                PRECIPITATION_RESOLUTION,
-                PRECIPITATION_RESOLUTION,
-                DEPTH,
-                attach,
-                "precipitation",
-            ),
-            cover: flat(
-                PRECIPITATION_RESOLUTION,
-                PRECIPITATION_RESOLUTION,
-                COVER,
-                attach,
-                "cover",
-            ),
+            covers: above.each_ref().map(view),
+            above,
+            still,
             windshield: [0, 1]
                 .map(|_| flat(512, 256, HDR, TextureUsages::STORAGE_BINDING, "windshield")),
             blank: flat(1, 1, HDR, TextureUsages::empty(), "blank"),
@@ -1458,7 +1534,7 @@ impl Maps {
 
     /// What hides the sky, and how much light comes through.
     fn covers(&self) -> [&wgpu::TextureView; 2] {
-        [&self.precipitation, &self.cover]
+        self.covers.each_ref()
     }
 
     fn no_covers(&self) -> [&wgpu::TextureView; 2] {

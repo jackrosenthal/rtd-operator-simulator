@@ -24,6 +24,22 @@ pub(crate) fn split(p: DVec3) -> (IVec3, Vec3) {
 
 pub(crate) const FLAG_VISIBLE: u32 = 1;
 pub(crate) const FLAG_SHADOW: u32 = 2;
+/// Each instance has one of these two.
+pub(crate) const FLAG_MOVES: u32 = 4;
+pub(crate) const FLAG_STILL: u32 = 8;
+
+fn flags(slot: &Slot) -> u32 {
+    if !slot.alive || !slot.inst.visible {
+        return 0;
+    }
+    let shadow = if slot.inst.cast_shadows {
+        FLAG_SHADOW
+    } else {
+        0
+    };
+    let motion = if slot.moves { FLAG_MOVES } else { FLAG_STILL };
+    FLAG_VISIBLE | shadow | motion
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
@@ -92,6 +108,12 @@ impl CullView {
     pub fn coarser(mut self, k: f32) -> Self {
         self.lod_scale *= k;
         self.min_size *= k;
+        self
+    }
+
+    /// Only the instances which have these flags as well.
+    pub fn only(mut self, flags: u32) -> Self {
+        self.flags |= flags;
         self
     }
 
@@ -416,20 +438,13 @@ impl Draws {
         };
         let (cell, offset) = split(slot.position);
         let (prev_cell, prev_offset) = split(slot.prev_position);
-        let mut flags = 0;
-        if slot.inst.visible {
-            flags |= FLAG_VISIBLE;
-            if slot.inst.cast_shadows {
-                flags |= FLAG_SHADOW;
-            }
-        }
         GpuInstance {
             rows: rows(&slot.matrix, offset),
             prev_rows: rows(&slot.prev_matrix, prev_offset),
             cell: cell.to_array(),
             mesh: mesh.slot,
             prev_cell: prev_cell.to_array(),
-            flags,
+            flags: flags(slot),
             tint: slot.inst.tint,
             seed: slot.inst.seed,
             emissive: slot.inst.emissive,
@@ -702,8 +717,7 @@ impl Draws {
         let origin = IVec3::from(view.cell).as_dvec3() * CELL + Vec3::from(view.offset).as_dvec3();
         let mut commands = Vec::new();
         for (i, slot) in scene.slots.iter().enumerate() {
-            let shadow_ok = view.flags & FLAG_SHADOW == 0 || slot.inst.cast_shadows;
-            if !slot.alive || !slot.inst.visible || !shadow_ok {
+            if flags(slot) & view.flags != view.flags {
                 continue;
             }
             let Some(mesh) = geometry.meshes.get(&slot.inst.mesh.0) else {

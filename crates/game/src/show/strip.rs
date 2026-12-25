@@ -76,12 +76,12 @@ pub fn draw(
                 let (show, view) = self::show(game)?;
                 let mut all = Vec::new();
                 view.renderer.set_counting(true);
-                for _ in 0..4 {
+                for _ in 0..8 {
                     show.render(view, 0.016, capture.target(), |_| {});
                     all.extend(show.costs(view));
                 }
                 view.renderer.set_counting(false);
-                print_costs(&all, 4);
+                print_costs(&all, 8);
                 show.with_view(view, |v| print_memory(v));
             }
         }

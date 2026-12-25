@@ -203,6 +203,8 @@ pub struct Scene {
     pub(crate) slots: Vec<Slot>,
     free: Vec<u32>,
     pub(crate) dirty: Vec<u32>,
+    /// Where something moved for the first time since the last frame.
+    pub(crate) stirred: Vec<DVec3>,
     models: Vec<Option<ModelInstance>>,
     free_models: Vec<u32>,
     dirty_models: Vec<u32>,
@@ -238,6 +240,8 @@ pub(crate) struct Slot {
     pub matrix: Mat3,
     pub prev_position: DVec3,
     pub prev_matrix: Mat3,
+    /// Has moved since the scene got it, or belongs to a person.
+    pub moves: bool,
     queued: bool,
 }
 
@@ -291,6 +295,7 @@ impl Scene {
     pub fn add(&mut self, inst: Instance) -> InstanceId {
         let position = inst.transform.position;
         let matrix = matrix(&inst.transform);
+        let moves = inst.figure.is_some();
         let i = claim(
             &mut self.slots,
             &mut self.free,
@@ -302,6 +307,7 @@ impl Scene {
                 matrix,
                 prev_position: position,
                 prev_matrix: matrix,
+                moves,
                 queued: false,
             },
         );
@@ -540,9 +546,15 @@ impl Scene {
             self.update_model(i, false);
         }
         let dirty = std::mem::take(&mut self.dirty);
+        self.stirred.clear();
         for &i in &dirty {
             let slot = &mut self.slots[i as usize];
             slot.queued = false;
+            let moved = slot.position != slot.prev_position || slot.matrix != slot.prev_matrix;
+            if moved && !slot.moves {
+                slot.moves = true;
+                self.stirred.push(slot.prev_position);
+            }
             if slot.position.distance_squared(slot.prev_position) > 400.0 {
                 slot.prev_position = slot.position;
                 slot.prev_matrix = slot.matrix;
@@ -629,6 +641,21 @@ mod tests {
         let slot = &scene.slots[i.0 as usize];
         assert!(slot.position.distance(DVec3::new(100_001.0, 0.5, 0.0)) < 1e-4);
         assert!(!slot.inst.visible);
+    }
+
+    #[test]
+    fn instances_count_as_moving_from_the_first_move_on() {
+        let mut scene = Scene::new();
+        let id = scene.add(Instance::new(MeshHandle(0), Transform::default()));
+        let frame = |scene: &mut Scene| {
+            let dirty = scene.flush();
+            scene.settle(&dirty);
+            (scene.slots[id.0 as usize].moves, scene.stirred.len())
+        };
+        assert_eq!(frame(&mut scene), (false, 0));
+        scene.set_transform(id, Transform::at(DVec3::X));
+        assert_eq!(frame(&mut scene), (true, 1));
+        assert_eq!(frame(&mut scene), (true, 0));
     }
 
     #[test]

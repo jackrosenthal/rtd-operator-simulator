@@ -307,7 +307,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     }
     if shot.costs {
         // Mirrors and shadows take turns, so one frame does not tell all.
-        const FRAMES: u32 = 4;
+        const FRAMES: u32 = 8;
         let mut costs = Vec::new();
         view.renderer.set_counting(true);
         for _ in 0..FRAMES {

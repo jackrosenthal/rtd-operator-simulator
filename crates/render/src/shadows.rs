@@ -114,9 +114,18 @@ pub(crate) fn precipitation(camera: &Camera, resolution: u32) -> Cascade {
 }
 
 impl Cascade {
-    /// `sample` for positions relative to a camera that has moved to `eye`.
-    pub fn sample_from(&self, eye: DVec3) -> Mat4 {
-        self.sample * Mat4::from_translation((eye - self.eye).as_vec3())
+    /// The same map for positions relative to a camera that has moved to `eye`.
+    pub fn seen_from(&self, eye: DVec3) -> Self {
+        let shift = (eye - self.eye).as_vec3();
+        let moved = Mat4::from_translation(shift);
+        let plane = |p: &Vec4| p.truncate().extend(p.w + p.truncate().dot(shift));
+        Self {
+            render: self.render * moved,
+            sample: self.sample * moved,
+            planes: self.planes.iter().map(plane).collect(),
+            eye,
+            ..*self
+        }
     }
 
     pub fn cull(&self, camera: &Camera, min_size: f32, lod_scale: f32) -> CullView {
