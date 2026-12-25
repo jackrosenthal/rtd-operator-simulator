@@ -1311,7 +1311,7 @@ impl Autopilot {
             return;
         };
         let Some(light) = street.light else {
-            self.yielded = 0.0;
+            self.give_way(sim.dist, sim.speed(), course, street);
             return;
         };
         let (dist, speed) = (sim.dist, sim.speed());
@@ -1403,6 +1403,37 @@ impl Autopilot {
         };
         let mark = line.max(dist);
         self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
+    }
+
+    /// Waits for a gap at yield signs, and before left turns where oncoming
+    /// traffic has no sign or signal.
+    fn give_way(&mut self, dist: f64, speed: f64, course: &Course, street: &Street) {
+        let ahead = f64::max(25.0, speed * speed / (2.0 * 1.8));
+        let wait = course
+            .controls_ahead(dist, ahead + STOP_LINE)
+            .iter()
+            .filter_map(|c| match (c.control, c.turn) {
+                (Control::Yield, _) => Some((c, false)),
+                (Control::None, Turn::Left | Turn::UTurn) => Some((c, true)),
+                _ => None,
+            })
+            .map(|(c, oncoming)| {
+                let line = street.sign_line(c, dist).unwrap_or(c.dist - STOP_LINE);
+                (c, line, oncoming)
+            })
+            .find(|(_, line, _)| (-1.0..ahead).contains(&(line - dist)));
+        let Some((c, line, oncoming)) = wait else {
+            self.yielded = 0.0;
+            return;
+        };
+        let gap = patient(self.yielded, GAP);
+        if gap.is_some_and(|g| street.conflict(course, c, g, oncoming)) {
+            if speed < 0.2 {
+                self.yielded += TICK_DT;
+            }
+            let mark = (line - 1.0).max(dist);
+            self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
+        }
     }
 
     fn turn_signal(&self, sim: &Sim, stop: Option<f64>) -> Blinker {
