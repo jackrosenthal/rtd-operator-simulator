@@ -363,6 +363,15 @@ impl SurfaceBuilder {
         out
     }
 
+    /// All rounded corners between streets on the ground.
+    pub fn rounded(&self) -> Vec<Corner> {
+        let nodes = 0..self.roads.nodes.len() as u32;
+        nodes
+            .flat_map(|n| self.corners(NodeIx(n), 0, DVec2::ZERO))
+            .filter(|c| !c.minor)
+            .collect()
+    }
+
     /// Crosswalk nodes that no junction arm claims.
     pub(super) fn midblock(&self, claimed: &HashMap<EdgeIx, f64>, node: NodeIx) -> bool {
         let n = &self.roads.nodes[node.ix()];
@@ -376,6 +385,14 @@ impl SurfaceBuilder {
 }
 
 impl Corner {
+    /// Meters from `p` to the arc, negative on the pavement, for points between
+    /// the arc's ends.
+    pub fn clearance(&self, p: DVec2) -> Option<f64> {
+        let [a, b, q] = [self.from, self.to, p].map(|v| (v - self.center).normalize_or_zero());
+        (q.dot((a + b).normalize_or_zero()) > a.dot((a + b).normalize_or_zero()))
+            .then(|| self.radius - p.distance(self.center))
+    }
+
     /// Curb arc from `from` to `to`, moved back by `back` meters.
     pub fn arc(&self, back: f64) -> Vec<DVec2> {
         let r = (self.radius - back).max(0.25);

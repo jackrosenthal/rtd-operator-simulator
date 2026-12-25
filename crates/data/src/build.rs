@@ -5,6 +5,7 @@ use std::fmt::Write;
 use std::fs;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
@@ -15,6 +16,7 @@ use rtd_core::geo::{self, TILE_SIZE, TileId, project};
 use rtd_core::network::*;
 use rtd_core::pack;
 use rtd_core::world::*;
+use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::ribbon::Drift;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -38,7 +40,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 36;
+const GRAPH_VERSION: u32 = 37;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -1843,17 +1845,21 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     info!("ridership:\n{text}");
     let mut packed = pack_roads(&roads);
     packed.shoulders = shoulders::build(&packed)?;
+    let packed_rails = pack_rails(&rails);
     let (a, b) = rayon::join(
         || pack::save(&pack_dir.join("roads.bin"), &packed),
-        || pack::save(&pack_dir.join("rails.bin"), &pack_rails(&rails)),
+        || pack::save(&pack_dir.join("rails.bin"), &packed_rails),
     );
     a?;
     b?;
     t.lap("network, road, and rail packs");
 
     if opt.tiles {
+        let signs = shoulders::signs(&packed);
+        let surface = SurfaceBuilder::new(Arc::new(packed), Arc::new(packed_rails));
         tiles::build(
             &tiles::Inputs {
+                corners: &surface.rounded(),
                 sources: &sources,
                 pack_dir: &pack_dir,
                 osm: &osm,
@@ -1861,7 +1867,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
                 rails: &rails,
                 feed: &feed,
                 served: &served,
-                shoulder_signs: &shoulders::signs(&packed),
+                shoulder_signs: &signs,
                 mask: &mask,
                 partial: opt.bbox.is_some(),
             },

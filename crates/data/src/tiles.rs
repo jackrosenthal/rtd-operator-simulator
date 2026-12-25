@@ -31,6 +31,7 @@ use crate::rails::Rails;
 use crate::roads::{Mask, Roads, RoadsExt};
 use crate::roofs::Roofs;
 use crate::trees::Trees;
+use rtd_world::surface::junction::Corner;
 use rtd_world::surface::platform;
 
 pub use areas::kind as area_kind;
@@ -50,6 +51,7 @@ pub struct Inputs<'a> {
     pub pack_dir: &'a Path,
     pub osm: &'a Osm,
     pub roads: &'a Roads,
+    pub corners: &'a [Corner],
     pub rails: &'a Rails,
     pub feed: &'a Feed,
     pub served: &'a [Option<Site>],
@@ -70,6 +72,8 @@ struct Env<'a> {
     footprints: Vec<Footprint>,
     footprint_ix: RTree<BoxIx>,
     streets: SegIndex,
+    /// Rounded corners of the pavement, by their centers.
+    corners: RTree<GeomWithData<[f64; 2], usize>>,
     /// Signs of bus stops, and the ways the buses face.
     stops: RTree<GeomWithData<[f64; 2], DVec2>>,
     /// Bridges and tunnels, by their place in the graph.
@@ -118,7 +122,9 @@ impl Env<'_> {
     /// is clear, or returns `None` where no room is near.
     fn set_back(&self, p: DVec2, radius: f64, setback: f64) -> Option<DVec2> {
         const FAR: f64 = 2.5;
-        let mut q = p;
+        const AROUND_CORNER: f64 = 4.5;
+        const WIDEST: f64 = 16.0;
+        let (mut q, mut far) = (p, FAR);
         for _ in 0..4 {
             let short = self
                 .streets
@@ -130,10 +136,27 @@ impl Env<'_> {
                     (half + setback + radius - d, out)
                 })
                 .max_by(|a, b| a.0.total_cmp(&b.0));
-            match short {
+            let corner = self
+                .corners
+                .locate_within_distance(q.to_array(), WIDEST * WIDEST)
+                .filter_map(|c| {
+                    let c = &self.input.corners[c.data];
+                    let short = setback + radius - c.clearance(q)?;
+                    let inward = (c.center - q).normalize_or_zero();
+                    (short > 0.0 && short < c.radius).then_some((short, inward))
+                })
+                .max_by(|a, b| a.0.total_cmp(&b.0));
+            if corner.is_some() {
+                far = AROUND_CORNER;
+            }
+            match short
+                .into_iter()
+                .chain(corner)
+                .max_by(|a, b| a.0.total_cmp(&b.0))
+            {
                 Some((by, out)) if by > 0.0 => q += out * (by + 0.02),
                 _ if q == p => return Some(p),
-                _ => return (q.distance(p) < FAR && !self.in_building(q, radius)).then_some(q),
+                _ => return (q.distance(p) < far && !self.in_building(q, radius)).then_some(q),
             }
         }
         None
@@ -383,6 +406,14 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         footprints,
         footprint_ix,
         streets,
+        corners: RTree::bulk_load(
+            input
+                .corners
+                .iter()
+                .enumerate()
+                .map(|(i, c)| GeomWithData::new(c.center.to_array(), i))
+                .collect(),
+        ),
         stops: RTree::bulk_load(stops),
         spans,
         zones,
