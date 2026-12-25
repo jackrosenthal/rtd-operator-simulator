@@ -42,6 +42,10 @@ struct Source {
     /// Corners of dark trim which takes the color of the main cloth.
     #[serde(default)]
     trim: Vec<[f32; 4]>,
+    /// Corners of hair, in shares of the head's image, whose color differs from
+    /// most of the hair.
+    #[serde(default)]
+    strands: Vec<[f32; 4]>,
     /// Corners of the images of badges and pens, whose triangles go.
     #[serde(default)]
     cut: Vec<[f32; 4]>,
@@ -268,7 +272,9 @@ fn avatar(
             }
         }
         let normal = image(material, "normal")?;
-        let done = cloth::dye(&mut body, *sheet, material, color, &s.about, &mut dyes);
+        let done = cloth::dye(
+            &mut body, *sheet, material, color, &s.about, &s.strands, &mut dyes,
+        );
         images.push(Encoded {
             sheet: *sheet,
             color: jpeg(&done.color, 3, 91)?,

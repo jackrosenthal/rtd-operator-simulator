@@ -202,6 +202,16 @@ fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Keeps bright strands apart, which `encode` would clip.
+fn shoulder(c: Vec3) -> Vec3 {
+    let most = c.max_element();
+    let room = 1.0 / MEAN - 1.0;
+    if most <= 1.0 {
+        return c;
+    }
+    c * (1.0 + room * (1.0 - (-(most - 1.0) / room).exp())) / most
+}
+
 /// Box blur, three times.
 fn blur(v: &mut Vec<f32>, r: usize) {
     let mut t = vec![0.0; N];
@@ -339,22 +349,27 @@ pub fn dye(
     material: &str,
     mut image: Pixels,
     about: &About,
+    strands: &[[f32; 4]],
     dyes: &mut Dyes,
 ) -> Dyed {
     let mut list = islands(&body.mesh, sheet, &image.rgb);
     let plan = match sheet {
-        Sheet::Head => head(&mut list, &mut image, about, dyes),
+        Sheet::Head => head(&mut list, &mut image, about, strands, dyes),
         Sheet::Body => torso(&mut list, &image, about, dyes),
         Sheet::Cards => {
             for i in &mut list {
                 i.region = Region::Cards;
             }
             let hair = Vec3::from(dyes.hair);
+            // Some cards are far lighter than the hair painted on the head.
+            let shown = image.alpha.iter().flatten().zip(&image.rgb);
+            let own = median(shown.filter(|(a, _)| **a > 0.5).map(|(_, c)| *c).collect());
+            let light = luminance(own) > luminance(hair);
             Plan {
                 first: vec![0; N],
                 second: vec![0; N],
                 mix: vec![1.0; N],
-                means: vec![hair],
+                means: vec![if light { own } else { hair }],
                 print: vec![false; N],
             }
         }
@@ -384,7 +399,12 @@ pub fn dye(
                 // Undertones of the old dye would spoil the new one.
                 let dyed = plan.first[p] != NONE && sheet == Sheet::Body && plan.first[p] != 0;
                 let keep = if dyed { 1.0 - 0.75 * plan.mix[p] } else { 1.0 };
-                Vec3::splat(luminance(c) / luminance(m)).lerp(c / m, keep)
+                let c = Vec3::splat(luminance(c) / luminance(m)).lerp(c / m, keep);
+                match sheet {
+                    Sheet::Cards => shoulder(c),
+                    Sheet::Head if plan.first[p] == 1 => c.lerp(shoulder(c), plan.mix[p]),
+                    _ => c,
+                }
             }
         })
         .collect();
@@ -547,7 +567,13 @@ fn areas(inside: impl Fn(usize) -> bool) -> Vec<Vec<usize>> {
 
 const FACE: Vec2 = Vec2::new(0.5, 0.30);
 
-fn head(list: &mut [Island], image: &mut Pixels, about: &About, dyes: &mut Dyes) -> Plan {
+fn head(
+    list: &mut [Island],
+    image: &mut Pixels,
+    about: &About,
+    strands: &[[f32; 4]],
+    dyes: &mut Dyes,
+) -> Plan {
     let rgb = &image.rgb;
     let sample = |low: Vec2, high: Vec2| {
         let mut v = Vec::new();
@@ -569,8 +595,9 @@ fn head(list: &mut [Island], image: &mut Pixels, about: &About, dyes: &mut Dyes)
     dyes.hair = hair.to_array();
     let haired = about.wears.is_empty() && about.hair != "Bald";
 
+    let marked = |uv: [f32; 2]| strands.iter().any(|r| within(r, uv));
     let most = (0..list.len()).max_by_key(|&i| list[i].pixels.len());
-    let mut darker = Vec::new();
+    let mut other = Vec::new();
     for (k, i) in list.iter_mut().enumerate() {
         let near = |a: Vec3, b: Vec3| {
             chroma(a).distance(chroma(b)) < 0.05 && (luminance(a) / luminance(b)).ln().abs() < 1.0
@@ -588,17 +615,38 @@ fn head(list: &mut [Island], image: &mut Pixels, about: &About, dyes: &mut Dyes)
         };
         // Strands of a darker shade, and not a ribbon.
         let strand = chroma(i.color).distance(chroma(hair)) < 0.10;
-        if i.region == Region::Gear && haired && strand && luminance(i.color) < luminance(hair) {
+        let strand = haired && strand && luminance(i.color) < luminance(hair);
+        if i.region == Region::Gear && (strand || marked(i.uv.to_array())) {
             i.region = Region::Face;
-            darker.push(k);
+            other.push(k);
         }
     }
-    for k in darker {
+    for k in other {
         let gain = hair / list[k].color.max(Vec3::splat(0.004));
         for &p in &list[k].pixels {
             image.rgb[p as usize] *= gain;
         }
         list[k].color = hair;
+    }
+    // Marked hair takes the color of the rest, and keeps its strands.
+    let mut fade: Vec<f32> = (0..N).map(|p| f32::from(u8::from(marked(uv(p))))).collect();
+    if !strands.is_empty() {
+        let mut share = vec![0.0f32; N];
+        for &p in list.iter().flat_map(|i| &i.pixels) {
+            share[p as usize] = fade[p as usize];
+        }
+        let around = [0, 1, 2].map(|k| {
+            let mut v = (0..N).map(|p| image.rgb[p][k] * share[p]).collect();
+            blur(&mut v, 24);
+            v
+        });
+        blur(&mut share, 24);
+        blur(&mut fade, 5);
+        for p in (0..N).filter(|&p| share[p] > 0.001) {
+            let near = Vec3::from([0, 1, 2].map(|k| around[k][p])) / share[p];
+            let gain = (hair / near.max(Vec3::splat(0.004))).min(Vec3::splat(4.0));
+            image.rgb[p] *= Vec3::ONE.lerp(gain, fade[p]);
+        }
     }
     let rgb = &image.rgb;
 
@@ -678,6 +726,9 @@ fn head(list: &mut [Island], image: &mut Pixels, about: &About, dyes: &mut Dyes)
                 area.into_iter().for_each(|p| mix[p] = 1.0);
             }
         }
+    }
+    for (m, f) in mix.iter_mut().zip(&fade) {
+        *m = m.max(*f);
     }
     let mut covered = vec![false; N];
     for i in list.iter() {

@@ -34,6 +34,15 @@ about.outfits = ["Office", "Dressy", "Casual"]
 about.warmth = [0.4, 0.8]
 about.top = "solid"
 about.bottom = "solid"
+strands = [
+  [0.0, 0.0, 0.208, 0.495],
+  [0.792, 0.0, 1.0, 0.495],
+  [0.19, 0.0, 0.315, 0.26],
+  [0.7, 0.0, 0.81, 0.26],
+  [0.4, 0.85, 0.5, 0.97],
+  [0.77, 0.85, 0.87, 0.97],
+  [0.87, 0.7, 0.97, 0.8],
+]
 files = [
   ["Professions/Business_Female_02/Export/Business_Female_02_facial.fbx", "04dcae60a2386a2e2b2799aeafc6335c532db7c4b322db3e50fbea4b056556a6"],
   ["Professions/Business_Female_02/Textures/f015_body_color.tga", "60b84f3ba5315a76d324569e4ebee6d6bd7a461344158e5b0ef782d667db8285"],
@@ -696,6 +705,7 @@ about.top = "solid"
 about.bottom = "solid"
 about.bare = true
 cover = [[0.519, 0.525, 0.612, 0.637], [0.565, 0.61, 0.64, 0.78]]
+strands = [[0.7, 0.8, 0.82, 0.92]]
 files = [
   ["Adults/Female_Adult_12/Export/Female_Adult_12_facial.fbx", "0dd67a4fd3f9d9b3a73d17e0862742ebb3197016387915b41f4815d50308c7ef"],
   ["Adults/Female_Adult_12/Textures/f012_body_color.tga", "7f517e4c12738bda2638786f8d6557920e3481a80a9b34d7af4f1c2f30e20dca"],
@@ -757,6 +767,15 @@ about.warmth = [0.2, 0.6]
 about.top = "solid"
 about.bottom = "solid"
 about.bare = true
+strands = [
+  [0.0, 0.08, 0.2, 0.42],
+  [0.8, 0.08, 1.0, 0.42],
+  [0.2, 0.04, 0.3, 0.22],
+  [0.68, 0.04, 0.8, 0.27],
+  [0.32, 0.8, 0.37, 0.9],
+  [0.62, 0.77, 0.67, 0.82],
+  [0.72, 0.65, 0.95, 0.93],
+]
 files = [
   ["Adults/Female_Adult_15/Export/Female_Adult_15_facial.fbx", "aad9bf0fdbbd68ecd0bb692e0d79bab05fef6932d6e8ae27349c78fd49986a81"],
   ["Adults/Female_Adult_15/Textures/f018_body_color.tga", "d3e41b8a2845b2dd546c2ffb166b18541bf2937b8a336d6cadf4d4c725047df5"],
@@ -901,6 +920,16 @@ about.outfits = ["Office", "Dressy", "Casual"]
 about.warmth = [0.35, 0.8]
 about.top = "pattern"
 about.bottom = "solid"
+strands = [
+  [0.0, 0.1, 0.2, 0.35],
+  [0.2, 0.1, 0.335, 0.2],
+  [0.2, 0.2, 0.31, 0.292],
+  [0.285, 0.28, 0.31, 0.345],
+  [0.8, 0.1, 1.0, 0.35],
+  [0.665, 0.1, 0.8, 0.2],
+  [0.69, 0.2, 0.8, 0.292],
+  [0.69, 0.28, 0.715, 0.345],
+]
 files = [
   ["Adults/Male_Adult_03/Export/Male_Adult_03_facial.fbx", "88aedb2f47ce68dab7ddaf1f53f6357290dc4edb69fc26e3d5fa27d18ee0785a"],
   ["Adults/Male_Adult_03/Textures/m004_body_color.tga", "13686c52f5a8552a7263545f22d79aeef7269112f8b48fc1e7864a13de0b045b"],
@@ -1330,6 +1359,7 @@ about.top = "pattern"
 about.bottom = "solid"
 plain = [[0.55, 0.485, 0.60, 0.545], [0.825, 0.505, 0.885, 0.575], [0.38, 0.27, 0.62, 0.345]]
 trim = [[0.31, 0.33, 0.69, 0.48], [0.0, 0.77, 0.25, 0.85], [0.75, 0.77, 1.0, 0.85], [0.19, 0.43, 0.32, 0.53], [0.69, 0.43, 0.81, 0.53]]
+strands = [[0.58, 0.82, 0.7, 0.94]]
 files = [
   ["Professions/Medical_Female_03/Export/Medical_Female_03_facial.fbx", "91215ab4d29df2e7f7d6a71eb2024ea9a3c6e8f0e468896b85306762590f1fd8"],
   ["Professions/Medical_Female_03/Textures/f154_body_color_blue.tga", "782d59ce0dd0b12a1fbf45da68f85da1ab1d0578ba95110e2e2de80ba8ca1fa5"],
