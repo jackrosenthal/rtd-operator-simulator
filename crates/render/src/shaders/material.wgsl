@@ -615,6 +615,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 s.albedo = mix(s.albedo, vec3f(0.015), is_glass);
                 s.roughness = mix(s.roughness, 0.04, is_glass);
                 s.metallic = mix(s.metallic, 0.0, is_glass);
+                s.param = is_glass;
                 // Panes sit slightly out of plane, which breaks up reflections.
                 let pane = hash33(vec3f(floor(p / size.xy), inst.seed * 19.0)) - 0.5;
                 s.normal = normalize(mix(s.normal, n + (t * pane.x + b * pane.y) * 0.012, is_glass));
@@ -806,7 +807,10 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         (*s).normal = normalize(mix((*s).normal, normalize((*s).geometric + vec3f(lean, 0.0)), k));
         if (*s).model != MODEL_FOLIAGE {
             (*s).ao = mix((*s).ao, 1.0, k * 0.8);
-            (*s).model = select((*s).model, MODEL_STANDARD, k > 0.5);
+            if k > 0.5 {
+                (*s).model = MODEL_STANDARD;
+                (*s).param = 0.0;
+            }
         }
     }
 }
