@@ -36,7 +36,9 @@ impl Meal {
 
 impl World {
     pub(crate) fn starts_meal(&mut self, i: usize) {
-        self.emit(i, EventKind::EatsAboard);
+        if self.riders[i].plan.meal != Meal::Explained {
+            self.emit(i, EventKind::EatsAboard);
+        }
     }
 
     /// True when the rider eats, so that the request is about the food.
