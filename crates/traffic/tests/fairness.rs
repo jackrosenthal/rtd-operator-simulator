@@ -12,7 +12,10 @@ use rtd_schedule::Schedule;
 use rtd_world::{StreamConfig, World};
 
 /// Latitude, longitude, and hours.
-const PLACES: [(f64, f64, f64); 6] = [
+const PLACES: [(f64, f64, f64); 8] = [
+    // 15th and California, where trains cross at a signal without gates.
+    (39.744240, -104.993340, 12.0),
+    (39.744240, -104.993340, 17.0),
     // 32nd and Tejon, which flashes at night.
     (39.762039, -105.011183, 5.0),
     // Via Varra and Midway.

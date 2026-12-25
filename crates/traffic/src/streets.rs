@@ -149,11 +149,14 @@ pub struct Move {
     /// Gated grade crossings whose tracks the way crosses past the stop line,
     /// and the meters from the line where the tracks begin and end.
     pub tracks: Vec<(u32, f64, f64)>,
+    /// Crossings without gates whose tracks the way crosses.
+    pub rails: Vec<u32>,
 }
 
-/// Tracks of a gated crossing.
+/// Tracks of a grade crossing.
 pub(crate) struct LevelTracks {
     pub site: u32,
+    pub gated: bool,
     pub center: DVec2,
     pub z: f64,
     pub rails: Vec<(DVec2, DVec2)>,
@@ -1064,6 +1067,7 @@ impl Streets {
                         back: names[i].iter().any(|n| names[k].contains(n)),
                         links,
                         tracks: vec![],
+                        rails: vec![],
                     });
                 }
             }
@@ -1140,9 +1144,11 @@ impl Streets {
             )
             .fold(8.0, f64::max);
         let near = |t: &&LevelTracks| t.center.distance(center) < radius + 35.0;
-        let near: Vec<&LevelTracks> = self.level.iter().filter(near).collect();
+        let (gated, open): (Vec<_>, Vec<_>) = self.level.iter().filter(near).partition(|t| t.gated);
         for m in &mut moves {
-            m.tracks = over_tracks(m.line(), &near);
+            m.tracks = over_tracks(m.line(), &gated);
+            let rails = m.links.iter().flat_map(|l| over_tracks(&l.line, &open));
+            m.rails = rails.map(|t| t.0).collect();
         }
         let hub = Arc::new(Hub {
             ix,

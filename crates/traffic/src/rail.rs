@@ -1006,12 +1006,13 @@ impl Rail {
         })
     }
 
-    /// The gated crossings, for the ways through intersections.
+    /// The crossings, for the ways through intersections.
     pub(crate) fn level_tracks(&self) -> Vec<LevelTracks> {
-        let gated = self.sites.iter().enumerate().filter(|s| s.1.state.gated);
-        gated
+        let sites = self.sites.iter().enumerate();
+        sites
             .map(|(i, s)| LevelTracks {
                 site: i as u32,
+                gated: s.state.gated,
                 center: s.center,
                 z: s.z,
                 rails: s.rails.clone(),
@@ -1055,8 +1056,9 @@ impl Rail {
             .iter()
             .map(|m| {
                 let a = &hub.arms[m.to as usize];
-                let shut = |t: &(u32, f64, f64)| self.sites[t.0 as usize].state.active;
-                m.tracks.iter().any(shut)
+                let shut = |t: u32| self.sites[t as usize].state.active;
+                m.tracks.iter().any(|t| shut(t.0))
+                    || m.rails.iter().any(|&t| shut(t))
                     || near.iter().any(|s| {
                         let d = s.center - hub.center;
                         a.dir.dot(d.normalize_or_zero()) > 0.85
