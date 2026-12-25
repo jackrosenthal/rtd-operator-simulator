@@ -4,7 +4,7 @@
 # left, and raised for `walk` meters at the right, both square to the way from the
 # first point to the last, so a curb around a corner takes two entries.
 #
-# A `slab` is pavement of another kind which reaches past the lanes.
+# A `slab` is pavement which reaches past the lanes.
 #
 # At a `bay`, the middle of the front bumper stops at `front`, facing the
 # compass `heading`.  `sign` is the place of the pole.

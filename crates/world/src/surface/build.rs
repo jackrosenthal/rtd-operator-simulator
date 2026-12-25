@@ -313,7 +313,9 @@ impl Inputs<'_> {
                 (r.minor, r.curbed) = (false, true);
             }
         }
-        let aprons = if base { self.aprons() } else { vec![] };
+        let slabs = if base { self.slabs() } else { vec![] };
+        let mut aprons = if base { self.aprons() } else { vec![] };
+        aprons.extend(slabs.iter().cloned());
         for (_, r) in &aprons {
             let inside = Lookup::new(r);
             // Lanes of a loop are part of one street.
@@ -533,10 +535,8 @@ impl Inputs<'_> {
             }
             let poured = curbs.iter().filter(|c| c.surface == s);
             let mut poured: Vec<Contour> = poured.map(|c| shape(c.paved())).collect();
-            if base {
-                let slabs = super::slabs_near(self.origin).filter(|x| x.surface == s);
-                poured.extend(slabs.map(|x| shape(x.ring.iter().map(|&p| p - self.origin))));
-            }
+            let slabs = slabs.iter().filter(|x| x.0 == s);
+            poured.extend(slabs.flat_map(|x| x.1.contours.iter().cloned()));
             if !poured.is_empty() {
                 r.contours.extend(poured);
                 r = Region::union(&r.contours);
@@ -767,6 +767,16 @@ impl Inputs<'_> {
                 Region::default()
             },
         }
+    }
+
+    /// Measured slabs.
+    fn slabs(&self) -> Vec<(Surface, Region)> {
+        super::slabs_near(self.origin)
+            .map(|s| {
+                let ring = s.ring.iter().map(|&p| p - self.origin);
+                (s.surface, Region::union(&[shape(ring)]))
+            })
+            .collect()
     }
 
     /// Pavement of bus loops, with the material of most lanes there.
