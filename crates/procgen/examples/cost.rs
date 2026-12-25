@@ -12,9 +12,11 @@ use rtd_core::world::{RailGraph, RoadGraph};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
+use rtd_procgen::props::{self, Library};
+use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground};
-use rtd_render::Uploader;
+use rtd_render::{Quality, Settings, Uploader};
 use rtd_world::surface::SurfaceBuilder;
 
 #[derive(Parser)]
@@ -35,7 +37,10 @@ fn main() -> Result<()> {
     let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.dir.join("pack/rails.bin"))?);
     let up = Uploader::default();
     let paint = GroundMaterials::new(&up);
-    let palette = Palette::new(&up);
+    let palette = Arc::new(Palette::new(&up));
+    // Christmas Eve, at the quality of a laptop.
+    let library = Library::new(palette.clone(), 358).thinned(&Settings::new(Quality::Medium));
+    let service = Service::new(&pack::load(&args.data.dir.join("pack/network.bin"))?);
     let streets = Streets::new(&roads, &rails);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone());
     let tiles = if args.tiles.is_empty() {
@@ -66,7 +71,22 @@ fn main() -> Result<()> {
             pave(&t, &input, &surfaces, &paint);
             continue;
         }
-        print!("{t}: {} buildings", tile.buildings.len());
+        let mut best = Duration::MAX;
+        for _ in 0..12 {
+            let start = cpu();
+            std::hint::black_box(props::build(
+                &library,
+                &streets,
+                &service,
+                &input,
+                Detail::Near,
+            ));
+            best = best.min(cpu() - start);
+        }
+        print!(
+            "{t}: furniture {best:.1?}; {} buildings",
+            tile.buildings.len()
+        );
         for d in [Detail::Near, Detail::Middle] {
             let mut best = Duration::MAX;
             let mut built = Vec::new();
