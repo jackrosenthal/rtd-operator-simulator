@@ -1268,11 +1268,15 @@ impl Sim {
     }
 
     fn find_obstacles(&mut self, front: DVec2) {
+        /// A long barrier may stand on the way far from the piece beside the
+        /// bus.
+        const AROUND: i32 = 20;
         let Some(world) = &self.world else { return };
-        let base = f64::from(self.spec.length) * 0.6;
+        let length = f64::from(self.spec.length);
+        let base = length * 0.6;
         let half = f64::from(self.spec.width) / 2.0;
         let way: Vec<(DVec2, f64)> = match &self.leg.line {
-            Line::Road(c) => (-20..=20)
+            Line::Road(c) => (-AROUND - length as i32..=AROUND)
                 .map(|i| {
                     let s = self.dist + f64::from(i);
                     (c.at(s).0.truncate(), half + c.cut(s, base))
@@ -1281,17 +1285,16 @@ impl Sim {
             Line::Rail(_) => return,
         };
         let mut found = Vec::new();
-        let middle = front
-            - (self.player.lead().orientation * DVec3::X).truncate() * f64::from(self.spec.length)
-                / 2.0;
-        world.obstacles_near(middle, f64::from(self.spec.length) / 2.0 + 6.0, |o| {
-            if o.kind != ObstacleKind::Furniture && !misplaced(world, o) {
+        let middle = front - (self.player.lead().orientation * DVec3::X).truncate() * length / 2.0;
+        world.obstacles_near(middle, length / 2.0 + f64::from(AROUND), |o| {
+            if o.kind != ObstacleKind::Furniture {
                 found.push(*o);
             }
         });
         roadside::open_way(&mut found, &way, surface::CLEAR - half);
         let segments: Vec<_> = found
             .iter()
+            .filter(|o| o.distance(middle) <= length / 2.0 + 6.0 && !misplaced(world, o))
             .map(|o| Segment {
                 a: o.a,
                 b: o.b,

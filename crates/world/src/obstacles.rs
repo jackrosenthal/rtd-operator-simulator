@@ -53,7 +53,8 @@ impl Obstacle {
         )
     }
 
-    fn distance(&self, p: DVec2) -> f64 {
+    /// Meters from the face to `p`.
+    pub fn distance(&self, p: DVec2) -> f64 {
         let d = self.b - self.a;
         let f = ((p - self.a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
         (self.a + d * f).distance(p) - self.radius

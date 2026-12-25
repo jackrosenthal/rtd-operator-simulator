@@ -16,7 +16,7 @@ const JOINT: f64 = 0.5;
 /// otherwise meet the open end head-on.
 pub fn open_way(found: &mut Vec<Obstacle>, way: &[(DVec2, f64)], spare: f64) {
     let gap = |o: &Obstacle| {
-        let gaps = way.iter().map(|&(p, side)| apart(o, p) - side);
+        let gaps = way.iter().map(|&(p, side)| o.distance(p) - side);
         gaps.fold(f64::INFINITY, f64::min)
     };
     let mut open = Vec::new();
@@ -45,15 +45,9 @@ pub fn open_way(found: &mut Vec<Obstacle>, way: &[(DVec2, f64)], spare: f64) {
 }
 
 fn joined(a: &Obstacle, b: &Obstacle) -> bool {
-    let touch = |a: &Obstacle, b: &Obstacle| apart(a, b.a).min(apart(a, b.b)) < JOINT + b.radius;
+    let touch =
+        |a: &Obstacle, b: &Obstacle| a.distance(b.a).min(a.distance(b.b)) < JOINT + b.radius;
     a.kind == b.kind && (touch(a, b) || touch(b, a))
-}
-
-/// Meters from `p` to the face.
-fn apart(o: &Obstacle, p: DVec2) -> f64 {
-    let d = o.b - o.a;
-    let f = ((p - o.a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
-    (o.a + d * f).distance(p) - o.radius
 }
 
 #[cfg(test)]
