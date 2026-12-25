@@ -798,11 +798,12 @@ pub fn widen(roads: &mut Roads, wide: &[(EdgeIx, f32)]) {
     slide(roads, &middles);
 }
 
-/// Whether a road is a freeway or highway in one direction.
+/// Whether a road is a freeway or highway in one direction, or the reversible
+/// lanes of a freeway.
 fn shouldered(a: &RoadEdge) -> bool {
     let ends = [a.lanes.first(), a.lanes.last()];
     a.class <= RoadClass::Trunk
-        && a.lanes.iter().all(|l| l.forward)
+        && (a.class == RoadClass::Motorway || a.lanes.iter().all(|l| l.forward))
         && ends
             .iter()
             .all(|l| l.is_some_and(|l| l.kind == LaneKind::Shoulder))

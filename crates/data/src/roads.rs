@@ -399,6 +399,12 @@ pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> 
             back.push(flat(LaneKind::Shoulder, false, 1.8));
         }
     }
+    if class == Motorway && !link && t.is("oneway", "reversible") {
+        // Barriers stand on both sides, with the wide shoulder on the right of
+        // the way as drawn.
+        fwd.push(flat(LaneKind::Shoulder, true, 3.0));
+        back.push(flat(LaneKind::Shoulder, false, 1.2));
+    }
     let mut out: Vec<Lane> = back.into_iter().rev().collect();
     if center == 1 {
         out.push(Lane {
