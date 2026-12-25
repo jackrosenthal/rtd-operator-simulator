@@ -6,19 +6,21 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use anyhow::{Context, Result, ensure};
+use glam::{Vec2, Vec3};
 use rtd_core::people::{self as pack, Avatar, ImageRef, Pack, Region, Sheet};
 use rtd_render::{Image, Material, MaterialId, Shading, TextureId, Uploader};
 use rustc_hash::FxHashMap;
 
 use crate::age::Wrinkles;
-use crate::bones::{BONES, EXTRA_POINTS};
+use crate::bones::{BONES, Bone, EXTRA_POINTS, Side};
 use crate::materials::slot;
 
 /// Avatars kept in memory after the last person who wears them has left.
 const SPARE: usize = 12;
 
-/// An avatar, and how much older than photographed.
-type Key = (usize, Years);
+/// An avatar, how much older than photographed, and whether the sleeves carry
+/// reflective stripes.
+type Key = (usize, Years, bool);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) enum Years {
@@ -224,7 +226,7 @@ impl Library {
     }
 
     fn read(&self, k: Key) -> Result<Loaded> {
-        let years = k.1;
+        let (_, years, striped) = k;
         let avatar = &self.avatars()[k.0];
         let mesh = self.pack.unpack::<pack::Mesh>(avatar.mesh);
         let mesh = mesh.with_context(|| avatar.name.clone())?;
@@ -248,8 +250,11 @@ impl Library {
         let mut ids = Vec::new();
         let mut maps = FxHashMap::default();
         let mut thumbs = FxHashMap::default();
-        for (sheet, color, normal) in images {
+        for (sheet, mut color, normal) in images {
             thumbs.insert(sheet, Thumb::new(&color));
+            if striped && sheet == Sheet::Body {
+                paint_stripes(&mut color, &mesh, &avatar.joints);
+            }
             let color = self.uploader.create_compressed_image(rgba(color), false);
             let normal = normal.map(|n| self.uploader.create_compressed_image(rgba(n), true));
             ids.extend([Some(color), normal].into_iter().flatten());
@@ -308,6 +313,62 @@ impl Library {
         }
         let normal = i.normal.map(|n| open(n).map(|n| n.into_rgba8()));
         Ok((i.sheet, color, normal.transpose()?))
+    }
+}
+
+/// Paints a thin silver stripe around each sleeve, above the elbow.
+fn paint_stripes(color: &mut image::RgbaImage, mesh: &pack::Mesh, joints: &[[f32; 3]]) {
+    const HALF: f32 = 0.007;
+    const BLUR: f32 = 0.002;
+    // An empty mask keeps the image's color.
+    let silver = (0.6 * pack::MEAN).powf(1.0 / 2.2) * 255.0;
+    let sleeves = Side::BOTH.map(|side| {
+        let at = |b| Vec3::from(joints[side.of(b) as usize]);
+        let (shoulder, elbow) = (at(Bone::UpperArmL), at(Bone::ForearmL));
+        (
+            shoulder.lerp(elbow, 0.75),
+            (elbow - shoulder).normalize_or_zero(),
+        )
+    });
+    let size = Vec2::new(color.width() as f32, color.height() as f32);
+    let tops = mesh.parts.iter();
+    let tops = tops.filter(|p| p.sheet == Sheet::Body && p.region == Region::Top);
+    for t in tops.flat_map(|p| p.indices.as_chunks::<3>().0) {
+        let p = t.map(|i| Vec3::from(mesh.positions[i as usize]));
+        let near = |c: Vec3| p.iter().all(|p| p.distance(c) < 0.13);
+        let Some((middle, along)) = sleeves.into_iter().find(|s| near(s.0)) else {
+            continue;
+        };
+        let d = p.map(|p| (p - middle).dot(along));
+        let uv = t.map(|i| Vec2::from(mesh.uvs[i as usize]) * size);
+        let (a, b) = (uv[1] - uv[0], uv[2] - uv[0]);
+        let area = a.perp_dot(b);
+        if d.iter().all(|d| d.abs() > 0.06) || area.abs() < 1e-3 {
+            continue;
+        }
+        // One texel beyond the edges, for the seams of the image.
+        let pad = a.length().max(b.length()).max(a.distance(b)) / area.abs();
+        let low = (uv[0].min(uv[1]).min(uv[2]) - 1.0).max(Vec2::ZERO);
+        let high = (uv[0].max(uv[1]).max(uv[2]) + 1.0).min(size - 1.0);
+        for y in low.y as u32..=high.y as u32 {
+            for x in low.x as u32..=high.x as u32 {
+                let q = Vec2::new(x as f32, y as f32) + 0.5 - uv[0];
+                let (u, v) = (q.perp_dot(b) / area, a.perp_dot(q) / area);
+                if u.min(v).min(1.0 - u - v) < -pad {
+                    continue;
+                }
+                let off = d[0] + u * (d[1] - d[0]) + v * (d[2] - d[0]);
+                let k = ((HALF - off.abs()) / BLUR + 0.5).clamp(0.0, 1.0);
+                let texel = &mut color.get_pixel_mut(x, y).0;
+                let mask = (255.0 * (1.0 - k)) as u8;
+                if mask < texel[3] {
+                    for c in &mut texel[..3] {
+                        *c = (f32::from(*c) * (1.0 - k) + silver * k) as u8;
+                    }
+                    texel[3] = mask;
+                }
+            }
+        }
     }
 }
 

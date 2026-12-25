@@ -858,7 +858,12 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         _ => Years::Oldest,
     };
     let same = Years::Same;
-    let (one, two) = rayon::join(|| lib.load((b, same)), || lib.load((h, years)));
+    // The uniform's jacket.
+    let striped = a.clothes == Clothes::Operator && coat == Some(Coat::Parka);
+    let (one, two) = rayon::join(
+        || lib.load((b, same, striped)),
+        || lib.load((h, years, false)),
+    );
     let (torso, face) = (one?, two?);
     let colors = dye(a, (&list[b], &torso), &list[h], coat, &mut r);
 

@@ -448,7 +448,8 @@ impl People {
         let (pos, facing) = ease(a.before, (a.pos, a.facing), blend);
         let ground = sim.on_ground(pos);
         let anchor = *self.walkers.entry(AFOOT).or_insert_with(|| {
-            let look = Order::Shared(AFOOT, Kind::Operator, super::fleet::PLAYER_SEAT, warmth);
+            let seat = super::fleet::PLAYER_SEAT;
+            let look = Order::Shared(AFOOT, Kind::Operator, seat, jacket(warmth));
             self.waiting.push(look);
             ground
         });
@@ -617,9 +618,8 @@ impl People {
 
     /// Shows an operator at work.
     fn drive(&mut self, driver: &Driver, weather: f32, near: &mut Vec<(u64, Stage, f32)>) {
-        // Whoever works outside puts a coat on.
         let (coat, warmth) = match driver.post {
-            Post::Bay(_) => (COAT, weather),
+            Post::Bay(_) => (COAT, jacket(weather)),
             _ => (0, 0.3),
         };
         let id = OPERATOR + driver.id + coat;
@@ -671,6 +671,16 @@ fn bicycle(r: &Rider) -> Option<Prop> {
 /// Freezing weather calls for all layers.
 fn warmth(out: &Outdoors<'_>) -> f32 {
     ((15.0 - out.weather.temperature(out.time)) / 25.0).clamp(0.0, 1.0)
+}
+
+/// Warmth of the clothes of an operator who works outside, and who puts the
+/// uniform's jacket on below 10 °C.
+fn jacket(weather: f32) -> f32 {
+    if weather > 0.2 {
+        weather.max(0.7)
+    } else {
+        weather
+    }
 }
 
 fn kind(k: WalkerKind) -> Kind {
