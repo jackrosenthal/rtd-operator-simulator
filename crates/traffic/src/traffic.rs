@@ -219,7 +219,7 @@ pub struct StopLine {
     pub aspect: Option<Aspect>,
     /// Seconds since the aspect began.
     pub since: f64,
-    /// Where the approach has a bus priority signal.
+    /// Where the approach has a bus priority signal for the player's route.
     pub bus: Option<BusAspect>,
     /// Braking, in m/s2, which a stop would have taken when the light turned
     /// yellow, while the light is yellow or red.
@@ -832,7 +832,8 @@ impl Traffic {
             since: since.unwrap_or(0.0),
             bus: self.signals.get(&gate.hub.ix).and_then(|s| {
                 let mv = s.hub.governing(gate.mv, gate.arm)?;
-                Some(self.bus_aspect(s, mv)?.0)
+                let aspect = self.bus_aspect(s, mv)?.0;
+                self.uses_bus_signal(Owner::Player, s).then_some(aspect)
             }),
             braking: aspect.filter(|a| !a.go()).and_then(|a| {
                 let fresh = matches!(a, Aspect::Yellow | Aspect::YellowArrow)
