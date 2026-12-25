@@ -492,12 +492,13 @@ impl Traffic {
                 0.0
             };
             let axis = DVec2::from_angle(t.to_angle() + turn);
+            let wobble = (rng.random::<f64>() - 0.5) * 0.02;
             if self.stand(
                 world,
                 kind,
                 p,
                 axis,
-                aside,
+                (aside, wobble),
                 key,
                 f64::INFINITY,
                 activity,

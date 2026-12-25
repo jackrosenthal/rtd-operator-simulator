@@ -8,7 +8,7 @@ use rand::{Rng, RngExt};
 use rand_pcg::Pcg32;
 use rtd_core::assets;
 use rtd_core::geo;
-use rtd_core::network::{Mode, Network, ShapeIx};
+use rtd_core::network::Network;
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, RoadGraph};
 use rtd_world::World;
 use rtd_world::surface::ribbon::street;
@@ -16,6 +16,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 
 use crate::course::{Course, Place};
+use crate::curbs::{CELL, Rides, STOP, Way, apart, cell, curb, home, stall, touched};
 use crate::drive::Temper;
 use crate::fleet::chain;
 use crate::geom::{Line, Rect, xy};
@@ -72,9 +73,6 @@ fn parts(length: f64) -> f64 {
     (length / PART).ceil().max(1.0)
 }
 
-/// A bus shape, and where the shape crosses a cell, in meters.
-type Ride = (ShapeIx, f32, f32);
-
 pub struct Flow {
     segments: Vec<Segment>,
     by_cell: FxHashMap<(i32, i32), Vec<u32>>,
@@ -86,9 +84,9 @@ pub struct Flow {
     /// How far the region reaches, from 0 to 1.
     reach: f64,
     surveyed: Option<(DVec2, f64)>,
-    parked: FxHashSet<u64>,
-    /// Parts of bus shapes in each cell, in meters along the shape.
-    rides: FxHashMap<(i32, i32), Vec<Ride>>,
+    /// Who stands in each space.
+    pub(crate) parked: FxHashMap<u64, VehicleId>,
+    rides: Rides,
     /// Curb spaces by road, and whether scheduled buses leave room there.
     stalls: FxHashMap<Road, Arc<[bool]>>,
     /// Meters before the stop line where drivers stop, by road and lane.
@@ -102,23 +100,10 @@ pub struct Flow {
     pub(crate) shut: FxHashSet<Road>,
 }
 
-const CELL: f64 = 200.0;
-/// Room for each parked car, in meters.
-const STALL: f64 = 6.7;
 const PARKED: usize = 130;
-
-/// Meters along the curb to the front of the car in a space.
-fn stall(k: usize) -> f64 {
-    7.0 + (k as f64 + 0.9) * STALL
-}
 
 /// Meters within which every street has traffic.
 const CORE: f64 = 330.0;
-
-fn cell(p: DVec2) -> (i32, i32) {
-    let c = (p / CELL).floor();
-    (c.x as i32, c.y as i32)
-}
 
 /// Percent of a day's traffic in each hour, typical of urban streets.
 const WEEKDAY: [f64; 24] = [
@@ -173,36 +158,8 @@ fn congestion(flow: f64, free: f64, freeway: bool) -> (f64, f64) {
     (pace, density.min(0.1))
 }
 
-/// Meters between a point and a stretch of a bus's way.
-fn apart(p: DVec2, &(q, d, _): &(DVec2, DVec2, f64)) -> f64 {
-    let f = ((p - q).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
-    (q + d * f).distance(p)
-}
-
 impl Flow {
     pub fn new(graph: &RoadGraph, net: &Network) -> Self {
-        let mut rides: FxHashMap<(i32, i32), Vec<Ride>> = FxHashMap::default();
-        let mut seen = FxHashSet::default();
-        for p in &net.patterns {
-            if net.routes[p.route.ix()].mode != Mode::Bus || !seen.insert(p.shape) {
-                continue;
-            }
-            let shape = &net.shapes[p.shape.ix()];
-            for l in &shape.legs {
-                let points = match l.edge {
-                    Some(e) => &graph.edges[e as usize].points[..],
-                    None => {
-                        let from = shape.dist.partition_point(|d| *d < l.start);
-                        let to = shape.dist.partition_point(|d| *d < l.end);
-                        &shape.path[from.saturating_sub(1)..(to + 1).min(shape.path.len())]
-                    }
-                };
-                let line: Vec<DVec2> = points.iter().map(|p| xy(*p)).collect();
-                for c in touched(&line) {
-                    rides.entry(c).or_default().push((p.shape, l.start, l.end));
-                }
-            }
-        }
         let segments = segments().unwrap_or_else(|e| {
             tracing::warn!("no traffic counts: {e:#}");
             vec![]
@@ -232,8 +189,8 @@ impl Flow {
             inside: FxHashSet::default(),
             reach: 0.0,
             surveyed: None,
-            parked: FxHashSet::default(),
-            rides,
+            parked: FxHashMap::default(),
+            rides: Rides::new(graph, net),
             stalls: FxHashMap::default(),
             setbacks: FxHashMap::default(),
             crowds: FxHashMap::default(),
@@ -464,20 +421,6 @@ fn place(course: &Course, x: f64) -> Option<(Road, u16)> {
     };
     let n = parts(street.lanes[0].line.len());
     Some((street.road, (at * n).clamp(0.0, n - 1.0) as u16))
-}
-
-fn touched(line: &[DVec2]) -> Vec<(i32, i32)> {
-    let mut out = Vec::new();
-    for w in line.windows(2) {
-        let n = (w[0].distance(w[1]) / 90.0).ceil().max(1.0) as usize;
-        for k in 0..=n {
-            let c = cell(w[0].lerp(w[1], k as f64 / n as f64));
-            if !out.contains(&c) {
-                out.push(c);
-            }
-        }
-    }
-    out
 }
 
 fn segments() -> Result<Vec<Segment>> {
@@ -925,71 +868,13 @@ impl Traffic {
         if express { pace.max(0.85) } else { pace }
     }
 
-    /// Where RTD buses go in a box: a point, the way to the next point, and
-    /// the widest which the bus gets there on each side, since the rear cuts
-    /// in on a bend.  Past the bend, a bus straightens over about `settle`
-    /// meters.
-    fn ways(&self, low: DVec2, high: DVec2, settle: f64) -> Vec<(DVec2, DVec2, f64)> {
-        // The finished path rounds slight corners by up to 0.2 m.
-        const HALF: f64 = 1.65;
-        let net = &self.day.schedule.net;
-        let (a, b) = (cell(low), cell(high));
-        let mut parts: Vec<Ride> = (a.1..=b.1)
-            .flat_map(|y| (a.0..=b.0).map(move |x| (x, y)))
-            .filter_map(|c| self.flow.rides.get(&c))
-            .flatten()
-            .copied()
-            .collect();
-        parts.sort_by_key(|a| (a.0.0, a.1.to_bits()));
-        parts.dedup();
-        let mut ways = Vec::new();
-        for (shape, start, end) in parts {
-            let s = &net.shapes[shape.ix()];
-            let from = s.dist.partition_point(|d| *d < start - 15.0);
-            let to = s.dist.partition_point(|d| *d < end + 15.0);
-            let range = from.saturating_sub(1)..(to + 1).min(s.path.len());
-            let path: Vec<DVec2> = s.path[range].iter().map(|p| xy(*p)).collect();
-            let mut left = 0.0_f64;
-            for (i, w) in path.windows(2).enumerate() {
-                let (a, b) = (i.saturating_sub(3), (i + 4).min(path.len() - 1));
-                let along: f64 = path[a..=b].windows(2).map(|w| w[0].distance(w[1])).sum();
-                let turn = (path[a + 1] - path[a]).angle_to(path[b] - path[b - 1]);
-                let bend = turn.abs() / along.max(5.0);
-                let cut = (22.0 * bend).min(2.0).max(left);
-                left = cut * (-w[0].distance(w[1]) / settle).exp();
-                let (least, most) = (w[0].min(w[1]), w[0].max(w[1]));
-                if !(most.cmpge(low).all() && least.cmple(high).all()) {
-                    continue;
-                }
-                ways.push((w[0], w[1] - w[0], HALF + cut));
-            }
-        }
-        ways
-    }
-
-    /// Where cars may park along a road.  The way of a bus may touch the curb,
-    /// e.g., after a ramp or before a turn.
+    /// Where cars may park along a road.
     fn stalls(&mut self, road: Road, curb: &Line) -> Arc<[bool]> {
-        if let Some(s) = self.flow.stalls.get(&road) {
-            return s.clone();
-        }
-        /// Half the width of a car, and room to pass.
-        const CAR: f64 = 1.2;
-        let (low, high) = curb.p.iter().fold((DVec2::MAX, DVec2::MIN), |b, p| {
-            (b.0.min(p.truncate() - 15.0), b.1.max(p.truncate() + 15.0))
-        });
-        let ways = self.ways(low, high, 12.0);
-        let near = |p: DVec2| ways.iter().any(|w| apart(p, w) < w.2 + CAR);
-        let count = ((curb.len() - 14.0) / STALL).max(0.0) as usize;
-        let free: Arc<[bool]> = (0..count)
-            .map(|k| {
-                // On a bend, the ends of a car stand off the curb's line.
-                let (p, t) = curb.at(stall(k));
-                (0..3).all(|n| !near(p.truncate() - t * (2.4 * n as f64)))
-            })
-            .collect();
-        self.flow.stalls.insert(road, free.clone());
-        free
+        let (rides, net) = (&self.flow.rides, &self.day.schedule.net);
+        let known = self.flow.stalls.entry(road);
+        known
+            .or_insert_with(|| rides.stalls(net, curb).into())
+            .clone()
     }
 
     /// Meters before the end of a lane where drivers stop, so that buses can
@@ -1002,7 +887,8 @@ impl Traffic {
         }
         let line = &s.lanes[lane].line;
         let end = line.at(line.len()).0.truncate();
-        let ways = self.ways(end - 25.0, end + 25.0, 0.1);
+        let net = &self.day.schedule.net;
+        let ways = self.flow.rides.ways(net, end - 25.0, end + 25.0, 0.1);
         // Short lanes go straight on behind their start.
         let at = |x: f64| {
             let (p, t) = line.at(x.max(0.0));
@@ -1018,7 +904,7 @@ impl Traffic {
             (0..4).all(|n| {
                 let (p, t) = at(line.len() - 0.3 - back as f64 - 1.5 * n as f64);
                 // Buses in the lane itself are in the queue.
-                let crosses = |w: &&(DVec2, DVec2, f64)| w.1.normalize_or_zero().dot(t) < 0.8;
+                let crosses = |w: &&Way| w.1.normalize_or_zero().dot(t) < 0.8;
                 ways.iter()
                     .filter(crosses)
                     .all(|w| apart(p.truncate(), w) > w.2 + CAR)
@@ -1072,23 +958,12 @@ impl Traffic {
             if p.truncate().distance(center) > 160.0 + s.lanes[0].line.len() / 2.0 {
                 continue;
             }
-            let home = s.class >= RoadClass::Residential && !crate::signals::downtown(p.truncate());
-            let full = match (home, work) {
-                (true, true) => 0.32,
-                (true, false) => 0.5,
-                (false, true) => 0.78,
-                (false, false) if (17.0..22.5).contains(&hour) => 0.7,
-                _ => 0.35,
-            };
-            if let Some(curb) = &s.parking {
+            if let Some(curb) = curb(&s) {
+                let home = home(&s);
                 let stalls = self.stalls(s.road, curb);
                 for k in (0..stalls.len()).filter(|&k| stalls[k]) {
-                    // The same car stays for about an hour.
-                    let slot = hash((self.config.seed, s.road, k));
-                    let roll = (slot >> 40) as f64 / (1u64 << 24) as f64;
-                    let mut rng = self.rng((slot, ((self.time / 4000.0) + roll) as i64));
-                    if count >= PARKED || self.flow.parked.contains(&slot) || !rng.random_bool(full)
-                    {
+                    let slot = self.slot(s.road, k);
+                    if count >= PARKED || self.flow.parked.contains_key(&slot) {
                         continue;
                     }
                     let (p, t) = curb.at(stall(k));
@@ -1096,30 +971,29 @@ impl Traffic {
                     let hidden = opening || gap > 95.0;
                     if gap > 150.0
                         || !hidden
-                        || stops.iter().any(|q| q.distance(p.truncate()) < 24.0)
+                        || stops.iter().any(|q| q.distance(p.truncate()) < STOP)
                     {
                         continue;
                     }
-                    let kind = match rng.random::<f64>() {
-                        r if r < 0.36 => Kind::Sedan,
-                        r if r < 0.5 => Kind::Hatchback,
-                        r if r < 0.82 => Kind::Suv,
-                        r if r < 0.95 => Kind::Pickup,
-                        _ => Kind::Minivan,
+                    let Some(o) = self.parks(slot, home) else {
+                        continue;
                     };
-                    let until = (((self.time / 4000.0) + roll).floor() + 1.0 - roll) * 4000.0;
-                    let off = (rng.random::<f64>() - 0.4) * 0.3;
-                    if self.stand(
+                    let mut rng = self.rng((slot, "temper"));
+                    let stood = self.stand(
                         world,
-                        kind,
+                        o.kind,
                         p,
                         t,
-                        off,
+                        (o.aside, o.turn),
                         slot,
-                        until,
+                        o.until,
                         Activity::Parked,
                         &mut rng,
-                    ) {
+                    );
+                    if stood {
+                        let v = self.vehicles.last_mut().expect("just added");
+                        // Takes the place of the same car in the scenery.
+                        (v.look, v.presence) = (o.look, 1.0);
                         count += 1;
                     }
                 }
@@ -1153,7 +1027,7 @@ impl Traffic {
         if line.len() < 45.0
             || s.speed > 16.0
             || !rng.random_bool(odds)
-            || self.flow.parked.contains(&slot)
+            || self.flow.parked.contains_key(&slot)
         {
             return;
         }
@@ -1178,12 +1052,13 @@ impl Traffic {
         };
         let until = (turn + 1.0) * 420.0 - rng.random::<f64>() * 200.0;
         let off = -(s.lanes[s.lanes.len() - 1].width - kind.traits().width) / 2.0 - 0.2;
+        let wobble = (rng.random::<f64>() - 0.5) * 0.02;
         if self.stand(
             world,
             kind,
             p,
             t,
-            off,
+            (off, wobble),
             slot,
             until,
             Activity::Standing,
@@ -1200,7 +1075,7 @@ impl Traffic {
         kind: Kind,
         p: DVec3,
         t: DVec2,
-        aside: f64,
+        (aside, wobble): (f64, f64),
         slot: u64,
         until: f64,
         activity: Activity,
@@ -1208,7 +1083,6 @@ impl Traffic {
     ) -> bool {
         let traits = kind.traits();
         let front = p + (t.perp() * aside).extend(0.0);
-        let wobble = (rng.random::<f64>() - 0.5) * 0.02;
         let body = chain(
             &kind.parts(),
             traits.width,
@@ -1241,7 +1115,7 @@ impl Traffic {
         v.activity = activity;
         v.lights.hazard = activity == Activity::Standing;
         d.role = Role::Idle { slot, until };
-        self.flow.parked.insert(slot);
+        self.flow.parked.insert(slot, v.id);
         true
     }
 

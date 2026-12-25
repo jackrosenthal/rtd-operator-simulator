@@ -9,6 +9,7 @@
 //! Times are seconds on the clock of an [`rtd_schedule::Day`].
 
 mod course;
+mod curbs;
 mod demand;
 mod drive;
 mod fleet;
@@ -26,6 +27,7 @@ mod vehicle;
 mod walkers;
 mod watch;
 
+pub use curbs::{Curbs, Occupant, Space};
 pub use demand::Weather;
 pub use geom::Rect;
 pub use incidents::{Prop, PropKind, Scene, SceneKind};
