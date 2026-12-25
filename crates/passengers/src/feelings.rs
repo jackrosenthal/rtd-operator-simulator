@@ -6,6 +6,7 @@ use crate::activity::*;
 use crate::baggage::{Bag, BagPlace};
 use crate::character::{CabinTone, SituationKind};
 use crate::event::*;
+use crate::meal::Meal;
 use crate::mind::{Cause, Emotion, Thought};
 use crate::person::*;
 use crate::rest::FixtureKind;
@@ -1099,6 +1100,10 @@ impl World {
             ),
             (ActivityKind::SootheChild, on(p.stroller(), 2.0)),
             (
+                ActivityKind::Eat,
+                on(aboard && seated && r.plan.meal != Meal::None, 12.0),
+            ),
+            (
                 ActivityKind::LookForVehicle,
                 on(!aboard && !blind, 1.0 + if late > 60.0 { 2.0 } else { 0.0 }),
             ),
@@ -1143,6 +1148,9 @@ impl World {
         };
         let was = self.riders[i].plan.asleep;
         self.riders[i].plan.asleep = kind == ActivityKind::Doze;
+        if kind == ActivityKind::Eat && still != kind {
+            self.starts_meal(i);
+        }
         if was && kind != ActivityKind::Doze && self.chance(i, 0.6) {
             // Sleepers mostly sleep on.
             self.riders[i].plan.asleep = true;
@@ -1455,6 +1463,9 @@ impl World {
             }
             OperatorAction::Remind { rider, tone } => {
                 let Some(i) = of(self, rider) else { return };
+                if self.asked_to_put_food_away(i, tone) {
+                    return;
+                }
                 let heeds = if tone == Tone::Curt { 0.55 } else { 0.88 };
                 if self.riders[i].plan.loud.is_some() && self.chance(i, heeds) {
                     self.riders[i].plan.loud = None;
@@ -1655,7 +1666,8 @@ impl World {
                 EventKind::Disturbance {
                     kind: Disturbance::LoudMedia | Disturbance::LoudCall | Disturbance::DrugUse,
                     ..
-                } => (20.0, OperatorAction::Remind { rider, tone }),
+                }
+                | EventKind::EatsAboard => (20.0, OperatorAction::Remind { rider, tone }),
                 EventKind::Disturbance { .. } => (8.0, OperatorAction::Deescalate { rider }),
                 _ => continue,
             };

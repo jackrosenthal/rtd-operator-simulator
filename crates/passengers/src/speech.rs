@@ -88,6 +88,8 @@ pub(crate) enum Act {
     OnlyAPet,
     DogTrouble,
     DogSorry,
+    PutFoodAway,
+    HasToEat,
 }
 
 impl Act {
@@ -247,6 +249,8 @@ fn english(act: Act, p: &Person) -> &'static [&'static str] {
         Act::ServiceAnimal => &["Yes.", "Yes, this is my service dog.", "Yes. Working right now."],
         Act::OnlyAPet => &["No, just my dog. Is that okay?", "No, only a pet. We're not going far."],
         Act::DogTrouble => &["Hey! No! Down!", "Leave it! Leave it!", "Whoa, whoa! Get back here!"],
+        Act::PutFoodAway => &["Oh, right. I'll save it.", "Sorry, I skipped lunch. Putting it away.", "Okay, okay. It can wait."],
+        Act::HasToEat => &["I'm diabetic. I have to eat something now.", "My sugar's low. I need this, sorry.", "It's medical. I'll keep it clean."],
         Act::DogSorry => &["Sorry. I've got the leash.", "I'm so sorry. This never happens."],
     }
 }
@@ -295,6 +299,8 @@ fn spanish(act: Act) -> Option<&'static [(&'static str, &'static str)]> {
         Act::Comfort => &[("Ya mero llegamos, mi amor.", "We're almost there, my love.")],
         Act::Complain(Topic::Driving) => &[("¡Más despacio, por favor!", "Slower, please!")],
         Act::Complain(Topic::Lateness) => &[("Viene muy tarde, ¿eh?", "You're running really late, huh?")],
+        Act::PutFoodAway => &[("Perdón, ya lo guardo.", "Sorry, I'm putting it away.")],
+        Act::HasToEat => &[("Tengo diabetes, tengo que comer algo.", "I have diabetes, I have to eat something.")],
         Act::Sorry | Act::DogSorry => &[("Perdón.", "Sorry.")],
         Act::NeedStrollerOpen => &[("La carriola tiene que ir abierta, por una discapacidad. ¿Podemos usar el lugar de sillas de ruedas?", "The stroller has to stay open, because of a disability. Can we use the wheelchair spot?")],
         Act::KeepStrollerOpen => &[("¿Puedo dejar la carriola abierta? El bebé va dormido.", "Can I leave the stroller open? The baby is asleep.")],

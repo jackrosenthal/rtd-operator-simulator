@@ -152,6 +152,8 @@ pub enum EventKind {
     },
     /// The operator asked to fold a stroller which somebody needs open.
     StrollerRefused,
+    /// Brings food out on board.
+    EatsAboard,
     /// A dog barks and lunges at riders.
     AnimalUnruly,
     /// Behavior other riders notice.  `level` runs from 0 to 1.
@@ -369,7 +371,7 @@ pub enum OperatorAction {
     Deescalate {
         rider: RiderId,
     },
-    /// Asks a rider to stop a behavior, e.g., loud music.
+    /// Asks a rider to stop a behavior, e.g., loud music or eating.
     Remind {
         rider: RiderId,
         tone: Tone,

@@ -1065,6 +1065,27 @@ pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
                 }
             });
         }
+        let bother: Vec<(RiderId, String, bool)> = sim
+            .riders
+            .aboard(PLAYER)
+            .filter(|r| r.eats() || r.loud())
+            .map(|r| (r.id, describe(&r.person), r.eats()))
+            .collect();
+        for (rider, who, eats) in bother {
+            let (does, words) = if eats {
+                ("eating", "“Please put the food away”")
+            } else {
+                ("loud", "“Please turn it down”")
+            };
+            ui.separator();
+            ui.label(RichText::new(format!("{who}, {does}")).font(theme::strong(15.0)));
+            if ui.button(words).clicked() {
+                say = Some(OperatorAction::Remind {
+                    rider,
+                    tone: Tone::Warm,
+                });
+            }
+        }
         let care: Vec<(RiderId, String, bool)> = sim
             .riders
             .aboard(PLAYER)

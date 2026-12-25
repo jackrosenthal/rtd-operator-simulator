@@ -15,6 +15,7 @@ mod event;
 mod feelings;
 mod generate;
 mod interior;
+mod meal;
 mod mind;
 mod names;
 mod person;

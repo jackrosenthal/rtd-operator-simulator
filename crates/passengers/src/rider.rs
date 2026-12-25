@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::activity::{Activity, Cues, Place};
+use crate::activity::{Activity, ActivityKind, Cues, Place};
 use crate::baggage::Bag;
+use crate::meal::Meal;
 use crate::mind::Mind;
 use crate::person::Person;
 use crate::stroller::Stroller;
@@ -64,6 +65,16 @@ impl Rider {
     /// Whether the rider needs an ambulance.
     pub fn hurt(&self) -> bool {
         self.plan.phase == Phase::Emergency
+    }
+
+    /// Eats on board, without having told the operator of a medical need.
+    pub fn eats(&self) -> bool {
+        self.activity.kind == ActivityKind::Eat && self.plan.meal != Meal::Explained
+    }
+
+    /// Plays media or talks on the phone for all to hear.
+    pub fn loud(&self) -> bool {
+        self.plan.loud.is_some() && self.plan.phase == Phase::Riding
     }
 
     pub fn help_called(&self) -> bool {

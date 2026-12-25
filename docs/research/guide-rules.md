@@ -41,7 +41,8 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 71 | Tornado | Open |
 | 1 | Witnesses, and the exchange with the other driver | Built |
 | 1, 40 | Two accident packets, as part of the pre-trip | Done |
-| 27, 42 | Lost articles with a tag, and eating aboard | Open |
+| 27 | Polite reminder for a customer who eats aboard, except for a medical need | Built |
+| 42 | Lost articles found on the walk through the bus, and tagged | Done |
 | 53 | Test ticket after the pre-trip | Done |
 | 69-84, 95 | Tickets from the printer: kinds, requests, upgrades, coupons, paper, and failures | Done |
 
@@ -55,7 +56,7 @@ mile within which a disabled bus should stop.  The three reflectors stand as
 [49 CFR 392.22][cfr] requires.
 
 A spill aboard comes once per 1,000 hours of service, and three of ten are blood.
-Both numbers are guesses.
+Both numbers are guesses.  So is the share of customers who eat aboard, 1 in 150.
 
 [bor]: https://cdn.rtd-denver.com/image/upload/v1750082023/Bus_Operations_Report_April_2025_eq7dtv.pdf
 [cfr]: https://www.ecfr.gov/current/title-49/section-392.22

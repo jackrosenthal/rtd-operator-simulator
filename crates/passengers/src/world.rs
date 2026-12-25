@@ -21,6 +21,7 @@ use crate::env::{Environment, Settings};
 use crate::event::*;
 use crate::generate::{self, Party};
 use crate::interior::{BikeStorage, Interior, SeatKind};
+use crate::meal::Meal;
 use crate::mind::{Cause, Emotion, Mind};
 use crate::person::*;
 use crate::porter::Attendant;
@@ -400,6 +401,7 @@ pub(crate) struct Plan {
     pub moved_early: bool,
     /// Noise that the rider makes for others to hear.
     pub loud: Option<Disturbance>,
+    pub meal: Meal,
     /// Sleeps on board, given a seat.
     pub sleepy: bool,
     pub uses_drugs: bool,
@@ -1030,6 +1032,7 @@ impl World {
                 stop_name: stop_name.clone(),
                 complained: false,
                 moved_early: false,
+                meal: Meal::of(&person),
                 loud: {
                     let grown = !person.is_child();
                     let roll = rng.random::<f32>() / noise;
