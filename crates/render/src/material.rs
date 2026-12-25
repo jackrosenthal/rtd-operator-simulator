@@ -304,6 +304,10 @@ pub struct Material {
     /// Shows back faces, except on glass, which shows both always.
     pub double_sided: bool,
     pub alpha_test: bool,
+    /// Whether an alpha-tested image shows round wires, which stay as wide
+    /// while the gaps narrow when seen at a slant.  The wires run along both
+    /// diagonals of the UVs, or across U where V is constant.
+    pub wires: bool,
     /// Decals of a higher order cover those of a lower order.  Within one
     /// mesh and order, later sections cover earlier ones.
     pub order: i8,
@@ -354,6 +358,7 @@ impl Default for Material {
             retroreflection: 0.0,
             double_sided: false,
             alpha_test: false,
+            wires: false,
             order: 0,
             weathered: true,
             plowed: false,
@@ -593,6 +598,7 @@ impl Material {
             (1 << 17, self.cracked),
             (1 << 18, self.distant),
             (1 << 19, self.legible),
+            (1 << 20, self.wires),
         ] {
             if on {
                 flags |= bit;

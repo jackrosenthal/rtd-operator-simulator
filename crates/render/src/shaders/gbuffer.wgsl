@@ -59,11 +59,38 @@ struct Leaf {
     @location(2) @interpolate(flat) ids: vec2u,
 }
 
+// How many times narrower a surface looks across lines of equal `u` than if it
+// faced the viewer.
+fn narrowing(p: vec3f, u: f32) -> f32 {
+    let x = dpdx(p);
+    let y = dpdy(p);
+    let slope = vec2f(dpdx(u), dpdy(u));
+    let area = length(cross(x, y));
+    let sum = dot(x, x) + dot(y, y);
+    let longest = sqrt(0.5 * (sum + sqrt(max(sum * sum - 4.0 * area * area, 0.0))));
+    return length(slope) * longest / max(length(slope.x * y - slope.y * x), 1e-12);
+}
+
 fn cutout(v: Leaf) -> bool {
     let m = materials[v.ids.x];
     if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return false; }
     let dx = dpdx(v.uv);
     let dy = dpdy(v.uv);
+    if (m.flags & MAT_WIRES) != 0u {
+        // The few samples along a footprint stretched across wires would miss
+        // some, so widen the footprint.
+        let across = length(vec2f(dx.x, dy.x));
+        let along = max(across, length(vec2f(dx.y, dy.y)));
+        let share = sample_image(m.maps.x, v.uv, vec2f(across, 0.0), vec2f(0.0, along), true).a;
+        let mip = max(log2(across * image_width(image_table[m.maps.x])), 0.0);
+        // Wires thinner than a pixel show in a share of the pixels, and thicker
+        // ones have soft edges.
+        let far = clamp(mip - 2.0, 0.5, 1.0);
+        let narrow = 0.5 * (narrowing(v.object, v.uv.x + v.uv.y) + narrowing(v.object, v.uv.x - v.uv.y));
+        let seen = share * narrow * (1.0 + 0.2 * mip * (1.0 - far));
+        // Close the last gaps early, whose few bright pixels would sparkle.
+        return seen + max(seen - 0.6, 0.0) < mix(0.45, 0.02 + 0.96 * dither(v.clip.xy), far);
+    }
     let a = sample_image(m.maps.x, v.uv, dx, dy, true).a;
     let e = image_table[m.maps.x];
     let texels = image_width(e);

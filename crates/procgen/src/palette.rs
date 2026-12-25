@@ -757,8 +757,7 @@ impl Palette {
         let up = Vec3::Z * height;
         let count = (a.distance(z) / pitch).round().max(1.0);
         let q = [a, z, z + up, a + up];
-        let uv = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]
-            .map(|[u, v]| Vec2::new(u * count / PICKETS as f32, v));
+        let uv = [0.0, 1.0, 1.0, 0.0].map(|u| Vec2::new(u * count / PICKETS as f32, 0.0));
         let skin = Skin::new(self.pickets, c);
         b.quad_uv(skin, q, uv);
         b.quad_uv(skin, [q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
@@ -839,6 +838,7 @@ pub(crate) fn chain_link(up: &Uploader) -> MaterialId {
     up.add_material(&Material {
         color_map: Some(up.create_image(diamonds())),
         alpha_test: true,
+        wires: true,
         double_sided: true,
         metallic: 0.8,
         roughness: 0.45,
@@ -849,7 +849,6 @@ pub(crate) fn chain_link(up: &Uploader) -> MaterialId {
 /// Bars across the picture of `pickets`.
 const PICKETS: u32 = 8;
 
-/// One-sided, since the renderer keeps thin strokes of such cutouts from afar.
 fn pickets(up: &Uploader) -> MaterialId {
     const N: u32 = 256;
     let pitch = (N / PICKETS) as f32;
@@ -868,7 +867,8 @@ fn pickets(up: &Uploader) -> MaterialId {
     up.add_material(&Material {
         color_map: Some(up.create_image(image)),
         alpha_test: true,
-        ..Material::plain([1.0; 3], 0.4)
+        wires: true,
+        ..Material::plain([1.0; 3], 0.8)
     })
 }
 
