@@ -1,7 +1,10 @@
 //! Traffic signals: a pole at the far right corner of each approach, with a
 //! mast arm over the approach's lanes.
 
+use std::sync::LazyLock;
+
 use glam::{Vec2, Vec3};
+use rtd_core::signals::{Priority, SignalFacts};
 use rtd_core::world::{Control, EdgeIx, LaneKind, RoadClass, RoadGraph, TURN_LEFT, TURN_THROUGH};
 
 use super::items::{BLACK, BRONZE, DARK_GREEN, Item, LENS, Lens};
@@ -11,6 +14,11 @@ use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Frame, Rng};
 use crate::palette::Font;
 use crate::stations::boulder;
+
+/// Meters from the bars of a bus priority signal to the next head, and from the
+/// pole to the bars, with room for the sign.
+const BARS: f32 = 1.6;
+const SIGN: f32 = 1.2;
 
 /// Traffic that enters a junction on one edge.
 pub struct Approach {
@@ -23,6 +31,8 @@ pub struct Approach {
     pub name: Option<u32>,
     /// Meters right of the centerline, the lane's kind, and turns.
     pub lanes: Vec<(f32, LaneKind, u8)>,
+    /// Buses have a priority signal.
+    pub bus_signal: bool,
 }
 
 /// Approaches of every signalized junction, with the junction's center.
@@ -32,6 +42,7 @@ pub struct Signalized {
 }
 
 pub fn signalized(roads: &RoadGraph) -> Vec<Signalized> {
+    static BUS_SIGNALS: LazyLock<Vec<Priority>> = LazyLock::new(|| SignalFacts::load().bus_signals);
     roads
         .junctions
         .iter()
@@ -77,7 +88,15 @@ pub fn signalized(roads: &RoadGraph) -> Vec<Signalized> {
                         class: edge.class,
                         name: edge.name,
                         lanes,
+                        bus_signal: false,
                     });
+                }
+            }
+            let named = approaches.iter().filter_map(|a: &Approach| a.name);
+            let names: Vec<&str> = named.map(|n| roads.names[n as usize].as_str()).collect();
+            if let Some(place) = BUS_SIGNALS.iter().find(|p| p.names(&names)) {
+                for a in &mut approaches {
+                    a.bus_signal = place.serves(a.dir.as_dvec2());
                 }
             }
             Signalized {
@@ -142,6 +161,13 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     if let Some(a) = special.filter(|a| !a.heads.is_empty()) {
         heads = a.heads.iter().map(|&d| (d, false)).collect();
     }
+    // The bars hang on the right of the other heads, with the sign beside them.
+    let bars = approach.bus_signal.then(|| {
+        let first = heads.iter().fold(f32::INFINITY, |m, h| m.min(h.0));
+        let short = (BARS + SIGN - first).max(0.0);
+        heads.iter_mut().for_each(|h| h.0 += short);
+        first + short - BARS
+    });
     let arm = heads.iter().fold(2.5f32, |m, h| m.max(h.0)) + 0.6;
 
     let place = district(q);
@@ -214,6 +240,25 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         let p = at + out * d + Vec3::Z * z + facing * 0.32;
         hang(s, p, heading, arrow, dark, approach.edge);
     }
+    if let Some(d) = bars {
+        let z = up + 0.25 + d * 0.012 - LENS;
+        let p = at + out * d + Vec3::Z * z + facing * 0.32;
+        s.add(Item::BusHead, p, heading);
+        let lamps = [false, true].map(|vertical| {
+            let i = s.add(Item::BusBar { vertical }, p, heading);
+            s.out.instances[i].visible = !vertical;
+            i
+        });
+        s.out.signals.push(SignalHead {
+            edge: approach.edge,
+            movement: Movement::Bus,
+            facing: heading,
+            lamps: lamps.into(),
+        });
+        let c = o + out * (d - 0.68) + facing * 0.16 + Vec3::Z * (up + 0.25);
+        let f = Frame::facing(c, heading);
+        regulatory::draw(&mut s.near, &s.lib.palette, &f, Regulatory::BusPriority);
+    }
     // One more beside the pole, low enough to see from the stop line.
     let p = at + Vec3::Z * 3.6 + facing * 0.34;
     hang(s, p, heading, false, dark, approach.edge);
@@ -264,7 +309,12 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         let height = 0.46;
         let pal = &s.lib.palette;
         let w = pal.text_width(Font::Highway, 0.24, &name) + 0.3;
-        let d = (heads.first().map_or(arm, |h| h.0) - 0.6 - w / 2.0).max(w / 2.0 + 0.4);
+        let first = heads.first().map_or(arm, |h| h.0);
+        let d = match bars {
+            // The bars take the place beside the pole.
+            Some(_) => first + 0.3 + w / 2.0,
+            None => (first - 0.6 - w / 2.0).max(w / 2.0 + 0.4),
+        };
         if d + w / 2.0 < arm + 0.5 {
             let c = o + out * d + facing * 0.14 + Vec3::Z * (up - 0.32);
             let f = Frame::facing(c, heading);

@@ -64,6 +64,11 @@ pub enum Item {
     },
     /// Single lamp of a head.
     Lens(Lens),
+    /// Two-lens head of a bus priority signal, without the bars.
+    BusHead,
+    BusBar {
+        vertical: bool,
+    },
     WalkHead,
     Hand,
     Person,
@@ -191,8 +196,8 @@ impl Item {
     /// Screen sizes for the levels of detail; the first is the fine model.
     pub(super) fn detail(self) -> &'static [f32] {
         match self {
-            Item::Lens(_) | Item::Flasher(_) | Item::Bar(_) => &[0.0006],
-            Item::Head { .. } => &[0.02, 0.0035],
+            Item::Lens(_) | Item::Flasher(_) | Item::Bar(_) | Item::BusBar { .. } => &[0.0006],
+            Item::Head { .. } | Item::BusHead => &[0.02, 0.0035],
             Item::Hand | Item::Person | Item::Countdown(_) => &[0.004],
             Item::Cobra { .. }
             | Item::HighwayLight { .. }
@@ -226,6 +231,7 @@ impl Item {
             Item::Lens(_)
                 | Item::Flasher(_)
                 | Item::Bar(_)
+                | Item::BusBar { .. }
                 | Item::Hand
                 | Item::Person
                 | Item::Countdown(_)
@@ -919,7 +925,20 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             blossoms(b, p, 0.6, fine);
         }
         Item::PowerPole { transformer } => power_pole(b, p, transformer, fine),
-        Item::Head { left, dark } => head(b, p, left, dark, fine),
+        Item::Head { left, dark } => {
+            let glass = [rgb(0x3a0b0a), rgb(0x3a2a08), rgb(0x0a2e1c), rgb(0x3a2a08)];
+            head(b, p, &glass[..if left { 4 } else { 3 }], dark, !dark, fine);
+        }
+        Item::BusHead => head(b, p, &[rgb(0x1b1c1e); 2], true, true, fine),
+        Item::BusBar { vertical } => {
+            let f = Frame::facing(Vec3::X * 0.008, 0.0);
+            let (z, w, h) = match vertical {
+                true => (0.5, 0.03, 0.11),
+                false => (1.5, 0.11, 0.03),
+            };
+            let z = z * LENS;
+            b.panel(p.lamp(Lamp::SignalWhite), &f, [-w, z - h, w, z + h], 0.0);
+        }
         Item::Lens(l) => lens(b, p, l),
         Item::WalkHead => {
             let s = p.painted(BLACK);
@@ -1564,9 +1583,9 @@ fn visor(b: &mut Builder, s: Skin, c: Vec3, d: Vec3, r: f32, len: f32) {
     }
 }
 
-fn head(b: &mut Builder, p: &Palette, left: bool, dark: bool, fine: bool) {
-    let n = if left { 4 } else { 3 };
-    let h = n as f32 * LENS;
+/// Shell with unlit `glass` from the top down.
+fn head(b: &mut Builder, p: &Palette, glass: &[Color], dark: bool, border: bool, fine: bool) {
+    let h = glass.len() as f32 * LENS;
     let shell = p.painted(if dark { BLACK } else { rgb(0xd9a11a) });
     let black = p.painted(rgb(0x141414));
     b.cuboid(
@@ -1576,7 +1595,7 @@ fn head(b: &mut Builder, p: &Palette, left: bool, dark: bool, fine: bool) {
     );
     let f = Frame::facing(Vec3::new(-0.01, 0.0, 0.0), 0.0);
     b.panel(black, &f, [-0.168, 0.0, 0.168, h], 0.001);
-    if !dark {
+    if border {
         // Backplate with a reflective border.
         b.panel(
             p.sheeted(rgb(0xe3c51f)),
@@ -1587,8 +1606,7 @@ fn head(b: &mut Builder, p: &Palette, left: bool, dark: bool, fine: bool) {
         b.panel(black, &f, [-0.265, -0.085, 0.265, h + 0.085], 0.004);
         b.panel(black, &f.flipped(), [-0.31, -0.13, 0.31, h + 0.13], 0.0);
     }
-    let glass = [rgb(0x3a0b0a), rgb(0x3a2a08), rgb(0x0a2e1c), rgb(0x3a2a08)];
-    for (i, glass) in glass.iter().enumerate().take(n) {
+    for (i, glass) in glass.iter().enumerate() {
         let z = h - (i as f32 + 0.5) * LENS;
         let c = Vec3::new(0.0, 0.0, z);
         b.disc(

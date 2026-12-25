@@ -102,6 +102,8 @@ pub enum Movement {
     Walk,
     /// Transit bars: horizontal, triangle, and vertical.
     Transit,
+    /// Bus priority signal: horizontal bar, and vertical bar.
+    Bus,
 }
 
 /// One signal head.  Show a lamp by setting the instance's `visible`.

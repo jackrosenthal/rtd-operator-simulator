@@ -21,6 +21,7 @@ pub(crate) enum Regulatory {
     NoTurnOnRed,
     /// Plate below another sign.
     BikeAndBusExcepted,
+    BusPriority,
 }
 
 /// Draws a sign with the center at the frame's origin.
@@ -100,6 +101,29 @@ pub(crate) fn draw(b: &mut Builder, p: &Palette, f: &Frame, sign: Regulatory) {
             blank(b, 0.76, 0.38, WHITE);
             let rows = [(0.03, 0.11, "BIKE & BUS"), (-0.13, 0.11, "EXCEPTED")];
             words(b, &rows, BLACK, 0.68);
+        }
+        Regulatory::BusPriority => {
+            blank(b, 0.61, 0.91, WHITE);
+            let rows = [
+                (0.195, 0.12, "BUS"),
+                (0.07, 0.1, "PRIORITY"),
+                (-0.32, 0.1, "SIGNAL"),
+            ];
+            words(b, &rows, BLACK, 0.52);
+            let low = f.moved(0.0, -0.08, 0.003);
+            face(b, p.sheeted(BLACK), &low, &disc(0.1));
+            let bar = [
+                [-0.032, -0.07],
+                [0.032, -0.07],
+                [0.032, 0.07],
+                [-0.032, 0.07],
+            ];
+            face(
+                b,
+                p.sheeted(WHITE),
+                &low.moved(0.0, 0.0, 0.002),
+                &bar.map(Vec2::from),
+            );
         }
     }
 }

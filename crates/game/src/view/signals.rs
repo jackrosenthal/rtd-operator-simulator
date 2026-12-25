@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 use glam::{DVec2, Quat};
 use rtd_procgen::props::{Furniture, Library, Movement};
 use rtd_render::{InstanceId, Scene};
-use rtd_traffic::{Aspect, HeadId, SignalHead, Traffic, WalkSign};
+use rtd_traffic::{Aspect, BusAspect, HeadId, SignalHead, Traffic, WalkSign};
 
 /// Crossings and gates within this distance belong together.
 const CROSSING: f64 = 45.0;
@@ -182,6 +182,10 @@ impl Head {
             Movement::Transit => match through {
                 Aspect::Green | Aspect::GreenArrow => 4,
                 Aspect::Yellow | Aspect::YellowArrow => 2,
+                _ => 1,
+            },
+            Movement::Bus => match s.bus {
+                Some(BusAspect::Go) => 2,
                 _ => 1,
             },
             Movement::Walk => match s.walk.unwrap_or_default() {
