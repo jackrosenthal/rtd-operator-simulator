@@ -580,7 +580,10 @@ fn along_streets(out: &mut Placer) -> Result<()> {
             {
                 let (p, d) = geom::point_at(&e.pts, &cum, 12.0);
                 let q = p - geom::left(d) * (half + 2.0);
-                if !env.on_street(q, 0.3) && !bridges.iter().any(|b| b.covers(q, -d)) {
+                if !env.on_street(q, 0.3)
+                    && !env.on_span(q, env.grader.surface(q))
+                    && !bridges.iter().any(|b| b.covers(q, -d))
+                {
                     v.push((
                         q,
                         -d,
