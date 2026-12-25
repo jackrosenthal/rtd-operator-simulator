@@ -561,5 +561,6 @@ pub fn subject(sim: &Sim, f: f64) -> Subject<'_> {
         orientation,
         acceleration: Vec3::new(c.longitudinal as f32, c.lateral as f32, 0.0),
         speed: sim.speed() as f32,
+        roofed: sim.roofed(),
     }
 }

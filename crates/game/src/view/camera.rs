@@ -4,6 +4,10 @@ use glam::{DQuat, DVec2, DVec3, EulerRot, Quat, Vec3};
 use rtd_core::vehicle::VehicleSpec;
 use rtd_render::Camera;
 
+/// Highest place for a camera under a roof, in meters above the pavement.
+/// The ceiling at Boulder Junction is the lowest, 4.05 m up.
+const UNDER: f64 = 3.6;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
 pub enum Mode {
     #[default]
@@ -66,6 +70,8 @@ pub struct Rig {
     /// Filtered motion of the operator's head, in meters.
     lean: Vec3,
     heading: Option<f64>,
+    /// How far the follow camera has come down below a roof, from 0 to 1.
+    under: f64,
     /// The operator's eye in a modeled cab.
     pub eye: Option<Vec3>,
     /// A rider's eye, and the direction the rider looks.
@@ -90,6 +96,7 @@ impl Default for Rig {
             rock: Vec3::ZERO,
             lean: Vec3::ZERO,
             heading: None,
+            under: 0.0,
             eye: None,
             rider: None,
         }
@@ -105,6 +112,7 @@ pub struct Subject<'a> {
     pub orientation: DQuat,
     pub acceleration: Vec3,
     pub speed: f32,
+    pub roofed: bool,
 }
 
 impl Subject<'_> {
@@ -229,6 +237,8 @@ impl Rig {
 
     pub fn update(&mut self, subject: &Subject<'_>, dt: f32) {
         let ease = |rate: f32| 1.0 - (-rate * dt).exp();
+        let under = if subject.roofed { 1.0 } else { 0.0 };
+        self.under += (under - self.under) * f64::from(ease(3.0));
         // Mirrors stay in place wherever the head points.
         let to = |yaw: f32, pitch: f32| (yaw - self.yaw, pitch - self.pitch);
         let bus = !crate::sim::is_rail(subject.spec.class);
@@ -307,13 +317,16 @@ impl Rig {
                     (0.0, 0.0)
                 };
                 let around = heading + std::f64::consts::PI + f64::from(self.orbit.0) + aside;
-                let (lift, reach) = (f64::from(self.orbit.1) + up, f64::from(self.orbit.2));
                 let length = f64::from(subject.spec.length.min(18.0));
                 let middle = subject.position - subject.orientation * DVec3::X * length * 0.45
                     + DVec3::Z * 1.9;
+                let reach = f64::from(self.orbit.2) + length * 0.3;
+                let lift = f64::from(self.orbit.1) + up;
+                let low = ((subject.position.z + UNDER - middle.z) / reach).clamp(0.0, 1.0);
+                let lift = lift + (lift.min(low.asin()) - lift) * self.under;
                 let out =
                     DVec2::from_angle(around).extend(0.0) * lift.cos() + DVec3::Z * lift.sin();
-                Camera::look_at(middle + out * (reach + length * 0.3), middle)
+                Camera::look_at(middle + out * reach, middle)
             }
             Mode::Free | Mode::Walk => {
                 let (p, yaw, pitch) = self.free;

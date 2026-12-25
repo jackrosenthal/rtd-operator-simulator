@@ -57,7 +57,8 @@ use rtd_physics::{Bus, Comfort, DT, RoadCondition, Train};
 use rtd_schedule::curated::Side;
 use rtd_schedule::directions::{Restroom, Routing, RoutingKind, WrittenTurn};
 use rtd_schedule::{Day, Schedule, VehicleIx};
-use rtd_world::surface::Ground;
+use rtd_world::surface::halls::indoors;
+use rtd_world::surface::{Ground, Level};
 use rtd_world::{Focus, Obstacle, ObstacleKind, TileEvent, Turn, World};
 
 use crate::data::Catalog;
@@ -2153,6 +2154,16 @@ impl Sim {
     /// Meters per second.
     pub fn speed(&self) -> f64 {
         self.player.speed()
+    }
+
+    /// Whether the front stands in a tunnel or in a hall.
+    pub fn roofed(&self) -> bool {
+        let p = self.player.lead().position;
+        let hit = self
+            .world
+            .as_ref()
+            .and_then(|w| w.ground(p.truncate(), p.z));
+        hit.is_some_and(|h| h.level == Level::Tunnel) || indoors(p.truncate())
     }
 
     /// Poses between the last two steps.
