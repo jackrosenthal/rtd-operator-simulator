@@ -141,7 +141,10 @@ impl Track {
         let enter = arm
             .and_then(|a| place(hub.arms[a].entry, streets, true))
             .map(|q| line.project(q, (p.at - 60.0).max(0.0)..p.at).0)
-            .unwrap_or((p.at - 6.0).max(0.0));
+            .unwrap_or_else(|| {
+                let curb = curb(&streets.graph, p) + 1.0;
+                (p.at - curb.max(6.0)).max(0.0)
+            });
         let next = p
             .next
             .and_then(|e| hub.arms.iter().position(|a| a.edge == e));
@@ -150,14 +153,8 @@ impl Track {
             .map(|q| line.project(q, p.exit..p.exit + 60.0).0)
             .unwrap_or(p.exit + 6.0);
         let mv = arm.and_then(|a| hub.find(a, next?)).map(|m| m as u8);
-        // Out of a driveway or a station, buses stop for the street.
-        let g = &streets.graph;
-        let drive = minor(g.edges[p.approach.ix()].class)
-            && p.control == Control::None
-            && g.junctions[p.junction.ix()].control != Control::None;
-        let bare = if drive { Control::MinorStop } else { p.control };
         Gate {
-            control: arm.map_or(bare, |a| hub.arms[a].control),
+            control: arm.map_or(p.control, |a| hub.arms[a].control),
             turn: mv.map_or(p.turn, |m| hub.moves[m as usize].turn),
             hub,
             mv,
@@ -205,6 +202,20 @@ impl Track {
         let i = self.limits.partition_point(|l| l.0 <= s).max(1) - 1;
         self.limits.get(i).map_or((6.7, None), |l| (l.1, l.2))
     }
+}
+
+/// Meters from the curb of the widest street at an intersection to the node
+/// which the track reaches first.
+fn curb(graph: &RoadGraph, p: &Point) -> f64 {
+    let approach = &graph.edges[p.approach.ix()];
+    let ends = [approach.from, approach.to].map(|n| &graph.nodes[n.ix()]);
+    ends.iter()
+        .filter(|n| n.junction == Some(p.junction))
+        .flat_map(|n| &n.edges)
+        .map(|e| &graph.edges[e.ix()])
+        .filter(|e| street(e.class))
+        .map(|e| f64::from(e.width()) / 2.0)
+        .fold(0.0, f64::max)
 }
 
 /// Whether a road without a sign or a signal ends at, or runs across, a street:

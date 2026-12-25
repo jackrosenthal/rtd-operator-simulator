@@ -305,6 +305,52 @@ fn a_divided_intersection_is_one_control_ahead() {
 }
 
 #[test]
+fn drivers_stop_before_they_leave_a_driveway() {
+    let mut t = Town::default();
+    let (a, b, c) = (
+        t.node(0.0, 0.0, 0.0),
+        t.node(50.0, 0.0, 0.0),
+        t.node(50.0, 80.0, 0.0),
+    );
+    t.0.nodes[b.ix()].junction = Some(JunctionIx(0));
+    t.0.junctions.push(Junction {
+        center: [50.0, 0.0, 0.0],
+        control: Control::MinorStop,
+        nodes: vec![b],
+    });
+    let e = [
+        t.road(a, b, RoadClass::Service, &TWO_WAY),
+        t.road(b, c, RoadClass::Primary, &TWO_WAY),
+    ];
+    let leg = |e: EdgeIx, forward, start, end| PathLeg {
+        edge: Some(e.0),
+        forward,
+        start,
+        end,
+    };
+    let control = |path: Vec<[f32; 3]>, dist: Vec<f32>, legs| {
+        let shape = Shape {
+            id: String::new(),
+            path,
+            dist,
+            legs,
+        };
+        RoadPath::from_shape(&t.0, &shape).controls[0].control
+    };
+    let (lot, corner, street) = ([0.0; 3], [50.0, 0.0, 0.0], [50.0, 80.0, 0.0]);
+    let out = vec![leg(e[0], true, 0.0, 50.0), leg(e[1], true, 50.0, 130.0)];
+    let back = vec![leg(e[1], false, 0.0, 80.0), leg(e[0], false, 80.0, 130.0)];
+    assert_eq!(
+        control(vec![lot, corner, street], vec![0.0, 50.0, 130.0], out),
+        Control::MinorStop
+    );
+    assert_eq!(
+        control(vec![street, corner, lot], vec![0.0, 80.0, 130.0], back),
+        Control::None
+    );
+}
+
+#[test]
 fn tiles_stream_with_hysteresis_and_a_budget() {
     let dir = Dir::new("stream");
     for x in 0..6 {

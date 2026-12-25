@@ -6,6 +6,7 @@ use rtd_core::network::{PathLeg, Shape};
 use rtd_core::world::{Control, EdgeIx, JunctionIx, NodeIx, RoadEdge, RoadGraph};
 
 use crate::angle_between;
+use crate::surface::ribbon::minor;
 
 /// A drivable line over the road graph: a scheduled shape, or a computed route.
 /// Distances are meters along the line.
@@ -238,6 +239,15 @@ fn controls(roads: &RoadGraph, legs: &[PathLeg]) -> Vec<ControlPoint> {
         if junction.is_none() && control == Control::None {
             continue;
         }
+        // Drivers stop before they leave a driveway or a parking lot, where the
+        // map has no signs.
+        let sorted = |j: JunctionIx| roads.junctions[j.ix()].control != Control::None;
+        let control = match control {
+            Control::None if minor(edge.class) && junction.is_some_and(sorted) => {
+                Control::MinorStop
+            }
+            c => c,
+        };
         let end = leg.end as f64;
         let into = headings(edge, leg.forward).1;
         let onward = legs
