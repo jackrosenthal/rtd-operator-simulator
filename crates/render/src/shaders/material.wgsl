@@ -1262,7 +1262,10 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
     if frame.snow_cover > 0.0 && (flags & MAT_PLOWED) == 0u && (kind != KIND_DECAL || (flags & MAT_DISTANT) != 0u) {
         let cover = frame.snow_cover * exposed;
         let drift = tile_noise(vec3f(v.wrapped.xy / 8.0, 0.7), pixel / 8.0).r;
-        let slope = smoothstep(0.2, 0.8, up);
+        // Snow lies on the ledges of a rough face.  Normals of leaves are bent for
+        // shading.
+        let ledge = select(mix(up, (*s).normal.z, 0.6), up, (*s).model == MODEL_FOLIAGE);
+        let slope = smoothstep(0.2, 0.8, ledge);
         var k = smoothstep(0.0, 0.28, cover * 1.5 * slope - (0.55 * height + 0.45 * drift) * 0.75
             + 0.1 * (fine.r - 0.5));
         // Clumps stay on boughs, and the rest falls off.
