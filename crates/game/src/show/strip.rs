@@ -23,6 +23,7 @@ pub fn draw(
     only: &[String],
     (width, height): (u32, u32),
     costs: bool,
+    film: Option<u32>,
 ) -> Result<()> {
     std::fs::create_dir_all(folder)?;
     crate::files::protect();
@@ -40,8 +41,8 @@ pub fn draw(
     } else {
         6
     };
-    settings.frame_budget = 0.0;
-    game.view_mut().renderer.set_settings(settings);
+    let budget = std::mem::take(&mut settings.frame_budget);
+    game.view_mut().renderer.set_settings(settings.clone());
     let frame = |game: &mut Game, dt: f64| {
         let raw = egui::RawInput::default();
         game.frame(dt, raw, glam::Vec2::ZERO, capture.target());
@@ -82,6 +83,21 @@ pub fn draw(
         let loaded = began.elapsed().as_secs_f64();
         let seconds = show.length();
         println!("{name}: loaded in {loaded:.1} s, {}", show.describe());
+        if let Some(film) = film {
+            settings.frame_budget = budget;
+            game.view_mut().renderer.set_settings(settings.clone());
+            // The first frames settle the exposure and the history.
+            for i in 0..FRAMES + film {
+                let (show, view) = game.show_mut();
+                let show = show.as_mut().context("no show")?;
+                show.advance(view, EDGE + f64::from(i) / 60.0);
+                frame(&mut game, 1.0 / 60.0);
+                if let Some(n) = i.checked_sub(FRAMES) {
+                    capture.save_png(&gpu, &folder.join(format!("{name}-{n:03}.png")))?;
+                }
+            }
+            continue;
+        }
         for (n, at) in [EDGE, seconds / 2.0, seconds - EDGE]
             .into_iter()
             .enumerate()

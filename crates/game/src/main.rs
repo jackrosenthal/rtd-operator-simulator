@@ -75,6 +75,10 @@ struct Cli {
     /// With --menu-shots, only these shots.
     #[arg(long, value_delimiter = ',')]
     only: Vec<String>,
+    /// With --menu-shots, write this many frames in a row instead, 60 to the
+    /// second, to look for flicker.  The resolution changes as in the game.
+    #[arg(long, value_name = "FRAMES", requires = "menu_shots")]
+    film: Option<u32>,
     /// With --menu-shots, the quality.
     #[arg(long, value_enum)]
     quality: Option<config::Preset>,
@@ -202,7 +206,9 @@ fn main() -> Result<()> {
         if let Some(q) = cli.quality {
             config.graphics.preset = q;
         }
-        return show::strip::draw(config, dir, folder, &cli.only, cli.size, cli.costs);
+        return show::strip::draw(
+            config, dir, folder, &cli.only, cli.size, cli.costs, cli.film,
+        );
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);
