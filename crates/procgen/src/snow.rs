@@ -548,8 +548,16 @@ impl Road<'_> {
             return;
         }
         const N: usize = 9;
-        const OUT: [f64; N] = [-0.18, 0.02, 0.2, 0.4, 0.62, 0.85, 1.1, 1.3, WINDROW];
+        const OUT: [f64; N] = [-0.18, -0.04, 0.26, 0.42, 0.62, 0.85, 1.1, 1.3, WINDROW];
         const BLOCK: usize = 48;
+        // From the points on either side of a curb to the curb's top, wherever
+        // `curbs` draws the curve.
+        const TOP: [f64; 3] = [0.0, 0.1, -0.1];
+        // Least depth between the edges, or the ground pokes through.
+        const LEAST: f32 = 0.035;
+        // Behind a curb, the edge of a lawn stands up to 7 cm higher; see
+        // `rim` in `ground.rs`.
+        const OVER_LAWN: [f32; 4] = [LEAST, LEAST, 0.105, 0.07];
         let len = self.r.len();
         let count = (len / 0.5).round().max(1.0) as usize;
         let rows: Vec<Option<[Vec3; N]>> = (0..=count)
@@ -558,7 +566,7 @@ impl Road<'_> {
                 let at = |o: f64| p + n * (side * (half + o));
                 let mut row = [Vec3::ZERO; N];
                 let mut high: f32 = 0.0;
-                for (r, o) in row.iter_mut().zip(OUT) {
+                for (k, (r, o)) in row.iter_mut().zip(OUT).enumerate() {
                     let q = at(o).as_vec2();
                     if q.min_element() < 0.0
                         || q.max_element() > 512.0
@@ -581,6 +589,17 @@ impl Road<'_> {
                     let h = c.windrow(self.origin + at(o), z as f64, self.e.class, o);
                     high = high.max(h);
                     *r = q.extend(z + h - 0.02);
+                    if k > 0 && k < N - 1 {
+                        let to = TOP.get(k).copied().unwrap_or(0.0);
+                        let top = drape.ground(at(o + to).as_vec2());
+                        // A curb, and not a wall.
+                        let top = top.map_or(z, |t| t.0.clamp(z, z + 0.2));
+                        let least = match g {
+                            Ground::Land(_) => OVER_LAWN.get(k).copied().unwrap_or(LEAST),
+                            _ => LEAST,
+                        };
+                        r.z = top + h.max(least) - 0.02;
+                    }
                 }
                 (high > 0.03).then_some(row)
             })
