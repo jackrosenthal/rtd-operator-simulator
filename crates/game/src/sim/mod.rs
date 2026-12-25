@@ -104,8 +104,9 @@ fn ready_early(spec: &VehicleSpec) -> f64 {
 
 /// Impact in m/s up to which a contact that others cause has no consequences.
 const SCRAPE: f64 = 4.0;
-/// Seconds after such a contact in which the ride is not the operator's doing.
-const JOLT: f64 = 2.0;
+/// Seconds after a contact that others cause in which the ride is not the
+/// operator's doing.
+const JOLT: f64 = 3.0;
 
 pub fn is_rail(class: VehicleClass) -> bool {
     matches!(class, VehicleClass::LightRail | VehicleClass::CommuterRail)
@@ -1160,9 +1161,11 @@ impl Sim {
                 None => Struck::Object,
             };
             let what = other.map_or("something at the roadside", |v| street::name(v.kind));
+            if !preventable {
+                self.jolted = self.time;
+            }
             // A shift should not end over a scrape which someone else caused.
             if !preventable && hit.speed < SCRAPE {
-                self.jolted = self.time;
                 self.notices.push(Notice {
                     time: self.time,
                     kind: NoticeKind::Info,
