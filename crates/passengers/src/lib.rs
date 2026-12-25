@@ -29,6 +29,7 @@ mod stroller;
 mod thoughts;
 mod tickets;
 mod trip;
+mod ways;
 mod world;
 
 use serde::{Deserialize, Serialize};
@@ -48,6 +49,7 @@ pub use rest::{Fixture, FixtureKind};
 pub use rider::*;
 pub use tickets::{Awaiting, Fit, GRABS, NoTicket, TAKES, Ticket};
 pub use trip::*;
+pub use ways::Solid;
 pub use world::{Motion, VehicleCabin, VehicleInput, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

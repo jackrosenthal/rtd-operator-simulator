@@ -5,6 +5,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Quat, Vec2, Vec3};
 use rtd_render::{Instance, Light, Surface, Transform, kelvin};
+use rtd_world::Obstacle;
 
 use super::union::{
     ALUMINUM, BLACK, CURBS, EAST, ENDS, FLOOR, GRAY, NORTHEAST, Plan, RIVER, SKYLIGHT_WIDTH,
@@ -20,7 +21,7 @@ use crate::props::{Item, Rest, RestKind, Site};
 
 /// Underside of the soffit over the doors, and of the ceiling.
 const SOFFIT: f32 = 3.3;
-pub(super) const CEILING: f32 = 4.7;
+const CEILING: f32 = 4.7;
 /// Reach of the soffit from the walls.
 const LEDGE: f32 = 2.3;
 /// Ceiling over the walk where buses board.
@@ -1093,6 +1094,75 @@ fn tiles(b: &mut Builder, p: &Palette, f: &Frame, len: f32, fine: bool) {
     }
 }
 
+/// Middles of the columns along a wall, upstream of the doors and midway between
+/// gates.
+fn columns(gates: &[(u8, f32)], northeast: bool) -> Vec<f32> {
+    let mut posts = vec![ENDS[0], ENDS[1]];
+    for (i, g) in gates.iter().enumerate() {
+        let left = if northeast { -2.75 } else { 2.75 };
+        posts.push(g.1 + left);
+        if let Some(n) = gates.get(i + 1) {
+            let mid = (g.1 + n.1) / 2.0;
+            if n.1 - g.1 > 16.0 {
+                posts.push(mid + if northeast { 1.0 } else { -1.0 });
+            }
+        }
+    }
+    posts.sort_by(f32::total_cmp);
+    posts.dedup_by(|a, z| (*a - *z).abs() < 2.0);
+    posts
+}
+
+/// What stands on the floor: walls with openings at the gates, columns, benches,
+/// stairs, elevators, and the block of rooms.
+pub(super) fn solids() -> Vec<Obstacle> {
+    let mut out = Vec::new();
+    let mut add = |a: [f32; 2], b: [f32; 2], radius: f32| {
+        let [a, b] = [a, b].map(|[s, n]| RIVER * s + NORTHEAST * n);
+        out.push(super::solid(a, b, radius, [FLOOR, FLOOR + CEILING]));
+    };
+    for (k, gates) in [WEST, EAST].into_iter().enumerate() {
+        let n = WALLS[k];
+        let mut from = ENDS[0];
+        for (_, g) in gates {
+            add([from, n], [g - 1.0, n], 0.2);
+            from = g + 1.0;
+        }
+        add([from, n], [ENDS[1], n], 0.2);
+        for c in columns(&gates, k == 0) {
+            add([c - 0.65, n], [c + 0.65, n], 0.3);
+        }
+    }
+    for (n, all) in BENCHES {
+        for &s in all {
+            for (d, half, deep) in [
+                (-4.2, 0.75, 0.25),
+                (-1.4, 0.5, 0.5),
+                (1.4, 0.5, 0.5),
+                (4.2, 0.75, 0.25),
+            ] {
+                add([s + d, n - half], [s + d, n + half], deep);
+            }
+        }
+    }
+    let flights = STAIRS.iter().map(|s| {
+        let [_, end, lo, hi] = s.hole();
+        [s.foot, end, lo, hi]
+    });
+    let ([s0, s1], [n0, n1]) = CLIMB;
+    let rooms = [[s0, s1, n0, n1], [BLOCK[0], BLOCK[1], FRONT, WALLS[1]]];
+    for [s0, s1, n0, n1] in flights.chain(LIFTS).chain(rooms) {
+        add([s0, n0], [s0, n1], 0.1);
+        add([s1, n0], [s1, n1], 0.1);
+        add([s0, n0], [s1, n0], 0.1);
+        add([s0, n1], [s1, n1], 0.1);
+    }
+    for s in ENDS {
+        add([s, WALLS[0]], [s, WALLS[1]], 0.2);
+    }
+    out
+}
+
 /// Glass between gray columns, with a pair of doors at each gate.
 fn wall(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize, fine: bool) {
     let frame = p.painted(ALUMINUM);
@@ -1130,20 +1200,7 @@ fn wall(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize
             b.rect(base, &f, c - w / 2.0, c + w / 2.0, 0.0, 0.2, 0.223);
         }
     };
-    // Columns stand upstream of the doors and midway between gates.
-    let mut posts = vec![ENDS[0], ENDS[1]];
-    for (i, g) in gates.iter().enumerate() {
-        let left = if northeast { -2.75 } else { 2.75 };
-        posts.push(g.1 + left);
-        if let Some(n) = gates.get(i + 1) {
-            let mid = (g.1 + n.1) / 2.0;
-            if n.1 - g.1 > 16.0 {
-                posts.push(mid + if northeast { 1.0 } else { -1.0 });
-            }
-        }
-    }
-    posts.sort_by(f32::total_cmp);
-    posts.dedup_by(|a, z| (*a - *z).abs() < 2.0);
+    let posts = columns(gates, northeast);
     for &c in &posts {
         column(b, c, 1.9);
     }

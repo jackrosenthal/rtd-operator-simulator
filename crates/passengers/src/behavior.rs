@@ -693,6 +693,17 @@ impl World {
     /// Moves along the path.  Returns whether the end is reached.
     pub(crate) fn walk(&mut self, i: usize, speed: f32, dt: f32) -> bool {
         let mut pos = self.position(i);
+        if let Place::Ground { .. } = self.riders[i].place
+            && let Some(&to) = self.riders[i].plan.path.front()
+        {
+            let way = (self.riders[i].plan.straight != Some(to)).then(|| self.detour(pos, to));
+            let plan = &mut self.riders[i].plan;
+            match way {
+                Some(Some(way)) => way.into_iter().rev().for_each(|p| plan.path.push_front(p)),
+                Some(None) => plan.straight = Some(to),
+                None => {}
+            }
+        }
         let r = &mut self.riders[i];
         if let Some(facing) = advance(&mut pos, &mut r.plan.path, speed * dt) {
             r.facing = facing;
@@ -1025,7 +1036,7 @@ impl World {
                 false => (0.1 - 0.7 * (k - 2) as f32, if k > 4 { 3.6 } else { 2.2 }),
             };
             let p = Vec3::new(sill.x + x, sill.y + side * out, 0.0);
-            spot = cabin.to_world(car, p);
+            spot = self.clear_of_solids(cabin.to_world(car, p));
         }
         if self.riders[i].person.wheeled()
             && let Some(foot) = cabin.ramp_foot(car, door)
@@ -1045,7 +1056,11 @@ impl World {
         if away > near {
             let hurry = if away > 15.0 { 1.5 } else { 1.1 };
             let pace = self.riders[i].person.body.pace * hurry;
-            self.riders[i].plan.path = VecDeque::from([spot]);
+            let path = &mut self.riders[i].plan.path;
+            // The way around a column stays the same while the line stands.
+            if path.back().is_none_or(|to| to.distance(spot) > 0.05) {
+                *path = VecDeque::from([spot]);
+            }
             self.moving(i);
             self.walk(i, pace, dt);
         } else if self.riders[i].speed > 0.0 {

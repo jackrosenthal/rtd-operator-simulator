@@ -32,6 +32,7 @@ use crate::speech::{self, Act, Words};
 use crate::stroller::Stroller;
 use crate::thoughts::{Recent, spoken_stop};
 use crate::trip::{TripPlan, TripStop, axes};
+use crate::ways::Solid;
 use crate::{RiderId, VehicleId};
 
 /// Strongest motion since the last step, in body axes.
@@ -405,6 +406,8 @@ pub(crate) struct Plan {
     pub rng: Pcg32,
     pub phase: Phase,
     pub path: VecDeque<DVec3>,
+    /// Where the rider goes straight, for lack of a way around the walls.
+    pub straight: Option<DVec3>,
     /// Seconds left in a timed phase.
     pub timer: f32,
     pub mind_at: f64,
@@ -520,6 +523,7 @@ pub struct World {
     pub(crate) fixtures: Vec<Fixture>,
     /// Shoppers of the day, between trips too.
     pub(crate) neighbors: Vec<Neighbor>,
+    pub(crate) solids: Vec<Solid>,
 }
 
 impl World {
@@ -542,6 +546,7 @@ impl World {
             due: Vec::new(),
             fixtures: Vec::new(),
             neighbors: Vec::new(),
+            solids: Vec::new(),
         }
     }
 
@@ -1195,6 +1200,7 @@ impl World {
                 keeps_small: None,
                 stands: None,
                 in_line: None,
+                straight: None,
                 bag_minded: false,
                 canyon: Canyon::Before,
                 asleep: false,
@@ -1266,8 +1272,10 @@ impl World {
             origin + (along * (x - nudge) + left * y).extend(0.0),
             (along * 0.35).extend(0.0),
         );
+        let at = self.clear_of_solids(at);
         let side = if spot.random::<bool>() { 1.0 } else { -1.0 };
         let from = at + (along * side * spot.random_range(22.0..40.0) - left * 1.5).extend(0.0);
+        let from = self.set_out(from, at);
         let r = &mut self.riders[i];
         r.plan.order = time;
         let early = self.clock - time > 30.0;
@@ -1299,6 +1307,7 @@ impl World {
             let route = connections[self.rng.random_range(0..connections.len())].clone();
             let step = (along * 0.35).extend(0.0);
             let pos = self.clear_of_fixtures(at - step * 4.0, step);
+            let pos = self.clear_of_solids(pos);
             let r = &mut self.riders[extra];
             r.journey.route.clone_from(&route);
             r.plan.other_route = Some(route);

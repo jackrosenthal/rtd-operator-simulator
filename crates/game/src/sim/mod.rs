@@ -277,6 +277,7 @@ pub struct Sim {
     obstacles: Obstacles,
     /// Cars near the bus which stand in the scenery alone.
     pub parked: Vec<Segment>,
+    solids_at: f64,
     last_hit: f64,
     peak: Motion,
     events: Vec<Event>,
@@ -468,6 +469,7 @@ impl Sim {
             collider: Collider::new(),
             obstacles: Obstacles::default(),
             parked: Vec::new(),
+            solids_at: f64::NEG_INFINITY,
             last_hit: f64::NEG_INFINITY,
             peak: Motion::default(),
             events: Vec::new(),
@@ -1441,6 +1443,42 @@ impl Sim {
         heights.into_iter().fold(-0.3, f64::max).min(0.4) as f32
     }
 
+    /// Tells the riders about the walls and columns near the next stops.
+    fn show_solids(&mut self) {
+        /// Meters around a stop, and along the road ahead.
+        const AROUND: f64 = 45.0;
+        const AHEAD: f64 = 400.0;
+        const EVERY: f64 = 2.0;
+        if self.time - self.solids_at < EVERY {
+            return;
+        }
+        self.solids_at = self.time;
+        let (Some(world), Some(cabin)) = (&self.world, self.riders.cabin(PLAYER)) else {
+            return;
+        };
+        let mut found: Vec<people::Solid> = Vec::new();
+        let near = -AROUND..AHEAD;
+        let ahead = |s: &&people::TripStop| near.contains(&(f64::from(s.dist) - self.dist));
+        for s in cabin.plan.stops.iter().filter(ahead) {
+            world.obstacles_near(s.pos.truncate(), AROUND, |o| {
+                // Riders wait in shelters and on benches.
+                if o.kind == ObstacleKind::Furniture || misplaced(world, o) {
+                    return;
+                }
+                let solid = people::Solid {
+                    a: o.a,
+                    b: o.b,
+                    radius: o.radius,
+                    z: o.z,
+                };
+                if !found.contains(&solid) {
+                    found.push(solid);
+                }
+            });
+        }
+        self.riders.set_solids(found);
+    }
+
     fn step_riders(&mut self) {
         if let LegKind::Trip(trip) = self.leg.kind
             && self.riding != Some(trip)
@@ -1451,6 +1489,7 @@ impl Sim {
         {
             self.begin_riding(trip);
         }
+        self.show_solids();
         let env = self.environment();
         let states = self.player.states();
         let input = VehicleInput {

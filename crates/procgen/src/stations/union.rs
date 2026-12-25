@@ -179,17 +179,13 @@ pub(super) fn build(site: &mut Site) {
     }
 }
 
-/// Walls between the hall and the bus lanes, and at both ends.
+/// Walls of the hall, and what stands inside.
 pub(super) fn solids(tile: TileId) -> Vec<Obstacle> {
     let middle = RIVER * 220.0 + NORTHEAST * 29.0;
     if TileId::containing(middle.as_dvec2()) != tile {
         return Vec::new();
     }
-    let at = |s: usize, n: usize| RIVER * ENDS[s] + NORTHEAST * WALLS[n];
-    let ring = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
-    let z = [FLOOR, FLOOR + concourse::CEILING];
-    let side = |i: usize| super::solid(ring[i], ring[(i + 1) % 4], 0.2, z);
-    (0..4).map(side).collect()
+    concourse::solids()
 }
 
 /// Turns distances along and across the hall into points of a tile.

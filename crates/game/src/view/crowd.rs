@@ -254,7 +254,9 @@ impl People {
             let frame = match r.place {
                 Place::Ground { .. } => {
                     let world = sim.world.as_ref();
-                    let hit = world.and_then(|w| w.ground_within(at.truncate(), at.z, 2.0));
+                    // On the floor of a hall, not on the road below.
+                    let near = at.z + 0.3;
+                    let hit = world.and_then(|w| w.ground_within(at.truncate(), near, 2.0));
                     floor = (hit.map_or(at.z, |h| h.z) - k.ground.z) as f32;
                     Transform::at(k.ground)
                 }
