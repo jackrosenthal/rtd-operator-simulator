@@ -399,6 +399,9 @@ pub struct Window {
     /// Casing around the opening, and the sill.
     pub trim: Option<Skin>,
     pub recess: f32,
+    /// Room that several windows look into, as [`Palette::panes`] takes one.
+    /// Otherwise, each window shows a separate room.
+    pub room: Option<[Vec2; 2]>,
 }
 
 impl Window {
@@ -410,6 +413,7 @@ impl Window {
             down,
             trim: None,
             recess: 0.1,
+            room: None,
         }
     }
 
@@ -726,7 +730,7 @@ pub(crate) fn fill(
 }
 
 /// Glass with a frame, muntins, and optional casing, `d` from the frame's
-/// plane.  Each window shows a separate room.
+/// plane.
 pub fn window(
     b: &mut Builder,
     p: &Palette,
@@ -757,7 +761,8 @@ pub fn window(
     );
     let r = [u0, u1, v0, v1];
     if detail == Detail::Near || w.glass == Glass::Shop || w.recess < 0.05 {
-        p.panes(b, f, w.glass, r, d, [cell, origin]);
+        let room = w.room.unwrap_or([cell, origin]);
+        p.panes(b, f, w.glass, r, d, room);
     } else {
         let low = below.min(cell.y - size.y) / cell.y;
         let side = (1.0 - size.x / cell.x) / 2.0;

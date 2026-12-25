@@ -10,7 +10,7 @@ use super::lot::{Lot, Wall};
 use crate::facades::{self, Detail, Fill, Opening, Window, shelf_down};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, Within, rgb, shade, skip};
 use crate::names::{self, Line, Trade};
-use crate::palette::{Align, Font, Glass, Ink, Lamp, Text};
+use crate::palette::{self, Align, Font, Glass, Ink, Lamp, Text};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Style {
@@ -500,8 +500,20 @@ impl Shop<'_> {
             return;
         }
         let across = ((r[1] - r[0]) / 1.9).round().max(1.0) as u8;
-        let win = Window::new(Glass::Shop, frame, across, down);
+        let win = Window {
+            room: Some(self.room(f)),
+            ..Window::new(Glass::Shop, frame, across, down)
+        };
         facades::window(b, self.c.palette, f, r, d, &win, self.d);
+    }
+
+    /// The shop's room, for windows on `f`.
+    fn room(&self, f: &Frame) -> [Vec2; 2] {
+        let [u0, u1, v0, _] = self.r;
+        let r = [u0, u1, v0, self.head];
+        let [cell, origin] = palette::shop_room(r, self.line, self.number);
+        let along = (f.o - self.f.o).dot(self.f.r);
+        [cell, origin - Vec2::new(along, 0.0)]
     }
 
     /// Glazed door with rails, a pull, and hours.
@@ -644,7 +656,10 @@ impl Shop<'_> {
             skip::ENDS,
         );
         let n = ((r - l) / 0.62).round().clamp(2.0, 24.0) as u8;
-        let win = Window::new(Glass::Shop, frame, n, 1);
+        let win = Window {
+            room: Some(self.room(&back)),
+            ..Window::new(Glass::Shop, frame, n, 1)
+        };
         facades::window(
             b,
             self.c.palette,
@@ -841,6 +856,7 @@ impl Shop<'_> {
         let mut o = vec![Opening::new(u, 1.0, v0 + 0.02, 2.15, steel)];
         let win = Window {
             recess: 0.12,
+            room: Some(self.room(f)),
             ..Window::new(Glass::Shop, rgb(0x6c7072), 2, 1)
         };
         let mut at = u0 + 1.3;
