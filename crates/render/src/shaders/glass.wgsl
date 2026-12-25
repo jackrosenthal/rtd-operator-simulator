@@ -126,12 +126,16 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     // Behind a lens the glass is tinted by what it absorbs.
     var tint = m.color * instance_tint(inst, m.flags);
     let nv = saturate(dot(n, to_eye));
+    // The tint of a band fades out over its lower part.
+    let tinted = m.params.x * smoothstep(0.0, 0.45, v.color.a);
+    // `Shading::Foam` sets a negative mode of rain.
+    let foam = select(vec3f(0.0), tint * tinted, m.params.y < 0.0);
     var s: Point;
     s.position = v.position;
     s.main = v.position + view.to_main;
     s.to_eye = to_eye;
     s.normal = n;
-    s.albedo = vec3f(0.0);
+    s.albedo = foam;
     s.f0 = vec3f(max(0.04, m.metallic));
     s.roughness = max(m.roughness, 0.02);
     s.metallic = 0.0;
@@ -147,7 +151,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
 
     var behind = vec3f(0.0);
     var replace = 0.0;
-    let rain = u32(m.params.y);
+    let rain = u32(max(m.params.y, 0.0));
     if rain > 0u && (frame.rain > 0.0 || rain == 2u) {
         let d = rain_on_glass(v.uv, rain);
         if d.cover > 0.0 {
@@ -184,7 +188,10 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let key = key_light();
     let seen = sun_visibility(s.main, n, s.open, noise);
     if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }
-    if !inside || (frame.features & FEATURE_FULL) != 0u { reflected += all_lights(s, noise).specular; }
+    if !inside || (frame.features & FEATURE_FULL) != 0u {
+        let lamps = all_lights(s, noise);
+        reflected += lamps.specular + lamps.diffuse;
+    }
     let has_room = (m.flags & MAT_ROOM) != 0u;
     if has_room && inside && view.kind == 0u {
         // Both faces of the pane reflect.
@@ -194,15 +201,13 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     // Film of dust that catches the light.
     var dust = (0.004 + 0.03 * saturate(m.grime + inst.dirt)) * tile_noise(vec3f(v.uv * 0.6, 0.2), 0.0).g;
     if rain == 1u { dust += 0.05 * scratches(v.uv); }
-    let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky * open) * dust * select(1.0, cabin, lens);
+    let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky * open) * (dust + foam) * select(1.0, cabin, lens);
 
-    // The tint of a band fades out over its lower part.
-    let tinted = m.params.x * smoothstep(0.0, 0.45, v.color.a);
     // Panes of one material differ by the vertices' gray.
     let absorb = saturate(1.0 - (1.0 - tinted) * v.color.g + f * 0.8);
     let glow = select(m.emissive * inst.emissive, vec3f(0.0), has_room);
     // Tinted absorption lets the tint's color through.
-    let haze = tint * average_sky() * tinted * mix(0.12, 0.3, saturate(m.metallic * 4.0)) * v.sky * cabin * open;
+    let haze = (tint * tinted - foam) * average_sky() * mix(0.12, 0.3, saturate(m.metallic * 4.0)) * v.sky * cabin * open;
     var c = (reflected + film + glow + haze) * state.exposure;
     let alpha = 1.0 - (1.0 - absorb) * (1.0 - replace);
     c += behind * replace * (1.0 - absorb);

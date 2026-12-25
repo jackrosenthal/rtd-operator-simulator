@@ -201,6 +201,11 @@ pub enum Shading {
         opacity: f32,
         rain: GlassRain,
     },
+    /// White water in the air, blended as glass is, which scatters the light
+    /// that falls on either side.
+    Foam {
+        opacity: f32,
+    },
     /// Blended onto the opaque surface behind; road markings, cracks,
     /// patches, and stains.  Place the geometry about 5 mm above the
     /// receiver.  `wear` in 0..1 erodes the decal.
@@ -545,7 +550,7 @@ impl Material {
     fn bucket(&self) -> Bucket {
         match self.shading {
             _ if self.shadow_only => Bucket::Shade,
-            Shading::Glass { .. } => Bucket::Glass,
+            Shading::Glass { .. } | Shading::Foam { .. } => Bucket::Glass,
             Shading::Decal { .. } | Shading::Remains { .. } => Bucket::Decal,
             Shading::Grass { .. } => Bucket::Cutout,
             _ if self.has_holes() || self.has_back() => Bucket::Cutout,
@@ -578,6 +583,7 @@ impl Material {
             Shading::Glass { opacity, rain } => {
                 (3, [opacity, rain as u32 as f32, 0.0, 0.0], [0.0; 4])
             }
+            Shading::Foam { opacity } => (3, [opacity, -1.0, 0.0, 0.0], [0.0; 4]),
             Shading::Decal { .. } if self.cast > 0.0 => (14, [self.cast, 0.0, 0.0, 0.0], [0.0; 4]),
             Shading::Remains { slush } => {
                 (4, [0.0, if slush { 2.0 } else { 1.0 }, 0.0, 0.0], [0.0; 4])

@@ -4,7 +4,7 @@ use glam::{Vec2, Vec3};
 use rtd_render::{Image, Material, MaterialId, Shading, TextureId, Uploader, srgb};
 
 use super::super::style::Materials;
-use crate::kit::{Skin, rgb};
+use crate::kit::{Rng, Skin, rgb};
 use crate::noise::unit;
 
 /// Materials of the station.  Texture coordinates are meters until
@@ -66,8 +66,11 @@ pub struct Skins {
     pub plaster: Skin,
     /// The same plaster where the lamps hardly reach.
     pub recess: Skin,
-    /// Drawn water of the fountain's jets.
-    pub jet: Skin,
+    /// Water in the air, on the image of [`spray`].  The vertex alpha turns
+    /// clear water into foam.
+    pub water: Skin,
+    /// Speckled granite of the seats, tinted per vertex.
+    pub granite: Skin,
     /// Canvas and leaves, tinted per vertex.
     pub cloth: Skin,
     /// Colored holiday lights.
@@ -193,6 +196,10 @@ const SEAM: f32 = 2.4;
 pub const SLAB: [f32; 2] = [1.5, 1.0];
 /// Meters per repeat of [`pad`]: two slabs by three.
 const PAD: f32 = 3.0;
+const GRANITE: f32 = 0.8;
+/// Columns of [`spray`] which each hold one jet, from the nozzle at `v` = 0 to
+/// the ground at `v` = 1.  They fill the left half.
+pub const JETS: usize = 4;
 
 fn ashlar(banded: bool) -> [Image; 2] {
     paint(1024, ASHLAR, |uv| {
@@ -311,6 +318,103 @@ fn pad() -> [Image; 2] {
             height: 0.003 * swirl + 0.0002 * speck - 0.001 * joint,
         }
     })
+}
+
+/// Dark, coarse crystals with a thermal finish.
+fn granite() -> [Image; 2] {
+    paint(512, GRANITE, |uv| {
+        let coarse = wave(uv * 128.0, 128, 81);
+        let fine = wave(uv * 256.0, 256, 82);
+        let swirl = rough(uv, 3, 3, 83);
+        let pale = smooth(0.62, 0.8, coarse) * (0.5 + 0.5 * fine);
+        let pink = smooth(0.7, 0.85, wave(uv * 96.0, 96, 84));
+        let k = (0.5 + 0.22 * fine + 0.34 * pale) * (0.88 + 0.2 * swirl);
+        Texel {
+            color: Vec3::ONE.lerp(Vec3::new(1.12, 0.9, 0.86), pink) * k,
+            height: 0.0006 * fine + 0.0004 * coarse,
+        }
+    })
+}
+
+/// Coverage of water: [`JETS`] on the left, a splash from above at the upper
+/// right, and two splashes from the side at the lower right.
+fn spray() -> Image {
+    const N: usize = 1024;
+    const WIDE: usize = N / 2 / JETS;
+    let mut cover = vec![0.0f32; N * N];
+    // Drops stay inside of their cell, which mipmaps would mix otherwise.
+    let mut drop = |[x0, y0, x1, y1]: [f32; 4], c: Vec2, r: Vec2, k: f32| {
+        let lo = (c - r).max(Vec2::new(x0 + 3.0, y0)).floor();
+        let hi = (c + r + 1.0).min(Vec2::new(x1 - 3.0, y1));
+        for y in lo.y as usize..hi.y.max(0.0) as usize {
+            for x in lo.x as usize..hi.x.max(0.0) as usize {
+                let d = (Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - c) / r;
+                let a = &mut cover[y * N + x];
+                *a = a.max(k * smooth(1.0, 0.55, d.length()));
+            }
+        }
+    };
+    let mut rng = Rng::new(91);
+    for jet in 0..JETS {
+        let x0 = (jet * WIDE) as f32;
+        let cell = [x0, 0.0, x0 + WIDE as f32, N as f32];
+        for _ in 0..800 {
+            let t = rng.range(0.03, 1.0).sqrt();
+            let off = (rng.unit() + rng.unit() - 1.0) * (0.25 + 0.7 * t);
+            let c = Vec2::new(x0 + (0.5 + 0.5 * off) * WIDE as f32, t * N as f32);
+            let r = rng.range(1.2, 3.2);
+            drop(cell, c, Vec2::new(r, r * 1.6), rng.range(0.4, 0.95));
+        }
+    }
+    let half = N as f32 / 2.0;
+    let ring = [half, 0.0, N as f32, half];
+    for _ in 0..1100 {
+        let far = rng.unit().powf(0.8) * 0.94;
+        let (sin, cos) = rng.range(0.0, std::f32::consts::TAU).sin_cos();
+        let c = Vec2::new(1.5 + 0.5 * far * cos, 0.5 + 0.5 * far * sin) * half;
+        let r = rng.range(1.5, 5.0) * (1.2 - 0.7 * far);
+        drop(
+            ring,
+            c,
+            Vec2::splat(r),
+            rng.range(0.3, 0.8) * (1.0 - 0.6 * far),
+        );
+    }
+    for crown in 0..2 {
+        let y0 = half * (1.0 + 0.5 * crown as f32);
+        let cell = [half, y0, N as f32, y0 + half / 2.0];
+        for _ in 0..420 {
+            let side = rng.unit() + rng.unit() - 1.0;
+            let high = rng.unit().powi(2) * (1.0 - side.abs()) * 0.95;
+            let c = Vec2::new(half * (1.5 + 0.48 * side), y0 + (1.0 - high) * half / 2.0);
+            let r = rng.range(1.2, 4.0) * (1.0 - 0.5 * high);
+            drop(cell, c, Vec2::splat(r), rng.range(0.35, 0.9));
+        }
+    }
+    // The unbroken stream, in long strands which part on the way.
+    for y in 0..N {
+        let t = y as f32 / N as f32;
+        for x in 0..N / 2 {
+            let s = ((x % WIDE) as f32 + 0.5) / WIDE as f32 * 2.0 - 1.0;
+            let core = 0.8 - 0.45 * t;
+            let strand = wave(Vec2::new(x as f32 / 7.0, t * 14.0), 4096, 92);
+            let gap = wave(Vec2::new(x as f32 / 5.0, t * 60.0), 4096, 93);
+            let part = smooth(0.2, 0.75, t);
+            let whole = smooth(1.0, 0.6, s.abs() / core)
+                * smooth(part - 0.3, part + 0.15, 0.5 * strand + 0.5 * gap)
+                * (0.55 + 0.45 * strand);
+            let a = &mut cover[y * N + x];
+            *a = a.max(whole);
+        }
+    }
+    Image {
+        width: N as u32,
+        height: N as u32,
+        rgba: cover
+            .iter()
+            .flat_map(|a| [255, 255, 255, (a.clamp(0.0, 1.0) * 255.0) as u8])
+            .collect(),
+    }
 }
 
 fn seam() -> [Image; 2] {
@@ -457,16 +561,14 @@ impl Skins {
                 weathered: false,
                 ..Material::plain([1.0; 3], 0.85)
             }),
-            jet: plain("union-jet", &|_| Material {
+            water: plain("union-water", &|up| Material {
+                color_map: Some(up.create_compressed_image(spray(), false)),
                 emissive: srgb(0xe6f2ff).map(|c| c * 5.0),
-                weathered: false,
-                shading: Shading::Foliage {
-                    translucency: 0.9,
-                    wind: 0.0,
-                },
+                shading: Shading::Foam { opacity: 0.9 },
                 double_sided: true,
-                ..Material::plain(srgb(0xf4f8fa), 0.12)
+                ..Material::plain(srgb(0xf4f8fa), 0.85)
             }),
+            granite: image("union-granite", 0xffffff, 0.75, granite),
             cloth: plain("union-cloth", &|_| Material {
                 shading: Shading::Foliage {
                     translucency: 0.35,
@@ -497,6 +599,7 @@ impl Skins {
             (self.tile, TILE),
             (self.pad, PAD),
             (self.slab, CARVED),
+            (self.granite, GRANITE),
             (self.seam, SEAM),
         ];
         size.iter()

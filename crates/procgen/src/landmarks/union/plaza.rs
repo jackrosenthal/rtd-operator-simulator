@@ -8,7 +8,7 @@ use glam::{Vec2, Vec3};
 
 use super::Work;
 use super::masonry::sheet;
-use super::skins::SLAB;
+use super::skins::{JETS, SLAB};
 use crate::kit::{Frame, Rng, Skin, mix, rgb, skip};
 use crate::stations::plaza::{GROVE, STREET_TREES};
 
@@ -70,7 +70,7 @@ fn stand(w: &Work, f: &Frame, u: f32, d: f32) -> Frame {
 pub fn west(w: &mut Work, f: &Frame) {
     fountain(w, f);
     // Seats of dark granite on both long sides, and cubes at the corners.
-    let dark = Skin::new(w.k.slab.mat, rgb(0x544c50));
+    let dark = Skin::new(w.k.granite.mat, rgb(0x82787a));
     for d in [28.4, 45.3] {
         for u in [-77.6, -63.8, -50.0] {
             seat(w, f, [u, u + 10.6], d, dark, 2.12);
@@ -79,7 +79,11 @@ pub fn west(w: &mut Work, f: &Frame) {
     for u in [-80.2, -36.6] {
         for d in [30.4, 36.4, 42.6] {
             let g = stand(w, f, u, d);
-            w.b.bar(dark, &g, -0.42, 0.42, -0.1, 0.62, -0.42, 0.42, skip::BOTTOM);
+            if w.near() {
+                block(w, &g, dark, [-0.42, 0.42], [-0.1, 0.62], [-0.42, 0.42]);
+            } else {
+                w.b.bar(dark, &g, -0.42, 0.42, -0.1, 0.62, -0.42, 0.42, skip::BOTTOM);
+            }
         }
         for d in [33.4, 39.5] {
             bollard(w, f, u, d);
@@ -100,7 +104,7 @@ pub fn west(w: &mut Work, f: &Frame) {
 }
 
 pub fn east(w: &mut Work, f: &Frame) {
-    let red = Skin::new(w.k.slab.mat, rgb(0xa5877e));
+    let red = Skin::new(w.k.granite.mat, rgb(0xecc3b6));
     seat(w, f, [39.5, 80.0], 45.0, red, 1.22);
     for (u0, u1, d, deep) in [
         (58.0, 73.4, 23.0, 3.2),
@@ -285,58 +289,129 @@ fn fountain(w: &mut Work, f: &Frame) {
             }
             let (reach, high) = (rng.range(0.5, 2.3), rng.range(0.5, 1.7));
             let turn = if rng.chance(0.5) { 1.0 } else { -1.0 };
-            let n = if w.near() { 14 } else { 6 };
-            let arc: Vec<Vec3> = (0..=n)
-                .map(|k| {
-                    let t = k as f32 / n as f32;
-                    g.at(turn * reach * t, 0.05 + 4.0 * high * t * (1.0 - t), 0.0)
-                })
-                .collect();
-            for (k, s) in arc.windows(2).enumerate() {
-                let t = k as f32 / n as f32;
-                let (r0, r1) = (0.02 + 0.035 * t, 0.02 + 0.035 * (t + 1.0 / n as f32));
-                w.b.tube(w.k.jet, s[0], s[1], r0, r1, 5, false);
-            }
-            if w.near() {
-                for _ in 0..10 {
-                    let t = rng.range(0.45, 1.0);
-                    let p = g.at(
-                        turn * reach * t + rng.range(-0.1, 0.1),
-                        0.05 + 4.0 * high * t * (1.0 - t) + rng.range(-0.12, 0.08),
-                        rng.range(-0.1, 0.1),
-                    );
-                    w.b.sphere(w.k.jet, p, rng.range(0.008, 0.02), 4);
-                }
-                if i % 5 == 2 {
-                    w.lamp(g.at(0.0, 0.5, 0.0), 60.0, 6.0);
-                }
+            jet(w, &g, turn * reach, high, rng.below(JETS));
+            if w.near() && i % 5 == 2 {
+                w.lamp(g.at(0.0, 0.5, 0.0), 60.0, 6.0);
             }
         }
     }
+}
+
+/// Arc of water which leaves the ground at `g`, climbs to `high`, and lands
+/// `reach` meters along the frame.
+fn jet(w: &mut Work, g: &Frame, reach: f32, high: f32, kind: usize) {
+    let water = |foam: f32| Skin::new(w.k.water.mat, [255, 255, 255, (foam * 255.0) as u8]);
+    let place = |t: f32| g.at(reach * t, 0.05 + 4.0 * high * t * (1.0 - t), 0.0);
+    let n = if w.near() { 14 } else { 6 };
+    let u = [0.0, 1.0].map(|x| (kind as f32 + x) / (2 * JETS) as f32);
+    // Two bands at right angles, so that one faces the viewer.
+    for flat in [true, false] {
+        let edge = |t: f32| {
+            let along = g.r * reach + g.up * (4.0 * high * (1.0 - 2.0 * t));
+            let across = if flat {
+                g.n
+            } else {
+                g.n.cross(along).normalize()
+            };
+            let out = across * (0.03 + 0.13 * t * t.sqrt());
+            [place(t) - out, place(t) + out]
+        };
+        for k in 0..n {
+            let (t0, t1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);
+            let ([a, b], [d, c]) = (edge(t0), edge(t1));
+            let uv = [[u[0], t0], [u[1], t0], [u[1], t1], [u[0], t1]].map(Vec2::from);
+            w.b.quad_uv(water(0.45 - 0.15 * t0), [a, b, c, d], uv);
+        }
+    }
+    let foot = Frame {
+        o: g.at(reach, 0.0, 0.0),
+        ..*g
+    };
+    let r = 0.24 + 0.1 * high;
+    w.b.picture(
+        water(0.2),
+        &foot.shelf(0.0, 0.045, 0.0),
+        [-r, r, -r, r],
+        0.0,
+        [0.5, 0.0, 1.0, 0.5],
+    );
+    if w.near() {
+        let v = 0.5 + 0.25 * (kind % 2) as f32;
+        let turned = Frame {
+            r: foot.n,
+            n: -foot.r,
+            ..foot
+        };
+        for f in [&foot, &turned] {
+            w.b.picture(
+                water(0.25),
+                f,
+                [-r, r, 0.04, 0.04 + 0.7 * r],
+                0.0,
+                [0.5, v, 1.0, v + 0.25],
+            );
+        }
+    }
+}
+
+/// Block of stone with its arrises taken off: `[u0, u1]`, `[v0, v1]`, and
+/// `[d0, d1]` on a frame.  Weather bleaches the top.
+fn block(w: &mut Work, g: &Frame, s: Skin, u: [f32; 2], v: [f32; 2], d: [f32; 2]) {
+    const CUT: f32 = 0.018;
+    let ([u0, u1], [v0, v1], [d0, d1]) = (u, v, d);
+    let ([a0, a1], [e0, e1]) = ([u0 + CUT, u1 - CUT], [d0 + CUT, d1 - CUT]);
+    let wall = [
+        [a0, d1],
+        [a1, d1],
+        [u1, e1],
+        [u1, e0],
+        [a1, d0],
+        [a0, d0],
+        [u0, e0],
+        [u0, e1],
+    ];
+    let top = [[a0, e1], [a1, e1], [a1, e0], [a0, e0]].map(|[u, d]| g.at(u, v1, d));
+    let pale = s.shaded(1.3);
+    for i in 0..8 {
+        let ([a, b], [c, e]) = (wall[i], wall[(i + 1) % 8]);
+        let [low0, high0] = [v0, v1 - CUT].map(|v| g.at(a, v, b));
+        let [low1, high1] = [v0, v1 - CUT].map(|v| g.at(c, v, e));
+        w.b.quad(s, [low0, low1, high1, high0]);
+        // Corners of the top, in pairs along the walls.
+        let (t0, t1) = (top[i.div_ceil(2) % 4], top[(i + 1).div_ceil(2) % 4]);
+        if i % 2 == 0 {
+            w.b.quad(pale, [high0, high1, t1, t0]);
+        } else {
+            w.b.tri(pale, [high0, high1, t0]);
+        }
+    }
+    w.b.quad(pale, top);
 }
 
 /// Long block to sit on, grooved every `groove` meters.
 fn seat(w: &mut Work, f: &Frame, [a, z]: [f32; 2], d: f32, s: Skin, groove: f32) {
     let g = stand(w, f, (a + z) / 2.0, d);
     let half = (z - a) / 2.0;
-    w.b.bar(s, &g, -half, half, -0.25, 0.5, -0.38, 0.38, skip::BOTTOM);
-    if groove > 0.0 && w.near() {
-        let n = (2.0 * half / groove) as i32;
-        for i in 1..n {
-            let u = -half + 2.0 * half * i as f32 / n as f32;
-            let dark = s.shaded(0.35);
-            w.b.rect(dark, &g, u - 0.012, u + 0.012, 0.2, 0.5, 0.383);
-            w.b.rect(
-                dark,
-                &g.shelf(0.0, 0.503, 0.0),
-                u - 0.012,
-                u + 0.012,
-                -0.38,
-                0.38,
-                0.0,
-            );
-        }
+    if !w.near() {
+        w.b.bar(s, &g, -half, half, -0.25, 0.5, -0.38, 0.38, skip::BOTTOM);
+        return;
     }
+    let n = (2.0 * half / groove) as i32;
+    let step = 2.0 * half / n as f32;
+    for i in 0..n {
+        let u = -half + step * i as f32;
+        block(
+            w,
+            &g,
+            s,
+            [u + 0.004, u + step - 0.004],
+            [-0.25, 0.5],
+            [-0.38, 0.38],
+        );
+    }
+    // Closes the joints.
+    let (x, y) = (half - 0.03, 0.35);
+    w.b.bar(s.shaded(0.35), &g, -x, x, -0.25, 0.47, -y, y, skip::BOTTOM);
 }
 
 /// Grasses and perennials behind a steel edge.
