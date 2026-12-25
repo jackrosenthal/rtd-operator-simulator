@@ -24,6 +24,8 @@ pub struct Rail {
     pub service: bool,
     /// The way's name, e.g., `RTD A Line`, interned.
     pub name: Option<u32>,
+    /// Number of the track at a station.
+    pub track: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -142,6 +144,7 @@ pub fn build(osm: &Osm, mask: &Mask, road_nodes: &HashMap<u32, u32>) -> Rails {
                 },
                 service,
                 name,
+                track: t.get("railway:track_ref").map(str::to_string),
             });
         }
     }

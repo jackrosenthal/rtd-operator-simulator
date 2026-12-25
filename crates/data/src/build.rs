@@ -27,7 +27,7 @@ use crate::gtfs::{Feed, RawShape};
 use crate::lidar::{Lidar, Roadbeds};
 use crate::matching::{Leg, MatchEdge, Matcher, Params};
 use crate::osm::{Bounds, Osm, Way};
-use crate::rails::{self, Rails};
+use crate::rails::{self, Rail, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
@@ -40,7 +40,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 37;
+const GRAPH_VERSION: u32 = 38;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -919,7 +919,29 @@ fn road_matcher(roads: &Roads) -> Matcher {
     )
 }
 
-fn rail_matcher(rails: &Rails, mode: Mode) -> Matcher {
+/// The numbered track where a train starts or ends its trip.
+struct Berth<'a> {
+    at: DVec2,
+    track: &'a str,
+}
+
+/// Matches trains to tracks.  Published shapes run between the tracks of a
+/// terminal, so `berths` closes the tracks there with other numbers.
+fn rail_matcher(rails: &Rails, mode: Mode, berths: &[Berth]) -> Matcher {
+    const TERMINAL: f64 = 300.0;
+    let beside = |e: &Rail, b: &Berth| {
+        let mut ends = e.pts.windows(2);
+        ends.any(|w| geom::seg_dist(b.at, w[0], w[1]).0 < TERMINAL)
+    };
+    let is = |e: &Rail, b: &Berth| e.track.as_deref() == Some(b.track) && beside(e, b);
+    let mapped: Vec<&Berth> = berths
+        .iter()
+        .filter(|b| rails.edges.iter().any(|e| is(e, b)))
+        .collect();
+    let closed = |e: &Rail| {
+        let other = |b: &&Berth| e.track.is_some() && !is(e, b) && beside(e, b);
+        mapped.iter().any(other)
+    };
     let edges = rails
         .edges
         .iter()
@@ -928,7 +950,7 @@ fn rail_matcher(rails: &Rails, mode: Mode) -> Matcher {
                 Mode::LightRail => e.attr.kind == RailKind::LightRail,
                 _ => e.attr.kind != RailKind::LightRail,
             };
-            let base = match (fits, e.attr.kind) {
+            let base = match (fits && !closed(e), e.attr.kind) {
                 (false, _) => f64::INFINITY,
                 (_, RailKind::Freight) => 5.0,
                 _ if e.attr.yard => 4.0,
@@ -1327,8 +1349,8 @@ fn shape_paths(
     dem: &Raster,
 ) -> Result<Vec<Vec<DVec2>>> {
     let bus = road_matcher(roads);
-    let light = rail_matcher(rails, Mode::LightRail);
-    let commuter = rail_matcher(rails, Mode::CommuterRail);
+    let light = rail_matcher(rails, Mode::LightRail, &[]);
+    let commuter = rail_matcher(rails, Mode::CommuterRail, &[]);
     // Patterns on each shape, with their stops and schedule hints.
     let mut on_shape: Vec<Vec<usize>> = vec![vec![]; feed.shapes.len()];
     for (i, p) in feed.network.patterns.iter().enumerate() {
@@ -1370,11 +1392,28 @@ fn shape_paths(
         Mode::LightRail => &light,
         Mode::CommuterRail => &commuter,
     };
+    let berths = |shape: usize| -> Vec<Berth> {
+        let net = &feed.network;
+        let ends = on_shape[shape].iter().flat_map(|&p| {
+            let stops = &net.patterns[p].stops;
+            [stops.first(), stops.last()].into_iter().flatten()
+        });
+        ends.filter_map(|s| {
+            Some(Berth {
+                at: marks[s.stop.ix()],
+                track: net.stops[s.stop.ix()].gate.as_deref()?,
+            })
+        })
+        .collect()
+    };
     let matched: Vec<(Vec<Leg>, Vec<DVec2>)> = feed
         .shapes
         .par_iter()
-        .map(|raw| {
-            let m = matcher(raw.mode);
+        .enumerate()
+        .map(|(i, raw)| {
+            let berthed =
+                (raw.mode == Mode::CommuterRail).then(|| rail_matcher(rails, raw.mode, &berths(i)));
+            let m = berthed.as_ref().unwrap_or(matcher(raw.mode));
             let straight = paths::unfold(&raw.points);
             let fixed = (raw.mode == Mode::Bus)
                 .then(|| detour(m, &straight))
