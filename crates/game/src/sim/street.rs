@@ -329,6 +329,11 @@ impl Street {
             first && hit.velocity.length() > 0.5 && time - e.since < NOTICE
         });
         let parked = |v: &Vehicle| v.activity == Activity::Parked;
+        // Whoever stood beside the bus did not come from the side.
+        let beside = velocity.normalize().dot(hit.toward).abs() < 0.7;
+        if beside && hit.velocity.length() < 0.1 {
+            return true;
+        }
         if pulled_out || self.traffic.vehicle(hit.vehicle).is_some_and(parked) {
             return true;
         }
