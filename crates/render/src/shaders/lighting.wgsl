@@ -96,7 +96,7 @@ fn sun_visibility(p: vec3f, n: vec3f, noise: f32) -> f32 {
         let edge = max(abs(s.x - 0.5), abs(s.y - 0.5)) * 2.0;
         let limit = 0.97 - 0.06 * noise;
         if edge > limit || s.z < 0.0 || s.z > 1.0 { continue; }
-        var lit = filter_cascade(c, s, q, noise);
+        var lit = filter_cascade(c, s, q, n, noise);
         if c + 1u == frame.cascade_count { lit = mix(lit, 1.0, smoothstep(0.75, 0.95, edge)); }
         return lit * clouds;
     }
@@ -124,9 +124,21 @@ fn blockers(c: u32, s: vec3f, reach: f32, count: u32, noise: f32) -> f32 {
     return sum / hits * frame.cascade_depth[c];
 }
 
+// Change of depth per unit of `uv` in a cascade, along a surface facing `n`.
+fn slope_in(c: u32, n: vec3f) -> vec2f {
+    let m = transpose(frame.cascades[c]);
+    let u = dot(n, m[0].xyz) / dot(m[0].xyz, m[0].xyz);
+    let v = dot(n, m[1].xyz) / dot(m[1].xyz, m[1].xyz);
+    let z = dot(n, m[2].xyz) / dot(m[2].xyz, m[2].xyz);
+    let slope = -vec2f(u, v) / max(z, 1e-6);
+    // Bumps which nearly face away from the sun would let light through walls.
+    let steepest = 5.0 * frame.cascade_texel[c] * f32(textureDimensions(cascade_map).x) / frame.cascade_depth[c];
+    return slope * min(steepest / max(length(slope), 1e-9), 1.0);
+}
+
 // Share of the sun's disc in sight.  The penumbra widens with the distance to
 // the blocker, by the sun's angular size.
-fn filter_cascade(first: u32, at: vec3f, p: vec3f, noise: f32) -> f32 {
+fn filter_cascade(first: u32, at: vec3f, p: vec3f, n: vec3f, noise: f32) -> f32 {
     var c = first;
     var s = at;
     if (frame.features & FEATURE_FULL) == 0u {
@@ -157,10 +169,13 @@ fn filter_cascade(first: u32, at: vec3f, p: vec3f, noise: f32) -> f32 {
     let texel = frame.cascade_texel[c];
     let texels = 1.0 / f32(textureDimensions(cascade_map).x);
     let span = clamp(radius / texel, 1.1, 40.0) * texels;
+    let slope = slope_in(c, n);
     var lit = 0.0;
     let count = select(10u, 16u, radius / texel > 4.0);
     for (var i = 0u; i < count; i++) {
-        lit += textureSampleCompareLevel(cascade_map, shadow_sampler, s.xy + vogel(i, count, turn) * span, c, s.z);
+        // A sloping surface would shade itself in stripes.
+        let o = vogel(i, count, turn) * span;
+        lit += textureSampleCompareLevel(cascade_map, shadow_sampler, s.xy + o, c, s.z + dot(slope, o));
     }
     return lit / f32(count);
 }
