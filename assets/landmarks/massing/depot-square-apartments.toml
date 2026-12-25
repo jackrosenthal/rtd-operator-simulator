@@ -1,0 +1,6 @@
+# Outlines around the footprints from OpenStreetMap.  Centimeters from the
+# landmark.
+
+[[site]]
+osm = "apartments, garage, and entrance"
+ring = [-100, -8950, 5950, -8950, 5950, -600, 900, -600, -100, -2500]

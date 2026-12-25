@@ -339,6 +339,11 @@ pub struct Palette {
     pub yellow_tile: MaterialId,
     /// Warning strips which the sun has faded.
     pub tactile: MaterialId,
+    /// Floor of porcelain planks; UVs in [`crate::paving::PLANKS`].
+    pub planks: MaterialId,
+    /// Smooth concrete blocks, tinted per vertex; UVs in
+    /// [`crate::paving::BLOCKS`].
+    pub blocks: MaterialId,
     /// Stretched white fabric, which daylight shines through.
     pub fabric: MaterialId,
     /// Pale shingles and roof membrane, tinted per vertex to the color that
@@ -384,6 +389,11 @@ impl Logo {
             Logo::Square => 1.0,
             Logo::OlderRed | Logo::OlderWhite => 43.8 / 20.2,
         }
+    }
+
+    /// The art, `width` pixels wide.
+    pub(crate) fn image(self, width: u32) -> Image {
+        rasterize(self.svg(), width)
     }
 
     fn svg(self) -> &'static str {
@@ -593,6 +603,16 @@ impl Palette {
             tactile: up.add_material(&Material {
                 roughness: 0.8,
                 ..Material::image(up.create_image(crate::paving::domes()))
+            }),
+            planks: up.add_material(&Material {
+                roughness: 0.55,
+                weathered: false,
+                ..Material::image(up.create_compressed_image(crate::paving::planks(), false))
+            }),
+            blocks: up.add_material(&Material {
+                roughness: 0.7,
+                weathered: false,
+                ..Material::image(up.create_compressed_image(crate::paving::blocks(), false))
             }),
             fabric: up.add_material(&Material {
                 shading: Shading::Foliage {

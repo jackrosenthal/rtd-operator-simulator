@@ -1,0 +1,6 @@
+# Outlines around the footprints from OpenStreetMap.  Centimeters from the
+# landmark.
+
+[[site]]
+osm = "depot"
+ring = [2150, -85, 4143, 2289, 2458, 3704, 465, 1329]

@@ -85,6 +85,11 @@ impl<'a> Stage<'a> {
         (self.ground)(p)
     }
 
+    /// [`Self::ground`] apart from the stage.
+    pub fn surface(&self) -> &'a dyn Fn(Vec2) -> f32 {
+        self.ground
+    }
+
     pub fn finish(&self, name: &str) -> Finish {
         self.entry.finish.get(name).cloned().unwrap_or_default()
     }
@@ -162,11 +167,16 @@ impl<'a> Stage<'a> {
     /// Lays a skin over the terrain within a ring, `lift` meters up, in
     /// squares of `step` meters.
     pub fn pave(&mut self, skin: Skin, ring: &[Vec2], step: f32, lift: f32) {
+        let ground = self.ground;
+        self.pave_at(skin, ring, step, |p| ground(p) + lift);
+    }
+
+    /// The same, `height` meters above the landmark's ground.
+    pub fn pave_at(&mut self, skin: Skin, ring: &[Vec2], step: f32, height: impl Fn(Vec2) -> f32) {
         let step = if self.far() { step * 6.0 } else { step };
         let lo = ring.iter().copied().fold(Vec2::MAX, Vec2::min);
         let hi = ring.iter().copied().fold(Vec2::MIN, Vec2::max);
         let n = ((hi - lo) / step).ceil().as_uvec2().max(glam::UVec2::ONE);
-        let ground = self.ground;
         for x in 0..n.x {
             let a = lo.x + x as f32 * step;
             let strip = clip(&clip(ring, Vec2::X, -a), -Vec2::X, a + step);
@@ -177,7 +187,7 @@ impl<'a> Stage<'a> {
                     continue;
                 }
                 let poly = kit::polygon(&piece);
-                self.b.sloped(skin, &poly, |p| ground(p) + lift, true);
+                self.b.sloped(skin, &poly, &height, true);
             }
         }
     }

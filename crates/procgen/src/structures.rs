@@ -442,7 +442,9 @@ pub fn build(
         let edges = works.edges.iter().filter(|e| b.part(**e) == s.part);
         let edges: Vec<&RoadEdge> = edges.map(|e| &b.roads.edges[e.ix()]).collect();
         if s.level == Level::Tunnel {
-            let covered = |p: Vec3| inside(p.truncate().as_dvec2()) && buried(p, ground);
+            let hall = |p: Vec3| crate::stations::junction::opens(p.truncate() + origin.as_vec2());
+            let covered =
+                |p: Vec3| inside(p.truncate().as_dvec2()) && buried(p, ground) && !hall(p);
             for &e in &edges {
                 let half = e.width() / 2.0;
                 let ceiling = |p: Vec3, x: f32| match bored {
@@ -500,11 +502,17 @@ pub fn build(
                 let (rim, gaps) = works.walls(&ways, rim);
                 open.extend(gaps);
                 let covered = |p: Vec3| works.covered(&ways, p);
-                tunnel(&mut out, s, &rim, ground, covered, *walk, m);
+                let hall =
+                    |p: Vec3| crate::stations::junction::opens(p.truncate() + origin.as_vec2());
+                let ceiling = |p| covered(p) && !hall(p);
+                tunnel(&mut out, s, &rim, ground, ceiling, *walk, m);
+                let station = |p: Vec2| crate::stations::junction::builds(p + origin.as_vec2());
                 if !walk {
+                    let covered = |p: Vec3| covered(p) && !station(p.truncate());
                     lid(&mut out, s, &rim, ground, covered, terrain, m);
                 }
-                for c in mouths.iter().filter(|c| works.faced(&ways, c)) {
+                let faced = |c: &&Mouth| works.faced(&ways, c) && !station(c.p);
+                for c in mouths.iter().filter(faced) {
                     portal(&mut out, c, ground, *walk, &works.platforms, m);
                 }
             }

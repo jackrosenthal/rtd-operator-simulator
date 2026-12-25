@@ -553,11 +553,32 @@ impl TileSurface {
 
     /// Like [`TileSurface::at`], without the rail platforms.
     pub fn below_decks(&self, p: DVec2, near: f64, reach: f64) -> Option<Hit> {
-        self.grid.at(
-            &self.sheets,
-            (p - self.id.origin()).as_vec2(),
-            near as f32,
-            reach as f32,
-        )
+        let at = |p: DVec2| {
+            self.grid.at(
+                &self.sheets,
+                (p - self.id.origin()).as_vec2(),
+                near as f32,
+                reach as f32,
+            )
+        };
+        let tunnel = |g: &Hit| g.level == Level::Tunnel;
+        let mapped = at(p);
+        if mapped.as_ref().is_none_or(tunnel)
+            && let Some(q) = halls::BOULDER_JUNCTION.lane(p)
+        {
+            return at(q).filter(tunnel).or(mapped);
+        }
+        let floor = halls::BOULDER_JUNCTION.at(p);
+        let Some(floor) = floor.filter(|f| f.z <= near + reach) else {
+            return mapped;
+        };
+        match mapped {
+            Some(g) if tunnel(&g) => Some(Hit {
+                edge: g.edge,
+                ..floor
+            }),
+            Some(g) if (g.z - near).abs() < (floor.z - near).abs() => Some(g),
+            _ => Some(floor),
+        }
     }
 }

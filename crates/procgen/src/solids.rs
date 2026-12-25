@@ -21,7 +21,7 @@ pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> V
     let drapes: Vec<(u32, Drape)> = sheets.iter().map(|s| (s.part, Drape::new(s))).collect();
     let streets = Streets::around(builder, origin);
     let mut out = props::lines::solids(tile, surface, &streets);
-    out.extend(stations::solids(tile, surface, &streets));
+    out.extend(stations::solids(tile, &streets));
     let poles = pole::all(tile, &builder.roads, surface, &streets);
     out.extend(poles.into_iter().map(pole::solid));
     out.extend(median::solids(builder, &drapes, origin));

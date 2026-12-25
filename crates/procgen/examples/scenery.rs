@@ -15,7 +15,7 @@ use rtd_core::network::{Stop, StopIx};
 use rtd_core::pack::{self, DataArgs};
 use rtd_core::time::ServiceTime;
 use rtd_core::world::{Horizon, LaneKind, RailGraph, RoadClass, RoadGraph, Tile};
-use rtd_procgen::boards::{Boards, Departure};
+use rtd_procgen::boards::{Boards, Departure, STATIONS};
 use rtd_procgen::clocks::Clock;
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::{Backdrop, Budget, Dress, SnowLine};
@@ -320,22 +320,22 @@ fn set_time(scene: &mut Scene, date: &str, time: &str) -> Result<u32> {
     Ok(minute(hour))
 }
 
-/// What leaves Union Station in the next hours of a weekday, where every seventh
+/// What leaves the stations with screens in the next hours, where every seventh
 /// vehicle runs late.
 fn departures(data: &Path, date: &str, minute: u32) -> Result<Vec<Departure>> {
     let (month, day) = date.split_once('-').context("date is month-day")?;
     let day = Schedule::load(data)?.day(format!("2026-{month:0>2}-{day:0>2}").parse()?);
     let stops = &day.schedule.net.stops;
-    let station = |s: &Stop| s.is_station && s.name == "Union Station";
-    let Some(place) = stops.iter().position(station) else {
-        return Ok(Vec::new());
-    };
     let now = minute as i32 * 60;
     let (from, to) = (ServiceTime(now - 1200), ServiceTime(now + 3 * 3600));
-    let calls = day.departures(StopIx(place as u32), from, to);
-    let mut all: Vec<Departure> = calls
-        .iter()
-        .filter_map(|c| {
+    let mut all = Vec::new();
+    for name in STATIONS {
+        let station = |s: &Stop| s.is_station && s.name == name;
+        let Some(place) = stops.iter().position(station) else {
+            continue;
+        };
+        let calls = day.departures(StopIx(place as u32), from, to);
+        all.extend(calls.iter().filter_map(|c| {
             let pattern = day.pattern_of(c);
             let stop = &stops[pattern.stops[c.seq as usize].stop.ix()];
             let late = match c.vehicle.0 % 7 {
@@ -343,7 +343,7 @@ fn departures(data: &Path, date: &str, minute: u32) -> Result<Vec<Departure>> {
                 _ => 0,
             };
             Departure::new(
-                "Union Station",
+                name,
                 day.route_of(c),
                 &pattern.headsign,
                 stop.gate.as_deref()?,
@@ -351,8 +351,8 @@ fn departures(data: &Path, date: &str, minute: u32) -> Result<Vec<Departure>> {
                 late.into(),
                 now.into(),
             )
-        })
-        .collect();
+        }));
+    }
     all.sort_by_key(Departure::wait);
     Ok(all)
 }

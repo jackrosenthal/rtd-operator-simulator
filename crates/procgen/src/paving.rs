@@ -126,6 +126,63 @@ pub fn bands() -> Image {
     }
 }
 
+/// Meters across a tile of [`planks`].
+pub const PLANKS: f32 = 3.6;
+
+/// Porcelain planks, 0.9 m along `u` and 0.3 m wide, in three grays.
+pub fn planks() -> Image {
+    const COURSES: i64 = 12;
+    const LONG: i64 = 4;
+    const TONES: [[f32; 3]; 3] = [[0.74, 0.73, 0.71], [0.63, 0.61, 0.58], [0.51, 0.48, 0.455]];
+    bond(COURSES, LONG, |i, j, joint, grain| {
+        let pick = unit(i, j, 91);
+        let tone = TONES[[0.52, 0.76, 1.0].partition_point(|&s| s < pick).min(2)];
+        let k = if joint { 0.62 } else { 0.96 + 0.08 * grain };
+        tone.map(|c| c * k)
+    })
+}
+
+/// Meters across a tile of [`blocks`].
+pub const BLOCKS: f32 = 2.4;
+
+/// Smooth concrete blocks, 0.6 m along `u` and 0.2 m high, with pale joints.
+pub fn blocks() -> Image {
+    bond(12, 4, |i, j, joint, grain| {
+        let tone = 0.71 + 0.04 * unit(i, j, 92);
+        [if joint {
+            1.0
+        } else {
+            tone * (0.95 + 0.08 * grain)
+        }; 3]
+    })
+}
+
+/// Courses of pieces with uneven joints.  `color` takes the piece, the course,
+/// whether the pixel lies in a joint, and noise from 0 to 1.
+fn bond(courses: i64, along: i64, color: impl Fn(i64, i64, bool, f32) -> [f32; 3]) -> Image {
+    let size = i64::from(SIZE);
+    let long = size / along;
+    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    for y in 0..size {
+        let j = y * courses / size;
+        let inside = y - (j * size + courses - 1) / courses;
+        // Thirds of a piece, never the same in two courses.
+        let shift = (j + j / 3) % 3 * long / 3;
+        for x in 0..size {
+            let x = (x + shift) % size;
+            let joint = inside < 2 || x % long < 2;
+            let c = color(x / long, j, joint, unit(x / 2, y / 2, 93));
+            rgba.extend(c.map(|c| (c * 255.0).min(255.0) as u8));
+            rgba.push(255);
+        }
+    }
+    Image {
+        width: SIZE,
+        height: SIZE,
+        rgba,
+    }
+}
+
 /// Meters across a tile of [`domes`].
 pub const TILE: f32 = 0.61;
 

@@ -182,7 +182,7 @@ are still missing.
 
 ## Boulder Junction at Depot Square
 
-[boulder-junction]; photos from April 2016.
+[boulder-junction]; most photos from April 2016.
 
 - Six gates sit inside the garage, below a hotel.  Buses use a pale concrete portal
   with two roll-up doors at the bus ramp from Junction Pl.
@@ -190,6 +190,15 @@ are still missing.
 - Inside: brown tile walk, gray plank-pattern tile, teal tile, tan ground-face block,
   black deck ceiling, yellow bollards, and a red digital clock.
 - Lean rails are aluminum loops with wood tops.  Benches are brown wood on aluminum.
+- The island is one curb above the lanes.  Buses circle the island clockwise: B1 on the
+  north, B2 and B3 on the east, B4 on the south, and B5 and B6 on the west.
+- Plaza: pale concrete with red brick bands every 6 m, planters of pale stone, and
+  balls of bent aluminum tube on poles, lit white at night.
+- Photos show blue screens: one above each gate, and four upright ones side by side
+  in the upper hall.  RTD planned to move every display to the white design of 2026
+  by the end of May ([RTD, 2026][displays]).
+- The restaurant in the depot of 1890 closed on August 13, 2025.  The bus level
+  reopened on September 2, 2025.
 
 ## Denver Airport Station
 
@@ -654,4 +663,5 @@ Sources: [seasons-light, snow-winter] and project photos 207, 2026-02-21; 221,
 [fedbrt]: https://www.codot.gov/projects/studies/denvermetrobrt/federalbrt
 [freeride]: https://www.rtd-denver.com/community/news/rtd-freeride-to-resume-full-service-today-on-16th-street-from-union-station-to-civic-center
 [canyon]: https://www.codot.gov/news/2020/november-2020/paving-complete-in-boulder-canyon
+[displays]: https://www.rtd-denver.com/community/news/2026/rtd-updates-live-digital-displays-to-improve-real-time-information
 [sah]: https://sah-archipedia.org/node/8035

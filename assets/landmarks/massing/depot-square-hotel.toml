@@ -1,0 +1,6 @@
+# Outlines around the footprints from OpenStreetMap.  Centimeters from the
+# landmark.
+
+[[site]]
+osm = "hotel and shops"
+ring = [-4940, -9750, -660, -9750, -660, -3390, -4940, -3390]

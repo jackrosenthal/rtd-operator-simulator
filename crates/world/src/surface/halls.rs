@@ -1,6 +1,9 @@
-//! Station halls which buses drive through at street level, under a roof.
+//! Station halls which buses drive through under a roof.
 
-use glam::DVec2;
+use glam::{DVec2, Vec3};
+use rtd_core::world::Surface;
+
+use super::{Ground, Hit, Level};
 
 type Outline = &'static [[f32; 2]];
 
@@ -47,6 +50,116 @@ pub const CIVIC_CENTER: Outline = &[
     [1146.3, -1333.9],
     [1148.0, -1334.6],
 ];
+
+/// Flat floor below ground, which takes the place of the map's lanes around a
+/// raised island.
+pub struct BusLevel {
+    /// The outlines count meters east and north from here.
+    pub origin: [f32; 2],
+    /// The walls, counterclockwise.
+    pub hall: Outline,
+    /// Between the hall and the doors, where the lanes start to climb.
+    pub mouth: Outline,
+    /// Middle of the lanes through the mouth, which run east and west.
+    pub through: [f64; 2],
+    /// Curb of the island, counterclockwise.
+    pub island: Outline,
+    /// Elevations.
+    pub lanes: f64,
+    pub walk: f64,
+}
+
+pub const BOULDER_JUNCTION: BusLevel = BusLevel {
+    origin: [-21456.2, 30237.8],
+    hall: &[
+        [0.0, -78.0],
+        [54.8, -78.0],
+        [54.8, -35.0],
+        [53.7, -23.0],
+        [53.7, 0.0],
+        [21.4, 0.0],
+        [0.0, -12.6],
+        [0.0, -35.1],
+    ],
+    mouth: &[
+        [-9.3, -28.5],
+        [-8.4, -28.5],
+        [-8.4, -30.2],
+        [0.0, -35.1],
+        [0.0, -12.6],
+        [-7.7, -17.1],
+        [-9.3, -17.1],
+    ],
+    through: [-19.3, -25.8],
+    island: &[
+        [16.1, -11.5],
+        [13.7, -13.4],
+        [12.0, -16.3],
+        [9.5, -36.4],
+        [9.5, -38.4],
+        [11.1, -42.2],
+        [11.6, -44.6],
+        [11.6, -61.0],
+        [11.8, -64.3],
+        [12.8, -67.2],
+        [14.7, -68.7],
+        [17.1, -69.0],
+        [38.7, -67.2],
+        [41.6, -65.8],
+        [43.3, -63.4],
+        [44.7, -59.5],
+        [46.8, -42.2],
+        [46.6, -40.5],
+        [44.5, -36.0],
+        [44.1, -31.2],
+        [42.8, -16.7],
+        [41.6, -13.4],
+        [39.2, -11.2],
+        [37.0, -10.5],
+        [20.0, -10.5],
+    ],
+    lanes: 1601.2,
+    walk: 1601.35,
+};
+
+impl BusLevel {
+    /// For `p` in the mouth, the middle of the nearer lane beside `p`.
+    pub(super) fn lane(&self, p: DVec2) -> Option<DVec2> {
+        let origin = DVec2::from(self.origin.map(f64::from));
+        let q = p - origin;
+        if q.length_squared() > 1e4 || !contains(self.mouth, q.as_vec2().to_array()) {
+            return None;
+        }
+        let apart = |y: &f64| (y - q.y).abs();
+        let nearer = |a: &f64, b: &f64| apart(a).total_cmp(&apart(b));
+        let y = self.through.into_iter().min_by(nearer)?;
+        Some(origin + DVec2::new(q.x, y))
+    }
+
+    /// The floor at `p` within the hall.
+    pub(super) fn at(&self, p: DVec2) -> Option<Hit> {
+        let q = p - DVec2::from(self.origin.map(f64::from));
+        if q.length_squared() > 1e4 {
+            return None;
+        }
+        let q = q.as_vec2().to_array();
+        let (z, ground) = if contains(self.island, q) {
+            (self.walk, Ground::Sidewalk)
+        } else if contains(self.hall, q) {
+            (self.lanes, Ground::Road(Surface::Concrete))
+        } else {
+            return None;
+        };
+        Some(Hit {
+            z,
+            normal: Vec3::Z,
+            ground,
+            level: Level::Tunnel,
+            edge: None,
+        })
+    }
+}
+
 /// Whether a hall's roof keeps snow and rain off the ground at `p`.
 pub fn indoors(p: DVec2) -> bool {
     [DOWNTOWN_BOULDER, CIVIC_CENTER, AIRPORT]
@@ -68,4 +181,50 @@ fn contains(ring: Outline, [x, y]: [f32; 2]) -> bool {
         b = a;
     }
     inside
+}
+
+#[cfg(test)]
+mod tests {
+    use rtd_core::geo::TileId;
+
+    use super::*;
+    use crate::surface::{Sheet, TileSurface, Triangle};
+
+    #[test]
+    fn bus_level_replaces_the_mapped_lanes_below_the_plaza() {
+        let level = BOULDER_JUNCTION;
+        let origin = DVec2::from(level.origin.map(f64::from));
+        let id = TileId::containing(origin + DVec2::new(0.0, -50.0));
+        let sheet = |z: f32, level, ground| {
+            let o = (origin - id.origin()).as_vec2();
+            let corner = |x: f32, y: f32| (o + glam::vec2(x, y)).extend(z);
+            Sheet {
+                positions: vec![
+                    corner(-20.0, -90.0),
+                    corner(180.0, -90.0),
+                    corner(-20.0, 110.0),
+                ],
+                triangles: vec![Triangle {
+                    v: [0, 1, 2],
+                    ground,
+                    edge: None,
+                }],
+                level,
+                ..Sheet::default()
+            }
+        };
+        let sheets = vec![
+            sheet(1606.0, Level::Base, Ground::Paving),
+            sheet(1601.4, Level::Tunnel, Ground::CurbTop),
+        ];
+        let surface = TileSurface::new(id, sheets, vec![]);
+        let z = |x: f64, y: f64, near: f64| {
+            let hit = surface.at(origin + DVec2::new(x, y), near, 1.2).unwrap();
+            (hit.z * 100.0).round() / 100.0
+        };
+        assert_eq!(z(9.2, -50.0, 1601.4), 1601.2);
+        assert_eq!(z(15.0, -50.0, 1601.4), 1601.35);
+        assert_eq!(z(15.0, -50.0, 1606.0), 1606.0);
+        assert_eq!(z(-5.0, -35.0, 1601.4), 1601.4);
+    }
 }

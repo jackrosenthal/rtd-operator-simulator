@@ -1,5 +1,5 @@
-//! Union Station's screens, which list the next departures as RTD's displays of
-//! 2026 do.  The cases belong to the building; the faces are a mesh to replace
+//! Screens in stations, which list the next departures as RTD's displays of 2026
+//! do.  The cases belong to the building; the faces are a mesh to replace
 //! every minute.
 
 use std::f32::consts::FRAC_PI_2;
@@ -13,7 +13,7 @@ use crate::kit::{Builder, Color, Frame, WHITE, rgb};
 use crate::palette::{Align, Font, Ink, Palette, Text};
 
 /// Names of the stations whose screens list departures.
-pub const STATIONS: [&str; 1] = ["Union Station"];
+pub const STATIONS: [&str; 2] = ["Union Station", crate::stations::junction::STATION];
 
 /// A trip that riders can still catch.
 #[derive(Clone, Debug, PartialEq)]
@@ -75,10 +75,21 @@ impl Sheet {
 }
 
 impl Boards {
+    /// The name as the screens show it.
+    fn name(&self) -> &'static str {
+        let long = self.station.strip_suffix(" at Depot Square Station");
+        long.unwrap_or(self.station)
+    }
+
     /// The faces at a minute of the day.  `next` lists the departures of all stations
     /// by the time at which each is expected.
     pub fn mesh(&self, p: &Palette, minute: u32, next: &[Departure]) -> MeshData {
         let next: Vec<&Departure> = next.iter().filter(|d| d.station == self.station).collect();
+        let name = self.name();
+        let hall = match name {
+            "Union Station" => "Bus Concourse",
+            _ => name,
+        };
         let mut b = Builder::new();
         for (f, sheet) in &self.sheets {
             let [w, h] = sheet.size();
@@ -94,16 +105,21 @@ impl Boards {
                 Sheet::Gate(gate) => {
                     let here = next.iter().copied().filter(|d| d.gate == *gate);
                     let here: Vec<_> = here.collect();
-                    page.gate(gate, minute, &here);
+                    page.gate(name, gate, minute, &here);
                 }
                 Sheet::Wall => page.wall(minute, kind(Mode::Bus)),
                 Sheet::Buses(n) => {
-                    page.portrait("Bus Concourse", minute, kind(Mode::Bus).skip(n * ROWS))
+                    page.portrait(hall, "Gate", minute, kind(Mode::Bus).skip(n * ROWS))
                 }
-                Sheet::LightRail => {
-                    page.portrait("Light Rail Platform", minute, kind(Mode::LightRail))
+                Sheet::LightRail => page.portrait(
+                    "Light Rail Platform",
+                    "Track",
+                    minute,
+                    kind(Mode::LightRail),
+                ),
+                Sheet::TrainHall => {
+                    page.portrait("Train Hall", "Track", minute, kind(Mode::CommuterRail))
                 }
-                Sheet::TrainHall => page.portrait("Train Hall", minute, kind(Mode::CommuterRail)),
                 Sheet::Poster(half) => page.poster(*half),
             }
         }
@@ -270,7 +286,7 @@ impl Page<'_> {
         self.text([from + c.place, v - high * 0.165], &d.place, t, c.wide);
     }
 
-    fn gate(&mut self, gate: &str, minute: u32, next: &[&Departure]) {
+    fn gate(&mut self, station: &str, gate: &str, minute: u32, next: &[&Departure]) {
         let (w, h) = (self.w, self.h);
         self.fill(0xf4f6fa, [0.0, w, 0.0, h], 0.0);
         let title = 0.115;
@@ -278,7 +294,7 @@ impl Page<'_> {
         let t = Text::new(Font::Sans, 0.034, WHITE)
             .align(Align::Left)
             .ink(Ink::ShownRed);
-        self.text([title + 0.02, h - 0.05], "Union Station", t, f32::MAX);
+        self.text([title + 0.02, h - 0.05], station, t, f32::MAX);
         let name = format!("Gate {gate}");
         self.text([title + 0.02, h - 0.1], &name, t, f32::MAX);
         let t = Text::new(Font::Sans, 0.046, INK).align(Align::Right);
@@ -325,7 +341,7 @@ impl Page<'_> {
             self.fill(DARK, [0.0, w, 0.0, foot], 0.002);
             let t = Text::new(Font::Sans, 0.021, WHITE).ink(Ink::Shown);
             let first = format!(
-                "{} Trip {} from Union Station Gate {gate} experiencing",
+                "{} Trip {} from {station} Gate {gate} experiencing",
                 d.route,
                 stamp(d.minute).to_lowercase()
             );
@@ -386,6 +402,7 @@ impl Page<'_> {
     fn portrait<'a>(
         &mut self,
         title: &str,
+        last: &str,
         minute: u32,
         next: impl Iterator<Item = &'a Departure>,
     ) {
@@ -407,11 +424,6 @@ impl Page<'_> {
             last: 0.622,
         };
         let head = h - top - 0.036;
-        let last = if title == "Bus Concourse" {
-            "Gate"
-        } else {
-            "Track"
-        };
         let names = ["Route", "Destination", "Departure", last];
         self.header([head, h - top], &c, names, 0.0);
         let high = head / ROWS as f32;

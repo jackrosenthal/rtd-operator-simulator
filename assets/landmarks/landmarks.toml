@@ -6730,3 +6730,87 @@ seen = [
 ]
 confidence = "confirmed"
 source = "Aerial photos of 2022 and 2025; https://www.louisvilleco.gov/recreation/visit-us/"
+
+[[landmark]]
+id = "depot-square-hotel"
+name = "Hyatt Place Boulder/Pearl Street"
+rank = 262
+status = "modeled"
+position = [40.024760287, -105.251352301]
+ground = 1606.0
+level = true
+height = 19.5
+size = [98.0, 196.0]
+materials = "White panels, gray panels, and brick around a courtyard, with bands of windows, over a ground floor of glass and brick"
+night = "Rooms behind curtains, and the sign over the corner"
+seen = [
+  { route = "FF4", heading = "N", side = "right", distance = 8.6 },
+  { route = "FF4", heading = "W", side = "left", distance = 7.2 },
+  { route = "AB2", heading = "N", side = "right", distance = 8.6 },
+  { route = "AB2", heading = "W", side = "left", distance = 7.2 },
+]
+confidence = "confirmed"
+source = "Outline from OpenStreetMap (ODbL); heights from the lidar survey of 2020; photographs of April 2016, https://commons.wikimedia.org/wiki/File:1,_Hyatt_Place_Boulder-Pearl_Street,_west_side.jpg"
+
+[[landmark]]
+id = "depot-square-apartments"
+name = "Depot Square Apartments and Bus Station Entrance"
+rank = 263
+status = "modeled"
+position = [40.024760287, -105.251352301]
+ground = 1606.0
+level = true
+height = 19.0
+size = [120.0, 180.0]
+materials = "Red brick, gray panels, and balconies around a garage behind white vertical fins, and a red metal portal around the glass front of the bus station"
+night = "RTD's letters in red neon over the doors, and white light through the glass"
+seen = [
+  { route = "FF4", heading = "NE", side = "right", distance = 0.2 },
+  { route = "FF4", heading = "W", side = "left", distance = 0.0 },
+  { route = "AB2", heading = "NE", side = "right", distance = 0.2 },
+  { route = "AB2", heading = "W", side = "left", distance = 0.0 },
+]
+confidence = "confirmed"
+source = "Outline from OpenStreetMap (ODbL); heights from the lidar survey of 2020; https://www.rtd-denver.com/about-rtd/projects/boulder-junction-station https://www.sehinc.com/portfolio/depot-square-boulder-junction"
+
+[[landmark]]
+id = "depot-square-depot"
+name = "Boulder Depot"
+rank = 264
+status = "modeled"
+position = [40.024760287, -105.251352301]
+ground = 1606.0
+level = true
+height = 13.2
+size = [100.0, 80.0]
+materials = "Buff sandstone of 1890 below a hipped roof of gray shingles with red eaves, and a square cupola"
+night = "Warm lamps below the eaves"
+seen = [
+  { route = "FF4", heading = "E", side = "left", distance = 13.9 },
+  { route = "FF4", heading = "NW", side = "right", distance = 34.1 },
+  { route = "AB2", heading = "E", side = "left", distance = 13.9 },
+  { route = "AB2", heading = "NW", side = "right", distance = 34.1 },
+]
+confidence = "confirmed"
+source = "Outline from OpenStreetMap (ODbL); heights from the lidar survey of 2020; https://commons.wikimedia.org/wiki/File:Roadhouse_Boulder_Depot,_SW_facade.jpg https://www.sehinc.com/portfolio/depot-square-boulder-junction"
+
+[[landmark]]
+id = "depot-square-plaza"
+name = "Depot Square Plaza"
+rank = 265
+status = "modeled"
+position = [40.024760287, -105.251352301]
+ground = 1606.0
+level = true
+height = 6.5
+size = [110.0, 182.0]
+materials = "Pale concrete crossed by bands of red brick, planters of pale stone, black lamps, and balls of bent aluminum tube on poles"
+night = "Lamps on black posts, and light among the aluminum rings"
+seen = [
+  { route = "FF4", heading = "NE", side = "left", distance = 0.1 },
+  { route = "FF4", heading = "W", side = "right", distance = 10.8 },
+  { route = "AB2", heading = "NE", side = "left", distance = 0.1 },
+  { route = "AB2", heading = "W", side = "right", distance = 10.8 },
+]
+confidence = "confirmed"
+source = "Aerial photos of 2022 (DRAPP, CC0); https://www.sehinc.com/portfolio/depot-square-boulder-junction"

@@ -6,6 +6,7 @@ mod concourse;
 pub(crate) mod freeride;
 mod garages;
 mod halls;
+pub(crate) mod junction;
 mod lynx;
 mod platforms;
 pub(crate) mod plaza;
@@ -19,12 +20,11 @@ use std::collections::HashMap;
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
 use rtd_core::world::{AreaKind, Building, PropKind, Tile};
-use rtd_world::surface::TileSurface;
 use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::clocks::{Digits, Style};
 use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring};
-use crate::palette::Lamp;
+use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
 use crate::streets::Streets;
 pub use garages::{Stall, stalls};
@@ -245,13 +245,14 @@ fn shelter(tile: &Tile, b: &Building) -> Option<Mapped> {
 
 /// Whether a station's hall opens onto the tunnel road at `p`.
 pub(crate) fn opens(p: Vec2) -> bool {
-    union::opens(p) || halls::opens(p)
+    union::opens(p) || junction::opens(p)
 }
 
 /// Walls and columns of the halls which buses drive through.
-pub(crate) fn solids(tile: &Tile, surface: &TileSurface, streets: &Streets) -> Vec<Obstacle> {
-    let mut out = halls::solids(tile, surface, streets);
+pub(crate) fn solids(tile: &Tile, streets: &Streets) -> Vec<Obstacle> {
+    let mut out = halls::solids(tile, streets);
     out.extend(union::solids(tile.id));
+    out.extend(junction::solids(tile.id));
     out
 }
 
@@ -276,7 +277,7 @@ pub(crate) fn build(s: &mut Site) {
     for d in &s.input.surface.decks {
         platforms::platform(s, d);
     }
-    for p in &tile.props {
+    for p in tile.props.iter().filter(|p| !junction::replaces(p)) {
         match &p.kind {
             // Photos show no pole by the canopy.
             PropKind::BusStopSign { .. } if freeride::inside(p) => {}
@@ -315,6 +316,7 @@ pub(crate) fn build(s: &mut Site) {
     freeride::build(s);
     garages::build(s);
     halls::build(s);
+    junction::build(s);
     boulder::build(s);
     table_mesa::build(s);
 }
@@ -348,15 +350,19 @@ fn equipment(s: &mut Site, item: Item, at: Vec3, heading: f32) {
 fn red_clock(site: &mut Site, f: &Frame) {
     let p = &site.lib.palette;
     let black = p.painted(rgb(0x141416));
-    let digits = Digits {
+    let digits = red_digits(p);
+    site.near
+        .bar(black, f, -0.34, 0.34, -0.15, 0.15, 0.0, 0.09, 0);
+    site.clock(vec![f.moved(0.0, 0.0, 0.094)], Style::Digits(digits));
+}
+
+pub(crate) fn red_digits(p: &Palette) -> Digits {
+    Digits {
         places: [-0.225, -0.085, 0.085, 0.225],
         size: [0.095, 0.17],
         slant: 0.02,
         stroke: 0.02,
         colon: true,
         on: p.lamp(Lamp::SignalRed).into(),
-    };
-    site.near
-        .bar(black, f, -0.34, 0.34, -0.15, 0.15, 0.0, 0.09, 0);
-    site.clock(vec![f.moved(0.0, 0.0, 0.094)], Style::Digits(digits));
+    }
 }

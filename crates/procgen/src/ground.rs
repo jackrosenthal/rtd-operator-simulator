@@ -11,7 +11,7 @@ use rtd_core::world::{
 };
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::ribbon::{street, xy};
-use rtd_world::surface::{Ground, Sheet, SurfaceBuilder, Triangle};
+use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
 
 use crate::buildings::district::{District, district};
 use crate::chunks::{self, Chunks};
@@ -19,10 +19,11 @@ use crate::cliffs::{self, Cliffs, Corner};
 use crate::drape::Drape;
 use crate::facades::Detail;
 use crate::kit::{contains, ring};
+use crate::landmarks::depot_plaza;
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::{GroundMaterials, VERGE_SHADE};
-use crate::stations::{freeride, plaza, union};
+use crate::stations::{freeride, junction, plaza, union};
 use crate::yards::Yards;
 use crate::{Placed, TileInput, median, parking, paving, rail, rocks, seams, structures, wear};
 
@@ -373,6 +374,17 @@ fn mesh(
         .collect();
     for ((t, cover), rock) in pieces.iter().zip(&rock) {
         if t.ground == Ground::Platform {
+            continue;
+        }
+        let corners = t.v.map(|i| positions[i as usize].truncate());
+        if sheet.level == Level::Tunnel && junction::floors(corners, origin.as_vec2()) {
+            continue;
+        }
+        if sheet.part == 0
+            && (junction::opened(corners, origin.as_vec2())
+                || junction::slopes(t.v.map(|i| positions[i as usize]), origin.as_vec2())
+                || depot_plaza::hides(corners.map(|c| origin + c.as_dvec2())))
+        {
             continue;
         }
         if let Some(cliffs) = cliffs.filter(|_| *rock) {

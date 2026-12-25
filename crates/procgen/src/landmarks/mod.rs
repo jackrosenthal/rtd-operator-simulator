@@ -12,6 +12,7 @@ mod art;
 mod cheesman;
 mod civic;
 mod culture;
+mod depot_square;
 mod elitch;
 mod forms;
 mod halls;
@@ -39,7 +40,9 @@ use rtd_core::{assets, geo};
 use rtd_render::{Light, Lod};
 use serde::Deserialize;
 
-pub(crate) use cheesman::{covers as planned, lawn};
+pub(crate) use cheesman::lawn;
+pub(crate) use depot_square::lobby::{HALL as DEPOT_HALL, screens as depot_screens};
+pub(crate) use depot_square::plaza as depot_plaza;
 pub use elitch::program as elitch_program;
 pub use massing::Massing;
 pub use show::{Now, Program, Show, Stand};
@@ -192,6 +195,12 @@ pub fn replaces(center: DVec2) -> bool {
     })
 }
 
+/// Whether a landmark's plan covers a place in the world, so that no grass grows
+/// there.
+pub(crate) fn planned(at: DVec2) -> bool {
+    cheesman::covers(at) || depot_plaza::covers(at)
+}
+
 /// Meshes ready to upload, with vertices relative to `origin`.
 pub struct Built {
     pub origin: DVec3,
@@ -280,7 +289,7 @@ fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<P
     let outline: Vec<_> = m.site.iter().map(|s| massing::points(&s.ring)).collect();
     // These garages model the ways in, US 36 runs below the bridge, and walks
     // cross Louisville's sites in the open.
-    let open = ["jeffco-", "table-mesa-", "louisville-"];
+    let open = ["jeffco-", "table-mesa-", "louisville-", "depot-square-"];
     if outline.is_empty() || open.iter().any(|id| e.id.starts_with(id)) {
         return None;
     }
@@ -428,6 +437,7 @@ fn draw(s: &mut Stage) {
         "cheesman-gardens" => cheesman::gardens(s),
         "cheesman-shelter" => cheesman::shelter(s),
         id if id.starts_with("cheesman-") => cheesman::tower(s),
+        id if id.starts_with("depot-square-") => depot_square::draw(s),
         "blue-bear" => art::blue_bear(s),
         "dancers" => art::dancers(s),
         "blue-mustang" => art::blue_mustang(s),

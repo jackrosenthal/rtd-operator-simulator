@@ -5,7 +5,7 @@
 //! north, and heights from the terrace.  They come from Denver's 2022 aerial
 //! photos and 2020 lidar; the pavilion's elevations come from photos.
 
-mod plants;
+pub(super) mod plants;
 mod towers;
 
 use std::f32::consts::{FRAC_PI_2, PI};
