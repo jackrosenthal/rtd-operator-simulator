@@ -236,7 +236,10 @@ fn main() -> Result<()> {
                     let turn = Quat::from_rotation_z(s.heading);
                     solid.add("parked car", &car, |v| (s.at + turn * v).as_dvec3());
                 }
-                for (name, meshes) in [("building", &built.meshes), ("station", &props.meshes)] {
+                for (name, meshes) in [
+                    ("building", &built.meshes),
+                    ("fence or station", &props.meshes),
+                ] {
                     for m in meshes {
                         solid.add(name, &m.lods[0].mesh, |v| m.origin + v.as_dvec3());
                     }
