@@ -27,6 +27,10 @@ struct Args {
     /// Only these routes, e.g., `FF1,NB1`.
     #[arg(long, value_delimiter = ',')]
     routes: Vec<String>,
+    /// Print the solids within 60 m of these places instead, as
+    /// `lat,lon,lat,lon`: kind, both ends, half the thickness, bottom, and top.
+    #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+    near: Vec<f64>,
 }
 
 /// Meters between places to look at.
@@ -54,6 +58,9 @@ fn main() -> Result<()> {
     let builder = SurfaceBuilder::new(roads, rails)
         .with_horizon(horizon)
         .with_stored(&args.data.dir);
+    if !args.near.is_empty() {
+        return near(&args, &builder);
+    }
     let mut tiles: BTreeMap<(i32, i32), Vec<Spot>> = BTreeMap::new();
     let mut shapes: Vec<(usize, usize)> = network
         .patterns
@@ -125,6 +132,29 @@ fn main() -> Result<()> {
         println!("{room:.2} m\t{kind:?}\t{lat:.5},{lon:.5}\t{route}");
     }
     println!("{} places", shown.len());
+    Ok(())
+}
+
+fn near(args: &Args, builder: &SurfaceBuilder) -> Result<()> {
+    const AROUND: f64 = 60.0;
+    for at in args.near.as_chunks::<2>().0 {
+        let p = geo::project(at[0], at[1]);
+        let [lo, hi] = [-AROUND, AROUND].map(|d| TileId::containing(p + d));
+        for (x, y) in (lo.x..=hi.x).flat_map(|x| (lo.y..=hi.y).map(move |y| (x, y))) {
+            let tile: Tile = pack::load(&pack::tile_path(&args.data.dir, TileId { x, y }))?;
+            for o in solids(&tile, &builder.build(&tile), builder) {
+                let d = o.b - o.a;
+                let t = ((p - o.a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                if (o.a + d * t).distance(p) < AROUND {
+                    let [a, b] = [o.a, o.b].map(geo::unproject);
+                    println!(
+                        "{:.5},{:.5}\t{:?}\t{:.7},{:.7}\t{:.7},{:.7}\t{:.2}\t{:.1}\t{:.1}",
+                        at[0], at[1], o.kind, a.0, a.1, b.0, b.1, o.radius, o.z.0, o.z.1
+                    );
+                }
+            }
+        }
+    }
     Ok(())
 }
 
