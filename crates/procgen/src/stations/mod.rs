@@ -291,11 +291,12 @@ pub(crate) fn opens(p: Vec2) -> bool {
     union::opens(p) || junction::opens(p)
 }
 
-/// Walls and columns of the halls which buses drive through.
+/// Walls and columns of the halls and stations.
 pub(crate) fn solids(tile: &Tile) -> Vec<Obstacle> {
     let mut out = union::solids(tile.id);
     out.extend(junction::solids(tile.id));
     out.extend(civic::solids(tile.id));
+    out.extend(boulder::solids(tile.id));
     out.extend(airport::solids(tile.id));
     out
 }

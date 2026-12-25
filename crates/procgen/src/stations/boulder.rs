@@ -7,6 +7,7 @@ use glam::{DVec2, Vec2, Vec3};
 use rtd_core::geo::TileId;
 use rtd_core::world::{Building, Prop, PropKind, TURN_LEFT};
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::Obstacle;
 
 use crate::clocks::{Shape, Style};
 use crate::glyphs;
@@ -133,6 +134,20 @@ const BENCHES: [[f32; 2]; 10] = [
 ];
 /// Hanging signs of gates 1 to 4.
 const GATES: [[f32; 2]; 4] = [[43.4, -2.9], [41.4, -21.6], [41.5, -42.0], [40.7, -62.4]];
+
+/// Columns between gates 1 to 4 and the arcade, from north to south.
+const COLUMNS: [f32; 8] = [-14.6, -22.5, -29.9, -36.4, -42.9, -49.2, -55.6, -62.4];
+const COLUMN: f32 = 38.2;
+
+/// Offices and the operators' break room between the arcade and the gates.
+const BLOCK: [[f32; 2]; 6] = [
+    [23.7, -9.0],
+    [23.7, -14.2],
+    [27.1, -14.2],
+    [27.1, -30.2],
+    [34.2, -30.2],
+    [34.2, -9.0],
+];
 
 const TEAL: Color = rgb(0x3b8e90);
 const RAIL: Color = rgb(0x5f9fb4);
@@ -431,9 +446,59 @@ impl Model<'_> {
     }
 }
 
+fn stands_in(tile: TileId) -> bool {
+    TileId::containing(world([38.0, -25.0]).as_dvec2()) == tile
+}
+
+/// Walls, glass, piers, and columns on the street level.
+pub(super) fn solids(tile: TileId) -> Vec<Obstacle> {
+    if !stands_in(tile) {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut add = |a: [f32; 2], e: [f32; 2], radius: f32| {
+        let z = [STREET - 1.5, STREET + ARCADE];
+        out.push(super::solid(world(a), world(e), radius, z));
+    };
+    for v in COLUMNS {
+        add([COLUMN, v], [COLUMN, v], 0.35);
+    }
+    for v in PIERS {
+        add([WEST + 0.35, v - 0.3], [WEST + 0.35, v + 0.3], 0.35);
+    }
+    for x in [27.0, 34.0, EXIT[0] - 0.5, EXIT[1] + 0.5] {
+        add([x - 0.15, SOUTH + 0.35], [x + 0.15, SOUTH + 0.35], 0.35);
+    }
+    let rooms = [
+        [34.2, -9.0],
+        [42.0, -9.0],
+        [42.0, 5.5],
+        [34.4, 5.5],
+        LOBBY[0],
+    ];
+    for line in [&BLOCK[..], &LOBBY[..], &rooms[..]] {
+        for w in line.windows(2) {
+            add(w[0], w[1], 0.1);
+        }
+    }
+    for ([w, s], [e, n]) in [
+        ([18.7, TOWER[1]], [22.9, TOWER[0]]),
+        ([19.8, -66.2], [26.5, -60.4]),
+    ] {
+        let corners = [[w, s], [e, s], [e, n], [w, n], [w, s]];
+        for c in corners.windows(2) {
+            add(c[0], c[1], 0.1);
+        }
+    }
+    let [north, south] = [NORTH_WALL - 0.2, SOUTH + 0.2];
+    add([34.4, north], [ENTRANCE[0], north], 0.2);
+    add([EAST_WALL - 0.2, south], [EAST_WALL - 0.2, north], 0.2);
+    add([EXIT[1] + 1.0, south], [EAST_WALL, south], 0.2);
+    out
+}
+
 pub(super) fn build(site: &mut Site) {
-    let middle = world([38.0, -25.0]);
-    if TileId::containing(middle.as_dvec2()) != site.input.tile.id {
+    if !stands_in(site.input.tile.id) {
         return;
     }
     let lib = site.lib;
@@ -959,17 +1024,8 @@ fn lobby(b: &mut Builder, m: &Model, floor: f32) {
     }
 }
 
-/// Offices and the operators' break room between the arcade and the gates.
 fn block(b: &mut Builder, m: &Model) {
-    let ring = [
-        [23.7, -9.0],
-        [23.7, -14.2],
-        [27.1, -14.2],
-        [27.1, -30.2],
-        [34.2, -30.2],
-        [34.2, -9.0],
-    ];
-    for w in ring.windows(2) {
+    for w in BLOCK.windows(2) {
         let (f, len) = m.wall(w[0], w[1]);
         b.bar(
             m.brick,
@@ -1019,8 +1075,8 @@ fn hall(b: &mut Builder, m: &Model) {
         );
         v += 1.2;
     }
-    for v in [-14.6, -22.5, -29.9, -36.4, -42.9, -49.2, -55.6, -62.4] {
-        let c = m.point(38.2, v, 0.0);
+    for v in COLUMNS {
+        let c = m.point(COLUMN, v, 0.0);
         let r = Vec3::new(0.3, 0.3, 0.0);
         b.cuboid(
             m.brick,
