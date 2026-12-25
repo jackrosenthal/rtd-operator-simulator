@@ -133,15 +133,19 @@ impl<'a> Works<'a> {
             bored &= !drift.curbed && edge.class < RoadClass::Residential && r.half[0] < 8.0;
             let n = r.p.len();
             for (node, i, j) in [(edge.from, 0, 1), (edge.to, n - 1, n - 2)] {
+                let out = (r.p[i] - r.p[j]).normalize_or(DVec2::X);
+                // Roads which fork right at the end leave the deck side by side.
                 let ends = !b.roads.nodes[node.ix()].edges.iter().any(|o| {
+                    let other = &b.roads.edges[o.ix()];
                     *o != e
                         && b.part(*o) == s.part
-                        && drivable(b.roads.edges[o.ix()].class) == drivable(edge.class)
+                        && drivable(other.class) == drivable(edge.class)
+                        && leaving(other, node).dot(out) > -0.8
                 });
                 if ends {
                     mouths.push(Mouth {
                         p: r.p[i].as_vec2(),
-                        out: (r.p[i] - r.p[j]).normalize_or(DVec2::X).as_vec2(),
+                        out: out.as_vec2(),
                         half: r.half[i] as f32 + walk(edge) + 0.5,
                         z: r.z[i] as f32,
                     });
@@ -293,7 +297,7 @@ pub fn build(
                 tunnels::rail_fixtures(&mut out, e, origin, m, wall, covered);
             }
         }
-        let rim = rim(s, mouths);
+        let rim = rim(s, mouths, ground);
         match s.level {
             Level::Bridge => {
                 bridge(&mut out, s, &rim, m);
@@ -375,7 +379,7 @@ pub(crate) fn solids(
     let works = Works::new(b, areas, ground, origin);
     for s in parts(sheets, origin) {
         let ways = works.ways(s);
-        let rim = rim(s, &ways.mouths);
+        let rim = rim(s, &ways.mouths, ground);
         match s.level {
             Level::Bridge => {
                 for q in &rim {
@@ -477,6 +481,18 @@ fn walk(e: &RoadEdge) -> f32 {
     }
 }
 
+/// The way a road runs from one of its nodes.
+fn leaving(e: &RoadEdge, node: NodeIx) -> DVec2 {
+    let n = e.points.len();
+    let (i, j) = if e.from == node {
+        (0, 1)
+    } else {
+        (n - 1, n - 2)
+    };
+    let at = |i: usize| DVec2::new(e.points[i][0].into(), e.points[i][1].into());
+    (at(j) - at(i)).normalize_or_zero()
+}
+
 /// Side of a sheet: both ends, and the inward direction at each.
 struct Side {
     a: Vec3,
@@ -486,7 +502,21 @@ struct Side {
 }
 
 /// Outer sides of a sheet, without its mouths and the tile's borders.
-fn rim(s: &Sheet, mouths: &[Mouth]) -> Vec<Side> {
+fn rim(s: &Sheet, mouths: &[Mouth], ground: &Drape) -> Vec<Side> {
+    // Where several roads share the end of a deck, the lanes go on beyond the
+    // mouth of each.
+    let goes_on = |mid: Vec3, out: Vec2| {
+        let near = |c: &Mouth| {
+            let q = mid.truncate() - c.p;
+            q.dot(c.out).abs() < 4.0 && q.perp_dot(c.out).abs() < c.half + 6.0
+        };
+        let paved = |g: Ground| matches!(g, Ground::Road(_) | Ground::Gutter);
+        s.level == Level::Bridge
+            && mouths.iter().any(near)
+            && ground
+                .ground(mid.truncate() + out * 0.5)
+                .is_some_and(|(z, g)| paved(g) && (z - mid.z).abs() < 0.3)
+    };
     let mut count: HashMap<(u32, u32), i32> = HashMap::new();
     for t in &s.triangles {
         for k in 0..3 {
@@ -517,7 +547,7 @@ fn rim(s: &Sheet, mouths: &[Mouth]) -> Vec<Side> {
                     && q.perp_dot(c.out).abs() < c.half + 0.4
                     && d.dot(c.out).abs() < 0.5
             });
-            if mouth {
+            if mouth || goes_on(p(a).midpoint(p(b)), -d.perp()) {
                 continue;
             }
             *inward.entry(a).or_default() += d.perp();
