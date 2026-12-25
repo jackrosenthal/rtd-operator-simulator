@@ -617,6 +617,9 @@ pub struct Controller {
 pub struct Demand {
     /// Traffic waits or approaches, per phase.
     pub calls: Vec<bool>,
+    /// Everyone with a green waits for room beyond the intersection, per
+    /// phase.
+    pub full: Vec<bool>,
     /// Someone waits to cross, per arm.
     pub buttons: Vec<bool>,
     /// Phase wanted by a bus with priority.
@@ -732,7 +735,8 @@ impl Controller {
             };
             let least = phase.min.max(walk);
             let calls = demand.calls.get(*p as usize).copied().unwrap_or(false);
-            let over = if main && !plan.rests && !calls {
+            let full = demand.full.get(*p as usize).copied().unwrap_or(false);
+            let over = if full || main && !plan.rests && !calls {
                 elsewhere
             } else if main {
                 // The coordinated street gives up its green only at its place

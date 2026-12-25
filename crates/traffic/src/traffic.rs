@@ -860,11 +860,13 @@ impl Traffic {
         let mut out = Demand {
             // Out of sight, every phase gets a turn.
             calls: vec![!near; n],
+            full: vec![false; n],
             buttons: self.waits_at(j, &s.hub),
             transit: None,
             held: self.rail.held(&s.hub),
         };
         let claims = self.claims.get(&j).into_iter().flatten();
+        let mut moving = vec![false; n];
         // Everyone else stops for whoever has to get off the tracks.
         let caught = claims.clone().find(|c| match c.owner {
             Owner::Vehicle(i) => {
@@ -887,6 +889,16 @@ impl Traffic {
                 && c.ahead > -1.0
             {
                 out.calls[p as usize] = true;
+                let goes = match c.owner {
+                    Owner::Vehicle(i) => {
+                        let (d, v) = (self.drivers.get(i as usize), self.vehicles.get(i as usize));
+                        let full = d.is_some_and(|d| d.cause == Cause::Full(j));
+                        out.full[p as usize] |= full;
+                        !full && v.is_some_and(|v| v.speed > 2.0)
+                    }
+                    _ => true,
+                };
+                moving[p as usize] |= goes;
             }
             if let (Some(k), Some(p)) = (s.priority, phase)
                 && c.ahead > 0.0
@@ -912,6 +924,9 @@ impl Traffic {
                     out.calls[phase as usize] = true;
                 }
             }
+        }
+        for (full, moving) in out.full.iter_mut().zip(moving) {
+            *full &= !moving;
         }
         out
     }
