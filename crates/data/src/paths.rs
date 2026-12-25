@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use glam::{DVec2, DVec3};
 use rtd_core::curbs::{Bay, Curb, measured};
+use rtd_core::geo::project;
 use rtd_core::world::*;
 use rtd_world::surface::ribbon::Drift;
 
@@ -56,6 +57,14 @@ fn angle(a: DVec2, b: DVec2) -> f64 {
 const CORNER: f64 = 0.5;
 /// Meters, for a turn at a corner.
 const RADIUS: f64 = 13.0;
+
+/// Right turns past a tight curb, where buses swing into the second lane.
+const WIDE_TURNS: &[(f64, f64)] = &[
+    // Out of Junction Place onto Pearl Parkway.
+    (40.02367, -105.25204),
+];
+/// Meters after such a turn before a bus moves back to the right lane.
+const SWING: f64 = 20.0;
 
 /// Elevations along `z`, parallel to an edge's points.
 fn leg_geometry(
@@ -537,12 +546,30 @@ pub fn bus_path(
         i = j;
     }
 
-    let base: Vec<f64> = (0..n)
+    let mut base: Vec<f64> = (0..n)
         .map(|i| {
             let lane = attr(i).map_or(0.0, |(e, f)| choose_lane(e, f, ahead[i], express[i]));
             past_bays(&g[i], lane, attr(i).is_some_and(|(e, _)| coach_bays(e)))
         })
         .collect();
+
+    for i in 0..n {
+        let node = g[i].pts[g[i].pts.len() - 1].truncate();
+        let at = |p: &(f64, f64)| project(p.0, p.1).distance(node) < 15.0;
+        if corners[i] > -CORNER || !WIDE_TURNS.iter().any(at) {
+            continue;
+        }
+        let mut out = 0.0;
+        for k in i + 1..n {
+            let Some((e, forward)) = attr(k).filter(|_| out < SWING) else {
+                break;
+            };
+            if let [.., second, _] = bus_lanes(e, forward)[..] {
+                base[k] = second.0;
+            }
+            out += g[k].len;
+        }
+    }
 
     // How far the lane of a leg has moved aside, `s` meters into the leg.
     let lanes: Vec<Option<usize>> = (0..n)
