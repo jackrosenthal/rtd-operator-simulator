@@ -3,7 +3,9 @@
 use anyhow::{Context, Result};
 use glam::DVec2;
 use rtd_core::geo::project;
-use rtd_core::world::{BridgePanel, PanelColor, PanelFace, PropKind, Side, SignBridge, SignColumn};
+use rtd_core::world::{
+    BridgePanel, LaneKind, PanelColor, PanelFace, PropKind, Side, SignBridge, SignColumn,
+};
 use serde::Deserialize;
 use tracing::warn;
 
@@ -105,18 +107,21 @@ impl Bridge {
         let [a, b] = self.ends();
         let along = (b - a).normalize_or(DVec2::X);
         let length = a.distance(b);
-        // The map's lanes can lie over a post which stands beside them.
+        // The map's lanes can lie over a post which stands beside them.  Where
+        // the whole median is paved, posts stand in the barrier, which runs
+        // midway between the lanes.
         let clear = |at: f64| {
             let open = |s: &f64| !env.on_street(a + along * s, 0.35);
+            let room = |s: &f64| lane_room(env, a + along * s);
             let tries = (0..=12).flat_map(|k| [0.25, -0.25].map(|d| at + d * f64::from(k)));
-            tries.into_iter().find(open).unwrap_or_else(|| {
-                let p = a + along * at;
-                warn!(
-                    x = p.x,
-                    y = p.y,
-                    "post of a sign bridge stands on the pavement"
-                );
-                at
+            tries.clone().find(open).unwrap_or_else(|| {
+                let s = tries.max_by(|s, t| room(s).total_cmp(&room(t)));
+                let s = s.unwrap_or(at);
+                if room(&s) < 0.5 {
+                    let p = a + along * s;
+                    warn!(x = p.x, y = p.y, "post of a sign bridge stands in a lane");
+                }
+                s
             })
         };
         let posts: Vec<f64> = self.posts.iter().map(|&at| clear(at)).collect();
@@ -157,6 +162,26 @@ impl Bridge {
         let kind = PropKind::SignBridge(Box::new(bridge));
         (foot, z, -geom::left(along), kind)
     }
+}
+
+/// Meters between `p` and the closest lane for traffic.
+fn lane_room(env: &Env, p: DVec2) -> f64 {
+    let near = env.streets.locate(geom::around(p, 16.0));
+    near.flat_map(|s| {
+        let e = &env.input.roads.edges[s.id as usize].attr;
+        let (d, t) = geom::seg_dist(p, s.a, s.b);
+        let right = d * -geom::left(s.b - s.a).dot(p - s.a).signum();
+        let beside = t > 0.0 && t < 1.0;
+        let lanes = e.lanes.iter().enumerate();
+        lanes
+            .filter(move |(_, l)| {
+                beside && !matches!(l.kind, LaneKind::Shoulder | LaneKind::Median)
+            })
+            .map(move |(i, l)| {
+                (right - f64::from(e.lane_offset(i))).abs() - f64::from(l.width) / 2.0
+            })
+    })
+    .fold(f64::INFINITY, f64::min)
 }
 
 impl Sign {
