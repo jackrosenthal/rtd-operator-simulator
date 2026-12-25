@@ -38,8 +38,7 @@ const CLEAR: f64 = 0.35;
 /// Tiles which share a barrier have to see the same roads around the border.
 const MARGIN: f64 = 250.0;
 
-/// The direction whose traffic draws the barrier for both.  Few freeways here
-/// run square to this.
+/// The direction whose traffic draws the barrier for both.
 const AXIS: DVec2 = DVec2::new(0.42, 0.91);
 
 struct Road<'a> {
@@ -141,19 +140,12 @@ struct Middle {
 }
 
 /// Where the barrier stands beside a road, midway between the lanes of both, on
-/// the side `n`.  Without `draws`, traffic from the other direction does not count.
-fn middle(
-    roads: &[Road],
-    a: &Road,
-    at: &Station,
-    n: DVec2,
-    left: bool,
-    draws: bool,
-) -> Option<Middle> {
+/// the side `n`.  Of two opposite directions, only one has a barrier.
+fn middle(roads: &[Road], a: &Road, at: &Station, n: DVec2, left: bool) -> Option<Middle> {
     let &Station { p, s, half, .. } = at;
     let reach = half + EXPRESS + 15.0;
     let d = if left { -n.perp() } else { n.perp() };
-    let mut best: Option<(f64, f64, f64, f64, &Road)> = None;
+    let mut best: Option<(f64, f64, f64, f64, DVec2, &Road)> = None;
     for o in roads.iter().filter(|o| !std::ptr::eq(*o, a)) {
         for k in 1..o.r.p.len() {
             let (u, v) = (o.r.p[k - 1], o.r.p[k]);
@@ -172,10 +164,11 @@ fn middle(
             }
             let theirs = o.r.half[k - 1] + (o.r.half[k] - o.r.half[k - 1]) * t;
             let on = o.r.s[k - 1] + (o.r.s[k] - o.r.s[k - 1]) * t;
-            best = Some((at, theirs, along, on, o));
+            let way = -o.r.n[k - 1].lerp(o.r.n[k], t).perp();
+            best = Some((at, theirs, along, on, way, o));
         }
     }
-    let (at, theirs, along, on, o) = best?;
+    let (at, theirs, along, on, way, o) = best?;
     let gap = at - theirs - half;
     let most = if a.reversible {
         WALLED
@@ -187,6 +180,9 @@ fn middle(
     let fits = gap < most;
     let inner = (a.lanes(s, left), at - o.lanes(on, left == (along < 0.0)));
     let room = inner.1 - inner.0;
+    // Counts both headings, so that the two directions never agree to leave the
+    // barrier to each other.
+    let draws = (d - way).dot(AXIS) > 0.0;
     let parted = room > LEAST
         && (a.reversible || !o.reversible && if along < 0.0 { draws } else { room > SHOULDERS });
     (parted && fits && a.part == o.part).then(|| Middle {
@@ -398,8 +394,7 @@ fn runs(roads: &[Road]) -> Vec<Run> {
             let mut run = Run::new(road);
             for at in a.stations() {
                 let n = at.left * *side;
-                let draws = a.reversible || n.perp().dot(AXIS) < 0.0;
-                let found = middle(roads, a, &at, n, *side > 0.0, draws);
+                let found = middle(roads, a, &at, n, *side > 0.0);
                 let Some(f) = found else {
                     runs.push(std::mem::replace(&mut run, Run::new(road)));
                     continue;
@@ -765,7 +760,7 @@ pub fn strips(b: &SurfaceBuilder, edges: &[EdgeIx], origin: DVec2) -> Vec<Strip>
         let mut before: Option<[Vec2; 2]> = None;
         for at in a.stations() {
             let n = at.left;
-            let found = middle(&roads, a, &at, n, true, n.perp().dot(AXIS) < 0.0);
+            let found = middle(&roads, a, &at, n, true);
             let now = found
                 .filter(|f| f.opposed && f.gap > 0.0)
                 .map(|f| [at.half - 0.05, at.half + f.gap + 0.05].map(|d| at.p + n * d))
