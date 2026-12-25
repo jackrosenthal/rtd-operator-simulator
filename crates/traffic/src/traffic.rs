@@ -3359,11 +3359,18 @@ fn swing_out(v: &mut Vehicle, course: DVec2, space: &Space, me: Owner) -> bool {
 /// Meters from the player within which wheels stand on the drawn ground.
 const DETAIL: f64 = 220.0;
 
+/// The drawn ground lies less than this far below the map's street, in meters.
+const FALL: f64 = 3.0;
+
 /// Moves the front bumper to a point, and lets the rest of the vehicle follow.
 pub(crate) fn place(v: &mut Vehicle, front: DVec3, focus: DVec3, world: &World) {
     let close = front.distance_squared(focus) < DETAIL * DETAIL;
     let settle = |p: DVec3| {
-        if close && let Some(hit) = world.ground_within(p.truncate(), p.z, 1.5) {
+        // Below a hole in a deck lies another street.
+        if close
+            && let Some(hit) = world.ground_within(p.truncate(), p.z, 1.5)
+            && hit.z > p.z - FALL
+        {
             return p.with_z(hit.z);
         }
         p
