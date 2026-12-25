@@ -49,8 +49,8 @@ pub(crate) struct SurfaceInfo {
 
 surfaces! {
     AsphaltNew { size: 2.5, color: 0x474748, rough: 0.86, metal: 0.0, normal: 1.0 },
-    Asphalt { size: 3.0, color: 0x6e6c69, rough: 0.88, metal: 0.0, normal: 1.0 },
-    AsphaltWorn { size: 3.0, color: 0x7f7c77, rough: 0.9, metal: 0.0, normal: 1.0 },
+    Asphalt { size: 3.0, color: 0x6c6c6b, rough: 0.88, metal: 0.0, normal: 1.0 },
+    AsphaltWorn { size: 3.0, color: 0x7d7c7a, rough: 0.9, metal: 0.0, normal: 1.0 },
     AsphaltCracked { size: 4.0, color: 0x74716d, rough: 0.9, metal: 0.0, normal: 1.0 },
     ConcreteRoad { size: 4.0, color: 0x9a958b, rough: 0.85, metal: 0.0, normal: 0.8 },
     Sidewalk { size: 3.0, color: 0xa39e94, rough: 0.88, metal: 0.0, normal: 0.8 },
@@ -60,8 +60,8 @@ surfaces! {
     Pavers { size: 1.6, color: 0x8b8075, rough: 0.85, metal: 0.0, normal: 1.0 },
     GranitePavers { size: 3.5, color: 0x85807c, rough: 0.7, metal: 0.0, normal: 0.8 },
     TactilePaving { size: 1.2, color: 0xc9a227, rough: 0.7, metal: 0.0, normal: 1.0 },
-    BrickRed { size: 2.4, color: 0x8e5c49, rough: 0.88, metal: 0.0, normal: 1.0 },
-    BrickBrown { size: 2.4, color: 0x75594a, rough: 0.88, metal: 0.0, normal: 1.0 },
+    BrickRed { size: 1.9, color: 0x8e5c49, rough: 0.88, metal: 0.0, normal: 1.0 },
+    BrickBrown { size: 2.2, color: 0x75594a, rough: 0.88, metal: 0.0, normal: 1.0 },
     BrickTan { size: 2.1, color: 0xa88c6d, rough: 0.88, metal: 0.0, normal: 1.0 },
     BrickPainted { size: 1.05, color: 0xc9c4ba, rough: 0.85, metal: 0.0, normal: 0.8 },
     Stucco { size: 2.0, color: 0xc0b299, rough: 0.92, metal: 0.0, normal: 0.8 },

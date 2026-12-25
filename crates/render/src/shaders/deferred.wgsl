@@ -138,6 +138,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
         return vec4f(min(c * state.exposure, vec3f(50000.0)) * fog.a + fog.rgb * state.exposure, 0.0);
     }
     let p = unproject(in.uv, depth);
+    let facet = cross(dpdx(p), dpdy(p));
     let g0 = textureLoad(gb_albedo, pixel, 0);
     let g1 = textureLoad(gb_normal, pixel, 0);
     let g2 = textureLoad(gb_material, pixel, 0);
@@ -228,6 +229,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
             if (frame.features & (FEATURE_RAY_SUN | FEATURE_FULL)) == FEATURE_FULL && seen > 0.0 && view.kind == 0u && !sheet && length(p) < 60.0 {
                 seen *= contact(p, s.normal, noise);
             }
+            // Joints and hollows lie in shadow until the sun is high.
+            if s.model == MODEL_STANDARD { seen *= saturate(facing + 2.0 * g0.a * g0.a - 1.0); }
             if seen > 0.0 {
                 var r = direct(s, frame.key_dir, key * seen, 0.0046);
                 // Leaves and twigs hide each other from a low sun, but the
@@ -282,6 +285,18 @@ fn fs(in: Screen) -> @location(0) vec4f {
             reach = saturate(luminance(glow_mean(glow)) / max(luminance(around), 1e-6));
             // The probes already count the buildings that the bake counted.
             if !indoor { sky = mix(sky, 1.0, 0.8 * smoothstep(0.1, 0.5, sky)); }
+        }
+        // Light from the sky differs little between the slopes of a bump, so
+        // widen the difference, or relief would show only in the sun.
+        let range = saturate(1.5 - length(p) / 40.0);
+        if s.model == MODEL_STANDARD && !indoor && range > 0.0 && dot(facet, facet) > 0.0 {
+            let even = normalize(facet) * sign(dot(facet, s.to_eye));
+            if dot(even, s.normal) > 0.8 {
+                var pair = vec2f(luminance(sh_irradiance(s.normal)), luminance(sh_irradiance(even)));
+                if probed { pair = vec2f(luminance(glow_irradiance(glow, s.normal)), luminance(glow_irradiance(glow, even))); }
+                let ratio = max(pair.x, 1e-6) / max(pair.y, 1e-6);
+                irradiance *= mix(1.0, clamp(pow(ratio, 2.0), 0.75, 1.3), range);
+            }
         }
         if view.kind == 0u && (frame.features & FEATURE_RAY_BOUNCES) != 0u {
             irradiance = textureSampleLevel(ray_bounce_map, clamp_sampler, in.uv, 0.0).rgb / state.exposure;

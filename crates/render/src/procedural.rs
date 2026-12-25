@@ -2,6 +2,7 @@
 //! without downloads.
 
 use glam::{Vec2, Vec3};
+use rayon::prelude::*;
 
 use crate::material::{Surface, SurfaceInfo};
 use crate::surfaces::{SurfaceImages, encode};
@@ -491,6 +492,44 @@ fn texel(s: Surface, uv: Vec2) -> Texel {
             t
         }
     }
+}
+
+/// Distances to a long crack and to a small one, in tiles, but stretched
+/// where the noise which bends the cracks is uneven.
+fn cracks(uv: Vec2) -> Vec2 {
+    let warp = Vec2::new(fbm(uv, 5, 6, 60), fbm(uv, 5, 6, 70)) - 0.5;
+    let (a, b, _) = cells(uv + warp * 0.3, 2, 80);
+    let (c, d, _) = cells(uv + warp * 0.16, 13, 90);
+    Vec2::new((b - a) / 4.0, (d - c) / 13.0)
+}
+
+/// Replaces the occlusion in `orm` with a few long cracks, each in a web of
+/// small ones which thins out to the sides.
+pub(crate) fn webs(orm: &mut [u8], size: u32) {
+    let n = size as usize;
+    let uv = |x: usize, y: usize| Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32;
+    let far: Vec<Vec2> = (0..n * n)
+        .into_par_iter()
+        .map(|i| cracks(uv(i % n, i / n)))
+        .collect();
+    let at = |x: usize, y: usize| far[y % n * n + x % n];
+    let rows = orm.par_chunks_exact_mut(n * 4).enumerate();
+    rows.for_each(|(y, row)| {
+        for (x, t) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let uv = uv(x, y);
+            let across = (at(x + 1, y) - at(x + n - 1, y)) * n as f32 / 2.0;
+            let along = (at(x, y + 1) - at(x, y + n - 1)) * n as f32 / 2.0;
+            let slope = (across * across + along * along).map(f32::sqrt);
+            // Even widths, in spite of the stretching.
+            let even = at(x, y) / slope.max(Vec2::splat(0.3));
+            let wide = fbm(uv, 3, 3, 95);
+            let near = smooth(0.19, 0.03, at(x, y).x * 2.0 + (wide - 0.5) * 0.35);
+            let web = smooth(0.0016, 0.0004, even.y) * near;
+            let long = smooth(0.002, 0.0007, even.x * (0.6 + wide * 0.8))
+                * smooth(0.2, 0.4, fbm(uv, 4, 3, 99));
+            t[0] = ((1.0 - long.max(web * 0.8)) * 255.0) as u8;
+        }
+    });
 }
 
 /// Meters of relief the height map spans.

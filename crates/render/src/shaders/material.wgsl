@@ -44,15 +44,27 @@ fn unpack_normal(t: vec4f, strength: f32) -> vec3f {
     return vec3f(xy, sqrt(max(1.0 - dot(xy, xy), 0.05)));
 }
 
-fn fetch(layer: u32, uv: vec2f, dx_in: vec2f, dy_in: vec2f, strength: f32) -> Texel {
+// The textures of brick hold the same courses twice, with a joint between.
+// Sliding each half along the wall hides the repeat.
+fn slide_courses(layer: u32, uv: vec2f) -> vec2f {
+    if layer < 12u || layer > 14u { return uv; }
+    return vec2f(uv.x + hash11(floor(uv.y * 2.0)), uv.y);
+}
+
+fn fetch(layer: u32, at: vec2f, dx_in: vec2f, dy_in: vec2f, strength: f32) -> Texel {
     var t: Texel;
+    let uv = slide_courses(layer, at);
     let dx = dx_in * view.footprint;
     let dy = dy_in * view.footprint;
     t.albedo = textureSampleGrad(surface_albedo, surface_sampler, uv, layer, dx, dy).rgb;
     // Bumps much smaller than a pixel turn into moire under lamps; let the
     // roughness stand for them instead.
-    let texels = log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-12)) * 0.5 + 10.0;
-    let near = saturate((6.0 - texels) / 4.0);
+    // Ground seen at a low angle keeps bumps across the view, as the sampler's
+    // four taps do.
+    let long = sqrt(max(max(dot(dx, dx), dot(dy, dy)), 1e-12));
+    let short = abs(dx.x * dy.y - dx.y * dy.x) / long;
+    let texels = log2(max(max(long / 4.0, short), 1e-6)) + 10.0;
+    let near = saturate((7.0 - texels) / 3.0);
     t.normal = unpack_normal(textureSampleGrad(surface_normal, surface_sampler, uv, layer, dx, dy), strength * near);
     let orm = textureSampleGrad(surface_orm, surface_sampler, uv, layer, dx, dy);
     t.orm = vec3f(mix(0.92, orm.r, near), mix(max(orm.g, 0.5 * strength), orm.g, near), orm.b);
@@ -126,7 +138,7 @@ fn parallax(layer: u32, scale: f32, uv: vec2f, dx: vec2f, dy: vec2f, ray: vec3f,
     var above = 1.0;
     for (var i = 1u; i <= count; i++) {
         let down = f32(i) / f32(count);
-        let q = (uv + slide * down) * scale + shift;
+        let q = slide_courses(layer, (uv + slide * down) * scale + shift);
         let gap = 1.0 - down - textureSampleGrad(surface_orm, surface_sampler, q, layer, dx * scale, dy * scale).a;
         if gap <= 0.0 {
             return uv + slide * mix(before, down, above / max(above - gap, 1e-4));
@@ -135,6 +147,191 @@ fn parallax(layer: u32, scale: f32, uv: vec2f, dx: vec2f, dy: vec2f, ray: vec3f,
         above = gap;
     }
     return uv + slide;
+}
+
+// Dips and swells from 10 cm to a few meters across, which the photographed
+// bumps lack, and slabs of concrete which settled apart.
+fn unevenness(s: ptr<function, Surf>, layer: u32, flags: u32, uv: vec2f, blot: vec4f, fine: vec4f, pixel: f32, spots: f32) {
+    // Close to the averages of the noise.
+    const LEVEL = vec3f(0.45, 0.45, 0.4);
+    let n = (*s).geometric;
+    let ground = smoothstep(0.5, 0.9, n.z);
+    var lean = ((fine.gba - LEVEL) + (blot.gba - LEVEL) * 0.5) * mix(0.12, 0.26 * mix(0.4, 1.0, spots), ground);
+    (*s).ao *= saturate(0.94 + 0.15 * fine.r);
+    (*s).roughness = min((*s).roughness * (1.0 + (0.36 * blot.r - 0.18) * spots), 1.0);
+    if (layer == 5u || is_slab(layer, flags)) && ground > 0.5 {
+        let size = 1.5;
+        let q = uv / size;
+        let slab = floor(q);
+        lean += vec3f(hash22(slab) - 0.5, 0.0) * 0.03;
+        (*s).albedo *= 0.955 + 0.09 * hash21(slab + 7.0);
+        // Thinner than a pixel, a joint fades instead of breaking up.
+        let edge = min(fract(q), 1.0 - fract(q)) * size;
+        let width = max(0.007, pixel * 0.7);
+        let joint = (1.0 - smoothstep(0.5, 1.5, min(edge.x, edge.y) / width)) * 0.007 / width;
+        // A low sun leaves occluded spots in full shadow, so joints darken by
+        // color.
+        (*s).albedo *= 1.0 - 0.4 * joint;
+        // Spills, and the gray of many feet and tires.
+        let spill = smoothstep(0.56, 0.72, fine.g * 0.7 + blot.a * 0.35);
+        (*s).albedo *= 1.0 - 0.1 * spill;
+        (*s).albedo *= 1.0 - 0.14 * spots * smoothstep(0.4, 0.62, blot.g);
+    }
+    lean -= n * dot(lean, n);
+    (*s).normal = normalize((*s).normal + lean);
+}
+
+// Pale stones in dark binder, webs of cracks where asphalt is `old`, and what
+// traffic leaves: tires polish two paths in each lane, dust and oil draw
+// streaks along the road, and crews pave one lane at a time.  `old` is below 0
+// for asphalt which still has its black binder.  `lanes` holds
+// the number of lanes, plus how distinct the paths are, and the place across
+// the road, where whole numbers are the middles of lanes.  `stones` is the
+// height above the texture's mean.
+fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f) {
+    // Averages over larger pixels vary less, but the eye still sees the grain.
+    let grain = mix(4.5, 7.0, smoothstep(0.004, 0.03, pixel)) * saturate(1.5 - pixel * 14.0) * select(0.85, 1.0, old < 0.0);
+    // `mend` lifts tar above every stone.
+    let stone = stones * (1.0 - smoothstep(0.85, 0.95, height));
+    // Marks along the lanes fade out where the lanes change.
+    let distinct = saturate((fract(lanes.x) - 0.05) / 0.9);
+    (*s).albedo *= clamp(1.0 + grain * stone, 0.45, 1.7) * select(mix(mix(0.8, 0.94, old), 0.87, distinct), 1.2, old < 0.0);
+    let count = floor(lanes.x);
+    if count > 0.0 {
+        let lane = floor(lanes.y + 0.5);
+        let x = abs(lanes.y - lane);
+        let meter = 3.5;
+        let on = step(-0.5, lanes.y) * step(lanes.y, count - 0.5);
+        // The noise changes fast across the road, and slowly along the road.
+        let streak = tile_noise(vec3f(place.xy / 128.0, lanes.y * meter / 4.0), pixel / 4.0);
+        (*s).albedo *= 1.0 + (streak.r - 0.45) * select(0.4, 0.12, old < 0.0) * distinct;
+        let path = exp(-pow((x - 0.26) / 0.1, 2.0)) * on * distinct * saturate(0.35 + 1.3 * streak.g);
+        if old < 0.0 {
+            // Tires wear the black binder off the stones in small flecks along
+            // the wheel paths.
+            let track = exp(-pow((x - 0.26) / 0.15, 2.0)) * on * distinct;
+            let share = 0.02 + 0.33 * track * smoothstep(0.1, 0.6, streak.g);
+            let bar = 0.74 - 0.6 * share;
+            let dots = tile_noise(vec3f(place.xy * 5.0, blot.g * 1.5), pixel * 5.0);
+            let near = smoothstep(bar - 0.05, bar + 0.05, dots.a * 0.65 + dots.r * 0.25 + height * 0.1);
+            // From afar, the eye sees clumps of flecks, and then a tone.
+            let clumps = tile_noise(vec3f(place.xy * 2.0, 0.3 + blot.g), pixel * 2.0);
+            let far = smoothstep(bar - 0.08, bar + 0.08, clumps.a * 0.6 + clumps.r * 0.4);
+            let fleck = mix(mix(near, far, smoothstep(0.008, 0.025, pixel)), share, smoothstep(0.05, 0.15, pixel));
+            (*s).albedo = mix((*s).albedo, vec3f(0.125), mix(0.35, 0.5, smoothstep(0.008, 0.025, pixel)) * fleck);
+        } else {
+            (*s).albedo *= 1.0 + path * mix(0.1, 0.18, old);
+            // Engines drip between the paths.
+            let oil = exp(-pow(x / 0.13, 2.0)) * on * distinct;
+            (*s).albedo *= 1.0 - oil * (0.12 + 0.36 * streak.b);
+        }
+        (*s).roughness *= 1.0 - 0.16 * path;
+        (*s).normal = normalize(mix((*s).normal, (*s).geometric, 0.5 * path));
+        let laid = (hash21(vec2f(lane + 3.0, count)) - 0.5) * distinct;
+        (*s).albedo *= 1.0 + select(0.2, 0.1, old < 0.0) * laid * on;
+        (*s).roughness = min((*s).roughness * (1.0 + 0.2 * laid * on), 1.0);
+        let width = max(0.015, pixel);
+        if old < 0.0 {
+            let seam = (1.0 - smoothstep(0.5, 1.5, (0.5 - x) * meter / width)) * 0.015 / width;
+            (*s).albedo *= 1.0 - 0.5 * seam * on * smoothstep(0.3, 0.6, fine.a);
+        } else {
+            // Thin cracks open where two passes of the paver met, beside the
+            // lines, and a few within lanes.
+            let wander = (fine.r - 0.45) * 0.5 + (fine.a - 0.4) * 0.08;
+            let away = vec2f(fract(lanes.y) - 0.5, lanes.y - lane - 0.1) * meter - vec2f(0.2, 0.0) - wander * vec2f(1.0, 1.8);
+            let open = (1.0 - smoothstep(vec2f(0.5), vec2f(1.5), abs(away) / width)) * 0.015 / width;
+            let crack = max(open.x * smoothstep(0.42, 0.5, streak.g), open.y * smoothstep(0.58, 0.64, streak.r));
+            (*s).albedo *= 1.0 - 0.7 * crack * on * saturate(3.0 * distinct);
+        }
+        // Beyond the lanes, grit collects, and parked cars drip.
+        let beyond = max(-0.5 - lanes.y, lanes.y - count + 0.5) * meter;
+        let calm = smoothstep(-0.4, 0.7, beyond);
+        let grit = calm * smoothstep(0.3, 0.62, streak.b * 0.6 + fine.r * 0.4);
+        (*s).albedo = mix((*s).albedo, vec3f(0.2, 0.18, 0.15) * (0.75 + 0.5 * height), select(0.6, 0.15, old < 0.0) * grit);
+        (*s).roughness = mix((*s).roughness, 1.0, grit);
+        let drip = calm * smoothstep(0.6, 0.72, fine.g * 0.7 + blot.a * 0.35);
+        (*s).albedo *= 1.0 - 0.28 * drip;
+        (*s).roughness *= 1.0 - 0.1 * drip;
+    }
+    let webbed = smoothstep(0.25, 0.75, old) * smoothstep(0.32, 0.5, blot.a);
+    if webbed > 0.0 {
+        // Whole tiles fit where positions wrap.
+        let size = 256.0 / 51.0;
+        let web = 1.0 - textureSampleGrad(surface_orm, surface_sampler, place.xy / size, 3u, dx / size, dy / size).r;
+        // From afar, webs would blur into dark spots.
+        let crack = smoothstep(0.25, 1.0, web) * webbed * mix(1.0, 0.35, smoothstep(0.015, 0.06, pixel));
+        (*s).albedo *= 1.0 - 0.6 * crack;
+        (*s).roughness = mix((*s).roughness, 1.0, crack);
+    }
+}
+
+// How `Skin::clad` divides a wall: x and y are the spacing of the joints, z is
+// the height of the base course, and w is 1 where the base is painted.
+fn cladding(alpha: f32) -> vec4f {
+    var spacing = array(vec2f(0.0), vec2f(6.4, 0.0), vec2f(3.6, 3.0), vec2f(3.2, 1.6), vec2f(7.3, 2.4), vec2f(2.4, 3.8), vec2f(3.0, 0.0));
+    let rule = u32(alpha * 255.0 + 0.5) - 100u;
+    return vec4f(spacing[min(rule & 7u, 6u)], f32((rule >> 3u) & 7u) * 0.35, f32(rule >> 6u));
+}
+
+// Joints between the panels of a wall, and the ledge on top of the base.
+// `uv` holds meters from the left end and from the foot.
+fn joints(s: ptr<function, Surf>, c: vec4f, uv: vec2f, t: vec3f, b: vec3f, pixel: f32) {
+    // The sides of piers and of openings lie to the left of the first joint.
+    let split = c.xy > vec2f(0.0);
+    let size = select(vec2f(1e4), c.xy, split);
+    let panel = floor(uv / size);
+    let k = hash22(panel + (*s).geometric.xy * 13.0) - 0.5;
+    (*s).albedo *= 1.0 + 0.42 * k.x * f32(split.y);
+    (*s).roughness = min((*s).roughness * (1.0 + 0.2 * k.y * f32(split.y)), 1.0);
+    let off = uv - round(uv / size) * size;
+    let real = step(size * 0.5, uv);
+    // Thinner than a pixel, a joint fades instead of breaking up.
+    // From far away, the tones of the panels tell more than the lines.
+    let gap = 0.02 * mix(1.0, 0.75, smoothstep(0.015, 0.07, pixel));
+    let width = max(gap, pixel * 0.7);
+    let line = (1.0 - smoothstep(vec2f(0.5), vec2f(1.5), abs(off) / width)) * real * (gap / width);
+    let bevel = (1.0 - smoothstep(vec2f(1.0), vec2f(3.0), abs(off) / width)) * real * (gap / width);
+    let dark = max(line.x, line.y);
+    (*s).albedo *= 1.0 - 0.75 * dark;
+    (*s).normal = normalize((*s).normal - (t * sign(off.x) * bevel.x + b * sign(off.y) * bevel.y) * 0.5);
+    if c.z > 0.0 {
+        // The base stands proud: light catches the top edge.
+        let drop = c.z - uv.y;
+        let wide = max(0.03, pixel);
+        let edge = step(0.0, drop) * (1.0 - smoothstep(0.0, wide, drop)) * (0.03 / wide);
+        (*s).normal = normalize((*s).normal + vec3f(0.0, 0.0, 1.3) * edge);
+        let shade = step(0.0, -drop) * (1.0 - smoothstep(0.0, wide * 0.6, -drop)) * (0.03 / wide);
+        (*s).albedo *= 1.0 - 0.45 * shade;
+    }
+}
+
+// Dirt which rain splashes up from the ground, and paint of nearly the same
+// color which was rolled over graffiti.
+fn splashes(s: ptr<function, Surf>, c: vec4f, uv: vec2f, fine: vec4f, blot: vec4f, pixel: f32) {
+    if c.w > 0.5 {
+        let cell = floor(uv.x / 5.0);
+        let h = hash33(vec3f(cell + 0.5, (*s).geometric.xy * 17.0));
+        let size = vec2f(0.6 + 0.9 * h.y, 0.45 + 0.6 * h.z);
+        let middle = vec2f((cell + 0.5) * 5.0 + (h.y - 0.5) * 1.8, c.z + size.y * 0.8);
+        let past = max(abs(uv.x - middle.x) - size.x, abs(uv.y - middle.y) - size.y) + (fine.g - 0.45) * 0.1;
+        let soft = max(pixel, 0.01);
+        let rolled = (1.0 - smoothstep(-soft, soft, past)) * step(h.x, 0.3);
+        (*s).albedo *= 1.0 + rolled * select(-0.16, 0.14, h.z > 0.5);
+    }
+    let up = uv.y - max(c.z - 0.35, 0.0);
+    let dirt = smoothstep(0.35 + 0.7 * blot.g, 0.0, up) * saturate(0.25 + fine.r);
+    (*s).albedo = mix((*s).albedo, (*s).albedo * 0.5 + vec3f(0.04, 0.034, 0.026), 0.75 * dirt);
+}
+
+// Streaks which rain leaves below roofs and sills.
+fn streaks(s: ptr<function, Surf>, place: vec3f, blot: vec4f, pixel: f32) {
+    let run = tile_noise(vec3f(place.xy / 8.0, place.z / 32.0), pixel / 8.0);
+    // Broad noise keeps most of the wall clean, and hides the repeat.
+    // Edges above hide part of the sky; see `eaved` in `kit.rs`.
+    let edge = saturate((1.0 - (*s).sky) * 5.0) * smoothstep(0.4, 0.66, run.g);
+    let k = max(smoothstep(0.5, 0.75, run.g) * smoothstep(0.42, 0.62, blot.b), 1.5 * edge);
+    (*s).albedo *= 1.0 - vec3f(0.22, 0.24, 0.27) * k;
+    (*s).roughness = min((*s).roughness + 0.1 * k, 1.0);
 }
 
 fn map_axes(p: vec3f, axis: vec3f) -> Mapped {
@@ -168,7 +365,7 @@ fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, joint:
     }
     let wall = fetch(layer, p * scale, dx * scale, dy * scale, 1.0);
     // Heights drift across a photo, so joints show against the bricks around.
-    let around = textureSampleLevel(surface_orm, surface_sampler, p * scale, layer, log2(f32(textureDimensions(surface_orm).x) / 16.0)).a;
+    let around = textureSampleLevel(surface_orm, surface_sampler, slide_courses(layer, p * scale), layer, log2(f32(textureDimensions(surface_orm).x) / 16.0)).a;
     let sunk = saturate((around - wall.height) / joint);
     let age = 1.0 - v.color.a;
     let place = vec3f(p, 0.4);
@@ -381,6 +578,27 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
 
     var height = 0.5;
     if m.surfaces.x != NONE {
+        var layer = m.surfaces.x;
+        var scale = m.scales.x;
+        let upright = abs(n.z) < 0.3;
+        // `CURB` in `kit.rs`.
+        let is_curb = layer == 6u && abs(v.color.a * 255.0 - 106.0) < 0.5;
+        let is_clad = m.kind == KIND_STANDARD && m.surfaces.y == NONE && (m.flags & (MAT_WORLD | MAT_OBJECT)) == 0u
+            && layer >= 6u && layer <= 22u && v.color.a > 0.39 && v.color.a < 0.95 && (upright || is_curb);
+        var clad = vec4f(0.0);
+        if is_clad {
+            clad = cladding(v.color.a);
+            if uv.y < clad.z {
+                if clad.w > 0.5 {
+                    s.albedo *= 0.42;
+                } else {
+                    // Poured concrete, whatever the wall is made of.
+                    layer = 6u;
+                    scale = 1.0 / 3.0;
+                    s.albedo = vec3f(mix(0.8, 1.1, blot.a)) * luminance(vertex_tint);
+                }
+            }
+        }
         var map: Mapped;
         if (m.flags & MAT_WORLD) != 0u {
             map = map_axes(v.wrapped, n);
@@ -395,14 +613,14 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         }
         let vary = select(-1.0, blot.g * 0.7 + blot.b * 0.3, (m.flags & MAT_VARIED) != 0u);
         let distance = length(v.position);
-        let deep = relief_depth(m.surfaces.x) * saturate(2.0 - distance / 9.0) * m.normal_strength;
+        let deep = relief_depth(layer) * saturate(2.0 - distance / 9.0) * m.normal_strength;
         if (frame.features & FEATURE_RELIEF) != 0u && view.kind == 0u && deep > 0.0 {
             // Follow the copy that `fetch_varied` shows most of.
             let shift = select(vec2f(0.0), hash22(vec2f(floor(vary * 9.0 + 0.5), 3.0)), vary >= 0.0);
             let look = v.position / distance;
             if map.planar {
                 let ray = vec3f(dot(look, t), dot(look, b), dot(look, n));
-                map.uv[0] = parallax(m.surfaces.x, m.scales.x, map.uv[0], map.dx[0], map.dy[0], ray, deep, shift);
+                map.uv[0] = parallax(layer, scale, map.uv[0], map.dx[0], map.dy[0], ray, deep, shift);
             } else if (m.flags & MAT_WORLD) != 0u {
                 for (var a = 0u; a < 3u; a++) {
                     if map.weight[a] < 0.6 { continue; }
@@ -414,15 +632,25 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 }
             }
         }
-        var texel = sample_surface(m.surfaces.x, m.scales.x, map, frame3, m.normal_strength, vary);
+        // Only the asphalt of roads has coordinates across the lanes.
+        let fresh = layer == 0u;
+        let laned = layer <= 2u && (m.kind == KIND_STANDARD || fresh) && (m.flags & (MAT_PLOWED | MAT_CRACKED)) == MAT_PLOWED;
+        // Traffic wears lanes evenly, and walks differ from slab to slab, so spots
+        // stand out less than on lots.
+        var spots = select(1.0, 0.35, laned || layer == 5u || is_slab(layer, m.flags));
+        if laned && fresh { spots = 0.1; }
+        var texel = sample_surface(layer, scale, map, frame3, m.normal_strength, vary);
         if m.surfaces.y != NONE && v.color.a < 0.999 {
             let other = sample_surface(m.surfaces.y, m.scales.y, map, frame3, m.normal_strength, vary);
-            let k = saturate((v.color.a - 0.5) * 3.0 + 0.5 + (texel.height - other.height) * 1.5
-                + (fine.r - 0.5) * 0.8);
+            let k = saturate((v.color.a - 0.5) * select(3.0, 1.5, laned) + 0.5 + (texel.height - other.height) * 1.5
+                + (fine.r - 0.5) * 0.8 * spots);
             texel.albedo = mix(other.albedo, texel.albedo, k);
             texel.normal = normalize(mix(other.normal, texel.normal, k));
             texel.orm = mix(other.orm, texel.orm, k);
             texel.height = mix(other.height, texel.height, k);
+            // Repaving ends in straight cuts, so ages which blend must have
+            // nearly the same tone, or the edge looks like a drying puddle.
+            if laned { texel.albedo *= mix(0.178, 0.17, k) / mix(0.205, 0.15, k); }
         }
         // Prairie grass follows lawn in the surface textures.
         let prairie = m.surfaces.x == frame.grass + 1u;
@@ -447,8 +675,13 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             }
             texel.albedo *= select(mix(0.76, 1.0, depth), mix(0.5, 1.16, depth), prairie);
         }
-        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance, pixel, (m.flags & MAT_CRACKED) != 0u); }
+        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance, pixel, (m.flags & MAT_CRACKED) != 0u, spots); }
         s.albedo *= texel.albedo;
+        if layer == 13u || layer == 14u {
+            // The color of a wall belongs to the bricks, while mortar stays gray.
+            s.albedo = mix(s.albedo, vec3f(0.28, 0.255, 0.22), 0.7 * texel.orm.b);
+            texel.orm.b = 0.0;
+        }
         s.normal = texel.normal;
         s.ao = texel.orm.r;
         s.roughness *= texel.orm.g;
@@ -471,14 +704,37 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 s.albedo += vec3f(0.008, 0.0075, 0.0065) * smoothstep(0.45, 0.75, worn.b) * smoothstep(0.3, 0.9, n.z);
             }
         }
+        if m.surfaces.x == frame.grass || prairie {
+            // Tufts already darken the hollows between them.
+            s.ao = mix(1.0, s.ao, 0.4);
+        } else if (m.flags & MAT_OBJECT) == 0u {
+            unevenness(&s, m.surfaces.x, m.flags, uv, blot, fine, pixel, spots);
+            if m.surfaces.x <= 2u {
+                // Below 0 for asphalt from this year.
+                let old = select(select(0.7, 1.0 - v.color.a, m.surfaces.y != NONE), -1.0, fresh);
+                traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint);
+            }
+            if is_clad { joints(&s, clad, uv, t, b, pixel); }
+            if is_clad && !is_curb { splashes(&s, clad, uv, fine, blot, pixel); }
+            if upright && distance < 150.0 && v.indoor < 1.0 { streaks(&s, place, blot, pixel); }
+            // Full roughness marks distant land, which has no sheen: a surface
+            // which crossed that limit in spots would look wet there.
+            s.roughness = min(s.roughness, 0.8) + 0.15 * (1.0 - exp(min(0.8 - s.roughness, 0.0) / 0.15));
+        }
         // Hide the repeat, near and far.
-        s.albedo *= 0.82 + 0.36 * blot.r;
+        s.albedo *= 1.0 + (0.36 * blot.r - 0.18) * spots;
         if (m.flags & MAT_OBJECT) == 0u {
             let broad = tile_noise(place / 128.0 + 0.37, pixel / 128.0);
-            s.albedo *= 1.0 + (broad.r - 0.5) * 0.5;
+            s.albedo *= 1.0 + (broad.r - 0.5) * 0.5 * spots;
             // Damp, dusty, and faded patches differ a little in hue.
             s.albedo *= mix(vec3f(1.0), vec3f(1.06, 1.0, 0.9), (broad.g - 0.5) * 1.6);
         }
+    } else if m.kind == KIND_STANDARD && m.maps.x == NONE && (m.flags & (MAT_OBJECT | MAT_WEATHERED)) == MAT_WEATHERED && v.indoor < 1.0 {
+        // Old paint is uneven and chalky.
+        s.albedo *= 0.86 + 0.16 * blot.r + 0.16 * fine.r;
+        s.roughness = min(s.roughness * (0.8 + 0.5 * fine.g), 1.0);
+        let lean = (fine.gba - vec3f(0.45, 0.45, 0.4)) * 0.06;
+        s.normal = normalize(n + lean - n * dot(lean, n));
     }
     if m.maps.y != NONE {
         let c = sample_image(m.maps.y, uv, uv_dx, uv_dy, false);
@@ -610,6 +866,27 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 // Shrink the view into a recess behind the glass.
                 let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance(n), pixel_size(v.position));
                 let facing = abs(ray.z);
+                if m.kind == KIND_WINDOW && v.color.r < 0.99 {
+                    // Jambs, head, and sill of an opening in a flat wall.  The
+                    // color holds the margins of the opening.
+                    let meters = vec2f(v.color.a * 25.5, 3.7);
+                    let q = fract(p / size.xy);
+                    let slide = 0.28 * ray.xy / max(facing, 0.12);
+                    let low = (q - v.color.rg) * meters + min(slide, vec2f(0.0));
+                    let high = (1.0 - v.color.rb - q) * meters - max(slide, vec2f(0.0));
+                    let gap = min(low, high);
+                    let inner = min(gap.x, gap.y);
+                    let soft = pixel * 0.7 + 0.004;
+                    let wall = 1.0 - smoothstep(-soft, soft, inner);
+                    let bar = (1.0 - smoothstep(-soft, soft, inner - 0.07)) * (1.0 - wall);
+                    is_glass = 1.0 - max(wall, bar);
+                    let across = gap.x < gap.y;
+                    let side = select(-b * sign(ray.y), -t * sign(ray.x), across);
+                    s.albedo = mix(vec3f(0.05), vec3f(0.3, 0.28, 0.26), wall / max(wall + bar, 1e-3));
+                    s.roughness = mix(0.45, 0.85, wall);
+                    s.normal = normalize(mix(n, side, wall * 0.9));
+                    s.ao = 1.0 - 0.45 * wall;
+                }
                 let through = 1.0 - pow(1.0 - facing, 5.0);
                 s.emissive += r.color * is_glass * through * 0.8 * vec3f(0.86, 0.95, 0.93) * inst.emissive;
                 s.albedo = mix(s.albedo, vec3f(0.015), is_glass);
@@ -707,12 +984,20 @@ fn strand_angle(n: vec3f, strand: vec3f) -> f32 {
     return fract(atan2(dot(strand, ref_frame[1]), dot(strand, ref_frame[0])) / PI + 1.0);
 }
 
+// Concrete of walks and medians rather than roads.
+fn is_slab(surface: u32, flags: u32) -> bool {
+    return surface == 4u && (flags & (MAT_PLOWED | MAT_WORLD)) == 0u;
+}
+
 fn is_road(surface: u32) -> bool { return surface < 5u; }
 
+// Mean height of asphalt in the textures; see `STONES` in `surfaces.rs`.
+const STONES: f32 = 0.6;
+
 // Stains, and winter cracks, most of them sealed with tar.
-fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32, cracked: bool) {
+fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32, cracked: bool, spots: f32) {
     let stain = tile_noise(vec3f(p / 4.0, 0.27), size / 4.0);
-    (*t).albedo *= 0.8 + 0.4 * stain.r;
+    (*t).albedo *= 1.0 + (0.4 * stain.r - 0.2) * spots;
     if !cracked || (frame.features & FEATURE_FULL) == 0u || distance > 60.0 { return; }
     // Cracks part the pavement into slabs, and follow edges between cells.
     let bend = tile_noise(vec3f(p / 8.0, 0.13), size / 8.0).rg - 0.5;
