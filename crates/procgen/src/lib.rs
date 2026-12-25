@@ -30,6 +30,7 @@ mod raster;
 mod rocks;
 pub mod roofs;
 mod seams;
+mod sight;
 pub mod snow;
 pub mod solids;
 pub mod stations;

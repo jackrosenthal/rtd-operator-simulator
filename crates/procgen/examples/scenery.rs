@@ -209,7 +209,7 @@ fn main() -> Result<()> {
         }
         let start = Instant::now();
         let budget = Budget::new(settings.lod_bias);
-        let mut place = populate(&mut world, &mut scene, eye.truncate(), &args, budget)?;
+        let mut place = populate(&mut world, &mut scene, eye, &args, budget)?;
         println!("built in {:.1?}", start.elapsed());
         let ahead = DVec3::new(heading.sin(), heading.cos(), 0.0);
         let look = heading + args.turn.to_radians();
@@ -494,10 +494,11 @@ struct Populated {
 fn populate(
     world: &mut World,
     scene: &mut Scene,
-    center: DVec2,
+    eye: DVec3,
     args: &Args,
     budget: Budget,
 ) -> Result<Populated> {
+    let center = eye.truncate();
     let reach = args.reach;
     let mid = TileId::containing(center);
     let ids: Vec<TileId> = (-reach..=reach)
@@ -553,7 +554,9 @@ fn populate(
     let start = Instant::now();
     let dress = Arc::new(world.backdrop.dress(&line));
     let painted = start.elapsed();
-    let far = (world.backdrop).build(mid, reach as u32, &dress, budget, &world.paint);
+    let ground = f64::from(world.backdrop.ground(center));
+    let above = (eye.z - ground).max(30.0);
+    let far = (world.backdrop).build(mid, reach as u32, Some(above), &dress, budget, &world.paint);
     let shape = &far.lods[0].mesh;
     println!(
         "distant land: {:.2} M triangles, {} k vertices, painted in {painted:.1?}, shaped in {:.1?}",

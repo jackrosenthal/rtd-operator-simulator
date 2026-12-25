@@ -16,6 +16,7 @@ use crate::Placed;
 use crate::front::{BUILT, FOREST, FRONT, Grid, ROCK, Sheet};
 use crate::noise::{unit, value};
 use crate::paint::GroundMaterials;
+use crate::sight::{EARTH, Sight};
 
 /// Snow and grass on the land in the distance.
 #[derive(Clone, Copy, Debug)]
@@ -67,8 +68,6 @@ impl SnowLine {
     }
 }
 
-/// Radius of the earth, enlarged for the light that air bends.
-const EARTH: f64 = 7_430_000.0;
 /// Cells of the pack's horizon along a block of the high country, and tiles.
 const BLOCK: usize = 64;
 const BLOCK_TILES: i32 = 8;
@@ -89,6 +88,9 @@ pub struct Backdrop {
     horizon: Arc<Horizon>,
     /// First column of the horizon where a block starts on the grid of tiles.
     skip: usize,
+    /// The lowest and the highest land in cells of the horizon where a sheet
+    /// has finer heights, or NaN.
+    relief: Grid<[f32; 2]>,
     /// Tiles of rock faces without a street, drawn here even when loaded.
     claimed: FxHashSet<TileId>,
     /// In the order of `Dress::sheets`.
@@ -199,6 +201,7 @@ impl Backdrop {
             .collect();
         let mut this = Self {
             skip: (-horizon.origin[0] / f64::from(horizon.cell)).rem_euclid(BLOCK as f64) as usize,
+            relief: relief(f64::from(horizon.cell)),
             horizon,
             claimed,
             normals: Vec::new(),
@@ -326,11 +329,13 @@ impl Backdrop {
     }
 
     /// Land around `center`, with a hole where the tiles within `tiles` of the
-    /// center are loaded.  Build again when the center moves.
+    /// center are loaded.  Build again when the center moves.  Leaves out what
+    /// no camera in the center sees up to `above` meters over the ground.
     pub fn build(
         &self,
         center: TileId,
         tiles: u32,
+        above: Option<f64>,
         dress: &Dress,
         budget: Budget,
         m: &GroundMaterials,
@@ -351,10 +356,14 @@ impl Backdrop {
             (&FRONT.front, &FRONT_ROWS[..]),
             (&FRONT.valley, &VALLEY_ROWS[..]),
         ];
+        // The drawn ridges may be lower than the measured ones by the error.
+        let slack = budget.coarseness * MISS;
+        let sight = above.map(|a| self.sight(center, a, slack));
         let level = |budget: Budget| {
             let view = View {
                 middle,
                 coarseness: budget.coarseness * MISS,
+                sight: sight.as_ref(),
             };
             let land = |&id: &TileId| {
                 let mut found = layers.iter().zip(&dress.sheets);
@@ -379,10 +388,51 @@ impl Backdrop {
         }
     }
 
+    fn sight(&self, center: TileId, above: f64, slack: f64) -> Sight {
+        let h = &*self.horizon;
+        let (corner, cell) = (DVec2::from(h.origin), f64::from(h.cell));
+        let shift = ((self.relief.corner - corner) / cell).round();
+        let (left, low) = (shift.x as usize, shift.y as usize);
+        let width = h.width as usize;
+        let heights = |i: usize, j: usize| {
+            let r = &self.relief;
+            let (x, y) = (i.wrapping_sub(left), j.wrapping_sub(low));
+            if x < r.width && y < r.height {
+                let fine = r.values[y * r.width + x];
+                if !fine[0].is_nan() {
+                    return fine;
+                }
+            }
+            let k = j * width + i;
+            let z = [k, k + 1, k + width, k + width + 1].map(|k| h.elevation[k]);
+            z.iter()
+                .fold([f32::MAX, f32::MIN], |a, z| [a[0].min(*z), a[1].max(*z)])
+        };
+        let size = [width - 1, h.height as usize - 1];
+        // Each eye stands for a ninth of the tile and a strip around, over the
+        // highest land there.  A camera which leaves the tile sees the strip
+        // until the next land is ready.
+        const STRIP: f64 = 128.0;
+        let eyes: Vec<DVec3> = (0..9)
+            .map(|k| {
+                let side = (TILE_SIZE + 2.0 * STRIP) / 3.0;
+                let part = DVec2::new(f64::from(k % 3), f64::from(k / 3));
+                let from = center.origin() - STRIP + part * side;
+                let near = (0..16).map(|n| {
+                    let step = DVec2::new(f64::from(n % 4), f64::from(n / 4));
+                    self.ground(from + step * side / 3.0)
+                });
+                let top = near.fold(f32::MIN, f32::max);
+                (from + side / 2.0).extend(f64::from(top) + above)
+            })
+            .collect();
+        Sight::new(corner, cell, size, heights, &eyes, slack)
+    }
+
     /// The high country and the plains, around the front.
     fn range(
         &self,
-        view: &View,
+        view: &View<'_>,
         dress: &Dress,
         m: &GroundMaterials,
         loaded: &(dyn Fn(TileId) -> bool + Sync),
@@ -446,7 +496,7 @@ impl Backdrop {
     }
 
     /// Height of the land, to a few meters.
-    fn ground(&self, p: DVec2) -> f32 {
+    pub fn ground(&self, p: DVec2) -> f32 {
         let near = |g: &Grid<f32>| {
             let q = (p - g.corner) / g.cell;
             let inside = q.cmpge(DVec2::ZERO).all()
@@ -469,7 +519,7 @@ impl Backdrop {
     fn trees(
         &self,
         shown: &[TileId],
-        view: &View,
+        view: &View<'_>,
         dress: &Dress,
         most: usize,
         m: &GroundMaterials,
@@ -582,14 +632,16 @@ impl Backdrop {
     }
 }
 
-struct View {
+struct View<'a> {
     /// Center of the camera's tile, and of the mesh.
     middle: DVec2,
     /// Meters of error per meter of distance.
     coarseness: f64,
+    /// Without, everything counts as seen.
+    sight: Option<&'a Sight>,
 }
 
-impl View {
+impl View<'_> {
     fn place(&self, p: DVec2, z: f32) -> Vec3 {
         let o = p - self.middle;
         let drop = o.length_squared() / (2.0 * EARTH);
@@ -603,7 +655,7 @@ fn tile(
     [i, j]: [usize; 2],
     rows: &[Range<usize>],
     materials: &[MaterialId],
-    view: &View,
+    view: &View<'_>,
 ) -> Piece {
     let n = s.per_tile();
     let (h, (x0, y0)) = (&s.heights, (i * n, j * n));
@@ -626,16 +678,51 @@ fn tile(
     )
 }
 
+/// The land between the samples of the sheets, in cells of `cell` meters.
+fn relief(cell: f64) -> Grid<[f32; 2]> {
+    let sheets = [&FRONT.slabs, &FRONT.front, &FRONT.valley];
+    let ids = || {
+        [&FRONT.front, &FRONT.valley]
+            .into_iter()
+            .flat_map(Sheet::ids)
+    };
+    let low = ids().fold(DVec2::MAX, |a, id| a.min(id.origin()));
+    let high = ids().fold(DVec2::MIN, |a, id| a.max(id.origin() + TILE_SIZE));
+    let [width, height] = ((high - low) / cell).to_array().map(|n| n as usize);
+    let square = |k: usize| {
+        let from = low + DVec2::new((k % width) as f64, (k / width) as f64) * cell;
+        let id = TileId::containing(from + 1.0);
+        let Some(s) = sheets.iter().find(|s| s.find(id).is_some()) else {
+            return [f32::NAN; 2];
+        };
+        let h = &s.heights;
+        let steps = (cell / h.cell).ceil() as i64;
+        let first = ((from - h.corner) / h.cell).floor().as_i64vec2();
+        let near = (0..=steps).flat_map(|y| (0..=steps).map(move |x| (x, y)));
+        let z = near.map(|(x, y)| h.at(first.x + x, first.y + y));
+        z.filter(|z| *z != 0.0)
+            .fold([f32::NAN; 2], |a, z| [a[0].min(z), a[1].max(z)])
+    };
+    Grid {
+        corner: low,
+        cell,
+        width,
+        height,
+        values: (0..width * height).into_par_iter().map(square).collect(),
+    }
+}
+
 /// Square of `n` cells as right triangles, split until the error is out of
 /// sight, with a curtain around the edge that hides cracks.  `n` is a power of
 /// 2.  Triangles also split until the legs are below `spread` of the distance.
+/// Leaves out triangles which nobody sees.
 #[allow(clippy::too_many_arguments)]
 fn mesh(
     z: impl Fn(usize, usize) -> f32,
     n: usize,
     corner: DVec2,
     cell: f64,
-    view: &View,
+    view: &View<'_>,
     spread: f64,
     material: MaterialId,
     point: impl Fn(usize, usize) -> (Vec3, Vec2, [u8; 4]),
@@ -645,18 +732,33 @@ fn mesh(
     let error = ((away * view.coarseness) as f32).max(0.4);
     let legs = ((away * spread).max(256.0) / cell).min(n as f64) as usize;
     let side = n + 1;
-    let errors = errors(&z, n);
+    let place = |[x, y]: [usize; 2]| corner + DVec2::new(x as f64, y as f64) * cell;
+    let seen: Vec<bool> = (0..side * side)
+        .map(|k| {
+            view.sight
+                .is_none_or(|s| s.sees(place([k % side, k / side])))
+        })
+        .collect();
     let mut out = Piece {
         material: Some(material),
         ..Piece::default()
     };
+    if !seen.contains(&true) {
+        return out;
+    }
+    let seen = |[x, y]: [usize; 2]| seen[y * side + x];
+    let errors = errors(&z, &seen, n);
     let mut index = vec![u32::MAX; side * side];
     let drop = 6.0 + 3.0 * error;
     let mut waiting = vec![[[0, 0], [n, n], [n, 0]], [[n, n], [0, 0], [0, n]]];
     while let Some([a, b, c]) = waiting.pop() {
         let mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         let leg = a[0].abs_diff(c[0]) + a[1].abs_diff(c[1]);
-        if leg > 1 && (errors[mid[1] * side + mid[0]] > error || leg > legs) {
+        let miss = errors[mid[1] * side + mid[0]];
+        if leg > 1 && miss < 0.0 || leg == 1 && ![a, b, c].into_iter().any(seen) {
+            continue;
+        }
+        if leg > 1 && (miss > error || leg > legs) {
             waiting.push([c, a, mid]);
             waiting.push([b, c, mid]);
             continue;
@@ -666,9 +768,9 @@ fn mesh(
             let k = &mut index[y * side + x];
             if *k == u32::MAX {
                 *k = out.points.len() as u32;
-                let p = corner + DVec2::new(x as f64, y as f64) * cell;
                 let (normal, uv, color) = point(x, y);
-                out.points.push((view.place(p, z(x, y)), normal, uv, color));
+                let at = view.place(place([x, y]), z(x, y));
+                out.points.push((at, normal, uv, color));
             }
             *k
         });
@@ -692,10 +794,15 @@ fn mesh(
 }
 
 /// For the middle of each triangle's long side, how far the land lies from the
-/// side, there or in any smaller triangle inside.
-fn errors(z: &impl Fn(usize, usize) -> f32, n: usize) -> Vec<f32> {
+/// side, there or in any smaller triangle inside, counting only triangles which
+/// hold a point in sight.  Negative without any such point.
+fn errors(
+    z: &impl Fn(usize, usize) -> f32,
+    seen: &impl Fn([usize; 2]) -> bool,
+    n: usize,
+) -> Vec<f32> {
     let side = n + 1;
-    let mut out = vec![0f32; side * side];
+    let mut out = vec![-1f32; side * side];
     let count = 2 * n * n - 2;
     let parents = count - n * n;
     // Smallest first.  The bits of the number tell the way down to a triangle.
@@ -721,12 +828,16 @@ fn errors(z: &impl Fn(usize, usize) -> f32, n: usize) -> Vec<f32> {
         let mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         let k = mid[1] * side + mid[0];
         let line = (z(a[0], a[1]) + z(b[0], b[1])) / 2.0;
-        let mut e = out[k].max((line - z(mid[0], mid[1])).abs());
-        if t < parents {
+        let inside = if t < parents {
             let inner = |p: [usize; 2]| out[(p[1] + c[1]) / 2 * side + (p[0] + c[0]) / 2];
-            e = e.max(inner(a)).max(inner(b));
+            inner(a).max(inner(b))
+        } else {
+            -1.0
+        };
+        if inside >= 0.0 || [a, b, c, mid].into_iter().any(seen) {
+            let miss = (line - z(mid[0], mid[1])).abs();
+            out[k] = out[k].max(miss).max(inside);
         }
-        out[k] = e;
     }
     out
 }
@@ -955,6 +1066,7 @@ mod tests {
         let view = View {
             middle: DVec2::ZERO,
             coarseness: 0.0,
+            sight: None,
         };
         let flat = |_, _| (Vec3::Z, Vec2::ZERO, [255; 4]);
         let m = MaterialId(0);

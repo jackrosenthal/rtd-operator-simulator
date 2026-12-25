@@ -296,7 +296,7 @@ fn main() -> Result<()> {
         };
         let loaded = (args.radius * 0.7 / TILE_SIZE) as u32;
         let dress = Arc::new(backdrop.dress(&line));
-        let far = backdrop.build(c, loaded, &dress, Budget::new(1.0), &materials);
+        let far = backdrop.build(c, loaded, None, &dress, Budget::new(1.0), &materials);
         let mesh = up.upload_lods(&far.lods);
         meshes.push(mesh);
         scene.add(Instance {

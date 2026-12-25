@@ -93,8 +93,9 @@ enum Product {
 }
 
 /// What the land in the distance depends on: the camera's tile, the rings of
-/// loaded tiles around, and the fresh snow in tenths.
-type Distance = (TileId, u32, u32);
+/// loaded tiles around, the fresh snow in tenths, and how often the height of
+/// the camera's view doubles.
+type Distance = (TileId, u32, u32, u32);
 
 /// Streets, day of the year, and tenths of fresh snow that the land in the
 /// distance is painted for.
@@ -213,6 +214,8 @@ pub struct Tiles {
     pub fineness: f64,
     /// Whether street furniture came or went since `fixtures`.
     refurnished: bool,
+    /// The camera's elevation.
+    pub height: f64,
     /// Where a camera on a known path goes.  Detail then follows the path
     /// instead of the camera, so that no mesh changes on the way.
     pub path: Vec<DVec2>,
@@ -223,6 +226,9 @@ pub struct Tiles {
     /// far away.
     pub sight: Option<Sight>,
 }
+
+/// Meters over the ground up to which a camera sees the land in the distance.
+const HIGH: f64 = 30.0;
 
 /// Takes the center and the radius.
 type Sight = Box<dyn Fn(DVec2, f64) -> bool + Send>;
@@ -315,6 +321,7 @@ impl Tiles {
             shaping: false,
             fineness: 1.0,
             refurnished: false,
+            height: 0.0,
             rushed: Arc::default(),
             path: Vec::new(),
             lens: 1.0,
@@ -348,6 +355,7 @@ impl Tiles {
             shaping: false,
             fineness: self.fineness,
             refurnished: false,
+            height: self.height,
             rushed: Arc::default(),
             path: Vec::new(),
             lens: 1.0,
@@ -660,7 +668,11 @@ impl Tiles {
             .count()
             .saturating_sub(1) as u32;
         let fresh = (self.winter.0.snow * 9.0).min(0.9);
-        let distance = (center, tiles, (fresh * 10.0) as u32);
+        let up = self.height - f64::from(stock.backdrop.ground(eye));
+        let doubled = (up / HIGH).log2().ceil().clamp(0.0, 12.0) as u32;
+        // The way of a camera on a path may leave the tile.
+        let above = self.path.is_empty().then(|| HIGH * f64::from(1 << doubled));
+        let distance = (center, tiles, (fresh * 10.0) as u32, doubled);
         if self.distance == Some(distance) {
             return;
         }
@@ -675,7 +687,7 @@ impl Tiles {
                 ..SnowLine::typical(key.1)
             };
             let dress = old.map_or_else(|| Arc::new(stock.backdrop.dress(&line)), |d| d.1);
-            let far = (stock.backdrop).build(center, tiles, &dress, budget, &stock.paint);
+            let far = (stock.backdrop).build(center, tiles, above, &dress, budget, &stock.paint);
             let mesh = stock
                 .library
                 .palette

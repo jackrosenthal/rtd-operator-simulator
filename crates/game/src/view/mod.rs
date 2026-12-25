@@ -219,7 +219,9 @@ impl View {
 
     /// Waits for models and people, for a picture.
     pub fn finish(&mut self, sim: &Sim) {
-        let eye = self.camera(sim, 1.0).position.truncate();
+        let eye = self.camera(sim, 1.0).position;
+        self.tiles.height = eye.z;
+        let eye = eye.truncate();
         self.set_sky(&Outdoors::of(sim, 1.0), eye);
         self.tiles.fineness = 1.0 / f64::from(self.renderer.settings().lod_bias);
         self.tiles.finish(&mut self.scene, eye);
@@ -257,7 +259,9 @@ impl View {
 
     /// Takes streamed tiles, and adds what the worker threads finished.
     pub fn load(&mut self, sim: &Sim, dt: f32, tiles: Vec<TileEvent>) {
-        let eye = self.camera(sim, 1.0).position.truncate();
+        let eye = self.camera(sim, 1.0).position;
+        self.tiles.height = eye.z;
+        let eye = eye.truncate();
         self.load_around(&Outdoors::of(sim, 1.0), eye, dt, tiles);
     }
 
