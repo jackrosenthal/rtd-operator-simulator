@@ -492,6 +492,39 @@ impl Shop<'_> {
         b.rect(self.wall, &self.f, u0, u1, self.head, v1, 0.0);
         b.rect(self.wall, &self.f, u0, u1, v0, v0 + 0.45, 0.0);
         self.glass(b, &self.f, [u0, u1, v0 + 0.45, self.head], 0.0, DARK, 1);
+        if u1 - u0 > 9.0 {
+            let n = ((u1 - u0) / 4.2).round();
+            for k in 1..n as u32 {
+                let u = u0 + (u1 - u0) * k as f32 / n;
+                b.rect(
+                    self.wall,
+                    &self.f,
+                    u - 0.21,
+                    u + 0.21,
+                    v0 + 0.45,
+                    self.head,
+                    0.03,
+                );
+            }
+        }
+    }
+
+    /// Stone or tile around the door of a wide front.
+    fn surround(&self, b: &mut Builder, f: &Frame, u: f32, rng: &mut Rng) {
+        const WIDE: f32 = 0.5;
+        let [u0, u1, v0, _] = self.r;
+        if u1 - u0 < 9.0 || !rng.chance(0.7) {
+            return;
+        }
+        let stone = rng.pick(&[
+            Skin::new(Surface::Stone.into(), rgb(0xd8c8b4)),
+            Skin::new(Surface::Granite.into(), rgb(0x8a8680)),
+            Skin::new(Surface::Granite.into(), rgb(0x3c4a48)),
+        ]);
+        for (a, z) in [(u - 0.5 - WIDE, u - 0.5), (u + 0.5, u + 0.5 + WIDE)] {
+            let (a, z) = (a.max(u0), z.min(u1));
+            b.bar(stone, f, a, z, v0, self.head, -0.02, 0.09, skip::BACK);
+        }
     }
 
     /// A pane of display window, about 1.9 m per light.
@@ -751,6 +784,7 @@ impl Shop<'_> {
             self.display(b, &back, [a, z, v0 + kick, head], frame, rng);
         }
         self.door(b, &back, u, 0.0, frame, rng);
+        self.surround(b, &back, u, rng);
         // Sign band: the wall, corrugated metal, or porcelain panels.
         let band = match rng.below(3) {
             0 => {
@@ -813,6 +847,7 @@ impl Shop<'_> {
             self.display(b, &back, [a, z, v0 + 0.12, self.head], frame, rng);
         }
         self.door(b, &back, u, 0.0, frame, rng);
+        self.surround(b, &back, u, rng);
         b.rect(self.wall, f, u0, u1, self.head, v1, 0.0);
         // A steel channel over the opening, and a canopy over the door.
         let s = self.paint(frame);
@@ -929,8 +964,69 @@ impl Shop<'_> {
         u
     }
 
-    /// Display window, with what hangs in it.
+    /// Display windows between piers, with what hangs in them.
     fn display(&self, b: &mut Builder, f: &Frame, r: [f32; 4], frame: Color, rng: &mut Rng) {
+        const MOST: f32 = 5.0;
+        /// Meters from pier to pier, about, and across a pier.
+        const APART: f32 = 3.8;
+        const PIER: f32 = 0.42;
+        let [a, z, v0, v1] = r;
+        if z - a < MOST {
+            self.pane(b, f, r, frame, rng);
+            return;
+        }
+        let n = ((z - a) / APART).ceil() as usize;
+        let each = (z - a + PIER) / n as f32;
+        let covered = if rng.chance(0.45) { rng.below(n) } else { n };
+        for k in 0..n {
+            let from = a + each * k as f32;
+            let to = from + each - PIER;
+            if k > 0 {
+                let floor = self.r[2];
+                b.bar(
+                    self.wall,
+                    f,
+                    from - PIER,
+                    from,
+                    floor,
+                    v1,
+                    -0.02,
+                    0.07,
+                    skip::BACK,
+                );
+            }
+            if k == covered && !self.vacant {
+                self.cover(b, f, [from, to, v0, v1], frame, rng);
+            } else {
+                self.pane(b, f, [from, to, v0, v1], frame, rng);
+            }
+        }
+    }
+
+    /// A window which the shop has closed with a painted panel.
+    fn cover(&self, b: &mut Builder, f: &Frame, r: [f32; 4], frame: Color, rng: &mut Rng) {
+        let [a, z, v0, v1] = r;
+        b.rect(self.paint(frame), f, a, z, v0, v1, 0.0);
+        let sign = rng.chance(0.5);
+        let panel = if sign {
+            self.board()
+        } else {
+            Skin::new(
+                self.c.palette.satin,
+                rng.pick(&[rgb(0xd8d4c8), rgb(0x9c9a92), DARK]),
+            )
+        };
+        b.rect(panel, f, a + 0.06, z - 0.06, v0 + 0.06, v1 - 0.06, 0.008);
+        if sign && self.near() {
+            let t = Text::new(self.font, 0.3, self.ink);
+            let at = [(a + z) / 2.0, (v0 + v1) / 2.0 - 0.1, 0.012];
+            self.c
+                .palette
+                .write_within(b, f, t, at, (z - a) * 0.8, self.kind);
+        }
+    }
+
+    fn pane(&self, b: &mut Builder, f: &Frame, r: [f32; 4], frame: Color, rng: &mut Rng) {
         self.glass(b, f, r, 0.0, frame, 1);
         if !self.near() || r[1] - r[0] < 0.9 {
             return;
@@ -1358,6 +1454,83 @@ impl Shop<'_> {
         }
     }
 
+    /// A planted bed along the wall, on the longer side of the door.
+    fn bed(&self, b: &mut Builder, door: f32, rng: &mut Rng) {
+        /// Meters from the wall to the outer edge, and across the edge.
+        const DEEP: f32 = 0.75;
+        const EDGE: f32 = 0.1;
+        /// From the middle of the door, for people and for pots.
+        const CLEAR: f32 = 1.9;
+        let [u0, u1, ..] = self.r;
+        let sides = [[u0 + 0.4, door - CLEAR], [door + CLEAR, u1 - 0.4]];
+        let [a, z] = if sides[0][1] - sides[0][0] > sides[1][1] - sides[1][0] {
+            sides[0]
+        } else {
+            sides[1]
+        };
+        if z - a < 1.6 {
+            return;
+        }
+        let z = z.min(a + 6.0);
+        let f = &self.f;
+        let ground = [a, z].map(|u| self.w.ground_at(u));
+        let (low, high) = (ground[0].min(ground[1]), ground[0].max(ground[1]));
+        let top = high + rng.range(0.25, 0.42);
+        let edge = rng.pick(&[
+            Skin::from(Surface::BrickRed),
+            Skin::from(Surface::ConcreteWall),
+            self.paint(rgb(0x4a3626)),
+        ]);
+        b.bar(edge, f, a, z, low - 0.05, top, DEEP - EDGE, DEEP, 0);
+        for u in [a, z - EDGE] {
+            b.bar(
+                edge,
+                f,
+                u,
+                u + EDGE,
+                low - 0.05,
+                top,
+                0.0,
+                DEEP - EDGE,
+                skip::BACK,
+            );
+        }
+        let soil = f.shelf((a + z) / 2.0, top - 0.06, DEEP / 2.0);
+        let half = [(z - a) / 2.0, DEEP / 2.0];
+        b.rect(
+            Skin::from(Surface::Mulch),
+            &soil,
+            -half[0],
+            half[0],
+            -half[1],
+            half[1],
+            0.0,
+        );
+        let count = ((z - a) * 14.0) as u32;
+        let r = [a + 0.2, z - 0.2, 0.15, DEEP - 0.2];
+        self.stalks(b, r, top - 0.07, count, rng);
+    }
+
+    /// Tufts of ornamental grass in a rectangle of the walk: along the wall,
+    /// and out from the wall.
+    fn stalks(&self, b: &mut Builder, r: [f32; 4], v: f32, count: u32, rng: &mut Rng) {
+        const EACH: u32 = 7;
+        let [u0, u1, d0, d1] = r;
+        let mut root = (0.0, 0.0, 0.0);
+        for k in 0..count {
+            if k % EACH == 0 {
+                root = (rng.range(u0, u1), rng.range(d0, d1), rng.range(0.22, 0.5));
+            }
+            let (u, d, tall) = root;
+            let lean = [rng.range(-0.14, 0.14), rng.range(-0.1, 0.12)];
+            let from = self.f.at(u + lean[0] * 0.3, v, d + lean[1] * 0.3);
+            let tip = v + tall * rng.range(0.7, 1.0);
+            let tip = self.f.at(u + lean[0], tip, d + lean[1]);
+            let c = rng.pick(&[rgb(0xa8976c), rgb(0x8c8a56), rgb(0x66743e), rgb(0xb7a57c)]);
+            b.tube(self.paint(c), from, tip, 0.011, 0.003, 3, false);
+        }
+    }
+
     /// Loose things beside the door.
     fn sidewalk(&self, b: &mut Builder, door: f32, walk: f32, rng: &mut Rng) {
         let [u0, u1, ..] = self.r;
@@ -1366,7 +1539,10 @@ impl Shop<'_> {
             return;
         }
         let trendy = matches!(self.line, Line::Food | Line::Goods | Line::Personal);
-        if trendy && rng.chance(0.3) {
+        if walk > 4.5 && rng.chance(0.4) {
+            self.bed(b, door, rng);
+        }
+        if rng.chance(if trendy { 0.5 } else { 0.15 }) {
             // Planters on both sides.
             let pot = Skin::new(
                 Surface::ConcretePanel.into(),
@@ -1388,6 +1564,7 @@ impl Shop<'_> {
                 );
                 let soil = f.shelf(u, v + 0.46, 0.4);
                 b.rect(Skin::from(Surface::Mulch), &soil, -0.2, 0.2, -0.2, 0.2, 0.0);
+                self.stalks(b, [u - 0.14, u + 0.14, 0.26, 0.54], v + 0.45, 14, rng);
             }
         }
         if trendy && rng.chance(0.3) {

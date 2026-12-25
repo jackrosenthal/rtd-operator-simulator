@@ -132,7 +132,7 @@ pub(super) fn build(s: &mut Site, plan: &Plan) {
     /// Meters between looks at the curb.
     const STEP: f32 = 0.4;
     /// Meters along the street which share one thing between corners.
-    const PITCH: f32 = 26.0;
+    const PITCH: f32 = 20.0;
     const METERS: f32 = 6.7;
     let input = s.input;
     let props = input.tile.props.iter().map(|p| {
