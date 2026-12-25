@@ -468,12 +468,13 @@ fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) {
 }
 
 /// A wall across a slope, with level soil behind.  Returns false where the
-/// ground is too flat to need one.
+/// ground is too flat to need one, or where the soil would cover a road.
 fn terrace(s: &mut Site, path: &[Vec3]) -> bool {
     const HIGH: f32 = 1.1;
     const THICK: f32 = 0.3;
     /// Farthest that the soil reaches back to meet the slope.
     const REACH: f32 = 5.0;
+    const STEP: f32 = 0.4;
     let mut p = vec![path[0]];
     for w in path.windows(2) {
         let n = (w[0].distance(w[1]) / 2.0).ceil().max(1.0);
@@ -495,6 +496,22 @@ fn terrace(s: &mut Site, path: &[Vec3]) -> bool {
         return false;
     }
     let side = slope.signum();
+    let count = (REACH / STEP) as usize;
+    let covers_road = |i: usize| {
+        let up = left(i) * side;
+        (1..=count)
+            .map(|k| {
+                let q = p[i].truncate() + up * STEP * k as f32 + origin.truncate();
+                // A ramp may lie deep below the wall.
+                let near = |down: f32| s.street(q, p[i].z + origin.z - down);
+                near(0.0).or_else(|| near(2.5))
+            })
+            .take_while(|h| h.is_none_or(|(z, _)| z - origin.z < p[i].z + HIGH))
+            .any(|h| h.is_some_and(|(_, road)| road))
+    };
+    if (0..=last).any(covers_road) {
+        return false;
+    }
     let mut along = vec![0.0];
     for w in p.windows(2) {
         along.push(along[along.len() - 1] + w[0].distance(w[1]));
@@ -505,14 +522,12 @@ fn terrace(s: &mut Site, path: &[Vec3]) -> bool {
             let up = left(i) * side;
             let end = along[i].min(along[last] - along[i]);
             let mut top = p[i].z + 0.12 + (HIGH - 0.12) * (end / 4.0).min(1.0);
-            let step = 0.4;
-            let count = (REACH / step) as usize;
-            let soil = |k: usize| ground(p[i].truncate() + up * step * k as f32, p[i].z);
+            let soil = |k: usize| ground(p[i].truncate() + up * STEP * k as f32, p[i].z);
             let meets = (1..=count).find(|&k| soil(k) >= top);
             if meets.is_none() {
                 top = top.min(soil(count).max(p[i].z + 0.12));
             }
-            let back = (step * meets.unwrap_or(count) as f32).max(THICK + 0.1);
+            let back = (STEP * meets.unwrap_or(count) as f32).max(THICK + 0.1);
             let at = |o: f32, z: f32| (p[i].truncate() + up * o).extend(z);
             [
                 at(0.0, p[i].z - 0.5),
