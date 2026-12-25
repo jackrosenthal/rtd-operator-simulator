@@ -1267,8 +1267,14 @@ impl Shop<'_> {
             for v in [0.2, h - 0.2] {
                 b.bar(arm, &g, 0.25, 0.62, v - 0.03, v + 0.03, -0.03, 0.03, 0);
             }
-            b.bar(self.board(), &g, -w / 2.0, w / 2.0, 0.0, h, -0.11, 0.11, 0);
             let ink = rng.pick(&[rgb(0xff5038), rgb(0xffe8b0), rgb(0x60ff9c), rgb(0xffb43c)]);
+            // Letters that glow at night are pale by day.
+            let dark = 4.0 * contrast(WHITE, self.paint(ink));
+            let mut board = self.board();
+            while contrast(WHITE, board) < dark {
+                board = board.shaded(0.8);
+            }
+            b.bar(board, &g, -w / 2.0, w / 2.0, 0.0, h, -0.11, 0.11, 0);
             for s in [g, g.flipped()] {
                 let t = Text::new(Font::Poster, 0.27, ink).ink(Ink::Lit);
                 for (k, c) in word.chars().enumerate() {
