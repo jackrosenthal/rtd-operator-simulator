@@ -8,7 +8,7 @@ use rtd_core::network::StopIx;
 use rtd_core::world::{Control, JunctionIx};
 use rtd_ops::input::{Aspect as Shown, Event, Lead, RailAspect as Block, RailSignal, SignalAhead};
 use rtd_passengers as people;
-use rtd_physics::collision::{Body, Collider, Contact, Obstacles, Other};
+use rtd_physics::collision::{Body, Collider, Obstacles};
 use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
@@ -19,6 +19,7 @@ use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::course::Course;
+use super::impact::{self, Blow, Contacted};
 use super::leg::{Leg, Line};
 use super::{PLAYER, TICK_DT};
 use crate::weather;
@@ -136,6 +137,7 @@ pub struct Street {
     beside: FxHashMap<VehicleId, Near>,
     shapes: Vec<Shape>,
     bodies: Vec<Body>,
+    blows: Vec<Blow>,
     /// Vehicles ahead of the bumper, and whether the player had the time to
     /// stop behind each.
     threats: FxHashMap<Threat, Seen>,
@@ -167,6 +169,7 @@ impl Street {
             beside: FxHashMap::default(),
             shapes: Vec::new(),
             bodies: Vec::new(),
+            blows: Vec::new(),
             threats: FxHashMap::default(),
             sudden: false,
             touched: FxHashMap::default(),
@@ -994,26 +997,12 @@ impl Street {
         for s in &mut self.shapes {
             s.rect.center += s.velocity * DT;
         }
-        let bodies = &mut self.bodies;
-        bodies.clear();
-        bus.collision_bodies(0, bodies);
-        let own = bodies.len();
-        bodies.extend(self.shapes.iter().map(|s| {
-            let r = &s.rect;
-            let mut b = Body::new(
-                1 + s.vehicle.0,
-                r.center,
-                r.axis.to_angle(),
-                r.half * 2.0,
-                s.z,
-                s.mass,
-            );
-            b.velocity = s.velocity;
-            b
-        }));
-        let contacts = collider.step(bodies, still);
-        let hit = strongest(contacts, own);
-        bus.apply_collision(&bodies[..own]);
+        self.blows.clear();
+        let (shapes, bodies) = (&mut self.shapes, &mut self.bodies);
+        let hit = impact::resolve(bus, collider, still, shapes, bodies, &mut self.blows);
+        for b in &self.blows {
+            self.traffic.strike(b.vehicle, b.lost, b.closing);
+        }
         let (contact, other) = hit?;
         let mut out = Hit {
             speed: contact.closing_speed,
@@ -1022,22 +1011,15 @@ impl Street {
             preventable: velocity.length() > 0.5,
             again: false,
         };
-        if let Some(k) = other {
-            let shape = &self.shapes[k];
-            let outward = if contact.body < own { -1.0 } else { 1.0 };
-            let contacted = Contacted {
-                vehicle: shape.vehicle,
-                toward: contact.normal * outward,
-                velocity: shape.velocity,
-            };
-            out.vehicle = Some(shape.vehicle);
+        if let Some(contacted) = other {
+            out.vehicle = Some(contacted.vehicle);
             out.preventable = if yields {
                 let behind = contacted.toward.dot(velocity) < -0.7 * velocity.length();
                 velocity.length() > 0.5 && !behind
             } else {
                 self.preventable(&contacted, velocity, time)
             };
-            let last = self.touched.insert(shape.vehicle, time);
+            let last = self.touched.insert(contacted.vehicle, time);
             out.again = last.is_some_and(|t| time - t < 30.0);
         }
         Some(out)
@@ -1073,29 +1055,6 @@ pub struct Hit {
     pub preventable: bool,
     /// The same two vehicles touched a moment ago.
     pub again: bool,
-}
-
-struct Contacted {
-    vehicle: VehicleId,
-    /// From the player to the other vehicle.
-    toward: DVec2,
-    velocity: DVec2,
-}
-
-/// The hardest contact of the first `own` bodies, and the index of the vehicle
-/// after them which was hit.
-fn strongest(contacts: &[Contact], own: usize) -> Option<(Contact, Option<usize>)> {
-    contacts
-        .iter()
-        .filter_map(|c| match c.other {
-            Other::Body(b) => match (c.body < own, b < own) {
-                (true, false) => Some((*c, Some(b - own))),
-                (false, true) => Some((*c, Some(c.body - own))),
-                _ => None,
-            },
-            _ => (c.body < own).then_some((*c, None)),
-        })
-        .max_by(|a, b| a.0.closing_speed.total_cmp(&b.0.closing_speed))
 }
 
 fn block(aspect: RailAspect) -> Block {

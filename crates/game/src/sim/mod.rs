@@ -10,6 +10,7 @@ pub mod course;
 pub mod duty;
 pub mod enforcer;
 pub mod foot;
+mod impact;
 pub mod leg;
 pub mod pilot;
 pub mod printer;

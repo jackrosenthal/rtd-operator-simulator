@@ -19,6 +19,10 @@ use crate::streets::{Road, Street};
 use crate::traffic::{Cause, Event, Role, Traffic, hash};
 use crate::vehicle::*;
 
+/// Closing speed in m/s above which drivers do not carry on, unlike after a
+/// scrape.
+const HARD: f64 = 4.0;
+
 /// Something which stands on the pavement around a closed lane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PropKind {
@@ -122,6 +126,8 @@ pub(crate) struct Incidents {
     /// Crashes which wait for help: place, time, and whether someone may be
     /// hurt.
     calls: Vec<(DVec3, f64, bool)>,
+    /// Vehicles which met the player's bus hard, and the closing speed in m/s.
+    struck: Vec<(VehicleId, f64)>,
     surveyed: Option<(DVec2, i64)>,
 }
 
@@ -820,8 +826,26 @@ impl Traffic {
         }
     }
 
+    /// The player's bus took `lost` m/s off one section of a vehicle, after both
+    /// met at `closing` m/s.
+    pub fn strike(&mut self, id: VehicleId, lost: f64, closing: f64) {
+        let Some(v) = self.vehicles.iter_mut().find(|v| v.id == id) else {
+            return;
+        };
+        v.speed = (v.speed - lost / v.sections.len() as f64).max(0.0);
+        let struck = &mut self.incidents.struck;
+        if closing > HARD && struck.iter().all(|s| s.0 != id) {
+            struck.push((id, closing));
+        }
+    }
+
     /// Notices when the player's bus hits a vehicle.
     pub(crate) fn feel_player(&mut self) {
+        for (id, speed) in std::mem::take(&mut self.incidents.struck) {
+            if let Some(i) = self.vehicles.iter().position(|v| v.id == id) {
+                self.crash(i, Owner::Player, speed);
+            }
+        }
         let Some(p) = &self.player else { return };
         if p.sections.is_empty() || p.velocity.length() < 1.0 {
             return;
@@ -842,8 +866,7 @@ impl Traffic {
                 .sections
                 .iter()
                 .any(|s| sections.iter().any(|r| r.overlap(&s.rect()) > 0.0));
-            // Drivers carry on after a scrape.
-            if hit && speed > 4.0 {
+            if hit && speed > HARD {
                 self.crash(i, Owner::Player, speed);
             }
         }
