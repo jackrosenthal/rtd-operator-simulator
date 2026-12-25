@@ -980,24 +980,25 @@ impl Street {
         let mut rear = nose.truncate() - ahead * base;
         let mut heading = ahead.to_angle();
         let start = body(rear, ahead);
+        let reach = 1.0 + 0.4 * speed.max(0.0) + speed * speed / 4.0;
         // Whoever touches already is no reason to stay.
-        let near: Vec<(&Vehicle, Shape, f64)> = self
+        let mut near: Vec<Goer> = self
             .traffic
             .vehicles()
             .iter()
             .filter(|v| v.presence > 0.5)
             .filter(|v| v.front().distance(nose) < TOUCH + v.length())
-            .flat_map(|v| v.shapes().map(move |s| (v, s)))
-            .filter(|(_, s)| s.z.0 < nose.z + STOREY && s.z.1 > nose.z)
-            .map(|(v, s)| (v, s, start.overlap(&s.rect)))
-            .filter(|&(_, _, now)| now < 0.0)
+            .filter(|v| {
+                v.shapes()
+                    .any(|s| s.z.0 < nose.z + STOREY && s.z.1 > nose.z)
+            })
+            .map(|v| Goer::new(&self.traffic, v, &start, reach / speed.max(1.0)))
             .collect();
         if near.is_empty() {
             return None;
         }
         let wheels = f64::from(state.steer_angle).tan() / (base - front);
         let lock = bus.max_steer().tan() / (base - front);
-        let reach = 1.0 + 0.4 * speed.max(0.0) + speed * speed / 4.0;
         for i in 1..=(reach / STEP) as u32 {
             let gone = STEP * f64::from(i);
             let at = dist - base + gone;
@@ -1013,13 +1014,15 @@ impl Street {
             let way = DVec2::from_angle(heading);
             rear += way * STEP;
             let (here, time) = (body(rear, way), gone / speed.max(1.0));
-            let met = near.iter().find(|(_, s, now)| {
-                let mut there = s.rect;
-                there.center += s.velocity * time;
-                let close = here.overlap(&there);
-                close > -MARGIN && close > now + 0.05
+            let met = near.iter_mut().find_map(|g| {
+                g.advance(time);
+                let meets = g.parts.iter().any(|(there, now)| {
+                    let close = here.overlap(there);
+                    *now < 0.0 && close > -MARGIN && close > now + 0.05
+                });
+                meets.then_some(g.vehicle)
             });
-            if let Some((v, ..)) = met {
+            if let Some(v) = met {
                 return Some((gone, v.speed < 0.3));
             }
         }
@@ -1394,6 +1397,52 @@ impl Street {
             out.again = last.is_some_and(|t| time - t < 30.0);
         }
         Some(out)
+    }
+}
+
+/// A vehicle which goes on along the way its driver has planned.
+struct Goer<'a> {
+    vehicle: &'a Vehicle,
+    /// Each section, and how far it overlapped the bus at first.
+    parts: Vec<(Rect, f64)>,
+    /// Places of the front, evenly spaced over `seconds`.
+    way: [DVec2; 9],
+    seconds: f64,
+}
+
+impl<'a> Goer<'a> {
+    fn new(traffic: &Traffic, v: &'a Vehicle, bus: &Rect, seconds: f64) -> Self {
+        let front = v.front().truncate();
+        let start = traffic.way(v.id, 0.0);
+        Self {
+            vehicle: v,
+            parts: v
+                .sections
+                .iter()
+                .map(|s| (s.rect(), bus.overlap(&s.rect())))
+                .collect(),
+            way: std::array::from_fn(|i| {
+                let time = seconds * i as f64 / 8.0;
+                let then = traffic.way(v.id, v.speed * time).zip(start);
+                front + then.map_or(v.velocity() * time, |(p, start)| (p - start).truncate())
+            }),
+            seconds,
+        }
+    }
+
+    /// Moves on to `time` seconds from the start.
+    fn advance(&mut self, time: f64) {
+        let at = (time / self.seconds * 8.0).clamp(0.0, 8.0);
+        let i = (at as usize).min(7);
+        let mut front = self.way[i].lerp(self.way[i + 1], at - i as f64);
+        for (part, _) in &mut self.parts {
+            // The rear axle follows the front, as in the traffic.
+            let axle = part.half.x * 2.0 * 0.78;
+            let old = part.center + part.axis * (part.half.x - axle);
+            part.axis = (front - old).normalize_or(part.axis);
+            part.center = front - part.axis * part.half.x;
+            front -= part.axis * (part.half.x * 2.0);
+        }
     }
 }
 
