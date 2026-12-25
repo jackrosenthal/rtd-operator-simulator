@@ -59,6 +59,8 @@ const ALLEY: [[f32; 2]; 7] = [
     [11.6, -24.4],
     [11.6, -16.5],
 ];
+/// Between the alley and the parapet above the bus doors.
+const BEHIND: [[f32; 2]; 4] = [[-9.2, -16.5], [-9.2, -28.8], [-6.7, -28.8], [-6.8, -16.5]];
 /// Brick around the depot.
 const TERRACE: [[f32; 2]; 13] = [
     [0.4, 13.0],
@@ -381,6 +383,7 @@ fn paving(s: &mut Stage) {
     for ring in [&main, &alley, &walk, &across] {
         lay(s, concrete, ring, 0.04);
     }
+    lay(s, concrete, &ring(&BEHIND), 0.04);
     for ring in [&terrace, &overlook] {
         lay(s, brick, ring, 0.04);
     }
