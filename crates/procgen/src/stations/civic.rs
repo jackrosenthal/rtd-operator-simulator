@@ -8,7 +8,6 @@ use rtd_core::geo::TileId;
 use rtd_core::world::{Building, Prop, RoadClass};
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::Obstacle;
-use rtd_world::surface::Ground;
 use rtd_world::surface::halls::CIVIC_CENTER;
 
 use super::concourse::{case, gate_disk};
@@ -449,7 +448,6 @@ fn hall(site: &mut Site) {
 
 /// Yellow paint on the curbs along the lane.
 fn curbs(site: &mut Site, plan: &Plan) {
-    const STEP: f32 = 0.1;
     let yellow = site.lib.palette.flat(rgb(0xd9a520));
     let inside = |q: Vec2| contains(&north(), q) || contains(&south(), q);
     for side in [1.0, -1.0] {
@@ -458,25 +456,13 @@ fn curbs(site: &mut Site, plan: &Plan) {
             let out = d.perp() * side;
             let middle = site.streets.nearest(q, 5.0, |c| c == RoadClass::Busway);
             let edge = middle.filter(|_| inside(q)).and_then(|m| {
-                let ground = |x: f32| {
-                    let at = (m.point + out * x).as_dvec2();
-                    site.input.surface.at(at, m.z.into(), 1.5)
-                };
-                (14..70).map(|i| i as f32 * STEP).find_map(|x| {
-                    let hit = ground(x)?;
-                    let road = matches!(
-                        hit.ground,
-                        Ground::Road(_) | Ground::Gutter | Ground::CurbFace
-                    );
-                    (!road).then(|| {
-                        let at = |x: f32, up: f32| plan.at(m.point + out * x, hit.z as f32 + up);
-                        [
-                            at(x - 0.12, -0.17),
-                            at(x - 0.08, 0.008),
-                            at(x + 0.12, 0.008),
-                        ]
-                    })
-                })
+                let (x, z) = super::curb(site.input.surface, m.point, out, m.z)?;
+                let at = |x: f32, up: f32| plan.at(m.point + out * x, z + up);
+                Some([
+                    at(x - 0.12, -0.17),
+                    at(x - 0.08, 0.008),
+                    at(x + 0.12, 0.008),
+                ])
             });
             if let (Some(a), Some(e)) = (last, edge)
                 && a[1].distance(e[1]) < 2.2

@@ -222,7 +222,7 @@ fn pavement(tile: &Tile, surface: &TileSurface, p: Vec2) -> f32 {
 
 /// The streets through a building.
 fn passage(c: &Ctx, l: &Lot) -> Option<Passage> {
-    if l.src.min_height > 3.0 {
+    if l.src.min_height > 3.0 || crate::stations::raised(l.src) {
         return None;
     }
     let outline = vec![l.outer.clone()];

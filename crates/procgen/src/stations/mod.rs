@@ -1,11 +1,11 @@
 //! RTD's stops and stations: signs, shelters, platforms, and gates.
 
+mod airport;
 pub(crate) mod boulder;
 mod civic;
 mod concourse;
 pub(crate) mod freeride;
 mod garages;
-mod halls;
 pub(crate) mod junction;
 mod lynx;
 mod platforms;
@@ -19,16 +19,15 @@ use std::collections::HashMap;
 
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
-use rtd_core::world::{AreaKind, Building, PropKind, Tile};
+use rtd_core::world::{AreaKind, Building, Prop, PropKind, Tile};
+use rtd_world::surface::{Ground, TileSurface};
 use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::clocks::{Digits, Style};
 use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring};
 use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
-use crate::streets::Streets;
 pub use garages::{Stall, stalls};
-pub(crate) use halls::{above, raised};
 pub(crate) use stops::title;
 
 /// What riders and signs need to know of every stop.
@@ -243,9 +242,19 @@ fn shelter(tile: &Tile, b: &Building) -> Option<Mapped> {
     })
 }
 
+/// The part of a building above a station's hall, when one is below.
+pub(crate) fn above(b: &Building) -> Option<Building> {
+    airport::above(b)
+}
+
+/// Whether a building stands on a hall's roof instead of the ground.
+pub(crate) fn raised(b: &Building) -> bool {
+    airport::raised(b)
+}
+
 /// Share of the sky which the ground at `p` sees, when a hall stands above.
 pub(crate) fn sky(p: Vec3) -> Option<u8> {
-    civic::sky(p)
+    airport::sky(p).or_else(|| civic::sky(p))
 }
 
 /// Share of the sky `deep` meters inside a hall, which falls to `least`.
@@ -254,17 +263,35 @@ fn dim(deep: f32, least: f32) -> u8 {
     (200.0 + (least - 200.0) * k) as u8
 }
 
+/// Whether the map has a street lamp where a hall's roof is.
+pub(crate) fn roofed(p: &Prop) -> bool {
+    matches!(p.kind, PropKind::StreetLight) && (airport::inside(p) || civic::inside(p))
+}
+
+/// Meters from `middle` toward `out` to the top of a road's curb, and the elevation
+/// there.
+fn curb(surface: &TileSurface, middle: Vec2, out: Vec2, z: f32) -> Option<(f32, f32)> {
+    (14..70).map(|i| i as f32 * 0.1).find_map(|x| {
+        let hit = surface.at((middle + out * x).as_dvec2(), z.into(), 1.5)?;
+        let road = matches!(
+            hit.ground,
+            Ground::Road(_) | Ground::Gutter | Ground::CurbFace
+        );
+        (!road).then_some((x, hit.z as f32))
+    })
+}
+
 /// Whether a station's hall opens onto the tunnel road at `p`.
 pub(crate) fn opens(p: Vec2) -> bool {
     union::opens(p) || junction::opens(p)
 }
 
 /// Walls and columns of the halls which buses drive through.
-pub(crate) fn solids(tile: &Tile, streets: &Streets) -> Vec<Obstacle> {
-    let mut out = halls::solids(tile, streets);
-    out.extend(union::solids(tile.id));
+pub(crate) fn solids(tile: &Tile) -> Vec<Obstacle> {
+    let mut out = union::solids(tile.id);
     out.extend(junction::solids(tile.id));
     out.extend(civic::solids(tile.id));
+    out.extend(airport::solids(tile.id));
     out
 }
 
@@ -293,7 +320,8 @@ pub(crate) fn build(s: &mut Site) {
         match &p.kind {
             // Photos show no pole by the canopy.
             PropKind::BusStopSign { .. } if freeride::inside(p) => {}
-            PropKind::BusStopSign { .. } | PropKind::BusShelter if civic::inside(p) => {}
+            PropKind::BusStopSign { .. } | PropKind::BusShelter
+                if civic::inside(p) || airport::inside(p) => {}
             PropKind::BusStopSign { stop } => {
                 let at = s.clear(p.pos, 0.0);
                 stops::sign(s, at, p.heading, stop);
@@ -328,8 +356,8 @@ pub(crate) fn build(s: &mut Site) {
     civic::build(s);
     freeride::build(s);
     garages::build(s);
-    halls::build(s);
     junction::build(s);
+    airport::build(s);
     boulder::build(s);
     table_mesa::build(s);
 }

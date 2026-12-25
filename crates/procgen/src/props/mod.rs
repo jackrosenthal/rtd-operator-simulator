@@ -486,6 +486,7 @@ pub fn build(
             || crate::stations::freeride::clears(p)
             || crate::stations::table_mesa::replaces(p)
             || crate::stations::junction::replaces(p)
+            || crate::stations::roofed(p)
             || crate::buildings::fells(p)
         {
             continue;
