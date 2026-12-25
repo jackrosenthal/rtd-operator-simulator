@@ -863,16 +863,22 @@ fn deciduous(
     h: &Habit,
     k: &Skeleton,
     r: &mut Rng,
-    coarse: bool,
+    level: usize,
     foliage: &Foliage,
     skins: &Skins,
 ) -> Builder {
+    /// Shares of the trunk's thickness.  Thinner than this, twigs stand for the
+    /// branch.
+    const THIN: [f32; 3] = [0.065, 0.15, 0.24];
+    /// One twig stands for this many, at this size.
+    const TWIGS: [usize; 3] = [1, 2, 4];
+    const SIZE: [f32; 3] = [1.0, 1.4, 1.9];
     let mut b = Builder::new();
+    let coarse = level > 0;
     let bark = Surface::Bark.into();
     let girth = h.height * h.girth;
     let bare = foliage.share < 0.35;
-    // Thinner than this, twigs stand for the branch.
-    let thin = girth * if coarse { 0.15 } else { 0.065 };
+    let thin = girth * THIN[level];
     for l in &k.limbs {
         if l.radii[0] < thin {
             continue;
@@ -890,7 +896,7 @@ fn deciduous(
             (120.0 + 110.0 * depth) as u8
         };
         let step = match l.radii[0] {
-            _ if coarse => 3,
+            _ if coarse => 3 * level,
             // Bends of thin branches hardly show.
             w if w < 0.03 => 2,
             _ => 1,
@@ -913,13 +919,13 @@ fn deciduous(
     }
     let tint = mix(h.bark[0], rgb(0x54483e), 0.6);
     for (i, a) in k.anchors.iter().enumerate() {
-        if coarse && i % 2 == 1 {
+        if !i.is_multiple_of(TWIGS[level]) {
             continue;
         }
         let rel = (a.at - k.crown.0) / k.crown.1;
         let n = (rel * Vec3::new(1.0, 1.0, 0.8)).normalize_or(Vec3::Z);
         let depth = rel.length().min(1.0);
-        let grow = h.card * a.size * if coarse { 1.4 } else { 1.0 };
+        let grow = h.card * a.size * SIZE[level];
         let leafy = !bare && r.chance(foliage.share.max(0.5));
         let (mat, color, turns) = if leafy {
             b.sky = (95.0 + 150.0 * depth * (0.72 + 0.28 * rel.z.clamp(-1.0, 1.0))) as u8;
@@ -1005,20 +1011,28 @@ impl Trees {
             let h = s.habit();
             let seed = s as u64 * 101 + i * 7 + 3;
             let r = &mut Rng::new(seed);
-            let [near, middle] = if s.evergreen() {
-                [false, true].map(|coarse| {
+            // From the finest, with the smallest size for each.
+            let crowns: Vec<(Builder, f32)> = if s.evergreen() {
+                let level = |(coarse, size)| {
                     let r = &mut Rng::new(seed);
-                    conifer(s, &h, i as usize, r, coarse, day, skins.leaf)
-                })
+                    let b = conifer(s, &h, i as usize, r, coarse, day, skins.leaf);
+                    (b, size)
+                };
+                [(false, 0.3), (true, 0.075)].map(level).into()
             } else {
                 let k = limbs::skeleton(&h, r);
                 let foliage = s.foliage(i as usize, day);
-                [false, true].map(|coarse| deciduous(&h, &k, r, coarse, &foliage, &skins))
+                let sizes = [0.3, 0.15, 0.075].into_iter().enumerate();
+                let level = |(level, size)| (deciduous(&h, &k, r, level, &foliage, &skins), size);
+                sizes.map(level).collect()
             };
-            let (near, middle) = (near.finish(), middle.finish());
+            let mut lods: Vec<Lod> = crowns
+                .into_iter()
+                .map(|(b, size)| lod(b.finish(), size))
+                .collect();
             let bare = !s.evergreen() && s.foliage(i as usize, day).share < 0.35;
-            let (far, picture) = impostor(up, &near, &sprigs, bare, s.evergreen());
-            let lods = [lod(near, 0.3), lod(middle, 0.075), lod(far, 0.006)];
+            let (far, picture) = impostor(up, &lods[0].mesh, &sprigs, bare, s.evergreen());
+            lods.push(lod(far, 0.006));
             // Shadows and mirrors are too coarse for the finest level.
             (up.upload_close_lods(&lods, 1), picture)
         };
