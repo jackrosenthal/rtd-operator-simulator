@@ -317,12 +317,12 @@ fn darkness() -> f32 { return smoothstep(0.02, -0.16, frame.sun_dir.z); }
 
 // Skyglow of the metro area at the zenith, in cd/m^2.
 fn night_glow() -> vec3f {
-    return vec3f(1.0, 0.6, 0.3) * mix(0.0015, 0.025, frame.city_glow) * darkness();
+    return vec3f(1.0, 0.7, 0.46) * mix(0.0015, 0.05, frame.city_glow) * darkness();
 }
 
 fn night_sky(d: vec3f) -> vec3f {
-    let low = exp(-max(d.z, 0.0) * 6.0);
-    return night_glow() * (0.3 + 4.0 * low) + vec3f(0.35, 0.5, 1.0) * 0.0006 * darkness()
+    let low = exp(-max(d.z, 0.0) * 5.0);
+    return night_glow() * (0.3 + 6.0 * low) + vec3f(0.35, 0.5, 1.0) * 0.0006 * darkness()
         + vec3f(0.5, 0.65, 1.0) * 0.004 * moon_lux() / 0.27;
 }
 
@@ -369,7 +369,7 @@ fn env_main(@builtin(global_invocation_id) id: vec3u) {
     let overhead = textureSampleLevel(dome_map, repeat_sampler, vec2f(0.1, 0.6), 5.0).rgb
         + textureSampleLevel(dome_map, repeat_sampler, vec2f(0.6, 0.6), 5.0).rgb;
     let ground = albedo * (overhead * 0.5 + state.sun.rgb * max(frame.sun_dir.z, 0.0) / PI
-        + night_glow() * 25.0);
+        + night_glow() * 13.0);
     let c = mix(ground, sky, smoothstep(-0.03, 0.01, d.z));
     textureStore(out_array, id.xy, id.z, vec4f(c, 1.0));
 }

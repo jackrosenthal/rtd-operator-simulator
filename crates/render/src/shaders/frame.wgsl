@@ -415,6 +415,6 @@ fn road_optics(d: vec2f, ahead: vec2f, down: f32) -> f32 {
     let l = max(length(d), 1e-3);
     let across = dot(d, ahead) / l;
     let along = sqrt(saturate(1.0 - across * across));
-    let most = select(mix(0.6, 2.4, along * along), mix(1.6, 2.8, along), across > 0.0);
-    return min(1.0 / (down * down * down), most) * smoothstep(0.15, 0.36, down);
+    let most = select(mix(0.5, 1.6, along * along), mix(1.3, 1.9, along), across > 0.0);
+    return min(1.0 / (down * down * down), most) * smoothstep(0.26, 0.52, down);
 }

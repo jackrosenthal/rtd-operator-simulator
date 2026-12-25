@@ -216,9 +216,9 @@ fn headlamp(l: Light, d: vec3f) -> f32 {
     }
     // The left side drops lower, out of the eyes of oncoming drivers.
     let cutoff = mix(-0.7, 0.1, smoothstep(-4.0, 3.0, h));
-    let below = 1.0 - smoothstep(cutoff - 1.1, cutoff + 0.9, v);
+    let below = 1.0 - smoothstep(cutoff - 0.7, cutoff + 0.5, v);
     let hot = 0.84 * bell(h - 2.0, 6.5) * bell(v + 1.5, 1.9);
-    let spread = 0.16 * bell(h, 27.0) * exp(min(v, 0.0) * 0.16) * smoothstep(-26.0, -8.0, v);
+    let spread = 0.125 * bell(h - 12.0, 45.0) * exp(min(v, 0.0) * 0.18) * smoothstep(-26.0, -8.0, v);
     return (hot + spread) * below + 0.012 * bell(h, 20.0) * bell(v, 9.0);
 }
 

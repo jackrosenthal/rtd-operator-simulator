@@ -332,7 +332,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
 
 fn window_share() -> f32 {
     let dusk = smoothstep(0.1, -0.1, frame.sun_dir.z);
-    return mix(0.35, 1.0, dusk);
+    return mix(0.35, 1.35, dusk);
 }
 
 // On a pane which faces `n`.  Half the sun, since the caller does not know

@@ -102,8 +102,9 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     let stops = clamp((log2(average) - inside) * 0.56 - log2(white), 0.0, 3.2) * near;
     let settled = select(1.0 - exp(-frame.dt * 1.5), 1.0, frame.reset != 0u);
     out_state.indoor = exp2(mix(log2(state.indoor), stops, settled));
-    // Unlit places stay dark rather than gray, and lit streets do not.
-    let dim = mix(0.45, 1.0, smoothstep(-5.0, 5.0, log2(average)));
+    // Lit streets stay darker than the lamps make them look, and eyes adapt
+    // further where only headlights shine.
+    let dim = mix(mix(0.38, 0.21, smoothstep(-5.0, -1.0, log2(average))), 1.0, smoothstep(0.0, 5.0, log2(average)));
     // Vehicles hide only the nearest sky.
     var roof = 0.0;
     var dry = 0.0;
