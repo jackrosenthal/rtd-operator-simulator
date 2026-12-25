@@ -1425,6 +1425,41 @@ cite = "392.22; trailblazer_full Section III, 23"
 explanation = "Turn the four-ways on at once, and set the reflectors out within ten minutes."
 
 [[rule]]
+id = "spill-aboard"
+title = "Keep customers clear of a spill, and call"
+category = "duty"
+trigger = "spill_aboard"
+require = [
+    { metric = "area_roped_off", op = "==", value = true, unit = "bool" },
+    { metric = "dispatch_called", op = "==", value = true, unit = "bool" },
+    { metric = "departed_without_clearance", op = "==", value = false, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Section III, 9"
+explanation = "Rope the area off with the caution tape from the chain box, and call dispatch.  A supervisor comes to the bus for blood, and a trade bus replaces a bus with any other spill."
+
+[[rule]]
+id = "bus-trade"
+title = "Inspect a bus before a trade"
+category = "duty"
+trigger = "bus_trade"
+require = [
+    { metric = "post_trip_done", op = "==", value = true, unit = "bool" },
+    { metric = "defects_unwritten", op = "==", value = 0, unit = "count" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Section III, 41"
+explanation = "Do a complete post-trip inspection when doing a bus trade, and write the mechanical problem up."
+
+[[rule]]
 id = "interior-lights"
 title = "Light the interior after dark"
 say = "Turn on the interior lights"

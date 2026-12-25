@@ -1,6 +1,6 @@
 //! What the operator does for each duty on the list.
 
-use rtd_ops::dispatch::{Canned, Message};
+use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::input::{Action, Sign};
 
 use super::Sim;
@@ -46,6 +46,10 @@ pub fn action(sim: &Sim, duty: &str) -> Option<Action> {
         "Send message 8 if the pressure stays low" | "Send message 8 about the tire" => {
             Action::Send(Message::Canned(Canned::MechanicalOutOfService))
         }
+        "Rope the spill off with caution tape" => Action::RopeOff,
+        "Call dispatch about the blood" => Action::Send(Message::RequestToTalk(Some(Topic::Blood))),
+        "Call dispatch about the spill" => Action::Send(Message::RequestToTalk(Some(Topic::Spill))),
+        "Take the trade bus" => Action::TradeBus(sim.spare_bus()),
         "Call Control: the relief is late" => Action::Send(Message::RequestToTalk(None)),
         _ => return None,
     })

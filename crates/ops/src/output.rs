@@ -61,6 +61,10 @@ pub struct Status {
     /// may go on.
     pub trouble: Option<Trouble>,
     pub reflectors_out: bool,
+    /// Someone reported blood or waste aboard, and the bus is not clean yet.
+    pub spill: bool,
+    /// A supervisor comes to the bus, which stays where it stands.
+    pub waits_for_supervisor: bool,
     /// Someone was hurt in the last accident.
     pub injury: bool,
 }

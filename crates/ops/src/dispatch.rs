@@ -205,6 +205,10 @@ pub enum Topic {
     /// Ask to pass a stop signal, or to report one (rail).
     StopSignal,
     HoursOfService,
+    /// Blood on a seat or the floor.
+    Blood,
+    /// Another substance on a seat or the floor.
+    Spill,
     Other,
 }
 
@@ -611,6 +615,18 @@ impl ControlCenter {
             Topic::HoursOfService => (
                 format!("{bus}, copy your hours.  We are arranging a relief."),
                 None,
+            ),
+            Topic::Blood => (
+                format!(
+                    "{bus}, keep everyone clear.  Stay at the stop.  A street supervisor is on the way with a spill kit."
+                ),
+                None,
+            ),
+            Topic::Spill => (
+                format!(
+                    "{bus}, keep everyone clear of the area.  A trade bus will meet you at the end of the line."
+                ),
+                Some(I::VehicleTrade),
             ),
             Topic::Other => (format!("{bus}, go ahead."), None),
         }

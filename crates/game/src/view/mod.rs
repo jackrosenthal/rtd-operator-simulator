@@ -68,6 +68,8 @@ pub struct View {
     shop: Shop,
     lamp: [MeshHandle; 2],
     own: Option<Own>,
+    /// Fleet numbers on `own`.
+    painted: Vec<u32>,
     fleet: FxHashMap<VehicleId, Drawn>,
     /// Some vehicle near the camera is not in the scene yet.
     absent: bool,
@@ -123,6 +125,7 @@ impl View {
             mirrors: settings.mirror_resolution > 0,
             lamp,
             own: None,
+            painted: Vec::new(),
             fleet: FxHashMap::default(),
             absent: false,
             marker,
@@ -151,7 +154,8 @@ impl View {
     /// the model is ready.
     fn own(&mut self, sim: &Sim) {
         self.rig.rider = sim.cabins.first().and_then(|c| c.outlook());
-        if shop::modeled(&sim.spec) && !matches!(self.own, Some(Own::Modeled(_))) {
+        let current = matches!(self.own, Some(Own::Modeled(_))) && self.painted == sim.numbers;
+        if shop::modeled(&sim.spec) && !current {
             let livery = sim.job.livery.as_deref();
             let snow = self.scene.environment.weather.snow_cover;
             // The operator sees only the first car up close.
@@ -167,6 +171,7 @@ impl View {
                 if let Some(own) = own::Modeled::new(cars, up, &mut self.scene) {
                     self.rig.eye = Some(own.eye());
                     self.own = Some(Own::Modeled(Box::new(own)));
+                    self.painted.clone_from(&sim.numbers);
                 }
             }
         }
@@ -541,9 +546,8 @@ fn road_film(weather: &crate::weather::Day, time: f64) -> f32 {
 
 /// Number and livery of each car of the player's vehicle.
 fn identities(sim: &Sim) -> Vec<Identity> {
-    let numbers = &sim.day.vehicle(sim.vehicle).equipment.fleet_numbers;
     (0..sim.player.states().len())
-        .map(|i| numbered(&sim.spec, numbers.get(i).copied()))
+        .map(|i| numbered(&sim.spec, sim.numbers.get(i).copied()))
         .collect()
 }
 

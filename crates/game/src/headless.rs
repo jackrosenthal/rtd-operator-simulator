@@ -8,7 +8,7 @@ use anyhow::{Context, Result, bail, ensure};
 use jiff::civil::Date;
 use rtd_core::time::ServiceTime;
 use rtd_ops::career::Career;
-use rtd_ops::incidents::Trouble;
+use rtd_ops::incidents::{Kind, Trouble};
 use rtd_ops::output::{NoticeKind, Phase};
 use rtd_passengers::{ActivityKind, Ticket};
 use rtd_render::{Capture, Cost, Gpu, Memory};
@@ -75,10 +75,12 @@ pub fn clock(text: &str) -> Result<ServiceTime, String> {
     }
 }
 
-pub fn trouble(text: &str) -> Result<Trouble, String> {
+pub fn trouble(text: &str) -> Result<Kind, String> {
     match text {
-        "low-air" => Ok(Trouble::LowAir),
-        "flat-tire" => Ok(Trouble::FlatTire),
+        "low-air" => Ok(Kind::Breakdown(Trouble::LowAir)),
+        "flat-tire" => Ok(Kind::Breakdown(Trouble::FlatTire)),
+        "blood" => Ok(Kind::Spill { blood: true }),
+        "spill" => Ok(Kind::Spill { blood: false }),
         _ => Err(format!("{text} is not a kind of trouble")),
     }
 }
@@ -187,7 +189,7 @@ pub struct Shot {
     pub after: f64,
     /// Meters along the trip where the vehicle appears.
     pub at: Option<f64>,
-    pub trouble: Option<Trouble>,
+    pub trouble: Option<Kind>,
     /// Whether to list what each source costs.
     pub costs: bool,
     pub frames: u32,
@@ -238,7 +240,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         events.extend(sim.stream_all(500.0));
     }
     if let Some(t) = shot.trouble {
-        sim.ops.plan_trouble(sim.time + 60.0, t);
+        sim.ops.plan_incident(sim.time + 60.0, t);
     }
     let mut devices = Devices::new(&sim);
     view.rig.field_of_view = config.graphics.field_of_view;
@@ -650,7 +652,7 @@ pub fn autopilot(
     work: &WorkArgs,
     trips: usize,
     at: Option<f64>,
-    trouble: Option<Trouble>,
+    trouble: Option<Kind>,
     limit: f64,
     verbose: bool,
 ) -> Result<()> {
@@ -685,7 +687,7 @@ pub fn autopilot(
         sim.jump(at);
     }
     if let Some(t) = trouble {
-        sim.ops.plan_trouble(sim.time + 60.0, t);
+        sim.ops.plan_incident(sim.time + 60.0, t);
     }
     sim.stream_all(400.0);
     let began = sim.time;

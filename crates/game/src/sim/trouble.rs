@@ -1,4 +1,4 @@
-//! A leak of air or a flat tire, and the reflectors behind the bus.
+//! A leak of air or a flat tire, the reflectors behind the bus, and a trade.
 
 use glam::{DVec2, DVec3};
 use rtd_core::vehicle::Gear;
@@ -33,6 +33,21 @@ impl Sim {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Fleet number of the bus which the garage sends for a trade.
+    pub(super) fn spare_bus(&self) -> String {
+        let number = self.day.spare(self.vehicle);
+        number.map_or_else(|| self.ops.status().vehicle, |n| n.to_string())
+    }
+
+    pub(super) fn change_bus(&mut self, number: &str) {
+        self.numbers = number.parse().into_iter().collect();
+        self.printer.renew();
+        if let Player::Bus(bus) = &mut self.player {
+            bus.set_air_leak(0.0);
+            bus.set_air_pressure([120.0; 2]);
         }
     }
 

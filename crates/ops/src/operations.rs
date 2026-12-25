@@ -30,6 +30,7 @@ use crate::plan::{
 use crate::pretrip::{Checklist, Inspection};
 use crate::rail::{self, Rail};
 use crate::rules::{Category, Facts, RuleBook, Severity};
+use crate::spill::Spill;
 use crate::storm::{self, Delays, Passage, RoadState, Storm};
 use crate::tickets::Tickets;
 use crate::tracking::{Motion, StopStatus, TrackEvent, Tracker};
@@ -222,6 +223,9 @@ pub struct Operations {
     layover: Option<Layover>,
     accident: Option<Accident>,
     breakdown: Option<Breakdown>,
+    spill: Option<Spill>,
+    /// A trade bus comes to the next terminal.
+    trade: bool,
     unruly: Option<Unruly>,
     animals_asked: BTreeMap<u64, u32>,
     relief: Option<ReliefState>,
@@ -345,6 +349,8 @@ impl Operations {
             layover: None,
             accident: None,
             breakdown: None,
+            spill: None,
+            trade: false,
             unruly: None,
             animals_asked: BTreeMap::new(),
             relief: None,
@@ -515,6 +521,8 @@ impl Operations {
                 .filter(|b| !b.repaired)
                 .map(|b| b.trouble),
             reflectors_out: self.breakdown.as_ref().is_some_and(|b| b.reflectors_out),
+            spill: self.spill.is_some(),
+            waits_for_supervisor: self.spill.as_ref().is_some_and(Spill::waits),
             injury: self.accident.as_ref().is_some_and(|a| a.injury),
         }
     }
@@ -546,6 +554,9 @@ impl Operations {
         }
         if let Some(b) = &self.breakdown {
             list.extend(b.duties().into_iter().map(|(text, done)| duty(text, done)));
+        }
+        if let Some(s) = &self.spill {
+            list.extend(s.duties().into_iter().map(|(text, done)| duty(text, done)));
         }
         match self.phase {
             Phase::Report => list.push(duty("Sign in", self.signed_in.is_some())),
@@ -585,6 +596,11 @@ impl Operations {
                         };
                         list.push(duty(text, l.engine_off.is_some()));
                     }
+                }
+                if self.trade_ready() {
+                    list.push(duty("Take the trade bus", false));
+                } else if !self.logged_on || !rail && !self.farebox_on {
+                    sign_on(&mut list);
                 }
                 list.push(duty("Set the sign for the next trip", self.sign_ok()));
             }
@@ -734,6 +750,10 @@ impl Operations {
         self.pull_forward(o);
         self.drive(o);
         self.trouble(o);
+        let odometer = self.driving.odometer();
+        if let Some(s) = &mut self.spill {
+            s.step(o.vehicle.speed, odometer);
+        }
         self.bays(o, dt);
         self.await_help(o, dt);
         self.snow(o, dt);
@@ -1004,9 +1024,54 @@ impl Operations {
         }
     }
 
-    /// Brings trouble about at a set time.
-    pub fn plan_trouble(&mut self, time: f64, trouble: Trouble) {
-        self.generator.plan(time, trouble);
+    /// Brings an incident about at a set time.
+    pub fn plan_incident(&mut self, time: f64, kind: Kind) {
+        self.generator.plan(time, kind);
+    }
+
+    fn settle_spill(&mut self) {
+        if let Some(s) = self.spill.take() {
+            self.check_at(Check::new("spill_aboard", s.facts()), &s.scene);
+        }
+    }
+
+    /// Whether the trade bus stands at the terminal.
+    fn trade_ready(&self) -> bool {
+        self.trade
+            && matches!(self.phase, Phase::Layover { .. })
+            && self
+                .layover
+                .as_ref()
+                .is_some_and(|l| !l.moved && !l.last_of_piece)
+    }
+
+    fn trade_bus(&mut self, number: String) {
+        if !self.trade_ready() {
+            self.refuse("No trade bus is here.");
+            return;
+        }
+        let swept = self.layover.as_ref().is_some_and(|l| l.swept);
+        self.check(Check::new(
+            "bus_trade",
+            Facts::new()
+                .bool("post_trip_done", swept)
+                .number("defects_unwritten", self.unreported_defects.len() as f64),
+        ));
+        self.settle_spill();
+        self.trade = false;
+        self.open_defects.clear();
+        self.unreported_defects.clear();
+        self.logged_on = false;
+        self.farebox_on = false;
+        self.sign = Sign::Blank;
+        self.inbox.clear();
+        let vehicle = &mut self.setup.assignment.pieces[self.piece].vehicle;
+        vehicle.number = number;
+        self.announcements_work = vehicle.announcements;
+        self.note(
+            NoticeKind::Info,
+            "The trade bus is yours.  Log on, and set the sign.",
+        );
     }
 
     // ------------------------------------------------ Trip and stops ----
@@ -2304,7 +2369,16 @@ impl Operations {
             Some(I::ShortTurn) => {
                 self.permissions.insert("short-turn");
             }
+            Some(I::VehicleTrade) if !self.is_rail() => self.trade = true,
             Some(I::ClearToDepart) => {
+                if self
+                    .spill
+                    .as_ref()
+                    .and_then(|s| s.done)
+                    .is_some_and(|t| t <= self.time)
+                {
+                    self.settle_spill();
+                }
                 self.visit.released_by_dispatch = true;
                 self.emergency = None;
                 if let Some(a) = &mut self.accident {
@@ -2329,6 +2403,11 @@ impl Operations {
     }
 
     fn send(&mut self, m: Message) {
+        let spill = self.spill.as_ref().and_then(Spill::topic);
+        let m = match m {
+            Message::RequestToTalk(None) => Message::RequestToTalk(spill),
+            m => m,
+        };
         let (kind, text) = match &m {
             Message::Canned(c) => {
                 let (code, label) = c.entry();
@@ -2400,6 +2479,21 @@ impl Operations {
                     r.expected = Some(self.time + 600.0);
                 }
             }
+            Message::RequestToTalk(Some(Topic::Blood | Topic::Spill)) => {
+                if let Some(s) = self.spill.as_mut()
+                    && s.call()
+                    && s.blood
+                {
+                    let done = self.time + 900.0 + 60.0 * self.generator.pick(15) as f64;
+                    s.done = Some(done);
+                    self.center.push(Reply {
+                        time: done,
+                        channel: Channel::Voice,
+                        text: "The supervisor cleaned the bus.  You are clear to go.".into(),
+                        instruction: Some(Instruction::ClearToDepart),
+                    });
+                }
+            }
             Message::PriorityRequest(topic @ (Topic::Medical | Topic::Security)) => {
                 self.emergency = self.emergency.map(|_| true);
                 // Paramedics decide when a scene with a patient ends.
@@ -2424,6 +2518,7 @@ impl Operations {
             && !self.active_detour
             && !self.at_accident()
             && self.breakdown.is_none()
+            && self.spill.is_none()
             && self.tracker.as_ref().is_some_and(|t| t.begun());
         if !ready {
             return;
@@ -2535,6 +2630,19 @@ impl Operations {
                     NoticeKind::Incident(Incident::Breakdown(trouble)),
                     trouble.describe(),
                 );
+            }
+            Kind::Spill { blood } => {
+                // The guide's procedure is for buses.
+                if self.is_rail() {
+                    return;
+                }
+                self.spill = Some(Spill::new(blood, self.scene()));
+                let text = if blood {
+                    "A customer says that there is blood on a seat."
+                } else {
+                    "A customer says that a seat is soiled.  Nobody knows with what."
+                };
+                self.note(NoticeKind::Incident(Incident::Spill { blood }), text);
             }
             Kind::Equipment(e) => {
                 if e == Equipment::Announcements {
@@ -3101,6 +3209,15 @@ impl Operations {
                 }
                 _ => self.refuse("Reflectors are for a disabled bus."),
             },
+            Action::RopeOff => match &mut self.spill {
+                Some(s) if s.standing => {
+                    s.roped = true;
+                    self.note(NoticeKind::Info, "Caution tape closes the area off.");
+                }
+                Some(_) => self.refuse("Stop the bus first."),
+                None => self.refuse("Caution tape is for a spill."),
+            },
+            Action::TradeBus(number) => self.trade_bus(number),
             Action::SweepInterior => self.sweep(),
             Action::BriefRelief => self.briefed = true,
             Action::ChangeOperator => self.change_operator(),
@@ -3273,6 +3390,7 @@ impl Operations {
     fn end_piece(&mut self) {
         self.settle_accident();
         self.settle_breakdown();
+        self.settle_spill();
         let now = self.time;
         let events = self.ledger.flush(now);
         self.announce(events);
@@ -3296,6 +3414,7 @@ impl Operations {
             self.parked_gap = None;
             self.open_defects.clear();
             self.unreported_defects.clear();
+            self.trade = false;
             self.announcements_work = self.piece().vehicle.announcements;
             self.sign = Sign::Blank;
             self.enter(Phase::Break);
@@ -3373,6 +3492,7 @@ impl Operations {
         let now = self.time;
         self.settle_accident();
         self.settle_breakdown();
+        self.settle_spill();
         let events = self.ledger.flush(now);
         self.announce(events);
     }

@@ -727,7 +727,7 @@ fn cab(sim: &Sim, train: &rtd_physics::Train) -> rail::RailInput {
         let mut doors = sim.spec.doors.iter().zip(&c.doors_open);
         doors.any(|(d, &open)| open && d.right_side == right)
     };
-    let numbers = &sim.day.vehicle(sim.vehicle).equipment.fleet_numbers;
+    let numbers = &sim.numbers;
     let cars = train
         .states()
         .iter()

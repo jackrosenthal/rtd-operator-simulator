@@ -494,6 +494,10 @@ pub enum Action {
     WalkAround,
     /// Sets the reflectors out behind a disabled bus, or picks them up.
     SetReflectors(bool),
+    /// Keeps customers away from a spill with the tape from the chain box.
+    RopeOff,
+    /// Goes on with another bus, which has this fleet number.
+    TradeBus(String),
     SweepInterior,
     /// Tells the relief operator about detours, defects, and stop requests.
     BriefRelief,

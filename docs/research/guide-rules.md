@@ -34,7 +34,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 75 | Button hook on tight right turns | Open |
 | 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Built |
 | 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Built |
-| 9 | Biohazard, and a bus trade | Open |
+| 9, 41 | Biohazard, and a bus trade | Built |
 | 11 | Low air | Built |
 | 70 | Flat tire | Built |
 | 23 | Reflectors behind a disabled bus | Built |
@@ -52,6 +52,9 @@ driving.  No source gives the share of each cause.  The game lets low air and fl
 tires together make up half of the calls, which is a guess, and so is the half
 mile within which a disabled bus should stop.  The three reflectors stand as
 [49 CFR 392.22][cfr] requires.
+
+A spill aboard comes once per 1,000 hours of service, and three of ten are blood.
+Both numbers are guesses.
 
 [bor]: https://cdn.rtd-denver.com/image/upload/v1750082023/Bus_Operations_Report_April_2025_eq7dtv.pdf
 [cfr]: https://www.ecfr.gov/current/title-49/section-392.22

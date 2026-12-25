@@ -27,6 +27,10 @@ pub enum Incident {
     /// The bus cannot go on until `Repaired`.
     Breakdown(Trouble),
     Repaired,
+    /// Blood or waste soils a seat or the floor.
+    Spill {
+        blood: bool,
+    },
     /// Nobody waits at the relief point.
     NoRelief,
     /// Snow changes a mountain road, e.g., `Boulder Canyon`.
@@ -78,6 +82,8 @@ pub struct Rates {
     /// (April 2025), or about 3,000 hours at 13 mph.  No source gives the share
     /// of each cause, so half of the calls is a guess.
     pub breakdown: f64,
+    /// Blood or waste aboard; a guess.
+    pub spill: f64,
     /// Chance per relief.
     pub no_relief: f64,
     /// Chance per pre-trip.
@@ -95,6 +101,7 @@ impl Default for Rates {
             headway: 0.06,
             equipment: 0.04,
             breakdown: 0.5 / 3000.0,
+            spill: 1.0 / 1000.0,
             no_relief: 0.02,
             defect: 0.12,
             road_delay: 0.35,
@@ -110,6 +117,7 @@ impl Rates {
         headway: 0.0,
         equipment: 0.0,
         breakdown: 0.0,
+        spill: 0.0,
         no_relief: 0.0,
         defect: 0.0,
         road_delay: 0.0,
@@ -124,6 +132,7 @@ pub enum Kind {
     Headway,
     Equipment(Equipment),
     Breakdown(Trouble),
+    Spill { blood: bool },
 }
 
 /// Draws every incident of a shift up front, so the shift repeats for a seed.
@@ -144,6 +153,7 @@ impl Generator {
             (rates.headway, 2),
             (rates.equipment, 3),
             (rates.breakdown, 4),
+            (rates.spill, 5),
         ] {
             if rate <= 0.0 {
                 continue;
@@ -164,6 +174,9 @@ impl Generator {
                         4 => Kind::Breakdown(
                             [Trouble::LowAir, Trouble::FlatTire][rng.random_range(0..2)],
                         ),
+                        5 => Kind::Spill {
+                            blood: rng.random_bool(0.3),
+                        },
                         _ => Kind::Equipment(
                             [
                                 Equipment::Announcements,
@@ -193,10 +206,10 @@ impl Generator {
             .flatten()
     }
 
-    /// Adds a breakdown at a set time.
-    pub fn plan(&mut self, time: f64, trouble: Trouble) {
+    /// Adds an incident at a set time.
+    pub fn plan(&mut self, time: f64, kind: Kind) {
         let at = self.due.partition_point(|d| d.0 > time);
-        self.due.insert(at, (time, Kind::Breakdown(trouble)));
+        self.due.insert(at, (time, kind));
     }
 
     pub fn chance(&mut self, p: f64) -> bool {

@@ -6,7 +6,7 @@ use rtd_core::vehicle::{Blinker, Gear};
 use rtd_ops::career::Career;
 use rtd_ops::dispatch::{Canned, Instruction, Message, Topic};
 use rtd_ops::fares::FareEvent;
-use rtd_ops::incidents::{Rates, Trouble};
+use rtd_ops::incidents::{Kind, Rates, Trouble};
 use rtd_ops::input::*;
 use rtd_ops::output::{NoticeKind, Phase};
 use rtd_ops::plan::*;
@@ -589,7 +589,8 @@ fn low_air_needs_a_stop_and_a_call_when_the_leak_persists() {
     for (fills, calls) in [(true, false), (false, true), (false, false)] {
         let mut r = one_trip();
         r.begin(0);
-        r.ops.plan_trouble(r.time, Trouble::LowAir);
+        r.ops
+            .plan_incident(r.time, Kind::Breakdown(Trouble::LowAir));
         r.vehicle.air_pressure = [55.0; 2];
         r.wait(2.0);
         assert_eq!(r.ops.status().trouble, Some(Trouble::LowAir));
@@ -618,6 +619,43 @@ fn low_air_needs_a_stop_and_a_call_when_the_leak_persists() {
         r.wait(10.0);
         let broken = r.broken().contains(&"disabled-bus");
         assert_eq!(broken, !fills && !calls);
+    }
+}
+
+#[test]
+fn a_soiled_seat_brings_a_trade_bus_to_the_terminal() {
+    for roped in [true, false] {
+        let first = trip("15", "Union Station", 0.0, noon(), &NAMES);
+        let second = trip("15", "Tower", 2000.0, first.end() + 600, &NAMES);
+        let mut r = Rig::new(
+            setup(assignment(vec![first, second])),
+            StartAt::Trip { trip: 0, stop: 0 },
+        );
+        r.begin(0);
+        r.ops.plan_incident(r.time, Kind::Spill { blood: false });
+        r.pull_up(0, 1);
+        r.open();
+        assert!(r.ops.status().spill);
+        if roped {
+            r.act(Action::RopeOff);
+        }
+        r.act(Action::Send(Message::RequestToTalk(None)));
+        r.close();
+        r.pull_away();
+        r.serve(0, 2);
+        r.act(Action::TradeBus("9999".into()));
+        assert_ne!(r.ops.status().vehicle, "9999");
+        r.serve(0, 3);
+        r.finish(0);
+        r.wait(120.0);
+        r.act(Action::SweepInterior);
+        r.act(Action::TradeBus("9999".into()));
+        let s = r.ops.status();
+        assert_eq!((s.vehicle.as_str(), s.spill), ("9999", false));
+        assert!(s.operator.is_none() && !s.farebox_on);
+        let broken = r.broken();
+        assert!(!broken.contains(&"bus-trade"));
+        assert_eq!(broken.contains(&"spill-aboard"), !roped);
     }
 }
 

@@ -24,6 +24,7 @@ pub mod plan;
 pub mod pretrip;
 mod rail;
 pub mod rules;
+mod spill;
 pub mod storm;
 pub mod tickets;
 pub mod tracking;

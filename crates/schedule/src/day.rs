@@ -170,6 +170,19 @@ impl Day {
         &self.vehicles[v.ix()]
     }
 
+    /// The fleet number of a vehicle of the same type which stays in the garage
+    /// all day, e.g., for a trade.
+    pub fn spare(&self, v: VehicleIx) -> Option<u32> {
+        let vehicle = self.vehicle(v);
+        let key = (vehicle.garage?, vehicle.equipment.spec?);
+        let out = |n| {
+            let mut all = self.vehicles.iter();
+            all.any(|v| v.equipment.fleet_numbers.contains(&n))
+        };
+        let roster = self.schedule.curated.rosters.get(&key)?;
+        roster.iter().copied().find(|&n| !out(n))
+    }
+
     /// The vehicle working a block, e.g., to follow a vehicle from one `Day`
     /// to the next at midnight.
     pub fn find(&self, block: BlockIx, date: Date) -> Option<VehicleIx> {

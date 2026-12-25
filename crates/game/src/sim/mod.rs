@@ -238,6 +238,8 @@ pub struct Sim {
     pub tips: Vec<Tip>,
     /// The reflectors which the operator set out.
     pub warnings: Vec<Prop>,
+    /// Fleet number of each car.
+    pub numbers: Vec<u32>,
     /// Loads bags for a player who would rather not.
     pub porter: Porter,
     pub automatic_bags: bool,
@@ -379,8 +381,8 @@ impl Sim {
         } else {
             Player::Bus(Box::new(Bus::new(&spec)))
         };
-        let numbers = &day.vehicle(vehicle).equipment.fleet_numbers;
-        let cabins = cabin::cabins(&spec, numbers, player.states().len());
+        let numbers = day.vehicle(vehicle).equipment.fleet_numbers.clone();
+        let cabins = cabin::cabins(&spec, &numbers, player.states().len());
         let controls = cab::at_rest(&spec);
         let density = f64::from(realism.traffic);
         let street = world
@@ -427,6 +429,7 @@ impl Sim {
             foot: None,
             tips: Vec::new(),
             warnings: Vec::new(),
+            numbers,
             porter: Porter::default(),
             automatic_bags: false,
             printer,
@@ -2068,14 +2071,14 @@ impl Sim {
             }
         }
         self.print_for(&action);
-        let reflectors = match action {
-            Action::SetReflectors(out) => Some(out),
-            _ => None,
-        };
-        let new = self.ops.act(action);
-        let refused = new.iter().any(|n| n.kind == NoticeKind::Refused);
-        if let Some(out) = reflectors.filter(|_| !refused) {
-            self.warnings = if out { self.reflectors() } else { Vec::new() };
+        let new = self.ops.act(action.clone());
+        if new.iter().all(|n| n.kind != NoticeKind::Refused) {
+            match action {
+                Action::SetReflectors(true) => self.warnings = self.reflectors(),
+                Action::SetReflectors(false) => self.warnings.clear(),
+                Action::TradeBus(number) => self.change_bus(&number),
+                _ => {}
+            }
         }
         self.notices.extend(new);
     }

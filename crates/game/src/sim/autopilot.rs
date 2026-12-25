@@ -50,6 +50,8 @@ const CALL: f64 = 40.0;
 const SETTLE: f64 = 40.0;
 /// Fast enough to clear an intersection before traffic arrives.
 const GAP: f64 = 5.5;
+/// Seconds without anyone at the doors before the operator leaves the seat.
+const CALM: f64 = 5.0;
 /// Drivers let a bus go after this long.
 const YIELD: f64 = 60.0;
 /// Seconds of yellow left to somebody who has just seen the light change.
@@ -435,6 +437,22 @@ impl Autopilot {
             }
             if self.disabled.is_some() {
                 self.wait_for_mechanic(sim, trouble);
+                return;
+            }
+        }
+        let leaves = matches!(self.task, Task::Leave { .. });
+        let calm = matches!(self.task, Task::Serve { quiet: Some(t), .. } if sim.time - t > CALM);
+        if status.spill && (leaves || calm) && speed < 0.05 {
+            let open = |text: &str| {
+                let mut duties = status.duties.iter();
+                duties.any(|d| !d.done && d.text.starts_with(text))
+            };
+            let acts = open("Rope the spill off") || open("Call dispatch about");
+            if acts {
+                self.prepare(sim);
+            }
+            if acts || leaves && status.waits_for_supervisor {
+                self.goal.hold = true;
                 return;
             }
         }

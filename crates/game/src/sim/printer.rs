@@ -176,6 +176,14 @@ impl Printer {
         }
     }
 
+    /// Another bus brings a printer which works.
+    pub fn renew(&mut self) {
+        self.fault = None;
+        self.job = None;
+        self.reported = false;
+        self.supply = None;
+    }
+
     fn test(&mut self) {
         if self.works() {
             self.paper -= 1;
