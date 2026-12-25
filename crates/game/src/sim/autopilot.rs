@@ -58,6 +58,10 @@ const GAP: f64 = 5.5;
 const CALM: f64 = 5.0;
 /// Drivers let a bus go after this long.
 const YIELD: f64 = 60.0;
+/// Gap in seconds which the bus takes after such a wait.
+const TIGHT: f64 = 3.5;
+/// Seconds until the bus goes and trusts others to brake.
+const STARVED: f64 = 240.0;
 /// Seconds of yellow left to somebody who has just seen the light change.
 const YELLOW: f64 = 2.4;
 /// Seconds behind a standing vehicle before going around.
@@ -248,6 +252,15 @@ impl Default for Autopilot {
             caution: None,
             record: Record::default(),
         }
+    }
+}
+
+/// Seconds of free road which a driver wants after a wait, if any.
+fn patient(waited: f64, gap: f64) -> Option<f64> {
+    match waited {
+        w if w < YIELD => Some(gap),
+        w if w < STARVED => Some(gap.min(TIGHT)),
+        _ => None,
     }
 }
 
@@ -1182,7 +1195,7 @@ impl Autopilot {
                 // The lights may start to flash while the queue moves up.
                 self.closed(sim) || filled.is_some()
             } else {
-                self.halted < YIELD && self.crossed(sim, at)
+                self.crossed(sim, at)
             };
             if self.halted > pause && !wait {
                 self.obeyed = at;
@@ -1238,12 +1251,12 @@ impl Autopilot {
         };
         let point = course.path.controls.iter().find(|c| c.dist == at);
         point.is_some_and(|c| {
-            let seconds = if c.control == Control::AllWayStop {
+            let gap = if c.control == Control::AllWayStop {
                 1.0
             } else {
                 GAP
             };
-            street.conflict(course, c, seconds, false)
+            patient(self.halted, gap).is_some_and(|g| street.conflict(course, c, g, false))
         })
     }
 
@@ -1282,7 +1295,8 @@ impl Autopilot {
         let turning = matches!(light.turn, Turn::Left | Turn::UTurn);
         let must_yield = turning && light.aspect != Aspect::GreenArrow;
         let comes = |oncoming| {
-            self.yielded < YIELD && point.is_some_and(|c| street.conflict(course, c, GAP, oncoming))
+            let gap = patient(self.yielded, GAP);
+            point.is_some_and(|c| gap.is_some_and(|g| street.conflict(course, c, g, oncoming)))
         };
         // The far side must have room for the whole bus once whoever is ahead
         // stops.
