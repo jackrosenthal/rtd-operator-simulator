@@ -222,10 +222,13 @@ pub(super) fn build(s: &mut Site, plan: &Plan) {
 }
 
 impl Walks<'_> {
-    /// Height of the walk, where the spot leaves people room to pass.
-    fn free(&self, s: &Site, spot: Spot) -> Option<f32> {
+    /// Height of the walk, where the spot leaves people room to pass, and buses
+    /// which cut the curb.
+    fn free(&self, s: &Site, spot: Spot, item: Item) -> Option<f32> {
         /// Clear way between furniture and a wall, and half of the furniture.
         const WAY: f32 = 2.2;
+        /// Half the width of a bus, and some room.
+        const BUS: f32 = 1.5;
         let hit = s.input.surface.at(spot.at.as_dvec2(), spot.z.into(), 1.0)?;
         let walk = match hit.ground {
             Ground::Sidewalk | Ground::Paving => true,
@@ -251,7 +254,20 @@ impl Walks<'_> {
             });
         let clear = s.streets.clearance(spot.at, 3.0) > 0.25
             && self.taken.iter().all(|(p, r)| p.distance(spot.at) > *r);
-        (walk && open && !median && clear).then_some(hit.z as f32)
+        // Half the length by the curb, and half the width.
+        let (long, wide) = match item {
+            Item::BikeRack => (0.9, 0.45),
+            Item::Cabinet { .. } => (0.4, 0.4),
+            Item::Bin { .. } => (0.0, 0.35),
+            _ => (0.2, 0.25),
+        };
+        let safe = || {
+            [-long, 0.0, long].iter().all(|v| {
+                let reach = BUS + wide;
+                s.service.bus(spot.at + spot.along * *v, reach) >= reach
+            })
+        };
+        (walk && open && !median && clear && safe()).then_some(hit.z as f32)
     }
 
     fn put(&mut self, s: &mut Site, spot: Spot, item: Item) {
@@ -269,7 +285,9 @@ impl Walks<'_> {
                 at: spot.at + spot.along * (i as f32 * RACKS),
                 ..spot
             };
-            let Some(z) = self.free(s, spot) else { break };
+            let Some(z) = self.free(s, spot, item) else {
+                break;
+            };
             let toward = match item {
                 // Drivers read signs from an angle.
                 Item::ParkingSign(_) => -spot.along * 0.85 - spot.away * 0.5,

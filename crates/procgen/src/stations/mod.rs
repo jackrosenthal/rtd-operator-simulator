@@ -15,8 +15,9 @@ mod stops;
 pub(crate) mod table_mesa;
 pub(crate) mod union;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
+use geo::{LineString, Simplify};
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
 use rtd_core::world::{AreaKind, Building, Prop, PropKind, Tile};
@@ -24,7 +25,7 @@ use rtd_world::surface::{Ground, TileSurface};
 use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::clocks::{Digits, Style};
-use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring};
+use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring, segment};
 use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
 pub use garages::{Stall, stalls};
@@ -36,6 +37,8 @@ pub struct Service {
     stops: HashMap<String, Stop>,
     /// Ids of rail stops, by 256 m cell.
     rail: HashMap<(i32, i32), Vec<String>>,
+    /// Pieces of the paths of buses, by 256 m cell.
+    buses: HashMap<(i32, i32), Vec<[Vec2; 2]>>,
 }
 
 #[derive(Clone, Debug)]
@@ -117,7 +120,38 @@ impl Service {
             }
             out.stops.insert(s.id.clone(), s);
         }
+        let buses = net.patterns.iter();
+        let buses = buses.filter(|p| net.routes[p.route.ix()].mode == Mode::Bus);
+        let shapes: BTreeSet<usize> = buses.map(|p| p.shape.ix()).collect();
+        // Many routes share streets.
+        let mut seen = HashSet::new();
+        for i in shapes {
+            /// Meters by which a piece may miss the path.
+            const MISS: f32 = 0.1;
+            let path = net.shapes[i].path.iter().map(|p| (p[0], p[1]));
+            let path = LineString::from_iter(path).simplify(MISS);
+            for w in path.0.windows(2) {
+                let piece = [w[0], w[1]].map(|c| Vec2::new(c.x, c.y));
+                if !seen.insert(piece.map(|p| (p * 10.0).round().as_ivec2())) {
+                    continue;
+                }
+                let [a, b] = piece;
+                for c in cells(a.min(b), a.max(b)) {
+                    out.buses.entry(c).or_default().push(piece);
+                }
+            }
+        }
         out
+    }
+
+    /// Meters from `p` to the middle of the closest bus which passes, up to
+    /// `reach`.
+    pub(crate) fn bus(&self, p: Vec2, reach: f32) -> f32 {
+        cells(p - reach, p + reach)
+            .filter_map(|c| self.buses.get(&c))
+            .flatten()
+            .map(|[a, b]| segment(p, *a, *b).0)
+            .fold(reach, f32::min)
     }
 
     pub(crate) fn stop(&self, id: &str) -> Option<&Stop> {
@@ -145,6 +179,12 @@ impl Service {
 fn cell(p: Vec2) -> (i32, i32) {
     let c = (p / 256.0).floor();
     (c.x as i32, c.y as i32)
+}
+
+/// The cells which a box meets.
+fn cells(lo: Vec2, hi: Vec2) -> impl Iterator<Item = (i32, i32)> {
+    let (lo, hi) = (cell(lo), cell(hi));
+    (lo.0..=hi.0).flat_map(move |x| (lo.1..=hi.1).map(move |y| (x, y)))
 }
 
 /// Numbered routes first, in numeric order, and then letters.
