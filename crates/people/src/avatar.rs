@@ -742,7 +742,7 @@ impl Copy<'_> {
         (near, far): (&mut Mesh, &mut Mesh),
         l: &Loaded,
         keep: impl Fn(&pack::Part, [Vec3; 3], [Vec2; 3]) -> bool,
-        shape: impl Fn(&pack::Part, Vec3, Vec3) -> Vec3,
+        shape: impl Fn(&pack::Part, Vec3, Vec3, [f32; 2]) -> Vec3,
         shift: Vec3,
         scarf: bool,
         morph: bool,
@@ -784,7 +784,7 @@ impl Copy<'_> {
                         .or_insert_with(|| {
                             let k = i as usize;
                             let normal = Vec3::from(m.normals[k]);
-                            let p = shape(part, m.positions[k].into(), normal) + shift;
+                            let p = shape(part, m.positions[k].into(), normal, m.uvs[k]) + shift;
                             let (joints, weights) = (m.joints[k], m.weights[k]);
                             let p = if glove.is_some() {
                                 p + normal * 0.0032
@@ -966,28 +966,29 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
     copy.add(
         (&mut near_head, &mut far_head),
         &face,
-        |part, p, _| {
+        |part, p, uv| {
             if !matches!(part.sheet, Sheet::Head | Sheet::Cards) {
                 return b == h && part.sheet != Sheet::Body && worn(&list[b], part, a);
             }
             if b == h || part.region != Region::Face {
                 return true;
             }
-            // What the collar hides.
-            rim.as_ref().is_none_or(|rim| {
-                p.iter().any(|&p| {
-                    let p = p + shift;
-                    p.z > rim.0[Rim::sector(p, neck)] - hidden
+            // The collar hides skin, but hair hangs over the collar.
+            uv.iter().all(|uv| hairy(&face, uv.to_array()))
+                || rim.as_ref().is_none_or(|rim| {
+                    p.iter().any(|&p| {
+                        let p = p + shift;
+                        p.z > rim.0[Rim::sector(p, neck)] - hidden
+                    })
                 })
-            })
         },
-        |part, p, n| {
+        |part, p, n, uv| {
             let below = rim.as_ref().filter(|_| b != h).map_or(0.0, |rim| {
                 let p = p + shift;
                 rim.0[Rim::sector(p, neck)] - p.z
             });
             let p = features.apply(p);
-            if part.region == Region::Face {
+            if part.region == Region::Face && !hairy(&face, uv) {
                 // Another body's collar may lie closer.
                 p - n * 0.022 * smoothstep(0.0, 0.035, below)
             } else if part.region == Region::Mouth {
@@ -1029,7 +1030,7 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
             Sheet::Cards => false,
             Sheet::Gear(_) => b != h && worn(&list[b], part, a),
         },
-        |part, p, n| {
+        |part, p, n, _| {
             if part.sheet == Sheet::Head {
                 // The neck stays sewn to the chest.
                 if chest.contains(&bits(p)) {
