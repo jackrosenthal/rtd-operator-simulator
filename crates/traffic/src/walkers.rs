@@ -5,8 +5,8 @@ use rand::RngExt;
 use rand_pcg::Pcg32;
 use rtd_core::world::{Control, EdgeIx, JunctionIx, NodeIx, RoadClass, RoadGraph};
 use rtd_core::{assets, geo};
-use rtd_world::World;
 use rtd_world::surface::Ground;
+use rtd_world::{ObstacleKind, World};
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
@@ -213,6 +213,8 @@ struct Mind {
     /// Meters to the left to get around something, now and wanted.
     shift: f64,
     detour: f64,
+    /// How far to the left of the path walls allow, from and to.
+    room: [f64; 2],
     /// Crossings which start before this distance may begin.
     go: f64,
     rng: Pcg32,
@@ -588,6 +590,7 @@ impl Traffic {
             aside: -rng.random_range(0.1..0.9),
             shift: 0.0,
             detour: 0.0,
+            room: [f64::NEG_INFINITY, f64::INFINITY],
             go: 0.0,
             patience: rng.random_range(1.0..9.0),
             bold: bold && rng.random_bool((0.22 * self.config.mistakes).clamp(0.0, 1.0)),
@@ -1044,6 +1047,46 @@ fn grounded(world: &World, p: DVec3) -> DVec3 {
     p.with_z(hit.map_or(p.z, |h| h.z))
 }
 
+/// Room to the right (negative) and to the left of `p` between the walls beside
+/// someone who walks along `t`.
+fn between_walls(world: &World, p: DVec3, t: DVec2) -> [f64; 2] {
+    const LOOK: f64 = 3.0;
+    /// Half of a person's width, and meters to look ahead.
+    const BODY: f64 = 0.35;
+    const AHEAD: f64 = 1.0;
+    let mut room = [f64::NEG_INFINITY, f64::INFINITY];
+    world.obstacles_near(p.truncate(), LOOK, |o| {
+        let solid = matches!(o.kind, ObstacleKind::Building | ObstacleKind::Barrier);
+        if !solid || o.z.0 > p.z + 1.8 || o.z.1 < p.z + 0.3 {
+            return;
+        }
+        let [a, b] = [o.a, o.b].map(|q| {
+            let r = q - p.truncate();
+            DVec2::new(r.dot(t), t.perp_dot(r))
+        });
+        if a.x.max(b.x) < -BODY || a.x.min(b.x) > AHEAD {
+            return;
+        }
+        let d = b - a;
+        let ends = if d.x.abs() < 1e-6 {
+            [a.y, b.y]
+        } else {
+            [-BODY, AHEAD].map(|x| a.y + d.y * ((x - a.x) / d.x).clamp(0.0, 1.0))
+        };
+        let gap = BODY + o.radius;
+        // The path itself leads through any other wall.
+        if ends.iter().all(|y| *y > 0.0) {
+            room[1] = room[1].min(ends[0].min(ends[1]) - gap);
+        } else if ends.iter().all(|y| *y < 0.0) {
+            room[0] = room[0].max(ends[0].max(ends[1]) + gap);
+        }
+    });
+    if room[0] > room[1] {
+        room = [(room[0] + room[1]) / 2.0; 2];
+    }
+    room
+}
+
 /// The line which people follow on a footway, or beside a road, in the
 /// direction of travel.
 fn beside(g: &RoadGraph, road: Road, side: f64) -> Vec<DVec3> {
@@ -1205,19 +1248,24 @@ impl Traffic {
             };
             let (o, lead) = (&minds[l], list[l].clone());
             let (p, t) = o.at(o.s - back);
-            let mut to = p + (t.perp() * (o.aside + o.shift + beside)).extend(0.0);
+            let left = (o.aside + o.shift).clamp(o.room[0], o.room[1]);
+            let mut to = p + (t.perp() * (left + beside)).extend(0.0);
             let spot = Rect {
                 center: to.truncate(),
                 axis: t,
                 half: DVec2::splat(0.4),
             };
             let door = o.s < o.level[0] - 0.5 || o.s > o.level[1] - 1.5;
-            if door || self.space.vehicle_at(&spot, p.z).is_some() {
+            let wall = left + beside > o.room[1];
+            if door || wall || self.space.vehicle_at(&spot, p.z).is_some() {
                 // Falls in line.
                 let (p, t) = o.at(o.s - back.max(0.0) - 0.9);
-                to = p + (t.perp() * (o.aside + o.shift)).extend(0.0);
+                to = p + (t.perp() * left).extend(0.0);
             }
             let w = &mut list[k];
+            let step = (to - w.position).truncate();
+            let step = step.clamp_length_max((lead.speed * 1.6).max(1.6) * DT);
+            let to = (w.position.truncate() + step).extend(to.z);
             w.gait = lead.gait;
             w.speed = lead.speed;
             w.presence = lead.presence;
@@ -1416,7 +1464,13 @@ impl Traffic {
             (w.presence + DT / 1.2).min(1.0)
         };
         let (p, t) = m.at(m.s);
-        let to = p + (t.perp() * (m.aside + m.shift)).extend(0.0);
+        m.room = if m.out_of_doors() {
+            between_walls(world, p, t)
+        } else {
+            [f64::NEG_INFINITY, f64::INFINITY]
+        };
+        let left = (m.aside + m.shift).clamp(m.room[0], m.room[1]);
+        let to = p + (t.perp() * left).extend(0.0);
         // Around a corner, whoever keeps to a side would jump.
         let step = (to - w.position).truncate();
         let step = step.clamp_length_max((m.pace * 1.6).max(1.6) * DT);
@@ -2328,6 +2382,11 @@ fn keep_apart(k: usize, list: &[Walker], minds: &mut [Mind]) {
         m.back += 0.6;
     }
     if m.crosses.iter().all(|c| c.from > m.s || c.to < m.s) {
-        m.detour = left;
+        let fits = |d: f64| (m.room[0]..=m.room[1]).contains(&(m.aside + d));
+        m.detour = if fits(left) || !fits(-left) {
+            left
+        } else {
+            -left
+        };
     }
 }
