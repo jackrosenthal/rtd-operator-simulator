@@ -31,6 +31,8 @@ pub enum Growth {
     Hedge,
     /// The same of privet, which is bare in winter.
     Privet,
+    /// Bunches of straw and gray sage, scattered over `PATCH` meters.
+    Scrub,
 }
 
 /// Meters across a mesh of grass.
@@ -39,7 +41,7 @@ pub const CRACK: f32 = 2.2;
 pub const SHAPES: usize = 3;
 
 impl Growth {
-    const ALL: [Growth; 9] = [
+    const ALL: [Growth; 10] = [
         Growth::Lawn,
         Growth::Prairie,
         Growth::Brush,
@@ -49,6 +51,7 @@ impl Growth {
         Growth::Weeds,
         Growth::Hedge,
         Growth::Privet,
+        Growth::Scrub,
     ];
 
     /// Colors on a day of the year, 1 to 366.
@@ -75,6 +78,7 @@ impl Growth {
             Growth::Privet => blend(pair(0x8f7a64, 0x76675a), pair(0x5f7340, 0x74874c), leafy),
             Growth::Stones => pair(0xe0dfde, 0xf6e6dc),
             Growth::Weeds => blend(pair(0x90866f, 0x6f6654), pair(0x6c7c44, 0x86904e), leafy),
+            Growth::Scrub => blend(pair(0x8f8474, 0x7a7a68), pair(0x86805f, 0x788264), leafy),
             Growth::Reed => blend(pair(0xc4ac78, 0xb09664), pair(0x8a924e, 0xb0a068), leafy),
         }
     }
@@ -174,6 +178,54 @@ fn crack(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u
         let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.15).normalize();
         let color = mix(colors[0], colors[1], r.unit());
         card(&mut b, skin, color, [at, grow, across], n, true);
+    }
+    b
+}
+
+/// Bunches of straw in the first color, and lower mounds of sage in the second.
+/// Each has `cards`, whose size grows as the number falls.
+fn scrub(colors: [Color; 2], skins: &Skins, count: usize, cards: usize, seed: u64) -> Builder {
+    let mut b = Builder::new();
+    let wide = (6.0 / cards as f32).sqrt();
+    for i in 0..count {
+        // Bunches stay in place when the number of cards changes.
+        let mut r = Rng::new(seed << 8 | i as u64);
+        let out = Vec2::from_angle(i as f32 * 2.4 + r.range(-0.5, 0.5));
+        let at = out * ((i as f32 + r.unit()) / count as f32).sqrt() * PATCH * 0.58;
+        let size = r.range(0.3, 0.62);
+        let sage = r.chance(0.35);
+        for k in 0..cards {
+            let a = Vec2::from_angle(k as f32 * 2.4 + i as f32).extend(0.0);
+            if sage {
+                let up = r.range(0.25, 0.75);
+                let p = at.extend(0.3 * size * up) + a * size * 0.32;
+                let n = (a + Vec3::Z * 1.4).normalize();
+                b.sky = (130.0 + 90.0 * up) as u8;
+                puff(
+                    &mut b,
+                    skins.brush,
+                    colors[1],
+                    p,
+                    n,
+                    size * 0.7 * wide,
+                    &mut r,
+                );
+            } else {
+                let root = at.extend(-0.02) + a * size * 0.08;
+                let grow = (a * r.range(0.1, 0.6) + Vec3::Z).normalize() * size * 0.8;
+                let across = a.truncate().perp().extend(0.0) * size * 0.36 * wide;
+                let n = (Vec3::Z * 2.0 + a * 0.4).normalize();
+                b.sky = 210;
+                card(
+                    &mut b,
+                    skins.prairie,
+                    colors[0],
+                    [root, grow, across],
+                    n,
+                    true,
+                );
+            }
+        }
     }
     b
 }
@@ -379,6 +431,11 @@ impl Undergrowth {
                         crack(c, skins.prairie, 6, v2(0.48, 0.14), seed).finish(),
                         0.045,
                     ),
+                ],
+                Growth::Scrub => vec![
+                    lod(scrub(c, &skins, 18, 9, seed).finish(), 0.2),
+                    lod(scrub(c, &skins, 18, 3, seed).finish(), 0.085),
+                    lod(scrub(c, &skins, 18, 1, seed).finish(), 0.03),
                 ],
             };
             up.upload_lods(&lods)

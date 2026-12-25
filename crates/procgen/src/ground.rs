@@ -769,7 +769,7 @@ fn mesh(
                     let dark = match look {
                         Look::Rubble => [1.0; 3],
                         _ if verge => [0.90, 0.83, 0.78],
-                        _ => [0.70, 0.64, 0.54],
+                        _ => [0.64, 0.64, 0.60],
                     };
                     for (c, dark) in c.iter_mut().zip(dark) {
                         *c = (f32::from(*c) * dark) as u8;

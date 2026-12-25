@@ -97,6 +97,7 @@ surfaces! {
     Plaster { size: 2.0, color: 0xd6d2c8, rough: 0.9, metal: 0.0, normal: 0.4 },
     RoadPaint { size: 1.5, color: 0xd9d8d2, rough: 0.6, metal: 0.0, normal: 0.6 },
     BarkPlates { size: 2.4, color: 0xa4a29f, rough: 0.95, metal: 0.0, normal: 1.2 },
+    Scrub { size: 9.0, color: 0x736750, rough: 1.0, metal: 0.0, normal: 1.0 },
 }
 
 impl Surface {
@@ -139,6 +140,7 @@ impl Surface {
                 | Mulch
                 | Snow
                 | Plaster
+                | Scrub
         )
     }
 }

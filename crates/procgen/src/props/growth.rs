@@ -17,6 +17,8 @@ use crate::trees::undergrowth::{CRACK, Growth, PATCH, SHAPES};
 const REACH: f32 = 70.0;
 /// Below this share, one shape per kind saves draws.
 const VARIED: f32 = 0.3;
+/// Plants on dry hills are grayer than beside city streets.
+const DUSTY: Vec3 = Vec3::new(0.80, 0.86, 0.94);
 
 /// What a spot of open land grows.
 #[derive(Clone, Copy)]
@@ -161,8 +163,8 @@ fn grass(
             // Sparse where the survey shows soil.
             let lush = s.input.tile.cover_at(inside.x, inside.y).unwrap_or(1.0);
             let thick = if hills(s, at) {
-                // Bunches between bare soil, fewer up the slope.
-                (value(at.as_dvec2(), 17.0, 43) * 2.4 - 0.75) * (1.0 - 0.5 * curb / REACH)
+                // Runoff from the road feeds the tall grass.
+                (value(at.as_dvec2(), 17.0, 43) * 2.4 - 0.4) * (1.0 - curb / 30.0)
             } else {
                 lush * 3.0
             };
@@ -208,10 +210,46 @@ fn grass(
     let v = r.range(0.92, 1.06);
     let tint = match plot {
         Plot::Verge => [v * 1.18, v * 1.02, v],
+        Plot::Wild if hills(s, at) => (DUSTY * v).to_array(),
         _ => [v; 3],
     };
     place(s, kind, at.extend(center.z as f32), turn, scale, tint);
     true
+}
+
+/// Sets scrub on a square of a hillside.
+fn scrub(s: &mut Site, (creeks, paved): (&[Creek], &Paved), at: Vec2, near: f32) {
+    let inside = (at.as_dvec2() - s.input.tile.id.origin()).as_vec2();
+    if paved.within(inside, PATCH) {
+        return;
+    }
+    let Some((middle, Plot::Wild)) = look(s, creeks, at, near, 0.6) else {
+        return;
+    };
+    let mut r = Rng::at(at.x, at.y);
+    let n = middle.normal;
+    // Plants hover or sink where the ground bends.
+    for d in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y].map(|d| d * PATCH * 0.45) {
+        let Some((hit, _)) = look(s, creeks, at + d, near, 0.5) else {
+            return;
+        };
+        let plane = middle.z as f32 - n.truncate().dot(d) / n.z;
+        if (hit.z as f32 - plane).abs() > 0.4 {
+            return;
+        }
+    }
+    let turn = Quat::from_rotation_z(r.range(0.0, std::f32::consts::TAU));
+    let turn = Quat::from_rotation_arc(Vec3::Z, n) * turn;
+    let scale = Vec3::new(1.0, 1.0, r.range(0.8, 1.2));
+    let v = r.range(0.88, 1.08);
+    place(
+        s,
+        Growth::Scrub,
+        at.extend(middle.z as f32),
+        turn,
+        scale,
+        [v; 3],
+    );
 }
 
 fn place(s: &mut Site, kind: Growth, at: Vec3, turn: Quat, scale: Vec3, tint: [f32; 3]) {
@@ -227,14 +265,19 @@ fn place(s: &mut Site, kind: Growth, at: Vec3, turn: Quat, scale: Vec3, tint: [f
     let mut i = Instance::new(mesh, t);
     // The seed changes the brightness, and neighbors in a field match.
     i.seed = match kind {
-        Growth::Lawn | Growth::Prairie => 0.0,
+        Growth::Lawn | Growth::Prairie | Growth::Scrub => 0.0,
         _ => r.unit(),
     };
     i.tint = tint;
     // The core of a hedge casts the shadow.
     i.cast_shadows = !matches!(
         kind,
-        Growth::Lawn | Growth::Prairie | Growth::Weeds | Growth::Hedge | Growth::Privet
+        Growth::Lawn
+            | Growth::Prairie
+            | Growth::Weeds
+            | Growth::Scrub
+            | Growth::Hedge
+            | Growth::Privet
     );
     s.out.instances.push(i);
 }
@@ -245,8 +288,11 @@ fn shrub(s: &mut Site, kind: Growth, at: Vec2, near: f32, size: f32) {
     let turn = Quat::from_rotation_z(r.range(0.0, std::f32::consts::TAU));
     let wide = size * r.range(0.8, 1.25);
     let scale = Vec3::new(wide, wide, size * r.range(0.8, 1.15));
-    let v = r.range(0.85, 1.08);
-    place(s, kind, at.extend(z), turn, scale, [v; 3]);
+    let mut tint = Vec3::splat(r.range(0.85, 1.08));
+    if kind == Growth::Brush && hills(s, at) {
+        tint *= DUSTY;
+    }
+    place(s, kind, at.extend(z), turn, scale, tint.to_array());
 }
 
 /// Plants a hedge about `high` meters tall along a path in the tile.
@@ -337,8 +383,16 @@ pub(super) fn build(s: &mut Site) {
             };
             if r.chance(chance) && matches!(look(s, creeks, spot, near, 0.5), Some((_, Plot::Wild)))
             {
-                shrub(s, Growth::Brush, spot, near, size);
+                // Junipers and mahogany keep off the shoulder.
+                let kind = match wild && curb > 8.0 && r.chance(0.4) {
+                    true => Growth::Juniper,
+                    false => Growth::Brush,
+                };
+                shrub(s, kind, spot, near, size);
             }
+        }
+        if wild && curb >= 2.5 && r.chance(1.1 - 0.4 * curb / REACH) {
+            scrub(s, (creeks, &paved), at, near);
         }
         // Stones lie up to 3 m from the middle.
         let roll = r.unit();

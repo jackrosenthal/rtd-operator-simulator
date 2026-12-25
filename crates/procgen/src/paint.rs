@@ -239,8 +239,8 @@ impl GroundMaterials {
                 color: [1.6; 3],
                 ..Material::surface(Surface::GrassDry).mapped(Mapping::World)
             }),
-            forest: world(Surface::GrassDry, Some(Surface::Mulch)),
-            slope: world(Surface::GrassDry, Some(Surface::Rock)),
+            forest: world(Surface::Scrub, Some(Surface::Dirt)),
+            slope: world(Surface::Scrub, Some(Surface::Rock)),
             mulch: world(Surface::Mulch, None),
             // Boulder Creek granite is paler than the texture.
             rock: up.add_material(&Material {

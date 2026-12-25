@@ -1,6 +1,8 @@
 //! Stand-ins for the photographed surfaces, so that the renderer runs
 //! without downloads.
 
+use std::f32::consts::TAU;
+
 use glam::{Vec2, Vec3};
 use rayon::prelude::*;
 
@@ -91,6 +93,26 @@ fn cells(uv: Vec2, frequency: i32, seed: u32) -> (f32, f32, f32) {
         }
     }
     (d1, d2, id)
+}
+
+/// Distance from the nearest feature point, the point's hash, and the way from
+/// there.
+fn nearest(uv: Vec2, frequency: i32, seed: u32) -> (f32, f32, Vec2) {
+    let p = uv * frequency as f32;
+    let i = p.floor().as_ivec2();
+    let mut best = (9.0f32, 0.0, Vec2::ZERO);
+    for dy in -1..=1 {
+        for dx in -1..=1 {
+            let (cx, cy) = (i.x + dx, i.y + dy);
+            let (wx, wy) = (cx.rem_euclid(frequency), cy.rem_euclid(frequency));
+            let shift = Vec2::new(hash(wx, wy, seed), hash(wx, wy, seed + 1));
+            let out = p - Vec2::new(cx as f32, cy as f32) - shift;
+            if out.length() < best.0 {
+                best = (out.length(), hash(wx, wy, seed + 2), out);
+            }
+        }
+    }
+    best
 }
 
 fn smooth(a: f32, b: f32, x: f32) -> f32 {
@@ -233,6 +255,83 @@ fn blades(uv: Vec2, seed: u32) -> Texel {
         tint: Vec3::ONE.lerp(Vec3::new(1.45, 1.12, 0.95), dry * 0.7),
         ..Texel::new(best, shade * (0.75 + 0.5 * wide))
     }
+}
+
+/// A dry mountainside from above: soil, broken granite, bunches of straw, and
+/// sage.
+fn scrub(uv: Vec2, seed: u32) -> Texel {
+    let wide = fbm(uv, 3, 4, seed);
+    let grain = fbm(uv, 60, 3, seed + 10);
+    let fine = fbm(uv, 150, 2, seed + 90);
+    let mut t = Texel {
+        tint: Vec3::new(1.12, 0.98, 0.80),
+        ..Texel::new(
+            0.10 * grain + 0.12 * wide,
+            0.72 + 0.35 * grain + 0.4 * (wide - 0.5),
+        )
+    };
+    let lay = |t: &mut Texel, k: f32, tint: Vec3, shade: f32, height: f32| {
+        t.tint = t.tint.lerp(tint, k);
+        t.shade += (shade - t.shade) * k;
+        t.height += (height - t.height) * k;
+    };
+    // Cells across, the share of cells left empty, and the radius in cells.
+    for (k, (f, empty, radius)) in [
+        (90, 0.66, 0.36),
+        (36, 0.74, 0.38),
+        (15, 0.74, 0.40),
+        (8, 0.80, 0.36),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (_, id, d) = nearest(uv, f, seed + 20 + 10 * k as u32);
+        if id <= empty {
+            continue;
+        }
+        let own = (id * 4096.0) as i32;
+        let q = (0..5)
+            .map(|k| {
+                let a = id * 44.0 + k as f32 * 1.2566 + hash(own, k, 9) * 0.9;
+                d.dot(Vec2::from_angle(a)) * (1.0 + 0.5 * hash(own, k, 11))
+            })
+            .fold(0.0, f32::max);
+        let r = radius * (0.55 + 0.45 * (id - empty) / (1.0 - empty));
+        let on = smooth(r, r * 0.86, q);
+        t.shade *= 1.0 - 0.5 * smooth(r * 1.6, r, q) * (1.0 - on);
+        let facet = (1.0 - q / r).clamp(0.0, 1.0);
+        let pale = 1.05 + 0.5 * hash(own, 2, 5) + 0.35 * (grain - 0.5);
+        let high = 0.25 + (9.0 / f as f32).min(0.6) * (facet * 2.2).min(0.8);
+        lay(&mut t, on, Vec3::new(1.02, 1.0, 0.98), pale, high);
+    }
+    let straw = Vec3::new(1.12, 1.02, 0.74);
+    let sage = Vec3::new(0.97, 1.0, 0.87);
+    let shrub = Vec3::new(0.86, 0.93, 0.77);
+    for (f, empty, radius, layer, tint, shade) in [
+        (44, 0.45, 0.60, 80, straw, 0.86),
+        (26, 0.50, 0.62, 60, straw, 0.95),
+        (17, 0.82, 0.52, 70, sage, 0.70),
+        (11, 0.86, 0.42, 95, shrub, 0.52),
+    ] {
+        let (d, id, out) = nearest(uv, f, seed + layer);
+        if id + (wide - 0.5) * 1.1 <= empty {
+            continue;
+        }
+        const BLADES: i32 = 72;
+        let turn = out.to_angle().rem_euclid(TAU) / TAU;
+        let blade = Vec2::new(turn * BLADES as f32, d * 2.0 + id * 50.0);
+        let strand = 0.6 * noise(blade, BLADES, seed + layer + 3) + 0.4 * fine;
+        let own = 0.55 + 0.6 * hash((id * 4096.0) as i32, 7, 3);
+        let r = radius * own * (0.35 + 1.1 * strand);
+        let on = smooth(r, r * 0.6, d);
+        t.shade *= 1.0 - 0.45 * smooth(r * 1.6, r * 0.8, d) * (1.0 - on);
+        let edge = (d / r).min(1.0);
+        let dome = (1.0 - edge * edge) * (0.5 + 0.5 * strand);
+        let light = shade * (0.3 + strand + 0.2 * edge);
+        let high = 0.25 + 0.75 * dome * (14.0 / f as f32).min(1.0);
+        lay(&mut t, on * 0.9, tint, light, high);
+    }
+    t
 }
 
 fn texel(s: Surface, uv: Vec2) -> Texel {
@@ -457,6 +556,7 @@ fn texel(s: Surface, uv: Vec2) -> Texel {
             Texel::new(f * 0.5 + ridge * 0.5, 0.45 + 0.45 * f + 0.4 * ridge)
         }
         Grass | GrassDry => blades(uv, seed),
+        Scrub => scrub(uv, seed),
         Snow => {
             let f = fbm(uv, 5, 6, seed);
             Texel::new(f, 0.97 + 0.05 * f)
@@ -537,7 +637,7 @@ fn relief(s: Surface) -> f32 {
     use Surface::*;
     match s {
         Ballast | RoofTile => 0.05,
-        Rock => 0.12,
+        Rock | Scrub => 0.12,
         Gravel | Mulch | Stone | RoofShingle | SidingPainted | SidingWood => 0.02,
         Bark | BarkPlates | Grass | GrassDry | MetalCorrugated => 0.022,
         BrickRed | BrickBrown | BrickTan | ConcreteBlock | Pavers | RoofGravel => 0.008,
