@@ -524,6 +524,12 @@ impl<'a> Field<'a> {
         high - low > SEAM
     }
 
+    /// Whether height `z` is that of the road here, with no other height near.
+    pub fn undisturbed(&self, p: DVec2, z: f64) -> bool {
+        let (low, high, _) = self.roads(p, 2.0);
+        high - low < 0.5 && z > low - 0.1 && z < high + 0.1
+    }
+
     /// Whether a road's edge here lies beside a road or land at another height.
     pub fn parts(&self, p: DVec2) -> bool {
         let (low, high, count) = self.roads(p, TOUCH);

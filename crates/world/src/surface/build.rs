@@ -183,6 +183,8 @@ const ROUGH: (f64, f64) = (2.0, 0.2);
 /// Shapes this far outside the tile still affect the inside.
 const CLIP: f64 = 24.0;
 
+type Mesh = ConstrainedDelaunayTriangulation<Point2<f64>>;
+
 struct Labels {
     full: bool,
     surfaces: Vec<(Surface, Lookup)>,
@@ -1526,13 +1528,11 @@ impl Inputs<'_> {
             Point2::new(p.x, p.y)
         });
         let edges = plan.segments.iter().map(|s| s.map(|i| i as usize));
-        let cdt: ConstrainedDelaunayTriangulation<Point2<f64>> =
-            ConstrainedDelaunayTriangulation::try_bulk_load_cdt(
-                verts.collect(),
-                edges.collect(),
-                |_| {},
-            )
-            .unwrap_or_default();
+        let mut cdt: Mesh =
+            Mesh::try_bulk_load_cdt(verts.collect(), edges.collect(), |_| {}).unwrap_or_default();
+        if labels.full {
+            follow(&mut cdt, field, &labels.street);
+        }
 
         // Flood the faces between constraints, and label each patch once.
         let faces = cdt.num_inner_faces() + 1;
@@ -1970,6 +1970,57 @@ fn compact(positions: Vec<Vec3>, mut triangles: Vec<Triangle>) -> Sheet {
 }
 
 const _: () = assert!(CROSSWALK_WIDTH > 2.0 * RAMP_HALF);
+
+/// Adds points where a triangle of pavement strays from the road's height, because
+/// the triangle reaches a road at another height.  Where such roads meet, the
+/// larger triangles make the smoother ride.
+fn follow(cdt: &mut Mesh, field: &Field, street: &Lookup) {
+    const ROUNDS: usize = 5;
+    const SPAN: f64 = 0.6;
+    const STRAY: f64 = 0.15;
+    const SMALLEST: f64 = 0.1;
+    let mut known: HashMap<usize, f64> = HashMap::new();
+    for _ in 0..ROUNDS {
+        let mut add = Vec::new();
+        for f in cdt.inner_faces().filter(|f| f.area() > SMALLEST) {
+            let v = f.vertices();
+            let at = v.map(|v| DVec2::new(v.position().x, v.position().y));
+            if !street.contains((at[0] + at[1] + at[2]) / 3.0) {
+                continue;
+            }
+            let z: [f64; 3] = std::array::from_fn(|i| {
+                let key = v[i].fix().index();
+                *known.entry(key).or_insert_with(|| field.sample(at[i]).road)
+            });
+            let span = z.iter().fold(f64::MIN, |a, &b| a.max(b))
+                - z.iter().fold(f64::MAX, |a, &b| a.min(b));
+            if span < SPAN {
+                continue;
+            }
+            // Splitting an edge between constraints would change the outline.
+            let middle = |e: spade::handles::DirectedEdgeHandle<_, _, _, _>| {
+                let [a, b] = e.vertices().map(|v| v.fix().index());
+                let i = v.iter().position(|v| ![a, b].contains(&v.fix().index()))?;
+                (!cdt.is_constraint_edge(e.as_undirected().fix()))
+                    .then_some([(i + 1) % 3, (i + 2) % 3])
+            };
+            let edges = f.adjacent_edges().into_iter().filter_map(middle);
+            let mids = edges.map(|[i, j]| ((at[i] + at[j]) / 2.0, (z[i] + z[j]) / 2.0));
+            let center = ((at[0] + at[1] + at[2]) / 3.0, (z[0] + z[1] + z[2]) / 3.0);
+            let stray = |&(p, z): &(DVec2, f64)| {
+                let road = field.sample(p).road;
+                (road - z).abs() > STRAY && field.undisturbed(p, road)
+            };
+            add.extend(mids.chain([center]).filter(stray).map(|(p, _)| p));
+        }
+        if add.is_empty() {
+            break;
+        }
+        for p in add {
+            let _ = cdt.insert(Point2::new(p.x, p.y));
+        }
+    }
+}
 
 /// Points across the pavement near an end.
 fn mouth(r: &Ribbon, end: usize) -> impl Iterator<Item = DVec2> {
