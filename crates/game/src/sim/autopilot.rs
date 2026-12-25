@@ -743,10 +743,10 @@ impl Autopilot {
             .status()
             .hold
             .filter(|h| h.stop == stop)
-            .map_or(0.0, |h| h.until);
+            .map_or(f64::NEG_INFINITY, |h| h.until);
         let timed = plan.stops[stop].timepoint || stop == 0;
         let release = if stop == last {
-            0.0
+            f64::NEG_INFINITY
         } else if timed {
             departure
         } else {
