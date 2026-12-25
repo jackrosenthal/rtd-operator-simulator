@@ -92,6 +92,11 @@ const SPOT_RESOLUTION: u32 = 1024;
 const PRECIPITATION_RESOLUTION: u32 = 1024;
 /// Cascades drawn whole every frame.  The rest hold still things for longer.
 const NARROW: usize = 2;
+/// Smallest radius in meters of a moving thing in the maps after those: lone
+/// wheels, doors, and mirrors stay out, and people stay in.
+const LOOSE: f32 = 0.8;
+/// The same for the map from above, which needs roofs, and no people.
+const ROOF: f32 = 1.5;
 const COVER: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 const FOG_RANGE: f32 = 160.0;
 
@@ -527,25 +532,26 @@ impl Renderer {
             // settings blur the rest.
             let near = if s.lod_bias > 1.0 { 0.5 } else { 1.0 };
             let detail = [near, 0.75, 0.45, 0.25][i.min(3)] / s.lod_bias.max(1.0);
-            let cull = c
+            let mut cull = c
                 .cull(camera, 0.004 + 0.004 * i as f32, lod)
                 .coarser(detail);
             let name = ["sun 1", "sun 2", "sun 3", "sun 4"][i.min(3)];
-            let mut add = |map, flags, name| {
+            let mut add = |map, cull: CullView, flags, name| {
                 maps.push(map);
                 culls.push(cull.only(flags));
                 views.push(ViewUniform::light(camera.position, c.render));
                 names.push(name);
             };
             if i < NARROW {
-                add(Map::Cascade(i), 0, name);
+                add(Map::Cascade(i), cull, 0, name);
                 continue;
             }
             if due(i) {
-                add(Map::StillCascade(i), FLAG_STILL, name);
+                add(Map::StillCascade(i), cull, FLAG_STILL, name);
             }
             let name = ["sun 3, moving", "sun 4, moving"][(i - NARROW).min(1)];
-            add(Map::MovingCascade(i), FLAG_MOVES, name);
+            cull.min_radius = cull.min_radius.max(LOOSE);
+            add(Map::MovingCascade(i), cull, FLAG_MOVES, name);
         }
         for spot in &lights.shadows {
             let c = &spot.camera;
@@ -570,8 +576,12 @@ impl Renderer {
                 if flags == FLAG_STILL && !from_above {
                     continue;
                 }
+                let mut cull = c.cull(camera, 0.01, lod).coarser(0.3).only(flags);
+                if flags == FLAG_MOVES {
+                    cull.min_radius = ROOF;
+                }
                 maps.push(map);
-                culls.push(c.cull(camera, 0.01, lod).coarser(0.3).only(flags));
+                culls.push(cull);
                 views.push(ViewUniform::light(camera.position, c.render));
                 names.push(name);
             }
