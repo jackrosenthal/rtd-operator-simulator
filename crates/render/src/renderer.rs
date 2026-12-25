@@ -194,6 +194,8 @@ pub struct Renderer {
     index: u32,
     /// Frames since the history was discarded.
     settled: u32,
+    /// See `resized` in `frame.wgsl`.
+    resized: f32,
     /// Offset of the clouds in the last frame.
     clouds_at: Vec2,
     time: f32,
@@ -250,6 +252,7 @@ impl Renderer {
             windshield: Windshield::default(),
             index: 0,
             settled: 0,
+            resized: 0.0,
             clouds_at: Vec2::ZERO,
             time: 0.0,
             cloud_drift: Vec2::ZERO,
@@ -374,7 +377,9 @@ impl Renderer {
         let scale = self.governor.scale(&self.settings, spent);
         let size = [output.0, output.1].map(|n| ((n as f32 * scale) as u32).max(16));
         let size = (size[0], size[1]);
+        self.resized = (self.resized - 0.08).max(0.0);
         if self.main.first().is_none_or(|m| m.0.size != size) {
+            self.resized = 1.0;
             // The sizes to either side of a limit take turns.
             match self.main.iter().position(|m| m.0.size == size) {
                 Some(i) => self.main.swap(0, i),
@@ -780,7 +785,7 @@ impl Renderer {
             lamps: scene.lights.iter().flatten().any(|l| l.fixed.is_some()) as u32,
             glint_count: (lights.lights.len() - lights.in_grid) as u32,
             spray_count: scene.spray.len().min(SPRAYS) as u32,
-            pad: 0,
+            resized: self.resized,
             probe_turns: s.probe_turns.max(1),
             probe_rays: s.probe_rays,
             probe_origin: grids.origin,

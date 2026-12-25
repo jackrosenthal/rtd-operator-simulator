@@ -416,9 +416,12 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let mean = m1 / 9.0;
     let dev = sqrt(max(m2 / 9.0 - mean * mean, vec3f(0.0)));
     let speed = length(velocity * view.size);
-    let range = mix(1.35, 0.9, saturate(speed * 0.1));
-    let a = max(mean - dev * range, lo);
-    let b = min(mean + dev * range, hi);
+    // Samples of another size span another range at first, and clipping to that
+    // would change the whole picture at once.
+    let slack = frame.resized;
+    let range = mix(1.35, 0.9, saturate(speed * 0.1)) + 2.0 * slack;
+    let a = max(mean - dev * range, lo - (hi - lo) * slack);
+    let b = min(mean + dev * range, hi + (hi - lo) * slack);
     var past = to_ycocg(squash(catmull(prev) * state.exposure / state.prev_exposure));
     // Clip toward the center of the neighborhood.
     let center = (a + b) * 0.5;

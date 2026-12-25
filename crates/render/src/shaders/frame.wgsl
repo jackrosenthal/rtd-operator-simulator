@@ -81,6 +81,8 @@ struct Frame {
     probe_rays: u32,
     glint_count: u32,
     spray_count: u32,
+    // Falls from 1 to 0 in the frames after the internal resolution changed.
+    resized: f32,
     // First probe of each grid relative to the main camera, and the spacing.
     probe_origin: array<vec4f, 3>,
     // The same for the textures of the last frame.
