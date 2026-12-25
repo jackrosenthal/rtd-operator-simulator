@@ -1562,7 +1562,7 @@ impl Autopilot {
         sim.controls.parking_brake = true;
         sim.controls.blinker = Blinker::Hazard;
         if !std::mem::replace(&mut self.reported, true) {
-            let message = if std::mem::take(&mut self.hurt) {
+            let message = if std::mem::take(&mut self.hurt) || sim.ops.status().injury {
                 Canned::AccidentInjury
             } else {
                 Canned::AccidentNoInjury

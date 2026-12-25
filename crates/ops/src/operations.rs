@@ -141,6 +141,7 @@ struct Layover {
 #[derive(Clone, Debug)]
 struct Accident {
     scene: Scene,
+    injury: bool,
     odometer: f64,
     secured: bool,
     message: bool,
@@ -505,6 +506,7 @@ impl Operations {
             fares: self.farebox.prompts(),
             duties: self.duties(),
             at_accident: self.at_accident(),
+            injury: self.accident.as_ref().is_some_and(|a| a.injury),
         }
     }
 
@@ -932,6 +934,7 @@ impl Operations {
                 self.passage.spoil();
                 self.accident = Some(Accident {
                     scene: scene.clone(),
+                    injury: c.injury,
                     odometer: self.driving.odometer(),
                     secured: false,
                     message: false,

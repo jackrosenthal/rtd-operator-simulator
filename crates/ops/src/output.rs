@@ -57,6 +57,8 @@ pub struct Status {
     pub duties: Vec<Duty>,
     /// An accident keeps the vehicle here until the supervisor is done.
     pub at_accident: bool,
+    /// Someone was hurt in the last accident.
+    pub injury: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
