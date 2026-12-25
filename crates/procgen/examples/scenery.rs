@@ -473,7 +473,8 @@ fn lens(place: &str) -> (f64, f64) {
 impl World {
     fn tile(&mut self, id: TileId) -> Result<&Tile> {
         if !self.tiles.contains_key(&id) {
-            let t = pack::load(&pack::tile_path(&self.data, id))?;
+            let mut t = pack::load(&pack::tile_path(&self.data, id))?;
+            rtd_world::pave_strips(&mut t);
             self.tiles.insert(id, t);
         }
         Ok(&self.tiles[&id])
