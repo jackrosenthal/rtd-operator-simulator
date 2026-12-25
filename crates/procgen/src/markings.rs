@@ -693,6 +693,11 @@ fn edge(
     };
     let denver = xy(e.points[0]).length() < 13_000.0;
 
+    let [white, yellow_paint] = if rebuilt(e) {
+        [m.new_white, m.new_yellow]
+    } else {
+        [m.white, m.yellow]
+    };
     if rebuilt(e) {
         let half = |s: f64| drift.half(e, s);
         painter.band(m.fresh, r, span, |s| (-half(s), half(s)), LIFT_LANE / 2.0);
@@ -776,7 +781,7 @@ fn edge(
         let (style, yellow) = between(e, i);
         let buffer = yellow && express && i == 0;
         let yellow = yellow && !buffer;
-        let paint = if yellow { m.yellow } else { m.white };
+        let paint = if yellow { yellow_paint } else { white };
         let mid = |s: f64| {
             let (a, b) = line(i, s);
             (a + b) / 2.0
@@ -845,7 +850,7 @@ fn edge(
                     // begun.
                     for s in except(r, s, mid, beyond) {
                         let half = |x| (mid(x) - FAST / 2.0, mid(x) + FAST / 2.0);
-                        painter.band(m.yellow, r, s, half, LIFT_LINE);
+                        painter.band(yellow_paint, r, s, half, LIFT_LINE);
                     }
                 }
             }
@@ -933,7 +938,7 @@ fn edge(
         let side = if i == 0 { -1.0 } else { 1.0 };
         let w = e.lanes[i].width as f64 / 2.0 - LINE;
         painter.band(
-            m.yellow,
+            yellow_paint,
             r,
             span,
             |s| {
@@ -958,7 +963,7 @@ fn edge(
             let c = |s: f64| center(i, s) + side * w(s);
             for span in open(g, &others, r, span, c) {
                 painter.band(
-                    if yellow { m.yellow } else { m.white },
+                    if yellow { yellow_paint } else { white },
                     r,
                     span,
                     |s| (c(s) - rim(!left) / 2.0, c(s) + rim(!left) / 2.0),
@@ -988,7 +993,7 @@ fn edge(
         {
             let (s0, s1) = (at(stop), at(stop + STOP_WIDTH));
             painter.band(
-                m.white,
+                white,
                 r,
                 (s0.min(s1), s0.max(s1)),
                 |s| {
@@ -1027,12 +1032,12 @@ fn edge(
                 for d in [first + 6.0, first + 27.0] {
                     if reach(d) {
                         let (p, f) = place(i, d);
-                        painter.stamp(m.white, &glyphs::arrow(l.turns), p, f);
+                        painter.stamp(white, &glyphs::arrow(l.turns), p, f);
                     }
                 }
                 if only && reach(first + 17.0) {
                     let (p, f) = place(i, first + 17.0);
-                    painter.stamp(m.white, &glyphs::word("ONLY", 1.9, 2.4), p, f);
+                    painter.stamp(white, &glyphs::word("ONLY", 1.9, 2.4), p, f);
                 }
             }
             if middle_bus(e, i) {
@@ -1040,7 +1045,7 @@ fn edge(
                     for (s, word) in words.into_iter().zip(["BUS", "ONLY"]) {
                         let (p, f) = place(i, if forward { len - s } else { s });
                         let word = glyphs::word(word, 2.3, PANEL as f32 - 0.5);
-                        painter.stamp(m.white, &word, p - f * (PANEL / 2.0 - 0.25), f);
+                        painter.stamp(white, &word, p - f * (PANEL / 2.0 - 0.25), f);
                     }
                 }
             } else if l.kind == LaneKind::Bus && e.class != RoadClass::Busway {
@@ -1050,8 +1055,8 @@ fn edge(
                     let d = len - 14.0 - k as f64 * 75.0;
                     if d > first + 40.0 || (k == 0 && d > first + 12.0) {
                         let (p, f) = place(i, d);
-                        painter.stamp(m.white, &glyphs::word("BUS", 1.8, 2.4), p, f);
-                        painter.stamp(m.white, &glyphs::word("ONLY", 2.0, 2.4), p + f * 5.0, f);
+                        painter.stamp(white, &glyphs::word("BUS", 1.8, 2.4), p, f);
+                        painter.stamp(white, &glyphs::word("ONLY", 2.0, 2.4), p + f * 5.0, f);
                     }
                 }
             }
@@ -1064,9 +1069,9 @@ fn edge(
                     let d = len - 9.0 - k as f64 * 60.0;
                     if d > first + 4.0 {
                         let (p, f) = place(i, d);
-                        painter.stamp(m.white, &glyphs::bicycle(), p, f);
+                        painter.stamp(white, &glyphs::bicycle(), p, f);
                         let head = glyphs::arrow(TURN_THROUGH);
-                        painter.stamp(m.white, &head, p + f * 2.6, f);
+                        painter.stamp(white, &head, p + f * 2.6, f);
                     }
                 }
             }
@@ -1094,7 +1099,7 @@ fn edge(
                     (d, d + STOP_WIDTH)
                 };
                 painter.band(
-                    m.white,
+                    white,
                     r,
                     s,
                     |s| (center(i, s) - w + 0.05, center(i, s) + w - 0.05),
@@ -1108,7 +1113,7 @@ fn edge(
                 let dir = (r.p[k] - r.p[k - 1]).normalize_or(DVec2::X);
                 let p = r.p[k - 1].lerp(r.p[k], t) - dir.perp() * center(i, s);
                 painter.stamp(
-                    m.white,
+                    white,
                     &glyphs::railroad(),
                     p,
                     if forward { dir } else { -dir },

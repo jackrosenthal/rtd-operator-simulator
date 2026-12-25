@@ -71,6 +71,9 @@ pub struct GroundMaterials {
 
     pub white: MaterialId,
     pub yellow: MaterialId,
+    /// Paint of this year, without wear.
+    pub new_white: MaterialId,
+    pub new_yellow: MaterialId,
     pub red_lane: MaterialId,
     pub green_lane: MaterialId,
     pub brick: MaterialId,
@@ -106,7 +109,7 @@ const TIE_WOOD: u32 = 0x4f4338;
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 21] {
+    pub fn decals(&self) -> [MaterialId; 23] {
         [
             self.ties,
             self.wood_ties,
@@ -125,6 +128,8 @@ impl GroundMaterials {
             self.black,
             self.white,
             self.yellow,
+            self.new_white,
+            self.new_yellow,
             self.sand,
             self.slush,
             self.snow,
@@ -269,6 +274,8 @@ impl GroundMaterials {
             }),
             white: decal(Surface::RoadPaint, 0xdcdbd5, 0.35, 0.35),
             yellow: decal(Surface::RoadPaint, 0xd9a21b, 0.35, 0.3),
+            new_white: decal(Surface::RoadPaint, 0xdcdbd5, 0.05, 0.35),
+            new_yellow: decal(Surface::RoadPaint, 0xd9a21b, 0.05, 0.3),
             black: decal(Surface::RoadPaint, 0x232323, 0.35, 0.0),
             red_lane: decal(Surface::RoadPaint, 0x8a322b, 0.22, 0.0),
             green_lane: decal(Surface::RoadPaint, 0x5c8f68, 0.22, 0.0),

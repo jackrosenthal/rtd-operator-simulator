@@ -399,6 +399,14 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         s.roughness *= texel.orm.g;
         s.metallic = max(s.metallic, texel.orm.b);
         height = texel.height;
+        if (m.surfaces.x == frame.grass || prairie) && n.z > 0.5 {
+            // Land heaves and settles, which low sun shows.
+            let near = tile_noise(place / 8.0 + 0.23, pixel / 8.0);
+            let lean = (near.rg - 0.5) * 0.3 + (blot.gb - 0.5) * 0.16;
+            s.normal = normalize(s.normal + vec3f(lean, 0.0));
+            s.roughness *= 0.94 + 0.12 * near.b;
+            s.albedo *= 1.0 + (near.a - 0.5) * 0.35;
+        }
         if (m.flags & MAT_OBJECT) != 0u {
             // Hands polish molded parts in some spots, and dust dulls others.
             let worn = tile_noise(place / 0.9 + 0.17, pixel / 0.9);
@@ -492,8 +500,23 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.normal = normalize(s.normal + (vec3f(leaf.g, leaf.b, bough.b) - 0.5) * 1.3);
         }
         case KIND_DECAL: {
-            let wear = m.params.x;
-            let worn = fine.r * 0.6 + fine.a * 0.4 + (height - 0.5) * 0.5;
+            var wear = m.params.x;
+            var worn = fine.r * 0.6 + fine.a * 0.4 + (height - 0.5) * 0.5;
+            if m.surfaces.x != NONE && s.retro > 0.0 {
+                // Crews repaint some blocks each year, and tires thin the rest
+                // until the asphalt shows through.
+                let old = step(0.2, wear)
+                    * smoothstep(0.38, 0.62, tile_noise(place / 128.0 + 0.61, pixel / 128.0).r * 0.7 + blot.b * 0.3);
+                // Tires wear some spots through long before others.
+                let spot = smoothstep(0.4, 0.68, tile_noise(place / 5.0 + 0.23, pixel / 5.0).r);
+                wear += old * mix(0.06, 0.3, spot);
+                // Paint leaves the tops of the stones first, so wear is grainy.
+                let grain = tile_noise(place * 2.0, pixel * 2.0);
+                worn = 0.5 + (grain.r * 0.6 + grain.a * 0.4 - 0.5) * 0.9 + (fine.r - 0.5) * 0.12
+                    + (0.5 - height) * 0.5 * saturate(1.6 - pixel * 60.0);
+                s.alpha *= mix(0.94, mix(0.82, 0.4, spot), old);
+                s.albedo *= mix(1.0, 0.82, old * blot.g);
+            }
             s.alpha *= v.color.a * mix(1.0, smoothstep(wear - 0.18, wear + 0.1, worn), step(0.001, wear));
             // Loose dirt lies under the snow.
             if m.surfaces.x == NONE && wear > 0.3 { s.alpha *= 1.0 - frame.snow_cover; }
