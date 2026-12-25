@@ -948,7 +948,7 @@ impl Traffic {
     }
 
     /// Where cars may park along a road.
-    fn stalls(&mut self, road: Road, curb: &Line) -> Arc<[bool]> {
+    pub(crate) fn stalls(&mut self, road: Road, curb: &Line) -> Arc<[bool]> {
         let (rides, net) = (&self.flow.rides, &self.day.schedule.net);
         let known = self.flow.stalls.entry(road);
         known
@@ -1234,6 +1234,7 @@ impl Traffic {
         let v = &self.vehicles[i];
         if !d.trapped && !turn.is_multiple_of(5)
             || d.passing.is_some()
+            || d.refuge.is_some_and(|r| r.spot.is_some())
             || (d.aside - d.wanted_aside).abs() > 0.3
             || v.kind.small()
             || self.time - d.changed < if d.trapped { 1.0 } else { 7.0 }

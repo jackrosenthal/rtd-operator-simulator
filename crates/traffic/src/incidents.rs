@@ -11,6 +11,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::DT;
 use crate::course::{Course, Place, Track};
+use crate::curbs;
 use crate::drive::Temper;
 use crate::fleet::{LONGEST, chain};
 use crate::geom::Rect;
@@ -22,6 +23,22 @@ use crate::vehicle::*;
 /// Closing speed in m/s above which drivers do not carry on, unlike after a
 /// scrape.
 const HARD: f64 = 4.0;
+
+/// Meters which a damaged car drives on to find room at the curb.  Beyond, the
+/// drivers settle the matter in some parking lot.
+const SEARCH: f64 = 400.0;
+
+/// How a crashed vehicle clears the lane.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Refuge {
+    /// When the drivers have looked after each other.
+    pub from: f64,
+    /// Course meters, except on a shoulder, where any place does, and meters
+    /// left of the lane's center.
+    pub spot: Option<(Option<f64>, f64)>,
+    /// Course meters where the driver gives up the search.
+    pub end: f64,
+}
 
 /// Something which stands on the pavement around a closed lane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -321,8 +338,16 @@ impl Traffic {
                 SceneKind::RoadWork => f64::INFINITY,
                 _ => (window + 1) as f64 * WINDOW,
             };
-            if self.set_scene(world, s, kind, key, until, &mut rng) == Some(false) {
-                self.incidents.done.insert(key);
+            match self.set_scene(world, s, kind, key, until, &mut rng) {
+                Some(false) => _ = self.incidents.done.insert(key),
+                Some(true) => {
+                    let (p, _) = s.lanes[0].line.at(s.lanes[0].line.len() / 2.0);
+                    tracing::debug!(
+                        "{kind:?} on a street near {:?}",
+                        rtd_core::geo::unproject(p.truncate())
+                    );
+                }
+                None => {}
             }
             return;
         }
@@ -726,13 +751,46 @@ impl Traffic {
         }
     }
 
-    /// Lets drivers leave the scene of a minor crash.
+    /// Finds room at the curb for damaged cars, and lets drivers leave the
+    /// scene of a minor crash.
     fn wrap_up(&mut self) {
         let time = self.time;
+        for i in 0..self.drivers.len() {
+            let d = &self.drivers[i];
+            let seeks = |r: &Refuge| time > r.from && r.spot.is_none();
+            if d.trouble.is_some() && d.refuge.as_ref().is_some_and(seeks) {
+                let spot = self.room_at_curb(i);
+                if let Some(r) = &mut self.drivers[i].refuge {
+                    r.spot = spot.map(|(x, side)| (Some(x), side));
+                }
+            }
+        }
         for (v, d) in self.vehicles.iter_mut().zip(&mut self.drivers) {
             let Some(until) = d.trouble else { continue };
-            if let Some((_, side)) = d.shoulder.filter(|s| time > s.0) {
-                d.base = side;
+            let refuge = d.refuge.filter(|r| time > r.from);
+            if let Some(Refuge {
+                spot: None, end, ..
+            }) = refuge
+            {
+                v.activity = Activity::Driving;
+                if d.x > end {
+                    d.trouble = None;
+                    d.refuge = None;
+                    v.lights.hazard = false;
+                }
+            } else if let Some((x, side)) = refuge.and_then(|r| r.spot) {
+                if x.is_none_or(|x| x - d.x < 26.0) {
+                    d.base = side;
+                    d.wanted_aside = side;
+                }
+                if x.is_some_and(|x| d.x > x + 3.0) && (d.aside - side).abs() > 0.2 {
+                    // Someone took the space.
+                    (d.base, d.wanted_aside) = (0.0, 0.0);
+                    d.refuge = refuge.map(|r| Refuge { spot: None, ..r });
+                }
+                if v.speed < 0.1 && (d.aside - side).abs() < 0.2 {
+                    v.activity = Activity::Disabled;
+                }
                 // A tow truck comes when nobody looks.
                 d.leaving |= time > until && v.front().distance(self.focus) > HIDDEN;
             } else if time > until {
@@ -776,28 +834,98 @@ impl Traffic {
         });
         let hurt = speed > 7.0;
         let mut rng = self.rng(("crash", id.0));
+        let at = self.vehicles[i].front();
+        tracing::debug!(
+            "crash of {} at {speed:.1} m/s, {}, near {:?}",
+            id.0,
+            match other {
+                Owner::Player => "with the player",
+                _ if self.time < self.drivers[i].glance + 1.5 => "looked away",
+                _ => "slid",
+            },
+            rtd_core::geo::unproject(at.truncate()),
+        );
         let stay = if hurt {
             rng.random_range(900.0..1500.0)
         } else {
             rng.random_range(150.0..420.0)
         };
         let wait = self.time + rng.random_range(10.0..30.0);
+        // Nobody calls for help when all can drive on.
+        let mut stuck = false;
         for k in involved {
             if !matches!(self.drivers[k].role, Role::Car) {
+                stuck = true;
                 continue;
             }
-            let shoulder = self.shoulder(k);
+            // Assumed: most cars still roll after a light crash.
+            let rolls = !rng.random_bool(if hurt { 0.6 } else { 0.05 });
+            let refuge = if let Some(side) = self.shoulder(k) {
+                Some((Some((None, side)), 0.0))
+            } else if other == Owner::Player {
+                // The operator needs the driver's name and insurer.
+                let spot = self.room_at_curb(k).filter(|_| rolls);
+                spot.map(|(x, side)| (Some((Some(x), side)), 0.0))
+            } else {
+                rolls.then_some((None, SEARCH))
+            };
             let (v, d) = (&mut self.vehicles[k], &mut self.drivers[k]);
             v.activity = Activity::Disabled;
             v.lights.hazard = true;
             d.trouble = Some(self.time + stay);
-            d.shoulder = shoulder.map(|s| (wait, s));
+            d.refuge = refuge.map(|(spot, far)| Refuge {
+                from: wait,
+                spot,
+                end: d.x + far,
+            });
+            stuck |= !rolls || d.refuge.is_none();
         }
-        if self.incidents.calls.len() < 2 && (hurt || rng.random_bool(0.3)) {
-            let at = self.vehicles[i].front();
+        if self.incidents.calls.len() < 2 && (hurt || rng.random_bool(0.3)) && stuck {
             let wait = rng.random_range(90.0..260.0);
             self.incidents.calls.push((at, self.time + wait, hurt));
         }
+    }
+
+    /// Where a car finds an empty space in the parking lane ahead, large enough
+    /// to drive in forward: course meters, and meters left of the lane's
+    /// center.
+    fn room_at_curb(&mut self, i: usize) -> Option<(f64, f64)> {
+        const REACH: f64 = 60.0;
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        let (street, lane, left) = d.course.lane(d.x)?;
+        if lane + 1 != street.lanes.len() || v.length() > 6.0 {
+            return None;
+        }
+        let (street, x, length) = (street.clone(), d.x, v.length());
+        let curb = curbs::curb(&street)?;
+        let line = &street.lanes[lane].line;
+        let here = line.len() - left;
+        let stalls = self.stalls(street.road, curb);
+        let home = curbs::home(&street);
+        let me = Owner::Vehicle(i as u32);
+        (1..stalls.len()).find_map(|k| {
+            let (p, t) = curb.at(curbs::stall(k));
+            let (at, side) = line.project(p.truncate(), 0.0..line.len());
+            let ahead = at - here;
+            let empty = |k| self.parks(self.slot(street.road, k), home).is_none();
+            let stops = &self.day.schedule.net.stops;
+            let near = |s: &rtd_core::network::Stop| {
+                DVec2::new(s.pos[0].into(), s.pos[1].into()).distance(p.truncate()) < curbs::STOP
+            };
+            let space = Rect {
+                center: p.truncate() - t * length,
+                axis: t,
+                half: DVec2::new(length, 1.0),
+            };
+            ((12.0..REACH).contains(&ahead)
+                && stalls[k]
+                && stalls[k - 1]
+                && empty(k)
+                && empty(k - 1)
+                && !self.space.blocked(&space, p.z, 0.2, Some(me))
+                && !stops.iter().any(near))
+            .then_some((x + ahead, side))
+        })
     }
 
     /// Meters left of the lane's center to where a vehicle stands on the

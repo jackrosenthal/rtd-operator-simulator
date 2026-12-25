@@ -23,7 +23,7 @@ use crate::drive::{
 use crate::fleet::{Fleet, RTD, Run};
 use crate::flow::Flow;
 use crate::geom::{Rect, angle};
-use crate::incidents::{Call, Incidents, Way};
+use crate::incidents::{Call, Incidents, Refuge, Way};
 use crate::others;
 use crate::rail;
 use crate::shoulder::{Manner, Shoulders};
@@ -369,9 +369,8 @@ pub(crate) struct Driver {
     pub yields: bool,
     /// Until when a crash keeps the vehicle in place.
     pub trouble: Option<f64>,
-    /// When a crashed vehicle pulls onto the shoulder, and how far left of the
-    /// lane's center.
-    pub shoulder: Option<(f64, f64)>,
+    /// Where a crashed vehicle clears the lane.
+    pub refuge: Option<Refuge>,
     /// Where a school bus stops next, and until when.
     pub halt: Option<(f64, f64)>,
     /// When the driver last used the horn.
@@ -422,7 +421,7 @@ impl Driver {
             base: aside,
             yields: false,
             trouble: None,
-            shoulder: None,
+            refuge: None,
             halt: None,
             honked: f64::NEG_INFINITY,
             glance: f64::NEG_INFINITY,
@@ -1653,7 +1652,7 @@ impl Traffic {
         let rush = self.vehicles[i].activity == Activity::Responding;
         if rush {
             self.squeeze_by(i, scratch);
-        } else if self.drivers[i].trouble.is_none() {
+        } else if self.vehicles[i].activity != Activity::Disabled {
             self.pass(i, scratch);
         }
         let yields = self.give_way(i);
@@ -2104,11 +2103,25 @@ impl Traffic {
             why = Cause::Courtesy;
         }
         if d.trouble.is_some() {
-            let pulls = |s: (f64, f64)| self.time > s.0 && (d.aside - s.1).abs() > 0.2;
-            if d.shoulder.is_some_and(pulls) {
-                accel = accel.min(t.cruise(speed, 4.0));
-            } else {
-                stop_at = Some(0.0);
+            let stop = match d.refuge.filter(|r| self.time > r.from) {
+                None => Some(0.0),
+                Some(Refuge { spot: None, .. }) => None,
+                Some(Refuge {
+                    spot: Some((x, side)),
+                    ..
+                }) => {
+                    if (d.aside - side).abs() > 0.2 {
+                        accel = accel.min(t.cruise(speed, 4.0));
+                    }
+                    let there = x.is_none_or(|x| x - d.x < 0.5);
+                    let beside = (d.aside - side).abs() < 0.2;
+                    (beside || !there).then(|| x.map_or(0.0, |x| (x - d.x).max(0.0)))
+                }
+            };
+            if let Some(s) = stop
+                && stop_at.is_none_or(|o| s < o)
+            {
+                stop_at = Some(s);
                 why = Cause::Duty;
             }
         }
