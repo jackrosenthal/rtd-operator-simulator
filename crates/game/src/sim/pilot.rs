@@ -30,6 +30,8 @@ const BERTHED: f64 = 0.08;
 /// Meters which the rear wheels cut in a corner, rather than along a curb which
 /// bends a little.
 const CORNER: f64 = 0.5;
+/// Meters by which the front corner swings out beyond the front axle's way.
+const FRONT: f64 = 0.5;
 /// Farthest swing for a corner.
 const WIDEST: f64 = 2.8;
 /// Highest lateral acceleration in m/s², however far off the course.
@@ -52,6 +54,8 @@ pub struct Pilot {
     steering: f64,
     /// Meters left of the course, for corners.
     wide: f64,
+    /// A vehicle on the left leaves no room to swing around the coming corner.
+    pub crowded: bool,
 }
 
 /// What the pilot must respect besides the course.
@@ -79,6 +83,8 @@ pub struct Goal {
     pub room: (f64, f64),
     /// Meters from the course to a vehicle which stands on the right.
     pub beside: Option<f64>,
+    /// Meters from the course to a vehicle which stands or comes up on the left.
+    pub passing: Option<f64>,
     /// Stops at the curb beside the course.
     pub bays: [Option<Bay>; 2],
     /// A way around a vehicle which stands in the lane.
@@ -577,6 +583,12 @@ impl Pilot {
             }
             None => wide,
         };
+        let cap = match goal.passing {
+            Some(b) if bend < 0.0 => (b - half - FRONT).max(0.0),
+            _ => f64::INFINITY,
+        };
+        self.crowded = least.min(most) > cap;
+        let wide = wide.min(cap);
         // Swinging out would spoil the room beside a standing vehicle.
         let wide = match goal.around {
             Some(b) if b.right < 0.0 => wide.max(0.0),

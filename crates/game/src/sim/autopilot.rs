@@ -58,6 +58,8 @@ const GAP: f64 = 5.5;
 const CALM: f64 = 5.0;
 /// Drivers let a bus go after this long.
 const YIELD: f64 = 60.0;
+/// Seconds to wait before a right turn for room to swing to the left.
+const CROWDED: f64 = 30.0;
 /// Gap in seconds which the bus takes after such a wait.
 const TIGHT: f64 = 3.5;
 /// Seconds until the bus goes and trusts others to brake.
@@ -198,6 +200,8 @@ pub struct Autopilot {
     bypass: Option<Bypass>,
     /// Seconds of slow traffic beside a shoulder, or of fast traffic on one.
     crawled: f64,
+    /// Seconds of waiting for room to swing.
+    crowded: f64,
     /// The stop line of a yellow signal for which the bus brakes.
     halting: Option<f64>,
     late_reported: Option<usize>,
@@ -245,6 +249,7 @@ impl Default for Autopilot {
             bypass: None,
             crawled: 0.0,
             halting: None,
+            crowded: 0.0,
             late_reported: None,
             glanced: f64::MIN,
             shut: None,
@@ -415,7 +420,28 @@ impl Autopilot {
         // Curbs count until the last wheels are past them.
         let rear = sim.spec.axles.iter().map(|a| a.offset).fold(8.0, f32::max);
         let behind = (rear / 2.0).ceil() as i32;
+        let passing = match (&sim.leg.line, &sim.street) {
+            (Line::Road(course), Some(street)) => {
+                let bends = |i: i32| course.curvature(sim.dist + 3.0 * f64::from(i)) < -0.02;
+                let length = f64::from(sim.spec.length);
+                (-4..=5)
+                    .any(bends)
+                    .then(|| street.passing(course, sim.dist, length, speed))
+                    .flatten()
+            }
+            _ => None,
+        };
+        // Whoever comes up on the left goes first, unless the wait is long.
+        let crowded = self.pilot.crowded && passing.is_some_and(|p| !p.1);
+        let held = self.goal.hold || (self.goal.stop_at).is_some_and(|m| m < sim.dist + 8.0);
+        if crowded {
+            self.crowded += if held { 0.0 } else { TICK_DT };
+        } else if speed > 1.0 {
+            self.crowded = 0.0;
+        }
         self.goal = Goal {
+            passing: passing.map(|p| p.0),
+            limit: (crowded && self.crowded < CROWDED).then_some(0.0),
             headway: {
                 let long = sim.spec.class == VehicleClass::ArticulatedBus;
                 let usual = if long { 6.0 } else { 4.0 };
@@ -1692,7 +1718,7 @@ impl Autopilot {
             sim.switch_chains();
         }
         if sim.chains {
-            self.goal.limit = Some(CHAINED);
+            self.goal.limit = Some(self.goal.limit.map_or(CHAINED, |l| l.min(CHAINED)));
         }
     }
 

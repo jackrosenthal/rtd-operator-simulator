@@ -648,6 +648,42 @@ impl Street {
             .reduce(f64::min)
     }
 
+    /// Meters from the course to the nearest vehicle on the left which is beside
+    /// the player in the next seconds, and whether that vehicle is parked.
+    pub fn passing(
+        &self,
+        course: &Course,
+        dist: f64,
+        length: f64,
+        speed: f64,
+    ) -> Option<(f64, bool)> {
+        const SOON: f64 = 2.0;
+        let (here, heading) = course.at(dist);
+        let way = DVec2::from_angle(heading);
+        let near = |v: &&Vehicle| v.presence > 0.5 && v.front().distance(here) < 50.0;
+        let vehicles = self.traffic.vehicles().iter().filter(near);
+        let beside = vehicles.filter_map(|v| {
+            let gain = (v.speed * v.heading().dot(way) - speed) * SOON;
+            let corners = v.sections.iter().flat_map(|s| s.rect().corners());
+            let mut reach = (f64::INFINITY, f64::NEG_INFINITY);
+            let mut gap = f64::INFINITY;
+            for c in corners {
+                let span = dist - length - 40.0..dist + 40.0;
+                let (at, left) = course.path.project(c, span);
+                reach = (reach.0.min(at), reach.1.max(at));
+                gap = gap.min(left);
+            }
+            let from = reach.0 + gain.min(0.0);
+            let to = reach.1 + gain.max(0.0);
+            let level = (v.front().z - here.z).abs() < STOREY;
+            // Whoever overlaps the course is ahead or behind, and not beside.
+            let meets = to > dist - length && from < dist + 6.0;
+            (level && meets && (0.3..6.0).contains(&gap))
+                .then_some((gap, v.activity == Activity::Parked))
+        });
+        beside.min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
     /// Whether something stands in the stop at `mark`, so that the bus cannot
     /// come to the sign or to the curb.
     pub fn stop_taken(&self, course: &Course, dist: f64, mark: f64) -> bool {
