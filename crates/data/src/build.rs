@@ -40,7 +40,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 38;
+const GRAPH_VERSION: u32 = 39;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -869,6 +869,9 @@ fn profiles(
 
 fn road_matcher(roads: &Roads) -> Matcher {
     use RoadClass::*;
+    /// The road to the bus gates at the airport.  Some of RTD's shapes follow the
+    /// viaduct above, 43 m away.
+    const AIRPORT: [i64; 5] = [563582808, 1207406073, 1207406074, 647076130, 647076131];
     let edges = roads
         .edges
         .iter()
@@ -876,6 +879,7 @@ fn road_matcher(roads: &Roads) -> Matcher {
             let a = &e.attr;
             let base = match a.class {
                 c if !c.drivable() => f64::INFINITY,
+                _ if AIRPORT.contains(&e.way) => 0.9,
                 Busway => 0.9,
                 Service => 1.6,
                 Alley => 3.0,
@@ -901,7 +905,11 @@ fn road_matcher(roads: &Roads) -> Matcher {
                 aloft: e.attr.bridge || e.attr.tunnel,
                 cost: [one(true), one(false)],
                 // Shapes often follow the street beside a busway.
-                slack: if e.attr.class == Busway { 10.0 } else { 0.0 },
+                slack: match e.attr.class {
+                    _ if AIRPORT.contains(&e.way) => 45.0,
+                    Busway => 10.0,
+                    _ => 0.0,
+                },
             }
         })
         .collect();
