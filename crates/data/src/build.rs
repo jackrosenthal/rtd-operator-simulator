@@ -449,7 +449,9 @@ fn split_levels(osm: &Osm, dem: &Raster, roads: &Roads, lines: &mut [Line], node
         let mut decks: Vec<f64> = n
             .edges
             .iter()
-            .filter_map(|e| end(&lines[*e as usize]))
+            .map(|e| &lines[*e as usize])
+            .filter(|l| l.half == 0.0)
+            .filter_map(end)
             .collect();
         decks.sort_by(f64::total_cmp);
         let high = decks.last().is_some_and(|z| z - dem.at(n.p) > HIGH);

@@ -240,9 +240,9 @@ bays along them, and slabs of other pavement which reach into a junction.
 replace the guessed ones nearby.
 `assets/network/realigned-ways.toml` moves ways which the map draws in the wrong
 place, e.g., a bus lane under a roof.
-`assets/network/footbridge-decks.tsv` holds the heights of footbridge decks from
-USGS's lidar survey.  Where decks meet at an elevator or above the ground, each
-level becomes a node.
+`assets/network/footbridge-decks.tsv` holds the heights of footbridge decks, and
+of the bus ramp to Union Station, from USGS's lidar survey.  Where footbridges
+meet at an elevator or above the ground, each level becomes a node.
 
 `RoadGraph::shoulders` holds the shoulders on which buses may drive, traced
 from `assets/network/bus-shoulders.toml`: the bus's path through each gore, and
