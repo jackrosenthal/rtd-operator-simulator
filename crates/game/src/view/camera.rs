@@ -2,11 +2,17 @@
 
 use glam::{DQuat, DVec2, DVec3, EulerRot, Quat, Vec3};
 use rtd_core::vehicle::VehicleSpec;
+use rtd_core::world::LineKind;
 use rtd_render::Camera;
+use rtd_world::{Obstacle, ObstacleKind};
 
 /// Highest place for a camera under a roof, in meters above the pavement.
 /// The ceiling at Boulder Junction is the lowest, 4.05 m up.
 const UNDER: f64 = 3.6;
+/// Meters which the outside cameras keep to a wall.
+const APART: f64 = 0.5;
+/// Least meters from the follow camera to the middle of the vehicle.
+const NEAREST: f64 = 3.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
 pub enum Mode {
@@ -72,6 +78,8 @@ pub struct Rig {
     heading: Option<f64>,
     /// How far the follow camera has come down below a roof, from 0 to 1.
     under: f64,
+    /// Share of the follow camera's reach which walls leave open.
+    open: Option<f64>,
     /// The operator's eye in a modeled cab.
     pub eye: Option<Vec3>,
     /// A rider's eye, and the direction the rider looks.
@@ -97,6 +105,7 @@ impl Default for Rig {
             lean: Vec3::ZERO,
             heading: None,
             under: 0.0,
+            open: None,
             eye: None,
             rider: None,
         }
@@ -143,6 +152,7 @@ impl Rig {
         }
         self.mode = mode;
         self.curb = None;
+        self.open = None;
     }
 
     /// Looks from the seat by degrees to the left and up, and a magnification.
@@ -235,7 +245,9 @@ impl Rig {
         (self.yaw, self.pitch, self.zoom) = (0.0, -0.06, 1.0);
     }
 
-    pub fn update(&mut self, subject: &Subject<'_>, dt: f32) {
+    /// `open` returns the share of a line which walls leave open, from the
+    /// first point.
+    pub fn update(&mut self, subject: &Subject<'_>, open: impl Fn(DVec3, DVec3) -> f64, dt: f32) {
         let ease = |rate: f32| 1.0 - (-rate * dt).exp();
         let under = if subject.roofed { 1.0 } else { 0.0 };
         self.under += (under - self.under) * f64::from(ease(3.0));
@@ -275,9 +287,41 @@ impl Rig {
             if far {
                 let ahead = f64::from(subject.speed).clamp(2.0, 14.0) * 3.0;
                 let spot = forward * ahead - forward.perp() * 5.5;
-                self.curb = Some(subject.position + spot.extend(1.7));
+                let spot = subject.position + spot.extend(1.7);
+                let beside = f64::from(subject.spec.width) / 2.0 + 0.6;
+                let door = subject.position - (forward.perp() * beside).extend(-1.7);
+                self.curb = Some(door.lerp(spot, open(door, spot)));
             }
         }
+        if self.mode == Mode::Follow {
+            let (middle, out) = self.behind(subject);
+            let goal = open(middle, middle + out);
+            let before = self.open.unwrap_or(goal);
+            let rate = if goal < before { 12.0 } else { 1.5 };
+            self.open = Some(before + (goal - before) * f64::from(ease(rate)));
+        }
+    }
+
+    /// The point which the follow camera looks at, and the way from there to
+    /// the camera where no wall stands.
+    fn behind(&self, subject: &Subject<'_>) -> (DVec3, DVec3) {
+        let heading = self.heading.unwrap_or_else(|| subject.heading());
+        // Cars would hide the first one from straight behind.
+        let (aside, up) = if crate::sim::is_rail(subject.spec.class) {
+            (0.55, 0.1)
+        } else {
+            (0.0, 0.0)
+        };
+        let around = heading + std::f64::consts::PI + f64::from(self.orbit.0) + aside;
+        let length = f64::from(subject.spec.length.min(18.0));
+        let middle =
+            subject.position - subject.orientation * DVec3::X * length * 0.45 + DVec3::Z * 1.9;
+        let reach = f64::from(self.orbit.2) + length * 0.3;
+        let lift = f64::from(self.orbit.1) + up;
+        let low = ((subject.position.z + UNDER - middle.z) / reach).clamp(0.0, 1.0);
+        let lift = lift + (lift.min(low.asin()) - lift) * self.under;
+        let out = DVec2::from_angle(around).extend(0.0) * lift.cos() + DVec3::Z * lift.sin();
+        (middle, out * reach)
     }
 
     pub fn camera(&self, subject: &Subject<'_>) -> Camera {
@@ -309,24 +353,19 @@ impl Rig {
                 }
             }
             Mode::Follow => {
-                let heading = self.heading.unwrap_or_else(|| subject.heading());
-                // Cars would hide the first one from straight behind.
-                let (aside, up) = if crate::sim::is_rail(subject.spec.class) {
-                    (0.55, 0.1)
-                } else {
-                    (0.0, 0.0)
-                };
-                let around = heading + std::f64::consts::PI + f64::from(self.orbit.0) + aside;
-                let length = f64::from(subject.spec.length.min(18.0));
-                let middle = subject.position - subject.orientation * DVec3::X * length * 0.45
-                    + DVec3::Z * 1.9;
-                let reach = f64::from(self.orbit.2) + length * 0.3;
-                let lift = f64::from(self.orbit.1) + up;
-                let low = ((subject.position.z + UNDER - middle.z) / reach).clamp(0.0, 1.0);
-                let lift = lift + (lift.min(low.asin()) - lift) * self.under;
-                let out =
-                    DVec2::from_angle(around).extend(0.0) * lift.cos() + DVec3::Z * lift.sin();
-                Camera::look_at(middle + out * reach, middle)
+                let (middle, out) = self.behind(subject);
+                let near = (NEAREST / out.length()).min(1.0);
+                let mut at = middle + out * self.open.unwrap_or(1.0).max(near);
+                let p = subject.orientation.inverse() * (at - subject.position);
+                let (length, half) = (subject.spec.length, subject.spec.width / 2.0);
+                if (-f64::from(length) - 0.3..0.3).contains(&p.x)
+                    && p.y.abs() < f64::from(half) + 0.3
+                {
+                    // Over the roof, rather than inside.
+                    let roof = subject.position.z + f64::from(subject.spec.height);
+                    at.z = at.z.max(roof + 0.4);
+                }
+                Camera::look_at(at, middle)
             }
             Mode::Free | Mode::Walk => {
                 let (p, yaw, pitch) = self.free;
@@ -350,5 +389,54 @@ impl Rig {
         let half = (self.field_of_view.to_radians() / 2.0).tan() / self.zoom;
         c.fov_y = 2.0 * half.atan();
         c
+    }
+}
+
+/// Whether nobody can look past or through `o`.
+pub fn hides(o: &Obstacle) -> bool {
+    match o.kind {
+        ObstacleKind::Building | ObstacleKind::Barrier | ObstacleKind::Slope => true,
+        ObstacleKind::Line(k) => !matches!(k, LineKind::Fence | LineKind::GuardRail),
+        ObstacleKind::Tree | ObstacleKind::Pole | ObstacleKind::Furniture => false,
+    }
+}
+
+/// The share of the line between two points which `o` leaves open, from `from`.
+pub fn open(o: &Obstacle, from: DVec3, to: DVec3) -> f64 {
+    let way = to - from;
+    let flat = way.truncate().length();
+    // A line which starts close to a wall may lead away from that wall.
+    let apart = o.distance(from.truncate()).min(APART) - 0.01;
+    let mut s = 0.0;
+    while s < flat {
+        let p = from + way * (s / flat);
+        let d = o.distance(p.truncate()) - apart;
+        if d <= 0.0 && (o.z.0 - APART..o.z.1 + APART).contains(&p.z) {
+            return s / flat;
+        }
+        s += d.max(0.1);
+    }
+    1.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn walls_stop_the_view() {
+        let wall = |x: f64, top: f64| Obstacle {
+            a: DVec2::new(x, -5.0),
+            b: DVec2::new(x, 5.0),
+            radius: 0.1,
+            z: (0.0, top),
+            kind: ObstacleKind::Building,
+        };
+        let (from, to) = (DVec3::Z * 1.7, DVec3::new(10.0, 0.0, 1.7));
+        let share = open(&wall(6.0, 3.0), from, to);
+        assert!((share - 0.54).abs() < 0.02, "{share}");
+        assert_eq!(open(&wall(6.0, 1.0), from, to), 1.0);
+        assert_eq!(open(&wall(-0.3, 3.0), from, to), 1.0);
+        assert!(open(&wall(0.4, 3.0), from, to) < 0.03);
     }
 }

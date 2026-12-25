@@ -275,7 +275,18 @@ impl View {
                 Look::Interior => "cabin",
             })
         });
-        self.rig.update(&s, dt);
+        let open = |from: DVec3, to: DVec3| {
+            let Some(world) = &sim.world else { return 1.0 };
+            let mut share = 1.0f64;
+            let middle = from.midpoint(to).truncate();
+            world.obstacles_near(middle, from.distance(to) / 2.0 + 1.0, |o| {
+                if camera::hides(o) {
+                    share = share.min(camera::open(o, from, to));
+                }
+            });
+            share
+        };
+        self.rig.update(&s, open, dt);
         let camera = self.camera(sim, f);
         let eye = camera.position;
         let up = self.palette.uploader().clone();
