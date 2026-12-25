@@ -152,14 +152,13 @@ impl Species {
 
     /// Foliage on a day of the year, 1 to 366: how much there is, and the
     /// colors that mix through the crown.
-    fn foliage(self, day: u32) -> Foliage {
+    fn foliage(self, shape: usize, day: u32) -> Foliage {
         use Species::*;
         let f = |share: f32, a: u32, b: u32| Foliage {
             share,
             colors: [rgb(a), rgb(b)],
-        };
-        let ramp = |from: u32, to: u32| {
-            ((day as f32 - from as f32) / (to as f32 - from as f32)).clamp(0.0, 1.0)
+            fall: [rgb(a), rgb(b)],
+            turned: 0.0,
         };
         match self {
             Spruce => return f(1.0, 0x5a6c62, 0x43554a),
@@ -169,28 +168,65 @@ impl Species {
             Crabapple if (108..132).contains(&day) => return f(1.0, 0xf2b9cc, 0xe58aac),
             _ => {}
         }
+        // Trees of one kind differ in color, and in when they turn.
+        let day = day + [0, 9, 17][shape % SHAPES];
+        let ramp = |from: u32, to: u32| {
+            ((day as f32 - from as f32) / (to as f32 - from as f32)).clamp(0.0, 1.0)
+        };
+        let gold = [0xb49a4c, 0xa68c42];
         let (green, fall, out, turn, drop) = match self {
-            Honeylocust => ([0x7d8a4c, 0x6a7a40], [0xd9b43c, 0xc9a02e], 128, 270, 300),
-            Ash => ([0x566b3a, 0x4a5e34], [0xd6b040, 0xa35a3c], 125, 266, 296),
-            Elm => ([0x53673a, 0x5f713f], [0xb9a040, 0x9a8a3a], 112, 280, 312),
-            Maple => ([0x506539, 0x455a32], [0xc9502c, 0xd98a30], 118, 274, 306),
-            Cottonwood => ([0x6a7a42, 0x5e723e], [0xe0b438, 0xd3a02c], 122, 278, 308),
-            _ => ([0x55673b, 0x4c5c36], [0xa8582e, 0xb87a34], 116, 276, 306),
+            Honeylocust => ([0x7d8a4c, 0x6a7a40], [gold; 3], 137, 283, 317),
+            Ash => (
+                [0x566b3a, 0x4a5e34],
+                [gold, [0x86564c, 0x744640], [0xa8894a, 0x86604a]],
+                134,
+                277,
+                309,
+            ),
+            Elm => (
+                [0x53673a, 0x5f713f],
+                [[0x9f964e, 0x8c8646]; 3],
+                121,
+                295,
+                327,
+            ),
+            Maple => (
+                [0x506539, 0x455a32],
+                [
+                    [0x8a4438, 0x73382f],
+                    [0xa8703e, 0x935a36],
+                    [0xb0984c, 0xa0884a],
+                ],
+                127,
+                289,
+                321,
+            ),
+            Cottonwood => (
+                [0x6a7a42, 0x5e723e],
+                [[0xbc9e46, 0xac8f3e]; 3],
+                131,
+                291,
+                323,
+            ),
+            _ => (
+                [0x55673b, 0x4c5c36],
+                [
+                    [0x8a5a40, 0x9a7a46],
+                    [0x7c4a3e, 0x8a5a40],
+                    [0x9a8a4a, 0x86784a],
+                ],
+                125,
+                289,
+                321,
+            ),
         };
         let spring = ramp(out - 16, out + 8);
-        let turned = ramp(turn, drop - 8);
-        let share = spring * (1.0 - ramp(drop - 14, drop + 8));
         let young = rgb(0x98a35c);
-        let color = |i: usize| {
-            mix(
-                mix(young, rgb(green[i]), ramp(out, out + 25)),
-                rgb(fall[i]),
-                turned,
-            )
-        };
         Foliage {
-            share,
-            colors: [color(0), color(1)],
+            share: spring * (1.0 - ramp(drop - 14, drop + 8)),
+            colors: green.map(|g| mix(young, rgb(g), ramp(out, out + 25))),
+            fall: fall[shape % SHAPES].map(rgb),
+            turned: ramp(turn, drop - 8),
         }
     }
 
@@ -207,6 +243,9 @@ impl Species {
 struct Foliage {
     share: f32,
     colors: [Color; 2],
+    fall: [Color; 2],
+    /// Share of the way from the summer colors to those of fall.
+    turned: f32,
 }
 
 struct Habit {
@@ -547,7 +586,7 @@ fn conifer(
     let bark = Skin::new(Surface::Bark.into(), h.bark);
     // Needles hide most of each limb, or pines look brown from afar.
     let limb = Skin::new(Surface::Bark.into(), mix(h.bark, rgb(0x20241c), 0.6));
-    let foliage = s.foliage(day);
+    let foliage = s.foliage(shape, day);
     let girth = height * h.girth;
     let sides = if coarse { 4 } else { 8 };
     let c = Character::new(s, h, shape, r);
@@ -775,16 +814,14 @@ fn limb(b: &mut Builder, bark: Skin, path: &[Vec3], radii: &[f32], sides: u32) {
 }
 
 fn deciduous(
-    s: Species,
     h: &Habit,
     k: &Skeleton,
     r: &mut Rng,
     coarse: bool,
-    day: u32,
+    foliage: &Foliage,
     skins: &Skins,
 ) -> Builder {
     let mut b = Builder::new();
-    let foliage = s.foliage(day);
     let bark = Skin::new(Surface::Bark.into(), h.bark);
     let bare = foliage.share < 0.35;
     // Thinner than this, twigs stand for the branch.
@@ -836,7 +873,11 @@ fn deciduous(
         let leafy = !bare && r.chance(foliage.share.max(0.5));
         let (mat, color, turns) = if leafy {
             b.sky = (95.0 + 150.0 * depth * (0.72 + 0.28 * rel.z.clamp(-1.0, 1.0))) as u8;
-            let color = mix(foliage.colors[0], foliage.colors[1], r.unit());
+            let [a, b] = [foliage.colors, foliage.fall].map(|[a, b]| mix(a, b, r.unit()));
+            // The outer leaves turn first.
+            let late = 0.65 * r.unit() + 0.35 * (1.0 - depth);
+            let turned = (foliage.turned * 2.2 - late * 1.2).clamp(0.0, 1.0);
+            let color = mix(a, b, turned);
             (skins.leaf, color, if coarse { 1 } else { 2 })
         } else {
             b.sky = (150.0 + 90.0 * depth) as u8;
@@ -918,10 +959,11 @@ impl Trees {
                 })
             } else {
                 let k = limbs::skeleton(&h, r);
-                [false, true].map(|coarse| deciduous(s, &h, &k, r, coarse, day, &skins))
+                let foliage = s.foliage(i as usize, day);
+                [false, true].map(|coarse| deciduous(&h, &k, r, coarse, &foliage, &skins))
             };
             let (near, middle) = (near.finish(), middle.finish());
-            let bare = !s.evergreen() && s.foliage(day).share < 0.35;
+            let bare = !s.evergreen() && s.foliage(i as usize, day).share < 0.35;
             let (far, picture) = impostor(up, &near, &sprigs, bare, s.evergreen());
             let lods = [lod(near, 0.3), lod(middle, 0.075), lod(far, 0.006)];
             // Shadows and mirrors are too coarse for the finest level.
