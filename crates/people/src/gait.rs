@@ -26,6 +26,11 @@ struct Swing {
     from_yaw: f32,
     from_peel: f32,
     t: f32,
+    /// Share of the swing which was over when the foot left the floor.
+    begun: f32,
+    /// Where the foot comes down, once settled, so that somebody who walks along
+    /// a curb keeps to one side of the edge.
+    to: Option<(Vec3, f32)>,
     /// Seconds, for steps in place; walking steps follow the gait's phase.
     lasts: Option<f32>,
 }
@@ -33,6 +38,9 @@ struct Swing {
 /// Whoever stands with the middle of the feet farther than this from below the
 /// body, in meters, was moved there without steps.
 const BALANCE: f32 = 0.4;
+/// A foot drags along when this far from where the stride has it, in meters,
+/// e.g., in a sharp turn, since the hips would have to sink.
+const DRAG: f32 = 0.12;
 
 /// Placement of both feet for the solver, in the person's axes.
 #[derive(Clone, Copy, Debug)]
@@ -53,6 +61,7 @@ pub(crate) struct Gait {
     pub speed: f32,
     pub running: f32,
     started: bool,
+    standing: bool,
 }
 
 pub(crate) struct Walk<'a> {
@@ -96,6 +105,7 @@ impl Gait {
             speed: 0.0,
             running: 0.0,
             started: false,
+            standing: false,
         }
     }
 
@@ -127,7 +137,15 @@ impl Gait {
         let ease = 1.0 - (-dt * 7.0).exp();
         self.speed += (w.speed.abs() - self.speed) * ease;
         self.running += (f32::from(w.run && w.speed > 1.6) - self.running) * ease;
-        let land = |p: Vec3| Vec3::new(p.x, p.y, (w.floor)(p));
+        // Whoever steps on an edge stands on the higher side.
+        let land = |p: Vec3, yaw: f32| {
+            let sole = [(0.0, 0.05), (0.0, -0.05), (-1.3, 0.0), (0.5, 0.0)];
+            let under = sole.map(|(along, aside)| {
+                let q = p + turn(Vec3::new(sk.foot * along, aside, 0.0), yaw);
+                (w.floor)(q.with_z(w.position.z))
+            });
+            p.with_z(under.into_iter().fold(f32::MIN, f32::max))
+        };
 
         let lost = self
             .feet
@@ -143,7 +161,7 @@ impl Gait {
             for (f, side) in self.feet.iter_mut().zip(Side::BOTH) {
                 let (ball, yaw) = Self::home(sk, w, side);
                 *f = Foot {
-                    ball: land(ball),
+                    ball: land(ball, yaw),
                     yaw,
                     swing: None,
                     peel: 0.0,
@@ -151,14 +169,22 @@ impl Gait {
                 };
             }
             self.speed = w.speed.abs();
+            self.standing = false;
             if w.speed.abs() > 0.15 {
                 self.stride_from_scratch(sk, w, &land);
             }
         }
 
         if w.speed.abs() > 0.12 {
+            if std::mem::take(&mut self.standing) {
+                // The left foot sets off, and the right one stands below the
+                // body, as in the middle of a stance.
+                let (_, duty) = self.rhythm(sk, w);
+                self.phase = (duty * 0.5 + 0.5).fract();
+            }
             self.stride(sk, w, &land, dt);
         } else {
+            self.standing = true;
             let mut left = dt;
             while left > 0.0 {
                 let step = left.min(0.1);
@@ -192,7 +218,7 @@ impl Gait {
         (ball, yaw)
     }
 
-    fn stride_from_scratch(&mut self, sk: &Skeleton, w: &Walk, land: &dyn Fn(Vec3) -> Vec3) {
+    fn stride_from_scratch(&mut self, sk: &Skeleton, w: &Walk, land: &dyn Fn(Vec3, f32) -> Vec3) {
         let (stride, duty) = self.rhythm(sk, w);
         let period = stride / w.speed.abs();
         for (k, side) in Side::BOTH.into_iter().enumerate() {
@@ -201,12 +227,12 @@ impl Gait {
             let since = (p.min(duty) - duty * 0.5) * period;
             let (ball, yaw) =
                 self.landing(sk, w, side, -since - duty * period * 0.5, duty * period);
-            self.feet[k].ball = land(ball);
+            self.feet[k].ball = land(ball, yaw);
             self.feet[k].yaw = yaw;
         }
     }
 
-    fn stride(&mut self, sk: &Skeleton, w: &Walk, land: &dyn Fn(Vec3) -> Vec3, dt: f32) {
+    fn stride(&mut self, sk: &Skeleton, w: &Walk, land: &dyn Fn(Vec3, f32) -> Vec3, dt: f32) {
         let (stride, duty) = self.rhythm(sk, w);
         let period = stride / w.speed.abs();
         self.phase = (self.phase + dt / period).fract();
@@ -215,8 +241,17 @@ impl Gait {
             let run = self.running;
             if p < duty {
                 let s = p / duty;
+                // The foot came down since the last update.
+                let (ball, yaw) = self.landing(sk, w, side, -p * period, duty * period);
                 let f = &mut self.feet[k];
-                f.swing = None;
+                if let Some(swing) = f.swing.take() {
+                    (f.ball, f.yaw) = swing.to.unwrap_or_else(|| (land(ball, yaw), yaw));
+                }
+                let off = (ball - f.ball).truncate();
+                if off.length() > DRAG {
+                    let to = f.ball + (off - off.clamp_length_max(DRAG)).extend(0.0);
+                    f.ball = land(to, f.yaw);
+                }
                 let flat = if w.stiff { 0.35 } else { 1.0 - 0.5 * w.frail };
                 f.strike = 0.34 * flat * (1.0 - run) * (1.0 - s / 0.16).max(0.0);
                 let off = smoothstep(lerp(0.60, 0.45, run), 1.0, s);
@@ -231,24 +266,34 @@ impl Gait {
             let t = (p - duty) / (1.0 - duty);
             let wait = (1.0 - p) * period;
             let (ball, yaw) = self.landing(sk, w, side, wait, duty * period);
-            let to = land(ball);
             let f = &mut self.feet[k];
             let from = f.swing.get_or_insert(Swing {
                 from: f.ball,
                 from_yaw: f.yaw,
                 from_peel: f.peel,
                 t: 0.0,
+                begun: t.min(0.9),
+                to: None,
                 lasts: None,
             });
+            let t = ((t - from.begun) / (1.0 - from.begun)).clamp(0.0, 1.0);
             from.t = t;
+            let (to, yaw) = from.to.unwrap_or_else(|| (land(ball, yaw), yaw));
+            if t > 0.6 {
+                from.to = Some((to, yaw));
+            }
             let from = *from;
             let m = smoothstep(0.0, 1.0, t) * 0.75 + t * 0.25;
             f.ball = from.from.lerp(to, m);
             // Clear whatever lies between, e.g., the edge of a step.
             let climb = (to.z - from.from.z).max(0.0);
             let lift = 0.035 + 0.05 * run + climb * 0.55 + if w.stiff { 0.03 } else { 0.0 };
-            f.ball.z =
-                lerp(from.from.z, to.z, smoothstep(0.05, 0.75, t)) + lift * (t * PI).sin().max(0.0);
+            // Up before the edge, and down after.
+            let rise = match to.z > from.from.z {
+                true => smoothstep(0.0, 0.5, t),
+                false => smoothstep(0.3, 0.95, t),
+            };
+            f.ball.z = lerp(from.from.z, to.z, rise) + lift * (t * PI).sin().max(0.0);
             f.yaw = from.from_yaw + wrap(yaw - from.from_yaw) * m;
             f.peel = lerp(
                 from.from_peel * (1.0 + 0.5 * run),
@@ -260,11 +305,11 @@ impl Gait {
     }
 
     /// Stands, stepping when the body has turned or drifted off the feet.
-    fn settle(&mut self, sk: &Skeleton, w: &Walk, land: &dyn Fn(Vec3) -> Vec3, dt: f32) {
+    fn settle(&mut self, sk: &Skeleton, w: &Walk, land: &dyn Fn(Vec3, f32) -> Vec3, dt: f32) {
         for k in 0..2 {
             let side = Side::BOTH[k];
             let (ball, yaw) = Self::home(sk, w, side);
-            let to = land(ball);
+            let to = land(ball, yaw);
             let other = self.feet[1 - k].swing.is_some();
             let f = &mut self.feet[k];
             f.strike *= (-dt * 12.0).exp();
@@ -278,6 +323,8 @@ impl Gait {
                         from_yaw: f.yaw,
                         from_peel: f.peel,
                         t: 0.0,
+                        begun: 0.0,
+                        to: None,
                         lasts: Some(0.34 + 0.2 * w.frail),
                     });
                 }
@@ -286,6 +333,7 @@ impl Gait {
             let Some(s) = &mut f.swing else { continue };
             let lasts = s.lasts.unwrap_or(0.3);
             s.t += dt / lasts;
+            s.to = None;
             let s = *s;
             if s.t >= 1.0 {
                 f.swing = None;
@@ -339,6 +387,7 @@ impl Gait {
             if let Some(s) = &mut f.swing {
                 s.from = turn * s.from + shift;
                 s.from_yaw += yaw;
+                s.to = s.to.map(|(to, at)| (turn * to + shift, at + yaw));
             }
         }
     }

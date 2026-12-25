@@ -555,7 +555,7 @@ impl Traffic {
         self.walkers.next += 1;
         let id = WalkerId(self.walkers.next);
         let (p, t) = m.at(m.s);
-        let position = p + (t.perp() * m.aside).extend(0.0);
+        let position = grounded(world, p + (t.perp() * m.aside).extend(0.0));
         self.walkers.list.push(Walker {
             id,
             kind,
@@ -932,6 +932,12 @@ impl Traffic {
     }
 }
 
+/// The ground near a point of a path, which runs straight between its points.
+fn grounded(world: &World, p: DVec3) -> DVec3 {
+    let hit = world.ground_within(p.truncate(), p.z, 1.2);
+    p.with_z(hit.map_or(p.z, |h| h.z))
+}
+
 /// The line which people follow on a footway, or beside a road, in the
 /// direction of travel.
 fn beside(g: &RoadGraph, road: Road, side: f64) -> Vec<DVec3> {
@@ -1100,12 +1106,7 @@ impl Traffic {
         let turn = (heading - w.heading + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
             - std::f64::consts::PI;
         w.heading += turn.clamp(-4.0 * DT, 4.0 * DT);
-        w.position = to;
-        if to.distance_squared(self.focus) < 120.0 * 120.0
-            && let Some(hit) = world.ground_within(to.truncate(), to.z, 1.2)
-        {
-            w.position.z = hit.z;
-        }
+        w.position = grounded(world, to);
     }
 
     fn stride(&mut self, w: &mut Walker, m: &mut Mind, trains: &[Train], world: &World) {

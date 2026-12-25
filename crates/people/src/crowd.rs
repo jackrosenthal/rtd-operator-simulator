@@ -29,7 +29,6 @@ struct Member {
     body: InstanceId,
     /// Seconds since the last update, for those far away.
     waited: f32,
-    phase: u32,
     things: Vec<Thing>,
 }
 
@@ -105,7 +104,6 @@ impl Crowd {
             actor,
             pose,
             waited: f32::INFINITY,
-            phase: id as u32,
             things: Vec::new(),
         };
         self.people.insert(id, member);
@@ -163,17 +161,21 @@ impl Crowd {
             };
             let first = m.waited.is_infinite();
             m.waited = if first { 0.0 } else { m.waited + dt };
-            m.phase = m.phase.wrapping_add(1);
             let away = (c.stage.frame.position + c.stage.position.as_dvec3()).distance(eye) as f32;
+            // In seconds, since frames may be long already.
             let every = match away * self.thrift.max(1.0) {
-                d if d < 18.0 => 1,
-                d if d < 45.0 => 2,
-                d if d < 110.0 => 4,
-                _ => 8,
+                d if d < 45.0 => 0.0,
+                d if d < 110.0 => 1.0 / 30.0,
+                _ => 1.0 / 15.0,
             };
-            if first || m.phase.is_multiple_of(every) {
+            if first || m.waited + dt * 0.5 >= every {
                 m.actor.update(&c.stage, c.floor, m.waited);
-                m.waited = 0.0;
+                // Not everybody in the same frame.
+                m.waited = if first {
+                    every * (c.id % 4) as f32 / 4.0
+                } else {
+                    0.0
+                };
                 scene.set_pose(m.pose, &bones(&m.actor));
             }
             let transform = m.actor.place(&c.stage);

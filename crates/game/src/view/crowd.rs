@@ -46,6 +46,8 @@ const BYSTANDER: u64 = 1 << 42;
 const NEARBY: f64 = 80.0;
 /// Nobody comes or goes while the camera is this close to a bystander.
 const SEEN: f64 = 50.0;
+/// Feet land at most this far above or below the body's place on the ground.
+const STEP: f64 = 0.6;
 /// Characters made at once.
 const MAKERS: usize = 3;
 
@@ -308,11 +310,25 @@ impl People {
             .retain(|id, _| *id < OPERATOR || ids.contains(id));
         self.crowd.retain(scene, |id| ids.contains(&id));
         self.order();
-        let floors: Vec<_> = near.iter().map(|n| (n.2, move |_: Vec3| n.2)).collect();
+        let floors: Vec<_> = near
+            .iter()
+            .map(|(id, stage, flat)| {
+                let outside = stage.anchor == 0 || *id == AFOOT;
+                let world = out.world.filter(|_| outside);
+                let frame = stage.frame.position;
+                move |p: Vec3| {
+                    let p = frame + p.as_dvec3();
+                    let hit = world
+                        .and_then(|w| w.ground_within(p.truncate(), p.z, STEP))
+                        .filter(|h| h.z > p.z - STEP);
+                    hit.map_or(*flat, |h| (h.z - frame.z) as f32)
+                }
+            })
+            .collect();
         let cast: Vec<Cast<'_>> = near
             .iter()
             .zip(&floors)
-            .map(|((id, stage, _), (_, floor))| Cast {
+            .map(|((id, stage, _), floor)| Cast {
                 id: *id,
                 stage: stage.clone(),
                 floor,

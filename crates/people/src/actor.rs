@@ -42,6 +42,8 @@ pub struct Actor {
     base: f32,
     /// The same, relative to the person's position.
     level: f32,
+    /// Height of the person's position when the limbs last moved.
+    stood: f32,
     anchor: u64,
     frame: Transform,
     props: Vec<Carried>,
@@ -56,6 +58,8 @@ struct Carried {
     prop: Prop,
     spot: Spot,
     now: Transform,
+    /// Height of the floor below, relative to the person's position.
+    level: f32,
     /// What is left of the way from the last spot.
     shift: Vec3,
     turn: Quat,
@@ -148,6 +152,7 @@ impl Actor {
             sway: Default::default(),
             base: 0.0,
             level: 0.0,
+            stood: 0.0,
             anchor: 0,
             frame: Transform::default(),
             props: Vec::new(),
@@ -291,21 +296,46 @@ impl Actor {
 
         self.level = self.base - stage.position.z;
         self.solve(stage, sk, &goal, &plan, &still, dt);
-        self.carry(stage, sk, &goal, step, dt);
+        self.carry(stage, sk, &goal, step, floor, dt);
+        self.stood = stage.position.z;
         self.palette = sk.palette(&self.posed);
         self.place(stage);
     }
 
     /// Moves props along, easing between the hand, the lap, and the floor.
-    fn carry(&mut self, stage: &Stage, sk: &Skeleton, goal: &Act, step: Step, dt: f32) {
+    fn carry(
+        &mut self,
+        stage: &Stage,
+        sk: &Skeleton,
+        goal: &Act,
+        step: Step,
+        floor: &dyn Fn(Vec3) -> f32,
+        dt: f32,
+    ) {
         let before = std::mem::take(&mut self.props);
         let mut used = vec![false; before.len()];
         for &(prop, spot) in &goal.props {
-            let mut to = carry::place(prop, spot, &self.posed, sk, &self.manner, step, self.level);
             let old = before
                 .iter()
                 .enumerate()
                 .find(|(i, c)| c.prop == prop && !used[*i]);
+            let mut level = self.level;
+            if let Spot::Roll(x, y) = spot
+                && !stage.wheeled()
+            {
+                let ahead = match prop {
+                    Prop::Stroller { .. } => x + 0.6,
+                    _ => x,
+                };
+                let there = Quat::from_rotation_z(stage.facing) * Vec3::new(ahead, y, 0.0);
+                level = floor(stage.position + there) - stage.position.z;
+                if let Some((_, c)) = old {
+                    // Over a curb in a tenth of a second.
+                    let was = c.level + self.stood - stage.position.z;
+                    level = was + (level - was) * (1.0 - (-dt * 18.0).exp());
+                }
+            }
+            let mut to = carry::place(prop, spot, &self.posed, sk, &self.manner, step, level);
             let (mut shift, mut turn) = (Vec3::ZERO, Quat::IDENTITY);
             if let Some((i, c)) = old {
                 used[i] = true;
@@ -339,6 +369,7 @@ impl Actor {
                 prop,
                 spot,
                 now,
+                level,
                 shift,
                 turn,
             });
@@ -348,8 +379,13 @@ impl Actor {
     /// Follows the frame without moving a limb, between updates.
     pub fn place(&mut self, stage: &Stage) -> Transform {
         let f = &stage.frame;
+        // The limbs fit the height at the last update, e.g., before a curb.
+        let at = match stage.anchor == self.anchor {
+            true => stage.position.with_z(self.stood),
+            false => stage.position,
+        };
         self.transform = Transform {
-            position: f.position + (f.rotation * (f.scale * stage.position)).as_dvec3(),
+            position: f.position + (f.rotation * (f.scale * at)).as_dvec3(),
             rotation: f.rotation * Quat::from_rotation_z(stage.facing),
             scale: f.scale,
         };
