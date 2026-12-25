@@ -33,7 +33,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 48 | Signal the exit of a roundabout | Done |
 | 75 | Button hook on right turns | Done |
 | 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Done |
-| 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Built |
+| 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Done |
 | 9, 41 | Biohazard, and a bus trade | Done |
 | 11 | Low air | Done |
 | 70 | Flat tire | Done |
