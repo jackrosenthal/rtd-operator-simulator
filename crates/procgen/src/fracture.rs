@@ -73,7 +73,9 @@ impl Face {
             .into_par_iter()
             .map(|i| {
                 let p = spot(i);
-                let bend = |salt| 0.45 * (noise(p, 6, 5, salt) - 0.5);
+                let bend = |salt| {
+                    0.3 * (noise(p, 6, 5, salt) - 0.5) + 0.26 * (noise(p, 22, 4, salt + 1) - 0.5)
+                };
                 p * REPEAT + Vec2::new(bend(5), bend(15))
             })
             .collect();
@@ -83,9 +85,9 @@ impl Face {
             at,
         };
         let lots = [
-            (64, [1.6, 2.9], 0.0, 1),
-            (210, [0.6, 1.3], -0.02, 2),
-            (210, [0.2, 0.5], -0.12, 3),
+            (110, [1.7, 3.0], 0.0, 1),
+            (110, [0.6, 1.3], -0.05, 2),
+            (110, [0.2, 0.5], -0.12, 3),
         ];
         for (count, radius, height, seed) in lots {
             face.stamp(Lot {
@@ -101,9 +103,9 @@ impl Face {
     /// Depths, 0..1, of long joints which cross many blocks.
     fn joints(&self) -> Vec<f32> {
         let mut dice = Dice::new(900_000);
-        let lines: Vec<_> = (0..18)
+        let lines: Vec<_> = (0..8)
             .map(|i| {
-                let turn = [74.0, 70.0, 118.0, -14.0][i % 4] + dice.range(-12.0, 12.0);
+                let turn = [56.0, 60.0, -30.0, 116.0][i % 4] + dice.range(-10.0, 10.0);
                 let c = Vec2::new(dice.roll(), dice.roll()) * REPEAT;
                 (c, Vec2::from_angle(turn.to_radians()), dice.range(1.5, 4.0))
             })
@@ -114,7 +116,7 @@ impl Face {
                 let p = spot(i);
                 let bend = |salt| 0.3 * (noise(p, 13, 4, salt) - 0.5);
                 let at = self.at[i] + Vec2::new(bend(31), bend(33));
-                let gape = 0.055 * (noise(p, 15, 3, 35) * 2.6 - 0.75).clamp(0.0, 1.3);
+                let gape = 0.07 * (noise(p, 15, 3, 35) * 2.6 - 0.75).clamp(0.0, 1.3);
                 let depth = lines.iter().map(|&(c, out, long)| {
                     let d = at - c;
                     let d = d - (d / REPEAT).round() * REPEAT;
@@ -134,23 +136,23 @@ impl Face {
     /// the joints.  The highest block shows.
     fn stamp(&mut self, lot: Lot) {
         /// Degrees; the second set makes the ledges.
-        const JOINTS: [f32; 3] = [72.0, -14.0, 118.0];
-        const STEEP: [f32; 4] = [0.6, 1.2, 2.6, 5.0];
+        const JOINTS: [f32; 3] = [56.0, -30.0, 116.0];
+        const STEEP: [f32; 4] = [1.8, 3.5, 7.0, 9.0];
         let mut dice = Dice::new(lot.seed);
         for _ in 0..lot.count {
             let c = Vec2::new(dice.roll(), dice.roll()) * REPEAT;
             let r = dice.range(lot.radius[0], lot.radius[1]);
-            let top = lot.height + dice.range(-0.3, 0.3);
-            let lean = Vec2::new(dice.range(-0.4, 0.4), dice.range(-0.4, 0.4));
+            let top = lot.height + dice.range(-0.45, 0.45);
+            let lean = Vec2::new(dice.range(-0.50, 0.60), dice.range(-0.71, 0.39));
             // Weather rounds the edges.
-            let round = 0.09 * r;
+            let round = 0.04 * r;
             let mut sides = [(Vec2::X, 0.0, 0.0); 6];
             for (i, side) in sides.iter_mut().enumerate() {
                 let joint = JOINTS[i / 2];
-                let turn = (joint + dice.range(-18.0, 18.0)).to_radians();
+                let turn = (joint + dice.range(-12.0, 12.0)).to_radians();
                 let out = Vec2::from_angle(turn) * if i % 2 == 0 { 1.0 } else { -1.0 };
                 let steep = STEEP[(dice.roll() * 4.0) as usize % 4];
-                let long = if i / 2 == 1 { 1.25 } else { 0.85 };
+                let long = [0.62, 1.45, 0.8][i / 2];
                 *side = (out, steep, r * dice.range(0.45, 1.0) * long);
             }
             let block = dice.roll();
@@ -214,14 +216,14 @@ pub fn granite() -> [Image; 2] {
                 0.5 - 2.0 * (2.0 * noise(spot(i), cells, octaves, salt) - 1.0).abs()
             };
             let rough =
-                0.09 * chips(10, 2, 41) + 0.045 * chips(24, 2, 43) + 0.022 * chips(57, 3, 45);
-            height[i] + rough - 0.07 * joints[i]
+                0.11 * chips(10, 2, 41) + 0.06 * chips(24, 2, 43) + 0.028 * chips(57, 3, 45);
+            height[i] + rough - 0.1 * joints[i]
         })
         .collect();
     let mut light = vec![1.0f32; SIZE * SIZE];
-    for (r, k) in [(3, 4.0), (9, 2.2), (26, 1.2)] {
+    for (r, k) in [(3, 5.0), (9, 2.6), (26, 1.3)] {
         for ((l, h), mean) in light.iter_mut().zip(&height).zip(blur(&height, r)) {
-            *l *= (1.0 - k * (mean - h).max(0.0)).clamp(0.3, 1.0);
+            *l *= (1.0 - k * (mean - h).max(0.0)).clamp(0.22, 1.0);
         }
     }
     let texel = |i: usize| {
@@ -238,27 +240,28 @@ pub fn granite() -> [Image; 2] {
             .step_by(3)
             .map(|d| at(0, d) - height[i] - d as f32 * TEXEL * 1.2)
             .fold(0.0, f32::max);
-        let light = light[i] * (1.0 - 0.45 * (ledge / 0.1).min(1.0));
+        let light = light[i] * (1.0 - 0.6 * (ledge / 0.1).min(1.0));
         let (p, id) = (spot(i), block[i]);
-        let gray = Vec3::new(0.70, 0.69, 0.67);
-        let buff = Vec3::new(0.79, 0.72, 0.61);
-        let fresh = Vec3::new(0.88, 0.84, 0.77);
-        let rust = Vec3::new(0.72, 0.55, 0.38);
+        let gray = Vec3::new(0.62, 0.62, 0.62);
+        let buff = Vec3::new(0.76, 0.70, 0.60);
+        let fresh = Vec3::new(0.84, 0.80, 0.74);
+        let rust = Vec3::new(0.70, 0.52, 0.36);
         let some = |v: f32, over: f32, k: f32| ((v - over) * k).clamp(0.0, 1.0);
-        let warm = (noise(p, 3, 4, 91) - 0.45) * 3.0 + (id - 0.5) * 0.4;
+        let warm = (noise(p, 3, 4, 91) - 0.45) * 3.0 + (id - 0.5) * 0.6;
         let c = gray.lerp(buff, warm.clamp(0.0, 1.0));
         let c = c.lerp(fresh, some((id * 7.0).fract(), 0.7, 1.6));
         let iron = some(noise(p, 6, 5, 95), 0.56, 5.0) * some((id * 13.0).fract(), 0.0, 1.6);
         let c = c.lerp(rust, 0.6 * iron);
         let lichen = some(noise(p, 20, 5, 99), 0.5, 9.0) * some(noise(p, 4, 3, 55), 0.43, 6.0);
-        let c = c.lerp(Vec3::new(0.36, 0.37, 0.33), 0.62 * lichen);
+        let c = c.lerp(Vec3::new(0.36, 0.37, 0.33), 0.7 * lichen);
         // Water runs down from the joints, and leaves dark streaks.
         let across = Vec2::new(p.x + 0.03 * (noise(p, 4, 3, 98) - 0.5), 0.5);
         let run = some(noise(across, 20, 4, 97), 0.52, 5.0)
             * some(noise(p, 4, 5, 77), 0.47, 5.0)
             * (0.6 + 0.8 * noise(p, 28, 3, 78));
         let grain = 0.78 + 0.44 * noise(p, 56, 4, 103);
-        let c = c * (1.0 - 0.6 * run) * (1.0 - 0.55 * joints[i]) * grain * light.powf(0.8);
+        let tone = 0.92 + 0.16 * (id * 23.0).fract();
+        let c = c * (1.0 - 0.4 * run) * (1.0 - 0.75 * joints[i]) * grain * tone * light;
         [[byte(c.x), byte(c.y), byte(c.z), 255], normal]
     };
     let texels: Vec<[[u8; 4]; 2]> = (0..SIZE * SIZE).into_par_iter().map(texel).collect();

@@ -1,6 +1,6 @@
 //! Rock cuts beside mountain roads, and beds of creeks and drains.
 
-use glam::{Affine3A, DVec2, Vec2, Vec3};
+use glam::{Affine3A, DVec2, Vec2, Vec3, Vec4};
 use rtd_core::geo::{TILE_SIZE, unproject};
 use rtd_core::world::{EdgeIx, Tile};
 use rtd_render::MeshData;
@@ -30,6 +30,13 @@ const FOOTHILLS: f64 = -105.24;
 
 /// Boulders worn by water.
 const GRANITE: [Color; 4] = [rgb(0xb4afa9), rgb(0xa19e9b), rgb(0xb8a89c), rgb(0x8b8a8a)];
+/// Tints of broken pieces on the cliffs' texture.
+const FRESH: [[u8; 3]; 4] = [
+    [240, 237, 232],
+    [222, 221, 220],
+    [242, 226, 204],
+    [204, 203, 200],
+];
 
 pub fn build(
     input: &TileInput,
@@ -60,8 +67,8 @@ pub fn build(
             cut(&mut chunks, b, &r, side, ground, m);
         }
     }
-    if rocky {
-        crags(&mut chunks, origin, ground, m);
+    if rocky || cliffs.is_some() {
+        crags(&mut chunks, origin, cliffs, ground, m);
     }
     if let Some(cliffs) = cliffs {
         fallen(&mut chunks, origin, cliffs, ground, m);
@@ -554,6 +561,34 @@ fn fallen(
     }
 }
 
+/// Whether broken rock from a cliff above comes to rest at a place, by the
+/// distance to the nearest road and the height of open land at an offset, both
+/// in meters.
+pub(crate) fn apron(road: f32, land: impl Fn(DVec2) -> Option<f32>) -> bool {
+    if !(9.0..75.0).contains(&road) {
+        return false;
+    }
+    let (Some(here), Some(east), Some(north)) = (
+        land(DVec2::ZERO),
+        land(DVec2::X * 4.0),
+        land(DVec2::Y * 4.0),
+    ) else {
+        return false;
+    };
+    let up = DVec2::new((east - here).into(), (north - here).into()) / 4.0;
+    if !(0.35..1.0).contains(&up.length()) {
+        return false;
+    }
+    let up = up.normalize();
+    // Not on a ledge of the cliff itself.
+    if land(up * -5.0).is_none_or(|z| here - z > 5.5) {
+        return false;
+    }
+    let above = [4.0, 12.0, 20.0, 28.0, 36.0, 44.0, 52.0].map(|d| land(up * d));
+    let cliff = |w: &[Option<f32>]| w[0].zip(w[1]).is_some_and(|(a, b)| b - a > 10.0);
+    above.windows(2).any(cliff)
+}
+
 /// Aprons of broken rock on the slopes below cliffs.
 fn talus(chunks: &mut Chunks, origin: DVec2, cliffs: &Cliffs, ground: &Drape, m: &GroundMaterials) {
     const CELL: f64 = 1.7;
@@ -562,31 +597,12 @@ fn talus(chunks: &mut Chunks, origin: DVec2, cliffs: &Cliffs, ground: &Drape, m:
     for (i, j) in (0..n).flat_map(|i| (0..n).map(move |j| (i, j))) {
         let r = |k| unit(i, j, salt ^ k);
         let p = DVec2::new(i as f64 + r(1) as f64, j as f64 + r(2) as f64) * CELL;
-        if !(9.0..75.0).contains(&cliffs.road(p.as_vec2())) {
+        if !apron(cliffs.road(p.as_vec2()), |d| land(ground, p + d)) {
             continue;
         }
-        let z = |d: DVec2| land(ground, p + d);
-        let (Some(here), Some(east), Some(north)) =
-            (z(DVec2::ZERO), z(DVec2::X * 4.0), z(DVec2::Y * 4.0))
-        else {
+        let Some(here) = land(ground, p) else {
             continue;
         };
-        let up = DVec2::new((east - here).into(), (north - here).into()) / 4.0;
-        // Broken rock comes to rest at this angle.
-        if !(0.35..1.0).contains(&up.length()) {
-            continue;
-        }
-        let up = up.normalize();
-        // Not on a ledge of the cliff itself.
-        let low = (p - up * 5.0).as_vec2();
-        if ground.ground(low).is_none_or(|(z, _)| here - z > 5.5) {
-            continue;
-        }
-        let above = [4.0, 12.0, 20.0, 28.0, 36.0, 44.0, 52.0].map(|d| z(up * d));
-        let cliff = |w: &[Option<f32>]| w[0].zip(w[1]).is_some_and(|(a, b)| b - a > 10.0);
-        if !above.windows(2).any(cliff) {
-            continue;
-        }
         let size = 0.35 + r(4).powf(2.5);
         chunks.all(p.as_vec2(), |out, level| {
             if size > [0.0, 0.55, 0.95][level] {
@@ -600,7 +616,13 @@ fn talus(chunks: &mut Chunks, origin: DVec2, cliffs: &Cliffs, ground: &Drape, m:
 }
 
 /// Outcrops on the slopes away from the road.
-fn crags(chunks: &mut Chunks, origin: DVec2, ground: &Drape, m: &GroundMaterials) {
+fn crags(
+    chunks: &mut Chunks,
+    origin: DVec2,
+    cliffs: Option<&Cliffs>,
+    ground: &Drape,
+    m: &GroundMaterials,
+) {
     const CELL: f64 = 11.0;
     let n = (512.0 / CELL) as i64;
     for j in 0..n {
@@ -622,7 +644,18 @@ fn crags(chunks: &mut Chunks, origin: DVec2, ground: &Drape, m: &GroundMaterials
             };
             let up = Vec2::new(e - w, no - so) / 6.0;
             let steep = up.length();
-            if steep < 0.3 || r(3) > (rib - 0.5) * 3.0 + (steep - 0.6).min(0.6) {
+            let share = match cliffs {
+                // Where the slope is nearly bare, or the rock ends.
+                Some(cliffs) => {
+                    let q = p.as_vec2();
+                    let upright = 1.0 / (1.0 + steep * steep).sqrt();
+                    let close = (14.0..130.0).contains(&cliffs.road(q));
+                    let bare = cliffs.bare(origin, q, upright, 0.0);
+                    f32::from(close && (-0.05..0.03).contains(&bare)) * 0.7
+                }
+                None => (rib - 0.5) * 3.0 + (steep - 0.6).min(0.6),
+            };
+            if steep < 0.3 || r(3) > share {
                 continue;
             }
             let size = 0.9 + 2.6 * r(4) * r(5) + 1.2 * (rib - 0.5).max(0.0);
@@ -787,11 +820,66 @@ fn creek(chunks: &mut Chunks, c: &Creek, seed: u64, ground: &Drape, m: &GroundMa
             chunks.all(q, |out, level| {
                 if level == 0 || size > [0.0, 0.45, 0.8][level] {
                     let mut b = Builder::new();
-                    boulder(&mut b, q.extend(g + size * 0.15), size, salt, k, level, m);
+                    let water = c.z[i] as f32 - 0.12;
+                    cobble(
+                        &mut b,
+                        q.extend(g + size * 0.15),
+                        size,
+                        salt,
+                        k,
+                        level,
+                        water,
+                        m,
+                    );
                     out.append(&b.finish(), Affine3A::IDENTITY);
                 }
             });
         }
+    }
+}
+
+/// Boulder which the creek wore round, dark where water wets the foot.
+#[allow(clippy::too_many_arguments)]
+fn cobble(
+    b: &mut Builder,
+    c: Vec3,
+    size: f32,
+    salt: f32,
+    k: usize,
+    level: usize,
+    water: f32,
+    m: &GroundMaterials,
+) {
+    let sides = if level == 0 { 7 } else { 4 };
+    let seed = (salt * 1e6) as i64;
+    let mut vertex = |d: Vec3| {
+        let p = c + d * size;
+        let dry = ((p.z - water - 0.04) / 0.16).clamp(0.0, 1.0);
+        let shade = (0.8 + 0.15 * salt) * (0.42 + 0.58 * dry);
+        let mut color = GRANITE[k % 4].map(|v| (f32::from(v) * shade) as u8);
+        color[3] = 255;
+        let n = (d * Vec3::new(1.0, 1.0, 1.5)).normalize();
+        b.vertex(p, n, Vec4::X + Vec4::W, Vec2::ZERO, color)
+    };
+    let rings = [(-0.35, 0.95), (0.3, 0.80)].map(|(h, w)| {
+        (0..sides)
+            .map(|i| {
+                let a = i as f32 / sides as f32 * std::f32::consts::TAU;
+                let r = 0.86 + 0.28 * unit(seed + i as i64, 0, 5);
+                vertex(Vec3::new(a.cos() * w, a.sin() * w * (0.75 + 0.25 * salt), h) * r)
+            })
+            .collect::<Vec<_>>()
+    });
+    let top = vertex(Vec3::new(0.05, 0.03, 0.66));
+    for i in 0..sides {
+        let j = (i + 1) % sides;
+        let [low, high] = &rings;
+        b.indices(
+            m.rock,
+            &[
+                low[i], low[j], high[i], low[j], high[j], high[i], high[i], high[j], top,
+            ],
+        );
     }
 }
 
@@ -814,12 +902,13 @@ fn boulder(
         c + Vec3::new(a.cos() * w, a.sin() * w, h) * r(i, j)
     };
     let top = c + Vec3::new(0.1, 0.05, 0.72) * size;
-    let skin = |i: usize| Skin::new(m.rock, GRANITE[(k + i / 3) % 4]).shaded(0.8 + 0.15 * salt);
     for i in 0..sides {
+        let shade = |v: u8| (f32::from(v) * (0.82 + 0.18 * salt)) as u8;
+        let color = FRESH[(k + i / 3) % 4].map(shade);
+        let at = |p: Vec3| (p, Vec3::ZERO, [color[0], color[1], color[2], 255]);
         let (a, d) = (ring(0, i), ring(0, i + 1));
         let (e, f) = (ring(1, i), ring(1, i + 1));
-        b.tri(skin(i), [a, d, e]);
-        b.tri(skin(i), [d, f, e]);
-        b.tri(skin(i), [e, f, top]);
+        face(b, [at(a), at(d), at(f), at(e)], 1.0, m);
+        face(b, [at(e), at(f), at(top), at(top)], 1.0, m);
     }
 }

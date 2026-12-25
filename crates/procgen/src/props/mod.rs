@@ -415,7 +415,7 @@ impl<'a> Site<'a> {
                 .collect();
             // Shadows end before the farthest tiles.
             let cast_shadows = !self.distant;
-            mass(vec![lod(&self.spires, 0.6), lod(&half, 0.0)], cast_shadows);
+            mass(vec![lod(&self.spires, 0.8), lod(&half, 0.0)], cast_shadows);
         }
         if !self.cores.is_empty() {
             mass(vec![lod(&self.cores, 0.0)], true);
@@ -640,17 +640,19 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
         _ if thin => 60.0,
         _ => 95.0,
     };
-    if forest && s.distant && r.unit() < 0.6 {
-        return;
-    }
     if forest && (!s.fine || !near(s, modeled)) {
         // Fewer, wider trees fill a hillside far away.
-        let whorls = s.fine && near(s, if s.lib.yard_trees < 1.0 { 150.0 } else { 190.0 });
-        let wide = match (whorls, s.distant) {
-            (true, _) => 1.0,
-            (_, false) => 1.15,
-            (_, true) => 1.7,
+        let few = s.lib.yard_trees < 1.0;
+        let whorls = s.fine && near(s, if few { 150.0 } else { 190.0 });
+        let (left_out, wide) = match (whorls, s.distant) {
+            (true, _) => (0.0, 1.0),
+            (_, true) => (0.6, 1.7),
+            _ if few => (0.35, 1.42),
+            _ => (0.0, 1.15),
         };
+        if r.unit() < left_out {
+            return;
+        }
         let species = mountain(s.input, pos, r.below(10));
         let foot = s.local(ground);
         s.spires.push(Spire {

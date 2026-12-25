@@ -109,14 +109,19 @@ impl Cliffs {
         near + (4.6 - near) * ramp(road, 16.0, 32.0) + 9.4 * ramp(road, 36.0, 76.0)
     }
 
-    /// Whether land is bare rock, by the upright part of the normal.  Roads cut
-    /// into the slopes beside them, so rock shows there at lower angles.  Soil
-    /// holds on steeper slopes under the `wooded` share.
-    pub fn bare(&self, origin: DVec2, p: Vec2, upright: f32, wooded: f32) -> bool {
+    /// Above 0 where land is bare rock, by the upright part of the normal.
+    /// Roads cut into the slopes beside them, so rock shows there at lower
+    /// angles.  Soil holds on steeper slopes under the `wooded` share.
+    pub fn bare(&self, origin: DVec2, p: Vec2, upright: f32, wooded: f32) -> f32 {
         let at = origin + p.as_dvec2();
-        let patchy = 0.6 * value(at, 14.0, 81) + 0.4 * value(at, 5.0, 82) - 0.5;
+        let patchy =
+            0.5 * value(at, 14.0, 81) + 0.3 * value(at, 5.0, 82) + 0.2 * value(at, 1.9, 89) - 0.5;
         let cut = 1.0 - (self.road(p) / 40.0).min(1.0);
-        upright < 0.775 + 0.075 * cut + 0.12 * patchy - 0.13 * wooded * (1.0 - cut)
+        // Ribs break through gentler slopes.
+        let rib = 0.65 * value(at, 46.0, 94) + 0.35 * value(at, 13.0, 95);
+        let rib = ((rib - 0.6) / 0.15).clamp(0.0, 1.0) * (1.0 - 0.6 * wooded);
+        let most = 0.785 + 0.075 * cut + 0.16 * patchy + 0.12 * rib - 0.13 * wooded * (1.0 - cut);
+        most.min(0.92) - upright
     }
 
     /// Adds one triangle of rock, and returns the corners of the pieces.  Edges
@@ -156,8 +161,7 @@ impl Cliffs {
             let age = 1.0 + if broken { 0.2 } else { 0.4 } * age;
             let facing = t[0].n + t[1].n + t[2].n;
             idx.extend([0, 1, 2].map(|k| {
-                // More rounded than faceted.
-                let n = (0.6 * flat + t[k].n).normalize_or(flat);
+                let n = (flat + 0.5 * t[k].n).normalize_or(flat);
                 let i = out.vertex(p[k], n, fracture::uv(origin, p[k], facing));
                 out.occlusion[i as usize] = sky(t[k].n);
                 let [r, g, b, a] = faces[k].1;

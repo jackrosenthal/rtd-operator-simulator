@@ -50,6 +50,8 @@ pub struct GroundMaterials {
     pub forest: MaterialId,
     /// Dry grass that gives way to rock as the vertex alpha falls.
     pub slope: MaterialId,
+    /// Scrub over crumbled granite.
+    pub scree: MaterialId,
     pub mulch: MaterialId,
     /// Boulders.
     pub rock: MaterialId,
@@ -241,6 +243,7 @@ impl GroundMaterials {
             }),
             forest: world(Surface::Scrub, Some(Surface::Dirt)),
             slope: world(Surface::Scrub, Some(Surface::Rock)),
+            scree: world(Surface::Scrub, Some(Surface::Gravel)),
             mulch: world(Surface::Mulch, None),
             // Boulder Creek granite is paler than the texture.
             rock: up.add_material(&Material {
@@ -250,7 +253,7 @@ impl GroundMaterials {
             cliff: {
                 let [color, normal] = fracture::granite();
                 up.add_material(&Material {
-                    color: [1.12, 1.09, 1.02],
+                    color: [1.40, 1.35, 1.30],
                     roughness: 0.92,
                     normal_map: Some(up.create_compressed_image(normal, true)),
                     ..Material::image(up.create_compressed_image(color, false))
