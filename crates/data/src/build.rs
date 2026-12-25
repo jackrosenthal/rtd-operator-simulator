@@ -1,6 +1,6 @@
 //! Compiles downloaded sources into packs.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 use std::fs;
 use std::ops::Range;
@@ -29,6 +29,7 @@ use crate::matching::{Leg, MatchEdge, Matcher, Params};
 use crate::osm::{Bounds, Osm, Way};
 use crate::rails::{self, Rail, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
+use crate::turns::{self, Bus, Done, Outcome};
 use crate::vertical::{self, Line};
 use crate::{
     abutments, apart, bends, boarding, busways, curbing, folds, geom, glide, ground, halls, lanes,
@@ -1422,6 +1423,7 @@ fn shape_paths(
         flat: Vec<DVec2>,
         stops: Vec<(usize, Vec<f64>)>,
         quality: Quality,
+        turned: Vec<Outcome>,
     }
     let matcher = |mode| match mode {
         Mode::Bus => &bus,
@@ -1497,7 +1499,7 @@ fn shape_paths(
         .par_iter()
         .map(|&e| (e, Drift::new(&graph, EdgeIx(e as u32))))
         .collect();
-    drop(graph);
+    let surface = SurfaceBuilder::new(Arc::new(graph), Arc::default());
     let done: Vec<Out> = feed
         .shapes
         .par_iter()
@@ -1507,12 +1509,50 @@ fn shape_paths(
             let patterns: Vec<Vec<(DVec2, f64)>> =
                 on_shape[i].iter().map(|&p| stops_of(p)).collect();
             let m = matcher(raw.mode);
-            let path = if raw.mode == Mode::Bus {
+            let mut path = if raw.mode == Mode::Bus {
                 paths::bus_path(m, roads, &drifts, legs, points, dem, &patterns)
             } else {
                 let z = |e: usize| rails.edges[e].z.clone();
                 paths::rail_path(m, &z, legs, points, dem)
             };
+            let (mut swings, mut turned) = (Vec::new(), Vec::new());
+            if raw.mode == Mode::Bus {
+                let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
+                let mut stops: Vec<f64> = patterns
+                    .iter()
+                    .flat_map(|s| paths::locate(&flat, &path.dist, s))
+                    .collect();
+                stops.sort_by(f64::total_cmp);
+                let net = &feed.network;
+                let mut buses: Vec<Bus> = Vec::new();
+                for &p in &on_shape[i] {
+                    let route = &net.routes[net.patterns[p].route.ix()];
+                    for &b in turns::buses(&route.short_name) {
+                        if !buses.contains(&b) {
+                            buses.push(b);
+                        }
+                    }
+                }
+                let along = path.legs.clone();
+                let dist = path.dist.clone();
+                let leg = |s: f64| along.partition_point(|l| l.2 <= s).min(along.len() - 1);
+                let arc = |s: f64| legs[along[leg(s)].0].arc;
+                let room = |s: f64| {
+                    let arc = arc(s)?;
+                    let edge = &roads.edges[arc as usize / 2];
+                    let (p, dir) = geom::point_at(&flat, &dist, s);
+                    Some(turns::room(edge, arc & 1 == 0, p, dir))
+                };
+                let paved = |s: f64, reach: f64| {
+                    // The path may leave the roads at the corner itself.
+                    let mut back = along[..=leg(s)].iter().rev();
+                    let road = back.find_map(|l| legs[l.0].arc)?;
+                    let part = surface.part(EdgeIx(road / 2));
+                    let at = geom::point_at(&flat, &dist, s).0;
+                    Some(surface.paved(at, reach, part))
+                };
+                (swings, turned) = turns::redraw(&mut path, &buses, &stops, room, paved);
+            }
             let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
             let mut q = quality(m, legs, points, &flat);
             for (k, a) in path.pts.iter().enumerate() {
@@ -1539,6 +1579,7 @@ fn shape_paths(
                     id: raw.id.clone(),
                     path: path.pts.iter().map(|p| f3(*p)).collect(),
                     dist: path.dist.iter().map(|d| *d as f32).collect(),
+                    swings,
                     legs: path
                         .legs
                         .iter()
@@ -1553,12 +1594,14 @@ fn shape_paths(
                 flat,
                 stops,
                 quality: q,
+                turned,
             }
         })
         .collect();
 
     let mut flats = Vec::new();
     let mut quality = Vec::new();
+    let mut turned = Vec::new();
     for o in done {
         for (p, at) in o.stops {
             for (s, d) in feed.network.patterns[p].stops.iter_mut().zip(at) {
@@ -1568,9 +1611,41 @@ fn shape_paths(
         feed.network.shapes.push(o.shape);
         flats.push(o.flat);
         quality.push(o.quality);
+        turned.push(o.turned);
     }
+    report_turns(data, &feed.network, &turned)?;
     report(data, feed, &quality)?;
     Ok(flats)
+}
+
+/// Lists what became of every right turn of the buses, by shape.
+fn report_turns(data: &Path, net: &Network, turned: &[Vec<Outcome>]) -> Result<()> {
+    let mut routes: Vec<BTreeSet<&str>> = vec![BTreeSet::new(); turned.len()];
+    for p in &net.patterns {
+        routes[p.shape.ix()].insert(&net.routes[p.route.ix()].short_name);
+    }
+    let mut text = "routes\tshape\tlat\tlon\tresult\troom_before\troom\tleft_old_street\t\
+                    left_new_street\toncoming_old_street\toncoming_new_street\n"
+        .to_owned();
+    for ((routes, shape), turns) in routes.iter().zip(&net.shapes).zip(turned) {
+        let routes = routes.iter().copied().collect::<Vec<_>>().join(" ");
+        for t in turns {
+            let (lat, lon) = geo::unproject(t.at);
+            let before = t.before.map_or(String::new(), |b| format!("{b:.2}"));
+            let rest = match t.done {
+                Done::Fits => format!("fits\t{before}\t{before}\t\t\t\t"),
+                Done::Left(why) => format!("{why:?}\t{before}\t{before}\t\t\t\t"),
+                Done::Drawn {
+                    room,
+                    wide: [a, b],
+                    against: [c, d],
+                } => format!("drawn\t{before}\t{room:.2}\t{a:.2}\t{b:.2}\t{c:.2}\t{d:.2}"),
+            };
+            writeln!(text, "{routes}\t{}\t{lat:.6}\t{lon:.6}\t{rest}", shape.id)?;
+        }
+    }
+    pack::replace(&data.join("cache/turn-report.tsv"), text.as_bytes())?;
+    Ok(())
 }
 
 fn report(data: &Path, feed: &Feed, quality: &[Quality]) -> Result<()> {

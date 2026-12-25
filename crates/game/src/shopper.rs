@@ -341,6 +341,7 @@ fn add(table: &Table, ways: Vec<Vec<Way>>, net: &mut Network, curated: &mut Cura
                 path: way.path,
                 dist: way.dist,
                 legs: way.legs,
+                swings: Vec::new(),
             });
             let start = calls[0].1;
             let timing = TimingIx(net.timings.len() as u32);

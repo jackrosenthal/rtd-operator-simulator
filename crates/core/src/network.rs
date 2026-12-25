@@ -77,6 +77,22 @@ pub struct Shape {
     /// Map-matched edges, in travel order.  `RoadGraph` edges for buses and
     /// `RailGraph` edges for trains.
     pub legs: Vec<PathLeg>,
+    /// Right turns on which the path swings wide, each as two stretches which
+    /// meet: on the old street, and on the new one.
+    pub swings: Vec<Swing>,
+}
+
+/// Room which a bus needs to the left on a stretch of a [`Shape::path`].
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Swing {
+    /// Extent along `Shape::path`, in meters, of the front axle.
+    pub start: f32,
+    pub end: f32,
+    /// Largest distance from the lane's left edge to the bus's front corner, in
+    /// meters, or 0 where the bus stays in the lane.
+    pub left: f32,
+    /// The bus crosses into lanes of traffic the other way.
+    pub oncoming: bool,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

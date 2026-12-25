@@ -338,6 +338,7 @@ fn a_divided_intersection_is_one_control_ahead() {
                 end,
             })
             .collect(),
+        swings: vec![],
     };
     let path = RoadPath::from_shape(&t.0, &shape);
     let [c] = path.controls_ahead(20.0, 100.0) else {
@@ -379,6 +380,7 @@ fn drivers_stop_before_they_leave_a_driveway() {
             path,
             dist,
             legs,
+            swings: vec![],
         };
         RoadPath::from_shape(&t.0, &shape).controls[0].control
     };
@@ -526,6 +528,7 @@ fn shape(points: Vec<[f32; 3]>, legs: Vec<PathLeg>) -> Shape {
         path: points,
         dist,
         legs,
+        swings: vec![],
     }
 }
 

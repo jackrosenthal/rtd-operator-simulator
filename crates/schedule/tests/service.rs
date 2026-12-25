@@ -66,6 +66,7 @@ fn schedule_with(trips: &[(ServiceIx, usize, ServiceTime)], curated: Curated) ->
             path: ends.map(|x| [x, 0.0, 0.0]).to_vec(),
             dist: vec![0.0, 6000.0],
             legs: vec![],
+            swings: vec![],
         });
         let stop = |i: usize| PatternStop {
             stop: StopIx(stops[i]),

@@ -20,7 +20,7 @@ use crate::files;
 use crate::geo::TileId;
 
 /// Bump on any change to a packed type.
-pub const FORMAT_VERSION: u32 = 8;
+pub const FORMAT_VERSION: u32 = 9;
 /// Bump on any change to a type in a file which `rtd-data build` does not
 /// write, i.e., `voice.bin`, `sources/roofs.bin`, and `sources/trees`.
 pub const SOURCE_VERSION: u32 = 5;

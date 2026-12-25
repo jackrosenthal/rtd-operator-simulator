@@ -979,6 +979,7 @@ impl Rail {
                 start: 0.0,
                 end,
             }],
+            swings: vec![],
         };
         let track = Arc::new(Track {
             shape: ix,

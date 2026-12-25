@@ -237,6 +237,7 @@ impl Line {
             path: path.points.iter().map(|p| p.as_vec3().to_array()).collect(),
             dist: path.dist.iter().map(|&d| d as f32).collect(),
             legs: path.legs.clone(),
+            swings: vec![],
         });
         net.patterns.push(Pattern {
             route: RouteIx(ix),

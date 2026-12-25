@@ -237,6 +237,15 @@ show, and to the bends which last.  Where the number of lanes changes,
 shift suits traffic both ways.  Roundabouts, freeways, tunnels, and the ways in
 `realigned-ways.toml` stay in place.
 
+`turns::redraw` then redraws the right turns of bus paths which would take a
+rear wheel over the curb.  The path is the line of the front axle, and swings
+as wide as the longest bus of the route needs.  Lanes of oncoming traffic serve
+only where no other way fits.  Before a stop close behind the corner, a bus
+stands at a slight angle where standing along the curb would take 1 m or more
+of those lanes.  That exception is an assumption: RTD's guide asks for 6 inches
+from the curb, and does not cover this case.  `cache/turn-report.tsv` lists each
+turn, and why some stay as they were.
+
 DRCOG's survey also tells which streets have no curb.  Those streets keep only
 the sidewalks which the survey shows, drawn as footways at the surveyed
 distance, unless the survey shows a curb in front of the walk.

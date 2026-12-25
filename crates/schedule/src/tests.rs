@@ -80,6 +80,7 @@ fn schedule(blocks: &[(&str, usize, ServiceIx, i32)]) -> Arc<Schedule> {
         path: vec![[0.0; 3], [3000.0, 0.0, 0.0]],
         dist: vec![0.0, 3000.0],
         legs: vec![],
+        swings: vec![],
     });
     net.timings.push(Timing(vec![(0, 0), (600, 600)]));
     let routes = [("1", Mode::Bus), ("2", Mode::Bus), ("E", Mode::LightRail)];

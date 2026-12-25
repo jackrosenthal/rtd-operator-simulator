@@ -11,6 +11,7 @@ mod field;
 pub mod freeride;
 pub mod halls;
 pub mod junction;
+pub mod paved;
 mod plan;
 pub mod platform;
 mod query;
