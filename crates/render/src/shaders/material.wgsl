@@ -872,9 +872,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let near = tile_noise(place / 8.0 + 0.23, pixel / 8.0);
             let lean = (near.rg - 0.5) * 0.3 + (blot.gb - 0.5) * 0.16;
             s.normal = normalize(s.normal + vec3f(lean, 0.0));
-            s.roughness *= 0.94 + 0.12 * near.b;
             s.albedo *= 1.0 + (near.a - 0.5) * 0.35;
         }
+        // Blades hide the glare of low sun, which would turn dry land white.
+        if m.surfaces.x == frame.grass || prairie { s.roughness = 1.0; }
         if (m.flags & MAT_OBJECT) != 0u {
             // Hands polish molded parts in some spots, and dust dulls others.
             let worn = tile_noise(place / 0.9 + 0.17, pixel / 0.9);

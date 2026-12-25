@@ -71,7 +71,7 @@ impl Growth {
             Growth::Prairie => {
                 // Gold until the snow bleaches the stalks.
                 let gold = ramp(185.0, 235.0) * (1.0 - ramp(300.0, 350.0));
-                let dry = blend(pair(0xaa9674, 0x8e7c5a), pair(0xb69a5e, 0x9a8248), gold);
+                let dry = blend(pair(0xaa9674, 0x8e7c5a), pair(0xa5956e, 0x8a7d58), gold);
                 blend(dry, pair(0x7e7c56, 0x988a64), fresh * 0.5)
             }
             Growth::Brush => blend(pair(0xb09272, 0x9c8468), pair(0x8c9a6c, 0x76885a), leafy),
@@ -143,23 +143,54 @@ fn patch(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u
     b
 }
 
-/// A round clump of prairie grass, thinner and shorter toward the edge, so that
-/// clumps blend with their neighbors, or stand alone.
-fn tussock(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u64) -> Builder {
+/// A round patch of prairie grass, thinner and shorter toward the edge, so that
+/// patches blend with their neighbors, or stand alone.  Bunches of `cards` stand
+/// above `count` cards of lower grass.
+fn tussock(colors: [Color; 2], skin: MaterialId, [count, cards]: [usize; 2], seed: u64) -> Builder {
+    const BUNCHES: usize = 20;
+    const RADIUS: f32 = PATCH * 0.62;
     let mut b = Builder::new();
     let mut r = Rng::new(seed);
-    b.sky = 225;
+    b.sky = 200;
+    let wide = (60.0 / count as f32).sqrt() * 0.6;
     for i in 0..count {
         let t = (i as f32 + r.unit()) / count as f32;
         let out = Vec2::from_angle(i as f32 * 2.4 + r.range(-0.4, 0.4)) * t.powf(0.62);
-        let at = (out * PATCH * 0.62).extend(-0.02);
+        let at = (out * RADIUS).extend(-0.02);
         let turn = Vec2::from_angle(r.range(0.0, TAU));
-        let tall = size.y * r.range(0.65, 1.15) * (1.1 - 0.65 * t * t);
+        let tall = 0.36 * r.range(0.65, 1.15) * (1.1 - 0.5 * t * t);
         let grow = Vec3::new(r.range(-0.15, 0.15), r.range(-0.15, 0.15), 1.0) * tall;
-        let across = turn.extend(0.0) * size.x * r.range(0.4, 0.6) * (1.0 - 0.35 * t);
+        let across = turn.extend(0.0) * wide * r.range(0.4, 0.6) * (1.0 - 0.35 * t);
         let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.15).normalize();
-        let color = mix(colors[0], colors[1], r.unit());
+        let color = mix(colors[1], colors[0], 0.7 * r.unit());
         card(&mut b, skin, color, [at, grow, across], n, true);
+    }
+    b.sky = 235;
+    let wide = (5.0 / cards as f32).sqrt() * 0.22;
+    for i in 0..BUNCHES {
+        // Bunches stay in place when the number of cards changes.
+        let mut r = Rng::new(seed << 8 | i as u64);
+        let t = (i as f32 + r.unit()) / BUNCHES as f32;
+        let out = Vec2::from_angle(i as f32 * 2.4 + r.range(-0.6, 0.6)) * t.sqrt();
+        let at = (out * RADIUS * 0.95).extend(-0.02);
+        let tall = 0.62 * r.range(0.45, 1.1) * (1.0 - 0.35 * t);
+        let color = mix(colors[0], colors[1], 0.6 * r.unit());
+        let start = r.range(0.0, TAU);
+        for k in 0..cards {
+            let a = Vec2::from_angle(start + k as f32 * 2.4).extend(0.0);
+            let lean = (k as f32 + 0.5) / cards as f32;
+            let grow = (a * 0.55 * lean + Vec3::Z).normalize() * tall * (1.1 - 0.3 * lean);
+            let across = a.truncate().perp().extend(0.0) * wide * r.range(0.8, 1.2);
+            let n = (Vec3::Z * 2.0 + a * 0.4).normalize();
+            card(
+                &mut b,
+                skin,
+                color,
+                [at + a * 0.09 * lean, grow, across],
+                n,
+                true,
+            );
+        }
     }
     b
 }
@@ -373,18 +404,9 @@ impl Undergrowth {
                     ),
                 ],
                 Growth::Prairie => vec![
-                    lod(
-                        tussock(c, skins.prairie, 144, v2(0.7, 0.48), seed).finish(),
-                        0.2,
-                    ),
-                    lod(
-                        tussock(c, skins.prairie, 49, v2(1.05, 0.46), seed).finish(),
-                        0.085,
-                    ),
-                    lod(
-                        tussock(c, skins.prairie, 16, v2(1.7, 0.42), seed).finish(),
-                        0.036,
-                    ),
+                    lod(tussock(c, skins.prairie, [60, 5], seed).finish(), 0.2),
+                    lod(tussock(c, skins.prairie, [20, 2], seed).finish(), 0.085),
+                    lod(tussock(c, skins.prairie, [5, 1], seed).finish(), 0.036),
                 ],
                 Growth::Brush => {
                     let shrub = |n, k| mound(c, skins.brush, n, v2(1.3, 1.0), k, seed).finish();

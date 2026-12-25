@@ -518,7 +518,10 @@ fn mesh(
         // The survey counts crowns as lush, but needles lie below them.
         if cliffs.is_some()
             && !urban.settled(center)
-            && matches!(look, Look::Turf | Look::Lawn | Look::Dry | Look::Prairie)
+            && matches!(
+                look,
+                Look::Turf | Look::Field | Look::Lawn | Look::Dry | Look::Prairie
+            )
         {
             let verge = cliffs.is_some_and(|c| c.road(center) <= VERGE);
             let material = if verge { m.prairie } else { m.forest };
@@ -667,7 +670,10 @@ fn mesh(
         // No crew mows the edges in the mountains.
         if fine && cliffs.is_none() {
             let sides = [0, 1, 2].map(|k| [t.v[k], t.v[(k + 1) % 3]]);
-            if matches!(look, Look::Lawn | Look::Turf | Look::Dry | Look::Prairie) {
+            if matches!(
+                look,
+                Look::Lawn | Look::Turf | Look::Field | Look::Dry | Look::Prairie
+            ) {
                 let [a, b, c] = t.v.map(|i| positions[i as usize].truncate());
                 let double = (b - a).perp_dot(c - a);
                 for s in sides {
@@ -735,7 +741,7 @@ fn mesh(
                     let keep = ((n.z - 0.9) / 0.06).clamp(0.0, 1.0);
                     [r, g, b, 255 - ((255 - a) as f32 * keep) as u8]
                 }
-                Look::Lawn | Look::Turf | Look::Dry => {
+                Look::Lawn | Look::Turf | Look::Field | Look::Dry => {
                     let [r, g, b, a] = turf(tile, look, origin, p.truncate());
                     // Grass thins out toward gravel.
                     [r, g, b, if gravel.contains(&i) { 0 } else { a }]
@@ -793,7 +799,7 @@ fn mesh(
         if wide > 0.1 && firm.contains(&[z, a]) {
             let line = side.map(|i| lowered(positions[i as usize]));
             let color = |p: Vec2| match look {
-                Look::Lawn | Look::Turf | Look::Dry => turf(tile, look, origin, p),
+                Look::Lawn | Look::Turf | Look::Field | Look::Dry => turf(tile, look, origin, p),
                 _ => tint(look, origin + p.as_dvec2()),
             };
             let list = rim(rims, line, wide, origin, color);
@@ -1106,6 +1112,8 @@ enum Look {
     Prairie,
     /// Lawn as watered as the survey shows.
     Turf,
+    /// Green grass which only rain waters, with straw between.
+    Field,
     /// Dry grass as thin as the survey shows.
     Dry,
     /// Weeds between pavement and dry grass, or a lawn.
@@ -1144,6 +1152,7 @@ fn turf(tile: &Tile, look: Look, origin: DVec2, p: Vec2) -> [u8; 4] {
     // All looks meet in dry grass.
     let keep = match look {
         Look::Lawn | Look::Turf => v * 2.0 - 1.0,
+        Look::Field => v * 1.25 - 0.5,
         // Soil here is tan, much lighter than the dirt texture.
         _ => 0.8 + v * 0.4,
     };
@@ -1421,6 +1430,7 @@ fn grown(
         });
     }
     Some(match kind {
+        None | Some(Grass) if cover == Cover::Lush && !urban && !settled => (m.grass, Look::Field),
         _ if cover == Cover::Lush => (m.grass, Look::Turf),
         Some(Railway | Industrial) if thin => (m.gravel, Look::Plain),
         // Lawns turn dry gradually.
@@ -1538,7 +1548,7 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
             [r, g, b, 255]
         }
         Look::Gutter => grey(shade(0.7, 0.92, value(p, 6.0, 8)), 255),
-        Look::Lawn | Look::Turf | Look::GreenVerge => {
+        Look::Lawn | Look::Turf | Look::Field | Look::GreenVerge => {
             let dry = 0.55 * value(p, 38.0, 9) + 0.45 * value(p, 7.0, 10);
             grey(shade(0.85, 1.0, value(p, 13.0, 11)), shade(1.0, 0.25, dry))
         }

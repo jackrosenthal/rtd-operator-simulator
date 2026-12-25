@@ -48,10 +48,13 @@ struct Land<'a> {
     paved: &'a Paved,
     /// Beside a country road without a curb, where few mow.
     rough: bool,
+    /// Beside a freeway, where the state mows a strip and leaves the bank.
+    bank: bool,
 }
 
-/// `wild` land has no lawns.
-fn plot(ground: Ground, cover: Option<f32>, wild: bool) -> Option<Plot> {
+/// `wild` land has no lawns, and the survey takes the pale soil of a freeway's
+/// `bank` for pavement.
+fn plot(ground: Ground, cover: Option<f32>, wild: bool, bank: bool) -> Option<Plot> {
     use AreaKind::*;
     let Ground::Land(kind) = ground else {
         return None;
@@ -64,6 +67,7 @@ fn plot(ground: Ground, cover: Option<f32>, wild: bool) -> Option<Plot> {
     }
     let open = matches!(kind, None | Some(Grass | Scrub | Farmland | Forest));
     Some(match cover {
+        Some(0.0) if bank && open => Plot::Wild,
         Some(0.0) => return None,
         _ if wild && open => Plot::Wild,
         // In town, bare soil was mostly a building site at the survey.
@@ -90,7 +94,8 @@ fn look(s: &Site, land: Land, at: Vec2, near: f32, steep: f32) -> Option<(Hit, P
     let hit = s.input.surface.at(at.as_dvec2(), near.into(), 6.0)?;
     let inside = at.as_dvec2() - s.input.tile.id.origin();
     let cover = s.input.tile.cover_at(inside.x as f32, inside.y as f32);
-    let plot = plot(hit.ground, cover, land.rough || hills(s, at))?;
+    let wild = land.rough || land.bank || hills(s, at);
+    let plot = plot(hit.ground, cover, wild, land.bank)?;
     if hit.normal.z < steep {
         return None;
     }
@@ -185,9 +190,9 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
         return false;
     };
     let mut r = Rng::at(at.x, at.y);
-    let (kind, tall) = match plot {
-        Plot::Lawn => (Growth::Lawn, r.range(0.8, 1.1)),
-        Plot::Verge => (Growth::Lawn, r.range(1.0, 1.4)),
+    let (kind, tall, light) = match plot {
+        Plot::Lawn => (Growth::Lawn, r.range(0.8, 1.1), 1.0),
+        Plot::Verge => (Growth::Lawn, r.range(1.0, 1.4), 1.0),
         Plot::Wild => {
             // Sparse where the survey shows soil.
             let lush = s.input.tile.cover_at(inside.x, inside.y).unwrap_or(1.0);
@@ -195,7 +200,13 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
                 // Runoff from the road feeds the tall grass.
                 (value(at.as_dvec2(), 17.0, 43) * 2.4 - 0.4) * (1.0 - curb / 30.0)
             } else {
-                lush * 3.0
+                // From above, dry grass beside a road looks like soil.
+                let least = match value(at.as_dvec2(), 17.0, 43) {
+                    v if land.bank => 0.7 + 0.5 * v,
+                    v if land.rough => 0.35 + 0.65 * v,
+                    _ => 0.0,
+                };
+                (lush * 3.0).max(least)
             };
             if !r.chance(thick) {
                 return true;
@@ -207,11 +218,14 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
                 1.0
             } else if land.rough {
                 0.7 + 1.1 * ramp(1.0, 2.5) * (1.0 - ramp(9.0, 14.0))
+            } else if land.bank {
+                0.6 + 0.8 * ramp(4.5, 6.5)
             } else {
-                1.0 - 0.65 * (1.0 - ramp(3.0, 12.0))
+                1.0 - 0.45 * (1.0 - ramp(2.0, 8.0))
             };
             let tall = 0.45 + 0.75 * value(at.as_dvec2(), 21.0, 41);
-            (Growth::Prairie, tall * left)
+            // Short grass shows more of its shaded roots.
+            (Growth::Prairie, tall * left, 0.55 + 0.45 * left.min(1.0))
         }
     };
     let n = center.normal;
@@ -240,12 +254,12 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
     let turn = Quat::from_rotation_arc(Vec3::Z, n) * Quat::from_rotation_z(yaw);
     let k = side / PATCH;
     let scale = Vec3::new(k, k, tall);
-    let v = r.range(0.92, 1.06);
+    let v = light * r.range(0.92, 1.06);
     let tint = match plot {
         Plot::Verge => [v * 1.18, v * 1.02, v],
         Plot::Wild if hills(s, at) => (DUSTY * v).to_array(),
         // Runoff keeps the edge green.
-        Plot::Wild if land.rough && curb < 1.6 => [v * 0.84, v, v * 0.7],
+        Plot::Wild if (land.rough || land.bank) && curb < 1.6 => [v * 0.84, v, v * 0.7],
         _ => [v; 3],
     };
     place(s, kind, at.extend(center.z as f32), turn, scale, tint);
@@ -402,14 +416,14 @@ pub(super) fn build(s: &mut Site) {
         } else {
             &[]
         };
+        let freeway = street
+            .as_ref()
+            .is_some_and(|h| h.class == RoadClass::Motorway);
         let land = Land {
             creeks,
             paved: &paved,
-            rough: !paved.curbs[i]
-                && country(s)
-                && street
-                    .as_ref()
-                    .is_some_and(|h| h.class != RoadClass::Motorway && h.curb() < 24.0),
+            rough: !paved.curbs[i] && country(s) && !freeway && curb < 24.0,
+            bank: !paved.curbs[i] && !wild && freeway,
         };
         let sown = wild || curb < reach || !s.streets.tracks(at, reach).is_empty();
         let near = crate::buildings::terrain(s.input.tile, at);
@@ -624,7 +638,7 @@ fn foundations(s: &mut Site) {
                 // The survey counts a yard's edge as part of the roof.
                 let open = |q: Vec2| {
                     let hit = s.input.surface.at(q.as_dvec2(), near.into(), 6.0);
-                    hit.is_some_and(|h| plot(h.ground, Some(1.0), false).is_some())
+                    hit.is_some_and(|h| plot(h.ground, Some(1.0), false, false).is_some())
                 };
                 if !open(at) || !open(at + out * 0.7) {
                     continue;
