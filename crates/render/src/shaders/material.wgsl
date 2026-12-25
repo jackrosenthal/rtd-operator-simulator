@@ -496,8 +496,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let bough = tile_noise(v.object / 9.0 + inst.seed, pixel / 9.0);
             let leaf = tile_noise(v.object / 2.5 + inst.seed, pixel / 2.5);
             s.albedo *= 0.55 + 0.5 * bough.r + 0.45 * leaf.g;
-            s.albedo *= mix(vec3f(0.9, 1.0, 1.05), vec3f(1.18, 1.04, 0.72), bough.g);
-            s.normal = normalize(s.normal + (vec3f(leaf.g, leaf.b, bough.b) - 0.5) * 1.3);
+            // Blades lit differently from the ground below stand out as dots.
+            let grass = m.params.z;
+            s.albedo *= mix(mix(vec3f(0.9, 1.0, 1.05), vec3f(1.18, 1.04, 0.72), bough.g), vec3f(1.0), grass * 0.7);
+            if grass == 0.0 {
+                s.normal = normalize(s.normal + (vec3f(leaf.g, leaf.b, bough.b) - 0.5) * 1.3);
+            }
         }
         case KIND_DECAL: {
             var wear = m.params.x;

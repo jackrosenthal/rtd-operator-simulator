@@ -175,6 +175,11 @@ pub enum Shading {
         translucency: f32,
         wind: f32,
     },
+    /// Foliage whose cards are lit alike, by the normals of their mesh.
+    Grass {
+        translucency: f32,
+        wind: f32,
+    },
     /// Blended glass.  `opacity` is the share of transmitted light absorbed.
     Glass {
         opacity: f32,
@@ -474,7 +479,7 @@ impl Material {
         match self.shading {
             Shading::Glass { .. } => Bucket::Glass,
             Shading::Decal { .. } => Bucket::Decal,
-            Shading::Foliage { .. } => Bucket::Cutout,
+            Shading::Foliage { .. } | Shading::Grass { .. } => Bucket::Cutout,
             _ if self.alpha_test || self.double_sided => Bucket::Cutout,
             _ => Bucket::Opaque,
         }
@@ -489,6 +494,7 @@ impl Material {
             Shading::Foliage { translucency, wind } => {
                 (2, [translucency, wind, 0.0, 0.0], [0.0; 4])
             }
+            Shading::Grass { translucency, wind } => (2, [translucency, wind, 1.0, 0.0], [0.0; 4]),
             Shading::Glass { opacity, rain } => {
                 (3, [opacity, rain as u32 as f32, 0.0, 0.0], [0.0; 4])
             }

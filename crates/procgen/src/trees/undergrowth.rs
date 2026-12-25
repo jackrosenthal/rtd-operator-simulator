@@ -82,7 +82,7 @@ fn blades(count: usize, high: usize, slim: f32, seed: u64) -> Image {
         let edge = (x * (1.0 - x) * 4.0).powf(0.35);
         let tall = n * 0.94 * edge * (0.45 + 0.55 * r.unit().sqrt());
         let lean = r.range(-0.4, 0.4) * tall * w / (n * slim);
-        let v = r.range(0.42, 0.95);
+        let v = r.range(0.7, 1.0);
         let color = [v * r.range(0.95, 1.05), v, v * r.range(0.82, 0.96)];
         let root = Vec2::new(w * (0.04 + 0.92 * x), n);
         let bend = root + Vec2::new(lean * 0.3, -tall * 0.6);
@@ -119,7 +119,7 @@ fn patch(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u
         let grow = Vec3::new(r.range(-0.15, 0.15), r.range(-0.15, 0.15), 1.0) * tall;
         let across = turn.extend(0.0) * size.x * r.range(0.4, 0.6);
         // Lit like the ground, or patches would stand out.
-        let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.5).normalize();
+        let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.15).normalize();
         let color = mix(colors[0], colors[1], r.unit());
         card(&mut b, skin, color, [at, grow, across], n, true);
     }
@@ -140,7 +140,7 @@ fn tussock(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed:
         let tall = size.y * r.range(0.65, 1.15) * (1.1 - 0.65 * t * t);
         let grow = Vec3::new(r.range(-0.15, 0.15), r.range(-0.15, 0.15), 1.0) * tall;
         let across = turn.extend(0.0) * size.x * r.range(0.4, 0.6) * (1.0 - 0.35 * t);
-        let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.5).normalize();
+        let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.15).normalize();
         let color = mix(colors[0], colors[1], r.unit());
         card(&mut b, skin, color, [at, grow, across], n, true);
     }
@@ -240,9 +240,10 @@ impl Undergrowth {
             })
         };
         let leaves = |translucency, wind| Shading::Foliage { translucency, wind };
+        let grass = |translucency, wind| Shading::Grass { translucency, wind };
         let skins = Skins {
-            lawn: skin(blades(40, 64, 8.0, 31), leaves(0.1, 0.0)),
-            prairie: skin(blades(30, 256, 1.5, 32), leaves(0.2, 0.1)),
+            lawn: skin(blades(40, 64, 8.0, 31), grass(0.1, 0.0)),
+            prairie: skin(blades(30, 256, 1.5, 32), grass(0.2, 0.1)),
             brush: skin(sprig(Sprig::Feathery), leaves(0.4, 0.06)),
             juniper: skin(sprig(Sprig::Tuft), leaves(0.2, 0.03)),
             rock: up.add_material(&Material {
