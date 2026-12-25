@@ -19,11 +19,13 @@ use super::course::{Course, RailCrossing, full_stop};
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot, overhang};
 use super::shoulder::Bypass;
-use super::street::{Ahead, ON_FOOT, Over, ROAD_WORK, Street};
+use super::street::{Ahead, ON_FOOT, Over, ROAD_WORK, Street, leaves_lane};
 use super::{Ends, PLAYER, Player, Sim, TICK_DT, duty, shoulder};
 
 /// Stop lines lie about this far before the first node of an intersection.
 const STOP_LINE: f64 = 9.0;
+/// Some ways into a left turn leave the lane this far before the intersection.
+const EARLIEST: f64 = 25.0;
 /// 15 to 50 feet from the nearest rail.
 const CROSSING_LINE: f64 = 8.0;
 /// Meters before the tracks where a bus which passed that line still stops.
@@ -1420,7 +1422,7 @@ impl Autopilot {
     fn give_way(&mut self, dist: f64, speed: f64, course: &Course, street: &Street) {
         let ahead = f64::max(25.0, speed * speed / (2.0 * 1.8));
         let wait = course
-            .controls_ahead(dist, ahead + STOP_LINE)
+            .controls_ahead(dist, ahead + EARLIEST)
             .iter()
             .filter_map(|c| match (c.control, c.turn) {
                 (Control::Yield, _) => Some((c, false)),
@@ -1429,14 +1431,19 @@ impl Autopilot {
             })
             .map(|(c, oncoming)| {
                 let line = street.sign_line(c, dist).unwrap_or(c.dist - STOP_LINE);
-                (c, line, oncoming)
+                let first = match oncoming {
+                    true => leaves_lane(course, c.dist).min(line),
+                    false => line,
+                };
+                (c, first, line - first, oncoming)
             })
-            .find(|(_, line, _)| (-1.0..ahead).contains(&(line - dist)));
-        let Some((c, line, oncoming)) = wait else {
+            .find(|(_, line, ..)| (-1.0..ahead).contains(&(line - dist)));
+        let Some((c, line, early, oncoming)) = wait else {
             self.yielded = 0.0;
             return;
         };
-        let gap = patient(self.yielded, GAP);
+        // A bus which waits farther back takes longer to clear the intersection.
+        let gap = patient(self.yielded, GAP + early / 5.0);
         if gap.is_some_and(|g| street.conflict(course, c, g, oncoming)) {
             if speed < 0.2 {
                 self.yielded += TICK_DT;

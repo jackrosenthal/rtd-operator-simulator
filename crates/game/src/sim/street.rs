@@ -181,6 +181,17 @@ impl Over {
     }
 }
 
+/// Where the way into a left turn leaves its lane, given where the way reaches
+/// the intersection.  Some ways cut the corner up to 25 m before that.
+pub fn leaves_lane(course: &Course, at: f64) -> f64 {
+    const BEND: f64 = 0.015;
+    (0..=25)
+        .map(|i| at - f64::from(i))
+        .take_while(|&s| s > 0.0 && course.curvature(s) > BEND)
+        .last()
+        .unwrap_or(at)
+}
+
 /// Whether a vehicle whose front is `along` meters ahead of the bumper, and
 /// which gains `faster` m/s, is beside a bus of length `bus` in `seconds`, or
 /// within the `after` seconds which follow.
@@ -1221,7 +1232,12 @@ impl Street {
         oncoming: bool,
     ) -> bool {
         let (middle, _) = course.at((c.dist + c.exit) / 2.0);
-        let (_, heading) = course.at(c.dist - 6.0);
+        let from = if oncoming {
+            leaves_lane(course, c.dist)
+        } else {
+            c.dist
+        };
+        let (_, heading) = course.at(from - 6.0);
         let ahead = DVec2::from_angle(heading);
         let middle = middle.truncate();
         let size = (c.exit - c.dist) / 2.0 + 4.0;
@@ -1564,6 +1580,16 @@ mod tests {
         assert!(!meets(0.0, 6.0), "is past by then");
         assert!(meets(-40.0, 6.0), "comes up by then");
         assert!(!meets(-80.0, 6.0), "comes later");
+    }
+
+    #[test]
+    fn finds_where_a_left_turn_leaves_the_lane() {
+        let turn = course(|s| {
+            let a = ((s - 100.0) / 25.0).max(0.0);
+            DVec2::new(s.min(100.0) + 25.0 * a.sin(), 25.0 * (1.0 - a.cos()))
+        });
+        assert!((97.0..103.0).contains(&leaves_lane(&turn, 115.0)));
+        assert_eq!(leaves_lane(&turn, 80.0), 80.0);
     }
 
     #[test]
