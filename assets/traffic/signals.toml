@@ -101,3 +101,35 @@ approaches = ["E", "W"]
 [[priority]]
 streets = ["104th", "36"]
 approaches = ["E", "W"]
+
+# Bus priority signals: a horizontal bar means stop, and a vertical bar lets one
+# bus go ahead of the other traffic.  The Trailblazer Operators Guide, section
+# III, item 13 (April 2025), lists the places, though not the approach at 13th
+# and Lincoln.
+# https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
+# That approach, the lead of 3 to 5 seconds, and the last place are from
+# Denver7 (January 2024):
+# https://www.denver7.com/traffic/driving-you-crazy/driving-you-crazy-what-are-these-special-traffic-signals-with-bars-instead-of-round-lights
+# Westbound Colfax at Lipan has one, too, but the map has only a crosswalk there.
+[[bus_signals]]
+streets = ["Lincoln", "18th"]
+approaches = ["N"]
+routes = ["FMR"]
+[[bus_signals]]
+streets = ["Broadway", "18th Street"]
+approaches = ["S"]
+[[bus_signals]]
+streets = ["18th Street", "Glenarm"]
+approaches = ["NW"]
+[[bus_signals]]
+streets = ["Lincoln", "13th"]
+approaches = ["N"]
+[[bus_signals]]
+streets = ["Havana", "6th"]
+approaches = ["N"]
+[[bus_signals]]
+streets = ["Havana", "Colfax"]
+approaches = ["N"]
+[[bus_signals]]
+streets = ["60th", "Dahlia"]
+approaches = ["W"]

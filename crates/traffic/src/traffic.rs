@@ -26,7 +26,7 @@ use crate::incidents::{Call, Incidents, Way};
 use crate::others;
 use crate::rail;
 use crate::shoulder::{Manner, Shoulders};
-use crate::signals::{Aspect, Controller, Demand, Period, Plan, SignalFacts, WalkSign};
+use crate::signals::{Aspect, BusAspect, Controller, Demand, Period, Plan, SignalFacts, WalkSign};
 use crate::space::{Body, Owner, Space};
 use crate::streets::{Arm, Hub, Next, Streets};
 use crate::vehicle::*;
@@ -187,6 +187,8 @@ pub struct SignalHead {
     pub walk: Option<WalkSign>,
     /// Seconds since the through aspect began.
     pub since: f64,
+    /// Where the approach has a bus priority signal.
+    pub bus: Option<BusAspect>,
 }
 
 /// One approach of a signalized intersection.
@@ -217,6 +219,8 @@ pub struct StopLine {
     pub aspect: Option<Aspect>,
     /// Seconds since the aspect began.
     pub since: f64,
+    /// Where the approach has a bus priority signal.
+    pub bus: Option<BusAspect>,
     /// Braking, in m/s2, which a stop would have taken when the light turned
     /// yellow, while the light is yellow or red.
     pub braking: Option<f64>,
@@ -434,6 +438,8 @@ pub(crate) struct Signal {
     demand: Demand,
     /// Positions in the priority list.
     priority: Option<usize>,
+    /// Position in the list of bus priority signals.
+    bus: Option<usize>,
 }
 
 /// The simulation around the player.
@@ -515,7 +521,7 @@ impl Traffic {
         }
         let facts = rtd_core::assets::load("traffic/signals.toml").unwrap_or_else(|e| {
             tracing::warn!("no signal facts: {e:#}");
-            SignalFacts { priority: vec![] }
+            SignalFacts::default()
         });
         let others = others::day(world, &day).unwrap_or_else(|e| {
             tracing::warn!("no buses of other operators: {e:#}");
@@ -685,6 +691,8 @@ impl Traffic {
         if s.hub.arms[head.arm as usize].crosswalk.is_some() {
             out.walk = Some(s.controller.walk(&s.plan, head.arm as usize));
         }
+        let governing = s.hub.governing(None, Some(head.arm));
+        out.bus = governing.and_then(|m| Some(self.bus_aspect(s, m)?.0));
         Some(out)
     }
 
@@ -822,6 +830,10 @@ impl Traffic {
             turn: gate.turn,
             aspect,
             since: since.unwrap_or(0.0),
+            bus: self.signals.get(&gate.hub.ix).and_then(|s| {
+                let mv = s.hub.governing(gate.mv, gate.arm)?;
+                Some(self.bus_aspect(s, mv)?.0)
+            }),
             braking: aspect.filter(|a| !a.go()).and_then(|a| {
                 let fresh = matches!(a, Aspect::Yellow | Aspect::YellowArrow)
                     && since.is_some_and(|s| s < 1.5 * DT);
@@ -848,6 +860,59 @@ impl Traffic {
         // The arrow is for a turn which the graph knows.
         let bare = gate.mv.is_none() && gate.turn == Turn::Left && a == Aspect::GreenArrow;
         Some((if bare { Aspect::Green } else { a }, since))
+    }
+
+    /// What the bus priority signal shows on the approach of a move.
+    fn bus_aspect(&self, s: &Signal, mv: usize) -> Option<(BusAspect, f64)> {
+        let place = &self.facts.bus_signals[s.bus?];
+        let arm = &s.hub.arms[s.hub.moves[mv].from as usize];
+        place
+            .serves(-arm.dir)
+            .then(|| s.controller.bus_aspect(&s.plan, mv))
+    }
+
+    /// The signal as the driver of a vehicle sees it.
+    fn seen(&self, owner: Owner, gate: &Gate) -> Option<(Aspect, f64)> {
+        let go = self.signals.get(&gate.hub.ix).and_then(|s| {
+            let mv = s.hub.governing(gate.mv, gate.arm)?;
+            let (aspect, since) = self.bus_aspect(s, mv)?;
+            let goes = aspect == BusAspect::Go && self.uses_bus_signal(owner, s);
+            goes.then_some((Aspect::Green, since))
+        });
+        go.or_else(|| self.aspect(gate))
+    }
+
+    /// Whether a bus stands with open doors.
+    fn boards(&self, owner: Owner) -> bool {
+        match owner {
+            Owner::Vehicle(i) => (self.vehicles.get(i as usize))
+                .is_some_and(|v| matches!(v.activity, Activity::Boarding | Activity::Layover)),
+            Owner::Player => self.player.as_ref().is_some_and(|p| p.doors_open),
+            _ => false,
+        }
+    }
+
+    /// Whether a bus in service has priority at a signal.
+    fn uses_bus_signal(&self, owner: Owner, s: &Signal) -> bool {
+        let Some(place) = s.bus.map(|k| &self.facts.bus_signals[k]) else {
+            return false;
+        };
+        let trip = match owner {
+            Owner::Vehicle(i) => (self.vehicles.get(i as usize))
+                .and_then(|v| v.service.as_ref())
+                .filter(|s| s.on_trip)
+                .map(|s| (s.vehicle, s.trip)),
+            Owner::Player => {
+                (self.player.as_ref()).and_then(|p| p.trip.filter(|_| p.dist.is_some()))
+            }
+            _ => None,
+        };
+        trip.is_some_and(|(v, trip)| {
+            let net = &self.day.schedule.net;
+            let trip = &net.trips[self.day.vehicle(v).trips[trip].ix()];
+            let route = &net.routes[net.patterns[trip.pattern.ix()].route.ix()];
+            place.routes.is_empty() || place.routes.contains(&route.short_name)
+        })
     }
 
     pub(crate) fn period(&self) -> Period {
@@ -911,11 +976,8 @@ impl Traffic {
             .filter_map(|a| a.name)
             .map(|n| self.streets.graph.names[n as usize].as_str())
             .collect();
-        let priority = self.facts.priority.iter().position(|p| {
-            p.streets
-                .iter()
-                .all(|s| names.iter().any(|n| n.contains(s.as_str())))
-        });
+        let priority = self.facts.priority.iter().position(|p| p.names(&names));
+        let bus = (self.facts.bus_signals.iter()).position(|p| p.names(&names));
         self.signals.insert(
             j,
             Signal {
@@ -926,6 +988,7 @@ impl Traffic {
                 period,
                 demand: Demand::default(),
                 priority,
+                bus,
             },
         );
     }
@@ -941,6 +1004,8 @@ impl Traffic {
             full: vec![false; n],
             buttons: self.waits_at(j, &s.hub),
             transit: None,
+            bus: None,
+            left: None,
             held: self.rail.held(&s.hub),
         };
         let claims = self.claims.get(&j).into_iter().flatten();
@@ -977,6 +1042,22 @@ impl Traffic {
                     _ => true,
                 };
                 moving[p as usize] |= goes;
+            }
+            if s.bus.is_some()
+                && let Some(p) = phase
+                && self.bus_aspect(s, m).is_some()
+                && self.uses_bus_signal(c.owner, s)
+            {
+                let setback = match c.owner {
+                    Owner::Vehicle(i) => self.drivers.get(i as usize).map_or(0.0, |d| d.setback),
+                    _ => 0.0,
+                };
+                // Behind a car, a bus gains nothing from going first.
+                if (0.0..setback + 6.0).contains(&c.ahead) && !self.boards(c.owner) {
+                    out.bus = Some(p);
+                } else if (-8.0..0.0).contains(&c.ahead) {
+                    out.left = Some(p);
+                }
             }
             if let (Some(k), Some(p)) = (s.priority, phase)
                 && c.ahead > 0.0
@@ -1183,7 +1264,7 @@ impl Traffic {
             while let Some(gate) = course.gate(from, reach - from) {
                 from = gate.exit + 0.01;
                 let ahead = gate.enter - self.player_x;
-                let aspect = self.aspect(&gate).map(|a| a.0);
+                let aspect = self.seen(Owner::Player, &gate).map(|a| a.0);
                 // A bus at a stop with open doors is not coming.
                 let stays = p.doors_open && ahead > 1.0;
                 let claims = self.claims.entry(gate.hub.ix).or_default();
@@ -1446,7 +1527,7 @@ impl Traffic {
 
     fn claim(&self, i: usize, gate: &Gate, length: f64) -> Claim {
         let (v, d) = (&self.vehicles[i], &self.drivers[i]);
-        let aspect = self.aspect(gate).map(|a| a.0);
+        let aspect = self.seen(Owner::Vehicle(i as u32), gate).map(|a| a.0);
         let ahead = gate.enter - d.x;
         let standing = matches!(v.activity, Activity::Boarding | Activity::Layover) && ahead > 1.0;
         Claim {
@@ -1783,7 +1864,8 @@ impl Traffic {
                 // Smaller gaps will do after a long wait.
                 let mut eager = *t;
                 eager.margin *= 1.0 - ((d.still - 20.0) / 60.0).clamp(0.0, 0.7);
-                let mut decision = decide(g, me, claims, self.aspect(g), &eager, self.time);
+                let seen = self.seen(me.owner, g);
+                let mut decision = decide(g, me, claims, seen, &eager, self.time);
                 // Whoever is stuck inside, or on the tracks when a train
                 // comes, gets out as soon as there is room, also in front of a
                 // player who stands and waits for that.
@@ -1801,7 +1883,7 @@ impl Traffic {
                 if self.time < d.escapes && !cuts && clear(&g.hub, me, claims, 1.0) {
                     decision = Decision::Go;
                 }
-                let shown = self.aspect(g).map(|a| a.0);
+                let shown = seen.map(|a| a.0);
                 if rush && me.ahead > 0.0 {
                     let open = shown.map_or(rank(g, None) >= Rank::Major, |a| a.go());
                     decision = Decision::Go;
@@ -1836,7 +1918,7 @@ impl Traffic {
                     && !siren
                     && me.ahead > 0.0
                     && me.rank >= Rank::Major
-                    && self.aspect(g).is_none_or(|a| a.0.go())
+                    && seen.is_none_or(|a| a.0.go())
                     && stalled(&g.hub, me, claims)
                     && scratch.found.iter().all(|a| a.gap > through)
                 {

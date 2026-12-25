@@ -35,7 +35,7 @@ pub use others::Visitor;
 pub use rail::{
     Crossing, CrossingAhead, RailAspect, RailSignal, RailSignalAhead, RailSignalKind, SignalIx,
 };
-pub use signals::{Aspect, Period, WalkSign};
+pub use signals::{Aspect, BusAspect, Period, WalkSign};
 pub use traffic::{
     Config, Event, Head, HeadId, Player, PlayerKind, SignalHead, StopLine, Traffic, Work,
 };

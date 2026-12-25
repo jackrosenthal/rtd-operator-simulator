@@ -10,6 +10,15 @@ use serde::Deserialize;
 use crate::geom::angle;
 use crate::streets::{Hub, Street};
 
+/// What a bus priority signal shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BusAspect {
+    /// Horizontal bar.
+    Stop,
+    /// Vertical bar: one bus goes ahead of the other traffic.
+    Go,
+}
+
 /// What a signal head shows a lane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Aspect {
@@ -631,6 +640,9 @@ pub struct Controller {
     hurried: bool,
     /// When a train closed each move.
     closed: Vec<Option<f64>>,
+    /// Phase in which a bus starts ahead of other traffic, and whether that bus
+    /// has left.
+    ahead: Option<(u8, bool)>,
 }
 
 /// What detectors report for one step.
@@ -645,12 +657,19 @@ pub struct Demand {
     pub buttons: Vec<bool>,
     /// Phase wanted by a bus with priority.
     pub transit: Option<u8>,
+    /// Phase of a bus which waits at a bus priority signal, and of one which has
+    /// just left the stop line there.
+    pub bus: Option<u8>,
+    pub left: Option<u8>,
     /// Moves which a train closes; empty when open.
     pub held: Vec<bool>,
 }
 
 /// Seconds of green a bus may gain.
 const PRIORITY: f64 = 10.0;
+
+/// Seconds which a bus priority signal comes on ahead of the green.
+const HEAD_START: f64 = 4.0;
 
 /// Seconds of yellow when a train closes an arm.
 const CLOSING: f64 = 3.6;
@@ -670,6 +689,7 @@ impl Controller {
             extended: 0.0,
             hurried: false,
             closed: vec![],
+            ahead: None,
         };
         let mut into = plan.local(time);
         for (i, s) in plan.stages.iter().enumerate() {
@@ -715,6 +735,9 @@ impl Controller {
         if plan.stages.is_empty() || plan.flash {
             return;
         }
+        if let Some((p, gone)) = &mut self.ahead {
+            *gone |= demand.left == Some(*p);
+        }
         let stage = &plan.stages[self.stage];
         let called = |s: &Stage| {
             s.0.iter().flatten().any(|&p| {
@@ -750,7 +773,7 @@ impl Controller {
             }
             let green = time - ring.since;
             let walk = if self.walking && !phase.walks.is_empty() {
-                phase.lead + WALK + phase.clearance - phase.yellow
+                self.lead(plan, *p) + WALK + phase.clearance - phase.yellow
             } else {
                 0.0
             };
@@ -816,6 +839,10 @@ impl Controller {
             self.hurried = false;
         }
         self.stage = next;
+        let waits = demand
+            .bus
+            .filter(|p| plan.stages[next].0.contains(&Some(*p)));
+        self.ahead = waits.map(|p| (p, false));
         self.walking = plan.recall
             || plan.stages[next].0.iter().flatten().any(|&p| {
                 plan.phases[p as usize]
@@ -837,6 +864,32 @@ impl Controller {
                 self.changed[*p as usize] = time;
             }
         }
+    }
+
+    /// Seconds for which other traffic still has a red in a phase.
+    fn lead(&self, plan: &Plan, phase: u8) -> f64 {
+        let lead = plan.phases[phase as usize].lead;
+        match self.ahead {
+            Some((p, _)) if p == phase => lead.max(HEAD_START),
+            _ => lead,
+        }
+    }
+
+    /// What a bus priority signal shows for a move, and seconds since then.
+    pub fn bus_aspect(&self, plan: &Plan, mv: usize) -> (BusAspect, f64) {
+        let phase = plan.protected_in[mv].or(plan.permissive_in[mv]);
+        let closed = self.closed.get(mv).copied().flatten().is_some();
+        let Some(p) = phase.filter(|_| !plan.flash && !closed) else {
+            return (BusAspect::Stop, 0.0);
+        };
+        let since = self.now - self.changed[p as usize];
+        let green = self.light(plan, p).0 == Light::Green;
+        let lead = self.lead(plan, p);
+        let aspect = match self.ahead {
+            Some((q, false)) if q == p && green && since < lead => BusAspect::Go,
+            _ => BusAspect::Stop,
+        };
+        (aspect, since)
     }
 
     fn light(&self, plan: &Plan, phase: u8) -> (Light, f64) {
@@ -877,12 +930,13 @@ impl Controller {
         let since = |p: u8| self.now - self.changed[p as usize];
         if let Some(p) = plan.protected_in[mv] {
             let (light, _) = self.light(plan, p);
-            let leading = plan.phases[p as usize].lead > since(p) && light == Light::Green;
+            let lead = self.lead(plan, p);
+            let leading = lead > since(p) && light == Light::Green;
             let own = plan.permissive_in[mv].is_some() || plan.phases[p as usize].walks.is_empty();
             match light {
                 Light::Green if leading => return (Aspect::Red, since(p)),
                 Light::Green if own => return (Aspect::GreenArrow, since(p)),
-                Light::Green => return (Aspect::Green, since(p) - plan.phases[p as usize].lead),
+                Light::Green => return (Aspect::Green, since(p) - lead),
                 Light::Yellow if own => return (Aspect::YellowArrow, since(p)),
                 Light::Yellow => return (Aspect::Yellow, since(p)),
                 _ if plan.permissive_in[mv].is_none() => return (Aspect::Red, since(p)),
@@ -892,7 +946,7 @@ impl Controller {
         let Some(p) = plan.permissive_in[mv] else {
             return (Aspect::Red, 0.0);
         };
-        let lead = plan.phases[p as usize].lead;
+        let lead = self.lead(plan, p);
         match self.light(plan, p).0 {
             Light::Green if since(p) < lead => (Aspect::Red, since(p)),
             Light::Green if plan.protected_in[mv].is_some() => {
@@ -910,6 +964,7 @@ impl Controller {
             return WalkSign::DontWalk;
         };
         let phase = &plan.phases[p as usize];
+        let lead = self.lead(plan, p);
         if plan.flash || !self.walking {
             return WalkSign::DontWalk;
         }
@@ -917,9 +972,9 @@ impl Controller {
         let (light, _) = self.light(plan, p);
         let rest = self.stage == plan.main && !plan.recall;
         match light {
-            Light::Green if since < phase.lead + WALK => WalkSign::Walk,
-            Light::Green if since < phase.lead + WALK + phase.clearance => WalkSign::Clearing {
-                seconds: (phase.lead + WALK + phase.clearance - since).ceil() as u8,
+            Light::Green if since < lead + WALK => WalkSign::Walk,
+            Light::Green if since < lead + WALK + phase.clearance => WalkSign::Clearing {
+                seconds: (lead + WALK + phase.clearance - since).ceil() as u8,
             },
             Light::Yellow if !rest || since < phase.yellow => {
                 let left = phase.yellow - since;
@@ -933,30 +988,40 @@ impl Controller {
 }
 
 /// `assets/traffic/signals.toml`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct SignalFacts {
     pub priority: Vec<Priority>,
+    /// Bus priority signals, which let a bus go first.
+    pub bus_signals: Vec<Priority>,
 }
 
-/// An intersection with transit signal priority.
+/// Approaches of an intersection where buses have priority.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Priority {
     pub streets: [String; 2],
-    /// Compass directions of travel: `N`, `E`, `S`, or `W`.
+    /// Compass directions of travel, e.g., `N` or `NW`.
     pub approaches: Vec<String>,
+    /// Only for these routes.
+    #[serde(default)]
+    pub routes: Vec<String>,
 }
 
 impl Priority {
+    /// Whether the intersection joins streets with these names.
+    pub fn names(&self, streets: &[&str]) -> bool {
+        let known = |s: &String| streets.iter().any(|n| n.contains(s.as_str()));
+        self.streets.iter().all(known)
+    }
+
     /// Whether priority applies to traffic heading along a unit vector.
     pub fn serves(&self, heading: DVec2) -> bool {
         self.approaches.iter().any(|a| {
-            let d = match a.as_str() {
-                "N" => DVec2::Y,
-                "S" => -DVec2::Y,
-                "E" => DVec2::X,
-                _ => -DVec2::X,
-            };
-            d.dot(heading) > 0.7
+            let part = |c: char, d: DVec2| if a.contains(c) { d } else { DVec2::ZERO };
+            let d = part('N', DVec2::Y)
+                + part('S', -DVec2::Y)
+                + part('E', DVec2::X)
+                + part('W', -DVec2::X);
+            d.normalize_or_zero().dot(heading) > 0.7
         })
     }
 }
@@ -1040,9 +1105,13 @@ mod tests {
                     if tick % 50 == 0 {
                         demand.calls = plan.phases.iter().map(|_| rng.random_bool(0.5)).collect();
                         demand.buttons = hub.arms.iter().map(|_| rng.random_bool(0.2)).collect();
-                        demand.transit = rng
-                            .random_bool(0.1)
-                            .then(|| rng.random_range(0..plan.phases.len().max(1)) as u8);
+                        let mut phase = |odds| {
+                            rng.random_bool(odds)
+                                .then(|| rng.random_range(0..plan.phases.len().max(1)) as u8)
+                        };
+                        demand.transit = phase(0.1);
+                        demand.bus = phase(0.5);
+                        demand.left = phase(0.1);
                     }
                     if tick % 600 == 0 {
                         let closed = rng.random_bool(0.2);
@@ -1055,6 +1124,9 @@ mod tests {
                             // Ends a green arrow, or a flashing yellow one.
                             Aspect::YellowArrow => t - ended[m] < 0.15,
                             Aspect::Green | Aspect::Yellow => hub.moves[m].turn != Turn::Left,
+                            _ if c.bus_aspect(&plan, m).0 == BusAspect::Go => {
+                                hub.moves[m].turn != Turn::Left
+                            }
                             _ => false,
                         })
                         .collect();
