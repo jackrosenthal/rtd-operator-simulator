@@ -454,7 +454,7 @@ pub fn old_brick(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let trim = if rng.chance(0.4) {
         wall.shaded(0.9)
     } else {
-        stone
+        Skin::new(Surface::ConcretePanel.into(), LIMESTONE)
     };
     let big = l.area > 700.0;
     let trade = trade_for(l);
