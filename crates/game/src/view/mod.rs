@@ -11,6 +11,7 @@ mod fleet;
 pub mod lot;
 pub mod outdoors;
 pub mod own;
+mod parked;
 mod props;
 pub mod set;
 mod shop;
@@ -24,6 +25,7 @@ use std::time::{Duration, Instant};
 
 use glam::{DVec2, DVec3, Quat, Vec3};
 use rtd_core::vehicle::VehicleSpec;
+use rtd_physics::collision::Segment;
 use rtd_procgen::buildings::district;
 use rtd_procgen::palette::{Lamp, Palette};
 use rtd_render::{
@@ -43,6 +45,7 @@ use camera::{Look, Mode, Rig, Subject};
 use crowd::People;
 use fleet::Drawn;
 use outdoors::Outdoors;
+use parked::Parked;
 use props::Props;
 use shop::Shop;
 use tiles::Tiles;
@@ -75,6 +78,7 @@ pub struct View {
     absent: bool,
     pub people: People,
     props: Props,
+    parked: Parked,
     lot: lot::Lot,
     pub mirrors: bool,
     marker: InstanceId,
@@ -121,6 +125,7 @@ impl View {
             shop: Shop::new(&up),
             people: People::new(&up, data),
             props: Props::default(),
+            parked: Parked::default(),
             lot: lot::Lot::default(),
             mirrors: settings.mirror_resolution > 0,
             lamp,
@@ -206,6 +211,12 @@ impl View {
         self.tiles.fixtures()
     }
 
+    /// Cars around the player's vehicle which only the scenery holds.
+    pub fn parked(&self, sim: &Sim) -> Vec<Segment> {
+        let front = sim.poses(1.0)[0].0.truncate();
+        self.parked.solids(front, f64::from(sim.spec.length) + 25.0)
+    }
+
     /// Waits for models and people, for a picture.
     pub fn finish(&mut self, sim: &Sim) {
         let eye = self.camera(sim, 1.0).position.truncate();
@@ -214,6 +225,7 @@ impl View {
         self.tiles.finish(&mut self.scene, eye);
         self.shop.finish();
         self.road.finish();
+        self.park(&Outdoors::of(sim, 1.0), eye);
         self.scene.label = "people";
         self.people.finish(&mut self.scene);
     }
@@ -240,7 +252,7 @@ impl View {
         // No drawing takes the meshes to the graphics card meanwhile.
         self.renderer.flush_uploads();
         let modeled = matches!(self.own, Some(Own::Modeled(_)));
-        !self.loading() && (modeled || !shop::modeled(&sim.spec))
+        !self.loading() && !self.parked.absent && (modeled || !shop::modeled(&sim.spec))
     }
 
     /// Takes streamed tiles, and adds what the worker threads finished.
@@ -255,6 +267,14 @@ impl View {
         self.tiles.fineness = 1.0 / f64::from(quality.lod_bias);
         self.tiles
             .update(&mut self.scene, out, quality, eye, dt, tiles);
+        self.park(out, eye);
+    }
+
+    fn park(&mut self, out: &Outdoors<'_>, eye: DVec2) {
+        let (rooms, fleet) = (self.tiles.rooms(), &self.fleet);
+        let drawn = |v| fleet.contains_key(&v);
+        self.parked
+            .update(&mut self.scene, &self.road, rooms, out, eye, drawn);
     }
 
     fn set_sky(&mut self, out: &Outdoors<'_>, eye: DVec2) {

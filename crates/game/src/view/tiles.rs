@@ -27,6 +27,8 @@ use rtd_render::{
     Bounds, Instance, InstanceId, Light, LightId, Lod, Mark, MeshHandle, Scene, Settings,
     Transform, Uploader,
 };
+use rtd_schedule::Schedule;
+use rtd_traffic::Curbs;
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Conditions, LoadedTile, TileEvent, World};
 use rustc_hash::FxHashMap;
@@ -34,6 +36,7 @@ use rustc_hash::FxHashMap;
 use super::clocks::Clocks;
 use super::departures;
 use super::outdoors::Outdoors;
+use super::parked::Room;
 use super::signals::Signals;
 
 /// Landmarks smaller than this fraction of their distance are left out.
@@ -59,6 +62,8 @@ struct Stock {
     library: Library,
     streets: Streets,
     service: Service,
+    schedule: Arc<Schedule>,
+    curbs: Curbs,
     surfaces: Arc<SurfaceBuilder>,
     backdrop: Arc<Backdrop>,
     paint: Arc<GroundMaterials>,
@@ -73,6 +78,8 @@ struct Scenery {
     stock: Arc<Stock>,
     meshes: Vec<Mesh>,
     furniture: Furniture,
+    /// Only when asked for.
+    room: Option<Arc<Room>>,
 }
 
 enum Product {
@@ -125,6 +132,8 @@ struct Entry {
     tile: Arc<LoadedTile>,
     ground: Option<Owned>,
     scenery: Option<Dressing>,
+    /// Where cars park.  The same at every detail.
+    room: Option<Arc<Room>>,
     /// Details of the ground and the scenery that were last asked for.
     paved: Option<Detail>,
     asked: Option<Detail>,
@@ -417,6 +426,7 @@ impl Tiles {
                         tile,
                         ground: None,
                         scenery: None,
+                        room: None,
                         paved: None,
                         asked: None,
                         snow: None,
@@ -524,7 +534,7 @@ impl Tiles {
         let quality = quality.clone();
         self.order(true, "stock", move || {
             let up = palette.uploader().clone();
-            let ((library, backdrop), (streets, service)) = rayon::join(
+            let ((library, backdrop), (streets, (service, curbs))) = rayon::join(
                 || {
                     rayon::join(
                         || Library::new(palette, day).thinned(&quality),
@@ -538,7 +548,11 @@ impl Tiles {
                 || {
                     rayon::join(
                         || Streets::new(&surfaces.roads, &surfaces.rails),
-                        || Service::new(&schedule.net),
+                        || {
+                            let net = &schedule.net;
+                            let curbs = || Curbs::new(surfaces.roads.clone(), net);
+                            rayon::join(|| Service::new(net), curbs)
+                        },
                     )
                 },
             );
@@ -546,6 +560,8 @@ impl Tiles {
                 library,
                 streets,
                 service,
+                schedule,
+                curbs,
                 surfaces,
                 backdrop,
                 paint,
@@ -712,7 +728,7 @@ impl Tiles {
             let detail = choose(e.asked, d, [near, middle]);
             if e.asked != Some(detail) {
                 e.asked = Some(detail);
-                orders.push((d, id, detail, e.tile.clone()));
+                orders.push((d, id, detail, e.tile.clone(), e.room.is_none()));
             }
         }
         grounds.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -744,10 +760,10 @@ impl Tiles {
                 Product::Snow(id, winter, upload(up, &placed, "ground"))
             });
         }
-        for (_, id, detail, tile) in orders {
+        for (_, id, detail, tile, room) in orders {
             let stock = stock.clone();
             self.order(false, "scenery", move || {
-                let s = Box::new(stock.scenery(&tile, detail));
+                let s = Box::new(stock.scenery(&tile, detail, room));
                 Product::Scenery(id, detail, s)
             });
         }
@@ -815,8 +831,9 @@ impl Tiles {
                 }
                 self.dress = Some((season, dress));
             }
-            Product::Scenery(id, detail, s) => match self.entries.get_mut(&id) {
+            Product::Scenery(id, detail, mut s) => match self.entries.get_mut(&id) {
                 Some(e) if e.asked == Some(detail) || e.scenery.is_none() => {
+                    e.room = e.room.take().or(s.room.take());
                     self.refurnished = true;
                     let old = e.scenery.replace(dress(scene, *s));
                     if let Some(old) = old {
@@ -862,6 +879,12 @@ impl Tiles {
     pub fn bystanders(&self) -> impl Iterator<Item = &Bystander> {
         let all = self.entries.values().filter_map(|e| e.scenery.as_ref());
         all.flat_map(|s| &s.bystanders)
+    }
+
+    /// Where cars can park on the loaded tiles.
+    pub fn rooms(&self) -> impl Iterator<Item = (TileId, &Arc<Room>)> {
+        let all = self.entries.iter();
+        all.filter_map(|(id, e)| Some((*id, e.room.as_ref()?)))
     }
 
     /// Everything on the street which waiting riders use, when that changed.
@@ -1076,12 +1099,18 @@ impl Stock {
         }
     }
 
-    fn scenery(self: &Arc<Self>, tile: &LoadedTile, detail: Detail) -> Scenery {
+    fn room(&self, input: &TileInput<'_>) -> Room {
+        let net = &self.schedule.net;
+        Room::new(input, &self.surfaces, &self.service, &self.curbs, net)
+    }
+
+    fn scenery(self: &Arc<Self>, tile: &LoadedTile, detail: Detail, room: bool) -> Scenery {
         if self.backdrop.claims(tile.id()) {
             return Scenery {
                 stock: self.clone(),
                 meshes: Vec::new(),
                 furniture: Furniture::default(),
+                room: None,
             };
         }
         let input = self.input(tile);
@@ -1100,6 +1129,7 @@ impl Stock {
             stock: self.clone(),
             meshes,
             furniture,
+            room: room.then(|| Arc::new(self.room(&input))),
         }
     }
 }
@@ -1233,7 +1263,7 @@ fn free(up: &Uploader, meshes: &[Mesh]) {
 }
 
 /// Meters from a point to the closest part of a tile.
-fn away(id: TileId, p: DVec2) -> f64 {
+pub fn away(id: TileId, p: DVec2) -> f64 {
     let lo = id.origin();
     p.distance(p.clamp(lo, lo + TILE_SIZE))
 }

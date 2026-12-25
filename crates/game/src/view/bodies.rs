@@ -5,7 +5,7 @@ use rtd_core::vehicle::{VehicleClass, VehicleSpec};
 use rtd_procgen::kit::{Builder, Frame, Skin, rgb};
 use rtd_procgen::palette::{Align, Font, Palette, Text};
 use rtd_render::{Lod, MeshData, MeshHandle};
-use rtd_traffic::{Kind, Vehicle};
+use rtd_traffic::{Activity, Kind, Vehicle};
 use rtd_vehicles::road;
 
 pub struct Body {
@@ -259,10 +259,10 @@ pub fn cab(p: &Palette, spec: &VehicleSpec, eye: Vec3) -> (MeshHandle, MeshHandl
     (fixed, wheel, seat)
 }
 
-/// Model of a vehicle on the road, or `None` for RTD's.
-pub fn model(v: &Vehicle, cold: bool) -> Option<usize> {
+/// The models' name for a kind of vehicle, or `None` for RTD's.
+pub fn on_road(kind: Kind) -> Option<road::Kind> {
     use road::Kind as Road;
-    let kind = match v.kind {
+    Some(match kind {
         Kind::Sedan => Road::Sedan,
         Kind::Hatchback => Road::Hatchback,
         Kind::Suv => Road::Suv,
@@ -283,6 +283,15 @@ pub fn model(v: &Vehicle, cold: bool) -> Option<usize> {
         Kind::Snowplow => Road::Snowplow,
         Kind::OtherBus => Road::Shuttle,
         Kind::Bus | Kind::Train => return None,
-    };
-    Some(road::pick(kind, v.look, cold))
+    })
+}
+
+/// Model of a vehicle on the road, or `None` for RTD's.
+pub fn model(v: &Vehicle, cold: bool) -> Option<usize> {
+    let kind = on_road(v.kind)?;
+    Some(if v.activity == Activity::Parked {
+        road::pick_parked(Some(kind), v.look)
+    } else {
+        road::pick(kind, v.look, cold)
+    })
 }

@@ -13,6 +13,7 @@ use super::camera::Mode;
 use super::crowd::People;
 use super::fleet::Drawn;
 use super::outdoors::Outdoors;
+use super::parked::Parked;
 use super::props::Props;
 use super::tiles::Tiles;
 
@@ -27,13 +28,14 @@ pub struct Set {
     absent: bool,
     people: People,
     props: Props,
+    parked: Parked,
     last: Option<(Mode, DVec3)>,
 }
 
 impl Set {
     /// Whether streets, vehicles, and people all have their final look.
     pub fn settled(&self) -> bool {
-        !self.absent && self.tiles.settled() && self.people.dressed()
+        !self.absent && !self.parked.absent && self.tiles.settled() && self.people.dressed()
     }
 
     /// Waits until everybody has a body.
@@ -51,6 +53,7 @@ impl View {
             absent: true,
             people: self.people.beside(),
             props: Props::default(),
+            parked: Parked::default(),
             last: None,
         }
     }
@@ -62,6 +65,7 @@ impl View {
         std::mem::swap(&mut self.absent, &mut set.absent);
         std::mem::swap(&mut self.people, &mut set.people);
         std::mem::swap(&mut self.props, &mut set.props);
+        std::mem::swap(&mut self.parked, &mut set.parked);
         std::mem::swap(&mut self.last, &mut set.last);
     }
 
@@ -134,6 +138,7 @@ impl View {
         }
         set.people.clear(&mut set.scene);
         set.props.dispose(&mut set.scene, up);
+        set.parked.clear(&mut set.scene);
         set.tiles.clear(&mut set.scene);
         // Dropping takes longer than a frame.
         std::thread::spawn(move || set.tiles.dispose());

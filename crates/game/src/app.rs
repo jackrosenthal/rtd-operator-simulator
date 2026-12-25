@@ -659,6 +659,7 @@ impl Game {
         if let Some(f) = self.view.fixtures() {
             p.sim.riders.set_fixtures(f);
         }
+        p.sim.parked = self.view.parked(&p.sim);
         let camera = self.view.camera(&p.sim, p.f);
         self.sounds
             .update(&p.sim, &camera, self.view.rig.mode, dt as f32);

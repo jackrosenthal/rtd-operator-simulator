@@ -249,6 +249,8 @@ pub struct Sim {
 
     collider: Collider,
     obstacles: Obstacles,
+    /// Cars near the bus which stand in the scenery alone.
+    pub parked: Vec<Segment>,
     last_hit: f64,
     peak: Motion,
     events: Vec<Event>,
@@ -439,6 +441,7 @@ impl Sim {
             automatic_tickets: false,
             collider: Collider::new(),
             obstacles: Obstacles::default(),
+            parked: Vec::new(),
             last_hit: f64::NEG_INFINITY,
             peak: Motion::default(),
             events: Vec::new(),
@@ -1328,6 +1331,7 @@ impl Sim {
                 radius: o.radius,
                 z: o.z,
             })
+            .chain(self.parked.iter().copied())
             .collect();
         if !(segments.is_empty() && self.obstacles.segments().is_empty()) {
             self.obstacles = Obstacles::new(segments);
