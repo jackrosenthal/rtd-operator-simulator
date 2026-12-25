@@ -34,69 +34,75 @@ const FRONT: std::ops::Range<usize> = 10..19;
 const EDGE: std::ops::Range<usize> = 10..27;
 
 /// Way of the buses, from 16th Avenue to Broadway.
-const LANE: [[f32; 2]; 14] = [
-    [1123.4, -1236.0],
-    [1123.2, -1246.3],
-    [1123.8, -1254.7],
-    [1127.3, -1260.3],
-    [1138.5, -1272.2],
-    [1149.7, -1282.7],
-    [1154.6, -1289.7],
-    [1158.1, -1298.1],
-    [1159.1, -1305.1],
-    [1157.4, -1313.5],
-    [1153.2, -1321.9],
-    [1146.9, -1326.8],
-    [1138.5, -1329.9],
-    [1128.7, -1330.6],
+const LANE: [[f32; 2]; 16] = [
+    [1118.5, -1236.2],
+    [1118.2, -1239.7],
+    [1119.1, -1245.5],
+    [1121.4, -1250.3],
+    [1133.5, -1264.4],
+    [1148.3, -1279.2],
+    [1157.3, -1287.9],
+    [1163.1, -1294.9],
+    [1165.4, -1300.2],
+    [1165.8, -1306.5],
+    [1164.4, -1312.8],
+    [1161.2, -1318.6],
+    [1156.3, -1323.2],
+    [1150.4, -1326.0],
+    [1143.1, -1327.1],
+    [1132.6, -1326.6],
 ];
 /// Wall on the left of the buses, from 16th Avenue to the way out.
 const OUTER: [[f32; 2]; 8] = [
-    [1128.4, -1236.1],
-    [1128.4, -1255.2],
-    [1157.5, -1284.3],
-    [1167.6, -1287.0],
-    [1168.0, -1313.0],
-    [1158.5, -1326.5],
+    [1123.5, -1236.1],
+    [1124.2, -1243.4],
+    [1127.6, -1248.5],
+    [1159.3, -1280.1],
+    [1172.3, -1283.0],
+    [1172.3, -1334.6],
     [1149.8, -1335.1],
     [1146.5, -1333.9],
 ];
+/// Point of `OUTER` where the hall below the tower ends.
+const TIP: usize = 3;
 /// Terminal's side of the walk, from the way out to 16th Avenue, with what
 /// stands after each point.
-const INNER: [([f32; 2], Side); 13] = [
+const INNER: [([f32; 2], Side); 14] = [
     ([1130.9, -1318.9], Side::Wall),
-    ([1143.0, -1320.8], Side::Wall),
-    ([1148.4, -1317.6], Side::Wall),
-    ([1151.8, -1311.5], Side::Wall),
-    ([1153.2, -1305.0], Side::Door("3")),
-    ([1152.2, -1299.0], Side::Glass),
-    ([1148.6, -1291.2], Side::Door("2")),
-    ([1142.4, -1284.0], Side::Glass),
-    ([1135.6, -1277.2], Side::Door("1")),
-    ([1121.0, -1262.6], Side::Wall),
-    ([1117.6, -1253.5], Side::Wall),
-    ([1117.2, -1243.0], Side::Wall),
-    ([1111.9, -1236.1], Side::Wall),
+    ([1150.6, -1318.0], Side::Wall),
+    ([1152.4, -1316.2], Side::Wall),
+    ([1152.4, -1308.2], Side::Door("4")),
+    ([1156.2, -1308.2], Side::Door("3")),
+    ([1156.2, -1296.2], Side::Glass),
+    ([1153.6, -1292.6], Side::Door("2")),
+    ([1142.8, -1281.6], Side::Glass),
+    ([1137.0, -1275.8], Side::Door("1")),
+    ([1126.9, -1265.7], Side::Wall),
+    ([1121.6, -1260.4], Side::Wall),
+    ([1121.4, -1254.8], Side::Wall),
+    ([1113.8, -1247.2], Side::Wall),
+    ([1113.6, -1236.1], Side::Wall),
 ];
 /// Point of `INNER` where the terminal ends, and the plaza lies behind the glass.
 const CORNER: usize = 8;
 /// Rooms behind the wall at Gates 4 and 5, clad in tiles toward the terminal.
-const ROOMS: [[f32; 2]; 4] = [
-    [1153.2, -1305.0],
-    [1141.0, -1304.6],
-    [1139.0, -1306.6],
-    [1139.0, -1320.1],
+const ROOMS: [[f32; 2]; 5] = [
+    [1152.4, -1308.2],
+    [1152.4, -1304.2],
+    [1141.0, -1303.9],
+    [1137.8, -1306.6],
+    [1137.8, -1318.6],
 ];
 /// White columns beside the lane.
-const POSTS: [[f32; 2]; 3] = [[1164.6, -1295.5], [1164.6, -1307.0], [1160.5, -1318.0]];
+const POSTS: [[f32; 2]; 3] = [[1169.3, -1291.0], [1169.3, -1302.5], [1169.3, -1314.0]];
 const POST: f32 = 0.42;
-/// Where buses stop, on the lane.  RTD's drawing gives the place of Gate 1.
+/// Fronts of the buses at the gates.
 const GATES: [(&str, [f32; 2]); 5] = [
-    ("1", [1135.0, -1268.5]),
-    ("2", [1143.5, -1276.9]),
-    ("3", [1158.8, -1303.0]),
-    ("4", [1155.4, -1317.5]),
-    ("5", [1140.0, -1329.4]),
+    ("1", [1133.0, -1264.2]),
+    ("2", [1147.3, -1279.8]),
+    ("3", [1162.4, -1295.7]),
+    ("4", [1159.3, -1316.4]),
+    ("5", [1131.9, -1324.4]),
 ];
 
 #[derive(Clone, Copy, PartialEq)]
@@ -160,14 +166,14 @@ pub(super) fn sky(p: Vec3) -> Option<u8> {
 /// Outline of the hall below the tower.
 fn north() -> Vec<Vec2> {
     let west = INNER[CORNER - 1..].iter().map(|s| s.0);
-    let east = OUTER[..3].iter().copied();
+    let east = OUTER[..=TIP].iter().copied();
     east.chain(west).map(Vec2::from).collect()
 }
 
 /// Outline of the hall below the deck, with the terminal.
 fn south() -> Vec<Vec2> {
     let edge = CIVIC_CENTER[EDGE].iter();
-    edge.chain(OUTER[2..7].iter().rev())
+    edge.chain(OUTER[TIP..7].iter().rev())
         .copied()
         .chain([INNER[CORNER - 1].0, INNER[CORNER].0])
         .map(Vec2::from)
@@ -442,7 +448,7 @@ fn hall(site: &mut Site) {
         origin: site.origin,
         sheets: std::mem::take(&mut site.sheets),
     });
-    let at = plan.at([1156.4, -1286.0], SLABS[1] - RIB - 0.2);
+    let at = plan.at([1160.0, -1284.6], SLABS[1] - RIB - 0.2);
     super::red_clock(site, &Frame::facing(at, 3.0 * FRAC_PI_4));
 }
 
@@ -493,7 +499,7 @@ fn ceiling(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
             rib(b, concrete, plan, [a, e], slab - RIB, 0.16);
         }
     }
-    let step = [OUTER[2], INNER[CORNER - 1].0].map(Vec2::from);
+    let step = [OUTER[TIP], INNER[CORNER - 1].0].map(Vec2::from);
     let f = plan.wall(step[0], step[1]);
     let v = [SLABS[1] - RIB, SLABS[0]].map(|z| z - WALK);
     let len = step[0].distance(step[1]);
@@ -557,12 +563,12 @@ fn outer(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
         // Recesses between the pours.
         for k in 1..(len / 9.0) as usize + 1 {
             let u = k as f32 * 9.0 - 2.2;
-            let name = i == 1 && (18.0..30.0).contains(&u);
+            let name = i == TIP - 1 && (18.0..30.0).contains(&u);
             if u + 0.9 < len && !name {
                 b.rect(stain, &f, u, u + 0.8, -0.5, 3.3, 0.004);
             }
         }
-        if i != 1 {
+        if i != TIP - 1 {
             continue;
         }
         for (u, high, text) in [
@@ -627,7 +633,7 @@ fn inner(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
         }
     }
     // The tower's wall is open here, and meets the plaza.
-    let line = [[1118.2, -1259.8], INNER[CORNER + 1].0, INNER[CORNER].0].map(Vec2::from);
+    let line = [CORNER + 2, CORNER + 1, CORNER].map(|i| Vec2::from(INNER[i].0));
     let f = plan.wall(line[0], line[2]).moved(0.0, 0.0, 0.3);
     let len = line[0].distance(line[2]);
     let end = line[0].distance(line[1]);
