@@ -1,35 +1,40 @@
-//! Stalls in parking lots, beside the aisles, or along the edges of lots too
-//! small for an aisle: the lines between them, and where cars stand.
+//! Stalls in parking lots: rows along the straight sides, beside mapped aisles,
+//! and through the middle, each with room to drive out.  Paint, oil, and where
+//! cars stand.
 
 use std::collections::HashMap;
 
+use geo::{LineString, Simplify};
 use glam::{DVec2, Vec2, Vec3};
+use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{AreaKind, PropKind, RoadClass};
+use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::ribbon::xy;
 use rtd_world::surface::{Ground, SurfaceBuilder};
+use tiny_skia::{FillRule, Mask, PathBuilder, Transform};
 
 use crate::buildings::pole;
 use crate::chunks::Chunks;
 use crate::drape::{Corner, Drape};
 use crate::kit::{contains, edge_distance, ring};
-use crate::noise::{unit, value};
+use crate::noise::{Dice, hash, unit, value};
 use crate::paint::GroundMaterials;
 use crate::stations::Service;
 use crate::streets::Streets;
 use crate::{TileInput, glyphs};
 
 const PITCH: f64 = 2.7;
-const DEPTH: f64 = 5.2;
+const DEPTH: f64 = 5.0;
 const LINE: f64 = 0.1;
 const LIFT: f32 = 0.006;
 /// Meters between a bus and the middle line of a parked car, at least.
 pub const ASIDE: f64 = 1.5;
 
 struct Lot {
-    outer: Vec<Vec2>,
+    /// The outline, and the holes.
+    rings: Vec<Vec<Vec2>>,
     lo: Vec2,
     hi: Vec2,
-    aisles: bool,
 }
 
 /// Runs from `p`, at the open end, `DEPTH` meters along `d`.
@@ -126,21 +131,182 @@ pub struct Stall {
     pub seed: u32,
 }
 
-fn layout(input: &TileInput, b: &SurfaceBuilder) -> (Vec<Lot>, Vec<Stripe>) {
-    let origin = input.tile.id.origin();
-    let o = origin.as_vec2();
-    let mut lots: Vec<Lot> = input
-        .tile
-        .areas
-        .iter()
+/// Cells of half a meter, `SIDE` to a side of the tile.
+const FINE: f32 = 2.0;
+const SIDE: u32 = (TILE_SIZE as f32 * FINE) as u32;
+
+/// What the ground of a tile is good for.
+struct Room {
+    lots: Mask,
+    walls: Mask,
+    /// Lanes which cars drive, on a lot or beside one.
+    lanes: Mask,
+    /// Stalls so far.
+    taken: Mask,
+}
+
+fn blank() -> Mask {
+    Mask::new(SIDE, SIDE).expect("a tile has cells")
+}
+
+/// Fills rings, whose holes are rings too.
+fn fill<'a>(mask: &mut Mask, rings: impl IntoIterator<Item = &'a [Vec2]>) {
+    let mut path = PathBuilder::new();
+    for r in rings {
+        let Some((first, rest)) = r.split_first() else {
+            continue;
+        };
+        path.move_to(first.x, first.y);
+        rest.iter().for_each(|p| path.line_to(p.x, p.y));
+        path.close();
+    }
+    if let Some(path) = path.finish() {
+        let scale = Transform::from_scale(FINE, FINE);
+        mask.fill_path(&path, FillRule::EvenOdd, false, scale);
+    }
+}
+
+fn marked(mask: &Mask, p: Vec2) -> bool {
+    let c = (p * FINE).floor();
+    let inside = c.cmpge(Vec2::ZERO).all() && c.cmplt(Vec2::splat(SIDE as f32)).all();
+    inside && mask.data()[c.y as usize * SIDE as usize + c.x as usize] > 0
+}
+
+/// Corners of the rectangle from `a` to `z` meters along `y`, `PITCH` wide.
+fn slab(p: Vec2, x: Vec2, y: Vec2, [a, z]: [f32; 2]) -> [Vec2; 4] {
+    let across = x * PITCH as f32;
+    [p + y * a, p + across + y * a, p + across + y * z, p + y * z]
+}
+
+impl Room {
+    /// Meters behind a stall which stay free, and the space between rows in the
+    /// middle of a lot.
+    const AISLE: f32 = 4.8;
+    const MODULE: f32 = 2.0 * DEPTH as f32 + 6.0;
+
+    /// Whether a car fits into the stall whose front left corner is `p`, and
+    /// can drive out.  `x` runs along the front, and `y` toward the aisle.
+    fn fits(&self, p: Vec2, x: Vec2, y: Vec2) -> bool {
+        let deep = DEPTH as f32;
+        let across = [0.35, 1.35, 2.35];
+        let all = |rows: &[f32], good: &dyn Fn(Vec2) -> bool| {
+            rows.iter()
+                .all(|v| across.iter().all(|u| good(p + x * *u + y * *v)))
+        };
+        all(&[0.3, 1.5, 2.7, 3.9, deep - 0.3], &|q| {
+            marked(&self.lots, q)
+                && !marked(&self.walls, q)
+                && !marked(&self.lanes, q)
+                && !marked(&self.taken, q)
+        }) && all(&[deep + 0.4, deep + 2.4, deep + Self::AISLE - 0.4], &|q| {
+            (marked(&self.lots, q) || marked(&self.lanes, q))
+                && !marked(&self.walls, q)
+                && !marked(&self.taken, q)
+        })
+    }
+
+    /// Whether the lot runs on ahead of a stall to a street, as at an entrance.
+    fn entrance(&self, p: Vec2, x: Vec2, y: Vec2) -> bool {
+        let ahead = (1..10).map(|i| p + x * (PITCH / 2.0) as f32 - y * i as f32);
+        for q in ahead {
+            if marked(&self.lanes, q) {
+                return true;
+            }
+            if !marked(&self.lots, q) || marked(&self.taken, q) || marked(&self.walls, q) {
+                return false;
+            }
+        }
+        false
+    }
+
+    /// Fills the line from `p` along `x` with stalls, open toward `y`.  `rim`
+    /// tells whether the line is a side of the lot.
+    fn row(&mut self, [p, x, y]: [Vec2; 3], len: f32, rim: bool, out: &mut Vec<Row>) {
+        const LEAST: usize = 3;
+        let pitch = PITCH as f32;
+        let options = [0.0, 0.9, 1.8].map(|shift| {
+            let count = ((len - shift) / pitch + 0.02).floor().max(0.0) as usize;
+            let at = move |i: usize| p + x * (shift + i as f32 * pitch);
+            let good: Vec<bool> = (0..count)
+                .map(|i| self.fits(at(i), x, y) && !(rim && self.entrance(at(i), x, y)))
+                .collect();
+            (shift, good)
+        });
+        let many = |o: &(f32, Vec<bool>)| o.1.iter().filter(|g| **g).count();
+        let Some((shift, good)) = options.iter().rev().max_by_key(|o| many(o)) else {
+            return;
+        };
+        let mut next = 0;
+        for run in good.chunk_by(|a, b| a == b) {
+            let from = next;
+            next += run.len();
+            if !run[0] || run.len() < LEAST {
+                continue;
+            }
+            let p = p + x * (shift + from as f32 * pitch);
+            for i in 0..run.len() {
+                let q = p + x * (i as f32 * pitch);
+                fill(&mut self.taken, [&slab(q, x, y, [0.0, DEPTH as f32])[..]]);
+                let aisle = [DEPTH as f32 + 0.1, DEPTH as f32 + Self::AISLE - 0.4];
+                fill(&mut self.lanes, [&slab(q, x, y, aisle)[..]]);
+            }
+            out.push(Row {
+                p,
+                x,
+                y,
+                count: run.len(),
+            });
+        }
+    }
+}
+
+/// Stalls side by side.
+struct Row {
+    /// Front corner of the first.
+    p: Vec2,
+    /// Unit vectors along the row, and from the front to the aisle.
+    x: Vec2,
+    y: Vec2,
+    count: usize,
+}
+
+/// The straight sides of a counterclockwise ring, or a clockwise hole, longest
+/// first: start, unit direction, and length.  The lot lies to the left.
+fn sides(rings: &[Vec<Vec2>]) -> Vec<(Vec2, Vec2, f32)> {
+    /// Surveyed outlines wander around the curb by this much.
+    const WANDER: f64 = 0.8;
+    let mut out = Vec::new();
+    for r in rings {
+        let corners = r.iter().chain(r.first()).map(|p| (p.x as f64, p.y as f64));
+        let line = LineString::from_iter(corners).simplify(WANDER);
+        let points: Vec<Vec2> = line
+            .coords()
+            .map(|c| Vec2::new(c.x as f32, c.y as f32))
+            .collect();
+        for w in points.windows(2) {
+            if let Some(d) = (w[1] - w[0]).try_normalize() {
+                out.push((w[0], d, w[0].distance(w[1])));
+            }
+        }
+    }
+    out.sort_by(|a, b| b.2.total_cmp(&a.2));
+    out
+}
+
+fn layout(input: &TileInput, streets: &Streets) -> (Vec<Lot>, Vec<Stripe>) {
+    let o = input.tile.id.origin().as_vec2();
+    let local = |r: &[[f32; 2]]| -> Vec<Vec2> { ring(r).iter().map(|p| *p - o).collect() };
+    let areas = input.tile.areas.iter();
+    let lots: Vec<Lot> = areas
         .filter(|a| a.kind == AreaKind::Parking)
         .map(|a| {
-            let outer: Vec<Vec2> = ring(&a.shape.outer).iter().map(|p| *p - o).collect();
+            let outer = local(&a.shape.outer);
             Lot {
                 lo: outer.iter().copied().fold(Vec2::MAX, Vec2::min),
                 hi: outer.iter().copied().fold(Vec2::MIN, Vec2::max),
-                outer,
-                aisles: false,
+                rings: std::iter::once(outer)
+                    .chain(a.shape.holes.iter().map(|h| local(h)))
+                    .collect(),
             }
         })
         .collect();
@@ -148,92 +314,192 @@ fn layout(input: &TileInput, b: &SurfaceBuilder) -> (Vec<Lot>, Vec<Stripe>) {
     if lots.is_empty() {
         return (lots, out);
     }
-    let lot_at = |lots: &[Lot], p: Vec2| {
-        lots.iter()
-            .position(|l| p.cmpge(l.lo).all() && p.cmple(l.hi).all() && contains(&l.outer, p))
+    let mut room = Room {
+        lots: blank(),
+        walls: blank(),
+        lanes: blank(),
+        taken: blank(),
     };
-    let mut stripe = |lots: &[Lot], lot: usize, row: usize, p: DVec2, d: DVec2| {
-        let own = |p: DVec2| contains(&lots[lot].outer, p.as_vec2());
-        if own(p + d * 0.3) && own(p + d * DEPTH) && own(p + d * DEPTH / 2.0) {
-            out.push(Stripe { lot, row, p, d });
-        }
-    };
-    let mut row = 0;
-    for e in b.edges_within(origin, origin + rtd_core::geo::TILE_SIZE) {
-        let e = &b.roads.edges[e.ix()];
-        if e.class != RoadClass::ParkingAisle || e.bridge || e.tunnel {
-            continue;
-        }
-        let half = f64::from(e.width()) / 2.0;
-        row += 2;
-        // Turns at the ends stay clear.
-        let mut next = 6.0;
-        let total: f64 = e
-            .points
-            .windows(2)
-            .map(|w| xy(w[0]).distance(xy(w[1])))
-            .sum();
-        let mut walked = 0.0;
+    for l in &lots {
+        fill(&mut room.lots, l.rings.iter().map(Vec::as_slice));
+    }
+    for b in &input.tile.buildings {
+        let r = &b.footprint;
+        let rings: Vec<_> = std::iter::once(&r.outer).chain(&r.holes).collect();
+        let rings: Vec<Vec<Vec2>> = rings.iter().map(|r| local(r)).collect();
+        fill(&mut room.walls, rings.iter().map(Vec::as_slice));
+    }
+    // Lanes over the lots, as start, unit direction, length, and half width.
+    let mut lanes = Vec::new();
+    for e in streets.edges([o, o + TILE_SIZE as f32]) {
+        let e = &input.roads.edges[e.ix()];
+        let half = e.width() / 2.0;
+        // The map puts aisles off the middle.
+        let sure = if e.class == RoadClass::ParkingAisle {
+            0.6
+        } else {
+            half
+        };
         for w in e.points.windows(2) {
-            let (a, z) = (xy(w[0]) - origin, xy(w[1]) - origin);
-            let (len, d) = (a.distance(z), (z - a).normalize_or(DVec2::X));
-            while next < (walked + len).min(total - 6.0) {
-                let p = a + d * (next - walked);
-                if let Some(i) = lot_at(&lots, p.as_vec2()) {
-                    lots[i].aisles = true;
-                    for (k, side) in [d.perp(), -d.perp()].into_iter().enumerate() {
-                        stripe(&lots, i, row + k, p + side * half, side);
-                    }
-                }
-                next += PITCH;
+            let (a, z) = (xy(w[0]).as_vec2() - o, xy(w[1]).as_vec2() - o);
+            let Some(d) = (z - a).try_normalize() else {
+                continue;
+            };
+            let n = d.perp() * sure;
+            fill(&mut room.lanes, [&[a - n, z - n, z + n, a + n][..]]);
+            if matches!(e.class, RoadClass::ParkingAisle | RoadClass::Service) {
+                lanes.push((a, d, a.distance(z), half));
             }
-            walked += len;
         }
     }
-    row += 2;
-    for (lot, l) in lots.iter().enumerate().filter(|(_, l)| !l.aisles) {
-        let n = l.outer.len();
-        // Room for the stalls and the cars that back out.
-        if (l.hi - l.lo).min_element() < 11.0 {
-            continue;
+    let mut row = 0;
+    for (lot, l) in lots.iter().enumerate() {
+        let mut rows = Vec::new();
+        let sides = sides(&l.rings);
+        for &(p, d, len) in &sides {
+            room.row([p + d.perp() * 0.3, d, d.perp()], len, true, &mut rows);
         }
-        for i in 0..n {
-            let (a, z) = (l.outer[i].as_dvec2(), l.outer[(i + 1) % n].as_dvec2());
-            let (len, d) = (a.distance(z), (z - a).normalize_or(DVec2::X));
-            let count = ((len - 2.0) / PITCH).floor();
-            // The lot lies to the left of its counterclockwise outline.
-            let inward = d.perp();
-            let across = (a.lerp(z, 0.5) + inward * (DEPTH + 5.0)).as_vec2();
-            if count < 3.0 || !contains(&l.outer, across) || edge_distance(&l.outer, across) < 3.0 {
+        let near = |p: Vec2| p.cmpge(l.lo).all() && p.cmple(l.hi).all();
+        for &(a, d, len, half) in &lanes {
+            if len < 6.0 || !(near(a) || near(a + d * len) || near(a + d * len / 2.0)) {
                 continue;
             }
-            let from = (len - count * PITCH) / 2.0;
-            row += 1;
-            for k in 0..=count as usize {
-                stripe(&lots, lot, row, a + d * (from + k as f64 * PITCH), inward);
+            for y in [d.perp(), -d.perp()] {
+                let front = a - y * (half + DEPTH as f32 + 0.15);
+                room.row([front, d, y], len, false, &mut rows);
             }
+        }
+        if let Some(&(a, d, _)) = sides.first() {
+            let across = |f: fn(f32, f32) -> f32, v: Vec2, from: f32| {
+                l.rings[0].iter().map(|p| (*p - a).dot(v)).fold(from, f)
+            };
+            let (from, to) = (across(f32::min, d, 0.0), across(f32::max, d, 0.0));
+            let deep = across(f32::max, d.perp(), 0.0);
+            for m in 1..=(deep / Room::MODULE) as usize {
+                let p = a + d * from + d.perp() * (m as f32 * Room::MODULE + 0.3);
+                for y in [-d.perp(), d.perp()] {
+                    room.row([p, d, y], to - from, false, &mut rows);
+                }
+            }
+        }
+        for r in rows {
+            for i in 0..=r.count {
+                let front = r.p + r.x * (i as f32 * PITCH as f32);
+                out.push(Stripe {
+                    lot,
+                    row,
+                    p: (front + r.y * DEPTH as f32).as_dvec2(),
+                    d: -r.y.as_dvec2(),
+                });
+            }
+            row += 1;
         }
     }
     (lots, out)
 }
 
+/// Paint and oil on the pavement of the lots.
 pub fn build(
     chunks: &mut Chunks,
     input: &TileInput,
-    b: &SurfaceBuilder,
+    streets: &Streets,
     drape: &Drape,
     m: &GroundMaterials,
 ) {
-    for Stripe { p, d, .. } in layout(input, b).1 {
-        let q = p + d * DEPTH;
-        let n = d.perp() * (LINE / 2.0);
-        let mut line = [p - n, q - n, q + n, p + n].map(|p| p.as_vec2());
-        glyphs::orient(&mut line);
-        let line = line.map(|p| Corner::new(p, p, [1.0, 1.0, 1.0, 0.85]));
-        chunks.near(p.as_vec2(), |mesh, _| {
-            drape.polygon(mesh, m.white, &line, LIFT, |t| {
-                t.ground == Ground::Land(Some(AreaKind::Parking))
-            });
+    let (lots, stripes) = layout(input, streets);
+    let o = input.tile.id.origin();
+    let on_lot =
+        |t: &rtd_world::surface::Triangle| t.ground == Ground::Land(Some(AreaKind::Parking));
+    let line = |mesh: &mut MeshData, material, a: DVec2, z: DVec2, alpha: [f32; 2]| {
+        let n = (z - a).normalize_or(DVec2::X).perp() * (LINE / 2.0);
+        let mut quad = [a - n, z - n, z + n, a + n].map(|p| p.as_vec2());
+        glyphs::orient(&mut quad);
+        let (from, d) = (a.as_vec2(), (z - a).as_vec2());
+        let quad = quad.map(|p| {
+            let t = ((p - from).dot(d) / d.length_squared()).clamp(0.0, 1.0);
+            Corner::new(p, p, [1.0, 1.0, 1.0, alpha[0] + (alpha[1] - alpha[0]) * t])
+        });
+        drape.polygon(mesh, material, &quad, LIFT, on_lot);
+    };
+    let look: Vec<(MaterialId, f32, bool)> = lots
+        .iter()
+        .map(|l| {
+            let c = (o.as_vec2() + l.lo).round();
+            let luck = |salt| unit(c.x as i64, c.y as i64, salt);
+            let paint = if luck(95) < 0.45 { m.yellow } else { m.white };
+            // Some lots were painted again, a little to the side.
+            (paint, 0.6 + 0.4 * luck(96), luck(97) < 0.15)
+        })
+        .collect();
+    for (i, s) in stripes.iter().enumerate() {
+        let (paint, fresh, twice) = look[s.lot];
+        let end = |t: f64| s.p + s.d * (DEPTH * t);
+        // Tires and plows wear lines most at the open end.
+        let wear = |t: f64| {
+            let patchy = value(o + end(t), 1.7, 98);
+            fresh * (0.55 + 0.3 * t as f32 + 0.45 * patchy).min(1.0)
+        };
+        chunks.near(s.p.as_vec2(), |mesh, level| {
+            if level > 0 {
+                line(mesh, paint, end(0.0), end(1.0), [0.75 * fresh; 2]);
+                return;
+            }
+            for k in 0..3 {
+                let (a, z) = (k as f64 / 3.0, (k + 1) as f64 / 3.0);
+                line(mesh, paint, end(a), end(z), [wear(a), wear(z)]);
+            }
+            if twice {
+                let old = s.d.perp() * 0.8;
+                let faint = [0.18 * wear(0.0), 0.3 * wear(1.0)];
+                line(mesh, paint, end(0.1) + old, end(0.9) + old, faint);
+            }
+        });
+        let next = stripes.get(i + 1).filter(|n| n.row == s.row);
+        if let Some(n) = next {
+            let middle = s.p.lerp(n.p, 0.5) + s.d * (DEPTH / 2.0);
+            drips(chunks, drape, m, o, middle, s.d);
+        }
+    }
+}
+
+/// Oil below the engines of the cars which stood in a stall around `at`,
+/// facing along `d`.
+fn drips(
+    chunks: &mut Chunks,
+    drape: &Drape,
+    m: &GroundMaterials,
+    origin: DVec2,
+    at: DVec2,
+    d: DVec2,
+) {
+    const DARK: [f32; 3] = [0.06, 0.055, 0.05];
+    const POINTS: usize = 7;
+    let world = ((origin + at) * 4.0).round();
+    let mut r = Dice::new(hash(world.x as i64, world.y as i64, 99));
+    // About a third of the stalls are clean.
+    let count = [0, 1, 1, 2, 1, 0][r.pick(6)];
+    let (at, d) = (at.as_vec2(), d.as_vec2());
+    for _ in 0..count {
+        let p = at + d * r.range(0.5, 1.7) + d.perp() * r.range(-0.35, 0.35);
+        let (wide, long) = (r.range(0.15, 0.3), r.range(0.15, 0.32));
+        let alpha = r.range(0.3, 0.45);
+        let rim: [Vec2; POINTS] = std::array::from_fn(|i| {
+            let a = i as f32 / POINTS as f32 * std::f32::consts::TAU;
+            let k = r.range(0.8, 1.15);
+            p + d * (a.cos() * long * k) + d.perp() * (a.sin() * wide * k)
+        });
+        let corner = |p: Vec2, a: f32| Corner::new(p, p, [DARK[0], DARK[1], DARK[2], a]);
+        chunks.near(p, |mesh, level| {
+            if level > 0 {
+                return;
+            }
+            for i in 0..POINTS {
+                let (a, b) = (rim[i], rim[(i + 1) % POINTS]);
+                let fan = [corner(p, alpha), corner(a, 0.0), corner(b, 0.0)];
+                drape.polygon(mesh, m.stain, &fan, LIFT * 0.6, |t| {
+                    t.ground == Ground::Land(Some(AreaKind::Parking))
+                });
+            }
         });
     }
 }
@@ -251,9 +517,9 @@ pub fn stalls(
     /// Circles of this radius, spaced along a car, cover the car.
     const REACH: f32 = 1.05;
     const SPACED: [f32; 3] = [-1.5, 0.0, 1.5];
-    let (lots, mut stripes) = layout(input, b);
-    stripes.sort_by_key(|s| s.row);
     let origin = input.tile.id.origin();
+    let streets = Streets::around(b, origin);
+    let (lots, stripes) = layout(input, &streets);
     let o = origin.as_vec2();
     let places: Vec<Place> = lots
         .iter()
@@ -271,7 +537,6 @@ pub fn stalls(
         };
         taken.entry(cell(at)).or_default().push((at, radius));
     }
-    let streets = Streets::around(b, origin);
     for foot in pole::all(input.tile, input.roads, input.surface, &streets) {
         let at = foot.truncate() - o;
         taken.entry(cell(at)).or_default().push((at, 0.25));

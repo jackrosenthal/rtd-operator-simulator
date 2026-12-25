@@ -292,6 +292,17 @@ impl Streets {
         out
     }
 
+    /// Streets with a piece near the box, in order.
+    pub fn edges(&self, [lo, hi]: [Vec2; 2]) -> Vec<EdgeIx> {
+        let (lo, hi) = (cell(lo), cell(hi));
+        let cells = (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y)));
+        let pieces = cells.filter_map(|c| self.cells.get(&c)).flatten();
+        let mut out: Vec<EdgeIx> = pieces.map(|s| s.edge).collect();
+        out.sort_unstable_by_key(|e| e.0);
+        out.dedup();
+        out
+    }
+
     /// Whether a stop sign at `p` stands at a junction where every approach
     /// stops.
     pub fn all_way(&self, p: Vec2) -> bool {

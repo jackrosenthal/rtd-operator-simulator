@@ -24,6 +24,7 @@ use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::{GroundMaterials, VERGE_SHADE};
 use crate::stations::{freeride, junction, plaza, union};
+use crate::streets::Streets;
 use crate::yards::Yards;
 use crate::{Placed, TileInput, median, parking, paving, rail, rocks, seams, structures, wear};
 
@@ -1014,7 +1015,8 @@ pub fn build(
             builder, sheets, &drapes, areas, origin, &terrain, m,
         ));
         if let Some((0, base)) = drapes.first() {
-            parking::build(&mut chunks, input, builder, base, m);
+            let streets = Streets::around(builder, origin);
+            parking::build(&mut chunks, input, &streets, base, m);
             out.extend(rocks::build(
                 input,
                 builder,
