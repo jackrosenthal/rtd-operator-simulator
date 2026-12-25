@@ -369,6 +369,10 @@ room for shadows.
 The cab gets extra exposure where the sun does not reach, so black plastic stays
 black in the sun and the dash stays readable in the shade.
 
+By day, `local_gain` in `post.wgsl` brightens each dark part of the picture by up
+to 1.8 stops, as an eye does.  Judge a material's color in the sun, not in the
+shade.
+
 Bounced light comes from probes (`gi.rs`, `gi.wgsl`, `probes.wgsl`).  The scene
 is drawn from above into a map of heights and colors, the relief, and rays
 from three grids of probes around the camera follow the relief, light what they

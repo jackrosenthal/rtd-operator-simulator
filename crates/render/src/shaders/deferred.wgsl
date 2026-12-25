@@ -275,7 +275,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             irradiance = mix(irradiance, vec3f(luminance(irradiance)), select(mix(0.25, 0.6, covered), 0.55, indoor));
             reach = saturate(luminance(glow_mean(glow)) / max(luminance(around), 1e-6));
             // The probes already count the buildings that the bake counted.
-            if !indoor { sky = mix(sky, 1.0, 0.5 * smoothstep(0.1, 0.5, sky)); }
+            if !indoor { sky = mix(sky, 1.0, 0.8 * smoothstep(0.1, 0.5, sky)); }
         }
         if view.kind == 0u && (frame.features & FEATURE_RAY_BOUNCES) != 0u {
             irradiance = textureSampleLevel(ray_bounce_map, clamp_sampler, in.uv, 0.0).rgb / state.exposure;

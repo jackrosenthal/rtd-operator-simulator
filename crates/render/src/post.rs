@@ -73,7 +73,11 @@ impl Post {
                 dst_factor: wgpu::BlendFactor::One,
                 operation: wgpu::BlendOperation::Add,
             },
-            alpha: wgpu::BlendComponent::REPLACE,
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
         };
         let exposure_layout = layout(
             gpu,
@@ -388,7 +392,12 @@ impl Post {
             self.tonemap = Some((target.format, p));
         }
         let p = &self.tonemap.as_ref().unwrap().1;
-        let t = [Some(image), Some(&levels[0]), None, Some(&s.motion)];
+        let t = [
+            Some(image),
+            Some(&levels[0]),
+            levels.get(4).or(levels.last()),
+            Some(&s.motion),
+        ];
         self.draw(
             gpu,
             encoder,

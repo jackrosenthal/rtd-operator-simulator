@@ -440,12 +440,14 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
 }
 
 // Bloom: 13 taps down, then a tent up.  `arg.xy` is one source texel, and
-// `arg.z` is 1 for the first level.
+// `arg.z` is 1 for the first level.  Alpha holds the average of the logarithm of
+// brightness, which the way up leaves alone.
 @fragment
 fn fs_bloom_down(in: Screen) -> @location(0) vec4f {
     let t = arg.xy;
     var sum = vec3f(0.0);
     var weight = 0.0;
+    var stops = 0.0;
     for (var i = 0; i < 13; i++) {
         var o = vec2f(0.0);
         var w = 0.125;
@@ -456,13 +458,15 @@ fn fs_bloom_down(in: Screen) -> @location(0) vec4f {
         } else {
             o = vec2f(f32((i - 9) % 2) * 2.0 - 1.0, f32((i - 9) / 2) * 2.0 - 1.0);
         }
-        var c = min(textureSampleLevel(tex0, clamp_sampler, in.uv + o * t, 0.0).rgb, vec3f(400.0));
+        let q = textureSampleLevel(tex0, clamp_sampler, in.uv + o * t, 0.0);
+        let c = min(q.rgb, vec3f(400.0));
+        stops += w * select(q.a, log2(max(luminance(c), 1e-4)), arg.z > 0.5);
         // Average brightness evenly at first, so single pixels do not flicker.
         if arg.z > 0.5 { w /= 1.0 + luminance(c) * 0.25; }
         sum += c * w;
         weight += w;
     }
-    return vec4f(sum / weight, 1.0);
+    return vec4f(sum / weight, stops);
 }
 
 // Share of light which spreads to each wider level.
@@ -511,7 +515,34 @@ fn tone(color: vec3f) -> vec3f {
     return saturate(mix(film(c), held, mix(0.45, 0.9, smoothstep(2.0, 30.0, peak))));
 }
 
-// Final image.  tex0 color, tex1 bloom, tex3 motion.
+// Gain for the part of the picture around a pixel, since an eye adapts to each
+// part as it looks there.  The taps which differ much in brightness belong to
+// something else, and would draw halos.
+fn local_gain(uv: vec2f, c: f32) -> f32 {
+    let texel = 1.0 / vec2f(textureDimensions(tex2));
+    let own = mix(log2(max(c, 1e-4)), textureSampleLevel(tex1, clamp_sampler, uv, 0.0).a, 0.7);
+    var sum = own * 0.15;
+    var weight = 0.15;
+    for (var i = 0; i < 25; i++) {
+        let o = vec2f(f32(i % 5 - 2), f32(i / 5 - 2));
+        let l = textureSampleLevel(tex2, clamp_sampler, uv + o * texel * 1.3, 0.0).a;
+        let d = (l - own) / 1.6;
+        let w = exp(-dot(o, o) * 0.28 - d * d);
+        sum += l * w;
+        weight += w;
+    }
+    // Stops below a sunlit street.
+    let below = LOCAL_MIDDLE - sum / weight;
+    let day = smoothstep(2.0, 7.0, log2(max(state.average, 1e-3)));
+    return exp2(LOCAL_REACH * (1.0 - exp(-max(below, 0.0) * LOCAL_SHARE / LOCAL_REACH)) * day);
+}
+
+const LOCAL_MIDDLE = -4.2;
+const LOCAL_SHARE = 0.4;
+const LOCAL_REACH = 1.8;
+
+// Final image.  tex0 color, tex1 bloom, tex2 a coarse level of bloom, tex3
+// motion.
 @fragment
 fn fs_tonemap(in: Screen) -> @location(0) vec4f {
     let texel = 1.0 / vec2f(textureDimensions(tex0));
@@ -539,7 +570,8 @@ fn fs_tonemap(in: Screen) -> @location(0) vec4f {
         c /= 8.0;
     }
     let blurred = textureSampleLevel(tex1, clamp_sampler, in.uv, 0.0).rgb * (1.0 - BLOOM_FALLOFF);
-    c = mix(c, blurred, frame.bloom);
+    let gain = local_gain(in.uv, luminance(c));
+    c = mix(c, blurred, frame.bloom) * gain;
     // From a dark hall, eyes adapt to a bright opening as they look there.
     c *= pow(max(luminance(blurred) / 0.7, 1.0), -0.9 * state.roof);
     c *= vec3f(state.red, state.green, state.blue);
