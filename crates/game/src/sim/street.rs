@@ -18,7 +18,7 @@ use rtd_traffic::{
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::course::Course;
+use super::course::{Course, full_stop};
 use super::impact::{self, Blow, Contacted};
 use super::leg::{Leg, Line};
 use super::{PLAYER, TICK_DT};
@@ -117,6 +117,20 @@ struct Seen {
     last: f64,
 }
 
+/// An intersection where the player must give way to others.
+#[derive(Clone, Copy, Debug)]
+struct Entry {
+    /// Stop line and far side, in meters along the leg.
+    line: f64,
+    exit: f64,
+    /// Direction of the approach.
+    heading: DVec2,
+    /// Oncoming traffic has the right of way, instead of cross traffic.
+    oncoming: bool,
+    /// When the player pulled out.
+    since: f64,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Threat {
     Vehicle(VehicleId),
@@ -136,6 +150,7 @@ pub struct Street {
     warned: Option<(JunctionIx, bool)>,
     /// The intersection which the player blocks, and since when.
     blocking: Option<(JunctionIx, f64)>,
+    entry: Option<Entry>,
     beside: FxHashMap<VehicleId, Near>,
     shapes: Vec<Shape>,
     bodies: Vec<Body>,
@@ -168,6 +183,7 @@ impl Street {
             halted: f64::NEG_INFINITY,
             warned: None,
             blocking: None,
+            entry: None,
             beside: FxHashMap::default(),
             shapes: Vec::new(),
             bodies: Vec::new(),
@@ -200,6 +216,7 @@ impl Street {
         match &leg.line {
             Line::Road(course) => {
                 self.watch_light(course, here, events);
+                self.watch_entry(course, here);
                 self.watch_neighbors(player, here, events);
             }
             Line::Rail(_) => self.watch_block(events),
@@ -291,11 +308,24 @@ impl Street {
     /// Whether the player could have avoided the contact.
     fn preventable(&self, hit: &Contacted, velocity: DVec2, time: f64) -> bool {
         const CUT_IN: f64 = 3.0;
+        /// Seconds which others need to see a bus which pulls out, and to stop.
+        const NOTICE: f64 = 5.0;
         let ours = velocity.dot(hit.toward);
         let theirs = -hit.velocity.dot(hit.toward);
+        if velocity.length() < 0.5 {
+            return false;
+        }
+        let pulled_out = self.entry.is_some_and(|e| {
+            let same = hit.velocity.normalize_or_zero().dot(e.heading);
+            let first = if e.oncoming { same < -0.7 } else { same < 0.7 };
+            first && hit.velocity.length() > 0.5 && time - e.since < NOTICE
+        });
+        if pulled_out {
+            return true;
+        }
         // Whoever goes faster came up from behind, or passed too close.
         let faster = hit.velocity.dot(velocity.normalize_or_zero()) > velocity.length();
-        if velocity.length() < 0.5 || theirs > ours || faster {
+        if theirs > ours || faster {
             return false;
         }
         // Whoever never was in front came from the side.
@@ -331,6 +361,19 @@ impl Street {
                 && b.line > here.dist - here.speed * TICK_DT
         });
         if crossed && left <= 0.0 {
+            let turning = matches!(light.turn, Turn::Left | Turn::UTurn);
+            let oncoming = match light.aspect {
+                Aspect::Red | Aspect::FlashingRed => Some(false),
+                Aspect::GreenArrow | Aspect::YellowArrow => None,
+                _ => turning.then_some(true),
+            };
+            self.entry = oncoming.map(|oncoming| Entry {
+                line: light.line,
+                exit: light.exit,
+                heading: DVec2::from_angle(course.at(light.line).1),
+                oncoming,
+                since: here.time,
+            });
             let halted = here.dist - self.halted < 15.0;
             let aspect = match light.aspect {
                 Aspect::Red if halted && light.turn == Turn::Right => None,
@@ -360,6 +403,34 @@ impl Street {
         } else if !inside {
             self.blocking = None;
         }
+    }
+
+    /// Notes when the player pulls out where others have the right of way.
+    fn watch_entry(&mut self, course: &Course, here: Here) {
+        if let Some(e) = &mut self.entry {
+            if !(e.line - 2.0..e.exit + here.length).contains(&here.dist) {
+                self.entry = None;
+            } else if here.speed.abs() < 0.2 {
+                e.since = here.time;
+            }
+            return;
+        }
+        self.entry = course
+            .controls_ahead(here.dist - 40.0, 60.0)
+            .iter()
+            .filter(|c| full_stop(c.control))
+            .map(|c| (c, self.sign_line(c, here.dist).unwrap_or(c.dist - 6.0)))
+            .find(|(c, line)| {
+                let ran = self.halted < line - 8.0;
+                (*line..c.exit).contains(&here.dist) && (c.control == Control::MinorStop || ran)
+            })
+            .map(|(c, line)| Entry {
+                line,
+                exit: c.exit,
+                heading: DVec2::from_angle(course.at(line).1),
+                oncoming: false,
+                since: here.time,
+            });
     }
 
     /// The first signal whose far side lies beyond `after`.
