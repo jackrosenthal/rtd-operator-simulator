@@ -30,7 +30,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 8 | Bicycles: neutral and parking brake set, and a bay when the rack is full | Done |
 | 2 (3) | Three-hour pass with the pass-up form | Done |
 | 13 | Bus priority signals, only at the places which a source names | Done |
-| 48 | Signal the exit of a roundabout | Built |
+| 48 | Signal the exit of a roundabout | Done |
 | 75 | Button hook on right turns | Done |
 | 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Done |
 | 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Built |
@@ -41,7 +41,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 71 | Tornado | Open |
 | 1 | Witnesses, and the exchange with the other driver | Done |
 | 1, 40 | Two accident packets, as part of the pre-trip | Done |
-| 27 | Polite reminder for a customer who eats aboard, except for a medical need | Built |
+| 27 | Polite reminder for a customer who eats aboard, except for a medical need | Done |
 | 42 | Lost articles found on the walk through the bus, and tagged | Done |
 | 53 | Test ticket after the pre-trip | Done |
 | 69-84, 95 | Tickets from the printer: kinds, requests, upgrades, coupons, paper, and failures | Done |
