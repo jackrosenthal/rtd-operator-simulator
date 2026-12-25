@@ -488,12 +488,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         s.roughness *= c.g;
         s.metallic = c.b;
     }
+    var scalp = 0.0;
     if m.maps.x != NONE {
         let c = sample_image(m.maps.x, uv, uv_dx, uv_dy, true);
         if (m.flags & MAT_SECOND_TINT) != 0u {
             s.albedo = m.color * vertex_tint * mix(second_tint(inst, m.flags), tint, c.a);
-            // Hair on a scalp is duller than the skin around.
-            if m.kind == KIND_SKIN { s.roughness = mix(s.roughness, 0.9, c.a); }
+            if m.kind == KIND_SKIN { scalp = c.a; }
         } else {
             s.alpha = c.a;
         }
@@ -656,6 +656,13 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.roughness = 0.05;
         }
         case KIND_SKIN: {
+            // Hair drawn on a scalp falls from the crown.  Rough spots are
+            // hair which the mask leaves out.
+            if max(scalp, s.roughness - 0.25) > 0.5 {
+                s.model = MODEL_HAIR;
+                s.param = strand_angle(s.normal, n * (fine.r - 0.5) * 0.3 - vec3f(0.0, 0.0, 1.0));
+                break;
+            }
             s.model = MODEL_SKIN;
             s.param = 0.6;
             // Pores break up the highlights.
@@ -666,11 +673,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         }
         case KIND_HAIR: {
             s.model = MODEL_HAIR;
-            // Angle of the strands around the normal.
-            let ref_frame = basis(s.normal);
-            let strand = normalize(b + n * (fine.r - 0.5) * 0.3);
-            let a = atan2(dot(strand, ref_frame[1]), dot(strand, ref_frame[0]));
-            s.param = fract(a / PI + 1.0);
+            s.param = strand_angle(s.normal, b + n * (fine.r - 0.5) * 0.3);
         }
         case KIND_OLD_PAINT: { old_paint(&s, v, u32(m.params.y), m.params.z, m.params.w, frame3); }
         case KIND_CAST: {
@@ -693,6 +696,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     }
     s.roughness = clamp(s.roughness, 0.03, 1.0);
     return s;
+}
+
+// Direction of strands around the normal, as a share of half a turn.
+fn strand_angle(n: vec3f, strand: vec3f) -> f32 {
+    let ref_frame = basis(n);
+    return fract(atan2(dot(strand, ref_frame[1]), dot(strand, ref_frame[0])) / PI + 1.0);
 }
 
 fn is_road(surface: u32) -> bool { return surface < 5u; }

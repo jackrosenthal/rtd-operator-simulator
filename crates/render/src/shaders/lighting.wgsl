@@ -388,13 +388,15 @@ fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
         let ang = s.param * PI;
         let strand = frame2[0] * cos(ang) + frame2[1] * sin(ang);
         let h = normalize(l + s.to_eye);
-        let lit = saturate(nl * 0.7 + 0.3);
+        let lit = saturate(nl * 0.85 + 0.15);
         let t1 = normalize(strand + s.normal * 0.06);
         let t2 = normalize(strand - s.normal * 0.12);
         let s1 = pow(max(1.0 - pow(dot(t1, h), 2.0), 0.0), 90.0);
         let s2 = pow(max(1.0 - pow(dot(t2, h), 2.0), 0.0), 22.0);
-        out.diffuse += s.albedo / PI * e * lit;
-        out.specular += e * lit * (s1 * 0.05 + s2 * 0.18 * s.albedo);
+        // Light strands shine brighter, which breaks up the band.
+        let shine = min(0.004 + 0.3 * luminance(s.albedo), 0.03);
+        out.diffuse += s.albedo / PI * e * lit * 0.7;
+        out.specular += e * lit * (s1 * shine + s2 * 0.1 * s.albedo);
         return out;
     }
     if s.retro > 0.0 {

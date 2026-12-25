@@ -156,6 +156,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
     s.model = u32(g2.a * 255.0 + 0.5);
     var f0 = 0.04;
     if s.model == MODEL_SKIN { f0 = 0.026; }
+    // Strands scatter the sky, and shade each other.
+    if s.model == MODEL_HAIR { f0 = 0.012; s.roughness = max(s.roughness, 0.7); }
     // Displays have an anti-reflective coat.
     if s.model == MODEL_DISPLAY { f0 = 0.006; }
     s.f0 = mix(vec3f(f0), s.albedo, s.metallic);
