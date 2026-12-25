@@ -1076,8 +1076,8 @@ impl Shop<'_> {
                     write(b, t.worn(self.wall.mat), at, width - 0.4, &self.name);
                 };
                 // Painters often add a shadow, which sets letters off.
-                if ink != DARK && self.number / 2 % 3 == 0 {
-                    paint(DARK, size * 0.07);
+                if ink != DARK && (self.number / 2).is_multiple_of(3) {
+                    paint(rgb(0x1c2226), size * 0.08);
                 }
                 paint(if ink == DARK { ink } else { rgb(0xe2e6de) }, 0.0);
             }

@@ -177,7 +177,9 @@ fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, joint:
     let weak = sunk * 0.25 + chip * 0.45 + thin * 0.3;
     let hold = 0.76 - 0.16 * age;
     (*s).alpha *= 1.0 - smoothstep(hold - 0.03, hold + 0.03, weak);
-    (*s).alpha *= 1.0 - age * (0.1 + 0.2 * smoothstep(0.3, 0.7, thin));
+    // Black paint hides the wall even when thin.
+    let sheer = mix(0.25, 1.0, saturate(luminance((*s).albedo) * 5.0));
+    (*s).alpha *= 1.0 - age * sheer * (0.1 + 0.2 * smoothstep(0.3, 0.7, thin));
     (*s).albedo *= 1.0 - 0.32 * sunk;
     (*s).normal = normalize(frame3 * wall.normal);
     (*s).roughness = 0.85;
