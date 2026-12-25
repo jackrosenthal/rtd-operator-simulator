@@ -16,7 +16,7 @@ use rtd_procgen::props::{self, Library};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground};
-use rtd_render::{Quality, Settings, Uploader};
+use rtd_render::{Lod, Quality, Settings, Uploader};
 use rtd_world::surface::SurfaceBuilder;
 
 #[derive(Parser)]
@@ -107,7 +107,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Prints the pavement and land of a tile as drawn from far away.
+/// Prints the pavement and land of a tile as drawn from far away, and close up.
 fn pave(name: &str, input: &TileInput, surfaces: &SurfaceBuilder, m: &GroundMaterials) {
     let named = [
         ("asphalt", m.asphalt),
@@ -127,21 +127,44 @@ fn pave(name: &str, input: &TileInput, surfaces: &SurfaceBuilder, m: &GroundMate
         ("yellow paint", m.yellow),
         ("red lane", m.red_lane),
         ("brick", m.brick),
+        ("curb", m.curb),
+        ("sealant", m.sealant),
+        ("seam", m.seam),
+        ("stain", m.stain),
+        ("patch", m.patch),
+        ("fresh asphalt", m.fresh),
+        ("new white paint", m.new_white),
+        ("new yellow paint", m.new_yellow),
+        ("tactile", m.tactile),
+        ("mulch", m.mulch),
+        ("wall", m.wall),
     ];
     for d in [Detail::Near, Detail::Middle, Detail::Far] {
         let start = cpu();
         let built = ground::build(input, surfaces, m, d);
         let took = cpu() - start;
-        let mut count = HashMap::new();
-        let far = built.iter().filter_map(|p| Some(&p.lods.last()?.mesh));
-        for s in far.flat_map(|m| &m.sections) {
-            let name = named.iter().find(|n| n.1 == s.material);
-            *count.entry(name.map_or("other", |n| n.0)).or_default() += s.indices.len() / 3;
+        let held = |l: &Lod| l.mesh.indices.len() * 4 + l.mesh.positions.len() * 40;
+        let bytes: usize = built.iter().flat_map(|p| &p.lods).map(held).sum();
+        let ends = ["far", "close"];
+        for end in &ends[..if d == Detail::Near { 2 } else { 1 }] {
+            let mut count = HashMap::new();
+            let drawn = built.iter().filter_map(|p| match *end {
+                "far" => p.lods.last(),
+                _ => p.lods.first(),
+            });
+            for s in drawn.flat_map(|l| &l.mesh.sections) {
+                let name = named.iter().find(|n| n.1 == s.material);
+                *count.entry(name.map_or("other", |n| n.0)).or_default() += s.indices.len() / 3;
+            }
+            let mut count: Vec<(&str, usize)> = count.into_iter().collect();
+            count.sort_by_key(|c| std::cmp::Reverse(c.1));
+            let total: usize = count.iter().map(|c| c.1).sum();
+            println!(
+                "{name} {d:?} {end}, {} ms, {} MB: {total} triangles, {count:?}",
+                took.as_millis(),
+                bytes >> 20
+            );
         }
-        let mut count: Vec<(&str, usize)> = count.into_iter().collect();
-        count.sort_by_key(|c| std::cmp::Reverse(c.1));
-        let total: usize = count.iter().map(|c| c.1).sum();
-        println!("{name} {d:?}, {took:.0?}: {total} triangles, {count:?}");
     }
 }
 

@@ -6,6 +6,7 @@ pub mod bystanders;
 mod chunks;
 mod cliffs;
 pub mod clocks;
+mod curbs;
 pub mod drape;
 pub mod facades;
 mod fracture;

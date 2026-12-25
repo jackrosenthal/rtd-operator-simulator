@@ -222,7 +222,10 @@ impl GroundMaterials {
             }),
             gravel: world(Surface::Gravel, None),
             dirt: world(Surface::Dirt, Some(Surface::Gravel)),
-            curb: tinted(Surface::ConcreteWall, 0xa19c92, 1.0),
+            curb: up.add_material(&Material {
+                roughness: 1.0,
+                ..Material::tinted(Surface::ConcreteWall, srgb(0xa19c92)).mapped(Mapping::Uv)
+            }),
             yellow_curb: tinted(Surface::ConcreteWall, 0xd9a520, 0.7),
             sidewalk: up.add_material(&Material::surface(Surface::Sidewalk)),
             tactile: tinted(Surface::TactilePaving, 0x6e3829, 1.0),
@@ -292,10 +295,10 @@ impl GroundMaterials {
                 weathered: false,
                 ..Material::plain([1.0; 3], 0.95)
             }),
-            white: decal(Surface::RoadPaint, 0xdcdbd5, 0.35, 0.35),
-            yellow: decal(Surface::RoadPaint, 0xd9a21b, 0.35, 0.3),
+            white: decal(Surface::RoadPaint, 0xc9c7bf, 0.35, 0.35),
+            yellow: decal(Surface::RoadPaint, 0xb58a26, 0.35, 0.3),
             new_white: decal(Surface::RoadPaint, 0xdcdbd5, 0.05, 0.35),
-            new_yellow: decal(Surface::RoadPaint, 0xd9a21b, 0.05, 0.3),
+            new_yellow: decal(Surface::RoadPaint, 0xb98a17, 0.05, 0.3),
             black: decal(Surface::RoadPaint, 0x232323, 0.35, 0.0),
             red_lane: decal(Surface::RoadPaint, 0x8a322b, 0.22, 0.0),
             green_lane: decal(Surface::RoadPaint, 0x5c8f68, 0.22, 0.0),
@@ -309,8 +312,9 @@ impl GroundMaterials {
                 ..Material::plain([1.0; 3], 0.95)
             }),
             sealant: up.add_material(&Material {
-                shading: Shading::Decal { wear: 0.1 },
-                ..Material::plain(srgb(0x1c1c1d), 0.6)
+                shading: Shading::Decal { wear: 0.2 },
+                // Toward the sun, tar shines paler than the road, as in photos.
+                ..Material::plain(srgb(0x1c1c1d), 0.66)
             }),
             snow: up.add_material(&Material {
                 order: 3,
@@ -357,7 +361,9 @@ impl GroundMaterials {
             }),
             fresh: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
-                color: [1.1; 3],
+                // Coordinates across the lanes, as on other roads.
+                plowed: true,
+                color: [0.75; 3],
                 ..Material::surface(Surface::AsphaltNew).mapped(Mapping::World)
             }),
             patch: up.add_material(&Material {

@@ -1,11 +1,10 @@
 //! Small detail in blocks, so that each block fades out by distance instead of
 //! the whole tile at once.
 
-use std::collections::HashMap;
-
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
 use rtd_render::{Lod, MeshData, Section};
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::Placed;
 use crate::facades::Detail;
@@ -98,27 +97,85 @@ pub fn lods(levels: impl IntoIterator<Item = (MeshData, f32)>) -> Vec<Lod> {
 /// Cuts a tile's mesh into blocks.  Two meshes of the same ground come apart
 /// along the same lines, so that either can stand beside the other.
 pub fn split(mut mesh: MeshData) -> Vec<MeshData> {
+    let mut blocks: Vec<Vec<(usize, [u32; 3])>> = vec![Vec::new(); BLOCKS * BLOCKS];
+    let old = std::mem::take(&mut mesh.indices);
+    for (n, s) in mesh.sections.iter_mut().enumerate() {
+        let range = s.indices.start as usize..s.indices.end as usize;
+        let start = mesh.indices.len() as u32;
+        for t in old[range].as_chunks::<3>().0 {
+            match within(&mesh.positions, t) {
+                Some(b) => blocks[b].push((n, *t)),
+                None => mesh.indices.extend_from_slice(t),
+            }
+        }
+        s.indices = start..mesh.indices.len() as u32;
+    }
     for axis in 0..2 {
         for i in 1..BLOCKS {
             cut(&mut mesh, axis, i as f32 * BLOCK);
         }
     }
-    let mut out = vec![MeshData::new(); BLOCKS * BLOCKS];
-    let mut places = vec![HashMap::new(); BLOCKS * BLOCKS];
-    for s in &mesh.sections {
+    for (n, s) in mesh.sections.iter().enumerate() {
         let range = s.indices.start as usize..s.indices.end as usize;
         for t in mesh.indices[range].as_chunks::<3>().0 {
             let middle = t.iter().map(|&v| mesh.positions[v as usize]).sum::<Vec3>() / 3.0;
-            let b = index(middle.truncate());
-            let corners: [u32; 3] = std::array::from_fn(|k| {
-                *places[b]
-                    .entry(t[k])
-                    .or_insert_with(|| copy(&mesh, t[k] as usize, &mut out[b]))
-            });
-            out[b].triangles(s.material, &corners);
+            blocks[index(middle.truncate())].push((n, *t));
         }
     }
-    out
+    let mut moved = Moved::new(&mesh);
+    let gather = |mut triangles: Vec<(usize, [u32; 3])>| {
+        // Decals blend in the order of the sections.
+        triangles.sort_by_key(|t| t.0);
+        let mut out = MeshData::new();
+        moved.clear();
+        for (n, t) in triangles {
+            let corners = t.map(|v| moved.to(&mesh, v, &mut out));
+            out.triangles(mesh.sections[n].material, &corners);
+        }
+        out
+    };
+    blocks.into_iter().map(gather).collect()
+}
+
+/// The block which holds a whole triangle.
+fn within(positions: &[Vec3], t: &[u32; 3]) -> Option<usize> {
+    /// Meters by which [`cut`] lets a triangle cross a line.
+    const SLACK: f32 = 1e-3;
+    let [a, b, c] = t.map(|v| positions[v as usize].truncate());
+    let low = index(a.min(b).min(c) + SLACK);
+    (low == index(a.max(b).max(c) - SLACK)).then_some(low)
+}
+
+/// Where vertices of one mesh went in another.
+pub(crate) struct Moved {
+    places: Vec<u32>,
+    used: Vec<u32>,
+}
+
+impl Moved {
+    pub fn new(from: &MeshData) -> Self {
+        Self {
+            places: vec![u32::MAX; from.positions.len()],
+            used: Vec::new(),
+        }
+    }
+
+    /// Prepares for another mesh to copy to.
+    pub fn clear(&mut self) {
+        for v in self.used.drain(..) {
+            self.places[v as usize] = u32::MAX;
+        }
+    }
+
+    /// The new index of vertex `v`, which is copied once.
+    pub fn to(&mut self, from: &MeshData, v: u32, to: &mut MeshData) -> u32 {
+        let place = &mut self.places[v as usize];
+        if *place == u32::MAX {
+            *place = copy(from, v as usize, to);
+            self.used.push(v);
+        }
+        *place
+    }
 }
 
 fn index(p: Vec2) -> usize {
@@ -127,7 +184,7 @@ fn index(p: Vec2) -> usize {
 }
 
 /// Appends vertex `i`, and returns the new index.
-pub(crate) fn copy(from: &MeshData, i: usize, to: &mut MeshData) -> u32 {
+fn copy(from: &MeshData, i: usize, to: &mut MeshData) -> u32 {
     fn push<T: Copy>(from: &[T], i: usize, to: &mut Vec<T>) {
         to.extend(from.get(i));
     }
@@ -144,7 +201,7 @@ pub(crate) fn copy(from: &MeshData, i: usize, to: &mut MeshData) -> u32 {
 /// Divides the triangles which cross `line`.
 fn cut(mesh: &mut MeshData, axis: usize, line: f32) {
     // Shared, so that neighbors stay joined.
-    let mut added: HashMap<(u32, u32), u32> = HashMap::new();
+    let mut added: HashMap<(u32, u32), u32> = HashMap::default();
     let old = std::mem::take(&mut mesh.indices);
     let sections = std::mem::take(&mut mesh.sections);
     for s in sections {

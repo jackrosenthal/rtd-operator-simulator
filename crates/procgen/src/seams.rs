@@ -1,13 +1,14 @@
 //! Dirt along the lines where two kinds of ground meet: grime at the foot of
 //! a curb, soil which spills over a walk, and the joint beside a slab.
 
-use std::collections::HashMap;
-
-use glam::{IVec3, Vec3};
-use rtd_core::world::AreaKind;
+use glam::Vec3;
+use rtd_core::world::{AreaKind, Tile};
 use rtd_render::MeshData;
 use rtd_world::surface::{Ground, Sheet, Triangle};
+use rustc_hash::FxHashMap as HashMap;
 
+use crate::ground::{paved_land, places};
+use crate::noise::value;
 use crate::paint::GroundMaterials;
 
 const LIFT: f32 = 0.002;
@@ -56,6 +57,9 @@ const SOIL: [f32; 3] = [0.47, 0.40, 0.32];
 /// Sand and fine gravel which plows push off the road.
 const SAND: [f32; 3] = [0.64, 0.57, 0.48];
 
+/// The open joint between asphalt and concrete.
+const JOINT: [f32; 3] = [0.09, 0.085, 0.08];
+
 /// Color, width in meters, and strength.
 type Dirt = ([f32; 3], f32, f32);
 
@@ -64,26 +68,33 @@ fn dirt(on: Kind, beside: Kind) -> Option<Dirt> {
     use Kind::*;
     Some(match (on, beside) {
         (Slab | Asphalt, Face) => (GRIME, 0.24, 0.85),
-        (Asphalt, Slab) => (GRIME, 0.16, 0.65),
+        (Asphalt, Slab) => (JOINT, 0.07, 1.0),
         (Slab | Asphalt | Walk, Soil | Verge) => (SOIL, 0.38, 0.9),
         (Verge, Slab | Asphalt) => (SAND, 0.7, 1.0),
         _ => return None,
     })
 }
 
-pub fn build(out: &mut MeshData, sheet: &Sheet, m: &GroundMaterials) {
+pub fn build(out: &mut MeshData, sheet: &Sheet, tile: &Tile, m: &GroundMaterials) {
     let mut indices = Vec::new();
-    for (t, edge, dirt) in borders(sheet) {
-        strip(out, &mut indices, sheet, t, edge, dirt);
+    for border in borders(sheet) {
+        strip(out, &mut indices, sheet, tile, border);
     }
     out.triangles(m.seam, &indices);
 }
 
-/// Edges with dirt, each with the triangle where the dirt lies.
-fn borders(sheet: &Sheet) -> Vec<(&Triangle, [u32; 2], Dirt)> {
-    // Kinds of ground have separate vertices at the same places.
-    let place = |v: u32| (sheet.positions[v as usize] * 100.0).round().as_ivec3();
-    let mut open: HashMap<(IVec3, IVec3), (&Triangle, Kind, [u32; 2])> = HashMap::new();
+struct Border<'a> {
+    /// Where the dirt lies.
+    on: &'a Triangle,
+    beside: Ground,
+    edge: [u32; 2],
+    dirt: Dirt,
+}
+
+fn borders<'a>(sheet: &'a Sheet) -> Vec<Border<'a>> {
+    let places = places(&sheet.positions);
+    let place = |v: u32| places[v as usize];
+    let mut open: HashMap<(u32, u32), (&Triangle, Kind, [u32; 2])> = HashMap::default();
     let steep = |t: &Triangle| {
         let [p, q, r] = t.v.map(|i| sheet.positions[i as usize]);
         (q - p).cross(r - p).normalize_or(Vec3::Z).z < 0.95
@@ -102,8 +113,14 @@ fn borders(sheet: &Sheet) -> Vec<(&Triangle, [u32; 2], Dirt)> {
             if on == Kind::Walk && steep(t) || beside == Kind::Walk && steep(other) {
                 continue;
             }
-            found.extend(dirt(on, beside).map(|d| (t, edge, d)));
-            found.extend(dirt(beside, on).map(|d| (other, back, d)));
+            let border = |dirt, on: &'a Triangle, beside: &Triangle, edge| Border {
+                on,
+                beside: beside.ground,
+                edge,
+                dirt,
+            };
+            found.extend(dirt(on, beside).map(|d| border(d, t, other, edge)));
+            found.extend(dirt(beside, on).map(|d| border(d, other, t, back)));
         }
     }
     found
@@ -111,15 +128,12 @@ fn borders(sheet: &Sheet) -> Vec<(&Triangle, [u32; 2], Dirt)> {
 
 /// Fades from the edge into the triangle, whose third corner may be nearer
 /// than the dirt reaches.
-fn strip(
-    out: &mut MeshData,
-    indices: &mut Vec<u32>,
-    sheet: &Sheet,
-    t: &Triangle,
-    edge: [u32; 2],
-    (color, width, strength): Dirt,
-) {
-    let [a, b] = edge.map(|i| sheet.positions[i as usize]);
+fn strip(out: &mut MeshData, indices: &mut Vec<u32>, sheet: &Sheet, tile: &Tile, border: Border) {
+    /// Meters between changes along the strip.
+    const STEP: f32 = 3.0;
+    let origin = tile.id.origin();
+    let (t, (color, width, strength)) = (border.on, border.dirt);
+    let [a, b] = border.edge.map(|i| sheet.positions[i as usize]);
     let [p, q, r] = t.v.map(|i| sheet.positions[i as usize]);
     let n = (q - p).cross(r - p).normalize_or(Vec3::Z);
     let along = b - a;
@@ -131,21 +145,37 @@ fn strip(
         .iter()
         .map(|c| (*c - a).dot(into))
         .fold(0.0, f32::max);
-    let reach = width.min(room);
     let mut vertex = |at: Vec3, alpha: f32| {
         let i = out.vertex(at + n * LIFT, n, at.truncate());
         let [r, g, b] = color;
         out.colors[i as usize] = [r, g, b, alpha].map(|v| (v * 255.0) as u8);
         i
     };
-    let far = strength * (1.0 - reach / width);
-    let v = [
-        vertex(a, strength),
-        vertex(b, strength),
-        vertex(b + into * reach, far),
-        vertex(a + into * reach, far),
-    ];
-    indices.extend([v[0], v[1], v[2], v[0], v[2], v[3]]);
+    // Rain and brooms leave patches, not an even band.
+    let count = (along.length() / STEP).round().max(1.0);
+    let mut last: Option<[u32; 2]> = None;
+    for k in 0..=count as u32 {
+        let at = a + along * (k as f32 / count);
+        let world = origin + at.truncate().as_dvec2();
+        let width = width * (0.35 + 1.1 * value(world, 2.5, 31));
+        // Pavement on both sides leaves no soil to spill.
+        let paved = paved_land(tile, border.beside, (at - into * 0.5).truncate());
+        let bare = 1.0 - ((paved - 0.25) * 2.5).clamp(0.0, 1.0);
+        let strength = (bare * strength * (0.15 + 1.3 * value(world, 5.1, 32))).min(1.0);
+        if strength < 0.02 {
+            last = None;
+            continue;
+        }
+        let reach = width.min(room);
+        let now = [
+            vertex(at, strength),
+            vertex(at + into * reach, strength * (1.0 - reach / width)),
+        ];
+        if let Some([near, far]) = last {
+            indices.extend([near, now[0], now[1], near, now[1], far]);
+        }
+        last = Some(now);
+    }
 }
 
 #[cfg(test)]
