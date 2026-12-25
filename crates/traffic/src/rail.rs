@@ -1483,6 +1483,10 @@ impl Traffic {
             return 0.0;
         };
         let s = &self.rail.sites[site as usize];
+        // No train can call a crossing which does not work.
+        if s.center.distance(self.focus.truncate()) > RANGE {
+            return 0.0;
+        }
         if !s.state.active {
             return CROSS;
         }
@@ -1781,12 +1785,8 @@ impl Traffic {
                 if at > x + sight {
                     break;
                 }
-                let place = self.rail.posts[ix.0 as usize].position.truncate();
                 let wait = self.wait_at_bars(ix);
-                if wait > 0.0
-                    && place.distance(self.focus.truncate()) < RANGE
-                    && (at - x) / speed.max(1.0) < wait + 1.0
-                {
+                if wait > 0.0 && (at - x) / speed.max(1.0) < wait + 1.0 {
                     target = target.min(at - x - 4.0);
                     break;
                 }
