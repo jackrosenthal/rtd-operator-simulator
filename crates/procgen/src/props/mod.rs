@@ -11,6 +11,7 @@ pub(crate) mod signals;
 mod signs;
 mod transit;
 mod turns;
+mod walks;
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -559,7 +560,7 @@ pub fn build(
             }
         }
     }
-    lots::build(&mut s);
+    let plan = lots::build(&mut s);
     crate::stations::build(&mut s);
     turns::build(&mut s);
     crate::tunnels::light(&mut s);
@@ -569,6 +570,7 @@ pub fn build(
     lines::mall(&mut s);
     lines::curbs(&mut s);
     lines::lanterns(&mut s);
+    walks::build(&mut s, &plan);
     crossings::catenary(&mut s);
     delineators(&mut s);
     growth::build(&mut s);

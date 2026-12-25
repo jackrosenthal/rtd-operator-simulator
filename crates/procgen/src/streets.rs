@@ -292,6 +292,31 @@ impl Streets {
         out
     }
 
+    /// The closest street which cuts the line through `p` along `dir`, and how
+    /// far along `dir` the near curb lies; negative behind `p`.
+    pub fn crossing(&self, p: Vec2, dir: Vec2, reach: f32) -> Option<(EdgeIx, f32)> {
+        let r = Vec2::splat(reach + 8.0);
+        let (lo, hi) = (cell(p - r), cell(p + r));
+        let mut best: Option<(EdgeIx, f32)> = None;
+        for c in (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y))) {
+            for s in self.cells.get(&c).into_iter().flatten() {
+                let d = s.b - s.a;
+                let across = dir.perp_dot(d);
+                if s.class > RoadClass::Residential || across.abs() < 0.7 * d.length() {
+                    continue;
+                }
+                let u = -dir.perp_dot(s.a - p) / across;
+                let t = dir.dot(s.a + d * u - p);
+                let curb = (t.abs() - s.half * d.length() / across.abs()).max(0.0);
+                if (0.0..=1.0).contains(&u) && curb < reach && best.is_none_or(|b| curb < b.1.abs())
+                {
+                    best = Some((s.edge, curb.copysign(t)));
+                }
+            }
+        }
+        best
+    }
+
     /// Streets with a piece near the box, in order.
     pub fn edges(&self, [lo, hi]: [Vec2; 2]) -> Vec<EdgeIx> {
         let (lo, hi) = (cell(lo), cell(hi));

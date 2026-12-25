@@ -71,9 +71,22 @@ pub enum Item {
         back: bool,
     },
     TrashCan,
+    /// Slatted drum by the curbs of Colfax and Broadway: bright blue and open, or
+    /// dark green with a dome.
+    Bin {
+        blue: bool,
+    },
     Hydrant,
     Bollard,
     BikeRack,
+    /// Points along +x.  White; tint the instance.
+    Bike,
+    /// Thin post with rules for the curb.
+    ParkingSign(u8),
+    /// Low box of a utility, in brushed steel or green.
+    Cabinet {
+        green: bool,
+    },
     Flagpole,
     ParkingMeter,
     NewsBox(u8),
@@ -204,7 +217,7 @@ impl Item {
             Item::ShelterOrange => (-0.45, &[(0.0, 1.2)], Some(1.8)),
             Item::ShelterLong(_) => (-0.48, &[(-2.6, 0.85), (2.6, 0.85)], None),
             Item::ShelterMaroon => (-2.45, &[(-6.6, 0.95), (0.0, 0.95), (6.6, 0.95)], None),
-            Item::TrashCan => {
+            Item::TrashCan | Item::Bin { .. } => {
                 return vec![Rest {
                     kind: RestKind::Can,
                     pos: DVec3::ZERO,
@@ -263,6 +276,7 @@ impl Item {
             | Item::YieldSign
             | Item::SpeedLimit(_)
             | Item::OneWay
+            | Item::ParkingSign(_)
             | Item::BusShoulder
             | Item::Bend { .. } => &[0.04, 0.008],
             Item::GateMast | Item::GateFlashers | Item::GateArm(_) => &[0.05, 0.006],
@@ -885,6 +899,10 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 n,
             );
         }
+        Item::Bin { blue } => bin(b, p, blue, fine),
+        Item::Bike => bike(b, p, fine),
+        Item::ParkingSign(kind) => parking_sign(b, p, kind, fine),
+        Item::Cabinet { green } => cabinet(b, p, green, fine),
         Item::Hydrant => {
             // Denver Water paints barrels yellow.
             let s = p.painted(rgb(0xd9a513));
@@ -2124,6 +2142,228 @@ fn dumpster(b: &mut Builder, p: &Palette, fine: bool) {
     };
     for v in [0.05, 0.86] {
         b.bar(steel, &f, -HALF, HALF, v, v + 0.07, 0.0, 0.05, skip::BACK);
+    }
+}
+
+fn bin(b: &mut Builder, p: &Palette, blue: bool, fine: bool) {
+    let s = p.painted(if blue { rgb(0x1f56b5) } else { rgb(0x17402f) });
+    let n = if fine { 20 } else { 8 };
+    if fine {
+        for i in 0..26 {
+            let a = i as f32 / 26.0 * TAU;
+            let f = Frame::facing(Vec3::new(a.cos(), a.sin(), 0.0) * 0.285, a);
+            b.bar(s, &f, -0.021, 0.021, 0.07, 0.84, 0.0, 0.008, skip::CAPS);
+        }
+    }
+    let liner = if fine { p.painted(rgb(0x191a1a)) } else { s };
+    b.lathe(liner, Vec3::Z * 0.06, &[(0.27, 0.0), (0.275, 0.78)], n);
+    b.lathe(
+        s,
+        Vec3::Z * 0.03,
+        &[(0.25, 0.0), (0.3, 0.03), (0.3, 0.08)],
+        n,
+    );
+    let rim = Vec3::Z * 0.83;
+    if blue {
+        // The rim flares, and the mouth is open.
+        let flare = [
+            (0.29, 0.0),
+            (0.33, 0.08),
+            (0.33, 0.1),
+            (0.2, 0.1),
+            (0.17, 0.02),
+        ];
+        b.lathe(s, rim, &flare, n);
+        b.disc(p.void, rim + Vec3::Z * 0.02, Vec3::Z, 0.17, n);
+        return;
+    }
+    let dome = [
+        (0.3, 0.0),
+        (0.31, 0.04),
+        (0.29, 0.16),
+        (0.2, 0.27),
+        (0.0, 0.31),
+    ];
+    b.lathe(s, rim, &dome, n);
+    for heading in [0.0, PI] {
+        let f = Frame::facing(rim + Vec3::Z * 0.05, heading);
+        b.panel(p.void, &f, [-0.13, 0.0, 0.13, 0.13], 0.305);
+    }
+}
+
+fn bike(b: &mut Builder, p: &Palette, fine: bool) {
+    const R: f32 = 0.34;
+    let frame = p.painted(WHITE);
+    let black = p.painted(rgb(0x161616));
+    let sides = if fine { 5 } else { 3 };
+    let [rear, front] = [-0.52, 0.52].map(|x| Vec3::new(x, 0.0, R));
+    let around = if fine { 20 } else { 8 };
+    for hub in [rear, front] {
+        let tire: Vec<Vec3> = (0..=around)
+            .map(|i| {
+                let (sin, cos) = (i as f32 / around as f32 * TAU).sin_cos();
+                hub + Vec3::new(cos, 0.0, sin) * (R - 0.02)
+            })
+            .collect();
+        b.pipe(black, &tire, 0.02, sides);
+        if fine {
+            for i in 0..8 {
+                let (sin, cos) = (i as f32 / 8.0 * PI).sin_cos();
+                let out = Vec3::new(cos, 0.0, sin) * (R - 0.03);
+                b.tube(galvanized(), hub - out, hub + out, 0.003, 0.003, 3, false);
+            }
+        }
+    }
+    let at = |x: f32, z: f32| Vec3::new(x, 0.0, z);
+    let (crank, seat) = (at(-0.09, 0.29), at(-0.24, 0.8));
+    let (head, fork) = (at(0.34, 0.82), at(0.38, 0.66));
+    for (a, z) in [
+        (crank, seat),
+        (crank, fork),
+        (at(-0.22, 0.74), head),
+        (rear, crank),
+        (rear, at(-0.22, 0.72)),
+        (head, fork),
+        (fork, front),
+    ] {
+        b.tube(frame, a, z, 0.017, 0.017, sides, false);
+    }
+    let bar = at(0.36, 0.97);
+    b.tube(black, head, bar, 0.013, 0.013, sides, false);
+    let grips = Vec3::new(-0.04, 0.29, 0.0);
+    b.pipe(
+        black,
+        &[bar + grips, bar, bar + grips * Vec3::new(1.0, -1.0, 1.0)],
+        0.013,
+        sides,
+    );
+    b.tube(black, seat, at(-0.26, 0.9), 0.013, 0.013, sides, false);
+    b.cuboid(
+        black,
+        Vec3::new(-0.38, -0.07, 0.9),
+        Vec3::new(-0.13, 0.07, 0.94),
+    );
+    b.cuboid(
+        black,
+        Vec3::new(-0.14, -0.13, 0.28),
+        Vec3::new(-0.04, 0.13, 0.3),
+    );
+}
+
+fn parking_sign(b: &mut Builder, p: &Palette, kind: u8, fine: bool) {
+    const RED: Color = rgb(0xb3202c);
+    const GREEN: Color = rgb(0x17613a);
+    const HALF: Vec2 = Vec2::new(0.152, 0.229);
+    let steel = if kind.is_multiple_of(2) {
+        galvanized()
+    } else {
+        p.painted(rgb(0x2c4a38))
+    };
+    b.cuboid(
+        steel,
+        Vec3::new(-0.018, -0.025, 0.0),
+        Vec3::new(0.018, 0.025, 2.62),
+    );
+    let never: &[&str] = &["NO", "PARKING", "ANY", "TIME"];
+    let hours: &[&str] = &["2 HOUR", "PARKING", "8 AM", "TO 6 PM"];
+    let sweep: &[&str] = &["NO", "PARKING", "2 AM", "TO 6 AM"];
+    let load: &[&str] = &["LOADING", "ZONE", "30 MIN", "LIMIT"];
+    let plates: &[(&[&str], Color)] = match kind % 4 {
+        0 => &[(never, RED)],
+        1 => &[(hours, GREEN), (sweep, RED)],
+        2 => &[(hours, GREEN)],
+        _ => &[(load, RED)],
+    };
+    for (i, (rows, ink)) in plates.iter().enumerate() {
+        let f = Frame::facing(Vec3::new(0.022, 0.0, 2.36 - i as f32 * 0.48), 0.0);
+        let shape = rounded([-HALF.x, -HALF.y, HALF.x, HALF.y], [0.025; 4]);
+        plate(b, p, &f, &shape, WHITE);
+        if !fine {
+            continue;
+        }
+        let text = Text::new(Font::Highway, 0.07, *ink).align(Align::Center);
+        for (k, row) in rows.iter().enumerate() {
+            let line = f.moved(0.0, 0.115 - 0.098 * k as f32, 0.004);
+            p.label_within(b, &line, row, &text, 0.26);
+        }
+    }
+}
+
+fn cabinet(b: &mut Builder, p: &Palette, green: bool, fine: bool) {
+    let (half, high) = if green {
+        (Vec2::new(0.28, 0.42), 0.95)
+    } else {
+        (Vec2::new(0.22, 0.32), 1.35)
+    };
+    let s = if green {
+        p.painted(rgb(0x2f4d3c))
+    } else {
+        p.steel.into()
+    };
+    let (x, y) = (half.x, half.y);
+    b.cuboid(
+        Surface::ConcreteWall,
+        Vec3::new(-x - 0.06, -y - 0.06, -0.05),
+        Vec3::new(x + 0.06, y + 0.06, 0.06),
+    );
+    b.cuboid(s, Vec3::new(-x, -y, 0.06), Vec3::new(x, y, high));
+    b.cuboid(
+        s,
+        Vec3::new(-x - 0.02, -y - 0.02, high),
+        Vec3::new(x + 0.03, y + 0.02, high + 0.03),
+    );
+    if !fine {
+        return;
+    }
+    let f = Frame::facing(Vec3::new(x, 0.0, 0.06), 0.0);
+    b.bar(
+        s,
+        &f,
+        -y + 0.03,
+        y - 0.03,
+        0.05,
+        high - 0.12,
+        0.0,
+        0.01,
+        skip::BACK,
+    );
+    b.bar(
+        p.painted(BLACK),
+        &f,
+        y - 0.1,
+        y - 0.07,
+        0.45,
+        0.58,
+        0.01,
+        0.035,
+        skip::BACK,
+    );
+    for k in 0..6 {
+        let v = 0.12 + 0.035 * k as f32;
+        b.panel(p.void, &f, [-y + 0.1, v, y - 0.16, v + 0.012], 0.011);
+    }
+    // Somebody's tag, in one stroke.
+    let back = Frame::facing(Vec3::new(-x, 0.0, high * 0.62), PI);
+    let stroke = [
+        [-0.2, 0.02],
+        [-0.15, 0.15],
+        [-0.1, -0.03],
+        [-0.04, 0.12],
+        [0.0, -0.02],
+        [0.07, 0.13],
+        [0.1, -0.05],
+        [0.21, 0.06],
+    ]
+    .map(Vec2::from);
+    for w in stroke.windows(2) {
+        let n = (w[1] - w[0]).normalize().perp() * 0.008;
+        let shape = [w[0] - n, w[1] - n, w[1] + n, w[0] + n];
+        face(
+            b,
+            p.painted(rgb(0x202226)),
+            &back.moved(0.0, 0.0, 0.003),
+            &shape,
+        );
     }
 }
 

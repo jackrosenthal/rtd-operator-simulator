@@ -20,7 +20,7 @@ use crate::parking::PITCH;
 use crate::parking::plan::{Plan, marked, sides};
 use crate::streets::Streets;
 
-pub(super) fn build(s: &mut Site) {
+pub(super) fn build(s: &mut Site) -> Plan {
     let input = s.input;
     let plan = Plan::new(input.tile, input.roads, s.streets);
     lamps(s, &plan);
@@ -29,6 +29,7 @@ pub(super) fn build(s: &mut Site) {
     for r in rims(input.tile, input.roads, input.surface, s.streets, &plan) {
         rim(s, &r);
     }
+    plan
 }
 
 /// The solid things which `build` draws, besides the lamps.
