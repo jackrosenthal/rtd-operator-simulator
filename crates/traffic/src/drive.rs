@@ -352,7 +352,8 @@ pub enum Rank {
 pub fn rank(gate: &Gate, aspect: Option<Aspect>) -> Rank {
     let hub = &gate.hub;
     let (control, turn) = (gate.control, gate.turn);
-    let link = hub.merge && gate.arm.is_some_and(|a| hub.arms[a as usize].link);
+    // A ramp or a turn lane past an island.
+    let link = gate.arm.is_some_and(|a| hub.arms[a as usize].link);
     let joins = gate.mv.is_some_and(|m| hub.moves[m as usize].yields);
     if let Some(a) = aspect {
         return match a {
@@ -370,7 +371,9 @@ pub fn rank(gate: &Gate, aspect: Option<Aspect>) -> Rank {
         Control::AllWayStop => Rank::Equal,
         Control::MinorStop | Control::Yield if turn == Turn::Right => Rank::MinorRight,
         Control::MinorStop | Control::Yield => Rank::Minor,
-        _ if link => Rank::Minor,
+        _ if link && hub.merge => Rank::Minor,
+        _ if link && turn == Turn::Right => Rank::MinorRight,
+        _ if link && turn == Turn::Left => Rank::Minor,
         _ if turn == Turn::Left => Rank::Left,
         _ => Rank::Major,
     }
