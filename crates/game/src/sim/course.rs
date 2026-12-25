@@ -1,5 +1,7 @@
 //! The line to drive on one leg of the work, with how fast the line allows.
 
+use std::sync::Arc;
+
 use glam::{DVec2, DVec3};
 use rtd_core::world::{Control, EdgeIx, RoadClass, RoadEdge, RoadGraph};
 use rtd_world::{ControlPoint, RoadPath, Turn};
@@ -31,7 +33,7 @@ pub struct RailCrossing {
 }
 
 pub struct Course {
-    pub path: RoadPath,
+    pub path: Arc<RoadPath>,
     /// Highest speed every `STEP` meters, for curves and turns.
     curves: Vec<f32>,
     /// Posted limit every `STEP` meters.
@@ -242,7 +244,7 @@ impl Course {
             roundabouts,
             ride,
             station: inside,
-            path,
+            path: Arc::new(path),
             curves,
             limits,
         }

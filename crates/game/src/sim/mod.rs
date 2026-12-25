@@ -1245,6 +1245,12 @@ impl Sim {
             Some((self.vehicle, self.first_trip + trip)),
             on_trip.then_some(self.dist),
         );
+        if let Line::Road(c) = &self.leg.line
+            && !on_trip
+            && !c.path.legs.is_empty()
+        {
+            player.way = Some((c.path.clone(), self.dist));
+        }
         player.horn = self.controls.horn;
         player.yield_light = self.yield_light.on(self.controls.blinker);
         let here = Here {

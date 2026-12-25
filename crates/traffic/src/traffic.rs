@@ -8,11 +8,11 @@ use rtd_core::network::Network;
 use rtd_core::vehicle::{Blinker, VehicleSpec, VehicleState};
 use rtd_core::world::{Control, JunctionIx, RoadGraph};
 use rtd_schedule::{Curated, Day, Placement, Schedule, VehicleIx};
-use rtd_world::{Turn, World};
+use rtd_world::{RoadPath, Turn, World};
 use rustc_hash::FxHashMap;
 
 use crate::DT;
-use crate::course::{Choice, Course, Extension, Gate, Place};
+use crate::course::{Choice, Course, Extension, Gate, Place, Track};
 use crate::demand::Weather;
 use crate::drive::{
     Ahead, Claim, Claims, Decision, OVER, Rank, SWING, Scratch, Sweep, Temper, YIELDS,
@@ -90,6 +90,9 @@ pub struct Player {
     pub trip: Option<(VehicleIx, usize)>,
     /// Meters along the trip's shape, when on the trip's path.
     pub dist: Option<f64>,
+    /// The path of a drive without a trip, e.g., from the garage, and the
+    /// meters along that path.
+    pub way: Option<(Arc<RoadPath>, f64)>,
 }
 
 impl Player {
@@ -108,6 +111,7 @@ impl Player {
             yield_light: false,
             trip: None,
             dist: None,
+            way: None,
         }
     }
 
@@ -164,6 +168,7 @@ impl Player {
             yield_light: false,
             trip,
             dist,
+            way: None,
         }
     }
 
@@ -404,6 +409,8 @@ pub struct Traffic {
     pub(crate) player: Option<Player>,
     pub(crate) player_course: Option<Course>,
     pub(crate) player_x: f64,
+    /// The track of [`Player::way`].
+    player_way: Option<(Arc<RoadPath>, Arc<Track>)>,
     /// Seconds for which the player's bus has stood with closed doors.
     pub(crate) player_waits: f64,
     pub(crate) player_line: Option<StopLine>,
@@ -487,6 +494,7 @@ impl Traffic {
             player: None,
             player_course: None,
             player_x: 0.0,
+            player_way: None,
             player_waits: 0.0,
             player_line: None,
             scratch: Scratch::default(),
@@ -713,11 +721,23 @@ impl Traffic {
         if player.kind != PlayerKind::Bus {
             return;
         }
-        if let (Some((v, trip)), Some(dist)) = (player.trip, player.dist) {
+        let way = if let (Some((v, trip)), Some(dist)) = (player.trip, player.dist) {
             let trip = self.day.vehicle(v).trips[trip];
             let net = &self.day.schedule.net;
             let shape = net.patterns[net.trips[trip.ix()].pattern.ix()].shape;
             let track = self.fleets[RTD].track(net, shape, &mut self.streets);
+            Some((track, dist))
+        } else if let Some((path, dist)) = &player.way {
+            let known = self.player_way.as_ref();
+            if known.is_none_or(|w| !Arc::ptr_eq(&w.0, path)) {
+                let track = Track::new(&self.streets.graph, path);
+                self.player_way = Some((path.clone(), Arc::new(track)));
+            }
+            self.player_way.as_ref().map(|w| (w.1.clone(), *dist))
+        } else {
+            None
+        };
+        if let Some((track, dist)) = way {
             let whole = track.line.len();
             let (x, left) = track.line.project(
                 player.position.truncate(),
