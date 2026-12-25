@@ -250,7 +250,9 @@ fn fs(in: Screen) -> @location(0) vec4f {
         let c3 = 2.7552 * tint + 0.6903;
         let bounce = max(vec3f(ao), ((ao * a3 + b3) * ao + c3) * ao);
         var irradiance = sh_irradiance(s.normal);
-        if s.model == MODEL_FOLIAGE { irradiance = mix(irradiance, sh_irradiance(-s.normal), 0.4 * s.param); }
+        // Round twigs gather light from both sides.
+        let behind = select(0.4 * s.param, 0.5, s.param == 0.0);
+        if s.model == MODEL_FOLIAGE { irradiance = mix(irradiance, sh_irradiance(-s.normal), behind); }
         if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
         // Under cover, light comes from all around, and bounces off pale walls.
         let around = state.sh[0].rgb * 0.282095;
@@ -267,7 +269,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             glow = glow_in(s.main + s.normal * 1.6 + s.to_eye * 0.3, frame.probe_origin);
             irradiance = glow_irradiance(glow, s.normal);
             if s.model == MODEL_FOLIAGE {
-                irradiance = mix(irradiance, glow_irradiance(glow, -s.normal), 0.4 * s.param);
+                irradiance = mix(irradiance, glow_irradiance(glow, -s.normal), behind);
             }
             if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
             // Light that comes in has met floors, seats, and walls, and cameras

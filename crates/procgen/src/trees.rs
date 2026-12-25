@@ -1,6 +1,7 @@
 //! Denver's street, yard, and foothills trees, as shared meshes that follow
 //! the season.
 
+mod limbs;
 pub mod undergrowth;
 
 use std::collections::HashMap;
@@ -13,6 +14,7 @@ use rtd_render::{
 
 use crate::kit::{Builder, Color, Rng, Skin, mix, rgb};
 use crate::raster::{Canvas, Paint, picture};
+use limbs::Skeleton;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Species {
@@ -58,18 +60,15 @@ impl Species {
             height: 12.0,
             fork: 0.2,
             spread: 0.42,
-            leaders: 4,
             profile: |t| (PI * t.powf(0.8)).sin().max(0.0).powf(0.55),
             girth: 0.016,
             rise: 0.35,
-            cards: 330,
             card: 1.5,
             bark: rgb(0xb4aca0),
         };
         match self {
             Honeylocust => Habit {
                 spread: 0.46,
-                cards: 260,
                 rise: 0.2,
                 bark: rgb(0x9c9088),
                 ..base
@@ -78,7 +77,6 @@ impl Species {
             Elm => Habit {
                 height: 14.0,
                 fork: 0.24,
-                leaders: 5,
                 profile: |t| (PI * (t * 0.86 + 0.1).powf(1.25)).sin().max(0.0).powf(0.6),
                 rise: 0.55,
                 ..base
@@ -87,17 +85,14 @@ impl Species {
                 fork: 0.16,
                 spread: 0.36,
                 profile: |t| (PI * (t * 0.94 + 0.05).powf(0.72)).sin().max(0.0).powf(0.6),
-                cards: 360,
                 ..base
             },
             Cottonwood => Habit {
                 height: 20.0,
                 fork: 0.16,
                 spread: 0.4,
-                leaders: 5,
                 girth: 0.026,
                 rise: 0.5,
-                cards: 430,
                 card: 2.0,
                 bark: rgb(0xa39a8c),
                 ..base
@@ -106,10 +101,8 @@ impl Species {
                 height: 5.0,
                 fork: 0.2,
                 spread: 0.52,
-                leaders: 5,
                 girth: 0.026,
                 rise: 0.15,
-                cards: 220,
                 card: 0.95,
                 bark: rgb(0x8c7c74),
                 ..base
@@ -203,7 +196,7 @@ impl Species {
 
     fn sprig(self) -> Sprig {
         match self {
-            Species::Honeylocust => Sprig::Feathery,
+            Species::Honeylocust | Species::Ash => Sprig::Compound,
             Species::Spruce | Species::DouglasFir => Sprig::Spray,
             Species::AustrianPine | Species::Ponderosa => Sprig::Tuft,
             _ => Sprig::Broad,
@@ -223,44 +216,159 @@ struct Habit {
     fork: f32,
     /// Crown radius over height.
     spread: f32,
-    leaders: usize,
     /// Relative crown radius from the crown's bottom to the top.
     profile: fn(f32) -> f32,
     /// Trunk radius over height.
     girth: f32,
     /// How steeply side branches climb.
     rise: f32,
-    cards: usize,
+    /// Meters from the foot to the tip of a twig's card.
     card: f32,
     bark: Color,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Sprig {
+    /// Four twigs with single leaves.
     Broad,
+    /// Four twigs with leaflets in rows.
+    Compound,
+    /// Four twigs without leaves.
+    Bare,
     Feathery,
     Spray,
     Tuft,
-    Bare,
-    /// The same leaves, smaller, for the larger cards of the coarse model.
-    BroadFar,
-    FeatheryFar,
 }
 
-impl Sprig {
-    fn far(self) -> Self {
-        match self {
-            Sprig::Broad => Sprig::BroadFar,
-            Sprig::Feathery => Sprig::FeatheryFar,
-            other => other,
+/// Corners of a picture on a card, or of one of four pictures.
+type Cell = [Vec2; 2];
+const WHOLE: Cell = [Vec2::ZERO, Vec2::ONE];
+
+fn quarter(i: usize) -> Cell {
+    let at = Vec2::new((i % 2) as f32, (i / 2 % 2) as f32) * 0.5;
+    [at + 0.002, at + 0.498]
+}
+
+/// Four different twigs, which grow from the bottom edges of the quarters.
+fn twigs(kind: Sprig) -> Image {
+    const SIDE: f32 = 512.0;
+    let mut c = Canvas::new(1024, 1024);
+    let mut r = Rng::new(kind as u64 + 31);
+    for i in 0..4 {
+        let origin = Vec2::new((i % 2) as f32, (i / 2) as f32) * SIDE;
+        twig(&mut c, &mut r, origin, SIDE, kind);
+    }
+    c.finish()
+}
+
+fn twig(c: &mut Canvas, r: &mut Rng, origin: Vec2, side: f32, kind: Sprig) {
+    let turn = |a: f32| Vec2::new(a.cos(), a.sin());
+    // Shoots leave at sharp angles, on alternate sides, and shorten toward the
+    // tip.
+    struct Shoot {
+        from: Vec2,
+        angle: f32,
+        len: f32,
+        width: f32,
+        level: u8,
+    }
+    let fits = |p: Vec2| {
+        let q = (p - origin) / side;
+        q.x > 0.03 && q.x < 0.97 && q.y > 0.03
+    };
+    let mut stack = vec![Shoot {
+        from: origin + Vec2::new(side * 0.5, side),
+        angle: -PI / 2.0 + r.range(-0.12, 0.12),
+        len: side * r.range(0.8, 0.94),
+        width: 5.5,
+        level: 0,
+    }];
+    let mut leaves: Vec<(Vec2, f32)> = Vec::new();
+    let curl = r.range(-0.35, 0.35);
+    let bare = kind == Sprig::Bare;
+    let often = match kind {
+        Sprig::Bare => 0.86,
+        Sprig::Compound => 0.4,
+        _ => 0.55,
+    };
+    while let Some(s) = stack.pop() {
+        let steps = ((s.len / 22.0) as usize).max(3);
+        let (mut p, mut a) = (s.from, s.angle);
+        let mut hand = if r.chance(0.5) { 1.0 } else { -1.0 };
+        let tone = r.range(0.62, 1.0);
+        for k in 0..steps {
+            let t = k as f32 / steps as f32;
+            a += r.range(-0.13, 0.13) + curl / steps as f32
+                // Tips turn up to the light.
+                + (-PI / 2.0 - a) * 0.03 * s.level as f32;
+            let q = p + turn(a) * s.len / steps as f32;
+            if !fits(q) {
+                break;
+            }
+            let w = |t: f32| (s.width * (1.0 - 0.72 * t)).max(1.7);
+            c.stroke(p, q, w(t), w(t + 1.0 / steps as f32), [tone; 3]);
+            let first = if s.level == 0 { 0.14 } else { 0.2 };
+            if s.level < 2 && t > first && r.chance(often) {
+                hand = -hand;
+                let reach = match s.level {
+                    0 if bare => 0.62,
+                    0 => 0.74,
+                    _ => 0.5,
+                };
+                stack.push(Shoot {
+                    from: q,
+                    angle: a + hand * r.range(0.45, 0.85),
+                    len: s.len * reach * (1.08 - t) * r.range(0.55, 1.1),
+                    width: w(t) * 0.62,
+                    level: s.level + 1,
+                });
+            }
+            if s.level > 0 || t > 0.5 {
+                leaves.push((q, a));
+            }
+            p = q;
+        }
+    }
+    if bare {
+        return;
+    }
+    let gray = |r: &mut Rng, v: f32| [v * r.range(0.92, 1.08), v, v * r.range(0.78, 0.94)];
+    let gaps = if kind == Sprig::Broad { 0.48 } else { 0.74 };
+    for (at, a) in leaves {
+        for hand in [-1.0f32, 1.0] {
+            // Gaps let the sky through.
+            if r.chance(gaps) {
+                continue;
+            }
+            // Leaves face different ways, and so differ in brightness.
+            let shade = r.range(0.3, 0.95);
+            let dir = turn(a + hand * r.range(0.35, 1.25));
+            if kind == Sprig::Broad {
+                let len = r.range(20.0, 32.0);
+                let color = gray(r, shade);
+                c.leaf(at, dir, Vec2::new(len, len * r.range(0.4, 0.66)), color);
+                continue;
+            }
+            let len = r.range(38.0, 58.0);
+            c.stroke(at, at + dir * len, 1.4, 0.9, [0.3, 0.32, 0.18]);
+            for j in 1..=6 {
+                let p = at + dir * len * j as f32 / 6.0;
+                for side in [-1.0, 1.0] {
+                    let d = (dir * 0.6 + dir.perp() * side).normalize();
+                    let color = gray(r, shade * 0.9);
+                    c.leaf(p, d, Vec2::new(12.5, 5.6), color);
+                }
+            }
         }
     }
 }
 
-/// Leaves or twigs on a card.  Bright, since vertex colors tint the result.
+/// Foliage on a card.  Bright, since vertex colors tint the result.
 fn sprig(kind: Sprig) -> Image {
-    // Twigs are much finer than leaves.
-    let size = if kind == Sprig::Bare { 512 } else { 256 };
+    if matches!(kind, Sprig::Broad | Sprig::Compound | Sprig::Bare) {
+        return twigs(kind);
+    }
+    let size = 256;
     let n = size as f32;
     let mut c = Canvas::new(size, size);
     let mut r = Rng::new(kind as u64 + 11);
@@ -271,13 +379,7 @@ fn sprig(kind: Sprig) -> Image {
     let wood = [0.2, 0.15, 0.1];
     let turn = |a: f32| Vec2::new(a.cos(), a.sin());
     match kind {
-        Sprig::Broad | Sprig::Feathery | Sprig::BroadFar | Sprig::FeatheryFar => {
-            let broad = matches!(kind, Sprig::Broad | Sprig::BroadFar);
-            let k = if matches!(kind, Sprig::Broad | Sprig::Feathery) {
-                1.0
-            } else {
-                0.62
-            };
+        Sprig::Feathery => {
             let mid = Vec2::splat(n / 2.0);
             // Small clusters with gaps between, or a card seen from afar turns
             // into one large leaf.
@@ -285,8 +387,7 @@ fn sprig(kind: Sprig) -> Image {
             let mut tries = 0;
             while clusters.len() < 30 && tries < 4000 {
                 tries += 1;
-                let a = turn(r.range(0.0, TAU));
-                let q = a * r.unit().sqrt() * n * 0.4;
+                let q = turn(r.range(0.0, TAU)) * r.unit().sqrt() * n * 0.4;
                 if clusters.iter().all(|c| c.distance(q) > n * 0.115) {
                     clusters.push(q);
                 }
@@ -294,31 +395,23 @@ fn sprig(kind: Sprig) -> Image {
             for q in &clusters {
                 c.stroke(mid + *q * 0.15, mid + *q * 0.9, 1.3, 0.7, wood);
             }
-            let each = (if broad { 8.0 } else { 3.6 } / (k * k)) as usize;
             for q in &clusters {
                 // Whole clusters catch the light, or miss it.
                 let shade = 0.36 + 0.42 * r.unit();
                 let small = r.range(0.7, 1.15);
-                for _ in 0..each {
+                for _ in 0..3 {
                     let away = turn(r.range(0.0, TAU)) * r.unit().sqrt() * n * 0.068 * small;
-                    let at = mid + *q + away;
                     let out = away.normalize_or(Vec2::X);
                     let dir = turn(out.y.atan2(out.x) + r.range(-1.2, 1.2));
-                    if broad {
-                        let len = r.range(10.0, 16.0) * k;
-                        let color = gray(&mut r, shade, shade + 0.22);
-                        c.leaf(at - dir * len / 2.0, dir, Vec2::new(len, len * 0.5), color);
-                    } else {
-                        let len = r.range(20.0, 30.0) * k;
-                        let root = at - dir * len / 2.0;
-                        c.stroke(root, root + dir * len, 0.9, 0.5, wood);
-                        for j in 0..8 {
-                            let p = root + dir * len * (j as f32 + 0.5) / 8.0;
-                            for side in [-1.0, 1.0] {
-                                let d = (dir * 0.35 + dir.perp() * side).normalize();
-                                let color = gray(&mut r, shade, shade + 0.22);
-                                c.leaf(p, d, Vec2::new(6.0, 3.0) * k.sqrt(), color);
-                            }
+                    let len = r.range(20.0, 30.0);
+                    let root = mid + *q + away - dir * len / 2.0;
+                    c.stroke(root, root + dir * len, 0.9, 0.5, wood);
+                    for j in 0..8 {
+                        let p = root + dir * len * (j as f32 + 0.5) / 8.0;
+                        for side in [-1.0, 1.0] {
+                            let d = (dir * 0.35 + dir.perp() * side).normalize();
+                            let color = gray(&mut r, shade, shade + 0.22);
+                            c.leaf(p, d, Vec2::new(6.0, 3.0), color);
                         }
                     }
                 }
@@ -389,134 +482,9 @@ fn sprig(kind: Sprig) -> Image {
                 }
             }
         }
-        Sprig::Bare => {
-            let mut stack = vec![(Vec2::new(n / 2.0, n), -PI / 2.0, n * 0.27, 8.0f32, 0)];
-            while let Some((p, a, len, w, level)) = stack.pop() {
-                let bend = a + r.range(-0.15, 0.15);
-                let q = p + turn(bend) * len;
-                let v = r.range(0.7, 1.0);
-                c.stroke(p, q, w, w * 0.7, [v; 3]);
-                if level < 5 {
-                    let kids = if r.chance(0.55) { 3 } else { 2 };
-                    for k in 0..kids {
-                        let spread = (k as f32 - (kids - 1) as f32 / 2.0) * 0.62;
-                        let next = len * r.range(0.66, 0.9);
-                        let b = bend + spread + r.range(-0.2, 0.2);
-                        stack.push((q, b, next, (w * 0.7).max(2.4), level + 1));
-                    }
-                }
-            }
-        }
+        Sprig::Broad | Sprig::Compound | Sprig::Bare => unreachable!(),
     }
     c.finish()
-}
-
-/// Where foliage hangs.
-struct Anchor {
-    at: Vec3,
-    dir: Vec3,
-    size: f32,
-}
-
-struct Skeleton {
-    /// Polylines with radii at the ends, and the order: 0 is the trunk.
-    limbs: Vec<(Vec<Vec3>, f32, f32, u8)>,
-    anchors: Vec<Anchor>,
-    /// Center and radius of the crown.
-    crown: (Vec3, Vec3),
-}
-
-fn curve(a: Vec3, c: Vec3, b: Vec3, n: usize) -> Vec<Vec3> {
-    (0..=n)
-        .map(|i| {
-            let t = i as f32 / n as f32;
-            a.lerp(c, t).lerp(c.lerp(b, t), t)
-        })
-        .collect()
-}
-
-fn along(path: &[Vec3], t: f32) -> (Vec3, Vec3) {
-    let x = t.clamp(0.0, 0.999) * (path.len() - 1) as f32;
-    let i = x as usize;
-    let d = path[i + 1] - path[i];
-    (path[i] + d * x.fract(), d.normalize_or(Vec3::Z))
-}
-
-fn broadleaf(h: &Habit, r: &mut Rng) -> Skeleton {
-    let (height, radius) = (h.height, h.height * h.spread);
-    let fork = height * h.fork;
-    let bottom = fork * 0.95;
-    let envelope = |z: f32| {
-        let t = ((z - bottom) / (height - bottom)).clamp(0.0, 1.0);
-        (h.profile)(t) * radius
-    };
-    let polar = |a: f32| Vec3::new(a.cos(), a.sin(), 0.0);
-    let girth = height * h.girth;
-    let top = Vec3::new(r.range(-0.15, 0.15), r.range(-0.15, 0.15), fork);
-    let mut limbs = vec![(
-        curve(Vec3::ZERO, Vec3::new(0.0, 0.0, fork * 0.5), top, 3),
-        girth * 1.12,
-        girth * 0.85,
-        0,
-    )];
-    let mut anchors = Vec::new();
-    let start = r.range(0.0, TAU);
-    for i in 0..=h.leaders {
-        let center = i == h.leaders;
-        let a = start + (i as f32 + r.range(-0.25, 0.25)) / h.leaders as f32 * TAU;
-        let z = if center {
-            height * r.range(0.94, 0.99)
-        } else {
-            height * r.range(0.72, 0.9)
-        };
-        let out = if center { 0.1 } else { r.range(0.5, 0.72) };
-        let tip = polar(a) * envelope(z.min(height * 0.8)) * out + Vec3::Z * z;
-        let knee = top.lerp(tip, 0.4) + polar(a) * (tip.truncate().length() * 0.18)
-            - Vec3::Z * (z - fork) * 0.06;
-        let path = curve(top, knee, tip, 6);
-        limbs.push((path.clone(), girth * 0.62, girth * 0.1, 1));
-        anchors.push(Anchor {
-            at: tip,
-            dir: Vec3::Z,
-            size: 1.0,
-        });
-        let sides = 9;
-        for k in 0..sides {
-            let t = 0.12 + 0.83 * (k as f32 + r.unit() * 0.6) / sides as f32;
-            let (p, d) = along(&path, t);
-            let b = if center {
-                r.range(0.0, TAU)
-            } else {
-                a + r.range(-1.5, 1.5)
-            };
-            let z = (p.z + (height - p.z) * h.rise * r.range(0.4, 1.0)).min(height * 0.97);
-            let end = polar(b) * envelope(z) * r.range(0.82, 1.0) + Vec3::Z * z;
-            let end = p + (end - p).clamp_length_max(radius * 0.95);
-            let mid = p.lerp(end, 0.45) + d * p.distance(end) * 0.12;
-            let branch = curve(p, mid, end, 4);
-            let thick = girth * 0.32 * (1.0 - 0.6 * t);
-            limbs.push((branch.clone(), thick, girth * 0.05, 2));
-            for m in 0..5 {
-                let t = 0.32 + 0.68 * m as f32 / 4.0;
-                let (q, d) = along(&branch, t);
-                let jitter = Vec3::new(r.range(-1.0, 1.0), r.range(-1.0, 1.0), r.range(-0.4, 1.0));
-                anchors.push(Anchor {
-                    at: q,
-                    dir: (d + jitter * 0.75).normalize_or(Vec3::Z),
-                    size: r.range(0.8, 1.15),
-                });
-            }
-        }
-    }
-    let half = (height - bottom) / 2.0;
-    Skeleton {
-        limbs,
-        anchors,
-        crown: (
-            Vec3::new(0.0, 0.0, bottom + half),
-            Vec3::new(radius, radius, half),
-        ),
-    }
 }
 
 /// Cards that make a conifer's crown: whorls of branches off one trunk.
@@ -578,7 +546,7 @@ fn conifer(
             let out = Vec3::new(a.cos(), a.sin(), 0.0);
             // Long and short boughs leave a ragged edge.
             let short = if spruce { 0.62 } else { 0.45 };
-            let len = reach * r.range(short, 1.25) + 0.12;
+            let len = reach * r.range(short, 1.04) + 0.12;
             // Old pines lose branches here and there.
             if !spruce && t < 0.8 && r.chance(0.14) {
                 continue;
@@ -626,14 +594,14 @@ fn conifer(
 /// A stiff card that darkens toward the trunk, where the crown shades itself.
 fn bough(b: &mut Builder, mat: MaterialId, c: Color, at: [Vec3; 3], n: Vec3) {
     let dark = [c[0] / 2, c[1] / 2, c[2] / 2, c[3]];
-    shaded(b, mat, [(dark, 70), (c, 245)], at, n, true);
+    shaded(b, mat, [(dark, 70), (c, 245)], at, WHOLE, n, true);
 }
 
 /// A card from `at[0]`, growing along `at[1]` and spanning `at[2]` to each
 /// side.  Faces the side that `n` points to.
 fn card(b: &mut Builder, mat: MaterialId, c: Color, at: [Vec3; 3], n: Vec3, stiff: bool) {
     let sky = b.sky;
-    shaded(b, mat, [(c, sky); 2], at, n, stiff);
+    shaded(b, mat, [(c, sky); 2], at, WHOLE, n, stiff);
 }
 
 /// A card with a color and a share of the sky at the root, and at the tip.
@@ -642,6 +610,7 @@ fn shaded(
     mat: MaterialId,
     ends: [(Color, u8); 2],
     at: [Vec3; 3],
+    cell: Cell,
     n: Vec3,
     stiff: bool,
 ) {
@@ -660,7 +629,7 @@ fn shaded(
             (false, _) => 200,
         };
         b.sky = sky;
-        let uv = Vec2::new(u, if tip { 0.0 } else { 1.0 });
+        let uv = cell[0] + (cell[1] - cell[0]) * Vec2::new(u, if tip { 0.0 } else { 1.0 });
         b.vertex(p, n, t, uv, [c[0], c[1], c[2], flutter])
     };
     let v = [
@@ -693,9 +662,41 @@ fn puff(b: &mut Builder, mat: MaterialId, c: Color, p: Vec3, n: Vec3, size: f32,
 
 struct Skins {
     leaf: MaterialId,
-    /// For the coarse model.
-    far: MaterialId,
     twig: MaterialId,
+}
+
+/// Tapered branch in one piece.
+fn limb(b: &mut Builder, bark: Skin, path: &[Vec3], radii: &[f32], sides: u32) {
+    let base = b.vertex_count() as u32;
+    let mut x = Vec3::X;
+    let mut run = 0.0;
+    for i in 0..path.len() {
+        let ahead = path[(i + 1).min(path.len() - 1)] - path[i.saturating_sub(1)];
+        let axis = ahead.normalize_or(Vec3::Z);
+        // Carry the ring along the bend without a twist.
+        x = (x - axis * x.dot(axis)).normalize_or(axis.any_orthonormal_vector());
+        let y = axis.cross(x);
+        if i > 0 {
+            run += path[i].distance(path[i - 1]);
+        }
+        for k in 0..=sides {
+            let t = k as f32 / sides as f32;
+            let (sin, cos) = (t * TAU).sin_cos();
+            let n = x * cos + y * sin;
+            let tangent = (y * cos - x * sin).extend(1.0);
+            let uv = Vec2::new(t * TAU * radii[0], run);
+            b.vertex(path[i] + n * radii[i], n, tangent, uv, bark.color);
+        }
+    }
+    let ring = sides + 1;
+    let mut idx = Vec::with_capacity((path.len() - 1) * sides as usize * 6);
+    for i in 0..path.len() as u32 - 1 {
+        for k in 0..sides {
+            let q = base + i * ring + k;
+            idx.extend([q, q + 1, q + ring + 1, q, q + ring + 1, q + ring]);
+        }
+    }
+    b.indices(bark.mat, &idx);
 }
 
 fn deciduous(
@@ -711,83 +712,63 @@ fn deciduous(
     let foliage = s.foliage(day);
     let bark = Skin::new(Surface::Bark.into(), h.bark);
     let bare = foliage.share < 0.35;
-    for (path, r0, r1, order) in &k.limbs {
-        if coarse && *order == 2 && !bare {
+    // Thinner than this, twigs stand for the branch.
+    let thin = h.height * h.girth * if coarse { 0.15 } else { 0.065 };
+    for l in &k.limbs {
+        if l.radii[0] < thin {
             continue;
         }
-        let sides = match (order, coarse) {
-            (0, false) => 9,
-            (1, false) => 6,
-            (2, false) => 4,
-            (0, true) => 5,
+        let sides = match l.radii[0] {
+            w if w > 0.11 => 9,
+            w if w > 0.05 => 6,
+            w if w > 0.022 => 4,
             _ => 3,
         };
+        // Inside a leafy crown is shade.
+        let depth = ((l.path[0] - k.crown.0) / k.crown.1).length().min(1.0);
         b.sky = if bare {
             255
         } else {
-            [230, 170, 130][*order as usize]
+            (120.0 + 110.0 * depth) as u8
         };
-        let step = if coarse && *order > 0 {
-            path.len() - 1
+        if coarse {
+            let kept: Vec<usize> = (0..l.path.len() - 1)
+                .step_by(3)
+                .chain([l.path.len() - 1])
+                .collect();
+            let path: Vec<Vec3> = kept.iter().map(|&i| l.path[i]).collect();
+            let radii: Vec<f32> = kept.iter().map(|&i| l.radii[i]).collect();
+            limb(&mut b, bark, &path, &radii, (sides / 2).max(3));
         } else {
-            1
-        };
-        let n = path.len() - 1;
-        for i in (0..n).step_by(step) {
-            let j = (i + step).min(n);
-            let at = |i: usize| r0 + (r1 - r0) * i as f32 / n as f32;
-            // Roots flare.
-            let flare = if *order == 0 && i == 0 { 1.25 } else { 1.0 };
-            b.tube(bark, path[i], path[j], at(i) * flare, at(j), sides, false);
+            limb(&mut b, bark, &l.path, &l.radii, sides);
         }
     }
-    if bare {
-        b.sky = 170;
-        let twig = mix(h.bark, rgb(0x54483e), 0.85);
-        for (i, a) in k.anchors.iter().enumerate() {
-            if coarse && i % 2 == 1 {
-                continue;
-            }
-            let len = h.card * 1.25 * a.size * if coarse { 1.25 } else { 1.0 };
-            let side = a.dir.any_orthonormal_vector();
-            let (sin, cos) = r.range(0.0, TAU).sin_cos();
-            let side = side * cos + a.dir.cross(side) * sin;
-            let n = (a.at - k.crown.0).normalize_or(Vec3::Z);
-            let half = side * len * 0.5;
-            card(&mut b, skins.twig, twig, [a.at, a.dir * len, half], n, true);
+    let tint = mix(h.bark, rgb(0x54483e), 0.6);
+    for (i, a) in k.anchors.iter().enumerate() {
+        if coarse && i % 2 == 1 {
+            continue;
         }
-    }
-    let leafy = foliage.share;
-    if leafy > 0.02 {
-        let count = if coarse { h.cards } else { h.cards * 3 };
-        let size = h.card * if coarse { 1.0 } else { 0.64 };
-        for i in 0..count {
-            // Branch tips first, and then the rest of the crown's shell.
-            let p = if i < k.anchors.len() * 2 / 3 {
-                let a = &k.anchors[(i * 7919) % k.anchors.len()];
-                a.at + a.dir * size * 0.25
-            } else {
-                let v = loop {
-                    let v = Vec3::new(r.range(-1.0, 1.0), r.range(-1.0, 1.0), r.range(-1.0, 1.0));
-                    let t = v.z * 0.5 + 0.5;
-                    let edge = (h.profile)(t);
-                    let q = v.truncate().length();
-                    if q < edge && q > edge * 0.45 {
-                        break v;
-                    }
-                };
-                k.crown.0 + v * k.crown.1 * 0.94
-            };
-            if !r.chance(leafy) {
-                continue;
-            }
-            let rel = (p - k.crown.0) / k.crown.1;
-            let depth = rel.length().min(1.0);
+        let rel = (a.at - k.crown.0) / k.crown.1;
+        let n = (rel * Vec3::new(1.0, 1.0, 0.8)).normalize_or(Vec3::Z);
+        let depth = rel.length().min(1.0);
+        let grow = h.card * a.size * if coarse { 1.4 } else { 1.0 };
+        let leafy = !bare && r.chance(foliage.share.max(0.5));
+        let (mat, color, turns) = if leafy {
             b.sky = (95.0 + 150.0 * depth * (0.72 + 0.28 * rel.z.clamp(-1.0, 1.0))) as u8;
-            let n = (rel * Vec3::new(1.0, 1.0, 0.8)).normalize_or(Vec3::Z);
-            let c = mix(foliage.colors[0], foliage.colors[1], r.unit());
-            let leaf = if coarse { skins.far } else { skins.leaf };
-            puff(&mut b, leaf, c, p, n, size * r.range(0.8, 1.2), r);
+            let color = mix(foliage.colors[0], foliage.colors[1], r.unit());
+            (skins.leaf, color, if coarse { 1 } else { 2 })
+        } else {
+            b.sky = (150.0 + 90.0 * depth) as u8;
+            (skins.twig, tint, 1)
+        };
+        let side = a.dir.any_orthonormal_vector();
+        let start = r.range(0.0, PI);
+        for turn in 0..turns {
+            let (sin, cos) = (start + turn as f32 * PI / 2.0).sin_cos();
+            let across = (side * cos + a.dir.cross(side) * sin) * grow * 0.5;
+            let color = [(color, b.sky); 2];
+            let at = [a.at - a.dir * grow * 0.06, a.dir * grow, across];
+            shaded(&mut b, mat, color, at, quarter(r.below(4)), n, !leafy);
         }
     }
     b
@@ -806,12 +787,10 @@ impl Trees {
     pub fn new(up: &Uploader, day: u32) -> Self {
         let kinds = [
             Sprig::Broad,
-            Sprig::Feathery,
+            Sprig::Compound,
+            Sprig::Bare,
             Sprig::Spray,
             Sprig::Tuft,
-            Sprig::Bare,
-            Sprig::BroadFar,
-            Sprig::FeatheryFar,
         ];
         let mut images = Vec::new();
         let sprigs: HashMap<Sprig, (Image, MaterialId)> = kinds
@@ -846,7 +825,6 @@ impl Trees {
         let build = |&(s, i): &(Species, u64)| {
             let skins = Skins {
                 leaf: sprigs[&s.sprig()].1,
-                far: sprigs[&s.sprig().far()].1,
                 twig,
             };
             let h = s.habit();
@@ -858,7 +836,7 @@ impl Trees {
                     conifer(s, &h, r, coarse, day, skins.leaf)
                 })
             } else {
-                let k = broadleaf(&h, r);
+                let k = limbs::skeleton(&h, r);
                 [false, true].map(|coarse| deciduous(s, &h, &k, r, coarse, day, &skins))
             };
             let (near, middle) = (near.finish(), middle.finish());

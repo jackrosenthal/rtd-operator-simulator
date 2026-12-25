@@ -79,7 +79,14 @@ fn cutout(v: Leaf) -> bool {
     if m.kind == KIND_FOLIAGE {
         // Single leaves and gaps, finer than the picture of a branch.
         let gap = tile_noise(v.object / 2.5 + instances[v.ids.y].seed, pixel_size(v.object) / 2.5).a;
-        return a * (1.0 + mip * 0.2) - 0.55 * smoothstep(0.35, 0.75, gap) < 0.4;
+        // From afar, a card shows as a cloud of leaves rather than one large leaf.
+        var edge = mix(0.4, 0.08 + 0.7 * dither(v.clip.xy), saturate(mip - 1.0));
+        // Cards of trees, which are square, show as streaks when seen edge-on.
+        if m.params.y > 0.11 {
+            let facing = abs(dx.x * dy.y - dx.y * dy.x) / max(max(dot(dx, dx), dot(dy, dy)), 1e-12);
+            edge += smoothstep(0.35, 0.1, facing);
+        }
+        return a * (1.0 + mip * 0.2) - 0.4 * smoothstep(0.35, 0.75, gap) < edge;
     }
     // One-sided cutouts are lettering, whose thin strokes would vanish.
     if (m.flags & MAT_DOUBLE_SIDED) == 0u && mip > 0.5 {

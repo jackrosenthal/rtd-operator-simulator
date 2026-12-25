@@ -345,9 +345,15 @@ fn under_coat(s: Point) -> f32 {
 
 fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
     var out = Lit(vec3f(0.0), vec3f(0.0));
-    let nl = dot(s.normal, l);
+    var nl = dot(s.normal, l);
     let nv = max(dot(s.normal, s.to_eye), 1e-3);
-    if s.model == MODEL_FOLIAGE {
+    if s.model == MODEL_FOLIAGE && s.param == 0.0 {
+        // Twigs are round and point everywhere, so what the eye sees of them is
+        // as bright as a ball, from whichever side of the crown.
+        let c = clamp(dot(l, s.to_eye), -1.0, 1.0);
+        let turned = acos(c);
+        nl = 0.67 / PI * (sqrt(1.0 - c * c) + (PI - turned) * c) + 0.12 * (0.5 + 0.5 * nl);
+    } else if s.model == MODEL_FOLIAGE {
         let back = saturate(-nl) * 0.75 + 0.25 * saturate(dot(-l, s.to_eye));
         // Leaves tint the light, and fabric and milky glass do not.
         let tint = select(vec3f(1.05, 1.15, 0.55), vec3f(1.0), s.roughness < 0.7);
