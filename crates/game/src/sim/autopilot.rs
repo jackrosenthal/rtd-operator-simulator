@@ -19,7 +19,7 @@ use super::course::{Course, RailCrossing, full_stop};
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
 use super::shoulder::Bypass;
-use super::street::{Ahead, ON_FOOT, Street};
+use super::street::{Ahead, ON_FOOT, ROAD_WORK, Street};
 use super::{Ends, PLAYER, Player, Sim, TICK_DT, duty, shoulder};
 
 /// Stop lines lie about this far before the first node of an intersection.
@@ -1352,11 +1352,12 @@ impl Autopilot {
                 && !committed(c, dist, speed, self.pilot.delay())
         });
         // The far side must have room for the whole bus once whoever is ahead
-        // stops.
+        // stops.  People soon walk on, but nobody waits for them on tracks.
+        let blocks = if tracks.is_some() { ROAD_WORK } else { ON_FOOT };
         let full = sim.ahead.is_some_and(|a| {
             let (gap, v) = (f64::from(a.lead.gap), f64::from(a.lead.speed));
             v < 3.0
-                && a.lead.id < ON_FOOT
+                && a.lead.id < blocks
                 && gap + v * v / 2.0 < light.exit - dist + length + 3.0
                 && gap > left
         }) && speed * speed / (2.0 * 1.8) < left;
