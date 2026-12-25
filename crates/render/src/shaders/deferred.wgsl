@@ -307,8 +307,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
             env = mix(open_env * reach, lobe, smoothstep(0.35, 0.75, s.roughness)) * spec_ao;
             let traced = view.kind == 0u && (frame.features & FEATURE_RAY_REFLECTIONS) != 0u;
             if (s.roughness < 0.4 || coated) && !indoor && !traced {
-                let start = s.main + s.normal * 0.3;
-                let seen = trace_relief(start, mirror, 1.0 + noise, 0.22, 26u);
+                let start = s.main + s.normal * 1.1;
+                let seen = trace_boxes(start, mirror);
                 var c = env_specular(mirror, min(s.roughness, 0.4));
                 if seen.distance > 0.0 { c = relief_light(seen, frame.probe_origin, false); }
                 coat_env = c * sky;

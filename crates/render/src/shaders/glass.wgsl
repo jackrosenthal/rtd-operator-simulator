@@ -167,7 +167,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let sky = sky_mirrored(s.main, mirror, open, noise);
     var around = env_specular(mirror, s.roughness) * mix(0.35, 1.0, smoothstep(-0.02, 0.25, mirror.z)) * sky;
     if view.kind == 0u && !inside && !lens {
-        around = surroundings(s.main + n * 0.01, mirror, s.roughness, noise, sky);
+        around = surroundings(s.main + n * 0.01, n, mirror, s.roughness, noise, sky);
     }
     var reflected = around * v.sky * f * cabin;
     if lens && in_cabin(s.main) {

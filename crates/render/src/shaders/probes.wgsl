@@ -130,6 +130,94 @@ fn trace_relief(o: vec3f, d: vec3f, from_t: f32, growth: f32, steps: u32) -> Rel
         t += max(t * growth, texel);
     }
     if hit.distance < 0.0 { return hit; }
+    return relief_surface(hit, o, d, texel);
+}
+
+// Follows a ray from a pane over the relief, whose every cell counts as an
+// upright box.  The smaller sizes hold the greatest heights, so the ray crosses
+// open streets in large steps.
+fn trace_boxes(o: vec3f, d: vec3f) -> ReliefHit {
+    var hit = ReliefHit(-1.0, vec3f(0.0), vec3f(0.0), vec3f(0.0), false);
+    let size = f32(textureDimensions(relief_map).x);
+    let last = textureNumLevels(relief_map) - 1u;
+    let start = relief_uv(o) * size;
+    // Texels per meter.
+    let pace = vec2f(d.x, -d.y) * frame.relief.z * size;
+    let away = select(pace, vec2f(1e-5), abs(pace) < vec2f(1e-5));
+    let ahead = step(vec2f(0.0), away);
+    let nudge = 0.01 / max(length(pace), 1e-5);
+    var t = 0.0;
+    var level = 0u;
+    var clear = false;
+    var roof = 0.0;
+    // Into the wall, across the side of the cell which the ray crossed last.
+    var inward = vec2i(0);
+    var struck = vec2i(0);
+    for (var i = 0u; i < 80u; i++) {
+        let span = f32(1u << level);
+        let cell = floor((start + away * t) / span);
+        if any(cell < vec2f(0.0)) || any(cell * span >= vec2f(size)) { return hit; }
+        let height = textureLoad(relief_map, vec2i(cell), i32(level)).a + frame.relief.w;
+        let sides = ((cell + ahead) * span - start) / away;
+        let leave = max(min(sides.x, sides.y), t) + nudge;
+        let z = o.z + d.z * t;
+        if min(z, o.z + d.z * leave) >= height {
+            clear = true;
+            t = leave;
+            inward = vec2i(select(vec2f(0.0, sign(away.y)), vec2f(sign(away.x), 0.0), sides.x < sides.y));
+            level = min(level + 1u, last);
+        } else if level > 0u {
+            level -= 1u;
+        } else if !clear && t < 4.0 {
+            // The pane's building, or an awning over the pane.
+            t = leave;
+        } else {
+            hit.distance = select(t, (height - o.z) / d.z, z >= height);
+            hit.position = o + d * (hit.distance - nudge);
+            roof = height;
+            if z >= height { inward = vec2i(0); }
+            struck = vec2i(cell);
+            break;
+        }
+    }
+    if hit.distance < 0.0 { return hit; }
+    hit = relief_surface(hit, o, d, 1.0 / (frame.relief.z * size));
+    if hit.wall {
+        if any(inward != vec2i(0)) {
+            // Slopes across a corner would round the corner, so follow the wall
+            // on the side where the wall goes on.
+            let along = vec2i(inward.y, inward.x);
+            let level_z = hit.position.z - frame.relief.w;
+            let a = wall_shift(struck + along * 3, inward, level_z);
+            let b = wall_shift(struck - along * 3, inward, level_z);
+            if (a < 9.0) != (b < 9.0) {
+                let slope = select(-b, a, a < 9.0) / 3.0;
+                // Rows of the map run south.
+                hit.normal = normalize(vec3f((slope * vec2f(along) - vec2f(inward)) * vec2f(1.0, -1.0), 0.0));
+            }
+        }
+        // Rows of windows, counted down from the roof.
+        let world = vec2f(frame.cell.xy & vec2i(7)) * 256.0 + frame.offset.xy + hit.position.xy;
+        let along = select(world.x, world.y, abs(hit.normal.x) > abs(hit.normal.y));
+        let pane = fract(vec2f(along / 2.9, (roof - hit.position.z - 1.0) / 3.7)) - vec2f(0.5, 0.42);
+        let edge = 0.02 + hit.distance * 0.001;
+        let inside = smoothstep(vec2f(edge), vec2f(-edge), abs(pane) - vec2f(0.27, 0.23));
+        hit.albedo *= 1.0 - 0.6 * inside.x * inside.y * step(1.0, roof - hit.position.z);
+    }
+    return hit;
+}
+
+// Cells by which a wall that faces against `inward` lies farther in at `cell`,
+// or 9 when the wall ends before.
+fn wall_shift(cell: vec2i, inward: vec2i, z: f32) -> f32 {
+    for (var i = -3; i <= 3; i++) {
+        if textureLoad(relief_map, cell + inward * i, 0).a > z { return select(f32(i), 9.0, i == -3); }
+    }
+    return 9.0;
+}
+
+fn relief_surface(found: ReliefHit, o: vec3f, d: vec3f, texel: f32) -> ReliefHit {
+    var hit = found;
     let uv = relief_uv(o + d * (hit.distance + 0.3 * texel));
     let e = 1.0 / vec2f(textureDimensions(relief_map));
     let here = textureSampleLevel(relief_map, clamp_sampler, uv, 0.0);
