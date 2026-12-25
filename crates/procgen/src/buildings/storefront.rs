@@ -38,6 +38,8 @@ struct Shop<'a> {
     r: [f32; 4],
     /// Bottom of the sign band.
     head: f32,
+    /// How much of the band the eaves hide.
+    eaves: f32,
     line: Line,
     name: String,
     kind: &'static str,
@@ -199,15 +201,15 @@ pub fn aged(ink: Color, age: f32) -> Color {
 
 /// `ink`, or a shade of it, or cream or black, to stand out from `wall`.
 fn readable(ink: Color, wall: Skin) -> Color {
-    let enough = |c: &Color| contrast(*c, wall) > 2.0;
     let brick = [Surface::BrickRed, Surface::BrickBrown];
     let shades = [shade(ink, 0.55), mix(ink, WHITE, 0.4)];
-    if enough(&ink) {
+    if contrast(ink, wall) > 2.4 {
         ink
     } else if contrast(ink, wall) < 1.2 || brick.iter().any(|&s| wall.mat == s.into()) {
         clearest(wall)
     } else {
-        shades.into_iter().find(enough).unwrap_or(clearest(wall))
+        let shade = shades.into_iter().find(|&c| contrast(c, wall) > 3.0);
+        shade.unwrap_or(clearest(wall))
     }
 }
 
@@ -366,6 +368,11 @@ fn shop(
         head: (v0 + (v1 - v0) * 0.74)
             .within(v0 + 2.3, v0 + 3.6)
             .min(v1 - 0.3),
+        eaves: if l.rise > 0.0 && v1 > l.height - 0.3 {
+            0.45
+        } else {
+            0.0
+        },
         line: t.line,
         name: t.name,
         kind: t.kind,
@@ -1009,10 +1016,15 @@ impl Shop<'_> {
         let [u0, u1, _, v1] = self.r;
         let (p, f, head) = (self.c.palette, &self.f, self.head);
         let near = self.near();
+        let whole = v1 - head;
+        let v1 = (v1 - self.eaves).max(head + 0.3);
         let band = v1 - head;
-        let (l, r) = (u0 + 0.3, u1 - 0.3);
+        let blade = Rng::new(self.number.into()).chance(0.35);
+        // From the street, a blade sign hides the wall behind.
+        let clear = if blade && u1 - u0 > 5.0 { 0.9 } else { 0.0 };
+        let (l, r) = (u0 + 0.3 + clear, u1 - 0.3);
         let (m, width) = ((l + r) / 2.0, r - l);
-        let size = (band * 0.42).clamp(0.16, 0.5);
+        let size = (whole * 0.42).min(band * 0.7).clamp(0.16, 0.5);
         let v = head + (band - size) / 2.0;
         // How far the front stands out behind the sign.
         let out = match style {
@@ -1166,9 +1178,9 @@ impl Shop<'_> {
             let c1 = if rng.chance(0.25) { rgb(0xe8e2d4) } else { c0 };
             // Over the windows, or only over the door.
             let u = if rng.chance(0.7) {
-                [l, r]
+                [l - clear, r]
             } else {
-                [(door - 1.2).max(l), (door + 1.2).min(r)]
+                [(door - 1.2).max(l - clear), (door + 1.2).min(r)]
             };
             facades::awning(b, f, u, [head - 0.55, head + 0.1], 1.15, [c0, c1]);
             if near && c0 == c1 && rng.chance(0.7) {
@@ -1189,7 +1201,7 @@ impl Shop<'_> {
                 );
             }
         }
-        if near && rng.chance(0.35) {
+        if near && blade {
             self.blade(b, rng);
         }
     }
