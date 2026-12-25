@@ -4168,6 +4168,7 @@ dependencies = [
  "glam",
  "i_overlay",
  "postcard",
+ "rayon",
  "rstar",
  "rtd-core",
  "rustc-hash 2.1.5",

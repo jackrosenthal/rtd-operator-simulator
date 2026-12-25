@@ -21,3 +21,4 @@ zstd.workspace = true
 
 [dev-dependencies]
 clap.workspace = true
+rayon.workspace = true
