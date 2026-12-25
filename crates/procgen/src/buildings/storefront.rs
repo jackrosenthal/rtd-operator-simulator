@@ -500,7 +500,7 @@ impl Shop<'_> {
         let [u0, u1, v0, v1] = self.r;
         let (f, head) = (&self.f, self.head);
         let frame = rng.pick(&[
-            rgb(0x404447),
+            rgb(0x5e656a),
             rgb(0x4a3024),
             rgb(0x203a30),
             rgb(0x5c2424),
