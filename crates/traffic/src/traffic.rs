@@ -578,6 +578,15 @@ impl Traffic {
         self.vehicles.iter().find(|v| v.id == id)
     }
 
+    /// Where a vehicle's way leads after `ahead` meters, or where the part ends
+    /// which its driver has chosen.
+    pub fn way(&self, id: VehicleId, ahead: f64) -> Option<DVec3> {
+        let i = self.vehicles.iter().position(|v| v.id == id)?;
+        let d = &self.drivers[i];
+        let place = d.course.segs.back().map(|last| (d.x + ahead).min(last.end));
+        place.map(|x| d.course.at(x).0)
+    }
+
     /// Where a scheduled bus or train is at a time, with the usual delays.
     pub fn whereabouts(&mut self, v: VehicleIx, time: f64) -> Option<Placement> {
         let day = self.day.clone();

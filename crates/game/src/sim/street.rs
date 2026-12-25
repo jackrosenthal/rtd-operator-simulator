@@ -1154,15 +1154,22 @@ impl Street {
             let to = v.front() - front;
             let along = way.dot(to.truncate());
             let faster = (v.speed - speed).max(0.0);
+            // Where all lanes shift, whoever is beside the bus shifts along.
+            let arrives = || {
+                let room = way.dot((lane - v.front()).truncate()).max(0.0);
+                let then = self.traffic.way(v.id, room).unwrap_or(v.front());
+                way.perp_dot((then - lane).truncate()).abs() < 1.8
+            };
             v.presence > 0.5
                 && to.z.abs() < STOREY
-                && way.perp_dot((v.front() - lane).truncate()).abs() < 1.8
+                && way.perp_dot(to.truncate()).abs() > 1.8
                 && way.dot(v.heading()) > 0.7
                 && if close {
                     along > -length && meets(along, v.length(), faster, seconds, 0.0, length)
                 } else {
                     meets(along, v.length(), faster, seconds, 3.0, length + 2.0)
                 }
+                && arrives()
         })
     }
 
