@@ -43,13 +43,6 @@ chmod +x rtd-operator-simulator-*-linux-x86_64
 ./rtd-operator-simulator-*-linux-x86_64
 ```
 
-On Arch, you can install the package instead, and start the game from the
-desktop's list of applications or with `rtd-sim`:
-
-```sh
-pacman -S rtd-operator-simulator
-```
-
 ### Windows
 
 Open the `.exe` file.  The program is not signed, so Windows warns at the first
@@ -284,7 +277,7 @@ The game sends no force feedback.
 
 ## Updating
 
-Replace the old file with the new one.  `pacman -Syu` updates the package.
+Replace the old file with the new one.
 
 Settings, the career record, and the shift in progress stay in the settings
 folder.  You can delete the prepared textures at any time.
