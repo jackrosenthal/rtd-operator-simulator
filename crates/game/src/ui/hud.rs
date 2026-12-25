@@ -449,7 +449,7 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     if let Some(h) = ticket(sim, b) {
         return Some(h);
     }
-    let boarding = sim.riders.unsettled(PLAYER) > 0;
+    let boarding = sim.riders.awaited(PLAYER) > 0;
     Some(match status.phase {
         Phase::Report | Phase::PreTrip | Phase::TakeOver | Phase::PostTrip | Phase::HandOver => {
             let d = duty?;

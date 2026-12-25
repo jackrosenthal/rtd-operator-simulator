@@ -45,7 +45,7 @@ const EASY: f64 = 13.4;
 const WEDGED: f64 = 240.0;
 /// Seconds at a red signal before a call to the control center.
 const CALL: f64 = 40.0;
-/// Riders look for a place at most this long.
+/// Riders pay and look for a place at most this long.
 const SETTLE: f64 = 40.0;
 /// Fast enough to clear an intersection before traffic arrives.
 const GAP: f64 = 5.5;
@@ -809,8 +809,7 @@ impl Autopilot {
             .riders
             .aboard(PLAYER)
             .any(|r| usize::from(r.journey.destination) <= stop);
-        // Riders find a hold within a few seconds.
-        let settling = sim.riders.unsettled(PLAYER) > 0 && now - since < SETTLE;
+        let settling = sim.riders.awaited(PLAYER) > 0 && now - since < SETTLE;
         // The bus in front leaves first.  Behind a parked car, whoever cannot
         // see the bus needs time to come.
         let scene = sim.around.next_stop.filter(|s| s.stop == stop);

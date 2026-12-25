@@ -496,6 +496,18 @@ impl World {
             .count()
     }
 
+    /// Riders aboard for whom an operator has to wait: whoever still pays, and
+    /// vulnerable customers without a place.
+    pub fn awaited(&self, vehicle: VehicleId) -> usize {
+        self.aboard(vehicle)
+            .filter(|r| match r.plan.phase {
+                Phase::ToPlace => r.person.needs_priority_seat() || r.person.stroller(),
+                Phase::Riding | Phase::ToDoor | Phase::AtDoor | Phase::Emergency => false,
+                _ => true,
+            })
+            .count()
+    }
+
     /// Riders in line at the doors, or running for them.  Leaves out those for
     /// whom the vehicle has no room.
     pub fn at_doors(&self, vehicle: VehicleId) -> impl Iterator<Item = &Rider> {
