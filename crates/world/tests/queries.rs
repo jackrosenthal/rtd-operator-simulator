@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use glam::{DVec2, DVec3};
 use rtd_core::geo::TileId;
@@ -122,6 +123,29 @@ fn lanes_follow_the_heading_and_the_level() {
     assert!((west.offset - 2.75).abs() < 1e-6 && (west.outside - 1.0).abs() < 1e-6);
     assert!(west.heading.cos() < -0.999);
     assert_eq!(at(DVec3::new(50.0, -1.0, 17.0), None).edge, bridge);
+}
+
+#[test]
+fn a_deck_stays_level_above_the_ramp_which_leaves_the_deck() {
+    let mut t = Town::default();
+    let (a, b) = (t.node(100.0, 250.0, 108.0), t.node(200.0, 250.0, 108.0));
+    let deck = t.road(a, b, RoadClass::Secondary, &TWO_WAY);
+    t.0.edges[deck.ix()].bridge = true;
+    let c = t.node(150.0, 350.0, 101.0);
+    let ramp = t.road(b, c, RoadClass::Motorway, &[true]);
+    t.0.edges[ramp.ix()].points = vec![
+        [200.0, 250.0, 108.0],
+        [260.0, 250.0, 106.0],
+        [260.0, 150.0, 104.0],
+        [150.0, 150.0, 101.0],
+        [150.0, 350.0, 101.0],
+    ];
+    let builder = SurfaceBuilder::new(Arc::new(t.0), Arc::new(RailGraph::default()));
+    let ground = builder.build(&tile(0, 0));
+    for (near, z) in [(108.0, 108.0), (101.0, 101.0)] {
+        let hit = ground.at(DVec2::new(150.0, 250.0), near, 1.5).unwrap();
+        assert!((hit.z - z).abs() < 0.2, "{} at {z}", hit.z);
+    }
 }
 
 #[test]

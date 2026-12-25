@@ -182,6 +182,8 @@ struct Layout {
 /// Smallest contour in square meters, and the greatest error in meters.
 const FINE: (f64, f64) = (0.5, 0.012);
 const ROUGH: (f64, f64) = (2.0, 0.2);
+/// Meters of the roads at the ends of a deck which shape the deck's height.
+const APPROACH: f64 = 40.0;
 /// Shapes this far outside the tile still affect the inside.
 const CLIP: f64 = 24.0;
 
@@ -309,6 +311,20 @@ impl Inputs<'_> {
                 })
             })
             .collect();
+        for (r, &(e, drawn)) in ribbons.iter_mut().zip(&self.edges) {
+            if !drawn {
+                // A ramp may loop back under the bridge which it leaves.
+                let e = &g.edges[e.ix()];
+                r.reach = [e.from, e.to].map(|n| {
+                    let mut edges = g.nodes[n.ix()].edges.iter();
+                    if edges.any(|&x| self.builder.part(x) == self.part) {
+                        APPROACH
+                    } else {
+                        0.0
+                    }
+                });
+            }
+        }
         // Only streets lie below the terrain, between walls.
         for r in ribbons.iter_mut().filter(|r| r.minor) {
             if r.trench.iter().filter(|t| **t).count() * 3 > r.p.len() {

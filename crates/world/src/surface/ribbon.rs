@@ -31,6 +31,8 @@ pub struct Ribbon {
     pub caps: [Cap; 2],
     /// Ends where the road enters or leaves a bridge or tunnel.
     pub mouths: [bool; 2],
+    /// Meters from each end which shape the ground.
+    pub reach: [f64; 2],
     pub rank: u8,
     pub curbed: bool,
     pub minor: bool,
@@ -632,6 +634,7 @@ impl Ribbon {
         };
         Self {
             mouths: [mouth(e.from), mouth(e.to)],
+            reach: [f64::INFINITY; 2],
             edge: ix.0,
             half: ss.iter().map(|&s| drift.half(e, s)).collect(),
             bank: banking(g, ix, &ss, drift),

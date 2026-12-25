@@ -13,7 +13,7 @@ use super::build::{self, MARGIN};
 use super::{Relief, SurfaceBuilder, TileSurface, code};
 
 /// Bump when [`build`] or [`code`] changes what a tile's surface looks like.
-const VERSION: u32 = 12;
+const VERSION: u32 = 13;
 const MAGIC: &[u8; 4] = b"RTDG";
 /// The same for land shaped by a survey.
 const SURVEYED: &[u8; 4] = b"RTDL";

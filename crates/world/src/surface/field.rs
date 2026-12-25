@@ -324,6 +324,9 @@ impl<'a> Field<'a> {
         let mut cells = vec![Vec::new(); CELLS * CELLS];
         for (r, b) in ribbons.iter().enumerate() {
             for i in 1..b.p.len() {
+                if b.s[i - 1] >= b.reach[0] && b.len() - b.s[i] >= b.reach[1] {
+                    continue;
+                }
                 let reach = REACH + b.half[i].max(b.half[i - 1]);
                 fill(&mut cells, b.p[i - 1], b.p[i], reach, (r as u32, i as u32));
             }
