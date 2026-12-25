@@ -2295,24 +2295,29 @@ impl Traffic {
     }
 
     /// Whether two drivers stand side by side where lanes join, and this one
-    /// squeezes past first.
+    /// squeezes past first, or the player's bus waits beside the way.
     fn wedged(&self, i: usize, a: &Ahead) -> bool {
         /// Meters.
         const SQUEEZE: f64 = 0.5;
-        let Owner::Vehicle(j) = a.owner else {
-            return false;
+        const PLAYER_ROOM: f64 = 0.2;
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        let half = v.sections[0].width / 2.0;
+        let overlap = a.left.min(d.aside + half) - a.right.max(d.aside - half);
+        let j = match a.owner {
+            Owner::Vehicle(j) => j,
+            Owner::Player => {
+                return a.facing < -0.7
+                    && a.gap < 4.0
+                    && overlap < -PLAYER_ROOM
+                    && self.player_waits > 1.0;
+            }
+            _ => return false,
         };
+        let o = &self.drivers[j as usize];
         // Nose to tail, a small gap is no jam.
         let near = if a.facing < 0.9 { 3.0 } else { 0.5 };
         let turn = (self.ticks / 100).is_multiple_of(2);
-        let (v, d, o) = (
-            &self.vehicles[i],
-            &self.drivers[i],
-            &self.drivers[j as usize],
-        );
         // Opposite lanes which overlap a little: they squeeze past each other.
-        let half = v.sections[0].width / 2.0;
-        let overlap = a.left.min(d.aside + half) - a.right.max(d.aside - half);
         let brushes = a.facing < -0.7 && overlap < SQUEEZE;
         a.gap < near
             && o.still > 4.0
