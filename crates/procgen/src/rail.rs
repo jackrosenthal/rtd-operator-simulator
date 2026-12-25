@@ -2,7 +2,7 @@
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::world::{RailEdge, RailKind};
-use rtd_render::{MaterialId, MeshData};
+use rtd_render::{Image, MaterialId, MeshData};
 use rtd_world::surface::{Ground, SurfaceBuilder};
 
 use crate::chunks::Chunks;
@@ -18,6 +18,25 @@ const EMBEDDED: f32 = 0.1;
 const TIE_TOP: f32 = 0.172;
 /// Width of the slope of ballast around a tie.
 const BANK: f32 = 0.12;
+
+/// Ties per repeat of [`ties_image`].
+const TIES: f32 = 4.0;
+/// From the track's center to the edge of the picture.
+const PICTURE: f32 = 1.45;
+/// The picture lies this far above the ties.
+const ABOVE: f32 = 0.004;
+/// Average color of the ballast's texture.
+const BALLAST: u32 = 0x726c66;
+const POLISHED: u32 = 0xc2c0bc;
+
+/// Spacing, half of the length, and half of the width of ties.
+fn sizes(wood: bool) -> (f32, f32, f32) {
+    if wood {
+        (0.50, 1.30, 0.115)
+    } else {
+        (0.75, 1.30, 0.13)
+    }
+}
 
 /// Half of a 115 lb rail, from the top of the head down to the foot.
 const SIDE: [(f32, f32); 6] = [
@@ -165,6 +184,7 @@ pub fn build(
                 let open = l.open(drape, i, 0.5);
                 rails(chunks, l, i, s, open, m);
                 if open {
+                    picture(chunks, l, i, s, m);
                     ties(chunks, &lines, k, i, s, drape, m);
                 }
             }
@@ -266,6 +286,66 @@ fn rails(chunks: &mut Chunks, l: &Line, i: usize, s: f32, open: bool, m: &Ground
     }
 }
 
+/// A track from above, across [`PICTURE`] to each side, and [`TIES`] ties up.
+pub fn ties_image(wood: bool, color: u32) -> Image {
+    const SIZE: u32 = 256;
+    let (pitch, half, wide) = sizes(wood);
+    let rgb = |c: u32, k: f32| [16, 8, 0].map(|b| ((c >> b & 255) as f32 * k) as u8);
+    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    for y in 0..SIZE {
+        let v = (y as f32 + 0.5) / SIZE as f32 * TIES;
+        let shade = 0.83 + 0.12 * unit(v.round() as i64 % TIES as i64, 0, 21);
+        for x in 0..SIZE {
+            let across = ((x as f32 + 0.5) / SIZE as f32 * 2.0 - 1.0).abs() * PICTURE;
+            let tie = across < half && (v - v.round()).abs() * pitch < wide;
+            let edge = ((PICTURE - across) / (PICTURE - half)).clamp(0.0, 1.0);
+            // Decals show through low things in the distance, such as rails.
+            rgba.extend(if (across - RAIL).abs() < HEAD {
+                rgb(POLISHED, 1.0)
+            } else if tie {
+                rgb(color, shade)
+            } else {
+                rgb(BALLAST, 1.0)
+            });
+            rgba.push((edge * 255.0) as u8);
+        }
+    }
+    Image {
+        width: SIZE,
+        height: SIZE,
+        rgba,
+    }
+}
+
+/// Lays the picture of the track over one segment, for wherever the ties are
+/// too small on screen to draw one by one.
+fn picture(chunks: &mut Chunks, l: &Line, i: usize, s: f32, m: &GroundMaterials) {
+    let wood = l.kind == RailKind::Freight;
+    let repeat = sizes(wood).0 * TIES;
+    let material = if wood { m.wood_ties } else { m.ties };
+    let end = s + l.p[i - 1].distance(l.p[i]);
+    let at = |k: usize, o: f32| (l.p[k] + l.n[k] * o).extend(l.z[k] - TIE_TOP + ABOVE);
+    chunks.all((l.p[i - 1] + l.p[i]) / 2.0, |out, _| {
+        quad(
+            out,
+            material,
+            [
+                at(i - 1, -PICTURE),
+                at(i, -PICTURE),
+                at(i, PICTURE),
+                at(i - 1, PICTURE),
+            ],
+            [Vec3::Z; 4],
+            [
+                Vec2::new(0.0, s / repeat),
+                Vec2::new(0.0, end / repeat),
+                Vec2::new(1.0, end / repeat),
+                Vec2::new(1.0, s / repeat),
+            ],
+        );
+    });
+}
+
 /// Ties centered within one segment of a track, at even spacing.
 fn ties(
     chunks: &mut Chunks,
@@ -278,11 +358,8 @@ fn ties(
 ) {
     let l = &lines[k];
     let wood = l.kind == RailKind::Freight;
-    let (pitch, half, wide, material): (f32, f32, f32, _) = if wood {
-        (0.50, 1.30, 0.115, m.wood_tie)
-    } else {
-        (0.75, 1.30, 0.13, m.tie)
-    };
+    let (pitch, half, wide) = sizes(wood);
+    let material = if wood { m.wood_tie } else { m.tie };
     let (a, b) = (l.p[i - 1], l.p[i]);
     let len = a.distance(b);
     let dir = (b - a) / len;

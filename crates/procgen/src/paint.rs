@@ -62,6 +62,9 @@ pub struct GroundMaterials {
     pub rail_side: MaterialId,
     pub tie: MaterialId,
     pub wood_tie: MaterialId,
+    /// Ties and the ballast between, for a distance.
+    pub ties: MaterialId,
+    pub wood_ties: MaterialId,
     pub rubber: MaterialId,
     pub cover: MaterialId,
     pub horizon: MaterialId,
@@ -98,10 +101,15 @@ pub struct GroundMaterials {
     pub bank: MaterialId,
 }
 
+const TIE_CONCRETE: u32 = 0x8a857c;
+const TIE_WOOD: u32 = 0x4f4338;
+
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 19] {
+    pub fn decals(&self) -> [MaterialId; 21] {
         [
+            self.ties,
+            self.wood_ties,
             self.fresh,
             self.patch,
             self.pad,
@@ -149,6 +157,14 @@ impl GroundMaterials {
                 shading: Shading::Decal { wear },
                 retroreflection: retro,
                 ..Material::tinted(s, srgb(hex)).mapped(Mapping::World)
+            })
+        };
+        let ties = |image| {
+            up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                distant: true,
+                roughness: 0.92,
+                ..Material::image(up.create_image(image))
             })
         };
         let lot = |plowed| {
@@ -238,8 +254,10 @@ impl GroundMaterials {
             }),
             rail_side: up
                 .add_material(&Material::surface(Surface::MetalRusty).mapped(Mapping::Object)),
-            tie: tinted(Surface::ConcreteWall, 0x8a857c, 1.0),
-            wood_tie: tinted(Surface::SidingWood, 0x4f4338, 1.0),
+            tie: tinted(Surface::ConcreteWall, TIE_CONCRETE, 1.0),
+            wood_tie: tinted(Surface::SidingWood, TIE_WOOD, 1.0),
+            ties: ties(crate::rail::ties_image(false, TIE_CONCRETE)),
+            wood_ties: ties(crate::rail::ties_image(true, TIE_WOOD)),
             rubber: tinted(Surface::Rubber, 0x2a2928, 1.0),
             cover: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },

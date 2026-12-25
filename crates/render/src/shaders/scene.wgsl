@@ -79,6 +79,7 @@ const MAT_SECOND_TINT = 64u;
 const MAT_ROOM = 128u;
 const MAT_PLOWED = 65536u;
 const MAT_CRACKED = 131072u;
+const MAT_DISTANT = 262144u;
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
 @group(2) @binding(1) var<storage, read> lods: array<Lod>;

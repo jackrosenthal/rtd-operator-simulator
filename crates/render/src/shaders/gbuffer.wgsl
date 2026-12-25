@@ -126,8 +126,11 @@ fn fs_leaf(v: Leaf, @builtin(front_facing) front: bool) {
 @fragment
 fn fs_decal(v: Varyings) -> Targets {
     // `evaluate` multiplies by this alpha, after much work.
-    if v.color.a < 0.004 { discard; }
-    let s = evaluate(v, true);
+    let rows = length(vec2f(dpdx(v.uv.y), dpdy(v.uv.y)));
+    let far = select(1.0, smoothstep(0.03, 0.075, rows), (materials[v.ids.x].flags & MAT_DISTANT) != 0u);
+    if v.color.a * far < 0.004 { discard; }
+    var s = evaluate(v, true);
+    s.alpha *= far;
     if s.alpha < 0.004 { discard; }
     var out = write(v, s);
     out.albedo.a = s.alpha;

@@ -297,6 +297,10 @@ pub struct Material {
     pub plowed: bool,
     /// Whether a web of sealed cracks spreads over the asphalt.
     pub cracked: bool,
+    /// Shows a decal only where a pixel covers a good part of the image's
+    /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
+    /// which would flicker as they come close to the size of a pixel.
+    pub distant: bool,
 }
 
 impl Default for Material {
@@ -327,6 +331,7 @@ impl Default for Material {
             weathered: true,
             plowed: false,
             cracked: false,
+            distant: false,
         }
     }
 }
@@ -528,6 +533,7 @@ impl Material {
             (32, self.surface.is_some_and(Surface::is_loose)),
             (1 << 16, self.plowed),
             (1 << 17, self.cracked),
+            (1 << 18, self.distant),
         ] {
             if on {
                 flags |= bit;

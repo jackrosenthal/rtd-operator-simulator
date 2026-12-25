@@ -668,7 +668,7 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
             (*s).ao = mix((*s).ao, 1.0, pool);
         }
     }
-    if frame.snow_cover > 0.0 && (flags & MAT_PLOWED) == 0u && kind != KIND_DECAL {
+    if frame.snow_cover > 0.0 && (flags & MAT_PLOWED) == 0u && (kind != KIND_DECAL || (flags & MAT_DISTANT) != 0u) {
         let cover = frame.snow_cover * exposed;
         let drift = tile_noise(vec3f(v.wrapped.xy / 8.0, 0.7), pixel / 8.0).r;
         let slope = smoothstep(0.2, 0.8, up);
