@@ -1297,6 +1297,7 @@ pub(crate) fn party(rng: &mut Pcg32, c: &Context, room: usize) -> Party {
         let family = leader.family_name.clone();
         if with_children
             && !wheeled
+            && !matches!(leader.mobility, Mobility::Walker | Mobility::Crutches)
             && chance(
                 rng,
                 0.45 * c.carries(&Item::Stroller {
