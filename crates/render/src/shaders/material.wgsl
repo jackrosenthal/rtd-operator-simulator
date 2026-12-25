@@ -152,7 +152,7 @@ fn map_axes(p: vec3f, axis: vec3f) -> Mapped {
 
 // Paint on masonry, which wears off at the joints.  `Material::under` describes
 // the inputs.
-fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, frame3: mat3x3f, fine: vec4f) {
+fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, joint: f32, frame3: mat3x3f, fine: vec4f) {
     let distance = length(v.position);
     let ray = (v.position / distance) * frame3;
     let dx = (dpdx(v.object) * frame3).xy;
@@ -164,10 +164,13 @@ fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, frame3
         p = parallax(layer, scale, p, dx, dy, ray, deep, vec2f(0.0));
     }
     let wall = fetch(layer, p * scale, dx * scale, dy * scale, 1.0);
-    let lost = (1.0 - v.color.a) * 1.1 - 0.08;
-    let hold = wall.height * 0.6 + fine.r * 0.25 + fine.a * 0.15;
-    (*s).alpha *= smoothstep(lost - 0.08, lost + 0.08, hold);
-    (*s).albedo *= mix(0.6, 1.0, smoothstep(0.15, 0.6, wall.height));
+    // Heights drift across a photo, so joints show against the bricks around.
+    let around = textureSampleLevel(surface_orm, surface_sampler, p * scale, layer, log2(f32(textureDimensions(surface_orm).x) / 16.0)).a;
+    let sunk = saturate((around - wall.height) / joint);
+    let weak = sunk * 0.55 + fine.r * 0.3 + fine.a * 0.15;
+    let kept = 1.0 - (1.0 - v.color.a) * 2.2;
+    (*s).alpha *= 1.0 - smoothstep(kept - 0.08, kept + 0.08, weak);
+    (*s).albedo *= 1.0 - 0.6 * sunk;
     (*s).normal = normalize(frame3 * wall.normal);
     (*s).roughness = 0.85;
     (*s).ao = wall.orm.r;
@@ -659,7 +662,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let a = atan2(dot(strand, ref_frame[1]), dot(strand, ref_frame[0]));
             s.param = fract(a / PI + 1.0);
         }
-        case KIND_OLD_PAINT: { old_paint(&s, v, u32(m.params.y), m.params.z, frame3, fine); }
+        case KIND_OLD_PAINT: { old_paint(&s, v, u32(m.params.y), m.params.z, m.params.w, frame3, fine); }
         case KIND_CAST: {
             // Dark enough to take away the sun, and leave the sky's light.
             let sun = luminance(key_light()) * max(dot(n, frame.key_dir), 0.0)

@@ -104,6 +104,16 @@ impl Surface {
         self.info().color
     }
 
+    /// How far joints lie behind the bricks around them, as a share of the
+    /// range of heights in the texture.
+    fn joint(self) -> f32 {
+        match self {
+            Surface::BrickPainted => 0.3,
+            Surface::BrickBrown => 0.2,
+            _ => 0.13,
+        }
+    }
+
     /// Without a pattern, so the shader may shift copies to hide the repeat.
     fn is_loose(self) -> bool {
         use Surface::*;
@@ -520,7 +530,7 @@ impl Material {
             Shading::Decal { wear } => match self.under {
                 Some(s) => (
                     13,
-                    [0.0, s as u32 as f32, 1.0 / s.info().size, 0.0],
+                    [0.0, s as u32 as f32, 1.0 / s.info().size, s.joint()],
                     [0.0; 4],
                 ),
                 None => (4, [wear, 0.0, 0.0, 0.0], [0.0; 4]),

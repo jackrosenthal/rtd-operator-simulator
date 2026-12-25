@@ -148,7 +148,7 @@ impl Tenant {
         let paint = if rng.chance(0.2) {
             255
         } else {
-            rng.range(175.0, 235.0) as u8
+            rng.range(188.0, 235.0) as u8
         };
         Self {
             name,
