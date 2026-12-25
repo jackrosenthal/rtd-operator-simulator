@@ -98,6 +98,32 @@ fn mean(list: impl ExactSizeIterator<Item = Vec3>) -> Vec3 {
     list.sum::<Vec3>() / n
 }
 
+/// Radians by which the trunk of somebody who walks leans forward, at least.
+const LEAN: f32 = 0.045;
+
+/// Leans the trunk forward when the recorded walk leans back, as the women's
+/// do.  The head and the arms keep their directions.
+fn lean(sk: &Skeleton, worlds: &mut [[Quat; BONES]]) {
+    let trunk = [Bone::Spine1, Bone::Spine2, Bone::Chest, Bone::Neck1];
+    let up = |w: &[Quat; BONES]| {
+        let parts = trunk.map(|b| w[Bone::PARENT[b as usize] as usize] * sk.offset(b));
+        parts.into_iter().sum::<Vec3>()
+    };
+    let up: Vec3 = worlds.iter().map(up).sum();
+    let short = (LEAN - up.x.atan2(up.z)).max(0.0);
+    for w in worlds {
+        for (b, share) in [
+            (Bone::Spine1, 0.7),
+            (Bone::Spine2, 1.4),
+            (Bone::Chest, 1.4),
+            (Bone::ClavicleL, 1.4),
+            (Bone::ClavicleR, 1.4),
+        ] {
+            w[b as usize] = Quat::from_rotation_y(short * share) * w[b as usize];
+        }
+    }
+}
+
 impl Motion {
     fn new(clip: &Clip, avatar: &Avatar) -> Self {
         let points: Vec<Vec3> = avatar.joints.iter().map(|&p| p.into()).collect();
@@ -106,9 +132,17 @@ impl Motion {
         let mut turns = Vec::with_capacity(clip.turns.len());
         let mut root = Vec::with_capacity(frames);
         let mut ankles = Vec::with_capacity(frames);
-        for (all, &at) in clip.turns.as_chunks::<BONES>().0.iter().zip(&clip.root) {
+        let away = Vec3::from(clip.root[frames - 1]) - Vec3::from(clip.root[0]);
+        let walks = away.truncate().length() > 0.7;
+        let all = clip.turns.as_chunks::<BONES>().0.iter();
+        let mut worlds: Vec<_> = all
+            .map(|all| sk.relative_turns(|b| unpack(all[b])))
+            .collect();
+        if walks {
+            lean(&sk, &mut worlds);
+        }
+        for (world, &at) in worlds.iter().zip(&clip.root) {
             let mut pose = Pose::neutral(&sk);
-            let world = sk.relative_turns(|b| unpack(all[b]));
             pose.turns[0] = world[0];
             for i in 1..BONES {
                 pose.turns[i] = world[Bone::PARENT[i] as usize].inverse() * world[i];
@@ -125,7 +159,6 @@ impl Motion {
 
         let (first, last) = (root[0], root[frames - 1]);
         let travel = (last - first) * Vec3::new(1.0, 1.0, 0.0);
-        let walks = travel.length() > 0.7;
         let mut strike = 0.0;
         let feet = [0, 1].map(|k| mean(ankles.iter().map(|a| a[k])));
         if walks {
