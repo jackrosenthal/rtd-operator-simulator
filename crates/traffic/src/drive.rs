@@ -473,6 +473,12 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
         let (Some(theirs), Some(zone)) =
             (c.mv, c.mv.and_then(|m| hub.zone(mine as usize, m as usize)))
         else {
+            // The graph may lack the way of the player's bus.
+            let comes = c.owner == Owner::Player && c.arm != me.arm && c.rank > me.rank;
+            if c.mv.is_none() && !inside && comes {
+                let end = time_over(me.ahead + me.span + me.length, me.speed, me.accel, top);
+                return time_over(c.ahead, c.speed, c.accel, c.pace) > end + margin * 0.4;
+            }
             return c.mv.is_some() || !inside;
         };
         let their_zone = hub.zone(theirs as usize, mine as usize).unwrap_or(zone);
