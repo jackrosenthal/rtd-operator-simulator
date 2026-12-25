@@ -221,7 +221,7 @@ fn vs_depth(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_inde
 fn fs_depth(v: Depth) {
     let m = materials[v.ids.x];
     // Light falls through crowns, and their outlines are ragged.
-    if (m.flags & MAT_SHADOW_ONLY) != 0u {
+    if (m.flags & MAT_SHADOW_ONLY) != 0u && (frame.features & FEATURE_FULL) != 0u {
         let gap = tile_noise(v.object / 6.0, pixel_size(v.object) / 6.0);
         if gap.b * 0.6 + gap.g * 0.4 > 0.49 { discard; }
     }
