@@ -698,7 +698,8 @@ impl Traffic {
         Some(out)
     }
 
-    /// The next intersection on the player's way within 200 m.
+    /// The next intersection on the player's way within 200 m, or the signal
+    /// behind an intersection where the player has the right of way.
     pub fn stop_line(&self) -> Option<StopLine> {
         self.player_line
     }
@@ -781,6 +782,8 @@ impl Traffic {
     }
 
     fn follow_player(&mut self) {
+        /// Meters ahead to look for a stop line.
+        const RANGE: f64 = 200.0;
         let player = self.player.as_ref().expect("a step has a player");
         self.player_course = None;
         let before = self.player_line.take();
@@ -817,13 +820,23 @@ impl Traffic {
                 self.player_x = x;
             }
         }
-        let Some(gate) = self
-            .player_course
-            .as_ref()
-            .and_then(|c| c.coming(self.player_x, 200.0, player.speed))
-        else {
+        let Some(course) = &self.player_course else {
             return;
         };
+        let Some(gate) = course.coming(self.player_x, RANGE, player.speed) else {
+            return;
+        };
+        // Where the player has nobody to wait for, a signal beyond comes first.
+        let open = |g: &Gate| {
+            g.control == Control::None && self.aspect(g).is_none() && rank(g, None) >= Rank::Major
+        };
+        let reach = self.player_x + RANGE;
+        let next = std::iter::successors(Some(gate.clone()), |g| {
+            let from = g.exit + 0.01;
+            open(g).then(|| course.gate(from, reach - from)).flatten()
+        });
+        let signal = next.last().filter(|g| self.aspect(g).is_some());
+        let gate = signal.unwrap_or(gate);
         let (aspect, since) = self.aspect(&gate).unzip();
         let line = StopLine {
             junction: gate.hub.ix,
