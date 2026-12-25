@@ -22,7 +22,7 @@ const STALL: f64 = 6.7;
 /// Seconds after which another car stands in a space.
 const STAY: f64 = 4000.0;
 /// Meters around a stop where nobody parks.
-pub(crate) const STOP: f64 = 24.0;
+pub(crate) const STOP: f64 = 32.0;
 
 /// Meters along the curb to the front of the car in a space.
 pub(crate) fn stall(k: usize) -> f64 {
