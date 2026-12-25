@@ -1110,8 +1110,8 @@ impl Autopilot {
         }
     }
 
-    /// Where to wait while the queue or the red signal beyond the next tracks
-    /// leaves no room for the whole bus.
+    /// Where to wait while the queue or a red signal beyond the first of the next
+    /// tracks leaves no room for the whole bus.
     fn filled(&self, sim: &Sim, course: &Course) -> Option<f64> {
         let (dist, speed) = (sim.dist, sim.speed());
         let c = course.crossing_ahead(dist, 0.0)?;
@@ -1130,8 +1130,7 @@ impl Autopilot {
         }
         let red = light.is_some_and(|l| {
             matches!(l.aspect, Aspect::Red | Aspect::Yellow | Aspect::YellowArrow)
-                && l.line > c.end
-                && l.line - 1.0 < c.end + length + 1.0
+                && (c.dist..c.end + length + 1.0).contains(&(l.line - 1.0))
         });
         let ahead = sim.ahead.filter(|a| !a.parked && a.lead.id < ON_FOOT);
         let queued = ahead.is_some_and(|a| {
