@@ -143,7 +143,7 @@ impl Settings {
                 mirror_resolution: 256,
                 mirrors_per_frame: 2,
                 lod_bias: 1.4,
-                undergrowth: 0.12,
+                undergrowth: 0.25,
                 anisotropy: 4,
                 ..high
             },

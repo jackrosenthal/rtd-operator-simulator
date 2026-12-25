@@ -1,19 +1,20 @@
 //! Grass and shrubs beside streets and tracks.
 
 use glam::{Quat, Vec2, Vec3};
-use rtd_core::world::{AreaKind, COVER_CELLS};
+use rtd_core::world::{AreaKind, BuildingKind, COVER_CELLS};
 use rtd_render::{Instance, Transform};
-use rtd_world::surface::{Ground, Hit};
+use rtd_world::surface::{Creek, Ground, Hit, creeks};
 
 use super::Site;
+use crate::buildings::district::{District, district};
 use crate::kit::Rng;
 use crate::noise::value;
 use crate::trees::undergrowth::{Growth, PATCH, SHAPES};
 
-/// How far from streets and tracks plants grow at full density.
+/// How far from streets and tracks shrubs grow, and grass at full density.
 const REACH: f32 = 70.0;
-/// Below this share, only lawns grow, since tall grass covers far more pixels.
-const WILD: f32 = 0.2;
+/// Below this share, one shape per kind saves draws.
+const VARIED: f32 = 0.3;
 
 /// What a spot of open land grows.
 #[derive(Clone, Copy)]
@@ -24,7 +25,13 @@ enum Plot {
     Wild,
 }
 
-fn plot(ground: Ground, cover: Option<f32>) -> Option<Plot> {
+/// Open hills, where lush ground is brush instead of lawn.
+fn hills(s: &Site, p: Vec2) -> bool {
+    const TOWN: usize = 25;
+    district(p) == District::Foothills && s.input.tile.buildings.len() < TOWN
+}
+
+fn plot(ground: Ground, cover: Option<f32>, hills: bool) -> Option<Plot> {
     use AreaKind::*;
     let Ground::Land(kind) = ground else {
         return None;
@@ -35,10 +42,12 @@ fn plot(ground: Ground, cover: Option<f32>) -> Option<Plot> {
     ) {
         return None;
     }
+    let open = matches!(kind, None | Some(Grass | Scrub | Farmland | Forest));
     Some(match cover {
         Some(0.0) => return None,
+        _ if hills && open => Plot::Wild,
         Some(c) if c > 0.5 => Plot::Lawn,
-        None if !matches!(kind, Some(Grass | Scrub | Farmland | Forest)) => return None,
+        None if !open => return None,
         _ if matches!(
             kind,
             Some(Residential | Commercial | Park | Cemetery | Sport)
@@ -50,48 +59,86 @@ fn plot(ground: Ground, cover: Option<f32>) -> Option<Plot> {
     })
 }
 
-/// Sets grass on a square with a side of `side` meters when the whole square is
-/// open land.  `curb` is the distance to the nearest pavement.
-fn grass(s: &mut Site, at: Vec2, near: f32, side: f32, curb: f32) -> Option<Plot> {
-    let look = |q: Vec2| -> Option<(Hit, Plot)> {
-        if crate::landmarks::planned(q.as_dvec2()) {
-            return None;
-        }
-        let hit = s.input.surface.at(q.as_dvec2(), near.into(), 6.0)?;
-        let inside = (q.as_dvec2() - s.input.tile.id.origin()).as_vec2();
-        let plot = plot(hit.ground, s.input.tile.cover_at(inside.x, inside.y))?;
-        (!crate::stations::table_mesa::bare(q)).then_some((hit, plot))
-    };
-    let (center, plot) = look(at)?;
-    let n = center.normal;
-    for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-        let d = Vec2::new(x, y) * side * 0.43;
-        let (hit, _) = look(at + d)?;
-        let plane = center.z as f32 - n.truncate().dot(d) / n.z.max(0.3);
-        if (hit.z as f32 - plane).abs() > 0.12 {
-            return None;
-        }
+/// Open land at a spot, unless the ground is steeper than `steep`, the height of
+/// the normal, or one of the `creeks` flows there.
+fn look(s: &Site, creeks: &[Creek], at: Vec2, near: f32, steep: f32) -> Option<(Hit, Plot)> {
+    if crate::landmarks::planned(at.as_dvec2()) || crate::stations::table_mesa::bare(at) {
+        return None;
     }
+    let hit = s.input.surface.at(at.as_dvec2(), near.into(), 6.0)?;
+    let inside = at.as_dvec2() - s.input.tile.id.origin();
+    let cover = s.input.tile.cover_at(inside.x as f32, inside.y as f32);
+    let plot = plot(hit.ground, cover, hills(s, at))?;
+    if hit.normal.z < steep {
+        return None;
+    }
+    // The water overlaps the banks, and shrubs are up to 1 m from the middle to
+    // the edge.
+    let wet = |c: &Creek| {
+        let reach = c.half + 2.0;
+        c.p.iter()
+            .any(|p| p.distance_squared(inside) < reach * reach)
+    };
+    (!creeks.iter().any(wet)).then_some((hit, plot))
+}
+
+/// Sets grass on a square with a side of `side` meters, and returns whether the
+/// whole square is open land.  `curb` is the distance to the nearest pavement.
+fn grass(s: &mut Site, creeks: &[Creek], at: Vec2, near: f32, side: f32, curb: f32) -> bool {
+    let Some((center, plot)) = look(s, creeks, at, near, 0.7) else {
+        return false;
+    };
     let mut r = Rng::at(at.x, at.y);
     let (kind, tall) = match plot {
         Plot::Lawn => (Growth::Lawn, r.range(0.8, 1.1)),
         Plot::Verge => (Growth::Lawn, r.range(1.0, 1.4)),
-        Plot::Wild if s.lib.undergrowth < WILD => return Some(plot),
         Plot::Wild => {
             // Sparse where the survey shows soil.
             let inside = (at.as_dvec2() - s.input.tile.id.origin()).as_vec2();
             let lush = s.input.tile.cover_at(inside.x, inside.y).unwrap_or(1.0);
-            if !r.chance(lush * 3.0) {
-                return Some(plot);
+            let thick = if hills(s, at) {
+                // Bunches between bare soil, fewer up the slope.
+                (value(at.as_dvec2(), 17.0, 43) * 2.4 - 0.75) * (1.0 - 0.5 * curb / REACH)
+            } else {
+                lush * 3.0
+            };
+            if !r.chance(thick) {
+                return true;
             }
             // Mowers keep to the roadside.
-            let mown = 1.0 - ((curb - 3.0) / 9.0).clamp(0.0, 1.0);
+            let mown = if hills(s, at) {
+                0.0
+            } else {
+                1.0 - ((curb - 3.0) / 9.0).clamp(0.0, 1.0)
+            };
             let tall = 0.45 + 0.75 * value(at.as_dvec2(), 21.0, 41);
             (Growth::Prairie, tall * (1.0 - 0.65 * mown))
         }
     };
-    let quarter = Quat::from_rotation_z(r.below(4) as f32 * std::f32::consts::FRAC_PI_2);
-    let turn = Quat::from_rotation_arc(Vec3::Z, n) * quarter;
+    let n = center.normal;
+    let rough = match plot {
+        Plot::Wild => 0.25,
+        _ => 0.12,
+    };
+    for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+        let d = Vec2::new(x, y) * side * 0.43;
+        let Some((hit, _)) = look(s, creeks, at + d, near, 0.7) else {
+            return false;
+        };
+        let plane = center.z as f32 - n.truncate().dot(d) / n.z;
+        if (hit.z as f32 - plane).abs() > rough {
+            return false;
+        }
+    }
+    let quarter = r.below(4) as f32 * std::f32::consts::FRAC_PI_2;
+    // Clumps are round, and lawns are square.
+    let any = r.range(0.0, std::f32::consts::TAU);
+    let yaw = if kind == Growth::Prairie {
+        any
+    } else {
+        quarter
+    };
+    let turn = Quat::from_rotation_arc(Vec3::Z, n) * Quat::from_rotation_z(yaw);
     let k = side / PATCH;
     let scale = Vec3::new(k, k, tall);
     let v = r.range(0.92, 1.06);
@@ -100,13 +147,16 @@ fn grass(s: &mut Site, at: Vec2, near: f32, side: f32, curb: f32) -> Option<Plot
         _ => [v; 3],
     };
     place(s, kind, at.extend(center.z as f32), turn, scale, tint);
-    Some(plot)
+    true
 }
 
 fn place(s: &mut Site, kind: Growth, at: Vec3, turn: Quat, scale: Vec3, tint: [f32; 3]) {
     let mut r = Rng::at(at.x, at.y);
-    // One shape per kind saves draws where plants are few.
-    let shapes = if s.lib.undergrowth < WILD { 1 } else { SHAPES };
+    let shapes = if s.lib.undergrowth < VARIED {
+        1
+    } else {
+        SHAPES
+    };
     let mesh = s.lib.growth.mesh(kind, r.below(shapes));
     let mut t = Transform::new(at.as_dvec3(), turn);
     t.scale = scale;
@@ -138,39 +188,72 @@ pub(super) fn build(s: &mut Site) {
     }
     let reach = REACH * share;
     let origin = s.input.tile.id.origin().as_vec2();
+    let streams = creeks(s.input.tile);
     for i in 0..COVER_CELLS * COVER_CELLS {
         let (x, y) = (i % COVER_CELLS, i / COVER_CELLS);
         let at = origin + (Vec2::new(x as f32, y as f32) + 0.5) * PATCH;
         // The widest streets are 20 m from the middle to the curb.
-        let street = s.streets.nearest(at, reach + 20.0, |_| true);
-        if street.is_none_or(|h| h.curb() > reach) && s.streets.tracks(at, reach).is_empty() {
+        let street = s.streets.nearest(at, REACH + 20.0, |_| true);
+        let curb = street.as_ref().map_or(REACH, |h| h.curb());
+        if curb >= REACH && s.streets.tracks(at, REACH).is_empty() {
             continue;
         }
+        let wild = hills(s, at);
+        // Every spot of this square lies within 4 m of the middle.
+        let middle = (at - origin).as_dvec2();
+        let wet = |c: &Creek| c.p.iter().any(|p| p.distance(middle) < c.half + 6.0);
+        let creeks = if streams.iter().any(wet) {
+            &streams[..]
+        } else {
+            &[]
+        };
+        let sown = wild || curb < reach || !s.streets.tracks(at, reach).is_empty();
         let near = crate::buildings::terrain(s.input.tile, at);
-        let curb = street.map_or(reach, |h| h.curb());
         let mut r = Rng::new(i as u64 ^ (at.x.to_bits() as u64) << 20);
         let spot = at + Vec2::new(r.range(-1.6, 1.6), r.range(-1.6, 1.6));
-        if let Some(plot) = grass(s, at, near, PATCH, curb) {
-            let chance = match plot {
-                _ if share < WILD => 0.0,
-                // Weeds come in drifts.
-                Plot::Wild if curb < 3.0 => 0.0,
-                Plot::Wild if value(at.as_dvec2(), 34.0, 42) > 0.6 => 0.4,
-                Plot::Wild => 0.05,
-                _ => 0.0,
+        // Finding the ground is slow, so roll first.
+        if curb >= 3.0 {
+            // Weeds come in drifts.
+            let drift = value(at.as_dvec2(), 34.0, 42) > 0.6;
+            let (chance, size) = match (wild, drift) {
+                (true, true) => (0.7, r.range(0.7, 1.6)),
+                (true, false) => (0.2, r.range(0.5, 1.2)),
+                (false, true) => (0.4, r.range(0.5, 1.1)),
+                (false, false) => (0.05, r.range(0.5, 1.1)),
             };
-            if r.chance(chance) {
-                shrub(s, Growth::Brush, spot, near, r.range(0.5, 1.1));
+            if r.chance(chance) && matches!(look(s, creeks, spot, near, 0.5), Some((_, Plot::Wild)))
+            {
+                shrub(s, Growth::Brush, spot, near, size);
             }
-            continue;
         }
-        for k in 0..4 {
-            let d = Vec2::new((k % 2) as f32 - 0.5, (k / 2) as f32 - 0.5) * PATCH / 2.0;
-            grass(s, at + d, near, PATCH / 2.0, curb);
+        // Stones lie up to 3 m from the middle.
+        let roll = r.unit();
+        if wild
+            && curb >= 5.0
+            && roll < 0.3
+            && let Some((hit, Plot::Wild)) = look(s, creeks, at, near, 0.5)
+            && (hit.normal.z < 0.85 || roll < 0.1)
+        {
+            let turn = Quat::from_rotation_arc(Vec3::Z, hit.normal);
+            let turn = turn * Quat::from_rotation_z(r.range(0.0, std::f32::consts::TAU));
+            let size = Vec3::splat(r.range(0.6, 1.5));
+            place(
+                s,
+                Growth::Stones,
+                at.extend(hit.z as f32),
+                turn,
+                size,
+                [1.0; 3],
+            );
         }
-        let hit = s.input.surface.at(spot.as_dvec2(), near.into(), 6.0);
-        if let Some(hit) = hit
-            && share >= WILD
+        if sown && !grass(s, creeks, at, near, PATCH, curb) {
+            for k in 0..4 {
+                let d = Vec2::new((k % 2) as f32 - 0.5, (k / 2) as f32 - 0.5) * PATCH / 2.0;
+                grass(s, creeks, at + d, near, PATCH / 2.0, curb);
+            }
+        }
+        if curb < 8.0
+            && let Some(hit) = s.input.surface.at(spot.as_dvec2(), near.into(), 6.0)
             && hit.ground == (Ground::Median { planted: true })
         {
             // One kind fills a bed.
@@ -180,6 +263,56 @@ pub(super) fn build(s: &mut Site) {
                 _ => (Growth::Reed, 0.7),
             };
             shrub(s, kind, spot, hit.z as f32, size);
+        }
+    }
+    foundations(s);
+}
+
+/// Shrubs along the walls of homes near the street.
+fn foundations(s: &mut Site) {
+    let tile = s.input.tile;
+    for b in &tile.buildings {
+        if !matches!(b.kind, BuildingKind::House | BuildingKind::Apartments) {
+            continue;
+        }
+        let p: Vec<Vec2> = b.footprint.outer.iter().map(|&p| p.into()).collect();
+        let mut r = Rng::at(p[0].x, p[0].y);
+        // Some yards have no shrubs.
+        let planted = r.range(-0.15, 0.8);
+        for (i, &a) in p.iter().enumerate() {
+            let d = p[(i + 1) % p.len()] - a;
+            let (len, d) = (d.length(), d.normalize_or_zero());
+            if len < 3.0 || planted <= 0.0 {
+                continue;
+            }
+            let out = -d.perp();
+            let Some(street) = s.streets.nearest(a + d * len / 2.0, 45.0, |_| true) else {
+                continue;
+            };
+            // Doors and porches take the middle of the front.
+            let front = out.dot((street.point - a).normalize_or_zero()) > 0.6;
+            let n = (len / 1.7) as usize;
+            for k in 0..n {
+                let u = (k as f32 + 0.5) / n as f32;
+                if !r.chance(planted) || front && (u - 0.5).abs() < 0.32 {
+                    continue;
+                }
+                let at = a + d * len * u + out * r.range(0.9, 1.2);
+                let near = crate::buildings::terrain(tile, at);
+                // The survey counts a yard's edge as part of the roof.
+                let open = |q: Vec2| {
+                    let hit = s.input.surface.at(q.as_dvec2(), near.into(), 6.0);
+                    hit.is_some_and(|h| plot(h.ground, Some(1.0), false).is_some())
+                };
+                if !open(at) || !open(at + out * 0.7) {
+                    continue;
+                }
+                let (kind, size) = match r.below(3) {
+                    0 => (Growth::Brush, r.range(0.55, 0.95)),
+                    _ => (Growth::Juniper, r.range(0.5, 0.75)),
+                };
+                shrub(s, kind, at, near, size);
+            }
         }
     }
 }

@@ -282,8 +282,8 @@ What stands beside the road comes from surveys, best first:
   inventory lacks.  `assets/service/stop_shelters.toml` places shelters measured
   from photos.
 - Undergrowth: grass and shrubs grow on open land beside streets and tracks,
-  as dense as `Settings::undergrowth` asks.  Low and Medium have only the
-  textured ground.
+  as far out as `Settings::undergrowth` asks, and shrubs along the walls of
+  homes.  Low has only the textured ground.
 
 ### Distant land
 

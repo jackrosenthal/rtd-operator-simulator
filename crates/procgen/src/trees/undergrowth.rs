@@ -3,17 +3,19 @@
 use std::f32::consts::TAU;
 
 use glam::{Vec2, Vec3};
-use rtd_render::{Image, Material, MaterialId, MeshHandle, Shading, TextureId, Uploader};
+use rtd_render::{
+    Image, Mapping, Material, MaterialId, MeshHandle, Shading, Surface, TextureId, Uploader,
+};
 
 use super::{Sprig, card, lod, puff, sprig};
-use crate::kit::{Builder, Color, Rng, mix, rgb};
+use crate::kit::{Builder, Color, Rng, Skin, mix, rgb};
 use crate::raster::Canvas;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Growth {
     /// Mown grass, a square of `PATCH` meters.
     Lawn,
-    /// Knee-high prairie grass, a square of `PATCH` meters.
+    /// Knee-high prairie grass, a round clump which fills `PATCH` meters.
     Prairie,
     /// Rabbitbrush and kochia, 1 m tall.
     Brush,
@@ -21,6 +23,8 @@ pub enum Growth {
     Juniper,
     /// Feather reed grass, 1.3 m tall.
     Reed,
+    /// Broken granite, scattered over `PATCH` meters.
+    Stones,
 }
 
 /// Meters across a mesh of grass.
@@ -28,12 +32,13 @@ pub const PATCH: f32 = 4.0;
 pub const SHAPES: usize = 3;
 
 impl Growth {
-    const ALL: [Growth; 5] = [
+    const ALL: [Growth; 6] = [
         Growth::Lawn,
         Growth::Prairie,
         Growth::Brush,
         Growth::Juniper,
         Growth::Reed,
+        Growth::Stones,
     ];
 
     /// Colors on a day of the year, 1 to 366.
@@ -57,6 +62,7 @@ impl Growth {
             ),
             Growth::Brush => blend(pair(0xb09272, 0x9c8468), pair(0x8c9a6c, 0x76885a), leafy),
             Growth::Juniper => pair(0x54653f, 0x62724c),
+            Growth::Stones => pair(0xe0dfde, 0xf6e6dc),
             Growth::Reed => blend(pair(0xc4ac78, 0xb09664), pair(0x8a924e, 0xb0a068), leafy),
         }
     }
@@ -92,6 +98,7 @@ struct Skins {
     prairie: MaterialId,
     brush: MaterialId,
     juniper: MaterialId,
+    rock: MaterialId,
 }
 
 /// A square of grass: `count` cards of `size`, width by height.
@@ -115,6 +122,56 @@ fn patch(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u
         let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.5).normalize();
         let color = mix(colors[0], colors[1], r.unit());
         card(&mut b, skin, color, [at, grow, across], n, true);
+    }
+    b
+}
+
+/// A round clump of prairie grass, thinner and shorter toward the edge, so that
+/// clumps blend with their neighbors, or stand alone.
+fn tussock(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u64) -> Builder {
+    let mut b = Builder::new();
+    let mut r = Rng::new(seed);
+    b.sky = 225;
+    for i in 0..count {
+        let t = (i as f32 + r.unit()) / count as f32;
+        let out = Vec2::from_angle(i as f32 * 2.4 + r.range(-0.4, 0.4)) * t.powf(0.62);
+        let at = (out * PATCH * 0.62).extend(-0.02);
+        let turn = Vec2::from_angle(r.range(0.0, TAU));
+        let tall = size.y * r.range(0.65, 1.15) * (1.1 - 0.65 * t * t);
+        let grow = Vec3::new(r.range(-0.15, 0.15), r.range(-0.15, 0.15), 1.0) * tall;
+        let across = turn.extend(0.0) * size.x * r.range(0.4, 0.6) * (1.0 - 0.35 * t);
+        let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.5).normalize();
+        let color = mix(colors[0], colors[1], r.unit());
+        card(&mut b, skin, color, [at, grow, across], n, true);
+    }
+    b
+}
+
+/// `count` stones, most of them small.
+fn stones(colors: [Color; 2], skin: MaterialId, count: usize, seed: u64) -> Builder {
+    const RING: usize = 5;
+    let mut b = Builder::new();
+    let mut r = Rng::new(seed);
+    b.sky = 225;
+    for i in 0..count {
+        let size = 0.42 * (1.0 - i as f32 / 14.0).powi(3).max(0.18) * r.range(0.8, 1.25);
+        let c = Vec3::new(r.range(-0.5, 0.5), r.range(-0.5, 0.5), 0.0) * PATCH;
+        let start = r.range(0.0, TAU);
+        let mut ring = |wide: f32, high: f32| -> [Vec3; RING] {
+            std::array::from_fn(|k| {
+                let a = Vec2::from_angle(start + k as f32 / RING as f32 * TAU);
+                c + (a * wide * r.range(0.7, 1.2)).extend(high * r.range(0.7, 1.2)) * size
+            })
+        };
+        let (low, high) = (ring(1.0, -0.3), ring(0.75, 0.4));
+        let top = c + Vec3::new(0.1, 0.05, 0.6) * size;
+        let s = Skin::new(skin, mix(colors[0], colors[1], r.unit())).shaded(r.range(0.75, 1.0));
+        for k in 0..RING {
+            let n = (k + 1) % RING;
+            b.tri(s, [low[k], low[n], high[k]]);
+            b.tri(s, [low[n], high[n], high[k]]);
+            b.tri(s, [high[k], high[n], top]);
+        }
     }
     b
 }
@@ -188,6 +245,10 @@ impl Undergrowth {
             prairie: skin(blades(30, 256, 1.5, 32), leaves(0.2, 0.1)),
             brush: skin(sprig(Sprig::Feathery), leaves(0.4, 0.06)),
             juniper: skin(sprig(Sprig::Tuft), leaves(0.2, 0.03)),
+            rock: up.add_material(&Material {
+                color: [3.0, 3.5, 4.4],
+                ..Material::surface(Surface::Rock).mapped(Mapping::World)
+            }),
         };
         let build = |g: Growth, i: u64| {
             let (c, seed) = (g.colors(day), g as u64 * 17 + i + 5);
@@ -205,15 +266,15 @@ impl Undergrowth {
                 ],
                 Growth::Prairie => vec![
                     lod(
-                        patch(c, skins.prairie, 144, v2(0.7, 0.48), seed).finish(),
+                        tussock(c, skins.prairie, 144, v2(0.7, 0.48), seed).finish(),
                         0.2,
                     ),
                     lod(
-                        patch(c, skins.prairie, 49, v2(1.05, 0.46), seed).finish(),
+                        tussock(c, skins.prairie, 49, v2(1.05, 0.46), seed).finish(),
                         0.085,
                     ),
                     lod(
-                        patch(c, skins.prairie, 16, v2(1.7, 0.42), seed).finish(),
+                        tussock(c, skins.prairie, 16, v2(1.7, 0.42), seed).finish(),
                         0.036,
                     ),
                 ],
@@ -237,6 +298,10 @@ impl Undergrowth {
                     let tuft = |n, w| clump(c, skins.prairie, n, v2(w, 1.3), seed).finish();
                     vec![lod(tuft(26, 0.8), 0.09), lod(tuft(7, 1.1), 0.012)]
                 }
+                Growth::Stones => vec![
+                    lod(stones(c, skins.rock, 11, seed).finish(), 0.1),
+                    lod(stones(c, skins.rock, 3, seed).finish(), 0.03),
+                ],
             };
             up.upload_lods(&lods)
         };
