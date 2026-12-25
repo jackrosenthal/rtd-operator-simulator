@@ -4,6 +4,7 @@ use glam::Vec2;
 use rtd_render::Surface;
 
 use super::Ctx;
+use super::commercial::LIMESTONE;
 use super::district::{District, in_boulder};
 use super::lot::{Lot, Wall};
 use crate::facades::{self, Detail, Fill, Opening, Window, shelf_down};
@@ -183,10 +184,10 @@ fn contrast(ink: Color, wall: Skin) -> f32 {
     a.max(z) / a.min(z)
 }
 
-/// Cream or black, whichever reads better on `wall`.
+/// Cream, or black on walls too pale for cream.
 fn clearest(wall: Skin) -> Color {
     let cream = rgb(0xe8e2d2);
-    if contrast(cream, wall) > contrast(DARK, wall) {
+    if contrast(cream, wall) > 2.5 {
         cream
     } else {
         DARK
@@ -361,7 +362,12 @@ fn shop(
         w,
         f: w.f,
         wall: t.wall,
-        trim,
+        // Blocks this small would show a cut piece of a rubble wall.
+        trim: if trim.mat == Surface::Stone.into() {
+            Skin::new(Surface::ConcretePanel.into(), LIMESTONE)
+        } else {
+            trim
+        },
         r,
         head: (v0 + (v1 - v0) * 0.74)
             .within(v0 + 2.3, v0 + 3.6)
