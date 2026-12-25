@@ -1344,13 +1344,20 @@ impl Autopilot {
             let gap = patient(self.yielded, GAP);
             point.is_some_and(|c| gap.is_some_and(|g| street.conflict(course, c, g, oncoming)))
         };
+        // At the line, the rear of the bus would stand on these tracks.
+        let length = f64::from(sim.spec.length);
+        let tracks = course.crossing_ahead(dist, 0.0).filter(|c| {
+            c.dist < light.line
+                && light.line - 1.0 - length < c.end + 1.0
+                && !committed(c, dist, speed, self.pilot.delay())
+        });
         // The far side must have room for the whole bus once whoever is ahead
         // stops.
         let full = sim.ahead.is_some_and(|a| {
             let (gap, v) = (f64::from(a.lead.gap), f64::from(a.lead.speed));
             v < 3.0
                 && a.lead.id < ON_FOOT
-                && gap + v * v / 2.0 < light.exit - dist + f64::from(sim.spec.length) + 3.0
+                && gap + v * v / 2.0 < light.exit - dist + length + 3.0
                 && gap > left
         }) && speed * speed / (2.0 * 1.8) < left;
         let stop = match light.aspect {
@@ -1379,7 +1386,7 @@ impl Autopilot {
                 halts
             }
             Aspect::FlashingRed => speed > 0.2 || comes(false),
-            _ => full || left < 25.0 && must_yield && comes(true),
+            _ => full || (left < 25.0 || tracks.is_some()) && must_yield && comes(true),
         };
         if !stop {
             self.goal.clear = matches!(light.aspect, Aspect::Yellow | Aspect::YellowArrow);
@@ -1388,7 +1395,11 @@ impl Autopilot {
         if speed < 0.2 && light.aspect != Aspect::Red {
             self.yielded += TICK_DT;
         }
-        let mark = (light.line - 1.0).max(dist);
+        let line = match tracks {
+            Some(c) => c.dist - CROSSING_LINE.min((c.dist - dist).max(NEAREST)),
+            None => light.line - 1.0,
+        };
+        let mark = line.max(dist);
         self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
     }
 
