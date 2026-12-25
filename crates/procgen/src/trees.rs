@@ -719,9 +719,8 @@ fn deciduous(
             continue;
         }
         let sides = match l.radii[0] {
-            w if w > 0.11 => 9,
-            w if w > 0.05 => 6,
-            w if w > 0.022 => 4,
+            w if w > 0.11 => 8,
+            w if w > 0.05 => 5,
             _ => 3,
         };
         // Inside a leafy crown is shade.
@@ -731,14 +730,21 @@ fn deciduous(
         } else {
             (120.0 + 110.0 * depth) as u8
         };
-        if coarse {
+        let step = match l.radii[0] {
+            _ if coarse => 3,
+            // Bends of thin branches hardly show.
+            w if w < 0.03 => 2,
+            _ => 1,
+        };
+        if step > 1 {
             let kept: Vec<usize> = (0..l.path.len() - 1)
-                .step_by(3)
+                .step_by(step)
                 .chain([l.path.len() - 1])
                 .collect();
             let path: Vec<Vec3> = kept.iter().map(|&i| l.path[i]).collect();
             let radii: Vec<f32> = kept.iter().map(|&i| l.radii[i]).collect();
-            limb(&mut b, bark, &path, &radii, (sides / 2).max(3));
+            let sides = if coarse { (sides / 2).max(3) } else { sides };
+            limb(&mut b, bark, &path, &radii, sides);
         } else {
             limb(&mut b, bark, &l.path, &l.radii, sides);
         }
@@ -842,10 +848,9 @@ impl Trees {
             let (near, middle) = (near.finish(), middle.finish());
             let bare = !s.evergreen() && s.foliage(day).share < 0.35;
             let (far, picture) = impostor(up, &near, &sprigs, bare, s.evergreen());
-            // Conifers have more boughs up close, for a shorter distance.
-            let start = if s.evergreen() { 0.3 } else { 0.24 };
-            let lods = [lod(near, start), lod(middle, 0.075), lod(far, 0.006)];
-            (up.upload_lods(&lods), picture)
+            let lods = [lod(near, 0.3), lod(middle, 0.075), lod(far, 0.006)];
+            // Shadows and mirrors are too coarse for the finest level.
+            (up.upload_close_lods(&lods, 1), picture)
         };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
         let mut meshes: HashMap<Species, Vec<MeshHandle>> = HashMap::new();
