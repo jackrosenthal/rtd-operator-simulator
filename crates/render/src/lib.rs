@@ -66,5 +66,5 @@ pub use scene::{
 pub use settings::{Quality, Settings};
 pub use target::{Capture, Target, WindowFrame, WindowTarget};
 pub use timer::Work;
-pub use uploader::Uploader;
+pub use uploader::{Mark, Uploader};
 pub use view::{MAX_VIEWS, SecondaryView, ViewId};

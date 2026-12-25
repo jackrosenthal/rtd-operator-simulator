@@ -38,7 +38,14 @@ struct Queue {
     commands: VecDeque<Command>,
     /// Meshes freed while still queued.
     canceled: HashSet<u32>,
+    /// Commands ever added, and ever taken.
+    pushed: u64,
+    taken: u64,
 }
+
+/// A moment in the queue of an [`Uploader`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Mark(u64);
 
 pub(crate) enum Command {
     Mesh(u32, PackedMesh),
@@ -266,11 +273,22 @@ impl Uploader {
         q.commands.iter().map(Command::bytes).sum()
     }
 
+    /// The moment after everything registered so far.
+    pub fn mark(&self) -> Mark {
+        Mark(self.0.queue.lock().unwrap().pushed)
+    }
+
+    /// Whether everything registered before `mark` is on the graphics card.
+    pub fn reached(&self, mark: Mark) -> bool {
+        self.0.queue.lock().unwrap().taken >= mark.0
+    }
+
     fn push(&self, c: Command) {
         let mut q = self.0.queue.lock().unwrap();
         if let Command::FreeMesh(id) = c {
             q.canceled.insert(id);
         }
+        q.pushed += 1;
         q.commands.push_back(c);
     }
 
@@ -286,6 +304,7 @@ impl Uploader {
             }
             used += bytes;
             let c = q.commands.pop_front().unwrap();
+            q.taken += 1;
             if let Command::FreeMesh(id) = c {
                 q.canceled.remove(&id);
             }
@@ -525,6 +544,22 @@ mod tests {
             [((Bucket::Opaque, 0), 0, 3), ((Bucket::Decal, 0), 3, 3)]
         );
         assert_eq!(p.vertices[0].material & 0xffff, Surface::Asphalt as u32);
+    }
+
+    #[test]
+    fn marks_wait_for_everything_before() {
+        let up = Uploader::default();
+        let mut m = MeshData::new();
+        m.cuboid(Surface::Asphalt.into(), Vec3::ZERO, Vec3::ONE);
+        let first = up.upload_mesh(&m);
+        up.upload_mesh(&m);
+        // Freed before the upload, so the queue skips the mesh.
+        up.free_mesh(first);
+        let mark = up.mark();
+        up.take(1);
+        assert!(!up.reached(mark));
+        up.take(1);
+        assert!(up.reached(mark));
     }
 
     #[test]

@@ -24,8 +24,8 @@ use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, kit, snow};
 use rtd_render::{
-    Bounds, Instance, InstanceId, Light, LightId, Lod, MeshHandle, Scene, Settings, Transform,
-    Uploader,
+    Bounds, Instance, InstanceId, Light, LightId, Lod, Mark, MeshHandle, Scene, Settings,
+    Transform, Uploader,
 };
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Conditions, LoadedTile, TileEvent, World};
@@ -95,7 +95,10 @@ type Season = (Key, u32);
 /// the snow is too far away to show.
 type Winter = (u32, Option<Detail>);
 
-type Parcel = (u32, Product);
+/// What a worker finished, with the epoch which ordered the work, and the
+/// moment by which the graphics card holds the meshes.
+type Parcel = (u32, Mark, Product);
+
 /// Streets and day of the year of a stock.
 type Key = (usize, u32);
 type Owned = Vec<(InstanceId, MeshHandle)>;
@@ -172,8 +175,9 @@ pub struct Tiles {
     key: Option<Key>,
     /// Counts sessions, so that late products of the last one are dropped.
     epoch: Arc<AtomicU32>,
-    /// Products, each with the epoch which ordered it.
     done: (Sender<Parcel>, Receiver<Parcel>),
+    /// The next product, while the meshes are on the way.
+    held: Option<Parcel>,
     entries: FxHashMap<TileId, Entry>,
     landmarks: FxHashMap<usize, Landmark>,
     building_landmarks: usize,
@@ -274,6 +278,7 @@ impl Tiles {
             key: None,
             epoch: Arc::default(),
             done: unbounded(),
+            held: None,
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
             building_landmarks: 0,
@@ -308,6 +313,7 @@ impl Tiles {
             key: self.key,
             epoch: Arc::default(),
             done: unbounded(),
+            held: None,
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
             building_landmarks: 0,
@@ -330,7 +336,7 @@ impl Tiles {
     /// Prepares for the day, and returns whether that is done.
     pub fn stocked(&mut self, scene: &mut Scene, out: &Outdoors<'_>, quality: &Settings) -> bool {
         self.prepare(out, quality);
-        while let Ok(p) = self.done.1.try_recv() {
+        while let Some(p) = self.arrived() {
             self.take(scene, p);
         }
         self.stock.is_some()
@@ -348,7 +354,7 @@ impl Tiles {
         let up = self.palette.uploader().clone();
         let (orders, done) = self.done;
         drop(orders);
-        for (_, product) in done {
+        for (_, _, product) in self.held.into_iter().chain(done) {
             discard(&up, product);
         }
     }
@@ -405,7 +411,7 @@ impl Tiles {
         }
         // A few per frame, so that a burst of tiles does not stall a frame.
         for _ in 0..3 {
-            let Ok(product) = self.done.1.try_recv() else {
+            let Some(product) = self.arrived() else {
                 break;
             };
             self.take(scene, product);
@@ -451,7 +457,8 @@ impl Tiles {
             if self.waiting() == 0 && self.building_landmarks == 0 && !self.shaping {
                 break;
             }
-            let Ok(product) = self.done.1.recv() else {
+            let next = self.held.take();
+            let Some(product) = next.or_else(|| self.done.1.recv().ok()) else {
                 return;
             };
             self.take(scene, product);
@@ -545,7 +552,8 @@ impl Tiles {
             if stale() {
                 return;
             }
-            let _ = tx.send((epoch, job()));
+            let product = job();
+            let _ = tx.send((epoch, up.mark(), product));
         });
     }
 
@@ -692,7 +700,33 @@ impl Tiles {
         }
     }
 
-    fn take(&mut self, scene: &mut Scene, (epoch, product): (u32, Product)) {
+    /// The next product, unless that would replace something shown by meshes
+    /// which the graphics card still lacks.
+    fn arrived(&mut self) -> Option<Parcel> {
+        let next = self.held.take().or_else(|| self.done.1.try_recv().ok())?;
+        if self.replaces(&next.2) && !self.palette.uploader().reached(next.1) {
+            self.held = Some(next);
+            return None;
+        }
+        Some(next)
+    }
+
+    fn replaces(&self, product: &Product) -> bool {
+        let entry = |id| self.entries.get(id);
+        match product {
+            Product::Stock(_) => false,
+            Product::Ground(id, ..) => entry(id).is_some_and(|e| e.ground.is_some()),
+            Product::Snow(id, ..) => entry(id).is_some_and(|e| e.snow.is_some()),
+            Product::Scenery(id, ..) => entry(id).is_some_and(|e| e.scenery.is_some()),
+            Product::Horizon(..) => self.horizon.is_some(),
+            Product::Landmark(i, _) => {
+                let shown = self.landmarks.get(i);
+                shown.is_some_and(|l| !l.shown.is_empty() || !l.stands.is_empty())
+            }
+        }
+    }
+
+    fn take(&mut self, scene: &mut Scene, (epoch, _, product): Parcel) {
         let up = self.palette.uploader().clone();
         if epoch != self.epoch.load(Ordering::Relaxed) {
             match product {
