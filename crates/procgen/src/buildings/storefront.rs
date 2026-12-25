@@ -28,6 +28,7 @@ const DARK: Color = rgb(0x232425);
 
 struct Shop<'a> {
     c: &'a Ctx<'a>,
+    w: &'a Wall,
     f: Frame,
     wall: Skin,
     trim: Skin,
@@ -151,7 +152,8 @@ impl Tenant {
     }
 }
 
-/// Row of storefronts along a wall.
+/// Row of storefronts along a wall, with a concrete base from the building's
+/// base up to each floor.  Floors step down with the walk, from `v0` at most.
 #[allow(clippy::too_many_arguments)]
 pub fn shops(
     c: &Ctx,
@@ -165,8 +167,14 @@ pub fn shops(
     rng: &mut Rng,
     d: Detail,
 ) {
+    let foot = Skin::from(Surface::ConcreteWall);
     for ([u0, u1], s, r) in bays(l, w, trade, rng) {
-        shop(c, b, l, w, wall, trim, [u0, u1, v0, v1], trade, s, r, d);
+        let high = (0..=4).map(|k| w.ground_at(u0 + (u1 - u0) * k as f32 / 4.0));
+        let floor = high.fold(0.0, f32::max).min(v0);
+        if floor > 0.02 {
+            b.rect(foot, &w.f, u0, u1, 0.0, floor, 0.0);
+        }
+        shop(c, b, l, w, wall, trim, [u0, u1, floor, v1], trade, s, r, d);
     }
 }
 
@@ -284,6 +292,7 @@ fn shop(
     let t = Tenant::new(trade, style, wall, &mut rng);
     let s = Shop {
         c,
+        w,
         f: w.f,
         wall: t.wall,
         trim,
@@ -322,6 +331,12 @@ fn shop(
         s.signs(b, style, door, &mut rng);
     }
     if d == Detail::Near {
+        let half = if style == Style::Traditional {
+            0.95
+        } else {
+            0.55
+        };
+        facades::steps(b, &w.f, [door - half, door + half], v0, w.ground_at(door));
         s.sidewalk(b, door, walk, &mut rng);
         if !s.vacant {
             // Light falls out of the window onto the walk.
@@ -946,7 +961,8 @@ impl Shop<'_> {
         };
         let size = (band * 0.42).clamp(0.16, 0.5);
         let v = head + (band - size) / 2.0;
-        let out = 0.125;
+        // Barred shops have no board behind the sign.
+        let out = if style == Style::Barred { 0.0 } else { 0.125 };
         let lit = matches!(self.line, Line::Corner | Line::Drink);
         let awning = style != Style::Barred
             && rng.chance(match style {
@@ -984,10 +1000,11 @@ impl Shop<'_> {
             4 if style == Style::Barred || style == Style::Traditional => {
                 let sum: u32 = self.wall.color[..3].iter().map(|&c| c as u32).sum();
                 let pale = self.wall.mat == Surface::BrickPainted.into() && sum > 430;
-                let ink = if pale { DARK } else { rgb(0xece6d6) };
+                let ink = if pale { DARK } else { rgb(0xe0d8c4) };
+                let ink = [ink[0], ink[1], ink[2], 215];
                 write(
                     b,
-                    Text::new(self.font, size * 1.2, ink),
+                    Text::new(self.font, size * 1.2, ink).ink(Ink::Worn),
                     [m, v, 0.0],
                     width - 0.2,
                     &self.name,
@@ -1043,14 +1060,22 @@ impl Shop<'_> {
             // Separate letters, lit after dark.
             _ => {
                 let t = if self.hue[0].max(self.hue[1]).max(self.hue[2]) < 0x60 {
-                    WHITE
+                    rgb(0xf0ece0)
                 } else {
                     self.hue
                 };
+                if near {
+                    // Edges of letters which stand off the wall.
+                    for k in 1..4 {
+                        let t = Text::new(self.font, size, shade(t, 0.45));
+                        let at = [m, v, out + 0.015 * k as f32];
+                        write(b, t, at, width - 0.4, &self.name);
+                    }
+                }
                 write(
                     b,
                     Text::new(self.font, size, t).ink(Ink::Lit),
-                    [m, v, out + 0.02],
+                    [m, v, out + 0.06],
                     width - 0.4,
                     &self.name,
                 );
@@ -1189,15 +1214,17 @@ impl Shop<'_> {
             0.03,
             0,
         );
+        // Fills the board's width, or the height with a short word.
+        let size = (0.62 / p.text_width(self.font, 1.0, self.kind)).clamp(0.1, 0.34);
         for s in [g, g.flipped()] {
-            let t = Text::new(self.font, 0.13, self.ink);
-            p.write_within(b, &s, t, [0.0, 0.24, 0.03], 0.72, self.kind);
+            let t = Text::new(self.font, size, self.ink);
+            p.write_within(b, &s, t, [0.0, 0.3 - size / 2.0, 0.03], 0.7, self.kind);
         }
     }
 
     /// Loose things beside the door.
     fn sidewalk(&self, b: &mut Builder, door: f32, walk: f32, rng: &mut Rng) {
-        let [u0, u1, v0, _] = self.r;
+        let [u0, u1, ..] = self.r;
         let (p, f) = (self.c.palette, &self.f);
         if self.vacant || walk < 3.2 {
             return;
@@ -1213,16 +1240,17 @@ impl Shop<'_> {
                 if u < u0 + 0.3 || u > u1 - 0.3 {
                     continue;
                 }
+                let v = self.w.ground_at(u);
                 b.tube(
                     pot,
-                    f.at(u, v0 - 0.05, 0.35),
-                    f.at(u, v0 + 0.5, 0.35),
+                    f.at(u, v - 0.05, 0.4),
+                    f.at(u, v + 0.5, 0.4),
                     0.2,
                     0.26,
                     8,
                     false,
                 );
-                let soil = f.shelf(u, v0 + 0.46, 0.35);
+                let soil = f.shelf(u, v + 0.46, 0.4);
                 b.rect(Skin::from(Surface::Mulch), &soil, -0.2, 0.2, -0.2, 0.2, 0.0);
             }
         }
@@ -1232,7 +1260,7 @@ impl Shop<'_> {
             let wood = self.paint(rgb(0x5a3c28));
             let board = self.paint(rgb(0x24282a));
             for lean in [1.0, -1.0f32] {
-                let o = f.at(u + 0.22 * lean, v0, 1.0);
+                let o = f.at(u + 0.22 * lean, self.w.ground_at(u), 1.0);
                 let up = (f.up * 0.95 - f.r * 0.22 * lean).normalize();
                 let g = Frame {
                     o,

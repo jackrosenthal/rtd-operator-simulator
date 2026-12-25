@@ -8,7 +8,7 @@
 use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
-use crate::kit::{Builder, Color, Frame, Skin, Within, rgb, shade, skip};
+use crate::kit::{Builder, Color, Frame, Rng, Skin, Within, rgb, shade, skip};
 use crate::palette::{Glass, Lamp, Palette, SHOP_ROOM};
 
 /// Distance bands that builders draw differently.
@@ -379,6 +379,25 @@ impl Window {
     }
 }
 
+/// Concrete steps before a door, from a floor at `v` down to the `ground`.
+pub fn steps(b: &mut Builder, f: &Frame, [u0, u1]: [f32; 2], v: f32, ground: f32) {
+    let drop = v - ground;
+    if !(0.03..1.5).contains(&drop) {
+        return;
+    }
+    let n = (drop / 0.18).ceil() as u32;
+    let s = Skin::from(Surface::ConcretePanel);
+    let mut inner = 0.0;
+    for k in 0..n {
+        let outer = 0.5 + 0.3 * k as f32;
+        let top = v - drop * k as f32 / n as f32;
+        let (a, z) = (u0 - 0.1, u1 + 0.1);
+        let omit = skip::BACK | skip::BOTTOM;
+        b.bar(s, f, a, z, ground - 0.1, top, inner, outer, omit);
+        inner = outer;
+    }
+}
+
 /// Solid wall `[u0, u1] x [v0, v1]` with holes.  Openings that leave the wall
 /// or overlap an earlier one are dropped.
 pub fn punched(
@@ -490,7 +509,39 @@ pub(crate) fn fill(
             }
             let dark = s.shaded(0.8);
             let omit = skip::BACK;
-            for (a, z) in [(0.08, 0.4), if light { (0.45, 0.6) } else { (0.45, 0.92) }] {
+            let trim = s.shaded(1.35);
+            let (l, r) = (o.u0 + 0.05, o.u1 - 0.05);
+            for [a, z, v0, v1] in [
+                [o.u0, l, o.v0, o.v1],
+                [r, o.u1, o.v0, o.v1],
+                [l, r, o.v1 - 0.05, o.v1],
+            ] {
+                b.bar(trim, f, a, z, v0, v1, d, d + 0.05, omit);
+            }
+            // Most steel doors are flat, and many have a kick plate or a small
+            // window.
+            let at = f.at(o.u0, o.v0, 0.0);
+            let mut rng = Rng::at(at.x * 3.0, at.y * 3.0);
+            let flat = !light && rng.chance(0.7);
+            if flat && rng.chance(0.6) {
+                b.rect(
+                    p.steel,
+                    f,
+                    l + 0.03,
+                    r - 0.03,
+                    o.v0 + 0.03,
+                    o.v0 + 0.3,
+                    d + 0.004,
+                );
+            }
+            if flat && rng.chance(0.5) {
+                let win = Window::new(Glass::Shop, color, 1, 1);
+                let u = o.u1 - w * 0.3;
+                let r = [u - 0.1, u + 0.1, o.v0 + h * 0.6, o.v0 + h * 0.86];
+                window(b, p, f, r, d + 0.01, &win, detail);
+            }
+            let panels = [(0.08, 0.4), if light { (0.45, 0.6) } else { (0.45, 0.92) }];
+            for (a, z) in panels.into_iter().filter(|_| !flat) {
                 for (l, r) in [(0.12, 0.46), (0.54, 0.88)] {
                     b.bar(
                         dark,

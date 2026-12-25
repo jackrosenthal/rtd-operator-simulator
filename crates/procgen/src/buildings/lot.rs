@@ -28,6 +28,8 @@ pub struct Wall {
     pub ground: f32,
     /// Lowest ground along the wall, where that is below the base; else 0.
     pub low: f32,
+    /// Ground above the base at even steps from the left end to the right.
+    pub rise: [f32; 5],
     /// Whether the wall turns toward a street or a track nearby.
     pub seen: bool,
 }
@@ -40,6 +42,14 @@ impl Wall {
         } else {
             d
         }
+    }
+
+    /// Ground above the building's base, `u` along the wall.
+    pub fn ground_at(&self, u: f32) -> f32 {
+        let last = self.rise.len() - 1;
+        let k = (u / self.len * last as f32).clamp(0.0, last as f32);
+        let i = (k as usize).min(last - 1);
+        self.rise[i] + (self.rise[i + 1] - self.rise[i]) * (k - i as f32)
     }
 
     pub fn faces_street(&self) -> bool {
@@ -252,7 +262,8 @@ pub fn lots<'a>(
                             covered(i, mid - o + to * (s as f32 * 3.0 / h.distance), 0.0) > l.base
                         })
                     });
-                let rise = [a + o, mid, b + o].map(|p| ground(p + n * 0.5) - l.src.base);
+                let rise = [0.0, 0.25, 0.5, 0.75, 1.0]
+                    .map(|t| ground(a.lerp(b, t) + o + n * 0.5) - l.src.base);
                 let high = rise.into_iter().fold(0.0, f32::max).min(3.0);
                 let low = rise.into_iter().fold(0.0, f32::min).max(-6.0);
                 if outside {
@@ -273,6 +284,7 @@ pub fn lots<'a>(
                     street,
                     ground: high,
                     low,
+                    rise,
                     seen,
                 });
             }

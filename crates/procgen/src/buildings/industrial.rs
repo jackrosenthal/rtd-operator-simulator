@@ -317,7 +317,6 @@ pub fn strip_mall(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             facades::punched(b, p, f, stucco, [0.0, w.len, 0.0, h], &o, d);
             continue;
         }
-        b.rect(base, f, 0.0, w.len, 0.0, lift, 0.0);
         let head = (lift + 4.4).min(h);
         shops(c, b, l, w, stucco, base, [lift, head], trade, &mut r, d);
         b.rect(stucco, f, 0.0, w.len, head, h, 0.0);

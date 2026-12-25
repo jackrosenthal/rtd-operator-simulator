@@ -165,7 +165,8 @@ pub fn block(c: &Ctx, b: &mut Builder, l: &Lot, s: &Block, d: Detail) {
         }
         let lift = if street { w.ground.min(h * 0.3) } else { 0.0 };
         let ground = (lift + s.ground).min(h);
-        if lift > 0.02 {
+        let shopping = matches!(s.base, Base::Shops(_)) && w.len > 4.0;
+        if lift > 0.02 && !shopping {
             let foot = Skin::from(Surface::ConcreteWall);
             b.rect(foot, &w.f, 0.0, w.len, 0.0, lift, 0.0);
         }
@@ -338,6 +339,7 @@ fn base(
             facades::punched(b, p, f, s.wall, [0.0, w.len, v0, v1], &o, d);
             if main && d != Detail::Far {
                 let u = s.grid.corner + (n / 2) as f32 * bay + bay / 2.0;
+                facades::steps(b, f, [u - 0.75, u + 0.75], v0 + 0.15, w.ground_at(u));
                 let cloth = rng.pick(&[rgb(0x23402f), rgb(0x5a2027), rgb(0x20304a), rgb(0x2c2c2e)]);
                 b.bar(
                     s.trim,
@@ -399,6 +401,10 @@ fn back(
     let sign = tenant.and_then(|(t, left)| alley::painted(c, b, w, &t, left, [at, v1], &o));
     if d == Detail::Near && w.len > 3.0 {
         alley::fittings(c, b, w, skin, [at, v1], &o, sign, *rng);
+        for o in o.iter().filter(|o| matches!(o.fill, Fill::Door { .. })) {
+            let ground = w.ground_at((o.u0 + o.u1) / 2.0);
+            facades::steps(b, &w.f, [o.u0, o.u1], at, ground);
+        }
     }
 }
 
@@ -814,17 +820,13 @@ pub fn five_over_one(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         let street = i == l.front || w.faces_street();
         let mut r = l.rng(50 + i as u64);
         let lift = w.ground.min(h * 0.25);
-        b.rect(
-            Skin::from(Surface::ConcreteWall),
-            &w.f,
-            0.0,
-            w.len,
-            0.0,
-            lift,
-            0.0,
-        );
+        let shopping = street && retail && w.len > 5.0;
+        if !shopping {
+            let foot = Skin::from(Surface::ConcreteWall);
+            b.rect(foot, &w.f, 0.0, w.len, 0.0, lift, 0.0);
+        }
         let g1 = (lift + ground).min(h);
-        if street && retail && w.len > 5.0 {
+        if shopping {
             shops(
                 c,
                 b,

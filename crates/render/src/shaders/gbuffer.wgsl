@@ -141,7 +141,9 @@ fn fs_decal(v: Varyings) -> Targets {
     if s.alpha < 0.004 { discard; }
     var out = write(v, s);
     out.albedo.a = s.alpha;
-    out.normal.a = s.alpha;
+    // The relief of the wall shows through old lettering.
+    let m = materials[v.ids.x];
+    out.normal.a = s.alpha * select(1.0, 0.25, m.maps.x != NONE && m.params.x > 0.0);
     out.material.a = s.alpha;
     out.emissive.a = s.alpha;
     return out;

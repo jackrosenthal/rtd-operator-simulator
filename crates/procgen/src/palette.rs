@@ -65,6 +65,8 @@ pub struct Text {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ink {
     Paint,
+    /// Painted long ago, so that the wall shows through.
+    Worn,
     /// Shines back at headlights.
     Reflective,
     /// Lit from inside after dark.
@@ -278,7 +280,7 @@ pub struct Palette {
     uploader: Uploader,
     letters: Letters,
     atlas: TextureId,
-    ink: [MaterialId; 5],
+    ink: [MaterialId; 6],
     logos: [MaterialId; 5],
     windows: [MaterialId; 7],
     lamps: [MaterialId; Lamp::ALL.len()],
@@ -413,9 +415,9 @@ impl Palette {
     pub fn new(up: &Uploader) -> Self {
         let (letters, image) = Letters::new();
         let atlas = up.create_compressed_image(image, false);
-        let ink = |retro: f32, nits: f32| {
+        let ink = |retro: f32, nits: f32, wear: f32| {
             up.add_material(&Material {
-                shading: Shading::Decal { wear: 0.0 },
+                shading: Shading::Decal { wear },
                 color_map: Some(atlas),
                 emissive_map: (nits > 0.0).then_some(atlas),
                 emissive: [nits; 3],
@@ -490,9 +492,11 @@ impl Palette {
         };
         Self {
             ink: [
-                ink(0.0, 0.0),
-                ink(0.9, 0.0),
-                ink(0.0, 260.0),
+                ink(0.0, 0.0, 0.0),
+                // More would leave with the dirt when snow falls.
+                ink(0.0, 0.0, 0.3),
+                ink(0.9, 0.0, 0.0),
+                ink(0.0, 260.0, 0.0),
                 shown(WHITE),
                 shown(rgb(0xe31b23)),
             ],
