@@ -365,6 +365,28 @@ door and the upright is about 9 cm, where the latch sits.
   inward.  Pairs and aisle-facing benches fill the front, and the rear steps up
   over the engine.  **C** [photos][gdt]
 
+### Bicycle racks on Routes 15 and 15L
+
+- 9300s ran 100% of the observed trips of both routes, after rounding, from
+  September 27 to December 22, 2026.  **C** ([observed](observed-service.md))
+- RTD moved the racks of these buses from the front bumper to inside the rear
+  door.  **C** [RTD, September 8][brt-update]  A front rack is unsafe to use from the
+  height of a center platform.  **I**
+- A customer with a bicycle boards at the rear door, loads the rack, and then
+  pays at the front.  Other customers board at the front door, and leave by any
+  door.  RTD states this for the center lanes, from Broadway to Colorado
+  Boulevard.  **C** [RTD, September 17][bolo-news]  The rack rides along for the
+  entire route, so the same holds at the other stops.  **I**
+- The rack stands on a post and holds the front wheel: the customer sets the tire
+  on the rack, and pushes forward until a loop closes over the wheel.  To unload,
+  push the loop away, and roll the tire out.  A blue sticker, "Bike Parking
+  Zone", asks customers to wait until the bus has stopped, to tell the operator
+  when they need more time, and to load the bicycle themselves.
+  **C** [sticker][bike-sticker]
+- Other routes keep the front rack.  **C** [RTD][bikes-on-buses]
+- Not found: the number of bicycles inside, the seats removed, the exact place,
+  and what the operator does when the rack is full.
+
 ### Cab
 
 Arrangement: **I**, from a [2014 New Flyer operator guide][nfop] for another
@@ -1060,6 +1082,7 @@ signs, screens, and fare equipment.
 | Current runboard summary with vehicle type per block | Assign the right vehicle to each trip |
 | Rail consist plan: scheduled cars per train, by line and time of day | Set train lengths |
 | Interior specification: seat model, fabric pattern, and floor color | Match the upholstery and flooring |
+| Drawing and work order for the racks inside the 9300s of Routes 15 and 15L, the list of these buses, and the operator bulletin on their use | Place the racks, set the number of bicycles and seats, and follow the procedure |
 
 [gdt]: https://www.greaterdenvertransit.com/rtdbuses/
 [gdt-1650]: https://www.greaterdenvertransit.com/rtdbuses/1650series/
@@ -1070,6 +1093,10 @@ signs, screens, and fare equipment.
 [cptdb-routes]: https://cptdb.ca/wiki/index.php?title=Denver_Regional_Transit_District_Bus_routes_and_Divisions
 [tam]: https://cdn.rtd-denver.com/image/upload/v1767655613/TAM_Plan_2026_-_FINAL_poxtb1.pdf
 [nf-order]: https://www.rtd-denver.com/community/news/2026/rtd-awards-new-flyer-bus-order-in-support-of-east-colfax-brt
+[brt-update]: https://www.rtd-denver.com/community/news/2026/east-colfax-avenue-bus-rapid-transit-brt-investment-update-sept-8-2026
+[bolo-news]: https://www.rtd-denver.com/community/news/2026/rtd-to-begin-center-lane-operations-sept-27-on-e-colfax-from-broadway-to-colorado
+[bike-sticker]: https://cdn.rtd-denver.com/image/upload/v1795457793/Colfax_BRT_Bike_Rack_Instruction_Sticker_Final_Web_f9wyol.pdf
+[bikes-on-buses]: https://www.rtd-denver.com/how-to-ride/bike-n-ride/bikes-scooters-on-buses
 [tb]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
 [mpta]: https://www.mpta-transit.org/sites/mpta/files/uploads/documents/events/2024-05/Specs_Large%20Bus%202024.pdf
 [flyer]: https://www.gillig.com/wp-content/uploads/2024/09/DriversBarrierFlyer_05262021_Digital.pdf
