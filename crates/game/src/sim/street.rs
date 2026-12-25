@@ -619,8 +619,16 @@ impl Street {
         let here = course.at(dist).0;
         let near = |v: &&Vehicle| v.speed < 0.5 && v.front().distance(here) < 40.0;
         let vehicles = self.traffic.vehicles().iter().filter(near);
-        let corners = vehicles.flat_map(|v| v.sections.iter().flat_map(|s| s.rect().corners()));
-        corners
+        // In a bend, the middle of a bus's side comes closer than the corners.
+        let edges = vehicles.flat_map(|v| {
+            v.sections.iter().flat_map(|s| {
+                let c = s.rect().corners();
+                (0..4).flat_map(move |i| {
+                    (0..8).map(move |k| c[i].lerp(c[(i + 1) % 4], f64::from(k) / 8.0))
+                })
+            })
+        });
+        edges
             .filter_map(|c| {
                 let (at, left) = course.path.project(c, along.clone());
                 let apart = c.distance(course.at(at).0.truncate());
