@@ -359,11 +359,13 @@ impl Street {
         if theirs > ours || faster {
             return false;
         }
-        // Whoever never was in front came from the side.
+        // Whoever moves, and never was in front, came from the side.
         let threat = Threat::Vehicle(hit.vehicle);
-        let seen = self.threats.get(&threat);
-        // Nobody can make room for a vehicle which just cut in.
-        seen.is_some_and(|s| s.avoidable && s.cut_in.is_none_or(|from| time - from > CUT_IN))
+        match self.threats.get(&threat) {
+            // Nobody can make room for a vehicle which just cut in.
+            Some(s) => s.avoidable && s.cut_in.is_none_or(|from| time - from > CUT_IN),
+            None => hit.velocity.length() < 0.1,
+        }
     }
 
     fn watch_light(&mut self, course: &Course, here: Here, events: &mut Vec<Event>) {
@@ -937,13 +939,14 @@ impl Street {
             return None;
         }
         let wheels = f64::from(state.steer_angle).tan() / (base - front);
+        let lock = bus.max_steer().tan() / (base - front);
         let reach = 1.0 + 0.4 * speed.max(0.0) + speed * speed / 4.0;
         for i in 1..=(reach / STEP) as u32 {
             let gone = STEP * f64::from(i);
             let at = dist - base + gone;
             // The wheels stay turned until the bus lines up with the course.
             let turn = angle_between(course.at(at).1, heading);
-            let bend = course.curvature(at);
+            let bend = course.curvature(at).clamp(-lock, lock);
             let bend = if turn * wheels > 0.0 && wheels.abs() > bend * wheels.signum() {
                 wheels
             } else {
