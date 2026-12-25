@@ -728,8 +728,8 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
             foot,
             height: height.clamp(2.5, 32.0) * 0.94,
             species,
-            wide: 0.58 * spread,
-            tiers: 1,
+            wide: 0.75 * spread,
+            tiers: 2,
             core: true,
         });
     }

@@ -617,17 +617,19 @@ fn conifer(
     } else {
         h.bark
     };
-    stem(&mut b, bark, tones, girth, &path, &radii, sides);
     let spruce = s.sprig() == Sprig::Spray;
-    let whorls = match (spruce, coarse) {
-        (true, false) => 34,
-        (true, true) => 22,
-        (false, false) => 18,
-        (false, true) => 13,
+    // Coarse boughs cast no shadows on the trunk.
+    let tones = if coarse && spruce {
+        tones.map(|c| mix(c, rgb(0x20241c), 0.5))
+    } else {
+        tones
     };
+    stem(&mut b, bark, tones, girth, &path, &radii, sides);
+    let (whorls, arms) = if spruce { (34, 7) } else { (18, 6) };
     let bottom = height * c.fork;
     let whorls = (whorls as f32 * (1.0 - c.fork) / (1.0 - h.fork)).round() as usize;
     if !coarse && c.fork > 0.12 {
+        let r = &mut r.clone();
         let dead = if c.old { 12 } else { 6 };
         for k in 0..dead {
             let a = k as f32 * 2.4 + r.range(-0.5, 0.5);
@@ -642,13 +644,11 @@ fn conifer(
         let t = (w as f32 + r.range(-0.2, 0.2)).max(0.0) / whorls as f32;
         let z = bottom + (height - bottom) * t;
         let reach = (h.profile)(t) * radius;
-        let arms = match (spruce, coarse) {
-            (true, false) => 7,
-            _ => 6,
-        };
         let gap = (height - bottom) / whorls as f32;
         spin += 2.4;
         for k in 0..arms {
+            // Coarse trees have the same boughs, made of fewer cards.
+            let r = &mut Rng::new(r.bits());
             let a = spin + (k as f32 + r.range(-0.3, 0.3)) / arms as f32 * TAU;
             let out = Vec3::new(a.cos(), a.sin(), 0.0);
             // Long and short boughs leave a ragged edge.
@@ -657,12 +657,11 @@ fn conifer(
             let long = if spruce && r.chance(0.12) { 1.2 } else { 1.0 };
             let len = reach * r.range(short, 1.04) * long * (1.0 + c.uneven * lump) + 0.12;
             // Old pines lose branches here and there.
-            if !spruce && !coarse && t < 0.8 && r.chance(0.14) {
+            if !spruce && t < 0.8 && r.chance(0.14) {
                 continue;
             }
-            // Sky shows between the limbs, but the few boughs of a coarse pine
-            // leave gaps already.
-            let sky = t < 0.9 && lump < -0.95 + c.uneven && (spruce || !coarse);
+            // Sky shows between the limbs.
+            let sky = t < 0.9 && lump < -0.95 + c.uneven;
             if sky || c.thin && t > 0.72 && r.chance(0.4) {
                 continue;
             }
@@ -686,8 +685,14 @@ fn conifer(
             if spruce {
                 let dir = (tip - root).normalize();
                 let side = Vec3::Z.cross(out);
-                let half = (len * if coarse { 0.55 } else { 0.42 }).max(0.25);
-                for tilt in [0.55f32, -0.55] {
+                let half = (len * if coarse { 0.5 } else { 0.42 }).max(0.25);
+                let tilts = [0.55f32, -0.55];
+                let tilts = if coarse {
+                    &tilts[k % 2..=k % 2]
+                } else {
+                    &tilts[..]
+                };
+                for tilt in tilts {
                     // Sprays face many ways, or the sunny half shines evenly.
                     let turned = side * r.range(-0.7, 0.7);
                     let n = (out * 0.65 + Vec3::Z * r.range(0.45, 0.95) + turned).normalize();
@@ -695,7 +700,7 @@ fn conifer(
                     bough(&mut b, leaf, color, 0.5, [root, dir * len, across], n);
                 }
             } else {
-                if !coarse || k % 2 == 0 {
+                if !coarse {
                     b.sky = 140;
                     b.tube(limb, root, tip, girth * 0.22, girth * 0.06, 3, false);
                 }
@@ -703,14 +708,14 @@ fn conifer(
                 let side = Vec3::Z.cross(out);
                 let size = len.max(height * 0.055);
                 let start = root + dir * (len - size * 0.82);
-                let tilts: &[f32] = if coarse {
-                    &[0.5, -0.6]
+                let (tilts, wide): (&[f32], f32) = if coarse {
+                    (&[0.5, -0.6], 0.52)
                 } else {
-                    &[0.1, 1.1, -0.9]
+                    (&[0.1, 1.1, -0.9], 0.46)
                 };
                 for tilt in tilts {
                     let tilt = tilt + r.range(-0.25, 0.25);
-                    let across = (side * tilt.cos() + Vec3::Z * tilt.sin()) * size * 0.46;
+                    let across = (side * tilt.cos() + Vec3::Z * tilt.sin()) * size * wide;
                     let n = (out * 0.7 + Vec3::Z * 0.6 + across.normalize() * 0.35).normalize();
                     bough(&mut b, leaf, color, 0.7, [start, dir * size, across], n);
                 }
@@ -958,6 +963,8 @@ pub struct Trees {
     images: Vec<TextureId>,
     /// Untextured foliage of trees far away.
     solid: MaterialId,
+    /// Shades the ground below a tree whose leaves cast no shadows.
+    core: MaterialId,
     day: u32,
 }
 
@@ -1059,17 +1066,24 @@ impl Trees {
             images.push(picture);
         }
         // Foliage has less glare against the sun, and snow in clumps.
-        let solid = up.add_material(&Material {
+        let leafy = Material {
             shading: Shading::Foliage {
                 translucency: 0.2,
                 wind: 0.0,
             },
             ..Material::plain([1.0; 3], 0.95)
+        };
+        let solid = up.add_material(&leafy);
+        let core = up.add_material(&Material {
+            alpha_test: true,
+            shadow_only: true,
+            ..leafy
         });
         Self {
             meshes,
             images,
             solid,
+            core,
             day,
         }
     }
@@ -1139,7 +1153,32 @@ fn impostor(
             },
         );
     }
-    let picture = up.create_image(canvas.finish());
+    // Thin crowns keep their density at the alpha test, but two crossed pictures
+    // of needles would hide all of the sky.
+    const DENSE: f32 = 1.4;
+    let crown = if evergreen { 0.65 } else { DENSE };
+    let leaves = |m: MaterialId| sprigs.iter().any(|(k, s)| *k != Sprig::Bare && s.1 == m);
+    let mut heights: Vec<f32> = mesh
+        .sections
+        .iter()
+        .filter(|s| leaves(s.material))
+        .flat_map(|s| &mesh.indices[s.indices.start as usize..s.indices.end as usize])
+        .map(|&i| mesh.positions[i as usize].z)
+        .collect();
+    heights.sort_by(f32::total_cmp);
+    // The trunk stays whole below the leaves, and between the few lowest boughs.
+    let lowest = heights.get(heights.len() / 6).copied().unwrap_or(span.y);
+    let trunk = ((1.0 - lowest / span.y) * SIZE[1] as f32) as usize;
+    let mut picture = canvas.finish();
+    for (i, p) in picture.rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let dense = if i / (SIZE[0] * 2) < trunk {
+            crown
+        } else {
+            DENSE
+        };
+        p[3] = (p[3] as f32 * dense).min(255.0) as u8;
+    }
+    let picture = up.create_image(picture);
     let mat = up.add_material(&Material {
         shading: Shading::Foliage {
             translucency: match (bare, evergreen) {

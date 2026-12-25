@@ -73,6 +73,7 @@ fn narrowing(p: vec3f, u: f32) -> f32 {
 
 fn cutout(v: Leaf) -> bool {
     let m = materials[v.ids.x];
+    if (m.flags & MAT_SHADOW_ONLY) != 0u { return view.kind == 0u; }
     if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return false; }
     let dx = dpdx(v.uv);
     let dy = dpdy(v.uv);
@@ -182,6 +183,7 @@ struct Depth {
     @builtin(position) @invariant clip: vec4f,
     @location(0) uv: vec2f,
     @location(1) @interpolate(flat) ids: vec2u,
+    @location(2) object: vec3f,
 }
 
 fn flat_depth(v: Vertex, index: u32, draw: u32) -> Depth {
@@ -198,7 +200,10 @@ fn flat_depth(v: Vertex, index: u32, draw: u32) -> Depth {
     // on some slopes and would shade the slopes in triangles.
     let coarse = lods[ids.y].screen_size == 0.0 && (materials[id].flags & MAT_WORLD) != 0u;
     if view.kind == 2u && coarse && s.normal.z > 0.5 { p.z -= 0.6; }
-    return Depth(view.view_proj * vec4f(p, 1.0), v.uv, vec2u(id, ids.x));
+    var clip = view.view_proj * vec4f(p, 1.0);
+    // Out of sight costs less than discarding each pixel.
+    if view.kind == 0u && (materials[id].flags & MAT_SHADOW_ONLY) != 0u { clip = vec4f(2.0, 2.0, 0.0, 1.0); }
+    return Depth(clip, v.uv, vec2u(id, ids.x), v.position);
 }
 
 @vertex
@@ -209,6 +214,11 @@ fn vs_depth(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_inde
 @fragment
 fn fs_depth(v: Depth) {
     let m = materials[v.ids.x];
+    // Light falls through crowns, and their outlines are ragged.
+    if (m.flags & MAT_SHADOW_ONLY) != 0u {
+        let gap = tile_noise(v.object / 6.0, pixel_size(v.object) / 6.0);
+        if gap.b * 0.6 + gap.g * 0.4 > 0.49 { discard; }
+    }
     if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return; }
     if sample_image(m.maps.x, v.uv, dpdx(v.uv), dpdy(v.uv), true).a < 0.4 { discard; }
 }

@@ -328,6 +328,8 @@ pub struct Material {
     /// Whether the glow of a sign dims in the dark until people can read the
     /// letters.
     pub legible: bool,
+    /// Whether the material casts shadows without showing.  Needs `alpha_test`.
+    pub shadow_only: bool,
     /// Shows a decal only where a pixel covers a good part of the image's
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
     /// which would flicker as they come close to the size of a pixel.
@@ -371,6 +373,7 @@ impl Default for Material {
             plowed: false,
             cracked: false,
             legible: false,
+            shadow_only: false,
             distant: false,
             under: None,
             cast: 0.0,
@@ -609,6 +612,7 @@ impl Material {
             (1 << 18, self.distant),
             (1 << 19, self.legible),
             (1 << 20, self.wires),
+            (1 << 21, self.shadow_only),
         ] {
             if on {
                 flags |= bit;

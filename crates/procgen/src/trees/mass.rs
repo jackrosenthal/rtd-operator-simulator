@@ -17,7 +17,7 @@ pub struct Spire {
     pub wide: f32,
     /// Whorls of branches, more for a tree close by.
     pub tiers: u8,
-    /// Fills the crown of a tree with leaves instead of standing alone.
+    /// Only casts the shadow of a tree with leaves.
     pub core: bool,
 }
 
@@ -29,10 +29,11 @@ impl Trees {
         for t in trees {
             let mut r = Rng::at(t.foot.x * 7.0 + t.foot.z, t.foot.y * 7.0);
             let habit = t.species.habit();
+            let skin = if t.core { self.core } else { self.solid };
             // Conifers have the same colors in every shape.
             let [light, dark] = t.species.foliage(0, self.day).colors;
             let color = mix(light, dark, r.unit());
-            let k = r.range(0.8, 1.05) * if t.core { 0.42 } else { 1.0 };
+            let k = r.range(0.8, 1.05);
             let shade = |c: [u8; 4], k: f32| {
                 let v = |v: u8| (f32::from(v) * k) as u8;
                 [v(c[0]), v(c[1]), v(c[2]), 255]
@@ -42,7 +43,8 @@ impl Trees {
             // No two trees of a forest look alike.
             let height = t.height * if t.core { 1.0 } else { r.range(0.8, 1.15) };
             let sides = match t.tiers {
-                1 if !t.core => 3,
+                _ if t.core => 7,
+                1 => 3,
                 _ => 4,
             };
             // As wide as the surveyed crowns, since a triangle covers less than
@@ -103,7 +105,7 @@ impl Trees {
                     .collect();
                 if tier == 0 && (t.tiers > 1 || t.core) {
                     for i in 1..sides - 1 {
-                        b.indices(self.solid, &[v[0], v[i + 1], v[i]]);
+                        b.indices(skin, &[v[0], v[i + 1], v[i]]);
                     }
                 }
                 b.sky = over;
@@ -111,7 +113,7 @@ impl Trees {
                     let j = (i + 1) % sides;
                     let n = (rim[i].1 + rim[j].1 + Vec3::Z * 0.6).normalize_or(Vec3::Z);
                     let top = b.vertex(tip, n, Vec4::X, Vec2::ZERO, high);
-                    b.indices(self.solid, &[v[i], v[j], top]);
+                    b.indices(skin, &[v[i], v[j], top]);
                 }
             }
         }

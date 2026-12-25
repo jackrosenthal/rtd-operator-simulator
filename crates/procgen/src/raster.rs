@@ -220,9 +220,8 @@ pub fn picture<'a>(
                 }
             }
             if n > 0.0 {
-                // Thin crowns keep their density at the alpha test.
-                let alpha = (n / (S * S) as f32 * 1.4).min(1.0);
-                canvas.pixels[y * canvas.width + x0 + x] = (sum.map(|s| s / n), alpha);
+                let cover = n / (S * S) as f32;
+                canvas.pixels[y * canvas.width + x0 + x] = (sum.map(|s| s / n), cover);
             }
         }
     }
