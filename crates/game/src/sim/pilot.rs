@@ -227,6 +227,20 @@ fn beside(course: &Course, p: DVec2, within: Range<f64>) -> (f64, f64) {
     (s, left)
 }
 
+/// Meters by which the course itself swings to the left before the right turn
+/// around `s`.
+fn swings_out(course: &Course, s: f64) -> f64 {
+    const BEFORE: f64 = 30.0;
+    let mut ways = (-10..=5).map(|i| s + 2.0 * f64::from(i));
+    let Some(corner) = ways.find(|&at| course.curvature(at) < -0.03) else {
+        return 0.0;
+    };
+    let (from, heading) = course.at(corner - BEFORE);
+    let to = course.at(corner).0;
+    let out = DVec2::from_angle(heading).perp_dot((to - from).truncate());
+    out.max(0.0)
+}
+
 /// Highest speed which stops in `gap` meters.  The last of the speed goes
 /// gently, since standing riders feel the end of a stop most.
 fn stopping_speed(gap: f64) -> f64 {
@@ -567,7 +581,11 @@ impl Pilot {
                 let coming = coming.into_iter().fold(0.0, f64::max);
                 -(0.3 * trail * trail * coming).min(1.6)
             }
-            None => (0.3 * trail * trail * -bend).min(1.6),
+            None if bend < 0.0 => {
+                let swing = (0.3 * trail * trail * -bend).min(1.6);
+                (swing - swings_out(course, s)).max(0.0)
+            }
+            None => 0.0,
         };
         let wide = if least > most {
             ((least - out).min(half) + (most - out).max(-half)) / 2.0 + out
