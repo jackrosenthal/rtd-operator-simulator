@@ -1310,9 +1310,11 @@ impl Traffic {
             let rear_ok = behind.is_none_or(|n| {
                 let closing = (n.speed - speed).max(0.0);
                 if n.player && n.speed > 2.0 {
-                    // Most people respect how long a bus takes to stop.
-                    let brave = if d.temper.careless { 0.6 } else { 1.0 };
-                    return n.gap > 3.0 + (n.speed * 1.1 + closing * 3.0) * brave;
+                    // Most people respect how long a bus takes to slow down.  From
+                    // a queue, a car takes seconds to get up to speed.
+                    let brakes = if d.temper.careless { 2.5 } else { 1.5 };
+                    let slows = closing * 1.5 + closing * closing / (2.0 * brakes);
+                    return n.gap > 3.0 + n.speed * 1.1 + slows;
                 }
                 n.gap > 1.5 + (n.speed * 0.7 + closing * 2.0) * brave
             });
