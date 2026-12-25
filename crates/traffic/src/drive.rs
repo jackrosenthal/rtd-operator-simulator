@@ -307,6 +307,8 @@ pub struct Claim {
     pub length: f64,
     pub speed: f64,
     pub accel: f64,
+    /// Speed which others expect on the way to the line.
+    pub pace: f64,
     pub rank: Rank,
     /// When the vehicle came to a stop at the line.
     pub since: Option<f64>,
@@ -487,7 +489,7 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
         let end = time_over(me.ahead + zone.end + me.length, me.speed, me.accel, top);
         // The player's bus is long, and may not slow down for others.
         let end = end + if c.owner == Owner::Player { 1.5 } else { 0.0 };
-        let arrive = time_over(to_zone, c.speed, c.accel.min(1.5), c.speed.max(8.0));
+        let arrive = time_over(to_zone, c.speed, c.accel.min(1.5), c.pace);
         if joins {
             // Leave room to speed up in front of them.
             return arrive > end + margin * 0.6 || time_out(c, past) + 0.5 < begin;

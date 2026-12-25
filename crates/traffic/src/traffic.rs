@@ -1282,6 +1282,8 @@ impl Traffic {
                     length: p.length(),
                     speed: p.speed.max(0.0),
                     accel: 0.9,
+                    // The bus may speed up again, e.g., after a stop.
+                    pace: course.limit(self.player_x).0.max(8.0),
                     rank: if stays {
                         Rank::Held
                     } else {
@@ -1541,6 +1543,7 @@ impl Traffic {
             length,
             speed: v.speed,
             accel: d.temper.accel,
+            pace: 8.0,
             rank: if v.activity == Activity::Responding {
                 Rank::Protected
             } else if standing {
