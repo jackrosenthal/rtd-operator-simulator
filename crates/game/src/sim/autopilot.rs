@@ -19,7 +19,7 @@ use super::course::{Course, RailCrossing, full_stop};
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
 use super::shoulder::Bypass;
-use super::street::{Ahead, ON_FOOT, ROAD_WORK, Street};
+use super::street::{Ahead, ON_FOOT, Over, ROAD_WORK, Street};
 use super::{Ends, PLAYER, Player, Sim, TICK_DT, duty, shoulder};
 
 /// Stop lines lie about this far before the first node of an intersection.
@@ -167,6 +167,9 @@ pub struct Autopilot {
     wedged: (f64, f64),
     /// Seconds spent waiting for a standing vehicle at a front corner.
     cornered: f64,
+    /// The next change of lanes, and seconds spent waiting for a gap there.
+    over: Option<Over>,
+    beside: f64,
     /// Seconds spent waiting for a gap in traffic.
     yielded: f64,
     /// Seconds behind a vehicle which stands.
@@ -234,6 +237,8 @@ impl Default for Autopilot {
             halted: 0.0,
             wedged: (0.0, 0.0),
             cornered: 0.0,
+            over: None,
+            beside: 0.0,
             yielded: 0.0,
             queued: 0.0,
             around: None,
@@ -1471,6 +1476,14 @@ impl Autopilot {
                 }
             }
         }
+        let notice = 15.0 + 4.0 * sim.speed();
+        if let Some(o) = self.over.filter(|o| sim.dist > o.from - notice) {
+            return if o.left > 0.0 {
+                Blinker::Left
+            } else {
+                Blinker::Right
+            };
+        }
         if stop.is_some_and(|left| left < 36.0) && !sim.rail() {
             return Blinker::Right;
         }
@@ -1577,10 +1590,48 @@ impl Autopilot {
         self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |m| m.min(mark)));
     }
 
+    /// Waits for a gap before the way moves over into another lane.
+    fn change_lanes(&mut self, sim: &Sim) {
+        /// Meters into the change by which the bus either stops or goes on.
+        const LATEST: f64 = 3.0;
+        /// Faster than this, a stop would endanger those behind.
+        const FAST: f64 = 18.0;
+        let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line) else {
+            return;
+        };
+        let (dist, speed) = (sim.dist, sim.speed().max(0.0));
+        let ahead = (speed * speed / 2.0 + 15.0).min(150.0);
+        self.over = Over::find(course, dist, ahead);
+        let Some(over) = self.over.filter(|o| dist < o.from + LATEST) else {
+            self.beside = 0.0;
+            return;
+        };
+        let length = sim.spec.length.into();
+        let Some(v) = street.in_lane(&over, course, dist, speed, length) else {
+            self.beside = 0.0;
+            return;
+        };
+        if speed < 0.1 && v.speed < 0.1 {
+            self.beside += TICK_DT;
+        }
+        // Somebody who stands there as well may be letting the bus in.
+        if self.beside > CORNERED {
+            return;
+        }
+        if speed > FAST {
+            let slower = (v.speed - 3.0).max(0.6 * speed);
+            self.goal.limit = Some(self.goal.limit.map_or(slower, |l| l.min(slower)));
+            return;
+        }
+        let mark = over.from + LATEST;
+        self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |m| m.min(mark)));
+    }
+
     /// Keeps a distance, and goes around vehicles which stand.
     /// `mark` is where the next stop is served.
     fn follow_lead(&mut self, sim: &Sim, mark: Option<f64>) {
         self.mind_corners(sim);
+        self.change_lanes(sim);
         if self.use_shoulder(sim) {
             return;
         }

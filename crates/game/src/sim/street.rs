@@ -136,6 +136,53 @@ struct Entry {
     since: f64,
 }
 
+/// Where the way moves over into another lane.
+#[derive(Clone, Copy, Debug)]
+pub struct Over {
+    /// The first and last meters along the leg.
+    pub from: f64,
+    pub to: f64,
+    /// Meters to the left.
+    pub left: f64,
+    /// A point in the new lane, and the direction there.
+    lane: (DVec3, DVec2),
+}
+
+impl Over {
+    /// The next one within `ahead` meters which is not over at `dist`.
+    pub fn find(course: &Course, dist: f64, ahead: f64) -> Option<Self> {
+        const REACH: f64 = 45.0;
+        const STEP: f64 = 5.0;
+        // On a bend, the way moves sideways without leaving the lane.
+        const STRAIGHT: f64 = 0.06;
+        const LANE: f64 = 2.0;
+        let start = |i: u32| dist - REACH + STEP * f64::from(i);
+        let moved = |i: u32| {
+            let ((a, from), (b, to)) = (course.at(start(i)), course.at(start(i) + REACH));
+            let straight = angle_between(to, from).abs() < STRAIGHT;
+            let way = DVec2::from_angle(to);
+            straight.then(|| way.perp_dot((b - a).truncate()))
+        };
+        let wide = |i: &u32| moved(*i).is_some_and(|m| m.abs() > LANE);
+        let first = (0..((REACH + ahead) / STEP) as u32).find(wide)?;
+        // The lane is reached where the way has moved farthest.
+        let far = |i: &u32| moved(*i).map_or(0.0, f64::abs);
+        let most = (first..first + 6).max_by(|a, b| far(a).total_cmp(&far(b)))?;
+        let (begin, left) = (start(most), moved(most)?);
+        let ((old, _), (new, to)) = (course.at(begin), course.at(begin + REACH));
+        let way = DVec2::from_angle(to);
+        let aside = |s: f64| way.perp_dot((course.at(s).0 - old).truncate()) / left;
+        let places = || (0..=REACH as u32).map(|i| begin + f64::from(i));
+        let over = Self {
+            from: places().find(|&s| aside(s) > 0.1)?,
+            to: places().find(|&s| aside(s) > 0.9)?,
+            left,
+            lane: (new, way),
+        };
+        (over.to > dist).then_some(over)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Threat {
     Vehicle(VehicleId),
@@ -865,8 +912,9 @@ impl Street {
             }
             let span = dist - 30.0..dist + 60.0;
             let (at, _) = course.path.project(front.truncate(), span.clone());
-            let along = v.heading().dot(DVec2::from_angle(course.at(at).1));
-            if at < dist - 8.0 || along < 0.5 {
+            let (on, heading) = course.at(at);
+            let along = v.heading().dot(DVec2::from_angle(heading));
+            if at < dist - 8.0 || along < 0.5 || (on.z - front.z).abs() > STOREY {
                 continue;
             }
             // How far beside the way the nearest part is after `t` seconds.
@@ -1077,6 +1125,31 @@ impl Street {
                 } else {
                     along < 0.5
                 }
+        })
+    }
+
+    /// The vehicle beside the bus, or about to come up there, in the lane into
+    /// which the way moves over.
+    pub fn in_lane(
+        &self,
+        over: &Over,
+        course: &Course,
+        dist: f64,
+        speed: f64,
+        length: f64,
+    ) -> Option<&Vehicle> {
+        let (lane, way) = over.lane;
+        let (front, _) = course.at(dist);
+        self.traffic.vehicles().iter().find(|v| {
+            let to = v.front() - front;
+            let along = way.dot(to.truncate());
+            let catches = 3.0 * (v.speed - speed).max(0.0);
+            v.presence > 0.5
+                && to.z.abs() < STOREY
+                && way.perp_dot((v.front() - lane).truncate()).abs() < 1.8
+                && way.dot(v.heading()) > 0.7
+                && along > -length - 2.0 - catches
+                && along - v.length() < 3.0
         })
     }
 
@@ -1392,5 +1465,46 @@ pub fn name(kind: Kind) -> &'static str {
         Kind::Snowplow => "a snowplow",
         Kind::Train => "a train",
         _ => "a bus",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rtd_world::RoadPath;
+
+    use super::*;
+
+    fn course(way: impl Fn(f64) -> DVec2) -> Course {
+        let points: Vec<DVec3> = (0..=300).map(|i| way(f64::from(i)).extend(0.0)).collect();
+        let mut dist = vec![0.0];
+        for p in points.windows(2) {
+            dist.push(dist[dist.len() - 1] + p[0].distance(p[1]));
+        }
+        let path = RoadPath {
+            points,
+            dist,
+            legs: Vec::new(),
+            controls: Vec::new(),
+        };
+        Course::new(None, path, &[])
+    }
+
+    #[test]
+    fn tells_a_change_of_lanes_from_a_bend() {
+        let change = course(|s| DVec2::new(s, 3.6 * ((s - 100.0) / 30.0).clamp(0.0, 1.0)));
+        assert!(Over::find(&change, 20.0, 40.0).is_none());
+        let over = Over::find(&change, 60.0, 80.0).unwrap();
+        assert!((over.left - 3.6).abs() < 0.3, "{over:?}");
+        assert!((95.0..110.0).contains(&over.from), "{over:?}");
+        assert!((120.0..135.0).contains(&over.to), "{over:?}");
+        assert!(Over::find(&change, 140.0, 80.0).is_none());
+
+        let bend = course(|s| {
+            let a = s / 200.0;
+            200.0 * DVec2::new(a.sin(), 1.0 - a.cos())
+        });
+        for dist in [0.0, 60.0, 120.0] {
+            assert!(Over::find(&bend, dist, 80.0).is_none());
+        }
     }
 }
