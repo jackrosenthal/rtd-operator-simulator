@@ -171,11 +171,12 @@ fn deep_snow_drags() {
 }
 
 /// Half of the road is ice.
-struct Split;
+#[derive(Default)]
+struct Split(Plane);
 
 impl Ground for Split {
     fn sample(&self, x: f64, y: f64, near_z: f64) -> rtd_physics::GroundSample {
-        Plane::default().sample(x, y, near_z)
+        self.0.sample(x, y, near_z)
     }
 
     fn footing(&self, _x: f64, y: f64, _sample: &rtd_physics::GroundSample) -> Footing {
@@ -186,7 +187,8 @@ impl Ground for Split {
 #[test]
 fn one_icy_side_pulls_the_bus_but_a_driver_can_hold_it() {
     let spec = spec(FORTY_FOOT);
-    let mut bus = bus_at(&spec, seated(&spec), 13.0, &Split);
+    let ground = Split::default();
+    let mut bus = bus_at(&spec, seated(&spec), 13.0, &ground);
     let mut turned = 0.0_f64;
     let mut seconds = 0.0;
     while speed(&bus) > 0.2 && seconds < 20.0 {
@@ -198,9 +200,37 @@ fn one_icy_side_pulls_the_bus_but_a_driver_can_hold_it() {
             brake: 1.0,
             ..drive_controls()
         };
-        bus.step(&controls, &Split);
+        bus.step(&controls, &ground);
         seconds += DT;
     }
     assert!((3.0..9.0).contains(&seconds), "{seconds}");
     assert!(turned < 0.25, "{turned}");
+}
+
+/// The wheels with grip get half of the axle torque.  In first gear, that
+/// carries the seated load up 15% on the 40-foot bus (10.0 kN·m), 12% on the
+/// coach (10.5 kN·m), and 10% on the articulated bus (10.7 kN·m), counting
+/// rolling resistance and the pull of the wheels on ice.  The grade is 80% of
+/// the last.
+#[test]
+fn the_wheel_with_grip_pulls_the_bus_uphill() {
+    let ground = Split(Plane {
+        grade: 0.08,
+        ..Plane::default()
+    });
+    for id in [FORTY_FOOT, ARTICULATED, COACH] {
+        let spec = spec(id);
+        let mut bus = bus_at(&spec, seated(&spec), 0.0, &ground);
+        for _ in 0..(15.0 / DT) as usize {
+            let (_, heading) = slide(&bus);
+            let aside = bus.state().position.y;
+            let controls = Controls {
+                steering: (heading * 2.0 + aside * 0.15).clamp(-1.0, 1.0) as f32,
+                throttle: 0.8,
+                ..drive_controls()
+            };
+            bus.step(&controls, &ground);
+        }
+        assert!(speed(&bus) > 1.0, "{id} {}", speed(&bus));
+    }
 }

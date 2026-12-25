@@ -107,6 +107,10 @@ const JOINT_STOP: f64 = 0.92;
 /// Height rises the tire rolls over; higher steps are walls, which the
 /// collision module handles.
 const CLIMBABLE: f64 = 0.35;
+/// Up to 25 mph, traction control brakes the wheels of a side which spins alone:
+/// Bendix SD-13-4986, page 11,
+/// <https://static.nhtsa.gov/odi/tsbs/2015/SB-10057460-3833.pdf>.
+const DIFFERENTIAL_BRAKING: f64 = 11.2;
 
 /// One rigid body: the whole bus, or half of an articulated bus.
 #[derive(Clone, Debug)]
@@ -220,6 +224,8 @@ struct Wheel {
     angle: f64,
     load: f64,
     anti_lock: f64,
+    /// Share of the brake which traction control may use, from 0 to 1.
+    spin_brake: f64,
     road: Road,
     previous_height: f64,
 }
@@ -1025,7 +1031,6 @@ impl Bus {
             },
             dt,
         );
-        let traction_control = 1.0 - self.traction_limit;
 
         for i in 0..self.axles.len() {
             let axle = self.axles[i];
@@ -1127,27 +1132,28 @@ impl Bus {
             };
             let wheels = &mut self.wheels[i];
             let own = axle.wheel_inertia;
-            let net: [f64; 2] =
-                std::array::from_fn(|s| torque / 2.0 - longitudinal[s] * axle.radius);
+            // Traction control brakes whichever driven wheel spins faster.  The
+            // torque acts on that wheel's side of the differential, so the other
+            // wheel keeps its half of the drive torque.
+            let spread = wheels[0].omega - wheels[1].omega;
+            let net: [f64; 2] = std::array::from_fn(|side| {
+                let w = &wheels[side];
+                let direction = w.omega.signum();
+                let excess = (spread * side_sign(side) * direction - 0.5).max(0.0);
+                let bias = (excess * 2500.0 * w.spin_brake).min(9000.0);
+                torque / 2.0 - longitudinal[side] * axle.radius - bias * direction
+            });
             let mean = (net[0] + net[1]) / (2.0 * own + inertia);
             let differ = (net[0] - net[1]) / (2.0 * own);
             wheels[0].omega += (mean + differ) * dt;
             wheels[1].omega += (mean - differ) * dt;
 
             let chamber = (brakes[usize::from(axle.section == 0 && axle.steered)] - 5.0).max(0.0);
-            let spread = wheels[0].omega.abs() - wheels[1].omega.abs();
-            for (side, w) in wheels.iter_mut().enumerate() {
+            for w in wheels.iter_mut() {
                 let service = chamber * axle.brake_gain * w.anti_lock;
                 let spring = brakes[2] * axle.spring_brake_torque;
                 let rolling = w.road.rolling * w.load * axle.radius;
-                // Traction control brakes whichever driven wheel spins faster.
-                let excess = (spread * side_sign(side) - 0.5).max(0.0);
-                let bias = if axle.driven {
-                    (excess * 2500.0 * (traction_control * 4.0).min(1.0)).min(9000.0)
-                } else {
-                    0.0
-                };
-                let opposing = service.max(spring) + rolling + bias + retard / 2.0;
+                let opposing = service.max(spring) + rolling + retard / 2.0;
                 w.omega = approach(w.omega, 0.0, opposing / (own + inertia / 2.0) * dt);
                 w.angle = (w.angle + w.omega * dt).rem_euclid(TAU);
             }
@@ -1254,7 +1260,8 @@ impl Bus {
         let mut slipping = false;
         let mut abs_active = false;
         let mut retard_slip = false;
-        let mut spinning = false;
+        let mut spinning = [false; 2];
+        let slow = self.sections[0].velocity.length() < DIFFERENTIAL_BRAKING;
         for i in 0..self.axles.len() {
             let axle = self.axles[i];
             let s = &self.sections[axle.section];
@@ -1282,14 +1289,19 @@ impl Bus {
                 w.anti_lock = (w.anti_lock + rate * DT).clamp(0.05, 1.0);
                 if axle.driven {
                     retard_slip |= slip < -0.12;
-                    spinning |= slip.abs() > 0.18 && slip * vx.signum() * tread.signum() > 0.0;
+                    let spins = slip.abs() > 0.18 && slip * vx.signum() * tread.signum() > 0.0;
+                    spinning[side] |= spins;
+                    let brakes = spins && slow && throttle > 0.0;
+                    let rate = if brakes { 4.0 } else { -2.0 };
+                    w.spin_brake = (w.spin_brake + rate * DT).clamp(0.0, 1.0);
                 }
             }
         }
         let retard_rate = if retard_slip { -5.0 } else { 0.8 };
         self.retard_limit = (self.retard_limit + retard_rate * DT).clamp(0.0, 1.0);
-        let spin = spinning && throttle > 0.0;
-        let traction_rate = if spin { -4.0 } else { 0.7 };
+        let spin = spinning.contains(&true) && throttle > 0.0;
+        let cut = spin && (!slow || spinning == [true; 2]);
+        let traction_rate = if cut { -4.0 } else { 0.7 };
         self.traction_limit = (self.traction_limit + traction_rate * DT).clamp(0.08, 1.0);
         self.telemetry.abs_active = abs_active;
         self.telemetry.traction_control_active = spin;
