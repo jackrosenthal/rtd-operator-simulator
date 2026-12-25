@@ -223,6 +223,28 @@ fn boarding_takes_a_few_seconds_each() {
     assert!((1.6..4.6).contains(&mean), "{mean}");
 }
 
+#[test]
+fn riders_walk_through_the_doors() {
+    let mut out = [Vec::new(), Vec::new()];
+    Run::default().seed(2).go(|w| {
+        let edge = w.cabin(BUS).unwrap().cars[0].doors[0].sill.y.abs();
+        for r in w.riders().iter().filter(|r| !r.person.wheeled()) {
+            match (r.before.0, r.place) {
+                (Place::Ground { .. }, Place::Aboard { pos, .. }) => {
+                    out[0].push(pos.y.abs() - edge);
+                }
+                (Place::Aboard { pos, .. }, Place::Ground { .. }) => {
+                    out[1].push(pos.y.abs() - edge);
+                }
+                _ => {}
+            }
+        }
+    });
+    for way in out {
+        assert!(!way.is_empty() && way.iter().all(|m| *m > 0.15), "{way:?}");
+    }
+}
+
 fn wheelchair_trip(deploys_ramp: bool) -> Vec<Event> {
     let needs = |e: &Event| matches!(e.kind, EventKind::AssistanceNeeded(Assistance::Ramp));
     (0..20)
@@ -265,6 +287,7 @@ fn only_wheelchair_users_take_the_lift_of_a_coach() {
             for r in w.aboard(BUS) {
                 wheeled.insert(r.id, r.person.wheeled());
                 if let Place::Aboard { pos, .. } = r.place
+                    && r.person.wheeled()
                     && (pos.y - edge + 0.78).abs() < 0.01
                 {
                     let gap = pos.z - cabin.platform();

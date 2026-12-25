@@ -29,6 +29,8 @@ pub struct Attendant {
     pub pos: DVec3,
     /// Radians counterclockwise from the world's x axis.
     pub facing: f32,
+    /// Position and facing one step ago.
+    pub before: (DVec3, f32),
     pub speed: f32,
     pub activity: Activity,
     /// In the operator's hands.
@@ -137,6 +139,7 @@ impl World {
             None => Attendant {
                 pos,
                 facing,
+                before: (pos, facing),
                 speed: 0.0,
                 activity: Activity::new(ActivityKind::Stand, None),
                 load: None,

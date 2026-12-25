@@ -207,6 +207,12 @@ impl VehicleCabin {
             .map_or(DVec3::ZERO, |s| s.position + s.orientation * p.as_dvec3())
     }
 
+    pub(crate) fn to_car(&self, car: usize, p: DVec3) -> Vec3 {
+        self.states.get(car).map_or(Vec3::ZERO, |s| {
+            (s.orientation.inverse() * (p - s.position)).as_vec3()
+        })
+    }
+
     pub(crate) fn heading(&self, car: usize) -> f64 {
         self.states.get(car).map_or(0.0, |s| {
             let f = s.orientation * DVec3::X;
@@ -214,10 +220,15 @@ impl VehicleCabin {
         })
     }
 
-    /// Ground point where riders step to and from a door.
-    pub(crate) fn outside(&self, car: usize, door: usize) -> DVec3 {
+    /// In body axes, where riders step to and from a door, at the sill's height.
+    pub(crate) fn beside(&self, car: usize, door: usize) -> Vec3 {
         let sill = self.cars[car].doors[door].sill;
-        let mut p = self.to_world(car, sill + Vec3::new(0.0, 0.7 * sill.y.signum(), 0.0));
+        sill + Vec3::Y * 0.7 * sill.y.signum()
+    }
+
+    /// The same point on the ground.
+    pub(crate) fn outside(&self, car: usize, door: usize) -> DVec3 {
+        let mut p = self.to_world(car, self.beside(car, door));
         p.z = self.to_world(car, Vec3::ZERO).z;
         p
     }
@@ -593,6 +604,7 @@ impl World {
                 r.journey.vehicle == Some(vehicle) && r.plan.other_route.is_none()
             })
             .filter(|(r, cabin)| match r.plan.phase {
+                _ if r.steps_off() => true,
                 Phase::ToVehicle => !r.plan.turned_away,
                 Phase::Stowing | Phase::Retrieving | Phase::LoadingBike | Phase::UnloadingBike => {
                     true
@@ -855,6 +867,12 @@ impl World {
     pub fn step(&mut self, dt: f32, clock: f64, env: &Environment, vehicles: &[VehicleInput]) {
         self.clock = clock;
         self.env.clone_from(env);
+        for r in &mut self.riders {
+            r.before = (r.place, r.facing);
+        }
+        for a in self.cabins.iter_mut().filter_map(|c| c.attendant.as_mut()) {
+            a.before = (a.pos, a.facing);
+        }
         let from = self.events.len();
         self.ticks += 1;
         if self.ticks.is_multiple_of(10) {
@@ -1149,6 +1167,7 @@ impl World {
                 leader: (id != leader_id).then_some(leader_id),
                 place,
                 facing: 0.0,
+                before: (place, 0.0),
                 speed: 0.0,
                 activity: Activity::new(ActivityKind::Stand, None),
                 cues: Default::default(),

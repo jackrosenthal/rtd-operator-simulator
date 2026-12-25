@@ -1,12 +1,12 @@
 //! Riders on board and at stops, and people who pass by.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
-use glam::{DVec3, Quat, Vec3};
+use glam::{DQuat, DVec3, Quat, Vec3};
 use rtd_passengers::{
     ActivityKind, Attendant, BagKind, BagPlace, BikeStorage, FixtureKind, Gaze, LuggageBay,
     Mobility, Place, RACK_TRAYS, Rider, RiderId, at_work,
@@ -49,6 +49,8 @@ const NEARBY: f64 = 80.0;
 const SEEN: f64 = 50.0;
 /// Feet land at most this far above or below the body's place on the ground.
 const STEP: f64 = 0.6;
+/// Nobody walks farther than this between two ticks of the simulation.
+const LEAP: f64 = 1.0;
 /// Characters made at once.
 const MAKERS: usize = 3;
 
@@ -196,10 +198,20 @@ impl People {
                 s.rider == id && sim.time - s.time < 1.0 + s.speech.text.len() as f64 / 14.0
             })
         };
+        let blend = sim.tick_fraction(f);
         let elbow = if sim.foot.is_some() { 0.85 } else { 0.55 };
         let mut near = Vec::new();
         for r in sim.riders.riders() {
-            let at = sim.rider_position(r);
+            let car = match (r.place, r.before.0) {
+                (Place::Aboard { car, .. }, _) | (_, Place::Aboard { car, .. }) => car,
+                _ => 0,
+            };
+            let car = usize::from(car).min(poses.len() - 1);
+            let (spot, facing) = between(r, poses[car], blend);
+            let at = match r.place {
+                Place::Ground { .. } => spot,
+                Place::Aboard { .. } => poses[car].0 + poses[car].1 * spot,
+            };
             // The camera takes the place of whoever is there.
             let inside =
                 (eye - at).truncate().length() < elbow && (-1.0..3.5).contains(&(eye - at).z);
@@ -219,18 +231,20 @@ impl People {
                     floor = (hit.map_or(at.z, |h| h.z) - k.ground.z) as f32;
                     Transform::at(k.ground)
                 }
-                Place::Aboard { car, .. } => {
-                    let (p, q) = poses[usize::from(car).min(poses.len() - 1)];
+                Place::Aboard { .. } => {
+                    let (p, q) = poses[car];
                     Transform::new(p, q.as_quat())
                 }
             };
             let mut stage = Stage::of(r, frame);
-            if let Place::Aboard { pos, .. } = r.place {
-                floor = pos.z;
+            stage.facing = facing;
+            if let Place::Aboard { .. } = r.place {
+                stage.position = spot.as_vec3();
+                floor = stage.position.z;
                 let c = sim.comfort();
                 stage.acceleration = Vec3::new(c.longitudinal as f32, c.lateral as f32, 0.0);
             } else {
-                stage.position.z = floor;
+                stage.position = (spot - k.ground).as_vec3().with_z(floor);
             }
             stage.speaking = speaking(r.id);
             attend(&mut stage, r, sim);
@@ -240,10 +254,11 @@ impl People {
         if let Some(a) = sim.riders.attendant(PLAYER)
             && (eye - a.pos).truncate().length() > 1.0
         {
-            self.work(sim, a, warmth(&out), &mut near);
+            self.work(sim, a, blend, warmth(&out), &mut near);
         }
         self.lay_out_bags(scene, sim);
-        self.join(scene, &out, eye, DVec3::ZERO, drivers, dt, near);
+        let half = sim.spec.width / 2.0;
+        self.join(scene, &out, eye, DVec3::ZERO, drivers, half, dt, near);
     }
 
     /// Chooses who of `all` is there.
@@ -284,11 +299,13 @@ impl People {
             self.take(scene, id, c);
         }
         let ahead = (camera.rotation * Vec3::X).as_dvec3();
-        self.join(scene, out, camera.position, ahead, drivers, dt, Vec::new());
+        let eye = camera.position;
+        self.join(scene, out, eye, ahead, drivers, 0.0, dt, Vec::new());
     }
 
     /// Adds passersby and `drivers` to the riders `near`, and poses everybody.
-    /// Passersby on the far side of `eye` from `ahead` stay away.
+    /// Passersby on the far side of `eye` from `ahead` stay away.  Riders aboard
+    /// step on the ground beyond `half` of the vehicle's width.
     #[allow(clippy::too_many_arguments)]
     fn join(
         &mut self,
@@ -297,6 +314,7 @@ impl People {
         eye: DVec3,
         ahead: DVec3,
         drivers: &[Driver],
+        half: f32,
         dt: f32,
         mut near: Vec<(u64, Stage, f32)>,
     ) {
@@ -315,14 +333,23 @@ impl People {
             .iter()
             .map(|(id, stage, flat)| {
                 let outside = stage.anchor == 0 || *id == AFOOT;
-                let world = out.world.filter(|_| outside);
-                let frame = stage.frame.position;
+                let boards = !outside && *id < WALKER && !stage.wheeled();
+                let world = out.world.filter(|_| outside || boards);
+                // Doorsills are higher than curbs.
+                let drop = if boards { 2.0 * STEP } else { STEP };
+                let frame = stage.frame;
                 move |p: Vec3| {
-                    let p = frame + p.as_dvec3();
+                    if boards && p.y.abs() < half {
+                        return *flat;
+                    }
+                    let p = frame.position + (frame.rotation * p).as_dvec3();
                     let hit = world
                         .and_then(|w| w.ground_within(p.truncate(), p.z, STEP))
-                        .filter(|h| h.z > p.z - STEP);
-                    hit.map_or(*flat, |h| (h.z - frame.z) as f32)
+                        .filter(|h| h.z > p.z - drop);
+                    hit.map_or(*flat, |h| {
+                        let hit = p.with_z(h.z) - frame.position;
+                        (frame.rotation.inverse() * hit.as_vec3()).z
+                    })
                 }
             })
             .collect();
@@ -410,8 +437,16 @@ impl People {
     }
 
     /// Shows the operator beside the vehicle.
-    fn work(&mut self, sim: &Sim, a: &Attendant, warmth: f32, near: &mut Vec<(u64, Stage, f32)>) {
-        let ground = sim.on_ground(a.pos);
+    fn work(
+        &mut self,
+        sim: &Sim,
+        a: &Attendant,
+        blend: f64,
+        warmth: f32,
+        near: &mut Vec<(u64, Stage, f32)>,
+    ) {
+        let (pos, facing) = ease(a.before, (a.pos, a.facing), blend);
+        let ground = sim.on_ground(pos);
         let anchor = *self.walkers.entry(AFOOT).or_insert_with(|| {
             let look = Order::Shared(AFOOT, Kind::Operator, super::fleet::PLAYER_SEAT, warmth);
             self.waiting.push(look);
@@ -425,7 +460,7 @@ impl People {
         let mut stage = Stage::standing(Transform::at(anchor));
         stage.anchor = AFOOT;
         stage.position = (ground - anchor).as_vec3();
-        stage.facing = a.facing;
+        stage.facing = facing;
         stage.speed = a.speed;
         stage.activity = a.activity.kind;
         stage.elapsed = a.activity.elapsed;
@@ -444,7 +479,7 @@ impl People {
             {
                 // Short people stand closer.
                 let step = at_work(actor.character.skeleton.height) - at_work(1.72);
-                stage.position -= Quat::from_rotation_z(a.facing) * Vec3::X * step;
+                stage.position -= Quat::from_rotation_z(facing) * Vec3::X * step;
             }
             let door = &sim.spec.luggage_doors[b.door];
             let open = bus.luggage_doors.get(b.door).copied().unwrap_or(0.0);
@@ -649,6 +684,39 @@ fn kind(k: WalkerKind) -> Kind {
     }
 }
 
+/// Position and facing between two ticks.
+fn ease(before: (DVec3, f32), now: (DVec3, f32), blend: f64) -> (DVec3, f32) {
+    if before.0.distance(now.0) > LEAP {
+        return now;
+    }
+    let turn = (now.1 - before.1 + PI).rem_euclid(TAU) - PI;
+    (before.0.lerp(now.0, blend), before.1 + turn * blend as f32)
+}
+
+/// Where a rider is between two ticks, in the axes of `Rider::place`.  `car` is
+/// the pose of the rider's car, or of the one which the rider left.
+fn between(r: &Rider, car: (DVec3, DQuat), blend: f64) -> (DVec3, f32) {
+    let ahead = car.1 * DVec3::X;
+    let heading = ahead.y.atan2(ahead.x) as f32;
+    let (place, facing) = r.before;
+    match (place, r.place) {
+        (Place::Ground { pos: a, .. }, Place::Ground { pos: b, .. }) => {
+            ease((a, facing), (b, r.facing), blend)
+        }
+        (Place::Aboard { pos: a, .. }, Place::Aboard { pos: b, .. }) => {
+            ease((a.as_dvec3(), facing), (b.as_dvec3(), r.facing), blend)
+        }
+        (Place::Ground { pos: a, .. }, Place::Aboard { pos: b, .. }) => {
+            let (a, b) = (car.1.inverse() * (a - car.0), b.as_dvec3());
+            ease((a.with_z(b.z), facing - heading), (b, r.facing), blend)
+        }
+        (Place::Aboard { pos: a, .. }, Place::Ground { pos: b, .. }) => {
+            let a = car.0 + car.1 * a.as_dvec3();
+            ease((a.with_z(b.z), facing + heading), (b, r.facing), blend)
+        }
+    }
+}
+
 /// Points a rider's hands and eyes at things in the world.
 fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
     let raining = sim.environment().precipitation > 0.2;
@@ -683,7 +751,9 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
     let Some(cabin) = sim.cabins.get(usize::from(car)) else {
         return;
     };
-    stage.sky = sky_aboard(stage.position, cabin.interior.farebox);
+    let inside = sky_aboard(stage.position, cabin.interior.farebox);
+    let out = stage.position.y.abs() - 0.5 * sim.spec.width;
+    stage.sky = inside + (1.0 - inside) * (0.2 + out / 0.6).clamp(0.0, 1.0);
     if let Some(seat) = r
         .seat
         .and_then(|s| cabin.interior.seats.get(usize::from(s)))

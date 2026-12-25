@@ -16,6 +16,8 @@ pub struct Rider {
     /// The adult or friend this rider follows.
     pub leader: Option<RiderId>,
     pub place: Place,
+    /// Place and facing one step ago, to draw the rider in between.
+    pub before: (Place, f32),
     /// Radians counterclockwise, from east on the ground, and from body x
     /// aboard.
     pub facing: f32,
@@ -60,6 +62,11 @@ impl Rider {
     pub fn bike_below(&self) -> Option<usize> {
         let bay = self.plan.bike_bay.map(usize::from);
         bay.filter(|_| self.bike_rides())
+    }
+
+    /// On the way through a door, down to the ground.
+    pub(crate) fn steps_off(&self) -> bool {
+        self.plan.phase == Phase::AtDoor && !self.person.wheeled() && !self.plan.path.is_empty()
     }
 
     /// Whether the rider needs an ambulance.
