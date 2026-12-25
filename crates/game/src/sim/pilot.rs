@@ -42,6 +42,8 @@ const ASTRAY: f64 = 1.5;
 const SWERVE: f64 = 2.4;
 /// The same while the wheel is still turned behind a bend.
 const UNWIND: f64 = 1.3;
+/// The same near full lock.
+const UNWIND_TIGHT: f64 = 0.5;
 /// Meters before a stop over which the front axle rolls straight on.
 pub const STRAIGHT: f64 = 3.0;
 /// The front rests this close to a mark, in meters.
@@ -406,10 +408,13 @@ impl Pilot {
             _ => (1.0, 1.0),
         };
         let cruise = course.speed_ahead(dist + speed * 0.6, 220.0, BRAKE * care, share, grip);
-        let turned = axles(bus.spec()).map_or(0.0, |(_, base)| {
-            f64::from(state.steer_angle).sin().abs() / base
-        });
-        let cruise = cruise.min((UNWIND * grip / turned.max(1e-6)).sqrt());
+        let steer = f64::from(state.steer_angle).abs();
+        let turned = axles(bus.spec()).map_or(0.0, |(_, base)| steer.sin() / base);
+        // The wheel takes seconds to come back from a tight turn, and the bus
+        // would swing past the line meanwhile.
+        let tight = ((steer - 0.1) / 0.2).clamp(0.0, 1.0);
+        let side = UNWIND + (UNWIND_TIGHT - UNWIND) * tight;
+        let cruise = cruise.min((side * grip / turned.max(1e-6)).sqrt());
         let wanted = self.plan(dist, speed, cruise, goal);
         controls.gear = Gear::Drive;
         controls.parking_brake = false;
