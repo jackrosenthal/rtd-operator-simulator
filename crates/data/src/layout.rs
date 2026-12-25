@@ -139,10 +139,25 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
     let n = (width / GRID).round() as usize;
     let one_way = lanes.iter().all(|l| l.forward) || lanes.iter().all(|l| !l.forward);
     let last = lanes.len() - 1;
+    let barrier = lanes.windows(2).any(|l| {
+        let [inner, outer] = if l[0].forward { [0, 1] } else { [1, 0] };
+        l[inner].kind == LaneKind::Shoulder && l[outer].kind == LaneKind::Bike
+    });
     let spec: Vec<_> = lanes
         .iter()
         .enumerate()
-        .map(|(i, l)| widths(l.kind, i == 0 || i == last, class))
+        .map(|(i, l)| {
+            let curb = i == 0 || i == last;
+            let usual = widths(l.kind, curb, class);
+            match l.kind {
+                // Cities make room for the barrier by narrowing the lanes.
+                k if barrier && travels(k) => {
+                    (if curb { 3.3 } else { 3.1 }, 0.15, usual.2, usual.3)
+                }
+                LaneKind::Shoulder if barrier => (2.5, 0.5, usual.2, usual.3),
+                _ => usual,
+            }
+        })
         .collect();
     let (least, most) = spec.iter().fold((0.0, 0.0), |s, w| (s.0 + w.2, s.1 + w.3));
     if width < least - 0.3 || width > most + 0.3 {
@@ -559,6 +574,20 @@ mod tests {
         assert!(!kinds(&around).contains(&LaneKind::Parking));
         let street = choose(&map, 6.2, street(RoadClass::Tertiary), None);
         assert!(kinds(&street.unwrap().0).contains(&LaneKind::Parking));
+    }
+
+    #[test]
+    fn a_barrier_stands_between_traffic_and_bikes() {
+        // Baseline Road in Boulder, whose barriers are 6.3 m from the median.
+        use LaneKind::*;
+        let list = [Drive, Drive, Shoulder, Bike].map(|k| lane(k, true));
+        let street = Street {
+            fast: true,
+            ..street(RoadClass::Secondary)
+        };
+        let (best, _) = choose(&list, 11.3, street, None).unwrap();
+        assert_eq!(kinds(&best), [Drive, Drive, Shoulder, Bike]);
+        assert!(best.lanes[0].width + best.lanes[1].width < 6.6);
     }
 
     #[test]

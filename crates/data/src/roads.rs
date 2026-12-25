@@ -188,18 +188,31 @@ fn side_parking(t: &Tags, side: &str, default: bool) -> Option<f32> {
     }
 }
 
-/// Lane kind and width of a bike facility on one side, and whether parking
-/// separates the lane from traffic.
-fn side_bike(t: &Tags, side: &str) -> Option<(f32, bool)> {
+/// A bike lane on one side of a street.
+struct Bikes {
+    width: f32,
+    /// Whether parking stands between the lane and traffic.
+    protected: bool,
+    /// Whether a barrier in a painted buffer does.
+    barrier: bool,
+}
+
+fn side_bike(t: &Tags, side: &str) -> Option<Bikes> {
     let v = t
         .get(&format!("cycleway:{side}"))
         .or_else(|| t.get("cycleway:both"))
         .or_else(|| t.get("cycleway"))?;
     let buffered = t.has(&format!("cycleway:{side}:buffer")) || t.has("cycleway:both:buffer");
-    let w = if buffered { 2.1 } else { 1.5 };
+    let barrier = t.is(&format!("cycleway:{side}:buffer"), "yes") && v != "lane";
+    let bikes = |protected| Bikes {
+        width: if buffered { 2.1 } else { 1.5 },
+        protected,
+        barrier,
+    };
     match v {
-        "lane" => Some((w, false)),
-        "track" => Some((w, true)),
+        "lane" => Some(bikes(false)),
+        "track" => Some(bikes(true)),
+        "separate" if barrier => Some(bikes(true)),
         _ => None,
     }
 }
@@ -396,25 +409,26 @@ pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> 
     out
 }
 
-fn push_side(out: &mut Vec<Lane>, bike: Option<(f32, bool)>, park: Option<f32>, forward: bool) {
+fn push_side(out: &mut Vec<Lane>, bike: Option<Bikes>, park: Option<f32>, forward: bool) {
     let lane = |kind, width| Lane {
         kind,
         forward,
         width,
         turns: 0,
     };
-    let bike_lane = bike.map(|(w, protected)| (lane(LaneKind::Bike, w), protected));
     let park = park.map(|w| lane(LaneKind::Parking, w));
-    match bike_lane {
-        Some((b, true)) => {
-            out.extend(park);
-            out.push(b);
-        }
-        Some((b, false)) => {
-            out.push(b);
-            out.extend(park);
-        }
-        None => out.extend(park),
+    let Some(bikes) = bike else {
+        out.extend(park);
+        return;
+    };
+    let path = lane(LaneKind::Bike, bikes.width);
+    if bikes.protected {
+        out.extend(park);
+        out.extend(bikes.barrier.then(|| lane(LaneKind::Shoulder, 1.8)));
+        out.push(path);
+    } else {
+        out.push(path);
+        out.extend(park);
     }
 }
 
