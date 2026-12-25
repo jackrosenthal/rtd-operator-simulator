@@ -818,18 +818,47 @@ impl Palette {
         g: Glass,
         r: [f32; 4],
         d: f32,
+        cells: [Vec2; 2],
+    ) {
+        self.glaze(b, f, Skin::new(self.glass(g), WHITE), g, r, d, cells);
+    }
+
+    /// Panes in openings which the shader recesses.  `margins` are the shares
+    /// of a cell beside, below, and above the opening.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sunken_panes(
+        &self,
+        b: &mut Builder,
+        f: &Frame,
+        g: Glass,
+        r: [f32; 4],
+        d: f32,
+        cells: [Vec2; 2],
+        margins: [f32; 3],
+    ) {
+        // White means a flat pane.
+        let [side, low, high] = margins.map(|m| (m.clamp(0.0, 0.95) * 255.0) as u8);
+        // Tenths of a meter.
+        let wide = (cells[0].x * 10.0).min(255.0) as u8;
+        let skin = Skin::new(self.glass(g), [side, low, high, wide]);
+        self.glaze(b, f, skin, g, r, d, cells);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn glaze(
+        &self,
+        b: &mut Builder,
+        f: &Frame,
+        skin: Skin,
+        g: Glass,
+        r: [f32; 4],
+        d: f32,
         [cell, origin]: [Vec2; 2],
     ) {
         let room = if g == Glass::Shop { SHOP_ROOM } else { ROOM };
         let k = room / cell;
         let uv = |u: f32, v: f32| (Vec2::new(u, v) - origin) * k;
-        b.rect_uv(
-            Skin::new(self.glass(g), WHITE),
-            f,
-            r,
-            d,
-            [uv(r[0], r[2]), uv(r[1], r[3])],
-        );
+        b.rect_uv(skin, f, r, d, [uv(r[0], r[2]), uv(r[1], r[3])]);
     }
 }
 

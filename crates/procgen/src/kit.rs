@@ -59,6 +59,91 @@ impl Skin {
     pub fn shaded(self, k: f32) -> Self {
         Self::new(self.mat, shade(self.color, k))
     }
+
+    /// Wall which the shader divides by joints, and which stands on a base
+    /// course.  UVs must be meters from the left end and from the foot of the
+    /// wall; `ground` is the height which the ground covers.
+    pub fn clad(self, c: Cladding, ground: f32) -> Self {
+        let step = |h: f32| (h / FOOT_STEP).ceil().clamp(1.0, 7.0) as u8;
+        let foot = if c.foot > 0.0 {
+            step(c.foot + ground.max(0.0))
+        } else {
+            0
+        };
+        let [r, g, b, _] = self.color;
+        let rule = c.joints as u8 | (foot << 3) | (u8::from(c.painted) << 6);
+        Self::new(self.mat, [r, g, b, CLAD + rule])
+    }
+
+    /// The same wall without joints, e.g., between windows.
+    pub fn unjointed(self) -> Self {
+        let [r, g, b, a] = self.color;
+        if !(CLAD..CLAD + 128).contains(&a) {
+            return self;
+        }
+        Self::new(self.mat, [r, g, b, CLAD + ((a - CLAD) & !7)])
+    }
+
+    /// Meters between the joints along and up the wall; 0 for no joints.
+    pub fn spacing(self) -> Vec2 {
+        let a = self.color[3];
+        let joints = if (CLAD..CLAD + 128).contains(&a) {
+            (a - CLAD) & 7
+        } else {
+            0
+        };
+        SPACING[usize::from(joints).min(SPACING.len() - 1)]
+    }
+
+    /// The same material without joints and without a base course, for faces
+    /// whose UVs are not those of a wall.
+    pub fn bare(self) -> Self {
+        let [r, g, b, _] = self.color;
+        Self::new(self.mat, [r, g, b, 255])
+    }
+}
+
+/// Added to the rule of a clad wall in the alpha of the vertex color.
+const CLAD: u8 = 100;
+/// Alpha of curbs, whose joints the shader draws like those of a wall.
+pub const CURB: u8 = CLAD + 6;
+/// Meters per step of a base course's height.
+const FOOT_STEP: f32 = 0.35;
+
+/// Spacing of each of the [`Joints`]; `cladding` in `material.wgsl` has a copy.
+const SPACING: [Vec2; 6] = [
+    Vec2::ZERO,
+    Vec2::new(6.4, 0.0),
+    Vec2::new(3.6, 3.0),
+    Vec2::new(3.2, 1.6),
+    Vec2::new(7.3, 2.4),
+    Vec2::new(2.4, 3.8),
+];
+
+/// Joints between parts of a wall.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Joints {
+    #[default]
+    None,
+    /// Control joints in long walls of brick or block.
+    Masonry,
+    /// Grid of metal beads in stucco.
+    Stucco,
+    /// Panels cast in a factory.
+    Precast,
+    /// Wide panels cast on the site, with grooves.
+    TiltUp,
+    /// Narrow panels a whole story tall.
+    Upright,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Cladding {
+    pub joints: Joints,
+    /// Height of the base course above the ground; 0 for walls without one.
+    pub foot: f32,
+    /// Whether the base is dark paint, rather than concrete.
+    pub painted: bool,
 }
 
 impl From<MaterialId> for Skin {
@@ -561,6 +646,27 @@ impl Builder {
         self.rect(s, f, u0, u1, top, v1, d);
     }
 
+    /// Wall `[u0, u1, v0, v1]` below a coping, which shades the top.  The
+    /// shader lets rain run down where the sky is partly hidden.
+    pub fn eaved(&mut self, s: impl Into<Skin>, f: &Frame, r: [f32; 4], d: f32) {
+        let s = s.into();
+        let [u0, u1, v0, v1] = r;
+        let low = v0.max(v1 - 0.45);
+        let runs = v0.max(v1 - 2.8);
+        self.rect(s, f, u0, u1, v0, runs, d);
+        let first = self.occlusion.len();
+        self.rect(s, f, u0, u1, runs, low, d);
+        if self.occlusion.len() == first + 4 {
+            let sky = (self.sky as u32 * 4 / 5) as u8;
+            self.occlusion[first + 2..].fill(sky);
+        }
+        let first = self.colors.len();
+        self.rect(s, f, u0, u1, low, v1, d);
+        if self.colors.len() == first + 4 {
+            self.colors[first + 2..].fill(shade(s.color, 0.35));
+        }
+    }
+
     /// Like [`Builder::rect`], from the lower-left corner `[r[0], r[1]]` to the
     /// upper right.
     pub fn panel(&mut self, s: impl Into<Skin>, f: &Frame, r: [f32; 4], d: f32) {
@@ -658,6 +764,104 @@ impl Builder {
                 n: -f.up,
             };
             self.rect(s, &t, u0, u1, d0, d1, 0.0);
+        }
+    }
+
+    /// Molding from `u0` to `u1`, with closed ends if `capped`.  `profile`
+    /// lists its corners as `(d, v)`, from the bottom at the wall, outward, and
+    /// up; bends below 50 degrees shade as curves.
+    pub fn sweep(
+        &mut self,
+        s: impl Into<Skin>,
+        f: &Frame,
+        [u0, u1]: [f32; 2],
+        profile: &[Vec2],
+        capped: bool,
+    ) {
+        if u1 - u0 < 1e-4 || profile.len() < 2 {
+            return;
+        }
+        let s = s.into();
+        let at = |u: f32, p: Vec2| f.at(u, p.y, p.x);
+        // As long as the face is wide, so that wide faces stay flat.
+        let face = |k: usize| -(profile[k + 1] - profile[k]).perp();
+        let curved = |k: usize| {
+            let [m, n] = [face(k - 1), face(k)].map(|n| n.normalize_or_zero());
+            m.dot(n) > 0.64
+        };
+        let count = profile.len() - 1;
+        let mut along = 0.0;
+        let row = |b: &mut Self, k: usize, n: Vec2, along: f32| {
+            let n = n.normalize_or(Vec2::X);
+            let n = f.n * n.x + f.up * n.y;
+            [u0, u1].map(|u| {
+                let uv = Vec2::new(u, along);
+                b.vertex(at(u, profile[k]), n, f.r.extend(1.0), uv, s.color)
+            })
+        };
+        let mut last = row(self, 0, face(0), along);
+        for k in 0..count {
+            along += profile[k].distance(profile[k + 1]);
+            let round = k + 1 < count && curved(k + 1);
+            let bend = if round { face(k + 1) } else { Vec2::ZERO };
+            let next = row(self, k + 1, face(k) + bend, along);
+            let ([i, j], [m, l]) = (last, next);
+            self.indices(s.mat, &[i, j, l, i, l, m]);
+            last = if round || k + 1 == count {
+                next
+            } else {
+                row(self, k + 1, face(k + 1), along)
+            };
+        }
+        if !capped {
+            return;
+        }
+        for (u, n) in [(u0, -f.r), (u1, f.r)] {
+            let corners: Vec<u32> = profile
+                .iter()
+                .map(|p| self.vertex(at(u, *p), n, f.up.extend(1.0), *p, s.color))
+                .collect();
+            for k in 1..count {
+                let [a, b, c] = [corners[0], corners[k], corners[k + 1]];
+                let t = if u == u0 { [a, b, c] } else { [c, b, a] };
+                self.indices(s.mat, &t);
+            }
+        }
+    }
+
+    /// Box without a bottom, whose upright and top edges are cut off by `r`.
+    pub fn block(
+        &mut self,
+        s: impl Into<Skin>,
+        f: &Frame,
+        u: [f32; 2],
+        v: [f32; 2],
+        d: [f32; 2],
+        r: f32,
+    ) {
+        let s = s.into();
+        let ring = |inset: f32, v: f32| -> [Vec3; 8] {
+            let ([u0, u1], [d0, d1]) = ([u[0] + inset, u[1] - inset], [d[0] + inset, d[1] - inset]);
+            [
+                (u0 + r, d1),
+                (u0, d1 - r),
+                (u0, d0 + r),
+                (u0 + r, d0),
+                (u1 - r, d0),
+                (u1, d0 + r),
+                (u1, d1 - r),
+                (u1 - r, d1),
+            ]
+            .map(|(u, d)| f.at(u, v, d))
+        };
+        let (foot, rim, top) = (ring(0.0, v[0]), ring(0.0, v[1] - r), ring(r, v[1]));
+        for i in 0..8 {
+            let j = (i + 1) % 8;
+            self.quad(s, [foot[j], foot[i], rim[i], rim[j]]);
+            self.quad(s, [rim[j], rim[i], top[i], top[j]]);
+        }
+        for i in 1..7 {
+            self.tri(s, [top[0], top[i + 1], top[i]]);
         }
     }
 
@@ -1097,6 +1301,21 @@ mod tests {
     }
 
     #[test]
+    fn a_base_course_stands_on_the_ground() {
+        let c = Cladding {
+            joints: Joints::Stucco,
+            foot: 0.3,
+            painted: false,
+        };
+        let foot = |s: Skin| (s.color[3] - CLAD) >> 3;
+        let wall = Skin::from(Surface::Stucco);
+        assert_eq!(foot(wall.clad(c, 0.0)), 1);
+        assert_eq!(foot(wall.clad(c, 1.0)), 4);
+        assert_eq!(foot(wall.clad(c, 1.0).unjointed()), 4);
+        assert_eq!(wall.unjointed(), wall);
+    }
+
+    #[test]
     fn walls_of_a_footprint_face_outward() {
         let r = l_shape();
         for i in 0..r.len() {
@@ -1115,6 +1334,28 @@ mod tests {
         b.tube(Surface::Asphalt, Vec3::ZERO, Vec3::Z, 0.3, 0.2, 8, true);
         b.sphere(Surface::Asphalt, Vec3::ZERO, 1.0, 12);
         b.pipe(Surface::Asphalt, &[Vec3::ZERO, Vec3::X, Vec3::ONE], 0.1, 6);
+        let steps = [
+            (0.0, 0.0),
+            (0.1, 0.0),
+            (0.12, 0.05),
+            (0.12, 0.1),
+            (0.0, 0.1),
+        ];
+        b.sweep(
+            Surface::Asphalt,
+            &f,
+            [0.0, 2.0],
+            &steps.map(Vec2::from),
+            true,
+        );
+        b.block(
+            Surface::Asphalt,
+            &f,
+            [0.0, 2.0],
+            [0.0, 1.0],
+            [-0.5, 0.5],
+            0.05,
+        );
         let m = b.finish();
         for t in m.indices.as_chunks::<3>().0 {
             let [a, b, c] = t.map(|i| m.positions[i as usize]);

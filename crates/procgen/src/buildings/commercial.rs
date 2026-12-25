@@ -11,7 +11,8 @@ use super::lot::{Lot, Wall};
 use super::storefront::{self, Tenant, shops};
 use crate::facades::{self, Curtain, Detail, Fill, Grid, Opening, Window, skip_flat};
 use crate::kit::{
-    Builder, Color, Frame, Rng, Skin, WHITE, Within, contains, edge_distance, mix, rgb, shade, skip,
+    Builder, Cladding, Color, Frame, Joints, Rng, Skin, WHITE, Within, contains, edge_distance,
+    mix, rgb, shade, skip,
 };
 use crate::names::{self, Trade};
 use crate::palette::{Align, Font, Glass, Ink, Lamp, Palette, Text};
@@ -49,6 +50,39 @@ pub fn brick(rng: &mut Rng, red: f32) -> Skin {
     s.shaded(k)
 }
 
+/// Joints and a base course which suit a wall built since about 1945.
+pub fn cladding(rng: &mut Rng, wall: Skin) -> Cladding {
+    let is = |list: &[Surface]| list.iter().any(|s| wall.mat == (*s).into());
+    let panels = is(&[Surface::ConcretePanel]);
+    let stucco = is(&[Surface::Stucco]);
+    let joints = if panels {
+        rng.pick(&[
+            Joints::Precast,
+            Joints::TiltUp,
+            Joints::Upright,
+            Joints::None,
+        ])
+    } else if !rng.chance(0.3) {
+        Joints::None
+    } else if stucco {
+        Joints::Stucco
+    } else {
+        Joints::Masonry
+    };
+    Cladding {
+        joints,
+        foot: rng.pick(&[0.3, 0.3, 0.6, 0.9]),
+        // Concrete would not show below pale walls.
+        painted: panels || stucco || is(&[Surface::BrickPainted, Surface::ConcreteBlock]),
+    }
+}
+
+/// Folded metal on top of a parapet: bronze, white, or bare.
+pub fn coping(rng: &mut Rng) -> Skin {
+    let color = rng.pick(&[rgb(0x4a4038), rgb(0x5a5c5c), rgb(0xf4f2ea), rgb(0xb4b6b2)]);
+    Skin::new(Surface::MetalPainted.into(), color)
+}
+
 /// What the street wall has at ground level.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Base {
@@ -64,6 +98,9 @@ pub struct Block {
     /// Skin of alley and side walls.
     pub side: Skin,
     pub trim: Skin,
+    /// Top of the parapet.
+    pub coping: Skin,
+    pub cladding: Cladding,
     pub base: Base,
     pub ground: f32,
     pub story: f32,
@@ -104,6 +141,10 @@ pub fn roof(
                 pitch: l.rise / r.half.min_element().max(l.rise / 0.4),
                 overhang: 0.5,
                 hip: l.roof() == Roof::Hipped,
+                gutter: Some(cap),
+                braces: false,
+                street: l.street_sides(),
+                seen: l.seen_sides(),
             };
             roofs::pitched(b, &r.along(), z, &s, d);
         }
@@ -124,7 +165,7 @@ pub fn roof(
                 c.palette.membrane,
                 Skin::from(deck).shaded(rng.range(0.7, 1.0)),
             ),
-            parapet: wall.shaded(0.9),
+            parapet: wall.bare().shaded(0.9),
             cap,
             rise,
             width: 0.3,
@@ -159,6 +200,7 @@ pub fn block(c: &Ctx, b: &mut Builder, l: &Lot, s: &Block, d: Detail) {
         }
         let street = i == front || w.faces_street();
         let skin = if street { s.wall } else { s.side };
+        let skin = skin.clad(s.cladding, w.ground);
         if w.len < 1.6 {
             b.rect(skin, &w.f, 0.0, w.len, 0.0, h, 0.0);
             continue;
@@ -172,7 +214,7 @@ pub fn block(c: &Ctx, b: &mut Builder, l: &Lot, s: &Block, d: Detail) {
         }
         let mut rng = l.rng(100 + i as u64);
         if street {
-            base(c, b, l, w, s, [lift, ground], i == front, &mut rng, d);
+            base(c, b, l, w, s, skin, [lift, ground], i == front, &mut rng, d);
         } else {
             let tenant = beside(l, i, s.base);
             back(c, b, w, skin, [0.0, ground], tenant, &mut rng, d);
@@ -195,7 +237,7 @@ pub fn block(c: &Ctx, b: &mut Builder, l: &Lot, s: &Block, d: Detail) {
                 ..s.grid
             };
             if street {
-                g.pier_skin = s.grid.pier_skin;
+                g.pier_skin = s.grid.pier_skin.clad(s.cladding, w.ground);
             } else {
                 // Alley walls have fewer, plainer windows.
                 g.bay *= 1.35;
@@ -214,9 +256,9 @@ pub fn block(c: &Ctx, b: &mut Builder, l: &Lot, s: &Block, d: Detail) {
                 &g,
                 d,
             );
-            b.rect(skin, &w.f, 0.0, w.len, v1, h, 0.0);
+            b.eaved(skin, &w.f, [0.0, w.len, v1, h], 0.0);
         } else {
-            b.rect(skin, &w.f, 0.0, w.len, ground, h, 0.0);
+            b.eaved(skin, &w.f, [0.0, w.len, ground, h], 0.0);
         }
         if street && d != Detail::Far {
             if ground < h - 1.0 {
@@ -240,7 +282,7 @@ pub fn block(c: &Ctx, b: &mut Builder, l: &Lot, s: &Block, d: Detail) {
             }
         }
     }
-    top(c, b, l, s.side, s.trim, s.parapet, d);
+    top(c, b, l, s.side, s.coping, s.parapet, d);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -250,6 +292,7 @@ fn base(
     l: &Lot,
     w: &Wall,
     s: &Block,
+    wall: Skin,
     v: [f32; 2],
     main: bool,
     rng: &mut Rng,
@@ -260,7 +303,7 @@ fn base(
     let [v0, v1] = v;
     match s.base {
         Base::Shops(trade) if w.len > 4.0 => {
-            shops(c, b, l, w, s.wall, s.trim, v, trade, rng, d);
+            shops(c, b, l, w, wall.unjointed(), s.trim, v, trade, rng, d);
         }
         Base::Lobby if w.len > 5.0 => {
             let g = Curtain {
@@ -336,7 +379,8 @@ fn base(
                     o.push(Opening::new(u, open, v0 + 0.85, h, Fill::Window(win)));
                 }
             }
-            facades::punched(b, p, f, s.wall, [0.0, w.len, v0, v1], &o, d);
+            let wall = wall.unjointed();
+            facades::punched(b, p, f, wall, [0.0, w.len, v0, v1], &o, d);
             if main && d != Detail::Far {
                 let u = s.grid.corner + (n / 2) as f32 * bay + bay / 2.0;
                 facades::steps(b, f, [u - 0.75, u + 0.75], v0 + 0.15, w.ground_at(u));
@@ -483,6 +527,11 @@ pub fn old_brick(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         wall,
         side: wall.shaded(0.88),
         trim,
+        coping: trim,
+        cladding: Cladding {
+            foot: 0.45,
+            ..Cladding::default()
+        },
         base: Base::Shops(trade),
         ground: 4.6,
         story: 4.1,
@@ -558,6 +607,7 @@ pub fn small_shop(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let wall = l.walled(wall);
     let grid = Grid::new(wall, 3.0, 3.4);
     let ground = if l.height < 7.0 { l.height } else { 4.2 };
+    let mut built = l.rng(12);
     let s = Block {
         wall,
         side: if rng.chance(0.5) {
@@ -566,6 +616,8 @@ pub fn small_shop(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             Skin::from(Surface::ConcreteBlock)
         },
         trim: Skin::new(Surface::ConcretePanel.into(), WHITE),
+        coping: coping(&mut built),
+        cladding: cladding(&mut built, wall),
         base: Base::Shops(trade_for(l)),
         ground,
         story: 3.4,
@@ -603,6 +655,11 @@ pub fn old_apartments(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         wall,
         side: wall.shaded(0.9),
         trim: stone,
+        coping: stone,
+        cladding: Cladding {
+            foot: 0.45,
+            ..Cladding::default()
+        },
         base: Base::Entry,
         ground: 3.4,
         story: 3.15,
@@ -736,10 +793,13 @@ pub fn slab_apartments(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     grid.rail = false;
     grid.frame = rgb(0xb4b8b8);
     grid.recess = 0.08;
+    let mut built = l.rng(12);
     let s = Block {
         wall,
         side: wall,
         trim: Skin::from(Surface::ConcretePanel),
+        coping: coping(&mut built),
+        cladding: cladding(&mut built, wall),
         base: if l.height > 20.0 {
             Base::Lobby
         } else {
@@ -1006,6 +1066,8 @@ pub fn tower(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         wall: stone,
         side: stone,
         trim: stone,
+        coping: stone,
+        cladding: cladding(&mut l.rng(12), stone),
         base: if matches!(l.district, District::Downtown | District::LoDo) && rng.chance(0.35) {
             Base::Shops(Trade::Trendy)
         } else {
@@ -1027,15 +1089,16 @@ pub fn tower(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         }
         let f = &w.f;
         let street = i == l.front || w.faces_street();
+        let skin = stone.clad(s.cladding, w.ground);
         let lift = w.ground.min(3.0);
         let g1 = lift + ground;
         if from < 2.0 {
             b.rect(stone, f, 0.0, w.len, 0.0, lift, 0.0);
             let mut r = l.rng(100 + i as u64);
             if street {
-                base(c, b, l, w, &s, [lift, g1], i == l.front, &mut r, d);
+                base(c, b, l, w, &s, skin, [lift, g1], i == l.front, &mut r, d);
             } else {
-                back(c, b, w, stone, [lift, g1], None, &mut r, d);
+                back(c, b, w, skin, [lift, g1], None, &mut r, d);
             }
         }
         let start = from.max(g1).min(v1);
@@ -1048,10 +1111,12 @@ pub fn tower(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 story: k,
                 sill: grid.sill * k / story,
                 window: grid.window * k / story,
+                // A wall too short for windows shows the joints.
+                wall: if style == 3 { grid.wall } else { skin },
                 ..grid
             };
             let v = (v1 - n as f32 * k).max(start);
-            b.rect(stone, f, 0.0, w.len, start, v, 0.0);
+            b.rect(skin, f, 0.0, w.len, start, v, 0.0);
             facades::grid(b, p, f, [0.0, w.len], [v, v1], n, &g, d);
         }
         let cap = if style < 2 {
@@ -1388,10 +1453,21 @@ pub fn civic(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     grid.lights = 2;
     grid.glass = Glass::Office;
     grid.frame = rgb(0x3a3a38);
+    let trim = Skin::new(Surface::ConcretePanel.into(), LIMESTONE);
+    let mut built = l.rng(12);
     let s = Block {
         wall,
         side: wall,
-        trim: Skin::new(Surface::ConcretePanel.into(), LIMESTONE),
+        trim,
+        coping: if old { trim } else { coping(&mut built) },
+        cladding: if old {
+            Cladding {
+                foot: 0.9,
+                ..Cladding::default()
+            }
+        } else {
+            cladding(&mut built, wall)
+        },
         base: if l.height > 14.0 && !old {
             Base::Lobby
         } else {
@@ -1426,10 +1502,13 @@ pub fn school(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     grid.frame = rng.pick(&[rgb(0xd8d8d2), rgb(0x3c4650), rgb(0x6a4a34)]);
     let stone = Skin::new(Surface::ConcretePanel.into(), LIMESTONE);
     grid.sills = Some(stone);
+    let mut built = l.rng(12);
     let s = Block {
         wall,
         side: wall,
         trim: stone,
+        coping: coping(&mut built),
+        cladding: cladding(&mut built, wall),
         base: Base::Entry,
         ground: 3.9,
         story: 3.9,
@@ -1466,10 +1545,13 @@ pub fn suburban_office(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     grid.rail = false;
     grid.recess = 0.25;
     grid.glass = rng.pick(&[Glass::Dark, Glass::Bronze, Glass::Blue, Glass::Green]);
+    let mut built = l.rng(12);
     let s = Block {
         wall,
         side: wall,
         trim: wall.shaded(1.1),
+        coping: coping(&mut built),
+        cladding: cladding(&mut built, wall),
         base: if l.height > 9.0 {
             Base::Lobby
         } else {
@@ -1529,6 +1611,8 @@ pub fn sandstone(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             wall,
             side: wall,
             trim: stone,
+            coping: stone,
+            cladding: Cladding::default(),
             base: Base::Entry,
             ground: story,
             story,
@@ -1540,7 +1624,7 @@ pub fn sandstone(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         };
         let v = lift + story;
         let mut r = l.rng(100 + i as u64);
-        base(c, b, l, w, &s, [lift, v], i == l.front, &mut r, d);
+        base(c, b, l, w, &s, wall, [lift, v], i == l.front, &mut r, d);
         facades::grid(
             b,
             c.palette,
@@ -1564,6 +1648,10 @@ pub fn sandstone(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                     pitch: pitch.min(rise / r.half.min_element().max(0.1)),
                     overhang: 0.6,
                     hip: i % 2 == 0,
+                    gutter: None,
+                    braces: false,
+                    street: l.street_sides(),
+                    seen: l.seen_sides(),
                 };
                 roofs::pitched(b, &r.along(), z, &s, d);
             }

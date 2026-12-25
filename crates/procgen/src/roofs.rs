@@ -1,5 +1,7 @@
 //! Flat and pitched roofs over arbitrary footprints.
 
+use std::f32::consts::TAU;
+
 use glam::{Vec2, Vec2Swizzles, Vec3};
 use rtd_core::world::Polygon;
 use rtd_render::Surface;
@@ -172,6 +174,98 @@ pub struct Pitched {
     pub pitch: f32,
     pub overhang: f32,
     pub hip: bool,
+    pub gutter: Option<Skin>,
+    /// Knee braces under the gables, as on bungalows.
+    pub braces: bool,
+    /// Sides which face a street, whose gables get moldings.
+    pub street: Sides,
+    /// Sides which show from a street, and get gutters and braces.
+    pub seen: Sides,
+}
+
+/// Directions out of a building, in eighths of a turn.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sides(u8);
+
+impl Sides {
+    fn eighth(n: Vec2) -> u32 {
+        (n.to_angle() / TAU * 8.0).round().rem_euclid(8.0) as u32 % 8
+    }
+
+    fn has(self, n: Vec2) -> bool {
+        self.0 & (1 << Self::eighth(n)) != 0
+    }
+}
+
+impl FromIterator<Vec2> for Sides {
+    /// Holds each direction and the ones up to an eighth of a turn away.
+    fn from_iter<T: IntoIterator<Item = Vec2>>(directions: T) -> Self {
+        let wide = |n: Vec2| 0b111u8.rotate_left((Self::eighth(n) + 7) % 8);
+        Self(directions.into_iter().map(wide).fold(0, |a, b| a | b))
+    }
+}
+
+/// From the foot of the fascia: a flat bottom, and a rolled front.
+const GUTTER: [Vec2; 5] = [
+    Vec2::new(0.0, 0.0),
+    Vec2::new(0.07, 0.0),
+    Vec2::new(0.082, 0.045),
+    Vec2::new(0.112, 0.08),
+    Vec2::new(0.118, 0.12),
+];
+/// Height of the board below the edge of a roof.
+pub const FASCIA: f32 = 0.19;
+
+/// Fascia and gutter below the edge of a roof, from `a` to `z`, as seen from
+/// outside.
+fn edge(b: &mut Builder, a: Vec3, z: Vec3, s: &Pitched) {
+    let f = Frame::wall(a, z);
+    let len = a.distance(z);
+    b.rect(s.trim, &f, 0.0, len, -FASCIA, 0.0, 0.0);
+    if let Some(metal) = s.gutter.filter(|_| s.seen.has(f.n.truncate())) {
+        let f = f.moved(0.0, -0.15, 0.0);
+        b.sweep(metal, &f, [0.0, len], &GUTTER, true);
+        // Leaves and shade inside.
+        b.shaded(150, |b| {
+            let trough = f.shelf(0.0, 0.1, 0.0);
+            b.rect(metal.shaded(0.35), &trough, 0.0, len, -0.115, 0.0, 0.0);
+        });
+    }
+}
+
+/// Downspouts at the corners of a building under the eaves of `rects`, from
+/// the gutters down to `foot`.
+pub fn spouts(b: &mut Builder, rects: &[Rect], outer: &[Vec2], eave: f32, foot: f32, s: &Pitched) {
+    const RADIUS: f32 = 0.038;
+    let Some(metal) = s.gutter else {
+        return;
+    };
+    for r in rects {
+        for (sx, sy) in [(1.0f32, 1.0f32), (-1.0, -1.0)] {
+            let h = r.half;
+            let at = |out: f32| r.at((h.x - 0.16) * sx, (h.y + out) * sy);
+            if !s.seen.has(r.axis.perp() * sy) {
+                continue;
+            }
+            // Another wing covers the other corners.
+            if contains(outer, at(0.3)) || edge_distance(outer, at(0.0)) > 0.25 {
+                continue;
+            }
+            let low = eave - s.overhang * s.pitch - 0.15;
+            let bend = low - 0.1 - s.overhang * 0.6;
+            let wall = RADIUS + 0.02;
+            if bend < foot + 0.5 {
+                continue;
+            }
+            let path = [
+                at(s.overhang + 0.05).extend(low + 0.01),
+                at(wall).extend(bend),
+                at(wall).extend(foot + 0.16),
+                at(wall + 0.2).extend(foot + 0.07),
+            ];
+            b.pipe(metal, &path, RADIUS, 5);
+        }
+    }
 }
 
 /// One gabled or hipped roof, with the ridge along `r.axis`.  Returns the
@@ -184,7 +278,7 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
     let low = eave - o * s.pitch;
     let near = detail == Detail::Near;
     let p = |x: f32, y: f32, z: f32| r.at(x, y).extend(z);
-    let thick = 0.16;
+    let thick = FASCIA;
     if s.hip {
         let run = (hx - hy).max(0.0);
         let slope = |b: &mut Builder, c: [Vec3; 4]| {
@@ -213,7 +307,7 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
         slope(b, [c[1], c[2], z, z]);
         slope(b, [c[3], c[0], a, a]);
         if near {
-            eaves(b, r, Vec2::new(ex, ey), low, thick, s.trim);
+            eaves(b, r, Vec2::new(ex, ey), low, s);
         }
         return ridge;
     }
@@ -250,6 +344,7 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
         let x = hx * side;
         let (l, m) = (p(x, -hy * side, eave), p(x, hy * side, eave));
         b.tri(s.gable, [l, m, p(x, 0.0, ridge)]);
+        let shown = s.street.has(r.axis * side);
         if near {
             // Rake boards and the underside of the overhang.
             let out = ex * side;
@@ -270,6 +365,12 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
                     [ie, oe, ot, it]
                 };
                 b.shaded(130, |b| b.quad(s.trim.shaded(0.85), q));
+                if shown {
+                    crown(b, s.trim, e, t, (r.axis * side).extend(0.0));
+                }
+            }
+            if s.braces && s.seen.has(r.axis * side) {
+                braces(b, r, side, eave, s);
             }
         }
     }
@@ -277,7 +378,7 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
         for k in [-1.0f32, 1.0] {
             let (a, z) = (p(-ex * k, -y * k, low), p(ex * k, -y * k, low));
             let d = Vec3::Z * thick;
-            b.quad(s.trim, [a - d, z - d, z, a]);
+            edge(b, a, z, s);
             let (ia, iz) = (p(-ex * k, -hy * k, low), p(ex * k, -hy * k, low));
             b.shaded(130, |b| {
                 b.quad(s.trim.shaded(0.85), [ia - d, iz - d, z - d, a - d])
@@ -287,19 +388,78 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
     ridge
 }
 
-fn eaves(b: &mut Builder, r: &Rect, e: Vec2, z: f32, thick: f32, s: Skin) {
+fn eaves(b: &mut Builder, r: &Rect, e: Vec2, z: f32, s: &Pitched) {
     let outer = Rect { half: e, ..*r }.corners();
     let inner = r.corners();
-    b.band(s, &outer, z - thick, z);
+    for i in 0..4 {
+        edge(b, outer[i].extend(z), outer[(i + 1) % 4].extend(z), s);
+    }
     b.shaded(130, |b| {
         for i in 0..4 {
             let j = (i + 1) % 4;
             b.quad(
-                s.shaded(0.85),
-                [inner[i], inner[j], outer[j], outer[i]].map(|p| p.extend(z - thick)),
+                s.trim.shaded(0.85),
+                [inner[i], inner[j], outer[j], outer[i]].map(|p| p.extend(z - FASCIA)),
             );
         }
     });
+}
+
+/// Second board at the top of a rake, which stands proud of the first, from
+/// `e` at the eave up to `t` at the ridge.  `n` faces out of the gable.
+fn crown(b: &mut Builder, s: Skin, e: Vec3, t: Vec3, n: Vec3) {
+    let (out, d) = (n * 0.03, Vec3::Z * 0.075);
+    let turned = Vec3::Z.cross(n).dot(t - e) < 0.0;
+    let mut quad = |q: [Vec3; 4]| {
+        b.quad(s, if turned { [q[1], q[0], q[3], q[2]] } else { q });
+    };
+    quad([e + out - d, t + out - d, t + out, e + out]);
+    quad([e - d, t - d, t + out - d, e + out - d]);
+    // The shingles' edge.
+    quad([e + out, t + out, t, e]);
+}
+
+/// Wooden brackets that carry the overhang of a gable, on the wall at `x`.
+fn braces(b: &mut Builder, r: &Rect, side: f32, eave: f32, s: &Pitched) {
+    let reach = s.overhang * 0.7 - 0.04;
+    let n = (r.axis * side).extend(0.0);
+    for y in [-r.half.y + 0.15, 0.0, r.half.y - 0.15] {
+        let top = eave + (r.half.y - y.abs()) * s.pitch - FASCIA * 0.3 - 0.02;
+        let f = Frame {
+            o: r.at(r.half.x * side, y).extend(top),
+            r: Vec3::Z.cross(n),
+            up: Vec3::Z,
+            n,
+        };
+        let w = 0.05;
+        let hidden = skip::BACK | skip::TOP;
+        b.bar(s.trim, &f, -w, w, -0.1, 0.0, 0.0, reach, hidden);
+        b.bar(
+            s.trim,
+            &f,
+            -w,
+            w,
+            -0.55,
+            -0.1,
+            0.0,
+            0.09,
+            hidden | skip::BOTTOM,
+        );
+        // Slanted strut.
+        let side = |u: f32| {
+            [
+                (0.09, -0.5),
+                (0.09, -0.4),
+                (reach - 0.06, -0.1),
+                (reach, -0.1),
+            ]
+            .map(|(d, v)| f.at(u, v, d))
+        };
+        let (l, r) = (side(-w), side(w));
+        b.quad(s.trim, [l[0], l[3], l[2], l[1]]);
+        b.quad(s.trim, [r[0], r[1], r[2], r[3]]);
+        b.quad(s.trim.shaded(0.85), [l[0], r[0], r[3], l[3]]);
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -314,6 +474,9 @@ pub struct Flat {
     pub width: f32,
     pub lip: f32,
 }
+
+/// Height of the metal which folds over the top of a parapet.
+const COPING: f32 = 0.16;
 
 /// Roof deck below a parapet whose top is at `top`.
 pub fn flat(b: &mut Builder, poly: &Polygon, top: f32, s: &Flat, detail: Detail) {
@@ -343,9 +506,10 @@ pub fn flat(b: &mut Builder, poly: &Polygon, top: f32, s: &Flat, detail: Detail)
                 s.cap,
                 [lip[i], lip[j], inner[j], inner[i]].map(|p| p.extend(z1)),
             );
-            if detail == Detail::Near && s.lip > 0.0 {
+            if s.lip > 0.0 {
                 let f = Frame::wall(lip[i].extend(0.0), lip[j].extend(0.0));
-                b.rect(s.cap, &f, 0.0, lip[i].distance(lip[j]), z1 - 0.12, z1, 0.0);
+                let len = lip[i].distance(lip[j]);
+                b.rect(s.cap, &f, 0.0, len, z1 - COPING, z1, 0.0);
             }
         }
     }
@@ -386,6 +550,18 @@ pub fn equipment(
     };
     let steel = Skin::new(Surface::MetalPainted.into(), rgb(0xb9bbb6));
     let dark = Skin::new(p.matte, rgb(0x3b3d3e));
+    if size > 500.0 && rng.chance(0.6) {
+        // Screen around the largest machines, which stands above the parapet.
+        let (w, l) = (rng.range(3.0, 5.0), rng.range(4.0, 8.0));
+        let h = rng.range(2.2, 3.0);
+        if let Some(q) = place(rng, w.max(l) / 1.6) {
+            let f = Frame::facing(q.extend(deck), heading);
+            let color = rng.pick(&[rgb(0xd8d4c8), rgb(0x9a9c9a), rgb(0xb0a48c)]);
+            let s = Skin::new(Surface::MetalPainted.into(), color);
+            let (x, y) = (w / 2.0, l / 2.0);
+            b.bar(s, &f, -x, x, 0.0, h, -y, y, skip::BOTTOM);
+        }
+    }
     for _ in 0..count {
         let big = rng.chance(0.55);
         let (w, l, h) = if big {

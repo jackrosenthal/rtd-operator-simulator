@@ -9,7 +9,7 @@ use super::Detail;
 use super::district::{District, district};
 use crate::kit::{Frame, Rng, Skin, area, centroid, contains, edge_distance, local, ring, tidy};
 use crate::palette::PALE_ROOF;
-use crate::roofs::cover;
+use crate::roofs::{Sides, cover};
 use crate::streets::{Hit, Streets};
 
 /// Reach in meters, from a street or a track, of detail that only a close look
@@ -54,6 +54,10 @@ impl Wall {
 
     pub fn faces_street(&self) -> bool {
         self.street.is_some() && self.party < 2.0
+    }
+
+    fn out(&self) -> Vec2 {
+        self.f.n.truncate()
     }
 }
 
@@ -105,6 +109,8 @@ impl<'a> Lot<'a> {
         let was_brick = masonry.iter().any(|m| s.mat == (*m).into());
         let (surface, base) = if warmth > 0.45 && r < 190.0 {
             (Surface::BrickRed, 0x8e5c49)
+        } else if warmth > 0.22 && (90.0..170.0).contains(&r) && was_brick {
+            (Surface::BrickBrown, 0x75594a)
         } else if warmth > 0.22 && (90.0..215.0).contains(&r) && was_brick {
             (Surface::BrickTan, 0xa88c6d)
         } else if was_brick {
@@ -116,7 +122,9 @@ impl<'a> Lot<'a> {
         let tint = |c: f32, base: u8| (c / f32::from(base) * 255.0).clamp(24.0, 255.0) as u8;
         // Mappers often write the pure color name.
         let gray = (r + g + b) / 3.0;
-        let calm = |v: f32| v + (gray - v) * 0.2;
+        // Brown brick is never as strong a color as paint.
+        let toned = matches!(surface, Surface::BrickBrown | Surface::BrickTan) && warmth > 0.4;
+        let calm = |v: f32| v + (gray - v) * if toned { 0.4 } else { 0.2 };
         let tints = [tint(calm(r), x), tint(calm(g), y), tint(calm(b), z), 255];
         Skin::new(surface.into(), tints)
     }
@@ -134,6 +142,19 @@ impl<'a> Lot<'a> {
 
     pub fn front(&self) -> &Wall {
         &self.walls[self.front]
+    }
+
+    pub fn street_sides(&self) -> Sides {
+        let walls = self.walls.iter().filter(|w| w.street.is_some());
+        walls.map(Wall::out).collect()
+    }
+
+    pub fn seen_sides(&self) -> Sides {
+        self.walls
+            .iter()
+            .filter(|w| w.seen)
+            .map(Wall::out)
+            .collect()
     }
 
     /// Whether a wall stands by the sidewalk of an arterial.

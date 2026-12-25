@@ -263,6 +263,12 @@ pub fn house(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         l.height
     };
     let story = (eave - s.plinth) / floors as f32;
+    // The eaves hide the wall above.
+    let soffit = if cover.is_some() {
+        eave - s.overhang * pitch - roofs::FASCIA
+    } else {
+        eave
+    };
     let front = l.front();
     let ground = front.ground;
 
@@ -282,7 +288,7 @@ pub fn house(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             w,
             &s,
             era,
-            [eave, story],
+            [eave, story, soffit],
             floors,
             (i == l.front).then_some(&porch),
             &mut r,
@@ -318,8 +324,15 @@ pub fn house(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                     pitch: p.max(0.12),
                     overhang: s.overhang,
                     hip: s.hip,
+                    gutter: (era != Era::Mountain).then_some(s.trim),
+                    braces: era == Era::Bungalow,
+                    street: l.street_sides(),
+                    seen: l.seen_sides(),
                 };
                 roofs::pitched(b, &rect, z, &pitched, d);
+                if d == Detail::Near {
+                    roofs::spouts(b, &[rect], &l.outer, z, l.base + ground, &pitched);
+                }
                 if i == 0 && d != Detail::Far {
                     attic(c, b, l, &rect, &pitched, z, era, d);
                     if rng.chance(0.75) {
@@ -347,7 +360,7 @@ fn wall(
     w: &Wall,
     s: &Style,
     era: Era,
-    [eave, story]: [f32; 2],
+    [eave, story, soffit]: [f32; 3],
     floors: u32,
     porch: Option<&Porch>,
     rng: &mut Rng,
@@ -406,7 +419,8 @@ fn wall(
             let width = (s.size.x * k).min(w.len / n as f32 - 0.5);
             let height = s.size.y.min(story - 1.0);
             if width > 0.5 {
-                let sill = (2.25 - height).max(0.35);
+                let head = (soffit - 0.3 - v).clamp(2.0, 2.25);
+                let sill = (head - height).max(0.35);
                 o.push(Opening::new(
                     u,
                     width,
@@ -441,20 +455,47 @@ fn wall(
         let door = porch.map_or(f32::MIN, |p| p.garage.map_or(f32::MIN, |g| g.0 - g.1 / 2.0));
         if door == f32::MIN {
             b.rect(foot, f, 0.0, w.len, 0.0, top, 0.012);
+            // Water table, which sheds rain off the foundation.
+            let ledge = [(0.0, 0.0), (0.035, 0.0), (0.035, 0.03), (0.0, 0.055)];
+            let skin = if s.lower.mat == Surface::SidingPainted.into() {
+                s.trim
+            } else {
+                Surface::ConcretePanel.into()
+            };
+            // The ledges of two walls close each other's ends.
+            let (ends, ledge) = ([-0.035, w.len + 0.035], ledge.map(Vec2::from));
+            b.sweep(skin, &f.moved(0.0, top, 0.0), ends, &ledge, false);
         }
-        // Downspout.
-        if w.len > 5.0 && rng.chance(0.6) {
+        if era != Era::Modern {
+            // Frieze board under the eave, and boards at the corners.
+            let hidden = skip::BACK | skip::TOP | skip::ENDS;
             b.bar(
                 s.trim,
                 f,
-                0.12,
-                0.2,
-                lift + 0.1,
-                eave,
+                -0.025,
+                w.len + 0.025,
+                soffit - 0.16,
+                soffit,
                 0.0,
-                0.07,
-                skip::BACK | skip::CAPS,
+                0.025,
+                hidden,
             );
+            let sided = |s: Skin| s.mat == Surface::SidingPainted.into();
+            let from = if sided(s.lower) { top + 0.06 } else { split };
+            let to = if sided(s.upper) {
+                soffit
+            } else {
+                split.min(soffit)
+            };
+            // The boards of the next walls cover the outer sides.
+            let hidden = skip::BACK | skip::CAPS;
+            let ends = [
+                (-0.022, 0.09, hidden | skip::LEFT),
+                (w.len - 0.09, w.len + 0.022, hidden | skip::RIGHT),
+            ];
+            for (a, z, hidden) in ends.into_iter().filter(|_| to - from > 0.5) {
+                b.bar(s.trim, f, a, z, from, to, 0.0, 0.022, hidden);
+            }
         }
     }
 }
@@ -734,6 +775,7 @@ fn attic(c: &Ctx, b: &mut Builder, l: &Lot, r: &Rect, s: &Pitched, eave: f32, er
             pitch: 0.5,
             overhang: 0.3,
             hip: true,
+            gutter: None,
             ..*s
         },
         d,
@@ -815,6 +857,10 @@ pub fn garage(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 pitch: rise / half.max(0.1),
                 overhang: 0.3,
                 hip: false,
+                gutter: None,
+                braces: false,
+                street: l.street_sides(),
+                seen: l.seen_sides(),
             };
             for r in rects {
                 roofs::pitched(b, &r.along(), l.base + eave, &s, d);

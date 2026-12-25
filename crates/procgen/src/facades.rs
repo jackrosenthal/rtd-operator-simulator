@@ -87,6 +87,18 @@ impl Grid {
     }
 }
 
+/// Stretch of a wall's texture which brings joints `spacing` meters apart to
+/// the edges of cells of `size`, unless the stretch would show.
+fn fit(spacing: f32, size: f32) -> Option<f32> {
+    if spacing <= 0.0 {
+        return None;
+    }
+    let cells = (spacing / size).round().max(1.0);
+    let parts = (cells * size / spacing).round().max(1.0);
+    let k = parts * spacing / (cells * size);
+    (0.65..1.4).contains(&k).then_some(k)
+}
+
 /// Draws `floors` stories of windows on the wall from `(u0, v0)` to
 /// `(u1, v1)`; wall above the last story becomes solid.
 #[allow(clippy::too_many_arguments)]
@@ -108,6 +120,14 @@ pub fn grid(
     }
     let bay = usable / bays as f32;
     let left = u0 + g.corner;
+    let along = fit(g.wall.spacing().x, bay);
+    let up = fit(g.wall.spacing().y, g.story);
+    let mut g = *g;
+    if along.is_none() {
+        g.wall = g.wall.unjointed();
+        g.pier_skin = g.pier_skin.unjointed();
+    }
+    let g = &g;
     let near = detail == Detail::Near;
     // Flat versions stack the layers in front of the wall plane instead.
     let (glass_d, pier_d, span_d) = if near {
@@ -116,15 +136,23 @@ pub fn grid(
         (-0.05, 0.0, -0.02)
     };
     let top = (v0 + floors as f32 * g.story).min(v1);
-    p.panes(
-        b,
-        f,
-        g.glass,
-        [left, u1 - g.corner, v0, top],
-        glass_d,
-        [Vec2::new(bay, g.story), Vec2::new(left, v0)],
-    );
+    let area = [left, u1 - g.corner, v0, top];
+    let cells = [Vec2::new(bay, g.story), Vec2::new(left, v0)];
+    if near {
+        p.panes(b, f, g.glass, area, glass_d, cells);
+    } else {
+        let head = 1.0 - (g.sill + g.window) / g.story;
+        let margins = [g.pier / 2.0 / bay, g.sill / g.story, head];
+        p.sunken_panes(b, f, g.glass, area, glass_d, cells, margins);
+    }
 
+    let first = b.mark();
+    let solid = |b: &mut Builder, s: Skin, [a, z, low, high]: [f32; 4], d: f32, omit: u8| {
+        b.rect(s, f, a, z, low, high, d);
+        sheltered(b, |b| {
+            b.bar(s, f, a, z, low, high, glass_d, d, omit | skip::FRONT);
+        });
+    };
     let half = g.pier / 2.0;
     let sides = if near {
         skip::BACK | skip::CAPS
@@ -137,7 +165,7 @@ pub fn grid(
         let z = if i == bays { u1 } else { c + half };
         let omit =
             sides | if i == 0 { skip::LEFT } else { 0 } | if i == bays { skip::RIGHT } else { 0 };
-        b.bar(g.pier_skin, f, a, z, v0, top, glass_d, pier_d, omit);
+        solid(b, g.pier_skin, [a, z, v0, top], pier_d, omit);
     }
     // Spandrels run from each window's head to the next window's sill.
     let sides = if near {
@@ -157,19 +185,33 @@ pub fn grid(
             let omit = sides
                 | if k == 0 { skip::BOTTOM } else { 0 }
                 | if k == floors { skip::TOP } else { 0 };
-            b.bar(
-                g.wall,
-                f,
-                u0 + 0.01,
-                u1 - 0.01,
-                from,
-                to,
-                glass_d,
-                span_d,
-                omit,
-            );
+            solid(b, g.wall, [u0 + 0.01, u1 - 0.01, from, to], span_d, omit);
         }
         from = floor + g.sill + g.window;
+    }
+    if let Some(k) = along {
+        let k = Vec2::new(k, up.unwrap_or(1.0));
+        let rows = g.wall.spacing().y;
+        let foot = if rows > 0.0 {
+            (v0 / rows).ceil() * rows
+        } else {
+            v0
+        };
+        b.map_uvs(first, |uv| {
+            (uv - Vec2::new(left, v0)) * k + Vec2::new(0.0, foot)
+        });
+    }
+    if detail == Detail::Middle {
+        // One strip per story shows between the piers.
+        for k in 0..floors {
+            let s = v0 + k as f32 * g.story + g.sill;
+            let h = (s + g.window).min(top);
+            let sill = g.sills.unwrap_or(g.wall.shaded(1.15));
+            b.rect(sill, f, left, u1 - g.corner, s - 0.12, s, -0.01);
+            if let Some(stone) = g.lintels {
+                b.rect(stone, f, left, u1 - g.corner, h, h + 0.24, -0.01);
+            }
+        }
     }
     if v1 > top + 0.01 {
         b.rect(g.wall, f, u0, u1, top, v1, 0.0);
@@ -473,8 +515,15 @@ fn solid_around(b: &mut Builder, f: &Frame, wall: Skin, r: [f32; 4], holes: &[Op
     }
 }
 
+/// Runs `f` for the sides of openings, which see less of the sky than the
+/// wall does.
+fn sheltered(b: &mut Builder, f: impl FnOnce(&mut Builder)) {
+    b.shaded((b.sky as u32 * 3 / 4) as u8, f);
+}
+
 /// Four faces that lead from the wall surface back to `-depth`.
 pub fn reveal(b: &mut Builder, f: &Frame, s: Skin, [u0, u1, v0, v1]: [f32; 4], depth: f32) {
+    let s = s.bare();
     let quad = |b: &mut Builder, a: (f32, f32), z: (f32, f32)| {
         b.quad(
             s,
@@ -486,8 +535,7 @@ pub fn reveal(b: &mut Builder, f: &Frame, s: Skin, [u0, u1, v0, v1]: [f32; 4], d
             ],
         );
     };
-    let sky = b.sky;
-    b.shaded((sky as u32 * 3 / 4) as u8, |b| {
+    sheltered(b, |b| {
         quad(b, (u0, v0), (u1, v0));
         quad(b, (u1, v0), (u1, v1));
         quad(b, (u1, v1), (u0, v1));
@@ -524,6 +572,15 @@ pub(crate) fn fill(
             if !near {
                 return;
             }
+            // Jambs and a head of folded steel or wood.
+            let jamb = s.shaded(0.7);
+            let (t, proud) = (0.05, d + 0.06);
+            let sides = skip::BACK | skip::CAPS;
+            for (a, z, outer) in [(o.u0, o.u0 + t, skip::LEFT), (o.u1 - t, o.u1, skip::RIGHT)] {
+                b.bar(jamb, f, a, z, o.v0, o.v1, d, proud, sides | outer);
+            }
+            let sides = skip::BACK | skip::ENDS | skip::TOP;
+            b.bar(jamb, f, o.u0, o.u1, o.v1 - t, o.v1, d, proud, sides);
             let dark = s.shaded(0.8);
             let omit = skip::BACK;
             let trim = s.shaded(1.35);
@@ -698,7 +755,15 @@ pub fn window(
         u0 - (cell.x - size.x) / 2.0 - salt * cell.x,
         v0 - below.min(cell.y - size.y),
     );
-    p.panes(b, f, w.glass, [u0, u1, v0, v1], d, [cell, origin]);
+    let r = [u0, u1, v0, v1];
+    if detail == Detail::Near || w.glass == Glass::Shop || w.recess < 0.05 {
+        p.panes(b, f, w.glass, r, d, [cell, origin]);
+    } else {
+        let low = below.min(cell.y - size.y) / cell.y;
+        let side = (1.0 - size.x / cell.x) / 2.0;
+        let margins = [side, low, 1.0 - low - size.y / cell.y];
+        p.sunken_panes(b, f, w.glass, r, d, [cell, origin], margins);
+    }
     if detail == Detail::Far {
         return;
     }

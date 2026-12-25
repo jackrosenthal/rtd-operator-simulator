@@ -6,12 +6,14 @@ use rtd_render::Surface;
 
 use super::Ctx;
 use super::alley;
-use super::commercial::{LIMESTONE, brick, party, top, trade_for};
+use super::commercial::{LIMESTONE, brick, cladding, coping, party, top, trade_for};
 use super::district::District;
 use super::lot::Lot;
 use super::storefront::{self, Tenant, shops};
 use crate::facades::{self, Curtain, Detail, Fill, Opening, Window};
-use crate::kit::{Builder, Color, Frame, Skin, WHITE, Within, bounding_box, contains, rgb, skip};
+use crate::kit::{
+    Builder, Color, Frame, Joints, Skin, WHITE, Within, bounding_box, contains, rgb, skip,
+};
 use crate::names::{self, Trade};
 use crate::palette::{Align, Font, Glass, Ink, Lamp, Text};
 use crate::roofs::{self, Pitched};
@@ -46,11 +48,18 @@ pub fn warehouse(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         ]),
     );
     let h = l.height;
+    let mut clad = cladding(&mut l.rng(12), wall);
+    if steel {
+        clad.joints = Joints::None;
+    } else if wall.mat == Surface::ConcretePanel.into() {
+        clad.joints = Joints::TiltUp;
+    }
     for (i, w) in l.walls.iter().enumerate() {
         let d = w.detail(d);
         if party(b, w, wall, h) {
             continue;
         }
+        let wall = wall.clad(clad, w.ground);
         let front = i == l.front;
         let mut r = l.rng(300 + i as u64);
         let lift = w.ground.min(1.4);
@@ -93,15 +102,6 @@ pub fn warehouse(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         b.rect(stripe, &w.f, 0.0, w.len, h - 1.5, h - 0.9, 0.006);
         if d == Detail::Near && !w.faces_street() {
             alley::fittings(c, b, w, wall, [lift, h], &o, None, r);
-        }
-        if d == Detail::Near && !steel {
-            // Joints between panels.
-            let n = (w.len / 7.3).round().max(1.0) as u32;
-            let joint = Skin::new(p.matte, rgb(0x77736a));
-            for k in 1..n {
-                let u = w.len * k as f32 / n as f32;
-                b.rect(joint, &w.f, u - 0.012, u + 0.012, 0.0, h, 0.008);
-            }
         }
         if d == Detail::Near {
             let black = Skin::from(Surface::Rubber);
@@ -288,6 +288,8 @@ pub fn strip_mall(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     };
     let h = l.height;
     let trade = strip_trade(l);
+    let mut built = l.rng(12);
+    let clad = cladding(&mut built, stucco);
     for (i, w) in l.walls.iter().enumerate() {
         let d = w.detail(d);
         if party(b, w, stucco, h) {
@@ -314,7 +316,8 @@ pub fn strip_mall(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 ));
                 u += 7.5;
             }
-            facades::punched(b, p, f, stucco, [0.0, w.len, 0.0, h], &o, d);
+            let wall = stucco.clad(clad, w.ground);
+            facades::punched(b, p, f, wall, [0.0, w.len, 0.0, h], &o, d);
             continue;
         }
         let head = (lift + 4.4).min(h);
@@ -379,7 +382,7 @@ pub fn strip_mall(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             }
         }
     }
-    top(c, b, l, stucco, stucco.shaded(1.1), 0.8, d);
+    top(c, b, l, stucco, coping(&mut built), 0.8, d);
 }
 
 /// Two floors of rooms on open walkways, and a sign on the street.
@@ -604,6 +607,10 @@ pub fn church(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         pitch,
         overhang: 0.35,
         hip: false,
+        gutter: Some(trim),
+        braces: false,
+        street: l.street_sides(),
+        seen: l.seen_sides(),
     };
     for r in &rects {
         roofs::pitched(b, &r.along(), l.base + eave, &s, d);
