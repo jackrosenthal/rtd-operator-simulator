@@ -822,6 +822,9 @@ pub fn autopilot(
         r.forgotten,
         r.waits / f64::from(taken),
     );
+    let coverage = sim.ops.ledger.coverage.iter();
+    let coverage = coverage.map(|(id, c)| format!("{id} {}/{}", c.complied, c.checks));
+    println!("Rules: {}", coverage.collect::<Vec<_>>().join(", "));
     let findings: Vec<_> = sim
         .ops
         .ledger
