@@ -7,7 +7,7 @@ use super::Ctx;
 use super::district::{District, in_boulder};
 use super::lot::{Lot, Wall};
 use crate::facades::{self, Detail, Fill, Opening, Window, shelf_down};
-use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, Within, rgb, shade, skip};
+use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, Within, mix, rgb, shade, skip};
 use crate::names::{self, Line, Trade};
 use crate::palette::{Align, Font, Glass, Ink, Lamp, Text};
 
@@ -46,7 +46,7 @@ struct Shop<'a> {
     ink: Color,
     font: Font,
     vacant: bool,
-    paint: u8,
+    age: f32,
     number: u32,
     d: Detail,
 }
@@ -62,8 +62,8 @@ pub struct Tenant {
     pub font: Font,
     pub vacant: bool,
     wall: Skin,
-    /// Share of the paint left in letters on the wall, to 255.
-    pub paint: u8,
+    /// Wear of letters painted on the wall, to 1.
+    pub age: f32,
 }
 
 impl Tenant {
@@ -145,10 +145,15 @@ impl Tenant {
             Trade::Strip | Trade::Trendy => 0.05,
             _ => 0.0,
         });
-        let paint = if rng.chance(0.2) {
-            255
+        // Half of the shops keep their paint fresh, and one in ten lets it go.
+        let age = if rng.chance(0.2) {
+            0.0
         } else {
-            rng.range(188.0, 235.0) as u8
+            match rng.range(0.0, 1.0) {
+                k if k < 0.375 => k * 0.25,
+                k if k < 0.875 => 0.1 + k * 0.6,
+                k => k * 1.2 - 0.2,
+            }
         };
         Self {
             name,
@@ -159,7 +164,7 @@ impl Tenant {
             font,
             vacant,
             wall,
-            paint,
+            age,
         }
     }
 }
@@ -183,6 +188,26 @@ fn clearest(wall: Skin) -> Color {
         cream
     } else {
         DARK
+    }
+}
+
+/// Sun and dirt dull paint, which reads its wear from the alpha.
+pub fn aged(ink: Color, age: f32) -> Color {
+    let [r, g, b, _] = shade(ink, 1.0 - 0.23 * age);
+    [r, g, b, (255.0 * (1.0 - age)) as u8]
+}
+
+/// `ink`, or a shade of it, or cream or black, to stand out from `wall`.
+fn readable(ink: Color, wall: Skin) -> Color {
+    let enough = |c: &Color| contrast(*c, wall) > 2.0;
+    let brick = [Surface::BrickRed, Surface::BrickBrown];
+    let shades = [shade(ink, 0.55), mix(ink, WHITE, 0.4)];
+    if enough(&ink) {
+        ink
+    } else if contrast(ink, wall) < 1.2 || brick.iter().any(|&s| wall.mat == s.into()) {
+        clearest(wall)
+    } else {
+        shades.into_iter().find(enough).unwrap_or(clearest(wall))
     }
 }
 
@@ -348,7 +373,7 @@ fn shop(
         ink: t.ink,
         font: t.font,
         vacant: t.vacant,
-        paint: t.paint,
+        age: t.age,
         number: number(at, &w.f, &mut rng),
         d,
     };
@@ -1028,14 +1053,17 @@ impl Shop<'_> {
                 || (2..=4).contains(&n) && style == Style::Barred =>
             {
                 let ink = clearest(self.wall);
-                let ink = [ink[0], ink[1], ink[2], self.paint];
-                write(
-                    b,
-                    Text::new(self.font, size * 1.2, ink).worn(self.wall.mat),
-                    [m, v, 0.0],
-                    width - 0.2,
-                    &self.name,
-                );
+                let size = size * 1.2;
+                let mut paint = |c: Color, by: f32| {
+                    let t = Text::new(self.font, size, aged(c, self.age));
+                    let at = [m + by, v - by, 0.0];
+                    write(b, t.worn(self.wall.mat), at, width - 0.4, &self.name);
+                };
+                // Painters often add a shadow, which sets letters off.
+                if ink != DARK && self.number / 2 % 3 == 0 {
+                    paint(DARK, size * 0.07);
+                }
+                paint(if ink == DARK { ink } else { rgb(0xe2e6de) }, 0.0);
             }
             // Painted board under gooseneck lamps.
             0..=3 if !lit => {
@@ -1102,10 +1130,10 @@ impl Shop<'_> {
             // Separate letters, lit after dark.
             _ => {
                 let dull = self.hue[0].max(self.hue[1]).max(self.hue[2]) < 0x60;
-                let t = if dull || contrast(self.hue, back) < 1.7 {
+                let t = if dull {
                     clearest(back)
                 } else {
-                    self.hue
+                    readable(self.hue, back)
                 };
                 if near {
                     let shadow = Text::new(self.font, size, WHITE).ink(Ink::Shadow);

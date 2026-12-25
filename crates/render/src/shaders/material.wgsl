@@ -152,13 +152,14 @@ fn map_axes(p: vec3f, axis: vec3f) -> Mapped {
 
 // Paint on masonry, which wears off at the joints.  `Material::under` describes
 // the inputs.
-fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, joint: f32, frame3: mat3x3f, fine: vec4f) {
+fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, joint: f32, frame3: mat3x3f) {
     let distance = length(v.position);
     let ray = (v.position / distance) * frame3;
     let dx = (dpdx(v.object) * frame3).xy;
     let dy = (dpdy(v.object) * frame3).xy;
     // The letters hang about 7 mm in front of the wall.
-    var p = (v.object * frame3).xy + floor(v.uv) / (512.0 * scale) + ray.xy / max(-ray.z, 0.18) * 0.007;
+    var p = (v.object * frame3).xy + floor(v.uv) / (vec2f(512.0, 256.0) * scale) + ray.xy / max(-ray.z, 0.18) * 0.007;
+    p.y = fract(p.y * scale / 8.0) * 8.0 / scale;
     let deep = relief_depth(layer) * saturate(2.0 - distance / 9.0);
     if (frame.features & FEATURE_RELIEF) != 0u && view.kind == 0u && deep > 0.0 {
         p = parallax(layer, scale, p, dx, dy, ray, deep, vec2f(0.0));
@@ -167,10 +168,17 @@ fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, joint:
     // Heights drift across a photo, so joints show against the bricks around.
     let around = textureSampleLevel(surface_orm, surface_sampler, p * scale, layer, log2(f32(textureDimensions(surface_orm).x) / 16.0)).a;
     let sunk = saturate((around - wall.height) / joint);
-    let weak = sunk * 0.55 + fine.r * 0.3 + fine.a * 0.15;
-    let kept = 1.0 - (1.0 - v.color.a) * 2.2;
-    (*s).alpha *= 1.0 - smoothstep(kept - 0.08, kept + 0.08, weak);
-    (*s).albedo *= 1.0 - 0.6 * sunk;
+    let age = 1.0 - v.color.a;
+    let place = vec3f(p, 0.4);
+    let thin = tile_noise(place / 1.5, length(dx) / 1.5).b;
+    let chip = tile_noise(place / 0.6, length(dx) / 0.6).a;
+    // Chips of 1 to 3 cm, most of them at joints: 0.5% of the paint at first,
+    // and 6% at the end, measured with the textures of brick.
+    let weak = sunk * 0.25 + chip * 0.45 + thin * 0.3;
+    let hold = 0.76 - 0.16 * age;
+    (*s).alpha *= 1.0 - smoothstep(hold - 0.03, hold + 0.03, weak);
+    (*s).alpha *= 1.0 - age * (0.1 + 0.2 * smoothstep(0.3, 0.7, thin));
+    (*s).albedo *= 1.0 - 0.32 * sunk;
     (*s).normal = normalize(frame3 * wall.normal);
     (*s).roughness = 0.85;
     (*s).ao = wall.orm.r;
@@ -662,7 +670,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let a = atan2(dot(strand, ref_frame[1]), dot(strand, ref_frame[0]));
             s.param = fract(a / PI + 1.0);
         }
-        case KIND_OLD_PAINT: { old_paint(&s, v, u32(m.params.y), m.params.z, m.params.w, frame3, fine); }
+        case KIND_OLD_PAINT: { old_paint(&s, v, u32(m.params.y), m.params.z, m.params.w, frame3); }
         case KIND_CAST: {
             // Dark enough to take away the sun, and leave the sky's light.
             let sun = luminance(key_light()) * max(dot(n, frame.key_dir), 0.0)

@@ -320,7 +320,7 @@ pub struct Material {
     /// which would flicker as they come close to the size of a pixel.
     pub distant: bool,
     /// Masonry beneath the paint of a decal, which wears off at the joints.
-    /// The vertices' alpha gives the share of the paint which is left, and
+    /// The vertices' alpha runs from fresh paint at 1 to old paint at 0, and
     /// [`Material::align_under`] what to add to the UVs.
     pub under: Option<Surface>,
     /// Makes a decal the shadow of a shape this many meters in front of the
@@ -369,9 +369,13 @@ impl Material {
     /// `at` is where the wall's UVs are 0, along the wall and up, in meters
     /// from the mesh's origin.
     pub fn align_under(s: Surface, at: [f32; 2]) -> [f32; 2] {
-        // `old_paint` divides by the same number.
-        const STEPS: f32 = 512.0;
-        at.map(|at| (-at / s.info().size * STEPS).round().rem_euclid(STEPS))
+        // `old_paint` divides by the same numbers.  Heights count 8 repeats, as
+        // `slide_courses` tells each one from the next.
+        let [x, y] = at.map(|at| -at / s.info().size);
+        [
+            (x * 512.0).round().rem_euclid(512.0),
+            (y * 256.0).round().rem_euclid(2048.0),
+        ]
     }
 
     /// Untextured, e.g., molded plastic or painted metal.
