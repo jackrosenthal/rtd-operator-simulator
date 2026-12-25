@@ -12,7 +12,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::DT;
 use crate::course::{Course, Place, Track};
 use crate::drive::Temper;
-use crate::fleet::chain;
+use crate::fleet::{LONGEST, chain};
 use crate::geom::Rect;
 use crate::space::{Body, Owner};
 use crate::streets::{Road, Street};
@@ -623,7 +623,7 @@ impl Traffic {
                 continue;
             }
             let Some(path) = world
-                .route_from(from, Some(t.to_angle()), goal, Router::Car)
+                .route_from(from, Some(t.to_angle()), goal, LONGEST, Router::Car)
                 .map(|r| world.route_path(&r, Router::Car))
                 .filter(|p| p.length() > 120.0)
             else {

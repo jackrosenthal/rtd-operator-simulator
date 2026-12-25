@@ -29,6 +29,9 @@ const ENTER: f64 = 700.0;
 const LEAVE: f64 = 800.0;
 /// Buses to and from garages follow a planned way for about this long.
 const FAR: f64 = 1500.0;
+/// Seconds of driving after which a way is no use.  Without a limit, the search
+/// for a way which does not exist covers the whole district.
+pub(crate) const LONGEST: f64 = 300.0;
 
 /// Where a layover would block a traffic lane, a bus which has to wait longer
 /// than these seconds drives off, and comes back just before the trip.
@@ -186,6 +189,7 @@ impl Fleet {
     }
 
     pub fn track(&mut self, net: &Network, shape: ShapeIx, streets: &mut Streets) -> Arc<Track> {
+        self.fetch(shape);
         self.tracks
             .entry(shape)
             .or_insert_with(|| survey(net, shape, &streets.graph))
@@ -214,18 +218,29 @@ impl Fleet {
         if step < due {
             return false;
         }
+        self.fetch(shape);
+        true
+    }
+
+    /// Takes an ordered track from the surveyor, and waits for the track if
+    /// need be.
+    fn fetch(&mut self, shape: ShapeIx) {
+        let Some(surveyor) = &mut self.surveyor else {
+            return;
+        };
+        if surveyor.due.remove(&shape).is_none() {
+            return;
+        }
         let track = loop {
             if let Some(t) = surveyor.early.remove(&shape) {
                 break t;
             }
             let Ok((s, track)) = surveyor.finished.recv() else {
-                return true;
+                return;
             };
             surveyor.early.insert(s, track);
         };
-        surveyor.due.remove(&shape);
         self.tracks.insert(shape, track);
-        true
     }
 
     /// Seconds behind schedule at the start and the end of a trip, drawn from
@@ -514,6 +529,11 @@ impl Traffic {
             let t = &net.trips[vehicle.trips[trip as usize].ix()];
             net.patterns[t.pattern.ix()].shape
         };
+        if let LegKind::Layover(k) = ghost.leg
+            && !self.surveyed(f, vehicle, k)
+        {
+            return;
+        }
         let (trip, track, mut x, phase) = match ghost.leg {
             LegKind::Trip(k) => {
                 if far(ghost.pos) || !self.surveyed(f, vehicle, k) {
@@ -856,7 +876,7 @@ impl Traffic {
             return t.clone();
         }
         let track = world
-            .route_from(from, heading, to, Router::Bus)
+            .route_from(from, heading, to, LONGEST, Router::Bus)
             .and_then(|r| {
                 let path = world.route_path(&r, Router::Bus);
                 (path.length() > 5.0).then(|| Arc::new(Track::new(&self.streets.graph, &path)))
@@ -1042,6 +1062,13 @@ impl Traffic {
         self.pull_over(i, world);
         let (goal, change) = self.duty(i);
         match change {
+            Some(Change::LookAhead) => {
+                if let Role::Bus(run) = &self.drivers[i].role {
+                    let (f, v, next) = (run.fleet, run.vehicle, run.trip + 1);
+                    let day = self.fleets[f].day.clone();
+                    self.surveyed(f, day.vehicle(v), next as u16);
+                }
+            }
             Some(Change::TurnAround) => self.turn_around(i, world),
             Some(Change::JoinTrip) => self.join_trip(i),
             Some(Change::Vanish) => self.vanish(i),
@@ -1214,6 +1241,8 @@ impl Traffic {
                 v.activity = Activity::Boarding;
                 if time >= until && v.doors <= 0.0 {
                     change = Some(Change::TurnAround);
+                } else {
+                    change = Some(Change::LookAhead);
                 }
             }
             Phase::Repositioning => {
@@ -1274,6 +1303,8 @@ impl Traffic {
 
 /// What a bus does after its current course.
 enum Change {
+    /// Lays out the next trip before the bus needs the way.
+    LookAhead,
     TurnAround,
     JoinTrip,
     Vanish,

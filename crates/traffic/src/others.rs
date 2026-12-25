@@ -284,7 +284,7 @@ fn way(world: &World, places: &[DVec3]) -> Option<(RoadPath, Vec<f64>)> {
     let mut heading = None;
     let mut from = places[0];
     for &to in &places[1..] {
-        let leg = world.route_from(from, heading, to, Router::Bus)?;
+        let leg = world.route_from(from, heading, to, f64::INFINITY, Router::Bus)?;
         let path = world.route_path(&leg, Router::Bus);
         let end = path.length();
         along.push(along[along.len() - 1] + end);

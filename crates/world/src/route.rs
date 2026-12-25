@@ -165,27 +165,42 @@ impl World {
     /// 100 m or no route exists.  Takes about 10 ms across town, and up to a
     /// second across the district, so call from a background thread.
     pub fn route(&self, from: DVec3, to: DVec3, driver: Driver) -> Option<Route> {
-        self.route_from(from, None, to, driver)
+        self.route_between(from, None, to, None, driver)
     }
 
-    /// Like [`World::route`], leaving in the direction of `heading`.
+    /// Like [`World::route`], leaving in the direction of `heading`, and
+    /// giving up on ways longer than `most` seconds.
     pub fn route_from(
         &self,
         from: DVec3,
         heading: Option<f64>,
         to: DVec3,
+        most: f64,
         driver: Driver,
     ) -> Option<Route> {
-        self.route_between(from, heading, to, None, driver)
+        self.search(from, heading, to, None, most, driver)
     }
 
-    /// Like [`World::route_from`], arriving in the direction of `facing`.
+    /// Like [`World::route`], leaving in the direction of `heading`, and
+    /// arriving in the direction of `facing`.
     pub fn route_between(
         &self,
         from: DVec3,
         heading: Option<f64>,
         to: DVec3,
         facing: Option<f64>,
+        driver: Driver,
+    ) -> Option<Route> {
+        self.search(from, heading, to, facing, f64::INFINITY, driver)
+    }
+
+    fn search(
+        &self,
+        from: DVec3,
+        heading: Option<f64>,
+        to: DVec3,
+        facing: Option<f64>,
+        most: f64,
         driver: Driver,
     ) -> Option<Route> {
         let roads = &*self.roads;
@@ -247,7 +262,7 @@ impl World {
         }
         let direct = found.is_some();
         while let Some(Open { total, state }) = open.pop() {
-            if found.is_some_and(|f| total >= f.0) {
+            if total > most || found.is_some_and(|f| total >= f.0) {
                 break;
             }
             let cost = best[&state].0;
