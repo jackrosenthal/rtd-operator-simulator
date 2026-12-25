@@ -27,6 +27,9 @@ pub fn place(
     use RoadClass::{Primary, Secondary, Trunk};
     /// Meters from the street to the largest stores, at most.
     const FAR: f32 = 110.0;
+    /// Meters from the street to a shop.  The sign on the front of a closer one
+    /// is as easy to read as a sign on a pole.
+    const SHOP: [f32; 2] = [12.0, 38.0];
     if !matches!(
         l.kind(),
         BuildingKind::Retail | BuildingKind::Office | BuildingKind::Other
@@ -35,14 +38,15 @@ pub fn place(
     }
     let w = l.front();
     let mid = plan(&w.f, w.len / 2.0, 0.0) - l.center + l.world;
-    let (h, most) = match super::style(l) {
-        Style::Store => (streets.front(mid, FAR)?, FAR),
-        Style::Shop | Style::Strip => (w.street?, 38.0),
+    let (h, [least, most]) = match super::style(l) {
+        Style::Store => (streets.front(mid, FAR)?, [6.5, FAR]),
+        Style::Shop => (w.street?, SHOP),
+        Style::Strip => (w.street?, [6.5, SHOP[1]]),
         Style::Other(_) => return None,
     };
     let mut rng = l.rng(500);
     if !matches!(h.class, Primary | Secondary | Trunk)
-        || !(6.5..most).contains(&h.curb())
+        || !(least..most).contains(&h.curb())
         || l.src.min_height > 0.5
         || fronts::covers(l.src)
         || airport::covers(l.world)
