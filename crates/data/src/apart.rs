@@ -22,6 +22,8 @@ const MOST: f64 = 4.0;
 const FREE: f64 = 6.0;
 /// Meters between a road's lanes and a footway beside them.
 const CURB: f64 = 0.3;
+/// The same on a bridge, where the parapet stands between them.
+const PARAPET: f64 = 0.75;
 /// A footway which would have to move farther was not meant to lie beside the
 /// road.
 const FAR: f64 = 5.0;
@@ -241,6 +243,7 @@ fn agree(halves: &[(DVec2, f64)]) -> DVec2 {
 fn off_road(edges: &[Edge], index: &SegIndex, i: usize) -> Vec<f64> {
     let e = &edges[i];
     let half = e.attr.width() as f64 / 2.0;
+    let room = if e.attr.bridge { PARAPET } else { CURB };
     let raw = along(e, |p, d| {
         let near = index.locate(geom::around(p, 20.0)).filter_map(|s| {
             let o = &edges[s.id as usize].attr;
@@ -253,7 +256,7 @@ fn off_road(edges: &[Edge], index: &SegIndex, i: usize) -> Vec<f64> {
             }
             // Positive where the road lies to the left.
             let side = (s.a + way * t - p).dot(geom::left(d));
-            let short = o.width() as f64 / 2.0 + half + CURB - side.abs();
+            let short = o.width() as f64 / 2.0 + half + room - side.abs();
             (short > 0.0).then_some(short.copysign(side))
         });
         near.max_by(|a, b| a.abs().total_cmp(&b.abs()))
@@ -268,10 +271,14 @@ fn off_road(edges: &[Edge], index: &SegIndex, i: usize) -> Vec<f64> {
     smooth(&one).iter().map(|m| m * sum.signum()).collect()
 }
 
-/// Moves footways off the pavement of the road beside them.  Returns how many
-/// moved more than half a meter.
+/// Moves footways, and other paths on bridges, off the pavement of the road beside
+/// them.  Returns how many moved more than half a meter.
 pub fn clear_walks(r: &mut Roads) -> usize {
-    let walk = |e: &Edge| e.attr.class == RoadClass::Footway && e.attr.from != e.attr.to;
+    let walk = |e: &Edge| {
+        let a = &e.attr;
+        let path = a.class == RoadClass::Footway || a.bridge && a.class == RoadClass::Cycleway;
+        path && a.from != a.to
+    };
     let walks: Vec<bool> = r.edges.iter().map(walk).collect();
     let road = |e: &Edge| e.attr.class.street() || e.attr.class == RoadClass::Busway;
     let lines = r.edges.iter().enumerate().filter(|(_, e)| road(e));
