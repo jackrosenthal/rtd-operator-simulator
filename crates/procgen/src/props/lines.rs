@@ -19,7 +19,7 @@ use crate::streets::Streets;
 const CAST: Color = rgb(0xdcd5c8);
 
 #[derive(Clone, Copy, PartialEq)]
-enum Fence {
+pub(super) enum Fence {
     ChainLink,
     Wood,
     Iron,
@@ -265,7 +265,7 @@ fn clear(path: &[Vec3], blocks: impl Fn(Vec3, Vec2) -> bool, runs: &mut Vec<Vec<
     }
 }
 
-fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
+pub(super) fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
     let path: Vec<Vec3> = path
         .iter()
         .map(|p| s.local(s.stand(p.to_array())))
@@ -335,7 +335,7 @@ fn fence_kind(s: &Site, p: Vec2, r: &mut Rng) -> Fence {
     }
 }
 
-fn fence(s: &mut Site, path: &[Vec3], kind: Fence, r: &mut Rng) {
+pub(super) fn fence(s: &mut Site, path: &[Vec3], kind: Fence, r: &mut Rng) {
     let pal = &s.lib.palette;
     let h = match kind {
         Fence::ChainLink => 1.8,
@@ -418,7 +418,7 @@ fn fence(s: &mut Site, path: &[Vec3], kind: Fence, r: &mut Rng) {
     }
 }
 
-fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) {
+pub(super) fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) {
     let cap = skin.shaded(1.12);
     let across = |w: &[Vec3]| {
         let d = (w[1] - w[0]).with_z(0.0);

@@ -86,6 +86,10 @@ pub enum Item {
     TreeBed {
         long: bool,
     },
+    /// Across the head of a parking stall.
+    WheelStop,
+    /// White; tint the instance.
+    Dumpster,
     PowerPole {
         transformer: bool,
     },
@@ -262,7 +266,7 @@ impl Item {
             | Item::BusShoulder
             | Item::Bend { .. } => &[0.04, 0.008],
             Item::GateMast | Item::GateFlashers | Item::GateArm(_) => &[0.05, 0.006],
-            Item::TreeBed { .. } => &[0.03],
+            Item::TreeBed { .. } | Item::WheelStop => &[0.03],
             _ => &[0.04, 0.012],
         }
     }
@@ -278,6 +282,7 @@ impl Item {
                 | Item::Person
                 | Item::Countdown(_)
                 | Item::TreeBed { .. }
+                | Item::WheelStop
         )
     }
 
@@ -1099,6 +1104,27 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             }
             b.quad(Surface::Mulch, rim);
         }
+        Item::WheelStop => {
+            let foot = [(0.09, 0.9), (-0.09, 0.9), (-0.09, -0.9), (0.09, -0.9)];
+            let at = |i: usize, k: f32, z: f32| {
+                let (x, y): (f32, f32) = foot[i % 4];
+                Vec3::new(x * k, y * (0.96 + 0.04 * k), z)
+            };
+            for i in 0..4 {
+                let q = [
+                    at(i, 1.0, -0.02),
+                    at(i + 1, 1.0, -0.02),
+                    at(i + 1, 0.6, 0.13),
+                    at(i, 0.6, 0.13),
+                ];
+                b.quad(Surface::ConcreteWall, q);
+            }
+            b.quad(
+                Surface::ConcreteWall,
+                [0, 1, 2, 3].map(|i| at(i, 0.6, 0.13)),
+            );
+        }
+        Item::Dumpster => dumpster(b, p, fine),
         Item::Planter => {
             let s = Skin::new(Surface::ConcreteWall.into(), rgb(0xe7ddcc));
             b.lathe(
@@ -2032,6 +2058,72 @@ fn blossoms(b: &mut Builder, p: &Palette, radius: f32, fine: bool) {
             rgb(0x4c6a30)
         };
         b.disc(p.painted(c), at, n, size, 5);
+    }
+}
+
+/// Steel box which a truck lifts from the front, with two plastic lids.
+fn dumpster(b: &mut Builder, p: &Palette, fine: bool) {
+    const HALF: f32 = 0.92;
+    let steel = p.painted(WHITE);
+    let dark = p.painted(rgb(0x3a3b3c));
+    // Depth and height, from the foot of the back around to the top.
+    let side = [(-0.62, 0.14), (0.46, 0.14), (0.66, 1.08), (-0.62, 1.4)];
+    let at = |i: usize, y: f32| Vec3::new(side[i].0, y, side[i].1);
+    b.quad(steel, [0, 1, 2, 3].map(|i| at(i, -HALF)));
+    b.quad(steel, [1, 0, 3, 2].map(|i| at(i, HALF)));
+    b.quad(
+        steel,
+        [at(1, -HALF), at(1, HALF), at(2, HALF), at(2, -HALF)],
+    );
+    b.quad(
+        steel,
+        [at(0, HALF), at(0, -HALF), at(3, -HALF), at(3, HALF)],
+    );
+    for y in [[-HALF - 0.02, -0.01], [0.01, HALF + 0.02]] {
+        let (back, front) = (at(3, 0.0), at(2, 0.0) + Vec3::new(0.06, 0.0, 0.0));
+        let lid = |z: f32| {
+            let up = Vec3::Z * z;
+            [
+                back.with_y(y[0]) + up,
+                front.with_y(y[0]) + up,
+                front.with_y(y[1]) + up,
+                back.with_y(y[1]) + up,
+            ]
+        };
+        let (low, high) = (lid(-0.02), lid(0.035));
+        b.quad(dark, high);
+        b.quad(dark, [low[1], low[2], high[2], high[1]]);
+        b.quad(dark, [low[0], low[1], high[1], high[0]]);
+        b.quad(dark, [low[2], low[3], high[3], high[2]]);
+    }
+    if !fine {
+        return;
+    }
+    for y in [-0.7, 0.7] {
+        b.cuboid(
+            dark,
+            Vec3::new(-0.5, y - 0.06, 0.0),
+            Vec3::new(0.4, y + 0.06, 0.15),
+        );
+        // The forks of the truck go in here.
+        let f = Frame::facing(Vec3::Y * y.signum() * HALF, y.signum() * FRAC_PI_2);
+        b.bar(steel, &f, -0.55, 0.5, 0.62, 0.82, 0.0, 0.13, skip::BACK);
+        let ends = [f.at(-0.551, 0.72, 0.065), f.at(0.501, 0.72, 0.065)];
+        for (end, turn) in ends.into_iter().zip([-f.r, f.r]) {
+            let hole = Frame::facing(end, turn.y.atan2(turn.x));
+            b.panel(p.void, &hole, [-0.045, -0.075, 0.045, 0.075], 0.0);
+        }
+    }
+    // Ribs across the front.
+    let up = (at(2, 0.0) - at(1, 0.0)).normalize();
+    let f = Frame {
+        o: at(1, 0.0),
+        r: Vec3::Y,
+        up,
+        n: Vec3::Y.cross(up),
+    };
+    for v in [0.05, 0.86] {
+        b.bar(steel, &f, -HALF, HALF, v, v + 0.07, 0.0, 0.05, skip::BACK);
     }
 }
 

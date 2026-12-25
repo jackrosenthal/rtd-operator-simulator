@@ -4,6 +4,7 @@ mod crossings;
 mod growth;
 mod items;
 pub(crate) mod lines;
+pub(crate) mod lots;
 mod mountain;
 pub(crate) mod regulatory;
 pub(crate) mod signals;
@@ -558,7 +559,7 @@ pub fn build(
             }
         }
     }
-    parking_lots(&mut s);
+    lots::build(&mut s);
     crate::stations::build(&mut s);
     turns::build(&mut s);
     crate::tunnels::light(&mut s);
@@ -877,52 +878,6 @@ fn delineators(s: &mut Site) {
                 }
             }
             next -= len;
-        }
-    }
-}
-
-/// Lamps on poles over large parking lots near buildings.
-fn parking_lots(s: &mut Site) {
-    const SPACING: f32 = 34.0;
-    // Aerial photos of November 2025 show no poles on this driving range near
-    // 39.7497, -104.8846, where the game's training happens.
-    const RANGE: [Vec2; 2] = [Vec2::new(9750.0, -363.0), Vec2::new(10020.0, -266.0)];
-    let input = s.input;
-    let buildings: Vec<Vec<Vec2>> = input
-        .tile
-        .buildings
-        .iter()
-        .map(|b| ring(&b.footprint.outer))
-        .collect();
-    for a in &input.tile.areas {
-        let lot = ring(&a.shape.outer);
-        if a.kind != rtd_core::world::AreaKind::Parking
-            || crate::kit::area(&lot).abs() < 900.0
-            || !buildings
-                .iter()
-                .any(|b| crate::kit::edge_distance(b, crate::kit::centroid(&lot)) < 110.0)
-        {
-            continue;
-        }
-        let (c, axis, half) = crate::kit::bounding_box(&lot);
-        let n = (half * 2.0 / SPACING).round().max(Vec2::ONE).as_ivec2();
-        for i in 0..n.x {
-            for k in 0..n.y {
-                let q = (Vec2::new(i as f32, k as f32) + 0.5) / n.as_vec2() * 2.0 - 1.0;
-                let at = c + axis * (q.x * half.x) + axis.perp() * (q.y * half.y);
-                let open = contains(&lot, at)
-                    && !(at.cmpge(RANGE[0]) & at.cmple(RANGE[1])).all()
-                    && crate::kit::edge_distance(&lot, at) > 2.0
-                    && !buildings.iter().any(|b| contains(b, at));
-                if open
-                    && let Some(foot) = s.beside(
-                        at.extend(crate::buildings::terrain(input.tile, at)).into(),
-                        0.0,
-                    )
-                {
-                    lamp_post(s, Item::Shoebox, foot, axis.y.atan2(axis.x));
-                }
-            }
         }
     }
 }
