@@ -193,14 +193,17 @@ impl<'a> Works<'a> {
         if s.level != Level::Bridge {
             return rim;
         }
-        let joined = |side: &Side| {
+        let level = |side: &Side, d: &Drape| {
             let mid = side.a.midpoint(side.b);
             let out = -(side.ia + side.ib).normalize_or_zero();
             // A wheel would drop through a slit between the decks.
             let beyond = mid.truncate() + out * 0.05;
-            let level = |d: &Drape| d.ground(beyond).is_some_and(|g| (g.0 - mid.z).abs() < 0.3);
+            d.ground(beyond).is_some_and(|g| (g.0 - mid.z).abs() < 0.3)
+        };
+        let joined = |side: &Side| {
+            let mid = side.a.midpoint(side.b);
             let others = drapes.iter().filter(|d| d.0 != 0 && d.0 != s.part);
-            others.filter(|d| level(&d.1)).any(|d| {
+            others.filter(|d| level(side, &d.1)).any(|d| {
                 let parts = [s.part, d.0];
                 let ways = parts.map(|part| self.freeway(part, mid.truncate()));
                 matches!(ways, [Some(a), Some(b)] if a.dot(b) > 0.9)
@@ -210,7 +213,36 @@ impl<'a> Works<'a> {
                     )
             })
         };
-        whole(rim.into_iter().filter(|side| !joined(side)).collect())
+        let in_lane = |side: &Side| {
+            let mut others = drapes.iter().filter(|d| d.0 != s.part);
+            let flush = others.any(|d| level(side, &d.1));
+            self.in_lane(side, flush)
+        };
+        let sides = rim.into_iter();
+        whole(sides.filter(|q| !joined(q) && !in_lane(q)).collect())
+    }
+
+    /// Whether a side stands in the lanes of a road, and runs across them unless
+    /// `along`.
+    fn in_lane(&self, side: &Side, along: bool) -> bool {
+        let mid = side.a.midpoint(side.b);
+        let run = (side.b - side.a).truncate().normalize_or_zero();
+        let edges = self.edges.iter().map(|e| &self.b.roads.edges[e.ix()]);
+        edges.filter(|e| drivable(e.class)).any(|e| {
+            e.points.windows(2).any(|w| {
+                let [a, b] = [w[0], w[1]].map(|q| {
+                    let p = DVec2::new(q[0].into(), q[1].into()) - self.origin;
+                    p.as_vec2().extend(q[2])
+                });
+                let way = (b - a).truncate().normalize_or_zero();
+                let (d, t) = segment(mid.truncate(), a.truncate(), b.truncate());
+                (along || way.dot(run).abs() < 0.7)
+                    && t > 0.0
+                    && t < 1.0
+                    && d < e.width() / 2.0 - 0.3
+                    && (a.lerp(b, t).z - mid.z).abs() < 0.5
+            })
+        })
     }
 
     fn deck(&self, part: u32) -> Deck {
