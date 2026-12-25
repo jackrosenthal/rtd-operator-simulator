@@ -1,16 +1,17 @@
-//! Renders people inside a Gillig to PNG files, to look at.
+//! Renders people inside and beside a vehicle to PNG files, to look at.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use clap::{Parser, ValueEnum};
 use glam::{DVec3, Vec3};
 use rayon::prelude::*;
 use rtd_core::vehicle::{Controls, VehicleSpec, VehicleState};
+use rtd_passengers::scripted::{ScriptedDriver, sample_plan};
 use rtd_passengers::{
-    ActivityKind as A, BagKind, Expression as E, FareMedia, Gaze, Interior, Mobility, RiderId,
-    SeatKind,
+    self as riders, ActivityKind as A, BagKind, Expression as E, FareMedia, Gaze, Interior,
+    Mobility, Place, RiderId, SeatKind, VehicleId,
 };
 use rtd_people::*;
 use rtd_render::*;
@@ -67,17 +68,28 @@ enum Scenery {
     Full,
     /// The same, from the rear.
     Rear,
+    /// A wheelchair user on the lift: at the curb, halfway, and at the floor.
+    Lift,
 }
 
 struct Bus {
+    spec: VehicleSpec,
     model: VehicleModel,
+    home: Transform,
+    placed: Placed,
     validator: Vec3,
     farebox: Vec3,
 }
 
 impl Bus {
     /// A bus in service, parked on a street.
-    fn park(vehicle: &str, scene: &mut Scene, up: &Uploader, night: bool) -> Result<Self> {
+    fn park(
+        vehicle: &str,
+        home: Transform,
+        scene: &mut Scene,
+        up: &Uploader,
+        night: bool,
+    ) -> Result<Self> {
         let spec: VehicleSpec = rtd_core::assets::load(&format!("vehicles/{vehicle}.toml"))?;
         let model = rtd_vehicles::build(&spec, 0, Detail::Player);
         scene.environment = studio::environment(night, false);
@@ -90,7 +102,6 @@ impl Bus {
         if let Some(scheme) = Scheme::of(&spec.id, &who) {
             uploaded = uploaded.dress(&model, up, scheme, 2048);
         }
-        let home = Transform::default();
         let placed = Placed::new(&model, &uploaded, up, scene, home, 0, &who);
         let state = VehicleState {
             doors: vec![0.0; spec.doors.len()],
@@ -117,12 +128,14 @@ impl Bus {
             let s = s.with_context(|| format!("no {name}"))?;
             Ok(model.rest(s.node).translation.into())
         };
-        let slot = model.find("farebox.slot").context("no farebox")?;
-        let slot = model.rest(slot).translation.into();
+        let slot = model.find("farebox.slot");
         Ok(Self {
-            validator: screen("validator")?,
-            farebox: slot,
+            validator: screen("validator").unwrap_or_default(),
+            farebox: slot.map_or(Vec3::ZERO, |n| model.rest(n).translation.into()),
+            spec,
             model,
+            home,
+            placed,
         })
     }
 
@@ -236,6 +249,7 @@ impl Studio {
 
     fn farebox(&mut self, mut scene: Scene, bus: &Bus, tailor: &Tailor) -> Result<()> {
         let at = bus.interior().farebox.context("nowhere to pay")?;
+        ensure!(bus.farebox != Vec3::ZERO, "no farebox");
         let list = [
             (
                 A::Tap {
@@ -288,6 +302,94 @@ impl Studio {
             let camera = self.camera(from, target, 42.0);
             self.shoot(&format!("farebox-{}", i + 1), &mut scene, &camera)?;
             crowd.remove(&mut scene, 1);
+        }
+        Ok(())
+    }
+
+    /// Runs trips until somebody boards by the lift.
+    fn lift(&mut self, mut scene: Scene, bus: &Bus, tailor: &Tailor) -> Result<()> {
+        const BUS: VehicleId = VehicleId(1);
+        const CURB: f32 = 0.15;
+        const DT: f32 = 1.0 / 30.0;
+        let plan = sample_plan(9 * 3600);
+        let env = riders::Environment::default();
+        let mut settings = riders::Settings {
+            seed: self.args.seed,
+            automatic_operator: true,
+            ..Default::default()
+        };
+        settings.rates.mobility_aids = 40.0;
+        let mut world = riders::World::new(settings, riders::Characters::load()?);
+        let first = f64::from(plan.stops[0].departure.0);
+        let mut clock = first - 900.0;
+        let cars = vec![bus.interior().clone()];
+        world.begin_trip(BUS, plan.clone(), cars, clock, &env, 0);
+        let mut driver = ScriptedDriver::new(BUS, &bus.spec, 1, &plan, 0);
+        let mut animator = Animator::new(&bus.model);
+        let mut signals = Signals::default();
+        let mut crowd = Crowd::new();
+        let mut names = vec!["lift-floor", "lift-halfway", "lift-ground"];
+        while let Some(&name) = names.last() {
+            ensure!(!driver.finished(), "nobody boarded by the lift");
+            clock += f64::from(DT);
+            let cars = driver.step(&world, clock, DT);
+            let mut input = driver.input(&cars);
+            input.lift_ground = CURB;
+            world.step(DT, clock, &env, &[input]);
+            world.drain_events();
+            let user = world
+                .aboard(BUS)
+                .find(|r| r.activity.kind == A::TravelRamp { boarding: true });
+            let Some(r) = user else {
+                continue;
+            };
+            let Place::Aboard { pos, .. } = r.place else {
+                continue;
+            };
+            let cabin = world.cabin(BUS).context("no cabin")?;
+            let door = cabin.lift_door().context("no lift")?;
+            let sill = cabin.cars[0].doors[door].sill;
+            for (name, ground) in [("lift.outer", true), ("lift.inner", false)] {
+                let flat = f32::from(u8::from(cabin.platform_at(0, door, ground)));
+                signals.readings.insert(name.into(), flat);
+            }
+            signals.readings.insert("lift".into(), cabin.platform());
+            let pose = animator.update(&bus.model, &cars[0], &Controls::default(), &signals, DT);
+            bus.placed.update(&mut scene, bus.home, &pose);
+            if crowd.actor(r.id.0).is_none() {
+                let c = Arc::new(tailor.make(&Appearance::of(&r.person)));
+                crowd.add(&mut scene, r.id.0, c);
+            }
+            let mut stage = Stage::of(r, bus.home);
+            stage.sky = 1.0;
+            let cast = [Cast {
+                id: r.id.0,
+                stage,
+                floor: &|_| pos.z,
+            }];
+            crowd.update(&mut scene, &cast, DVec3::ZERO, DT);
+            let centered = (pos.y - sill.y).abs() < 0.8;
+            let reached = match name {
+                "lift-ground" => centered,
+                "lift-halfway" => pos.z > 0.5 * (CURB + sill.z),
+                _ => pos.z > sill.z - 0.005,
+            };
+            if !reached {
+                continue;
+            }
+            println!(
+                "{name}: rider at {pos}, platform at {:.2} m",
+                cabin.platform()
+            );
+            names.pop();
+            let at = bus.home.position.as_vec3() + sill;
+            let from = match self.args.from[..] {
+                [x, y, z] => Vec3::new(x, y, z),
+                _ => at.with_z(1.7) + Vec3::new(3.2, -3.6, 0.0),
+            };
+            let camera = self.camera(from, at.with_z(1.0) - Vec3::Y * 0.6, 46.0);
+            let name = format!("{name}-{}", bus.spec.id);
+            self.shoot(&name, &mut scene, &camera)?;
         }
         Ok(())
     }
@@ -420,9 +522,14 @@ fn main() -> Result<()> {
     // A renderer keeps to one scene.
     let scenery = *studio.args.scenes.first().context("name a scene")?;
     let mut scene = Scene::new();
-    let bus = Bus::park(&studio.args.vehicle, &mut scene, &up, studio.args.night)?;
+    // A lift needs the bus closer to the curb than the middle of the lane.
+    let aside = if scenery == Scenery::Lift { -0.9 } else { 0.0 };
+    let home = Transform::at(DVec3::new(0.0, aside, 0.0));
+    let args = &studio.args;
+    let bus = Bus::park(&args.vehicle, home, &mut scene, &up, args.night)?;
     match scenery {
         Scenery::Farebox => studio.farebox(scene, &bus, &tailor),
+        Scenery::Lift => studio.lift(scene, &bus, &tailor),
         s => studio.full(scene, &bus, &tailor, s == Scenery::Rear),
     }
 }
