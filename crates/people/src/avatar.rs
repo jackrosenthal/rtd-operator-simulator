@@ -551,6 +551,51 @@ impl Rim {
     }
 }
 
+/// The top of the clothes around a neck, by direction as in [`Rim`]: the height,
+/// and meters from the neck's joint to the skin inside.
+struct Collar([(f32, f32); Rim::N]);
+
+impl Collar {
+    fn new(rim: &Rim, l: &Loaded, neck: Vec3) -> Self {
+        let m = &l.mesh;
+        let points = |keep: fn(&pack::Part) -> bool| {
+            let parts = m.parts.iter().filter(move |p| keep(p));
+            let ids = parts.flat_map(|p| &p.indices);
+            ids.map(move |&i| Vec3::from(m.positions[i as usize]))
+        };
+        let out = |p: Vec3| p.truncate().distance(neck.truncate());
+        let mut top = rim.0;
+        for p in points(|p| p.sheet == Sheet::Body && p.region != Region::Inner) {
+            if out(p) < 0.11 && (p.z - neck.z).abs() < 0.12 {
+                let s = &mut top[Rim::sector(p, neck)];
+                *s = s.max(p.z.min(neck.z + 0.07));
+            }
+        }
+        let mut edge = top.map(|z| (z, f32::MAX));
+        let mut gaps = [f32::MAX; Rim::N];
+        for p in points(|p| p.sheet == Sheet::Head && p.region == Region::Face) {
+            let s = Rim::sector(p, neck);
+            let gap = (p.z - top[s]).abs();
+            if p.x > neck.x - NECK && gap < gaps[s] {
+                gaps[s] = gap;
+                edge[s].1 = out(p);
+            }
+        }
+        Self(edge)
+    }
+
+    /// Moves skin of another head at `p` inside.
+    fn tuck(&self, p: Vec3, neck: Vec3) -> Vec3 {
+        let (top, radius) = self.0[Rim::sector(p, neck)];
+        let out = (p - neck).truncate();
+        let much = (out.length() - radius + 0.002).clamp(0.0, 0.02);
+        // Chins reach farther than collars.
+        let behind = smoothstep(0.03, 0.0, out.x);
+        let under = smoothstep(-0.025, 0.0, top - p.z);
+        (out.normalize_or_zero() * -much * behind * under).extend(0.0)
+    }
+}
+
 fn linear(c: [u8; 3]) -> [f32; 3] {
     rtd_render::srgb(u32::from_be_bytes([0, c[0], c[1], c[2]]))
 }
@@ -910,6 +955,8 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
     let shift = joint(&list[b], Bone::Head) - joint(&list[h], Bone::Head);
     let rim = Rim::new(&torso, &list[b]);
     let neck = joint(&list[b], Bone::Neck1);
+    let collar = rim.as_ref().filter(|_| b != h);
+    let collar = collar.map(|r| Collar::new(r, &torso, neck));
     let end = Rim::new(&face, &list[h]).filter(|_| b != h);
     let nape = joint(&list[h], Bone::Neck1);
     // Turtlenecks cover the neck that others leave bare.
@@ -1001,8 +1048,11 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
                 let above = end
                     .as_ref()
                     .map_or(1.0, |e| q.z - e.0[Rim::sector(q, nape)]);
-                let collar = 0.022 * smoothstep(0.0, 0.035, below);
-                p - n * collar.max(0.016 * smoothstep(0.035, 0.0, above))
+                let deep = 0.022 * smoothstep(0.0, 0.035, below);
+                let inside = collar
+                    .as_ref()
+                    .map_or(Vec3::ZERO, |c| c.tuck(q + shift, neck));
+                p + inside - n * deep.max(0.016 * smoothstep(0.035, 0.0, above))
             } else if part.region == Region::Mouth {
                 // Lips drawn tight would let the teeth through.
                 p * Vec3::new(1.0, 0.90, 1.0) - Vec3::X * 0.004
