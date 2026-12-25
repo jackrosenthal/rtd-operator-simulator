@@ -198,15 +198,34 @@ impl<'a> Works<'a> {
         if s.level != Level::Bridge {
             return rim;
         }
+        let deck = self.deck(s.part);
+        let walk = deck == Deck::Walk;
+        let street = |c: &&Mouth| deck == Deck::Street && self.corner(c);
+        let corners: Vec<&Mouth> = mouths.iter().filter(street).collect();
+        let out = |side: &Side| -(side.ia + side.ib).normalize_or_zero();
         let level = |side: &Side, d: &Drape| {
             let mid = side.a.midpoint(side.b);
-            let out = -(side.ia + side.ib).normalize_or_zero();
             // A wheel would drop through a slit between the decks.
-            let beyond = mid.truncate() + out * 0.05;
+            let beyond = mid.truncate() + out(side) * 0.05;
             d.ground(beyond).is_some_and(|g| (g.0 - mid.z).abs() < 0.3)
         };
         let joined = |side: &Side| {
             let mid = side.a.midpoint(side.b);
+            let at_corner = |c: &&Mouth| {
+                let q = mid.truncate() - c.p;
+                q.dot(c.out).abs() < CORNER && q.perp_dot(c.out).abs() < c.half + 2.0
+            };
+            if corners.iter().any(at_corner) || !walk && self.overlapped(mid) {
+                return true;
+            }
+            // The map draws a path closer than a wide road leaves room for.
+            let road = |d: &(u32, Drape)| {
+                let g = d.1.ground(mid.truncate() + out(side) * 0.3);
+                g.is_some_and(|g| matches!(g.1, Ground::Road(_)) && (g.0 - mid.z).abs() < 1.0)
+            };
+            if walk && drapes.iter().any(road) {
+                return true;
+            }
             let others = drapes.iter().filter(|d| d.0 != 0 && d.0 != s.part);
             others.filter(|d| level(side, &d.1)).any(|d| {
                 let parts = [s.part, d.0];

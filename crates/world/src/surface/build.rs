@@ -710,7 +710,15 @@ impl Inputs<'_> {
             let whole = fill(Region::union(&parts));
             let mut corners = whole.offset(CHAMFER).offset(-CHAMFER).and(&squares);
             corners.contours.extend(whole.contours);
-            seal(Region::union(&corners.contours)).tidy(1.0, FINE.1)
+            let deck = seal(Region::union(&corners.contours)).tidy(1.0, FINE.1);
+            if self.level == Level::Bridge && self.edges.is_empty() && self.rails.is_empty() {
+                // A path which crosses a road at an angle leaves slivers.
+                let rest = deck.minus(&self.beside(&paths));
+                let wide = rest.offset(-0.3).offset(0.5);
+                rest.and(&wide).tidy(1.0, FINE.1)
+            } else {
+                deck
+            }
         });
         let areas: Vec<(Region, AreaKind, Option<f32>)> = if base {
             self.tile
@@ -779,6 +787,47 @@ impl Inputs<'_> {
                 (s.surface, Region::union(&[shape(ring)]))
             })
             .collect()
+    }
+
+    /// Pavement at the height of the paths' decks.  The map draws a path closer
+    /// than a wide road leaves room for.
+    fn beside(&self, paths: &[Ribbon]) -> Region {
+        const LEVEL: f64 = 1.0;
+        let (b, g) = (self.builder, &*self.builder.roads);
+        let decks: Vec<(DVec2, f64)> = paths
+            .iter()
+            .flat_map(|r| {
+                (1..r.p.len()).flat_map(move |i| {
+                    [0.0, 0.5, 1.0].map(|t| {
+                        let z = r.z[i - 1] + (r.z[i] - r.z[i - 1]) * t;
+                        (r.p[i - 1].lerp(r.p[i], t), z)
+                    })
+                })
+            })
+            .collect();
+        let near = DVec2::splat(CLIP);
+        let edges = b.edges_within(self.origin - near, self.origin + TILE_SIZE + near);
+        let mut parts = Vec::new();
+        for e in edges {
+            let road = &g.edges[e.ix()];
+            if !drivable(road.class) || road.tunnel {
+                continue;
+            }
+            let r = Ribbon::new(g, e, self.origin, &b.drift(e), |_| false);
+            for i in 1..r.p.len() {
+                let d = r.p[i] - r.p[i - 1];
+                let level = decks.iter().any(|&(p, z)| {
+                    let along = (p - r.p[i - 1]).dot(d) / d.length_squared().max(1e-9);
+                    let along = along.clamp(0.0, 1.0);
+                    let road = r.z[i - 1] + (r.z[i] - r.z[i - 1]) * along;
+                    p.distance(r.p[i - 1] + d * along) < r.half[i] + 5.0 && (road - z).abs() < LEVEL
+                });
+                if level {
+                    parts.push(shape(r.outline(i - 1..=i, 0.02, [0.02; 2])));
+                }
+            }
+        }
+        Region::union(&parts)
     }
 
     /// Pavement of bus loops, with the material of most lanes there.
