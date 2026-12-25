@@ -51,6 +51,12 @@ const CELL: f64 = 8.0;
 const LOW: f64 = -64.0;
 const CELLS: usize = 80;
 
+/// Meters which pavement `half` wide on each side runs past an end that meets a
+/// deck, to close the outside of a bend.  Takes the sine of the bend.
+pub fn wedge(half: f64, bend: f64) -> f64 {
+    0.15 + half * bend.min(0.3)
+}
+
 pub struct Track {
     pub p: Vec<DVec2>,
     pub z: Vec<f64>,
@@ -125,6 +131,8 @@ struct Hit {
     cap: Cap,
     /// Up to 1 at an end that meets a deck.
     pin: f64,
+    /// The same where the pavement laps past that end.
+    lap: f64,
     /// Up to 1 within a few meters of that end.
     mouth: f64,
     /// From 0 at the pavement's edge to 1 at the centerline.
@@ -338,6 +346,7 @@ impl<'a> Field<'a> {
             over: 0.0,
             cap: Cap::Open,
             pin: 0.0,
+            lap: 0.0,
             mouth: 0.0,
             inner: 0.0,
         };
@@ -418,7 +427,8 @@ impl<'a> Field<'a> {
                 .filter(|&k| b.mouths[k] && !b.minor)
                 .map(|k| left[k] + over)
                 .fold(f64::MAX, f64::min);
-            let pin = smooth(1.0 - past / PIN) * smooth(1.0 - m.max(0.0));
+            let pin = |m: f64| smooth(1.0 - past / PIN) * smooth(1.0 - m.max(0.0));
+            let beyond = (over - wedge(half, 1.0)).max(lateral - half);
             out[n] = Hit {
                 ribbon: r,
                 m,
@@ -427,7 +437,8 @@ impl<'a> Field<'a> {
                 trench: b.trench[i - 1] || b.trench[i],
                 over,
                 cap,
-                pin,
+                pin: pin(m),
+                lap: pin(beyond),
                 mouth: smooth(1.0 - past / MOUTH),
                 inner: (1.0 - lateral / half).clamp(0.0, 1.0),
             };
@@ -558,6 +569,10 @@ impl<'a> Field<'a> {
             });
             shut[i] = 1.0 - open;
         }
+        // A street above a tunnel's mouth keeps its height.
+        let held = hits
+            .iter()
+            .any(|h| h.m <= 0.0 && !self.ribbons[h.ribbon as usize].minor);
         let mut k = 0;
         while k < n {
             let rank = self.ribbons[hits[k].ribbon as usize].rank;
@@ -570,15 +585,16 @@ impl<'a> Field<'a> {
                 let w = free * open * g * (0.15 + (-h.m).clamp(0.0, 4.0)) + 1e-9;
                 sum += h.z * w;
                 total += w;
+                let end = if held { h.pin } else { h.lap };
                 // The road that holds the point wins, and more so at a mouth.
-                let k2 = h.pin
+                let k2 = end
                     * (0.001 + h.inner.powi(3))
                     * (-12.0 * h.m.max(0.0)).exp()
                     * (1.0 + 300.0 * h.mouth)
                     * open;
                 pinned += h.z * k2;
                 pins += k2;
-                pin = pin.max(h.pin * open);
+                pin = pin.max(end * open);
                 curb += if b.curbed { w } else { 0.0 };
                 trench += if h.trench { w } else { 0.0 };
                 covered = covered.max(open * smooth(1.0 - h.m / 6.0));

@@ -5,6 +5,7 @@ use rtd_core::geo::TileId;
 use rtd_core::network::{PathLeg, Shape};
 use rtd_core::pack;
 use rtd_core::world::*;
+use rtd_world::surface::{Ground, SurfaceBuilder};
 use rtd_world::*;
 
 /// A directory which disappears with the test.
@@ -450,6 +451,28 @@ fn each_obstacle_is_visited_once() {
     assert_eq!(count(DVec2::splat(140.0), 60.0), 4);
     assert_eq!(count(DVec2::new(140.0, 95.0), 6.0), 1);
     assert_eq!(count(DVec2::splat(140.0), 30.0), 0);
+}
+
+#[test]
+fn pavement_stays_level_into_a_tunnel_beside_a_higher_road() {
+    let mut t = Town::default();
+    let [start, mouth, far] =
+        [(50.0, 100.0), (100.0, 100.0), (140.0, 110.0)].map(|(y, x)| t.node(x, y, 97.0));
+    let approach = t.road(start, mouth, RoadClass::Busway, &[true]);
+    let tunnel = t.road(mouth, far, RoadClass::Busway, &[true]);
+    t.0.edges[tunnel.ix()].tunnel = true;
+    let [south, north] = [20.0, 200.0].map(|y| t.node(112.0, y, 100.0));
+    t.road(south, north, RoadClass::Motorway, &[true; 3]);
+    let ground = SurfaceBuilder::new(t.0.into(), RailGraph::default().into()).build(&tile(0, 0));
+    let base = &ground.sheets[0];
+    let end = base
+        .triangles
+        .iter()
+        .filter(|t| t.edge == Some(approach) && matches!(t.ground, Ground::Road(_)))
+        .flat_map(|t| t.v.map(|i| base.positions[i as usize]))
+        .filter(|p| p.y > 99.0);
+    let highest = end.map(|p| p.z).fold(f32::MIN, f32::max);
+    assert!((highest - 97.0).abs() < 0.1, "{highest}");
 }
 
 fn rail(from: u32, to: u32, points: Vec<[f32; 3]>) -> RailEdge {

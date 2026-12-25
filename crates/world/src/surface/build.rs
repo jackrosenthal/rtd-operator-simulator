@@ -12,6 +12,7 @@ use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
 use super::field::{
     Apron, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track, elevation,
+    wedge,
 };
 use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, area, shape, unsnap};
@@ -1160,9 +1161,9 @@ impl Inputs<'_> {
             .iter()
             .map(|x| &g.edges[x.ix()])
             .filter(|x| (x.bridge || x.tunnel) && drivable(x.class))
-            .map(|x| away(x).perp_dot(here).abs().min(0.3))
+            .map(|x| away(x).perp_dot(here).abs())
             .fold(0.0, f64::max);
-        0.15 + half * bend
+        wedge(half, bend)
     }
 
     /// Meters to run past an end, so that consecutive ribbons at a bend
