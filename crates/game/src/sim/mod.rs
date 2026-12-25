@@ -2049,7 +2049,7 @@ impl Sim {
             .into_iter()
             .filter_map(gap)
             .reduce(f64::min);
-        let right = nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.2));
+        let right = nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.8));
         let mut bay = Bay::curb(stop_dist, right);
         if self.spec.articulation.is_some() {
             // The joint swings toward the curb while the front pulls away.

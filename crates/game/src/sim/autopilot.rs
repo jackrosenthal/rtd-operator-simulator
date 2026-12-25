@@ -711,7 +711,8 @@ impl Autopilot {
                 // A request too late for a comfortable stop waits for the
                 // next stop.
                 let feasible = speed * speed / (2.0 * 1.5) < left + 2.0;
-                if !self.bays.iter().any(|b| b.0 == next) {
+                // The curb of a stop far ahead is not loaded yet.
+                if left < 150.0 && !self.bays.iter().any(|b| b.0 == next) {
                     let bay = if sim.rail() {
                         Bay::curb(mark, 0.0)
                     } else {
