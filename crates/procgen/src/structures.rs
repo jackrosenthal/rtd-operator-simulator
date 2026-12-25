@@ -60,6 +60,8 @@ struct Works<'a> {
     edges: Vec<EdgeIx>,
     rails: Vec<RailEdgeIx>,
     platforms: Vec<Platform>,
+    /// Pavement of the roads on bridges.
+    decks: Vec<Ribbon>,
     ground: &'a Drape<'a>,
     origin: DVec2,
 }
@@ -87,9 +89,16 @@ impl<'a> Works<'a> {
                 })
             })
             .collect();
+        let edges = b.edges_within(origin - 40.0, origin + 552.0);
+        let bridge = |e: &&EdgeIx| {
+            let e = &b.roads.edges[e.ix()];
+            e.bridge && drivable(e.class)
+        };
+        let pavement = |&e: &EdgeIx| Ribbon::new(&b.roads, e, origin, &b.drift(e), |_| false);
         Self {
             b,
-            edges: b.edges_within(origin - 40.0, origin + 552.0),
+            decks: edges.iter().filter(bridge).map(pavement).collect(),
+            edges,
             rails: b.rails_within(origin - 40.0, origin + 552.0),
             platforms,
             ground,
@@ -190,11 +199,56 @@ impl<'a> Works<'a> {
         }
     }
 
+    /// Whether `p`, on the side of a deck, lies on lanes: those of another deck,
+    /// or those of the same deck where the road splits.
+    fn overlapped(&self, p: Vec3) -> bool {
+        /// Meters inside the other pavement.
+        const DEEP: f64 = 0.6;
+        /// Meters up or down to a deck at the same level.
+        const LEVEL: f64 = 1.5;
+        let q = p.truncate().as_dvec2();
+        self.decks.iter().any(|r| {
+            (1..r.p.len()).any(|i| {
+                let d = r.p[i] - r.p[i - 1];
+                let t = (q - r.p[i - 1]).dot(d) / d.length_squared().max(1e-9);
+                let mix = |v: &[f64]| v[i - 1] + (v[i] - v[i - 1]) * t;
+                (0.0..=1.0).contains(&t)
+                    && q.distance(r.p[i - 1] + d * t) < mix(&r.half) - DEEP
+                    && (mix(&r.z) - f64::from(p.z)).abs() < LEVEL
+            })
+        })
+    }
+
+    /// Whether traffic turns off right past the end of a deck.
+    fn corner(&self, c: &Mouth) -> bool {
+        const NEAR: f64 = 14.0;
+        self.edges.iter().any(|e| {
+            let e = &self.b.roads.edges[e.ix()];
+            let turns = |node, end: [f32; 3]| {
+                let p = DVec2::new(end[0].into(), end[1].into()) - self.origin;
+                p.distance(c.p.as_dvec2()) < NEAR
+                    && leaving(e, node).dot(c.out.as_dvec2()).abs() < 0.8
+            };
+            drivable(e.class)
+                && !e.bridge
+                && !e.tunnel
+                && (turns(e.from, e.points[0]) || turns(e.to, e.points[e.points.len() - 1]))
+        })
+    }
+
     /// The sides of a sheet, without those inside a deck which several ways
     /// share.  Lanes of a freeway which run the same way have only paint
     /// between, e.g., express lanes and the other lanes, and walks line and
-    /// cross the street.
-    fn open(&self, s: &Sheet, rim: Vec<Side>, drapes: &[(u32, Drape)]) -> Vec<Side> {
+    /// cross the street.  A turning bus cuts the corner at the end of a deck.
+    fn open(
+        &self,
+        s: &Sheet,
+        mouths: &[Mouth],
+        rim: Vec<Side>,
+        drapes: &[(u32, Drape)],
+    ) -> Vec<Side> {
+        /// Meters without a parapet at a corner.
+        const CORNER: f32 = 3.0;
         if s.level != Level::Bridge {
             return rim;
         }
@@ -415,7 +469,7 @@ pub fn build(
                 tunnels::rail_fixtures(&mut out, e, origin, m, wall, covered);
             }
         }
-        let rim = works.open(s, rim(s, mouths, ground), drapes);
+        let rim = works.open(s, mouths, rim(s, mouths, ground), drapes);
         match s.level {
             Level::Bridge => {
                 bridge(&mut out, s, &rim, m);
@@ -497,7 +551,7 @@ pub(crate) fn solids(
     let works = Works::new(b, areas, ground, origin);
     for s in parts(sheets, origin) {
         let ways = works.ways(s);
-        let rim = works.open(s, rim(s, &ways.mouths, ground), drapes);
+        let rim = works.open(s, &ways.mouths, rim(s, &ways.mouths, ground), drapes);
         match s.level {
             Level::Bridge => {
                 for q in &rim {
