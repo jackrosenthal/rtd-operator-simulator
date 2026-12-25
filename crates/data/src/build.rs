@@ -42,7 +42,7 @@ const FEED_VERSION: u32 = 2;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 46;
+const GRAPH_VERSION: u32 = 47;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -1086,6 +1086,18 @@ const REDRAWN: &[&[(f64, f64)]] = &[
     &[(39.95913, -105.16824), (39.96101, -105.17371)],
 ];
 
+/// Stops where a trip begins, but the published shape begins elsewhere: the
+/// stop's ID, the start of the way buses take, and a point where that way joins
+/// the shape.
+const STARTS: &[(&str, [(f64, f64); 2])] = &[
+    // Gate K of Downtown Boulder Station, on Canyon Boulevard.  The FF5's shape
+    // begins in the station's hall, and the GS's shape begins here.
+    (
+        "33557",
+        [(40.016608, -105.275957), (40.016486, -105.276555)],
+    ),
+];
+
 /// Finds how far along a shape passes within `r` of a point, given the part of
 /// the shape to search.
 fn passing(shape: &[DVec2]) -> impl Fn(DVec2, f64, Range<f64>) -> Option<f64> {
@@ -1144,6 +1156,19 @@ fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
         return Some(out);
     }
     None
+}
+
+/// Moves the start of a shape to its first stop.
+fn restart(shape: &[DVec2], first_stop: &str) -> Option<Vec<DVec2>> {
+    let (_, ends) = STARTS.iter().find(|s| s.0 == first_stop)?;
+    let [start, join] = ends.map(|p| geo::project(p.0, p.1));
+    if shape[0].distance(start) < 25.0 {
+        return None;
+    }
+    let from = passing(shape)(join, 25.0, 0.0..500.0)?;
+    let rest = shape.iter().zip(geom::cumulative(shape));
+    let rest = rest.filter(|(_, c)| *c > from).map(|(p, _)| *p);
+    Some([start, join].into_iter().chain(rest).collect())
 }
 
 fn redraw(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
@@ -1424,7 +1449,14 @@ fn shape_paths(
             let berthed =
                 (raw.mode == Mode::CommuterRail).then(|| rail_matcher(rails, raw.mode, &berths(i)));
             let m = berthed.as_ref().unwrap_or(matcher(raw.mode));
-            let straight = paths::unfold(&raw.points);
+            let first_stop = on_shape[i].first().and_then(|&p| {
+                let stop = feed.network.patterns[p].stops.first()?.stop;
+                Some(feed.network.stops[stop.ix()].id.as_str())
+            });
+            let moved = (raw.mode == Mode::Bus)
+                .then(|| restart(&raw.points, first_stop?))
+                .flatten();
+            let straight = paths::unfold(moved.as_deref().unwrap_or(&raw.points));
             let fixed = (raw.mode == Mode::Bus)
                 .then(|| detour(m, &straight))
                 .flatten();
