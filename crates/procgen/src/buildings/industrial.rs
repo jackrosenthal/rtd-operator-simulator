@@ -92,7 +92,7 @@ pub fn warehouse(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         }
         b.rect(stripe, &w.f, 0.0, w.len, h - 1.5, h - 0.9, 0.006);
         if d == Detail::Near && !w.faces_street() {
-            alley::fittings(c, b, w, wall, [lift, h], &o, &mut r);
+            alley::fittings(c, b, w, wall, [lift, h], &o, None, &mut r);
         }
         if d == Detail::Near && !steel {
             // Joints between panels.

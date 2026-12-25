@@ -8,7 +8,7 @@ use super::Ctx;
 use super::alley;
 use super::district::District;
 use super::lot::{Lot, Wall};
-use super::storefront::shops;
+use super::storefront::{self, Tenant, shops};
 use crate::facades::{self, Curtain, Detail, Fill, Grid, Opening, Window, skip_flat};
 use crate::kit::{
     Builder, Color, Frame, Rng, Skin, WHITE, Within, contains, edge_distance, mix, rgb, shade, skip,
@@ -173,7 +173,8 @@ pub fn block(c: &Ctx, b: &mut Builder, l: &Lot, s: &Block, d: Detail) {
         if street {
             base(c, b, l, w, s, [lift, ground], i == front, &mut rng, d);
         } else {
-            back(c, b, w, skin, [0.0, ground], &mut rng, d);
+            let tenant = beside(l, i, s.base);
+            back(c, b, w, skin, [0.0, ground], tenant, &mut rng, d);
         }
         let room = h - ground - s.parapet * 0.4;
         let floors = (room / s.story).round().max(0.0) as u32;
@@ -362,13 +363,16 @@ fn base(
     }
 }
 
-/// Alley side of the ground floor: a few doors, a dock, and utilities.
+/// Alley side of the ground floor: a few doors, a dock, utilities, and the sign
+/// of the shop around the corner.
+#[allow(clippy::too_many_arguments)]
 fn back(
     c: &Ctx,
     b: &mut Builder,
     w: &Wall,
     skin: Skin,
     [v0, v1]: [f32; 2],
+    tenant: Option<(Tenant, bool)>,
     rng: &mut Rng,
     d: Detail,
 ) {
@@ -389,9 +393,33 @@ fn back(
         u += rng.range(5.0, 11.0);
     }
     facades::punched(b, c.palette, &w.f, skin, [0.0, w.len, v0, v1], &o, d);
-    if d == Detail::Near && w.len > 3.0 {
-        alley::fittings(c, b, w, skin, [at, v1], &o, rng);
+    if d == Detail::Far {
+        return;
     }
+    let sign = tenant.and_then(|(t, left)| alley::painted(c, b, w, &t, left, [at, v1], &o));
+    if d == Detail::Near && w.len > 3.0 {
+        alley::fittings(c, b, w, skin, [at, v1], &o, sign, rng);
+    }
+}
+
+/// The tenant around the corner of wall `i`, who may paint a sign there, and
+/// whether that corner is the wall's left end.
+fn beside(l: &Lot, i: usize, base: Base) -> Option<(Tenant, bool)> {
+    let Base::Shops(trade) = base else {
+        return None;
+    };
+    let (w, front) = (&l.walls[i], l.front());
+    let share = if trade == Trade::Colfax { 0.7 } else { 0.35 };
+    if front.party >= 2.0 || w.len < 6.0 || !l.rng(300 + i as u64).chance(share) {
+        return None;
+    }
+    let near = |a: Vec3, b: Vec3| a.truncate().distance(b.truncate()) < 2.0;
+    let left = near(w.f.o, front.f.at(front.len, 0.0, 0.0));
+    if !left && !near(w.f.at(w.len, 0.0, 0.0), front.f.o) {
+        return None;
+    }
+    let t = storefront::corner(l, front, trade, l.rng(100 + l.front as u64), left)?;
+    Some((t, left))
 }
 
 /// Advertisement painted on brick long ago.
@@ -991,7 +1019,7 @@ pub fn tower(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             if street {
                 base(c, b, l, w, &s, [lift, g1], i == l.front, &mut r, d);
             } else {
-                back(c, b, w, stone, [lift, g1], &mut r, d);
+                back(c, b, w, stone, [lift, g1], None, &mut r, d);
             }
         }
         let start = from.max(g1).min(v1);

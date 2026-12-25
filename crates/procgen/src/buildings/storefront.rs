@@ -47,6 +47,110 @@ struct Shop<'a> {
     d: Detail,
 }
 
+/// Who rents a shop, and how they paint.
+pub struct Tenant {
+    pub name: String,
+    kind: &'static str,
+    line: Line,
+    /// Main color of the signs.
+    pub hue: Color,
+    pub ink: Color,
+    pub font: Font,
+    vacant: bool,
+    wall: Skin,
+}
+
+impl Tenant {
+    fn new(trade: Trade, style: Style, wall: Skin, rng: &mut Rng) -> Self {
+        let (name, kind) = names::shop(rng, trade);
+        let line = names::line(kind);
+        let hue = match line {
+            Line::Drink | Line::Corner => rng.pick(&[
+                rgb(0xb3221c),
+                rgb(0x1c3f7a),
+                rgb(0xe0b21e),
+                rgb(0x16171a),
+                rgb(0x1e6b3a),
+            ]),
+            Line::Food => rng.pick(&[
+                rgb(0x7a1f1f),
+                rgb(0xd8752a),
+                rgb(0x1f4a33),
+                rgb(0xe9e4d8),
+                rgb(0x222326),
+                rgb(0x1a6a74),
+            ]),
+            Line::Personal => rng.pick(&[
+                rgb(0x5b3a6e),
+                rgb(0x16171a),
+                rgb(0xd4c4b4),
+                rgb(0x9c2f4a),
+                rgb(0x2c6f7c),
+            ]),
+            Line::Goods => rng.pick(&[
+                rgb(0x1e3a5c),
+                rgb(0x222326),
+                rgb(0xe9e4d8),
+                rgb(0xb5521e),
+                rgb(0x3c5a3a),
+                rgb(0x7a1f1f),
+            ]),
+        };
+        let light = hue[0] as u32 + hue[1] as u32 + hue[2] as u32 > 430;
+        // Tenants paint the brick of their bay.
+        let coat = match (style, trade) {
+            (Style::Barred, _) => 0.75,
+            (_, Trade::Colfax) => 0.5,
+            (_, Trade::Trendy) => 0.25,
+            _ => 0.0,
+        };
+        let wall = if rng.chance(coat) {
+            let color = if rng.chance(0.4) {
+                hue
+            } else {
+                rng.pick(&[
+                    rgb(0xe4ddcc),
+                    rgb(0x9fb0b0),
+                    rgb(0x54595e),
+                    rgb(0x8a4a38),
+                    rgb(0x6d8a76),
+                    rgb(0xc9a064),
+                    rgb(0x34485e),
+                    rgb(0xd8d2c4),
+                ])
+            };
+            Skin::new(Surface::BrickPainted.into(), color)
+        } else {
+            wall
+        };
+        let font = match line {
+            Line::Drink | Line::Corner => rng.pick(&[Font::Sans, Font::Poster, Font::Poster]),
+            _ => rng.pick(&[
+                Font::Sans,
+                Font::Poster,
+                Font::Script,
+                Font::Script,
+                Font::Highway,
+            ]),
+        };
+        let vacant = rng.chance(match trade {
+            Trade::Colfax => 0.1,
+            Trade::Strip | Trade::Trendy => 0.05,
+            _ => 0.0,
+        });
+        Self {
+            name,
+            kind,
+            line,
+            hue,
+            ink: if light { rgb(0x1f2022) } else { rgb(0xf4efe2) },
+            font,
+            vacant,
+            wall,
+        }
+    }
+}
+
 /// Row of storefronts along a wall.
 #[allow(clippy::too_many_arguments)]
 pub fn shops(
@@ -61,9 +165,17 @@ pub fn shops(
     rng: &mut Rng,
     d: Detail,
 ) {
+    for ([u0, u1], s, r) in bays(l, w, trade, rng) {
+        shop(c, b, l, w, wall, trim, [u0, u1, v0, v1], trade, s, r, d);
+    }
+}
+
+/// Left and right ends, style, and seed of each shop along a wall.
+fn bays(l: &Lot, w: &Wall, trade: Trade, rng: &mut Rng) -> Vec<([f32; 2], Style, Rng)> {
     let width = if trade == Trade::Large { 40.0 } else { 7.5 };
     let n = (w.len / width).round().max(1.0) as u32;
     let each = w.len / n as f32;
+    let mut out = Vec::new();
     let mut u = 0.0;
     let mut left = n;
     // One style per building, with a remodeled shop now and then.
@@ -82,10 +194,26 @@ pub fn shops(
         } else {
             usual
         };
-        shop(c, b, l, w, wall, trim, [u, to, v0, v1], trade, s, r, d);
+        out.push(([u, to], s, r));
         u = to;
         left -= span;
     }
+    out
+}
+
+/// The tenant at the left or right end of the shops along `w`, given the `rng`
+/// that [`shops`] gets there.
+pub fn corner(l: &Lot, w: &Wall, trade: Trade, mut rng: Rng, right: bool) -> Option<Tenant> {
+    let bays = bays(l, w, trade, &mut rng);
+    let &(_, style, mut seed) = if right { bays.last() } else { bays.first() }?;
+    let t = Tenant::new(trade, style, Skin::from(Surface::BrickRed), &mut seed);
+    (!t.vacant && !known(l)).then_some(t)
+}
+
+/// Whether riders know the tenants, as in the blocks around Union Station.
+fn known(l: &Lot) -> bool {
+    let downtown = matches!(l.district, District::LoDo | District::UnionStation);
+    downtown && l.src.name.is_some() || crate::stations::plaza::faces(l.world)
 }
 
 fn style(l: &Lot, trade: Trade, rng: &mut Rng) -> Style {
@@ -150,96 +278,23 @@ fn shop(
     d: Detail,
 ) {
     let [u0, u1, v0, v1] = r;
-    let (name, kind) = names::shop(&mut rng, trade);
-    let line = names::line(kind);
-    let hue = match line {
-        Line::Drink | Line::Corner => rng.pick(&[
-            rgb(0xb3221c),
-            rgb(0x1c3f7a),
-            rgb(0xe0b21e),
-            rgb(0x16171a),
-            rgb(0x1e6b3a),
-        ]),
-        Line::Food => rng.pick(&[
-            rgb(0x7a1f1f),
-            rgb(0xd8752a),
-            rgb(0x1f4a33),
-            rgb(0xe9e4d8),
-            rgb(0x222326),
-            rgb(0x1a6a74),
-        ]),
-        Line::Personal => rng.pick(&[
-            rgb(0x5b3a6e),
-            rgb(0x16171a),
-            rgb(0xd4c4b4),
-            rgb(0x9c2f4a),
-            rgb(0x2c6f7c),
-        ]),
-        Line::Goods => rng.pick(&[
-            rgb(0x1e3a5c),
-            rgb(0x222326),
-            rgb(0xe9e4d8),
-            rgb(0xb5521e),
-            rgb(0x3c5a3a),
-            rgb(0x7a1f1f),
-        ]),
-    };
-    let light = hue[0] as u32 + hue[1] as u32 + hue[2] as u32 > 430;
-    // Tenants paint the brick of their bay.
-    let coat = match (style, trade) {
-        (Style::Barred, _) => 0.75,
-        (_, Trade::Colfax) => 0.5,
-        (_, Trade::Trendy) => 0.25,
-        _ => 0.0,
-    };
-    let wall = if rng.chance(coat) {
-        let color = if rng.chance(0.4) {
-            hue
-        } else {
-            rng.pick(&[
-                rgb(0xe4ddcc),
-                rgb(0x9fb0b0),
-                rgb(0x54595e),
-                rgb(0x8a4a38),
-                rgb(0x6d8a76),
-                rgb(0xc9a064),
-                rgb(0x34485e),
-                rgb(0xd8d2c4),
-            ])
-        };
-        Skin::new(Surface::BrickPainted.into(), color)
-    } else {
-        wall
-    };
+    let t = Tenant::new(trade, style, wall, &mut rng);
     let s = Shop {
         c,
         f: w.f,
-        wall,
+        wall: t.wall,
         trim,
         r,
         head: (v0 + (v1 - v0) * 0.74)
             .within(v0 + 2.3, v0 + 3.6)
             .min(v1 - 0.3),
-        line,
-        name,
-        kind,
-        hue,
-        ink: if light { rgb(0x1f2022) } else { rgb(0xf4efe2) },
-        font: match line {
-            Line::Drink | Line::Corner => rng.pick(&[Font::Sans, Font::Poster, Font::Poster]),
-            _ => rng.pick(&[
-                Font::Sans,
-                Font::Poster,
-                Font::Script,
-                Font::Script,
-                Font::Highway,
-            ]),
-        },
-        vacant: rng.chance(match trade {
-            Trade::Colfax => 0.1,
-            Trade::Strip | Trade::Trendy => 0.05,
-            _ => 0.0,
-        }),
+        line: t.line,
+        name: t.name,
+        kind: t.kind,
+        hue: t.hue,
+        ink: t.ink,
+        font: t.font,
+        vacant: t.vacant,
         number: number(
             l.world + (w.f.at((u0 + u1) / 2.0, 0.0, 0.0).truncate() - l.center),
             &w.f,
@@ -260,10 +315,7 @@ fn shop(
     // Trees and people stand in front of wide walks; doors open onto narrow
     // ones.
     let walk = w.street.map_or(3.0, |h| h.curb());
-    // Riders know the tenants of the blocks around Union Station.
-    let downtown = matches!(l.district, District::LoDo | District::UnionStation);
-    let known = downtown && l.src.name.is_some() || crate::stations::plaza::faces(l.world);
-    if !known {
+    if !known(l) {
         s.signs(b, style, door, &mut rng);
     }
     if d == Detail::Near {
