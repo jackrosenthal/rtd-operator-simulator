@@ -6,6 +6,7 @@ use rand_pcg::Pcg32;
 use rtd_core::world::{Control, EdgeIx, JunctionIx, NodeIx, RoadClass, RoadGraph};
 use rtd_core::{assets, geo};
 use rtd_world::World;
+use rtd_world::surface::Ground;
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
@@ -631,18 +632,23 @@ impl Traffic {
                 (Some((from, _, e, small)), Some((_, o))) => Some((from, s, e, small && o)),
                 (None, Some((e, o))) => Some((s, s, e, o)),
                 (Some(o), None) => {
-                    self.add_cross(m, o);
+                    self.add_cross(m, world, o);
                     None
                 }
                 (None, None) => None,
             };
         }
         if let Some(o) = open {
-            self.add_cross(m, o);
+            self.add_cross(m, world, o);
         }
     }
 
-    fn add_cross(&mut self, m: &mut Mind, (from, to, edge, minor): (f64, f64, EdgeIx, bool)) {
+    fn add_cross(
+        &mut self,
+        m: &mut Mind,
+        world: &World,
+        (from, to, edge, minor): (f64, f64, EdgeIx, bool),
+    ) {
         if to - from > 32.0 {
             // A walk on the pavement itself: nobody goes there.
             let keep = m.along.partition_point(|&d| d < from - 1.5).max(2);
@@ -656,8 +662,8 @@ impl Traffic {
         let middle = m.at((from + to) / 2.0).0.truncate();
         let sign = self.sign_near(edge, middle);
         m.cross(Cross {
-            from: from - 0.9,
-            to: to + 0.9,
+            from: (from - 0.9).min(curb(m, world, from, -0.5) - 0.4),
+            to: (to + 0.9).max(curb(m, world, to, 0.5) + 0.4),
             sign,
             minor,
             jay: false,
@@ -864,7 +870,7 @@ impl Traffic {
             m.push(to.extend(z));
             let signal = g.junctions[hub.ix.ix()].control == Control::Signal;
             m.cross(Cross {
-                from: start,
+                from: curb(m, world, start, -0.5),
                 to: m.end(),
                 sign: signal.then_some((hub.ix, k as u8)),
                 minor: minor(a.class),
@@ -1817,7 +1823,8 @@ impl Traffic {
         };
         let mut m = self.mind(rng, kind, with);
         self.set_out(&mut m, world, edge, side, at, ahead);
-        if m.path.len() < 2 {
+        let in_street = m.crosses.first().is_some_and(|c| c.from < 0.7);
+        if m.path.len() < 2 || in_street {
             return;
         }
         let presence = if self.opening() { 1.0 } else { 0.0 };
@@ -1847,6 +1854,20 @@ impl Traffic {
             self.admit(world, m, kind, With::Alone, rng.random(), presence);
         }
     }
+}
+
+/// Where the pavement around a path ends, going from `at` in steps of `step`
+/// meters.  At a round corner, the pavement reaches farther than the lanes.
+fn curb(m: &Mind, world: &World, at: f64, step: f64) -> f64 {
+    let paved = |s: &f64| {
+        let p = m.at(*s).0;
+        let hit = world.ground_within(p.truncate(), p.z, 1.2);
+        hit.is_some_and(|h| matches!(h.ground, Ground::Road(_) | Ground::Gutter | Ground::BusPad))
+    };
+    // What goes on is a parking lot, or a street without a curb.
+    let ends = (1..=16).map(|k| at + step * k as f64);
+    let mut inside = ends.take_while(|s| (0.0..=m.end()).contains(s));
+    inside.find(|s| !paved(s)).unwrap_or(at)
 }
 
 /// Moves over for whoever is slower ahead, and finds a free spot at a curb.
