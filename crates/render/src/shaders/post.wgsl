@@ -534,7 +534,10 @@ fn fs_tonemap(in: Screen) -> @location(0) vec4f {
         }
         c /= 8.0;
     }
-    c = mix(c, textureSampleLevel(tex1, clamp_sampler, in.uv, 0.0).rgb * (1.0 - BLOOM_FALLOFF), frame.bloom);
+    let blurred = textureSampleLevel(tex1, clamp_sampler, in.uv, 0.0).rgb * (1.0 - BLOOM_FALLOFF);
+    c = mix(c, blurred, frame.bloom);
+    // From a dark hall, eyes adapt to a bright opening as they look there.
+    c *= pow(max(luminance(blurred) / 0.7, 1.0), -0.9 * state.roof);
     c *= vec3f(state.red, state.green, state.blue);
     // Rods see little color: desaturate toward blue in the dark.
     let scotopic = smoothstep(0.1, 0.005, state.average) * 0.35;
