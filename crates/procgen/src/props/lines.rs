@@ -510,9 +510,25 @@ fn guard_rail(s: &mut Site, path: &[Vec3]) {
     }
 }
 
+/// Whether a bridge passes over a point on the ground, lower than the top of a
+/// power pole there.
+fn bridged(s: &Site, p: Vec3) -> bool {
+    let level = |up: f32| {
+        let near = f64::from(p.z + up);
+        let hit = s.input.surface.at(p.truncate().as_dvec2(), near, 1.0);
+        hit.map(|h| h.z)
+    };
+    let levels = level(POLE_HEIGHT).zip(level(0.0));
+    levels.is_some_and(|(top, ground)| top > ground + 3.0)
+}
+
 fn span(s: &mut Site, a: Vec3, z: Vec3, wires: &[(f32, f32)]) {
     let len = a.distance(z);
     if !(6.0..140.0).contains(&len) {
+        return;
+    }
+    let n = (len / 2.0).ceil() as usize;
+    if (0..=n).any(|i| bridged(s, a.lerp(z, i as f32 / n as f32))) {
         return;
     }
     let side = (z - a).with_z(0.0).normalize_or(Vec3::X);
@@ -810,7 +826,10 @@ pub(super) fn alleys(s: &mut Site) {
             if let Some((q, z)) = spot
                 && !blocked(q)
             {
-                poles.push(q.extend(s.ground(q, z)));
+                let p = q.extend(s.ground(q, z));
+                if !bridged(s, p) {
+                    poles.push(p);
+                }
             }
         }
         let mut r = Rng::at(mid.x, mid.y);
