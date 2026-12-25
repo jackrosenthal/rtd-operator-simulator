@@ -87,13 +87,21 @@ fn off_streets(
         streets
             .nearest(p.truncate(), 20.0, street)
             .is_some_and(|h| {
-                let along = barrier && h.dir.dot(dir).abs() > 0.8 && h.class > RoadClass::Trunk;
-                h.curb() < -0.6 && (h.z - p.z).abs() < 3.0 && !along
+                let parallel = h.dir.dot(dir).abs() > 0.8;
+                let along = barrier && parallel && h.class > RoadClass::Trunk;
+                let room = if parallel { -0.6 } else { 0.4 };
+                h.curb() < room && (h.z - p.z).abs() < 3.0 && !along
             })
     };
     let rail = kind == LineKind::GuardRail;
+    // `Streets` leaves tunnels out.
+    let in_tunnel = |p: Vec3| {
+        surface
+            .at(p.truncate().as_dvec2(), p.z.into(), 2.5)
+            .is_some_and(|h| h.level == Level::Tunnel && matches!(h.ground, Ground::Road(_)))
+    };
     let blocks = |p: Vec3, dir: Vec2| {
-        if !streets.tracks(p.truncate(), 1.6).is_empty() {
+        if in_tunnel(p) || !streets.tracks(p.truncate(), 1.6).is_empty() {
             return true;
         }
         // The median's barrier stands there.
