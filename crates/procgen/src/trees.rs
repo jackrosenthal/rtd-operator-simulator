@@ -134,7 +134,7 @@ impl Species {
                 profile: |t| (PI * (t * 0.8 + 0.17)).sin().max(0.0).powf(0.8),
                 girth: 0.015,
                 rise: 0.08,
-                bark: rgb(0xa87858),
+                bark: rgb(0x9a7a64),
                 ..base
             },
             DouglasFir => Habit {
@@ -163,9 +163,9 @@ impl Species {
         };
         match self {
             Spruce => return f(1.0, 0x5a6c62, 0x43554a),
-            AustrianPine => return f(1.0, 0x43523a, 0x4f5f40),
-            Ponderosa => return f(1.0, 0x50603e, 0x616f48),
-            DouglasFir => return f(1.0, 0x3e4f38, 0x4b5b41),
+            AustrianPine => return f(1.0, 0x55694c, 0x627853),
+            Ponderosa => return f(1.0, 0x60744d, 0x708258),
+            DouglasFir => return f(1.0, 0x4c6146, 0x5a6e4f),
             Crabapple if (108..132).contains(&day) => return f(1.0, 0xf2b9cc, 0xe58aac),
             _ => {}
         }
@@ -487,10 +487,55 @@ fn sprig(kind: Sprig) -> Image {
     c.finish()
 }
 
+/// What sets one conifer apart from others of the same species.
+struct Character {
+    /// Share of the height below the crown.
+    fork: f32,
+    /// How far the outline strays from the profile.
+    uneven: f32,
+    phase: [f32; 3],
+    /// Meters to the side for each meter up.
+    lean: Vec2,
+    /// Meters that the middle of the trunk stands out.
+    bow: Vec2,
+    /// Dead limbs below the crown, and brown needles in the shade.
+    old: bool,
+    /// The top loses boughs in dry years.
+    thin: bool,
+}
+
+impl Character {
+    fn new(s: Species, h: &Habit, shape: usize, r: &mut Rng) -> Self {
+        let pine = s.sprig() == Sprig::Tuft;
+        let old = shape == 1;
+        let mut aside = |k: f32| Vec2::from_angle(r.range(0.0, TAU)) * k * r.range(0.5, 1.0);
+        let lean = aside(if pine { 0.06 } else { 0.015 });
+        let bow = aside(h.height * if pine { 0.02 } else { 0.006 });
+        Self {
+            fork: h.fork + if old { 0.12 } else { 0.0 },
+            uneven: if pine { 0.3 } else { 0.26 } + [0.0, 0.08, 0.16][shape],
+            phase: std::array::from_fn(|_| r.range(0.0, TAU)),
+            lean,
+            bow,
+            old,
+            thin: shape == 2,
+        }
+    }
+
+    /// Where the crown bulges and where there are gaps, from -1 to 1, toward an
+    /// angle at a share of the crown's height.
+    fn lump(&self, a: f32, t: f32) -> f32 {
+        let [p, q, w] = self.phase;
+        ((a + p + 5.0 * t).sin() + (2.0 * a + q - 9.0 * t).sin() + (3.0 * a + w + 17.0 * t).sin())
+            / 3.0
+    }
+}
+
 /// Cards that make a conifer's crown: whorls of branches off one trunk.
 fn conifer(
     s: Species,
     h: &Habit,
+    shape: usize,
     r: &mut Rng,
     coarse: bool,
     day: u32,
@@ -503,32 +548,37 @@ fn conifer(
     let foliage = s.foliage(day);
     let girth = height * h.girth;
     let sides = if coarse { 4 } else { 8 };
-    b.tube(
-        bark,
-        Vec3::ZERO,
-        Vec3::Z * height * 0.55,
-        girth,
-        girth * 0.55,
-        sides,
-        false,
-    );
-    b.tube(
-        bark,
-        Vec3::Z * height * 0.55,
-        Vec3::Z * height * 0.99,
-        girth * 0.55,
-        girth * 0.05,
-        sides,
-        false,
-    );
+    let c = Character::new(s, h, shape, r);
+    let trunk = |z: f32| (c.lean * z + c.bow * (PI * z / height).sin()).extend(z);
+    let cuts: &[f32] = if coarse {
+        &[0.0, 0.5, 0.99]
+    } else {
+        &[0.0, 0.25, 0.5, 0.75, 0.99]
+    };
+    for w in cuts.windows(2) {
+        let [(p, low), (q, high)] =
+            [w[0], w[1]].map(|t| (trunk(t * height), girth * (1.0 - 0.95 * t)));
+        b.tube(bark, p, q, low, high, sides, false);
+    }
     let spruce = s.sprig() == Sprig::Spray;
     let whorls = match (spruce, coarse) {
         (true, false) => 34,
         (true, true) => 22,
         (false, false) => 18,
-        (false, true) => 10,
+        (false, true) => 13,
     };
-    let bottom = height * h.fork;
+    let bottom = height * c.fork;
+    let whorls = (whorls as f32 * (1.0 - c.fork) / (1.0 - h.fork)).round() as usize;
+    if !coarse && c.fork > 0.12 {
+        let dead = if c.old { 12 } else { 6 };
+        for k in 0..dead {
+            let a = k as f32 * 2.4 + r.range(-0.5, 0.5);
+            let root = trunk(bottom * r.range(0.35, 1.1));
+            let len = height * h.spread * r.range(0.2, 0.7);
+            let tip = root + Vec3::new(a.cos(), a.sin(), r.range(-0.3, 0.05)) * len;
+            b.tube(bark, root, tip, girth * 0.14, girth * 0.03, 3, false);
+        }
+    }
     let mut spin = 0.0f32;
     for w in 0..whorls {
         let t = (w as f32 + r.range(-0.2, 0.2)).max(0.0) / whorls as f32;
@@ -536,8 +586,7 @@ fn conifer(
         let reach = (h.profile)(t) * radius;
         let arms = match (spruce, coarse) {
             (true, false) => 7,
-            (true, true) | (false, false) => 6,
-            (false, true) => 5,
+            _ => 6,
         };
         let gap = (height - bottom) / whorls as f32;
         spin += 2.4;
@@ -546,24 +595,46 @@ fn conifer(
             let out = Vec3::new(a.cos(), a.sin(), 0.0);
             // Long and short boughs leave a ragged edge.
             let short = if spruce { 0.62 } else { 0.45 };
-            let len = reach * r.range(short, 1.04) + 0.12;
+            let lump = c.lump(a, t);
+            let long = if spruce && r.chance(0.12) { 1.2 } else { 1.0 };
+            let len = reach * r.range(short, 1.04) * long * (1.0 + c.uneven * lump) + 0.12;
             // Old pines lose branches here and there.
-            if !spruce && t < 0.8 && r.chance(0.14) {
+            if !spruce && !coarse && t < 0.8 && r.chance(0.14) {
+                continue;
+            }
+            // Sky shows between the limbs, but the few boughs of a coarse pine
+            // leave gaps already.
+            let sky = t < 0.9 && lump < -0.95 + c.uneven && (spruce || !coarse);
+            if sky || c.thin && t > 0.72 && r.chance(0.4) {
                 continue;
             }
             let color = mix(foliage.colors[0], foliage.colors[1], r.unit());
+            let color = if c.old {
+                mix(color, rgb(0x6a5a44), 0.25 * (1.0 - t).powi(3))
+            } else {
+                color
+            };
+            // Coarse boughs cast no shadows on each other, so darken some.
+            let color = if coarse {
+                let most = if spruce { 0.45 } else { 0.3 };
+                mix(color, rgb(0x181c16), r.range(0.05, most))
+            } else {
+                color
+            };
             // Boughs leave the trunk at any height, or the crown stacks up in
             // plates.
-            let root = Vec3::Z * (z + r.range(-0.55, 0.55) * gap).min(height * 0.985);
+            let root = trunk((z + r.range(-0.55, 0.55) * gap).min(height * 0.985));
             let tip = root + out * len + Vec3::Z * len * (h.rise + 0.45 * t * t);
             if spruce {
                 let dir = (tip - root).normalize();
                 let side = Vec3::Z.cross(out);
                 let half = (len * if coarse { 0.55 } else { 0.42 }).max(0.25);
-                let n = (out * 0.75 + Vec3::Z * 0.65).normalize();
                 for tilt in [0.55f32, -0.55] {
+                    // Sprays face many ways, or the sunny half shines evenly.
+                    let turned = side * r.range(-0.7, 0.7);
+                    let n = (out * 0.65 + Vec3::Z * r.range(0.45, 0.95) + turned).normalize();
                     let across = (side * tilt.cos() + Vec3::Z * tilt.sin()) * half;
-                    bough(&mut b, leaf, color, [root, dir * len, across], n);
+                    bough(&mut b, leaf, color, 0.5, [root, dir * len, across], n);
                 }
             } else {
                 if !coarse || k % 2 == 0 {
@@ -583,7 +654,7 @@ fn conifer(
                     let tilt = tilt + r.range(-0.25, 0.25);
                     let across = (side * tilt.cos() + Vec3::Z * tilt.sin()) * size * 0.46;
                     let n = (out * 0.7 + Vec3::Z * 0.6 + across.normalize() * 0.35).normalize();
-                    bough(&mut b, leaf, color, [start, dir * size, across], n);
+                    bough(&mut b, leaf, color, 0.7, [start, dir * size, across], n);
                 }
             }
         }
@@ -591,10 +662,12 @@ fn conifer(
     b
 }
 
-/// A stiff card that darkens toward the trunk, where the crown shades itself.
-fn bough(b: &mut Builder, mat: MaterialId, c: Color, at: [Vec3; 3], n: Vec3) {
-    let dark = [c[0] / 2, c[1] / 2, c[2] / 2, c[3]];
-    shaded(b, mat, [(dark, 70), (c, 245)], at, WHOLE, n, true);
+/// A stiff card which darkens to `inner` toward the trunk, where the crown
+/// shades itself.
+fn bough(b: &mut Builder, mat: MaterialId, c: Color, inner: f32, at: [Vec3; 3], n: Vec3) {
+    let dark = c.map(|v| (v as f32 * inner) as u8);
+    let sky = (140.0 * inner) as u8;
+    shaded(b, mat, [(dark, sky), (c, 245)], at, WHOLE, n, true);
 }
 
 /// A card from `at[0]`, growing along `at[1]` and spanning `at[2]` to each
@@ -839,7 +912,7 @@ impl Trees {
             let [near, middle] = if s.evergreen() {
                 [false, true].map(|coarse| {
                     let r = &mut Rng::new(seed);
-                    conifer(s, &h, r, coarse, day, skins.leaf)
+                    conifer(s, &h, i as usize, r, coarse, day, skins.leaf)
                 })
             } else {
                 let k = limbs::skeleton(&h, r);
