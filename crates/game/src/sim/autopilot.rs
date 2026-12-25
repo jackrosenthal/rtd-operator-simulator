@@ -1358,6 +1358,7 @@ impl Autopilot {
             let (gap, v) = (f64::from(a.lead.gap), f64::from(a.lead.speed));
             v < 3.0
                 && a.lead.id < blocks
+                && !a.faces
                 && gap + v * v / 2.0 < light.exit - dist + length + 3.0
                 && gap > left
         }) && speed * speed / (2.0 * 1.8) < left;

@@ -682,6 +682,7 @@ impl Street {
                             parked: v.activity == Activity::Parked,
                             stands: v.speed < 0.3
                                 && !matches!(v.activity, Activity::Driving | Activity::Responding),
+                            faces: along < -0.3,
                             lead: Lead {
                                 id: v.id.0,
                                 gap: gap as f32,
@@ -721,6 +722,7 @@ impl Street {
                     inner: left - 0.3,
                     parked: stands,
                     stands,
+                    faces: false,
                     lead: Lead {
                         id,
                         gap: gap as f32,
@@ -1319,6 +1321,9 @@ pub struct Ahead {
     pub parked: bool,
     /// Stopped for a while, e.g., at a bus stop or with a breakdown.
     pub stands: bool,
+    /// Pointed toward the player, e.g., at the stop line of the street which
+    /// the player turns into.
+    pub faces: bool,
 }
 
 /// A contact of the player's vehicle.
