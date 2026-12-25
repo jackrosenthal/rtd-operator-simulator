@@ -121,12 +121,55 @@ impl Scratch {
             if b.owner == s.me || (b.z - height).abs() > LEVEL + s.look * 0.04 {
                 continue;
             }
-            if let Some(a) = self.test(&b.rect, b.z, b.velocity, b.owner, s) {
-                self.found.push(a);
-            }
+            let found = if b.owner == Owner::Player {
+                self.test_long(&b.rect, b.z, b.velocity, b.owner, s)
+            } else {
+                self.test(&b.rect, b.z, b.velocity, b.owner, s)
+            };
+            self.found.extend(found);
         }
         self.found.sort_by(|a, b| a.gap.total_cmp(&b.gap));
         self.near.len()
+    }
+
+    /// Like [`Self::test`], piece by piece, since a long vehicle may stand at an
+    /// angle to the course, or in a bend.
+    fn test_long(
+        &self,
+        rect: &Rect,
+        z: f64,
+        velocity: DVec2,
+        owner: Owner,
+        s: &Sweep,
+    ) -> Option<Ahead> {
+        let n = (rect.half.x / 1.5).ceil().max(1.0);
+        let half = DVec2::new(rect.half.x / n, rect.half.y);
+        let pieces = (0..n as usize).filter_map(|k| {
+            let along = (2.0 * k as f64 + 1.0) * half.x - rect.half.x;
+            let center = rect.center + rect.axis * along;
+            self.test(
+                &Rect {
+                    center,
+                    half,
+                    ..*rect
+                },
+                z,
+                velocity,
+                owner,
+                s,
+            )
+        });
+        pieces.reduce(|a, b| {
+            let gap = a.gap.min(b.gap);
+            let near = if b.gap < a.gap { &b } else { &a };
+            Ahead {
+                gap,
+                depth: (a.gap + a.depth).max(b.gap + b.depth) - gap,
+                left: a.left.max(b.left),
+                right: a.right.min(b.right),
+                ..*near
+            }
+        })
     }
 
     fn test(&self, rect: &Rect, z: f64, velocity: DVec2, owner: Owner, s: &Sweep) -> Option<Ahead> {

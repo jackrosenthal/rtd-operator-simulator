@@ -2501,7 +2501,9 @@ impl Traffic {
         let still = d.still;
         for aside in [first.left + half + 0.6, first.right - half - 0.4] {
             let d = &self.drivers[i];
-            let aside = if oncoming { aside + 0.5 } else { aside };
+            // Drivers keep more room to the player's bus, see [`Scratch::sweep`].
+            let close = oncoming && first.owner != Owner::Player;
+            let aside = if close { aside + 0.5 } else { aside };
             // After a while, drivers take a wide way around.
             let widest = if still > 30.0 { 5.6 } else { 4.4 };
             if !(-1.8..widest).contains(&aside) || oncoming && aside > d.aside {
