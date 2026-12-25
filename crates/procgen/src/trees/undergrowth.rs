@@ -68,11 +68,12 @@ impl Growth {
                 let green = ramp(85.0, 118.0) * (1.0 - ramp(300.0, 345.0));
                 blend(pair(0x8c7c5c, 0x7b6b4a), pair(0x6c8040, 0x5e7238), green)
             }
-            Growth::Prairie => blend(
-                pair(0xaa9674, 0x8e7c5a),
-                pair(0x7e7c56, 0x988a64),
-                fresh * 0.5,
-            ),
+            Growth::Prairie => {
+                // Gold until the snow bleaches the stalks.
+                let gold = ramp(185.0, 235.0) * (1.0 - ramp(300.0, 350.0));
+                let dry = blend(pair(0xaa9674, 0x8e7c5a), pair(0xb69a5e, 0x9a8248), gold);
+                blend(dry, pair(0x7e7c56, 0x988a64), fresh * 0.5)
+            }
             Growth::Brush => blend(pair(0xb09272, 0x9c8468), pair(0x8c9a6c, 0x76885a), leafy),
             Growth::Juniper | Growth::Hedge => pair(0x54653f, 0x62724c),
             Growth::Privet => blend(pair(0x8f7a64, 0x76675a), pair(0x5f7340, 0x74874c), leafy),

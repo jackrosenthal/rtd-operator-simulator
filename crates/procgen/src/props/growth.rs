@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use glam::{IVec2, Quat, Vec2, Vec3};
-use rtd_core::world::{AreaKind, BuildingKind, COVER_CELLS};
+use rtd_core::world::{AreaKind, BuildingKind, COVER_CELLS, RoadClass};
 use rtd_render::{Instance, Transform};
 use rtd_world::surface::{Creek, Ground, Hit, Level, Sheet, creeks};
 
@@ -15,6 +15,8 @@ use crate::trees::undergrowth::{CRACK, Growth, PATCH, SHAPES};
 
 /// How far from streets and tracks shrubs grow, and grass at full density.
 const REACH: f32 = 70.0;
+/// Squares from a curb within which land is tended.
+const TENDED: i32 = 6;
 /// Below this share, one shape per kind saves draws.
 const VARIED: f32 = 0.3;
 /// Plants on dry hills are grayer than beside city streets.
@@ -29,13 +31,27 @@ enum Plot {
     Wild,
 }
 
-/// Open hills, where lush ground is brush instead of lawn.
-fn hills(s: &Site, p: Vec2) -> bool {
+fn country(s: &Site) -> bool {
     const TOWN: usize = 25;
-    district(p) == District::Foothills && s.input.tile.buildings.len() < TOWN
+    s.input.tile.buildings.len() < TOWN
 }
 
-fn plot(ground: Ground, cover: Option<f32>, hills: bool) -> Option<Plot> {
+/// Open hills, where lush ground is brush instead of lawn.
+fn hills(s: &Site, p: Vec2) -> bool {
+    district(p) == District::Foothills && country(s)
+}
+
+/// What grass needs to know about the land around a square.
+#[derive(Clone, Copy)]
+struct Land<'a> {
+    creeks: &'a [Creek],
+    paved: &'a Paved,
+    /// Beside a country road without a curb, where few mow.
+    rough: bool,
+}
+
+/// `wild` land has no lawns.
+fn plot(ground: Ground, cover: Option<f32>, wild: bool) -> Option<Plot> {
     use AreaKind::*;
     let Ground::Land(kind) = ground else {
         return None;
@@ -49,7 +65,7 @@ fn plot(ground: Ground, cover: Option<f32>, hills: bool) -> Option<Plot> {
     let open = matches!(kind, None | Some(Grass | Scrub | Farmland | Forest));
     Some(match cover {
         Some(0.0) => return None,
-        _ if hills && open => Plot::Wild,
+        _ if wild && open => Plot::Wild,
         // In town, bare soil was mostly a building site at the survey.
         Some(c) if c < 0.1 && !open => return None,
         Some(c) if c > 0.5 => Plot::Lawn,
@@ -66,15 +82,15 @@ fn plot(ground: Ground, cover: Option<f32>, hills: bool) -> Option<Plot> {
 }
 
 /// Open land at a spot, unless the ground is steeper than `steep`, the height of
-/// the normal, or one of the `creeks` flows there.
-fn look(s: &Site, creeks: &[Creek], at: Vec2, near: f32, steep: f32) -> Option<(Hit, Plot)> {
+/// the normal, or a creek flows there.
+fn look(s: &Site, land: Land, at: Vec2, near: f32, steep: f32) -> Option<(Hit, Plot)> {
     if crate::landmarks::planned(at.as_dvec2()) || crate::stations::table_mesa::bare(at) {
         return None;
     }
     let hit = s.input.surface.at(at.as_dvec2(), near.into(), 6.0)?;
     let inside = at.as_dvec2() - s.input.tile.id.origin();
     let cover = s.input.tile.cover_at(inside.x as f32, inside.y as f32);
-    let plot = plot(hit.ground, cover, hills(s, at))?;
+    let plot = plot(hit.ground, cover, land.rough || hills(s, at))?;
     if hit.normal.z < steep {
         return None;
     }
@@ -85,11 +101,15 @@ fn look(s: &Site, creeks: &[Creek], at: Vec2, near: f32, steep: f32) -> Option<(
         c.p.iter()
             .any(|p| p.distance_squared(inside) < reach * reach)
     };
-    (!creeks.iter().any(wet)).then_some((hit, plot))
+    (!land.creeks.iter().any(wet)).then_some((hit, plot))
 }
 
-/// Cells of a tile whose middle is paved.
-struct Paved(Vec<bool>);
+struct Paved {
+    /// Whether the middle of each cell is paved.
+    cells: Vec<bool>,
+    /// Whether a curb is near, for each square of grass.
+    curbs: Vec<bool>,
+}
 
 impl Paved {
     /// Cells per meter.
@@ -98,12 +118,27 @@ impl Paved {
 
     fn new(sheets: &[Sheet]) -> Self {
         let mut cells = vec![false; Self::SIDE * Self::SIDE];
+        let mut curbs = vec![false; COVER_CELLS * COVER_CELLS];
+        let mut seen = HashSet::new();
         // First cell whose middle lies beyond `v`.
         let cell = |v: f32| ((v + 0.5).max(0.0) as usize).min(Self::SIDE);
         for sheet in sheets.iter().filter(|s| s.level == Level::Base) {
             for t in &sheet.triangles {
                 if matches!(t.ground, Ground::Land(_)) {
                     continue;
+                }
+                if t.ground == Ground::CurbFace {
+                    let p = sheet.positions[t.v[0] as usize].truncate();
+                    let c = (p / PATCH).floor().as_ivec2();
+                    if seen.insert(c) {
+                        let end = COVER_CELLS as i32;
+                        let low = (c - TENDED).clamp(IVec2::ZERO, IVec2::splat(end));
+                        let high = (c + TENDED + 1).clamp(IVec2::ZERO, IVec2::splat(end));
+                        for y in low.y..high.y {
+                            let row = y as usize * COVER_CELLS;
+                            curbs[row + low.x as usize..row + high.x as usize].fill(true);
+                        }
+                    }
                 }
                 let p =
                     t.v.map(|v| sheet.positions[v as usize].truncate() * Self::FINE);
@@ -125,7 +160,7 @@ impl Paved {
                 }
             }
         }
-        Self(cells)
+        Self { cells, curbs }
     }
 
     /// Whether pavement lies in the square around `p`, meters from the tile's
@@ -134,25 +169,19 @@ impl Paved {
         let low = ((p - side / 2.0) * Self::FINE + 0.5).as_ivec2();
         let high = low + (side * Self::FINE) as i32;
         let range = |a: i32, b: i32| a.max(0) as usize..(b.max(0) as usize).min(Self::SIDE);
-        range(low.y, high.y).any(|y| self.0[y * Self::SIDE..][range(low.x, high.x)].contains(&true))
+        range(low.y, high.y)
+            .any(|y| self.cells[y * Self::SIDE..][range(low.x, high.x)].contains(&true))
     }
 }
 
 /// Sets grass on a square with a side of `side` meters, and returns whether the
 /// whole square is open land.  `curb` is the distance to the nearest pavement.
-fn grass(
-    s: &mut Site,
-    (creeks, paved): (&[Creek], &Paved),
-    at: Vec2,
-    near: f32,
-    side: f32,
-    curb: f32,
-) -> bool {
+fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) -> bool {
     let inside = (at.as_dvec2() - s.input.tile.id.origin()).as_vec2();
-    if paved.within(inside, side) {
+    if land.paved.within(inside, side) {
         return false;
     }
-    let Some((center, plot)) = look(s, creeks, at, near, 0.7) else {
+    let Some((center, plot)) = look(s, land, at, near, 0.7) else {
         return false;
     };
     let mut r = Rng::at(at.x, at.y);
@@ -171,14 +200,18 @@ fn grass(
             if !r.chance(thick) {
                 return true;
             }
-            // Mowers keep to the roadside.
-            let mown = if hills(s, at) {
-                0.0
+            let ramp = |a: f32, b: f32| ((curb - a) / (b - a)).clamp(0.0, 1.0);
+            // Mowers keep to the roadside, but miss the strip between a country
+            // road and the field.
+            let left = if hills(s, at) {
+                1.0
+            } else if land.rough {
+                0.7 + 1.1 * ramp(1.0, 2.5) * (1.0 - ramp(9.0, 14.0))
             } else {
-                1.0 - ((curb - 3.0) / 9.0).clamp(0.0, 1.0)
+                1.0 - 0.65 * (1.0 - ramp(3.0, 12.0))
             };
             let tall = 0.45 + 0.75 * value(at.as_dvec2(), 21.0, 41);
-            (Growth::Prairie, tall * (1.0 - 0.65 * mown))
+            (Growth::Prairie, tall * left)
         }
     };
     let n = center.normal;
@@ -188,7 +221,7 @@ fn grass(
     };
     for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
         let d = Vec2::new(x, y) * side * 0.43;
-        let Some((hit, _)) = look(s, creeks, at + d, near, 0.7) else {
+        let Some((hit, _)) = look(s, land, at + d, near, 0.7) else {
             return false;
         };
         let plane = center.z as f32 - n.truncate().dot(d) / n.z;
@@ -211,6 +244,8 @@ fn grass(
     let tint = match plot {
         Plot::Verge => [v * 1.18, v * 1.02, v],
         Plot::Wild if hills(s, at) => (DUSTY * v).to_array(),
+        // Runoff keeps the edge green.
+        Plot::Wild if land.rough && curb < 1.6 => [v * 0.84, v, v * 0.7],
         _ => [v; 3],
     };
     place(s, kind, at.extend(center.z as f32), turn, scale, tint);
@@ -218,19 +253,19 @@ fn grass(
 }
 
 /// Sets scrub on a square of a hillside.
-fn scrub(s: &mut Site, (creeks, paved): (&[Creek], &Paved), at: Vec2, near: f32) {
+fn scrub(s: &mut Site, land: Land, at: Vec2, near: f32) {
     let inside = (at.as_dvec2() - s.input.tile.id.origin()).as_vec2();
-    if paved.within(inside, PATCH) {
+    if land.paved.within(inside, PATCH) {
         return;
     }
-    let Some((middle, Plot::Wild)) = look(s, creeks, at, near, 0.6) else {
+    let Some((middle, Plot::Wild)) = look(s, land, at, near, 0.6) else {
         return;
     };
     let mut r = Rng::at(at.x, at.y);
     let n = middle.normal;
     // Plants hover or sink where the ground bends.
     for d in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y].map(|d| d * PATCH * 0.45) {
-        let Some((hit, _)) = look(s, creeks, at + d, near, 0.5) else {
+        let Some((hit, _)) = look(s, land, at + d, near, 0.5) else {
             return;
         };
         let plane = middle.z as f32 - n.truncate().dot(d) / n.z;
@@ -367,6 +402,15 @@ pub(super) fn build(s: &mut Site) {
         } else {
             &[]
         };
+        let land = Land {
+            creeks,
+            paved: &paved,
+            rough: !paved.curbs[i]
+                && country(s)
+                && street
+                    .as_ref()
+                    .is_some_and(|h| h.class != RoadClass::Motorway && h.curb() < 24.0),
+        };
         let sown = wild || curb < reach || !s.streets.tracks(at, reach).is_empty();
         let near = crate::buildings::terrain(s.input.tile, at);
         let mut r = Rng::new(i as u64 ^ (at.x.to_bits() as u64) << 20);
@@ -381,8 +425,7 @@ pub(super) fn build(s: &mut Site) {
                 (false, true) => (0.4, r.range(0.5, 1.1)),
                 (false, false) => (0.05, r.range(0.5, 1.1)),
             };
-            if r.chance(chance) && matches!(look(s, creeks, spot, near, 0.5), Some((_, Plot::Wild)))
-            {
+            if r.chance(chance) && matches!(look(s, land, spot, near, 0.5), Some((_, Plot::Wild))) {
                 // Junipers and mahogany keep off the shoulder.
                 let kind = match wild && curb > 8.0 && r.chance(0.4) {
                     true => Growth::Juniper,
@@ -392,14 +435,14 @@ pub(super) fn build(s: &mut Site) {
             }
         }
         if wild && curb >= 2.5 && r.chance(1.1 - 0.4 * curb / REACH) {
-            scrub(s, (creeks, &paved), at, near);
+            scrub(s, land, at, near);
         }
         // Stones lie up to 3 m from the middle.
         let roll = r.unit();
         if wild
             && curb >= 5.0
             && roll < 0.3
-            && let Some((hit, Plot::Wild)) = look(s, creeks, at, near, 0.5)
+            && let Some((hit, Plot::Wild)) = look(s, land, at, near, 0.5)
             && (hit.normal.z < 0.85 || roll < 0.1)
         {
             let turn = Quat::from_rotation_arc(Vec3::Z, hit.normal);
@@ -414,10 +457,10 @@ pub(super) fn build(s: &mut Site) {
                 [1.0; 3],
             );
         }
-        if sown && !grass(s, (creeks, &paved), at, near, PATCH, curb) {
+        if sown && !grass(s, land, at, near, PATCH, curb) {
             for k in 0..4 {
                 let d = Vec2::new((k % 2) as f32 - 0.5, (k / 2) as f32 - 0.5) * PATCH / 2.0;
-                grass(s, (creeks, &paved), at + d, near, PATCH / 2.0, curb);
+                grass(s, land, at + d, near, PATCH / 2.0, curb);
             }
         }
         if curb < 8.0
