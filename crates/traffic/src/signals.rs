@@ -138,8 +138,14 @@ pub fn downtown(p: DVec2) -> bool {
 }
 
 impl Plan {
-    /// `streets` holds the entry lanes of each arm.
-    pub fn new(hub: &Hub, entries: &[Option<std::sync::Arc<Street>>], period: Period) -> Self {
+    /// `streets` holds the entry lanes of each arm, and `crowded` the pairs of
+    /// opposing left turns which need the same room.
+    pub fn new(
+        hub: &Hub,
+        entries: &[Option<std::sync::Arc<Street>>],
+        crowded: &[(u8, u8)],
+        period: Period,
+    ) -> Self {
         let arms = &hub.arms;
         let central = downtown(hub.center);
         let enters: Vec<usize> = (0..arms.len())
@@ -257,7 +263,15 @@ impl Plan {
             // Approaches on one side which cannot run together.
             let all = |k: usize| [&rest[k][..], &lefts[k][..]].concat();
             let split = (0..2).any(|k| clash(&all(k), &all(k)));
-            if split || clash(&lefts[0], &lefts[1]) || clash(&rest[0], &rest[1]) {
+            let crowds = crowded.iter().any(|(p, q)| {
+                let turns = |k: usize, m| lefts[k].contains(m);
+                turns(0, p) && turns(1, q) || turns(0, q) && turns(1, p)
+            });
+            if split
+                || crowds && !opposed
+                || clash(&lefts[0], &lefts[1])
+                || clash(&rest[0], &rest[1])
+            {
                 // One after the other.
                 let mut turns: Vec<(Vec<u8>, f64)> = vec![];
                 for side in sides {
@@ -294,8 +308,15 @@ impl Plan {
                         arrows.0[k] = Some(plan.add(lefts[k].clone(), vec![]));
                     }
                 }
-                if arrows.0.iter().any(Option::is_some) {
-                    plan.stages.push(arrows);
+                let turns = match arrows {
+                    Stage([Some(a), Some(b)]) if crowds => {
+                        vec![Stage([Some(a), None]), Stage([None, Some(b)])]
+                    }
+                    Stage([None, None]) => vec![],
+                    _ => vec![arrows],
+                };
+                for stage in turns {
+                    plan.stages.push(stage);
                     weights.push(busy * 0.35);
                 }
                 let mut through = Stage([None, None]);
@@ -974,12 +995,24 @@ mod tests {
             let entries = entries(&hub, &mut streets);
             // Right turns into the same road yield.
             let firm = |m: usize| hub.moves[m].turn != Turn::Right && !hub.moves[m].yields;
+            let lefts = |&(a, b): &(usize, usize)| {
+                let way = |m: usize| hub.arms[hub.moves[m].from as usize].dir;
+                let left = |m: usize| hub.moves[m].turn == Turn::Left;
+                left(a) && left(b) && way(a).dot(way(b)) < -0.6
+            };
+            let crowds = j.0 % 2 == 0;
             let pairs: Vec<(usize, usize)> = (0..n)
                 .flat_map(|a| (0..n).map(move |b| (a, b)))
-                .filter(|&(a, b)| a != b && firm(a) && firm(b) && hub.conflict(a, b))
+                .filter(|&(a, b)| a != b && firm(a) && firm(b))
+                .filter(|p| hub.conflict(p.0, p.1) || crowds && lefts(p))
+                .collect();
+            let crowded: Vec<(u8, u8)> = pairs
+                .iter()
+                .filter(|p| lefts(p))
+                .map(|&(a, b)| (a as u8, b as u8))
                 .collect();
             for period in [Period::Morning, Period::Midday, Period::Late] {
-                let plan = Plan::new(&hub, &entries, period);
+                let plan = Plan::new(&hub, &entries, &crowded, period);
                 if plan.flash {
                     continue;
                 }

@@ -375,6 +375,8 @@ impl Driver {
 
 pub(crate) struct Signal {
     pub hub: Arc<Hub>,
+    /// Opposing left turns which need the same room.
+    crowded: Vec<(u8, u8)>,
     pub plan: Plan,
     pub controller: Controller,
     period: Period,
@@ -835,7 +837,7 @@ impl Traffic {
             s.demand = demand;
             if s.period != period {
                 let entries = entries(&s.hub, &mut self.streets);
-                s.plan = Plan::new(&s.hub, &entries, period);
+                s.plan = Plan::new(&s.hub, &entries, &s.crowded, period);
                 s.period = period;
             }
             s.controller.step(&s.plan, time, &s.demand);
@@ -847,7 +849,8 @@ impl Traffic {
         let hub = self.streets.hub(j);
         let period = self.period();
         let entries = entries(&hub, &mut self.streets);
-        let plan = Plan::new(&hub, &entries, period);
+        let crowded = self.crowded(&hub);
+        let plan = Plan::new(&hub, &entries, &crowded, period);
         let names: Vec<&str> = hub
             .arms
             .iter()
@@ -864,6 +867,7 @@ impl Traffic {
             Signal {
                 controller: Controller::new(&plan, self.time),
                 hub,
+                crowded,
                 plan,
                 period,
                 demand: Demand::default(),

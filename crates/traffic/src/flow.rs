@@ -10,8 +10,8 @@ use rtd_core::assets;
 use rtd_core::geo;
 use rtd_core::network::Network;
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, RoadGraph};
-use rtd_world::World;
 use rtd_world::surface::ribbon::street;
+use rtd_world::{Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 
@@ -22,7 +22,7 @@ use crate::fleet::chain;
 use crate::geom::{Line, Rect, xy};
 use crate::incidents::Call;
 use crate::space::{Body, Owner};
-use crate::streets::{Link, Next, Road, Street, travel};
+use crate::streets::{Hub, Link, Next, Road, Street, travel};
 use crate::traffic::{Cause, Driver, Role, Traffic, hash};
 use crate::vehicle::*;
 
@@ -866,6 +866,85 @@ impl Traffic {
         let express = s.lanes.iter().all(|l| l.kind == LaneKind::Express);
         let (pace, _) = self.flow.demand(&s, &graph, time, weekday);
         if express { pace.max(0.85) } else { pace }
+    }
+
+    /// Pairs of left turns from opposite sides where the way of an RTD bus
+    /// leads through the other turn, although the lanes of cars keep apart.
+    pub(crate) fn crowded(&self, hub: &Hub) -> Vec<(u8, u8)> {
+        /// Half of a bus, half of a car, and a little room.
+        const ROOM: f64 = 2.8;
+        let lefts = || (0..hub.moves.len()).filter(|&m| hub.moves[m].turn == Turn::Left);
+        let from = |m: usize| hub.arms[hub.moves[m].from as usize].dir;
+        let pairs: Vec<(usize, usize)> = lefts()
+            .flat_map(|a| lefts().map(move |b| (a, b)))
+            .filter(|&(a, b)| from(a).dot(from(b)) < -0.6)
+            .collect();
+        if pairs.is_empty() {
+            return vec![];
+        }
+        let reach = hub.radius + 15.0;
+        let shapes = self
+            .flow
+            .rides
+            .shapes(hub.center - reach, hub.center + reach);
+        let sample = |a: DVec2, b: DVec2| {
+            let n = a.distance(b).ceil().max(1.0);
+            (0..n as usize).map(move |k| a.lerp(b, k as f64 / n))
+        };
+        let mut out = vec![];
+        for shape in shapes {
+            let path = &self.day.schedule.net.shapes[shape.ix()].path;
+            let way: Vec<DVec2> = path
+                .windows(2)
+                .map(|w| (xy(w[0]), xy(w[1])))
+                .filter(|(a, b)| {
+                    let longest = reach + a.distance(*b);
+                    a.distance_squared(hub.center) < longest * longest
+                })
+                .flat_map(|(a, b)| sample(a, b))
+                .filter(|p| p.distance(hub.center) < reach)
+                .collect();
+            let mut gone = 0.0;
+            let steps = way.windows(2).map(|w| w[0].distance(w[1]));
+            let along: Vec<f64> = std::iter::once(0.0)
+                .chain(steps)
+                .map(|d| {
+                    gone += d;
+                    gone
+                })
+                .collect();
+            for &(a, b) in &pairs {
+                if out.contains(&(a as u8, b as u8)) {
+                    continue;
+                }
+                let links = &hub.moves[a].links;
+                let near = |p: &DVec2, end: bool| {
+                    links.iter().any(|l| {
+                        let q = l.line.at(if end { l.line.len() } else { 0.0 }).0;
+                        q.truncate().distance(*p) < if end { 4.0 } else { 3.0 }
+                    })
+                };
+                let ends = (0..way.len()).filter(|&k| near(&way[k], true));
+                let turn = ends.filter_map(|end| {
+                    let mut before = (0..end).rev().take_while(|&k| along[end] - along[k] < 80.0);
+                    let start = before.find(|&k| near(&way[k], false))?;
+                    Some(start..=end)
+                });
+                let Some(turn) = turn.min_by_key(|t| t.end() - t.start()) else {
+                    continue;
+                };
+                let meets = hub.moves[b].links.iter().any(|l| {
+                    (0..=l.line.len() as usize).any(|s| {
+                        let q = l.line.at(s as f64).0.truncate();
+                        way[turn.clone()].iter().any(|p| p.distance(q) < ROOM)
+                    })
+                });
+                if meets {
+                    out.push((a as u8, b as u8));
+                }
+            }
+        }
+        out
     }
 
     /// Where cars may park along a road.

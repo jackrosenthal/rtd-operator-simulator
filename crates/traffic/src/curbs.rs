@@ -94,6 +94,20 @@ impl Rides {
         Self(rides)
     }
 
+    /// Bus shapes which cross the cells of a box.
+    pub fn shapes(&self, low: DVec2, high: DVec2) -> Vec<ShapeIx> {
+        let (low, high) = (cell(low), cell(high));
+        let mut shapes: Vec<ShapeIx> = (low.1..=high.1)
+            .flat_map(|y| (low.0..=high.0).map(move |x| (x, y)))
+            .filter_map(|c| self.0.get(&c))
+            .flatten()
+            .map(|r| r.0)
+            .collect();
+        shapes.sort_unstable_by_key(|s| s.0);
+        shapes.dedup();
+        shapes
+    }
+
     /// Where RTD buses go in a box.  The rear cuts in on a bend; past the
     /// bend, a bus straightens over about `settle` meters.
     pub fn ways(&self, net: &Network, low: DVec2, high: DVec2, settle: f64) -> Vec<Way> {
