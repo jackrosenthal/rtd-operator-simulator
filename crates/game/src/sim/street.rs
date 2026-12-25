@@ -222,6 +222,8 @@ pub struct Street {
     entry: Option<Entry>,
     /// Direction of the street, except in bends.
     street: Option<DVec2>,
+    /// Where the front should be, and the direction of the way there.
+    lane: Option<(DVec2, DVec2)>,
     beside: FxHashMap<VehicleId, Near>,
     shapes: Vec<Shape>,
     bodies: Vec<Body>,
@@ -256,6 +258,7 @@ impl Street {
             blocking: None,
             entry: None,
             street: None,
+            lane: None,
             beside: FxHashMap::default(),
             shapes: Vec::new(),
             bodies: Vec::new(),
@@ -292,6 +295,8 @@ impl Street {
                 let ends = [-35.0, 35.0].map(|d| course.at(here.dist + d).1);
                 let bend = angle_between(ends[1], ends[0]);
                 self.street = (bend.abs() < 0.06).then(|| DVec2::from_angle(ends[0] + bend / 2.0));
+                let (p, heading) = course.at(here.dist);
+                self.lane = Some((p.truncate(), DVec2::from_angle(heading)));
                 self.watch_neighbors(player, here, events);
             }
             Line::Rail(_) => self.watch_block(events),
@@ -383,7 +388,9 @@ impl Street {
     }
 
     /// Whether the player could have avoided the contact.
-    fn preventable(&self, hit: &Contacted, velocity: DVec2, time: f64) -> bool {
+    fn preventable(&self, hit: &Contacted, at: DVec2, velocity: DVec2, time: f64) -> bool {
+        /// Half of a wide lane.
+        const LANE: f64 = 1.85;
         const CUT_IN: f64 = 3.0;
         /// Seconds which others need to see a bus which pulls out, and to stop.
         const NOTICE: f64 = 5.0;
@@ -404,6 +411,16 @@ impl Street {
             return true;
         }
         if pulled_out || self.traffic.vehicle(hit.vehicle).is_some_and(parked) {
+            return true;
+        }
+        let strayed = self.lane.is_some_and(|(p, way)| {
+            let to = at - p;
+            let comes = |v: &Vehicle| v.heading().dot(way) < -0.7;
+            way.dot(to).abs() < 3.0
+                && way.perp_dot(to) > LANE
+                && self.traffic.vehicle(hit.vehicle).is_some_and(comes)
+        });
+        if strayed {
             return true;
         }
         // Whoever changes lanes has to look first.
@@ -1407,7 +1424,7 @@ impl Street {
                 let behind = contacted.toward.dot(velocity) < -0.7 * velocity.length();
                 velocity.length() > 0.5 && !behind
             } else {
-                self.preventable(&contacted, velocity, time)
+                self.preventable(&contacted, contact.point, velocity, time)
             };
             let last = self.touched.insert(contacted.vehicle, time);
             out.again = last.is_some_and(|t| time - t < 30.0);
