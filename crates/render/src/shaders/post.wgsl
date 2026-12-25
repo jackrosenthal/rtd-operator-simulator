@@ -372,6 +372,37 @@ fn alternations(depths: array<f32, 9>) -> i32 {
     return count;
 }
 
+// How far `a` and `b` stand out from both of their neighbors, up or down.
+fn stand_out(l: f32, a: f32, b: f32, r: f32) -> f32 {
+    return max(max(min(a, b) - max(l, r), min(l, r) - max(a, b)), 0.0);
+}
+
+// Brightness as the clip range measures brightness.
+fn brightness(at: vec2i, size: vec2i) -> f32 {
+    return to_ycocg(squash(textureLoad(tex0, clamp(at, vec2i(0), size - 1), 0).rgb)).x;
+}
+
+// Contrast of lines up to two samples wide, which other frames may miss.
+fn thin_lines(around: array<f32, 9>, at: vec2i, size: vec2i) -> f32 {
+    var y = around;
+    var most = 0.0;
+    for (var i = 0; i < 3; i++) {
+        let row = i * 3;
+        most = max(most, stand_out(y[row], y[row + 1], y[row + 1], y[row + 2]));
+        most = max(most, stand_out(y[i], y[i + 3], y[i + 3], y[i + 6]));
+    }
+    for (var i = 0; i < 2; i++) {
+        let step = select(vec2i(0, 2), vec2i(2, 0), i == 0);
+        let first = brightness(at - step, size);
+        let last = brightness(at + step, size);
+        let before = select(y[1], y[3], i == 0);
+        let after = select(y[7], y[5], i == 0);
+        most = max(most, max(stand_out(first, before, before, y[4]), stand_out(y[4], after, after, last)));
+        most = max(most, max(stand_out(first, before, y[4], after), stand_out(before, y[4], after, last)));
+    }
+    return most;
+}
+
 // Temporal antialiasing, and upscaling to the size of the history.
 // tex0 current, tex1 history, tex3 motion.
 @fragment
@@ -392,6 +423,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     var weight = 0.0;
     var soft = vec4f(0.0);
     var depths: array<f32, 9>;
+    var around: array<f32, 9>;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let q = clamp(pixel + vec2i(x, y), vec2i(0), size - 1);
@@ -400,6 +432,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
             if d > best { best = d; nearest = q; }
             let raw = squash(textureLoad(tex0, q, 0).rgb);
             let c = to_ycocg(raw);
+            around[y * 3 + x + 4] = c.x;
             m1 += c;
             m2 += c * c;
             lo = min(lo, c);
@@ -420,8 +453,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let reactive = select(0.0, smoothstep(0.88, 0.94, textureLoad(tex0, pixel, 0).a), frame.rain > 0.0);
     let velocity = textureLoad(tex3, nearest, 0).xy;
     var prev = in.uv + velocity;
-    // Alpha counts the samples so far, up to a limit which lets the picture
-    // follow changes in light.
+    // The limit lets the picture follow changes in light.
     let speed = length(velocity * view.size);
     var most_seen = mix(14.0, 6.0, saturate(speed * 0.05));
     // Bare crowns are dots of near and far twigs, which pass at different
@@ -460,8 +492,38 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     // would change the whole picture at once.
     let slack = frame.resized;
     let range = mix(1.35, 0.9, saturate(speed * 0.1)) + 2.0 * slack;
-    let a = max(mean - dev * range, lo - (hi - lo) * slack);
-    let b = min(mean + dev * range, hi + (hi - lo) * slack);
+    var a = max(mean - dev * range, lo - (hi - lo) * slack);
+    var b = min(mean + dev * range, hi + (hi - lo) * slack);
+    // Remember the contrast of thin lines for a while in the history's alpha,
+    // in steps of 16 above the count of samples, and widen the range by that
+    // much, or lines vanish in frames which miss them.  What moves stores 15,
+    // which counts down to 8 on the ground behind, or the range would keep the
+    // color of a passing car.
+    var line = 15.0;
+    let still = saturate(2.0 - 2.0 * speed);
+    if still > 0.0 {
+        let reach = vec2f(textureDimensions(tex1));
+        line = floor(textureLoad(tex1, vec2i(min(prev * reach, reach - 1.0)), 0).a / 16.0);
+        if line > 8.0 {
+            line -= 1.0;
+        } else {
+            line = max(line % 8.0 - f32(frame.index % 8u == 0u), 0.0);
+            // Specks in asphalt are weaker, and would keep the light of what passed.
+            // Every line has contrast among the nine samples too.
+            if hi.x - lo.x > 0.04 {
+                let contrast = thin_lines(around, pixel, size);
+                let strong = contrast * smoothstep(0.04, 0.08, contrast);
+                let level = ceil(sqrt(saturate(2.0 * strong)) * 7.0);
+                // One step per sighting, and the first two leave the range alone,
+                // or flakes, drops, and edges of passing shadows count too.
+                line = max(line, min(line + 1.0, level));
+            }
+            let kept = max(line - 2.0, 0.0);
+            let wider = kept * kept / 50.0 * still * vec3f(1.0, 0.5, 0.5);
+            a -= wider;
+            b += wider;
+        }
+    }
     var past = to_ycocg(squash(catmull(prev) * state.exposure / state.prev_exposure));
     // Clip toward the center of the neighborhood.
     let center = (a + b) * 0.5;
@@ -470,9 +532,12 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let unit = abs(off / extent);
     let most = max(unit.x, max(unit.y, unit.z));
     if most > 1.0 { past = center + off / most; }
-    let seen = min(textureSampleLevel(tex1, clamp_sampler, prev, 0.0).a, most_seen) + near;
+    let counts = textureGather(3, tex1, clamp_sampler, prev) % 16.0;
+    let part = fract(prev * vec2f(textureDimensions(tex1)) - 0.5);
+    let count = mix(mix(counts.w, counts.z, part.x), mix(counts.x, counts.y, part.x), part.y);
+    let seen = min(count, most_seen) + near;
     let blend = max(near / max(seen, 1e-3), reactive * 0.85);
-    return vec4f(unsquash(from_ycocg(mix(past, current, blend))), seen);
+    return vec4f(unsquash(from_ycocg(mix(past, current, blend))), seen + 16.0 * line);
 }
 
 // Bloom: 13 taps down, then a tent up.  `arg.xy` is one source texel, and
