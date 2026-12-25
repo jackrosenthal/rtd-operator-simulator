@@ -426,14 +426,15 @@ place = "Boulder Junction at Depot Square, ramp out"
 way = 1098222851
 lane = 5.7
 line = [
-  [40.0245344, -105.2514949],
-  [40.0245359, -105.2515652],
+  [40.0245277, -105.2514698],
+  [40.0245303, -105.2515131],
+  [40.0245338, -105.2515647],
   [40.0245295, -105.2517267],
   [40.0245328, -105.2517992],
   [40.0245333, -105.2520995],
 ]
 confidence = "inferred"
-source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"
+source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp; the bend is as wide as the walls allow, for a 45-foot coach"
 
 [[redrawn]]
 place = "Boulder Junction at Depot Square, north side of the bus loop"
@@ -502,19 +503,19 @@ source = "Between the curbs and walls of RTD's drawing of the lower level (Septe
 [[redrawn]]
 place = "Boulder Junction at Depot Square, west side of the bus loop"
 way = 1442066804
-lane = 4.8
+lane = 5.7
 line = [
   [40.0243344, -105.2512898],
-  [40.0243714, -105.2512917],
-  [40.0244607, -105.2512853],
-  [40.0244835, -105.2512994],
-  [40.0245015, -105.2513188],
-  [40.0245162, -105.2513453],
-  [40.0245245, -105.2513737],
-  [40.0245344, -105.2514949],
+  [40.0243750, -105.2512865],
+  [40.0244128, -105.2512761],
+  [40.0244542, -105.2512903],
+  [40.0244866, -105.2513244],
+  [40.0245063, -105.2513678],
+  [40.0245143, -105.2514147],
+  [40.0245277, -105.2514698],
 ]
 confidence = "inferred"
-source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"
+source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp; the bend is as wide as the walls allow, for a 45-foot coach"
 
 [[redrawn]]
 place = "Westminster Station, bus loop from North Grove Street"
