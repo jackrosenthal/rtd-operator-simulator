@@ -5,10 +5,11 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
 use glam::{Vec2, Vec3};
 use rtd_core::geo::TileId;
-use rtd_core::world::{Building, Prop};
+use rtd_core::world::{Building, Prop, RoadClass};
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::Obstacle;
-use rtd_world::surface::halls::CIVIC_CENTER;
+use rtd_world::surface::Ground;
+use rtd_world::surface::halls::{CIVIC_CENTER, lincoln_height, lincoln_walk};
 
 use super::concourse::{case, gate_disk};
 use crate::boards::{Boards, Sheet};
@@ -349,6 +350,7 @@ fn hall(site: &mut Site) {
         shift: site.origin.truncate().as_vec2(),
         z: site.origin.z as f32,
     };
+    lincoln_side(site, &plan);
     let lib = site.lib;
     let p = &lib.palette;
     for fine in [true, false] {
@@ -458,6 +460,66 @@ fn hall(site: &mut Site) {
     });
     let at = plan.at([1160.0, -1284.6], SLABS[1] - RIB - 0.2);
     super::red_clock(site, &Frame::facing(at, 3.0 * FRAC_PI_4));
+}
+
+/// Walk between the lane's left curb and the walls by Lincoln Street, with a curb
+/// where the map has ramps.
+fn lincoln_side(site: &mut Site, plan: &Plan) {
+    const LOW: Vec3 = Vec3::new(0.0, 0.0, -0.3);
+    let z = |q: Vec2| lincoln_height((q + plan.shift).as_dvec2()) as f32 - plan.z;
+    let wall: Vec<Vec2> = OUTER[TIP..7].iter().map(|q| (*q).into()).collect();
+    // The walls and the top of the curb hide the ends of the walk.
+    let mut outline = plan.flat(&beside(&wall, -0.1));
+    outline.reverse();
+    let mut edge: Vec<([Vec3; 2], bool)> = Vec::new();
+    for (q, d) in lane(0.5) {
+        let left = d.perp();
+        if lincoln_walk((q + left * 0.5).as_dvec2()).is_none() {
+            continue;
+        }
+        let middle = site.streets.nearest(q, 5.0, |c| c == RoadClass::Busway);
+        let Some(m) = middle else { continue };
+        let Some((x, _)) = super::curb(site.input.surface, m.point, left, m.z) else {
+            continue;
+        };
+        let at = |x: f32| m.point + left * x;
+        // `curb` looks every 10 cm.
+        let found = (1..=10).find_map(|k| {
+            let x = x - 0.1 + 0.01 * k as f32;
+            let hit = site.input.surface.at(at(x).as_dvec2(), m.z.into(), 1.5)?;
+            let road = matches!(
+                hit.ground,
+                Ground::Road(_) | Ground::Gutter | Ground::CurbFace
+            );
+            (!road).then_some((x, hit))
+        });
+        let Some((x, hit)) = found else { continue };
+        let [face, back] = [at(x), at(x + 0.14)].map(|q| q - plan.shift);
+        let low = hit.z as f32 - plan.z < z(face) - 0.05;
+        outline.push(back);
+        edge.push((
+            [face, back].map(|q| q.extend(z(q))),
+            low || hit.ground != Ground::CurbTop,
+        ));
+    }
+    let floor = polygon(&outline);
+    let yellow = Skin::new(Surface::ConcreteWall.into(), rgb(0xd9a520));
+    for b in [&mut site.near, &mut site.far] {
+        b.shaded(40, |b| {
+            b.sloped(Surface::Sidewalk, &floor, z, true);
+            for w in edge.windows(2) {
+                let [([a, c], ramp), ([e, g], next)] = [w[0], w[1]];
+                if a.distance(e) > 1.5 {
+                    continue;
+                }
+                b.quad(Surface::Sidewalk, [c + LOW, g + LOW, g, c]);
+                if ramp || next {
+                    b.quad(yellow, [a + LOW, e + LOW, e, a]);
+                    b.quad(yellow, [a, e, g, c].map(|p| p + Vec3::Z * 0.005));
+                }
+            }
+        });
+    }
 }
 
 /// Slabs on deep ribs, pipes along the wall, and ducts in the terminal.

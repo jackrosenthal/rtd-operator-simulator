@@ -51,6 +51,26 @@ pub const CIVIC_CENTER: Outline = &[
     [1148.0, -1334.6],
 ];
 
+/// Walk of Civic Center's hall on the left of the buses, from the middle of the
+/// lane to the walls by Lincoln Street.  Elevations lie too far apart for the
+/// step up to that street at the wall, and climb to the street within the hall.
+const LINCOLN_WALK: Outline = &[
+    [1154.5, -1285.1],
+    [1159.3, -1280.1],
+    [1172.3, -1283.0],
+    [1172.3, -1334.6],
+    [1149.8, -1335.1],
+    [1148.5, -1326.3],
+    [1150.4, -1326.0],
+    [1156.3, -1323.2],
+    [1161.2, -1318.6],
+    [1164.4, -1312.8],
+    [1165.8, -1306.5],
+    [1165.4, -1300.2],
+    [1163.1, -1294.9],
+    [1157.3, -1287.9],
+];
+
 /// Flat floor below ground, which takes the place of the map's lanes around a
 /// raised island.
 pub struct BusLevel {
@@ -174,6 +194,17 @@ impl BusLevel {
             edge: None,
         })
     }
+}
+
+/// Height of Civic Center's walk by Lincoln Street, which falls with the lane.
+pub fn lincoln_height(p: DVec2) -> f64 {
+    1596.19 + 0.0044 * (p.y + 1294.5)
+}
+
+/// The same within the walk, where the map's ground is wrong.
+pub fn lincoln_walk(p: DVec2) -> Option<f64> {
+    let near = p.distance_squared(DVec2::new(1160.0, -1308.0)) < 1e3;
+    (near && contains(LINCOLN_WALK, p.as_vec2().to_array())).then(|| lincoln_height(p))
 }
 
 /// Whether a hall's roof keeps snow and rain off the ground at `p`.

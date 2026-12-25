@@ -71,6 +71,16 @@ pub enum Ground {
     Land(Option<AreaKind>),
 }
 
+impl Ground {
+    /// Whether this is part of a road, up to the top of the curb.
+    pub fn street(self) -> bool {
+        matches!(
+            self,
+            Ground::Road(_) | Ground::Gutter | Ground::CurbFace | Ground::CurbTop
+        )
+    }
+}
+
 /// One sheet of connected ground.  A tile has a base sheet, plus sheets for
 /// bridge decks, tunnels, and walkways over or under the base.
 #[derive(Clone, Debug, Default)]
@@ -563,6 +573,17 @@ impl TileSurface {
         };
         let tunnel = |g: &Hit| g.level == Level::Tunnel;
         let mapped = at(p);
+        if let Some(z) = halls::lincoln_walk(p).filter(|z| *z <= near + reach)
+            && !mapped.as_ref().is_some_and(|g| g.ground.street())
+        {
+            return Some(Hit {
+                z,
+                normal: Vec3::Z,
+                ground: Ground::Sidewalk,
+                level: Level::Base,
+                edge: None,
+            });
+        }
         if mapped.as_ref().is_none_or(tunnel)
             && let Some(q) = halls::BOULDER_JUNCTION.lane(p)
         {

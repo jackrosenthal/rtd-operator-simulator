@@ -10,6 +10,7 @@ use rtd_core::world::{
     AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, PropKind, RoadClass, Surface, Tile,
 };
 use rtd_render::{Lod, MaterialId, MeshData, Section};
+use rtd_world::surface::halls::lincoln_walk;
 use rtd_world::surface::ribbon::{street, xy};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
 
@@ -385,6 +386,14 @@ fn mesh(
         }
         let corners = t.v.map(|i| positions[i as usize].truncate());
         if sheet.level == Level::Tunnel && junction::floors(corners, origin.as_vec2()) {
+            continue;
+        }
+        if sheet.part == 0
+            && !t.ground.street()
+            && corners
+                .iter()
+                .any(|c| lincoln_walk(origin + c.as_dvec2()).is_some())
+        {
             continue;
         }
         if sheet.part == 0
