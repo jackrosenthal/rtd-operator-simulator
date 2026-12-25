@@ -663,7 +663,7 @@ impl Car {
             }
         };
         cover(b, &skin, &[GLASS], glass(Mat::Windshield, 0x23292b), None);
-        cover(b, &skin, &[PRIVACY], glass(Mat::Glass, 0xffffff), None);
+        cover(b, &skin, &[PRIVACY], glass(Mat::Glass, 0x14181a), None);
         cover(b, &skin, &[TRIM], Finish::new(SHINY, self.trim), None);
         if let Some((.., color)) = self.bumper {
             let mat = if color == 0xffffff {
