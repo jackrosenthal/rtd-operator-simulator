@@ -39,7 +39,8 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 70 | Flat tire | Built |
 | 23 | Reflectors behind a disabled bus | Built |
 | 71 | Tornado | Open |
-| 1 | Witnesses, and the two accident packets | Open |
+| 1 | Witnesses, and the exchange with the other driver | Built |
+| 1, 40 | Two accident packets, as part of the pre-trip | Done |
 | 27, 42 | Lost articles with a tag, and eating aboard | Open |
 | 53 | Test ticket after the pre-trip | Done |
 | 69-84, 95 | Tickets from the printer: kinds, requests, upgrades, coupons, paper, and failures | Done |

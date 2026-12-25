@@ -1374,6 +1374,23 @@ cite = "A7-A8; A26-A27, 1"
 explanation = "Secure the bus, care for the injured, send message 4 or 5, collect witness names, and wait for clearance."
 
 [[rule]]
+id = "collision-witnesses"
+title = "Secure witnesses, and exchange information"
+category = "duty"
+trigger = "collision_scene"
+require = [
+    { metric = "witness_cards_handed_out", op = "==", value = true, unit = "bool" },
+    { metric = "information_exchanged", op = "==", value = true, unit = "bool", when = ["other_motorist"] },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Section I, 3; Section III, 1"
+explanation = "Hand out witness cards, and ask for names, not for what people saw.  Exchange license, registration, and insurance with the other driver.  Never admit fault."
+
+[[rule]]
 id = "disabled-bus-stop"
 title = "Stop at the nearest safe place"
 say = "Stop at the nearest safe place"

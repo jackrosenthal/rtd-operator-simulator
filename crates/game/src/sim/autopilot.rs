@@ -1709,7 +1709,19 @@ impl Autopilot {
             };
             sim.act(Action::Send(Message::Canned(message)));
             sim.act(Action::FileAccidentReport);
+            self.next_duty = sim.time + 60.0;
         }
+        // Only the duties at the scene, and none before the call.
+        self.duty(sim, |s| {
+            let status = s.ops.status();
+            let mut open = status.duties.iter().filter(|d| !d.done);
+            let warn = status.trouble.is_some() && !status.reflectors_out;
+            open.find_map(|d| match duty::action(s, &d.text)? {
+                a @ (Action::ExchangeInformation | Action::HandOutWitnessCards) => Some(a),
+                _ => None,
+            })
+            .or_else(|| warn.then_some(Action::SetReflectors(true)))
+        });
     }
 
     /// Answers riders and the control center.

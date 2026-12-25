@@ -37,6 +37,8 @@ pub fn action(sim: &Sim, duty: &str) -> Option<Action> {
         "Walk through the vehicle" => Action::SweepInterior,
         "Turn in the inspection report" => Action::SubmitInspectionReport,
         "File the accident report" => Action::FileAccidentReport,
+        "Hand out witness cards" => Action::HandOutWitnessCards,
+        "Exchange information with the other driver" => Action::ExchangeInformation,
         "Sign out" => Action::SignOut,
         "Brief the relief operator" => Action::BriefRelief,
         "Log off" => Action::LogOff,

@@ -575,6 +575,8 @@ fn a_collision_absorbs_its_cause() {
     r.speed = 0.0;
     r.controls.parking_brake = true;
     r.act(Action::Send(Message::Canned(Canned::AccidentInjury)));
+    r.tick();
+    r.act(Action::HandOutWitnessCards);
     r.wait(2400.0);
     r.act(Action::FileAccidentReport);
     r.ops.close();

@@ -507,6 +507,10 @@ pub enum Action {
     TurnShort,
     SubmitInspectionReport,
     FileAccidentReport,
+    /// Asks the people at the scene of an accident for their names.
+    HandOutWitnessCards,
+    /// Trades licenses and insurers with the other driver.
+    ExchangeInformation,
     SignOut,
     /// Jumps past the current phase.  The game treats the phase's duties as
     /// done, and grades none of them.

@@ -19,7 +19,7 @@ use crate::findings::{Ledger, LedgerEvent, Sample, Scene};
 use crate::incidents::{Equipment, Generator, Incident, Kind, Rates, Trouble};
 use crate::input::{
     Action, Event, Glance, Observation, Place, RiderEvent, RiderEventKind, RoadSurface, Room, Sign,
-    StopScene, Traction,
+    StopScene, Struck, Traction,
 };
 use crate::output::{
     Duty, Hold, NextStop, Notice, NoticeKind, Phase, Radio, Sent, SentKind, Status, TripStatus,
@@ -147,6 +147,10 @@ struct Accident {
     odometer: f64,
     secured: bool,
     message: bool,
+    /// Another motorist is involved.
+    motorist: bool,
+    exchanged: bool,
+    witnesses: bool,
     cleared: bool,
     left_early: bool,
     report_filed: bool,
@@ -550,6 +554,13 @@ impl Operations {
         if let Some(a) = self.accident.as_ref().filter(|_| self.at_accident()) {
             list.push(duty("Set the parking brake", a.secured));
             list.push(duty("Send message 4 or 5 about the accident", a.message));
+            if a.motorist {
+                list.push(duty(
+                    "Exchange information with the other driver",
+                    a.exchanged,
+                ));
+            }
+            list.push(duty("Hand out witness cards", a.witnesses));
             list.push(duty("Wait until the supervisor lets you go", false));
         }
         if let Some(b) = &self.breakdown {
@@ -971,6 +982,9 @@ impl Operations {
                     odometer: self.driving.odometer(),
                     secured: false,
                     message: false,
+                    motorist: matches!(c.with, Struck::Vehicle | Struck::VehicleAhead),
+                    exchanged: false,
+                    witnesses: false,
                     cleared: false,
                     left_early: false,
                     report_filed: false,
@@ -3227,6 +3241,7 @@ impl Operations {
                 Some(a) => a.report_filed = true,
                 None => self.refuse("There is no accident to report."),
             },
+            Action::HandOutWitnessCards | Action::ExchangeInformation => self.at_scene(&action),
             Action::SignOut => self.sign_out(),
             Action::SkipPhase => self.skip(),
             Action::SkipTrip => match self.phase {
@@ -3385,6 +3400,32 @@ impl Operations {
             ),
             &a.scene,
         );
+        self.check_at(
+            Check::new(
+                "collision_scene",
+                Facts::new()
+                    .bool("witness_cards_handed_out", a.witnesses)
+                    .bool("information_exchanged", a.exchanged)
+                    .tag("other_motorist", a.motorist),
+            ),
+            &a.scene,
+        );
+    }
+
+    /// The operator's work on foot at the scene of an accident.
+    fn at_scene(&mut self, action: &Action) {
+        let Some(a) = self.accident.as_mut().filter(|a| a.secured) else {
+            self.refuse("First secure the vehicle at the scene of an accident.");
+            return;
+        };
+        let text = if *action == Action::HandOutWitnessCards {
+            a.witnesses = true;
+            "Asked everyone near for a name, an address, and a phone number."
+        } else {
+            a.exchanged = true;
+            "Exchanged names, licenses, registrations, and insurers."
+        };
+        self.note(NoticeKind::Info, text);
     }
 
     fn end_piece(&mut self) {
