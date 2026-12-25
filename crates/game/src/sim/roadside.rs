@@ -3,6 +3,9 @@
 use glam::DVec2;
 use rtd_world::{Obstacle, ObstacleKind};
 
+/// Barriers closer to the body than this, in meters, stand on the way.  The
+/// narrowest lanes leave more room.
+const LEAST: f64 = 0.3;
 /// Room beside the body for the normal drift of a bus, in meters.
 const DRIFT: f64 = 0.6;
 /// Pieces of one barrier end this close to each other, in meters.
@@ -24,7 +27,7 @@ pub fn open_way(found: &mut Vec<Obstacle>, way: &[(DVec2, f64)], spare: f64) {
     found.retain(|o| {
         let gap = gap(o);
         let least = match o.kind {
-            ObstacleKind::Barrier | ObstacleKind::Slope => 0.0,
+            ObstacleKind::Barrier | ObstacleKind::Slope => LEAST,
             _ => spare,
         };
         if gap < least {
@@ -72,8 +75,8 @@ mod tests {
         let across = barrier([0.0, 0.0], [0.0, 1.0]);
         let edge = barrier([0.0, 1.5], [0.0, 5.0]);
         let far = barrier([0.0, 5.0], [20.0, 5.0]);
-        // Close beside the lane, and part of another barrier.
-        let beside = barrier([10.0, -1.6], [20.0, -1.6]);
+        // Within the drift, but part of another barrier.
+        let beside = barrier([10.0, -1.9], [20.0, -1.9]);
         let mut found = vec![far, beside, edge, across];
         open_way(&mut found, &way, 0.45);
         assert_eq!(found, [far, beside]);
