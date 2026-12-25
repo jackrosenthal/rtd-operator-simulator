@@ -366,6 +366,10 @@ impl Shop<'_> {
         Skin::new(self.c.palette.paint, c)
     }
 
+    fn board(&self) -> Skin {
+        Skin::new(self.c.palette.satin, self.hue)
+    }
+
     fn far(&self, b: &mut Builder) {
         let [u0, u1, v0, v1] = self.r;
         b.rect(self.wall, &self.f, u0, u1, self.head, v1, 0.0);
@@ -971,33 +975,10 @@ impl Shop<'_> {
                 _ => 0.3,
             });
         match rng.below(10) {
-            // Painted board under gooseneck lamps.
-            0..=3 if !lit => {
-                let (a, z) = ((v - size * 0.45).max(head), (v + size * 1.45).min(v1));
-                b.bar(
-                    self.paint(self.hue),
-                    f,
-                    l,
-                    r,
-                    a,
-                    z,
-                    0.0,
-                    out + 0.03,
-                    skip::BACK,
-                );
-                write(
-                    b,
-                    Text::new(self.font, size, self.ink),
-                    [m, v, out + 0.03],
-                    width - 0.4,
-                    &self.name,
-                );
-                if near {
-                    self.goosenecks(b, [l, r], z, rng);
-                }
-            }
             // Letters painted on the wall.
-            4 if style == Style::Barred || style == Style::Traditional => {
+            n if n == 4 && style == Style::Traditional
+                || (2..=4).contains(&n) && style == Style::Barred =>
+            {
                 let sum: u32 = self.wall.color[..3].iter().map(|&c| c as u32).sum();
                 let pale = self.wall.mat == Surface::BrickPainted.into() && sum > 430;
                 let ink = if pale { DARK } else { rgb(0xe0d8c4) };
@@ -1009,6 +990,21 @@ impl Shop<'_> {
                     width - 0.2,
                     &self.name,
                 );
+            }
+            // Painted board under gooseneck lamps.
+            0..=3 if !lit => {
+                let (a, z) = ((v - size * 0.45).max(head), (v + size * 1.45).min(v1));
+                b.bar(self.board(), f, l, r, a, z, 0.0, out + 0.03, skip::BACK);
+                write(
+                    b,
+                    Text::new(self.font, size, self.ink),
+                    [m, v, out + 0.03],
+                    width - 0.4,
+                    &self.name,
+                );
+                if near {
+                    self.goosenecks(b, [l, r], z, rng);
+                }
             }
             // Cabinet lit from inside.
             5..=7 if lit || style == Style::Aluminum => {
@@ -1178,17 +1174,7 @@ impl Shop<'_> {
             for v in [0.2, h - 0.2] {
                 b.bar(arm, &g, 0.25, 0.62, v - 0.03, v + 0.03, -0.03, 0.03, 0);
             }
-            b.bar(
-                self.paint(self.hue),
-                &g,
-                -w / 2.0,
-                w / 2.0,
-                0.0,
-                h,
-                -0.11,
-                0.11,
-                0,
-            );
+            b.bar(self.board(), &g, -w / 2.0, w / 2.0, 0.0, h, -0.11, 0.11, 0);
             let ink = rng.pick(&[rgb(0xff5038), rgb(0xffe8b0), rgb(0x60ff9c), rgb(0xffb43c)]);
             for s in [g, g.flipped()] {
                 let t = Text::new(Font::Poster, 0.27, ink).ink(Ink::Lit);
@@ -1203,17 +1189,7 @@ impl Shop<'_> {
         let v = (self.head + 0.05).min(v1 - 0.6);
         b.bar(arm, f, u - 0.02, u + 0.02, v + 0.64, v + 0.68, 0.0, 1.0, 0);
         let g = sign(v, 0.55);
-        b.bar(
-            self.paint(self.hue),
-            &g,
-            -0.4,
-            0.4,
-            0.0,
-            0.6,
-            -0.03,
-            0.03,
-            0,
-        );
+        b.bar(self.board(), &g, -0.4, 0.4, 0.0, 0.6, -0.03, 0.03, 0);
         // Fills the board's width, or the height with a short word.
         let size = (0.62 / p.text_width(self.font, 1.0, self.kind)).clamp(0.1, 0.34);
         for s in [g, g.flipped()] {

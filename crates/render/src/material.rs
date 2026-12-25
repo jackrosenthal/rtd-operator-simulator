@@ -63,7 +63,7 @@ surfaces! {
     BrickRed { size: 2.4, color: 0x8e5c49, rough: 0.88, metal: 0.0, normal: 1.0 },
     BrickBrown { size: 2.4, color: 0x75594a, rough: 0.88, metal: 0.0, normal: 1.0 },
     BrickTan { size: 2.1, color: 0xa88c6d, rough: 0.88, metal: 0.0, normal: 1.0 },
-    BrickPainted { size: 1.05, color: 0xc9c4ba, rough: 0.7, metal: 0.0, normal: 0.8 },
+    BrickPainted { size: 1.05, color: 0xc9c4ba, rough: 0.85, metal: 0.0, normal: 0.8 },
     Stucco { size: 2.0, color: 0xc0b299, rough: 0.92, metal: 0.0, normal: 0.8 },
     SidingPainted { size: 2.0, color: 0xc4c6c4, rough: 0.6, metal: 0.0, normal: 1.0 },
     SidingWood { size: 1.4, color: 0x80634a, rough: 0.8, metal: 0.0, normal: 1.0 },

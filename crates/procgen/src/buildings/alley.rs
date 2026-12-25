@@ -8,20 +8,23 @@ use super::lot::Wall;
 use super::storefront::Tenant;
 use crate::facades::{self, Fill, Opening};
 use crate::kit::{Builder, Frame, Rng, Skin, rgb, skip};
-use crate::palette::{Align, Font, Palette, Text};
+use crate::palette::{Font, Ink, Palette, Text};
 
 /// A shop's name painted across the wall around the corner, close to the
 /// street.  `left` tells which end the street is at.  Returns the ends of the
 /// sign.
+#[allow(clippy::too_many_arguments)]
 pub fn painted(
     c: &Ctx,
     b: &mut Builder,
     w: &Wall,
+    skin: Skin,
     t: &Tenant,
     left: bool,
     [at, h]: [f32; 2],
     openings: &[Opening],
 ) -> Option<[f32; 2]> {
+    use Surface::{BrickBrown, BrickPainted, BrickRed, BrickTan};
     const EDGE: f32 = 0.6;
     // Doors under a tall sign do not get in the way.
     let low = if h - at > 5.0 { at + 2.7 } else { at + 0.9 };
@@ -46,7 +49,12 @@ pub fn painted(
     let sign = [u - width / 2.0, u + width / 2.0];
     let tall = (high - low).min(width * 0.45);
     let top = high.min(low + (high - low + tall) / 2.0);
-    let paint = Skin::new(c.palette.matte, t.hue);
+    let bricks = [BrickRed, BrickBrown, BrickTan, BrickPainted];
+    let paint = if bricks.iter().any(|&b| skin.mat == b.into()) {
+        Skin::new(BrickPainted.into(), t.hue)
+    } else {
+        Skin::new(c.palette.matte, t.hue)
+    };
     b.rect(paint, &w.f, sign[0], sign[1], top - tall, top, 0.006);
     // Long names take two lines.
     let lines: Vec<&str> = match t.name.rsplit_once(' ') {
@@ -57,7 +65,7 @@ pub fn painted(
     let size = line * 0.7;
     for (i, s) in lines.iter().enumerate() {
         let v = top - tall * 0.13 - line * (i as f32 + 1.0) + line * 0.18;
-        let text = Text::new(t.font, size, t.ink).align(Align::Center);
+        let text = Text::new(t.font, size, t.ink).ink(Ink::Worn);
         let to = [u, v, 0.008];
         c.palette.write_within(b, &w.f, text, to, width - 0.5, s);
     }

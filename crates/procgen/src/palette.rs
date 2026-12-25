@@ -310,6 +310,8 @@ pub struct Palette {
     pub shown_logo: MaterialId,
     /// White gloss paint, tinted per vertex.
     pub paint: MaterialId,
+    /// Painted and vinyl sign boards, tinted per vertex.
+    pub satin: MaterialId,
     /// White matte finish, tinted per vertex.
     pub matte: MaterialId,
     /// Finishes under or beside a ceiling's lamps, with the light that a pale
@@ -541,6 +543,7 @@ impl Palette {
                 })
             }),
             paint: plain(0.4),
+            satin: plain(0.6),
             matte: plain(0.85),
             ceiling: bounced(0xf5e3cb, 0.85, 14.0),
             soffit: bounced(0xf0dfc8, 0.85, 7.0),
