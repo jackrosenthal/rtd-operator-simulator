@@ -363,6 +363,15 @@ fn fs(in: Screen) -> @location(0) vec4f {
         let bright = luminance(color) / max(state.average, 1e-3);
         let day = smoothstep(4.0, 8.0, log2(state.average));
         color *= pow(max(bright * 0.7, 1.0), -0.45 * day);
+        // At night, the displays keep the cab around the seat from turning black.
+        let night = 1.0 - smoothstep(0.0, 5.0, log2(max(state.average, 1e-3)));
+        if night > 0.0 && in_cabin(s.main) {
+            let q = cabin_space(s.main, 1.0) - vec3f(frame.cabin_center.x, 0.0, frame.cabin_center.y);
+            let glow = mix(0.045, 0.024, smoothstep(-0.6, -0.1, q.z)) * smoothstep(-0.5, 0.3, q.x) * night
+                * ao * (0.6 + 0.4 * saturate(dot(s.normal, s.to_eye)));
+            // Pale panels would stand out too much.
+            color = max(color, vec3f(0.93, 1.0, 0.96) * glow * s.albedo / (s.albedo + 0.05) / state.exposure);
+        }
     }
     color = through_air(color + emitted, p);
     let fog = near_fog(in.uv, view_depth(p));
