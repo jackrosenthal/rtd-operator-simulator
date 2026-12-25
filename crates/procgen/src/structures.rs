@@ -185,9 +185,10 @@ impl<'a> Works<'a> {
         }
     }
 
-    /// The sides of a sheet, without those between decks of a freeway which run
-    /// side by side the same way, e.g., of express lanes and the other lanes.
-    /// Such lanes share one deck with paint between.
+    /// The sides of a sheet, without those inside a deck which several ways
+    /// share.  Lanes of a freeway which run the same way have only paint
+    /// between, e.g., express lanes and the other lanes, and walks line and
+    /// cross the street.
     fn open(&self, s: &Sheet, rim: Vec<Side>, drapes: &[(u32, Drape)]) -> Vec<Side> {
         if s.level != Level::Bridge {
             return rim;
@@ -200,11 +201,30 @@ impl<'a> Works<'a> {
             let level = |d: &Drape| d.ground(beyond).is_some_and(|g| (g.0 - mid.z).abs() < 0.3);
             let others = drapes.iter().filter(|d| d.0 != 0 && d.0 != s.part);
             others.filter(|d| level(&d.1)).any(|d| {
-                let ways = [s.part, d.0].map(|part| self.freeway(part, mid.truncate()));
+                let parts = [s.part, d.0];
+                let ways = parts.map(|part| self.freeway(part, mid.truncate()));
                 matches!(ways, [Some(a), Some(b)] if a.dot(b) > 0.9)
+                    || matches!(
+                        parts.map(|part| self.deck(part)),
+                        [Deck::Walk, Deck::Street] | [Deck::Street, Deck::Walk]
+                    )
             })
         };
-        rim.into_iter().filter(|side| !joined(side)).collect()
+        whole(rim.into_iter().filter(|side| !joined(side)).collect())
+    }
+
+    fn deck(&self, part: u32) -> Deck {
+        let edges = self.edges.iter().filter(|e| self.b.part(**e) == part);
+        let mut deck = Deck::Other;
+        for class in edges.map(|e| self.b.roads.edges[e.ix()].class) {
+            match class {
+                RoadClass::Motorway => return Deck::Other,
+                c if drivable(c) => deck = Deck::Street,
+                _ if deck == Deck::Other => deck = Deck::Walk,
+                _ => {}
+            }
+        }
+        deck
     }
 
     /// The way that traffic runs on the closest road of a freeway's sheet, unless
@@ -523,6 +543,54 @@ fn walk(e: &RoadEdge) -> f32 {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Deck {
+    Street,
+    Walk,
+    /// Of a freeway or of tracks.
+    Other,
+}
+
+/// Leaves out short stubs of a parapet which stand alone, except at the tile's
+/// borders, where the next tile goes on.
+fn whole(sides: Vec<Side>) -> Vec<Side> {
+    const SHORT: f32 = 2.5;
+    let key = |p: Vec3| [p.x.to_bits(), p.y.to_bits()];
+    let border = |p: Vec3| [p.x, p.y].iter().any(|&v| v == 0.0 || v == 512.0);
+    let mut at: HashMap<[u32; 2], Vec<usize>> = HashMap::new();
+    for (i, s) in sides.iter().enumerate() {
+        at.entry(key(s.a)).or_default().push(i);
+        at.entry(key(s.b)).or_default().push(i);
+    }
+    let mut keep: Vec<Option<bool>> = vec![None; sides.len()];
+    for i in 0..sides.len() {
+        if keep[i].is_some() {
+            continue;
+        }
+        let mut run = vec![i];
+        keep[i] = Some(true);
+        let mut k = 0;
+        while let Some(s) = run.get(k).map(|&i| &sides[i]) {
+            for &j in [s.a, s.b].iter().flat_map(|p| &at[&key(*p)]) {
+                if keep[j].is_none() {
+                    keep[j] = Some(true);
+                    run.push(j);
+                }
+            }
+            k += 1;
+        }
+        let long: f32 = run.iter().map(|&i| sides[i].a.distance(sides[i].b)).sum();
+        let cut = |i: &usize| border(sides[*i].a) || border(sides[*i].b);
+        if long < SHORT && !run.iter().any(cut) {
+            run.iter().for_each(|&i| keep[i] = Some(false));
+        }
+    }
+    let mut keep = keep.into_iter();
+    let mut sides = sides;
+    sides.retain(|_| keep.next().flatten().unwrap_or(true));
+    sides
+}
+
 /// The way a road runs from one of its nodes.
 fn leaving(e: &RoadEdge, node: NodeIx) -> DVec2 {
     let n = e.points.len();
@@ -546,13 +614,26 @@ struct Side {
 /// Outer sides of a sheet, without its mouths and the tile's borders.
 fn rim(s: &Sheet, mouths: &[Mouth], ground: &Drape) -> Vec<Side> {
     // Where several roads share the end of a deck, the lanes go on beyond the
-    // mouth of each.
+    // mouth of each, as do walks, and pavement around tracks.
     let goes_on = |mid: Vec3, out: Vec2| {
         let near = |c: &Mouth| {
             let q = mid.truncate() - c.p;
             q.dot(c.out).abs() < 4.0 && q.perp_dot(c.out).abs() < c.half + 6.0
         };
-        let paved = |g: Ground| matches!(g, Ground::Road(_) | Ground::Gutter);
+        let paved = |g: Ground| {
+            matches!(
+                g,
+                Ground::Road(_)
+                    | Ground::Gutter
+                    | Ground::TrackSlab
+                    | Ground::BusPad
+                    | Ground::Sidewalk
+                    | Ground::CurbRamp
+                    | Ground::Tactile
+                    | Ground::Paving
+                    | Ground::Path
+            )
+        };
         s.level == Level::Bridge
             && mouths.iter().any(near)
             && ground
