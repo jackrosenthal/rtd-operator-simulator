@@ -25,6 +25,9 @@ const SOFFIT: f32 = 3.3;
 pub(super) const CEILING: f32 = 4.7;
 /// Reach of the soffit from the walls, up to the sides of the skylights.
 const LEDGE: f32 = SKYLIGHT_WIDTH[0] - WALLS[0];
+/// From the middle of a gate's doors to the column beside, which almost touches
+/// the frame.
+const COLUMN: f32 = 2.02;
 const MIDDLE: f32 = (WALLS[0] + WALLS[1]) / 2.0;
 /// Coves under the skylights: length and height of the rounded edge.  Trees hang
 /// over the glass at street level, so the coves end there.
@@ -368,7 +371,7 @@ fn furnish(site: &mut Site) {
     let s = (DESK[0] + DESK[1]) / 2.0;
     person(Role::Officer, place(s, FRONT + 1.35), turn + PI, 3);
     site.out.bystanders.extend(people);
-    // The leaf on the right of each pair opens toward the buses.
+    // The leaf on the right of each pair opens into the hall.
     let mesh = site.lib.mesh(Item::HallDoor);
     for (k, (gates, toward)) in [(WEST, 1.0f32), (EAST, -1.0)].into_iter().enumerate() {
         for (_, s) in gates {
@@ -378,7 +381,7 @@ fn furnish(site: &mut Site) {
             site.out.doors.push(Door {
                 leaf: site.out.instances.len(),
                 sill,
-                turn: -1.0,
+                turn: 1.0,
             });
             site.out.instances.push(buried(mesh, shut));
             site.out.rests.push(Rest {
@@ -448,7 +451,7 @@ fn screens(site: &mut Site, plan: &Plan) {
         for (g, s) in gates {
             let f = plan.wall(s, WALLS[k], k == 0);
             let sheet = Sheet::Gate(format!("B{g}"));
-            hang(f.moved(-2.75, 2.47, 0.32), sheet, None);
+            hang(f.moved(-COLUMN, 2.47, 0.32), sheet, None);
         }
     }
     let rows = [
@@ -1242,7 +1245,7 @@ fn mosaic(b: &mut Builder, p: &Palette, f: &Frame, u: [f32; 2], v: [f32; 2]) {
 fn columns(gates: &[(u8, f32)], northeast: bool) -> Vec<f32> {
     let mut posts = vec![ENDS[0], ENDS[1]];
     for (i, g) in gates.iter().enumerate() {
-        let left = if northeast { -2.75 } else { 2.75 };
+        let left = if northeast { -COLUMN } else { COLUMN };
         posts.push(g.1 + left);
         if let Some(n) = gates.get(i + 1) {
             let mid = (g.1 + n.1) / 2.0;
@@ -1272,6 +1275,8 @@ pub(super) fn solids() -> Vec<Obstacle> {
         for (_, g) in gates {
             add([from, n], [g + leaf[0], n], 0.05);
             from = g + leaf[1];
+            let (rail, reach) = if k == 0 { (1.12, 0.95) } else { (-1.12, -0.95) };
+            add([g + rail, n], [g + rail, n + reach], 0.03);
         }
         add([from, n], [ENDS[1], n], 0.05);
         for c in columns(&gates, k == 0) {
@@ -1375,12 +1380,13 @@ fn wall(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize
             );
         };
         for (a, z) in runs {
+            let (u0, u1) = (turn(a).min(turn(z)), turn(a).max(turn(z)));
             if z - a < 0.3 {
+                b.bar(frame, &f, u0, u1, 0.0, SOFFIT, -0.07, 0.07, 0);
                 continue;
             }
-            let (u0, u1) = (turn(a).min(turn(z)), turn(a).max(turn(z)));
-            b.rect(p.clear, &f, u0, u1, 0.12, SOFFIT, 0.0);
-            b.bar(frame, &f, u0, u1, 0.0, 0.14, -0.07, 0.07, 0);
+            b.rect(p.clear, &f, u0, u1, 0.28, SOFFIT, 0.0);
+            b.bar(gray, &f, u0, u1, 0.0, 0.3, -0.09, 0.09, 0);
             let n = ((z - a) / 1.5).ceil() as usize;
             for i in 0..=n {
                 edge(b, a + (z - a) * i as f32 / n as f32, SOFFIT);
@@ -1393,7 +1399,19 @@ fn wall(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize
         let c = turn(g);
         b.rect(p.clear, &f, c - 1.0, c + 1.0, 2.44, SOFFIT, 0.0);
         door_leaf(b, p, &f.moved(c - 0.97, 0.0, 0.0), [0.0, 0.96], fine);
+        b.bar(
+            p.flat(rgb(0x6b655c)),
+            &f,
+            c - 1.0,
+            c + 1.0,
+            0.0,
+            0.012,
+            0.1,
+            1.7,
+            0,
+        );
         if fine {
+            guard(b, p, &f.moved(c + 1.12, 0.0, 0.0));
             // Exit sign over the doors.
             b.rect(
                 p.lamp(Lamp::PanelGreen),
@@ -1412,6 +1430,22 @@ fn wall(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize
     }
 }
 
+/// Rail which keeps people out of the way of an open door.
+fn guard(b: &mut Builder, p: &Palette, f: &Frame) {
+    const DEEP: [f32; 2] = [0.12, 0.95];
+    const HIGH: f32 = 1.05;
+    let mut bar = |from: (f32, f32), to: (f32, f32)| {
+        let [from, to] = [from, to].map(|(d, v)| f.at(0.0, v, d));
+        b.tube(p.steel, from, to, 0.021, 0.021, 8, true);
+    };
+    for d in DEEP {
+        bar((d, 0.0), (d, HIGH));
+    }
+    for v in [0.45, HIGH] {
+        bar((DEEP[0], v), (DEEP[1], v));
+    }
+}
+
 /// Leaf of glass in a frame, `u` from the hinge to the pull.
 pub(crate) fn door_leaf(b: &mut Builder, p: &Palette, f: &Frame, u: [f32; 2], fine: bool) {
     let frame = p.painted(ALUMINUM);
@@ -1421,6 +1455,7 @@ pub(crate) fn door_leaf(b: &mut Builder, p: &Palette, f: &Frame, u: [f32; 2], fi
         (d0, d0 + 0.12, 0.0, 2.36),
         (d1 - 0.12, d1, 0.0, 2.36),
         (d0 + 0.12, d1 - 0.12, 0.0, 0.3),
+        (d0 + 0.12, d1 - 0.12, 0.8, 1.04),
         (d0 + 0.12, d1 - 0.12, 2.2, 2.36),
     ] {
         b.bar(frame, f, x0, x1, y0, y1, -0.025, 0.025, 0);

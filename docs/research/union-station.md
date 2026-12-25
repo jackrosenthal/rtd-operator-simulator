@@ -113,6 +113,12 @@ the hall.  `s` and `n` are as above, and the floor stands at 1575.3 m.
   Photos give 14 to 16 m, scaled by the stairs and by the height of the soffit.  The
   section also puts the curbs near `n` 17.7 and 39.3, while the map has them at 15.5 and
   41.7, so the walks in the game are about 2 m too wide.
+- Gate doors: two hinged leaves of aluminum, each with a wide rail between two panes
+  and a D handle, which open into the hall.  A brown mat lies in front, and a steel
+  rail 1 m tall guards the swing on one side.  A gray column almost touches the frame on
+  the other side (**P**, `gate-b14-union-station-bus-concourse.jpg` and
+  `board-3635-p0011-002.jpg`).  Which side has the rail differs between gates; the
+  model always has the rail on the right, seen from the hall.
 - Floor: polished terrazzo, pale in the middle, dark between the gates, and gray at the
   doors (**P**).
 - Ceiling: flat white panels, five across, with a strip light at each end of a flat part
