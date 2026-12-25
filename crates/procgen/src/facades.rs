@@ -385,6 +385,8 @@ pub fn steps(b: &mut Builder, f: &Frame, [u0, u1]: [f32; 2], v: f32, ground: f32
     if !(0.03..1.5).contains(&drop) {
         return;
     }
+    // The ground may dip between the points where it was measured.
+    let foot = ground.min(0.0) - 0.3;
     let n = (drop / 0.18).ceil() as u32;
     let s = Skin::from(Surface::ConcretePanel);
     let mut inner = 0.0;
@@ -393,7 +395,7 @@ pub fn steps(b: &mut Builder, f: &Frame, [u0, u1]: [f32; 2], v: f32, ground: f32
         let top = v - drop * k as f32 / n as f32;
         let (a, z) = (u0 - 0.1, u1 + 0.1);
         let omit = skip::BACK | skip::BOTTOM;
-        b.bar(s, f, a, z, ground - 0.1, top, inner, outer, omit);
+        b.bar(s, f, a, z, foot, top, inner, outer, omit);
         inner = outer;
     }
 }
