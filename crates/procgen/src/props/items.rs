@@ -79,6 +79,11 @@ pub enum Item {
     /// Ribbed tub of flowers.
     Tub,
     BoxPlanter,
+    /// Mulch in an opening of the walk, below a tree; longer along the curb in
+    /// LoDo and downtown.
+    TreeBed {
+        long: bool,
+    },
     PowerPole {
         transformer: bool,
     },
@@ -252,6 +257,7 @@ impl Item {
             | Item::BusShoulder
             | Item::Bend { .. } => &[0.04, 0.008],
             Item::GateMast | Item::GateFlashers | Item::GateArm(_) => &[0.05, 0.006],
+            Item::TreeBed { .. } => &[0.03],
             _ => &[0.04, 0.012],
         }
     }
@@ -266,7 +272,17 @@ impl Item {
                 | Item::Hand
                 | Item::Person
                 | Item::Countdown(_)
+                | Item::TreeBed { .. }
         )
+    }
+
+    /// Half of the size of an opening in the walk; +x runs along the street.
+    pub(super) fn opening(self) -> Option<Vec2> {
+        match self {
+            Item::TreeBed { long: true } => Some(Vec2::new(1.6, 0.75)),
+            Item::TreeBed { long: false } => Some(Vec2::splat(0.7)),
+            _ => None,
+        }
     }
 
     /// Distance along +x and height of the lamp.
@@ -1054,6 +1070,20 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                     false,
                 );
             }
+        }
+        Item::TreeBed { .. } => {
+            let corners = |inset: f32, z: f32| {
+                let h = item.opening().unwrap() - inset;
+                [(-h.x, -h.y), (h.x, -h.y), (h.x, h.y), (-h.x, h.y)]
+                    .map(|(x, y)| Vec3::new(x, y, z))
+            };
+            // The foot reaches below a walk which is not quite flat.
+            let (foot, rim) = (corners(0.0, -0.03), corners(0.08, 0.025));
+            for i in 0..4 {
+                let j = (i + 1) % 4;
+                b.quad(Surface::ConcreteWall, [foot[i], foot[j], rim[j], rim[i]]);
+            }
+            b.quad(Surface::Mulch, rim);
         }
         Item::Planter => {
             let s = Skin::new(Surface::ConcreteWall.into(), rgb(0xe7ddcc));

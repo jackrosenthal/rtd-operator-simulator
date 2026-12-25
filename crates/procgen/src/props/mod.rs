@@ -16,7 +16,7 @@ use std::sync::{Arc, RwLock};
 
 use glam::{DVec2, DVec3, Quat, UVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
+use rtd_core::world::{AreaKind, EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
 use rtd_render::{
     Fixed, Instance, InstanceId, Light, Lod, MeshData, MeshHandle, Scene, Settings, Transform,
 };
@@ -255,6 +255,8 @@ pub(crate) struct Site<'a> {
     /// Screens of the station under construction.
     pub sheets: Vec<(Frame, Sheet)>,
     pub ramps: Vec<Ramp>,
+    /// Trees with an opening in the walk.
+    beds: Vec<Vec2>,
 }
 
 /// Footprint of a ramp up to a car's floor.
@@ -304,6 +306,7 @@ impl<'a> Site<'a> {
             canopies: Vec::new(),
             sheets: Vec::new(),
             ramps: Vec::new(),
+            beds: Vec::new(),
         }
     }
 
@@ -723,6 +726,60 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
             tiers: 1,
             core: true,
         });
+    }
+    if let Some(h) = street
+        && !conifer
+    {
+        bed(s, ground, &h);
+    }
+}
+
+/// Opens the pavement around a tree by the curb.
+fn bed(s: &mut Site, at: Vec3, street: &crate::streets::Hit) {
+    /// From the curb to the trunk.
+    const REACH: f32 = 4.0;
+    /// Between the trunks of trees with separate beds.
+    const APART: f32 = 3.6;
+    /// Unevenness of the walk which the rim hides.
+    const UNEVEN: f32 = 0.02;
+    let p = at.truncate();
+    if street.curb() > REACH || matches!(street.class, RoadClass::Pedestrian | RoadClass::Busway) {
+        return;
+    }
+    let long = matches!(
+        district(p),
+        District::Downtown | District::LoDo | District::UnionStation
+    );
+    let item = Item::TreeBed { long };
+    let half = item.opening().unwrap();
+    let paved = |q: Vec2| {
+        let hit = s.input.surface.at(q.as_dvec2(), at.z.into(), 1.0)?;
+        let inside = (q.as_dvec2() - s.input.tile.id.origin()).as_vec2();
+        let open = match hit.ground {
+            Ground::Sidewalk | Ground::Paving => true,
+            Ground::Land(kind) => {
+                !matches!(
+                    kind,
+                    Some(AreaKind::Parking | AreaKind::Driveway | AreaKind::Roadway)
+                ) && s.input.tile.cover_at(inside.x, inside.y) == Some(0.0)
+            }
+            _ => false,
+        };
+        open.then_some(hit)
+    };
+    let Some(middle) = paved(p) else { return };
+    let turn = Quat::from_rotation_arc(Vec3::Z, middle.normal)
+        * Quat::from_rotation_z(street.dir.to_angle());
+    let at = p.extend(middle.z as f32);
+    let level = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+        .iter()
+        .all(|&(x, y)| {
+            let q = at + turn * (half * Vec2::new(x, y)).extend(0.0);
+            paved(q.truncate()).is_some_and(|h| (h.z as f32 - q.z).abs() < UNEVEN)
+        });
+    if level && s.beds.iter().all(|b| b.distance(p) > APART) {
+        s.beds.push(p);
+        s.add_turned(item, at, turn);
     }
 }
 
