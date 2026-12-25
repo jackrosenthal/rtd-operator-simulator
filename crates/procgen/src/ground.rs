@@ -735,7 +735,7 @@ fn mesh(
                     let keep = ((n.z - 0.9) / 0.06).clamp(0.0, 1.0);
                     [r, g, b, 255 - ((255 - a) as f32 * keep) as u8]
                 }
-                Look::Turf | Look::Dry => {
+                Look::Lawn | Look::Turf | Look::Dry => {
                     let [r, g, b, a] = turf(tile, look, origin, p.truncate());
                     // Grass thins out toward gravel.
                     [r, g, b, if gravel.contains(&i) { 0 } else { a }]
@@ -793,7 +793,7 @@ fn mesh(
         if wide > 0.1 && firm.contains(&[z, a]) {
             let line = side.map(|i| lowered(positions[i as usize]));
             let color = |p: Vec2| match look {
-                Look::Turf | Look::Dry => turf(tile, look, origin, p),
+                Look::Lawn | Look::Turf | Look::Dry => turf(tile, look, origin, p),
                 _ => tint(look, origin + p.as_dvec2()),
             };
             let list = rim(rims, line, wide, origin, color);
@@ -1140,10 +1140,10 @@ fn around(tile: &Tile, p: Vec2) -> (f32, Option<f32>) {
 fn turf(tile: &Tile, look: Look, origin: DVec2, p: Vec2) -> [u8; 4] {
     let [r, g, b, a] = tint(look, origin + p.as_dvec2());
     let (paved, lush) = around(tile, p);
-    let v = lush.unwrap_or(SPARSE);
-    // Both looks meet in dry grass.
+    let v = lush.unwrap_or(if look == Look::Lawn { 1.0 } else { SPARSE });
+    // All looks meet in dry grass.
     let keep = match look {
-        Look::Turf => v * 2.0 - 1.0,
+        Look::Lawn | Look::Turf => v * 2.0 - 1.0,
         // Soil here is tan, much lighter than the dirt texture.
         _ => 0.8 + v * 0.4,
     };
