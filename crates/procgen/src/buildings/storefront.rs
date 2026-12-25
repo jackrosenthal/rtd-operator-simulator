@@ -7,7 +7,7 @@ use super::Ctx;
 use super::district::{District, in_boulder};
 use super::lot::{Lot, Wall};
 use crate::facades::{self, Detail, Fill, Opening, Window, shelf_down};
-use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, Within, mix, rgb, shade, skip};
+use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, Within, rgb, shade, skip};
 use crate::names::{self, Line, Trade};
 use crate::palette::{Align, Font, Glass, Ink, Lamp, Text};
 
@@ -199,17 +199,15 @@ pub fn aged(ink: Color, age: f32) -> Color {
     [r, g, b, (255.0 * (1.0 - age)) as u8]
 }
 
-/// `ink`, or a shade of it, or cream or black, to stand out from `wall`.
+/// `ink`, or darker, or cream or black, to stand out from `wall`.
 fn readable(ink: Color, wall: Skin) -> Color {
-    let brick = [Surface::BrickRed, Surface::BrickBrown];
-    let shades = [shade(ink, 0.55), mix(ink, WHITE, 0.4)];
+    let dark = shade(ink, 0.55);
     if contrast(ink, wall) > 2.4 {
         ink
-    } else if contrast(ink, wall) < 1.2 || brick.iter().any(|&s| wall.mat == s.into()) {
-        clearest(wall)
+    } else if contrast(dark, wall) > 3.0 {
+        dark
     } else {
-        let shade = shades.into_iter().find(|&c| contrast(c, wall) > 3.0);
-        shade.unwrap_or(clearest(wall))
+        clearest(wall)
     }
 }
 
