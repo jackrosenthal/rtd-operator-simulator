@@ -2520,7 +2520,8 @@ impl Traffic {
         if rider && d.course.lane(d.x).is_none_or(|l| l.2 < reach) {
             return;
         }
-        sweep.look = reach + 60.0;
+        // From a standstill, going around takes some seven seconds.
+        sweep.look = reach + (7.0 * d.course.limit(d.x).0).max(60.0);
         let still = d.still;
         for aside in [first.left + half + 0.6, first.right - half - 0.4] {
             let d = &self.drivers[i];
@@ -2535,10 +2536,15 @@ impl Traffic {
             sweep.aside = (aside, aside);
             let d = &self.drivers[i];
             self.work.tests += scratch.sweep(&self.space, &d.course, &sweep);
-            let blocked = scratch
-                .found
-                .iter()
-                .any(|a| a.owner != first.owner && (a.gap < reach || a.speed < -1.0));
+            // An oncoming driver who stopped for someone else goes on soon.
+            // When nobody moves for long, the way around may be all there is.
+            let meets = |a: &Ahead| {
+                let drives = |j: u32| self.vehicles[j as usize].activity == Activity::Driving;
+                a.facing < -0.7 && still < 45.0 && matches!(a.owner, Owner::Vehicle(j) if drives(j))
+            };
+            let blocked = scratch.found.iter().any(|a| {
+                a.owner != first.owner && (a.gap < reach || a.speed < -1.0 || !oncoming && meets(a))
+            });
             // Someone may come up from behind in the next lane.
             let (p, t) = d.course.at(d.x - length / 2.0 - 8.0);
             let edge = half.copysign(aside - d.aside);
