@@ -212,7 +212,7 @@ source = "https://en.wikipedia.org/wiki/Colorado_State_Capitol https://leg.color
 [landmark.finish.body]
 pattern = "grid"
 surface = "Granite"
-color = "b4b6b4"
+color = "949693"
 bay = 4.6
 story = 6.0
 window = [1.7, 3.4]
@@ -223,7 +223,7 @@ roof = "8c8f8f"
 [landmark.finish.trim]
 pattern = "solid"
 surface = "Granite"
-color = "bfc1bf"
+color = "9ea09c"
 
 [[landmark]]
 id = "republic-plaza"

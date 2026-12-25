@@ -283,7 +283,7 @@ pub fn dandf_tower(s: &mut Stage) {
 pub fn capitol(s: &mut Stage) {
     let ring = s.footprint(0);
     s.volume(&s.finish("body"), &ring, [0.0, 23.0], RoofShape::Flat, 0.0);
-    let stone = s.tint(Surface::Granite, 0xbcbfbe);
+    let stone = s.tint(Surface::Granite, 0x9a9c99);
     let (c, _, _) = kit::bounding_box(&ring);
     let sides = s.sides(12.0);
     // Porticoes on all four fronts: six columns over an arcaded base.
@@ -293,7 +293,7 @@ pub fn capitol(s: &mut Stage) {
         let _ = half;
         let (base, top, out) = (8.4, 21.0, 1.2);
         s.block(
-            &solid("Granite", "b4b6b4"),
+            &solid("Granite", "949693"),
             &f,
             [-w, w],
             [0.0, base],
@@ -358,7 +358,7 @@ pub fn capitol(s: &mut Stage) {
     let base = [(20.0, 23.0, 29.0), (15.0, 29.0, 32.0)];
     for (r, z0, z1) in base {
         s.volume(
-            &solid("Granite", "b4b6b4"),
+            &solid("Granite", "949693"),
             &circle(c, r, 8, PI / 8.0),
             [z0, z1],
             RoofShape::Flat,
