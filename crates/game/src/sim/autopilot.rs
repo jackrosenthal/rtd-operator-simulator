@@ -130,7 +130,9 @@ pub struct Record {
     stalled: f64,
     /// Meters between the front and the stop's mark.
     pub stop_errors: Vec<f64>,
+    /// Meters to the curb from the front door, and from the drive wheels.
     pub curb_gaps: Vec<f64>,
+    pub rear_gaps: Vec<f64>,
     pub served: u32,
 }
 
@@ -917,8 +919,10 @@ impl Autopilot {
             sim.controls.blinker = Blinker::Off;
         }
         if self.record.curb_gaps.len() < self.record.stop_errors.len() && open {
-            let gap = sim.curb_gaps().0;
-            self.record.curb_gaps.push(gap.map_or(f64::NAN, f64::from));
+            let (front, rear) = sim.curb_gaps();
+            let meters = |gap: Option<f32>| gap.map_or(f64::NAN, f64::from);
+            self.record.curb_gaps.push(meters(front));
+            self.record.rear_gaps.push(meters(rear));
         }
 
         let leaving = sim

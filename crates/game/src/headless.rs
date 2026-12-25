@@ -786,8 +786,10 @@ pub fn autopilot(
     };
     let (error, _) = mean(&r.stop_errors);
     let (gap, measured) = mean(&r.curb_gaps);
+    let (rear, _) = mean(&r.rear_gaps);
     println!(
-        "Stops: {} served, {error:.2} m from the mark, {gap:.2} m from the curb ({measured} measured)",
+        "Stops: {} served, {error:.2} m from the mark, {gap:.2} m from the curb ({measured} measured), \
+         drive wheels {rear:.2} m",
         r.served
     );
     println!(
