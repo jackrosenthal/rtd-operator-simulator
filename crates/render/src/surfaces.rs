@@ -16,7 +16,7 @@ use crate::pass::view_of;
 use crate::procedural;
 
 /// Bump when the cooked bytes change for the same source.
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 /// One surface as square RGBA8 images: sRGB albedo, normal, and occlusion,
 /// roughness, metallic, and height.
@@ -198,12 +198,14 @@ fn photographed(dir: &Path, s: Surface, size: u32) -> Result<SurfaceImages> {
     let count = (size * size) as f32;
     let linear: Vec<f32> = (0..256).map(|v| srgb(v)[2]).collect();
     let goal = srgb(info.color);
+    // The photo shows a polished floor, blotchier than cast walls and ceilings.
+    let contrast = if s == Surface::ConcreteWall { 0.4 } else { 1.0 };
     for (c, goal) in goal.iter().enumerate() {
         let texels = || color.iter().skip(c).step_by(4);
         let mean = texels().map(|&v| linear[v as usize]).sum::<f32>() / count;
         let table: Vec<u8> = linear
             .iter()
-            .map(|v| encode(v * goal / mean.max(1e-3)))
+            .map(|v| encode((mean + (v - mean) * contrast) * goal / mean.max(1e-3)))
             .collect();
         for v in color.iter_mut().skip(c).step_by(4) {
             *v = table[*v as usize];

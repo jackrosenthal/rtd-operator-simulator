@@ -96,7 +96,7 @@ fn hall(site: &mut Site) {
         ring: &line,
         floor,
         roof: [z(DECK[0]), z(DECK[1])],
-        wall: Skin::new(Surface::ConcreteWall.into(), rgb(0xa39c8e)),
+        wall: Skin::new(Surface::ConcretePanel.into(), rgb(0x938d80)),
         axis: Vec2::Y,
         bays: [9.0, 9.0],
         round: true,
