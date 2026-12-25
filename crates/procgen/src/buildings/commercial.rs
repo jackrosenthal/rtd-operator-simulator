@@ -418,8 +418,11 @@ fn beside(l: &Lot, i: usize, base: Base) -> Option<(Tenant, bool)> {
     if !left && !near(w.f.at(w.len, 0.0, 0.0), front.f.o) {
         return None;
     }
-    let t = storefront::corner(l, front, trade, l.rng(100 + l.front as u64), left)?;
-    Some((t, left))
+    let rng = l.rng(100 + l.front as u64);
+    let all = storefront::tenants(l, front, trade, rng);
+    let mut all = all.into_iter();
+    let t = if left { all.last() } else { all.next() }?;
+    (!t.vacant).then_some((t, left))
 }
 
 /// Advertisement painted on brick long ago.
@@ -512,6 +515,12 @@ pub fn trade_for(l: &Lot) -> Trade {
         District::Suburb | District::Midcentury => Trade::Strip,
         _ => Trade::Trendy,
     }
+}
+
+/// Who rents the front of a small shop.
+pub fn shop_tenants(l: &Lot) -> Vec<Tenant> {
+    let rng = l.rng(100 + l.front as u64);
+    storefront::tenants(l, l.front(), trade_for(l), rng)
 }
 
 /// One-story shops of the 1920s to 1950s, with a stepped or plain parapet.

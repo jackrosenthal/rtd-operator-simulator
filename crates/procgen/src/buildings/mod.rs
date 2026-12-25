@@ -8,6 +8,7 @@ mod fronts;
 mod homes;
 mod industrial;
 mod lot;
+pub(crate) mod pole;
 pub(crate) mod skyway;
 mod storefront;
 
@@ -16,8 +17,9 @@ use std::cell::RefCell;
 
 use glam::{DVec3, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{AreaKind, Building, BuildingKind};
+use rtd_core::world::{AreaKind, Building, BuildingKind, RoadGraph, Tile};
 use rtd_render::{Light, Lod, Surface};
+use rtd_world::surface::TileSurface;
 
 use crate::facades::Detail;
 use crate::kit::{Builder, contains, ring};
@@ -38,7 +40,8 @@ pub(crate) struct Ctx<'a> {
     pub streets: &'a Streets,
     /// Elevation of the pavement at a world position.
     ground: &'a dyn Fn(Vec2) -> f32,
-    tile: &'a rtd_core::world::Tile,
+    tile: &'a Tile,
+    surface: &'a TileSurface,
     origin: DVec3,
     /// Finest detail of the tile, which places the lights.
     finest: Detail,
@@ -106,48 +109,20 @@ pub const MIDDLE: f32 = 900.0;
 pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: Detail) -> Built {
     let tile = input.tile;
     let origin = origin(tile);
-    let names = |h: &Hit| {
-        let name = input.roads.edges[h.edge.ix()].name?;
-        Some(input.roads.names[name as usize].as_str())
-    };
-    let ground = |p: Vec2| {
-        let z = terrain(tile, p);
-        let hit = input.surface.at(p.as_dvec2(), z as f64, 2.0);
-        hit.map_or(z, |h| h.z as f32)
-    };
+    let ground = |p: Vec2| pavement(tile, input.surface, p);
     let c = Ctx {
         palette,
         streets,
         ground: &ground,
         tile,
+        surface: input.surface,
         origin,
         finest,
         lights: RefCell::default(),
         always: RefCell::default(),
     };
-    let shown: Vec<Cow<Building>> = tile
-        .buildings
-        .iter()
-        .filter(|b| {
-            let ring = crate::kit::ring(&b.footprint.outer);
-            !crate::stations::replaces(tile, b)
-                && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
-        })
-        .flat_map(|b| {
-            if let Some(known) = airport::corrected(b) {
-                return known.into_iter().map(Cow::Owned).collect();
-            }
-            let known = crate::stations::above(b).or_else(|| fronts::corrected(b));
-            vec![known.map_or(Cow::Borrowed(b), Cow::Owned)]
-        })
-        .collect();
-    let lots = lot::lots(
-        shown.iter().map(Cow::as_ref),
-        origin,
-        streets,
-        &names,
-        &ground,
-    );
+    let shown = shown(tile);
+    let lots = prepare(&shown, tile, input.roads, input.surface, streets);
     let decks = skyway::decks(input.roads, origin, TILE_SIZE as f32);
     let skyways = Skyway::all(&c, &lots, &decks);
     let ways: Vec<_> = lots.iter().map(|l| passage(&c, l)).collect();
@@ -191,6 +166,53 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
     }
 }
 
+/// The buildings of a tile, except those which a station or a landmark
+/// replaces.
+fn shown(tile: &Tile) -> Vec<Cow<'_, Building>> {
+    tile.buildings
+        .iter()
+        .filter(|b| {
+            let ring = crate::kit::ring(&b.footprint.outer);
+            !crate::stations::replaces(tile, b)
+                && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
+        })
+        .flat_map(|b| {
+            if let Some(known) = airport::corrected(b) {
+                return known.into_iter().map(Cow::Owned).collect();
+            }
+            let known = crate::stations::above(b).or_else(|| fronts::corrected(b));
+            vec![known.map_or(Cow::Borrowed(b), Cow::Owned)]
+        })
+        .collect()
+}
+
+fn prepare<'a>(
+    shown: &'a [Cow<'_, Building>],
+    tile: &Tile,
+    roads: &'a RoadGraph,
+    surface: &TileSurface,
+    streets: &Streets,
+) -> Vec<Lot<'a>> {
+    let names = |h: &Hit| {
+        let name = roads.edges[h.edge.ix()].name?;
+        Some(roads.names[name as usize].as_str())
+    };
+    lot::lots(
+        shown.iter().map(Cow::as_ref),
+        origin(tile),
+        streets,
+        &names,
+        &|p| pavement(tile, surface, p),
+    )
+}
+
+/// Elevation of the pavement at a world position.
+fn pavement(tile: &Tile, surface: &TileSurface, p: Vec2) -> f32 {
+    let z = terrain(tile, p);
+    let hit = surface.at(p.as_dvec2(), z as f64, 2.0);
+    hit.map_or(z, |h| h.z as f32)
+}
+
 /// The streets through a building.
 fn passage(c: &Ctx, l: &Lot) -> Option<Passage> {
     if l.src.min_height > 3.0 {
@@ -221,7 +243,7 @@ fn thread(c: &Ctx, b: &mut Builder, l: &Lot, p: &Passage, from: usize, d: Detail
 }
 
 /// Origin of a tile's meshes: the southwest corner, at the lowest ground.
-pub(crate) fn origin(tile: &rtd_core::world::Tile) -> DVec3 {
+pub(crate) fn origin(tile: &Tile) -> DVec3 {
     let low = tile.terrain.iter().copied().fold(f32::MAX, f32::min);
     tile.id.origin().extend(low.floor() as f64)
 }
@@ -248,7 +270,7 @@ pub(crate) fn place(meshes: Vec<rtd_render::MeshData>, at: &[f32], origin: DVec3
 }
 
 /// Bilinear terrain height.
-pub fn terrain(tile: &rtd_core::world::Tile, p: Vec2) -> f32 {
+pub fn terrain(tile: &Tile, p: Vec2) -> f32 {
     use rtd_core::world::TERRAIN_CELLS as N;
     let o = tile.id.origin().as_vec2();
     let q = (p - o) / (TILE_SIZE as f32 / N as f32);
@@ -262,12 +284,6 @@ pub fn terrain(tile: &rtd_core::world::Tile, p: Vec2) -> f32 {
 }
 
 fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
-    use BuildingKind::*;
-    let core = matches!(
-        l.district,
-        District::Downtown | District::UnionStation | District::LoDo
-    );
-    let h = l.height;
     if fronts::draw(c, b, l, d) || airport::draw(c, b, l, d) {
         return;
     }
@@ -283,28 +299,52 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         let s = Surface::ConcreteWall;
         b.rect(s, &w.f, 0.0, w.len, w.low - 0.3, 0.0, 0.0);
     }
+    match style(l) {
+        Style::Shop => commercial::small_shop(c, b, l, d),
+        Style::Strip => industrial::strip_mall(c, b, l, d),
+        Style::Other(style) => style(c, b, l, d),
+    }
+    pole::draw(c, b, l, d);
+}
+
+/// How to draw a building.
+enum Style {
+    Shop,
+    Strip,
+    Other(fn(&Ctx, &mut Builder, &Lot, Detail)),
+}
+
+fn style(l: &Lot) -> Style {
+    use BuildingKind::*;
+    let core = matches!(
+        l.district,
+        District::Downtown | District::UnionStation | District::LoDo
+    );
+    let h = l.height;
     let mut rng = l.rng(7);
     match l.kind() {
         House if l.on_street("Colfax") && l.on_main_street() && h < 6.8 && l.area > 90.0 => {
-            commercial::small_shop(c, b, l, d);
+            Style::Shop
         }
-        House => homes::house(c, b, l, d),
-        Garage => homes::garage(c, b, l, d),
-        Shelter => commercial::canopy(c, b, l, d),
-        Tank => tank(c, b, l, d),
-        Parking => commercial::parking(c, b, l, d),
-        Church => industrial::church(c, b, l, d),
-        School if l.district == District::Campus => commercial::sandstone(c, b, l, d),
+        House => Style::Other(homes::house),
+        Garage => Style::Other(homes::garage),
+        Shelter => Style::Other(commercial::canopy),
+        Tank => Style::Other(tank),
+        Parking => Style::Other(commercial::parking),
+        Church => Style::Other(industrial::church),
+        School if l.district == District::Campus => Style::Other(commercial::sandstone),
         _ if l.district == District::Campus && l.area > 250.0 => {
-            commercial::sandstone(c, b, l, d);
+            Style::Other(commercial::sandstone)
         }
-        _ if h > 32.0 => commercial::tower(c, b, l, d),
-        _ if l.district == District::LoDo && rng.chance(0.85) => commercial::old_brick(c, b, l, d),
-        School => commercial::school(c, b, l, d),
-        Civic | Station => commercial::civic(c, b, l, d),
-        Hospital => commercial::suburban_office(c, b, l, d),
-        Hotel if h < 10.5 && l.on_street("Colfax") => industrial::motel(c, b, l, d),
-        Hotel => commercial::tower(c, b, l, d),
+        _ if h > 32.0 => Style::Other(commercial::tower),
+        _ if l.district == District::LoDo && rng.chance(0.85) => {
+            Style::Other(commercial::old_brick)
+        }
+        School => Style::Other(commercial::school),
+        Civic | Station => Style::Other(commercial::civic),
+        Hospital => Style::Other(commercial::suburban_office),
+        Hotel if h < 10.5 && l.on_street("Colfax") => Style::Other(industrial::motel),
+        Hotel => Style::Other(commercial::tower),
         // Surveys tag many shops for the offices or the homes upstairs.
         Apartments | Office
             if l.on_main_street()
@@ -312,60 +352,60 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 && (h < 6.8 || h < 11.0 && rng.chance(0.5)) =>
         {
             if h > 6.8 {
-                commercial::old_brick(c, b, l, d);
+                Style::Other(commercial::old_brick)
             } else {
-                commercial::small_shop(c, b, l, d);
+                Style::Shop
             }
         }
         Apartments => match l.district {
-            _ if h > 22.0 => commercial::tower(c, b, l, d),
+            _ if h > 22.0 => Style::Other(commercial::tower),
             District::CapitolHill | District::Prewar => match rng.below(10) {
-                0..=5 => commercial::old_apartments(c, b, l, d),
-                6 | 7 => commercial::slab_apartments(c, b, l, d),
-                _ => commercial::five_over_one(c, b, l, d),
+                0..=5 => Style::Other(commercial::old_apartments),
+                6 | 7 => Style::Other(commercial::slab_apartments),
+                _ => Style::Other(commercial::five_over_one),
             },
             District::Midcentury if h < 13.0 && rng.chance(0.6) => {
-                commercial::slab_apartments(c, b, l, d);
+                Style::Other(commercial::slab_apartments)
             }
-            _ if h < 7.5 => commercial::slab_apartments(c, b, l, d),
-            _ => commercial::five_over_one(c, b, l, d),
+            _ if h < 7.5 => Style::Other(commercial::slab_apartments),
+            _ => Style::Other(commercial::five_over_one),
         },
         // Mappers tag, e.g., Boulder's post office as a warehouse.
         Industrial if core || l.district == District::BoulderCore => {
-            commercial::old_brick(c, b, l, d);
+            Style::Other(commercial::old_brick)
         }
-        Industrial => industrial::warehouse(c, b, l, d),
+        Industrial => Style::Other(industrial::warehouse),
         Retail | Office | Other => {
             if l.district == District::RiNo && l.area > 500.0 {
                 return if rng.chance(0.5) && h < 12.0 {
-                    industrial::warehouse(c, b, l, d);
+                    Style::Other(industrial::warehouse)
                 } else {
-                    commercial::old_brick(c, b, l, d);
+                    Style::Other(commercial::old_brick)
                 };
             }
             if l.kind() == Office && (core || h > 13.0) {
                 return if h < 22.0 && rng.chance(0.45) {
-                    commercial::old_brick(c, b, l, d);
+                    Style::Other(commercial::old_brick)
                 } else if core {
-                    commercial::tower(c, b, l, d);
+                    Style::Other(commercial::tower)
                 } else {
-                    commercial::suburban_office(c, b, l, d);
+                    Style::Other(commercial::suburban_office)
                 };
             }
             if l.area > 2600.0 && h < 14.0 {
-                return industrial::big_box(c, b, l, d);
+                return Style::Other(industrial::big_box);
             }
             let old = !matches!(l.district, District::Suburb | District::Midcentury);
             if old && h > 6.8 {
-                commercial::old_brick(c, b, l, d);
+                Style::Other(commercial::old_brick)
             } else if old && l.area < 700.0 {
-                commercial::small_shop(c, b, l, d);
+                Style::Shop
             } else if l.kind() == Office {
-                commercial::suburban_office(c, b, l, d);
+                Style::Other(commercial::suburban_office)
             } else if l.front().len > 16.0 && l.area > 300.0 {
-                industrial::strip_mall(c, b, l, d);
+                Style::Strip
             } else {
-                commercial::small_shop(c, b, l, d);
+                Style::Shop
             }
         }
     }

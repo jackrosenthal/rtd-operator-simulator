@@ -8,12 +8,14 @@ use rtd_core::world::{AreaKind, PropKind, RoadClass};
 use rtd_world::surface::ribbon::xy;
 use rtd_world::surface::{Ground, SurfaceBuilder};
 
+use crate::buildings::pole;
 use crate::chunks::Chunks;
 use crate::drape::{Corner, Drape};
 use crate::kit::{contains, edge_distance, ring};
 use crate::noise::{unit, value};
 use crate::paint::GroundMaterials;
 use crate::stations::Service;
+use crate::streets::Streets;
 use crate::{TileInput, glyphs};
 
 const PITCH: f64 = 2.7;
@@ -268,6 +270,11 @@ pub fn stalls(
             0.25
         };
         taken.entry(cell(at)).or_default().push((at, radius));
+    }
+    let streets = Streets::around(b, origin);
+    for foot in pole::all(input.tile, input.roads, input.surface, &streets) {
+        let at = foot.truncate() - o;
+        taken.entry(cell(at)).or_default().push((at, 0.25));
     }
     let walls: Vec<(Vec<Vec2>, Vec2, Vec2)> = input
         .tile

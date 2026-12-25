@@ -530,6 +530,10 @@ fn find(b: &Building) -> Option<(&'static Known, &'static Part)> {
     })
 }
 
+pub fn covers(b: &Building) -> bool {
+    find(b).is_some()
+}
+
 /// The building with corrections from photos, or `None` where the map is right.
 pub fn corrected(b: &Building) -> Option<Building> {
     let (_, part) = find(b)?;

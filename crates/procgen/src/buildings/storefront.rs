@@ -56,7 +56,7 @@ pub struct Tenant {
     pub hue: Color,
     pub ink: Color,
     pub font: Font,
-    vacant: bool,
+    pub vacant: bool,
     wall: Skin,
 }
 
@@ -201,13 +201,16 @@ fn bays(l: &Lot, w: &Wall, trade: Trade, rng: &mut Rng) -> Vec<([f32; 2], Style,
     out
 }
 
-/// The tenant at the left or right end of the shops along `w`, given the `rng`
-/// that [`shops`] gets there.
-pub fn corner(l: &Lot, w: &Wall, trade: Trade, mut rng: Rng, right: bool) -> Option<Tenant> {
-    let bays = bays(l, w, trade, &mut rng);
-    let &(_, style, mut seed) = if right { bays.last() } else { bays.first() }?;
-    let t = Tenant::new(trade, style, Skin::from(Surface::BrickRed), &mut seed);
-    (!t.vacant && !known(l)).then_some(t)
+/// Who rents the shops along `w`, from left to right, given the `rng` that
+/// [`shops`] gets there.  Empty where the names must come from the map.
+pub fn tenants(l: &Lot, w: &Wall, trade: Trade, mut rng: Rng) -> Vec<Tenant> {
+    if known(l) {
+        return Vec::new();
+    }
+    let any = Skin::from(Surface::BrickRed);
+    let bays = bays(l, w, trade, &mut rng).into_iter();
+    bays.map(|(_, style, mut seed)| Tenant::new(trade, style, any, &mut seed))
+        .collect()
 }
 
 /// Whether riders know the tenants, as in the blocks around Union Station.

@@ -9,6 +9,7 @@ use rtd_world::surface::ribbon::drivable;
 use rtd_world::surface::{Level, SurfaceBuilder, TileSurface};
 use rtd_world::{Obstacle, ObstacleKind};
 
+use crate::buildings::pole;
 use crate::drape::Drape;
 use crate::streets::Streets;
 use crate::{median, props, stations, structures};
@@ -21,6 +22,8 @@ pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> V
     let streets = Streets::around(builder, origin);
     let mut out = props::lines::solids(tile, &streets);
     out.extend(stations::solids(tile, surface, &streets));
+    let poles = pole::all(tile, &builder.roads, surface, &streets);
+    out.extend(poles.into_iter().map(pole::solid));
     out.extend(median::solids(builder, &drapes, origin));
     out.extend(structures::solids(
         builder,

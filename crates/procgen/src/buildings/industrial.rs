@@ -9,7 +9,7 @@ use super::alley;
 use super::commercial::{LIMESTONE, brick, party, top, trade_for};
 use super::district::District;
 use super::lot::Lot;
-use super::storefront::shops;
+use super::storefront::{self, Tenant, shops};
 use crate::facades::{self, Curtain, Detail, Fill, Opening, Window};
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, Within, bounding_box, contains, rgb, skip};
 use crate::names::{self, Trade};
@@ -245,6 +245,22 @@ pub fn big_box(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     top(c, b, l, stucco, stucco, 1.0, d);
 }
 
+/// Salt for the shops of a strip mall, by wall.
+const STRIP: u64 = 400;
+
+fn strip_trade(l: &Lot) -> Trade {
+    match trade_for(l) {
+        Trade::Trendy => Trade::Strip,
+        t => t,
+    }
+}
+
+/// Who rents the shops along the front of a strip mall.
+pub fn strip_tenants(l: &Lot) -> Vec<Tenant> {
+    let rng = l.rng(STRIP + l.front as u64);
+    storefront::tenants(l, l.front(), strip_trade(l), rng)
+}
+
 /// Row of shops behind a covered walk.
 pub fn strip_mall(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
@@ -265,17 +281,13 @@ pub fn strip_mall(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         Skin::new(Surface::Stone.into(), rgb(0xffecd4))
     };
     let h = l.height;
-    let trade = if trade_for(l) == Trade::Trendy {
-        Trade::Strip
-    } else {
-        trade_for(l)
-    };
+    let trade = strip_trade(l);
     for (i, w) in l.walls.iter().enumerate() {
         let d = w.detail(d);
         if party(b, w, stucco, h) {
             continue;
         }
-        let mut r = l.rng(400 + i as u64);
+        let mut r = l.rng(STRIP + i as u64);
         let f = &w.f;
         let lift = w.ground.min(1.2);
         let street = (i == l.front || w.faces_street()) && w.len > 9.0;
