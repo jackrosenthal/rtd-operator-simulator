@@ -222,6 +222,57 @@ pub struct StopLine {
     pub braking: Option<f64>,
 }
 
+/// The player's place in the order of those who wait at a sign.
+#[derive(Clone, Copy, Debug)]
+struct PlayerTurn {
+    junction: JunctionIx,
+    /// When the player came to a stop at the line.
+    since: f64,
+    /// Seconds for which the player could have gone, but stood.
+    idle: f64,
+}
+
+impl PlayerTurn {
+    fn take(
+        old: Option<Self>,
+        gate: &Gate,
+        ahead: f64,
+        p: &Player,
+        others: &[Claim],
+        now: f64,
+    ) -> Option<Self> {
+        /// Seconds until others go before a player who stands, on the player's
+        /// turn and at the latest.
+        const PATIENCE: f64 = 5.0;
+        const LONGEST: f64 = 25.0;
+        let sign = matches!(
+            gate.control,
+            Control::AllWayStop | Control::MinorStop | Control::Yield
+        );
+        if !sign || !(-4.0..4.0).contains(&ahead) {
+            return None;
+        }
+        let stands = p.speed.abs() < 0.3;
+        let new = Self {
+            junction: gate.hub.ix,
+            since: now,
+            idle: 0.0,
+        };
+        let Some(mut turn) = old else {
+            return stands.then_some(new);
+        };
+        let first = others.iter().all(|c| {
+            let inside = c.ahead < OVER && c.ahead > -c.span - c.length;
+            !inside && c.since.is_none_or(|s| s > turn.since)
+        });
+        turn.idle = if stands && first { turn.idle + DT } else { 0.0 };
+        if stands && (turn.idle > PATIENCE || now - turn.since > LONGEST) {
+            return Some(new);
+        }
+        Some(turn)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
     /// The player's front bumper crossed a stop line.
@@ -416,6 +467,7 @@ pub struct Traffic {
     /// Seconds for which the player's bus has stood with closed doors.
     pub(crate) player_waits: f64,
     pub(crate) player_line: Option<StopLine>,
+    player_turn: Option<PlayerTurn>,
     scratch: Scratch,
     /// Signalized intersections by 256 m cell.
     signal_cells: FxHashMap<(i32, i32), Vec<JunctionIx>>,
@@ -499,6 +551,7 @@ impl Traffic {
             player_way: None,
             player_waits: 0.0,
             player_line: None,
+            player_turn: None,
             scratch: Scratch::default(),
             signal_cells,
             facts,
@@ -707,6 +760,7 @@ impl Traffic {
         self.incidents.clear();
         self.player_course = None;
         self.player_line = None;
+        self.player_turn = None;
         self.ticks = 0;
     }
 
@@ -1125,12 +1179,17 @@ impl Traffic {
             // since the player may cross several without a stop.
             let mut from = self.player_x - p.length();
             let reach = self.player_x + 160.0;
+            let mut turn = None;
             while let Some(gate) = course.gate(from, reach - from) {
                 from = gate.exit + 0.01;
                 let ahead = gate.enter - self.player_x;
                 let aspect = self.aspect(&gate).map(|a| a.0);
                 // A bus at a stop with open doors is not coming.
                 let stays = p.doors_open && ahead > 1.0;
+                let claims = self.claims.entry(gate.hub.ix).or_default();
+                let old = self.player_turn.filter(|t| t.junction == gate.hub.ix);
+                let taken = PlayerTurn::take(old, &gate, ahead, p, claims, self.time);
+                turn = turn.or(taken);
                 let claim = Claim {
                     owner: Owner::Player,
                     mv: gate.mv,
@@ -1146,7 +1205,7 @@ impl Traffic {
                     } else {
                         rank(&gate, aspect)
                     },
-                    since: None,
+                    since: taken.map(|t| t.since),
                     responding: false,
                     behind: None,
                     root: None,
@@ -1154,8 +1213,11 @@ impl Traffic {
                     balks: false,
                     stays: false,
                 };
-                self.claims.entry(gate.hub.ix).or_default().push(claim);
+                claims.push(claim);
             }
+            self.player_turn = turn;
+        } else {
+            self.player_turn = None;
         }
         self.claims.retain(|_, v| !v.is_empty());
     }

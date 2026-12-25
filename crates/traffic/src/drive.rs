@@ -435,6 +435,9 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
             return true;
         }
         let begin = time_over(me.ahead + zone.start, me.speed, me.accel, top);
+        // A player who crept past the line still waits for a turn.
+        let creeps = c.owner == Owner::Player && c.since.is_some() && c.rank == me.rank;
+        let inside = inside && !(creeps && c.speed < 0.3 && to_zone > 0.3);
         if inside {
             if follows(c, me.owner) {
                 return true;
