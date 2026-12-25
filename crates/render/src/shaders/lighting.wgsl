@@ -117,7 +117,10 @@ fn blockers(c: u32, s: vec3f, reach: f32, count: u32, noise: f32) -> f32 {
     var sum = 0.0;
     var hits = 0.0;
     for (var i = 0u; i < count; i++) {
-        let d = textureSampleLevel(cascade_map, point_sampler, s.xy + vogel(i, count, noise) * search, c, 0);
+        // Dense in the middle, to find thin poles and wires.
+        let r = f32(i) / f32(count);
+        let a = f32(i) * 2.39996323 + noise * TAU;
+        let d = textureSampleLevel(cascade_map, point_sampler, s.xy + vec2f(cos(a), sin(a)) * r * search, c, 0);
         if d > s.z { sum += d - s.z; hits += 1.0; }
     }
     if hits == 0.0 { return -1.0; }
