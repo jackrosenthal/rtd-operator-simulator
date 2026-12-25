@@ -819,7 +819,13 @@ pub fn bus_path(
             q.perp_dot(b.along).abs() < 12.0 && q.length() < 60.0
         })
     };
-    if let Some(bay) = end(false).filter(at_stop) {
+    // Others begin on the street above, and come down to the bay.
+    let above = |b: &&Bay| {
+        let high = ctl.first().map_or(0.0, |c| c.z);
+        ctl.iter()
+            .any(|c| c.p.distance(b.front) < 4.0 && high - c.z > 2.0)
+    };
+    if let Some(bay) = end(false).filter(at_stop).filter(|b| !above(b)) {
         back_up(&mut ctl, bay);
     }
     // A path cut to a small build may end far from the last stop.
