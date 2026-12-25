@@ -15,7 +15,7 @@ use rtd_physics::RoadCondition;
 use rtd_traffic::Aspect;
 use rtd_world::Turn;
 
-use super::course::{Course, full_stop};
+use super::course::{Course, RailCrossing, full_stop};
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
 use super::shoulder::Bypass;
@@ -26,6 +26,10 @@ use super::{PLAYER, Player, Sim, TICK_DT, duty, shoulder};
 const STOP_LINE: f64 = 9.0;
 /// 15 to 50 feet from the nearest rail.
 const CROSSING_LINE: f64 = 8.0;
+/// Meters before the tracks where a bus which passed that line still stops.
+const NEAREST: f64 = 3.0;
+/// Meters past such a point at which a bus still counts as waiting there.
+const SLACK: f64 = 1.0;
 /// Leave the first stop with the doors open this long before departure.
 const BOARDING: f64 = 150.0;
 /// Four-way flashers go on this far before the rails.
@@ -243,6 +247,11 @@ impl Default for Autopilot {
             record: Record::default(),
         }
     }
+}
+
+/// Whether a bus can no longer stop before the tracks, and must clear them.
+fn committed(c: &RailCrossing, dist: f64, speed: f64) -> bool {
+    speed * speed / (2.0 * FIRM) > c.dist - NEAREST + SLACK - dist
 }
 
 impl Autopilot {
@@ -1191,9 +1200,11 @@ impl Autopilot {
             // Short of the tracks, the bus would block the intersection.
             line = l.line - 1.0;
         }
-        // A bus which cannot stop in time clears the tracks.
-        if speed * speed / (2.0 * 1.8) > c.dist - 3.0 - dist {
+        if committed(c, dist, speed) {
             return None;
+        }
+        if line < c.dist - NEAREST && speed * speed / (2.0 * 1.8) > line + SLACK - dist {
+            line = c.dist - NEAREST;
         }
         let red = light.is_some_and(|l| {
             matches!(l.aspect, Aspect::Red | Aspect::Yellow | Aspect::YellowArrow)
@@ -1288,7 +1299,12 @@ impl Autopilot {
                         need(left) < 3.5
                     }
                     true => need(left) < 2.6,
-                    false => need(left - 1.0 - self.pilot.delay() * speed) < 1.8,
+                    false => {
+                        need(left - 1.0 - self.pilot.delay() * speed) < 1.8
+                            && !course.crossing_ahead(dist, 0.0).is_some_and(|c| {
+                                committed(c, dist, speed) && c.dist - 2.0 < light.line - 1.0
+                            })
+                    }
                 };
                 self.halting = halts.then_some(light.line);
                 halts
