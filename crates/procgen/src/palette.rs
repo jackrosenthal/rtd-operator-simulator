@@ -711,6 +711,15 @@ impl Palette {
         width
     }
 
+    /// Call on a new builder, so that letters cover their own shadows and edges.
+    pub fn layer_letters(&self, b: &mut Builder) {
+        // Later sections cover earlier ones, and the first use of a material
+        // sets the place of the section.
+        for ink in [Ink::Shadow, Ink::Paint, Ink::Lit] {
+            b.indices(self.ink[ink as usize], &[]);
+        }
+    }
+
     /// RTD's logo `height` meters tall, centered on the frame's origin.
     pub fn logo(&self, b: &mut Builder, f: &Frame, logo: Logo, height: f32) {
         let (u, v) = (height * logo.aspect() / 2.0, height / 2.0);

@@ -135,6 +135,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         chunks[k.y as usize * CHUNKS + k.x as usize].push(i);
     }
     let mut b = Builder::new();
+    palette.layer_letters(&mut b);
     let meshes = chunks
         .iter()
         .filter(|l| !l.is_empty())
