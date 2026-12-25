@@ -10,7 +10,7 @@ use rtd_core::time::ServiceTime;
 use rtd_core::vehicle::{VehicleSpec, VehicleState};
 
 use crate::trip::axes;
-use crate::{Amenities, Motion, Rider, TripPlan, TripStop, VehicleId, VehicleInput, World};
+use crate::{Amenities, Motion, TripPlan, TripStop, VehicleId, VehicleInput, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
@@ -193,6 +193,8 @@ impl ScriptedDriver {
             return;
         }
         let needs_ramp = self.deploys_ramp && world.ramp_wanted(self.id);
+        let patient = self.patient(world);
+        self.leaving &= !patient;
         if self.leaving {
             // The ramp stows before the doors close.
             self.ramp = (self.ramp - dt / 6.0).max(0.0);
@@ -219,6 +221,7 @@ impl ScriptedDriver {
             Style::Harsh => world.at_doors(self.id).count(),
         };
         let blocked = needs_ramp
+            || patient
             || world.person_at_bay(self.id)
             || world.settings.automatic_operator && world.bags_wait(self.id)
             || world.attendant(self.id).is_some()
@@ -226,9 +229,14 @@ impl ScriptedDriver {
         let early = departs - clock > if first { 0.0 } else { 45.0 };
         let last = self.stop + 1 == self.plan.stops.len();
         let done = busy == 0 && !blocked && dwell > 4.0 && (last || !early);
-        if done || (dwell > 480.0 && !first) {
+        if done || (dwell > 480.0 && !first && !patient) {
             self.leaving = true;
         }
+    }
+
+    /// Somebody hurt has yet to leave with the paramedics.
+    fn patient(&self, world: &World) -> bool {
+        world.aboard(self.id).any(|r| r.hurt() || r.plan.attended)
     }
 
     /// Whether anybody wants the stop.
@@ -260,8 +268,7 @@ impl ScriptedDriver {
         let top = if left > 2500.0 { 29.0 } else { 15.6 };
         let cruise = (needed as f32 * 1.15).clamp(6.0, top);
         let before = self.speed;
-        let lets_off = self.lets_off && world.off_here(self.id).is_some()
-            || world.aboard(self.id).any(Rider::hurt);
+        let lets_off = self.lets_off && world.off_here(self.id).is_some() || self.patient(world);
         if lets_off || self.door > 0.0 {
             self.speed = (self.speed - brake * dt).max(0.0);
             let open = lets_off && self.speed == 0.0;

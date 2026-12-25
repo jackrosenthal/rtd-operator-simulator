@@ -1963,7 +1963,9 @@ impl World {
             let first = q.iter().find(|w| {
                 self.index(w.1).is_some_and(|j| {
                     let r = &self.riders[j];
-                    ready || r.plan.attended || !r.person.wheeled()
+                    let able = ready || r.plan.attended || !r.person.wheeled();
+                    // Some stand up early for the next stop.
+                    able && cabin.stands_for(r)
                 })
             });
             let ramp_still = ready || !cabin.cars[car].doors[door].ramp || ramp < 0.02;

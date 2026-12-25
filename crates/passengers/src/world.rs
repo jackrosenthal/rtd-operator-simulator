@@ -597,9 +597,13 @@ impl World {
                 Phase::Stowing | Phase::Retrieving | Phase::LoadingBike | Phase::UnloadingBike => {
                     true
                 }
-                Phase::ToDoor | Phase::AtDoor | Phase::ReleasingStraps => cabin
-                    .berthed
-                    .is_some_and(|b| b >= usize::from(r.journey.destination)),
+                Phase::ToDoor | Phase::AtDoor | Phase::ReleasingStraps => {
+                    let here = cabin
+                        .berthed
+                        .is_some_and(|b| b >= usize::from(r.journey.destination));
+                    // E.g., a patient whom paramedics lead out.
+                    here || cabin.any_door_open() && cabin.stands_for(r)
+                }
                 // The bags are aboard, so the rider means to follow.
                 Phase::Waiting => r.plan.presented,
                 Phase::Arriving => {
