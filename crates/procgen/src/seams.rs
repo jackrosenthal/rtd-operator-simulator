@@ -84,6 +84,10 @@ fn borders(sheet: &Sheet) -> Vec<(&Triangle, [u32; 2], Dirt)> {
     // Kinds of ground have separate vertices at the same places.
     let place = |v: u32| (sheet.positions[v as usize] * 100.0).round().as_ivec3();
     let mut open: HashMap<(IVec3, IVec3), (&Triangle, Kind, [u32; 2])> = HashMap::new();
+    let steep = |t: &Triangle| {
+        let [p, q, r] = t.v.map(|i| sheet.positions[i as usize]);
+        (q - p).cross(r - p).normalize_or(Vec3::Z).z < 0.95
+    };
     let mut found = Vec::new();
     for t in &sheet.triangles {
         let Some(on) = kind(t.ground) else { continue };
@@ -94,6 +98,10 @@ fn borders(sheet: &Sheet) -> Vec<(&Triangle, [u32; 2], Dirt)> {
                 open.insert((a, b), (t, on, edge));
                 continue;
             };
+            // A hiking trail, not a walk.
+            if on == Kind::Walk && steep(t) || beside == Kind::Walk && steep(other) {
+                continue;
+            }
             found.extend(dirt(on, beside).map(|d| (t, edge, d)));
             found.extend(dirt(beside, on).map(|d| (other, back, d)));
         }

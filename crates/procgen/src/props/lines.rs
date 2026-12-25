@@ -5,7 +5,7 @@ use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{LaneKind, Line, LineKind, PropKind, RoadClass, Tile};
 use rtd_render::Surface;
 use rtd_world::Obstacle;
-use rtd_world::surface::{Ground, Level, TileSurface};
+use rtd_world::surface::{Ground, Hit, Level, TileSurface};
 
 use super::Site;
 use super::crossings::hang;
@@ -94,13 +94,28 @@ fn off_streets(
             })
     };
     let rail = kind == LineKind::GuardRail;
+    // `mountain` puts these beside the pavement.
+    let moved = surface.surveyed && rail;
+    let ground = |q: Vec2, z: f32| surface.at(q.as_dvec2(), z.into(), 2.5);
     // `Streets` leaves tunnels out.
     let in_tunnel = |p: Vec3| {
-        surface
-            .at(p.truncate().as_dvec2(), p.z.into(), 2.5)
+        ground(p.truncate(), p.z)
             .is_some_and(|h| h.level == Level::Tunnel && matches!(h.ground, Ground::Road(_)))
     };
     let blocks = |p: Vec3, dir: Vec2| {
+        if moved {
+            // Lines run on past the end of the tile.
+            let low = surface.id.origin() + 0.1;
+            let high = low + TILE_SIZE - 0.2;
+            return (-4..=4).any(|k| {
+                let q = p.truncate() + dir.perp() * k as f32;
+                let q = q.as_dvec2().clamp(low, high).as_vec2();
+                // The land below a deck may lie closer to the rail.
+                [0.0_f32, 2.0]
+                    .iter()
+                    .any(|up| ground(q, p.z + up).is_some_and(on_pavement))
+            });
+        }
         if in_tunnel(p) || !streets.tracks(p.truncate(), 1.6).is_empty() {
             return true;
         }
@@ -110,7 +125,7 @@ fn off_streets(
         }
         !rail && in_street(p, dir)
     };
-    let paths = if rail {
+    let paths = if rail && !moved {
         roadside(surface, path, in_street)
     } else {
         vec![path.to_vec()]
@@ -122,6 +137,13 @@ fn off_streets(
     }
     runs.retain(|r: &Vec<Vec3>| r.len() > 1);
     runs
+}
+
+fn on_pavement(h: Hit) -> bool {
+    matches!(
+        h.ground,
+        Ground::Road(_) | Ground::Gutter | Ground::CurbFace
+    )
 }
 
 /// Moves guardrail off the pavement.  Leaves out what lies too far in, and
@@ -140,11 +162,7 @@ fn roadside(
     // `None` past the end of a tile or a deck.
     let paved = |q: Vec2, z: f32| {
         let h = surface.at(q.as_dvec2(), z.into(), 2.5)?;
-        let road = matches!(
-            h.ground,
-            Ground::Road(_) | Ground::Gutter | Ground::CurbFace
-        );
-        (h.level == Level::Base).then_some(road)
+        (h.level == Level::Base).then(|| on_pavement(h))
     };
     let mut points = Vec::new();
     for w in path.windows(2) {

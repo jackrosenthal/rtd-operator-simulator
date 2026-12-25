@@ -4,14 +4,15 @@
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{EdgeIx, NodeIx, RoadEdge};
+use rtd_core::world::{EdgeIx, LineKind, NodeIx, RoadEdge};
 use rtd_render::Surface;
 use rtd_world::surface::ribbon::{continuation, street};
 use rtd_world::surface::{Ground, Level};
 
 use super::{Item, Site};
+use crate::TileInput;
 use crate::buildings::district::{District, district};
-use crate::kit::{Builder, Color, Frame, Skin, rgb, skip};
+use crate::kit::{Builder, Color, Frame, Skin, rgb, segment, skip};
 
 /// Between the places where the rules look at the land.
 const STEP: f64 = 4.0;
@@ -64,9 +65,9 @@ pub(super) fn build(s: &mut Site) {
         if !street(e.class) || e.bridge || e.tunnel || e.link || !e.points.iter().any(here) {
             continue;
         }
-        let chain = Chain::new(s, EdgeIx(i as u32));
+        let chain = Chain::new(s.input, EdgeIx(i as u32));
         for side in [1.0f32, -1.0] {
-            let mut spots = chain.spots(s, side);
+            let mut spots = chain.spots(s.input, side);
             settle(&mut spots);
             guards(s, &spots, side);
             delineators(s, &chain, &spots, side);
@@ -86,8 +87,8 @@ struct Chain {
 }
 
 impl Chain {
-    fn new(site: &Site, ix: EdgeIx) -> Self {
-        let roads = site.input.roads;
+    fn new(input: &TileInput, ix: EdgeIx) -> Self {
+        let roads = input.roads;
         let e = &roads.edges[ix.ix()];
         let points = |e: &RoadEdge| -> Vec<Vec3> { e.points.iter().map(|&p| p.into()).collect() };
         // Points that lead away from a node.
@@ -156,13 +157,13 @@ impl Chain {
     }
 
     /// Edge of the pavement on one side, and the direction away from the road.
-    fn edge(&self, site: &Site, s: f64, side: f32) -> Option<(Vec3, Vec2)> {
+    fn edge(&self, input: &TileInput, s: f64, side: f32) -> Option<(Vec3, Vec2)> {
         let (p, z) = self.at(s);
         let out = (self.direction(s).perp() * f64::from(side)).as_vec2();
         let mut hit = None;
         for k in 0..12 {
             let q = p.as_vec2() + out * (self.half + 0.25 * k as f32);
-            let h = site.input.surface.at(q.as_dvec2(), z, 1.5)?;
+            let h = input.surface.at(q.as_dvec2(), z, 1.5)?;
             hit = Some(q.extend(h.z as f32));
             if !matches!(h.ground, Ground::Road(_) | Ground::Gutter) {
                 break;
@@ -171,16 +172,27 @@ impl Chain {
         hit.map(|q| (q, out))
     }
 
-    fn spots(&self, site: &Site, side: f32) -> Vec<Option<Spot>> {
+    fn spots(&self, input: &TileInput, side: f32) -> Vec<Option<Spot>> {
+        /// Mapped rails miss the pavement's edge by up to this many meters.
+        const MISS: f32 = 4.0;
+        let mapped: Vec<[Vec2; 2]> = input
+            .tile
+            .lines
+            .iter()
+            .filter(|l| input.surface.surveyed && l.kind == LineKind::GuardRail)
+            .flat_map(|l| l.points.windows(2))
+            .map(|w| [w[0], w[1]].map(|p| Vec2::new(p[0], p[1])))
+            .collect();
+        let railed = |p: Vec2| mapped.iter().any(|[a, b]| segment(p, *a, *b).0 < MISS);
         let (a, b) = self.own;
         let n = ((b - a) / STEP).round().max(1.0);
         (0..=n as usize)
             .map(|i| {
                 let s = a + (b - a) * i as f64 / n;
-                let (edge, out) = self.edge(site, s, side)?;
+                let (edge, out) = self.edge(input, s, side)?;
                 let at = |o: f32| {
                     let q = edge.truncate() + out * o;
-                    let h = site.input.surface.at(q.as_dvec2(), edge.z.into(), 40.0)?;
+                    let h = input.surface.at(q.as_dvec2(), edge.z.into(), 40.0)?;
                     Some((h.z as f32, h.ground, h.level))
                 };
                 let (z, ground, level) = at(OFFSET)?;
@@ -192,7 +204,7 @@ impl Chain {
                 let tight = (fall(8.0) > 1.2 || fall(15.0) > 2.0) && fall(across) < -5.0;
                 let guard = if fall(3.2) > 1.8 && fall(7.0) > 4.0 || tight {
                     Guard::Wall
-                } else if fall(4.5) > 1.1 || fall(8.0) > 2.4 {
+                } else if fall(4.5) > 1.1 || fall(8.0) > 2.4 || railed(edge.truncate()) {
                     Guard::Rail
                 } else {
                     Guard::Open
@@ -428,7 +440,7 @@ fn signs(s: &mut Site, chain: &Chain, e: &RoadEdge) {
     let total = chain.s[chain.s.len() - 1];
     let sharp = |k: f64| k.abs() > 1e-4 && f64::from(advised(1.0 / k.abs())) <= limit - 5.0;
     let put = |s: &mut Site, at: f64, side: f32, out: f32, item: Item, face: DVec2| {
-        let Some((edge, n)) = chain.edge(s, at, side) else {
+        let Some((edge, n)) = chain.edge(s.input, at, side) else {
             return;
         };
         let p = edge.truncate() + n * out;

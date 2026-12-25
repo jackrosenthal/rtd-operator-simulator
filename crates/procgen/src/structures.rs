@@ -13,7 +13,7 @@ use crate::Placed;
 use crate::drape::Drape;
 use crate::kit::{Builder, bounding_box, contains, edge_distance, ring, segment};
 use crate::paint::GroundMaterials;
-use crate::tunnels;
+use crate::{fracture, rocks, tunnels};
 
 const PARAPET: f32 = 0.86;
 /// Deck slab, and the depth of the girders below.
@@ -439,7 +439,7 @@ pub fn build(
                     bore(&mut out, l, m);
                 }
                 for c in mouths {
-                    arch_portal(&mut out, c, ground, m);
+                    arch_portal(&mut out, c, ground, origin, m);
                 }
             }
             Level::Tunnel => {
@@ -1319,7 +1319,7 @@ fn bore(out: &mut Builder, (p, z, half, _): &Line, m: &GroundMaterials) {
 }
 
 /// Concrete face with an arched opening.
-fn arch_portal(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
+fn arch_portal(out: &mut Builder, c: &Mouth, ground: &Drape, origin: DVec2, m: &GroundMaterials) {
     if !inside(c.p.as_dvec2()) {
         return;
     }
@@ -1331,6 +1331,7 @@ fn arch_portal(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials
         .ground(c.p - c.out * 2.0)
         .map_or(8.5, |g| g.0 - c.z + 0.6);
     let top = hill.clamp(7.6, 10.0);
+    brow(out, c, (wide, top - 0.4), ground, origin, m);
     // Straight up from each foot, then spread along the top.
     let outer = |(x, y): (f32, f32)| {
         if y < 2.0 {
@@ -1397,6 +1398,67 @@ fn face(c: &Mouth, ground: &Drape, walk: bool) -> (f32, f32) {
         .map(|g| g.0 - 0.05)
         .fold(f32::MAX, f32::min);
     (lintel, top.min(street.max(lintel)))
+}
+
+/// Rock from the top of a portal back to where the ground goes on.  The ground
+/// is open over a road until the hill covers the ceiling.
+fn brow(
+    out: &mut Builder,
+    c: &Mouth,
+    (wide, top): (f32, f32),
+    ground: &Drape,
+    origin: DVec2,
+    m: &GroundMaterials,
+) {
+    const ACROSS: usize = 8;
+    const UP: usize = 6;
+    let foot = |i: usize| c.p + c.out.perp() * wide * (2.0 * i as f32 / ACROSS as f32 - 1.0);
+    let land = |i: usize, k: usize| {
+        let p = foot(i) - c.out * (0.5 * k as f32);
+        let (z, g) = ground.ground(p)?;
+        matches!(g, Ground::Land(_)).then_some((p, z))
+    };
+    let first: Option<Vec<usize>> = (0..=ACROSS)
+        .map(|i| (1..80).find(|&k| land(i, k).is_some_and(|(_, z)| z > c.z + 5.0)))
+        .collect();
+    let Some(first) = first else { return };
+    let columns: Option<Vec<[Vec3; 2]>> = (0..=ACROSS)
+        .map(|i| {
+            // A slanting hill leaves one side open for longer.
+            let around = &first[i.saturating_sub(1)..=(i + 1).min(ACROSS)];
+            // Under the edge, so that no gap shows.
+            let far = around
+                .iter()
+                .filter_map(|&k| Some((k, land(i, k + 3).or(land(i, k))?)));
+            let (_, (p, z)) = far.max_by_key(|f| f.0)?;
+            let low = (foot(i) - c.out * 0.3).extend((c.z + top).min(z));
+            Some([low, p.extend(z - 0.1)])
+        })
+        .collect();
+    let Some(columns) = columns else { return };
+    let facing = (c.out + Vec2::splat(1e-4)).extend(0.5).normalize();
+    let along = c.out.perp().extend(0.0).extend(1.0);
+    let grid: Vec<Vec<u32>> = columns
+        .iter()
+        .enumerate()
+        .map(|(i, [low, high])| {
+            (0..=UP)
+                .map(|j| {
+                    let p = low.lerp(*high, j as f32 / UP as f32);
+                    let (push, color) = rocks::stone(origin, p, facing);
+                    let border = i == 0 || i == ACROSS || j == 0 || j == UP;
+                    let p = p + facing * if border { 0.0 } else { push };
+                    let uv = fracture::uv(origin, p, facing);
+                    out.vertex(p, facing, along, uv, color)
+                })
+                .collect()
+        })
+        .collect();
+    for (a, b) in grid.iter().zip(&grid[1..]) {
+        for j in 0..UP {
+            out.indices(m.cliff, &[a[j], b[j], b[j + 1], a[j], b[j + 1], a[j + 1]]);
+        }
+    }
 }
 
 /// Face of the hill around a tunnel's opening.

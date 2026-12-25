@@ -9,6 +9,7 @@ use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::ribbon::{Drift, Ribbon, street};
 use rtd_world::surface::{Ground, SurfaceBuilder};
 
+use crate::buildings::district::{District, district};
 use crate::drape::{Corner, Drape};
 use crate::noise::{Dice, hash, value};
 use crate::paint::GroundMaterials;
@@ -311,11 +312,14 @@ fn asphalt(
     dice: &mut Dice,
     m: &GroundMaterials,
 ) {
-    // CDOT mills and repaves freeways before large cracks spread.
-    if markings::rebuilt(road.e) || road.e.class == RoadClass::Motorway || road.e.lanes.is_empty() {
+    let mid = brush.world(road.at(road.r.len() / 2.0, 0.0).0);
+    // CDOT mills and repaves freeways and canyon roads before large cracks
+    // spread.
+    let repaved =
+        road.e.class == RoadClass::Motorway || district(mid.as_vec2()) == District::Foothills;
+    if markings::rebuilt(road.e) || repaved || road.e.lanes.is_empty() {
         return;
     }
-    let mid = brush.world(road.at(road.r.len() / 2.0, 0.0).0);
     let age = age(road.e, name, mid);
     if age > 0.0 {
         // Sealant fades, and crews lay wider bands over wider cracks.

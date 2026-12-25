@@ -272,6 +272,9 @@ fn mesh(
         if ground == Ground::TrackSlab && rebuilt(origin + center.as_dvec2()) {
             material = m.new_slab;
         }
+        if look == Look::Asphalt && cliffs.is_some() {
+            material = m.highway;
+        }
         if ground == Ground::Shoulder {
             if cliffs.is_some() {
                 (material, look) = (m.gravel, Look::Grit);
@@ -308,7 +311,14 @@ fn mesh(
             && !urban.settled(center)
             && matches!(t.ground, Ground::Sidewalk | Ground::Path)
         {
-            (material, look) = (m.dirt, Look::Plain);
+            // Trees hide the trails which climb the slopes.
+            let q = t.v.map(|i| positions[i as usize]);
+            let up = (q[1] - q[0]).cross(q[2] - q[0]).normalize_or(Vec3::Z).z;
+            (material, look) = if up > 0.95 {
+                (m.dirt, Look::Plain)
+            } else {
+                (m.forest, Look::Dry)
+            };
         }
         (material, look)
     };
@@ -325,7 +335,7 @@ fn mesh(
         upright < 0.92
             && matches!(t.ground, Ground::Land(_))
             && matches!(styled(t, cover).1, Look::Prairie | Look::Dry)
-            && cliffs.bare(origin, center(t), upright)
+            && cliffs.bare(origin, center(t), upright, shade.at(center(t)))
     };
     let mut rock: Vec<bool> = pieces
         .iter()
@@ -338,6 +348,27 @@ fn mesh(
         .iter()
         .zip(&rock)
         .filter(|(_, rock)| !**rock)
+        .flat_map(|((t, _), _)| t.v)
+        .collect();
+    let foot: HashSet<u32> = pieces
+        .iter()
+        .zip(&rock)
+        .filter(|(_, rock)| **rock)
+        .flat_map(|((t, _), _)| t.v)
+        .filter(|i| edge.contains(i))
+        .collect();
+    // Gravel lies at the foot of the rock beside a road.
+    let rubble = |t: &Triangle| {
+        t.v.iter().any(|i| foot.contains(i))
+            && cliffs.is_some_and(|c| {
+                t.v.iter()
+                    .all(|&i| c.road(positions[i as usize].truncate()) <= 1.5 * VERGE)
+            })
+    };
+    let gravel: HashSet<u32> = pieces
+        .iter()
+        .zip(&rock)
+        .filter(|((t, _), rock)| !**rock && rubble(t))
         .flat_map(|((t, _), _)| t.v)
         .collect();
     for ((t, cover), rock) in pieces.iter().zip(&rock) {
@@ -369,6 +400,9 @@ fn mesh(
         let wild = matches!(look, Look::Prairie | Look::Dry);
         if wild && t.v.iter().any(|&i| rockiness(i, &normals) > 0.0) {
             (material, look) = (m.slope, Look::Slope);
+        }
+        if wild && rubble(t) {
+            (material, look) = (m.gravel, Look::Rubble);
         }
         if material == m.pavers && mall(t) {
             material = m.mall;
@@ -420,6 +454,8 @@ fn mesh(
                             // Soil here is tan, much lighter than the dirt texture.
                             _ => 0.8 + v * 0.4,
                         };
+                        // Grass thins out toward gravel.
+                        let keep = if gravel.contains(&i) { 0.0 } else { keep };
                         [r, g, b, (a as f32 * keep.clamp(0.0, 1.0)) as u8]
                     }
                     Look::Verge | Look::GreenVerge => {
@@ -430,21 +466,25 @@ fn mesh(
                         let [r, g, b] = [r, g, b].map(|v| (v as f32 * k) as u8);
                         [r, g, b, if inner { 0 } else { a }]
                     }
-                    // Photos show a cool gray without the tan of old city streets.
+                    // Darker than old city streets in photos.
                     Look::Asphalt if cliffs.is_some() => {
                         let [r, g, b, a] = tint(look, at).map(f32::from);
-                        [r * 0.79, g * 0.83, b * 0.84, a].map(|v| v as u8)
+                        [r * 0.82, g * 0.81, b * 0.79, a].map(|v| v as u8)
                     }
                     _ => tint(look, at),
                 };
-                if matches!(look, Look::Slope | Look::Prairie | Look::Dry) {
+                if matches!(look, Look::Slope | Look::Prairie | Look::Dry | Look::Rubble) {
                     if let Some(cliffs) = cliffs {
                         out.occlusion[k as usize] = cliffs::sky(n);
                         let c = &mut out.colors[k as usize];
                         // Grit and dry grass beside the road, and darker litter
                         // beyond.
                         let verge = cliffs.road(p.truncate()) <= VERGE;
-                        let dark = [[0.70, 0.64, 0.54], [1.0, 0.94, 0.80]][usize::from(verge)];
+                        let dark = match look {
+                            Look::Rubble => [1.0; 3],
+                            _ if verge => [0.90, 0.83, 0.78],
+                            _ => [0.70, 0.64, 0.54],
+                        };
                         for (c, dark) in c.iter_mut().zip(dark) {
                             *c = (f32::from(*c) * dark) as u8;
                         }
@@ -556,6 +596,8 @@ enum Look {
     Plain,
     /// Crumbled pink granite.
     Grit,
+    /// Soil and chips below a rock face.
+    Rubble,
     Asphalt,
     /// Asphalt of a freeway, laid at once and resurfaced often.
     FastAsphalt,
@@ -828,6 +870,7 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
     match look {
         Look::Plain => [255; 4],
         Look::Grit => [255, 226, 200, 255],
+        Look::Rubble => [214, 200, 184, 255],
         Look::Asphalt => {
             let age = 0.6 * value(p, 140.0, 1) + 0.4 * value(p, 17.0, 2);
             grey(shade(0.84, 1.0, value(p, 45.0, 3)), shade(1.0, 0.1, age))

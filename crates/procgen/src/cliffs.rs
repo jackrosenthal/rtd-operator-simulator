@@ -110,12 +110,13 @@ impl Cliffs {
     }
 
     /// Whether land is bare rock, by the upright part of the normal.  Roads cut
-    /// into the slopes beside them, so rock shows there at lower angles.
-    pub fn bare(&self, origin: DVec2, p: Vec2, upright: f32) -> bool {
+    /// into the slopes beside them, so rock shows there at lower angles.  Soil
+    /// holds on steeper slopes under the `wooded` share.
+    pub fn bare(&self, origin: DVec2, p: Vec2, upright: f32, wooded: f32) -> bool {
         let at = origin + p.as_dvec2();
         let patchy = 0.6 * value(at, 14.0, 81) + 0.4 * value(at, 5.0, 82) - 0.5;
         let cut = 1.0 - (self.road(p) / 40.0).min(1.0);
-        upright < 0.775 + 0.075 * cut + 0.12 * patchy
+        upright < 0.775 + 0.075 * cut + 0.12 * patchy - 0.13 * wooded * (1.0 - cut)
     }
 
     /// Adds one triangle of rock, and returns the corners of the pieces.  Edges

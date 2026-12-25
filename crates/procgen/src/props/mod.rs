@@ -402,7 +402,7 @@ impl<'a> Site<'a> {
                 .iter()
                 .step_by(2)
                 .map(|t| Spire {
-                    wide: 1.35 * t.wide,
+                    wide: 1.45 * t.wide,
                     tiers: 1,
                     ..*t
                 })
@@ -647,7 +647,11 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
             height: height.clamp(2.5, 32.0),
             species,
             wide,
-            tiers: if whorls { 3 } else { 1 },
+            tiers: match whorls {
+                true if near(s, 80.0) => 3,
+                true => 2,
+                false => 1,
+            },
             core: false,
         });
         return;
@@ -694,7 +698,13 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
             _ => r.pick(&mix),
         }
     };
-    let spread = (crown / (height * species.spread())).clamp(0.65, 1.5);
+    // Firs of a closed forest fill the gaps between them.
+    let full = match species {
+        _ if !forest => 0.65,
+        Species::Ponderosa => 1.1,
+        _ => 1.3,
+    };
+    let spread = (crown / (height * species.spread())).clamp(full, 1.5);
     plant(s, ground, height, spread, species, &mut r);
     if forest {
         // Leaves are slow to draw into shadow maps, so a solid crown inside of

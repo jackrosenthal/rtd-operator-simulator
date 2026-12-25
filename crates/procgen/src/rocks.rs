@@ -1,7 +1,7 @@
 //! Rock cuts beside mountain roads, and beds of creeks and drains.
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
-use rtd_core::geo::unproject;
+use rtd_core::geo::{TILE_SIZE, unproject};
 use rtd_core::world::{EdgeIx, Tile};
 use rtd_render::MeshData;
 use rtd_world::surface::ribbon::{self, Ribbon, street};
@@ -65,6 +65,7 @@ pub fn build(
     }
     if let Some(cliffs) = cliffs {
         fallen(&mut chunks, origin, cliffs, ground, m);
+        talus(&mut chunks, origin, cliffs, ground, m);
     }
     for (i, c) in streams(input, ground).iter().enumerate() {
         let seed = hash(origin.x as i64, origin.y as i64, i as u64);
@@ -546,7 +547,52 @@ fn fallen(
             if size > [0.0, 0.3, 0.6][level] {
                 let mut b = Builder::new();
                 let c = p.as_vec2().extend(z + size * 0.2);
-                boulder(&mut b, c, size, r(5), (r(6) * 4.0) as usize, m);
+                boulder(&mut b, c, size, r(5), (r(6) * 4.0) as usize, level, m);
+                out.append(&b.finish(), Affine3A::IDENTITY);
+            }
+        });
+    }
+}
+
+/// Aprons of broken rock on the slopes below cliffs.
+fn talus(chunks: &mut Chunks, origin: DVec2, cliffs: &Cliffs, ground: &Drape, m: &GroundMaterials) {
+    const CELL: f64 = 1.7;
+    let salt = hash(origin.x as i64, origin.y as i64, 91);
+    let n = (TILE_SIZE / CELL) as i64;
+    for (i, j) in (0..n).flat_map(|i| (0..n).map(move |j| (i, j))) {
+        let r = |k| unit(i, j, salt ^ k);
+        let p = DVec2::new(i as f64 + r(1) as f64, j as f64 + r(2) as f64) * CELL;
+        if !(9.0..75.0).contains(&cliffs.road(p.as_vec2())) {
+            continue;
+        }
+        let z = |d: DVec2| land(ground, p + d);
+        let (Some(here), Some(east), Some(north)) =
+            (z(DVec2::ZERO), z(DVec2::X * 4.0), z(DVec2::Y * 4.0))
+        else {
+            continue;
+        };
+        let up = DVec2::new((east - here).into(), (north - here).into()) / 4.0;
+        // Broken rock comes to rest at this angle.
+        if !(0.35..1.0).contains(&up.length()) {
+            continue;
+        }
+        let up = up.normalize();
+        // Not on a ledge of the cliff itself.
+        let low = (p - up * 5.0).as_vec2();
+        if ground.ground(low).is_none_or(|(z, _)| here - z > 5.5) {
+            continue;
+        }
+        let above = [4.0, 12.0, 20.0, 28.0, 36.0, 44.0, 52.0].map(|d| z(up * d));
+        let cliff = |w: &[Option<f32>]| w[0].zip(w[1]).is_some_and(|(a, b)| b - a > 10.0);
+        if !above.windows(2).any(cliff) {
+            continue;
+        }
+        let size = 0.35 + r(4).powf(2.5);
+        chunks.all(p.as_vec2(), |out, level| {
+            if size > [0.0, 0.55, 0.95][level] {
+                let mut b = Builder::new();
+                let c = p.as_vec2().extend(here + size * 0.15);
+                boulder(&mut b, c, size, r(5), (r(6) * 4.0) as usize, level, m);
                 out.append(&b.finish(), Affine3A::IDENTITY);
             }
         });
@@ -741,7 +787,7 @@ fn creek(chunks: &mut Chunks, c: &Creek, seed: u64, ground: &Drape, m: &GroundMa
             chunks.all(q, |out, level| {
                 if level == 0 || size > [0.0, 0.45, 0.8][level] {
                     let mut b = Builder::new();
-                    boulder(&mut b, q.extend(g + size * 0.15), size, salt, k, m);
+                    boulder(&mut b, q.extend(g + size * 0.15), size, salt, k, level, m);
                     out.append(&b.finish(), Affine3A::IDENTITY);
                 }
             });
@@ -749,19 +795,27 @@ fn creek(chunks: &mut Chunks, c: &Creek, seed: u64, ground: &Drape, m: &GroundMa
     }
 }
 
-fn boulder(b: &mut Builder, c: Vec3, size: f32, salt: f32, k: usize, m: &GroundMaterials) {
-    const RING: usize = 6;
+fn boulder(
+    b: &mut Builder,
+    c: Vec3,
+    size: f32,
+    salt: f32,
+    k: usize,
+    level: usize,
+    m: &GroundMaterials,
+) {
+    let sides = if level == 0 { 6 } else { 4 };
     let seed = (salt * 1e6) as i64;
     let r = |i: usize, j: usize| size * (0.75 + 0.5 * unit(seed + i as i64, j as i64, 5));
     let ring = |j: usize, i: usize| {
-        let i = i % RING;
-        let a = (i as f32 + 0.5 * j as f32) / RING as f32 * std::f32::consts::TAU;
+        let i = i % sides;
+        let a = (i as f32 + 0.5 * j as f32) / sides as f32 * std::f32::consts::TAU;
         let (h, w) = [(-0.35, 0.9), (0.35, 0.72)][j];
         c + Vec3::new(a.cos() * w, a.sin() * w, h) * r(i, j)
     };
     let top = c + Vec3::new(0.1, 0.05, 0.72) * size;
     let skin = |i: usize| Skin::new(m.rock, GRANITE[(k + i / 3) % 4]).shaded(0.8 + 0.15 * salt);
-    for i in 0..RING {
+    for i in 0..sides {
         let (a, d) = (ring(0, i), ring(0, i + 1));
         let (e, f) = (ring(1, i), ring(1, i + 1));
         b.tri(skin(i), [a, d, e]);

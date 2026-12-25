@@ -22,7 +22,7 @@ pub struct Spire {
 }
 
 impl Trees {
-    /// Three to five triangles for each tree and tier.  Solid faces hide what
+    /// Three or four triangles for each tree and tier.  Solid faces hide what
     /// lies behind, which cards with holes cannot.
     pub fn mass(&self, trees: &[Spire]) -> MeshData {
         let mut b = Builder::new();
@@ -38,26 +38,36 @@ impl Trees {
             };
             // Pines round off, and firs come to a point.
             let round = t.species == Species::Ponderosa || t.species == Species::AustrianPine;
+            // No two trees of a forest look alike.
+            let height = t.height * if t.core { 1.0 } else { r.range(0.8, 1.15) };
             let sides = match t.tiers {
-                _ if t.core => 5,
-                1 => 3,
-                _ => 5,
+                1 if !t.core => 3,
+                _ => 4,
             };
-            let wide = t.wide * t.height * habit.spread * if round { 1.05 } else { 1.3 };
+            // As wide as the surveyed crowns, since a triangle covers less than
+            // half of the circle around it.
+            let spread = match round {
+                _ if t.core => habit.spread,
+                true => 0.30 * r.range(0.8, 1.25),
+                false => 0.25 * r.range(0.8, 1.2),
+            };
+            let full = if sides == 3 { 1.2 } else { 1.0 };
+            let wide = t.wide * height * spread * full;
             // One cone reaches into the slope, so that no gap shows below the rim
             // from the road.
             let bottom = match t.tiers {
-                _ if t.core => habit.fork.max(0.12) + 0.06,
+                _ if t.core => habit.fork.max(0.18) + 0.06,
                 1 => -0.12,
                 _ if round => 0.16,
                 _ => 0.02,
             };
             let peak = if round { 0.94 } else { 1.0 };
-            let lean = Vec2::new(r.range(-0.04, 0.04), r.range(-0.04, 0.04)) * t.height;
-            let low = shade(mix(color, rgb(0x20261c), 0.3), 0.72 * k);
-            let high = shade(color, k);
+            let lean = Vec2::new(r.range(-0.06, 0.06), r.range(-0.06, 0.06)) * height;
+            let low = shade(mix(color, rgb(0x20261c), 0.3), 0.68 * k);
+            // Needles shade each other, which a solid face lacks.
+            let high = shade(mix(color, rgb(0x3a3a28), 0.15), 0.82 * k);
             for tier in 0..t.tiers {
-                let at = |up: f32| t.foot + (lean * up).extend(t.height * up);
+                let at = |up: f32| t.foot + (lean * up).extend(height * up);
                 let from = f32::from(tier) / f32::from(t.tiers);
                 // Each tier reaches into the one above.
                 let to = ((f32::from(tier) + 1.7) / f32::from(t.tiers)).min(1.0);
@@ -79,25 +89,26 @@ impl Trees {
                             0.0
                         };
                         let far = out * wide * swell * r.range(0.72, 1.18);
-                        let at = base + far.extend(sag * t.height);
+                        let at = base + far.extend(sag * height);
                         (at, out.extend(0.4).normalize())
                     })
                     .collect();
-                b.sky = 215;
+                // Snow stays off a core, which leaves hide.
+                let [under, over] = if t.core { [70; 2] } else { [215, 255] };
+                b.sky = under;
                 let v: Vec<u32> = rim
                     .iter()
                     .map(|&(p, n)| b.vertex(p, n, Vec4::X, Vec2::ZERO, low))
                     .collect();
                 if tier == 0 && (t.tiers > 1 || t.core) {
-                    let foot = b.vertex(at(bottom - 0.06), Vec3::NEG_Z, Vec4::X, Vec2::ZERO, low);
-                    for i in 0..sides {
-                        b.indices(self.solid, &[v[(i + 1) % sides], v[i], foot]);
+                    for i in 1..sides - 1 {
+                        b.indices(self.solid, &[v[0], v[i + 1], v[i]]);
                     }
                 }
-                b.sky = 255;
+                b.sky = over;
                 for i in 0..sides {
                     let j = (i + 1) % sides;
-                    let n = (rim[i].1 + rim[j].1 + Vec3::Z * 0.35).normalize_or(Vec3::Z);
+                    let n = (rim[i].1 + rim[j].1 + Vec3::Z * 0.6).normalize_or(Vec3::Z);
                     let top = b.vertex(tip, n, Vec4::X, Vec2::ZERO, high);
                     b.indices(self.solid, &[v[i], v[j], top]);
                 }
