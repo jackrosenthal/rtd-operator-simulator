@@ -79,11 +79,11 @@ pub(super) fn curbed(e: &RoadEdge, built_up: bool) -> bool {
         c if minor(c) => false,
         _ if matches!(e.surface, Surface::Gravel | Surface::Dirt) => false,
         // Highways without a walk have shoulders instead of curbs.
-        _ => {
+        _ => e.curb.unwrap_or(
             e.sidewalk_left
                 || e.sidewalk_right
-                || built_up && e.speed_limit < 22.5 && !shouldered(e)
-        }
+                || built_up && e.speed_limit < 22.5 && !shouldered(e),
+        ),
     }
 }
 

@@ -418,6 +418,7 @@ mod tests {
             }],
             sidewalk_left: false,
             sidewalk_right: false,
+            curb: None,
             bridge: false,
             tunnel: false,
             layer: 0,

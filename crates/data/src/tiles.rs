@@ -124,13 +124,17 @@ impl Env<'_> {
         const FAR: f64 = 2.5;
         const AROUND_CORNER: f64 = 4.5;
         const WIDEST: f64 = 16.0;
+        /// Asphalt and gravel past the lanes where there is no curb.
+        const EDGE: f64 = 1.4;
         let (mut q, mut far) = (p, FAR);
         for _ in 0..4 {
             let short = self
                 .streets
                 .locate(geom::around(q, 16.0 + setback + radius))
                 .map(|s| {
-                    let half = f64::from(self.input.roads.edges[s.id as usize].attr.width()) / 2.0;
+                    let road = &self.input.roads.edges[s.id as usize].attr;
+                    let bare = if road.curb == Some(false) { EDGE } else { 0.0 };
+                    let half = f64::from(road.width()) / 2.0 + bare;
                     let (d, t) = geom::seg_dist(q, s.a, s.b);
                     let out = (q - s.a.lerp(s.b, t)).normalize_or(geom::left(s.b - s.a));
                     (half + setback + radius - d, out)

@@ -31,8 +31,8 @@ use crate::rails::{self, Rail, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, apart, bends, boarding, busways, folds, geom, glide, ground, halls, lanes, layers,
-    paths, pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
+    abutments, apart, bends, boarding, busways, curbing, folds, geom, glide, ground, halls, lanes,
+    layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -1830,7 +1830,9 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         let repaved = paving::correct(&mut roads)?;
         info!("{repaved} roads with a surface from aerial photos");
         let known = lanes::correct(&mut roads)?;
-        lanes::fit(&mut roads, &pavement::load(data)?, &known, &osm);
+        let outlines = pavement::load(data)?;
+        lanes::fit(&mut roads, &outlines, &known, &osm);
+        curbing::mark(&mut roads, &outlines, &pavement::lines(data)?);
         info!(
             "{} edges of divided streets moved apart",
             apart::part(&mut roads)

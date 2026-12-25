@@ -12,6 +12,7 @@ mod buildings;
 mod busways;
 mod canopy;
 mod crossings;
+mod curbing;
 mod curbs;
 mod dem;
 mod drcog;

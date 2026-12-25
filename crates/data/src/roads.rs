@@ -684,6 +684,7 @@ pub fn build(osm: &Osm, mask: &Mask, near: &Mask, signals: &[DVec2]) -> Roads {
             lanes: lane_list,
             sidewalk_left: sidewalk("left").unwrap_or(false),
             sidewalk_right: sidewalk("right").unwrap_or(false),
+            curb: None,
             bridge: lv.bridge,
             tunnel: lv.tunnel,
             layer: lv.layer,

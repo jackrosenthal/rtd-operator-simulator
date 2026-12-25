@@ -151,6 +151,8 @@ pub struct RoadEdge {
     /// `Footway` edges, and leave the flag unset.
     pub sidewalk_left: bool,
     pub sidewalk_right: bool,
+    /// Whether the pavement ends at curbs, where a survey tells.
+    pub curb: Option<bool>,
     pub bridge: bool,
     pub tunnel: bool,
     pub layer: i8,

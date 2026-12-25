@@ -198,7 +198,7 @@ pub fn typical(all: &[(f64, Section)]) -> Option<Section> {
     })
 }
 
-fn cell(p: DVec2) -> (i32, i32) {
+pub fn cell(p: DVec2) -> (i32, i32) {
     let c = (p / 64.0).floor();
     (c.x as i32, c.y as i32)
 }

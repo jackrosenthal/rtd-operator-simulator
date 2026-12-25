@@ -651,7 +651,7 @@ fn shoulders(a: &RoadEdge, v: &curbs::Verge) -> Option<(Vec<Lane>, f64)> {
     Some((lanes, middle))
 }
 
-fn ways(roads: &Roads) -> Vec<Way<'_>> {
+pub fn ways(roads: &Roads) -> Vec<Way<'_>> {
     roads
         .edges
         .iter()
@@ -847,6 +847,7 @@ mod tests {
             speed_limit: 29.0,
             sidewalk_left: false,
             sidewalk_right: false,
+            curb: None,
             bridge: false,
             tunnel: false,
             layer: 0,
