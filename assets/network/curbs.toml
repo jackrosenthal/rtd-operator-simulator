@@ -603,3 +603,21 @@ heading = 327.2
 sign = [39.9861597, -105.2502378]
 confidence = "inferred"
 source = "DRAPP 2022: front end of the concrete pad, where RTD placed the stop in 2024; the pole from its shadow"
+
+[[bay]]
+stop_id = "34449"
+place = "Boulder Junction at Depot Square, Gate B3"
+front = [40.0242771, -105.2508032]
+heading = 186.9
+sign = [40.0242881, -105.2508241]
+confidence = "inferred"
+source = "Curb in RTD's drawing of the lower level (September 2025), 15 cm from the bus; place along the curb by the gate's doors"
+
+[[bay]]
+stop_id = "34451"
+place = "Boulder Junction at Depot Square, Gate B5"
+front = [40.0243517, -105.2512301]
+heading = 0.0
+sign = [40.0243427, -105.2512079]
+confidence = "inferred"
+source = "Curb in RTD's drawing of the lower level (September 2025), 15 cm from the bus; place along the curb by the gate's doors"
