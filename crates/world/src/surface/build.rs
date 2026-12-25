@@ -986,6 +986,13 @@ impl Inputs<'_> {
             &l.curbs,
         );
         field.relief = self.relief.filter(|_| base);
+        if base {
+            let sign = |p: &&Prop| matches!(p.kind, PropKind::BusStopSign { .. });
+            for p in self.tile.props.iter().filter(sign) {
+                let ahead = -DVec2::from_angle(p.heading.into());
+                field.add_pad(xy(p.pos) - self.origin, ahead, p.pos[2].into());
+            }
+        }
 
         // Points that only shape the height.
         let mut points: Vec<DVec2> = Vec::new();
@@ -1068,6 +1075,19 @@ impl Inputs<'_> {
         for &r in &l.drawn {
             let r = &l.ribbons[r];
             points.extend(resample(&r.p, step));
+            // The same height reaches the edge of pavement which touches a road
+            // above or below.
+            for q in resample(&r.p, 2.0).into_iter().filter(|_| full && !r.minor) {
+                let Some((half, n)) = r.across(q) else {
+                    continue;
+                };
+                for side in [-1.0, 1.0] {
+                    let at = |o: f64| q + n * (side * (half + o));
+                    if field.parts(at(0.0)) {
+                        points.extend([-0.55, -0.1, 0.1, 0.55].map(at));
+                    }
+                }
+            }
             // Pavements that merge leave no outline across a mouth, so pin the
             // height there.
             for end in (0..2).filter(|&k| full && !r.minor && r.mouths[k]) {
@@ -1078,6 +1098,7 @@ impl Inputs<'_> {
             points.extend(resample(&t.p, step));
         }
         if full {
+            points.extend(field.pad_points());
             let dry = |p: &DVec2| !labels.gravel.contains(*p) && !labels.back.contains(*p);
             points.extend(l.creeks.iter().flat_map(|c| c.points()).filter(dry));
         }
@@ -1487,6 +1508,15 @@ impl Inputs<'_> {
         for p in points {
             if inside(p) {
                 plan.add(p);
+            }
+        }
+        // The neighbor finds the same places.
+        for i in 0..=size as u32 {
+            let t = f64::from(i);
+            for p in [(t, 0.0), (t, size), (0.0, t), (size, t)].map(DVec2::from) {
+                if field.roads_part(p) {
+                    common.insert(plan.add(p));
+                }
             }
         }
         plan.resolve();
@@ -1940,14 +1970,14 @@ fn compact(positions: Vec<Vec3>, mut triangles: Vec<Triangle>) -> Sheet {
 
 const _: () = assert!(CROSSWALK_WIDTH > 2.0 * RAMP_HALF);
 
-/// Points across the pavement at an end, and a little before.
+/// Points across the pavement near an end.
 fn mouth(r: &Ribbon, end: usize) -> impl Iterator<Item = DVec2> {
     let n = r.p.len();
     let (at, next) = [(0, 1), (n - 1, n - 2)][end];
     let (c, half) = (r.p[at], r.half[at] - 0.02);
     let along = (r.p[next] - c).normalize_or_zero();
     let steps = (half / 1.2).ceil() as i32;
-    [0.0, 1.5, 4.0]
+    [-2.0, -1.0, 0.0, 1.5, 4.0]
         .into_iter()
         .filter(move |s| *s < r.p[next].distance(c))
         .flat_map(move |s| {

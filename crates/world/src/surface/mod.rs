@@ -19,6 +19,7 @@ pub mod ribbon;
 mod stored;
 pub mod ways;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -159,8 +160,10 @@ impl SurfaceBuilder {
             (_, true) => Level::Tunnel,
             _ => Level::Base,
         };
+        let road_index = Index::new(roads.edges.iter().map(|e| &e.points[..]));
         let road_group = groups(
             roads.nodes.len(),
+            &stacked(&roads, &road_index),
             roads.edges.iter().map(|e| {
                 // Footbridges stand apart from road bridges.
                 let class = u8::from(ribbon::drivable(e.class));
@@ -170,6 +173,7 @@ impl SurfaceBuilder {
         );
         let rail_group = groups(
             rails.nodes.len(),
+            &FxHashMap::default(),
             rails
                 .edges
                 .iter()
@@ -348,10 +352,51 @@ fn curbs(g: &RoadGraph) -> Vec<bool> {
         .collect()
 }
 
+/// Bridges which pass over each other, by edge, e.g., the ramps of one
+/// interchange.
+fn stacked(g: &RoadGraph, index: &Index) -> FxHashMap<u32, Vec<u32>> {
+    /// Least height between the decks, in meters.
+    const APART: f64 = 2.5;
+    let mut out: FxHashMap<u32, Vec<u32>> = FxHashMap::default();
+    let deck = |e: &rtd_core::world::RoadEdge| e.bridge && ribbon::drivable(e.class);
+    for (i, a) in g.edges.iter().enumerate().filter(|(_, e)| deck(e)) {
+        let pts = a.points.iter().map(|p| ribbon::xy(*p));
+        let (lo, hi) = pts.fold((DVec2::MAX, DVec2::MIN), |b, p| (b.0.min(p), b.1.max(p)));
+        for j in index.within(lo, hi).into_iter().filter(|j| *j > i as u32) {
+            let b = &g.edges[j as usize];
+            let meet = [a.from, a.to].iter().any(|n| [b.from, b.to].contains(n));
+            if !deck(b) || meet {
+                continue;
+            }
+            let over = a.points.windows(2).any(|u| {
+                b.points.windows(2).any(|v| {
+                    let [p, q] = [u[0], v[0]].map(ribbon::xy);
+                    let (d, e) = (ribbon::xy(u[1]) - p, ribbon::xy(v[1]) - q);
+                    let det = d.perp_dot(e);
+                    let (t, k) = ((q - p).perp_dot(e) / det, (q - p).perp_dot(d) / det);
+                    let z = |w: &[[f32; 3]], t: f64| {
+                        f64::from(w[0][2]) + f64::from(w[1][2] - w[0][2]) * t
+                    };
+                    det.abs() > 1e-9
+                        && (0.0..=1.0).contains(&t)
+                        && (0.0..=1.0).contains(&k)
+                        && (z(u, t) - z(v, k)).abs() > APART
+                })
+            });
+            if over {
+                out.entry(i as u32).or_default().push(j);
+                out.entry(j).or_default().push(i as u32);
+            }
+        }
+    }
+    out
+}
+
 /// Numbers connected runs of bridge or tunnel edges, from
-/// `(from, to, level, class)`.
+/// `(from, to, level, class)`.  Edges which are `stacked` get different numbers.
 fn groups(
     nodes: usize,
+    stacked: &FxHashMap<u32, Vec<u32>>,
     edges: impl Iterator<Item = (u32, u32, Level, u8)> + Clone,
     levels: &mut Vec<Level>,
 ) -> Vec<u32> {
@@ -363,19 +408,38 @@ fn groups(
         i
     }
     let mut parent: Vec<u32> = (0..edges.clone().count() as u32).collect();
-    let mut seen: FxHashMap<(u32, bool, u8), u32> = FxHashMap::default();
+    let mut members: Vec<Vec<u32>> = (0..parent.len() as u32).map(|i| vec![i]).collect();
+    let mut meets: BTreeMap<(u32, bool, u8), Vec<u32>> = BTreeMap::new();
     for (i, (a, b, level, class)) in edges.clone().enumerate() {
         debug_assert!((a.max(b) as usize) < nodes);
         if level == Level::Base {
             continue;
         }
         for n in [a, b] {
-            let j = *seen
-                .entry((n, level == Level::Bridge, class))
-                .or_insert(i as u32);
-            let (x, y) = (root(&mut parent, i as u32), root(&mut parent, j));
-            parent[x as usize] = y;
+            let at = meets.entry((n, level == Level::Bridge, class)).or_default();
+            at.push(i as u32);
         }
+    }
+    // Forks stay whole, so that runs part where one road goes on.
+    let mut meets: Vec<Vec<u32>> = meets.into_values().collect();
+    meets.sort_by_key(|m| std::cmp::Reverse(m.len()));
+    for (i, j) in meets.iter().flat_map(|m| m.iter().map(|j| (m[0], *j))) {
+        let (x, y) = (root(&mut parent, i), root(&mut parent, j));
+        if x == y {
+            continue;
+        }
+        let (x, y) = if members[x as usize].len() < members[y as usize].len() {
+            (x, y)
+        } else {
+            (y, x)
+        };
+        let over = members[x as usize].iter().filter_map(|e| stacked.get(e));
+        if over.flatten().any(|&o| root(&mut parent, o) == y) {
+            continue;
+        }
+        parent[x as usize] = y;
+        let moved = std::mem::take(&mut members[x as usize]);
+        members[y as usize].extend(moved);
     }
     let mut number: FxHashMap<u32, u32> = FxHashMap::default();
     edges

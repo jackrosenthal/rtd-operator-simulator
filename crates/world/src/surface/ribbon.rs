@@ -653,6 +653,17 @@ impl Ribbon {
         self.s[self.s.len() - 1]
     }
 
+    /// Half the width, and the unit left normal, at a point on the centerline.
+    pub fn across(&self, q: DVec2) -> Option<(f64, DVec2)> {
+        (1..self.p.len()).find_map(|i| {
+            let (a, d) = (self.p[i - 1], self.p[i] - self.p[i - 1]);
+            let t = (q - a).dot(d) / d.length_squared().max(1e-9);
+            let on = (-0.01..=1.01).contains(&t) && q.distance(a + d * t) < 0.05;
+            let half = self.half[i - 1] + (self.half[i] - self.half[i - 1]) * t;
+            on.then(|| (half, d.normalize_or_zero().perp()))
+        })
+    }
+
     /// Runs of points whose segments come within `margin` meters of the tile.
     pub fn stretches(&self, margin: f64) -> Vec<std::ops::RangeInclusive<usize>> {
         let mut out: Vec<std::ops::RangeInclusive<usize>> = Vec::new();

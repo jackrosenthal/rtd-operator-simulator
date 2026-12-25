@@ -4,6 +4,7 @@
 use glam::DVec2;
 
 use rtd_core::curbs::Curb;
+use rtd_core::geo::TILE_SIZE;
 
 use super::creek::Creek;
 use super::junction::{Ramp, lowered};
@@ -32,6 +33,19 @@ const SURVEYED: (f64, f64) = (1.2, 2.4);
 const PIN: f64 = 24.0;
 /// Meters from a deck within which the road's height is the deck's.
 const MOUTH: f64 = 8.0;
+/// Meters of height between roads which start to part their pavements, and which
+/// part them fully.
+const APART: (f64, f64) = (1.0, 2.75);
+/// Meters of height between them from which the edges get points.
+const SEAM: f64 = 2.4;
+/// The same between a road and land.
+const BANK: f64 = 3.5;
+/// Meters between the pavements of roads which touch.
+const TOUCH: f64 = 1.0;
+/// Meters past the pavement's edge where the height stops being the road's.
+const EDGE: f64 = 0.5;
+/// Meters that pavement may run past its end, around a bend at a deck.
+const WEDGE: f64 = 2.0;
 
 const CELL: f64 = 8.0;
 const LOW: f64 = -64.0;
@@ -157,7 +171,53 @@ impl Apron {
     }
 }
 
+/// Level ground at a bus stop, where people wait and step into the bus.
+struct Pad {
+    sign: DVec2,
+    /// The way that buses face.
+    ahead: DVec2,
+    /// Height of the road at the sign.
+    z: f64,
+}
+
+impl Pad {
+    /// Meters behind and ahead of the sign, and to each side.
+    const LENGTH: (f64, f64) = (9.0, 2.0);
+    const ASIDE: f64 = 1.8;
+    const BLEND: f64 = 1.5;
+
+    fn holds(&self, p: DVec2) -> f64 {
+        let q = p - self.sign;
+        let along = q.dot(self.ahead);
+        let out = (along - Self::LENGTH.1).max(-Self::LENGTH.0 - along);
+        let aside = q.perp_dot(self.ahead).abs() - Self::ASIDE;
+        // Neighboring tiles do not know the stop.
+        let inside = p.min(TILE_SIZE - p).min_element();
+        smooth(1.0 - out / Self::BLEND)
+            * smooth(1.0 - aside / Self::BLEND)
+            * smooth(inside / Self::BLEND)
+    }
+
+    /// Points where the ground bends.
+    fn points(&self) -> impl Iterator<Item = DVec2> {
+        let left = self.ahead.perp();
+        let along = [
+            -Self::LENGTH.0 - Self::BLEND,
+            -Self::LENGTH.0,
+            -3.5,
+            Self::LENGTH.1,
+            Self::LENGTH.1 + Self::BLEND,
+        ];
+        let aside = [Self::ASIDE + Self::BLEND, Self::ASIDE, 0.0];
+        let aside = aside.into_iter().flat_map(|a| [-a, a]);
+        aside
+            .flat_map(move |v| along.map(|u| self.sign + self.ahead * u + left * v))
+            .filter(|p| p.cmpgt(DVec2::ZERO).all() && p.cmplt(DVec2::splat(TILE_SIZE)).all())
+    }
+}
+
 pub struct Field<'a> {
+    pads: Vec<Pad>,
     pub ribbons: &'a [Ribbon],
     pub tracks: &'a [Track],
     pub ramps: Vec<Ramp>,
@@ -200,7 +260,6 @@ fn fill<T: Copy>(cells: &mut [Vec<T>], a: DVec2, b: DVec2, r: f64, item: T) {
 
 /// Terrain before roads and streams.
 pub fn elevation(t: &[f32], p: DVec2) -> f64 {
-    use rtd_core::geo::TILE_SIZE;
     use rtd_core::world::TERRAIN_CELLS;
     let q = (p / (TILE_SIZE / TERRAIN_CELLS as f64))
         .clamp(DVec2::ZERO, DVec2::splat(TERRAIN_CELLS as f64 - 1e-6));
@@ -246,6 +305,7 @@ impl<'a> Field<'a> {
             fill(&mut ramp_cells, r.at, r.at, 3.0, i as u32);
         }
         Self {
+            pads: vec![],
             ribbons,
             tracks,
             ramps,
@@ -413,6 +473,56 @@ impl<'a> Field<'a> {
         })
     }
 
+    /// The closest street whose height is about `z`.
+    fn street(&self, p: DVec2, z: f64) -> Option<Hit> {
+        let (hits, n) = self.hits(p);
+        hits[..n]
+            .iter()
+            .filter(|h| !self.ribbons[h.ribbon as usize].minor && (h.z - z).abs() < 1.0)
+            .min_by(|a, b| a.m.total_cmp(&b.m))
+            .copied()
+    }
+
+    /// Levels the ground at a stop.
+    pub fn add_pad(&mut self, sign: DVec2, ahead: DVec2, z: f64) {
+        let near = self.street(sign, z).map_or(z, |h| h.z);
+        self.pads.push(Pad {
+            sign,
+            ahead,
+            z: near,
+        });
+    }
+
+    /// Points where pads bend the ground.
+    pub fn pad_points(&self) -> impl Iterator<Item = DVec2> {
+        self.pads.iter().flat_map(Pad::points)
+    }
+
+    /// Lowest and highest road within `reach` meters, and how many there are.
+    fn roads(&self, p: DVec2, reach: f64) -> (f64, f64, usize) {
+        let (hits, n) = self.hits(p);
+        let near = hits[..n].iter().filter(|h| h.m < reach);
+        near.fold((f64::MAX, f64::MIN, 0), |r, h| {
+            (r.0.min(h.z), r.1.max(h.z), r.2 + 1)
+        })
+    }
+
+    /// Whether roads at different heights lie side by side here.
+    pub fn roads_part(&self, p: DVec2) -> bool {
+        let (low, high, _) = self.roads(p, 8.0);
+        high - low > SEAM
+    }
+
+    /// Whether a road's edge here lies beside a road or land at another height.
+    pub fn parts(&self, p: DVec2) -> bool {
+        let (low, high, count) = self.roads(p, TOUCH);
+        if count > 1 {
+            return high - low > SEAM;
+        }
+        let ((low, high, _), land) = (self.roads(p, 8.0), self.terrain(p));
+        high - low > SEAM || high.max(land) - low.min(land) > BANK
+    }
+
     pub fn sample(&self, p: DVec2) -> Sample {
         let (mut hits, n) = self.hits(p);
         let hits = &mut hits[..n];
@@ -426,6 +536,28 @@ impl<'a> Field<'a> {
         let (mut sum, mut total, mut curb, mut trench) = (0.0, 0.0, 0.0, 0.0);
         let (mut free, mut best) = (1.0, f64::MAX);
         let (mut pinned, mut pins, mut pin) = (0.0, 0.0, 0.0f64);
+        // Pavement at another height does not reach into a road beside, nor what
+        // passes below into the end of a bridge.
+        let mut shut = [0.0; 16];
+        let above = |o: &Hit, h: &Hit| {
+            let past = if o.inner > 0.0 {
+                o.over.min(WEDGE)
+            } else {
+                0.0
+            };
+            // The edge of the road below gives way farther out at the very end.
+            let end = smooth((o.mouth - 0.9) / 0.05) * smooth(2.0 + h.m / EDGE);
+            let reach = EDGE * (1.5 + end);
+            f64::from(o.z > h.z) * o.mouth * smooth((reach + past - o.m) / EDGE)
+        };
+        for (i, h) in hits.iter().enumerate() {
+            let open = hits.iter().fold(1.0, |open, o| {
+                let beside = f64::from(o.m < h.m && h.m > 0.0) * smooth(1.0 - o.m / EDGE);
+                let apart = smooth(((o.z - h.z).abs() - APART.0) / (APART.1 - APART.0));
+                open * (1.0 - apart * (beside * (1.0 - above(h, o))).max(above(o, h)))
+            });
+            shut[i] = 1.0 - open;
+        }
         let mut k = 0;
         while k < n {
             let rank = self.ribbons[hits[k].ribbon as usize].rank;
@@ -434,20 +566,22 @@ impl<'a> Field<'a> {
                 let h = hits[k];
                 let b = &self.ribbons[h.ribbon as usize];
                 let g = (1.0 - h.m.max(0.0) / REACH).max(0.0).powi(2);
-                let w = free * g * (0.15 + (-h.m).clamp(0.0, 4.0)) + 1e-9;
+                let open = 1.0 - shut[k];
+                let w = free * open * g * (0.15 + (-h.m).clamp(0.0, 4.0)) + 1e-9;
                 sum += h.z * w;
                 total += w;
                 // The road that holds the point wins, and more so at a mouth.
                 let k2 = h.pin
                     * (0.001 + h.inner.powi(3))
                     * (-12.0 * h.m.max(0.0)).exp()
-                    * (1.0 + 300.0 * h.mouth);
+                    * (1.0 + 300.0 * h.mouth)
+                    * open;
                 pinned += h.z * k2;
                 pins += k2;
-                pin = pin.max(h.pin);
+                pin = pin.max(h.pin * open);
                 curb += if b.curbed { w } else { 0.0 };
                 trench += if h.trench { w } else { 0.0 };
-                covered = covered.max(smooth(1.0 - h.m / 6.0));
+                covered = covered.max(open * smooth(1.0 - h.m / 6.0));
                 if b.minor {
                     s.minor = s.minor.min(h.m);
                 } else {
@@ -587,6 +721,18 @@ impl<'a> Field<'a> {
             } else {
                 terrain + (top - terrain) * s.near
             };
+        }
+        for pad in &self.pads {
+            let k = pad.holds(p);
+            if k > 0.0
+                && let Some(h) = self.street(p, pad.z)
+            {
+                // The deck of a bridge lies over this ground.
+                let under = smooth(h.over / 0.5);
+                let slope = CROWN * h.m.clamp(0.0, 3.0) * s.curb;
+                let top = h.z + (self.curb(p, s) + slope) * (1.0 - under) - 0.1 * under;
+                z = if z.is_nan() { top } else { z + (top - z) * k };
+            }
         }
         if let Some(r) = s.rail
             && !r.in_street
