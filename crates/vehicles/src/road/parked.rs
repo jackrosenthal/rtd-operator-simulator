@@ -9,8 +9,9 @@ use super::{SIZES, Shape, art, mesh, wheel};
 use crate::build::Builder;
 use crate::palette::Mat;
 
-/// The hull takes over below this share of the viewport's height.
-const HULL: f32 = 0.01;
+/// A hull takes over below this share of the viewport's height, and one without
+/// wheels below the second.
+const HULLS: [f32; 2] = [0.014, 0.005];
 
 /// Levels of a whole car, finest first, and the size at which each starts.
 pub fn levels(v: &Variant, shape: &Shape) -> (Vec<MeshData>, [f32; 4]) {
@@ -21,10 +22,11 @@ pub fn levels(v: &Variant, shape: &Shape) -> (Vec<MeshData>, [f32; 4]) {
         let at = Affine3A::from_translation(w.at) * art::turned(w.left);
         near.append(&mesh::reduce(b.mesh, 0.006), at);
     }
-    let far = hull(v, shape);
+    let far = hull(v, shape, &[0.015, 0.14, 0.3, 0.46, 0.66, 0.86, 0.985], true);
+    let tiny = hull(v, shape, &[0.015, 0.16, 0.36, 0.8, 0.985], false);
     (
-        vec![near, shape.body[2].clone(), shape.body[3].clone(), far],
-        [SIZES[1], SIZES[2], HULL, SIZES[3]],
+        vec![near, shape.body[2].clone(), far, tiny],
+        [SIZES[1], HULLS[0], HULLS[1], SIZES[3]],
     )
 }
 
@@ -47,7 +49,8 @@ fn slice(m: &MeshData, x: f32) -> (f32, f32) {
     (high, half)
 }
 
-fn hull(v: &Variant, shape: &Shape) -> MeshData {
+/// A body through slices at `cuts`, as shares of the length from the front.
+fn hull(v: &Variant, shape: &Shape, cuts: &[f32], wheels: bool) -> MeshData {
     const SILL: f32 = 0.26;
     const BELT: f32 = 0.98;
     const DARK: u32 = 0x14181a;
@@ -63,7 +66,7 @@ fn hull(v: &Variant, shape: &Shape) -> MeshData {
         let out = n.dot(middle - inside) > 0.0;
         b.quad(if out { p } else { [p[3], p[2], p[1], p[0]] });
     };
-    let rows: Vec<[Vec3; 6]> = [0.015_f32, 0.14, 0.3, 0.46, 0.66, 0.86, 0.985]
+    let rows: Vec<[Vec3; 6]> = cuts
         .iter()
         .map(|s| {
             let x = -s * v.length;
@@ -84,7 +87,7 @@ fn hull(v: &Variant, shape: &Shape) -> MeshData {
     for r in rows.windows(2) {
         let (front, back) = (&r[0], &r[1]);
         let cabin = |q: &[Vec3; 6]| q[2].z - q[1].z > 0.3;
-        for k in 0..5 {
+        for k in if wheels { 0..5 } else { 1..4 } {
             let glass = match k {
                 1 | 3 => cabin(front) || cabin(back),
                 2 => (front[2].z - back[2].z).abs() > 0.25,
@@ -99,8 +102,15 @@ fn hull(v: &Variant, shape: &Shape) -> MeshData {
         }
     }
     b.set(Mat::Gloss, 0xffffff);
-    for q in [&rows[0], &rows[rows.len() - 1]] {
+    let (front, back) = (&rows[0], &rows[rows.len() - 1]);
+    for q in [front, back] {
         face(&mut b, [q[0], q[5], q[4], q[1]]);
+    }
+    if !wheels {
+        for k in [0, 4] {
+            face(&mut b, [front[k], front[k + 1], back[k + 1], back[k]]);
+        }
+        return b.mesh;
     }
     b.set(Mat::Satin, 0x1b1c1e);
     for w in &shape.wheels {
