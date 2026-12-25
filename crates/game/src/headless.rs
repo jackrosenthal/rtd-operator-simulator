@@ -430,19 +430,24 @@ pub fn print_costs(costs: &[Cost], frames: u32) {
         }
         println!();
     }
-    let mut costs = costs.to_vec();
-    costs.sort_by_key(|c| std::cmp::Reverse(c.triangles));
-    println!("\nLargest:");
-    for c in costs.iter().take(40) {
+    let mut meshes: BTreeMap<_, (u32, u32, u64)> = BTreeMap::new();
+    for c in costs {
+        let key = (c.label, c.view, format!("{:?}", c.mesh), c.level);
+        let sum = meshes.entry(key).or_default();
+        sum.0 += c.instances;
+        sum.1 += c.draws;
+        sum.2 += c.triangles;
+    }
+    let mut meshes: Vec<_> = meshes.into_iter().collect();
+    meshes.sort_by_key(|(_, sum)| std::cmp::Reverse(sum.2));
+    println!("\nLargest, on average over {frames} frames:");
+    let mean = |n: f64| n / f64::from(frames);
+    for ((label, view, mesh, level), (times, draws, triangles)) in meshes.iter().take(60) {
         println!(
-            "{:<20}{:>8}  {:?} level {}: {} times, {} draws, {} k triangles",
-            c.label,
-            c.view,
-            c.mesh,
-            c.level,
-            c.instances,
-            c.draws,
-            c.triangles / 1000
+            "{label:<20}{view:>14}  {mesh} level {level}: {:.1} times, {:.1} draws, {:.1} k triangles",
+            mean(f64::from(*times)),
+            mean(f64::from(*draws)),
+            mean(*triangles as f64) / 1000.0,
         );
     }
 }
