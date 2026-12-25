@@ -366,6 +366,12 @@ pub fn print_memory(view: &View) {
     for m in card.iter().chain([&total]) {
         println!("{:<32}{:>8.0}{:>8.0}", m.name, mb(m.bytes), mb(m.spare));
     }
+    if !view.renderer.uploader().compresses() {
+        println!(
+            "Images are uncompressed here, unlike on a graphics card.  Add \
+             --compress-textures to measure what a card holds."
+        );
+    }
     println!("\nMegabytes of meshes:");
     let mut meshes: Vec<_> = view.renderer.mesh_memory(&view.scene).into_iter().collect();
     meshes.sort_by_key(|m| std::cmp::Reverse(m.1));
