@@ -983,6 +983,12 @@ pub fn build(
                 yards.crosswalks(&mut painter, &builder.roads, &plan.edges, &taken, m);
             }
         }
+        let halls = origin.as_vec2().extend(0.0);
+        for (p, sky) in out.positions.iter().zip(&mut out.occlusion) {
+            if let Some(k) = crate::stations::sky(*p + halls) {
+                *sky = (*sky).min(k);
+            }
+        }
         merged(out, m)
     };
     let mut out = Vec::new();

@@ -320,8 +320,8 @@ fn set_time(scene: &mut Scene, date: &str, time: &str) -> Result<u32> {
     Ok(minute(hour))
 }
 
-/// What leaves the stations with screens in the next hours, where every seventh
-/// vehicle runs late.
+/// What leaves the stations with screens in the next hours of a weekday, where every
+/// seventh vehicle runs late.
 fn departures(data: &Path, date: &str, minute: u32) -> Result<Vec<Departure>> {
     let (month, day) = date.split_once('-').context("date is month-day")?;
     let day = Schedule::load(data)?.day(format!("2026-{month:0>2}-{day:0>2}").parse()?);

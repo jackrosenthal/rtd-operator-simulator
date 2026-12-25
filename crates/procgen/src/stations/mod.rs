@@ -243,6 +243,17 @@ fn shelter(tile: &Tile, b: &Building) -> Option<Mapped> {
     })
 }
 
+/// Share of the sky which the ground at `p` sees, when a hall stands above.
+pub(crate) fn sky(p: Vec3) -> Option<u8> {
+    civic::sky(p)
+}
+
+/// Share of the sky `deep` meters inside a hall, which falls to `least`.
+fn dim(deep: f32, least: f32) -> u8 {
+    let k = (deep / 14.0).clamp(0.0, 1.0);
+    (200.0 + (least - 200.0) * k) as u8
+}
+
 /// Whether a station's hall opens onto the tunnel road at `p`.
 pub(crate) fn opens(p: Vec2) -> bool {
     union::opens(p) || junction::opens(p)
@@ -253,6 +264,7 @@ pub(crate) fn solids(tile: &Tile, streets: &Streets) -> Vec<Obstacle> {
     let mut out = halls::solids(tile, streets);
     out.extend(union::solids(tile.id));
     out.extend(junction::solids(tile.id));
+    out.extend(civic::solids(tile.id));
     out
 }
 
@@ -281,6 +293,7 @@ pub(crate) fn build(s: &mut Site) {
         match &p.kind {
             // Photos show no pole by the canopy.
             PropKind::BusStopSign { .. } if freeride::inside(p) => {}
+            PropKind::BusStopSign { .. } | PropKind::BusShelter if civic::inside(p) => {}
             PropKind::BusStopSign { stop } => {
                 let at = s.clear(p.pos, 0.0);
                 stops::sign(s, at, p.heading, stop);

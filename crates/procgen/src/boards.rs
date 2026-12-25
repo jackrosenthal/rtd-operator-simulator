@@ -13,7 +13,11 @@ use crate::kit::{Builder, Color, Frame, WHITE, rgb};
 use crate::palette::{Align, Font, Ink, Palette, Text};
 
 /// Names of the stations whose screens list departures.
-pub const STATIONS: [&str; 2] = ["Union Station", crate::stations::junction::STATION];
+pub const STATIONS: [&str; 3] = [
+    "Union Station",
+    "Civic Center Station",
+    crate::stations::junction::STATION,
+];
 
 /// A trip that riders can still catch.
 #[derive(Clone, Debug, PartialEq)]

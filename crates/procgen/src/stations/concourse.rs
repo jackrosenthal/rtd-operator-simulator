@@ -1300,7 +1300,7 @@ fn wall(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize
     }
 }
 
-fn gate_disk(b: &mut Builder, p: &Palette, f: &Frame, gate: &str) {
+pub(super) fn gate_disk(b: &mut Builder, p: &Palette, f: &Frame, gate: &str) {
     for f in [*f, f.flipped()] {
         b.disc(
             p.painted(rgb(0xd4d7d8)),

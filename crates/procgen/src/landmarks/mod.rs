@@ -258,9 +258,13 @@ pub fn build(
         stage.datum = entry.ground - origin.z as f32;
         draw(&mut stage);
         if let Some(p) = way.as_ref().filter(|_| detail != Detail::Far) {
-            p.line(&mut stage.b);
+            // The station's model lines the hall below Civic Center Plaza.
+            let lined = entry.id != "civic-center-plaza";
+            if lined {
+                p.line(&mut stage.b);
+            }
             p.open(&mut stage.b, 0);
-            if detail == Detail::Near {
+            if lined && detail == Detail::Near {
                 p.lamps(&mut stage.b, palette);
             }
         }
@@ -299,12 +303,13 @@ fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<P
     let floor = if civic { bus } else { 0.0 };
     let p = Passage::find(streets, outline, origin, floor, e.height)?;
     Some(match e.id.as_str() {
-        // Gates 1 and 2 lie inside, and a sign at the entrance gives the
-        // clearance: 11 feet 10 inches.
+        // Gates 1 and 2 lie inside.  The ways are the turn from 16th Avenue, and the
+        // room beside Gate 3.
         "civic-center-plaza" => {
-            let west = |x: f32, y: f32| Vec3::new(x, y, bus);
-            p.sized(4.2, 3.7)
-                .widened(west(-24.5, 38.0), west(-15.5, 26.0), 3.4)
+            let at = |x: f32, y: f32| Vec3::new(x, y, bus);
+            p.sized(4.8, 4.6)
+                .widened(at(-24.5, 38.0), at(-15.5, 26.0), 4.2)
+                .widened(at(22.9, -16.0), at(22.9, -40.0), 5.6)
         }
         _ => p,
     })
