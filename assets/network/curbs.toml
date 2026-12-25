@@ -656,6 +656,31 @@ confidence = "confirmed"
 source = "NAIP 2023; the curbs outside are 14.5 m or farther from the middle"
 
 [[slab]]
+place = "Denver Airport Station, yard east of the hall"
+ring = [
+  [39.8478984, -104.6724547],
+  [39.8478750, -104.6724254],
+  [39.8478479, -104.6724137],
+  [39.8478074, -104.6724044],
+  [39.8477669, -104.6724044],
+  [39.8475597, -104.6723950],
+  [39.8475597, -104.6721564],
+  [39.8478029, -104.6721564],
+  [39.8478209, -104.6721260],
+  [39.8479020, -104.6721237],
+  [39.8479443, -104.6721015],
+  [39.8479740, -104.6720547],
+  [39.8480011, -104.6720453],
+  [39.8480056, -104.6721249],
+  [39.8479966, -104.6722114],
+  [39.8479740, -104.6722886],
+  [39.8479515, -104.6723670],
+]
+surface = "Concrete"
+confidence = "confirmed"
+source = "Concrete in DRAPP 2022, and west of there in Esri World Imagery, November 8, 2025"
+
+[[slab]]
 place = "Nederland roundabout, south half of the ring"
 ring = [
   [39.9626185, -105.5101065],

@@ -581,6 +581,52 @@ confidence = "inferred"
 source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
 
 [[redrawn]]
+place = "Denver Airport Station, end of the hall's road"
+way = 647076129
+line = [
+  [39.8479326, -104.6724921],
+  [39.8479308, -104.6724547],
+]
+confidence = "confirmed"
+source = "Tire marks in Esri World Imagery, November 8, 2025, which fits DRAPP 2022 on the ground there within 1 m"
+
+[[redrawn]]
+place = "Denver Airport Station, road on to the east"
+way = 626057626
+line = [
+  [39.8479308, -104.6724547],
+  [39.8479488, -104.6724196],
+  [39.8479740, -104.6723670],
+  [39.8479993, -104.6722886],
+  [39.8480200, -104.6722114],
+  [39.8480326, -104.6721249],
+  [39.8480353, -104.6720383],
+]
+confidence = "confirmed"
+source = "Tire marks in Esri World Imagery, November 8, 2025, which fits DRAPP 2022 on the ground there within 1 m"
+
+[[redrawn]]
+place = "Denver Airport Station, way out to the south"
+way = 563582824
+line = [
+  [39.8479308, -104.6724547],
+  [39.8479065, -104.6724208],
+  [39.8478840, -104.6723880],
+  [39.8478588, -104.6723576],
+  [39.8478308, -104.6723342],
+  [39.8478011, -104.6723190],
+  [39.8477687, -104.6723061],
+  [39.8477119, -104.6722839],
+  [39.8476543, -104.6722605],
+  [39.8476048, -104.6722430],
+  [39.8475507, -104.6722301],
+  [39.8474877, -104.6722219],
+  [39.8473895, -104.6722173],
+]
+confidence = "confirmed"
+source = "Tire marks in Esri World Imagery, November 8, 2025, which fits DRAPP 2022 on the ground there within 1 m"
+
+[[redrawn]]
 place = "Civic Center Station, way out past Gates 5 and 6"
 way = 648565960
 lane = 4.8
