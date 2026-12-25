@@ -20,6 +20,8 @@ const PITCH: f64 = 2.7;
 const DEPTH: f64 = 5.2;
 const LINE: f64 = 0.1;
 const LIFT: f32 = 0.006;
+/// Meters between a bus and the middle line of a parked car, at least.
+pub const ASIDE: f64 = 1.5;
 
 struct Lot {
     outer: Vec<Vec2>,
@@ -235,8 +237,15 @@ pub fn build(
 }
 
 /// Every stall of the tile where a car fits: on the pavement of the lot, and
-/// clear of buildings, trees, posts, and other stalls.
-pub fn stalls(input: &TileInput, b: &SurfaceBuilder, service: &Service) -> Vec<Stall> {
+/// clear of buildings, trees, posts, and other stalls.  `free` tells
+/// whether every bus passes at least [`ASIDE`] meters from a point of the
+/// world.
+pub fn stalls(
+    input: &TileInput,
+    b: &SurfaceBuilder,
+    service: &Service,
+    free: impl Fn(DVec2) -> bool,
+) -> Vec<Stall> {
     /// Circles of this radius, spaced along a car, cover the car.
     const REACH: f32 = 1.05;
     const SPACED: [f32; 3] = [-1.5, 0.0, 1.5];
@@ -293,7 +302,10 @@ pub fn stalls(input: &TileInput, b: &SurfaceBuilder, service: &Service) -> Vec<S
                         && (contains(r, p) || edge_distance(r, p) < REACH)
                 })
         };
-        if car.iter().any(|p| blocked(*p)) {
+        if car
+            .iter()
+            .any(|p| blocked(*p) || !free((o + *p).as_dvec2()))
+        {
             continue;
         }
         let ground = |p: Vec2| {

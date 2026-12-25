@@ -4003,6 +4003,7 @@ dependencies = [
  "rtd-core",
  "rtd-render",
  "rtd-schedule",
+ "rtd-traffic",
  "rtd-world",
  "rustc-hash 2.1.5",
  "serde",

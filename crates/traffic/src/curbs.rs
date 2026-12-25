@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use glam::{DVec2, DVec3};
+use glam::{DVec2, DVec3, IVec2};
 use rand::RngExt;
 use rand_pcg::Pcg32;
 use rtd_core::network::{Mode, Network, ShapeIx};
@@ -208,6 +208,32 @@ impl Curbs {
             rides: Rides::new(&graph, net),
             graph,
             stops,
+        }
+    }
+
+    /// Tells of a point in a box whether every bus on a route passes at least
+    /// `reach` meters away.
+    pub fn off_routes(
+        &self,
+        net: &Network,
+        low: DVec2,
+        high: DVec2,
+        reach: f64,
+    ) -> impl Fn(DVec2) -> bool + use<> {
+        let cell = |p: DVec2| (p / 16.0).floor().as_ivec2();
+        let mut near: FxHashMap<IVec2, Vec<Way>> = FxHashMap::default();
+        for w in self.rides.ways(net, low - 15.0, high + 15.0, 12.0) {
+            let (a, b, room) = (w.0, w.0 + w.1, w.2 + reach);
+            let (from, to) = (cell(a.min(b) - room), cell(a.max(b) + room));
+            for y in from.y..=to.y {
+                for x in from.x..=to.x {
+                    near.entry(IVec2::new(x, y)).or_default().push(w);
+                }
+            }
+        }
+        move |p| {
+            let mut ways = near.get(&cell(p)).into_iter().flatten();
+            ways.all(|w| apart(p, w) >= w.2 + reach)
         }
     }
 

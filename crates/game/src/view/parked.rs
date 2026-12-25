@@ -9,7 +9,7 @@ use rtd_core::network::Network;
 use rtd_physics::collision::Segment;
 use rtd_procgen::TileInput;
 use rtd_procgen::noise::unit;
-use rtd_procgen::parking::{Stall, stalls};
+use rtd_procgen::parking::{ASIDE, Stall, stalls};
 use rtd_procgen::stations::Service;
 use rtd_render::{InstanceId, Scene, Transform};
 use rtd_traffic::{Curbs, Occupant, Space, Traffic, VehicleId};
@@ -71,7 +71,12 @@ impl Room {
             })
         };
         Self {
-            stalls: stalls(input, surfaces, service),
+            stalls: stalls(
+                input,
+                surfaces,
+                service,
+                curbs.off_routes(net, low, high, ASIDE),
+            ),
             berths: spaces.into_iter().filter_map(berth).collect(),
         }
     }

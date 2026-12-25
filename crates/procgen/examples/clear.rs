@@ -20,6 +20,7 @@ use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{TileInput, buildings, landmarks, parking};
 use rtd_render::{MeshData, MeshHandle, Surface, Uploader};
+use rtd_traffic::Curbs;
 use rtd_world::surface::{Ground, SurfaceBuilder, TileSurface};
 
 #[derive(Parser)]
@@ -179,6 +180,7 @@ fn main() -> Result<()> {
     let streets = Streets::new(&roads, &rails);
     let service = Service::new(&net);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone()).with_stored(&args.data.dir);
+    let curbs = Curbs::new(roads.clone(), &net);
     let models = Models::default();
     let model = |mesh| {
         let mut m = models.lock().unwrap();
@@ -228,7 +230,9 @@ fn main() -> Result<()> {
                     Vec3::new(2.3, 0.92, 1.4),
                 );
                 let car = car.finish();
-                for s in parking::stalls(&input, &surfaces, &service) {
+                let low = id.origin();
+                let off_routes = curbs.off_routes(&net, low, low + geo::TILE_SIZE, parking::ASIDE);
+                for s in parking::stalls(&input, &surfaces, &service, off_routes) {
                     let turn = Quat::from_rotation_z(s.heading);
                     solid.add("parked car", &car, |v| (s.at + turn * v).as_dvec3());
                 }
