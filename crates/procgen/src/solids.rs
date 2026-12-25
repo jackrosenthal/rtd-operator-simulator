@@ -53,8 +53,10 @@ fn slopes(out: &mut Vec<Obstacle>, surface: &TileSurface, e: &RoadEdge) {
     const RISE: f64 = 1.2;
     /// Height above the road where a bus meets the slope.
     const BODY: f64 = 1.0;
+    /// Farthest that the slope moves sideways from one place to the next.
+    const SHIFT: f64 = 1.5;
     let half = f64::from(e.width()) / 2.0;
-    let mut last: [Option<DVec3>; 2] = [None; 2];
+    let mut last: [Option<(DVec3, f64)>; 2] = [None; 2];
     for (k, w) in e.points.windows(2).enumerate() {
         let [a, b] = [w[0], w[1]].map(|p| DVec3::from(p.map(f64::from)));
         let left = (b - a).truncate().normalize_or_zero().perp();
@@ -72,7 +74,8 @@ fn slopes(out: &mut Vec<Obstacle>, surface: &TileSurface, e: &RoadEdge) {
                     let z = height(x)?;
                     if z > BODY && z - before > RISE {
                         let back = ((z - BODY) / (z - before)).clamp(0.0, 1.0);
-                        return Some((p.truncate() + side * (x - OUT * back)).extend(p.z));
+                        let x = x - OUT * back;
+                        return Some(((p.truncate() + side * x).extend(p.z), x));
                     }
                     before = z;
                 }
@@ -80,8 +83,9 @@ fn slopes(out: &mut Vec<Obstacle>, surface: &TileSurface, e: &RoadEdge) {
             };
             for (last, side) in last.iter_mut().zip([left, -left]) {
                 let now = face(side);
-                if let (Some(a), Some(b)) = (*last, now)
+                if let (Some((a, from)), Some((b, to))) = (*last, now)
                     && a.distance(b) < 2.0 * STEP
+                    && (from - to).abs() < SHIFT
                     && TileId::containing(a.midpoint(b).truncate()) == surface.id
                 {
                     out.push(Obstacle {

@@ -48,6 +48,15 @@ const COLUMN: f32 = 4.6;
 /// Elevation of the street above the hall at Boulder Junction.
 const BOULDER_JUNCTION_STREET: f32 = 1605.5;
 
+/// Room for a coach to turn between Boulder Junction's hall and the ramps.
+const MOUTH: [[f32; 2]; 5] = [
+    [-21464.6, 30207.6],
+    [-21456.2, 30202.7],
+    [-21449.0, 30210.2],
+    [-21456.2, 30225.2],
+    [-21464.6, 30220.7],
+];
+
 const AIRPORT_HALL: &Hall = &HALLS[1];
 const HALLS: [Hall; 2] = [
     Hall {
@@ -67,7 +76,8 @@ const HALLS: [Hall; 2] = [
             [-21440.2, 30216.8],
             [-21437.6, 30216.8],
             [-21437.4, 30210.2],
-            [-21456.2, 30210.2],
+            [-21449.0, 30210.2],
+            [-21456.2, 30202.7],
         ],
         above: &[
             (
@@ -80,19 +90,34 @@ const HALLS: [Hall; 2] = [
         ],
         title: "BOULDER JUNCTION AT DEPOT SQUARE",
         lane: &[
-            [-21465.6, 30214.1],
-            [-21453.6, 30217.1],
-            [-21438.4, 30224.3],
-            [-21417.0, 30222.0],
-            [-21411.0, 30205.3],
-            [-21409.2, 30195.6],
-            [-21411.9, 30177.0],
-            [-21421.2, 30172.5],
-            [-21439.7, 30171.1],
-            [-21442.9, 30188.4],
-            [-21446.0, 30204.5],
-            [-21453.0, 30213.0],
-            [-21465.6, 30214.1],
+            [-21460.0, 30218.6],
+            [-21454.1, 30220.9],
+            [-21445.4, 30228.2],
+            [-21441.2, 30230.3],
+            [-21436.3, 30230.9],
+            [-21425.7, 30230.4],
+            [-21417.8, 30231.6],
+            [-21411.9, 30230.0],
+            [-21408.2, 30225.9],
+            [-21407.2, 30218.9],
+            [-21405.6, 30207.5],
+            [-21404.8, 30200.0],
+            [-21404.8, 30194.3],
+            [-21407.8, 30173.5],
+            [-21409.4, 30169.7],
+            [-21414.7, 30165.3],
+            [-21421.4, 30164.7],
+            [-21430.1, 30164.4],
+            [-21438.7, 30162.8],
+            [-21446.0, 30163.6],
+            [-21449.6, 30168.4],
+            [-21450.5, 30176.2],
+            [-21451.0, 30190.5],
+            [-21449.8, 30199.2],
+            [-21451.0, 30203.8],
+            [-21453.9, 30207.4],
+            [-21457.6, 30209.6],
+            [-21466.3, 30212.0],
         ],
         axis: Vec2::Y,
         bays: [9.0, 9.0],
@@ -175,7 +200,7 @@ impl Lanes<'_> {
     /// meters.
     fn cuts(&self, a: Vec2, d: Vec2, len: f32) -> Vec<Range<f32>> {
         // Buses turn into the airport's hall.
-        let portal = if self.h.round { 5.2 } else { 3.9 };
+        let portal = if self.h.round { 5.2 } else { 3.0 };
         let mut out: Vec<Range<f32>> = Vec::new();
         let mut u = 0.6;
         while u < len - 0.6 {
@@ -252,10 +277,10 @@ pub(super) fn solids(tile: &Tile, surface: &TileSurface, streets: &Streets) -> V
 pub(super) fn opens(p: Vec2) -> bool {
     HALLS.iter().filter(|h| h.sunk).any(|h| {
         let near = (p - Vec2::from(h.outline[0])).length() < 200.0;
-        near && contains(
-            &h.outline.iter().map(|q| Vec2::from(*q)).collect::<Vec<_>>(),
-            p,
-        )
+        let holds = |ring: &[[f32; 2]]| {
+            contains(&ring.iter().map(|q| Vec2::from(*q)).collect::<Vec<_>>(), p)
+        };
+        near && (holds(h.outline) || holds(&MOUTH))
     })
 }
 

@@ -116,6 +116,15 @@ fn off_streets(
                     .any(|up| ground(q, p.z + up).is_some_and(on_pavement))
             });
         }
+        // An abutment's wall reaches no higher than the deck.
+        let below = |up: f32| ground(p.truncate(), p.z + up);
+        if kind == LineKind::RetainingWall
+            && [0.0, 1.5]
+                .iter()
+                .any(|up| below(*up).is_some_and(|h| h.level == Level::Bridge))
+        {
+            return true;
+        }
         if in_tunnel(p) || !streets.tracks(p.truncate(), 1.6).is_empty() {
             return true;
         }
