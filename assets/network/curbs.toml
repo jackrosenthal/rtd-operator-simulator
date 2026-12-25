@@ -481,6 +481,23 @@ surface = "Asphalt"
 confidence = "confirmed"
 source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
 
+[[curb]]
+place = "Westminster Station, outside of the turn into the bus loop from North Grove Street"
+line = [
+  [39.8230243, -105.0274944],
+  [39.8229973, -105.0274986],
+  [39.8229649, -105.0274860],
+  [39.8229352, -105.0274677],
+  [39.8229119, -105.0274474],
+  [39.8228892, -105.0274298],
+  [39.8228595, -105.0274088],
+]
+road = 4.0
+walk = 2.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
 [[slab]]
 place = "14th Street at Canyon Boulevard"
 ring = [
