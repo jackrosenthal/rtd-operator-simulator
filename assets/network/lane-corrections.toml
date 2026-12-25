@@ -623,3 +623,19 @@ to = [39.735370, -105.032172]
 lanes = "<shoulder 3.0 <drive 3.6 >drive 3.6 >shoulder 3.0"
 source = "DRAPP"
 place = "Bridge at Knox Station, with bus pullouts on both sides"
+
+[[lanes]]
+street = ""
+from = [39.846912, -104.676225]
+to = [39.847540, -104.675429]
+lanes = ">drive 4.3 >drive 4.3"
+source = "DRAPP"
+place = "Denver Airport, bend to the hotel and the bus gates"
+
+[[lanes]]
+street = ""
+from = [39.847580, -104.675428]
+to = [39.847790, -104.675426]
+lanes = ">drive 3.8 >drive 3.8"
+source = "DRAPP"
+place = "Denver Airport, past the hotel's valet entrance"

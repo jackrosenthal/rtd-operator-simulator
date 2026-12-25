@@ -301,6 +301,29 @@ shift = { by = [0.58, -0.37], center = [39.7552, -105.0032], radius = 120.0, fad
 confidence = "confirmed"
 source = "Rails in DRAPP 2022: 0.58 to 0.73 m southeast of the map at Track 11, 0.73 m at Track 12, and 0.68 m at the siding"
 
+[[realigned]]
+place = "Denver Airport, bend to the hotel and the bus gates"
+ways = [563582808, 1207406073, 1207406074]
+part = true
+line = [
+  [39.846793, -104.676467],
+  [39.846859, -104.676352],
+  [39.846912, -104.676225],
+  [39.846955, -104.676093],
+  [39.846993, -104.675959],
+  [39.847027, -104.675824],
+  [39.847067, -104.675691],
+  [39.847104, -104.675576],
+  [39.847139, -104.675518],
+  [39.847182, -104.675474],
+  [39.847280, -104.675432],
+  [39.847388, -104.675430],
+  [39.847800, -104.675426],
+  [39.847870, -104.675415],
+]
+confidence = "confirmed"
+source = "Line between the two lanes in DRAPP 2022"
+
 [[redrawn]]
 place = "28th Street onto Canyon Boulevard in Boulder, right turn lane"
 way = 327087714
