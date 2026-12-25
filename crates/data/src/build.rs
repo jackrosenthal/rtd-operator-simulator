@@ -2069,9 +2069,20 @@ fn divide(osm: &mut Osm, way: i64, onto: i64, line: &[DVec2]) -> Result<()> {
 /// Lays a way along `line` from end to end.
 fn redraw_way(osm: &mut Osm, way: i64, line: &[DVec2]) -> Result<()> {
     // Parts of an extract may leave the way out.
-    let Some(w) = osm.ways.iter_mut().find(|w| w.id == way) else {
+    let Some(i) = osm.ways.iter().position(|w| w.id == way) else {
         return Ok(());
     };
+    let shared: HashSet<u32> = osm
+        .ways
+        .iter()
+        .filter(|w| w.id != way)
+        .flat_map(|w| w.nodes.iter().copied())
+        .collect();
+    let w = &mut osm.ways[i];
+    let ends = [w.nodes.first(), w.nodes.last()].map(|n| n.copied());
+    w.nodes.retain(|n| {
+        ends.contains(&Some(*n)) || shared.contains(n) || osm.node_tags.contains_key(n)
+    });
     let cum = geom::cumulative(line);
     let (n, last) = (w.nodes.len(), cum.len() - 1);
     ensure!(n >= 2 && last >= 1, "too short");
