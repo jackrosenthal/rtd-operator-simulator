@@ -7,7 +7,7 @@ use rtd_world::surface::ribbon::Ribbon;
 use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::drape::Drape;
-use crate::kit::{Builder, Skin, contains};
+use crate::kit::{Builder, Skin, contains, segment};
 use crate::paint::GroundMaterials;
 
 /// Widest strip between the shoulders which holds a barrier instead of grass.
@@ -241,26 +241,48 @@ struct Piece {
 fn pieces(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2) -> Vec<Piece> {
     let mut out = Vec::new();
     let roads = around(b, origin);
+    let busways = busways(b, origin);
     for run in runs(&roads) {
         let a = &roads[run.road];
         let new = a.express && !a.reversible && a.e.surface == Surface::Concrete;
         let profile = if new { HIGH } else { LOW };
-        let mut points = Vec::new();
-        for q in &run.points {
-            if !here(q.p.truncate()) {
-                points.push(q.p);
-                continue;
+        // Ends the piece so far.
+        let mut end = |points: &mut Vec<Vec3>| {
+            let points = std::mem::take(points);
+            if len(&points) >= SHORT as f32 {
+                out.push(Piece { points, profile });
             }
+        };
+        let mut points: Vec<Vec3> = Vec::new();
+        let mut side: Option<bool> = None;
+        for q in &run.points {
             let drape = drapes.iter().find(|d| d.0 == q.part);
-            match drape.map(|d| d.1.ground(q.p.truncate())) {
-                Some(Some(g)) => points.push(q.p.with_z(g.0)),
-                Some(None) if !q.paved => points.push(q.p),
+            let place = |p: Vec3| match drape.map(|d| d.1.ground(p.truncate())) {
+                _ if !here(p.truncate()) => Some(p),
+                Some(Some(g)) => Some(p.with_z(g.0)),
+                Some(None) if !q.paved => Some(p),
                 // Decks apart from each other have parapets instead.
-                _ => {
-                    let points = std::mem::take(&mut points);
-                    if len(&points) >= SHORT as f32 {
-                        out.push(Piece { points, profile });
-                    }
+                _ => None,
+            };
+            let mut found = place(q.p);
+            if let Some(aside) = found.and_then(|p| busways.iter().find_map(|w| w.aside(p))) {
+                let level = |p: &Vec3| (p.z - q.p.z).abs() < 1.0;
+                let open = |p: &Vec3| busways.iter().all(|w| w.aside(*p).is_none());
+                found = (aside.length() <= q.room)
+                    .then(|| place(q.p + aside.extend(0.0)))
+                    .flatten()
+                    .filter(|p| level(p) && open(p));
+                // The barrier may not cross to the other side.
+                let now = aside.dot(q.left) > 0.0;
+                if found.is_some() && side.replace(now).is_some_and(|s| s != now) {
+                    end(&mut points);
+                }
+            }
+            match found {
+                Some(p) => points.push(p),
+                None => {
+                    side = None;
+                    end(&mut points);
                 }
             }
         }
@@ -269,6 +291,45 @@ fn pieces(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2) -> Vec<Pie
         }
     }
     out
+}
+
+/// A road for buses alone, which may run between the roadways of a freeway.
+struct Busway {
+    points: Vec<Vec3>,
+    half: f32,
+}
+
+impl Busway {
+    /// The way out for a barrier at `p` which stands in the way of a bus.  The
+    /// road may also pass far above or below.
+    fn aside(&self, p: Vec3) -> Option<Vec2> {
+        const ROOM: f32 = 0.5;
+        const APART: f32 = 5.0;
+        let out = |w: &[Vec3]| {
+            let (d, t) = segment(p.truncate(), w[0].truncate(), w[1].truncate());
+            let at = w[0].lerp(w[1], t);
+            let short = self.half + ROOM - d;
+            let across = (w[1] - w[0]).truncate().normalize_or(Vec2::X).perp();
+            let out = (p - at).truncate().normalize_or(across);
+            (short > 0.01 && (at.z - p.z).abs() < APART).then(|| out * (short + 0.05))
+        };
+        let all = self.points.windows(2).filter_map(out);
+        all.max_by(|a, b| a.length().total_cmp(&b.length()))
+    }
+}
+
+fn busways(b: &SurfaceBuilder, origin: DVec2) -> Vec<Busway> {
+    b.edges_within(origin - MARGIN, origin + 512.0 + MARGIN)
+        .into_iter()
+        .map(|e| &b.roads.edges[e.ix()])
+        .filter(|e| e.class == RoadClass::Busway)
+        .map(|e| Busway {
+            points: (e.points.iter())
+                .map(|&p| (DVec3::from(p.map(f64::from)) - origin.extend(0.0)).as_vec3())
+                .collect(),
+            half: e.width() / 2.0,
+        })
+        .collect()
 }
 
 fn len(points: &[Vec3]) -> f32 {
