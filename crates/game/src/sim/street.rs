@@ -29,6 +29,8 @@ const LANE: f64 = 1.55;
 /// `Lead::id` of cones and people, who are no vehicles.
 pub const ROAD_WORK: u32 = u32::MAX;
 pub const ON_FOOT: u32 = u32::MAX - 1;
+/// Meters of height from which somebody is on another road, above or below.
+const STOREY: f64 = 3.5;
 /// Hardest braking for a yellow signal in m/s², with somebody standing, and
 /// with everybody seated.
 const COMFORT: [f64; 2] = [1.6, 3.0];
@@ -510,6 +512,11 @@ impl Street {
         })
     }
 
+    /// How far ahead a driver looks, in meters.
+    pub fn sight(speed: f64) -> f64 {
+        (10.0 * speed).clamp(130.0, 300.0)
+    }
+
     /// The nearest vehicle, person, or cone in the way within `reach` meters along the leg.
     /// `shift` tells how far left of the course the player drives at a place.
     pub fn lead(
@@ -534,7 +541,7 @@ impl Street {
                     let p = r.center + r.axis * (r.half.x * k);
                     let (at, left) = course.path.project(p, dist - 2.0..dist + reach);
                     let (on, heading) = course.at(at);
-                    if (on.z - s.pose.position.z).abs() > 3.5
+                    if (on.z - s.pose.position.z).abs() > STOREY
                         || p.distance(on.truncate()) > left.abs() + 1.0
                     {
                         continue;
@@ -586,7 +593,7 @@ impl Street {
             let (at, left) = course.path.project(p.truncate(), dist - 2.0..dist + reach);
             let (on, _) = course.at(at);
             let gap = at - dist - 0.3;
-            if (on.z - p.z).abs() < 3.5
+            if (on.z - p.z).abs() < STOREY
                 && p.truncate().distance(on.truncate()) < left.abs() + 1.0
                 && (left - shift(at)).abs() < if stands { LANE + 0.3 } else { 1.5 }
                 && gap > 0.0
@@ -728,7 +735,11 @@ impl Street {
             }
             let span = dist..dist + 5.0 * speed + 20.0;
             let (at, left) = course.path.project(p.truncate(), span.clone());
-            let way = DVec2::from_angle(course.at(at).1);
+            let (on, heading) = course.at(at);
+            if (on.z - p.z).abs() > STOREY {
+                continue;
+            }
+            let way = DVec2::from_angle(heading);
             let across = way.perp_dot(v.heading()) * v.speed;
             // Whoever is still behind a curb may yet stop, and whoever changes
             // lanes keeps up.
@@ -775,6 +786,9 @@ impl Street {
             let span = dist..dist + 5.0 * speed + 20.0;
             let step = DVec2::from_angle(w.heading) * w.speed;
             let at = course.path.project(p.truncate(), span.clone()).0;
+            if (course.at(at).0.z - p.z).abs() > STOREY {
+                continue;
+            }
             let reached = (at - dist) / speed.max(1.0);
             let meets = [0.0, 0.7, 1.4].iter().any(|late| {
                 let q = p.truncate() + step * (reached + late).min(4.0);

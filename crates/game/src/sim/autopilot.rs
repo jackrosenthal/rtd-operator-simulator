@@ -19,7 +19,7 @@ use super::course::{Course, RailCrossing, full_stop};
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
 use super::shoulder::Bypass;
-use super::street::{Ahead, ON_FOOT};
+use super::street::{Ahead, ON_FOOT, Street};
 use super::{PLAYER, Player, Sim, TICK_DT, duty, shoulder};
 
 /// Stop lines lie about this far before the first node of an intersection.
@@ -1423,7 +1423,7 @@ impl Autopilot {
             limit = limit.min(v);
         }
         self.goal.limit = Some(self.goal.limit.map_or(limit, |l| l.min(limit)));
-        let lead = street.lead(course, dist, 130.0, shift);
+        let lead = street.lead(course, dist, Street::sight(speed), shift);
         self.leader = lead.map_or(0, |a| a.lead.id);
         if let Some(a) = lead {
             self.goal.lead = Some((a.lead.speed.into(), a.lead.gap.into()));

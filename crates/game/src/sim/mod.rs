@@ -1821,7 +1821,8 @@ impl Sim {
             let (dist, aside) = (self.dist, self.aside);
             let fade = if aside > 0.0 { 12.0 } else { 4.0 };
             let on = self.shoulder.filter(|s| s.on).map(|s| s.strip);
-            self.ahead = street.lead(course, dist, 130.0, |at| {
+            let reach = Street::sight(self.player.speed());
+            self.ahead = street.lead(course, dist, reach, |at| {
                 let over = on.and_then(|s| self.shoulders.right(s, course, at));
                 over.map_or_else(
                     || aside * (1.0 - (at - dist) / fade).clamp(0.0, 1.0),
