@@ -302,6 +302,7 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     match style(l) {
         Style::Shop => commercial::small_shop(c, b, l, d),
         Style::Strip => industrial::strip_mall(c, b, l, d),
+        Style::Store => industrial::big_box(c, b, l, d),
         Style::Other(style) => style(c, b, l, d),
     }
     pole::draw(c, b, l, d);
@@ -311,6 +312,7 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
 enum Style {
     Shop,
     Strip,
+    Store,
     Other(fn(&Ctx, &mut Builder, &Lot, Detail)),
 }
 
@@ -393,7 +395,7 @@ fn style(l: &Lot) -> Style {
                 };
             }
             if l.area > 2600.0 && h < 14.0 {
-                return Style::Other(industrial::big_box);
+                return Style::Store;
             }
             let old = !matches!(l.district, District::Suburb | District::Midcentury);
             if old && h > 6.8 {

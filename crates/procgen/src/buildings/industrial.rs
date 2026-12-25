@@ -132,6 +132,19 @@ pub fn warehouse(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     top(c, b, l, wall, Skin::new(p.steel, WHITE), 0.6, d);
 }
 
+/// Name and color of a big store.
+pub fn store(l: &Lot) -> (String, Color) {
+    let mut rng = l.rng(600);
+    let hue = rng.pick(&[
+        rgb(0x9c2a22),
+        rgb(0x1f4a86),
+        rgb(0x2c6a3c),
+        rgb(0xc86a1c),
+        rgb(0x5a3a78),
+    ]);
+    (names::shop(&mut rng, Trade::Large).0, hue)
+}
+
 /// Supermarkets and home centers: blank block, and a tall stucco entrance.
 pub fn big_box(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
@@ -144,13 +157,7 @@ pub fn big_box(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         Surface::Stucco.into(),
         rng.pick(&[WHITE, rgb(0xffe4c0), rgb(0xf4f0e4), rgb(0xe8c8a0)]),
     );
-    let hue = rng.pick(&[
-        rgb(0x9c2a22),
-        rgb(0x1f4a86),
-        rgb(0x2c6a3c),
-        rgb(0xc86a1c),
-        rgb(0x5a3a78),
-    ]);
+    let (name, hue) = store(l);
     let h = l.height;
     for (i, w) in l.walls.iter().enumerate() {
         let d = w.detail(d);
@@ -237,7 +244,6 @@ pub fn big_box(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 0,
             );
         }
-        let (name, _) = names::shop(&mut rng, Trade::Large);
         let t = Text::new(Font::Sans, 1.35, hue).ink(Ink::Lit);
         let at = [m, 3.7 + (tall - 3.7) * 0.38, 1.6];
         p.write_within(b, f, t, at, half * 1.7, &name);

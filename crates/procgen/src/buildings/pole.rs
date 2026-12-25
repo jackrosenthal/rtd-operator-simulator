@@ -1,4 +1,4 @@
-//! Signs on poles by the sidewalk, for shops behind a parking lot.
+//! Signs on poles by the sidewalk, for stores behind a parking lot.
 
 use glam::{Vec2, Vec3};
 use rtd_core::world::{AreaKind, BuildingKind, PropKind, RoadClass, RoadGraph, Tile};
@@ -8,7 +8,7 @@ use rtd_world::{Obstacle, ObstacleKind};
 use super::lot::{Lot, plan};
 use super::{Ctx, Style, airport, commercial, fronts, industrial};
 use crate::facades::Detail;
-use crate::kit::{Builder, Frame, Skin, contains, edge_distance, mix, rgb, ring, skip};
+use crate::kit::{Builder, Color, Frame, Skin, contains, edge_distance, mix, rgb, ring, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Text};
 use crate::streets::Streets;
 
@@ -25,24 +25,31 @@ pub fn place(
     surface: &TileSurface,
 ) -> Option<(Vec3, Vec2)> {
     use RoadClass::{Primary, Secondary, Trunk};
+    /// Meters from the street to the largest stores, at most.
+    const FAR: f32 = 110.0;
+    if !matches!(
+        l.kind(),
+        BuildingKind::Retail | BuildingKind::Office | BuildingKind::Other
+    ) {
+        return None;
+    }
     let w = l.front();
-    let h = w.street.as_ref()?;
+    let mid = plan(&w.f, w.len / 2.0, 0.0) - l.center + l.world;
+    let (h, most) = match super::style(l) {
+        Style::Store => (streets.front(mid, FAR)?, FAR),
+        Style::Shop | Style::Strip => (w.street?, 38.0),
+        Style::Other(_) => return None,
+    };
     let mut rng = l.rng(500);
     if !matches!(h.class, Primary | Secondary | Trunk)
-        || !(11.0..38.0).contains(&h.curb())
-        || !matches!(
-            l.kind(),
-            BuildingKind::Retail | BuildingKind::Office | BuildingKind::Other
-        )
+        || !(6.5..most).contains(&h.curb())
         || l.src.min_height > 0.5
         || fronts::covers(l.src)
         || airport::covers(l.world)
-        || !matches!(super::style(l), Style::Shop | Style::Strip)
-        || !rng.chance(0.7)
+        || !rng.chance(0.85)
     {
         return None;
     }
-    let mid = plan(&w.f, w.len / 2.0, 0.0) - l.center + l.world;
     let back = (mid - h.point).normalize_or_zero();
     let aside = rng.range(-0.45, 0.45) * w.len;
     let stand = |out: f32, along: f32| {
@@ -108,20 +115,29 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     );
     b.bar(steel, &f, -POLE, POLE, -0.2, TOP, -POLE, POLE, skip::CAPS);
 
-    let mut tenants = if matches!(super::style(l), Style::Strip) {
-        industrial::strip_tenants(l)
+    let style = super::style(l);
+    let store = matches!(style, Style::Store);
+    let mut names: Vec<(String, Color, Font)> = if store {
+        let (name, hue) = industrial::store(l);
+        vec![(name, hue, Font::Sans)]
     } else {
-        commercial::shop_tenants(l)
+        let all = match style {
+            Style::Strip => industrial::strip_tenants(l),
+            _ => commercial::shop_tenants(l),
+        };
+        let open = all.into_iter().filter(|t| !t.vacant);
+        open.map(|t| (t.name, t.hue, t.font)).collect()
     };
-    tenants.retain(|t| !t.vacant);
-    tenants.truncate(4);
-    let strip = tenants.len() > 1;
-    let (half, row) = if strip {
+    names.truncate(4);
+    let strip = names.len() > 1;
+    let (half, row) = if store {
+        (2.1, 2.2)
+    } else if strip {
         (1.45, 0.72)
     } else {
         (rng.range(1.1, 1.6), rng.range(1.2, 1.7))
     };
-    let rows = tenants.len().max(1);
+    let rows = names.len().max(1);
     let low = TOP - row * rows as f32;
     b.bar(
         steel,
@@ -135,11 +151,11 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         0,
     );
     for g in [f, f.flipped()] {
-        if tenants.is_empty() {
+        if names.is_empty() {
             let dead = rgb(0x1a1b1d);
             b.rect(Skin::new(p.paint, dead), &g, -half, half, low, TOP, 0.205);
         }
-        for (i, t) in tenants.iter().enumerate() {
+        for (i, (name, hue, font)) in names.iter().enumerate() {
             let top = TOP - row * i as f32;
             let r = [top - row + 0.03, top - 0.03];
             b.rect(p.lamp(Lamp::PanelWhite), &g, -half, half, r[0], r[1], 0.205);
@@ -147,19 +163,19 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 continue;
             }
             // Light colors do not show on a white panel.
-            let sum: u32 = t.hue[..3].iter().map(|&c| u32::from(c)).sum();
+            let sum: u32 = hue[..3].iter().map(|&c| u32::from(c)).sum();
             let ink = if sum > 380 {
-                mix(t.hue, rgb(0x16171a), 0.75)
+                mix(*hue, rgb(0x16171a), 0.75)
             } else {
-                t.hue
+                *hue
             };
-            let lines: Vec<&str> = match t.name.rsplit_once(' ') {
+            let lines: Vec<&str> = match name.rsplit_once(' ') {
                 Some((a, z)) if !strip => vec![a, z],
-                _ => vec![t.name.as_str()],
+                _ => vec![name.as_str()],
             };
             let line = row / (lines.len() as f32 + 0.3);
             for (k, s) in lines.iter().enumerate() {
-                let font = if strip { Font::Sans } else { t.font };
+                let font = if strip { Font::Sans } else { *font };
                 let text = Text::new(font, line * 0.62, ink)
                     .align(Align::Center)
                     .ink(Ink::Lit);

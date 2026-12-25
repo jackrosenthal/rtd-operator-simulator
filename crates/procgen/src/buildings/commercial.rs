@@ -409,7 +409,7 @@ fn beside(l: &Lot, i: usize, base: Base) -> Option<(Tenant, bool)> {
         return None;
     };
     let (w, front) = (&l.walls[i], l.front());
-    let share = if trade == Trade::Colfax { 0.7 } else { 0.35 };
+    let share = if trade == Trade::Colfax { 0.9 } else { 0.5 };
     if front.party >= 2.0 || w.len < 6.0 || !l.rng(300 + i as u64).chance(share) {
         return None;
     }
