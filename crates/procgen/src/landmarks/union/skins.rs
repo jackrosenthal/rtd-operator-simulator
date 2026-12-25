@@ -383,7 +383,7 @@ impl Skins {
             pane: plain("union-pane", &|_| glass(0x9fb4c4, 0.2, 0.03)),
             // Smoother stone would mirror the plaza and each lamp.
             pad: if flows {
-                image("union-pad-wet", 0xffffff, 0.42, pad)
+                image("union-pad-wet", 0xb4b4b4, 0.42, pad)
             } else {
                 image("union-pad-dry", 0xffffff, 0.85, pad)
             },

@@ -238,7 +238,7 @@ pub fn front(w: &mut Work, f: &Frame) {
 
 /// Stripes of granite, and arcs of water from May to September.
 fn fountain(w: &mut Work, f: &Frame) {
-    const WET: [u32; 6] = [0x8f5446, 0x6b4a42, 0x55504d, 0x33373a, 0xa0604e, 0x5d6461];
+    const WET: [u32; 6] = [0x8a5a4e, 0x6b5048, 0x5a5553, 0x3d4144, 0x96645a, 0x626664];
     const DRY: [u32; 6] = [0x8f7a72, 0x7f736d, 0x75716e, 0x63666a, 0x968078, 0x7a7c7b];
     let flows = w.warm();
     let hues = if flows { WET } else { DRY };
