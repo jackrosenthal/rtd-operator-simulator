@@ -740,7 +740,8 @@ impl Streets {
                 }
             }
         }
-        if end - start < 0.5 {
+        let short = end - start < 0.5;
+        if short {
             let mid = ((start + end) / 2.0).clamp(0.3, (whole - 0.3).max(0.3));
             (start, end) = (mid - 0.25, mid + 0.25);
         }
@@ -756,6 +757,18 @@ impl Streets {
             .collect();
         if lanes.is_empty() {
             return None;
+        }
+        // A short road between two intersections may lie askew, and long curves
+        // through both would swing wide.
+        if let Some(t) = short.then(|| self.way_past(road)).flatten() {
+            for l in &mut lanes {
+                let half = l.line.len() / 2.0;
+                let (p, u) = l.line.at(half);
+                if t.dot(u) > 0.8 {
+                    let d = (t * half).extend(0.0);
+                    l.line = Line::new([p - d, p + d]);
+                }
+            }
         }
         if !road.forward() {
             lanes.reverse();
@@ -832,6 +845,41 @@ impl Streets {
             ride: 0.0,
             one_way: false,
         }))
+    }
+
+    /// The lanes of a road from a cut on into the intersection, in the order of
+    /// [`Street::lanes`].
+    fn inside(&self, cut: Cut, behind: bool) -> Vec<Line> {
+        let (road, e) = (cut.road, self.edge(cut.road));
+        let whole = self.length(road.edge());
+        let within = if behind { 0.0..cut.at } else { cut.at..whole };
+        if within.end - within.start < 1.0 {
+            return Vec::new();
+        }
+        let drift = Drift::new(&self.graph, road.edge());
+        let mut lines: Vec<Line> = (0..e.lanes.len())
+            .filter(|&i| travel(e.lanes[i].kind) && e.lanes[i].forward == road.forward())
+            .map(|i| lane_line(e, i, &drift, road.forward(), within.clone()))
+            .collect();
+        if !road.forward() {
+            lines.reverse();
+        }
+        lines
+    }
+
+    /// The direction from the road before to the road after.
+    fn way_past(&self, road: Road) -> Option<DVec2> {
+        const OUT: f64 = 12.0;
+        let g = &*self.graph;
+        let point = |behind: bool| {
+            let r = carries_on(g, road, behind)?;
+            let points = &g.edges[r.edge().ix()].points;
+            let line = Line::new(points.iter().map(|p| DVec3::from(p.map(f64::from))));
+            let from_end = r.forward() == behind;
+            let s = if from_end { line.len() - OUT } else { OUT };
+            Some(line.at(s.clamp(0.0, line.len())).0.truncate())
+        };
+        (point(false)? - point(true)?).try_normalize()
     }
 
     /// Whether a road connects two nodes of one intersection.
@@ -973,6 +1021,8 @@ impl Streets {
                 .iter()
                 .all(|a| matches!(a.control, Control::None | Control::Yield));
         let mut moves: Vec<Move> = Vec::new();
+        let mut followed: Vec<(usize, Vec<Link>)> = Vec::new();
+        let pair = |m: &Move| (m.from, m.to);
         // Which lanes a way takes where ways part or join: the first lane of
         // `whole`, for a way of `part` lanes among others.  A road which `goes_on`
         // at the right loses lanes at the right edge.
@@ -1069,7 +1119,30 @@ impl Streets {
                     let to = window(exit, entry, entries.collect(), at, false);
                     parallel(entry, from, exit, to)
                 } else {
-                    links(entry, exit, turn, through, arms[i].control == Control::None)
+                    let gentle = arms[i].control == Control::None;
+                    let mut out = links(entry, exit, turn, through, gentle);
+                    if turn == Turn::Through && !arms[i].link && !arms[k].link {
+                        let rest = |cut: Option<Cut>, s: &Street, behind: bool| {
+                            let askew = s.lanes[0].line.len() < 1.0;
+                            cut.filter(|_| !askew).map(|c| self.inside(c, behind))
+                        };
+                        let a = rest(arms[i].entry, entry, false).unwrap_or_default();
+                        let b = rest(arms[k].exit, exit, true).unwrap_or_default();
+                        let before = out.clone();
+                        let mut all = true;
+                        for l in &mut out {
+                            let (i, k) = (l.from as usize, l.to as usize);
+                            let from = (&entry.lanes[i].line, a.get(i));
+                            let to = (&exit.lanes[k].line, b.get(k));
+                            all &= follow(l, from, to, gentle);
+                        }
+                        if all && !before.is_empty() {
+                            followed.push((moves.len(), before));
+                        } else {
+                            out = before;
+                        }
+                    }
+                    out
                 };
                 if !links.is_empty() {
                     moves.push(Move {
@@ -1083,6 +1156,34 @@ impl Streets {
                         tracks: vec![],
                     });
                 }
+            }
+        }
+        // Lanes which bend within an intersection can lead one direction into
+        // the way of the other.  Of each two, keep what leaves the most room.
+        while let Some((m, old)) = followed.pop() {
+            let back = (moves[m].to, moves[m].from);
+            let Some(o) = moves.iter().position(|o| pair(o) == back) else {
+                continue;
+            };
+            let other = followed.iter().position(|f| f.0 == o);
+            let other = other.map(|k| followed.swap_remove(k).1);
+            let mut best = (room(&moves[m].links, &moves[o].links), false, false);
+            let mut weigh = |a: &[Link], b: &[Link], choice: (bool, bool)| {
+                let room = room(a, b);
+                if room > best.0 + 0.1 {
+                    best = (room, choice.0, choice.1);
+                }
+            };
+            weigh(&old, &moves[o].links, (true, false));
+            if let Some(other) = &other {
+                weigh(&moves[m].links, other, (false, true));
+                weigh(&old, other, (true, true));
+            }
+            if best.1 {
+                moves[m].links = old;
+            }
+            if let Some(other) = other.filter(|_| best.2) {
+                moves[o].links = other;
             }
         }
         for (i, (entry, _)) in streets.iter().enumerate() {
@@ -1278,31 +1379,37 @@ fn lane_line(e: &RoadEdge, lane: usize, drift: &Drift, forward: bool, within: Ra
     line.cut(beside(within.start), beside(within.end))
 }
 
-/// Joins two lanes with a curve that starts early enough to be gentle.
-fn link(from: (usize, &Lane), to: (usize, &Lane), gentle: bool) -> Link {
-    let (a, b) = (&from.1.line, &to.1.line);
-    let (p, t) = a.at(a.len());
-    let (q, u) = b.at(0.0);
-    let aside = (q - p).truncate().perp_dot(t).abs();
+/// Meters before the end of `a`, and after the start of `b`, where a curve
+/// between two lanes starts and ends, each at most `most`.
+fn reach(a: &Line, b: &Line, most: [f64; 2]) -> (f64, f64) {
+    let ((p, t), (q, u)) = (a.at(a.len()), b.at(0.0));
+    // Across a bend, the lanes line up along the mean direction.
+    let mean = (t + u).normalize_or(t);
+    let aside = (q - p).truncate().perp_dot(mean).abs();
     let bend = angle(t, u).abs();
-    let reach = if !gentle {
-        0.0
-    } else if aside < 0.15 && bend < 0.03 {
+    let reach = if aside < 0.15 && bend < 0.03 {
         0.05
     } else {
         (aside * 6.0 + bend * 12.0).clamp(2.0, 55.0)
     };
-    let cut = |reach: f64| (reach.min(a.len() * 0.45), reach.min(b.len() * 0.45));
-    let (mut leave, mut enter) = cut(reach);
-    if gentle {
-        // Lanes which overlap at the node must not lead backward.
-        let ahead = |(leave, enter): (f64, f64)| {
-            let ((p, t), (q, u)) = (a.at(a.len() - leave), b.at(enter));
-            (q - p).truncate().dot((t + u).normalize_or(t)) > 0.3 * (leave + enter)
-        };
-        let mut wider = (0..12).map(|k| cut(reach + k as f64));
-        (leave, enter) = wider.find(|c| ahead(*c)).unwrap_or((leave, enter));
-    }
+    let cut = |reach: f64| (reach.min(most[0]), reach.min(most[1]));
+    // Lanes which overlap at the node must not lead backward.
+    let ahead = |(leave, enter): (f64, f64)| {
+        let ((p, t), (q, u)) = (a.at(a.len() - leave), b.at(enter));
+        (q - p).truncate().dot((t + u).normalize_or(t)) > 0.3 * (leave + enter)
+    };
+    let mut wider = (0..12).map(|k| cut(reach + k as f64));
+    wider.find(|c| ahead(*c)).unwrap_or(cut(reach))
+}
+
+/// Joins two lanes with a curve that starts early enough to be gentle.
+fn link(from: (usize, &Lane), to: (usize, &Lane), gentle: bool) -> Link {
+    let (a, b) = (&from.1.line, &to.1.line);
+    let (leave, enter) = if gentle {
+        reach(a, b, [a.len() * 0.45, b.len() * 0.45])
+    } else {
+        (0.0, 0.0)
+    };
     let ((p, t), (q, u)) = (a.at(a.len() - leave), b.at(enter));
     Link {
         from: from.0 as u8,
@@ -1312,6 +1419,65 @@ fn link(from: (usize, &Lane), to: (usize, &Lane), gentle: bool) -> Link {
         line: connect(p, t, q, u),
         ends: false,
     }
+}
+
+/// Lets a link follow the lanes within the intersection, and returns whether
+/// the lanes lead across.  Each lane comes with the rest up to the node.
+fn follow(
+    l: &mut Link,
+    from: (&Line, Option<&Line>),
+    to: (&Line, Option<&Line>),
+    gentle: bool,
+) -> bool {
+    const ASIDE: f64 = 3.0;
+    let join = |a: &Line, b: &Line| Line::new(a.p.iter().chain(&b.p).copied());
+    let whole = from.1.map(|r| join(from.0, r));
+    let a = whole.as_ref().unwrap_or(from.0);
+    let whole = to.1.map(|r| join(r, to.0));
+    let b = whole.as_ref().unwrap_or(to.0);
+    // Where the street goes on farther to the side, no lane leads across.
+    let ((p, t), (q, u)) = (a.at(a.len()), b.at(0.0));
+    if (q - p).truncate().perp_dot((t + u).normalize_or(t)).abs() > ASIDE {
+        return false;
+    }
+    // Meters of each lane within the intersection.
+    let (x, y) = (a.len() - from.0.len(), b.len() - to.0.len());
+    let share = if gentle { 0.45 } else { 0.0 };
+    let most = [x + from.0.len() * share, y + to.0.len() * share];
+    let (out, on) = reach(a, b, most);
+    let ((p, t), (q, u)) = (a.at(a.len() - out), b.at(on));
+    if (q - p).truncate().dot(t + u) <= 0.0 {
+        return false;
+    }
+    let mut points = Vec::new();
+    if out < x - 0.1 {
+        points.extend(a.cut(a.len() - x, a.len() - out).p);
+    }
+    points.extend(connect(p, t, q, u).p);
+    if on < y - 0.1 {
+        points.extend(b.cut(on, y).p);
+    }
+    l.line = Line::new(points);
+    (l.leave, l.enter) = ((out - x).max(0.0), (on - y).max(0.0));
+    true
+}
+
+/// Meters between two ways at their closest, up to where vehicles pass each
+/// other with ease.
+fn room(a: &[Link], b: &[Link]) -> f64 {
+    const EASY: f64 = 2.6;
+    let b: Vec<&Line> = b.iter().map(|l| &l.line).collect();
+    let mut least = EASY;
+    for l in a {
+        let n = l.line.len().ceil().max(1.0);
+        for i in 0..=n as usize {
+            let p = l.line.at(l.line.len() * i as f64 / n).0.truncate();
+            for line in &b {
+                least = least.min(line.project(p, 0.0..line.len()).1.abs());
+            }
+        }
+    }
+    least
 }
 
 /// For each lane of `to`, the lane of `from` straight behind, with the
