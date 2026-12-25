@@ -231,6 +231,20 @@ fn beside(course: &Course, p: DVec2, within: Range<f64>) -> (f64, f64) {
     (s, left)
 }
 
+/// Meters by which the front of a bus at `dist` hangs over to the right of the
+/// course in a gentle bend to the left.  In a turn, the bus swings wide anyway.
+pub fn overhang(spec: &VehicleSpec, course: &Course, dist: f64) -> f64 {
+    const GENTLE: f64 = 0.05;
+    axles(spec).map_or(0.0, |(axle, base)| {
+        let bend = course.curvature(dist - axle);
+        if (0.0..GENTLE).contains(&bend) {
+            axle * base * bend
+        } else {
+            0.0
+        }
+    })
+}
+
 /// Meters by which the course itself swings to the left before the right turn
 /// around `s`.
 fn swings_out(course: &Course, s: f64) -> f64 {

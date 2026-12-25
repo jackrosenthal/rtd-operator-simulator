@@ -2,7 +2,7 @@
 //! tests, demonstrations, and tired players.
 
 use rtd_core::geo;
-use rtd_core::vehicle::{Blinker, Gear, MobilityAid, VehicleClass, VehicleSpec};
+use rtd_core::vehicle::{Blinker, Gear, MobilityAid, VehicleClass};
 use rtd_core::world::Control;
 use rtd_ops::dispatch::{Canned, Instruction, Message, Reply, Topic};
 use rtd_ops::incidents::Trouble;
@@ -17,7 +17,7 @@ use rtd_world::Turn;
 
 use super::course::{Course, RailCrossing, full_stop};
 use super::leg::{LegKind, Line};
-use super::pilot::{Bay, Goal, Pilot};
+use super::pilot::{Bay, Goal, Pilot, overhang};
 use super::shoulder::Bypass;
 use super::street::{Ahead, ON_FOOT, Over, ROAD_WORK, Street};
 use super::{Ends, PLAYER, Player, Sim, TICK_DT, duty, shoulder};
@@ -1698,6 +1698,24 @@ impl Autopilot {
             }
             _ => sim.ahead,
         };
+        let ahead = match (&sim.street, &sim.leg.line) {
+            (Some(street), Line::Road(course)) if self.along.is_none() => {
+                let over = |at: f64| overhang(&sim.spec, course, at);
+                let bay = |at: f64| self.around.map_or(0.0, |b| b.offset(at).0);
+                let gap = |a: &Ahead| f64::from(a.lead.gap);
+                let fits = |a: &Ahead| {
+                    let side = beside(a, sim) + f64::from(sim.spec.width) / 2.0 + 0.3;
+                    sim.room_within(sim.dist + gap(a), 7.0).0 > side
+                };
+                let bends = (0..=12).any(|k| over(sim.dist + 5.0 * f64::from(k)) > 0.1);
+                let parked = bends
+                    .then(|| street.lead(course, sim.dist, 60.0, |at| -bay(at) - over(at)))
+                    .flatten()
+                    .filter(|a| a.parked && fits(a));
+                (ahead.into_iter().chain(parked)).min_by(|a, b| gap(a).total_cmp(&gap(b)))
+            }
+            _ => ahead,
+        };
         self.leader = ahead.map_or(0, |a| a.lead.id);
         let Some(ahead) = ahead else {
             self.queued = 0.0;
@@ -1707,7 +1725,7 @@ impl Autopilot {
         let (speed, gap) = (f64::from(ahead.lead.speed), f64::from(ahead.lead.gap));
         if let Some(b) = self.around {
             let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0;
-            let aside = beside(&ahead, &sim.spec);
+            let aside = beside(&ahead, sim);
             // Pass a whole row in one go.
             if b.right < 0.0 && ahead.stands && gap < 40.0 && aside < SWING {
                 let end = end.max(b.dist);
@@ -1742,7 +1760,7 @@ impl Autopilot {
         // Past the end of the vehicle ahead there is no room to pull in again.
         let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length);
         let serves = mark.is_some_and(|m| m < end + 10.0);
-        let aside = beside(&ahead, &sim.spec);
+        let aside = beside(&ahead, sim);
         // From the curb, the way around is long.
         let over = if sim.aside < -1.0 {
             aside - sim.aside
@@ -2132,8 +2150,17 @@ fn show_full(sim: &mut Sim, shown: &Sign) {
 }
 
 /// Meters to move to the left of the leg's line to pass a standing vehicle.
-fn beside(ahead: &Ahead, spec: &VehicleSpec) -> f64 {
-    let touching = ahead.edge + f64::from(spec.width) / 2.0;
+fn beside(ahead: &Ahead, sim: &Sim) -> f64 {
+    let over = match &sim.leg.line {
+        Line::Road(course) if ahead.parked => {
+            let from = sim.dist + f64::from(ahead.lead.gap);
+            (0..=(ahead.length / 2.0) as u32)
+                .map(|k| overhang(&sim.spec, course, from + 2.0 * f64::from(k)))
+                .fold(0.0, f64::max)
+        }
+        _ => 0.0,
+    };
+    let touching = ahead.edge + over + f64::from(sim.spec.width) / 2.0;
     if ahead.parked && touching + CLOSE_BY < 0.5 {
         // Stay in the lane, since a bus may come the other way.
         (touching + CLOSE_BY).max(0.0)
