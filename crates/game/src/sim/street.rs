@@ -717,11 +717,13 @@ impl Street {
     /// seconds, with the gap to that place and the speed along the leg.
     pub fn crossing(&self, course: &Course, dist: f64, speed: f64) -> Option<Lead> {
         let here = course.at(dist).0;
+        // In a slow queue, neighbors creep in.
+        let (creep, sideways) = if speed < 3.0 { (0.4, 0.3) } else { (1.0, 0.7) };
         let mut nearest: Option<Lead> = None;
         let closer = |gap: f64, n: Option<Lead>| n.is_none_or(|n| gap < f64::from(n.gap));
         for v in self.traffic.vehicles() {
             let p = v.front();
-            if v.speed < 1.0 || v.presence < 0.5 || p.distance(here) > 10.0 + 4.0 * speed {
+            if v.speed < creep || v.presence < 0.5 || p.distance(here) > 10.0 + 4.0 * speed {
                 continue;
             }
             let span = dist..dist + 5.0 * speed + 20.0;
@@ -730,7 +732,7 @@ impl Street {
             let across = way.perp_dot(v.heading()) * v.speed;
             // Whoever is still behind a curb may yet stop, and whoever changes
             // lanes keeps up.
-            let slant = 0.7f64.max(0.4 * v.speed);
+            let slant = f64::max(sideways, 0.4 * v.speed);
             if left.abs() > 6.0 || across * left > 0.0 || across.abs() < slant {
                 continue;
             }

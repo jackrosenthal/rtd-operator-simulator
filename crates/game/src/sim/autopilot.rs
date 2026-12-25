@@ -1380,7 +1380,7 @@ impl Autopilot {
         }
         self.goal.around = self.around;
         if let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line)
-            && sim.speed() > 1.0
+            && sim.speed() > 0.3
         {
             if let Some(Lead { gap, id, speed }) = street.crossing(course, sim.dist, sim.speed()) {
                 if self.leader != id && tracing::enabled!(tracing::Level::DEBUG) {
