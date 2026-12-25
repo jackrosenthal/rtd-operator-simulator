@@ -452,7 +452,9 @@ impl Actor {
         for (f, kick) in feet.iter_mut().zip(p.kick) {
             f.ankle += Vec3::new(0.36, 0.0, 0.10) * kick * self.manner.scale;
             f.turn *= Quat::from_rotation_y(-0.45 * kick);
-            f.planted &= kick < 0.1;
+            if kick >= 0.1 {
+                (f.bears, f.lands) = (0.0, 0.0);
+            }
         }
         let leg = (sk.thigh + sk.calf) * 0.996;
         for (k, side) in Side::BOTH.into_iter().enumerate() {
@@ -460,8 +462,10 @@ impl Actor {
             let flat = (root + hip - feet[k].ankle).truncate().length();
             let reach = (leg * leg - flat * flat).max(0.04).sqrt();
             let top = feet[k].ankle.z + reach - hip.z;
-            if feet[k].planted && p.sit < 0.9 && root.z > top {
-                root.z = top;
+            for (top, share) in [(top, feet[k].bears), (top + feet[k].drop, feet[k].lands)] {
+                if p.sit < 0.9 && root.z > top {
+                    root.z = lerp(root.z, top, share);
+                }
             }
         }
         pose.root = root;

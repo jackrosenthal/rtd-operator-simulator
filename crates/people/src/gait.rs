@@ -31,6 +31,8 @@ struct Swing {
     /// Where the foot comes down, once settled, so that somebody who walks along
     /// a curb keeps to one side of the edge.
     to: Option<(Vec3, f32)>,
+    /// Height of the floor there.
+    floor: f32,
     /// Seconds, for steps in place; walking steps follow the gait's phase.
     lasts: Option<f32>,
 }
@@ -49,7 +51,13 @@ pub(crate) struct Footing {
     pub turn: Quat,
     /// Toes bent up against the foot.
     pub toes: f32,
-    pub planted: bool,
+    /// How far the hips must be within the leg's reach: 1 on the floor, and
+    /// fading once the foot is off.
+    pub bears: f32,
+    /// From the foot in the air to the floor where the foot comes down, and how
+    /// far the hips must be within reach of that.
+    pub drop: f32,
+    pub lands: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -274,6 +282,7 @@ impl Gait {
                 t: 0.0,
                 begun: t.min(0.9),
                 to: None,
+                floor: f.ball.z,
                 lasts: None,
             });
             let t = ((t - from.begun) / (1.0 - from.begun)).clamp(0.0, 1.0);
@@ -282,6 +291,7 @@ impl Gait {
             if t > 0.6 {
                 from.to = Some((to, yaw));
             }
+            from.floor = to.z;
             let from = *from;
             let m = smoothstep(0.0, 1.0, t) * 0.75 + t * 0.25;
             f.ball = from.from.lerp(to, m);
@@ -325,6 +335,7 @@ impl Gait {
                         t: 0.0,
                         begun: 0.0,
                         to: None,
+                        floor: to.z,
                         lasts: Some(0.34 + 0.2 * w.frail),
                     });
                 }
@@ -334,6 +345,7 @@ impl Gait {
             let lasts = s.lasts.unwrap_or(0.3);
             s.t += dt / lasts;
             s.to = None;
+            s.floor = to.z;
             let s = *s;
             if s.t >= 1.0 {
                 f.swing = None;
@@ -368,7 +380,9 @@ impl Gait {
             ankle: ball + yaw * ankle,
             turn: yaw * pitch,
             toes: peel * 0.85,
-            planted: f.swing.is_none(),
+            bears: f.swing.map_or(1.0, |s| 1.0 - smoothstep(0.0, 0.4, s.t)),
+            drop: f.swing.map_or(0.0, |s| s.floor - f.ball.z),
+            lands: f.swing.map_or(0.0, |s| smoothstep(0.0, 1.0, s.t)),
         }
     }
 
@@ -388,6 +402,7 @@ impl Gait {
                 s.from = turn * s.from + shift;
                 s.from_yaw += yaw;
                 s.to = s.to.map(|(to, at)| (turn * to + shift, at + yaw));
+                s.floor += shift.z;
             }
         }
     }
