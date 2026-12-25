@@ -681,8 +681,16 @@ impl World {
 
     /// Walks, or rides a lift where the path goes straight up or down.
     fn travel(&mut self, i: usize, speed: f32, dt: f32) -> bool {
+        let r = &self.riders[i];
+        let (car, door) = (r.plan.car, r.plan.door);
+        let lift = self
+            .cabin_index(r.journey.vehicle)
+            .filter(|&c| r.person.wheeled() && self.cabins[c].lift(car, door));
+        let Some(c) = lift else {
+            return self.walk(i, speed, dt);
+        };
         let from = self.position(i);
-        let mut path = self.riders[i].plan.path.iter().copied();
+        let mut path = r.plan.path.iter().copied();
         let (next, after) = (path.next(), path.next());
         let rides = next.is_some_and(|to| upright(from, to));
         let mut speed = if rides { LIFT_SPEED } else { speed };
@@ -692,7 +700,7 @@ impl World {
             speed = speed.min((to - from).length() as f32 / dt);
         }
         let done = self.walk(i, speed, dt);
-        if rides && let Some(c) = self.cabin_index(self.riders[i].journey.vehicle) {
+        if rides {
             self.cabins[c].platform = self.position(i).z as f32;
         }
         done
