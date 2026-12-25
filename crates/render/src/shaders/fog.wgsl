@@ -67,7 +67,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         let open = open_air(p, noise);
         var e = ambient * open;
         // Shafts: what the shadows remove from the average haze.
-        let seen = sun_visibility(p, vec3f(0.0), noise);
+        let seen = sun_visibility(p, vec3f(0.0), 1.0, noise);
         e += key_light() * phase * beta * (seen - 0.55 * cloud_light_at(p)) * 0.5;
         e += street_lamps(p).light * beta * 0.12;
         let cell = light_cell(p);
@@ -84,7 +84,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             // not darken the mist behind.
             let middle = dir * (t0 + dt * 0.5);
             let clear = mix(1.0, open_air(middle, 0.5), state.roof);
-            white = (sky + key_light() * phase * sun_visibility(middle, vec3f(0.0), 0.5)) * clear;
+            white = (sky + key_light() * phase * sun_visibility(middle, vec3f(0.0), 1.0, 0.5)) * clear;
         }
         let thick = beta * dt + spray;
         let through = exp(-thick);

@@ -84,8 +84,9 @@ fn cloud_light_at(p: vec3f) -> f32 {
     return textureSampleLevel(cloud_shadow, clamp_sampler, uv, 0.0).r;
 }
 
-// Share of the sun that reaches a main-camera-relative position.
-fn sun_visibility(p: vec3f, n: vec3f, noise: f32) -> f32 {
+// Share of the sun that reaches a main-camera-relative position, `open` to the
+// sky by a share.
+fn sun_visibility(p: vec3f, n: vec3f, open: f32, noise: f32) -> f32 {
     let clouds = cloud_light_at(p);
     if clouds < 0.002 { return 0.0; }
     let slope = 1.0 - saturate(dot(n, frame.key_dir));
@@ -96,7 +97,7 @@ fn sun_visibility(p: vec3f, n: vec3f, noise: f32) -> f32 {
         let edge = max(abs(s.x - 0.5), abs(s.y - 0.5)) * 2.0;
         let limit = 0.97 - 0.06 * noise;
         if edge > limit || s.z < 0.0 || s.z > 1.0 { continue; }
-        var lit = filter_cascade(c, s, q, n, noise);
+        var lit = filter_cascade(c, s, q, n, open, noise);
         if c + 1u == frame.cascade_count { lit = mix(lit, 1.0, smoothstep(0.75, 0.95, edge)); }
         return lit * clouds;
     }
@@ -141,7 +142,7 @@ fn slope_in(c: u32, n: vec3f) -> vec2f {
 
 // Share of the sun's disc in sight.  The penumbra widens with the distance to
 // the blocker, by the sun's angular size.
-fn filter_cascade(first: u32, at: vec3f, p: vec3f, n: vec3f, noise: f32) -> f32 {
+fn filter_cascade(first: u32, at: vec3f, p: vec3f, n: vec3f, open: f32, noise: f32) -> f32 {
     var c = first;
     var s = at;
     if (frame.features & FEATURE_FULL) == 0u {
@@ -161,7 +162,9 @@ fn filter_cascade(first: u32, at: vec3f, p: vec3f, n: vec3f, noise: f32) -> f32 
     let near = blockers(c, s, clamp(wide * 0.0047, 0.02, 1.2), 6u, turn + 0.5);
     let gap = select(near, wide, near < 0.0);
     // Radius of the penumbra in meters; haze and thin cloud widen the disc.
-    let radius = gap * 0.0047 * (1.0 + 2.0 * frame.cirrus);
+    // The map holds what blocks the sun first, e.g., a house down the street,
+    // and not the beam close by which matters under a roof.
+    let radius = min(gap * 0.0047 * (1.0 + 2.0 * frame.cirrus), mix(0.05, 4.0, open));
     // A wide penumbra needs no fine map, and a coarse one takes fewer samples.
     while c + 1u < frame.cascade_count && radius > frame.cascade_texel[c] * 24.0 {
         let t = (frame.cascades[c + 1u] * vec4f(p, 1.0)).xyz;

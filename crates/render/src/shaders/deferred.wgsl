@@ -223,7 +223,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             if !traced || seen > 0.0 && (frame.features & FEATURE_RAYS_PARTIAL) != 0u {
                 // The far side of a sheet glows, and is not in the sheet's shadow.
                 let lit_side = select(s.normal, -s.normal, sheet && dot(s.normal, frame.key_dir) < 0.0);
-                seen = min(seen, sun_visibility(s.main, lit_side, noise));
+                seen = min(seen, sun_visibility(s.main, lit_side, s.open, noise));
             }
             if (frame.features & (FEATURE_RAY_SUN | FEATURE_FULL)) == FEATURE_FULL && seen > 0.0 && view.kind == 0u && !sheet && length(p) < 60.0 {
                 seen *= contact(p, s.normal, noise);

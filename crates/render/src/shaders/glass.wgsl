@@ -179,7 +179,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         reflected = cabin_light(s.main, mirror, s.roughness, street, luminance(average_sky()) * day, 0.1) * f;
     }
     let key = key_light();
-    let seen = sun_visibility(s.main, n, noise);
+    let seen = sun_visibility(s.main, n, s.open, noise);
     if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }
     if !inside || (frame.features & FEATURE_FULL) != 0u { reflected += all_lights(s, noise).specular; }
     let has_room = (m.flags & MAT_ROOM) != 0u;
