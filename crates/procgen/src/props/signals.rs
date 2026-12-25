@@ -48,7 +48,9 @@ pub fn signalized(roads: &RoadGraph) -> Vec<Signalized> {
         .iter()
         .filter(|j| j.control == Control::Signal)
         .map(|j| {
-            let mut approaches = Vec::new();
+            let mut approaches: Vec<Approach> = Vec::new();
+            // One-way streets which only lead away count, too.
+            let mut names: Vec<&str> = Vec::new();
             for &n in &j.nodes {
                 for &e in &roads.nodes[n.ix()].edges {
                     let edge = &roads.edges[e.ix()];
@@ -56,6 +58,7 @@ pub fn signalized(roads: &RoadGraph) -> Vec<Signalized> {
                     if inside || edge.class > RoadClass::Busway || edge.points.len() < 2 {
                         continue;
                     }
+                    names.extend(edge.name.map(|n| roads.names[n as usize].as_str()));
                     let forward = edge.to == n;
                     let p = |i: usize| Vec2::new(edge.points[i][0], edge.points[i][1]);
                     let last = edge.points.len() - 1;
@@ -92,8 +95,6 @@ pub fn signalized(roads: &RoadGraph) -> Vec<Signalized> {
                     });
                 }
             }
-            let named = approaches.iter().filter_map(|a: &Approach| a.name);
-            let names: Vec<&str> = named.map(|n| roads.names[n as usize].as_str()).collect();
             if let Some(place) = BUS_SIGNALS.iter().find(|p| p.names(&names)) {
                 for a in &mut approaches {
                     a.bus_signal = place.serves(a.dir.as_dvec2());
