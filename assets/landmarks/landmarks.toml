@@ -3872,7 +3872,7 @@ position = [39.742482, -104.996569]
 ground = 1589.1
 height = 26.0
 size = [420.8, 432.9]
-materials = "Glass front along 14th Street below a blade roof"
+materials = "Clear glass halls below tilted roofs along 14th Street, gray metal behind"
 night = "Lit lobby glass"
 seen = [
   { route = "15L", heading = "NW", side = "left", distance = 332.0 },
@@ -3885,15 +3885,9 @@ confidence = "confirmed"
 source = "https://en.wikipedia.org/wiki/Colorado_Convention_Center"
 
 [landmark.finish.body]
-pattern = "curtain"
+pattern = "solid"
 surface = "MetalPanel"
-color = "8a959c"
-bay = 1.8
-story = 6.0
-window = [1.8, 5.2]
-glass = "Blue"
-frame = "c3c9cc"
-fin = [0.06, 0.06]
+color = "8b8d8b"
 
 [landmark.finish.trim]
 pattern = "solid"

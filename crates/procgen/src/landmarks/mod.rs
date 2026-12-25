@@ -11,6 +11,7 @@ mod airport;
 mod art;
 mod cheesman;
 mod civic;
+mod convention;
 mod culture;
 mod depot_square;
 mod elitch;
@@ -311,6 +312,7 @@ fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<P
                 .widened(at(-24.5, 38.0), at(-15.5, 26.0), 4.2)
                 .widened(at(22.9, -16.0), at(22.9, -40.0), 5.6)
         }
+        "convention-center" => p.open_below(convention::undercroft()),
         _ => p,
     })
 }
@@ -408,7 +410,7 @@ fn draw(s: &mut Stage) {
         "university-building" => {
             culture::business_block(s, [0x9a958c, 0xe6dcc6], [42.0, 1.2], Some(34.0));
         }
-        "convention-center" => culture::convention_center(s),
+        "convention-center" => convention::build(s),
         "stadium-arena" => culture::stadium_arena(s),
         "governors-residence" => culture::governors_residence(s),
         "mission-ballroom" => halls::mission_ballroom(s),

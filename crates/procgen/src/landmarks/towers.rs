@@ -481,39 +481,12 @@ fn brown_palace(s: &mut Stage) {
     }
 }
 
-/// Glass wall with a sharp roof blade over Speer and 14th Street.
-fn convention_center(s: &mut Stage) {
-    s.massing();
-    let ring = s.footprint(0);
-    let (f, half, _) = s.side(&ring, 135.0);
-    let white = s.tint(Surface::MetalPanel, 0xd9dcdc);
-    let at = |u: f32, v: f32, d: f32| f.at(u, v, d);
-    let (a, b) = (-half * 0.75, half * 0.75);
-    let tip = [
-        at(a, 27.0, -34.0),
-        at(b, 27.0, -34.0),
-        at(b, 25.0, 9.0),
-        at(a, 30.0, 16.0),
-    ];
-    s.b.quad(white, tip);
-    let low = tip.map(|p| p - Vec3::Z * 0.9);
-    s.b.quad(white, [low[1], low[0], low[3], low[2]]);
-    s.b.quad(white, [low[3], low[2], tip[2], tip[3]]);
-    if s.near() {
-        for i in 0..6 {
-            let u = a + (b - a) * (i as f32 + 0.5) / 6.0;
-            s.lamp(at(u, 14.0, -6.0), [1.0, 0.9, 0.74], 2500.0, 34.0);
-        }
-    }
-}
-
 pub fn draw(s: &mut Stage) {
     match s.entry.id.as_str() {
         "wells-fargo-center" => wells_fargo(s),
         "fifteenth-1144" => fifteenth(s),
         "four-seasons" => four_seasons(s),
         "brown-palace" => brown_palace(s),
-        "convention-center" => convention_center(s),
         "us-bank-tower" => {
             piers(s, 0xe4e3dd, 11.0, 7.5);
             crown_sign(

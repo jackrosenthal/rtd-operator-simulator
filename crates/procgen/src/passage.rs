@@ -33,6 +33,8 @@ pub(crate) struct Passage {
     clear: f32,
     /// Light rail runs through, so that the ceiling is high and wide.
     pub hall: bool,
+    /// Where the building stands on columns, without walls beside the way.
+    undercroft: Vec<Vec2>,
 }
 
 impl Passage {
@@ -133,6 +135,7 @@ impl Passage {
             side: SIDE,
             clear: CLEAR,
             hall,
+            undercroft: Vec::new(),
         })
     }
 
@@ -156,6 +159,19 @@ impl Passage {
             class: RoadClass::Busway,
         });
         self
+    }
+
+    /// Leaves out the walls, the ceiling, and the lamps within `ring`.
+    pub fn open_below(self, ring: Vec<Vec2>) -> Self {
+        Self {
+            undercroft: ring,
+            ..self
+        }
+    }
+
+    fn enclosed(&self, q: &Piece) -> bool {
+        let mid = q.a.midpoint(q.b).truncate();
+        self.undercroft.is_empty() || !contains(&self.undercroft, mid)
     }
 
     /// Opens the way through what `b` holds since vertex `from`.
@@ -182,6 +198,9 @@ impl Passage {
         };
         let reach = |q: &Piece| q.half + self.side;
         for (i, q) in self.lanes.iter().enumerate() {
+            if !self.enclosed(q) {
+                continue;
+            }
             let along = (q.b - q.a).with_z(0.0).normalize_or(Vec3::X);
             // Meets the next piece on the outside of a bend.
             let (start, end) = (q.a - along * 0.15, q.b + along * 0.15);
@@ -213,7 +232,7 @@ impl Passage {
         let gap = if self.hall { 14.0 } else { 8.0 };
         let mut run = 4.0;
         let mut out = Vec::new();
-        for q in &self.lanes {
+        for q in self.lanes.iter().filter(|q| self.enclosed(q)) {
             run += q.a.distance(q.b);
             if run < gap {
                 continue;
