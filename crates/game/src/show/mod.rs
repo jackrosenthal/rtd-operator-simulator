@@ -645,8 +645,10 @@ impl Show {
     pub fn advance(&mut self, view: &mut View, at: f64) {
         self.fade = Fade::Clear;
         self.cover = 0.0;
-        while self.on.as_ref().is_some_and(|s| s.life < at - DT / 2.0) {
-            self.play(view, DT);
+        while let Some(left) = self.on.as_ref().map(|s| at - s.life)
+            && left > 1e-6
+        {
+            self.play(view, left.min(DT));
         }
         if let Some(s) = &mut self.on {
             s.set.dress();
