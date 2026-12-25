@@ -10,9 +10,9 @@ use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, continuation, length, str
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
 use crate::drape::{Corner, Drape};
-use crate::glyphs;
 use crate::paint::GroundMaterials;
 use crate::stations::boulder;
+use crate::{glyphs, ground};
 
 const LINE: f64 = 0.12;
 const WIDE: f64 = 0.2;
@@ -35,6 +35,8 @@ struct End {
     /// Near edge of the stop line, for traffic that arrives here.
     stop: Option<f64>,
     signal: bool,
+    /// Whether a signal nearby asks for the panels of a bus lane here.
+    panels: bool,
     /// Lane lines turn solid within this distance.
     solid: f64,
 }
@@ -42,6 +44,8 @@ struct End {
 /// Length of a red panel, and between panels' centers.
 const PANEL: f64 = 3.0;
 const PANEL_PITCH: f64 = 5.2;
+/// Length which the panels before a stop line need.
+const PANEL_ROOM: f64 = PANEL_PITCH + PANEL / 2.0 + 1.0;
 
 /// Junction details around a tile, shared by both levels of detail.
 pub struct Plan {
@@ -88,11 +92,15 @@ impl Plan {
                 .or(a.crosswalk.map(|c| c + CROSSWALK_WIDTH / 2.0 + 0.6))
                 .unwrap_or(a.trim);
             let mut base = 0.0;
+            let mut panels = signal;
             for &(e, outward) in &a.chain {
                 let len = length(&g.edges[e.ix()]);
                 let end = ends.entry((e, outward)).or_default();
                 end.clear = end.clear.max(clear - base);
                 end.signal |= signal && base == 0.0;
+                // An edge which is too short leaves the panels to the next.
+                end.panels |= panels;
+                panels &= len - (clear - base).max(0.0) <= PANEL_ROOM;
                 if let Some(s) = a.stop
                     && s >= base
                     && s < base + len
@@ -181,9 +189,14 @@ pub fn paved(t: &Triangle) -> bool {
 
 impl Painter<'_> {
     pub fn polygon(&mut self, m: MaterialId, p: &[DVec2], lift: f32) {
+        self.mapped(m, p, lift, &|p| p);
+    }
+
+    /// Polygon with the texture coordinates which `uv` finds for a corner.
+    fn mapped(&mut self, m: MaterialId, p: &[DVec2], lift: f32, uv: &dyn Fn(Vec2) -> Vec2) {
         let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
         glyphs::orient(&mut q);
-        let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, p, [1.0; 4])).collect();
+        let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, uv(p), [1.0; 4])).collect();
         self.drape.polygon(self.out, m, &c, lift, paved);
     }
 
@@ -196,6 +209,19 @@ impl Painter<'_> {
         s: (f64, f64),
         offset: impl Fn(f64) -> (f64, f64),
         lift: f32,
+    ) {
+        self.mapped_band(m, r, s, offset, lift, &|p| p);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn mapped_band(
+        &mut self,
+        m: MaterialId,
+        r: &Ribbon,
+        s: (f64, f64),
+        offset: impl Fn(f64) -> (f64, f64),
+        lift: f32,
+        uv: &dyn Fn(Vec2) -> Vec2,
     ) {
         if s.1 - s.0 < 0.05 {
             return;
@@ -218,7 +244,7 @@ impl Painter<'_> {
         let mut prev = at(cuts[0]);
         for &x in &cuts[1..] {
             let next = at(x);
-            self.polygon(m, &[prev.0, prev.1, next.1, next.0], lift);
+            self.mapped(m, &[prev.0, prev.1, next.1, next.0], lift, uv);
             prev = next;
         }
     }
@@ -646,10 +672,10 @@ fn panels(len: f64, ends: [End; 2], forward: bool) -> Vec<[f64; 2]> {
     let first = enter.clear + 3.5;
     let last = len - leave.stop.map_or(leave.clear, |s| s + STOP_WIDTH) - 1.0 - PANEL / 2.0;
     let mut out = Vec::new();
-    if enter.signal && last - 2.0 * PANEL_PITCH > first {
+    if enter.panels && last - 2.0 * PANEL_PITCH > first {
         out.push([first, first + PANEL_PITCH]);
     }
-    if leave.signal && last - PANEL_PITCH > enter.clear {
+    if leave.panels && last - PANEL_PITCH > enter.clear {
         out.push([last - PANEL_PITCH, last]);
     }
     if !forward {
@@ -699,8 +725,42 @@ fn edge(
         [m.white, m.yellow]
     };
     if rebuilt(e) {
-        let half = |s: f64| drift.half(e, s);
-        painter.band(m.fresh, r, span, |s| (-half(s), half(s)), LIFT_LANE / 2.0);
+        let half = |s: f64| drift.half(e, s.clamp(0.0, len));
+        let way = ground::Way::new(b, ix);
+        let uv = |p: Vec2| way.lanes(plan.origin + p.as_dvec2());
+        // New asphalt runs through a junction to the next rebuilt stretch.
+        let on = |n: NodeIx| {
+            let mut edges = g.nodes[n.ix()].edges.iter();
+            edges.any(|&x| x != ix && rebuilt(&g.edges[x.ix()]))
+        };
+        // Past the ends, to fill the wedge which opens where a street bends,
+        // and past the middle, to meet the other direction.
+        const PAST: f64 = 0.6;
+        let from = if on(e.from) { -PAST } else { span.0 };
+        let to = if on(e.to) {
+            len + PAST
+        } else {
+            span.1.max(from)
+        };
+        let middle = if r.one_way { 0.2 } else { 0.0 };
+        let past = if e.lanes[0].forward {
+            [middle, 0.0]
+        } else {
+            [0.0, middle]
+        };
+        // Short, since the paths of tires fade out toward a junction.
+        let count = ((to - from) / 8.0).ceil();
+        let at = |k: u32| from + (to - from) * k as f64 / count;
+        for k in 0..count as u32 {
+            painter.mapped_band(
+                m.fresh,
+                r,
+                (at(k), at(k + 1)),
+                |s| (-half(s) - past[0], half(s) + past[1]),
+                LIFT_LANE / 2.0,
+                &uv,
+            );
+        }
     }
     // Colored lanes first, below the lines.
     for (i, l) in e.lanes.iter().enumerate() {

@@ -42,6 +42,14 @@ struct Brush<'a> {
     origin: DVec2,
 }
 
+/// Point at `t`, 0 to 1, between the middle two points of a smooth curve
+/// through all four.
+fn bend([a, b, c, d]: [DVec2; 4], t: f64) -> DVec2 {
+    let turn = 2.0 * a - 5.0 * b + 4.0 * c - d;
+    let rest = 3.0 * (b - c) + d - a;
+    b + ((rest * t + turn) * t + c - a) * t / 2.0
+}
+
 fn on_road(t: &rtd_world::surface::Triangle) -> bool {
     matches!(t.ground, Ground::Road(_) | Ground::BusPad)
 }
@@ -54,34 +62,39 @@ impl Brush<'_> {
         self.drape.polygon(self.out, m, &c, lift, on_road);
     }
 
-    /// Strip through `points`, each with the width there.  The pieces meet
-    /// without an overlap, which would show where `color` lets the ground through.
-    fn strip(&mut self, m: MaterialId, points: &[(DVec2, f64)], color: [f32; 4]) {
+    /// Strip through `points`, each with the width and the opacity there.  The
+    /// pieces meet without an overlap, which would show where `color` lets the
+    /// ground through.
+    fn strip(&mut self, m: MaterialId, points: &[(DVec2, f64, f32)], color: [f32; 4]) {
         let last = points.len() - 1;
-        let sides: Vec<[DVec2; 2]> = (0..=last)
+        let sides: Vec<[Corner; 2]> = (0..=last)
             .map(|i| {
-                let (p, width) = points[i];
+                let (p, width, opacity) = points[i];
                 let d = (points[(i + 1).min(last)].0 - points[i.saturating_sub(1)].0)
                     .normalize_or(DVec2::X);
                 let end = d * (width * 0.3) * ((i == last) as i32 - (i == 0) as i32) as f64;
                 let n = d.perp() * (width / 2.0);
-                [p + end - n, p + end + n]
+                let [r, g, b, a] = color;
+                [p + end - n, p + end + n].map(|p| {
+                    let p = p.as_vec2();
+                    Corner::new(p, p, [r, g, b, a * opacity])
+                })
             })
             .collect();
         for (i, w) in sides.windows(2).enumerate() {
             if near(points[i].0) || near(points[i + 1].0) {
                 let q = [w[0][0], w[1][0], w[1][1], w[0][1]];
-                self.polygon(m, &q, color, LIFT);
+                self.drape.polygon(self.out, m, &q, LIFT, on_road);
             }
         }
     }
 
     fn stroke(&mut self, m: MaterialId, points: &[DVec2], width: f64, color: [f32; 4]) {
-        let points: Vec<_> = points.iter().map(|&p| (p, width)).collect();
+        let points: Vec<_> = points.iter().map(|&p| (p, width, 1.0)).collect();
         self.strip(m, &points, color);
     }
 
-    /// Uneven strip of sealant along `points`.
+    /// Sealant poured by hand along a crack through `points`.
     fn crack(
         &mut self,
         m: MaterialId,
@@ -91,16 +104,33 @@ impl Brush<'_> {
         dice: &mut Dice,
     ) {
         let mut line = Vec::new();
-        for w in points.windows(2) {
-            let d = w[1] - w[0];
-            let n = (d.length() / 0.7).ceil().max(1.0) as usize;
+        let last = points.len() - 1;
+        for i in 0..last {
+            let (b, c) = (points[i], points[i + 1]);
+            let (a, d) = (points[i.saturating_sub(1)], points[(i + 2).min(last)]);
+            let n = (b.distance(c) / 0.7).ceil().max(1.0) as usize;
+            let side = (c - b).normalize_or_zero().perp();
             for k in 0..n {
-                let off = d.normalize_or_zero().perp() * dice.range(-0.045, 0.045) as f64;
-                let p = w[0] + d * (k as f64 / n as f64) + off;
-                line.push((p, width * dice.range(0.5, 1.6) as f64));
+                let p = bend([a, b, c, d], k as f64 / n as f64);
+                line.push((p, side, dice.range(-1.0, 1.0), dice.range(-1.0, 1.0)));
             }
         }
-        line.extend(points.last().map(|&p| (p, width * 0.4)));
+        line.push((points[last], DVec2::ZERO, 0.0, 0.0));
+        let end = line.len() - 1;
+        let line: Vec<_> = (0..=end)
+            .map(|i| {
+                let (p, side, ..) = line[i];
+                if i == 0 || i == end {
+                    return (p, width * 0.4, 0.6);
+                }
+                // The hand and the flow change little from one point to the next.
+                let [a, b, c] = [i - 1, i, i + 1].map(|k| (line[k].2, line[k].3));
+                let sway = (a.0 + 2.0 * b.0 + c.0) / 4.0;
+                let flow = (a.1 + 2.0 * b.1 + c.1) / 4.0;
+                let wide = width * (1.0 + 0.7 * flow as f64);
+                (p + side * 0.06 * sway as f64, wide, 0.85 + 0.15 * flow)
+            })
+            .collect();
         self.strip(m, &line, color);
     }
 
@@ -281,8 +311,9 @@ fn along(
 }
 
 /// How cracked streets are, from 0 to 1, in aerials of 2022 and photos of 2025.
-const SEEN: [(&str, f64); 6] = [
+const SEEN: [(&str, f64); 7] = [
     ("Broadway", 0.0),
+    ("Federal Boulevard", 0.1),
     ("Colfax Avenue", 0.08),
     ("Peoria Street", 0.35),
     ("Via Appia Way", 0.8),
@@ -421,7 +452,7 @@ fn repairs(brush: &mut Brush, road: &Road, age: f64, dice: &mut Dice, m: &Ground
         return;
     }
     let len = road.r.len();
-    let count = (len * (1.0 + 4.0 * age) / 1200.0 + dice.roll() as f64) as usize;
+    let count = (len * (1.0 + 0.5 * age) / 300.0 + dice.roll() as f64) as usize;
     for _ in 0..count {
         let s = dice.range(3.0, (len - 3.0).max(3.1) as f32) as f64;
         let i = dice.pick(road.e.lanes.len());

@@ -187,8 +187,9 @@ fn unevenness(s: ptr<function, Surf>, layer: u32, flags: u32, uv: vec2f, blot: v
 // for asphalt which still has its black binder.  `lanes` holds
 // the number of lanes, plus how distinct the paths are, and the place across
 // the road, where whole numbers are the middles of lanes.  `stones` is the
-// height above the texture's mean.
-fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f) {
+// height above the texture's mean.  `slope` tells how the place
+// across the road changes along `dx` and `dy`.
+fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f, slope: vec2f) {
     // Averages over larger pixels vary less, but the eye still sees the grain.
     let grain = mix(4.5, 7.0, smoothstep(0.004, 0.03, pixel)) * saturate(1.5 - pixel * 14.0) * select(0.85, 1.0, old < 0.0);
     // `mend` lifts tar above every stone.
@@ -237,9 +238,19 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
         } else {
             // Thin cracks open where two passes of the paver met, beside the
             // lines, and a few within lanes.
-            let wander = (fine.r - 0.45) * 0.5 + (fine.a - 0.4) * 0.08;
-            let away = vec2f(fract(lanes.y) - 0.5, lanes.y - lane - 0.1) * meter - vec2f(0.2, 0.0) - wander * vec2f(1.0, 1.8);
-            let open = (1.0 - smoothstep(vec2f(0.5), vec2f(1.5), abs(away) / width)) * 0.015 / width;
+            let off = vec2f(fract(lanes.y) - 0.5, lanes.y - lane - 0.1) * meter - vec2f(0.2, 0.0);
+            let steep = vec2f(slope.x * dy.y - slope.y * dx.y, slope.y * dx.x - slope.x * dy.x);
+            let across = steep * (dx.x * dy.y - dx.y * dy.x) / max(dot(steep, steep), 1e-24) / meter;
+            // All points across the road ask for the noise at one place, so
+            // that a crack never turns back.  Coarse noise bends in steps.
+            let gone = select(off.y, off.x, abs(off.x) < abs(off.y));
+            let bend = tile_noise(vec3f((place.xy - gone * across) / 4.0, 0.61), 0.05);
+            let wander = (bend.r - 0.45) * 0.7 + (bend.a - 0.4) * 0.3;
+            // Branches close a short way from the crack.
+            let apart = max(bend.g - 0.5, 0.0) * 3.0;
+            let main = 1.0 - smoothstep(vec2f(0.5), vec2f(1.5), abs(off - wander) / width);
+            let branch = 1.0 - smoothstep(vec2f(0.5), vec2f(1.5), abs(off - wander - apart) / width);
+            let open = max(main, branch * (1.0 - smoothstep(0.1, 0.35, apart))) * 0.015 / width;
             let crack = max(open.x * smoothstep(0.42, 0.5, streak.g), open.y * smoothstep(0.58, 0.64, streak.r));
             (*s).albedo *= 1.0 - 0.7 * crack * on * saturate(3.0 * distinct);
         }
@@ -712,7 +723,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             if m.surfaces.x <= 2u {
                 // Below 0 for asphalt from this year.
                 let old = select(select(0.7, 1.0 - v.color.a, m.surfaces.y != NONE), -1.0, fresh);
-                traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint);
+                traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
             }
             if is_clad { joints(&s, clad, uv, t, b, pixel); }
             if is_clad && !is_curb { splashes(&s, clad, uv, fine, blot, pixel); }
