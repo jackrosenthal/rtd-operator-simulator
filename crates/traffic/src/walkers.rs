@@ -245,6 +245,8 @@ fn minor(c: RoadClass) -> bool {
 struct Swath<'a> {
     course: &'a Course,
     x: f64,
+    /// Meters which the vehicle now is to the left of the course.
+    aside: f64,
     half: f64,
 }
 
@@ -254,7 +256,9 @@ impl Swath<'_> {
         (0..=far as u32).any(|k| {
             let (c, along) = self.course.at(self.x + f64::from(k));
             let r = q - c.truncate();
-            r.dot(along).abs() <= 1.0 && along.perp_dot(r).abs() <= self.half + 0.9
+            let room = self.half + 0.9;
+            let across = self.aside.min(0.0) - room..=self.aside.max(0.0) + room;
+            r.dot(along).abs() <= 1.0 && across.contains(&along.perp_dot(r))
         })
     }
 }
@@ -1172,9 +1176,15 @@ impl Traffic {
             };
             let car = self.space.vehicle_at(&toes, w.position.z);
             let cuts = left < 3.0 && car.is_some_and(|v| v.length() > 0.5);
-            let way = (m.wait > 3.0 && left < 7.0)
+            let mut way = (m.wait > 3.0 && left < 7.0 && self.time > m.slips)
                 .then(|| self.barred(w))
                 .flatten();
+            if way.is_some() && m.wait > 12.0 {
+                // Stepping aside did not help, so wait at the curb again.
+                way = None;
+                m.slips = self.time + 6.0;
+                m.back = 0.5;
+            }
             if let Some(d) = way.as_ref().and_then(|w| self.aside_of(m, w)) {
                 m.detour = m.shift + d;
             }
@@ -1292,6 +1302,7 @@ impl Traffic {
             let way = Swath {
                 course: &d.course,
                 x: d.x,
+                aside: d.aside,
                 half: v.sections[0].width / 2.0,
             };
             let waits = matches!(d.cause, Cause::Behind(Owner::Walker(_)));
@@ -1299,9 +1310,12 @@ impl Traffic {
         });
         other.or_else(|| {
             let p = self.player.as_ref().filter(|p| !p.doors_open)?;
+            let course = self.player_course.as_ref()?;
+            let (c, along) = course.at(self.player_x);
             let way = Swath {
-                course: self.player_course.as_ref()?,
+                course,
                 x: self.player_x,
+                aside: along.perp_dot((p.position - c).truncate()),
                 half: p.sections.first()?.half.y,
             };
             (near(p.position, p.speed) && way.covers(here, 5.0)).then_some(way)
@@ -1312,7 +1326,8 @@ impl Traffic {
     fn aside_of(&self, m: &Mind, way: &Swath) -> Option<f64> {
         let (p, t) = m.at(m.s);
         let spots = (0..=8).flat_map(|k| [f64::from(k) * 0.8, f64::from(k) * -0.8]);
-        spots.into_iter().find(|d| {
+        // Whoever has chosen a spot keeps to that choice.
+        std::iter::once(m.detour - m.shift).chain(spots).find(|d| {
             let q = p.truncate() + t.perp() * (m.aside + m.shift + d);
             let spot = Rect {
                 center: q,
