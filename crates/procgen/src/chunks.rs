@@ -126,7 +126,8 @@ fn index(p: Vec2) -> usize {
     c.y as usize * BLOCKS + c.x as usize
 }
 
-fn copy(from: &MeshData, i: usize, to: &mut MeshData) -> u32 {
+/// Appends vertex `i`, and returns the new index.
+pub(crate) fn copy(from: &MeshData, i: usize, to: &mut MeshData) -> u32 {
     fn push<T: Copy>(from: &[T], i: usize, to: &mut Vec<T>) {
         to.extend(from.get(i));
     }

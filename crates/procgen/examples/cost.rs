@@ -1,5 +1,6 @@
 //! Times the scenery of single tiles on one thread, and counts triangles.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,9 +10,10 @@ use rtd_core::geo::TileId;
 use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{RailGraph, RoadGraph};
 use rtd_procgen::facades::Detail;
+use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
 use rtd_procgen::streets::Streets;
-use rtd_procgen::{Placed, TileInput, buildings};
+use rtd_procgen::{Placed, TileInput, buildings, ground};
 use rtd_render::Uploader;
 use rtd_world::surface::SurfaceBuilder;
 
@@ -22,13 +24,18 @@ struct Args {
     /// Tiles as `x,y`; by default, dense ones downtown and along Colfax.
     #[arg(allow_hyphen_values = true)]
     tiles: Vec<String>,
+    /// Count the ground's triangles by material instead.
+    #[arg(long)]
+    ground: bool,
 }
 
 fn main() -> Result<()> {
     let args = Args::parse();
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.dir.join("pack/roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.dir.join("pack/rails.bin"))?);
-    let palette = Palette::new(&Uploader::default());
+    let up = Uploader::default();
+    let paint = GroundMaterials::new(&up);
+    let palette = Palette::new(&up);
     let streets = Streets::new(&roads, &rails);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone());
     let tiles = if args.tiles.is_empty() {
@@ -55,6 +62,10 @@ fn main() -> Result<()> {
             rails: &rails,
             surface: &surface,
         };
+        if args.ground {
+            pave(&t, &input, &surfaces, &paint);
+            continue;
+        }
         print!("{t}: {} buildings", tile.buildings.len());
         for d in [Detail::Near, Detail::Middle] {
             let mut best = Duration::MAX;
@@ -74,6 +85,44 @@ fn main() -> Result<()> {
         println!();
     }
     Ok(())
+}
+
+/// Prints the pavement and land of a tile as drawn from far away.
+fn pave(name: &str, input: &TileInput, surfaces: &SurfaceBuilder, m: &GroundMaterials) {
+    let named = [
+        ("asphalt", m.asphalt),
+        ("lot", m.lot),
+        ("highway", m.highway),
+        ("concrete road", m.concrete_road),
+        ("yard", m.yard),
+        ("slabs", m.slabs),
+        ("sidewalk", m.sidewalk),
+        ("gravel", m.gravel),
+        ("dirt", m.dirt),
+        ("grass", m.grass),
+        ("prairie", m.prairie),
+        ("verge", m.verge),
+        ("slope", m.slope),
+        ("white paint", m.white),
+        ("yellow paint", m.yellow),
+        ("red lane", m.red_lane),
+        ("brick", m.brick),
+    ];
+    for d in [Detail::Near, Detail::Middle, Detail::Far] {
+        let start = cpu();
+        let built = ground::build(input, surfaces, m, d);
+        let took = cpu() - start;
+        let mut count = HashMap::new();
+        let far = built.iter().filter_map(|p| Some(&p.lods.last()?.mesh));
+        for s in far.flat_map(|m| &m.sections) {
+            let name = named.iter().find(|n| n.1 == s.material);
+            *count.entry(name.map_or("other", |n| n.0)).or_default() += s.indices.len() / 3;
+        }
+        let mut count: Vec<(&str, usize)> = count.into_iter().collect();
+        count.sort_by_key(|c| std::cmp::Reverse(c.1));
+        let total: usize = count.iter().map(|c| c.1).sum();
+        println!("{name} {d:?}, {took:.0?}: {total} triangles, {count:?}");
+    }
 }
 
 /// Triangles per level, and bytes on the GPU.

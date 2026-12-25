@@ -3998,6 +3998,7 @@ dependencies = [
  "clap",
  "earcut",
  "glam",
+ "meshopt",
  "rayon",
  "resvg",
  "rtd-core",

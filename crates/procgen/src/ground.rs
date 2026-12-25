@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use glam::{DVec2, IVec3, Vec2, Vec3};
+use meshopt::{SimplifyOptions, simplify_with_attributes_and_locks_decoder};
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{
     AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, RoadClass, Surface, Tile,
@@ -731,12 +732,87 @@ pub fn build(
             }
         }
     } else {
+        // About half a pixel at the distance where each begins.
+        let tolerance = if finest == Detail::Far { 0.12 } else { 0.06 };
         place(vec![Lod {
-            mesh: coarse,
+            mesh: thin(&coarse, tolerance, m),
             screen_size: 0.0,
         }]);
     }
     out
+}
+
+/// Drops triangles while each surface stays within `tolerance` meters.  Decals
+/// keep theirs, and the edges of the tile still meet the neighbors.
+fn thin(mesh: &MeshData, tolerance: f32, m: &GroundMaterials) -> MeshData {
+    let decals = m.decals();
+    let (over, solid): (Vec<&Section>, Vec<&Section>) = mesh
+        .sections
+        .iter()
+        .partition(|s| decals.contains(&s.material));
+    let range = |s: &Section| s.indices.start as usize..s.indices.end as usize;
+    // A vertex of its own tells each triangle's material afterwards.
+    let mut all = MeshData::new();
+    let mut owner = Vec::new();
+    for s in &solid {
+        let list = gather(mesh, &mesh.indices[range(s)], &mut all);
+        owner.resize(all.positions.len(), s.material);
+        all.triangles(s.material, &list);
+    }
+    if all.is_empty() {
+        return mesh.clone();
+    }
+    let bounds = all.bounds();
+    let size = (bounds.max - bounds.min).max_element();
+    let positions: Vec<[f32; 3]> = all.positions.iter().map(|p| p.to_array()).collect();
+    let attributes: Vec<f32> = (0..positions.len())
+        .flat_map(|i| {
+            let n = all.normals[i].to_array();
+            n.into_iter()
+                .chain(all.colors[i].map(|c| f32::from(c) / 255.0))
+        })
+        .collect();
+    let rim = |v: f32| !(0.01..TILE_SIZE as f32 - 0.01).contains(&v);
+    let locks: Vec<bool> = all.positions.iter().map(|p| rim(p.x) || rim(p.y)).collect();
+    // A change of a quarter counts as much as `tolerance`, and errors count as
+    // shares of the size.
+    let weight = tolerance / 0.25 / size;
+    let kept = simplify_with_attributes_and_locks_decoder(
+        &all.indices,
+        &positions,
+        &attributes,
+        &[weight; 7],
+        7 * size_of::<f32>(),
+        &locks,
+        0,
+        tolerance,
+        SimplifyOptions::ErrorAbsolute,
+        None,
+    );
+    let mut out = MeshData::new();
+    for s in &solid {
+        let own = |t: &&[u32; 3]| owner[t[0] as usize] == s.material;
+        let part = kept.as_chunks::<3>().0.iter().filter(own).flatten();
+        let part: Vec<u32> = part.copied().collect();
+        let list = gather(&all, &part, &mut out);
+        out.triangles(s.material, &list);
+    }
+    for s in over {
+        let list = gather(mesh, &mesh.indices[range(s)], &mut out);
+        out.triangles(s.material, &list);
+    }
+    out
+}
+
+/// Copies the vertices that `indices` need, and returns the new indices.
+fn gather(from: &MeshData, indices: &[u32], to: &mut MeshData) -> Vec<u32> {
+    let mut places = HashMap::new();
+    let mut place = |&i: &u32| {
+        *places
+            .entry(i)
+            .or_insert_with(|| chunks::copy(from, i as usize, to))
+    };
+    indices.iter().map(&mut place).collect()
 }
 
 /// Gathers triangles into one section per material.  Decals blend in the order
