@@ -156,7 +156,9 @@ fn fs(in: Screen) -> @location(0) vec4f {
             // smaller share of the sky than girders do.
             let outside = smoothstep(0.2, 0.45, sky);
             // Daylight finds the way in where open ground is near.
-            let ground = min(cover.x * 5.0, 0.6) * (1.0 - cover.x) * saturate(0.5 - s.normal.z);
+            let ground = min(cover.x * 5.0, 0.6) * (1.0 - cover.x)
+                // The floor gets what the walls and the ceiling throw back.
+                * max(saturate(0.5 - s.normal.z), 0.2);
             leaked += sh_irradiance(vec3f(0.0, 0.0, -1.0)) * ground * outside;
         }
         sky *= cover.x;
@@ -221,7 +223,10 @@ fn fs(in: Screen) -> @location(0) vec4f {
         // Under cover, light comes from all around, and bounces off pale walls.
         let around = state.sh[0].rgb * 0.282095;
         let covered = 1.0 - smoothstep(0.25, 0.7, sky);
-        irradiance = mix(irradiance, mix(around, vec3f(luminance(around)), 0.7), covered);
+        // Openings show as much ground as sky.
+        let sides = around + sh_irradiance(vec3f(0.0, 0.0, -1.0));
+        let daylight = sides / max(luminance(sides), 1e-6);
+        irradiance = mix(irradiance, luminance(around) * daylight, covered);
         let probed = (frame.features & FEATURE_PROBES) != 0u;
         var glow: Glow;
         // Share of the open sky's light, by the probes.
@@ -257,7 +262,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
         // Street-level surroundings hide the lowest sky.
         let skyline = mix(smoothstep(-0.05, 0.25, look.z + 0.06), 1.0, s.roughness * 0.7);
         var env = env_specular(look, s.roughness) * mix(0.45, 1.0, skyline) * spec_ao;
-        env = mix(env, vec3f(luminance(env)), 0.7 * covered);
+        env = mix(env, luminance(env) * daylight, covered);
         let coated = s.model == MODEL_CAR_PAINT;
         var coat_env = vec3f(0.0);
         if coated { coat_env = env_specular(mirror, 0.03) * mix(0.45, 1.0, smoothstep(-0.02, 0.2, mirror.z)) * sky; }
