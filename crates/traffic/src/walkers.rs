@@ -1036,28 +1036,42 @@ impl Traffic {
         self.work.walkers = self.walkers.list.len();
     }
 
-    /// Everyone in the street, as drivers see them.
+    /// Everyone in the street, or about to step off the curb on a walk sign, as
+    /// drivers see them.
     pub(crate) fn lay_out_walkers(&mut self) {
-        for (k, (w, m)) in self
+        /// Meters from the curb.
+        const NEAR: f64 = 6.0;
+        let steps_out = |w: &Walker, m: &Mind| {
+            let next = m.crosses.iter().find(|c| c.to > m.s);
+            w.speed > 0.5
+                && next.is_some_and(|c| {
+                    let sign = c.sign.and_then(|s| self.walk_sign(s));
+                    c.from - m.s < NEAR && sign == Some(WalkSign::Walk)
+                })
+        };
+        let seen: Vec<Body> = (self
             .walkers
             .list
             .iter()
             .zip(&self.walkers.minds)
-            .enumerate()
-        {
+            .enumerate())
+        .filter(|(_, (w, m))| {
             let crosses = matches!(w.gait, Gait::Crossing { .. });
-            if (crosses || m.between_crossings()) && w.presence > 0.5 {
-                self.space.add(Body {
-                    rect: Rect {
-                        center: w.position.truncate(),
-                        axis: DVec2::from_angle(w.heading),
-                        half: DVec2::splat(0.35),
-                    },
-                    z: w.position.z,
-                    velocity: w.velocity(),
-                    owner: Owner::Walker(k as u32),
-                });
-            }
+            (crosses || m.between_crossings() || steps_out(w, m)) && w.presence > 0.5
+        })
+        .map(|(k, (w, _))| Body {
+            rect: Rect {
+                center: w.position.truncate(),
+                axis: DVec2::from_angle(w.heading),
+                half: DVec2::splat(0.35),
+            },
+            z: w.position.z,
+            velocity: w.velocity(),
+            owner: Owner::Walker(k as u32),
+        })
+        .collect();
+        for body in seen {
+            self.space.add(body);
         }
     }
 
@@ -1467,24 +1481,56 @@ impl Traffic {
     /// Looks for traffic about to pass over a crossing.  `margin` is in
     /// seconds.
     fn gap(&self, w: &Walker, m: &Mind, c: &Cross, margin: f64) -> Gap {
+        /// Meters within which the way of a vehicle is followed around turns.
+        const NEAR: f64 = 40.0;
         let (a, b) = (m.at(c.from).0, m.at(c.to).0);
         let (start, way) = (a.truncate(), (b - a).truncate());
         let long = way.length().max(0.1);
         let lead = (c.from - m.s).max(0.0);
         let z = w.position.z;
-        let judge = |front: DVec3, axis: DVec2, speed: f64, length: f64, half: f64| {
+        let edge = |half: f64| (half + 0.8) / long;
+        // How far ahead a straight way meets the line across the street, and
+        // where on that line.
+        let straight = |from: DVec2, axis: DVec2| {
+            let cross = axis.perp_dot(way);
+            let r = start - from;
+            (cross.abs() >= 0.2 * long).then(|| (r.perp_dot(way) / cross, r.perp_dot(axis) / cross))
+        };
+        let on_course = |course: &Course, x: f64, aside: f64, length: f64, half: f64| {
+            const STEP: f64 = 2.0;
+            let reach = -edge(half)..1.0 + edge(half);
+            let at = |k: i32| {
+                let (p, t) = course.at(x + STEP * f64::from(k));
+                p.truncate() + t.perp() * aside
+            };
+            let behind = ((length + 1.0) / STEP).ceil() as i32;
+            (-behind..(NEAR / STEP) as i32).find_map(|k| {
+                let (p, q) = (at(k), at(k + 1));
+                let gap = q - p;
+                let (t, u) = straight(p, gap.normalize_or_zero())?;
+                ((0.0..gap.length()).contains(&t) && reach.contains(&u))
+                    .then_some((STEP * f64::from(k) + t, u))
+            })
+        };
+        let judge = |front: DVec3,
+                     axis: DVec2,
+                     speed: f64,
+                     length: f64,
+                     half: f64,
+                     course: Option<(&Course, f64, f64)>| {
             let r = start - front.truncate();
             if speed < 0.5 || r.length_squared() > 110.0 * 110.0 || (front.z - z).abs() > 4.0 {
                 return Gap::Clear;
             }
-            // Where the vehicle's way meets the crossing.
-            let cross = axis.perp_dot(way);
-            if cross.abs() < 0.2 * long {
+            let edge = edge(half);
+            // Turning traffic heads elsewhere than now.
+            let meets = match course.filter(|_| r.length_squared() < NEAR * NEAR) {
+                Some((course, x, aside)) => on_course(course, x, aside, length, half),
+                None => straight(front.truncate(), axis),
+            };
+            let Some((t, u)) = meets else {
                 return Gap::Clear;
-            }
-            let t = r.perp_dot(way) / cross;
-            let u = r.perp_dot(axis) / cross;
-            let edge = (half + 0.8) / long;
+            };
             if t < -length - 1.0 || !(-edge..1.0 + edge).contains(&u) {
                 return Gap::Clear;
             }
@@ -1500,9 +1546,12 @@ impl Traffic {
             }
         };
         let mut worst = Gap::Clear;
-        for v in &self.vehicles {
+        for (v, d) in self.vehicles.iter().zip(&self.drivers) {
             let half = v.sections[0].width / 2.0;
-            worst = worst.min(judge(v.front(), v.heading(), v.speed, v.length(), half));
+            // Trains have no course.
+            let course = (!d.course.segs.is_empty()).then_some((&d.course, d.x, d.aside));
+            let gap = judge(v.front(), v.heading(), v.speed, v.length(), half, course);
+            worst = worst.min(gap);
             if worst == Gap::Short {
                 return worst;
             }
@@ -1510,7 +1559,9 @@ impl Traffic {
         if let Some(p) = &self.player
             && let Some(s) = p.sections.first()
         {
-            worst = worst.min(judge(p.position, s.axis, p.speed, p.length(), s.half.y));
+            let course = self.player_course.as_ref().map(|c| (c, self.player_x, 0.0));
+            let gap = judge(p.position, s.axis, p.speed, p.length(), s.half.y, course);
+            worst = worst.min(gap);
         }
         worst
     }
