@@ -55,6 +55,7 @@ pub enum Doing {
     Phone,
     /// With the people beside.
     Talk,
+    Smoke,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,6 +115,34 @@ pub struct Crowd {
     pub people: f64,
 }
 
+/// Where customers go in and out of a shop.
+#[derive(Clone, Copy, Debug)]
+pub struct Door {
+    /// On the floor, at the leaf.
+    pub sill: DVec3,
+    /// On the walk, past any steps.
+    pub foot: DVec3,
+    /// The way out, in radians counterclockwise from east.
+    pub heading: f64,
+    /// Opening and closing time in hours, past 24 after midnight.
+    pub hours: [f64; 2],
+    /// Customers smoke outside.
+    pub smokers: bool,
+}
+
+impl Door {
+    fn open(&self, time: f64) -> bool {
+        let hour = (time / 3600.0).rem_euclid(24.0);
+        let [from, to] = self.hours;
+        [hour, hour + 24.0].iter().any(|h| (from..to).contains(h))
+    }
+
+    /// Past the leaf, where the wall hides people.
+    fn inside(&self) -> DVec3 {
+        self.sill - (DVec2::from_angle(self.heading) * 0.7).extend(0.0)
+    }
+}
+
 /// Someone in the street or at a curb ahead of the player.
 #[derive(Clone, Copy, Debug)]
 pub struct PersonAhead {
@@ -166,6 +195,9 @@ struct Pause {
 
 struct Mind {
     pause: Option<Pause>,
+    /// Between these meters along the path, the feet follow the ground.  Steps
+    /// of shops lie before and after.
+    level: [f64; 2],
     /// While walking.
     habit: Doing,
     /// Until when to ignore cars which stand in the way.
@@ -233,6 +265,9 @@ pub struct Walkers {
     ways: Vec<Way>,
     /// Shares of the people on a main street, for the ways seen so far.
     shares: FxHashMap<EdgeIx, f64>,
+    doors: Vec<Door>,
+    /// When the next customer may leave a shop.
+    leaves: f64,
     surveyed: Option<(DVec2, f64)>,
     next: u32,
     pub ahead: Vec<PersonAhead>,
@@ -310,6 +345,11 @@ impl Mind {
             .any(|c| c[0].to <= self.s && self.s < c[1].from && c[1].from - c[0].to < 8.0)
     }
 
+    /// Whether the walker is away from the doors at the ends of the path.
+    fn out_of_doors(&self) -> bool {
+        (self.level[0]..self.level[1] - 1.5).contains(&self.s)
+    }
+
     fn end(&self) -> f64 {
         self.along.last().copied().unwrap_or(0.0)
     }
@@ -373,6 +413,7 @@ impl Mind {
         if let Some(p) = &mut self.pause {
             p.at -= base;
         }
+        self.level = self.level.map(|s| s - base);
         self.crosses.retain_mut(|c| {
             c.from -= base;
             c.to -= base;
@@ -433,6 +474,8 @@ impl Walkers {
             crowds: vec![],
             ways: vec![],
             shares: FxHashMap::default(),
+            doors: vec![],
+            leaves: f64::NEG_INFINITY,
             surveyed: None,
             next: 0,
             ahead: vec![],
@@ -443,6 +486,7 @@ impl Walkers {
         self.list.clear();
         self.minds.clear();
         self.surveyed = None;
+        self.leaves = f64::NEG_INFINITY;
         self.ahead.clear();
     }
 
@@ -472,6 +516,12 @@ impl Traffic {
     pub fn set_crowds(&mut self, crowds: Vec<Crowd>) {
         self.walkers.crowds = crowds;
         self.walkers.surveyed = None;
+    }
+
+    /// Replaces the doors of shops around the player.
+    pub fn set_doors(&mut self, doors: impl Iterator<Item = Door>) {
+        self.walkers.doors.clear();
+        self.walkers.doors.extend(doors);
     }
 
     /// Takes over someone who leaves the player's vehicle or stop, and walks
@@ -525,6 +575,7 @@ impl Traffic {
         let calls = calls && kind != WalkerKind::Jogger && rng.random_bool(0.12);
         Mind {
             pause: None,
+            level: [f64::NEG_INFINITY, f64::INFINITY],
             habit: if calls { Doing::Phone } else { Doing::Nothing },
             slips: f64::NEG_INFINITY,
             path: vec![],
@@ -604,7 +655,7 @@ impl Traffic {
         self.walkers.next += 1;
         let id = WalkerId(self.walkers.next);
         let (p, t) = m.at(m.s);
-        let position = grounded(world, p + (t.perp() * m.aside).extend(0.0));
+        let position = grounded(world, p + (t.perp() * (m.aside + m.shift)).extend(0.0));
         self.walkers.list.push(Walker {
             id,
             kind,
@@ -1133,10 +1184,12 @@ impl Traffic {
                 self.plan_walk(&mut minds[k], world);
             }
             if turn.is_multiple_of(100) {
-                if minds[k].pause.is_none() {
+                // Whoever is on the way to a door goes there.
+                if minds[k].pause.is_none() && minds[k].level[1].is_infinite() {
                     self.jaywalk(&mut minds[k], world);
+                    self.linger(&mut minds[k]);
+                    self.visit(&mut minds[k], list[k].with, world);
                 }
-                self.linger(&mut minds[k]);
             }
             if turn.is_multiple_of(5) {
                 keep_apart(k, &list, &mut minds);
@@ -1158,7 +1211,8 @@ impl Traffic {
                 axis: t,
                 half: DVec2::splat(0.4),
             };
-            if self.space.vehicle_at(&spot, p.z).is_some() {
+            let door = o.s < o.level[0] - 0.5 || o.s > o.level[1] - 1.5;
+            if door || self.space.vehicle_at(&spot, p.z).is_some() {
                 // Falls in line.
                 let (p, t) = o.at(o.s - back.max(0.0) - 0.9);
                 to = p + (t.perp() * (o.aside + o.shift)).extend(0.0);
@@ -1167,21 +1221,23 @@ impl Traffic {
             w.gait = lead.gait;
             w.speed = lead.speed;
             w.presence = lead.presence;
-            let talks = lead.doing == Doing::Talk;
+            let talks = matches!(lead.doing, Doing::Talk | Doing::Smoke);
             w.doing = if talks { Doing::Talk } else { minds[k].habit };
             let gap = lead.position.truncate() - to.truncate();
             let look = if talks && lead.speed == 0.0 { gap } else { t };
-            self.pose(w, to, look.to_angle(), world);
+            let flat = o.out_of_doors().then_some(world);
+            self.pose(w, to, look.to_angle(), flat);
         }
         self.walkers.list = list;
         self.walkers.minds = minds;
     }
 
-    fn pose(&self, w: &mut Walker, to: DVec3, heading: f64, world: &World) {
+    /// Puts someone on the ground of `world`, or exactly at `to` without one.
+    fn pose(&self, w: &mut Walker, to: DVec3, heading: f64, world: Option<&World>) {
         let turn = (heading - w.heading + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
             - std::f64::consts::PI;
         w.heading += turn.clamp(-4.0 * DT, 4.0 * DT);
-        w.position = grounded(world, to);
+        w.position = world.map_or(to, |world| grounded(world, to));
     }
 
     fn stride(&mut self, w: &mut Walker, m: &mut Mind, trains: &[Train], world: &World) {
@@ -1309,6 +1365,9 @@ impl Traffic {
         {
             m.go = m.go.min(c.from);
         }
+        if !m.out_of_doors() {
+            m.detour = -m.aside;
+        }
         if m.shift != m.detour {
             let to = m.shift + (m.detour - m.shift).clamp(-0.8 * DT, 0.8 * DT);
             let (p, t) = m.at(m.s);
@@ -1362,13 +1421,12 @@ impl Traffic {
         let step = (to - w.position).truncate();
         let step = step.clamp_length_max((m.pace * 1.6).max(1.6) * DT);
         let to = (w.position.truncate() + step).extend(to.z);
-        // Whoever comes along walks on the left.
-        let look = if stands == Some(Doing::Talk) {
-            t.perp()
-        } else {
-            t
-        };
-        self.pose(w, to, look.to_angle(), world);
+        // Whoever comes along walks on the left, and so does the street from the
+        // wall of a shop.
+        let talks = stands == Some(Doing::Talk);
+        let turns = talks || stands.is_some() && m.s < m.level[0];
+        let look = if turns { t.perp() } else { t };
+        self.pose(w, to, look.to_angle(), m.out_of_doors().then_some(world));
     }
 
     /// The way of a vehicle which waits for someone at the curb to get out of
@@ -1694,7 +1752,7 @@ impl Traffic {
         const BOARDING: f64 = 14.0;
         let at = m.s + 2.0;
         let runs = m.pace > 2.0;
-        if runs || m.pause.is_some() || at > m.end() || !m.rng.random_bool(0.025) {
+        if runs || !m.out_of_doors() || at > m.end() || !m.rng.random_bool(0.025) {
             return;
         }
         let near = |c: &Cross| c.from < at + CLEAR && c.to > at - CLEAR;
@@ -1709,6 +1767,49 @@ impl Traffic {
             (Doing::Phone, m.rng.random_range(12.0..60.0))
         };
         m.pause = Some(Pause { at, seconds, doing });
+    }
+
+    /// Turns off into a shop nearby now and then.
+    fn visit(&self, m: &mut Mind, with: With, world: &World) {
+        let rolls = matches!(
+            with,
+            With::Stroller | With::ManualWheelchair | With::PowerWheelchair | With::Cart
+        );
+        let stays = m.pace > 2.0 || with == With::Dog || m.pause.is_some();
+        if stays || !m.out_of_doors() || !m.rng.random_bool(0.1) {
+            return;
+        }
+        let here = m.at(m.s).0;
+        for door in &self.walkers.doors {
+            let steep = rolls && door.sill.z - door.foot.z > 0.05;
+            if door.foot.distance(here) > 20.0 || steep || !door.open(self.time) {
+                continue;
+            }
+            let gap = |s: f64| m.at(s).0.truncate().distance(door.foot.truncate());
+            let spots = (3..=18).map(|k| m.s + f64::from(k));
+            let Some(turn) = spots.min_by(|a, b| gap(*a).total_cmp(&gap(*b))) else {
+                continue;
+            };
+            let crosses = |c: &Cross| c.from < turn + 1.0 && c.to > m.s;
+            if turn >= m.end() || gap(turn) > 7.0 || m.crosses.iter().any(crosses) {
+                continue;
+            }
+            let p = grounded(world, m.at(turn).0);
+            let middle = p.lerp(door.foot, 0.5);
+            if (world.nearest_lane(middle, None, 1.0, |_, _| true)).is_some() {
+                continue;
+            }
+            let keep = m.along.partition_point(|&d| d < turn);
+            m.path.truncate(keep);
+            m.along.truncate(keep);
+            m.crosses.retain(|c| c.to < turn);
+            m.push(p);
+            m.push(door.foot);
+            m.level[1] = m.end();
+            m.push(door.inside());
+            m.tip = Tip::End;
+            return;
+        }
     }
 
     fn trains_near(&self) -> Vec<Train> {
@@ -1832,13 +1933,7 @@ impl Traffic {
             people += here;
             students += here;
         }
-        // Ordinary rain and snow count as 0.35.
-        let falls = |much: f64| (much / 0.35).min(1.0);
-        let sky = (1.0 - 0.45 * falls(self.weather.rain))
-            * (1.0 - 0.6 * falls(self.weather.snow))
-            * (1.0 - 0.2 * self.weather.snow_cover);
-        let cold = ((-2.0 - self.weather.temperature) / 25.0).clamp(0.0, 0.5);
-        people *= sky * (1.0 - cold);
+        people *= self.mood();
         for c in &self.walkers.crowds {
             // Fans come for 90 minutes, and leave within 45.
             let before = (self.time - (c.start - 5400.0)) / 5400.0;
@@ -1854,6 +1949,17 @@ impl Traffic {
             people += (c.people / 360.0 * level * near).min(140.0);
         }
         (people.min(150.0), students / people.max(0.01))
+    }
+
+    /// The share of people who go out in this weather.
+    fn mood(&self) -> f64 {
+        // Ordinary rain and snow count as 0.35.
+        let falls = |much: f64| (much / 0.35).min(1.0);
+        let sky = (1.0 - 0.45 * falls(self.weather.rain))
+            * (1.0 - 0.6 * falls(self.weather.snow))
+            * (1.0 - 0.2 * self.weather.snow_cover);
+        let cold = ((-2.0 - self.weather.temperature) / 25.0).clamp(0.0, 0.5);
+        sky * (1.0 - cold)
     }
 
     /// How many people a way draws, compared with a main street in the same
@@ -1930,7 +2036,10 @@ impl Traffic {
 
     fn populate_walks(&mut self, world: &World) {
         let wanted: f64 = self.walkers.ways.iter().map(|w| w.wanted).sum();
-        let target = (wanted.round() as usize).min(self.config.walkers);
+        let near = |d: &&Door| d.foot.distance(self.focus) < RANGE && d.open(self.time);
+        let doors: Vec<Door> = self.walkers.doors.iter().filter(near).copied().collect();
+        let customers = doors.len() as f64 * 0.3 * self.mood() * self.config.density;
+        let target = ((wanted + customers).round() as usize).min(self.config.walkers);
         let opening = self.opening();
         let mut rng = self.rng(("walkers", self.ticks));
         let tries = if opening { target * 3 } else { 14 };
@@ -1938,6 +2047,13 @@ impl Traffic {
         for _ in 0..tries {
             if self.walkers.list.len() >= target {
                 return;
+            }
+            if !doors.is_empty() && rng.random_bool(if opening { 0.2 } else { 0.5 }) {
+                if opening || self.time >= self.walkers.leaves {
+                    let door = doors[rng.random_range(0..doors.len())];
+                    self.come_out(world, &mut rng, door);
+                }
+                continue;
             }
             let mut pick = rng.random_range(0.0..1.0) * wanted;
             let Some((edge, side)) = self.walkers.ways.iter().find_map(|w| {
@@ -1985,6 +2101,113 @@ impl Traffic {
             }
             self.spawn_party(world, &mut rng, edge, side, at, ahead, spot.truncate());
         }
+    }
+
+    /// The walk which passes within `reach` of a place: the way, the side, and
+    /// meters along.
+    fn walk_by(&self, p: DVec2, reach: f64) -> Option<(EdgeIx, f64, f64)> {
+        let mut best = None;
+        let mut least = reach;
+        for w in &self.walkers.ways {
+            let line = beside(&self.streets.graph, Road::new(w.edge, true), w.side);
+            let mut done = 0.0;
+            for s in line.windows(2) {
+                let (a, d) = (s[0].truncate(), (s[1] - s[0]).truncate());
+                let len = d.length().max(1e-6);
+                let f = ((p - a).dot(d) / (len * len)).clamp(0.0, 1.0);
+                let gap = (a + d * f).distance(p);
+                if gap < least {
+                    least = gap;
+                    best = Some((w.edge, w.side, done + f * len));
+                }
+                done += len;
+            }
+        }
+        best
+    }
+
+    /// Sends a customer out of a shop, or puts one beside the door where nobody
+    /// sees that.
+    fn come_out(&mut self, world: &World, rng: &mut Pcg32, door: Door) {
+        /// Meters from the door to the place of those who stay outside, past
+        /// planters.
+        const BESIDE: f64 = 2.6;
+        let opening = self.opening();
+        let stays = opening || rng.random_bool(if door.smokers { 0.5 } else { 0.1 });
+        let unseen = opening || door.foot.distance(self.focus) > HIDDEN;
+        let Some((edge, side, at)) = self.walk_by(door.foot.truncate(), 8.0) else {
+            return;
+        };
+        let bags = !stays && !door.smokers && rng.random_bool(0.35);
+        let with = if bags { With::Groceries } else { With::Alone };
+        let mut m = self.mind(rng, WalkerKind::Adult, with);
+        m.push(door.inside());
+        m.push(door.foot);
+        let along = DVec2::from_angle(door.heading).perp();
+        let spot = grounded(world, door.foot - (along * BESIDE).extend(0.0));
+        let company = stays && rng.random_bool(0.5);
+        if stays {
+            let taken = |w: &Walker| w.position.distance(spot) < 1.5;
+            if self.walkers.list.iter().any(taken) {
+                return;
+            }
+            m.push(spot);
+            let doing = if door.smokers && rng.random_bool(0.7) {
+                Doing::Smoke
+            } else if company {
+                Doing::Talk
+            } else {
+                Doing::Phone
+            };
+            m.pause = Some(Pause {
+                at: m.end() - 0.05,
+                seconds: rng.random_range(60.0..400.0),
+                doing,
+            });
+        }
+        m.level[0] = m.end();
+        // Through the middle of the door.
+        m.shift = -m.aside;
+        let ahead = rng.random_bool(0.5);
+        self.set_out(&mut m, world, edge, side, at, ahead);
+        let clear = m.level[0] + 1.0;
+        if m.end() < clear || m.crosses.iter().any(|c| c.from < clear) {
+            return;
+        }
+        if let Some(p) = m.pause.filter(|_| unseen) {
+            m.s = p.at;
+        }
+        let presence = if opening || !unseen { 1.0 } else { 0.0 };
+        let leader = self.admit(world, m, WalkerKind::Adult, with, rng.random(), presence);
+        if company {
+            self.join(world, rng, leader, WalkerKind::Adult, 0, presence);
+        }
+        self.walkers.leaves = self.time + rng.random_range(2.0..9.0);
+    }
+
+    /// Adds companion `k` of a `leader`.
+    fn join(
+        &mut self,
+        world: &World,
+        rng: &mut Pcg32,
+        leader: WalkerId,
+        kind: WalkerKind,
+        k: usize,
+        presence: f64,
+    ) {
+        let mut m = self.mind(rng, kind, With::Alone);
+        let (back, beside) = if k == 0 {
+            (rng.random_range(-0.2..0.3), 0.75)
+        } else {
+            (rng.random_range(0.9..1.3), 0.35)
+        };
+        m.leader = Some((leader, back, beside));
+        let l = self.walkers.find(leader).expect("the leader is there");
+        let l = &self.walkers.minds[l];
+        m.path = l.path.clone();
+        m.along = l.along.clone();
+        m.s = l.s;
+        self.admit(world, m, kind, With::Alone, rng.random(), presence);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2059,18 +2282,7 @@ impl Traffic {
             } else {
                 kind
             };
-            let mut m = self.mind(rng, kind, With::Alone);
-            let (back, beside) = if k == 0 {
-                (rng.random_range(-0.2..0.3), 0.75)
-            } else {
-                (rng.random_range(0.9..1.3), 0.35)
-            };
-            m.leader = Some((leader, back, beside));
-            let l = self.walkers.minds.last().expect("the leader is there");
-            m.path = l.path.clone();
-            m.along = l.along.clone();
-            m.s = l.s;
-            self.admit(world, m, kind, With::Alone, rng.random(), presence);
+            self.join(world, rng, leader, kind, k, presence);
         }
     }
 }

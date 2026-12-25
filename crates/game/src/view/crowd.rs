@@ -465,6 +465,7 @@ impl People {
                 With::Cane => Mobility::Cane,
                 _ => Mobility::Unaided,
             };
+            stage.task = (w.doing == Doing::Smoke).then_some(Task::Smoke);
             stage.props = carried(w, warmth, rains);
             // Those who walk side by side take turns.
             let turn = (out.time / 4.0) as u64 + u64::from(w.id.0);

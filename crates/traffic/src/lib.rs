@@ -44,7 +44,7 @@ pub use traffic::{
 pub use vehicle::{
     Activity, Kind, Lights, Pose, Section, Service, Shape, Turning, Vehicle, VehicleId,
 };
-pub use walkers::{Crowd, Doing, Gait, PersonAhead, Walker, WalkerId, WalkerKind, With};
+pub use walkers::{Crowd, Doing, Door, Gait, PersonAhead, Walker, WalkerId, WalkerKind, With};
 pub use watch::Lead;
 
 /// Seconds per step.
