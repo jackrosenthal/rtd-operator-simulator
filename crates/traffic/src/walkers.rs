@@ -1240,6 +1240,22 @@ impl Traffic {
         if matches!(m.tip, Tip::End) && m.s >= m.end() - 0.3 {
             m.leaving = true;
         }
+        if (10.0 - DT..10.0).contains(&m.wait)
+            && (world.nearest_lane(w.position, None, 0.5, |_, _| true))
+                .is_some_and(|l| l.outside <= 0.0)
+        {
+            tracing::debug!(
+                id = w.id.0,
+                at = ?w.position,
+                along = m.s,
+                go = m.go,
+                shift = m.shift,
+                tip = ?m.tip,
+                path = ?m.path,
+                crosses = ?m.crosses,
+                "stands in the street"
+            );
+        }
         w.speed = speed;
         w.gait = if m.crosses.iter().any(|c| c.from <= m.s && c.to > m.s) {
             Gait::Crossing { sign: m.sign }
