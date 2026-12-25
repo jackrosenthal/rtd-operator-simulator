@@ -10,8 +10,8 @@ use rtd_render::{
 };
 
 use super::figure::{self, LOOKS};
-use super::styles::VARIANTS;
-use super::{Lamp, Rim, SHINY, SIZES, Section, Shape, Spot, TAPE, art, mesh, wheel};
+use super::styles::{VARIANTS, parks};
+use super::{Lamp, Rim, SHINY, SIZES, Section, Shape, Spot, TAPE, art, mesh, parked, wheel};
 use crate::build::Builder;
 use crate::canvas::Uv;
 use crate::palette::{self, Mat};
@@ -161,6 +161,12 @@ impl Fleet {
         self.ready[variant].get().is_some()
     }
 
+    /// Whether [`Fleet::parked`] returns at once for every variant.
+    pub fn ready_to_park(&self) -> bool {
+        let parking = (0..VARIANTS.len()).filter(|&i| parks(&VARIANTS[i]));
+        parking.into_iter().all(|i| self.ready(i))
+    }
+
     fn upload(&self, meshes: Vec<MeshData>, sizes: &[f32]) -> MeshHandle {
         let lods: Vec<Lod> = meshes
             .into_iter()
@@ -187,6 +193,10 @@ impl Fleet {
     fn pack(&self, variant: usize, shape: Shape) -> Section {
         let v = &VARIANTS[variant];
         let radius = shape.body[0].bounds().radius();
+        let parked = parks(v).then(|| {
+            let (meshes, sizes) = parked::levels(v, &shape);
+            self.upload(meshes, &sizes)
+        });
         // Parts switch detail together with the body, although each is
         // measured by a smaller sphere.
         let sizes = |m: &MeshData| {
@@ -233,7 +243,20 @@ impl Fleet {
             glow: shape.glow,
             phases,
             drivers,
+            parked,
         }
+    }
+
+    /// A car without anyone in it, with the front at the origin of the
+    /// transform, or `None` for variants which do not park.  Paint and wear
+    /// follow from `look`, as in [`Placed::new`].
+    pub fn parked(&self, variant: usize, look: u32, grime: f32) -> Option<Instance> {
+        let mesh = self.sections(variant)[0].parked?;
+        let mut i = Instance::new(mesh, Transform::default());
+        i.tint = srgb(VARIANTS[variant].paint(share(look, 1)));
+        i.dirt = wear(look, grime);
+        i.seed = share(look, 4);
+        Some(i)
     }
 
     fn wheel(&self, rim: Rim, radius: f32, width: f32, share: f32, cycle: bool) -> MeshHandle {
@@ -361,6 +384,10 @@ pub struct Placed {
     shown: Option<(DVec3, DQuat, u32)>,
 }
 
+fn wear(look: u32, grime: f32) -> f32 {
+    (share(look, 2).powi(3) * 0.5 + grime * (0.25 + 0.75 * share(look, 3))).min(1.0)
+}
+
 /// Mixes a vehicle's seed for one choice.
 pub(super) fn share(look: u32, salt: u32) -> f32 {
     let mut h = (look ^ salt.wrapping_mul(0x9e37_79b9)).wrapping_mul(0x85eb_ca6b);
@@ -385,7 +412,7 @@ impl Placed {
         let v = &VARIANTS[variant];
         let tint = srgb(v.paint(share(look, 1)));
         let choose = |salt: u32, n: usize| (share(look, salt) * n as f32) as usize;
-        let dirt = (share(look, 2).powi(3) * 0.5 + grime * (0.25 + 0.75 * share(look, 3))).min(1.0);
+        let dirt = wear(look, grime);
         let number = choose(5, fleet.plates.len());
         let mut add = |mesh: MeshHandle, dirt: f32| {
             let mut i = Instance::new(mesh, Transform::default());

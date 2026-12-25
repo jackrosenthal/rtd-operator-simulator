@@ -122,6 +122,43 @@ pub fn pick(kind: Kind, look: u32, cold: bool) -> usize {
     last
 }
 
+/// Few variants stand in for all parked cars, since each variant adds
+/// draws, however few cars show it.
+const PARKED: [(f32, &str); 7] = [
+    (0.20, "sedan"),
+    (0.12, "saloon"),
+    (0.14, "hatchback"),
+    (0.20, "crossover"),
+    (0.16, "hauler"),
+    (0.13, "pickup"),
+    (0.05, "minivan"),
+];
+
+/// The variant of a parked car with the seed `look`, which has to be of `kind`
+/// if given.
+pub fn pick_parked(kind: Option<Kind>, look: u32) -> usize {
+    let all = || {
+        let index = |name| VARIANTS.iter().position(|v| v.name == name);
+        let found = PARKED.iter().filter_map(move |p| Some((p.0, index(p.1)?)));
+        found.filter(move |p| kind.is_none_or(|k| VARIANTS[p.1].kind == k))
+    };
+    let total: f32 = all().map(|p| p.0).sum();
+    let mut left = super::placed::share(look, 12) * total;
+    let mut last = 0;
+    for (share, i) in all() {
+        last = i;
+        left -= share;
+        if left < 0.0 {
+            break;
+        }
+    }
+    last
+}
+
+pub(super) fn parks(v: &Variant) -> bool {
+    PARKED.iter().any(|p| p.1 == v.name)
+}
+
 const fn car(
     kind: Kind,
     name: &'static str,

@@ -11,6 +11,7 @@ mod cycle;
 mod figure;
 mod heavy;
 mod mesh;
+mod parked;
 mod placed;
 mod solid;
 mod styles;
@@ -27,7 +28,7 @@ use crate::canvas::Uv;
 use crate::palette::Mat;
 
 pub use placed::{Fleet, Placed, State};
-pub use styles::{VARIANTS, Variant, pick};
+pub use styles::{VARIANTS, Variant, pick, pick_parked};
 pub use wheel::Rim;
 
 /// Smooth plastic, lens, or glass in the tint's color.
@@ -244,6 +245,8 @@ struct Section {
     phases: Vec<MeshHandle>,
     /// The mesh for each driver.
     drivers: Vec<MeshHandle>,
+    /// The whole car in one mesh, for variants that park.
+    parked: Option<MeshHandle>,
 }
 
 #[cfg(test)]
