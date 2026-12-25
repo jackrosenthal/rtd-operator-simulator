@@ -17,11 +17,11 @@ const PART: f64 = 0.025;
 /// Points of a strand, with the vertices at nodes.
 struct Path {
     rank: u8,
-    surveyed: bool,
     pts: Vec<DVec2>,
     cum: Vec<f64>,
     z: Vec<f64>,
     half: Vec<f64>,
+    surveyed: Vec<bool>,
     /// Node, and vertex.
     nodes: Vec<(u32, usize)>,
 }
@@ -29,6 +29,7 @@ struct Path {
 impl Path {
     fn new(lines: &[Line], strand: &Strand) -> Self {
         let (mut pts, mut z, mut half, mut nodes) = (vec![], vec![], vec![], vec![]);
+        let mut surveyed: Vec<bool> = vec![];
         let mut rank = u8::MAX;
         for &(e, forward) in strand {
             let l = &lines[e as usize];
@@ -48,18 +49,17 @@ impl Path {
                 pts.push(l.pts[i]);
                 z.push(l.z[i]);
                 half.push(l.half);
+                surveyed.push(l.deck.get(i).is_some_and(|z| z.is_finite()));
             }
             nodes.push((b, pts.len() - 1));
         }
         Self {
             rank,
-            surveyed: strand
-                .iter()
-                .any(|&(e, _)| !lines[e as usize].deck.is_empty()),
             cum: geom::cumulative(&pts),
             pts,
             z,
             half,
+            surveyed,
             nodes,
         }
     }
@@ -95,6 +95,63 @@ impl Path {
     }
 }
 
+/// A path, a vertex, and whether to go on toward the path's end.
+type Way = (usize, usize, bool);
+
+/// Lays a path level with another from their node on, for as long as the
+/// pavements touch.  Returns the heights, with the vertex and the size of the
+/// greatest change.
+fn follow(
+    paths: &[Path],
+    at: &[Vec<(u32, u32)>],
+    (i, from, ahead): Way,
+    (m, v, to): Way,
+) -> (Vec<f64>, (usize, f64)) {
+    let p = &paths[i];
+    // The next place which another road or the survey holds.
+    let held = p
+        .walk(from, ahead)
+        .skip(1)
+        .find(|&k| {
+            let n = p.nodes.iter().find(|n| n.1 == k);
+            p.surveyed[k] || n.is_some_and(|n| at[n.0 as usize].iter().any(|o| o.0 as usize != i))
+        })
+        .map_or(f64::MAX, |k| (p.cum[k] - p.cum[from]).abs());
+    let mut z = p.z.clone();
+    let mut left: Option<(f64, f64)> = None;
+    let mut most = (from, 0.0_f64);
+    for k in p.walk(from, ahead).skip(1) {
+        let d = (p.cum[k] - p.cum[from]).abs();
+        if d >= held.min(REACH) {
+            break;
+        }
+        if left.is_none() {
+            let Some((far, high, half)) = paths[m].beside(v, to, p.pts[k]) else {
+                break;
+            };
+            let by = high - p.z[k];
+            // A held node ahead takes up what is left.
+            let room = by.abs() / PART;
+            if far < half + p.half[k] + NEAR && held - d > room.min(held / 2.0) {
+                z[k] = high;
+                if by.abs() > most.1.abs() {
+                    most = (k, by);
+                }
+                continue;
+            }
+            left = Some((d, by));
+        }
+        let (start, by) = left.unwrap_or_default();
+        let over = (1.5 * by.abs() / PART).clamp(15.0, 150.0).min(held - start);
+        let t = ((d - start) / over).clamp(0.0, 1.0);
+        if t >= 1.0 {
+            break;
+        }
+        z[k] = p.z[k] + by * (1.0 - t * t * (3.0 - 2.0 * t));
+    }
+    (z, most)
+}
+
 /// Returns the greatest change at each merge, with the place.
 pub fn level(lines: &mut [Line], strands: &[Strand], nodes: usize) -> Vec<(DVec2, f64)> {
     let order: Vec<&Strand> = strands
@@ -119,17 +176,44 @@ pub fn level(lines: &mut [Line], strands: &[Strand], nodes: usize) -> Vec<(DVec2
     }
     let mut out = vec![];
     let mut changed = vec![false; paths.len()];
-    for i in by {
-        if paths[i].surveyed {
-            continue;
+    let end = |p: &Path, ahead: bool| match ahead {
+        true => p.nodes[0],
+        false => p.nodes[p.nodes.len() - 1],
+    };
+    // A road beside a surveyed ramp follows the ramp.
+    for i in 0..paths.len() {
+        for ahead in [true, false] {
+            let (node, from) = end(&paths[i], ahead);
+            let Some(way) = paths[i].away(from, ahead) else {
+                continue;
+            };
+            if !paths[i].surveyed[from] {
+                continue;
+            }
+            for &(m, v) in &at[node as usize] {
+                let (m, v) = (m as usize, v as usize);
+                for to in [true, false] {
+                    let beside = paths[m].away(v, to).is_some_and(|d| d.dot(way) > 0.9);
+                    if m == i || paths[m].surveyed[v] || !beside {
+                        continue;
+                    }
+                    let (z, most) = follow(&paths, &at, (m, v, to), (i, from, ahead));
+                    if most.1 != 0.0 {
+                        out.push((paths[m].pts[most.0], most.1));
+                        paths[m].z = z;
+                        changed[m] = true;
+                    }
+                }
+            }
         }
+    }
+    for i in by {
         for ahead in [true, false] {
             let p = &paths[i];
-            let (node, from) = if ahead {
-                p.nodes[0]
-            } else {
-                p.nodes[p.nodes.len() - 1]
-            };
+            let (node, from) = end(p, ahead);
+            if p.surveyed[from] {
+                continue;
+            }
             let Some(way) = p.away(from, ahead) else {
                 continue;
             };
@@ -153,47 +237,7 @@ pub fn level(lines: &mut [Line], strands: &[Strand], nodes: usize) -> Vec<(DVec2
             let Some((_, m, v, to)) = master else {
                 continue;
             };
-            // The next node which another road holds.
-            let held = p
-                .walk(from, ahead)
-                .skip(1)
-                .find(|&k| {
-                    let n = p.nodes.iter().find(|n| n.1 == k);
-                    n.is_some_and(|n| at[n.0 as usize].iter().any(|o| o.0 as usize != i))
-                })
-                .map_or(f64::MAX, |k| (p.cum[k] - p.cum[from]).abs());
-            let mut z = p.z.clone();
-            let mut left: Option<(f64, f64)> = None;
-            let mut most = (from, 0.0_f64);
-            for k in p.walk(from, ahead).skip(1) {
-                let d = (p.cum[k] - p.cum[from]).abs();
-                if d >= held.min(REACH) {
-                    break;
-                }
-                if left.is_none() {
-                    let Some((far, high, half)) = paths[m].beside(v, to, p.pts[k]) else {
-                        break;
-                    };
-                    let by = high - p.z[k];
-                    // A held node ahead takes up what is left.
-                    let room = by.abs() / PART;
-                    if far < half + p.half[k] + NEAR && held - d > room.min(held / 2.0) {
-                        z[k] = high;
-                        if by.abs() > most.1.abs() {
-                            most = (k, by);
-                        }
-                        continue;
-                    }
-                    left = Some((d, by));
-                }
-                let (start, by) = left.unwrap_or_default();
-                let over = (1.5 * by.abs() / PART).clamp(15.0, 150.0).min(held - start);
-                let t = ((d - start) / over).clamp(0.0, 1.0);
-                if t >= 1.0 {
-                    break;
-                }
-                z[k] = p.z[k] + by * (1.0 - t * t * (3.0 - 2.0 * t));
-            }
+            let (z, most) = follow(&paths, &at, (i, from, ahead), (m, v, to));
             if most.1 != 0.0 {
                 out.push((p.pts[most.0], most.1));
                 paths[i].z = z;
@@ -239,33 +283,34 @@ pub fn level(lines: &mut [Line], strands: &[Strand], nodes: usize) -> Vec<(DVec2
 mod tests {
     use super::*;
 
+    fn line(from: u32, to: u32, a: DVec2, b: DVec2, rank: u8, z: [f64; 2]) -> Line {
+        let n = (a.distance(b) / 5.0).round() as usize;
+        let t = |i: usize| i as f64 / n as f64;
+        Line {
+            from,
+            to,
+            pts: (0..=n).map(|i| a.lerp(b, t(i))).collect(),
+            z: (0..=n).map(|i| z[0] + (z[1] - z[0]) * t(i)).collect(),
+            rank,
+            stiffness: 40.0,
+            max_grade: 0.08,
+            half: 6.0,
+            bridge: false,
+            tunnel: false,
+            layer: 0,
+            headroom: 5.8,
+            low: false,
+            sunk: false,
+            walk: false,
+            track: None,
+            platform: vec![],
+            covered: vec![],
+            deck: vec![],
+        }
+    }
+
     #[test]
     fn a_ramp_lies_level_with_the_lanes_it_touches() {
-        let line = |from, to, a: DVec2, b: DVec2, rank, z: [f64; 2]| {
-            let n = (a.distance(b) / 5.0).round() as usize;
-            let t = |i: usize| i as f64 / n as f64;
-            Line {
-                from,
-                to,
-                pts: (0..=n).map(|i| a.lerp(b, t(i))).collect(),
-                z: (0..=n).map(|i| z[0] + (z[1] - z[0]) * t(i)).collect(),
-                rank,
-                stiffness: 40.0,
-                max_grade: 0.08,
-                half: 6.0,
-                bridge: false,
-                tunnel: false,
-                layer: 0,
-                headroom: 5.8,
-                low: false,
-                sunk: false,
-                walk: false,
-                track: None,
-                platform: vec![],
-                covered: vec![],
-                deck: vec![],
-            }
-        };
         let v = DVec2::new;
         let mut lines = vec![
             line(0, 1, v(-400.0, 0.0), v(0.0, 0.0), 0, [0.0, 0.0]),
@@ -286,5 +331,25 @@ mod tests {
         assert!(lines[0].z.iter().all(|z| *z == 0.0));
         let steps = ramp.z.windows(2).map(|w| (w[1] - w[0]).abs() / 5.0);
         assert!(steps.fold(0.0, f64::max) < 0.1);
+    }
+
+    #[test]
+    fn a_freeway_lies_level_with_a_surveyed_ramp() {
+        let v = DVec2::new;
+        let mut lines = vec![
+            line(0, 1, v(-400.0, 0.0), v(0.0, 0.0), 0, [0.0, 0.0]),
+            line(1, 2, v(0.0, 0.0), v(200.0, 0.0), 0, [0.0, 0.0]),
+            line(3, 1, v(-400.0, -40.0), v(0.0, 0.0), 7, [8.0, 0.0]),
+        ];
+        lines[2].deck = lines[2].z.clone();
+        let strands = vec![vec![(0, true), (1, true)], vec![(2, true)]];
+        level(&mut lines, &strands, 4);
+        assert_eq!(lines[2].z, lines[2].deck);
+        let main = &lines[0];
+        for (p, z) in main.pts.iter().zip(&main.z).filter(|(p, _)| p.x > -115.0) {
+            assert!((z + p.x / 50.0).abs() < 0.05, "{z} at {p}");
+        }
+        assert_eq!(main.z[0], 0.0);
+        assert!(lines[1].z.iter().all(|z| *z == 0.0));
     }
 }
