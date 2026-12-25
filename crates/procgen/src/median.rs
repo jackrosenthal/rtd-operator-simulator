@@ -25,7 +25,8 @@ const STEP: f64 = 6.0;
 /// Shorter pieces stand only where the whole road is that short.
 const SHORT: f64 = 25.0;
 /// Longest breaks to close between pieces which line up, where the lanes change:
-/// between opposite directions, and between roads which run the same way.
+/// between opposite directions, and between roads which run the same way or where
+/// the direction which draws the barrier changes.
 const BREAK: [f32; 2] = [45.0, 12.0];
 /// How far aside the next of such pieces may start.
 const ASIDE: [f32; 2] = [4.0, 1.5];
@@ -124,7 +125,8 @@ struct Post {
     room: f32,
     /// The part of the surface below.
     part: u32,
-    /// Stands only on pavement: on a bridge, or between two pieces.
+    /// Stands only on pavement: on a bridge, or in a longer break between two
+    /// pieces.
     paved: bool,
 }
 
@@ -412,7 +414,12 @@ fn runs(roads: &[Road]) -> Vec<Run> {
         }
     }
     runs.retain(|r| r.points.len() > 1);
-    while let Some((i, j)) = follow(&runs) {
+    while let Some((i, j, turned)) = follow(&runs) {
+        match turned {
+            Some(End::Last) => runs[j] = runs[j].turned(),
+            Some(End::First) => runs[i] = runs[i].turned(),
+            None => {}
+        }
         let next = runs[j].points.clone();
         runs[i].join(&next);
         runs.remove(j);
@@ -432,31 +439,41 @@ fn runs(roads: &[Road]) -> Vec<Run> {
     out
 }
 
-/// Two pieces of which the second goes on where the first ends.
-fn follow(runs: &[Run]) -> Option<(usize, usize)> {
-    let mut best: Option<(f32, usize, usize)> = None;
-    for (i, a) in runs.iter().enumerate() {
-        let last = a.points.len() - 1;
-        let (end, way) = (a.points[last].p, a.heading(last));
-        for (j, b) in runs.iter().enumerate() {
-            let start = b.points[0].p;
-            let to = start - end;
-            let kind = usize::from(!a.opposed);
-            let (along, aside) = (to.truncate().dot(way), to.truncate().perp_dot(way).abs());
-            if i != j
-                && a.opposed == b.opposed
-                && (-LAP..BREAK[kind]).contains(&along)
-                && aside < ASIDE[kind] + along.max(0.0) * 0.1
-                && to.z.abs() < 1.0 + along.max(0.0) * 0.1
-                && b.heading(1).dot(way) > 0.97
-                && b.points.iter().any(|q| beyond(end, way, q))
-                && best.is_none_or(|o| along.abs() < o.0)
-            {
-                best = Some((along.abs(), i, j));
+/// Ends at which two pieces meet which run opposite ways, since the direction
+/// which draws the barrier changes there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum End {
+    First,
+    Last,
+}
+
+/// Two runs by index, and which of them to turn.
+type Pair = (usize, usize, Option<End>);
+
+/// Two pieces of which the second goes on where the first ends, once the first
+/// is turned if both begin there, or the second if both end there.
+fn follow(runs: &[Run]) -> Option<Pair> {
+    let turned: Vec<Run> = runs.iter().map(Run::turned).collect();
+    let mut best: Option<(f32, Pair)> = None;
+    for i in 0..runs.len() {
+        for j in (0..runs.len()).filter(|&j| j != i) {
+            let mut ways = vec![(&runs[i], &runs[j], None)];
+            if runs[i].opposed && i < j {
+                ways.push((&runs[i], &turned[j], Some(End::Last)));
+                ways.push((&turned[i], &runs[j], Some(End::First)));
+            }
+            for (a, b, end) in ways {
+                // The walls beside reversible lanes may also run opposite ways.
+                let near = !a.opposed || end.is_some();
+                if let Some(gap) = a.gap(b, near)
+                    && best.is_none_or(|o| gap < o.0)
+                {
+                    best = Some((gap, (i, j, end)));
+                }
             }
         }
     }
-    best.map(|b| (b.1, b.2))
+    best.map(|b| b.1)
 }
 
 /// Whether `q` lies ahead of the end of a piece which runs along `way`.
@@ -486,6 +503,35 @@ impl Run {
         d.truncate().normalize_or_zero()
     }
 
+    /// Meters between the end and the start of another run which goes on there,
+    /// within the smaller limits if `near`.
+    fn gap(&self, next: &Run, near: bool) -> Option<f32> {
+        let last = self.points.len() - 1;
+        let (end, way) = (self.points[last].p, self.heading(last));
+        let to = next.points[0].p - end;
+        let kind = usize::from(near);
+        let (along, aside) = (to.truncate().dot(way), to.truncate().perp_dot(way).abs());
+        (self.opposed == next.opposed
+            && (-LAP..BREAK[kind]).contains(&along)
+            && aside < ASIDE[kind] + along.max(0.0) * 0.1
+            && to.z.abs() < 1.0 + along.max(0.0) * 0.1
+            && next.heading(1).dot(way) > 0.97
+            && next.points.iter().any(|q| beyond(end, way, q)))
+        .then_some(along.abs())
+    }
+
+    /// The same barrier, listed from the other end.
+    fn turned(&self) -> Self {
+        let turn = |q: &Post| Post {
+            left: -q.left,
+            ..*q
+        };
+        Self {
+            points: self.points.iter().rev().map(turn).collect(),
+            ..*self
+        }
+    }
+
     /// Whether most of another run lies along this one.
     fn covers(&self, o: &Run) -> bool {
         let near = |q: &&Post| {
@@ -512,7 +558,7 @@ impl Run {
             Post {
                 p: a.p.lerp(z.p, t),
                 left: a.left.lerp(z.left, t).normalize_or(a.left),
-                paved: true,
+                paved: a.paved || z.paved || count > 2,
                 ..a
             }
         }));
@@ -810,6 +856,20 @@ mod tests {
         for q in &points {
             assert!((q.p.y - y(q.p.x)).abs() < 1.6);
         }
+    }
+
+    #[test]
+    fn pieces_drawn_from_both_directions_join() {
+        let run = |points| Run {
+            points,
+            road: 0,
+            opposed: true,
+        };
+        let near = run(line(|x| (Vec2::new(x, 0.0), Vec2::Y), 1.0));
+        let far = run(line(|x| (Vec2::new(x + 600.0, 0.0), Vec2::Y), 1.0));
+        let (back, home) = (far.turned(), near.turned());
+        assert_eq!(follow(&[near, back]), Some((0, 1, Some(End::Last))));
+        assert_eq!(follow(&[home, far]), Some((0, 1, Some(End::First))));
     }
 
     #[test]
