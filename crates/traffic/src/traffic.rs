@@ -342,6 +342,9 @@ pub(crate) struct Driver {
     /// Meters left to back up, and until when to wait after that.
     pub backing: f64,
     pub waits: f64,
+    /// Until when to wait at most while the player's bus uses the room made by
+    /// backing up.
+    pub makes_room: f64,
     /// When a vehicle ahead last wanted to back up.
     pub asked: f64,
     /// Goes ahead inside an intersection until this time.
@@ -405,6 +408,7 @@ impl Driver {
             motion: None,
             backing: 0.0,
             waits: f64::NEG_INFINITY,
+            makes_room: f64::NEG_INFINITY,
             asked: f64::NEG_INFINITY,
             pushes: f64::NEG_INFINITY,
             escapes: f64::NEG_INFINITY,
@@ -2074,7 +2078,7 @@ impl Traffic {
                 stop_at = Some(s);
             }
         }
-        if self.time < d.waits {
+        if self.time < d.waits || self.time < d.makes_room && self.beside_player(i) {
             stop_at = Some(0.0);
             why = Cause::Courtesy;
         }
@@ -2668,6 +2672,19 @@ impl Traffic {
             })
     }
 
+    /// Whether the player's bus is close to the front of vehicle `i`.
+    fn beside_player(&self, i: usize) -> bool {
+        const NEAR: f64 = 7.0;
+        let front = self.vehicles[i].front();
+        self.player.as_ref().is_some_and(|p| {
+            let level = (p.position.z - front.z).abs() < crate::space::LEVEL;
+            level
+                && p.sections
+                    .iter()
+                    .any(|s| s.contains(front.truncate(), NEAR))
+        })
+    }
+
     /// Whoever stands behind a vehicle which has to back up does so first.
     fn ask_for_room(&mut self, i: usize) {
         let (v, d) = (&self.vehicles[i], &self.drivers[i]);
@@ -2702,11 +2719,16 @@ impl Traffic {
             && d.lead < 3.0
             && matches!(d.cause, Cause::Behind(_) | Cause::Touching);
         let asked = self.time - d.asked < 1.0 && d.still > 1.0 || pinned;
+        let player = d.cause == Cause::Behind(Owner::Player);
         if d.backing <= 0.0
             && (asked || d.still > patience && self.deadlocked(i))
             && self.drivers[i].rng.random_bool(0.03)
         {
-            self.drivers[i].backing = 3.5;
+            let d = &mut self.drivers[i];
+            d.backing = 3.5;
+            if player {
+                d.makes_room = self.time + 35.0;
+            }
         }
         self.ask_for_room(i);
         let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
