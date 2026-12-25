@@ -93,6 +93,24 @@ confidence = "inferred"
 source = "DRAPP 2022, in the shade of the station; dusk photo of March 6, 2025"
 
 [[curb]]
+place = "Walnut Street, south side, Gate J"
+line = [
+  [40.0173947, -105.2767624],
+  [40.0173974, -105.2767391],
+  [40.0174009, -105.2767100],
+  [40.0174043, -105.2766857],
+  [40.0174074, -105.2766771],
+  [40.0174122, -105.2766691],
+  [40.0174191, -105.2766556],
+  [40.0174262, -105.2766435],
+]
+road = 4.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "DRAPP 2020; the deepest part, beside a lamp, is inferred"
+
+[[curb]]
 place = "14th Street and Canyon Boulevard, northeast corner"
 line = [
   [40.0165498, -105.2764548],
@@ -272,8 +290,7 @@ source = "RTD station diagram, scaled to the walls in DRAPP 2022 and Esri"
 [[curb]]
 place = "Way into the hall from Walnut Street, west side"
 line = [
-  [40.0174101, -105.2766563],
-  [40.0174248, -105.2766430],
+  [40.0174262, -105.2766435],
   [40.0174328, -105.2766215],
   [40.0174347, -105.2765980],
   [40.0174272, -105.2765797],
@@ -823,6 +840,15 @@ heading = 75.7
 sign = [40.0173298, -105.2771930]
 confidence = "inferred"
 source = "DRAPP 2022, by the shelter and the curb"
+
+[[bay]]
+stop_id = "19825"
+place = "Gate J"
+front = [40.0174187, -105.2766832]
+heading = 80.7
+sign = [40.0173660, -105.2767000]
+confidence = "confirmed"
+source = "Curb in DRAPP 2020; buses at the gate in DRAPP 2012 and 2022"
 
 [[bay]]
 stop_id = "99850"

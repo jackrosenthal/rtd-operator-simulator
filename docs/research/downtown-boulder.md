@@ -29,7 +29,7 @@ bay.  To leave, they steer left, around the nose of the next bay.
 | D | 34282 | 14th Street, east side; no route uses the gate | 7.75° | M |
 | E, F, G | 34281, 24591, 34279 | 14th Street, west side | Straight | M |
 | H | 26110 | Walnut Street, south side, west of 14th Street, along the bulb at the corner | Straight | M |
-| J | 19825 | Walnut Street, south side, east of 14th Street | Straight | M |
+| J | 19825 | Walnut Street, south side, east of 14th Street | 5° | M |
 | M | 35518 | 14th Street south of Canyon Boulevard, east side | 10.5° | M, D |
 | N, P | 35519, 35520 | 14th Street south of Canyon Boulevard | Straight | D |
 | R | 35521 | 14th Street south of Canyon Boulevard, west side | 9.25° | M, D |
@@ -47,6 +47,12 @@ stands at 8.3°.  Each bay on the east side is about 2.2 deep.
 
 Gate H's curb stands about 2.3 out from the curb farther west, and ends in the
 corner of 14th Street.  The front bumper stops at `u` -8.6, beside the shelter.
+
+Gate J's curb slants in from `u` 25.5, `v` 20.45, to about `u` 34.6, `v` 19.5, and
+then bulges out to `v` 21.6 before the drive into the hall (DRAPP 2020).  The front
+bumper stops at `u` 35.2.  Two buses in DRAPP 2012 and 2022 stand with the front at
+about `u` 36 and 36.6.
+
 Arrivals (99850) and staging (99852) share the curb in the hall behind Gate 1, `v` 4
 to 14.  Coaches stand there at about 4.5°, so that the drive wheels clear the
 corner of the drive from Walnut Street.  **I**
