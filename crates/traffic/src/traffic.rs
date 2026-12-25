@@ -2620,6 +2620,12 @@ impl Traffic {
         d.beyond = m.beyond;
         d.x += dx;
         v.odometer += dx;
+        if v.kind.small()
+            && let Some((street, lane, _)) = d.course.lane(d.x)
+            && lane + 1 == street.lanes.len()
+        {
+            d.base = street.ride;
+        }
         // Whoever has just scraped along another keeps the distance for a while.
         if d.passing.is_none() && !d.yields && v.speed > 0.8 && d.squeeze <= 0.0 {
             d.wanted_aside = d.base;

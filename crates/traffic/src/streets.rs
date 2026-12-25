@@ -83,6 +83,8 @@ pub struct Street {
     pub onward: Vec<Link>,
     /// Center of the parking lane at the right curb.
     pub parking: Option<Line>,
+    /// Where cyclists ride, in meters left of the center of the last lane.
+    pub ride: f64,
     pub one_way: bool,
 }
 
@@ -759,6 +761,7 @@ impl Streets {
             lanes.reverse();
         }
         let curb = if road.forward() { e.lanes.len() - 1 } else { 0 };
+        let ride = ride(e, road.forward());
         let mut s = Street {
             road,
             lanes,
@@ -769,6 +772,7 @@ impl Streets {
             onward: vec![],
             parking: (e.lanes[curb].kind == LaneKind::Parking)
                 .then(|| lane_line(e, curb, &drift, road.forward(), start..end)),
+            ride,
             one_way: e
                 .lanes
                 .iter()
@@ -825,6 +829,7 @@ impl Streets {
             next: Next::End,
             onward: vec![],
             parking: None,
+            ride: 0.0,
             one_way: false,
         }))
     }
@@ -1323,6 +1328,28 @@ fn aligned(from: &Street, to: &Street) -> Vec<(usize, usize, f64)> {
     }
     out.sort_by(|a, b| a.2.total_cmp(&b.2));
     out
+}
+
+/// Cyclists take the bike lane or a paved shoulder, or else keep to the right
+/// edge of the last lane.
+fn ride(e: &RoadEdge, forward: bool) -> f64 {
+    let mut across: Vec<_> = e.lanes.iter().collect();
+    if !forward {
+        across.reverse();
+    }
+    let Some(last) = across
+        .iter()
+        .rposition(|l| travel(l.kind) && l.forward == forward)
+    else {
+        return 0.0;
+    };
+    let half = across[last].width as f64 / 2.0;
+    match across.get(last + 1) {
+        Some(l) if matches!(l.kind, LaneKind::Bike | LaneKind::Shoulder) && l.width >= 1.2 => {
+            -half - (l.width as f64 / 2.0).min(1.0)
+        }
+        _ => 0.7 - half,
+    }
 }
 
 /// Links past a node which is no intersection.

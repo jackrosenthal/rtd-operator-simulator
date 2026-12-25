@@ -810,11 +810,7 @@ impl Traffic {
         let mut course = Course::default();
         course.push(Place::Lane(street.clone(), lane as u8), x, line.len());
         let body = chain(&parts, traits.width, traits.height, p, t.to_angle());
-        let aside = if kind.small() {
-            0.7 - street.lanes[lane].width / 2.0
-        } else {
-            0.0
-        };
+        let aside = if kind.small() { street.ride } else { 0.0 };
         self.add(world, kind, body, course, speed, aside, temper, rng);
         let v = self.vehicles.last_mut().expect("just added");
         v.lights.beacon = kind == Kind::Snowplow;
