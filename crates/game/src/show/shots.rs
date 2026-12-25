@@ -125,6 +125,34 @@ struct File {
     shot: Vec<Shot>,
 }
 
+impl Shot {
+    /// The date to show on `today`.
+    fn on(&self, today: Date) -> Result<Date> {
+        Ok(match self.date {
+            Some([month, d]) => Date::new(today.year(), month, d)?,
+            None => today,
+        })
+    }
+
+    /// How little the light has in common with that at `now`, in seconds of the
+    /// day `today`.
+    pub fn contrast(&self, today: Date, now: f64) -> u32 {
+        // Below the horizon, one hour is as dark as another.
+        let light = |date, t| sun(date, t).max(-0.2);
+        let evening = |t: f64| t > 13.0 * 3600.0;
+        let time = |date| Ok::<_, anyhow::Error>((date, moment(&self.time, date)?));
+        self.on(today).and_then(time).map_or(u32::MAX, |(date, t)| {
+            let away = (light(date, t) - light(today, now)).abs();
+            let other = if evening(t) == evening(now) {
+                0.0
+            } else {
+                0.05
+            };
+            ((away + other) * 1e4) as u32
+        })
+    }
+}
+
 /// Reads the list.  `RTD_SIM_SHOTS` names another file, to try changes
 /// without a build.
 pub fn load() -> Result<Vec<Shot>> {
@@ -136,7 +164,7 @@ pub fn load() -> Result<Vec<Shot>> {
 }
 
 /// Height of the sun, as the sine, on a service day's clock.
-pub fn sun(date: Date, time: f64) -> f64 {
+fn sun(date: Date, time: f64) -> f64 {
     let sky = Environment {
         unix_time: weather::unix_time(date, time),
         ..Environment::default()
@@ -192,8 +220,6 @@ pub struct Plan {
     /// Seconds of the service day.
     pub start: f64,
     pub weather: weather::Day,
-    /// Height of the sun at the start, as the sine, and whether noon is past.
-    pub light: (f64, bool),
     pub star: Option<VehicleIx>,
     ride: Option<Ride>,
     /// Elevation of the ground below each spot of the path.
@@ -205,13 +231,10 @@ impl Plan {
         shot: &Shot,
         day: &Day,
         world: &World,
-        traffic: &mut Traffic,
+        traffic: Option<&mut Traffic>,
         seed: u64,
     ) -> Result<Self> {
-        let date = match shot.date {
-            Some([month, d]) => Date::new(day.date.year(), month, d)?,
-            None => day.date,
-        };
+        let date = shot.on(day.date)?;
         let fair = match weather::Day::new(Choice::Climate, date, seed).choice {
             Choice::Snow | Choice::Blizzard | Choice::SnowOnGround => Choice::SnowOnGround,
             Choice::Clear => Choice::Clear,
@@ -221,6 +244,7 @@ impl Plan {
         let mut caption = shot.caption.clone();
         let (mut star, mut ride) = (None, None);
         if let Some(cue) = &shot.cue {
+            let traffic = traffic.context("no traffic")?;
             let (v, passes) = find(cue, day, traffic, start + cue.seconds)
                 .with_context(|| format!("no {} comes by", cue.route))?;
             start = passes - cue.seconds;
@@ -263,7 +287,6 @@ impl Plan {
             date,
             start,
             weather: weather::Day::new(shot.weather.unwrap_or(fair), date, seed),
-            light: (sun(date, start), start > 13.0 * 3600.0),
             star,
             ride,
             ground,

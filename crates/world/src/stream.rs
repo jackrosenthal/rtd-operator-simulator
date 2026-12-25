@@ -210,16 +210,28 @@ impl Streamer {
                 })?;
         }
         Ok(Self {
-            builder,
             tiles: TileMap::new(&available),
             available,
-            pending: FxHashSet::default(),
             requests,
             results,
+            config,
+            ..Self::idle(builder)
+        })
+    }
+
+    /// Without any tiles.
+    pub fn idle(builder: Arc<SurfaceBuilder>) -> Self {
+        Self {
+            builder,
+            tiles: TileMap::new(&FxHashSet::default()),
+            available: FxHashSet::default(),
+            pending: FxHashSet::default(),
+            requests: unbounded().0,
+            results: unbounded().1,
             bytes: 0,
             reach: f64::INFINITY,
-            config,
-        })
+            config: StreamConfig::default(),
+        }
     }
 
     pub fn covers(&self, id: TileId) -> bool {

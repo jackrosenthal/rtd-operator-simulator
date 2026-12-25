@@ -53,10 +53,10 @@ pub struct World {
     pub rails: Arc<RailGraph>,
     pub horizon: Arc<Horizon>,
     /// Roads which vehicles use.
-    pub(crate) lanes: lanes::LaneIndex,
-    walks: lanes::LaneIndex,
+    pub(crate) lanes: Arc<lanes::LaneIndex>,
+    walks: Arc<lanes::LaneIndex>,
     /// Meters, per road edge.
-    pub(crate) lengths: Vec<f32>,
+    pub(crate) lengths: Arc<Vec<f32>>,
     stream: stream::Streamer,
 }
 
@@ -100,14 +100,28 @@ impl World {
             .with_horizon(horizon.clone())
             .with_stored(data_dir);
         Ok(Self {
-            lanes: lanes::LaneIndex::build(&roads, |e| !is_walk(e)),
-            walks: lanes::LaneIndex::build(&roads, is_walk),
-            lengths: lanes::lengths(&roads),
+            lanes: Arc::new(lanes::LaneIndex::build(&roads, |e| !is_walk(e))),
+            walks: Arc::new(lanes::LaneIndex::build(&roads, is_walk)),
+            lengths: Arc::new(lanes::lengths(&roads)),
             stream: stream::Streamer::new(data_dir.to_owned(), builder, config)?,
             horizon,
             roads,
             rails,
         })
+    }
+
+    /// The same roads and tracks without tiles, so that other threads can
+    /// simulate traffic while this world streams.
+    pub fn bare(&self) -> Self {
+        Self {
+            lanes: self.lanes.clone(),
+            walks: self.walks.clone(),
+            lengths: self.lengths.clone(),
+            stream: stream::Streamer::idle(self.stream.builder.clone()),
+            horizon: self.horizon.clone(),
+            roads: self.roads.clone(),
+            rails: self.rails.clone(),
+        }
     }
 
     /// Requests and drops tiles for the current focus points, and returns what

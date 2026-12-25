@@ -4,7 +4,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec2, DVec3};
@@ -379,6 +379,11 @@ impl Tiles {
         self.entries.values().filter(|e| !e.ready()).count()
     }
 
+    /// Tiles with ground.
+    pub fn paved(&self) -> usize {
+        self.entries.values().filter(|e| e.ground.is_some()).count()
+    }
+
     /// Takes loaded tiles, and brings everything up to date for the camera.
     pub fn update(
         &mut self,
@@ -504,7 +509,7 @@ impl Tiles {
         let landmarks = self.monuments.clone();
         let schedule = out.schedule.clone();
         let quality = quality.clone();
-        self.order(true, move || {
+        self.order(true, "stock", move || {
             let up = palette.uploader().clone();
             let ((library, backdrop), (streets, service)) = rayon::join(
                 || {
@@ -538,7 +543,12 @@ impl Tiles {
 
     /// Hands a job to the workers, who skip the job after [`Tiles::clear`],
     /// unless `always`.
-    fn order(&self, always: bool, job: impl FnOnce() -> Product + Send + 'static) {
+    fn order(
+        &self,
+        always: bool,
+        what: &'static str,
+        job: impl FnOnce() -> Product + Send + 'static,
+    ) {
         let (tx, now) = (self.done.0.clone(), self.epoch.clone());
         let epoch = now.load(Ordering::Relaxed);
         let stale = move || !always && now.load(Ordering::Relaxed) != epoch;
@@ -552,7 +562,9 @@ impl Tiles {
             if stale() {
                 return;
             }
+            let began = Instant::now();
             let product = job();
+            tracing::debug!(what, seconds = began.elapsed().as_secs_f32(), "built");
             let _ = tx.send((epoch, up.mark(), product));
         });
     }
@@ -604,7 +616,7 @@ impl Tiles {
         let season = (key, distance.2);
         let old = self.dress.clone().filter(|d| d.0 == season);
         let budget = Budget::new(1.0 / self.fineness as f32);
-        self.order(false, move || {
+        self.order(false, "horizon", move || {
             let line = SnowLine {
                 fresh,
                 ..SnowLine::typical(key.1)
@@ -667,7 +679,7 @@ impl Tiles {
         snow.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, id, detail, tile) in grounds {
             let stock = stock.clone();
-            self.order(false, move || {
+            self.order(false, "ground", move || {
                 let input = stock.input(&tile);
                 let placed = if stock.backdrop.claims(id) {
                     Vec::new()
@@ -680,7 +692,7 @@ impl Tiles {
         }
         for (_, id, winter, tile) in snow {
             let (stock, conditions) = (stock.clone(), self.winter.0);
-            self.order(false, move || {
+            self.order(false, "snow", move || {
                 let build = |detail| {
                     let input = stock.input(&tile);
                     snow::build(&input, &stock.surfaces, &conditions, &stock.paint, detail)
@@ -693,7 +705,7 @@ impl Tiles {
         }
         for (_, id, detail, tile) in orders {
             let stock = stock.clone();
-            self.order(false, move || {
+            self.order(false, "scenery", move || {
                 let s = Box::new(stock.scenery(&tile, detail));
                 Product::Scenery(id, detail, s)
             });
@@ -907,7 +919,7 @@ impl Tiles {
                 .collect();
             self.building_landmarks += 1;
             let (stock, fineness) = (stock.clone(), self.fineness);
-            self.order(false, move || {
+            self.order(false, &entry.id, move || {
                 let height = |p: DVec2| {
                     let id = TileId::containing(p);
                     let t = tiles.iter().find(|t| t.id() == id)?;

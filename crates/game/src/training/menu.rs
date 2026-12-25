@@ -7,11 +7,7 @@ use crate::ui::screens::{Scenic, aside, heading};
 use crate::ui::theme::{self, GREEN};
 
 /// Returns whether the player leaves the page, and the lesson chosen.
-pub fn lessons(
-    ui: &mut Ui,
-    finished: &[String],
-    scenic: Option<&Scenic<'_>>,
-) -> (bool, Option<usize>) {
+pub fn lessons(ui: &mut Ui, finished: &[String], scenic: &Scenic<'_>) -> (bool, Option<usize>) {
     let mut pick = None;
     let done = |i: usize| finished.iter().any(|f| f == LESSONS[i].id);
     let next = (0..LESSONS.len()).find(|&i| !done(i));
@@ -95,7 +91,7 @@ fn number(ui: &mut Ui, n: usize, done: bool) {
 }
 
 /// Offers the training on the first start.
-pub fn welcome(ui: &mut Ui, scenic: Option<&Scenic<'_>>) -> Option<bool> {
+pub fn welcome(ui: &mut Ui, scenic: &Scenic<'_>) -> Option<bool> {
     // The dark side reaches past the text, which has no cards behind.
     aside(ui, 640.0, scenic, |ui| {
         ui.set_max_width(520.0);
@@ -126,11 +122,7 @@ pub fn welcome(ui: &mut Ui, scenic: Option<&Scenic<'_>>) -> Option<bool> {
                  Drive”.",
             )
             .size(14.0)
-            .color(if scenic.is_some() {
-                theme::TEXT
-            } else {
-                theme::MUTED
-            }),
+            .color(theme::TEXT),
         );
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             out = Some(false);

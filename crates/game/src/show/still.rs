@@ -28,7 +28,7 @@ impl Still {
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
-        let id = painter.adopt(gpu, target.format, &view);
+        let id = painter.adopt(gpu, target.format, &view, wgpu::FilterMode::Nearest);
         Self { texture, view, id }
     }
 

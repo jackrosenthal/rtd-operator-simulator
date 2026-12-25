@@ -7,6 +7,7 @@ use rtd_ops::rules::Severity;
 
 use super::hud::plain;
 use super::logo;
+use super::poster;
 use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
 use crate::data::Missing;
 use crate::scenario::{self, Scenario};
@@ -72,15 +73,12 @@ pub struct Scenic<'a> {
     pub caption: &'a str,
     /// Drawn here; otherwise, the renderer drew the picture already.
     pub still: Option<egui::TextureId>,
+    /// A [`super::poster`] in front of the picture, with the opacity.
+    pub poster: Option<(egui::TextureId, f32)>,
 }
 
 /// Like [`page`] in front of the city, with the column on the left.
-pub fn aside<R>(
-    ui: &mut Ui,
-    width: f32,
-    scenic: Option<&Scenic<'_>>,
-    add: impl FnOnce(&mut Ui) -> R,
-) -> R {
+pub fn aside<R>(ui: &mut Ui, width: f32, scenic: &Scenic<'_>, add: impl FnOnce(&mut Ui) -> R) -> R {
     let full = ui.max_rect();
     let left = (full.width() * 0.09).max(24.0);
     let width = width.min(full.width() - left - 24.0);
@@ -92,17 +90,12 @@ pub fn aside<R>(
     add(&mut ui.new_child(egui::UiBuilder::new().max_rect(rect)))
 }
 
-/// Draws the city, or a plain backdrop.  A `reach` above 1 widens the dark
-/// side, for columns wider than the title's.
-fn behind(ui: &Ui, scenic: Option<&Scenic<'_>>, reach: f32) {
+/// Draws the city.  A `reach` above 1 widens the dark side, for columns wider
+/// than the title's.
+pub fn behind(ui: &Ui, scenic: &Scenic<'_>, reach: f32) {
     let full = ui.max_rect();
-    match scenic {
-        Some(s) => {
-            shade(ui, full, s, reach);
-            theme::stripes(ui, full);
-        }
-        None => theme::backdrop(ui, full),
-    }
+    shade(ui, full, scenic, reach);
+    theme::stripes(ui, full);
 }
 
 /// Darkens a picture so that the menu and the caption stay readable.
@@ -111,6 +104,10 @@ fn shade(ui: &Ui, full: Rect, s: &Scenic<'_>, reach: f32) {
     if let Some(id) = s.still {
         let all = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         p.image(id, full, all, Color32::WHITE);
+    }
+    if let Some((id, opacity)) = s.poster {
+        let tint = Color32::WHITE.gamma_multiply(opacity);
+        p.image(id, full, poster::crop(full.size()), tint);
     }
     let mut fade = egui::Mesh::default();
     let mut band = |a: Rect, across: bool, stops: &[(f32, f32)]| {
@@ -172,7 +169,7 @@ pub fn title(
     saved: Option<&str>,
     date: &str,
     ready: bool,
-    scenic: Option<&Scenic<'_>>,
+    scenic: &Scenic<'_>,
 ) -> Option<TitleChoice> {
     let full = ui.max_rect();
     behind(ui, scenic, 1.0);
@@ -184,9 +181,7 @@ pub fn title(
     );
     let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     let ui = &mut ui;
-    // Muted text drowns in a bright picture.
-    let color = if scenic.is_some() { TEXT } else { MUTED };
-    logo::title(ui, date, color);
+    logo::title(ui, date, TEXT);
     ui.add_space(18.0);
     ui.spacing_mut().item_spacing.y = 0.0;
     if let Some(s) = saved {

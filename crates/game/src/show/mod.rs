@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
+use crossbeam_channel::{Receiver, Sender, TryRecvError, unbounded};
 use glam::{DVec2, DVec3};
 use jiff::civil::Date;
 use rand::seq::SliceRandom;
@@ -29,8 +30,9 @@ use crate::view::View;
 use crate::view::outdoors::Outdoors;
 use crate::view::set::Set;
 use crate::view::tiles::ZOOM;
+use crate::weather::unix_time;
 use power::Battery;
-use shots::Plan;
+use shots::{Plan, Shot};
 
 /// Seconds to simulate before a shot, in which cars and people spread out.
 const WARM_UP: f64 = 12.0;
@@ -39,14 +41,20 @@ const OUT: f32 = 0.7;
 const IN: f32 = 1.4;
 /// Frames behind the dark in which light and exposure settle.
 const HIDDEN: u32 = 12;
+/// Seconds after which slow computers skip the rest of these frames.
+const HIDE: f32 = 3.0;
 /// Seconds for which a shot may wait until its vehicle comes by.
 const DELAY: f64 = 150.0;
 /// Seconds of a shot before the next one starts to load.
 const HEAD_START: f64 = 2.5;
 /// Bytes in the queue which do not matter: signs change all the time.
 const SCRAPS: u64 = 1 << 20;
-/// Seconds after which a shot with something unfinished shows anyway.
-const PATIENCE: f32 = 24.0;
+/// Seconds after which a shot does not wait for paint and clothes.
+const PATIENCE: f32 = 10.0;
+/// Seconds after which a shot shows without whatever is still missing.
+const LIMIT: f32 = 40.0;
+/// Seconds without a scene after which the log gets a warning.
+const OVERDUE: f32 = 60.0;
 /// Seconds between looks at vehicles which wait for their paint.
 const GLANCE: f32 = 0.25;
 /// Tiles this close to the subject load even out of sight: they hold up
@@ -57,11 +65,34 @@ const ORDERS: usize = 12;
 
 /// What every shot needs, made on another thread.
 struct Ground {
-    world: Option<Arc<World>>,
+    world: World,
+    /// The same streets for other threads, while `world` loads tiles.
+    roads: Arc<World>,
     day: Arc<Day>,
     /// One for the shot which plays, and one for the next.
     traffic: Vec<Traffic>,
+    /// The first opens the menu.
     plans: Vec<Plan>,
+    /// Brings the rest of the traffic and the plans.
+    news: Option<Receiver<News>>,
+}
+
+enum News {
+    Traffic(Box<Traffic>),
+    Plan(Box<Plan>),
+}
+
+impl Ground {
+    fn hear(&mut self) {
+        while let Some(news) = &self.news {
+            match news.try_recv() {
+                Ok(News::Traffic(t)) => self.traffic.push(*t),
+                Ok(News::Plan(p)) => self.plans.push(*p),
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => self.news = None,
+            }
+        }
+    }
 }
 
 struct Chase {
@@ -103,51 +134,47 @@ enum Fade {
 
 pub struct Show {
     catalog: Arc<Catalog>,
-    boot: Option<Pending<Ground>>,
+    boot: Option<Pending<Option<Ground>>>,
     /// Tells other threads that the player started a shift.
     stop: Arc<AtomicBool>,
     ground: Option<Ground>,
-    /// The game just started.
-    opens: bool,
     queue: VecDeque<usize>,
     rng: Pcg64,
     on: Option<Stage>,
     next: Option<Stage>,
     fade: Fade,
-    /// 0 shows the scene, and 1 only the plain backdrop.
+    /// 0 shows the scene, and 1 hides the scene.
     pub cover: f32,
+    /// No scene has played before this one.
+    first: bool,
     battery: Battery,
     /// Nobody uses the window.
     pub idle: bool,
     /// Plays only this shot, and stops the clock, to take pictures.
     pub only: Option<String>,
+    began: Instant,
+    /// What the coming scene waited for, with the seconds since `began`.
+    waits: Vec<(&'static str, f32)>,
+    /// Whether the log knows how the first scene went.
+    reported: bool,
 }
 
 /// The streets which a closed show leaves for a shift.
 pub struct Streets {
-    boot: Option<Pending<Ground>>,
-    world: Option<Arc<World>>,
+    boot: Option<Pending<Option<Ground>>>,
+    world: Option<World>,
 }
 
 impl Streets {
-    /// Waits until no other thread uses the streets.
+    /// Waits until the streets are there.
     pub fn take(mut self) -> Option<World> {
-        let world = match self.boot.take() {
-            Some(b) => b.wait()?.world,
-            None => self.world.take(),
+        let mut world = match self.boot.take() {
+            Some(b) => b.wait()??.world,
+            None => self.world.take()?,
         };
-        let mut world = world?;
-        loop {
-            match Arc::try_unwrap(world) {
-                Ok(mut w) => {
-                    // The shift asks for tiles anew.
-                    w.update(&[]);
-                    return Some(w);
-                }
-                Err(shared) => world = shared,
-            }
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
+        // The shift asks for tiles anew.
+        world.update(&[]);
+        Some(world)
     }
 }
 
@@ -173,26 +200,28 @@ impl Show {
         let mut rng = Pcg64::from_rng(&mut rand::rng());
         let seed = rng.random();
         let stop = Arc::new(AtomicBool::new(false));
-        let opens = world.is_none();
         let boot = {
             let (catalog, stop) = (catalog.clone(), stop.clone());
-            Pending::spawn(move || boot(&catalog, world, today, seed, &stop))
+            Pending::spawn(move || boot(&catalog, world, today, seed, stop))
         };
         Self {
             catalog,
             boot: Some(boot),
             stop,
             ground: None,
-            opens,
             queue: VecDeque::new(),
             rng,
             on: None,
             next: None,
             fade: Fade::Hidden(0),
             cover: 1.0,
+            first: true,
             battery: Battery::default(),
             idle: false,
             only: None,
+            began: Instant::now(),
+            waits: Vec::new(),
+            reported: false,
         }
     }
 
@@ -201,14 +230,19 @@ impl Show {
         self.on.is_some()
     }
 
+    /// Whether the menu's first scene comes out of the cover.
+    pub fn opens(&self) -> bool {
+        self.first
+    }
+
     pub fn caption(&self) -> Option<&str> {
         let plans = &self.ground.as_ref()?.plans;
         Some(&plans[self.on.as_ref()?.plan].caption)
     }
 
-    /// Names of the shots which work today.
+    /// Names of the shots which work today, once all have a plan.
     pub fn names(&self) -> Option<Vec<String>> {
-        let g = self.ground.as_ref()?;
+        let g = self.ground.as_ref().filter(|g| g.news.is_none())?;
         Some(g.plans.iter().map(|p| p.shot.id.clone()).collect())
     }
 
@@ -219,8 +253,13 @@ impl Show {
 
     /// Whether the first shot is still on the way.
     pub fn pending(&self) -> bool {
-        self.boot.is_some()
-            || self.on.is_none() && self.ground.as_ref().is_some_and(|g| !g.plans.is_empty())
+        let coming = |g: &Ground| g.news.is_some() || !g.plans.is_empty();
+        self.boot.is_some() || self.on.is_none() && self.ground.as_ref().is_some_and(coming)
+    }
+
+    /// Whether the first scene has yet to show in full.
+    pub fn opening(&self) -> bool {
+        self.pending() || self.on.is_some() && matches!(self.fade, Fade::Hidden(_))
     }
 
     /// Takes everything down.  Streets stay loaded for the shift.
@@ -231,9 +270,9 @@ impl Show {
             view.strike_set(s.set);
             busy.extend(s.traffic);
         }
-        let world = self.ground.take().and_then(|mut g| {
+        let world = self.ground.take().map(|mut g| {
             busy.append(&mut g.traffic);
-            g.world.take()
+            g.world
         });
         std::thread::spawn(move || drop(busy));
         Streets {
@@ -248,12 +287,11 @@ impl Show {
             && let Some(ground) = b.poll()
         {
             self.boot = None;
-            self.ground = ground;
-            self.line_up();
+            self.ground = ground.flatten();
         }
-        if self.ground.is_none() {
-            return;
-        }
+        self.note(view);
+        let Some(g) = &mut self.ground else { return };
+        g.hear();
         self.battery.check();
         self.load(view, look);
         let still = self.only.is_some();
@@ -264,35 +302,37 @@ impl Show {
         }
     }
 
-    /// Chooses the first shot: at the start of the game the first in the list,
-    /// and after a shift the one which suits the hour.
-    fn line_up(&mut self) {
-        let Some(g) = &self.ground else { return };
-        if self.opens {
-            self.queue.extend((!g.plans.is_empty()).then_some(0));
-            return;
+    /// Keeps track of what the coming scene waits for.
+    fn note(&mut self, view: &View) {
+        let part = self.lacks(view);
+        let late = self.began.elapsed().as_secs_f32();
+        if let Some(part) = part
+            && self.waits.iter().all(|w| w.0 != part)
+        {
+            self.waits.push((part, late));
         }
-        let now = jiff::Timestamp::now().as_second() as f64;
-        let now = now - crate::weather::unix_time(g.day.date, 0.0);
-        let clock = now.rem_euclid(86_400.0);
-        let sun = shots::sun(g.day.date, clock);
-        let first = (0..g.plans.len()).min_by(|&a, &b| {
-            let unlike = |i: usize| {
-                let p = &g.plans[i];
-                let evening = clock > 13.0 * 3600.0;
-                // Below the horizon, one hour is as dark as another.
-                let light = (p.light.0.max(-0.2) - sun.max(-0.2)).abs();
-                light + if p.light.1 == evening { 0.0 } else { 0.05 }
-            };
-            unlike(a).total_cmp(&unlike(b))
-        });
-        self.queue.extend(first);
+        if !self.reported && self.pending() && late > OVERDUE {
+            self.reported = true;
+            tracing::warn!(waits = self.history(), "the menu still has no scene");
+        }
+    }
+
+    fn history(&self) -> String {
+        let all = self.waits.iter().map(|(p, s)| format!("{p} from {s:.1} s"));
+        all.collect::<Vec<_>>().join(", ")
     }
 
     fn next_plan(&mut self) -> Option<usize> {
-        let plans = &self.ground.as_ref()?.plans;
+        let g = self.ground.as_ref()?;
+        let plans = &g.plans;
         if let Some(only) = &self.only {
             return plans.iter().position(|p| p.shot.id == *only);
+        }
+        if self.on.is_none() {
+            return (!plans.is_empty()).then_some(0);
+        }
+        if g.news.is_some() {
+            return None;
         }
         if self.queue.is_empty() {
             let playing = self.on.as_ref().map(|s| s.plan);
@@ -311,16 +351,14 @@ impl Show {
     /// Streams tiles for both stages, and builds what the next one shows.
     fn load(&mut self, view: &mut View, look: Look) {
         let begins = self.on.as_ref().is_none_or(|s| s.life > HEAD_START);
-        if self.next.is_none()
-            && begins
-            && self.ground.as_ref().is_some_and(|g| !g.traffic.is_empty())
-        {
+        if self.next.is_none() && begins {
             self.next = self.next_plan().and_then(|p| self.raise(view, p, look));
         }
         let Some(g) = &mut self.ground else { return };
         let stages = || self.on.iter().chain(&self.next);
         let missing = stages().any(|s| s.given.len() < s.tiles.len());
-        if missing && let Some(world) = g.world.as_mut().and_then(Arc::get_mut) {
+        if missing {
+            let world = &mut g.world;
             let mut orders = 0;
             let focuses: Vec<Focus> = stages()
                 .flat_map(|s| &s.tiles)
@@ -336,9 +374,16 @@ impl Show {
                 .collect();
             world.update(&focuses);
         }
-        let Some(world) = &g.world else { return };
+        let world = &g.world;
         let stages = self.on.iter_mut().chain(&mut self.next);
         for s in stages {
+            if s.traffic.is_none()
+                && s.warming.is_none()
+                && let Some(t) = g.traffic.pop()
+            {
+                let (roads, stop) = (g.roads.clone(), self.stop.clone());
+                s.warming = Some(warm_up(t, roads, &g.plans[s.plan], s.focus, stop));
+            }
             if let Some(w) = &s.warming
                 && let Some(warm) = w.poll()
             {
@@ -384,11 +429,9 @@ impl Show {
     }
 
     /// Starts to load a shot.
-    fn raise(&mut self, view: &mut View, plan: usize, look: Look) -> Option<Stage> {
-        let g = self.ground.as_mut()?;
-        let world = g.world.clone()?;
+    fn raise(&self, view: &mut View, plan: usize, look: Look) -> Option<Stage> {
+        let g = self.ground.as_ref()?;
         let p = &g.plans[plan];
-        let mut traffic = g.traffic.pop()?;
         let cameras = p.preview(&g.day, look.aspect);
         let focus = p.focus(&g.day);
         let crowd = p.opening(&g.day);
@@ -407,32 +450,13 @@ impl Show {
                 TILE_SIZE * 0.71,
             )
         }));
-        let (start, weather, stop) = (p.start, p.weather, self.stop.clone());
-        let (star, begins) = (p.star, p.begins());
-        let warming = Pending::spawn(move || {
-            let mut t = start - WARM_UP;
-            // Lights and other traffic hold vehicles up.
-            let on_the_way = |traffic: &Traffic| {
-                let mut all = traffic.vehicles().iter().filter_map(|v| v.service.as_ref());
-                let star = all.find(|s| Some(s.vehicle) == star);
-                star.is_some_and(|s| s.on_trip && s.dist < begins)
-            };
-            while !stop.load(Ordering::Relaxed)
-                && (t < start || t < start + DELAY && on_the_way(&traffic))
-            {
-                t += DT;
-                let sky = street::sky(&weather, t);
-                traffic.step(&world, t, &sky, &Player::observer(crowd));
-            }
-            (traffic, t)
-        });
         tracing::debug!(shot = p.shot.id, tiles = tiles.len(), "loading");
         Some(Stage {
             plan,
             set,
             traffic: None,
-            warming: Some(warming),
-            time: start,
+            warming: None,
+            time: p.start,
             owed: 0.0,
             life: 0.0,
             tiles,
@@ -466,14 +490,39 @@ impl Show {
         }
     }
 
-    /// Whether the next shot is complete.
-    pub fn prepared(&self, view: &View) -> bool {
-        self.lacks(view).is_none()
+    /// Whether the next shot can show.
+    fn prepared(&self, view: &View) -> bool {
+        let Some(part) = self.lacks(view) else {
+            return true;
+        };
+        // Better a hole in the picture than the same picture forever.
+        let enough = self.next.as_ref().is_some_and(|s| {
+            s.since.elapsed().as_secs_f32() > LIMIT && s.set.tiles.paved() * 2 >= s.tiles.len()
+        });
+        if enough {
+            tracing::warn!(
+                lacks = part,
+                waits = self.history(),
+                "a scene of the menu shows unfinished"
+            );
+        }
+        enough
     }
 
     /// Goes to the next shot at once.
     pub fn cut(&mut self, view: &mut View) {
         let Some(next) = self.next.take() else { return };
+        if self.on.is_none() && self.only.is_none() {
+            self.reported = true;
+            tracing::info!(
+                seconds = self.began.elapsed().as_secs_f32(),
+                waits = self.history(),
+                "the menu has a scene"
+            );
+        }
+        self.first = self.on.is_none();
+        self.began = Instant::now();
+        self.waits.clear();
         if let Some(old) = self.on.replace(next) {
             view.strike_set(old.set);
             if let (Some(g), Some(t)) = (&mut self.ground, old.traffic) {
@@ -490,7 +539,9 @@ impl Show {
             Fade::Hidden(frames) => {
                 if self.on.is_none() && self.prepared(view) {
                     self.cut(view);
-                } else if self.on.is_some() && frames >= HIDDEN {
+                } else if self.on.is_some()
+                    && (frames >= HIDDEN || self.began.elapsed().as_secs_f32() > HIDE)
+                {
                     self.fade = Fade::In;
                 }
             }
@@ -525,7 +576,7 @@ impl Show {
         let (Some(s), Some(g)) = (&mut self.on, &self.ground) else {
             return;
         };
-        let Some(world) = &g.world else { return };
+        let world = &g.world;
         let plan = &g.plans[s.plan];
         // The first frames stand still behind the dark.
         let dt = if matches!(self.fade, Fade::Hidden(_)) {
@@ -704,57 +755,136 @@ fn around<'a>(
     }
 }
 
+/// Runs a shot's traffic until the start, and tells the time then.
+fn warm_up(
+    mut traffic: Traffic,
+    roads: Arc<World>,
+    plan: &Plan,
+    crowd: DVec3,
+    stop: Arc<AtomicBool>,
+) -> Pending<(Traffic, f64)> {
+    let (start, weather) = (plan.start, plan.weather);
+    let (star, begins) = (plan.star, plan.begins());
+    Pending::spawn(move || {
+        let mut t = start - WARM_UP;
+        // Lights and other traffic hold vehicles up.
+        let on_the_way = |traffic: &Traffic| {
+            let mut all = traffic.vehicles().iter().filter_map(|v| v.service.as_ref());
+            let star = all.find(|s| Some(s.vehicle) == star);
+            star.is_some_and(|s| s.on_trip && s.dist < begins)
+        };
+        while !stop.load(Ordering::Relaxed)
+            && (t < start || t < start + DELAY && on_the_way(&traffic))
+        {
+            t += DT;
+            let sky = street::sky(&weather, t);
+            traffic.step(&roads, t, &sky, &Player::observer(crowd));
+        }
+        (traffic, t)
+    })
+}
+
+/// Loads the streets, and plans the first shot if possible.  Another thread
+/// plans the others.
 fn boot(
     catalog: &Catalog,
     world: Option<World>,
     today: Date,
     seed: u64,
-    stop: &AtomicBool,
-) -> Ground {
-    let world = world.or_else(|| load_world(&catalog.dir)).map(Arc::new);
+    stop: Arc<AtomicBool>,
+) -> Option<Ground> {
+    let opens = world.is_none();
+    let world = world.or_else(|| load_world(&catalog.dir))?;
+    let roads = Arc::new(world.bare());
     let date = catalog
         .schedule
         .dates()
         .map_or(today, |(a, b)| today.clamp(a, b));
-    let mut ground = Ground {
-        day: Arc::new(catalog.schedule.day(date)),
+    let day = Arc::new(catalog.schedule.day(date));
+    let mut shots = shots::load().unwrap_or_else(|e| {
+        tracing::error!("no shots for the menu: {e:#}");
+        Vec::new()
+    });
+    shots.retain(|s| s.months.is_empty() || s.months.contains(&date.month()));
+    if !opens {
+        // After a shift, the light outside the window chooses.
+        let now = jiff::Timestamp::now().as_second() as f64 - unix_time(date, 0.0);
+        let now = now.rem_euclid(86_400.0);
+        shots.sort_by_cached_key(|s| s.contrast(date, now));
+    }
+    let mut plans = Vec::new();
+    // Only shots with a vehicle need traffic for the plan.
+    if let Some(first) = shots.first().filter(|s| s.cue.is_none())
+        && let Some(p) = planned(first, &day, &roads, None, seed)
+    {
+        plans.push(p);
+        shots.remove(0);
+    }
+    let (out, news) = unbounded();
+    {
+        let (roads, day, opened) = (roads.clone(), day.clone(), !plans.is_empty());
+        std::thread::spawn(move || rehearse(&roads, &day, &shots, opened, seed, &stop, &out));
+    }
+    Some(Ground {
         world,
+        roads,
+        day,
         traffic: Vec::new(),
-        plans: Vec::new(),
-    };
-    let Some(world) = &ground.world else {
-        return ground;
-    };
-    for _ in 0..2 {
-        if stop.load(Ordering::Relaxed) {
-            return ground;
-        }
+        plans,
+        news: Some(news),
+    })
+}
+
+/// Makes the traffic for two shots, and plans the shots.  The one to open with
+/// goes first, unless `opened`.
+fn rehearse(
+    roads: &World,
+    day: &Arc<Day>,
+    shots: &[Shot],
+    opened: bool,
+    seed: u64,
+    stop: &AtomicBool,
+    out: &Sender<News>,
+) -> Option<()> {
+    let traffic = || {
         let config = Config {
             seed,
             incidents: 0.0,
             walkers: 400,
             ..Config::default()
         };
-        let traffic = Traffic::new(world, ground.day.clone(), config);
-        ground.traffic.push(traffic);
+        let go = !stop.load(Ordering::Relaxed);
+        go.then(|| Box::new(Traffic::new(roads, day.clone(), config)))
+    };
+    let mut shots = shots.iter();
+    let mut first = traffic()?;
+    if !opened {
+        let plan = shots.find_map(|s| planned(s, day, roads, Some(&mut *first), seed))?;
+        out.send(News::Plan(Box::new(plan))).ok()?;
     }
-    let list = shots::load().unwrap_or_else(|e| {
-        tracing::error!("no shots for the menu: {e:#}");
-        Vec::new()
-    });
-    for shot in list {
+    out.send(News::Traffic(first)).ok()?;
+    let mut second = traffic()?;
+    for s in shots {
         if stop.load(Ordering::Relaxed) {
-            break;
+            return None;
         }
-        if !shot.months.is_empty() && !shot.months.contains(&date.month()) {
-            continue;
-        }
-        match Plan::new(&shot, &ground.day, world, &mut ground.traffic[0], seed) {
-            Ok(p) => ground.plans.push(p),
-            Err(e) => tracing::debug!("the menu goes without {}: {e:#}", shot.id),
+        if let Some(p) = planned(s, day, roads, Some(&mut *second), seed) {
+            out.send(News::Plan(Box::new(p))).ok()?;
         }
     }
-    ground
+    out.send(News::Traffic(second)).ok()
+}
+
+fn planned(
+    shot: &Shot,
+    day: &Day,
+    roads: &World,
+    traffic: Option<&mut Traffic>,
+    seed: u64,
+) -> Option<Plan> {
+    Plan::new(shot, day, roads, traffic, seed)
+        .inspect_err(|e| tracing::debug!("the menu goes without {}: {e:#}", shot.id))
+        .ok()
 }
 
 /// The tiles in sight of the cameras within `distance`, and those around the

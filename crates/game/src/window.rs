@@ -28,6 +28,8 @@ struct Open {
     egui: egui_winit::State,
     game: Game,
     last: Instant,
+    /// When the game last loaded, with a frame or without.
+    tended: Instant,
     mouse: glam::Vec2,
     looking: bool,
     grabbed: bool,
@@ -111,7 +113,13 @@ impl App {
         let info = gpu.adapter.get_info();
         config.graphics.tune(&info.name, info.device_type);
         let size = window.inner_size();
-        let target = WindowTarget::new(&gpu, surface, size.width, size.height, vsync)?;
+        let mut target = WindowTarget::new(&gpu, surface, size.width, size.height, vsync)?;
+        if benchmark.is_none()
+            && let Some(frame) = target.acquire(&gpu)
+        {
+            crate::app::splash(&gpu, frame.target(), config.graphics.ui_scale);
+            frame.present(&gpu);
+        }
         let mut game = Game::new(gpu, config, self.dir.clone());
         if info.device_type == DeviceType::Cpu {
             game.warn("The graphics card has no Vulkan driver, so the processor draws, slowly.");
@@ -130,6 +138,7 @@ impl App {
             egui,
             game,
             last: Instant::now(),
+            tended: Instant::now(),
             mouse: glam::Vec2::ZERO,
             looking: false,
             grabbed: false,
@@ -150,7 +159,7 @@ impl Open {
         if self.benchmark.is_some() {
             return 0;
         }
-        if !self.focused && !self.game.playing() {
+        if !self.focused && !self.game.playing() && !self.game.opening() {
             return 5;
         }
         let limit = self.game.frame_limit();
@@ -187,6 +196,7 @@ impl Open {
             self.window.pre_present_notify();
         }
         frame.present(&gpu);
+        self.tended = Instant::now();
         self.egui.handle_platform_output(&self.window, output);
         if std::mem::take(&mut self.game.want_screenshot) {
             self.screenshot();
@@ -198,6 +208,23 @@ impl Open {
             self.game.quit |= b.update(&mut self.game, dt, (size.width, size.height))?;
         }
         Ok(())
+    }
+
+    /// What to do while the system asks for no frame, e.g., since other windows
+    /// cover the game.  Loading goes on.
+    fn idle(&mut self) -> ControlFlow {
+        const EVERY: Duration = Duration::from_millis(50);
+        if self.benchmark.is_some() || !self.game.busy() {
+            return ControlFlow::Wait;
+        }
+        let since = self.tended.elapsed();
+        if since >= EVERY {
+            let size = self.window.inner_size();
+            self.game
+                .preload(since.as_secs_f64(), size.width, size.height);
+            self.tended = Instant::now();
+        }
+        ControlFlow::WaitUntil(self.tended + EVERY)
     }
 
     /// Stops the clock and the drawing while nobody can see the window.
@@ -356,11 +383,11 @@ impl ApplicationHandler for App {
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         let Some(o) = &mut self.open else { return };
         let flow = if o.hidden || o.asked {
-            ControlFlow::Wait
+            o.idle()
         } else if Instant::now() >= o.due {
             o.asked = true;
             o.window.request_redraw();
-            ControlFlow::Wait
+            o.idle()
         } else {
             ControlFlow::WaitUntil(o.due)
         };

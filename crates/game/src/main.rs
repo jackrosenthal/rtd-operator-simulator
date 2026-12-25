@@ -87,7 +87,10 @@ struct Cli {
     /// second, to look for flicker.  The resolution changes as in the game.
     #[arg(long, value_name = "FRAMES", requires = "menu_shots")]
     film: Option<u32>,
-    /// With --menu-shots, the quality.
+    /// Draw the picture which the title shows while the city loads.
+    #[arg(long, value_name = "FILE")]
+    poster: Option<PathBuf>,
+    /// With --menu-shots or --poster, the quality.
     #[arg(long, value_enum)]
     quality: Option<config::Preset>,
     /// With --screenshot, draw a screen of the game instead of the bare scene:
@@ -179,6 +182,7 @@ fn main() -> Result<()> {
         && cli.strip.is_none()
         && cli.rehearse.is_none()
         && cli.menu_shots.is_none()
+        && cli.poster.is_none()
         && !cli.autopilot
         && cli.walkthrough.is_none()
     {
@@ -189,7 +193,7 @@ fn main() -> Result<()> {
     if cli.benchmark {
         return benchmark::supervise(cli.benchmark_seconds);
     }
-    let config = config::Config::load();
+    let mut config = config::Config::load();
     let dir = data::dir();
     if let (Some(path), Some(screen)) = (&cli.screenshot, &cli.screen) {
         return headless::screen(
@@ -209,11 +213,13 @@ fn main() -> Result<()> {
             cli.reaction,
         );
     }
+    if let Some(q) = cli.quality {
+        config.graphics.preset = q;
+    }
+    if let Some(path) = &cli.poster {
+        return show::strip::draw_poster(config, dir, path);
+    }
     if let Some(folder) = &cli.menu_shots {
-        let mut config = config;
-        if let Some(q) = cli.quality {
-            config.graphics.preset = q;
-        }
         return show::strip::draw(
             config, dir, folder, &cli.only, cli.size, cli.costs, cli.film,
         );

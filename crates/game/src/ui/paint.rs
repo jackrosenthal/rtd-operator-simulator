@@ -28,12 +28,10 @@ impl Painter {
         gpu: &Gpu,
         format: wgpu::TextureFormat,
         view: &wgpu::TextureView,
+        filter: wgpu::FilterMode,
     ) -> egui::TextureId {
-        self.renderer(&gpu.device, format).register_native_texture(
-            &gpu.device,
-            view,
-            wgpu::FilterMode::Nearest,
-        )
+        self.renderer(&gpu.device, format)
+            .register_native_texture(&gpu.device, view, filter)
     }
 
     pub fn release(&mut self, id: egui::TextureId) {

@@ -29,6 +29,7 @@ use crate::training::lessons::LESSONS;
 use crate::training::menu::{self, Paused};
 use crate::training::panel::Choice;
 use crate::ui::paint::Painter;
+use crate::ui::poster::{self, Poster};
 use crate::ui::screens::{self, PauseChoice, Scenic, TitleChoice};
 use crate::ui::settings::SettingsScreen;
 use crate::ui::work::{Outcome, WorkScreen};
@@ -79,6 +80,7 @@ pub struct Game {
     /// The city behind the title.
     show: Option<Show>,
     still: Option<Still>,
+    poster: Poster,
     /// Nobody uses the window.
     pub idle: bool,
     screen: Screen,
@@ -119,6 +121,7 @@ impl Game {
             catalog: None,
             show: None,
             still: None,
+            poster: Poster::default(),
             idle: false,
             screen: Screen::Title,
             work: None,
@@ -447,6 +450,11 @@ impl Game {
             || self.scenic() && self.show.as_ref().is_some_and(Show::pending)
     }
 
+    /// Whether the menu waits for the city, so that the frame rate matters.
+    pub fn opening(&self) -> bool {
+        self.busy() || self.scenic() && self.show.as_ref().is_some_and(Show::opening)
+    }
+
     pub fn show_mut(&mut self) -> (&mut Option<Show>, &mut View) {
         (&mut self.show, &mut self.view)
     }
@@ -461,8 +469,22 @@ impl Game {
         }
     }
 
+    /// Loads the city behind the menu without a frame, e.g., while other windows
+    /// cover the game.
+    pub fn preload(&mut self, dt: f64, width: u32, height: u32) {
+        if matches!(self.screen, Screen::Loading(_)) || !self.busy() {
+            return;
+        }
+        self.poll();
+        self.stage(dt, width, height);
+        // Frees the memory of finished uploads.
+        let gpu = self.view.renderer.gpu();
+        gpu.queue.submit([]);
+        gpu.device.poll(wgpu::PollType::Poll).ok();
+    }
+
     /// Runs the city behind the menu, and pauses the city on other screens.
-    fn stage(&mut self, dt: f64, target: &Target<'_>) {
+    fn stage(&mut self, dt: f64, width: u32, height: u32) {
         let scenic = self.scenic();
         let Some(catalog) = self.catalog.clone().filter(|_| scenic) else {
             return;
@@ -483,14 +505,30 @@ impl Game {
         let Some(show) = &mut self.show else { return };
         show.idle = self.idle;
         let look = Look {
-            aspect: f64::from(target.width) / f64::from(target.height.max(1)),
+            aspect: f64::from(width) / f64::from(height.max(1)),
             distance: self.config.graphics.menu_distance(),
         };
         show.update(&mut self.view, dt, look);
         if !show.ready() {
-            // No scene takes the meshes to the graphics card meanwhile.
-            self.view.renderer.trickle_uploads();
+            // No scene takes the meshes to the graphics card meanwhile, and full
+            // queues hold up the workers.
+            let began = std::time::Instant::now();
+            loop {
+                self.view.renderer.trickle_uploads();
+                let left = self.view.renderer.uploader().pending();
+                if left == 0 || began.elapsed().as_millis() > 10 {
+                    break;
+                }
+            }
         }
+    }
+
+    /// Keeps a picture of the city while the city rests.
+    fn rest(&mut self, dt: f64, target: &Target<'_>) {
+        let scenic = self.scenic();
+        let Some(show) = self.show.as_mut().filter(|_| scenic) else {
+            return;
+        };
         let rests = show.resting();
         if (!rests || self.still.as_ref().is_some_and(|s| !s.fits(target)))
             && let Some(s) = self.still.take()
@@ -525,7 +563,8 @@ impl Game {
         } else {
             self.input.take_pressed(&self.config.bindings)
         };
-        self.stage(dt, &target);
+        self.stage(dt, target.width, target.height);
+        self.rest(dt, &target);
         let drawn = match &self.screen {
             Screen::Play | Screen::Pause => true,
             Screen::Loading(l) => l.unseen.is_some_and(|left| left < UNSEEN),
@@ -537,23 +576,14 @@ impl Game {
         let simulated = began.elapsed();
 
         let ctx = self.ctx.clone();
-        // The interface grows with the window, whatever the display's scale.
-        let native = ctx.native_pixels_per_point().unwrap_or(1.0);
-        let size = (target.height as f32 / 900.0).clamp(0.7, 2.5);
-        let zoom = self.config.graphics.ui_scale * size / native;
-        if (ctx.zoom_factor() - zoom).abs() > 0.01 {
-            ctx.set_zoom_factor(zoom);
-        }
         let mut raw = raw;
-        let ppp = ctx.pixels_per_point().max(0.1);
-        raw.screen_rect = Some(egui::Rect::from_min_size(
-            egui::Pos2::ZERO,
-            egui::vec2(target.width as f32, target.height as f32) / ppp,
-        ));
+        raw.screen_rect = Some(fit(&ctx, &target, self.config.graphics.ui_scale));
+        let gpu = self.gpu();
+        let poster = self.poster.hang(&gpu, &mut self.painter, target.format);
         let output = ctx.run_ui(raw, |ui| {
             // The press which opened the pause menu must not close the menu.
             let resume = !playing && (pressed.contains(&Command::Pause) || screens::escape(ui));
-            self.show(ui, camera.as_ref(), resume);
+            self.show(ui, camera.as_ref(), resume, poster);
         });
         let platform = output.platform_output.clone();
         let mut painter = std::mem::take(&mut self.painter);
@@ -568,20 +598,7 @@ impl Game {
                 painter.paint(&ctx, ui, output, false);
             });
         } else {
-            let gpu = self.gpu();
-            let mut encoder = gpu.device.create_command_encoder(&Default::default());
-            painter.paint(
-                &ctx,
-                &mut rtd_render::Ui {
-                    device: &gpu.device,
-                    queue: &gpu.queue,
-                    encoder: &mut encoder,
-                    target,
-                },
-                output,
-                true,
-            );
-            gpu.queue.submit([encoder.finish()]);
+            paint(&gpu, &mut painter, &ctx, target, output);
         }
         self.painter = painter;
         let sim = self.play.as_ref().and_then(|p| p.cost.back().copied());
@@ -669,11 +686,17 @@ impl Game {
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, camera: Option<&rtd_render::Camera>, resume: bool) {
+    fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        camera: Option<&rtd_render::Camera>,
+        resume: bool,
+        poster: egui::TextureId,
+    ) {
         // Taken out so that screens may replace the value.
         let mut screen = std::mem::replace(&mut self.screen, Screen::Title);
         let next = match &mut screen {
-            Screen::Title => self.title(ui),
+            Screen::Title => self.title(ui, poster),
             Screen::Missing(m) => {
                 let (again, quit) = screens::missing(ui, m);
                 self.quit |= quit;
@@ -721,16 +744,16 @@ impl Game {
             }
             Screen::Pause => self.paused(ui, resume),
             Screen::Welcome => {
-                menu::welcome(ui, scenery(&self.show, &self.still).as_ref()).map(|yes| {
+                menu::welcome(ui, &scenery(&self.show, &self.still, poster)).map(|yes| {
                     self.config.play.training_offered = true;
                     self.apply_settings();
                     if yes { Screen::Lessons } else { Screen::Title }
                 })
             }
             Screen::Lessons => {
-                let scenic = scenery(&self.show, &self.still);
+                let scenic = scenery(&self.show, &self.still, poster);
                 let done = &self.config.play.lessons;
-                let (back, pick) = menu::lessons(ui, done, scenic.as_ref());
+                let (back, pick) = menu::lessons(ui, done, &scenic);
                 match pick {
                     Some(i) => {
                         self.learn(i);
@@ -753,12 +776,12 @@ impl Game {
         self.overlay.show(ui.ctx(), &self.view);
     }
 
-    fn title(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
+    fn title(&mut self, ui: &mut egui::Ui, poster: egui::TextureId) -> Option<Screen> {
         let date = self.today.strftime("%A, %B %-d, %Y").to_string();
         let saved = self.saved.as_ref().map(|s| s.title.as_str());
-        let scenic = scenery(&self.show, &self.still);
+        let scenic = scenery(&self.show, &self.still, poster);
         let ready = self.catalog.is_some();
-        let choice = screens::title(ui, saved, &date, ready, scenic.as_ref());
+        let choice = screens::title(ui, saved, &date, ready, &scenic);
         if let Some(t) = &self.trouble {
             let at = ui.max_rect().left_bottom() + egui::vec2(40.0, -40.0);
             ui.painter().text(
@@ -904,12 +927,74 @@ impl Game {
     }
 }
 
-/// What the screens draw over the city, once there is a picture.
-fn scenery<'a>(show: &'a Option<Show>, still: &Option<Still>) -> Option<Scenic<'a>> {
-    let s = show.as_ref().filter(|s| s.ready())?;
-    Some(Scenic {
-        cover: s.cover,
-        caption: s.caption().unwrap_or_default(),
+/// What the screens draw over the city, or instead of the city.
+fn scenery<'a>(
+    show: &'a Option<Show>,
+    still: &Option<Still>,
+    poster: egui::TextureId,
+) -> Scenic<'a> {
+    let show = show.as_ref().filter(|s| s.ready());
+    let cover = show.map_or(1.0, |s| s.cover);
+    // The first scene dissolves from the poster, and the others from the dark.
+    let opens = show.is_none_or(Show::opens);
+    let caption = show.filter(|_| cover < 0.5).and_then(Show::caption);
+    Scenic {
+        cover: if opens { 0.0 } else { cover },
+        caption: caption.unwrap_or(poster::CAPTION),
         still: still.as_ref().map(|s| s.id),
-    })
+        poster: opens.then_some((poster, cover)),
+    }
+}
+
+/// Fits the interface to a target, and returns the screen in points.
+fn fit(ctx: &egui::Context, target: &Target<'_>, ui_scale: f32) -> egui::Rect {
+    // The interface grows with the window, whatever the display's scale.
+    let native = ctx.native_pixels_per_point().unwrap_or(1.0);
+    let size = (target.height as f32 / 900.0).clamp(0.7, 2.5);
+    let zoom = ui_scale * size / native;
+    if (ctx.zoom_factor() - zoom).abs() > 0.01 {
+        ctx.set_zoom_factor(zoom);
+    }
+    let ppp = ctx.pixels_per_point().max(0.1);
+    let size = egui::vec2(target.width as f32, target.height as f32) / ppp;
+    egui::Rect::from_min_size(egui::Pos2::ZERO, size)
+}
+
+/// Draws the interface alone.
+fn paint(
+    gpu: &Gpu,
+    painter: &mut Painter,
+    ctx: &egui::Context,
+    target: Target<'_>,
+    output: egui::FullOutput,
+) {
+    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    painter.paint(
+        ctx,
+        &mut rtd_render::Ui {
+            device: &gpu.device,
+            queue: &gpu.queue,
+            encoder: &mut encoder,
+            target,
+        },
+        output,
+        true,
+    );
+    gpu.queue.submit([encoder.finish()]);
+}
+
+/// Draws the poster, before the game takes a few seconds to set up.
+pub fn splash(gpu: &Gpu, target: Target<'_>, ui_scale: f32) {
+    let ctx = egui::Context::default();
+    theme::install(&ctx);
+    let mut painter = Painter::default();
+    let poster = Poster::default().hang(gpu, &mut painter, target.format);
+    let raw = RawInput {
+        screen_rect: Some(fit(&ctx, &target, ui_scale)),
+        ..RawInput::default()
+    };
+    let output = ctx.run_ui(raw, |ui| {
+        screens::behind(ui, &scenery(&None, &None, poster), 1.0);
+    });
+    paint(gpu, &mut painter, &ctx, target, output);
 }

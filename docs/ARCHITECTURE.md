@@ -449,6 +449,18 @@ rtd-sim --menu-shots pictures --only airport,train-hall --quality medium
 To try changes without a build, point `RTD_SIM_SHOTS` at a copy of the list.
 `--costs` adds the draws, triangles, and memory of each shot.
 
+Until the first shot has loaded, the title shows `assets/menu/poster.jpg`, which
+then dissolves into the city.  Draw the poster again when the first shot or
+Union Station changes:
+
+```sh
+rtd-sim --poster assets/menu/poster.jpg --quality high
+```
+
+The log tells when the first shot appears, and what the shot waited for.  With
+`RUST_LOG=rtd_sim=debug`, the log also lists the seconds which each tile and
+landmark took to build.
+
 ## Frame time
 
 `Renderer::timings` gives the milliseconds that the graphics card spent on each
