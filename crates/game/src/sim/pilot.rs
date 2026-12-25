@@ -306,6 +306,8 @@ impl Pilot {
         let step = match need {
             n if urgent && n > 3.0 => 2.5,
             _ if urgent => 1.4,
+            // The reason to brake hard is gone.
+            _ if raw > 0.0 && self.wanted < -BRAKE => LIFT,
             _ => JERK,
         } * DT;
         let quick = if urgent && need > 2.0 { 2.0 } else { 1.4 };
