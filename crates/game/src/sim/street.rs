@@ -13,7 +13,7 @@ use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
     Activity, Aspect, Config, Kind, Player, RailAspect, RailSignalAhead, Rect, Shape, Traffic,
-    Vehicle, VehicleId, WalkerId, Weather,
+    Turning, Vehicle, VehicleId, WalkerId, Weather,
 };
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -797,6 +797,35 @@ impl Street {
         let taken = in_stop(course, dist, mark);
         let mut vehicles = self.traffic.vehicles().iter();
         vehicles.any(|v| v.activity == Activity::Boarding && stands_in(v, &taken))
+    }
+
+    /// The speed which leaves room for a slower vehicle ahead in the next lane
+    /// which signals toward the player's, if there is one.
+    pub fn signaling(&self, course: &Course, dist: f64, speed: f64) -> Option<f64> {
+        /// Whoever waits for a longer gap does not hold up the bus, in m/s.
+        const PASSING: f64 = 4.5;
+        const BRAKE: f64 = 1.0;
+        let here = course.at(dist).0;
+        let room = self.traffic.vehicles().iter().filter_map(|v| {
+            let front = v.front();
+            let toward = match v.lights.turning {
+                Turning::Left => -1.0,
+                Turning::Right => 1.0,
+                Turning::Straight => return None,
+            };
+            let near = front.distance(here) < 70.0 + v.length() && v.presence > 0.5;
+            if !near || v.activity != Activity::Driving || v.speed >= speed {
+                return None;
+            }
+            let (at, left) = course.path.project(front.truncate(), dist..dist + 100.0);
+            let (on, heading) = course.at(at);
+            let gap = at - v.length() - dist - 5.0;
+            let beside = (1.0..5.0).contains(&(left * toward));
+            let along = v.heading().dot(DVec2::from_angle(heading)) > 0.7;
+            (beside && along && gap > 0.0 && (on.z - front.z).abs() < STOREY)
+                .then(|| (v.speed.powi(2) + 2.0 * BRAKE * gap).sqrt().max(PASSING))
+        });
+        room.min_by(f64::total_cmp)
     }
 
     /// The speed which lets a vehicle go first whose way joins the player's

@@ -1588,7 +1588,10 @@ impl Autopilot {
             let bays = self.goal.bays.iter().chain([&self.around]).flatten();
             let bays: Vec<Bay> = bays.copied().collect();
             let shift = |at: f64| -bays.iter().map(|b| b.offset(at).0).sum::<f64>();
-            if let Some(v) = street.converging(course, sim.dist, sim.speed(), shift) {
+            let (dist, speed) = (sim.dist, sim.speed());
+            let joins = street.converging(course, dist, speed, shift);
+            let signals = street.signaling(course, dist, speed);
+            if let Some(v) = joins.into_iter().chain(signals).reduce(f64::min) {
                 self.goal.limit = Some(self.goal.limit.map_or(v, |l| l.min(v)));
             }
         }
