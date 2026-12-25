@@ -85,6 +85,8 @@ pub struct Goal {
     pub limit: Option<f64>,
     /// Meters to the curbs at the left and the right.
     pub room: (f64, f64),
+    /// Meters from the course to a wall or a pole at the right.
+    pub wall: f64,
     /// Meters from the course to a vehicle which stands on the right.
     pub beside: Option<f64>,
     /// Meters from the course to a vehicle which stands or comes up on the left.
@@ -571,6 +573,10 @@ impl Pilot {
         let out = out.max(0.0);
         let most = goal.room.0 - half - left_cut + out;
         let least = half + right_cut - goal.room.1 + out;
+        // The front corner hangs over a curb in a left turn, but not over a
+        // wall.
+        let hang = axle * (base * bend.max(0.0)).min(bus.max_steer().sin());
+        let least = least.max(half + hang - goal.wall + out);
         // The way up to a stop swings only as far as the curbs demand.
         let wide = match arriving {
             Some(_) => 0.0,

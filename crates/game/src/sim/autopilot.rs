@@ -20,7 +20,7 @@ use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
 use super::shoulder::Bypass;
 use super::street::{Ahead, ON_FOOT, Street};
-use super::{PLAYER, Player, Sim, TICK_DT, duty, shoulder};
+use super::{Ends, PLAYER, Player, Sim, TICK_DT, duty, shoulder};
 
 /// Stop lines lie about this far before the first node of an intersection.
 const STOP_LINE: f64 = 9.0;
@@ -439,6 +439,10 @@ impl Autopilot {
         } else if speed > 1.0 {
             self.crowded = 0.0;
         }
+        let open = [Ends::OPEN; 2];
+        let [left, right] = (-behind..=5)
+            .map(|i| sim.sides(sim.dist + 2.0 * f64::from(i), 4.0))
+            .fold(open, |[l, r], [a, b]| [l.min(a), r.min(b)]);
         self.goal = Goal {
             passing: passing.map(|p| p.0),
             limit: (crowded && self.crowded < CROWDED).then_some(0.0),
@@ -458,11 +462,8 @@ impl Autopilot {
                 RoadCondition::Snow => 0.4,
                 RoadCondition::Ice => 0.25,
             },
-            room: (-behind..=5)
-                .map(|i| sim.room(sim.dist + 2.0 * f64::from(i)))
-                .fold((f64::INFINITY, f64::INFINITY), |a, b| {
-                    (a.0.min(b.0), a.1.min(b.1))
-                }),
+            room: (left.nearest(), right.nearest()),
+            wall: right.solid,
             beside: match (&sim.leg.line, &sim.street) {
                 (Line::Road(course), Some(street)) => street.beside(course, sim.dist),
                 _ => None,

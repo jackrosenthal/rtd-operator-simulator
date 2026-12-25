@@ -164,6 +164,32 @@ pub struct Realism {
     pub traffic: f32,
 }
 
+/// Meters from the course to what ends the room at one side.
+#[derive(Clone, Copy, Debug)]
+pub struct Ends {
+    pub curb: f64,
+    /// A wall, a pole, or a tree.
+    pub solid: f64,
+}
+
+impl Ends {
+    pub const OPEN: Self = Self {
+        curb: f64::INFINITY,
+        solid: f64::INFINITY,
+    };
+
+    pub fn nearest(self) -> f64 {
+        self.curb.min(self.solid)
+    }
+
+    fn min(self, other: Self) -> Self {
+        Self {
+            curb: self.curb.min(other.curb),
+            solid: self.solid.min(other.solid),
+        }
+    }
+}
+
 /// Words spoken near the operator.
 #[derive(Clone, Debug)]
 pub struct Said {
@@ -1990,8 +2016,15 @@ impl Sim {
 
     /// The same, for curbs and objects up to `reach` meters away.
     pub fn room_within(&self, dist: f64, reach: f64) -> (f64, f64) {
+        let [left, right] = self.sides(dist, reach);
+        (left.nearest(), right.nearest())
+    }
+
+    /// What ends the room at the left and the right of the course, up to
+    /// `reach` meters away.
+    pub fn sides(&self, dist: f64, reach: f64) -> [Ends; 2] {
         let (Line::Road(course), Some(world)) = (&self.leg.line, &self.world) else {
-            return (f64::INFINITY, f64::INFINITY);
+            return [Ends::OPEN; 2];
         };
         let (p, h) = course.at(dist);
         let p = p + DVec3::Z * self.lift.at(dist);
@@ -2016,10 +2049,10 @@ impl Sim {
                 }
             });
             // The bus passes objects which the map puts into the lane.
-            room.max(surface::CLEAR + course.cut(dist, 7.5) * 0.5)
-                .min(curb)
+            let solid = room.max(surface::CLEAR + course.cut(dist, 7.5) * 0.5);
+            Ends { curb, solid }
         };
-        (side(quarter), side(-quarter))
+        [side(quarter), side(-quarter)]
     }
 
     /// Where the bus stands beside the curb, with a way in that clears the
