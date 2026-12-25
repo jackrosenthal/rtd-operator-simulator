@@ -545,6 +545,8 @@ fn conifer(
     let height = h.height;
     let radius = height * h.spread;
     let bark = Skin::new(Surface::Bark.into(), h.bark);
+    // Needles hide most of each limb, or pines look brown from afar.
+    let limb = Skin::new(Surface::Bark.into(), mix(h.bark, rgb(0x20241c), 0.6));
     let foliage = s.foliage(day);
     let girth = height * h.girth;
     let sides = if coarse { 4 } else { 8 };
@@ -638,8 +640,8 @@ fn conifer(
                 }
             } else {
                 if !coarse || k % 2 == 0 {
-                    b.sky = 200;
-                    b.tube(bark, root, tip, girth * 0.22, girth * 0.06, 3, false);
+                    b.sky = 140;
+                    b.tube(limb, root, tip, girth * 0.22, girth * 0.06, 3, false);
                 }
                 let dir = (tip - root).normalize();
                 let side = Vec3::Z.cross(out);
