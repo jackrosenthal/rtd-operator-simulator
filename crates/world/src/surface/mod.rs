@@ -17,7 +17,6 @@ mod query;
 pub mod ribbon;
 mod stored;
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -25,6 +24,7 @@ use glam::{DVec2, Vec3};
 use rtd_core::curbs::{Curb, Slab, measured};
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{AreaKind, EdgeIx, Horizon, RailEdgeIx, RailGraph, RoadGraph, Surface, Tile};
+use rustc_hash::FxHashMap;
 
 pub use creek::{Creek, creeks};
 pub use field::{BALLAST, CROWN, CURB};
@@ -171,15 +171,20 @@ impl SurfaceBuilder {
                 .map(|e| (e.from.0, e.to.0, level(e.bridge, e.tunnel), 0)),
             &mut group_level,
         );
+        let (road_index, curbs) = std::thread::scope(|s| {
+            let curbs = s.spawn(|| curbs(&roads));
+            let index = Index::new(roads.edges.iter().map(|e| &e.points[..]));
+            (index, curbs.join().expect("a loader thread panicked"))
+        });
         Self {
-            road_index: Index::new(roads.edges.iter().map(|e| &e.points[..])),
+            road_index,
             rail_index: Index::new(rails.edges.iter().map(|e| &e.points[..])),
             road_group,
             rail_group,
             group_level,
             horizon: None,
             stored: None,
-            curbs: curbs(&roads),
+            curbs,
             arms: roads.junctions.iter().map(|_| OnceLock::new()).collect(),
             roads,
             rails,
@@ -319,7 +324,7 @@ impl SurfaceBuilder {
 /// Which edges have curbs.
 fn curbs(g: &RoadGraph) -> Vec<bool> {
     let cell = |p: [f32; 3]| (ribbon::xy(p) / INDEX_CELL).floor().as_ivec2();
-    let mut meets: HashMap<glam::IVec2, u32> = HashMap::new();
+    let mut meets: FxHashMap<glam::IVec2, u32> = FxHashMap::default();
     for n in &g.nodes {
         let streets = |e: &&EdgeIx| ribbon::street(g.edges[e.ix()].class);
         if n.edges.iter().filter(streets).count() > 2 {
@@ -352,7 +357,7 @@ fn groups(
         i
     }
     let mut parent: Vec<u32> = (0..edges.clone().count() as u32).collect();
-    let mut seen: HashMap<(u32, bool, u8), u32> = HashMap::new();
+    let mut seen: FxHashMap<(u32, bool, u8), u32> = FxHashMap::default();
     for (i, (a, b, level, class)) in edges.clone().enumerate() {
         debug_assert!((a.max(b) as usize) < nodes);
         if level == Level::Base {
@@ -366,7 +371,7 @@ fn groups(
             parent[x as usize] = y;
         }
     }
-    let mut number: HashMap<u32, u32> = HashMap::new();
+    let mut number: FxHashMap<u32, u32> = FxHashMap::default();
     edges
         .enumerate()
         .map(|(i, (_, _, level, _))| {
@@ -384,14 +389,14 @@ fn groups(
 
 /// Polylines by 128 m cell.
 struct Index {
-    cells: HashMap<(i32, i32), Vec<u32>>,
+    cells: FxHashMap<(i32, i32), Vec<u32>>,
 }
 
 const INDEX_CELL: f64 = 128.0;
 
 impl Index {
     fn new<'a>(lines: impl Iterator<Item = &'a [[f32; 3]]>) -> Self {
-        let mut cells: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
+        let mut cells: FxHashMap<(i32, i32), Vec<u32>> = FxHashMap::default();
         for (i, p) in lines.enumerate() {
             for w in p.windows(2) {
                 let (a, b) = (ribbon::xy(w[0]), ribbon::xy(w[1]));

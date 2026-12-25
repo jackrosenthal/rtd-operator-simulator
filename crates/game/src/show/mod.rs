@@ -311,7 +311,7 @@ impl Show {
         {
             self.waits.push((part, late));
         }
-        if !self.reported && self.pending() && late > OVERDUE {
+        if !self.reported && self.only.is_none() && self.pending() && late > OVERDUE {
             self.reported = true;
             tracing::warn!(waits = self.history(), "the menu still has no scene");
         }
@@ -442,14 +442,12 @@ impl Show {
         set.tiles.lens = (f64::from(cameras[0].fov_y) / 2.0).tan() * ZOOM;
         let middle = cameras[cameras.len() / 2].position.truncate();
         let aspect = look.aspect;
-        set.tiles.sight = Some(Box::new(move |t| {
-            shots::sees(
-                &cameras,
-                aspect,
-                t.origin() + TILE_SIZE / 2.0,
-                TILE_SIZE * 0.71,
-            )
+        set.tiles.sight = Some(Box::new(move |center, radius| {
+            shots::sees(&cameras, aspect, center, radius)
         }));
+        if self.on.is_none() {
+            set.tiles.hurry();
+        }
         tracing::debug!(shot = p.shot.id, tiles = tiles.len(), "loading");
         Some(Stage {
             plan,
@@ -511,7 +509,10 @@ impl Show {
 
     /// Goes to the next shot at once.
     pub fn cut(&mut self, view: &mut View) {
-        let Some(next) = self.next.take() else { return };
+        let Some(mut next) = self.next.take() else {
+            return;
+        };
+        next.set.tiles.helpers = None;
         if self.on.is_none() && self.only.is_none() {
             self.reported = true;
             tracing::info!(

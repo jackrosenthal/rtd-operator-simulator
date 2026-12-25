@@ -38,6 +38,8 @@ use super::signals::Signals;
 
 /// Landmarks smaller than this fraction of their distance are left out.
 const TINY: f64 = 0.004;
+/// Length of a shadow which matters, in heights of the landmark.
+const SHADOW: f64 = 4.0;
 /// Lamps farther away glow, but cast no light.
 const LIT: f64 = 1000.0;
 /// Radius of the blocks that small detail on the ground comes in.
@@ -171,6 +173,10 @@ pub struct Tiles {
     paint: Arc<GroundMaterials>,
     monuments: Arc<landmarks::Materials>,
     pool: Arc<rayon::ThreadPool>,
+    /// More workers, for land which is needed at once.
+    pub helpers: Option<rayon::ThreadPool>,
+    /// What no worker has begun.
+    jobs: (Sender<Job>, Receiver<Job>),
     stock: Option<Arc<Stock>>,
     key: Option<Key>,
     /// Counts sessions, so that late products of the last one are dropped.
@@ -204,11 +210,14 @@ pub struct Tiles {
     /// Scales the distance of landmarks for a lens longer than the usual one,
     /// e.g., 0.7 at 43 degrees.
     pub lens: f64,
-    /// The tiles which such a camera sees, however far away.
+    /// Whether such a camera sees anything of a circle on the ground, however
+    /// far away.
     pub sight: Option<Sight>,
 }
 
-type Sight = Box<dyn Fn(TileId) -> bool + Send>;
+/// Takes the center and the radius.
+type Sight = Box<dyn Fn(DVec2, f64) -> bool + Send>;
+type Job = Box<dyn FnOnce() + Send>;
 
 /// Bytes of finished meshes which may wait for the graphics card.
 const BACKLOG: u64 = 256 << 20;
@@ -278,6 +287,8 @@ impl Tiles {
             key: None,
             epoch: Arc::default(),
             done: unbounded(),
+            helpers: None,
+            jobs: unbounded(),
             held: None,
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
@@ -313,6 +324,8 @@ impl Tiles {
             key: self.key,
             epoch: Arc::default(),
             done: unbounded(),
+            helpers: None,
+            jobs: unbounded(),
             held: None,
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
@@ -553,7 +566,7 @@ impl Tiles {
         let epoch = now.load(Ordering::Relaxed);
         let stale = move || !always && now.load(Ordering::Relaxed) != epoch;
         let (up, rushed) = (self.palette.uploader().clone(), self.rushed.clone());
-        self.pool.spawn_fifo(move || {
+        let job: Job = Box::new(move || {
             // Finished meshes fill the memory when the graphics card falls
             // behind.
             while up.pending() > BACKLOG && !rushed.load(Ordering::Relaxed) && !stale() {
@@ -567,6 +580,28 @@ impl Tiles {
             tracing::debug!(what, seconds = began.elapsed().as_secs_f32(), "built");
             let _ = tx.send((epoch, up.mark(), product));
         });
+        let _ = self.jobs.0.send(job);
+        // Whichever worker is free first takes the job.
+        for pool in [Some(&*self.pool), self.helpers.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            let jobs = self.jobs.1.clone();
+            pool.spawn_fifo(move || {
+                if let Ok(job) = jobs.try_recv() {
+                    job();
+                }
+            });
+        }
+    }
+
+    /// Doubles the workers until `helpers` is cleared.
+    pub fn hurry(&mut self) {
+        let helpers = rayon::ThreadPoolBuilder::new()
+            .num_threads(self.pool.current_num_threads())
+            .thread_name(|i| format!("helper-{i}"))
+            .build();
+        self.helpers = helpers.ok();
     }
 
     /// Notices changes of the weather that show on the ground.
@@ -598,7 +633,9 @@ impl Tiles {
                 y: center.y + dy,
             };
             // Nobody notices land missing behind the camera.
-            self.sight.as_ref().is_some_and(|sees| !sees(id))
+            self.sight
+                .as_ref()
+                .is_some_and(|sees| !sees(id.origin() + TILE_SIZE / 2.0, TILE_SIZE * 0.71))
                 || self.entries.get(&id).is_some_and(|e| e.ground.is_some())
         };
         let ring = |n: i32| (-n..=n).all(|i| [-n, n].iter().all(|&m| loaded(i, m) && loaded(m, i)));
@@ -878,7 +915,16 @@ impl Tiles {
             let at = entry.plan();
             let path = self.path.iter().map(|p| at.distance(*p));
             let d = path.min_by(f64::total_cmp);
-            let d = d.unwrap_or_else(|| at.distance(eye)) * self.lens;
+            let far = d.unwrap_or_else(|| at.distance(eye));
+            let (height, size) = (f64::from(entry.height), entry.size);
+            let size = f64::from(size[0].max(size[1]));
+            if far > height * SHADOW
+                && let Some(sees) = &self.sight
+                && !sees(at, size)
+            {
+                continue;
+            }
+            let d = far * self.lens;
             let share = f64::from(entry.height) / d.max(1.0);
             if share < TINY {
                 if share < TINY * 0.8

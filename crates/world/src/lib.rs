@@ -96,12 +96,21 @@ impl World {
     ) -> Result<Self> {
         let (roads, rails) = (Arc::new(roads), Arc::new(rails));
         let horizon = Arc::new(horizon);
-        let builder = surface::SurfaceBuilder::new(roads.clone(), rails.clone())
-            .with_horizon(horizon.clone())
-            .with_stored(data_dir);
+        let (builder, lanes, walks) = std::thread::scope(|s| {
+            let lanes = s.spawn(|| lanes::LaneIndex::build(&roads, |e| !is_walk(e)));
+            let walks = s.spawn(|| lanes::LaneIndex::build(&roads, is_walk));
+            let builder = surface::SurfaceBuilder::new(roads.clone(), rails.clone());
+            let join = "a loader thread panicked";
+            (
+                builder,
+                lanes.join().expect(join),
+                walks.join().expect(join),
+            )
+        });
+        let builder = builder.with_horizon(horizon.clone()).with_stored(data_dir);
         Ok(Self {
-            lanes: Arc::new(lanes::LaneIndex::build(&roads, |e| !is_walk(e))),
-            walks: Arc::new(lanes::LaneIndex::build(&roads, is_walk)),
+            lanes: Arc::new(lanes),
+            walks: Arc::new(walks),
             lengths: Arc::new(lanes::lengths(&roads)),
             stream: stream::Streamer::new(data_dir.to_owned(), builder, config)?,
             horizon,
