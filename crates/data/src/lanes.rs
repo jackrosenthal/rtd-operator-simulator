@@ -10,7 +10,7 @@ use glam::{DMat2, DVec2};
 use rayon::prelude::*;
 use rtd_core::geo;
 use rtd_core::world::*;
-use rtd_world::surface::ribbon::{FAST, taper};
+use rtd_world::surface::ribbon::{FAST, taper, travel};
 use serde::Deserialize;
 use tracing::{info, warn};
 
@@ -376,6 +376,39 @@ fn touches(roads: &Roads, e: u32, a: DVec2, b: DVec2) -> bool {
     (middle - a).dot(b - a) > 0.0
 }
 
+/// Where edge `i` lies inside an intersection, whose pavement also belongs to
+/// the streets which cross: the width of the same street outside.
+fn beyond_crossing(roads: &Roads, i: usize, width: impl Fn(usize) -> f64) -> Option<f64> {
+    let e = &roads.edges[i].attr;
+    let junction = |n: NodeIx| roads.nodes[n.ix()].junction;
+    let within = |e: &RoadEdge| junction(e.from).is_some() && junction(e.from) == junction(e.to);
+    if e.name.is_none() || e.link || !within(e) {
+        return None;
+    }
+    let one_way = |e: &RoadEdge| {
+        let mut lanes = e.lanes.iter().filter(|l| travel(l.kind));
+        lanes
+            .next()
+            .is_some_and(|a| lanes.all(|b| a.forward == b.forward))
+    };
+    let side = |n: NodeIx| {
+        let edges = roads.nodes[n.ix()].edges.iter().map(|&j| j as usize);
+        let same = edges.filter(|&j| {
+            let o = &roads.edges[j].attr;
+            o.name == e.name && o.class.street() && !o.link && !within(o)
+        });
+        let same: Vec<usize> = same.collect();
+        let halves = !one_way(e) && same.iter().all(|&j| one_way(&roads.edges[j].attr));
+        match same[..] {
+            [] => None,
+            [a, b] if halves => Some(width(a) + width(b)),
+            _ if halves => Some(f64::MAX),
+            _ => same.into_iter().map(&width).reduce(f64::max),
+        }
+    };
+    [e.from, e.to].into_iter().filter_map(side).reduce(f64::max)
+}
+
 /// Fits roads between the curbs: lanes fill the pavement, and the centerline
 /// moves to the middle.  Lanes in `known` keep their kinds.
 pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
@@ -401,88 +434,101 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         .map(|w| w.nodes.iter().map(|&n| osm.pos[n as usize]).collect())
         .collect();
     let rails = geom::index(tracks.iter().enumerate().map(|(i, t)| (i as u32, &t[..])));
-    let rounds: HashSet<i64> = osm
-        .ways
-        .iter()
-        .filter(|w| matches!(w.tags.get("junction"), Some("roundabout" | "circular")))
-        .map(|w| w.id)
-        .collect();
+    let rounds = roundabouts(osm);
     // Lanes, and the middle of the pavement along the edge.
     type Fitted = (Vec<Lane>, Vec<(f64, f64)>);
+    // `most` limits the width.
+    let fit = |i: usize, most: f64| -> Option<Fitted> {
+        let a = around[i].attr;
+        if !wanted(a) {
+            return None;
+        }
+        let all = curbs::sections(&curbs, &around, &index, i);
+        let typical = curbs::typical(&all)?;
+        // Where only paint parts roads, the map's place for the lanes is the
+        // best guess.
+        if typical.shared && shouldered(a) {
+            let v = curbs::verge(&curbs, &around, &index, i)?;
+            let (lanes, middle) = shoulders(a, &v)?;
+            let total = geom::length(around[i].pts);
+            return Some((lanes, vec![(0.0, middle), (total, middle)]));
+        }
+        let steady = |s: &curbs::Section| (s.width() - typical.width()).abs() < 1.5;
+        let agree = all.iter().filter(|s| steady(&s.1)).count();
+        if all.len() < 2 || agree * 5 < all.len() * 3 {
+            return None;
+        }
+        // Tracks in the pavement take up room beside the lanes.
+        let (p, d) = geom::point_at(
+            around[i].pts,
+            &geom::cumulative(around[i].pts),
+            all[all.len() / 2].0,
+        );
+        let side = geom::left(d);
+        let (u, v) = (p + side * typical.left, p + side * typical.right);
+        let crossed = rails
+            .locate(rstar::AABB::from_corners(
+                u.min(v).to_array(),
+                u.max(v).to_array(),
+            ))
+            .any(|s| {
+                (s.b - s.a).normalize_or_zero().dot(d).abs() > 0.9
+                    && geom::seg_cross(u, v, s.a, s.b).is_some()
+            });
+        if crossed {
+            return None;
+        }
+        let width = typical.width().min(most);
+        let sum: f64 = a.lanes.iter().map(|l| f64::from(l.width)).sum();
+        // Where roads share the pavement, the line between them is a guess.
+        if typical.shared && (a.class == RoadClass::Motorway || width < sum - 0.5) {
+            return None;
+        }
+        let lanes = if a.class == RoadClass::Busway {
+            let ratio = width / sum;
+            (0.75..1.7)
+                .contains(&ratio)
+                .then(|| scaled(&a.lanes, ratio))?
+        } else if known[i] {
+            // The survey measured these, so only a little is left to fit.
+            let ratio = width / sum;
+            (0.8..1.25)
+                .contains(&ratio)
+                .then(|| scaled(&a.lanes, ratio))?
+        } else {
+            let mut street = Street::of(a);
+            street.shared = typical.shared;
+            street.parks &=
+                !rounds.contains(&roads.edges[i].way) && !curbs::parted(&around, &index, i);
+            layout::choose(&a.lanes, width, street, None)?.0.lanes
+        };
+        let steady: Vec<(f64, f64)> = all
+            .iter()
+            .filter(|s| steady(&s.1))
+            .map(|(s, x)| (*s, ((x.left + x.right) / 2.0).clamp(-MOST, MOST)))
+            .collect();
+        let open = width < typical.width();
+        Some((lanes, if open { vec![] } else { smoothed(&steady) }))
+    };
     let mut fitted: Vec<Option<Fitted>> = (0..around.len())
         .into_par_iter()
-        .map(|i| {
-            let a = around[i].attr;
-            if !wanted(a) {
-                return None;
-            }
-            let all = curbs::sections(&curbs, &around, &index, i);
-            let typical = curbs::typical(&all)?;
-            // Where only paint parts roads, the map's place for the lanes is the
-            // best guess.
-            if typical.shared && shouldered(a) {
-                let v = curbs::verge(&curbs, &around, &index, i)?;
-                let (lanes, middle) = shoulders(a, &v)?;
-                let total = geom::length(around[i].pts);
-                return Some((lanes, vec![(0.0, middle), (total, middle)]));
-            }
-            let steady = |s: &curbs::Section| (s.width() - typical.width()).abs() < 1.5;
-            let agree = all.iter().filter(|s| steady(&s.1)).count();
-            if all.len() < 2 || agree * 5 < all.len() * 3 {
-                return None;
-            }
-            // Tracks in the pavement take up room beside the lanes.
-            let (p, d) = geom::point_at(
-                around[i].pts,
-                &geom::cumulative(around[i].pts),
-                all[all.len() / 2].0,
-            );
-            let side = geom::left(d);
-            let (u, v) = (p + side * typical.left, p + side * typical.right);
-            let crossed = rails
-                .locate(rstar::AABB::from_corners(
-                    u.min(v).to_array(),
-                    u.max(v).to_array(),
-                ))
-                .any(|s| {
-                    (s.b - s.a).normalize_or_zero().dot(d).abs() > 0.9
-                        && geom::seg_cross(u, v, s.a, s.b).is_some()
-                });
-            if crossed {
-                return None;
-            }
-            let width = typical.width();
-            let sum: f64 = a.lanes.iter().map(|l| f64::from(l.width)).sum();
-            // Where roads share the pavement, the line between them is a guess.
-            if typical.shared && (a.class == RoadClass::Motorway || width < sum - 0.5) {
-                return None;
-            }
-            let lanes = if a.class == RoadClass::Busway {
-                let ratio = width / sum;
-                (0.75..1.7)
-                    .contains(&ratio)
-                    .then(|| scaled(&a.lanes, ratio))?
-            } else if known[i] {
-                // The survey measured these, so only a little is left to fit.
-                let ratio = width / sum;
-                (0.8..1.25)
-                    .contains(&ratio)
-                    .then(|| scaled(&a.lanes, ratio))?
-            } else {
-                let mut street = Street::of(a);
-                street.shared = typical.shared;
-                street.parks &=
-                    !rounds.contains(&roads.edges[i].way) && !curbs::parted(&around, &index, i);
-                layout::choose(&a.lanes, width, street, None)?.0.lanes
+        .map(|i| fit(i, f64::MAX))
+        .collect();
+    let mouths: Vec<(usize, Option<Fitted>)> = (0..around.len())
+        .into_par_iter()
+        .filter_map(|i| {
+            let width = |j: usize| {
+                let lanes = fitted[j].as_ref().map_or(&around[j].attr.lanes, |f| &f.0);
+                lanes.iter().map(|l| f64::from(l.width)).sum::<f64>()
             };
-            let steady: Vec<(f64, f64)> = all
-                .iter()
-                .filter(|s| steady(&s.1))
-                .map(|(s, x)| (*s, ((x.left + x.right) / 2.0).clamp(-MOST, MOST)))
-                .collect();
-            Some((lanes, smoothed(&steady)))
+            fitted[i].as_ref()?;
+            let (mine, most) = (width(i), beyond_crossing(roads, i, width)?);
+            (mine > most + 1.5).then(|| (i, fit(i, most)))
         })
         .collect();
+    for (i, f) in mouths {
+        fitted[i] = f;
+    }
     // Bridges hide the pavement below, so roads there take after their neighbors.
     let hidden: Vec<(usize, Fitted)> = (0..around.len())
         .filter(|&i| fitted[i].is_none() && wanted(around[i].attr) && shouldered(around[i].attr))
@@ -508,7 +554,8 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
             } else {
                 lanes
             };
-            Some((i, (lanes, vec![(0.0, middles[0].1), (total, middles[0].1)])))
+            let middle = middles.first()?.1;
+            Some((i, (lanes, vec![(0.0, middle), (total, middle)])))
         })
         .collect();
     for (i, f) in hidden {
@@ -521,7 +568,7 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         let index = curbs::index(ways);
         streets
             .par_iter()
-            .map(|&i| curbs::overlap(ways, &index, i))
+            .map(|&i| curbs::overlap(ways, &index, i, |_, _| true))
             .collect()
     };
     // Overlap to put up with, in meters.
@@ -649,6 +696,14 @@ fn shoulders(a: &RoadEdge, v: &curbs::Verge) -> Option<(Vec<Lane>, f64)> {
     let middle = (tl + kept(left) + tr - kept(right)) / 2.0 + nudge;
     lanes.retain(|l| l.kind != LaneKind::Shoulder || f64::from(l.width) >= LEAST);
     Some((lanes, middle))
+}
+
+pub fn roundabouts(osm: &Osm) -> HashSet<i64> {
+    osm.ways
+        .iter()
+        .filter(|w| matches!(w.tags.get("junction"), Some("roundabout" | "circular")))
+        .map(|w| w.id)
+        .collect()
 }
 
 pub fn ways(roads: &Roads) -> Vec<Way<'_>> {

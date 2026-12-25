@@ -230,6 +230,13 @@ OpenStreetMap gives the lanes, and three later sources correct them, in order:
    fit would push roads into each other, both keep the map's lanes.  Wide
    streets without a center turn lane on the map gain one.
 
+`whole::lay` then lays whole streets.  The lanes each way follow one smooth
+line across joints and crossings, and the street keeps to the curbs where they
+show, and to the bends which last.  Where the number of lanes changes,
+`ribbon::pairs` picks the side on which a lane begins, so that one sideways
+shift suits traffic both ways.  Roundabouts, freeways, tunnels, and the ways in
+`realigned-ways.toml` stay in place.
+
 Where buses pull in at an angle, the curb does not follow the lanes.
 `assets/network/curbs.toml` holds such curbs, measured from aerial photos, the
 bays along them, and slabs of other pavement which reach into a junction.

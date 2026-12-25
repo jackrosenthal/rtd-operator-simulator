@@ -18,17 +18,19 @@ const STEP: f64 = 5.0;
 const GAP: f64 = 0.3;
 /// Farthest that a half moves, in meters.
 const MOST: f64 = 4.0;
-/// Farthest that a road of a freeway moves off one beside it.
+/// Farthest that a road of a freeway, or a footway, moves off the road beside it.
 const FREE: f64 = 6.0;
 /// Meters between a road's lanes and a footway beside them.
 const CURB: f64 = 0.3;
 /// The same on a bridge, where the parapet stands between them.
 const PARAPET: f64 = 0.75;
-/// A footway which would have to move farther was not meant to lie beside the
-/// road.
+/// A part of a footway which would have to move farther was not meant to lie
+/// beside the road.
 const FAR: f64 = 5.0;
 /// Meters over which a half goes back to a node which stays.
 const TAPER: f64 = 18.0;
+/// Times that footways move off the pavement.
+const PASSES: usize = 3;
 /// Sideways meters which an edge may gain per meter of length, so that short
 /// edges at an intersection do not turn or fold.
 const SKEW: f64 = 0.25;
@@ -238,13 +240,13 @@ fn agree(halves: &[(DVec2, f64)]) -> DVec2 {
     (DVec2::new(c * v.x - b * v.y, a * v.y - b * v.x) / det).clamp_length_max(FREE)
 }
 
-/// Meters to move right at even steps along a footway which is mapped on the
-/// pavement beside it.
-fn off_road(edges: &[Edge], index: &SegIndex, i: usize) -> Vec<f64> {
+/// Meters from a footway to the pavement's edge of the road beside, at even
+/// steps: positive where the road lies to the left, and 0 off the pavement.
+fn on_road(edges: &[Edge], index: &SegIndex, i: usize) -> Vec<f64> {
     let e = &edges[i];
     let half = e.attr.width() as f64 / 2.0;
     let room = if e.attr.bridge { PARAPET } else { CURB };
-    let raw = along(e, |p, d| {
+    along(e, |p, d| {
         let near = index.locate(geom::around(p, 20.0)).filter_map(|s| {
             let o = &edges[s.id as usize].attr;
             let way = (s.b - s.a).normalize_or_zero();
@@ -254,36 +256,50 @@ fn off_road(edges: &[Edge], index: &SegIndex, i: usize) -> Vec<f64> {
             if !level || way.dot(d).abs() < 0.9 || !(-1.0..=s.a.distance(s.b) + 1.0).contains(&t) {
                 return None;
             }
-            // Positive where the road lies to the left.
             let side = (s.a + way * t - p).dot(geom::left(d));
             let short = o.width() as f64 / 2.0 + half + room - side.abs();
             (short > 0.0).then_some(short.copysign(side))
         });
         near.max_by(|a, b| a.abs().total_cmp(&b.abs()))
             .unwrap_or(0.0)
-    });
-    // Stay on one side, and leave paths which run down the middle alone.
-    let sum: f64 = raw.iter().sum();
-    let one: Vec<f64> = raw.iter().map(|m| (m * sum.signum()).max(0.0)).collect();
-    if raw.iter().any(|m| m.abs() > FAR) {
-        return vec![0.0; raw.len()];
-    }
-    smooth(&one).iter().map(|m| m * sum.signum()).collect()
+    })
 }
 
-/// Moves footways, and other paths on bridges, off the pavement of the road beside
-/// them.  Returns how many moved more than half a meter.
-pub fn clear_walks(r: &mut Roads) -> usize {
-    let walk = |e: &Edge| {
-        let a = &e.attr;
-        let path = a.class == RoadClass::Footway || a.bridge && a.class == RoadClass::Cycleway;
-        path && a.from != a.to
-    };
-    let walks: Vec<bool> = r.edges.iter().map(walk).collect();
+/// Meters to move right at even steps along a footway which is mapped on the
+/// pavement beside it.
+fn off_road(edges: &[Edge], index: &SegIndex, i: usize) -> Vec<f64> {
+    let mut raw = on_road(edges, index, i);
+    for part in raw.chunk_by_mut(|a, b| a * b > 0.0) {
+        if part.iter().any(|m| m.abs() > FAR) {
+            part.fill(0.0);
+        }
+    }
+    let side = |sign: f64| smooth(&raw.iter().map(|m| (m * sign).max(0.0)).collect::<Vec<_>>());
+    side(1.0)
+        .iter()
+        .zip(side(-1.0))
+        .map(|(l, r)| l - r)
+        .collect()
+}
+
+fn roadway(r: &Roads) -> SegIndex {
     let road = |e: &Edge| e.attr.class.street() || e.attr.class == RoadClass::Busway;
     let lines = r.edges.iter().enumerate().filter(|(_, e)| road(e));
-    let index = geom::index(lines.map(|(i, e)| (i as u32, &e.pts[..])));
-    shift(r, &walks, |edges, i| off_road(edges, &index, i))
+    geom::index(lines.map(|(i, e)| (i as u32, &e.pts[..])))
+}
+
+/// Moves footways, and other paths on bridges, off the pavement of the road
+/// beside them.  Returns how many moved more than half a meter.
+pub fn clear_walks(r: &mut Roads) -> usize {
+    let index = roadway(r);
+    let walk = |e: &Edge| {
+        let a = &e.attr;
+        a.class == RoadClass::Footway || a.bridge && a.class == RoadClass::Cycleway
+    };
+    let walks: Vec<bool> = r.edges.iter().map(walk).collect();
+    // Nodes which stay hold short pieces back, so each pass gains a part.
+    let passes = (0..PASSES).map(|_| shift(r, &walks, |edges, i| off_road(edges, &index, i)));
+    passes.max().unwrap_or(0)
 }
 
 /// Returns how many edges moved more than half a meter.
@@ -386,7 +402,8 @@ fn shift(
             let mut stations = cum.clone();
             let steps = (total / STEP).ceil().max(1.0) as usize;
             let even = (1..steps).map(|k| total * k as f64 / steps as f64);
-            stations.extend(even.filter(|s| cum.iter().all(|c| (c - s).abs() > 1.0)));
+            let near = if walks { STEP / 2.0 } else { 1.0 };
+            stations.extend(even.filter(|s| cum.iter().all(|c| (c - s).abs() > near)));
             stations.sort_by(f64::total_cmp);
             let taper = TAPER.min(total / 2.0).max(0.1);
             // A short edge follows the nodes.

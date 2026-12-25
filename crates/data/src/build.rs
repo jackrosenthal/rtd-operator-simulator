@@ -33,6 +33,7 @@ use crate::vertical::{self, Line};
 use crate::{
     abutments, apart, bends, boarding, busways, curbing, folds, geom, glide, ground, halls, lanes,
     layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
+    whole,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -42,7 +43,7 @@ const FEED_VERSION: u32 = 2;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 47;
+const GRAPH_VERSION: u32 = 48;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -1884,6 +1885,8 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             "{} roads of freeways moved off the one beside them",
             apart::part_lanes(&mut roads, &graph)
         );
+        let graph = pack_roads(&roads);
+        whole::lay(&mut roads, &graph, &outlines, &osm, &placed()?);
         info!(
             "{} footways moved off the pavement",
             apart::clear_walks(&mut roads)
@@ -1972,6 +1975,22 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         t.lap("horizon");
     }
     Ok(())
+}
+
+/// Ways which `realigned-ways.toml` places by hand.
+fn placed() -> Result<HashSet<i64>> {
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        way: Option<i64>,
+        #[serde(default)]
+        ways: Vec<i64>,
+    }
+    let file: HashMap<String, Vec<Entry>> =
+        toml::from_str(REALIGNED).context("parsing realigned-ways.toml")?;
+    // Divided ways gain a half with the negative number.
+    let ways = file.into_values().flatten();
+    let ways = ways.flat_map(|e| e.ways.into_iter().chain(e.way));
+    Ok(ways.flat_map(|w| [w, -w]).collect())
 }
 
 /// Moves the ways that aerial photos show elsewhere.

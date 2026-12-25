@@ -56,6 +56,7 @@ mod tracks;
 mod trees;
 mod vertical;
 mod voice;
+mod whole;
 
 use std::io::IsTerminal;
 use std::path::PathBuf;

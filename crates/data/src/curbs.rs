@@ -52,8 +52,14 @@ impl Curbs {
     }
 
     /// Pavement across a road at `p`: meters left of `p` where the pavement
-    /// begins and ends.  Gaps up to `island` meters count as pavement.
-    fn across(&self, p: DVec2, d: DVec2, island: f64) -> Option<(f64, f64)> {
+    /// begins and ends.  Gaps, from and to meters left of `p`, count as
+    /// pavement where `island` holds.
+    pub fn across(
+        &self,
+        p: DVec2,
+        d: DVec2,
+        island: impl Fn(f64, f64) -> bool,
+    ) -> Option<(f64, f64)> {
         let left = geom::left(d);
         let (a, b) = (p - left * REACH, p + left * REACH);
         let (lo, hi) = (a.min(b), a.max(b));
@@ -74,7 +80,7 @@ impl Curbs {
                 continue;
             };
             match spans.last_mut() {
-                Some(last) if from - last.1 < island => last.1 = to,
+                Some(last) if island(last.1, from) => last.1 = to,
                 _ => spans.push((from, to)),
             }
         }
@@ -94,6 +100,11 @@ pub struct Section {
     pub left: f64,
     /// Paint alone parts the road from another one beside it.
     pub shared: bool,
+    /// Lanes which run the same way as those of the road lie on the same ground.
+    pub crowded: bool,
+    /// Where only a slip lane crowds the road on one side, the right and left
+    /// edges of the lanes when they follow the other curb.
+    pub clear: Option<[f64; 2]>,
 }
 
 impl Section {
@@ -108,6 +119,27 @@ pub struct Way<'a> {
     pub attr: &'a RoadEdge,
     /// Whether the ends meet a junction.
     pub ends: [bool; 2],
+}
+
+fn one_way(e: &RoadEdge) -> bool {
+    e.lanes.iter().all(|l| l.forward)
+}
+
+/// Whether pavement is only cut into pieces, which touch.
+pub fn seam(from: f64, to: f64) -> bool {
+    to - from < 0.3
+}
+
+/// Which gaps in the pavement are islands between the lanes of a road.  The map
+/// lacks some medians, so a gap under the lanes both ways is one, too.
+fn islands(e: &RoadEdge) -> impl Fn(f64, f64) -> bool + use<> {
+    let known = e.lanes.iter().any(|l| l.kind == LaneKind::Median);
+    let inner = if one_way(e) || known {
+        0.0
+    } else {
+        f64::from(e.width()) / 2.0 - 2.0
+    };
+    move |from, to| seam(from, to) || to - from < ISLAND && (known || from > -inner && to < inner)
 }
 
 /// Cross sections along a road, as `(meters, section)`.
@@ -133,9 +165,7 @@ pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<
     }
     let n = ((to - from) / STEP).ceil().max(1.0) as usize;
     let half = f64::from(way.attr.width()) / 2.0;
-    let islands = way.attr.lanes.iter().any(|l| l.kind == LaneKind::Median);
-    // The outlines are cut into pieces that touch.
-    let island = if islands { ISLAND } else { 0.3 };
+    let island = islands(way.attr);
     (0..=n)
         .filter_map(|k| {
             let s = from + (to - from) * k as f64 / n as f64;
@@ -143,11 +173,13 @@ pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<
             if beneath(ways, index, i, p) {
                 return None;
             }
-            let (mut right, mut left) = curbs.across(p, d, island)?;
+            let (from, to) = curbs.across(p, d, &island)?;
             // Other roads on the same pavement, e.g., past a painted median.
             let side = geom::left(d);
-            let (a, b) = (p + side * right, p + side * left);
-            let mut shared = false;
+            let (a, b) = (p + side * from, p + side * to);
+            let (mut right, mut left) = (from, to);
+            let (mut shared, mut crowded) = (false, false);
+            let (mut slips, mut others) = ([false; 2], false);
             let (lo, hi) = (a.min(b), a.max(b));
             for o in index.locate(AABB::from_corners(lo.to_array(), hi.to_array())) {
                 let other = &ways[o.id as usize].attr;
@@ -157,27 +189,45 @@ pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<
                 let Some((t, _)) = geom::seg_cross(a, b, o.a, o.b) else {
                     continue;
                 };
-                if (o.b - o.a).normalize_or_zero().dot(d).abs() < 0.9 {
+                let along = (o.b - o.a).normalize_or_zero().dot(d);
+                if along.abs() < 0.9 {
                     return None;
                 }
-                let at = right + (left - right) * t;
+                let at = from + (to - from) * t;
                 let theirs = f64::from(other.width()) / 2.0;
                 if at.abs() < 0.5 {
                     continue;
                 }
                 shared = true;
+                let halves = along < 0.0 && one_way(way.attr) && one_way(other);
+                if !halves && at.abs() < half + theirs - 1.0 {
+                    crowded = true;
+                    if other.link && !way.attr.link {
+                        slips[usize::from(at > 0.0)] = true;
+                    } else {
+                        others = true;
+                    }
+                }
                 if at > 0.0 {
                     left = left.min((half + at - theirs) / 2.0);
                 } else {
                     right = right.max((at + theirs - half) / 2.0);
                 }
             }
+            let clear = match slips {
+                [true, false] => Some([left - 2.0 * half, left]),
+                [false, true] => Some([right, right + 2.0 * half]),
+                _ => None,
+            };
+            let paved = |c: &[f64; 2]| !others && c[0] > from - 0.5 && c[1] < to + 0.5;
             Some((
                 s,
                 Section {
                     right,
                     left,
                     shared,
+                    crowded,
+                    clear: clear.filter(paved),
                 },
             ))
         })
@@ -195,6 +245,8 @@ pub fn typical(all: &[(f64, Section)]) -> Option<Section> {
         right: median(&|s| s.right)?,
         left: median(&|s| s.left)?,
         shared: all.iter().filter(|s| s.1.shared).count() * 2 > all.len(),
+        crowded: all.iter().all(|s| s.1.crowded),
+        clear: None,
     })
 }
 
@@ -386,7 +438,7 @@ pub fn verge(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Option<
     let (mut rights, mut lefts) = (vec![], vec![]);
     for k in 0..n {
         let (p, d) = geom::point_at(way.pts, &cum, total * (k as f64 + 0.5) / n as f64);
-        let Some((mut right, mut left)) = curbs.across(p, d, 0.3) else {
+        let Some((mut right, mut left)) = curbs.across(p, d, seam) else {
             continue;
         };
         if beneath(ways, index, i, p) {
@@ -489,14 +541,16 @@ fn overlaps(ways: &[Way], index: &SegIndex, i: usize) -> Vec<Overlap> {
                     }
                     let along = (o.b - o.a).normalize_or_zero().dot(d);
                     let (t, _) = geom::seg_cross(a, b, o.a, o.b)?;
-                    let (from, to) = traffic_span(other).filter(|_| along.abs() > 0.97)?;
+                    // The halves of a street come together at an angle.
+                    let against = along < 0.0 && one_way(way.attr) && one_way(other);
+                    let least = if against { 0.8 } else { 0.97 };
+                    let (from, to) = traffic_span(other).filter(|_| along.abs() > least)?;
                     let (from, to) = if along > 0.0 {
                         (from, to)
                     } else {
                         (-to, -from)
                     };
                     let at = right - beside + (left - right + 2.0 * beside) * t;
-                    let against = along < 0.0 && one_way(way.attr) && one_way(other);
                     (left.min(at + to) - right.max(at + from) > 0.5).then_some((o.id, against))
                 })
                 .collect();
@@ -505,26 +559,37 @@ fn overlaps(ways: &[Way], index: &SegIndex, i: usize) -> Vec<Overlap> {
         .collect()
 }
 
-/// Meters of a road which overlap a road beside it, and those roads.
-pub fn overlap(ways: &[Way], index: &SegIndex, i: usize) -> (f64, Vec<u32>) {
-    let all = overlaps(ways, index, i);
+/// Meters of a road which overlap a road beside it, and those roads, among the
+/// roads which count.  `counts` also takes whether both run one way against each
+/// other.
+pub fn overlap(
+    ways: &[Way],
+    index: &SegIndex,
+    i: usize,
+    counts: impl Fn(&RoadEdge, bool) -> bool,
+) -> (f64, Vec<u32>) {
+    let all = overlaps(ways, index, i).into_iter().map(|x| {
+        let hits = x.2.into_iter();
+        hits.filter(|&(o, against)| counts(ways[o as usize].attr, against))
+            .map(|h| h.0)
+            .collect::<Vec<_>>()
+    });
+    let all: Vec<Vec<u32>> = all.collect();
     let each = geom::length(ways[i].pts) / all.len().max(1) as f64;
-    let n = all.iter().filter(|x| !x.2.is_empty()).count();
-    let others = all.into_iter().flat_map(|x| x.2).map(|h| h.0).collect();
-    (n as f64 * each, others)
+    let n = all.iter().filter(|x| !x.is_empty()).count();
+    (n as f64 * each, all.concat())
 }
 
 /// Meters of a road which overlap a road beside it, meters where that road
 /// runs the other way, and meters whose lanes for traffic leave the pavement.
 fn astray(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> [f64; 3] {
     let attr = ways[i].attr;
-    let islands = attr.lanes.iter().any(|l| l.kind == LaneKind::Median);
-    let island = if islands { ISLAND } else { 0.3 };
+    let island = islands(attr);
     let all = overlaps(ways, index, i);
     let each = geom::length(ways[i].pts) / all.len().max(1) as f64;
     let leaves = |p: DVec2, d: DVec2| {
         let (right, left) = traffic_span(attr).filter(|_| !beneath(ways, index, i, p))?;
-        let c = curbs.across(p, d, island)?;
+        let c = curbs.across(p, d, &island)?;
         Some(right < c.0 - 0.5 || left > c.1 + 0.5)
     };
     let count = |f: &dyn Fn(&Overlap) -> bool| all.iter().filter(|x| f(x)).count() as f64 * each;
@@ -620,4 +685,89 @@ pub fn index(ways: &[Way]) -> SegIndex {
             .filter(|(_, w)| w.attr.class.street() || w.attr.class == RoadClass::Busway)
             .map(|(i, w)| (i as u32, w.pts)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rtd_core::world::*;
+
+    fn road(y: f64) -> (RoadEdge, [DVec2; 2]) {
+        let attr = RoadEdge {
+            from: NodeIx(0),
+            to: NodeIx(1),
+            points: vec![],
+            control_from: Control::None,
+            control_to: Control::None,
+            class: RoadClass::Primary,
+            link: false,
+            name: None,
+            ref_: None,
+            speed_limit: 13.0,
+            lanes: vec![Lane {
+                kind: LaneKind::Drive,
+                forward: true,
+                width: 4.0,
+                turns: 0,
+            }],
+            sidewalk_left: false,
+            sidewalk_right: false,
+            curb: None,
+            bridge: false,
+            tunnel: false,
+            layer: 0,
+            surface: Surface::Asphalt,
+            lit: false,
+        };
+        (attr, [DVec2::new(0.0, y), DVec2::new(50.0, y)])
+    }
+
+    #[test]
+    fn roads_share_pavement_halfway() {
+        let sides = [
+            [DVec2::new(50.0, -3.0), DVec2::new(0.0, -3.0)],
+            [DVec2::new(0.0, 23.0), DVec2::new(50.0, 23.0)],
+        ];
+        let curbs = Curbs(geom::index(sides.iter().map(|s| (0, &s[..]))));
+        // The order in which the index finds the others must not matter.
+        for others in [[10.0, 20.0], [20.0, 10.0]] {
+            let roads = [0.0, others[0], others[1]].map(road);
+            let ways = roads.each_ref().map(|(attr, pts)| Way {
+                pts,
+                attr,
+                ends: [false; 2],
+            });
+            let found = sections(&curbs, &ways, &index(&ways), 0);
+            assert!(!found.is_empty());
+            for (_, s) in found {
+                assert!((s.right + 3.0).abs() < 1e-6, "{s:?}");
+                assert!((s.left - 5.0).abs() < 1e-6, "{s:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn lanes_beside_a_slip_lane_follow_the_other_curb() {
+        let sides = [
+            [DVec2::new(50.0, -8.0), DVec2::new(0.0, -8.0)],
+            [DVec2::new(0.0, 3.0), DVec2::new(50.0, 3.0)],
+        ];
+        let curbs = Curbs(geom::index(sides.iter().map(|s| (0, &s[..]))));
+        for link in [true, false] {
+            let mut roads = [0.0, -2.5].map(road);
+            roads[1].0.link = link;
+            let ways = roads.each_ref().map(|(attr, pts)| Way {
+                pts,
+                attr,
+                ends: [false; 2],
+            });
+            let found = sections(&curbs, &ways, &index(&ways), 0);
+            assert!(!found.is_empty());
+            for (_, s) in found {
+                assert!(s.crowded);
+                let clear = s.clear.map(|c| c.map(f64::round));
+                assert_eq!(clear, link.then_some([-1.0, 3.0]));
+            }
+        }
+    }
 }
