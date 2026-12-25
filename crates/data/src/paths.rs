@@ -357,6 +357,8 @@ struct Control {
     radius: f64,
     /// The bus steers hard at walking speed.
     tight: bool,
+    /// A bus stands here before the trip begins.
+    stands: bool,
 }
 
 /// Meters from the front of a bus to the steered axle, which follows the path.
@@ -767,6 +769,7 @@ pub fn bus_path(
                     corner: 0.0,
                     radius: RADIUS,
                     tight: in_bay(at),
+                    stands: false,
                 });
             }
         }
@@ -850,7 +853,8 @@ fn past_bays(leg: &LegGeom, lane: f64, coaches: bool) -> f64 {
 fn back_up(ctl: &mut Vec<Control>, bay: &Bay) {
     const LENGTH: f64 = 19.0;
     let ahead = |c: &Control| (c.p - bay.front).dot(bay.along);
-    let Some(first) = ctl.first().copied().filter(|c| ahead(c) > -LENGTH) else {
+    // The lane may begin a little farther back.
+    let Some(first) = ctl.first().copied().filter(|c| ahead(c) > -LENGTH - 5.0) else {
         return;
     };
     let from = ctl.iter().position(|c| ahead(c) > -AXLE + 0.8);
@@ -867,6 +871,7 @@ fn back_up(ctl: &mut Vec<Control>, bay: &Bay) {
             z: next.z - grade * back,
             corner: 0.0,
             tight: true,
+            stands: true,
             ..first
         }
     });
@@ -934,6 +939,7 @@ fn join(a: &mut Vec<Control>, mut b: Vec<Control>, radius: f64) {
             corner,
             radius,
             tight: false,
+            stands: false,
         });
         let to = b.first().map(|c| (c.p, c.z, c.leg));
         if let Some((to, z, leg)) = to {
@@ -959,6 +965,7 @@ fn fill(a: &mut Vec<Control>, from: DVec2, to: DVec2, z: f64, leg: usize) {
             corner: 0.0,
             radius: RADIUS,
             tight: false,
+            stands: false,
         });
     }
 }
@@ -993,7 +1000,15 @@ fn finish(ctl: Vec<Control>, stiffness: f64, cruise: impl Fn(usize) -> f64) -> P
         };
     }
     let mut w: Vec<f64> = (0..n)
-        .map(|i| (s[(i + 1).min(n - 1)] - s[i.saturating_sub(1)]) / 2.0)
+        .map(|i| {
+            let length = (s[(i + 1).min(n - 1)] - s[i.saturating_sub(1)]) / 2.0;
+            // The way out must not pull the standing bus off the curb.
+            if ctl[i].stands {
+                100.0 * length
+            } else {
+                length
+            }
+        })
         .collect();
     let corners: Vec<usize> = (0..n).filter(|&i| ctl[i].corner > 0.0).collect();
     let to_corner = |i: usize| {
@@ -1039,7 +1054,7 @@ fn finish(ctl: Vec<Control>, stiffness: f64, cruise: impl Fn(usize) -> f64) -> P
             };
             for k in range {
                 let d = (s[k] - s[i]).abs();
-                if d > free * 1.3 {
+                if d > free * 1.3 || ctl[k].stands {
                     break;
                 }
                 let f = ((d / free - 0.8) / 0.5).clamp(0.0, 1.0);
@@ -1106,6 +1121,7 @@ pub fn rail_path(
                 corner: 0.0,
                 radius: RADIUS,
                 tight: false,
+                stands: false,
             });
         }
     }
