@@ -11,6 +11,10 @@ use crate::world::{Phase, World};
 
 /// How far riders go for a place to rest, in meters.
 const REACH: f64 = 12.0;
+/// The same, for a place behind a door.
+const INDOORS: f64 = 18.0;
+/// How far people go to a door, in meters.
+const DOOR: f64 = 20.0;
 /// From a place to rest to where a rider stands up, in meters.
 const STEP: f64 = 0.55;
 /// Meters up or down to a place on the same floor.  A street may run above a bus
@@ -26,6 +30,9 @@ pub enum FixtureKind {
     /// Room for one against a wall.
     Wall,
     Can,
+    /// Way through the wall between a hall and the curb.  The position is on the
+    /// sill, and the door faces the curb.
+    Door,
 }
 
 /// Something on the street which a waiting rider uses or walks around.
@@ -41,6 +48,18 @@ pub struct Fixture {
 impl Fixture {
     fn front(&self) -> DVec3 {
         self.pos + (DVec2::from_angle(self.facing) * STEP).extend(0.0)
+    }
+
+    /// Meters from the wall of a door, more than 0 at the curb.
+    fn outside(&self, p: DVec3) -> f64 {
+        (p - self.pos)
+            .truncate()
+            .dot(DVec2::from_angle(self.facing))
+    }
+
+    /// Point on the way through a door.
+    fn step(&self, out: f64) -> DVec3 {
+        self.pos + (DVec2::from_angle(self.facing) * out).extend(0.0)
     }
 
     fn activity(&self) -> ActivityKind {
@@ -119,28 +138,68 @@ impl World {
                 .filter_map(|r| r.plan.rest)
                 .any(|o| o.pos.distance(f.pos) < 0.3)
         };
+        let rests = |f: &&Fixture| matches!(f.kind, FixtureKind::Seat | FixtureKind::Wall);
+        let reach = self.door(from).map_or(REACH, |_| INDOORS);
         let best = self
             .fixtures
             .iter()
-            .filter(|f| f.kind != FixtureKind::Can && f.activity() == kind)
-            .filter(|f| level(f.pos, from) && f.pos.distance(from) < REACH && !taken(f))
+            .filter(|f| rests(f) && f.activity() == kind)
+            .filter(|f| level(f.pos, from) && f.pos.distance(from) < reach && !taken(f))
             .min_by(|a, b| a.pos.distance(from).total_cmp(&b.pos.distance(from)))
             .copied();
         let Some(f) = best else { return false };
+        let mut path = self.way_through_doors(from, f.front());
+        path.push_back(f.pos);
         let r = &mut self.riders[i];
-        r.plan.path = VecDeque::from([f.front(), f.pos]);
+        r.plan.path = path;
         r.plan.rest = Some(f);
         self.moving(i);
         true
     }
 
-    /// Gets a rider up from a bench or a wall.
+    /// Gets a rider up from a bench or a wall, and out of the hall if indoors.
     pub(crate) fn rise(&mut self, i: usize) {
-        let r = &mut self.riders[i];
-        if let Some(f) = r.plan.rest.take() {
-            r.plan.path = VecDeque::from([f.front()]);
+        if let Some(f) = self.riders[i].plan.rest.take() {
+            let mut path = VecDeque::from([f.front()]);
+            if let Some(d) = self.door(f.pos).filter(|d| d.outside(f.pos) < 0.0) {
+                path.extend([-1.0, 1.6].map(|out| d.step(out)));
+            }
+            self.riders[i].plan.path = path;
             self.moving(i);
         }
+    }
+
+    /// The nearest door around `at`.
+    pub(crate) fn door(&self, at: DVec3) -> Option<&Fixture> {
+        let away = |f: &Fixture| f.pos.distance(at);
+        self.fixtures
+            .iter()
+            .filter(|f| f.kind == FixtureKind::Door && level(f.pos, at) && away(f) < DOOR)
+            .min_by(|a, b| away(a).total_cmp(&away(b)))
+    }
+
+    /// Path between two places, which leads through a door when a wall stands
+    /// between them.
+    fn way_through_doors(&self, from: DVec3, to: DVec3) -> VecDeque<DVec3> {
+        let side = |d: &Fixture, p: DVec3| d.outside(p).signum();
+        let mut path = VecDeque::new();
+        if let Some(d) = self.door(from).filter(|d| side(d, from) != side(d, to)) {
+            path.extend([1.0, -1.0].map(|k| d.step(k * side(d, from))));
+        }
+        path.push_back(to);
+        path
+    }
+
+    /// Path from `at` through a door, and then `along` meters down the hall.
+    pub(crate) fn indoors(&self, at: DVec3, along: f64) -> Option<VecDeque<DVec3>> {
+        /// Meters from the door to where people walk along the hall.
+        const AISLE: f64 = 3.8;
+        let d = self.door(at)?;
+        let aisle = self.set_out(d.step(-AISLE), d.step(-1.0));
+        let end = aisle + (DVec2::from_angle(d.facing).perp() * along).extend(0.0);
+        let mut path = self.way_through_doors(at, aisle);
+        path.push_back(self.set_out(end, aisle));
+        Some(path)
     }
 
     /// Moves a waiting rider to or from a place to rest, and tells whether the

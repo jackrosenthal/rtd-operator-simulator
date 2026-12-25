@@ -11,6 +11,7 @@ use rtd_render::{
 };
 use serde::Deserialize;
 
+use crate::finishes;
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb, shade};
 use crate::names::Line;
 
@@ -436,11 +437,13 @@ pub struct Palette {
     pub satin: MaterialId,
     /// White matte finish, tinted per vertex.
     pub matte: MaterialId,
-    /// Finishes under or beside a ceiling's lamps, with the light that a pale
-    /// floor throws back at them.
-    pub ceiling: MaterialId,
-    pub soffit: MaterialId,
-    pub yellow_tile: MaterialId,
+    /// White ceiling panels over a pale floor, and plaster under daylight.  They glow,
+    /// because the light which halls throw around is fitted to gray concrete.
+    pub panels: MaterialId,
+    pub plaster: MaterialId,
+    /// Polished stone and glossy yellow glass.
+    pub terrazzo: MaterialId,
+    pub mosaic: MaterialId,
     /// Warning strips which the sun has faded.
     pub tactile: MaterialId,
     /// Floor of porcelain planks; UVs in [`crate::paving::PLANKS`].
@@ -632,12 +635,12 @@ impl Palette {
             })
         });
         let plain = |rough| up.add_material(&Material::plain([1.0; 3], rough));
-        let bounced = |color: u32, rough: f32, nits: f32| {
-            let c = srgb(color);
+        let indoors = |image: Image, roughness: f32, nits: f32| {
             up.add_material(&Material {
-                emissive: c.map(|c| c * nits),
                 weathered: false,
-                ..Material::plain([1.0; 3], rough)
+                roughness,
+                emissive: [nits; 3],
+                ..Material::image(up.create_image(image))
             })
         };
         let glass = |color, opacity, rough| {
@@ -709,9 +712,10 @@ impl Palette {
             paint: plain(0.4),
             satin: plain(0.6),
             matte: plain(0.85),
-            ceiling: bounced(0xf5e3cb, 0.85, 14.0),
-            soffit: bounced(0xf0dfc8, 0.85, 7.0),
-            yellow_tile: bounced(0xe0c93a, 0.4, 10.0),
+            panels: indoors(finishes::panel(), 0.85, 16.0),
+            plaster: indoors(solid(WHITE), 0.85, 26.0),
+            terrazzo: indoors(finishes::terrazzo(), 0.15, 0.0),
+            mosaic: indoors(finishes::mosaic(), 0.12, 0.0),
             tactile: up.add_material(&Material {
                 roughness: 0.8,
                 ..Material::image(up.create_image(crate::paving::domes()))

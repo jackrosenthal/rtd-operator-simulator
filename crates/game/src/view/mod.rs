@@ -8,6 +8,7 @@ mod consist;
 mod crowd;
 pub mod departures;
 mod displays;
+mod doors;
 mod fleet;
 pub mod lot;
 pub mod outdoors;
@@ -26,6 +27,7 @@ use std::time::{Duration, Instant};
 
 use glam::{DVec2, DVec3, Quat, Vec3};
 use rtd_core::vehicle::VehicleSpec;
+use rtd_passengers::Place;
 use rtd_physics::collision::Segment;
 use rtd_procgen::buildings::district;
 use rtd_procgen::palette::{Lamp, Palette};
@@ -414,6 +416,14 @@ impl View {
             .invite(self.tiles.bystanders(), &Outdoors::of(sim, f), eye);
         self.people
             .update(&mut self.scene, sim, f, eye, &drivers, dt);
+        let riders = sim.riders.riders().iter();
+        let people: Vec<_> = riders
+            .filter_map(|r| match r.place {
+                Place::Ground { pos, .. } => Some(pos),
+                Place::Aboard { .. } => None,
+            })
+            .collect();
+        self.tiles.open_doors(&mut self.scene, &people, dt);
     }
 
     /// Shows what a lesson needs in the training lot.

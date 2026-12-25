@@ -88,14 +88,16 @@ the hall.  `s` and `n` are as above, and the floor stands at 1575.3 m.
 
 | Part | Place | Look | Mark |
 |---|---|---|---|
+| Glass walls | `n` 21.0 and 36.0 | Hall 15 m wide | P, I |
+| Middle | `n` 24.6 to 32.4 | As wide as the skylights, with yellow tile on both sides | M, P |
 | Doors toward the train hall | `s` 90 | Glass, an amber clock above, yellow glass tile | P |
-| Stairs to the train hall | foot at `s` 106, northeast side | Open, mesh railings, round white stringers | P |
-| Elevator to the train hall | southwest side | Glass tower, one bench in front | P |
+| Stairs to the train hall | foot at `s` 106, along the northeast tile | Open, mesh railings, round white stringers | P |
+| Elevator to the train hall | along the southwest tile | Glass tower, one bench in front | P |
 | Elevators to the platforms | `s` 107 and 128, middle | Glass boxes on stone bases | M, I |
 | Wewatta stairs | `s` 163 to 176, climbing toward the river | Stairs between two escalators, 6.6 m wide | P |
 | Wewatta elevator | behind the stairs | Glass box, 4 by 4 m | P |
 | Chestnut stairs and elevator | `s` 325 to 338, and 341 | As at Wewatta | P |
-| Information and ticketing | northeast side, `s` 245 to 262, between Gates B16 and B15 | Gray panels up to the soffit | P |
+| Information and ticketing | northeast side, `s` 245 to 262, between Gates B16 and B15 | Gray panels in two rows, 0.3 m higher than the soffit, two gray doors, a window and a door on each side | P |
 | Ticket windows | Chestnut end of that block | Six bays, dark letters "INFORMATION - TICKETING", red logo | P |
 | Security desk | Wewatta end of that block | Corner room with windows | P |
 | Ticket machines | southwest side, `s` 247, between Gates B7 and B8 | Black "TICKETING" post beside them | P |
@@ -106,10 +108,18 @@ the hall.  `s` and `n` are as above, and the floor stands at 1575.3 m.
   From the photos, a group between two gates is a flat bench, two pairs with backs
   together, and another flat bench, about 2.8 m apart (**P**).  Which bays have a
   group is partly **I**; the model has 11 groups.
-- Floor: pale terrazzo in the middle, dark between the gates, and gray fans at the
+- Width: the glass walls' distance follows from the section by the landscape architects
+  (`hargreaves-associates-denver-union-station-10.jpg`), scaled by the skylights.
+  Photos give 14 to 16 m, scaled by the stairs and by the height of the soffit.  The
+  section also puts the curbs near `n` 17.7 and 39.3, while the map has them at 15.5 and
+  41.7, so the walks in the game are about 2 m too wide.
+- Floor: polished terrazzo, pale in the middle, dark between the gates, and gray at the
   doors (**P**).
-- Ceiling: flat white panels, strip lights across the hall every 4 m, black slots for
-  air, and curved white wells under the skylights (**P**).
+- Ceiling: flat white panels, five across, with a strip light at each end of a flat part
+  and black slots for air beside the strips.  Under each skylight, white plaster curves
+  up to the glass, and the yellow tile rises alongside (**P**).
+- Yellow tile: glossy glass, rows of about 0.1 m, mostly 0.08 to 0.14 m long, from cream
+  to deep yellow (**P**, `concourse-screens-2026-03-31.jpg`).
 - Trash bins: clear bags in black rings, near the gates (**P**).
 - Signs: black panels in light frames, with white text aligned left.  Wording from
   photos of 2014 to 2017 (**P**); the FreeRide's new name may have changed them.
@@ -122,7 +132,7 @@ from the vehicles when known ([RTD, 2026][screens]; board packet of May 2024).
 | Screen | Place | Lists |
 |---|---|---|
 | Gate screen, landscape | beside each of the 22 doors | Route, destination, departure, and status for one gate |
-| Eight portrait screens | over the front of Gate B2 | Buses by gate, light rail, the train hall, and an advertisement over two screens |
+| Eight portrait screens | over the front of Gate B2 | Buses by gate, light rail, the train hall, and an advertisement for Tap-n-Ride over two screens (`concourse-screens-2026-03-31.jpg`) |
 | Eight more, across the hall | about `s` 195, facing the ticket windows | The same (**I**) |
 | Wall of 4 by 3 panels | over the stairs in both pavilions | "Welcome to Union Station", 14 departures in two columns |
 

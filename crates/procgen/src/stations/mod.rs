@@ -37,6 +37,7 @@ use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring, segmen
 use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
 use crate::streets::{Streets, Track};
+pub(crate) use concourse::door_leaf;
 pub use garages::{Stall, stalls};
 pub(crate) use stops::title;
 

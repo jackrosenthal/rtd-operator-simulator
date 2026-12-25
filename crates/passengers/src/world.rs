@@ -1300,8 +1300,13 @@ impl World {
         );
         let at = self.clear_of_solids(at);
         let side = if spot.random::<bool>() { 1.0 } else { -1.0 };
-        let from = at + (along * side * spot.random_range(22.0..40.0) - left * 1.5).extend(0.0);
-        let from = self.set_out(from, at);
+        let far = side * spot.random_range(22.0..40.0);
+        let end = at + (along * far - left * 1.5).extend(0.0);
+        let path = self.indoors(at, far);
+        let mut path = path.unwrap_or_else(|| [self.set_out(end, at)].into());
+        path.push_front(at);
+        let from = path.pop_back().unwrap_or(at);
+        path.make_contiguous().reverse();
         let r = &mut self.riders[i];
         r.plan.order = time;
         let early = self.clock - time > 30.0;
@@ -1314,7 +1319,7 @@ impl World {
             r.plan.phase = Phase::Waiting;
         } else {
             r.plan.phase = Phase::Arriving;
-            r.plan.path = VecDeque::from([at]);
+            r.plan.path = path;
             let kind = if r.person.wheeled() {
                 ActivityKind::Roll
             } else {

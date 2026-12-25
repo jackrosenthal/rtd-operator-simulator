@@ -9,6 +9,7 @@ pub mod clocks;
 mod curbs;
 pub mod drape;
 pub mod facades;
+mod finishes;
 mod fracture;
 mod front;
 mod glyphs;

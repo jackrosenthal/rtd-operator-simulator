@@ -786,8 +786,9 @@ impl World {
         }
         let curb = (pos.truncate() - left * 1.6).extend(pos.z);
         down.extend([curb, curb + (along * side * far).extend(0.0)]);
-        r.plan.path = down;
         r.plan.phase = Phase::Leaving;
+        let path = self.indoors(pos, side * far).unwrap_or(down);
+        self.riders[i].plan.path = path;
     }
 
     fn approach_stop(&mut self, i: usize, c: Option<usize>, dt: f32) {
