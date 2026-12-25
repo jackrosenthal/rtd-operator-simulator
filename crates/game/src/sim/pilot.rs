@@ -406,8 +406,9 @@ impl Pilot {
         } else {
             (0.25, 0.15)
         };
-        // Power held against a hill must fade on the crest.
-        let hold = if error < 0.0 && self.trim > 0.0 {
+        // Power held against a hill must fade on the crest, and riders feel too
+        // much power more than too little.
+        let hold = if error < 0.0 && (self.trim > 0.0 || wanted > 0.2) {
             0.9
         } else {
             hold
