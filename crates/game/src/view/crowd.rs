@@ -38,6 +38,8 @@ const WALKER: u64 = 1 << 40;
 const OPERATOR: u64 = 1 << 41;
 /// The player's operator on the ground.
 const AFOOT: u64 = OPERATOR + (1 << 34);
+/// Added for riders behind the joint of an articulated vehicle.
+const REAR: u64 = 1 << 40;
 /// Added for operators of other coaches on the ground.
 const COAT: u64 = 1 << 35;
 /// Meters from the road to the wheels of a bike on the front rack.
@@ -205,15 +207,17 @@ impl People {
         let elbow = if sim.foot.is_some() { 0.85 } else { 0.55 };
         let mut near = Vec::new();
         for r in sim.riders.riders() {
-            let car = match (r.place, r.before.0) {
-                (Place::Aboard { car, .. }, _) | (_, Place::Aboard { car, .. }) => car,
-                _ => 0,
+            let (car, x) = match (r.place, r.before.0) {
+                (Place::Aboard { car, pos, .. }, _) | (_, Place::Aboard { car, pos, .. }) => {
+                    (usize::from(car).min(poses.len() - 1), pos.x)
+                }
+                _ => (0, 0.0),
             };
-            let car = usize::from(car).min(poses.len() - 1);
-            let (spot, facing) = between(r, poses[car], blend);
+            let section = sim.section_at(poses[car], car, x);
+            let (spot, facing) = between(r, section, blend);
             let at = match r.place {
                 Place::Ground { .. } => spot,
-                Place::Aboard { .. } => poses[car].0 + poses[car].1 * spot,
+                Place::Aboard { .. } => section.0 + section.1 * spot,
             };
             // The camera takes the place of whoever is there.
             let inside =
@@ -234,14 +238,14 @@ impl People {
                     floor = (hit.map_or(at.z, |h| h.z) - k.ground.z) as f32;
                     Transform::at(k.ground)
                 }
-                Place::Aboard { .. } => {
-                    let (p, q) = poses[car];
-                    Transform::new(p, q.as_quat())
-                }
+                Place::Aboard { .. } => Transform::new(section.0, section.1.as_quat()),
             };
             let mut stage = Stage::of(r, frame);
             stage.facing = facing;
             if let Place::Aboard { .. } = r.place {
+                if sim.spec.articulation.is_some_and(|joint| x < -joint) {
+                    stage.anchor |= REAR;
+                }
                 stage.position = spot.as_vec3();
                 floor = stage.position.z;
                 let c = sim.comfort();
@@ -568,23 +572,20 @@ impl People {
                 continue;
             };
             let Some(prop) = bicycle(r) else { continue };
-            let (section, at, turn) = match rack {
+            let (at, turn) = match rack {
                 Some(BikeStorage::FrontRack { .. }) => {
                     let at = DVec3::new(f64::from(RACK_TRAYS[tray]), 0.0, RACK_HEIGHT);
-                    (0, at, Quat::from_rotation_z(-FRAC_PI_2))
+                    (at, Quat::from_rotation_z(-FRAC_PI_2))
                 }
                 Some(rack) => {
                     let Some((at, turn)) = rack.stand(tray) else {
                         continue;
                     };
-                    let joint = f64::from(sim.spec.articulation.unwrap_or(0.0));
-                    (1, at.as_dvec3() + DVec3::X * joint, turn)
+                    (at.as_dvec3(), turn)
                 }
                 None => continue,
             };
-            let Some(&(p, q)) = poses.get(section) else {
-                continue;
-            };
+            let (p, q) = sim.section_at(poses[0], 0, at.x as f32);
             let at = Transform::new(p + q * at, q.as_quat() * turn);
             all.push((number(r.id, 15), prop, at));
         }
@@ -751,7 +752,7 @@ fn ease(before: (DVec3, f32), now: (DVec3, f32), blend: f64) -> (DVec3, f32) {
 }
 
 /// Where a rider is between two ticks, in the axes of `Rider::place`.  `car` is
-/// the pose of the rider's car, or of the one which the rider left.
+/// the pose of the rider's section, or of the one which the rider left.
 fn between(r: &Rider, car: (DVec3, DQuat), blend: f64) -> (DVec3, f32) {
     let ahead = car.1 * DVec3::X;
     let heading = ahead.y.atan2(ahead.x) as f32;

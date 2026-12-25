@@ -36,7 +36,7 @@ use glam::{DQuat, DVec2, DVec3};
 use jiff::civil::Weekday;
 use rtd_core::geo::TileId;
 use rtd_core::ridership::Ridership;
-use rtd_core::vehicle::{Controls, Gear, VehicleClass, VehicleSpec, VehicleState};
+use rtd_core::vehicle::{self, Controls, Gear, VehicleClass, VehicleSpec, VehicleState};
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass};
 use rtd_core::{files, pack};
 use rtd_ops::dispatch::{Message, Topic};
@@ -2308,14 +2308,27 @@ impl Sim {
         }
     }
 
+    /// Pose of the section of `car` which holds `x`.  `front` is the pose of the
+    /// car's front section.
+    pub fn section_at(&self, front: (DVec3, DQuat), car: usize, x: f32) -> (DVec3, DQuat) {
+        let bend = self
+            .player
+            .states()
+            .get(car)
+            .map_or(0.0, |s| s.articulation);
+        vehicle::section_at(front, self.spec.articulation, bend, x)
+    }
+
     /// World position of a rider on board or on the ground.
     pub fn rider_position(&self, rider: &people::Rider) -> DVec3 {
         match rider.place {
             people::Place::Ground { pos, .. } => pos,
             people::Place::Aboard { car, pos, .. } => {
                 let states = self.player.states();
-                let s = &states[usize::from(car).min(states.len() - 1)];
-                s.position + s.orientation * pos.as_dvec3()
+                let car = usize::from(car).min(states.len() - 1);
+                let front = (states[car].position, states[car].orientation);
+                let (at, turn) = self.section_at(front, car, pos.x);
+                at + turn * pos.as_dvec3()
             }
         }
     }

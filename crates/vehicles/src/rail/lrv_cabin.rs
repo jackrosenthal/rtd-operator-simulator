@@ -892,6 +892,7 @@ pub fn passage(m: &mut VehicleModel, end: End) {
 pub fn interior(spec: &VehicleSpec, order: Order) -> Interior {
     let half = spec.width * 0.5;
     let mut out = Interior {
+        joint: spec.articulation,
         aisle: vec![v3(-2.3, 0.0, FLOOR), v3(-22.5, 0.0, FLOOR)],
         doors: spec
             .doors

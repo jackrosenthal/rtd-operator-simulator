@@ -1051,6 +1051,7 @@ fn labels(b: &mut Builder) {
 pub fn interior(spec: &VehicleSpec) -> Interior {
     let half = spec.width * 0.5;
     let mut out = Interior {
+        joint: spec.articulation,
         aisle: vec![v3(-2.3, -0.2, FLOOR), v3(-END + 0.2, -0.2, FLOOR)],
         doors: spec
             .doors

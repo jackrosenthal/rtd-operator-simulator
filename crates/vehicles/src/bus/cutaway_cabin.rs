@@ -416,6 +416,7 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
 
 fn layout(spec: &VehicleSpec, p: &Plan, seating: &Seating) -> Interior {
     let mut out = Interior {
+        joint: spec.articulation,
         aisle: vec![at(2.75, 0.0, FLOOR), at(BACK - 0.45, 0.0, FLOOR)],
         doors: spec
             .doors

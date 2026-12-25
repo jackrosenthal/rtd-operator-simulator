@@ -1051,7 +1051,7 @@ impl World {
         } else if self.riders[i].speed > 0.0 {
             self.riders[i].speed = 0.0;
             self.riders[i].plan.path.clear();
-            let heading = self.cabins[c].heading(car);
+            let heading = self.cabins[c].heading(car, sill.x);
             self.riders[i].facing =
                 (heading + f64::from(-side) * std::f64::consts::FRAC_PI_2) as f32;
             self.set_activity(i, ActivityKind::Stand, None);
@@ -1284,7 +1284,7 @@ impl World {
             path.push(self.in_door(i, c, true, -BIKE_TURNS[1]));
         }
         path.push(inside);
-        let heading = cabin.heading(car) as f32;
+        let heading = cabin.heading(car, sill.x) as f32;
         let pace = self.door_pace(i);
         let r = &mut self.riders[i];
         if foot.is_none() {
@@ -2209,7 +2209,7 @@ impl World {
         };
         let berth = cabin.berthed;
         let site = berth.map(|b| cabin.plan.stops[b].stop);
-        let heading = cabin.heading(car);
+        let heading = cabin.heading(car, cabin.cars[car].doors[door].sill.x);
         self.riders[i].plan.off_here = None;
         self.riders[i].plan.question = None;
         self.on_alighting(i, c);
@@ -2298,7 +2298,8 @@ impl World {
                     self.leave_rack(i, c, loading);
                     return;
                 }
-                self.riders[i].facing = (self.cabins[c].heading(0) + std::f64::consts::PI) as f32;
+                self.riders[i].facing =
+                    (self.cabins[c].heading(0, 0.0) + std::f64::consts::PI) as f32;
                 let t = self.riders[i].plan.rng.random_range(6.0..11.0);
                 self.riders[i].plan.timer = t;
                 let kind = if loading {
@@ -2615,7 +2616,7 @@ impl World {
         r.plan.bike_bay = None;
         self.emit(i, EventKind::BikeUnloaded);
         if !self.fetch_from_bay(i, c) {
-            let heading = self.cabins[c].heading(0);
+            let heading = self.cabins[c].heading(0, 0.0);
             self.walk_away(i, heading);
             self.riders[i].journey.vehicle = None;
         }
@@ -2630,7 +2631,7 @@ impl World {
             let id = self.riders[i].id;
             self.riders[i].plan.tray = None;
             self.cabins[c].bikes.retain(|b| *b != id);
-            let heading = self.cabins[c].heading(0);
+            let heading = self.cabins[c].heading(0, 0.0);
             self.walk_away(i, heading);
             self.riders[i].journey.vehicle = None;
         }

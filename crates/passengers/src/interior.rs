@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 /// up from the ground) at floor level, with an articulated vehicle straight.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Interior {
+    /// `VehicleSpec::articulation`.
+    #[serde(default)]
+    pub joint: Option<f32>,
     /// Aisle centerline, front to rear, with a point at each change of floor
     /// height.
     pub aisle: Vec<Vec3>,
@@ -272,6 +275,7 @@ impl Interior {
             .collect();
 
         Self {
+            joint: spec.articulation,
             aisle: vec![
                 Vec3::new(doors.first().map_or(-1.0, |d| d.sill.x), 0.0, floor),
                 Vec3::new(last, 0.0, floor),

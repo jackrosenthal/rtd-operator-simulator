@@ -478,6 +478,7 @@ fn cords_and_releases(b: &mut Builder, p: &Plan, r: &Room) {
 
 fn layout(spec: &VehicleSpec, r: &Room) -> Interior {
     let mut out = Interior {
+        joint: spec.articulation,
         aisle: vec![
             v3(-spec.doors[0].offset, 0.0, FLOOR),
             v3(-r.deck, 0.0, FLOOR),

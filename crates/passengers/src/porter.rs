@@ -338,7 +338,7 @@ impl World {
     /// Away from the vehicle's side with the bays, level.
     fn outward(&self, c: usize) -> DVec3 {
         let side = self.cabins[c].cars[0].bays[0].sill.y.signum();
-        let a = self.cabins[c].heading(0) + f64::from(side) * FRAC_PI_2;
+        let a = self.cabins[c].heading(0, 0.0) + f64::from(side) * FRAC_PI_2;
         DVec3::new(a.cos(), a.sin(), 0.0)
     }
 
@@ -703,7 +703,7 @@ impl World {
         if self.riders[i].bags.iter().any(held) {
             self.join_bay_line(i, c, Phase::Retrieving);
         } else {
-            let heading = self.cabins[c].heading(0);
+            let heading = self.cabins[c].heading(0, 0.0);
             self.walk_away(i, heading);
             self.riders[i].journey.vehicle = None;
         }

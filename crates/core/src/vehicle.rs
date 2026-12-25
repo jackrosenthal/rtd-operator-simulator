@@ -202,6 +202,20 @@ pub struct Controls {
     pub bell: bool,
 }
 
+/// Pose of the section which holds `x`, on the front section's axes, so that a
+/// point keeps the coordinates of the straight vehicle.  `front` is the pose of
+/// the front section, `joint` is `VehicleSpec::articulation`, and `bend` is
+/// `VehicleState::articulation`.
+pub fn section_at(front: (DVec3, DQuat), joint: Option<f32>, bend: f32, x: f32) -> (DVec3, DQuat) {
+    let (p, q) = front;
+    let Some(joint) = joint.filter(|j| x < -j) else {
+        return front;
+    };
+    let pivot = DVec3::X * -f64::from(joint);
+    let turned = q * DQuat::from_rotation_z(f64::from(bend));
+    (p + q * pivot - turned * pivot, turned)
+}
+
 /// Simulated state of a bus, or of one car in a train.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct VehicleState {

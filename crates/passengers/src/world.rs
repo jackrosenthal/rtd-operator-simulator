@@ -3,13 +3,13 @@
 
 use std::collections::VecDeque;
 
-use glam::{DVec3, Vec3};
+use glam::{DQuat, DVec3, Vec3};
 use rand::seq::IndexedRandom;
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg32;
 use rtd_core::network::{Mode, StopIx};
 use rtd_core::ridership::Basis;
-use rtd_core::vehicle::VehicleState;
+use rtd_core::vehicle::{VehicleState, section_at};
 
 use crate::activity::{Activity, ActivityKind, Place};
 use crate::arrivals::{self, Arrival};
@@ -214,21 +214,27 @@ impl VehicleCabin {
     }
 
     pub(crate) fn to_world(&self, car: usize, p: Vec3) -> DVec3 {
-        self.states
-            .get(car)
-            .map_or(DVec3::ZERO, |s| s.position + s.orientation * p.as_dvec3())
+        let (at, turn) = self.section(car, p.x);
+        at + turn * p.as_dvec3()
     }
 
     pub(crate) fn to_car(&self, car: usize, p: DVec3) -> Vec3 {
-        self.states.get(car).map_or(Vec3::ZERO, |s| {
-            (s.orientation.inverse() * (p - s.position)).as_vec3()
-        })
+        let local = |(at, turn): (DVec3, DQuat)| (turn.inverse() * (p - at)).as_vec3();
+        let ahead = local(self.section(car, 0.0));
+        local(self.section(car, ahead.x))
     }
 
-    pub(crate) fn heading(&self, car: usize) -> f64 {
-        self.states.get(car).map_or(0.0, |s| {
-            let f = s.orientation * DVec3::X;
-            f.y.atan2(f.x)
+    /// Of the section which holds `x`.
+    pub(crate) fn heading(&self, car: usize, x: f32) -> f64 {
+        let f = self.section(car, x).1 * DVec3::X;
+        f.y.atan2(f.x)
+    }
+
+    fn section(&self, car: usize, x: f32) -> (DVec3, DQuat) {
+        let joint = self.cars.get(car).and_then(|c| c.joint);
+        let state = self.states.get(car);
+        state.map_or((DVec3::ZERO, DQuat::IDENTITY), |s| {
+            section_at((s.position, s.orientation), joint, s.articulation, x)
         })
     }
 

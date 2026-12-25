@@ -599,7 +599,7 @@ impl World {
         } else if self.riders[i].plan.rng.random::<f32>() < 0.85 {
             self.say(i, Act::ThankForHelp, None);
         }
-        let heading = self.cabins[c].heading(0);
+        let heading = self.cabins[c].heading(0, 0.0);
         self.walk_away(i, heading);
         self.riders[i].journey.vehicle = None;
     }
