@@ -5,7 +5,7 @@ mod gantries;
 mod grade;
 mod props;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -92,6 +92,8 @@ struct Env<'a> {
     driven: SegIndex,
     /// Every track outside of tunnels.
     tracks: SegIndex,
+    /// Paths that buses drive, with the same IDs.
+    bused: SegIndex,
 }
 
 impl Env<'_> {
@@ -124,9 +126,10 @@ impl Env<'_> {
             .fold(USUAL, f64::max)
     }
 
-    /// Moves a trunk or pole straight back from the curbs until `setback`
-    /// is clear, or returns `None` where no room is near.
-    fn set_back(&self, p: DVec2, radius: f64, setback: f64) -> Option<DVec2> {
+    /// Moves a trunk or pole straight back until `setback` is clear from the
+    /// curbs, and `aside` from the middle of any bus in service, or returns
+    /// `None` where no room is near.
+    fn set_back(&self, p: DVec2, radius: f64, setback: f64, aside: f64) -> Option<DVec2> {
         const FAR: f64 = 2.5;
         const AROUND_CORNER: f64 = 4.5;
         const WIDEST: f64 = 32.0;
@@ -163,6 +166,7 @@ impl Env<'_> {
             match short
                 .into_iter()
                 .chain(corner.map(|c| (c.0, c.1)))
+                .chain(self.in_the_way(q, aside))
                 .max_by(|a, b| a.0.total_cmp(&b.0))
             {
                 Some((by, out)) if by > 0.0 => q += out * (by + 0.02),
@@ -171,6 +175,28 @@ impl Env<'_> {
             }
         }
         None
+    }
+
+    /// Meters that `p` lacks to stand `aside` meters from the paths which pass
+    /// at the height of the ground, and the way out.
+    fn in_the_way(&self, p: DVec2, aside: f64) -> Option<(f64, DVec2)> {
+        /// Paths farther above or below run over a bridge or through a hall.
+        const LEVEL: f64 = 4.0;
+        let mut ground = None;
+        self.bused
+            .locate(geom::around(p, aside))
+            .filter_map(|s| {
+                let (d, t) = geom::seg_dist(p, s.a, s.b);
+                if d >= aside {
+                    return None;
+                }
+                let path = &self.input.feed.network.shapes[s.id as usize].path;
+                let [a, b] = [0, 1].map(|k| f64::from(path[s.i as usize + k][2]));
+                let ground = *ground.get_or_insert_with(|| self.grader.surface(p));
+                let out = (p - s.a.lerp(s.b, t)).normalize_or(geom::left(s.b - s.a));
+                ((a + (b - a) * t - ground).abs() < LEVEL).then_some((aside - d, out))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
     }
 
     /// Leaves streets out of a window of the land cover, so that they do not
@@ -390,9 +416,14 @@ fn within(lines: &SegIndex, p: DVec2, r: f64) -> bool {
 const COVER_SIDE: usize = COVER_CELLS * 4;
 
 /// Index of the paths which vehicles in service follow.
-fn driven(feed: &Feed) -> SegIndex {
-    let paths: Vec<Vec<DVec2>> = feed
-        .network
+fn driven(feed: &Feed, modes: &[Mode]) -> SegIndex {
+    let net = &feed.network;
+    let patterns = net.patterns.iter();
+    let kept: HashSet<usize> = patterns
+        .filter(|p| modes.contains(&net.routes[p.route.ix()].mode))
+        .map(|p| p.shape.ix())
+        .collect();
+    let paths: Vec<Vec<DVec2>> = net
         .shapes
         .iter()
         .map(|s| {
@@ -400,7 +431,9 @@ fn driven(feed: &Feed) -> SegIndex {
             p.map(|p| DVec2::new(p[0] as f64, p[1] as f64)).collect()
         })
         .collect();
-    geom::index(paths.iter().enumerate().map(|(i, p)| (i as u32, &p[..])))
+    let paths = paths.iter().enumerate();
+    let paths = paths.filter(|(i, _)| kept.contains(i));
+    geom::index(paths.map(|(i, p)| (i as u32, &p[..])))
 }
 
 fn f2(p: DVec2) -> [f32; 2] {
@@ -454,7 +487,11 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             })
             .collect(),
     );
-    let driven = driven(input.feed);
+    let bused = driven(input.feed, &[Mode::Bus]);
+    let driven = driven(
+        input.feed,
+        &[Mode::Bus, Mode::LightRail, Mode::CommuterRail],
+    );
     let stops = input.served.iter().flatten();
     let stops = stops
         .filter(|s| s.mode == Mode::Bus)
@@ -486,6 +523,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         groves: Groves::load()?,
         driven,
         tracks,
+        bused,
     };
     info!("{} areas", env.zones.len());
 

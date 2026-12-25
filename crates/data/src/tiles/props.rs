@@ -7,12 +7,13 @@ use glam::DVec2;
 use rayon::prelude::*;
 use rstar::RTree;
 use rstar::primitives::GeomWithData;
-use rtd_core::geo::{TILE_SIZE, TileId};
+use rtd_core::geo::{TILE_SIZE, TileId, unproject};
 use rtd_core::network::Mode;
 use rtd_core::signals::{Pole, measured};
 use rtd_core::world::*;
 use rtd_world::surface::halls::indoors;
 use rtd_world::{ObstacleKind, prop_size};
+use tracing::info;
 
 use super::{Env, Site, gantries};
 use crate::amenities::{self, Amenities, Shelter};
@@ -44,7 +45,7 @@ impl Placer<'_> {
     fn ground(&mut self, p: DVec2, facing: DVec2, kind: PropKind) {
         if self.env.input.mask.contains(&TileId::containing(p)) {
             let p = post(&kind).map_or(p, |radius| {
-                let back = |setback| self.env.set_back(p, radius, setback);
+                let back = |setback| self.env.set_back(p, radius, setback, 0.0);
                 back(self.env.setback(p)).or(back(0.6)).unwrap_or(p)
             });
             let z = self.env.grader.surface(p);
@@ -1155,16 +1156,29 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &m
     }
 }
 
-/// Moves trunks back from the curbs, and drops trees which have no room.
-/// Returns how many it moved and dropped.
+/// Moves trunks back from the curbs and out of the way of buses, and drops
+/// trees which have no room.  Returns how many it moved and dropped.
 pub fn clear_curbs(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
+    /// Meters from the middle of a bus, whose corners swing wide in lots, to the
+    /// bark.
+    const ASIDE: f64 = 2.3;
+    /// The same where room allows, for trees whose branches hang low.
+    const LOW: f64 = 3.5;
     let (all, mut moved) = (props.len(), 0);
     props.retain_mut(|q| {
         let Some((radius, _, ObstacleKind::Tree)) = prop_size(&q.kind) else {
             return true;
         };
         let p = DVec2::new(q.pos[0].into(), q.pos[1].into());
-        let Some(to) = env.set_back(p, radius, env.setback(p)) else {
+        let back = |aside| env.set_back(p, radius, env.setback(p), aside + radius);
+        let low =
+            matches!(q.kind, PropKind::Tree { height, conifer, .. } if conifer || height < 6.0);
+        let Some(to) = low.then(|| back(LOW)).flatten().or_else(|| back(ASIDE)) else {
+            // A wrong path leaves no room where the photo shows a tree.
+            if env.set_back(p, radius, env.setback(p), 0.0).is_some() {
+                let (lat, lon) = unproject(p);
+                info!("tree without room beside a bus path at {lat:.6},{lon:.6}");
+            }
             return false;
         };
         if to != p {
