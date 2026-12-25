@@ -318,12 +318,12 @@ impl GroundMaterials {
             }),
             snow: up.add_material(&Material {
                 order: 3,
-                shading: Shading::Decal { wear: 0.0 },
+                shading: Shading::Remains { slush: false },
                 ..Material::surface(Surface::Snow).mapped(Mapping::World)
             }),
             slush: up.add_material(&Material {
                 order: 2,
-                shading: Shading::Decal { wear: 0.12 },
+                shading: Shading::Remains { slush: true },
                 ..Material::plain([1.0; 3], 0.38)
             }),
             ice: up.add_material(&Material {

@@ -365,7 +365,7 @@ fn layers(s: &Spot, m: &GroundMaterials) -> [(MaterialId, [f32; 4]); 4] {
     let warm = 1.0 - 0.12 * c.sand;
     [
         (m.sand, [1.0, 1.0, 1.0, 0.2 * c.sand * (1.0 - white)]),
-        (m.slush, [0.47, 0.44, 0.40, 0.88 * c.slush]),
+        (m.slush, [0.47, 0.455, 0.435, 0.88 * c.slush]),
         (
             m.snow,
             [clean, clean * (1.0 + warm) / 2.0, clean * warm, white],
@@ -435,13 +435,21 @@ impl Road<'_> {
             .map(|i| {
                 let s = len * i as f64 / count as f64;
                 let (p, n, half) = self.section(s);
-                let offsets = self.offsets(s, half);
+                let mut offsets = self.offsets(s, half);
                 if !near(p) {
                     return vec![None; offsets.len()];
                 }
                 let shade = b.shade(self.origin + p, self.z(s));
                 let open = [-1.0, 1.0]
                     .map(|side| self.goes_on(b, drape, p - n * (side * half), n * -side));
+                // Meet the other half of the road.
+                if open[0] {
+                    offsets[0] = offsets[0].min(-half);
+                }
+                if open[1] {
+                    let last = offsets.len() - 1;
+                    offsets[last] = offsets[last].max(half);
+                }
                 offsets
                     .iter()
                     .map(|&o| {

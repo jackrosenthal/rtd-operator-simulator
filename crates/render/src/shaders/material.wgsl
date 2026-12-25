@@ -843,6 +843,21 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 s.alpha *= mix(0.94, mix(0.82, 0.4, spot), old);
                 s.albedo *= mix(1.0, 0.82, old * blot.g);
             }
+            if m.params.y > 0.0 {
+                let lump = tile_noise(place / 2.0 + 0.37, pixel / 2.0);
+                let bare = 0.2 * blot.g + 0.4 * fine.r + 0.25 * lump.r + 0.15 * lump.a;
+                if m.params.y < 2.0 {
+                    s.alpha *= smoothstep(-0.05, 0.12, v.color.a * 1.25 - bare);
+                    break;
+                }
+                let left = v.color.a * 1.05 - bare;
+                let thick = smoothstep(-0.02, 0.45, left + (lump.g - 0.5) * 0.35 + (lump.a - 0.4) * 0.3 + (fine.g - 0.5) * 0.4);
+                s.alpha *= smoothstep(-0.02, 0.07, left);
+                s.albedo *= mix(0.35, 1.3, thick);
+                s.roughness = mix(0.34, 0.8, thick);
+                s.normal = normalize(n + vec3f((fine.gb - 0.5) * 0.7 + (lump.gb - 0.5) * 1.1, 0.0));
+                break;
+            }
             s.alpha *= v.color.a * mix(1.0, smoothstep(wear - 0.18, wear + 0.1, worn), step(0.001, wear));
             // Loose dirt lies under the snow.
             if m.surfaces.x == NONE && wear > 0.3 { s.alpha *= 1.0 - frame.snow_cover; }

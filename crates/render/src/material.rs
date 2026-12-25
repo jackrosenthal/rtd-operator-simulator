@@ -203,6 +203,11 @@ pub enum Shading {
     Decal {
         wear: f32,
     },
+    /// A decal of the snow which traffic and plows leave, in patches with
+    /// ragged edges.  The vertices' alpha tells how much there is.
+    Remains {
+        slush: bool,
+    },
     /// The surface is glass in front of furnished rooms of `room` meters
     /// (width, height, depth).  UVs in meters, `v` measured from the floor
     /// of the lowest story.  `lit` is the share of rooms lit at night.
@@ -517,7 +522,7 @@ impl Material {
     fn bucket(&self) -> Bucket {
         match self.shading {
             Shading::Glass { .. } => Bucket::Glass,
-            Shading::Decal { .. } => Bucket::Decal,
+            Shading::Decal { .. } | Shading::Remains { .. } => Bucket::Decal,
             Shading::Grass { .. } => Bucket::Cutout,
             _ if self.has_holes() || self.has_back() => Bucket::Cutout,
             _ => Bucket::Opaque,
@@ -550,6 +555,9 @@ impl Material {
                 (3, [opacity, rain as u32 as f32, 0.0, 0.0], [0.0; 4])
             }
             Shading::Decal { .. } if self.cast > 0.0 => (14, [self.cast, 0.0, 0.0, 0.0], [0.0; 4]),
+            Shading::Remains { slush } => {
+                (4, [0.0, if slush { 2.0 } else { 1.0 }, 0.0, 0.0], [0.0; 4])
+            }
             Shading::Decal { wear } => match self.under {
                 Some(s) => (
                     13,
