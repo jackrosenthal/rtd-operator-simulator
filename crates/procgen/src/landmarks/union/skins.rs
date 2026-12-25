@@ -32,8 +32,10 @@ pub struct Skins {
     pub fabric: Skin,
     /// Reflective film over office windows, tinted per vertex.
     pub film: Skin,
-    /// Milky green glass in the canopy.
+    /// Milky green glass in the canopy, with a bar at each whole `u`.
     pub canopy: Skin,
+    /// Thin bars of the arched windows, on the image of [`lead`].
+    pub lead: Skin,
     /// Clear panes in front of a modeled room.
     pub pane: Skin,
     /// Slabs of the fountain, wet or dry, tinted per vertex.
@@ -197,6 +199,12 @@ pub const SLAB: [f32; 2] = [1.5, 1.0];
 /// Meters per repeat of [`pad`]: two slabs by three.
 const PAD: f32 = 3.0;
 const GRANITE: f32 = 0.8;
+/// Spacing of the canopy's glazing bars.
+pub const PURLIN: f32 = 0.6;
+/// Share of [`lead`] from the top which shows a light; below lies one
+/// level bar, for a strip [`STRIP`] high.
+pub const LIGHT: f32 = 0.875;
+pub const STRIP: f32 = 0.14;
 /// Columns of [`spray`] which each hold one jet, from the nozzle at `v` = 0 to
 /// the ground at `v` = 1.  They fill the left half.
 pub const JETS: usize = 4;
@@ -318,6 +326,67 @@ fn pad() -> [Image; 2] {
             height: 0.003 * swirl + 0.0002 * speck - 0.001 * joint,
         }
     })
+}
+
+// Bars thinner than a pixel flicker as geometry, so images average them.
+
+fn milky() -> Image {
+    let [color, _] = paint(256, PURLIN, |uv| {
+        let bar = smooth(0.024, 0.016, uv.x.min(1.0 - uv.x) * PURLIN);
+        let k = 0.94 + 0.12 * rough(uv, 3, 3, 87);
+        Texel {
+            color: (hex(0x93a9a0) * k).lerp(hex(0x8a928d), bar),
+            height: 0.0,
+        }
+    });
+    color
+}
+
+/// Coverage of a light's thin bars: starred panels at the head and the foot,
+/// and two uprights between.
+fn lead() -> Image {
+    const N: usize = 512;
+    const SIZE: Vec2 = Vec2::new(0.642, 2.19);
+    const FOOT: f32 = 0.58;
+    const HEAD: f32 = 1.47;
+    let (w, h) = (SIZE.x, SIZE.y);
+    let mut bars = vec![
+        ([0.0, FOOT], [w, FOOT], 0.016),
+        ([0.0, HEAD], [w, HEAD], 0.016),
+    ];
+    for (lo, hi) in [(0.0, FOOT), (HEAD, h)] {
+        let mid = (lo + hi) / 2.0;
+        bars.extend([
+            ([0.0, lo], [w, hi], 0.013),
+            ([0.0, hi], [w, lo], 0.013),
+            ([w / 2.0, lo], [w / 2.0, hi], 0.013),
+            ([0.0, mid], [w, mid], 0.013),
+        ]);
+    }
+    for x in [w / 3.0, w * 2.0 / 3.0] {
+        bars.push(([x, FOOT], [x, HEAD], 0.011));
+    }
+    let cover = |x: usize, y: usize| {
+        let (u, v) = ((x as f32 + 0.5) / N as f32, (y as f32 + 0.5) / N as f32);
+        if v > LIGHT {
+            let off = ((v - LIGHT) / (1.0 - LIGHT) - 0.5).abs() * STRIP;
+            return smooth(0.017, 0.011, off);
+        }
+        let p = Vec2::new(u, 1.0 - v / LIGHT) * SIZE;
+        let part = |&(a, b, r): &([f32; 2], [f32; 2], f32)| {
+            let (a, b) = (Vec2::from(a), Vec2::from(b));
+            let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+            smooth(r + 0.003, r - 0.003, p.distance(a.lerp(b, t)))
+        };
+        bars.iter().map(part).fold(0.0, f32::max)
+    };
+    Image {
+        width: N as u32,
+        height: N as u32,
+        rgba: (0..N * N)
+            .flat_map(|i| [255, 255, 255, (cover(i % N, i / N) * 255.0) as u8])
+            .collect(),
+    }
 }
 
 /// Dark, coarse crystals with a thermal finish.
@@ -489,14 +558,19 @@ impl Skins {
                 ..Material::plain(srgb(0xf0efea), 0.55)
             }),
             film: plain("union-film", &|_| glass(0xffffff, 0.6, 0.03)),
-            canopy: plain("union-canopy", &|_| Material {
+            lead: plain("union-lead", &|up| Material {
+                color_map: Some(up.create_compressed_image(lead(), false)),
+                ..glass(0x35453f, 1.0, 0.42)
+            }),
+            canopy: plain("union-canopy", &|up| Material {
+                color_map: Some(up.create_compressed_image(milky(), false)),
                 shading: Shading::Foliage {
                     translucency: 0.75,
                     wind: 0.0,
                 },
                 double_sided: true,
                 emissive: srgb(0xffe2b0).map(|c| c * 3.0),
-                ..Material::plain(srgb(0x93a9a0), 0.3)
+                ..Material::plain([1.0; 3], 0.3)
             }),
             pane: plain("union-pane", &|_| glass(0x9fb4c4, 0.2, 0.03)),
             // Smoother stone would mirror the plaza and each lamp.

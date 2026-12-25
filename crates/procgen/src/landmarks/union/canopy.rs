@@ -7,6 +7,7 @@ use super::center::{STRIP, sided};
 use super::masonry::{along, curve, flat, solid, sweep};
 use super::relief::{carve, dome, leaf, plate};
 use super::sides::{FACE, SIDE};
+use super::skins::PURLIN;
 use super::{FRONT, Work};
 use crate::kit::{Frame, polygon, skip};
 use crate::palette::{Align, Font, Ink, Text};
@@ -171,64 +172,37 @@ fn areas() -> [([f32; 4], bool); 5] {
 }
 
 fn glass(w: &mut Work, f: &Frame) {
-    let edge = w.iron(0xaab2ac);
     for s in [-1.0f32, 1.0] {
-        for (i, ([u0, u1, d0, d1], out)) in areas().into_iter().enumerate() {
-            let ring = sided(f, s, &[(u0, d1), (u1, d1), (u1, d0), (u0, d0)]);
-            // The ends turn the corner around the building.
-            let d2 = if i == 3 { FACE } else { d0 };
-            let shape = if i == 3 {
-                sided(
-                    f,
-                    s,
-                    &[
-                        (u0, d1),
-                        (u1, d1),
-                        (u1, d0),
-                        (SIDE, d0),
-                        (SIDE, d2),
-                        (u0, d2),
-                    ],
-                )
-            } else {
-                ring
-            };
-            let poly = polygon(&shape);
-            let z = f.o.z;
-            w.b.floor(w.k.canopy, &poly, z + GLASS, true);
-            if w.far() {
+        for ([u0, u1, d0, d1], out) in areas() {
+            if out {
+                let shape = [(u0, d1), (u1, d1), (u1, d0), (u0, d0)];
+                panes(w, f, s, &shape, true, [u0, u1]);
                 continue;
             }
-            let pitch = if w.near() { STEP } else { STEP * 2.0 };
-            let mut bar = |a: (f32, f32), b: (f32, f32)| {
-                let (p, q) = (f.at(s * a.0, GLASS, a.1), f.at(s * b.0, GLASS, b.1));
-                let g = Frame::wall(p, q);
-                let long = p.distance(q);
-                w.b.bar(edge, &g, 0.0, long, -0.04, 0.045, -0.02, 0.02, skip::ENDS);
-            };
-            if out {
-                let n = ((u1 - u0) / pitch).round() as i32;
-                for k in 0..n {
-                    let u = u0 + (u1 - u0) * k as f32 / n as f32;
-                    bar((u, d0), (u, d1));
-                }
-            } else {
-                let n = ((d1 - d0) / pitch).round() as i32;
-                for k in 0..=n {
-                    let d = d0 + (d1 - d0) * k as f32 / n as f32;
-                    // Mitered at the diagonal over the corner.
-                    let a = if d > d2 { SIDE + (d - d2) } else { SIDE };
-                    bar((a.min(u1), d), (u1, d));
-                }
-                let n = ((u1 - u0) / pitch).round() as i32;
-                for k in 0..n {
-                    let u = u0 + (u1 - u0) * k as f32 / n as f32;
-                    let from = if u > SIDE { FACE + (u - SIDE) } else { FACE };
-                    bar((u, from.min(d1)), (u, d1));
-                }
-            }
+            // The ends turn the corner around the building, mitered over the
+            // diagonal.
+            let miter = (u1, FACE + u1 - SIDE);
+            let toward = [(u0, d1), (u1, d1), miter, (SIDE, FACE), (u0, FACE)];
+            let beside = [miter, (u1, d0), (SIDE, d0), (SIDE, FACE)];
+            panes(w, f, s, &toward, true, [u0, u1]);
+            panes(w, f, s, &beside, false, [d0, d1]);
         }
     }
+}
+
+/// Glass with bars which run toward the street if `out`, or else sideways,
+/// spaced evenly from `a` to `z`.
+fn panes(w: &mut Work, f: &Frame, s: f32, shape: &[(f32, f32)], out: bool, [a, z]: [f32; 2]) {
+    let mark = w.b.mark();
+    let poly = polygon(&sided(f, s, shape));
+    w.b.floor(w.k.canopy, &poly, f.o.z + GLASS, true);
+    let pitch = (z - a) / ((z - a) / PURLIN).round();
+    let (o, r, n) = (f.o.truncate(), f.r.truncate(), f.n.truncate());
+    w.b.map_uvs(mark, |p| {
+        let (u, d) = ((p - o).dot(r) * s, (p - o).dot(n));
+        let (across, along) = if out { (u, d) } else { (d, u) };
+        Vec2::new((across - a) / pitch, along / PURLIN)
+    });
 }
 
 /// Brackets from the wall and purlins between them.

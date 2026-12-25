@@ -10,6 +10,7 @@ use super::masonry::{
     Hoop, along, courses, edge, flat, flat_holed, reveal, sheet, solid, sweep, trace,
 };
 use super::relief::{bar, bell, carve, cord, dome, garland, leaf, numeral, plate, shell, volute};
+use super::skins::{LIGHT, STRIP as LEVEL};
 use super::{Work, sign};
 use crate::clocks::{Shape, Style, numerals, turned};
 use crate::kit::{Builder, Frame, Skin, shade, skip};
@@ -482,60 +483,22 @@ fn glazing(w: &mut Work, f: &Frame, hoop: &Hoop, lights: usize, d: f32) {
     };
     let transom = 9.88;
     rail(w, transom, 0.06, 0.1);
-    if w.near() {
-        let mut z = transom + 0.8;
-        while z < hoop.spring + r - 0.15 {
-            rail(w, z, 0.014, 0.03);
-            z += 0.8;
-        }
-    }
     rail(w, hoop.sill + 0.04, 0.05, 0.08);
     if !w.near() {
         return;
     }
     // Starred panels above and below thin uprights.
-    for z in [transom - 0.78, hoop.sill + 0.66] {
-        rail(w, z, 0.016, 0.04);
-    }
     for i in 0..lights {
-        let (a, z) = (
-            hoop.u - r + bay * i as f32 + 0.065,
-            hoop.u - r + bay * (i + 1) as f32 - 0.065,
-        );
-        let mid = (a + z) / 2.0;
-        for (lo, hi) in [
-            (transom - 0.78, transom - 0.06),
-            (hoop.sill + 0.08, hoop.sill + 0.66),
-        ] {
-            let c = (lo + hi) / 2.0;
-            for (p, q) in [
-                ([a, lo], [z, hi]),
-                ([a, hi], [z, lo]),
-                ([mid, lo], [mid, hi]),
-                ([a, c], [z, c]),
-            ] {
-                w.b.tube(
-                    iron,
-                    f.at(p[0], p[1], d + 0.03),
-                    f.at(q[0], q[1], d + 0.03),
-                    0.013,
-                    0.013,
-                    4,
-                    false,
-                );
-            }
-        }
-        for x in [a + (z - a) / 3.0, a + (z - a) * 2.0 / 3.0] {
-            w.b.tube(
-                iron,
-                f.at(x, hoop.sill + 0.66, d + 0.03),
-                f.at(x, transom - 0.78, d + 0.03),
-                0.011,
-                0.011,
-                4,
-                false,
-            );
-        }
+        let a = hoop.u - r + bay * i as f32;
+        let light = [a + 0.065, a + bay - 0.065, hoop.sill + 0.08, transom - 0.06];
+        w.b.picture(w.k.lead, f, light, d + 0.04, [0.0, 0.0, 1.0, LIGHT]);
+    }
+    let mut z = transom + 0.8;
+    while z < hoop.spring + r - 0.15 {
+        let x = (r * r - (z - hoop.spring).max(0.0).powi(2)).sqrt();
+        let level = [hoop.u - x, hoop.u + x, z - LEVEL / 2.0, z + LEVEL / 2.0];
+        w.b.picture(w.k.lead, f, level, d + 0.04, [0.0, LIGHT, 1.0, 1.0]);
+        z += 0.8;
     }
 }
 
