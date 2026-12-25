@@ -1594,6 +1594,8 @@ impl Autopilot {
     fn change_lanes(&mut self, sim: &Sim) {
         /// Meters into the change by which the bus either stops or goes on.
         const LATEST: f64 = 3.0;
+        /// Braking in m/s² which standing customers bear.
+        const GENTLY: f64 = 1.3;
         /// Faster than this, a stop would endanger those behind.
         const FAST: f64 = 18.0;
         let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line) else {
@@ -1606,8 +1608,10 @@ impl Autopilot {
             self.beside = 0.0;
             return;
         };
+        let mark = over.from + LATEST;
+        let close = speed * speed > 2.0 * GENTLY * (mark - dist).max(0.1);
         let length = sim.spec.length.into();
-        let Some(v) = street.in_lane(&over, course, dist, speed, length) else {
+        let Some(v) = street.in_lane(&over, course, dist, speed, length, close) else {
             self.beside = 0.0;
             return;
         };
@@ -1623,7 +1627,9 @@ impl Autopilot {
             self.goal.limit = Some(self.goal.limit.map_or(slower, |l| l.min(slower)));
             return;
         }
-        let mark = over.from + LATEST;
+        if sim.time.fract() < TICK_DT {
+            tracing::debug!("waits for {} in the other lane", v.id.0);
+        }
         self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |m| m.min(mark)));
     }
 

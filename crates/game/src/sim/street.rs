@@ -183,6 +183,14 @@ impl Over {
     }
 }
 
+/// Whether a vehicle whose front is `along` meters ahead of the bumper, and
+/// which gains `faster` m/s, is beside a bus of length `bus` in `seconds`, or
+/// within the `after` seconds which follow.
+fn meets(along: f64, vehicle: f64, faster: f64, seconds: f64, after: f64, bus: f64) -> bool {
+    let then = along + faster * seconds;
+    then + faster * after > -bus && then - vehicle < 3.0
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Threat {
     Vehicle(VehicleId),
@@ -1128,8 +1136,8 @@ impl Street {
         })
     }
 
-    /// The vehicle beside the bus, or about to come up there, in the lane into
-    /// which the way moves over.
+    /// The vehicle which will be beside the bus where the way moves over into
+    /// its lane.  With `close`, whoever is still behind the bus gives way.
     pub fn in_lane(
         &self,
         over: &Over,
@@ -1137,19 +1145,24 @@ impl Street {
         dist: f64,
         speed: f64,
         length: f64,
+        close: bool,
     ) -> Option<&Vehicle> {
         let (lane, way) = over.lane;
         let (front, _) = course.at(dist);
+        let seconds = (over.from - dist).max(0.0) / speed.max(1.0);
         self.traffic.vehicles().iter().find(|v| {
             let to = v.front() - front;
             let along = way.dot(to.truncate());
-            let catches = 3.0 * (v.speed - speed).max(0.0);
+            let faster = (v.speed - speed).max(0.0);
             v.presence > 0.5
                 && to.z.abs() < STOREY
                 && way.perp_dot((v.front() - lane).truncate()).abs() < 1.8
                 && way.dot(v.heading()) > 0.7
-                && along > -length - 2.0 - catches
-                && along - v.length() < 3.0
+                && if close {
+                    along > -length && meets(along, v.length(), faster, seconds, 0.0, length)
+                } else {
+                    meets(along, v.length(), faster, seconds, 3.0, length + 2.0)
+                }
         })
     }
 
@@ -1487,6 +1500,15 @@ mod tests {
             controls: Vec::new(),
         };
         Course::new(None, path, &[])
+    }
+
+    #[test]
+    fn waits_only_for_whoever_is_beside_the_bus_at_the_change() {
+        let meets = |along, faster| meets(along, 5.0, faster, 4.0, 3.0, 15.0);
+        assert!(meets(0.0, 0.0), "stays beside the bus");
+        assert!(!meets(0.0, 6.0), "is past by then");
+        assert!(meets(-40.0, 6.0), "comes up by then");
+        assert!(!meets(-80.0, 6.0), "comes later");
     }
 
     #[test]
