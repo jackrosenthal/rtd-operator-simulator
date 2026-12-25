@@ -86,6 +86,8 @@ const EXPRESS: f64 = 6.0;
 const PASSING: f64 = 5.5;
 /// No visit to a stop takes longer, apart from a hold.
 const PATIENCE: f64 = 150.0;
+/// The same while the ramp or the lift is in use.
+const AIDS: f64 = 600.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Task {
@@ -893,7 +895,9 @@ impl Autopilot {
         sim.controls.horn =
             !sim.rail() && now - since < 0.5 && sim.riders.aboard(PLAYER).any(changes);
         let connects = scene.is_some() && sim.around.connection_in_sight == Some(true);
-        let quiet = if busy && now - since < PATIENCE + (release - since).max(0.0) {
+        // Several mobility aids take minutes to board.
+        let patience = if self.needs_ramp { AIDS } else { PATIENCE };
+        let quiet = if busy && now - since < patience + (release - since).max(0.0) {
             None
         } else {
             quiet.or(Some(now))

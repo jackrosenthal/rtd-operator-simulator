@@ -574,8 +574,8 @@ impl World {
             .count()
     }
 
-    /// Riders in line at the doors, or running for them.  Leaves out those for
-    /// whom the vehicle has no room.
+    /// Riders in line at the doors or at the bike rack, or running for the doors.
+    /// Leaves out those for whom the vehicle has no room.
     pub fn at_doors(&self, vehicle: VehicleId) -> impl Iterator<Item = &Rider> {
         let cabin = self.cabin(vehicle);
         self.riders
@@ -586,7 +586,9 @@ impl World {
             })
             .filter(|(r, cabin)| match r.plan.phase {
                 Phase::ToVehicle => !r.plan.turned_away,
-                Phase::Stowing | Phase::Retrieving | Phase::LoadingBike => true,
+                Phase::Stowing | Phase::Retrieving | Phase::LoadingBike | Phase::UnloadingBike => {
+                    true
+                }
                 Phase::ToDoor | Phase::AtDoor | Phase::ReleasingStraps => cabin
                     .berthed
                     .is_some_and(|b| b >= usize::from(r.journey.destination)),
