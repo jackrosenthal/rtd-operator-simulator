@@ -107,7 +107,11 @@ impl WorkArgs {
                     .as_ref()
                     .is_none_or(|h| pattern.headsign.to_lowercase().contains(&h.to_lowercase()));
                 let start = day.timeline(v, i).start();
-                let late_enough = self.trip.is_some() || start >= self.time;
+                // The night before belongs to the date before.
+                let late_enough = match self.trip {
+                    Some(_) => start.0 >= 0,
+                    None => start >= self.time,
+                };
                 if matches && sign && late_enough && best.is_none_or(|b| start < b.0) {
                     best = Some((start, v, i));
                 }

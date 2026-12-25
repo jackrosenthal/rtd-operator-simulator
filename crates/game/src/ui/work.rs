@@ -190,6 +190,8 @@ impl WorkScreen {
                 route: self.route,
                 direction: self.direction,
                 garage: self.garage,
+                // The night before belongs to the date before.
+                after: Some(ServiceTime(0)),
                 ..Default::default()
             })
             .into_iter()
