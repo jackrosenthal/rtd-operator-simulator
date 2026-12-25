@@ -352,7 +352,7 @@ impl Undergrowth {
             lawn: skin(blades(40, 64, 8.0, 31), grass(0.1, 0.0)),
             prairie: skin(blades(30, 256, 1.5, 32), grass(0.2, 0.1)),
             brush: skin(sprig(Sprig::Feathery), leaves(0.4, 0.06)),
-            juniper: skin(sprig(Sprig::Tuft), leaves(0.2, 0.03)),
+            juniper: skin(sprig(Sprig::Spray), leaves(0.2, 0.03)),
             rock: up.add_material(&Material {
                 color: [3.0, 3.5, 4.4],
                 ..Material::surface(Surface::Rock).mapped(Mapping::World)

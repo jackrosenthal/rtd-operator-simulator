@@ -167,7 +167,8 @@ impl Species {
             turned: 0.0,
         };
         match self {
-            Spruce => return f(1.0, 0x5a6c62, 0x43554a),
+            // Colorado's tree is the blue spruce.
+            Spruce => return f(1.0, 0x708a85, 0x546a60),
             AustrianPine => return f(1.0, 0x55694c, 0x627853),
             Ponderosa => return f(1.0, 0x60744d, 0x708258),
             DouglasFir => return f(1.0, 0x4c6146, 0x5a6e4f),
@@ -416,7 +417,8 @@ fn sprig(kind: Sprig) -> Image {
     if matches!(kind, Sprig::Broad | Sprig::Compound | Sprig::Bare) {
         return twigs(kind);
     }
-    let size = 256;
+    // Needles are finer than leaves, on cards several meters long.
+    let size = if kind == Sprig::Feathery { 256 } else { 512 };
     let n = size as f32;
     let mut c = Canvas::new(size, size);
     let mut r = Rng::new(kind as u64 + 11);
@@ -466,67 +468,136 @@ fn sprig(kind: Sprig) -> Image {
             }
         }
         Sprig::Spray => {
-            // Branch from the bottom center, with hanging side twigs.
-            let root = Vec2::new(n / 2.0, n);
-            c.stroke(root, Vec2::new(n / 2.0, 14.0), 5.0, 1.5, wood);
-            let mut twigs = vec![(root, Vec2::NEG_Y, n - 8.0)];
-            for i in 0..20 {
-                let t = i as f32 / 20.0;
-                let side = if i % 2 == 0 { 1.0 } else { -1.0 };
-                let p = Vec2::new(n / 2.0, n * (0.97 - 0.9 * t));
-                let d = Vec2::new(side, r.range(-1.25, -0.7)).normalize();
-                twigs.push((p, d, n * (0.52 - 0.34 * t) * r.range(0.55, 1.1)));
+            // Branch from the bottom center.  Twigs like bottle brushes leave
+            // each side branch.
+            struct Twig {
+                root: Vec2,
+                angle: f32,
+                len: f32,
+                order: usize,
+                /// From 0 at the trunk to 1 at the tip of the branch.
+                out: f32,
             }
-            for (p, d, len) in twigs {
-                c.stroke(p, p + d * len, 2.0, 1.0, wood);
-                let steps = (len / 2.4) as usize;
-                for k in 0..steps {
-                    let q = p + d * len * k as f32 / steps as f32;
+            let mut twigs = vec![Twig {
+                root: Vec2::new(n / 2.0, n),
+                angle: -PI / 2.0,
+                len: n * 0.95,
+                order: 0,
+                out: 0.0,
+            }];
+            let mut next = 0;
+            while next < twigs.len() {
+                let Twig {
+                    root,
+                    angle,
+                    len,
+                    order,
+                    out,
+                } = twigs[next];
+                next += 1;
+                c.stroke(
+                    root,
+                    root + turn(angle) * len * 0.95,
+                    [6.0, 3.0, 2.0][order],
+                    1.2,
+                    wood,
+                );
+                if order == 2 {
+                    continue;
+                }
+                let count = (len / (n * [0.036, 0.028][order])) as usize;
+                for i in 1..count {
+                    let t = (i as f32 + r.range(-0.4, 0.4)) / count as f32;
+                    if order == 0 && t < 0.1 {
+                        continue;
+                    }
+                    let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+                    twigs.push(Twig {
+                        root: root + turn(angle) * len * t,
+                        angle: angle + side * r.range(0.45, 1.05),
+                        len: if order == 0 {
+                            n * (0.05 + 0.5 * (1.0 - t).powf(0.75)) * r.range(0.6, 1.08)
+                        } else {
+                            (len * 0.4 * (1.0 - t) + n * 0.025) * r.range(0.4, 1.25)
+                        },
+                        order: order + 1,
+                        out: if order == 0 { t } else { (out + t) / 2.0 },
+                    });
+                }
+            }
+            twigs.sort_by_cached_key(|_| r.bits());
+            let count = twigs.len() as f32;
+            for (i, w) in twigs.iter().enumerate() {
+                let steps = ((w.len / 2.4) as usize).max(3);
+                // Dark twigs lie behind bright ones.
+                let tone = (0.5 + 0.7 * i as f32 / count) * r.range(0.8, 1.15);
+                for k in 0..=steps {
+                    let t = k as f32 / steps as f32;
+                    if w.order == 0 && t < 0.2 {
+                        continue;
+                    }
+                    let q = w.root + turn(w.angle) * w.len * t;
+                    // The last year's growth is pale.
+                    let young = (1.0 - (1.0 - t) * w.len / 34.0).max(0.0);
+                    let light = (0.2 + 0.22 * w.out + 0.56 * young) * tone;
                     for side in [-1.0, 1.0] {
-                        let e = (d * r.range(0.5, 1.0) + d.perp() * side).normalize();
-                        let light = 0.28 + 0.5 * k as f32 / steps as f32;
-                        let color = gray(&mut r, light, light + 0.24);
-                        c.stroke(q, q + e * r.range(5.0, 8.5), 1.7, 0.8, color);
+                        let e = turn(w.angle + side * r.range(0.4, 1.0));
+                        let color = gray(&mut r, light, light + 0.16);
+                        c.stroke(q, q + e * r.range(3.4, 5.6), 1.5, 0.8, color);
                     }
                 }
             }
         }
         Sprig::Tuft => {
-            // Bough from the bottom center.  Long needles stand in brushes at
-            // the ends of the twigs, with sky between.
-            let root = Vec2::new(n / 2.0, n);
-            let mut ends = vec![(Vec2::new(n / 2.0, n * 0.17), Vec2::NEG_Y)];
-            c.stroke(root, ends[0].0, 5.0, 2.0, wood);
+            // Bough from the bottom center.  Long needles stand in round tufts
+            // at the ends of the twigs, with sky between.
+            let stem =
+                |t: f32| Vec2::new(n * (0.5 + 0.014 * (t * 7.0).sin()), n * (1.0 - 0.84 * t));
             for i in 0..12 {
-                let t = i as f32 / 12.0;
-                let side = if i % 2 == 0 { 1.0 } else { -1.0 };
-                let from = Vec2::new(n / 2.0, n * (0.88 - 0.68 * t));
-                let d = turn(-PI / 2.0 + side * r.range(0.7, 1.2));
-                let len = n * r.range(0.24, 0.42) * (1.0 - 0.45 * t);
-                c.stroke(from, from + d * len, 2.6, 1.3, wood);
-                ends.push((from + d * len, d));
-                for (k, turned) in [(0.75, side), (0.5, -side)] {
-                    let from = from + d * len * k;
-                    let d = turn(d.to_angle() + turned * r.range(0.7, 1.1));
-                    let to = from + d * n * r.range(0.05, 0.1);
-                    c.stroke(from, to, 1.8, 1.2, wood);
-                    ends.push((to, d));
-                }
+                let [a, b] = [i, i + 1].map(|i| i as f32 / 12.0);
+                c.stroke(stem(a), stem(b), 9.0 - 6.0 * a, 9.0 - 6.0 * b, wood);
             }
-            for (at, d) in ends {
-                let shade = r.range(0.7, 1.0);
-                let size = r.range(0.8, 1.2);
-                for k in 0..30 {
-                    // Mostly forward, and light needles over dark ones.
-                    let e = turn(d.to_angle() + (r.unit() + r.unit() - 1.0) * 2.9);
-                    let start = at - d * r.range(0.0, 7.0);
-                    let color = if k < 14 {
-                        gray(&mut r, 0.1, 0.2)
-                    } else {
-                        gray(&mut r, 0.35 * shade, shade)
-                    };
-                    let len = r.range(11.0, 21.0) * size;
-                    c.stroke(start, start + e * len, 1.3, 0.6, color);
+            let mut ends = vec![(stem(1.0), -PI / 2.0)];
+            for i in 0..15 {
+                let t = 0.12 + 0.8 * i as f32 / 15.0;
+                let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+                let mut a = -PI / 2.0 + side * r.range(0.75, 1.25);
+                let step = n * r.range(0.26, 0.44) * (1.0 - 0.5 * t) / 6.0;
+                let mut p = stem(t);
+                // Limbs are bare at the root, and curve toward the light.
+                for k in 0..6 {
+                    let to = p + turn(a) * step;
+                    let wide = 4.2 - 0.5 * k as f32;
+                    c.stroke(p, to, wide, wide - 0.5, wood);
+                    p = to;
+                    a -= side * r.range(0.0, 0.13);
+                    if k >= 2 {
+                        let side = if k % 2 == 0 { -side } else { side };
+                        let b = a + side * r.range(0.6, 1.1);
+                        let to = p + turn(b) * n * r.range(0.035, 0.085);
+                        c.stroke(p, to, 2.4, 1.6, wood);
+                        ends.push((to, b));
+                    }
+                }
+                ends.push((p, a));
+            }
+            ends.sort_by_cached_key(|_| r.bits());
+            let count = ends.len() as f32;
+            for (i, (at, a)) in ends.into_iter().enumerate() {
+                // Dark tufts lie behind bright ones.
+                let shade = (0.35 + 0.75 * i as f32 / count) * r.range(0.8, 1.1);
+                let size = r.range(0.85, 1.35);
+                for _ in 0..40 {
+                    // Mostly forward.  Thick needles would fill the tuft.
+                    let aside = r.unit() + r.unit() - 1.0;
+                    let start = at - turn(a) * r.range(0.0, 16.0);
+                    let len = r.range(17.0, 27.0) * size * (1.0 - 0.25 * aside.abs());
+                    let tip = start + turn(a + aside * 2.5) * len;
+                    let mid = start.lerp(tip, 0.45);
+                    let color = gray(&mut r, 0.55 * shade, shade);
+                    // Needles shade each other where they meet.
+                    c.stroke(start, mid, 1.1, 1.1, color.map(|c| c * 0.35));
+                    c.stroke(mid, tip, 1.1, 0.6, color);
                 }
             }
         }

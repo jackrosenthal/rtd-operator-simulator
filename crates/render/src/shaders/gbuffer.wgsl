@@ -105,10 +105,16 @@ fn cutout(v: Leaf) -> bool {
         return a * (1.0 + more * far) < mix(0.45, 0.06 + 0.88 * dither(v.clip.xy), far);
     }
     if m.kind == KIND_FOLIAGE {
+        // Needles, which light barely crosses, are thinner than a pixel sooner
+        // than leaves are.
+        let needles = m.params.x < 0.3 && m.params.y >= 0.04;
         // Single leaves and gaps, finer than the picture of a branch.
-        let gap = tile_noise(v.object / 2.5 + instances[v.ids.y].seed, pixel_size(v.object) / 2.5).a;
+        var gap = 0.0;
+        if !needles {
+            gap = tile_noise(v.object / 2.5 + instances[v.ids.y].seed, pixel_size(v.object) / 2.5).a;
+        }
         // From afar, a card shows as a cloud of leaves rather than one large leaf.
-        var edge = mix(0.4, 0.08 + 0.7 * dither(v.clip.xy), saturate(mip - 1.0));
+        var edge = mix(0.4, 0.08 + 0.7 * dither(v.clip.xy), saturate(select(mip - 1.0, mip * 1.5, needles)));
         // Cards of trees, which are square, show as streaks when seen edge-on.
         if m.params.y > 0.11 {
             let facing = abs(dx.x * dy.y - dx.y * dy.x) / max(max(dot(dx, dx), dot(dy, dy)), 1e-12);

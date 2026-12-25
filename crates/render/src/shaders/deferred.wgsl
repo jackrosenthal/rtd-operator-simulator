@@ -235,7 +235,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
                 var r = direct(s, frame.key_dir, key * seen, 0.0046);
                 // Leaves and twigs hide each other from a low sun, but the
                 // cards which stand for them do not.
-                if s.model == MODEL_FOLIAGE { r.specular *= 0.25; }
+                if s.model == MODEL_FOLIAGE { r.specular *= select(0.25, 0.05, s.param > 0.0 && s.param < 0.3); }
                 diffuse += r.diffuse;
                 specular += r.specular;
                 sunlit = r;

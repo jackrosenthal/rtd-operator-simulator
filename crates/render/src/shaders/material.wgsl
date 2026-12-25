@@ -989,7 +989,9 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.albedo *= 0.55 + 0.5 * bough.r + 0.45 * leaf.g;
             // Blades lit differently from the ground below stand out as dots.
             let grass = m.params.z;
-            s.albedo *= mix(mix(vec3f(0.9, 1.0, 1.05), vec3f(1.18, 1.04, 0.72), bough.g), vec3f(1.0), grass * 0.7);
+            // Needles last for years, so few boughs turn yellow.
+            let warm = select(vec3f(1.18, 1.04, 0.72), vec3f(1.04, 1.03, 0.93), m.params.x > 0.0 && m.params.x < 0.3);
+            s.albedo *= mix(mix(vec3f(0.9, 1.0, 1.05), warm, bough.g), vec3f(1.0), grass * 0.7);
             if grass == 0.0 {
                 s.normal = normalize(s.normal + (vec3f(leaf.g, leaf.b, bough.b) - 0.5) * 1.3);
             }
