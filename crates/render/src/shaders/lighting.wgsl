@@ -405,6 +405,9 @@ fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
 }
 
 const HALL = 0.355;
+// What smooth surfaces mirror in a hall where the picture ends: the sum of
+// `hall_bounce` over the lamps, set by `all_lights`.
+var<private> hall_glow: vec3f;
 
 // Light that the floor, walls, and ceiling of a hall throw around, fitted to a
 // radiosity solution of concrete halls 14 to 30 m wide.
@@ -504,6 +507,7 @@ fn all_lights(s: Point, noise: f32) -> Lit {
         var thrown = bounce(l, s.main, s.normal);
         if l.cos_outer < -1.0 && l.floor > 0.0 && (frame.features & FEATURE_RAY_BOUNCES) == 0u {
             thrown = hall_bounce(l, s);
+            hall_glow += thrown / PI;
         }
         out.diffuse += s.albedo * (1.0 - s.metallic) / PI * thrown * s.bounced;
         let e = incoming(l, s.main);

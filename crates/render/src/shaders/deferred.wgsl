@@ -322,7 +322,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             env = seen / max(luminance(seen), 1e-6) * luminance(irradiance * sky) * share * near;
             env = mix(env, vec3f(luminance(env)), 0.5);
         }
-        env += leaked * ao;
+        env += (leaked + hall_glow) * ao;
         var hit = vec4f(0.0);
         if (frame.features & (FEATURE_SSR | FEATURE_RAY_REFLECTIONS)) != 0u && view.kind == 0u {
             hit = textureSampleLevel(reflection_map, clamp_sampler, in.uv, 0.0);
