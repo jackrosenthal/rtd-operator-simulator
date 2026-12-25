@@ -43,7 +43,8 @@ const LIFT_SPEED: f32 = 0.12;
 
 /// A lift carries a rider between these points.
 fn upright(from: DVec3, to: DVec3) -> bool {
-    (to - from).truncate().length() < 0.01
+    let way = to - from;
+    way.truncate().length() < 0.01 && way.z.abs() > 0.001
 }
 
 impl World {
@@ -680,9 +681,17 @@ impl World {
 
     /// Walks, or rides a lift where the path goes straight up or down.
     fn travel(&mut self, i: usize, speed: f32, dt: f32) -> bool {
-        let next = self.riders[i].plan.path.front();
-        let rides = next.is_some_and(|&to| upright(self.position(i), to));
-        let done = self.walk(i, if rides { LIFT_SPEED } else { speed }, dt);
+        let from = self.position(i);
+        let mut path = self.riders[i].plan.path.iter().copied();
+        let (next, after) = (path.next(), path.next());
+        let rides = next.is_some_and(|to| upright(from, to));
+        let mut speed = if rides { LIFT_SPEED } else { speed };
+        let turns = next.zip(after).is_some_and(|(a, b)| upright(a, b));
+        if let Some(to) = next.filter(|_| rides || turns) {
+            // A step ends where the lift starts or stops.
+            speed = speed.min((to - from).length() as f32 / dt);
+        }
+        let done = self.walk(i, speed, dt);
         if rides && let Some(c) = self.cabin_index(self.riders[i].journey.vehicle) {
             self.cabins[c].platform = self.position(i).z as f32;
         }
