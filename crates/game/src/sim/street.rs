@@ -320,7 +320,8 @@ impl Street {
             let first = if e.oncoming { same < -0.7 } else { same < 0.7 };
             first && hit.velocity.length() > 0.5 && time - e.since < NOTICE
         });
-        if pulled_out {
+        let parked = |v: &Vehicle| v.activity == Activity::Parked;
+        if pulled_out || self.traffic.vehicle(hit.vehicle).is_some_and(parked) {
             return true;
         }
         // Whoever goes faster came up from behind, or passed too close.
