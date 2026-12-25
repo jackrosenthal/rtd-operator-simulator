@@ -25,20 +25,24 @@ pub enum Growth {
     Reed,
     /// Broken granite, scattered over `PATCH` meters.
     Stones,
+    /// Tufts in a crack along x, `CRACK` meters long.
+    Weeds,
 }
 
 /// Meters across a mesh of grass.
 pub const PATCH: f32 = 4.0;
+pub const CRACK: f32 = 2.2;
 pub const SHAPES: usize = 3;
 
 impl Growth {
-    const ALL: [Growth; 6] = [
+    const ALL: [Growth; 7] = [
         Growth::Lawn,
         Growth::Prairie,
         Growth::Brush,
         Growth::Juniper,
         Growth::Reed,
         Growth::Stones,
+        Growth::Weeds,
     ];
 
     /// Colors on a day of the year, 1 to 366.
@@ -63,6 +67,7 @@ impl Growth {
             Growth::Brush => blend(pair(0xb09272, 0x9c8468), pair(0x8c9a6c, 0x76885a), leafy),
             Growth::Juniper => pair(0x54653f, 0x62724c),
             Growth::Stones => pair(0xe0dfde, 0xf6e6dc),
+            Growth::Weeds => blend(pair(0x90866f, 0x6f6654), pair(0x6c7c44, 0x86904e), leafy),
             Growth::Reed => blend(pair(0xc4ac78, 0xb09664), pair(0x8a924e, 0xb0a068), leafy),
         }
     }
@@ -140,6 +145,25 @@ fn tussock(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed:
         let tall = size.y * r.range(0.65, 1.15) * (1.1 - 0.65 * t * t);
         let grow = Vec3::new(r.range(-0.15, 0.15), r.range(-0.15, 0.15), 1.0) * tall;
         let across = turn.extend(0.0) * size.x * r.range(0.4, 0.6) * (1.0 - 0.35 * t);
+        let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.15).normalize();
+        let color = mix(colors[0], colors[1], r.unit());
+        card(&mut b, skin, color, [at, grow, across], n, true);
+    }
+    b
+}
+
+/// Tufts of `size`, width by height, most of them small.
+fn crack(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u64) -> Builder {
+    let mut b = Builder::new();
+    let mut r = Rng::new(seed);
+    b.sky = 200;
+    for i in 0..count {
+        let x = ((i as f32 + r.unit()) / count as f32 - 0.5) * CRACK;
+        let at = Vec3::new(x, r.range(-0.06, 0.06), -0.01);
+        let k = 0.35 + 0.8 * r.unit().powi(2);
+        let turn = Vec2::from_angle(r.range(0.0, TAU));
+        let grow = Vec3::new(r.range(-0.3, 0.3), r.range(-0.3, 0.3), 1.0) * size.y * k;
+        let across = turn.extend(0.0) * size.x * 0.5 * k.sqrt();
         let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.15).normalize();
         let color = mix(colors[0], colors[1], r.unit());
         card(&mut b, skin, color, [at, grow, across], n, true);
@@ -302,6 +326,16 @@ impl Undergrowth {
                 Growth::Stones => vec![
                     lod(stones(c, skins.rock, 11, seed).finish(), 0.1),
                     lod(stones(c, skins.rock, 3, seed).finish(), 0.03),
+                ],
+                Growth::Weeds => vec![
+                    lod(
+                        crack(c, skins.prairie, 16, v2(0.24, 0.15), seed).finish(),
+                        0.12,
+                    ),
+                    lod(
+                        crack(c, skins.prairie, 6, v2(0.48, 0.14), seed).finish(),
+                        0.045,
+                    ),
                 ],
             };
             up.upload_lods(&lods)

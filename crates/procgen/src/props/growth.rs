@@ -1,6 +1,8 @@
-//! Grass and shrubs beside streets and tracks.
+//! Grass, shrubs, and weeds beside streets and tracks.
 
-use glam::{Quat, Vec2, Vec3};
+use std::collections::HashSet;
+
+use glam::{IVec2, Quat, Vec2, Vec3};
 use rtd_core::world::{AreaKind, BuildingKind, COVER_CELLS};
 use rtd_render::{Instance, Transform};
 use rtd_world::surface::{Creek, Ground, Hit, Level, Sheet, creeks};
@@ -9,7 +11,7 @@ use super::Site;
 use crate::buildings::district::{District, district};
 use crate::kit::Rng;
 use crate::noise::value;
-use crate::trees::undergrowth::{Growth, PATCH, SHAPES};
+use crate::trees::undergrowth::{CRACK, Growth, PATCH, SHAPES};
 
 /// How far from streets and tracks shrubs grow, and grass at full density.
 const REACH: f32 = 70.0;
@@ -229,7 +231,7 @@ fn place(s: &mut Site, kind: Growth, at: Vec3, turn: Quat, scale: Vec3, tint: [f
         _ => r.unit(),
     };
     i.tint = tint;
-    i.cast_shadows = !matches!(kind, Growth::Lawn | Growth::Prairie);
+    i.cast_shadows = !matches!(kind, Growth::Lawn | Growth::Prairie | Growth::Weeds);
     s.out.instances.push(i);
 }
 
@@ -329,6 +331,117 @@ pub(super) fn build(s: &mut Site) {
         }
     }
     foundations(s);
+    weeds(s);
+}
+
+/// Weeds in the joints where walks and roads meet paved lots, and at the foot of
+/// walls on lots.
+fn weeds(s: &mut Site) {
+    let input = s.input;
+    let origin = input.tile.id.origin().as_vec2().extend(0.0);
+    let paved = |g: Ground| {
+        matches!(
+            g,
+            Ground::Sidewalk | Ground::Road(_) | Ground::Land(Some(AreaKind::Parking))
+        )
+    };
+    for sheet in &input.surface.sheets {
+        if sheet.level != Level::Base {
+            continue;
+        }
+        // Kinds of ground have separate vertices at the same places.
+        let place = |v: u32| (sheet.positions[v as usize] * 100.0).round().as_ivec3();
+        let sides = |v: [u32; 3]| [[v[0], v[1]], [v[1], v[2]], [v[2], v[0]]];
+        // Most pavement is far from a lot, and skipping those squares is faster
+        // than looking up each edge.
+        let square = |a: Vec2, b: Vec2| {
+            let q = ((a + b) / (2.0 * PATCH)).as_ivec2();
+            let q = q.clamp(IVec2::ZERO, IVec2::splat(COVER_CELLS as i32 - 1));
+            q.y as usize * COVER_CELLS + q.x as usize
+        };
+        let mut near = vec![false; COVER_CELLS * COVER_CELLS];
+        let mut lots = HashSet::new();
+        for t in &sheet.triangles {
+            if paved(t.ground) || !matches!(t.ground, Ground::Land(_)) {
+                continue;
+            }
+            for [i, j] in sides(t.v) {
+                let [a, b] = [i, j].map(|v| sheet.positions[v as usize].truncate());
+                // Triangles run counterclockwise.
+                let p = (a + b) / 2.0 + (b - a).perp().normalize_or_zero() * 0.8;
+                // Grass covers the joint elsewhere.
+                if input.tile.cover_at(p.x, p.y) == Some(0.0) {
+                    lots.insert((place(i), place(j)));
+                    near[square(a, b)] = true;
+                }
+            }
+        }
+        if lots.is_empty() {
+            continue;
+        }
+        for t in sheet.triangles.iter().filter(|t| paved(t.ground)) {
+            for [i, j] in sides(t.v) {
+                let [a, b] = [i, j].map(|v| sheet.positions[v as usize]);
+                if near[square(a.truncate(), b.truncate())] && lots.contains(&(place(j), place(i)))
+                {
+                    row(s, a + origin, b + origin, 0.65);
+                }
+            }
+        }
+    }
+    for b in &input.tile.buildings {
+        if matches!(b.kind, BuildingKind::House | BuildingKind::Apartments) {
+            continue;
+        }
+        let p: Vec<Vec2> = b.footprint.outer.iter().map(|&p| p.into()).collect();
+        for (i, &a) in p.iter().enumerate() {
+            let d = p[(i + 1) % p.len()] - a;
+            let out = -d.normalize_or_zero().perp();
+            let middle = a + d / 2.0;
+            let Some(street) = s.streets.front(middle, 40.0) else {
+                continue;
+            };
+            // Owners sweep the front.
+            if out.dot((street.point - middle).normalize_or_zero()) > 0.6 {
+                continue;
+            }
+            let near = crate::buildings::terrain(input.tile, middle);
+            let foot = |q: Vec2| {
+                let hit = input
+                    .surface
+                    .at((q + out * 0.1).as_dvec2(), near.into(), 6.0)?;
+                matches!(hit.ground, Ground::Land(_)).then(|| (q + out * 0.06).extend(hit.z as f32))
+            };
+            if let (Some(a), Some(b)) = (foot(a + d * 0.02), foot(a + d * 0.98)) {
+                row(s, a, b, 0.35);
+            }
+        }
+    }
+}
+
+/// Weeds along a joint from `a` to `b`, in drifts which cover up to `share` of
+/// the length.
+fn row(s: &mut Site, a: Vec3, b: Vec3, share: f32) {
+    let d = b - a;
+    let mut r = Rng::at((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    let n = (d.length() / CRACK + r.unit()) as usize;
+    for i in 0..n {
+        let at = a + d * (i as f32 + 0.5) / n as f32;
+        let thick = (value(at.truncate().as_dvec2(), 11.0, 44) * 2.6 - 1.0).min(share);
+        let thick = match district(at.truncate()) {
+            District::Downtown | District::LoDo | District::UnionStation => 0.3 * thick,
+            _ => thick,
+        };
+        if !r.chance(thick) || s.streets.front(at.truncate(), 40.0).is_none() {
+            continue;
+        }
+        // The shortest arc to a joint which runs west may roll the weeds over.
+        let slope = d.z.atan2(d.truncate().length());
+        let along = Quat::from_rotation_z(d.y.atan2(d.x)) * Quat::from_rotation_y(-slope);
+        let k = r.range(0.7, 1.3);
+        let v = r.range(0.85, 1.08);
+        place(s, Growth::Weeds, at, along, Vec3::new(1.0, k, k), [v; 3]);
+    }
 }
 
 /// Shrubs along the walls of homes near the street.
