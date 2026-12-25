@@ -595,7 +595,14 @@ pub fn ahead_of_merge<'a>(
             if c.owner != Owner::Player {
                 closing = closing.min(35.0);
             }
-            (front > -1.0 - closing).then_some((front - c.length, c.speed, left))
+            // In front of the player, the rear needs room, too.
+            let lead = if c.owner == Owner::Player {
+                let gain = (me.speed - c.speed).max(0.0) * time;
+                (me.length + 2.0 - gain).max(1.0)
+            } else {
+                1.0
+            };
+            (front > -lead - closing).then_some((front - c.length, c.speed, left))
         })
 }
 
