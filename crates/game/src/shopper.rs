@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 const TABLE: &str = "service/senior_shopper.toml";
 /// Bump when the same table and roads give other ways.
-const VERSION: u32 = 12;
+const VERSION: u32 = 14;
 /// Meters between the lane's center and a stop: the least leaves the bus clear
 /// of whoever waits, and the most is how far a bus pulls over.
 const ASIDE: (f64, f64) = (1.95, 4.5);

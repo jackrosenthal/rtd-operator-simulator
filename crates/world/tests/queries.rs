@@ -176,6 +176,25 @@ fn buses_keep_to_arterials_and_obey_one_way_streets() {
 }
 
 #[test]
+fn a_bus_enters_a_turn_lane_only_for_a_stop() {
+    let dir = Dir::new("pocket");
+    let mut t = Town::default();
+    let [a, b, c, d] = [0.0, 200.0, 300.0, 500.0].map(|x| t.node(x, 0.0, 0.0));
+    t.road(a, b, RoadClass::Primary, &[true; 2]);
+    let pocket = t.road(b, c, RoadClass::Primary, &[true; 3]);
+    t.road(c, d, RoadClass::Primary, &[true; 2]);
+    t.0.edges[pocket.ix()].lanes[2].turns = TURN_RIGHT;
+    let w = t.world(&dir);
+    let at = |x: f64| (DVec3::new(x, 0.0, 0.0), None);
+    let through = |places: &[(DVec3, Option<f64>)]| {
+        let (path, _) = w.path_past(places, Driver::Bus).unwrap();
+        path.at(250.0).0.y
+    };
+    assert!(through(&[at(0.0), at(500.0)]).abs() < 0.1);
+    assert!((through(&[at(0.0), at(250.0), at(500.0)]) + 3.5).abs() < 0.1);
+}
+
+#[test]
 fn buses_go_around_the_block_instead_of_turning_back() {
     let dir = Dir::new("divided");
     let mut t = Town::default();

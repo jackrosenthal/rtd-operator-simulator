@@ -462,6 +462,8 @@ impl World {
         let mut whole: Option<Route> = None;
         let mut along = vec![0.0];
         let (mut from, mut heading) = *places.first()?;
+        // The edge with each place, and the meters along the edge's `points`.
+        let mut calls = Vec::new();
         for &(to, facing) in &places[1..] {
             let leg = self
                 .route_between(from, heading, to, facing, driver)
@@ -480,8 +482,14 @@ impl World {
                     w
                 }
             });
+            if let Some(w) = &whole {
+                if calls.is_empty() {
+                    calls.push((0, w.from));
+                }
+                calls.push((w.edges.len() - 1, w.to));
+            }
         }
-        let path = self.route_path(&whole?, driver);
+        let path = self.path_calling(&whole?, driver, &calls);
         let scale = path.length() / along[along.len() - 1].max(1.0);
         let mut last = 0.0;
         for (d, (p, _)) in along.iter_mut().zip(places) {
@@ -493,11 +501,160 @@ impl World {
         Some((path, along))
     }
 
-    /// The line to drive along a route, in the rightmost lane the driver may
-    /// use.
+    /// The lane for each edge of a route, at the least cost in meters of driving
+    /// left of the rightmost lane.
+    fn choose_lanes(
+        &self,
+        route: &Route,
+        driver: Driver,
+        calls: &[(usize, f64)],
+    ) -> Vec<Option<usize>> {
+        /// Cost of one meter to the side, so that an extra lane on the right is
+        /// worthwhile from about 250 m.
+        const SHIFT: f64 = 36.0;
+        const WRONG: f64 = 600.0;
+        /// Cost of a merge out of a lane which ends.
+        const MERGE: f64 = 250.0;
+        /// Meters before a right turn, and around a stop, in the right lane.
+        const RIGHT: f64 = 200.0;
+        const STOP: f64 = 60.0;
+        let edge = |i: usize| &self.roads.edges[route.edges[i].0.ix()];
+        let length = |i: usize| f64::from(self.lengths[route.edges[i].0.ix()]);
+        let n = route.edges.len();
+        // From right to left, with the offsets to the right of the centerline.
+        let choices: Vec<Vec<(usize, f64)>> = (0..n)
+            .map(|i| {
+                let (e, forward) = (edge(i), route.edges[i].1);
+                let lanes = (0..e.lanes.len())
+                    .filter(|&l| e.lanes[l].forward == forward && usable(driver, &e.lanes[l]));
+                let offset = |l| f64::from(e.lane_offset(l));
+                // Lanes run left to right along `points`.
+                if forward {
+                    lanes.rev().map(|l| (l, offset(l))).collect()
+                } else {
+                    lanes.map(|l| (l, -offset(l))).collect()
+                }
+            })
+            .collect();
+        let turns: Vec<Turn> = (1..n)
+            .map(|i| {
+                let (_, before) = headings(edge(i - 1), route.edges[i - 1].1);
+                let (after, _) = headings(edge(i), route.edges[i].1);
+                Turn::from_angle(angle_between(after, before))
+            })
+            .collect();
+        // Lanes for turns only, except for buses in bus lanes.
+        let leaves = |i: usize, k: usize| {
+            let lane = &edge(i).lanes[choices[i][k].0];
+            let turns = lane.turns & (TURN_LEFT | TURN_THROUGH | TURN_RIGHT);
+            lane.kind != LaneKind::Bus && turns != 0 && turns & TURN_THROUGH == 0
+        };
+        let general = |i: usize| {
+            let (e, choices) = (edge(i), &choices[i]);
+            let lanes = (0..choices.len()).rev();
+            lanes.filter(move |&k| e.lanes[choices[k].0].kind != LaneKind::Bus)
+        };
+        // Lanes of edge `i` with those of the next edge which they lead to.  The
+        // traffic links lanes in the same way.
+        let onto = |i: usize| -> Vec<(usize, usize)> {
+            let from: Vec<usize> = general(i).filter(|&k| !leaves(i, k)).collect();
+            let to: Vec<usize> = general(i + 1).collect();
+            let pairs = |skip: usize| -> Vec<(usize, usize)> {
+                let more = from.len() > to.len();
+                let (a, b) = if more { (skip, 0) } else { (0, skip) };
+                let ahead = to.iter().skip(b).copied();
+                from.iter().skip(a).copied().zip(ahead).collect()
+            };
+            let aside = |p: &(usize, usize)| (choices[i][p.0].1 - choices[i + 1][p.1].1).abs();
+            (0..=from.len().abs_diff(to.len()))
+                .map(pairs)
+                .min_by(|a, b| {
+                    let [a, b] = [a, b].map(|p| p.iter().map(aside).sum::<f64>());
+                    a.total_cmp(&b)
+                })
+                .unwrap_or_default()
+        };
+        let mut held = vec![false; n];
+        for &(c, at) in calls {
+            held[c] = true;
+            let ahead = if route.edges[c].1 { length(c) - at } else { at };
+            let before = (0..c).rev().collect::<Vec<_>>();
+            for (mut gone, others) in [(length(c) - ahead, before), (ahead, (c + 1..n).collect())] {
+                for i in others {
+                    if gone > STOP {
+                        break;
+                    }
+                    held[i] = true;
+                    gone += length(i);
+                }
+            }
+        }
+        // Meters from the end of each edge to a right turn.
+        let mut to_right = f64::INFINITY;
+        let mut best: Vec<Vec<(f64, usize)>> = vec![Vec::new(); n];
+        for i in (0..n).rev() {
+            let turn = turns.get(i);
+            to_right = match turn {
+                Some(Turn::Right) => 0.0,
+                Some(Turn::Through) => to_right + length(i + 1),
+                _ => f64::INFINITY,
+            };
+            let right = held[i] || to_right < RIGHT;
+            let through = turn == Some(&Turn::Through);
+            let links = if through { onto(i) } else { Vec::new() };
+            best[i] = (choices[i].iter().enumerate())
+                .map(|(k, &(l, offset))| {
+                    let mut cost = k as f64 * if right { WRONG } else { length(i) };
+                    if through && !right && leaves(i, k) {
+                        cost += WRONG;
+                    }
+                    let ends = through
+                        && edge(i).lanes[l].kind != LaneKind::Bus
+                        && !links.iter().any(|p| p.0 == k);
+                    if ends {
+                        cost += MERGE;
+                    }
+                    let next = choices.get(i + 1).into_iter().flatten().enumerate();
+                    let onward = next.map(|(m, &(_, o))| {
+                        let shift = if through { (o - offset).abs() } else { 0.0 };
+                        (best[i + 1][m].0 + SHIFT * shift, m)
+                    });
+                    let (rest, m) = onward
+                        .min_by(|a, b| a.0.total_cmp(&b.0))
+                        .unwrap_or_default();
+                    (cost + rest, m)
+                })
+                .collect();
+        }
+        let first = best.first().into_iter().flatten().enumerate();
+        let mut at = first
+            .min_by(|a, b| a.1.0.total_cmp(&b.1.0))
+            .map_or(0, |b| b.0);
+        (0..n)
+            .map(|i| {
+                let lane = choices[i].get(at).map(|c| c.0);
+                at = best[i].get(at).map_or(0, |b| b.1);
+                lane
+            })
+            .collect()
+    }
+
+    /// The line to drive along a route.  Keeps right, except where a lane is for
+    /// turns only, or soon ends.
     pub fn route_path(&self, route: &Route, driver: Driver) -> RoadPath {
+        self.path_calling(
+            route,
+            driver,
+            &[(0, route.from), (route.edges.len() - 1, route.to)],
+        )
+    }
+
+    /// The same, in the rightmost lane around the places in `calls`: an edge of
+    /// the route, and the meters along the edge's `points`.
+    fn path_calling(&self, route: &Route, driver: Driver, calls: &[(usize, f64)]) -> RoadPath {
         let roads = &*self.roads;
         let last = route.edges.len() - 1;
+        let lanes = self.choose_lanes(route, driver, calls);
         let mut lines: Vec<Vec<DVec3>> = Vec::with_capacity(route.edges.len());
         for (i, &(e, forward)) in route.edges.iter().enumerate() {
             let edge = &roads.edges[e.ix()];
@@ -516,11 +673,7 @@ impl World {
             } else {
                 0.0
             };
-            let lane = (0..edge.lanes.len())
-                .filter(|&l| edge.lanes[l].forward == forward && usable(driver, &edge.lanes[l]));
-            // Lanes run left to right along `points`.
-            let lane = if forward { lane.max() } else { lane.min() };
-            let right = lane.map_or(0.0, |l| edge.lane_offset(l) as f64);
+            let right = lanes[i].map_or(0.0, |l| edge.lane_offset(l) as f64);
             let mut line = slice(edge, start, end, right);
             line.dedup_by(|b, a| a.distance(*b) < 1e-3);
             lines.push(corners(line));
