@@ -446,6 +446,13 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.emissive *= min(1.0, 0.3 / max(luminance(m.emissive * inst.emissive) * state.exposure * state.indoor, 1e-6));
         }
     }
+    if m.kind == KIND_DECAL { s.emissive *= vertex_tint; }
+    if (m.flags & MAT_LEGIBLE) != 0u {
+        // By the brightest channel, so that white letters outshine a red sign.
+        let glow = m.emissive * inst.emissive;
+        let brightest = max(glow.r, max(glow.g, glow.b)) * state.exposure * select(1.0, state.indoor, v.indoor >= 1.0);
+        s.emissive *= min(1.0, 1.5 / max(brightest, 1e-6));
+    }
 
     // Dust in the hollows, and streaks below edges.
     let dirt = saturate(m.grime + inst.dirt);

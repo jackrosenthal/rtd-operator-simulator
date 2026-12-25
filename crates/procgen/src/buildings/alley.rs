@@ -285,7 +285,8 @@ fn meters(
         );
     }
     let mast = left + 0.25;
-    let v = (at + rng.range(2.5, 3.1)).min(h - 0.3);
+    // Above vents and coolers, and behind the heads of downspouts.
+    let v = h - 0.4;
     b.pipe(
         gray,
         &[f.at(mast, at + 1.65, 0.08), f.at(mast, h - 0.1, 0.08)],
@@ -303,6 +304,17 @@ fn meters(
             .fold(room.len - 0.3, f32::min)
     };
     b.pipe(gray, &[f.at(mast, v, 0.05), f.at(to, v, 0.05)], 0.025, 4);
+    b.bar(
+        gray,
+        f,
+        to - 0.09,
+        to + 0.09,
+        v - 0.09,
+        v + 0.09,
+        0.0,
+        0.11,
+        omit,
+    );
 }
 
 /// Gas meter on a bent pipe, often behind yellow posts.

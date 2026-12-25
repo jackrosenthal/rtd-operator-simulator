@@ -69,7 +69,7 @@ pub enum Ink {
     Worn,
     /// Shines back at headlights.
     Reflective,
-    /// Lit from inside after dark.
+    /// Glows in the letters' color after dark.
     Lit,
     /// White on a screen.
     Shown,
@@ -273,6 +273,26 @@ impl Lamp {
             Lamp::Screen => (0xf4f7fa, SCREEN),
         }
     }
+
+    /// Color of an unlit globe or lens, where different from the light's.
+    fn glass(self) -> Option<[f32; 3]> {
+        let frosted = matches!(
+            self,
+            Lamp::Street | Lamp::Sodium | Lamp::Ceiling | Lamp::Warm
+        );
+        frosted.then(|| srgb(0xcfcdc6))
+    }
+
+    fn is_panel(self) -> bool {
+        matches!(
+            self,
+            Lamp::PanelWhite
+                | Lamp::PanelRed
+                | Lamp::PanelYellow
+                | Lamp::PanelGreen
+                | Lamp::PanelBlue
+        )
+    }
 }
 
 /// Every material the scenery uses, registered once.
@@ -421,6 +441,7 @@ impl Palette {
                 color_map: Some(atlas),
                 emissive_map: (nits > 0.0).then_some(atlas),
                 emissive: [nits; 3],
+                legible: true,
                 retroreflection: retro,
                 roughness: 0.5,
                 weathered: false,
@@ -454,10 +475,11 @@ impl Palette {
                     ..Material::plain([0.01; 3], 0.15)
                 }
             } else {
-                Material::plain(c.map(|c| c * 0.8), 0.3)
+                Material::plain(l.glass().unwrap_or(c.map(|c| c * 0.8)), 0.3)
             };
             up.add_material(&Material {
                 emissive: c.map(|c| c * nits),
+                legible: l.is_panel(),
                 weathered: false,
                 ..base
             })

@@ -926,7 +926,7 @@ impl Shop<'_> {
                 let at = [u + w / 2.0, row + h * 0.45, 0.008];
                 self.c
                     .palette
-                    .write_within(b, f, t, at, w * 0.86, rng.pick(words));
+                    .write_within(b, f, t, at, w * 0.78, rng.pick(words));
             }
             u += w + rng.range(0.1, 0.7);
         }
@@ -1042,7 +1042,7 @@ impl Shop<'_> {
                 );
                 write(
                     b,
-                    Text::new(self.font, size, ink),
+                    Text::new(self.font, size, ink).ink(Ink::Lit),
                     [m, v, 0.29],
                     width - 0.8,
                     &self.name,

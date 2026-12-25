@@ -297,6 +297,9 @@ pub struct Material {
     pub plowed: bool,
     /// Whether a web of sealed cracks spreads over the asphalt.
     pub cracked: bool,
+    /// Whether the glow of a sign dims in the dark until people can read the
+    /// letters.
+    pub legible: bool,
     /// Shows a decal only where a pixel covers a good part of the image's
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
     /// which would flicker as they come close to the size of a pixel.
@@ -331,6 +334,7 @@ impl Default for Material {
             weathered: true,
             plowed: false,
             cracked: false,
+            legible: false,
             distant: false,
         }
     }
@@ -534,6 +538,7 @@ impl Material {
             (1 << 16, self.plowed),
             (1 << 17, self.cracked),
             (1 << 18, self.distant),
+            (1 << 19, self.legible),
         ] {
             if on {
                 flags |= bit;
