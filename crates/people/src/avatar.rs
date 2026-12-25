@@ -12,7 +12,7 @@ use rand_pcg::Pcg32;
 use rtd_core::people::{self as pack, Avatar, Region, Sheet};
 use rtd_passengers::{FacialHair, Gender, Hair, HairColor, Headwear, Outfit};
 use rtd_render::MaterialId;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::appearance::{Appearance, Clothes, Shoes};
 use crate::bones::{BONES, Bone, Side, Skeleton};
@@ -1001,6 +1001,15 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         scarf(h),
         true,
     );
+    let bits = |p: Vec3| p.to_array().map(f32::to_bits);
+    let chest: FxHashSet<[u32; 3]> = {
+        let m = &torso.mesh;
+        let parts = m.parts.iter();
+        let parts = parts.filter(|p| p.sheet == Sheet::Body && p.region != Region::Inner);
+        let used = parts.flat_map(|p| &p.indices);
+        used.map(|&i| bits(m.positions[i as usize].into()))
+            .collect()
+    };
     let (mut near_body, mut far_body) = (Mesh::default(), Mesh::default());
     copy.add(
         (&mut near_body, &mut far_body),
@@ -1020,6 +1029,10 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         },
         |part, p, n| {
             if part.sheet == Sheet::Head {
+                // The neck stays sewn to the chest.
+                if chest.contains(&bits(p)) {
+                    return p;
+                }
                 p - n * lerp(0.0008, 0.008, smoothstep(neck.z - 0.05, neck.z + 0.05, p.z))
             } else if part.region == Region::Inner && !turtleneck {
                 // Necks move more than the collars around them.
