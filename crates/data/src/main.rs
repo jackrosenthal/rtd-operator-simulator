@@ -59,7 +59,7 @@ mod voice;
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use clap::{Args, Parser, Subcommand};
 use rtd_core::geo;
 use rtd_core::pack::DataArgs;
@@ -148,12 +148,6 @@ enum Command {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    // Older branches set the variable for scratch builds, which would now replace
-    // the shared packs.  Remove the check once the map stack is in main.
-    ensure!(
-        std::env::var_os("RTD_SIM_DATA").is_none(),
-        "RTD_SIM_DATA no longer has an effect: unset the variable, and pass --data <FOLDER>"
-    );
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::new(&cli.log))
         .with_target(false)
