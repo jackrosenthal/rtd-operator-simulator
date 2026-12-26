@@ -11,6 +11,7 @@ use rtd_world::surface::{Ground, SurfaceBuilder};
 
 use crate::buildings::district::{District, district};
 use crate::drape::{Corner, Drape};
+use crate::ground::{self, SLAB};
 use crate::noise::{Dice, hash, value};
 use crate::paint::GroundMaterials;
 use crate::stations::boulder;
@@ -182,7 +183,10 @@ pub fn build(
         let mut brush = Brush { out, drape, origin };
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
         match e.surface {
-            Surface::Concrete => joints(&mut brush, &road, yards, m),
+            Surface::Concrete => {
+                let slabs = ground::slabs_from(&b.roads, ix);
+                joints(&mut brush, &road, slabs, yards, m);
+            }
             Surface::Asphalt => {
                 let name = e.name.map(|n| b.roads.names[n as usize].as_str());
                 asphalt(&mut brush, &road, name, plan.taken(ix), &mut dice, m);
@@ -246,15 +250,16 @@ fn near(p: DVec2) -> bool {
 
 const JOINT: [f32; 4] = [1.0, 1.0, 1.0, 0.8];
 
-/// Sawn joints every 15 feet, and between lanes.
-fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
+/// Sawn joints every 15 feet, and between lanes.  For `slabs`, see
+/// [`ground::slabs_from`].
+fn joints(brush: &mut Brush, road: &Road, slabs: f64, yards: &Yards, m: &GroundMaterials) {
     let len = road.r.len();
     // Diamond grinding leaves the narrow joints of a freeway hard to see.
     let (wide, alpha) = match road.e.class {
         RoadClass::Motorway => (0.008, 0.45),
         _ => (0.012, 0.8),
     };
-    let mut s = 2.3;
+    let mut s = (SLAB / 2.0 - slabs).rem_euclid(SLAB);
     while s < len {
         let half = road.drift.half(road.e, s);
         let (a, d) = road.at(s, -half);
@@ -270,7 +275,7 @@ fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
                 LIFT,
             );
         }
-        s += 4.6;
+        s += SLAB;
     }
     for i in 0..road.e.lanes.len().saturating_sub(1) {
         let o = road.e.lane_offset(i) as f64 + road.e.lanes[i].width as f64 / 2.0;

@@ -6,7 +6,7 @@ use meshopt::{SimplifyOptions, simplify_with_attributes_and_locks_decoder};
 use rtd_core::geo::{self, TILE_SIZE};
 use rtd_core::world::{
     AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, LaneKind, PropKind, RoadClass, RoadEdge,
-    Surface, Tile,
+    RoadGraph, Surface, Tile,
 };
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::halls::lincoln_walk;
@@ -188,6 +188,7 @@ pub struct Way<'a> {
     line: Line,
     drift: Drift,
     ends: [Joint; 2],
+    slabs: f64,
 }
 
 impl<'a> Way<'a> {
@@ -226,6 +227,7 @@ impl<'a> Way<'a> {
             line: Line::new(&edge.points),
             drift,
             ends,
+            slabs: slabs_from(g, ix),
         }
     }
 
@@ -264,6 +266,31 @@ impl<'a> Way<'a> {
         let distinct = calm(from, q.x).min(calm(to, self.line.length - q.x));
         Vec2::new((count + 0.05 + 0.9 * distinct) as f32, across as f32)
     }
+}
+
+/// Meters between the joints across a concrete road.
+pub const SLAB: f64 = 4.6;
+
+/// Where slabs on the road `ix` begin, in meters, so that they go on from the
+/// road before.
+pub fn slabs_from(g: &RoadGraph, ix: EdgeIx) -> f64 {
+    // Whole slabs, which keep numbers small.
+    const REPEAT: f64 = 1024.0 * SLAB;
+    let mut start = 0.0;
+    let mut at = ix;
+    for _ in 0..500 {
+        let node = g.edges[at.ix()].from;
+        let Some(before) = continuation(g, at, node).filter(|&e| e != ix) else {
+            break;
+        };
+        let e = &g.edges[before.ix()];
+        if e.to != node || e.surface != Surface::Concrete {
+            break;
+        }
+        start += length(e);
+        at = before;
+    }
+    start.rem_euclid(REPEAT)
 }
 
 /// Meters which one lane takes across the texture of concrete.
@@ -737,9 +764,11 @@ fn mesh(
             let uv = if paved {
                 way.map_or(Vec2::ZERO, |w| w.lanes(at))
             } else if let Some(w) = way {
-                let q = w.line.follow(at).as_vec2();
+                let q = w.line.follow(at);
+                let slabs = (w.slabs + q.x) as f32;
+                let q = q.as_vec2();
                 if poured {
-                    Vec2::new(q.x, w.lanes(at).y * LANE)
+                    Vec2::new(slabs, w.lanes(at).y * LANE)
                 } else if material == m.curb {
                     // On across the gutter, and up the face.
                     Vec2::new(q.x, q.y.abs() + p.z)
