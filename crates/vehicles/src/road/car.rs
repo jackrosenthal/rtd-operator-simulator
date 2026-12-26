@@ -36,6 +36,7 @@ const EYE: Tag = 18;
 const LENS: Tag = 19;
 const REFLECTOR: Tag = 20;
 const RECESS: Tag = 21;
+const HANDLE: Tag = 22;
 
 const BLACK: u32 = 0x0d0e10;
 const PLASTIC: u32 = 0x1d1e20;
@@ -550,6 +551,15 @@ impl Car {
                 k.cut(&View::REAR, &r, &[PAINT], CLAD);
             }
         }
+        if kit.level == 1 {
+            // The finest level has solid handles.
+            for &(s, z) in &self.handles {
+                let grip = Region::rect(v2(s - 0.095, z), v2(s + 0.095, z + 0.022));
+                k.cut(&View::SIDE, &grip, &[PAINT], HANDLE);
+                let hollow = Region::rect(v2(s - 0.08, z - 0.03), v2(s + 0.08, z));
+                k.cut(&View::SIDE, &hollow, &[PAINT], SEAM);
+            }
+        }
         if kit.level < 2 {
             // About a pixel wide where each level starts to show.
             let w = kit.pick([0.011, 0.015, 0.0, 0.0]);
@@ -568,7 +578,16 @@ impl Car {
                 gate = &gate[1..];
             }
             if gate.len() > 1 {
-                k.cut(&View::REAR, &strip(&pts(gate), w), &[PAINT], SEAM);
+                let mut gap = strip(&pts(gate), w);
+                if !near && !self.tail_lamp.is_empty() {
+                    // Scraps of the gap around a lamp would look like splinters.
+                    let least = |f: fn(&(f32, f32, f32)) -> f32| {
+                        self.tail_lamp.iter().map(f).fold(f32::INFINITY, f32::min)
+                    };
+                    let from = v2(least(|p| p.1) - 0.02, least(|p| p.2) - 0.07);
+                    gap = gap.minus(&Region::rect(from, v2(9.0, 9.0)));
+                }
+                k.cut(&View::REAR, &gap, &[PAINT], SEAM);
             }
         }
         if near {
@@ -678,6 +697,7 @@ impl Car {
         let gap = if near { 0x262626 } else { 0x303030 };
         cover(b, &skin, &[SEAM], Finish::new(Mat::Gloss, gap), None);
         cover(b, &skin, &[RECESS], Finish::new(Mat::Gloss, 0xb4b4b4), None);
+        cover(b, &skin, &[HANDLE], Finish::new(Mat::Gloss, 0xf4f4f4), None);
         cover(b, &skin, &[REFLECTOR], Finish::new(SHINY, 0x6d0a0e), None);
         cover(b, &skin, &[UNDER], Finish::new(Mat::Matte, 0x101112), None);
         let deep = |d: f32| if near { -d } else { 0.0 };
@@ -697,7 +717,7 @@ impl Car {
         cover(b, &skin, &[LENS], Finish::new(SHINY, 0xa80d14), None);
         let turn = if self.amber_rear { 0xa84f10 } else { 0x6d080c };
         cover(b, &skin, &[TURN], Finish::new(SHINY, turn), None);
-        cover(b, &skin, &[REVERSE], Finish::new(SHINY, 0xa9a5a6), None);
+        cover(b, &skin, &[REVERSE], Finish::new(SHINY, 0x7a7576), None);
         // The fender's lip, and the dark well.
         for &s in &self.axles {
             well(b, &solid, s, self.wheel, self.wheel + self.arch);

@@ -60,7 +60,7 @@ pub fn wheel(b: &mut Builder, radius: f32, width: f32, kind: Rim) {
     let (face, pocket) = match kind {
         Rim::Black(_) => ((SHINY, 0x1a1b1d), 0x070708),
         Rim::Steel => ((Mat::Satin, 0x23252a), 0x08080a),
-        Rim::Cover => ((Mat::Satin, 0xb4b7ba), 0x101113),
+        Rim::Cover => ((Mat::Satin, 0x95989b), 0x08090a),
         _ => ((Mat::Satin, 0x9fa3a7), 0x08090a),
     };
     let disc = h - 0.022;
@@ -72,7 +72,8 @@ pub fn wheel(b: &mut Builder, radius: f32, width: f32, kind: Rim) {
         sides,
         0.0,
     );
-    b.set(face.0, face.1);
+    // A cover sits deeper than the steel lip, in the shade.
+    b.set(face.0, if kind == Rim::Cover { 0x3c3e40 } else { face.1 });
     b.lathe_exact(
         Vec3::ZERO,
         Vec3::Y,
@@ -129,6 +130,7 @@ pub fn wheel(b: &mut Builder, radius: f32, width: f32, kind: Rim) {
             ]));
         }
     }
+    b.set(face.0, face.1);
     let depth = if near {
         rim(0.004, 0.025)
     } else {
