@@ -314,12 +314,15 @@ pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> 
     let num = |k: &str| t.get(k).and_then(|v| v.parse::<usize>().ok());
     let tagged = num("lanes");
     if oneway {
-        let n = tagged.unwrap_or(match class {
+        // `lanes` may count both halves of a divided street.
+        let half = num("lanes:forward").filter(|_| !t.has("turn:lanes"));
+        let suffix = if half.is_some() { ":forward" } else { "" };
+        let n = half.or(tagged).unwrap_or(match class {
             Motorway | Trunk | Primary if !link => 2,
             _ => 1,
         });
         let wide = if n == 1 && link { 4.2 } else { width };
-        let mut out = direction_lanes(t, n, "", wide, true);
+        let mut out = direction_lanes(t, n, suffix, wide, true);
         let quiet = class == Residential && !link && !t.is("junction", "roundabout");
         if class == Motorway || (class == Trunk && t.is("expressway", "yes")) {
             out.insert(0, flat(LaneKind::Shoulder, true, 1.2));
