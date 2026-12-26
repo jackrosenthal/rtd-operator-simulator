@@ -883,8 +883,30 @@ fn outline(
         .filter(|(_, wild)| !**wild)
         .flat_map(|((t, _), _)| t.v)
         .collect();
+    // The bank which a road cuts is often one triangle high, and the rounded
+    // normals hide how steep the triangle is.
+    let mut upright: Vec<f32> = normals
+        .iter()
+        .map(|n| n[Smooth::Top as usize].normalize_or(Vec3::Z).z)
+        .collect();
+    let smooth = upright.clone();
+    for ((t, _), _) in pieces.iter().zip(wild).filter(|p| *p.1) {
+        let [a, b, c] = t.v.map(|i| positions[i as usize]);
+        let steep = (b - a).cross(c - a).normalize_or(Vec3::Z).z.abs();
+        for i in t.v.map(|i| i as usize) {
+            // Tiles see one side alone of what stands on their border.
+            let p = positions[i].truncate();
+            let border = p.min_element() < 0.1 || p.max_element() > TILE_SIZE as f32 - 0.1;
+            let near = (1.5 - cliffs.road(p) / 24.0).clamp(0.0, 1.0);
+            if steep < smooth[i] && !border {
+                let bank = smooth[i] + (steep - smooth[i]) * 0.9 * near;
+                upright[i] = upright[i].min(bank);
+            }
+        }
+    }
     let mut cutter = Cutter {
         positions: positions.to_vec(),
+        upright,
         normals,
         made: HashMap::default(),
         halved: HashMap::default(),
@@ -894,8 +916,7 @@ fn outline(
     let mut level = |i: u32, cutter: &Cutter| {
         *levels.entry(i).or_insert_with(|| {
             let p = cutter.positions[i as usize].truncate();
-            let n = cutter.normals[i as usize][Smooth::Top as usize];
-            let upright = n.normalize_or(Vec3::Z).z;
+            let upright = cutter.upright[i as usize];
             let bare = cliffs.bare(origin, p, upright, shade.at(p));
             if held.contains(&i) {
                 bare.min(-0.01)
@@ -1386,6 +1407,8 @@ enum Cover {
 /// Corners made where open land changes from one cover to another.
 struct Cutter<'a> {
     positions: Vec<Vec3>,
+    /// How upright the land is for rock, or empty where no rock can show.
+    upright: Vec<f32>,
     normals: &'a mut Vec<[Vec3; 3]>,
     made: HashMap<(u32, u32), u32>,
     /// How many times sides were halved to make a corner.
@@ -1435,6 +1458,10 @@ impl Cutter<'_> {
             let n = n(i).lerp(n(j), s);
             let new = self.positions.len() as u32;
             let p = self.positions[i as usize].lerp(self.positions[j as usize], s);
+            let ends = [i, j].map(|i| self.upright.get(i as usize).copied());
+            if let [Some(a), Some(b)] = ends {
+                self.upright.push(a + (b - a) * s);
+            }
             self.positions.push(p);
             self.normals.push([n; 3]);
             new
@@ -1543,6 +1570,7 @@ fn cut(
         .collect();
     let mut cutter = Cutter {
         positions: sheet.positions.clone(),
+        upright: Vec::new(),
         normals,
         made: HashMap::default(),
         halved: HashMap::default(),
@@ -2038,6 +2066,7 @@ mod tests {
     fn split_thin(split: impl Fn(&mut Cutter, Triangle) -> Vec<Triangle>) {
         let mut normals = vec![[Vec3::Z; 3]; 3];
         let mut cutter = Cutter {
+            upright: Vec::new(),
             positions: vec![
                 Vec3::ZERO,
                 Vec3::new(100.0, 0.0, 0.0),
