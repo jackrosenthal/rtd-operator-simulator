@@ -51,3 +51,60 @@ people = 90.0
 confidence = "assumed"
 dates = ["11-27", "12-31"]
 hours = [16.0, 21.0]
+
+# Lines across Union Station's plaza, which the map leaves out.  The places come
+# from the model of the station.  Each begins 4.3 m behind the doors, past the
+# lobby.
+[[shortcut]]
+name = "West doors along the fountain to Wynkoop Street"
+points = [
+    [39.752977, -105.000123],
+    [39.752940, -105.000075],
+    [39.752910, -105.000034],
+    [39.752820, -105.000084],
+    [39.752715, -105.000162],
+    [39.752419, -105.000546],
+]
+spread = 1.0
+confidence = "assumed"
+
+[[shortcut]]
+name = "West doors over the fountain's paving to the wing"
+points = [
+    [39.752977, -105.000123],
+    [39.752940, -105.000075],
+    [39.752921, -105.000051],
+    [39.752502, -105.000596],
+    [39.752484, -105.000629],
+]
+# Between a granite cube and a bollard at each end.
+spread = 0.6
+# The jets run, as in the model.
+shut = ["04-25", "10-17"]
+confidence = "assumed"
+
+[[shortcut]]
+name = "East doors to Wynkoop Street"
+points = [
+    [39.753143, -104.999907],
+    [39.753106, -104.999859],
+    [39.753074, -104.999820],
+    [39.753112, -104.999704],
+    [39.753160, -104.999550],
+]
+spread = 2.5
+confidence = "assumed"
+
+[[shortcut]]
+name = "West doors to the east doors"
+points = [
+    [39.752977, -105.000123],
+    [39.752940, -105.000075],
+    [39.752913, -105.000038],
+    [39.753077, -104.999824],
+    [39.753106, -104.999859],
+    [39.753143, -104.999907],
+]
+through = true
+spread = 1.0
+confidence = "assumed"

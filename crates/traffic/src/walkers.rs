@@ -256,10 +256,37 @@ struct Season {
     hours: [f64; 2],
 }
 
+/// A line which people follow across a square without a mapped way.
+#[derive(Deserialize)]
+struct Shortcut {
+    /// From out of sight behind a door, by way of the walk in front, to a
+    /// footway.
+    points: Vec<[f64; 2]>,
+    /// The last point lies behind another door instead.
+    #[serde(default)]
+    through: bool,
+    /// Meters which people keep to either side at most.
+    spread: f64,
+    /// First and last day of the season in which nobody goes there.
+    shut: Option<[String; 2]>,
+    /// The points on the ground, when the player is near.
+    #[serde(skip)]
+    way: Vec<DVec3>,
+    /// Where the way meets a walk: the way, the side, and meters along.
+    #[serde(skip)]
+    joins: Option<(EdgeIx, f64, f64)>,
+    #[serde(skip)]
+    wanted: f64,
+    /// When the next party comes out.
+    #[serde(skip)]
+    next: f64,
+}
+
 #[derive(Default, Deserialize)]
 struct CrowdFile {
     campus: Vec<Campus>,
     season: Vec<Season>,
+    shortcut: Vec<Shortcut>,
 }
 
 fn within(dates: &[String; 2], day: (i8, i8)) -> bool {
@@ -288,6 +315,7 @@ pub struct Walkers {
     activity: Vec<(DVec2, f64)>,
     campuses: Vec<Campus>,
     seasons: Vec<Season>,
+    shortcuts: Vec<Shortcut>,
     pub crowds: Vec<Crowd>,
     ways: Vec<Way>,
     /// Shares of the people on a main street, for the ways seen so far.
@@ -499,6 +527,12 @@ impl Walkers {
                 ..s
             }
         });
+        let shortcuts = file.shortcut.into_iter().map(|c| Shortcut {
+            points: (c.points.iter())
+                .map(|p| geo::project(p[0], p[1]).to_array())
+                .collect(),
+            ..c
+        });
         Self {
             list: vec![],
             minds: vec![],
@@ -506,6 +540,7 @@ impl Walkers {
             activity: activity.collect(),
             campuses: campuses.collect(),
             seasons: seasons.collect(),
+            shortcuts: shortcuts.collect(),
             crowds: vec![],
             ways: vec![],
             shares: FxHashMap::default(),
@@ -1931,12 +1966,20 @@ impl Traffic {
             return;
         }
         let here = m.at(m.s).0;
-        for door in &self.walkers.doors {
-            let steep = rolls && door.sill.z - door.foot.z > 0.05;
-            if door.foot.distance(here) > 20.0 || steep || !door.open(self.time) {
-                continue;
-            }
-            let gap = |s: f64| m.at(s).0.truncate().distance(door.foot.truncate());
+        let near = |p: DVec3| p.distance(here) < 20.0;
+        let shops = self.walkers.doors.iter().filter(|d| {
+            let steep = rolls && d.sill.z - d.foot.z > 0.05;
+            near(d.foot) && !steep && d.open(self.time)
+        });
+        let shops = shops.map(|d| (vec![d.foot, d.inside()], f64::INFINITY));
+        let squares = self.walkers.shortcuts.iter().filter(|c| {
+            let end = c.way.last();
+            c.joins.is_some() && end.is_some_and(|p| near(*p))
+        });
+        let squares = squares.map(|c| (c.way.iter().rev().copied().collect::<Vec<_>>(), c.spread));
+        for (way, spread) in shops.chain(squares) {
+            let foot = way[0];
+            let gap = |s: f64| m.at(s).0.truncate().distance(foot.truncate());
             let spots = (3..=18).map(|k| m.s + f64::from(k));
             let Some(turn) = spots.min_by(|a, b| gap(*a).total_cmp(&gap(*b))) else {
                 continue;
@@ -1946,7 +1989,7 @@ impl Traffic {
                 continue;
             }
             let p = grounded(world, m.at(turn).0);
-            let middle = p.lerp(door.foot, 0.5);
+            let middle = p.lerp(foot, 0.5);
             if (world.nearest_lane(middle, None, 1.0, |_, _| true)).is_some() {
                 continue;
             }
@@ -1955,9 +1998,9 @@ impl Traffic {
             m.along.truncate(keep);
             m.crosses.retain(|c| c.to < turn);
             m.push(p);
-            m.push(door.foot);
-            m.level[1] = m.end();
-            m.push(door.inside());
+            way.into_iter().for_each(|p| m.push(p));
+            m.level[1] = m.along[m.along.len() - 2];
+            m.roams = m.roams.clamp(-spread, spread);
             m.tip = Tip::End;
             return;
         }
@@ -2189,6 +2232,51 @@ impl Traffic {
             }
         }
         self.walkers.ways = ways;
+        let mut cuts = std::mem::take(&mut self.walkers.shortcuts);
+        for c in &mut cuts {
+            self.lay(world, c);
+        }
+        self.walkers.shortcuts = cuts;
+    }
+
+    /// Puts a shortcut on the ground, and counts the people for it.
+    fn lay(&self, world: &World, c: &mut Shortcut) {
+        /// Meters from the end to a walk.
+        const REACH: f64 = 10.0;
+        c.way.clear();
+        c.wanted = 0.0;
+        let points: Vec<DVec2> = c.points.iter().map(|p| DVec2::from_array(*p)).collect();
+        let n = points.len();
+        let middle = points[n / 2];
+        let date = self.day.date;
+        let shut = c.shut.as_ref();
+        if shut.is_some_and(|s| within(s, (date.month(), date.day()))) {
+            return;
+        }
+        if n < 3 || middle.distance(self.focus.truncate()) > RANGE {
+            return;
+        }
+        let (last, reach) = if c.through {
+            (n - 2, 60.0)
+        } else {
+            (n - 1, REACH)
+        };
+        let Some((edge, side, at)) = self.walk_by(points[last], reach) else {
+            return;
+        };
+        let line = beside(&self.streets.graph, Road::new(edge, true), side);
+        let mut z = spot(&line, at).z;
+        let mut way: Vec<DVec3> = points.iter().map(|p| p.extend(z)).collect();
+        for p in way[1..=last].iter_mut().rev() {
+            z = world.ground_within(p.truncate(), z, 2.0).map_or(z, |h| h.z);
+            p.z = z;
+        }
+        // Floors are level with the walk in front.
+        way[0].z = way[1].z;
+        way[n - 1].z = way[last].z;
+        c.joins = (!c.through).then_some((edge, side, at));
+        c.wanted = length(&way) / 1000.0 * self.people_near(middle, 1.0).0 * self.config.density;
+        c.way = way;
     }
 
     fn populate_walks(&mut self, world: &World) {
@@ -2196,9 +2284,14 @@ impl Traffic {
         let near = |d: &&Door| d.foot.distance(self.focus) < RANGE && d.open(self.time);
         let doors: Vec<Door> = self.walkers.doors.iter().filter(near).copied().collect();
         let customers = doors.len() as f64 * 0.3 * self.mood() * self.config.density;
-        let target = ((wanted + customers).round() as usize).min(self.config.walkers);
+        let across: f64 = self.walkers.shortcuts.iter().map(|c| c.wanted).sum();
+        let target = (wanted + customers + across).round() as usize;
+        let target = target.min(self.config.walkers);
         let opening = self.opening();
         let mut rng = self.rng(("walkers", self.ticks));
+        for k in 0..self.walkers.shortcuts.len() {
+            self.send_across(world, &mut rng, k);
+        }
         let tries = if opening { target * 3 } else { 14 };
         let g = self.streets.graph.clone();
         for _ in 0..tries {
@@ -2234,16 +2327,7 @@ impl Traffic {
             }
             let at = rng.random_range(low..high);
             let ahead = rng.random_bool(0.5);
-            let mut done = 0.0;
-            let mut spot = line[0];
-            for w in line.windows(2) {
-                let step = w[0].truncate().distance(w[1].truncate());
-                if at <= done + step {
-                    spot = w[0].lerp(w[1], (at - done) / step.max(1e-6));
-                    break;
-                }
-                done += step;
-            }
+            let spot = spot(&line, at);
             let gap = spot.distance(self.focus);
             let q = spot.truncate();
             let taken = |v: &crate::vehicle::Vehicle| {
@@ -2257,6 +2341,65 @@ impl Traffic {
                 continue;
             }
             self.spawn_party(world, &mut rng, edge, side, at, ahead, spot.truncate());
+        }
+    }
+
+    /// Sends people over a shortcut from the doors now and then, and puts some
+    /// all along at the start.  Others turn off from the walks.
+    fn send_across(&mut self, world: &World, rng: &mut Pcg32, k: usize) {
+        /// People in a party, on average.
+        const PARTY: f64 = 1.4;
+        let opening = self.opening();
+        let c = &mut self.walkers.shortcuts[k];
+        if c.wanted <= 0.0 || !opening && self.time < c.next {
+            return;
+        }
+        let (joins, through, spread) = (c.joins, c.through, c.spread);
+        let parties = c.wanted / PARTY;
+        // Half of the people walk the other way.
+        let share = if through { 1.0 } else { 0.5 };
+        let pause = length(&c.way) / 1.3 / (parties * share);
+        c.next = self.time + pause * rng.random_range(0.4..1.6);
+        let count = if opening { parties.round() as usize } else { 1 };
+        for _ in 0..count {
+            if self.walkers.list.len() >= self.config.walkers {
+                return;
+            }
+            let mut way = self.walkers.shortcuts[k].way.clone();
+            let back = (opening || through) && rng.random_bool(0.5);
+            if back {
+                way.reverse();
+            }
+            let (kind, with) = self.stroller(rng, way[1].truncate());
+            let kind = match kind {
+                WalkerKind::Jogger => WalkerKind::Adult,
+                k => k,
+            };
+            let with = if with == With::Dog { With::Alone } else { with };
+            let mut m = self.mind(rng, kind, with);
+            m.roams = m.roams.clamp(-spread, spread);
+            way.into_iter().for_each(|p| m.push(p));
+            let end = m.end();
+            if through || !back {
+                m.level[0] = m.along[1];
+            }
+            if through || back {
+                m.level[1] = m.along[m.along.len() - 2];
+            }
+            if opening {
+                m.s = rng.random_range(0.0..end);
+            } else {
+                // Through the middle of the door.
+                m.shift = -m.aside;
+            }
+            if let Some((edge, side, at)) = joins.filter(|_| !back) {
+                let ahead = rng.random_bool(0.5);
+                self.set_out(&mut m, world, edge, side, at, ahead);
+                if m.crosses.iter().any(|c| c.from < end + 1.0) {
+                    continue;
+                }
+            }
+            self.set_off(world, rng, m, kind, with, 1.0);
         }
     }
 
@@ -2367,17 +2510,8 @@ impl Traffic {
         self.admit(world, m, kind, With::Alone, rng.random(), presence);
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn spawn_party(
-        &mut self,
-        world: &World,
-        rng: &mut Pcg32,
-        edge: EdgeIx,
-        side: f64,
-        at: f64,
-        ahead: bool,
-        spot: DVec2,
-    ) {
+    /// Someone who fits the place and the hour.
+    fn stroller(&self, rng: &mut Pcg32, spot: DVec2) -> (WalkerKind, With) {
         let (people, students) = self.people_near(spot, 1.0);
         let hour = (self.time / 3600.0).rem_euclid(24.0);
         let busy = people > 22.0;
@@ -2416,6 +2550,21 @@ impl Traffic {
             _ if roll > 0.76 => With::Tote,
             _ => With::Alone,
         };
+        (kind, with)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn spawn_party(
+        &mut self,
+        world: &World,
+        rng: &mut Pcg32,
+        edge: EdgeIx,
+        side: f64,
+        at: f64,
+        ahead: bool,
+        spot: DVec2,
+    ) {
+        let (kind, with) = self.stroller(rng, spot);
         let mut m = self.mind(rng, kind, with);
         self.set_out(&mut m, world, edge, side, at, ahead);
         let in_street = m.crosses.first().is_some_and(|c| c.from < 0.7);
@@ -2423,6 +2572,19 @@ impl Traffic {
             return;
         }
         let presence = if self.opening() { 1.0 } else { 0.0 };
+        self.set_off(world, rng, m, kind, with, presence);
+    }
+
+    /// Adds someone, often with company.
+    fn set_off(
+        &mut self,
+        world: &World,
+        rng: &mut Pcg32,
+        mut m: Mind,
+        kind: WalkerKind,
+        with: With,
+        presence: f64,
+    ) {
         let alone = kind == WalkerKind::Jogger || rng.random_bool(0.68);
         if !alone && rng.random_bool(0.7) {
             m.habit = Doing::Talk;
@@ -2442,6 +2604,19 @@ impl Traffic {
             self.join(world, rng, leader, kind, k, presence);
         }
     }
+}
+
+/// The place `at` meters along a line.
+fn spot(line: &[DVec3], at: f64) -> DVec3 {
+    let mut done = 0.0;
+    for w in line.windows(2) {
+        let step = w[0].truncate().distance(w[1].truncate());
+        if at <= done + step {
+            return w[0].lerp(w[1], (at - done) / step.max(1e-6));
+        }
+        done += step;
+    }
+    line[0]
 }
 
 /// Where the pavement around a path ends, going from `at` in steps of `step`
