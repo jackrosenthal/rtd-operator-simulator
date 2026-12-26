@@ -3415,6 +3415,25 @@ impl Traffic {
     /// Takes away a vehicle which has no way out of a jam.
     pub(crate) fn take_away(&mut self, k: usize) {
         self.work.jams += 1;
+        let v = &self.vehicles[k];
+        let (at, id) = (v.front().truncate(), v.id);
+        let (away, ahead) = self
+            .player
+            .as_ref()
+            .and_then(|p| {
+                let r = at - p.position.truncate();
+                Some((r.length(), r.dot(p.sections.first()?.axis) > 0.0))
+            })
+            .unwrap_or((f64::INFINITY, false));
+        tracing::debug!(
+            "took {:?} {} away after {:.0} s, {away:.0} m {} the player, at {:.5?}: {}",
+            v.kind,
+            id.0,
+            self.stay(k),
+            if ahead { "ahead of" } else { "behind" },
+            rtd_core::geo::unproject(at),
+            self.explain(id).unwrap_or_default().trim(),
+        );
         if matches!(self.drivers[k].role, Role::Bus(_)) {
             self.vanish(k);
         } else {

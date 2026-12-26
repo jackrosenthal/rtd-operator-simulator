@@ -4243,6 +4243,7 @@ dependencies = [
  "serde",
  "tiny-skia 0.12.0",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

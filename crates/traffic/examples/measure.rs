@@ -84,6 +84,14 @@ fn main() -> Result<()> {
         bail!("--at takes a latitude and a longitude");
     };
     let data = args.data.dir.clone();
+    if args.verbose {
+        // Says which vehicles leave a jam.
+        tracing_subscriber::fmt()
+            .with_env_filter("rtd_traffic::traffic=debug")
+            .without_time()
+            .with_ansi(false)
+            .init();
+    }
     let world = World::load(&data, StreamConfig::default())?;
     let schedule = Schedule::load(&data)?;
     let observed = observed()?;
