@@ -1,7 +1,6 @@
 //! Compares roads with DRCOG's pavement outlines.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::fmt::Write;
 use std::path::Path;
 
 use anyhow::Result;
@@ -600,9 +599,9 @@ fn astray(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> [f64; 3] {
     ]
 }
 
-/// Writes every road under a bus path, with the width that the pack gives and
-/// the width that DRCOG traced, worst first.
-pub fn report(data: &Path, out: &Path) -> Result<()> {
+/// Writes every road under a bus path, or every street with `all`, with the
+/// width that the pack gives and the width that DRCOG traced, worst first.
+pub fn report(data: &Path, out: &Path, all: bool) -> Result<()> {
     let survey = Survey::load(data)?;
     let Survey {
         net,
@@ -611,7 +610,7 @@ pub fn report(data: &Path, out: &Path) -> Result<()> {
         lines,
     } = &survey;
     let used: Vec<usize> = (0..lines.len())
-        .filter(|&i| !traffic[i].is_empty())
+        .filter(|&i| !traffic[i].is_empty() || all && graph.edges[i].class.street())
         .collect();
     let curbs = Curbs::new(
         &pavement::load(data)?,
@@ -638,10 +637,11 @@ pub fn report(data: &Path, out: &Path) -> Result<()> {
         })
         .collect();
     rows.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut text = String::from(
+    let head = String::from(
         "edge\tlat\tlon\tmeters\ttrips\troutes\tclass\tname\twidth\ttraced\tleft\tright\tshared\tsamples\toverlap\tagainst\toff\tlanes\n",
     );
-    for (_, i, s, n) in rows {
+    let row = |(_, i, s, n): &(f64, usize, Option<Section>, usize)| {
+        let i = *i;
         let e = &graph.edges[i];
         let cum = geom::cumulative(&lines[i]);
         let total = cum[cum.len() - 1];
@@ -662,18 +662,18 @@ pub fn report(data: &Path, out: &Path) -> Result<()> {
             )
         });
         let [over, against, bare] = astray(&curbs, &ways, &index, i);
-        writeln!(
-            text,
-            "{i}\t{lat:.5}\t{lon:.5}\t{total:.0}\t{}\t{routes}\t{:?}{}\t{}\t{:.1}\t{measured}\t{n}\t{over:.0}\t{against:.0}\t{bare:.0}\t{}",
+        format!(
+            "{i}\t{lat:.5}\t{lon:.5}\t{total:.0}\t{}\t{routes}\t{:?}{}\t{}\t{:.1}\t{measured}\t{n}\t{over:.0}\t{against:.0}\t{bare:.0}\t{}\n",
             traffic[i].values().sum::<u32>(),
             e.class,
             if e.link { "+" } else { "" },
             e.name.map_or("", |n| &graph.names[n as usize]),
             e.width(),
             describe(&e.lanes)
-        )?;
-    }
-    std::fs::write(out, text)?;
+        )
+    };
+    let table: Vec<String> = rows.par_iter().map(row).collect();
+    std::fs::write(out, head + &table.concat())?;
     Ok(())
 }
 
@@ -690,7 +690,6 @@ pub fn index(ways: &[Way]) -> SegIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rtd_core::world::*;
 
     fn road(y: f64) -> (RoadEdge, [DVec2; 2]) {
         let attr = RoadEdge {

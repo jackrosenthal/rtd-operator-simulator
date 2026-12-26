@@ -121,6 +121,9 @@ pub enum Inspect {
     Curbs {
         #[arg(long, default_value = "curbs.tsv")]
         out: PathBuf,
+        /// Streets without buses, too.
+        #[arg(long)]
+        all: bool,
     },
     /// Read the lanes of bus streets from aerial photos into a table.
     Survey {
@@ -299,7 +302,7 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
             crate::paving::report(data, &roads, source)
         }
         Inspect::Shoulders => crate::shoulders::report(&pack::load(&data.join("pack/roads.bin"))?),
-        Inspect::Curbs { out } => crate::curbs::report(data, &out),
+        Inspect::Curbs { out, all } => crate::curbs::report(data, &out, all),
         Inspect::Survey {
             source,
             trips,
