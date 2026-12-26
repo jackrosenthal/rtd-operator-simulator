@@ -436,9 +436,12 @@ fn back(
         o.extend(t.corner(w.len, *left, [at, v1]));
     }
     let gray = rng.pick(&[rgb(0x6d6f70), rgb(0x4c4f4b), rgb(0x7a6a58)]);
+    let display = o.first().map_or([0.0; 2], |o| [o.u0 - 0.4, o.u1 + 0.4]);
     let mut u = rng.range(1.5, 4.0);
     while u < w.len - 1.5 {
-        if rng.chance(0.5) {
+        if u + 2.4 > display[0] && u - 0.5 < display[1] {
+            // The display window takes this place.
+        } else if rng.chance(0.5) {
             let door = Fill::Door {
                 color: gray,
                 light: false,
@@ -469,18 +472,21 @@ fn beside(l: &Lot, i: usize, base: Base) -> Option<(Tenant, bool)> {
     let Base::Shops(trade) = base else {
         return None;
     };
-    let (w, front) = (&l.walls[i], l.front());
+    let w = &l.walls[i];
     let share = if trade == Trade::Colfax { 0.9 } else { 0.5 };
-    if front.party >= 2.0 || w.len < 6.0 || !l.rng(300 + i as u64).chance(share) {
+    if w.len < 4.0 || !l.rng(300 + i as u64).chance(share) {
         return None;
     }
     let near = |a: Vec3, b: Vec3| a.truncate().distance(b.truncate()) < 2.0;
-    let left = near(w.f.o, front.f.at(front.len, 0.0, 0.0));
-    if !left && !near(w.f.at(w.len, 0.0, 0.0), front.f.o) {
-        return None;
-    }
-    let rng = l.rng(100 + l.front as u64);
-    let all = storefront::tenants(l, front, trade, rng);
+    // Buildings with a step in the plan have several fronts.
+    let mut fronts = l.walls.iter().enumerate().filter(|(k, front)| {
+        front.party < 2.0 && front.len > 4.0 && (*k == l.front || front.faces_street())
+    });
+    let (k, front, left) = fronts.find_map(|(k, front)| {
+        let left = near(w.f.o, front.f.at(front.len, 0.0, 0.0));
+        (left || near(w.f.at(w.len, 0.0, 0.0), front.f.o)).then_some((k, front, left))
+    })?;
+    let all = storefront::tenants(l, front, trade, l.rng(100 + k as u64));
     let mut all = all.into_iter();
     let t = if left { all.last() } else { all.next() }?;
     (!t.vacant).then_some((t, left))
