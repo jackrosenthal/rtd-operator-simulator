@@ -277,7 +277,7 @@ pub struct Placed {
     first_view: u32,
 }
 
-/// Bones of the door panels, as [`Leaves`](crate::leaves::Leaves) has them.
+/// Bones of the joined parts, as [`Leaves`](crate::leaves::Leaves) has them.
 struct Hinges {
     pose: PoseId,
     bones: Vec<usize>,
@@ -385,9 +385,12 @@ impl Placed {
         }
         let days = who.since_wash();
         let film = Film::worn(model, who, scene.environment.weather.snow_cover);
-        for node in 0..model.nodes.len() {
-            if let Some(i) = scene.node_instance(id, node) {
-                scene.instance_mut(i).dirt = 0.02 + 0.16 * (days * 3.0).fract();
+        for (n, node) in model.nodes.iter().enumerate() {
+            if let Some(i) = scene.node_instance(id, n) {
+                let i = scene.instance_mut(i);
+                i.dirt = 0.02 + 0.16 * (days * 3.0).fract();
+                // Lenses lie in the body, which casts the shadow.
+                i.cast_shadows = !node.name.starts_with("lamp.");
             }
         }
         if let Some(film) = uploaded.film(model, up, film) {
@@ -434,7 +437,8 @@ impl Placed {
             for &node in &nodes {
                 cover(scene, node, &material);
                 if let Some(i) = scene.node_instance(id, node) {
-                    scene.instance_mut(i).dirt = 0.0;
+                    let i = scene.instance_mut(i);
+                    (i.dirt, i.cast_shadows) = (0.0, false);
                 }
             }
             glass.insert(s.name.clone(), (nodes, nits));
