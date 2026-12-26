@@ -131,25 +131,25 @@ const SHEETS: [&[&str]; 2] = [
     &["queen-mile-high-museum", "tail-cottonwood-college"],
 ];
 
-/// Rows of ads, each as wide as the sheet.
 pub(super) fn sheets(p: &Palette) -> [MaterialId; 2] {
-    SHEETS.map(|names| {
-        let mut rgba = vec![255; (PIXELS * PIXELS * 4) as usize];
-        for (i, name) in names.iter().enumerate() {
-            let svg = assets::text(&format!("liveries/ads/{name}.svg")).expect("bundled ad");
-            let image = rasterize(&svg, PIXELS);
-            let from = i * (ROW * PIXELS * 4) as usize;
-            let count = image.rgba.len().min(rgba.len() - from);
-            rgba[from..from + count].copy_from_slice(&image.rgba[..count]);
-        }
-        let sheet = Image {
-            width: PIXELS,
-            height: PIXELS,
-            rgba,
-        };
-        // Lamps below the panel light the faces after dark.
-        p.picture(sheet, 90.0, false)
-    })
+    // Lamps below the panel light the faces after dark.
+    SHEETS.map(|names| p.picture(sheet(names), 90.0, false))
+}
+
+/// Rows of ads, each as wide as the sheet.
+fn sheet(names: &[&str]) -> Image {
+    const LINE: usize = (PIXELS * 4) as usize;
+    let mut rgba = vec![255; PIXELS as usize * LINE];
+    for (row, name) in rgba.chunks_mut(ROW as usize * LINE).zip(names) {
+        let svg = assets::text(&format!("liveries/ads/{name}.svg")).expect("bundled ad");
+        let art = rasterize(&svg, PIXELS).rgba;
+        row[..art.len()].copy_from_slice(&art);
+    }
+    Image {
+        width: PIXELS,
+        height: PIXELS,
+        rgba,
+    }
 }
 
 /// Picks an ad whose shape fits the panel.
@@ -332,5 +332,17 @@ fn show(
             0.04,
             0.105,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_ad_fits_in_a_row() {
+        for names in SHEETS {
+            sheet(names);
+        }
     }
 }

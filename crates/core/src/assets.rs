@@ -1,5 +1,6 @@
-//! Curated TOML and the ads under `assets/`.  Release builds embed the files; debug builds
-//! read them from the source tree.  Paths are relative to `assets/`.
+//! Curated TOML and the ads under `assets/`.  Release builds embed the files;
+//! debug builds read them from the source tree.  Paths are relative to
+//! `assets/`.
 
 use anyhow::{Context, Result};
 use rust_embed::RustEmbed;
