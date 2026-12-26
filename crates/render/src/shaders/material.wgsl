@@ -1150,7 +1150,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let dy = uv_dy / 4.0;
             let shade = luminance(sample_image(m.maps.x, uv / 4.0, dx, dy, true).rgb) / 0.22;
             let lean = unpack_normal(sample_image(m.maps.y, uv / 4.0, dx, dy, false), 1.3);
-            s.albedo *= mix(vec3f(1.0), vec3f(0.92, 0.96, 1.05) * clamp(shade, 0.45, 1.5), far);
+            // Far granite is gray, except where iron stains the rock orange.
+            let pale = smoothstep(0.3, 0.6, vertex_tint.b / max(vertex_tint.r, 0.01));
+            let gray = mix(vec3f(1.0), vec3f(0.84, 0.985, 1.03), pale);
+            s.albedo *= mix(vec3f(1.0), gray * clamp(shade, 0.45, 1.5), far);
             s.normal = normalize(s.normal + (t * lean.x + b * lean.y) * far);
         }
     }
