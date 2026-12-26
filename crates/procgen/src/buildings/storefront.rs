@@ -776,10 +776,14 @@ impl Shop<'_> {
         u
     }
 
-    /// Whether a canopy over the walk stays clear of buses, whose mirrors
-    /// reach over the curb.
+    /// Whether canopies and signs over the walk stay clear of buses, whose
+    /// mirrors reach over the curb.
     fn sheltered(&self) -> bool {
-        self.w.street.is_none_or(|h| h.curb() > 2.0)
+        let [u0, u1, ..] = self.r;
+        [u0, (u0 + u1) / 2.0, u1].into_iter().all(|u| {
+            let edge = self.c.origin + self.f.at(u, 0.0, 1.3).as_dvec3();
+            self.c.streets.clearance(edge.truncate().as_vec2(), 4.0) > 0.7
+        })
     }
 
     /// Whether the lamps light what stands around.  Every level of detail draws
@@ -1459,7 +1463,7 @@ impl Shop<'_> {
                 );
             }
         }
-        if near && blade {
+        if near && blade && self.sheltered() {
             self.blade(b, rng);
         }
     }
@@ -1468,6 +1472,7 @@ impl Shop<'_> {
         let f = &self.f;
         let n = ((r - l) / 2.4).round().max(1.0) as u32;
         let black = self.paint(DARK);
+        let clear = self.sheltered();
         for k in 0..n {
             let u = l + (r - l) * (k as f32 + 0.5) / n as f32;
             let v = v + 0.12;
@@ -1477,7 +1482,7 @@ impl Shop<'_> {
                 let warm = [1.0, 0.76, 0.48];
                 self.c.spot(at, -f.up * 0.6 - f.n * 0.8, warm, 140.0, 3.2);
             }
-            if !self.near() {
+            if !self.near() || !clear {
                 continue;
             }
             let arm = [
