@@ -848,6 +848,23 @@ fn edge(
     let measured = r.p.iter().any(|p| boulder::lined(p + plan.origin));
     for i in 0..e.lanes.len().saturating_sub(1) {
         let (style, yellow) = between(e, i);
+        let mut span = span;
+        let bus = (i..i + 2).find(|&k| middle_bus(e, k));
+        let island = (i..i + 2).any(|k| e.lanes[k].kind == LaneKind::Median);
+        if let Some(bus) = bus.filter(|_| island) {
+            // The red panels reach the platform, and the line runs between.
+            const CLEAR: f64 = PANEL / 2.0 + 0.5;
+            for [a, b] in panels(len, ends, e.lanes[bus].forward) {
+                if a + b < len {
+                    span.0 = span.0.max(a.max(b) + CLEAR);
+                } else {
+                    span.1 = span.1.min(a.min(b) - CLEAR);
+                }
+            }
+            if span.0 >= span.1 {
+                continue;
+            }
+        }
         let buffer = yellow && express && i == 0;
         let yellow = yellow && !buffer;
         let paint = if yellow { yellow_paint } else { white };
