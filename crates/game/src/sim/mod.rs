@@ -2106,7 +2106,9 @@ impl Sim {
         let (at, turn) = self.section_at((state.position, state.orientation), 0, -offset);
         let from = at + turn * DVec3::new(-f64::from(offset), -half, 0.0);
         let out = (turn * DVec3::NEG_Y).truncate();
-        curb(world, from, out, reach).map(|d| d as f32)
+        let ramp = |g: Ground| matches!(g, Ground::CurbRamp | Ground::Tactile);
+        let ends = |g: Ground| raised(g) || ramp(g);
+        street_edge(world, from, out, reach, ends).map(|d| d as f32)
     }
 
     /// Meters from the course to the curbs at the left and the right.
@@ -2483,8 +2485,19 @@ fn misplaced(world: &World, o: &Obstacle) -> bool {
 /// `reach`.  Lawn, a gravel strip, or flush paving where people walk ends the
 /// room for a bus sooner.
 fn curb(world: &World, from: DVec3, out: DVec2, reach: f64) -> Option<f64> {
+    street_edge(world, from, out, reach, raised)
+}
+
+/// The same, up to ground for which `ends` is true.
+fn street_edge(
+    world: &World,
+    from: DVec3,
+    out: DVec2,
+    reach: f64,
+    ends: impl Fn(Ground) -> bool,
+) -> Option<f64> {
     let soft = |g: Ground| matches!(g, Ground::Land(_) | Ground::Shoulder);
-    let curb = |g: Ground| raised(g) || g == Ground::Paving;
+    let curb = |g: Ground| ends(g) || g == Ground::Paving;
     let start = world.ground(from.truncate(), from.z)?;
     let mut z = start.z;
     let mut edge = soft(start.ground).then_some(0.0);
