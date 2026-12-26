@@ -632,6 +632,7 @@ impl Shop<'_> {
     }
 
     fn traditional(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+        let fine = &mut Rng::new(rng.bits());
         let [u0, u1, v0, v1] = self.r;
         let (f, head) = (&self.f, self.head);
         let frame = rng.pick(&[
@@ -648,6 +649,9 @@ impl Shop<'_> {
         let wood = self.paint(frame);
         let transom = head - 0.62;
         b.rect(self.wall, f, u0, u1, head, v1, 0.0);
+        if self.shines() {
+            self.porch(f.at(u, transom - 0.3, -0.55));
+        }
         if !self.near() {
             self.piers(b, post);
             b.rect(wood, f, l, r, v0, v0 + 0.55, 0.01);
@@ -710,7 +714,7 @@ impl Shop<'_> {
                 0.05,
                 skip::BACK,
             );
-            self.display(b, &back, [a, z, v0 + 0.6, transom - 0.06], frame, rng);
+            self.display(b, &back, [a, z, v0 + 0.6, transom - 0.06], frame, fine);
         }
         // Transom lights over everything.
         b.bar(
@@ -752,8 +756,8 @@ impl Shop<'_> {
             });
         }
         let inner = back.moved(0.0, 0.0, -ENTRY);
-        b.shaded(150, |b| self.door(b, &inner, u, 0.0, frame, rng));
-        let tile = Skin::new(Surface::Granite.into(), rng.pick(&[WHITE, rgb(0xd8ccb8)]));
+        b.shaded(150, |b| self.door(b, &inner, u, 0.0, frame, fine));
+        let tile = Skin::new(Surface::Granite.into(), fine.pick(&[WHITE, rgb(0xd8ccb8)]));
         let trap = |v: f32, up: bool| {
             let q = [
                 back.at(dl, v, 0.14),
@@ -769,9 +773,6 @@ impl Shop<'_> {
         });
         let lamp = shelf_down(&back, u, transom - 0.06);
         b.rect(self.lamp(Lamp::Warm), &lamp, -0.07, 0.07, -0.5, -0.36, 0.0);
-        if self.open && self.near() {
-            self.porch(back.at(u, transom - 0.3, -0.43));
-        }
         u
     }
 
@@ -779,6 +780,12 @@ impl Shop<'_> {
     /// reach over the curb.
     fn sheltered(&self) -> bool {
         self.w.street.is_none_or(|h| h.curb() > 2.0)
+    }
+
+    /// Whether the lamps light what stands around.  Every level of detail draws
+    /// the shop, but one set of lights serves all.
+    fn shines(&self) -> bool {
+        self.open && self.d == self.c.finest
     }
 
     /// A lamp, which is off in closed shops.
@@ -803,6 +810,7 @@ impl Shop<'_> {
 
     /// Returns where the door is, and what the sign hangs on.
     fn aluminum(&self, b: &mut Builder, rng: &mut Rng) -> (f32, Skin) {
+        let fine = &mut Rng::new(rng.bits());
         let [u0, u1, v0, v1] = self.r;
         let (f, head) = (&self.f, self.head);
         let frame = rng.pick(&[
@@ -832,9 +840,9 @@ impl Shop<'_> {
                 continue;
             }
             b.soiled(base, &back, [a, z, v0, v0 + kick], 0.02);
-            self.display(b, &back, [a, z, v0 + kick, head], frame, rng);
+            self.display(b, &back, [a, z, v0 + kick, head], frame, fine);
         }
-        self.door(b, &back, u, 0.0, frame, rng);
+        self.door(b, &back, u, 0.0, frame, fine);
         self.surround(b, &back, u, rng);
         // Sign band: the wall, corrugated metal, or porcelain panels.
         let band = match rng.below(3) {
@@ -879,6 +887,7 @@ impl Shop<'_> {
     }
 
     fn modern(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+        let fine = &mut Rng::new(rng.bits());
         let [u0, u1, v0, v1] = self.r;
         let f = &self.f;
         let frame = rng.pick(&[rgb(0x1e2022), rgb(0x1e2022), rgb(0x3a3d40), rgb(0x5a3a26)]);
@@ -896,9 +905,9 @@ impl Shop<'_> {
                 continue;
             }
             b.rect(self.paint(frame), &back, a, z, v0, v0 + 0.12, 0.02);
-            self.display(b, &back, [a, z, v0 + 0.12, self.head], frame, rng);
+            self.display(b, &back, [a, z, v0 + 0.12, self.head], frame, fine);
         }
-        self.door(b, &back, u, 0.0, frame, rng);
+        self.door(b, &back, u, 0.0, frame, fine);
         self.surround(b, &back, u, rng);
         b.rect(self.wall, f, u0, u1, self.head, v1, 0.0);
         // A steel channel over the opening, and a canopy over the door.
@@ -928,6 +937,7 @@ impl Shop<'_> {
     }
 
     fn barred(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+        let fine = &mut Rng::new(rng.bits());
         let [u0, u1, v0, v1] = self.r;
         let (p, f) = (self.c.palette, &self.f);
         let u = self.door_at(rng, 0.5);
@@ -954,11 +964,15 @@ impl Shop<'_> {
             at += 2.4;
         }
         facades::punched(b, p, f, self.wall, [u0, u1, v0, v1], &o, self.d);
+        if self.d == self.c.finest {
+            let at = f.at(u, v0 + 2.6, 0.45);
+            self.c.point(at, [1.0, 0.86, 0.66], 45.0, 8.0);
+        }
         if !self.near() {
             return u;
         }
         let iron = self.paint(DARK);
-        let shutter = rng.chance(0.4);
+        let shutter = fine.chance(0.4);
         for w in o.iter().filter(|w| matches!(w.fill, Fill::Window(_))) {
             if shutter {
                 // Housing and tracks of a roll-down shutter.
@@ -1007,18 +1021,17 @@ impl Shop<'_> {
                     );
                 }
             }
-            if rng.chance(0.6) {
+            if fine.chance(0.6) {
                 self.posters(
                     b,
                     &f.moved(0.0, 0.0, -0.11),
                     [w.u0, w.u1, w.v0, w.v1],
                     2.0,
-                    rng,
+                    fine,
                 );
             }
         }
-        let lamp = facades::wall_lamp(b, p, f, u, v0 + 2.5, rgb(0x55585a));
-        self.c.point(lamp + f.n * 0.3, [1.0, 0.86, 0.66], 45.0, 8.0);
+        facades::wall_lamp(b, p, f, u, v0 + 2.5, rgb(0x55585a));
         u
     }
 
@@ -1311,7 +1324,7 @@ impl Shop<'_> {
                     paint(rgb(0x1c2226), size * 0.08);
                 }
                 paint(if ink == DARK { ink } else { rgb(0xe2e6de) }, 0.0);
-                if near && self.open {
+                if self.open {
                     let half = p.text_width(self.font, size, &self.name).min(width - 0.4) / 2.0;
                     self.goosenecks(b, [m - half, m + half], (v + size * 1.45).min(v1));
                 }
@@ -1327,9 +1340,7 @@ impl Shop<'_> {
                     width - 0.4,
                     &self.name,
                 );
-                if near {
-                    self.goosenecks(b, [l, r], z);
-                }
+                self.goosenecks(b, [l, r], z);
             }
             // Cabinet lit from inside.
             5..=7 if lit || style == Style::Aluminum => {
@@ -1368,7 +1379,7 @@ impl Shop<'_> {
                     width - 0.8,
                     &self.name,
                 );
-                if near && self.open {
+                if self.shines() {
                     let color = match lamp {
                         Lamp::PanelRed => [1.0, 0.25, 0.16],
                         Lamp::PanelYellow => [1.0, 0.74, 0.24],
@@ -1422,10 +1433,12 @@ impl Shop<'_> {
                 [(door - 1.2).max(l - clear), (door + 1.2).min(r)]
             };
             facades::awning(b, f, u, [head - 0.55, head + 0.1], 1.15, [c0, c1]);
+            let at = door.within(u[0] + 0.4, u[1] - 0.4);
             if near && self.open {
-                let at = door.within(u[0] + 0.4, u[1] - 0.4);
                 let lens = shelf_down(f, at, head - 0.12);
                 b.rect(self.lamp(Lamp::Warm), &lens, -0.3, 0.3, 0.12, 0.18, 0.0);
+            }
+            if self.shines() {
                 self.porch(f.at(at, head - 0.3, 0.3));
             }
             if near && c0 == c1 && rng.chance(0.7) {
@@ -1458,6 +1471,15 @@ impl Shop<'_> {
         for k in 0..n {
             let u = l + (r - l) * (k as f32 + 0.5) / n as f32;
             let v = v + 0.12;
+            if self.shines() {
+                // Farther out than the lamp, to spread light between lamps.
+                let at = f.at(u, v, 0.9);
+                let warm = [1.0, 0.76, 0.48];
+                self.c.spot(at, -f.up * 0.6 - f.n * 0.8, warm, 140.0, 3.2);
+            }
+            if !self.near() {
+                continue;
+            }
             let arm = [
                 f.at(u, v, 0.02),
                 f.at(u, v + 0.18, 0.3),
@@ -1475,12 +1497,6 @@ impl Shop<'_> {
             );
             let lens = shelf_down(f, u, v - 0.09);
             b.rect(self.lamp(Lamp::Warm), &lens, -0.06, 0.06, 0.54, 0.66, 0.0);
-            if self.open {
-                // Farther out than the lamp, to spread light between lamps.
-                let at = f.at(u, v, 0.9);
-                let warm = [1.0, 0.76, 0.48];
-                self.c.spot(at, -f.up * 0.6 - f.n * 0.8, warm, 140.0, 3.2);
-            }
         }
     }
 
