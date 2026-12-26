@@ -492,6 +492,8 @@ fn goods(p: vec2f, rise: f32, seed: f32, pixel: f32) -> vec3f {
 // Rows of shop rooms from here on are furnished by the trade, and light up to
 // `SHOP_ROOMS` rooms side by side alike; `palette.rs` has the same numbers.
 const FURNISHED: f32 = 64.0;
+// Rows from a room to the same room after closing time.
+const CLOSED: i32 = 4;
 const SHOP_ROOMS: f32 = 4.0;
 const DRINK: i32 = 1;
 const FOOD: i32 = 2;
@@ -649,7 +651,9 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     // Shops are wide, and offices deep.
     let shop = size.x > 6.0;
     let furnished = shop && cell.y >= FURNISHED;
-    let trade = select(0, i32(cell.y - FURNISHED), furnished);
+    let row = select(0, i32(cell.y - FURNISHED), furnished);
+    let closed = row >= CLOSED;
+    let trade = row % CLOSED;
     let unit = select(cell, vec2f(floor(cell.x / SHOP_ROOMS), FURNISHED), furnished);
     let h = hash33(vec3f(unit + 0.5, seed * 91.7 + 3.1));
     let h2 = hash33(vec3f(unit * 1.7 + 11.5, seed * 37.1 + 8.2));
@@ -752,6 +756,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     // Whole floors of offices stay on, or go dark, together.
     let story = hash21(vec2f(cell.y, seed * 71.0 + 2.0));
     var on = f32(h2.y < lit_share);
+    if furnished { on = 1.0; }
     if office { on = f32(h2.y < lit_share * (0.35 + 1.3 * step(0.45, story)) || story > 0.94); }
     let k = h.z * h.z;
     var lux = mix(9.0, 38.0, k);
@@ -761,7 +766,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         tone = mix(vec3f(1.0, 0.85, 0.66), vec3f(0.86, 0.95, 1.0), step(0.4, h2.z));
     } else if shop {
         // Closed shops leave one light on.
-        lux = select(mix(3.0, 7.0, h.z), mix(20.0, 44.0, h.z), h2.z > 0.4);
+        lux = select(mix(3.0, 7.0, h.z), mix(20.0, 44.0, h.z), furnished || h2.z > 0.4);
         tone = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.92, 0.97, 1.0), step(0.55, h3.x));
         if trade == DRINK {
             lux = mix(4.0, 7.0, h.z);
@@ -772,6 +777,11 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         } else if trade == PERSONAL {
             lux = mix(28.0, 44.0, h.z);
             tone = vec3f(0.97, 0.97, 0.92);
+        }
+        if closed {
+            lux = mix(1.2, 3.0, h.z);
+            glow = 0.0;
+            hot = 0.0;
         }
     } else if h3.x > 0.93 {
         // Only a television.

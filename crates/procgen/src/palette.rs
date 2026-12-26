@@ -11,7 +11,7 @@ use rtd_render::{
 };
 use serde::Deserialize;
 
-use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb};
+use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb, shade};
 use crate::names::Line;
 
 /// Rooms behind [`Palette`] window glass, in meters of UV.  Scale UVs so that
@@ -21,13 +21,16 @@ pub const SHOP_ROOM: Vec2 = Vec2::new(9.0, 4.2);
 /// First of the rows of shop rooms which the shader furnishes by
 /// [`Line`]; `material.wgsl` has the same number.
 const FURNISHED: u32 = 64;
+/// Rows from a room to the same room after closing time; `material.wgsl` has
+/// the same number.
+const CLOSED: u32 = 4;
 /// Rooms side by side which one shop may fill, and which the shader lights
 /// alike; `material.wgsl` has the same number.
 const SHOP_ROOMS: u32 = 4;
 
 /// Size and origin, for [`Palette::panes`], of the rooms of a shop from `u0`
 /// to `u1` with the floor at `v0` and windows up to `v1`.
-pub fn shop_room([u0, u1, v0, v1]: [f32; 4], line: Line, seed: u32) -> [Vec2; 2] {
+pub fn shop_room([u0, u1, v0, v1]: [f32; 4], line: Line, open: bool, seed: u32) -> [Vec2; 2] {
     let wide = u1 - u0;
     let n = (wide / SHOP_ROOM.x).round().clamp(1.0, SHOP_ROOMS as f32);
     // Narrow shops show a part of a room, so things in there keep their size.
@@ -38,13 +41,16 @@ pub fn shop_room([u0, u1, v0, v1]: [f32; 4], line: Line, seed: u32) -> [Vec2; 2]
             Line::Drink => 1,
             Line::Food => 2,
             Line::Personal => 3,
-        };
+        }
+        + if open { 0 } else { CLOSED };
     let column = seed % 64 * SHOP_ROOMS;
     let left = (u0 + u1 - n * cell.x) / 2.0;
     let origin = Vec2::new(left, v0) - cell * Vec2::new(column as f32, row as f32);
     [cell, origin]
 }
 
+/// Color of unlit globes and lenses.
+const FROSTED: u32 = 0xcfcdc6;
 /// Color of the palest roofs, a neutral gray.
 pub const PALE_ROOF: u32 = 0xf0f0f0;
 
@@ -320,13 +326,21 @@ impl Lamp {
         }
     }
 
+    /// Color of paint which looks like the lamp while off.
+    pub fn off(self) -> Color {
+        match self.glass() {
+            Some(_) => rgb(FROSTED),
+            None => shade(rgb(self.light().0), 0.9),
+        }
+    }
+
     /// Color of an unlit globe or lens, where different from the light's.
     fn glass(self) -> Option<[f32; 3]> {
         let frosted = matches!(
             self,
             Lamp::Street | Lamp::Sodium | Lamp::Ceiling | Lamp::Warm
         );
-        frosted.then(|| srgb(0xcfcdc6))
+        frosted.then(|| srgb(FROSTED))
     }
 
     fn is_panel(self) -> bool {

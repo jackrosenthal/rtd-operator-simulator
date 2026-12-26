@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use glam::{DVec3, Vec2};
+use glam::{DVec3, Vec2, Vec3};
 use rtd_render::Surface;
 
 use super::Ctx;
@@ -66,6 +66,7 @@ struct Shop<'a> {
     ink: Color,
     font: Font,
     vacant: bool,
+    open: bool,
     age: f32,
     number: u32,
     /// What the posters in the windows say so far.
@@ -83,6 +84,9 @@ pub struct Tenant {
     pub ink: Color,
     pub font: Font,
     pub vacant: bool,
+    /// Whether customers still come after dark.  Closed shops turn off the
+    /// signs and most lamps.
+    pub open: bool,
     wall: Skin,
     /// Wear of letters painted on the wall, to 1.
     pub age: f32,
@@ -167,6 +171,15 @@ impl Tenant {
             Trade::Strip | Trade::Trendy => 0.05,
             _ => 0.0,
         });
+        let evening = match line {
+            Line::Drink => 0.95,
+            Line::Corner => 0.9,
+            Line::Food => 0.85,
+            Line::Goods => 0.4,
+            Line::Personal => 0.3,
+        };
+        let place = u64::from(at.x.to_bits()) << 32 | u64::from(at.y.to_bits());
+        let open = !vacant && Rng::new(place).chance(evening);
         // Half of the shops keep their paint fresh, and one in ten lets it go.
         let age = if rng.chance(0.2) {
             0.0
@@ -185,6 +198,7 @@ impl Tenant {
             ink: if light { rgb(0x1f2022) } else { rgb(0xf4efe2) },
             font,
             vacant,
+            open,
             wall,
             age,
         }
@@ -403,6 +417,7 @@ fn shop(
         ink: t.ink,
         font: t.font,
         vacant: t.vacant,
+        open: t.open,
         age: t.age,
         number: number(at, &w.f, &mut rng),
         posted: RefCell::default(),
@@ -433,7 +448,7 @@ fn shop(
         facades::steps(b, &w.f, [door - half, door + half], v0, w.ground_at(door));
         s.sidewalk(b, door, walk, &mut rng);
         c.doors.borrow_mut().extend(s.way_out(style, door));
-        if !s.vacant {
+        if s.open {
             // Light falls out of the window onto the walk.
             let m = (u0 + u1) / 2.0;
             let dir = s.f.n * 0.55 - s.f.up * 0.83;
@@ -545,11 +560,16 @@ impl Shop<'_> {
         facades::window(b, self.c.palette, f, r, d, &win, self.d);
     }
 
+    /// Light of a small lamp over the door.
+    fn porch(&self, at: Vec3) {
+        self.c.point(at, [1.0, 0.76, 0.48], 30.0, 5.0);
+    }
+
     /// The shop's room, for windows on `f`.
     fn room(&self, f: &Frame) -> [Vec2; 2] {
         let [u0, u1, v0, _] = self.r;
         let r = [u0, u1, v0, self.head];
-        let [cell, origin] = palette::shop_room(r, self.line, self.number);
+        let [cell, origin] = palette::shop_room(r, self.line, self.open, self.number);
         let along = (f.o - self.f.o).dot(self.f.r);
         [cell, origin - Vec2::new(along, 0.0)]
     }
@@ -737,16 +757,25 @@ impl Shop<'_> {
             b.quad(self.paint(rgb(0xd8d4c8)), trap(transom - 0.05, false))
         });
         let lamp = shelf_down(&back, u, transom - 0.06);
-        b.rect(
-            self.c.palette.lamp(Lamp::Warm),
-            &lamp,
-            -0.07,
-            0.07,
-            -0.5,
-            -0.36,
-            0.0,
-        );
+        b.rect(self.lamp(Lamp::Warm), &lamp, -0.07, 0.07, -0.5, -0.36, 0.0);
+        if self.open && self.near() {
+            self.porch(back.at(u, transom - 0.3, -0.43));
+        }
         u
+    }
+
+    /// A lamp, which is off in closed shops.
+    fn lamp(&self, l: Lamp) -> Skin {
+        if self.open {
+            self.c.palette.lamp(l).into()
+        } else {
+            self.paint(l.off())
+        }
+    }
+
+    /// Letters which glow while the shop is open.
+    fn glowing(&self, t: Text) -> Text {
+        if self.open { t.ink(Ink::Lit) } else { t }
     }
 
     fn piers(&self, b: &mut Builder, post: f32) {
@@ -824,7 +853,7 @@ impl Shop<'_> {
                 let under = shelf_down(f, 0.0, low - 0.005);
                 for k in 0..n {
                     let u = u0 + (u1 - u0) * (k as f32 + 0.5) / n as f32;
-                    let s = self.c.palette.lamp(Lamp::Ceiling);
+                    let s = self.lamp(Lamp::Ceiling);
                     b.rect(s, &under, u - 0.09, u + 0.09, 0.55, 0.73, 0.0);
                 }
             }
@@ -874,7 +903,7 @@ impl Shop<'_> {
             b.bar(s, f, k.start, k.end, h - 0.45, h - 0.33, -0.1, 1.3, 0);
             if self.near() {
                 let under = shelf_down(f, u, h - 0.455);
-                let lamp = self.c.palette.lamp(Lamp::Warm);
+                let lamp = self.lamp(Lamp::Warm);
                 b.rect(lamp, &under, -0.9, 0.9, 1.1, 1.13, 0.0);
             }
         }
@@ -1102,14 +1131,10 @@ impl Shop<'_> {
             ]);
             let u = rng.range(a + 0.5, z - 0.5).within(a + 0.4, z - 0.4);
             let t = Text::new(Font::Script, 0.2, color).ink(Ink::Lit);
-            p.write_within(
-                b,
-                f,
-                t,
-                [u, v1 - 0.5, 0.006],
-                wide.min(1.2),
-                rng.pick(words),
-            );
+            let says = rng.pick(words);
+            if self.open {
+                p.write_within(b, f, t, [u, v1 - 0.5, 0.006], wide.min(1.2), says);
+            }
         }
         let messy = match self.line {
             Line::Corner => 0.95,
@@ -1287,7 +1312,7 @@ impl Shop<'_> {
                 let case = self.paint(rgb(0x55585a));
                 b.bar(case, f, l, r, a, z, 0.0, 0.3, skip::BACK | skip::FRONT);
                 b.rect(
-                    p.lamp(lamp),
+                    self.lamp(lamp),
                     f,
                     l + 0.03,
                     r - 0.03,
@@ -1297,12 +1322,12 @@ impl Shop<'_> {
                 );
                 write(
                     b,
-                    Text::new(self.font, size, ink).ink(Ink::Lit),
+                    self.glowing(Text::new(self.font, size, ink)),
                     [m, v, 0.29],
                     width - 0.8,
                     &self.name,
                 );
-                if near {
+                if near && self.open {
                     let color = match lamp {
                         Lamp::PanelRed => [1.0, 0.25, 0.16],
                         Lamp::PanelYellow => [1.0, 0.74, 0.24],
@@ -1332,7 +1357,7 @@ impl Shop<'_> {
                 }
                 write(
                     b,
-                    Text::new(self.font, size, t).ink(Ink::Lit),
+                    self.glowing(Text::new(self.font, size, t)),
                     [m, v, out + 0.06],
                     width - 0.4,
                     &self.name,
@@ -1356,6 +1381,12 @@ impl Shop<'_> {
                 [(door - 1.2).max(l - clear), (door + 1.2).min(r)]
             };
             facades::awning(b, f, u, [head - 0.55, head + 0.1], 1.15, [c0, c1]);
+            if near && self.open {
+                let at = door.within(u[0] + 0.4, u[1] - 0.4);
+                let lens = shelf_down(f, at, head - 0.12);
+                b.rect(self.lamp(Lamp::Warm), &lens, -0.3, 0.3, 0.12, 0.18, 0.0);
+                self.porch(f.at(at, head - 0.3, 0.3));
+            }
             if near && c0 == c1 && rng.chance(0.7) {
                 let ink = if c0 == rgb(0xb8a27a) {
                     DARK
@@ -1380,7 +1411,7 @@ impl Shop<'_> {
     }
 
     fn goosenecks(&self, b: &mut Builder, [l, r]: [f32; 2], v: f32, _rng: &mut Rng) {
-        let (p, f) = (self.c.palette, &self.f);
+        let f = &self.f;
         let n = ((r - l) / 2.4).round().max(1.0) as u32;
         let black = self.paint(DARK);
         for k in 0..n {
@@ -1402,15 +1433,20 @@ impl Shop<'_> {
                 false,
             );
             let lens = shelf_down(f, u, v - 0.09);
-            b.rect(p.lamp(Lamp::Warm), &lens, -0.06, 0.06, 0.54, 0.66, 0.0);
+            b.rect(self.lamp(Lamp::Warm), &lens, -0.06, 0.06, 0.54, 0.66, 0.0);
         }
-        let dir = -f.up * 0.9 - f.n * 0.42;
+        if !self.open {
+            return;
+        }
+        // One light stands for all of the lamps, farther out for wide boards.
+        let out = (0.25 * (r - l)).clamp(0.9, 1.8);
+        let dir = -f.up * 0.6 - f.n * 0.8;
         self.c.spot(
-            f.at((l + r) / 2.0, v + 0.25, 0.9),
+            f.at((l + r) / 2.0, v + 0.4, out),
             dir,
             [1.0, 0.76, 0.48],
-            55.0,
-            6.0,
+            110.0 * out * out,
+            8.0,
         );
     }
 
@@ -1445,7 +1481,7 @@ impl Shop<'_> {
             }
             b.bar(board, &g, -w / 2.0, w / 2.0, 0.0, h, -0.11, 0.11, 0);
             for s in [g, g.flipped()] {
-                let t = Text::new(Font::Poster, 0.27, ink).ink(Ink::Lit);
+                let t = self.glowing(Text::new(Font::Poster, 0.27, ink));
                 for (k, c) in word.chars().enumerate() {
                     let v = h - 0.42 - 0.36 * k as f32;
                     p.write(b, &s, t, [0.0, v, 0.11], c.encode_utf8(&mut [0; 4]));

@@ -121,16 +121,16 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
 
     let style = super::style(l);
     let store = matches!(style, Style::Store);
-    let mut names: Vec<(String, Color, Font)> = if store {
+    let mut names: Vec<(String, Color, Font, bool)> = if store {
         let (name, hue) = industrial::store(l);
-        vec![(name, hue, Font::Sans)]
+        vec![(name, hue, Font::Sans, true)]
     } else {
         let all = match style {
             Style::Strip => industrial::strip_tenants(l),
             _ => commercial::shop_tenants(l),
         };
-        let open = all.into_iter().filter(|t| !t.vacant);
-        open.map(|t| (t.name, t.hue, t.font)).collect()
+        let rented = all.into_iter().filter(|t| !t.vacant);
+        rented.map(|t| (t.name, t.hue, t.font, t.open)).collect()
     };
     names.truncate(4);
     let strip = names.len() > 1;
@@ -159,10 +159,15 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             let dead = rgb(0x1a1b1d);
             b.rect(Skin::new(p.paint, dead), &g, -half, half, low, TOP, 0.205);
         }
-        for (i, (name, hue, font)) in names.iter().enumerate() {
+        for (i, (name, hue, font, open)) in names.iter().enumerate() {
             let top = TOP - row * i as f32;
             let r = [top - row + 0.03, top - 0.03];
-            b.rect(p.lamp(Lamp::PanelWhite), &g, -half, half, r[0], r[1], 0.205);
+            let panel: Skin = if *open {
+                p.lamp(Lamp::PanelWhite).into()
+            } else {
+                Skin::new(p.paint, Lamp::PanelWhite.off())
+            };
+            b.rect(panel, &g, -half, half, r[0], r[1], 0.205);
             if d == Detail::Far {
                 continue;
             }
@@ -182,7 +187,7 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 let font = if strip { Font::Sans } else { *font };
                 let text = Text::new(font, line * 0.62, ink)
                     .align(Align::Center)
-                    .ink(Ink::Lit);
+                    .ink(if *open { Ink::Lit } else { Ink::Paint });
                 let v = r[1] - line * (k as f32 + 0.9);
                 p.write_within(b, &g, text, [0.0, v, 0.21], half * 2.0 - 0.3, s);
             }
