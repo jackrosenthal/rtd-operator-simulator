@@ -680,6 +680,10 @@ impl Road<'_> {
         const N: usize = 9;
         const OUT: [f64; N] = [-0.18, -0.04, 0.26, 0.42, 0.62, 0.85, 1.1, 1.3, WINDROW];
         const BLOCK: usize = 48;
+        /// The curb's side of the bank stays straight up to the end.
+        const CURB: f64 = 0.26;
+        /// Steps over which an end tapers off.
+        const ROUND: usize = 5;
         // From the points on either side of a curb to the curb's top, wherever
         // `curbs` draws the curve.
         const TOP: [f64; 3] = [0.0, 0.1, -0.1];
@@ -690,48 +694,71 @@ impl Road<'_> {
         const OVER_LAWN: [f32; 4] = [LEAST, LEAST, 0.105, 0.07];
         let len = self.r.len();
         let count = (len / 0.5).round().max(1.0) as usize;
-        let rows: Vec<Option<[Vec3; N]>> = (0..=count)
-            .map(|i| {
-                let (p, n, half) = self.section(len * i as f64 / count as f64);
-                let at = |o: f64| p + n * (side * (half + o));
-                let mut row = [Vec3::ZERO; N];
-                let mut high: f32 = 0.0;
-                for (k, (r, o)) in row.iter_mut().zip(OUT).enumerate() {
-                    let q = at(o).as_vec2();
-                    if q.min_element() < 0.0
-                        || q.max_element() > 512.0
-                        || indoors(self.origin + at(o))
-                    {
-                        return None;
-                    }
-                    let (z, g) = drape.ground(q)?;
-                    let open = matches!(
-                        g,
-                        Ground::Land(_)
-                            | Ground::Shoulder
-                            | Ground::CurbTop
-                            | Ground::CurbFace
-                            | Ground::Sidewalk
-                    );
-                    if o > 0.0 && !open {
-                        return None;
-                    }
-                    let h = c.windrow(self.origin + at(o), z as f64, self.e.class, o);
-                    high = high.max(h);
-                    *r = q.extend(z + h - 0.02);
-                    if k > 0 && k < N - 1 {
-                        let to = TOP.get(k).copied().unwrap_or(0.0);
-                        let top = drape.ground(at(o + to).as_vec2());
-                        // A curb, and not a wall.
-                        let top = top.map_or(z, |t| t.0.clamp(z, z + 0.2));
-                        let least = match g {
-                            Ground::Land(_) => OVER_LAWN.get(k).copied().unwrap_or(LEAST),
-                            _ => LEAST,
-                        };
-                        r.z = top + h.max(least) - 0.02;
-                    }
+        // `full` is 1 where the bank is whole, and 0 where the bank ends.
+        let section = |i: usize, full: f32| -> Piled<[Vec3; N]> {
+            let (p, n, half) = self.section(len * i as f64 / count as f64);
+            let at = |o: f64| p + n * (side * (half + o));
+            let mut row = [Vec3::ZERO; N];
+            let mut high: f32 = 0.0;
+            for (k, (r, o)) in row.iter_mut().zip(OUT).enumerate() {
+                let out = o;
+                let o = o.min(CURB + (o - CURB) * (0.5 + 0.5 * full as f64));
+                let q = at(o).as_vec2();
+                if q.min_element() < 0.0 || q.max_element() > 512.0 {
+                    return Piled::Beyond;
                 }
-                (high > 0.03).then_some(row)
+                if indoors(self.origin + at(o)) {
+                    return Piled::Bare;
+                }
+                let Some((z, g)) = drape.ground(q) else {
+                    return Piled::Beyond;
+                };
+                let open = matches!(
+                    g,
+                    Ground::Land(_)
+                        | Ground::Shoulder
+                        | Ground::CurbTop
+                        | Ground::CurbFace
+                        | Ground::Sidewalk
+                );
+                if o > 0.0 && !open {
+                    return Piled::Bare;
+                }
+                let h = c.windrow(self.origin + at(o), z as f64, self.e.class, out);
+                high = high.max(h);
+                *r = q.extend(z + h * full - 0.02);
+                if k > 0 && k < N - 1 {
+                    let to = TOP.get(k).copied().unwrap_or(0.0);
+                    let top = drape.ground(at(o + to).as_vec2());
+                    // A curb, and not a wall.
+                    let top = top.map_or(z, |t| t.0.clamp(z, z + 0.2));
+                    let least = match g {
+                        Ground::Land(_) => OVER_LAWN.get(k).copied().unwrap_or(LEAST),
+                        _ => LEAST,
+                    };
+                    r.z = top + h.max(least) * full - 0.02;
+                }
+            }
+            if high > 0.03 {
+                Piled::Row(row)
+            } else {
+                Piled::Bare
+            }
+        };
+        let whole: Vec<_> = (0..=count).map(|i| section(i, 1.0)).collect();
+        let bare = |i: usize| matches!(whole.get(i), Some(Piled::Bare));
+        let rows: Vec<Option<[Vec3; N]>> = whole
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                let Piled::Row(row) = row else { return None };
+                let end = (1..=ROUND).find(|&d| bare(i + d) || i >= d && bare(i - d));
+                let Some(d) = end else { return Some(*row) };
+                let rest = 1.0 - (d - 1) as f32 / ROUND as f32;
+                match section(i, (1.0 - rest * rest).max(0.0).sqrt()) {
+                    Piled::Row(row) => Some(row),
+                    _ => Some(*row),
+                }
             })
             .collect();
         let mut i = 0;
@@ -784,6 +811,15 @@ impl Road<'_> {
             i = j;
         }
     }
+}
+
+/// What plows left at one place along the curb.
+enum Piled<T> {
+    Row(T),
+    /// A drive, a street, or too little snow.
+    Bare,
+    /// Another tile knows.
+    Beyond,
 }
 
 /// Spread snow and slush along the road, so that patches end gradually.  The
