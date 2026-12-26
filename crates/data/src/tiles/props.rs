@@ -1006,6 +1006,30 @@ pub fn clear_curbs(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
     [moved, all - props.len()]
 }
 
+/// Whether a crown is too thin for a tree, as the edges of roofs and bridges,
+/// poles, and wires are.
+fn lifeless(env: &Env, c: &Crown) -> bool {
+    /// Height over radius of the thinnest trees which stand alone.
+    const THIN: f64 = 8.0;
+    /// Farthest that crowns which touch lie apart.
+    const REACH: f64 = 15.0;
+    let thin = |c: &Crown| c.height > THIN * c.radius;
+    let roof = || {
+        env.buildings_at(c.center, 3.0)
+            .any(|f| f.height.is_some_and(|h| h > c.height - 4.0))
+    };
+    if c.height > 12.0 && c.height > 5.0 * c.radius && roof() {
+        return true;
+    }
+    // Lidar splits a wide crown into pieces, some of them thin.
+    let touched = || {
+        env.trees
+            .within(c.center - REACH, c.center + REACH)
+            .any(|o| !thin(o) && o.center.distance(c.center) < o.radius + c.radius + 0.5)
+    };
+    c.height > 8.0 && thin(c) && !touched()
+}
+
 /// Plants the trees which lidar shows, and gives those of the inventories the
 /// size that lidar measured.
 fn surveyed(env: &Env, id: TileId, evergreen: impl Fn(&Crown) -> bool, props: &mut Vec<Prop>) {
@@ -1014,7 +1038,14 @@ fn surveyed(env: &Env, id: TileId, evergreen: impl Fn(&Crown) -> bool, props: &m
     /// Tallest tree which the survey may have missed as a sapling.
     const YOUNG: f32 = 4.5;
     let o = id.origin();
-    let near: Vec<&Crown> = env.trees.within(o - REACH, o + TILE_SIZE + REACH).collect();
+    let crowns = env.trees.within(o - REACH, o + TILE_SIZE + REACH);
+    let near: Vec<&Crown> = crowns.filter(|c| !lifeless(env, c)).collect();
+    let art: Vec<DVec2> = props
+        .iter()
+        .filter(|q| matches!(q.kind, PropKind::PublicArt { .. }))
+        .map(|q| DVec2::new(q.pos[0].into(), q.pos[1].into()))
+        .collect();
+    let sculpture = |c: &Crown| c.radius <= 2.5 && art.iter().any(|p| p.distance(c.center) < 2.5);
     let index = RTree::bulk_load(
         near.iter()
             .enumerate()
@@ -1048,7 +1079,7 @@ fn surveyed(env: &Env, id: TileId, evergreen: impl Fn(&Crown) -> bool, props: &m
                 (*height, *crown) = (c.height as f32, share as f32);
             }
         }
-        if listed.is_empty() && TileId::containing(c.center) == id {
+        if listed.is_empty() && TileId::containing(c.center) == id && !sculpture(c) {
             let crown = Crown {
                 evergreen: Some(evergreen(c)),
                 ..*c

@@ -308,7 +308,8 @@ What stands beside the road comes from surveys, best first:
   `sources/trees` for the next `build`.  Lidar of 2020 gives each crown's place,
   height, and radius, where NAIP or the land cover shows leaves.  DRAPP's photos
   of early spring 2022 tell the evergreens, the only green trees then.  Crowns
-  which neither photo still shows are left out.  Trees in the city inventories
+  which neither photo still shows are left out, and `build` leaves out those too
+  thin for a tree, e.g., roof edges and poles.  Trees in the city inventories
   keep the listed place and species, and take the measured size.  Farther out,
   crowns come from the outlines of the land cover.
 - Corrections: `assets/scenery/buildings.toml` lists what recent aerial photos

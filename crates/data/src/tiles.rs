@@ -212,10 +212,15 @@ impl Env<'_> {
     }
 
     fn in_building(&self, p: DVec2, margin: f64) -> bool {
+        self.buildings_at(p, margin).next().is_some()
+    }
+
+    /// Buildings over `p`, or closer than `margin`.
+    fn buildings_at(&self, p: DVec2, margin: f64) -> impl Iterator<Item = &Footprint> {
         self.footprint_ix
             .locate_in_envelope_intersecting(geom::around(p, margin))
-            .any(|b| {
-                let f = &self.footprints[b.data];
+            .map(move |b| &self.footprints[b.data])
+            .filter(move |f| {
                 geom::contains(&f.outer, p)
                     || (margin > 0.0
                         && (0..f.outer.len()).any(|i| {
