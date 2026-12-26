@@ -2427,8 +2427,12 @@ impl Traffic {
             length,
             me,
         };
-        if let Some(end) = d.passing {
-            if d.x - length < end {
+        // Others who come close push a vehicle back in, and then the way around
+        // may no longer be wide enough.
+        let held = d.still > 2.0 && d.lead < 3.0 && matches!(d.cause, Cause::Behind(_));
+        let beside = |end: f64| d.x - length < end;
+        if let Some(end) = d.passing.filter(|&end| !(held && beside(end))) {
+            if beside(end) {
                 return;
             }
             // Stay out for the next obstacle in line.
