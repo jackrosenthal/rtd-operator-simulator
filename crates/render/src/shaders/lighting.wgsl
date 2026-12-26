@@ -377,8 +377,10 @@ fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
         nl = 0.67 / PI * (sqrt(1.0 - c * c) + (PI - turned) * c) + 0.12 * (0.5 + 0.5 * nl);
     } else if s.model == MODEL_FOLIAGE {
         let back = saturate(-nl) * 0.75 + 0.25 * saturate(dot(-l, s.to_eye));
-        // Leaves tint the light, and fabric and milky glass do not.
-        let tint = select(vec3f(1.05, 1.15, 0.55), vec3f(1.0), s.roughness < 0.7);
+        // Leaves tint the light more than needles do, and fabric and milky glass
+        // do not.
+        let leaf = select(vec3f(1.05, 1.15, 0.55), vec3f(1.0, 1.0, 0.8), s.param < 0.3);
+        let tint = select(leaf, vec3f(1.0), s.roughness < 0.7);
         out.diffuse += s.albedo / PI * e * back * s.param * tint;
     }
     if s.model == MODEL_SKIN {
