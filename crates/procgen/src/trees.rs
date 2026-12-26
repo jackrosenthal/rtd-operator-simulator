@@ -242,7 +242,8 @@ impl Species {
         let spring = ramp(out - 16, out + 8);
         let young = rgb(0x98a35c);
         Foliage {
-            share: spring * (1.0 - ramp(drop - 14, drop + 8)),
+            // Leaves fall for weeks, and branches show long before the last.
+            share: spring * (1.0 - ramp(drop - 34, drop + 8)),
             colors: green.map(|g| mix(young, rgb(g), ramp(out, out + 25))),
             fall: fall[shape % SHAPES].map(rgb),
             turned: ramp(turn, drop - 8),
@@ -1016,7 +1017,9 @@ fn deciduous(
         let grow = h.card * a.size * SIZE[level];
         let leafy = !bare && r.chance(foliage.share.max(0.5));
         let (mat, color, turns) = if leafy {
-            b.sky = (95.0 + 150.0 * depth * (0.72 + 0.28 * rel.z.clamp(-1.0, 1.0))) as u8;
+            let inside = 95.0 + 70.0 * (1.0 - foliage.share);
+            let lit = depth * (0.72 + 0.28 * rel.z.clamp(-1.0, 1.0));
+            b.sky = (inside + (245.0 - inside) * lit) as u8;
             let [a, b] = [foliage.colors, foliage.fall].map(|[a, b]| mix(a, b, r.unit()));
             // The outer leaves turn first.
             let late = 0.65 * r.unit() + 0.35 * (1.0 - depth);
