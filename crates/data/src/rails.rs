@@ -198,6 +198,112 @@ fn side_of_pair(rails: &Rails, index: &SegIndex, e: &Rail) -> i8 {
     }
 }
 
+/// Rounds the corners of light rail, which the map draws with few points, and
+/// moves the nodes along.
+pub fn ease(rails: &mut Rails, strands: &[Strand]) {
+    let light: Vec<&Strand> = strands
+        .iter()
+        .filter(|s| {
+            s.iter()
+                .any(|&(e, _)| rails.edges[e as usize].attr.kind == RailKind::LightRail)
+        })
+        .collect();
+    let far_end = |&(e, forward): &(u32, bool)| {
+        let a = &rails.edges[e as usize].attr;
+        (if forward { a.to } else { a.from }).ix()
+    };
+    // Tracks which cross stay where they are, to meet in one point.
+    let mut passing = vec![0; rails.nodes.len()];
+    for s in &light {
+        for l in &s[..s.len() - 1] {
+            passing[far_end(l)] += 1;
+        }
+    }
+    let line = |s: &Strand, moved: &HashMap<usize, DVec2>| {
+        let mut pts: Vec<DVec2> = Vec::new();
+        let mut joints = vec![0];
+        let mut pinned = vec![0];
+        for l in s {
+            let p = &rails.edges[l.0 as usize].pts;
+            let p: Vec<DVec2> = if l.1 {
+                p.clone()
+            } else {
+                p.iter().rev().copied().collect()
+            };
+            pts.extend(&dense(&p)[usize::from(!pts.is_empty())..]);
+            joints.push(pts.len() - 1);
+            if passing[far_end(l)] > 1 {
+                pinned.push(pts.len() - 1);
+            }
+        }
+        let last = pts.len() - 1;
+        pinned.push(last);
+        let (e, forward) = s[0];
+        for (i, node) in [
+            (0, far_end(&(e, !forward))),
+            (last, far_end(&s[s.len() - 1])),
+        ] {
+            if let Some(&p) = moved.get(&node) {
+                pts[i] = p;
+            }
+        }
+        (rounded(&pts, &pinned), joints)
+    };
+    let mut lines: Vec<_> = light.par_iter().map(|s| line(s, &HashMap::new())).collect();
+    let mut moved = HashMap::new();
+    for (s, (pts, joints)) in light.iter().zip(&lines) {
+        for (l, &j) in s[..s.len() - 1].iter().zip(&joints[1..]) {
+            moved.insert(far_end(l), pts[j]);
+        }
+    }
+    // Branches follow the switches.
+    lines = light.par_iter().map(|s| line(s, &moved)).collect();
+    for (s, (pts, joints)) in light.iter().zip(lines) {
+        for (&(e, forward), j) in s.iter().zip(joints.windows(2)) {
+            let mut p = pts[j[0]..=j[1]].to_vec();
+            if !forward {
+                p.reverse();
+            }
+            rails.edges[e as usize].pts = p;
+        }
+    }
+    for (n, p) in moved {
+        rails.nodes[n].p = p;
+    }
+}
+
+/// Adds points, at most a meter apart.
+fn dense(p: &[DVec2]) -> Vec<DVec2> {
+    let mut out = vec![p[0]];
+    for w in p.windows(2) {
+        let n = w[0].distance(w[1]).ceil().max(1.0) as usize;
+        out.extend((1..=n).map(|k| w[0].lerp(w[1], k as f64 / n as f64)));
+    }
+    out
+}
+
+/// Evens the bends of a line out, except at the points `pinned`.
+fn rounded(p: &[DVec2], pinned: &[usize]) -> Vec<DVec2> {
+    /// Meters over which a corner spreads each way.
+    const SPREAD: f64 = 4.0;
+    let s = geom::cumulative(p);
+    let mut weight: Vec<f64> = (0..p.len())
+        .map(|i| (s[(i + 1).min(p.len() - 1)] - s[i.saturating_sub(1)]) / 2.0)
+        .collect();
+    for &i in pinned {
+        weight[i] = 1e6;
+    }
+    let stiff = vec![SPREAD.powi(4); p.len()];
+    let [x, y] = [|p: &DVec2| p.x, |p: &DVec2| p.y].map(|f| {
+        let t: Vec<f64> = p.iter().map(f).collect();
+        geom::smooth(&s, &t, &weight, &stiff)
+    });
+    x.into_iter()
+        .zip(y)
+        .map(|(x, y)| DVec2::new(x, y))
+        .collect()
+}
+
 /// Sets the usual direction of untagged double track.
 pub fn directions(rails: &mut Rails, strands: &[Strand]) {
     let main = |e: &Rail| !e.service && !e.attr.yard && e.attr.kind != RailKind::Freight;
@@ -262,5 +368,20 @@ mod tests {
         assert_eq!(ahead, None);
         let north = beside(p, east, DVec2::new(20.0, 5.0), DVec2::new(-20.0, 5.0));
         assert_eq!(north, Some(5.0));
+    }
+
+    #[test]
+    fn a_corner_of_track_becomes_a_curve_nearby() {
+        let turn = DVec2::from_angle(0.32);
+        let line = dense(&[DVec2::X * -40.0, DVec2::ZERO, turn * 40.0]);
+        let new = rounded(&line, &[0, line.len() - 1]);
+        for (p, q) in line.iter().zip(&new) {
+            assert!(p.distance(*q) < 0.5);
+        }
+        for w in new.windows(3) {
+            let radius = 1.0 / (w[1] - w[0]).angle_to(w[2] - w[1]).abs();
+            assert!(radius > 25.0, "{radius}");
+        }
+        assert!(new[0].distance(line[0]) < 0.001);
     }
 }

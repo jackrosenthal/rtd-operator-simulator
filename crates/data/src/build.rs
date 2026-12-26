@@ -597,6 +597,7 @@ fn profiles(
     for (e, p) in rails.edges.iter_mut().zip(pts) {
         e.pts = p;
     }
+    rails::ease(rails, &rail_strands);
     rails::directions(rails, &rail_strands);
     let moved = abutments::retreat(roads, rails);
     info!("{moved} abutments moved back from the road or track below");
@@ -1845,10 +1846,11 @@ fn report(data: &Path, feed: &Feed, quality: &[Quality]) -> Result<()> {
     Ok(())
 }
 
-fn simplified(pts: &[DVec2], z: &[f64]) -> Vec<[f32; 3]> {
+/// `off` is the most that the line moves sideways, in meters.
+fn simplified(pts: &[DVec2], z: &[f64], off: f64) -> Vec<[f32; 3]> {
     let z = z.iter().copied().chain(std::iter::repeat(0.0));
     let full: Vec<DVec3> = pts.iter().zip(z).map(|(p, z)| p.extend(z)).collect();
-    geom::simplify(&full, 0.04, 0.04, 60.0)
+    geom::simplify(&full, off, 0.04, 60.0)
         .into_iter()
         .map(|i| f3(full[i]))
         .collect()
@@ -1871,7 +1873,7 @@ pub fn pack_roads(roads: &Roads) -> RoadGraph {
             .edges
             .par_iter()
             .map(|e| RoadEdge {
-                points: simplified(&e.pts, &e.z),
+                points: simplified(&e.pts, &e.z, 0.04),
                 ..e.attr.clone()
             })
             .collect(),
@@ -1907,7 +1909,7 @@ fn pack_rails(rails: &Rails) -> RailGraph {
             .edges
             .iter()
             .map(|e| RailEdge {
-                points: simplified(&e.pts, &e.z),
+                points: simplified(&e.pts, &e.z, 0.01),
                 ..e.attr.clone()
             })
             .collect(),
