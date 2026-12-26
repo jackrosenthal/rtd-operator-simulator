@@ -202,7 +202,7 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
             } else {
                 // From above, dry grass beside a road looks like soil.
                 let least = match value(at.as_dvec2(), 17.0, 43) {
-                    v if land.bank => 0.7 + 0.5 * v,
+                    _ if land.bank => 1.0,
                     v if land.rough => 0.35 + 0.65 * v,
                     _ => 0.0,
                 };
