@@ -2533,6 +2533,18 @@ impl Traffic {
         {
             return;
         }
+        // A bus which boards starts again soon, and may keep a bus beside from
+        // coming back out of the lane of oncoming traffic.
+        if let (Role::Bus(_), Owner::Vehicle(j)) = (&d.role, first.owner)
+            && matches!(self.drivers[j as usize].role, Role::Bus(_))
+            && self.vehicles[j as usize].activity == Activity::Boarding
+            && d.still < 45.0
+            && let Some(road) = d.course.limit(d.x).1
+            && let Some(street) = self.streets.street(road)
+            && street.lanes.len() < 2
+        {
+            return;
+        }
         // Buses which wait for trips from the same stop form one line.
         if let Owner::Vehicle(j) = first.owner
             && let Some(stop) = self.awaits(i)
