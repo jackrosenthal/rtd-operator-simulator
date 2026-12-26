@@ -788,16 +788,20 @@ cord or presses a strip or button.  **RTD** [How to ride][bushow]
 
 The automatic system started in [September 2013][asa].  Inside, the bus speaks
 the name of the next stop.  When the front door opens, an outside speaker gives
-the route, the destination, and the stroller message.
+the route, the destination, and two safety messages.
 
 | When | Where | Words | Tag |
 |---|---|---|---|
 | Shortly before the stop | Inside, and on the sign | The stop, e.g., "Prince and Alamo", without "next stop" | **RTD** (the project owner, December 23, 2026; [RTD staff, October 2, 2013][nfb]) |
 | A customer pulls the cord | Inside, and on the sign | "Stop requested", after a ding | **RTD** (the project owner's clip; [a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
-| The door opens | Outside | Route, then destination | **RTD** ([a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
-| The door opens | Outside, after the route | "Strollers must be collapsed prior to boarding" | **RTD** (the project owner; [meeting 2350, September 8, 2015][m2350]) |
+| Right after the name of a floating island stop | Inside | "Cross bike lane to reach sidewalk" | **RTD** (the project owner, December 26, 2026) |
+| The door opens | Outside | "RTD.  Route JUMP.  Lafayette Park and Ride via Sir Galahad.  Please watch your step, surfaces may be slippery.  Attention passengers: strollers must be collapsed prior to boarding, thank you!" | **RTD** (the project owner, December 26, 2026; stroller line in [meeting 2350, September 8, 2015][m2350]) |
 | The doors close on 16th Street | Inside | "Doors are closing" | **RTD** [A59][tb] |
 
+- **Outside words**: The outside voice plays in the owner's clip
+  `TappingCard1.MOV`, but too faintly under the engine to read, so the clip
+  confirms neither the words nor their order.  The day was dry, and the owner
+  heard the line about slippery surfaces, so the line is not only for winter.
 - **Transfers**: The bus does not announce connecting routes.  RTD called the
   feature "still in the development process" in [January 2016][m2428], and was
   "evaluating the technologies necessary" in [July 2022][m3348].  RTD's
