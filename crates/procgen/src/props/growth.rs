@@ -9,7 +9,7 @@ use rtd_world::surface::{Creek, Ground, Hit, Level, Sheet, creeks};
 
 use super::Site;
 use crate::buildings::district::{District, district};
-use crate::kit::Rng;
+use crate::kit::{Rng, contains, ring};
 use crate::noise::value;
 use crate::trees::undergrowth::{CRACK, Growth, PATCH, SHAPES};
 
@@ -539,6 +539,9 @@ fn weeds(s: &mut Site) {
             Ground::Sidewalk | Ground::Road(_) | Ground::Land(Some(AreaKind::Parking))
         )
     };
+    // The walls of a hall above cross the platforms below.
+    let platforms = (input.tile.areas.iter()).filter(|a| a.kind == AreaKind::Platform);
+    let decks: Vec<_> = platforms.map(|a| ring(&a.shape.outer)).collect();
     for sheet in &input.surface.sheets {
         if sheet.level != Level::Base {
             continue;
@@ -578,7 +581,7 @@ fn weeds(s: &mut Site) {
                 let [a, b] = [i, j].map(|v| sheet.positions[v as usize]);
                 if near[square(a.truncate(), b.truncate())] && lots.contains(&(place(j), place(i)))
                 {
-                    row(s, a + origin, b + origin, 0.65);
+                    row(s, &decks, a + origin, b + origin, 0.65);
                 }
             }
         }
@@ -607,7 +610,7 @@ fn weeds(s: &mut Site) {
                 matches!(hit.ground, Ground::Land(_)).then(|| (q + out * 0.06).extend(hit.z as f32))
             };
             if let (Some(a), Some(b)) = (foot(a + d * 0.02), foot(a + d * 0.98)) {
-                row(s, a, b, 0.35);
+                row(s, &decks, a, b, 0.35);
             }
         }
     }
@@ -615,7 +618,7 @@ fn weeds(s: &mut Site) {
 
 /// Weeds along a joint from `a` to `b`, in drifts which cover up to `share` of
 /// the length.
-fn row(s: &mut Site, a: Vec3, b: Vec3, share: f32) {
+fn row(s: &mut Site, decks: &[Vec<Vec2>], a: Vec3, b: Vec3, share: f32) {
     let d = b - a;
     let mut r = Rng::at((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
     let n = (d.length() / CRACK + r.unit()) as usize;
@@ -629,7 +632,11 @@ fn row(s: &mut Site, a: Vec3, b: Vec3, share: f32) {
             District::Downtown | District::LoDo | District::UnionStation => 0.3 * thick,
             _ => thick,
         };
-        if !r.chance(thick) || s.streets.front(at.truncate(), 40.0).is_none() || hall(at) {
+        if !r.chance(thick)
+            || s.streets.front(at.truncate(), 40.0).is_none()
+            || hall(at)
+            || decks.iter().any(|d| contains(d, at.truncate()))
+        {
             continue;
         }
         // The shortest arc to a joint which runs west may roll the weeds over.
