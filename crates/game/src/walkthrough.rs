@@ -1046,6 +1046,10 @@ impl Player {
             bail!("the operator cannot leave the seat: {said:?}");
         }
         self.picture("on foot");
+        let doors = self.play()?.sim.controls.doors_open.clone();
+        self.tap(Command::RearDoor)?;
+        let same = self.play()?.sim.controls.doors_open == doors;
+        self.expect(same, "the key for the rear door works on foot");
         let place = |p: &mut Self| -> Result<glam::DVec3> {
             Ok(p.play()?.sim.foot.as_ref().context("not on foot")?.pos)
         };

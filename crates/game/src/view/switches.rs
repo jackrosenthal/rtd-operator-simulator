@@ -4,6 +4,7 @@ use glam::Vec3;
 use rtd_core::vehicle::VehicleSpec;
 
 use crate::input::Command;
+use crate::sim::cab::doors;
 use crate::sim::is_rail;
 
 pub struct Switch {
@@ -52,7 +53,7 @@ pub fn switches(spec: &VehicleSpec, eye: Vec3) -> Vec<Switch> {
         out.extend(row(&gears, -0.7, -0.47, -0.66));
     }
     out.retain(|s| !(rail && matches!(s.command, Kneel | Ramp | RearDoor | Engine)));
-    if spec.doors.len() < 2 {
+    if doors(spec, false).next().is_none() {
         out.retain(|s| s.command != RearDoor);
     }
     out.push(Switch {

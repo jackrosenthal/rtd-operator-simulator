@@ -291,7 +291,7 @@ impl Play {
                 }
             }
             Command::FrontDoor if sim.foot.is_some() => sim.use_target(),
-            Command::RearDoor if sim.use_other() => {}
+            Command::RearDoor if sim.foot.is_some() => sim.use_other(),
             Command::Skip if sim.free() => {}
             Command::Skip => {
                 if sim.skips_stops() {

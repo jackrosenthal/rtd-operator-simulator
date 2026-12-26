@@ -533,15 +533,12 @@ impl Sim {
         matches!(target, Target::Tip(..)).then_some("Accept")
     }
 
-    /// Does what the prompt offers beside the first choice.  Returns whether
-    /// there was one.
-    pub fn use_other(&mut self) -> bool {
+    /// Does what the prompt offers beside the first choice.
+    pub fn use_other(&mut self) {
         let target = self.foot.as_ref().and_then(|f| f.target.clone());
-        let Some(Target::Tip(rider, _)) = target else {
-            return false;
-        };
-        self.answer_tip(rider, true);
-        true
+        if let Some(Target::Tip(rider, _)) = target {
+            self.answer_tip(rider, true);
+        }
     }
 
     fn answer_tip(&mut self, rider: RiderId, accepted: bool) {

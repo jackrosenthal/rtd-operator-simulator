@@ -15,10 +15,14 @@ pub enum Switched {
     Unrelated,
 }
 
-/// Which doors a command moves.
-fn doors(spec: &VehicleSpec, front: bool) -> impl Iterator<Item = usize> + '_ {
+/// Which doors a command moves.  A lift's door moves only with the lift.
+pub fn doors(spec: &VehicleSpec, front: bool) -> impl Iterator<Item = usize> + '_ {
     let rail = is_rail(spec.class);
-    (0..spec.doors.len()).filter(move |&i| if rail { front } else { (i == 0) == front })
+    let lift = |i: usize| spec.doors[i].mobility_aid == Some(MobilityAid::Lift);
+    (0..spec.doors.len()).filter(move |&i| match front {
+        true => rail || i == 0,
+        false => !rail && i > 0 && !lift(i),
+    })
 }
 
 /// Stows the ramp or the lift.  A lift's door then closes by itself.
@@ -104,7 +108,9 @@ pub fn command(control: &str) -> Option<Command> {
         "turn.left" => Command::SignalLeft,
         "turn.right" => Command::SignalRight,
         "kneel" => Command::Kneel,
-        "ramp" => Command::Ramp,
+        "door.0" => Command::FrontDoor,
+        // The second door switch of a coach or a cutaway is the lift door's.
+        "ramp" | "door.1" => Command::Ramp,
         "terminal" => Command::Terminal,
         _ => return None,
     })
@@ -141,5 +147,26 @@ pub fn at_rest(spec: &VehicleSpec) -> Controls {
         interior_lights: true,
         deadman_held: true,
         ..Controls::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lift_door_follows_the_lift() {
+        let coach: VehicleSpec =
+            rtd_core::assets::load("vehicles/mci-d4500ct-3600.toml").expect("the coach");
+        let mut c = at_rest(&coach);
+        let mut tap = |command| {
+            press(command, &mut c, &coach, 0.0);
+            (c.doors_open.clone(), c.ramp)
+        };
+        assert_eq!(tap(Command::FrontDoor), (vec![true, false], false));
+        assert_eq!(tap(Command::RearDoor), (vec![true, false], false));
+        assert_eq!(tap(Command::Ramp), (vec![true, true], true));
+        assert_eq!(tap(Command::RearDoor), (vec![true, true], true));
+        assert_eq!(tap(Command::FrontDoor), (vec![false, false], false));
     }
 }

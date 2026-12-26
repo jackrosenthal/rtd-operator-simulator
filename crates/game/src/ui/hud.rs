@@ -1,7 +1,7 @@
 //! What the player sees over the running game.
 
 use egui::{Align, Align2, Color32, Context, Id, Layout, RichText, Ui, vec2};
-use rtd_core::vehicle::{Blinker, Gear};
+use rtd_core::vehicle::{Blinker, Gear, MobilityAid};
 use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::fares::FareState;
 use rtd_ops::input::{Action, RoadSurface, Sign};
@@ -344,13 +344,21 @@ fn key(b: &Bindings, c: Command) -> String {
     b.hint(c).unwrap_or_else(|| c.label().to_owned())
 }
 
-/// Which key closes the doors which are open.
-fn close(sim: &Sim, b: &Bindings) -> String {
-    if sim.rail() || sim.controls.doors_open.first() == Some(&true) {
-        format!("Close the doors with {}.", key(b, Command::FrontDoor))
-    } else {
-        format!("Close the rear door with {}.", key(b, Command::RearDoor))
-    }
+/// Which key closes a door which is open.
+fn close(sim: &Sim, b: &Bindings) -> Option<String> {
+    let door = sim.controls.doors_open.iter().position(|&open| open)?;
+    let (what, command) = match door {
+        _ if sim.rail() => ("Close the doors", Command::FrontDoor),
+        0 => ("Close the front door", Command::FrontDoor),
+        _ if lift(sim) => ("Stow the lift", Command::Ramp),
+        _ => ("Close the rear door", Command::RearDoor),
+    };
+    Some(format!("{what} with {}.", key(b, command)))
+}
+
+fn lift(sim: &Sim) -> bool {
+    let mut aids = sim.spec.doors.iter().map(|d| d.mobility_aid);
+    aids.any(|a| a == Some(MobilityAid::Lift))
 }
 
 /// What to do on or beside a bus shoulder of US 36.
@@ -496,7 +504,7 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
             } else if left > 8.0 {
                 format!("Leave at {}.", clock(start))
             } else if open && !boarding {
-                format!("Time to go.  {}", close(sim, b))
+                format!("Time to go.  {}", close(sim, b)?)
             } else {
                 go(sim, b)?
             }
@@ -538,7 +546,7 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
                     k(Command::Terminal)
                 )
             } else if open && !boarding && stopped {
-                close(sim, b)
+                close(sim, b)?
             } else if open {
                 return None;
             } else if stopped && near && c.brake > 0.05 && !state.interlock {
@@ -560,15 +568,15 @@ pub fn go(sim: &Sim, b: &Bindings) -> Option<String> {
         return Some(format!("Start the engine with {}.", k(Command::Engine)));
     }
     if c.ramp {
-        return Some(format!("Bring the ramp in with {}.", k(Command::Ramp)));
-    }
-    if let Some(i) = c.doors_open.iter().position(|&open| open) {
-        let (which, command) = match i {
-            _ if sim.rail() => ("doors", Command::FrontDoor),
-            0 => ("front door", Command::FrontDoor),
-            _ => ("rear door", Command::RearDoor),
+        let what = if lift(sim) {
+            "Stow the lift"
+        } else {
+            "Bring the ramp in"
         };
-        return Some(format!("Close the {which} with {}.", k(command)));
+        return Some(format!("{what} with {}.", k(Command::Ramp)));
+    }
+    if let Some(h) = close(sim, b) {
+        return Some(h);
     }
     if c.kneel {
         return Some(format!("Raise the bus with {}.", k(Command::Kneel)));
