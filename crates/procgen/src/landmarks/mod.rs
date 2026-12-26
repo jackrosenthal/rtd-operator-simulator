@@ -38,7 +38,7 @@ use std::sync::OnceLock;
 
 use glam::{DVec2, DVec3, Vec2, Vec3};
 use rtd_core::{assets, geo};
-use rtd_render::{Light, Lod};
+use rtd_render::{Light, Lod, MeshData};
 use serde::Deserialize;
 
 pub(crate) use cheesman::lawn;
@@ -228,22 +228,16 @@ pub fn build(
     streets: &Streets,
     ground: impl Fn(DVec2) -> Option<f32>,
 ) -> Built {
-    let c = catalog();
-    let i = c
-        .entries
-        .iter()
-        .position(|e| e.id == entry.id)
-        .expect("entry from the catalog");
-    let (massing, relief) = (&c.massing[i], c.relief[i].as_ref());
+    let (massing, relief) = survey(entry);
     let at = entry.plan();
     // Relief is surveyed from the entry's elevation.
     let z = ground(at).filter(|_| relief.is_none() && !entry.level);
     let origin = at.extend(z.unwrap_or(entry.ground) as f64);
-    if let "union-station" | "union-station-canopy" = entry.id.as_str() {
+    if station(entry) {
         let trains = entry.id != "union-station";
         return union::build(trains, origin, palette, materials, day, &ground);
     }
-    if entry.id.starts_with("elitch-") && !matches!(&entry.id[7..], "carousel" | "theatre") {
+    if ride(entry) {
         return elitch::build(entry, massing, palette, materials, day, &ground);
     }
     let way = passage(entry, massing, streets, origin, &|p| ground(p.as_dvec2()));
@@ -296,6 +290,65 @@ pub fn build(
         clocks: Clock::join(origin, clocks),
         shows: Vec::new(),
     }
+}
+
+fn survey(entry: &Entry) -> (&'static Massing, Option<&'static rock::Relief>) {
+    let c = catalog();
+    let i = c
+        .entries
+        .iter()
+        .position(|e| e.id == entry.id)
+        .expect("entry from the catalog");
+    (&c.massing[i], c.relief[i].as_ref())
+}
+
+fn station(entry: &Entry) -> bool {
+    matches!(entry.id.as_str(), "union-station" | "union-station-canopy")
+}
+
+fn ride(entry: &Entry) -> bool {
+    entry.id.starts_with("elitch-") && !matches!(&entry.id[7..], "carousel" | "theatre")
+}
+
+/// Whether [`skyline`] can draw a landmark.
+pub fn joins(entry: &Entry) -> bool {
+    entry.status == Status::Modeled && !station(entry) && !ride(entry)
+}
+
+/// Joins landmarks which [`joins`] accepts, each as in the last level of
+/// [`build`] without `ground`.  Vertices are relative to `origin`.
+pub fn skyline<'a>(
+    entries: impl IntoIterator<Item = &'a Entry>,
+    origin: DVec3,
+    palette: &Palette,
+    materials: &Materials,
+    day: u32,
+) -> MeshData {
+    let flat = |_: Vec2| 0.0;
+    let mut all = MeshData::new();
+    for entry in entries {
+        let (massing, relief) = survey(entry);
+        let mut stage = Stage::new(entry, massing, palette, materials, Detail::Far, &flat);
+        stage.relief = relief;
+        stage.day = day;
+        draw(&mut stage);
+        let mesh = stage.b.finish();
+        let shift = (entry.plan().extend(entry.ground.into()) - origin).as_vec3();
+        let base = all.positions.len() as u32;
+        all.positions
+            .extend(mesh.positions.iter().map(|&p| p + shift));
+        all.normals.extend(mesh.normals);
+        all.tangents.extend(mesh.tangents);
+        all.uvs.extend(mesh.uvs);
+        all.colors.extend(mesh.colors);
+        all.occlusion.extend(mesh.occlusion);
+        for s in mesh.sections {
+            let range = s.indices.start as usize..s.indices.end as usize;
+            let indices: Vec<u32> = mesh.indices[range].iter().map(|i| i + base).collect();
+            all.triangles(s.material, &indices);
+        }
+    }
+    all
 }
 
 fn passage(

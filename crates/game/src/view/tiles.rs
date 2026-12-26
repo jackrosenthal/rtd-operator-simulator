@@ -44,6 +44,12 @@ use super::signals::Signals;
 const TINY: f64 = 0.004;
 /// Length of a shadow which matters, in heights of the landmark.
 const SHADOW: f64 = 4.0;
+/// Landmarks farther away share a mesh with others in their area.
+const JOINED: f64 = 3000.0;
+/// Side of such an area.  One has its middle downtown.
+const AREA: f64 = 5000.0;
+/// Head start for joining, so that a landmark does not join and leave by turns.
+const APART: f64 = 1.15;
 /// Lamps farther away glow, but cast no light.
 const LIT: f64 = 1000.0;
 /// Radius of the blocks that small detail on the ground comes in.
@@ -91,6 +97,27 @@ enum Product {
     Snow(TileId, Winter, Vec<Mesh>),
     Horizon(Mesh, Season, Arc<Dress>),
     Landmark(usize, Monument),
+    Skyline(Area, Skyline),
+}
+
+type Area = (i32, i32);
+
+/// The new mesh of an area.
+struct Skyline {
+    /// The landmarks within, in order.
+    members: Vec<usize>,
+    mesh: Option<Mesh>,
+    /// Models of those which leave the mesh.
+    apart: Vec<(usize, Monument)>,
+}
+
+/// The distant landmarks of an area, in one mesh.
+#[derive(Default)]
+struct Joined {
+    members: Vec<usize>,
+    shown: Owned,
+    /// Whether a new mesh is on the way.
+    ordered: bool,
 }
 
 /// What the land in the distance depends on: the camera's tile, the rings of
@@ -165,6 +192,7 @@ struct Monument {
     shows: Vec<(MeshHandle, DVec3, Show)>,
 }
 
+#[derive(Default)]
 struct Landmark {
     settled: bool,
     range: Range<f64>,
@@ -202,6 +230,7 @@ pub struct Tiles {
     held: Option<Parcel>,
     entries: FxHashMap<TileId, Entry>,
     landmarks: FxHashMap<usize, Landmark>,
+    skylines: FxHashMap<Area, Joined>,
     building_landmarks: usize,
     now: Now,
     /// What the screens list, and the minute for which that holds.
@@ -314,6 +343,7 @@ impl Tiles {
             held: None,
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
+            skylines: FxHashMap::default(),
             building_landmarks: 0,
             now: Now {
                 program: None,
@@ -353,6 +383,7 @@ impl Tiles {
             held: None,
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
+            skylines: FxHashMap::default(),
             building_landmarks: 0,
             now: self.now,
             next: self.next.clone(),
@@ -521,6 +552,9 @@ impl Tiles {
         }
         for (_, l) in self.landmarks.drain() {
             remove_landmark(scene, &self.palette, l);
+        }
+        for (_, j) in self.skylines.drain() {
+            remove(scene, self.palette.uploader(), j.shown);
         }
         if let Some(h) = self.horizon.take() {
             remove(scene, self.palette.uploader(), vec![h]);
@@ -807,15 +841,20 @@ impl Tiles {
 
     fn replaces(&self, product: &Product) -> bool {
         let entry = |id| self.entries.get(id);
+        let stands = |i: &usize| {
+            let shown = self.landmarks.get(i);
+            shown.is_some_and(|l| !l.shown.is_empty() || !l.stands.is_empty())
+        };
         match product {
             Product::Stock(_) => false,
             Product::Ground(id, ..) => entry(id).is_some_and(|e| e.ground.is_some()),
             Product::Snow(id, ..) => entry(id).is_some_and(|e| e.snow.is_some()),
             Product::Scenery(id, ..) => entry(id).is_some_and(|e| e.scenery.is_some()),
             Product::Horizon(..) => self.horizon.is_some(),
-            Product::Landmark(i, _) => {
-                let shown = self.landmarks.get(i);
-                shown.is_some_and(|l| !l.shown.is_empty() || !l.stands.is_empty())
+            Product::Landmark(i, _) => stands(i),
+            Product::Skyline(area, new) => {
+                self.skylines.get(area).is_some_and(|j| !j.shown.is_empty())
+                    || new.members.iter().any(stands)
             }
         }
     }
@@ -870,26 +909,35 @@ impl Tiles {
             Product::Landmark(i, m) => {
                 self.building_landmarks -= 1;
                 match self.landmarks.get_mut(&i) {
-                    Some(l) => {
-                        let old = std::mem::replace(&mut l.shown, place(scene, &m.meshes));
-                        remove(scene, &up, old);
-                        scene.label = "landmarks";
-                        let raise = |(mesh, origin, show)| Stand::new(scene, show, mesh, origin);
-                        let new = m.shows.into_iter().map(raise).collect();
-                        let old = std::mem::replace(&mut l.stands, new);
-                        dismantle(scene, &up, old);
-                        l.showing = None;
-                        for id in l.shining.drain(..).chain(l.burning.drain(..)) {
-                            scene.remove_light(id);
-                        }
-                        l.lights = m.lights;
-                        l.always = m.always;
-                        std::mem::replace(&mut l.clocks, m.clocks).remove(scene, &self.palette);
-                        (l.settled, l.range) = (m.settled, m.range);
-                        (l.fineness, l.ordered) = (m.fineness, false);
-                    }
+                    Some(l) => raise(scene, &self.palette, l, m),
                     None => scrap(&up, m),
                 }
+            }
+            Product::Skyline(area, new) => {
+                self.building_landmarks -= 1;
+                let old = self.skylines.remove(&area).unwrap_or_default();
+                for i in &new.members {
+                    if let Some(l) = self.landmarks.remove(i) {
+                        remove_landmark(scene, &self.palette, l);
+                    }
+                }
+                for (i, m) in new.apart {
+                    raise(
+                        scene,
+                        &self.palette,
+                        self.landmarks.entry(i).or_default(),
+                        m,
+                    );
+                }
+                if !new.members.is_empty() {
+                    let joined = Joined {
+                        members: new.members,
+                        shown: place(scene, new.mesh.as_slice()),
+                        ordered: false,
+                    };
+                    self.skylines.insert(area, joined);
+                }
+                remove(scene, &up, old.shown);
             }
         }
     }
@@ -971,11 +1019,19 @@ impl Tiles {
     }
 
     /// Raises the landmarks in sight, settles each onto the ground once that is
-    /// loaded, and changes their levels of detail with the distance.
+    /// loaded, and changes their levels of detail with the distance.  Those far
+    /// away join the mesh of their area.
     fn survey(&mut self, scene: &mut Scene, eye: DVec2) {
         let Some(stock) = self.stock.clone() else {
             return;
         };
+        // What a camera on a path sees never changes.
+        let joining = self.path.is_empty() && self.sight.is_none();
+        // What each area's mesh may hold, the areas whose mesh still shows
+        // something, and those which need another mesh.
+        let mut fit: FxHashMap<Area, Vec<usize>> = FxHashMap::default();
+        let mut kept: Vec<Area> = Vec::new();
+        let mut stale: Vec<Area> = Vec::new();
         for (i, entry) in landmarks::entries().iter().enumerate() {
             if entry.status != Status::Modeled {
                 continue;
@@ -994,6 +1050,28 @@ impl Tiles {
             }
             let d = far * self.lens;
             let share = f64::from(entry.height) / d.max(1.0);
+            let settled = self.entries.contains_key(&TileId::containing(at));
+            if joining && landmarks::joins(entry) {
+                let area = area(at);
+                let member = self
+                    .skylines
+                    .get(&area)
+                    .is_some_and(|j| j.members.binary_search(&i).is_ok());
+                let limit = joins_beyond(entry, self.fineness);
+                let fits = !settled && d > limit * APART;
+                if fits && share > TINY * 0.8 {
+                    fit.entry(area).or_default().push(i);
+                }
+                if member && (settled || d < limit) || !member && fits && share > TINY {
+                    stale.push(area);
+                }
+                if member && share > TINY * 0.8 {
+                    kept.push(area);
+                }
+                if member || fits && share > TINY {
+                    continue;
+                }
+            }
             if share < TINY {
                 if share < TINY * 0.8
                     && let Some(l) = self.landmarks.remove(&i)
@@ -1002,7 +1080,6 @@ impl Tiles {
                 }
                 continue;
             }
-            let settled = self.entries.contains_key(&TileId::containing(at));
             if let Some(l) = self.landmarks.get_mut(&i) {
                 let fits = l.fineness == self.fineness && l.range.contains(&d);
                 if l.ordered || fits && (l.settled || !settled) {
@@ -1011,18 +1088,8 @@ impl Tiles {
                 l.ordered = true;
             } else {
                 let l = Landmark {
-                    settled,
-                    range: 0.0..f64::MAX,
-                    fineness: self.fineness,
                     ordered: true,
-                    shown: Vec::new(),
-                    lights: Vec::new(),
-                    shining: Vec::new(),
-                    always: Vec::new(),
-                    burning: Vec::new(),
-                    clocks: Clocks::default(),
-                    stands: Vec::new(),
-                    showing: None,
+                    ..Landmark::default()
                 };
                 self.landmarks.insert(i, l);
             }
@@ -1036,43 +1103,46 @@ impl Tiles {
             self.building_landmarks += 1;
             let (stock, fineness) = (stock.clone(), self.fineness);
             self.order(false, &entry.id, move || {
-                let height = |p: DVec2| {
-                    let id = TileId::containing(p);
-                    let t = tiles.iter().find(|t| t.id() == id)?;
-                    let z = terrain(&t.tile, p);
-                    let paved = entry.level.then(|| t.surface.below_decks(p, z.into(), 1.5));
-                    Some(paved.flatten().map_or(z, |h| h.z as f32))
-                };
-                let palette = &stock.library.palette;
-                let (materials, day) = (&stock.landmarks, stock.library.day);
-                let b = landmarks::build(entry, palette, materials, day, &stock.streets, height);
-                let up = palette.uploader();
-                let mut range = 0.0..f64::MAX;
-                let mut meshes = Vec::new();
-                for lods in &b.pieces {
-                    let (first, fits) = levels(lods, d, fineness);
-                    range = range.start.max(fits.start)..range.end.min(fits.end);
-                    let mesh = up.upload_lods(&lods[first..]);
-                    meshes.push((mesh, b.origin, true, "landmarks"));
-                }
-                let mut shows = Vec::new();
-                for mut show in b.shows {
-                    let lods = std::mem::take(&mut show.lods);
-                    let (first, fits) = levels(&lods, d, fineness);
-                    range = range.start.max(fits.start)..range.end.min(fits.end);
-                    shows.push((up.upload_lods(&lods[first..]), b.origin, show));
-                }
                 Product::Landmark(
                     i,
-                    Monument {
-                        settled,
-                        range,
-                        fineness,
-                        meshes,
-                        lights: b.lights,
-                        always: b.always,
-                        clocks: Clocks::new(b.clocks, Vec::new()),
-                        shows,
+                    stock.monument(i, settled.then_some(&tiles[..]), d, fineness),
+                )
+            });
+        }
+        self.skylines.retain(|area, j| {
+            let gone = !j.ordered && !kept.contains(area);
+            if gone {
+                remove(scene, self.palette.uploader(), std::mem::take(&mut j.shown));
+            }
+            !gone
+        });
+        stale.sort_unstable();
+        stale.dedup();
+        for area in stale {
+            let old = self.skylines.entry(area).or_default();
+            if std::mem::replace(&mut old.ordered, true) {
+                continue;
+            }
+            let members = fit.remove(&area).unwrap_or_default();
+            let entries = landmarks::entries();
+            let away = |i: usize| entries[i].plan().distance(eye) * self.lens;
+            let apart: Vec<_> = old
+                .members
+                .iter()
+                .filter(|i| members.binary_search(i).is_err())
+                .map(|&i| (i, away(i)))
+                .filter(|&(i, d)| f64::from(entries[i].height) > d * TINY * 0.8)
+                .collect();
+            self.building_landmarks += 1;
+            let (stock, fineness) = (stock.clone(), self.fineness);
+            self.order(false, "skyline", move || {
+                let build = |(i, d)| (i, stock.monument(i, None, d, fineness));
+                Product::Skyline(
+                    area,
+                    Skyline {
+                        mesh: stock.skyline(area, &members),
+                        members,
+                        apart: apart.into_iter().map(build).collect(),
                     },
                 )
             });
@@ -1135,6 +1205,73 @@ impl Tiles {
 }
 
 impl Stock {
+    /// Models a landmark for `d` meters away, on the ground of `tiles` around,
+    /// if those are loaded.
+    fn monument(
+        &self,
+        i: usize,
+        tiles: Option<&[Arc<LoadedTile>]>,
+        d: f64,
+        fineness: f64,
+    ) -> Monument {
+        let entry = &landmarks::entries()[i];
+        let height = |p: DVec2| {
+            let id = TileId::containing(p);
+            let t = tiles?.iter().find(|t| t.id() == id)?;
+            let z = terrain(&t.tile, p);
+            let paved = entry.level.then(|| t.surface.below_decks(p, z.into(), 1.5));
+            Some(paved.flatten().map_or(z, |h| h.z as f32))
+        };
+        let palette = &self.library.palette;
+        let (materials, day) = (&self.landmarks, self.library.day);
+        let b = landmarks::build(entry, palette, materials, day, &self.streets, height);
+        let up = palette.uploader();
+        let mut range = 0.0..f64::MAX;
+        let mut meshes = Vec::new();
+        for lods in &b.pieces {
+            let (first, fits) = levels(lods, d, fineness);
+            range = range.start.max(fits.start)..range.end.min(fits.end);
+            let mesh = up.upload_lods(&lods[first..]);
+            meshes.push((mesh, b.origin, true, "landmarks"));
+        }
+        let mut shows = Vec::new();
+        for mut show in b.shows {
+            let lods = std::mem::take(&mut show.lods);
+            let (first, fits) = levels(&lods, d, fineness);
+            range = range.start.max(fits.start)..range.end.min(fits.end);
+            shows.push((up.upload_lods(&lods[first..]), b.origin, show));
+        }
+        Monument {
+            settled: tiles.is_some(),
+            range,
+            fineness,
+            meshes,
+            lights: b.lights,
+            always: b.always,
+            clocks: Clocks::new(b.clocks, Vec::new()),
+            shows,
+        }
+    }
+
+    fn skyline(&self, area: Area, members: &[usize]) -> Option<Mesh> {
+        let entries = members.iter().map(|&i| &landmarks::entries()[i]);
+        let ground = entries.clone().map(|e| f64::from(e.ground)).next()?;
+        let origin = (DVec2::new(area.0.into(), area.1.into()) * AREA).extend(ground);
+        let (palette, day) = (&self.library.palette, self.library.day);
+        let mesh = landmarks::skyline(entries, origin, palette, &self.landmarks, day);
+        let lod = Lod {
+            mesh,
+            screen_size: 0.0,
+        };
+        // Too far away for shadows to reach the camera.
+        Some((
+            palette.uploader().upload_lods(&[lod]),
+            origin,
+            false,
+            "landmarks",
+        ))
+    }
+
     fn input<'a>(&'a self, tile: &'a LoadedTile) -> TileInput<'a> {
         TileInput {
             tile: &tile.tile,
@@ -1219,6 +1356,12 @@ fn discard(up: &Uploader, product: Product) {
         Product::Ground(_, _, m) | Product::Snow(_, _, m) => free(up, &m),
         Product::Scenery(_, _, s) => free(up, &s.meshes),
         Product::Landmark(_, m) => scrap(up, m),
+        Product::Skyline(_, s) => {
+            free(up, s.mesh.as_slice());
+            for (_, m) in s.apart {
+                scrap(up, m);
+            }
+        }
         Product::Horizon(m, ..) => up.free_mesh(m.0),
     }
 }
@@ -1256,6 +1399,40 @@ fn dismantle(scene: &mut Scene, up: &Uploader, stands: Vec<Stand>) {
         up.free_mesh(s.mesh);
         s.remove(scene);
     }
+}
+
+fn area(at: DVec2) -> Area {
+    let a = (at / AREA).round().as_ivec2();
+    (a.x, a.y)
+}
+
+/// Meters beyond which a landmark shows the last level, and may join others.
+fn joins_beyond(entry: &landmarks::Entry, fineness: f64) -> f64 {
+    let [w, d] = entry.size.map(f64::from);
+    let radius = DVec3::new(w, d, entry.height.into()).length() * 0.6;
+    // The middle level ends at a tenth of the picture's height.
+    (radius * ZOOM * fineness / 0.1 + radius + EARLY).max(JOINED)
+}
+
+/// Puts a new model in the place of the last one.
+fn raise(scene: &mut Scene, palette: &Palette, l: &mut Landmark, m: Monument) {
+    let up = palette.uploader();
+    let old = std::mem::replace(&mut l.shown, place(scene, &m.meshes));
+    remove(scene, up, old);
+    scene.label = "landmarks";
+    let stand = |(mesh, origin, show)| Stand::new(scene, show, mesh, origin);
+    let new = m.shows.into_iter().map(stand).collect();
+    let old = std::mem::replace(&mut l.stands, new);
+    dismantle(scene, up, old);
+    l.showing = None;
+    for id in l.shining.drain(..).chain(l.burning.drain(..)) {
+        scene.remove_light(id);
+    }
+    l.lights = m.lights;
+    l.always = m.always;
+    std::mem::replace(&mut l.clocks, m.clocks).remove(scene, palette);
+    (l.settled, l.range) = (m.settled, m.range);
+    (l.fineness, l.ordered) = (m.fineness, false);
 }
 
 fn scrap(up: &Uploader, m: Monument) {
