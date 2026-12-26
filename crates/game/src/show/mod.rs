@@ -196,11 +196,12 @@ pub struct Look {
 }
 
 impl Show {
-    /// `world` saves loading the streets again.  `list` replaces the built-in
-    /// list of shots.
+    /// `world` saves loading the streets again, and `early` brings them from
+    /// another thread.  `list` replaces the built-in list of shots.
     pub fn new(
         catalog: Arc<Catalog>,
         world: Option<World>,
+        early: Option<Pending<Option<World>>>,
         today: Date,
         list: Option<PathBuf>,
     ) -> Self {
@@ -209,7 +210,13 @@ impl Show {
         let stop = Arc::new(AtomicBool::new(false));
         let boot = {
             let (catalog, stop) = (catalog.clone(), stop.clone());
-            Pending::spawn(move || boot(&catalog, list.as_deref(), world, today, seed, stop))
+            Pending::spawn(move || {
+                let opens = world.is_none();
+                let world = world
+                    .or_else(|| early.and_then(Pending::wait).flatten())
+                    .or_else(|| load_world(&catalog.dir))?;
+                boot(&catalog, list.as_deref(), world, opens, today, seed, stop)
+            })
         };
         Self {
             catalog,
@@ -794,18 +801,17 @@ fn warm_up(
     })
 }
 
-/// Loads the streets, and plans the first shot if possible.  Another thread
-/// plans the others.
+/// Plans the first shot if possible.  Another thread plans the others.
+/// `opens` marks the first show.
 fn boot(
     catalog: &Catalog,
     list: Option<&Path>,
-    world: Option<World>,
+    world: World,
+    opens: bool,
     today: Date,
     seed: u64,
     stop: Arc<AtomicBool>,
 ) -> Option<Ground> {
-    let opens = world.is_none();
-    let world = world.or_else(|| load_world(&catalog.dir))?;
     let roads = Arc::new(world.bare());
     let date = catalog
         .schedule

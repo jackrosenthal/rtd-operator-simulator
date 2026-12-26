@@ -1,7 +1,7 @@
 //! Screens, and the way from the menu to a shift and back.  Knows no window:
 //! the caller brings input and a target to draw on.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -11,6 +11,7 @@ use rtd_ops::career::Career;
 use rtd_ops::debrief::Debrief;
 use rtd_ops::output::Phase;
 use rtd_render::{Gpu, Target};
+use rtd_world::World;
 
 use crate::config::{Config, Preset};
 use crate::data::{Catalog, Missing, Pending, load_world};
@@ -76,6 +77,8 @@ pub struct Game {
     painter: Painter,
     dir: PathBuf,
     booting: Option<Pending<Result<Catalog>>>,
+    /// Until a show or a shift takes the streets.
+    streets: Option<Pending<Option<World>>>,
     catalog: Option<Arc<Catalog>>,
     /// The city behind the title.
     show: Option<Show>,
@@ -101,6 +104,15 @@ pub struct Game {
     pub draw_world: bool,
 }
 
+/// Starts to load the schedule and the streets.
+fn boot(dir: &Path) -> (Pending<Result<Catalog>>, Pending<Option<World>>) {
+    let (a, b) = (dir.to_owned(), dir.to_owned());
+    (
+        Pending::spawn(move || Catalog::load(&a)),
+        Pending::spawn(move || load_world(&b)),
+    )
+}
+
 impl Game {
     pub fn new(gpu: Gpu, config: Config, dir: PathBuf) -> Self {
         let ctx = egui::Context::default();
@@ -110,7 +122,9 @@ impl Game {
             Career::default()
         });
         let saved = Saved::load(&config.flags.folder);
-        let mut game = Self {
+        // Both take seconds, as the renderer does.
+        let (booting, streets) = boot(&dir);
+        Self {
             settings: SettingsScreen::new(gpu.adapters()),
             view: View::new(gpu, config.graphics.renderer(), &dir),
             sounds: Sounds::new(&dir, &config.sound),
@@ -118,7 +132,8 @@ impl Game {
             painter: Painter::default(),
             ctx,
             config,
-            booting: None,
+            booting: Some(booting),
+            streets: Some(streets),
             catalog: None,
             show: None,
             still: None,
@@ -136,18 +151,17 @@ impl Game {
             want_screenshot: false,
             draw_world: true,
             dir,
-        };
-        game.boot();
-        game
+        }
     }
 
     pub fn gpu(&self) -> Gpu {
         self.view.renderer.gpu().clone()
     }
 
-    fn boot(&mut self) {
-        let dir = self.dir.clone();
-        self.booting = Some(Pending::spawn(move || Catalog::load(&dir)));
+    fn reboot(&mut self) {
+        let (booting, streets) = boot(&self.dir);
+        self.booting = Some(booting);
+        self.streets = Some(streets);
         self.screen = Screen::Title;
     }
 
@@ -335,6 +349,7 @@ impl Game {
             None => detail,
         };
         let streets = self.show.take().map(|s| s.close(&mut self.view));
+        let early = self.streets.take();
         self.view.clear();
         // The streets of the last shift stay loaded and drawn.
         let world = self.play.take().and_then(|p| p.sim.into_world());
@@ -362,6 +377,7 @@ impl Game {
             sim: Some(Pending::spawn(move || {
                 let world = world
                     .or_else(|| streets.and_then(Streets::take))
+                    .or_else(|| early.and_then(Pending::wait).flatten())
                     .or_else(|| load_world(&catalog.dir));
                 Sim::new(&catalog, world, job, realism, false)
             })),
@@ -504,6 +520,7 @@ impl Game {
             self.show = Some(Show::new(
                 catalog,
                 world,
+                self.streets.take(),
                 self.today,
                 self.config.flags.shots.clone(),
             ));
@@ -708,7 +725,7 @@ impl Game {
                 let (again, quit) = screens::missing(ui, m);
                 self.quit |= quit;
                 if again {
-                    self.boot();
+                    self.reboot();
                     Some(Screen::Title)
                 } else {
                     None
