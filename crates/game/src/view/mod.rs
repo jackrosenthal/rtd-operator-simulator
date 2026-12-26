@@ -239,9 +239,10 @@ impl View {
         self.tiles.waiting()
     }
 
-    /// Whether streets or meshes are on the way to the graphics card.
+    /// Whether streets, meshes, or textures are on the way to the graphics
+    /// card.
     pub fn loading(&self) -> bool {
-        self.tiles.waiting() > 0 || self.renderer.uploader().pending() > 0
+        self.tiles.waiting() > 0 || self.renderer.uploader().pending() > 0 || !self.renderer.ready()
     }
 
     /// Works on the first frame behind a loading screen, and returns whether

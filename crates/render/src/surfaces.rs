@@ -3,6 +3,10 @@
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::JoinHandle;
+use std::time::Instant;
 
 use anyhow::Result;
 use block_compression::{BC7Settings, CompressionVariant, encode::compress_rgba8};
@@ -26,19 +30,18 @@ pub(crate) struct SurfaceImages {
     pub maps: [Vec<u8>; 3],
 }
 
+/// Threads fill the textures after `new` returns.
 pub(crate) struct Library {
     pub views: [wgpu::TextureView; 3],
     pub bytes: u64,
+    filling: Option<JoinHandle<()>>,
+    stop: Arc<AtomicBool>,
 }
 
 impl Library {
     pub fn new(gpu: &Gpu, size: u32, dir: &Path) -> Self {
         let size = size.next_power_of_two().max(4);
         let bc = gpu.caps.bc;
-        let cooked: Vec<Vec<u8>> = Surface::ALL
-            .par_iter()
-            .map(|&s| load(dir, s, size, bc))
-            .collect();
         let layers = Surface::ALL.len() as u32;
         let textures = [0, 1, 2].map(|map| {
             let side = map_size(map, size, bc);
@@ -64,43 +67,97 @@ impl Library {
                 view_formats: &[],
             })
         });
-        let mut bytes = 0;
-        for (layer, data) in cooked.iter().enumerate() {
-            let mut rest = data.as_slice();
-            for (map, texture) in textures.iter().enumerate() {
-                for mip in 0..texture.mip_level_count() {
-                    let (side, row, len) = level(map, texture.width() >> mip, bc);
-                    let (now, later) = rest.split_at(len);
-                    rest = later;
-                    gpu.queue.write_texture(
-                        wgpu::TexelCopyTextureInfo {
-                            texture,
-                            mip_level: mip,
-                            origin: wgpu::Origin3d {
-                                x: 0,
-                                y: 0,
-                                z: layer as u32,
-                            },
-                            aspect: wgpu::TextureAspect::All,
-                        },
-                        now,
-                        wgpu::TexelCopyBufferLayout {
-                            offset: 0,
-                            bytes_per_row: Some(row),
-                            rows_per_image: None,
-                        },
-                        wgpu::Extent3d {
-                            width: side,
-                            height: side,
-                            depth_or_array_layers: 1,
-                        },
-                    );
-                }
-            }
-            bytes += data.len() as u64;
+        let views = textures
+            .each_ref()
+            .map(|t| view_of(t, Dim::D2Array, 0..t.mip_level_count(), 0..layers));
+        let stop = Arc::new(AtomicBool::new(false));
+        let filling = {
+            let (queue, dir, stop) = (gpu.queue.clone(), dir.to_owned(), stop.clone());
+            std::thread::spawn(move || {
+                let began = Instant::now();
+                Surface::ALL.par_iter().enumerate().for_each(|(layer, &s)| {
+                    if !stop.load(Ordering::Relaxed) {
+                        write(
+                            &queue,
+                            &textures,
+                            layer as u32,
+                            &load(&dir, s, size, bc),
+                            bc,
+                        );
+                    }
+                });
+                let seconds = began.elapsed().as_secs_f32();
+                tracing::debug!(seconds, "filled the surface library");
+            })
+        };
+        Self {
+            views,
+            bytes: u64::from(layers) * layer_bytes(size, bc) as u64,
+            filling: Some(filling),
+            stop,
         }
-        let views = textures.map(|t| view_of(&t, Dim::D2Array, 0..t.mip_level_count(), 0..layers));
-        Self { views, bytes }
+    }
+
+    /// Whether every surface is on the graphics card.
+    pub fn ready(&self) -> bool {
+        self.filling.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
+    /// Waits until [`Self::ready`].
+    pub fn finish(&mut self) {
+        if let Some(f) = self.filling.take() {
+            f.join().expect("filling the surface library");
+        }
+    }
+}
+
+impl Drop for Library {
+    /// Drivers may crash when a thread still writes as the program ends.
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(f) = self.filling.take() {
+            let _ = f.join();
+        }
+    }
+}
+
+/// Writes every mip level of the three maps from the bytes of [`load`].
+fn write(
+    queue: &wgpu::Queue,
+    textures: &[wgpu::Texture; 3],
+    layer: u32,
+    mut rest: &[u8],
+    bc: bool,
+) {
+    for (map, texture) in textures.iter().enumerate() {
+        for mip in 0..texture.mip_level_count() {
+            let (side, row, len) = level(map, texture.width() >> mip, bc);
+            let (now, later) = rest.split_at(len);
+            rest = later;
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture,
+                    mip_level: mip,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: 0,
+                        z: layer,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                now,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: None,
+                },
+                wgpu::Extent3d {
+                    width: side,
+                    height: side,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
     }
 }
 
@@ -118,6 +175,16 @@ fn level(map: usize, size: u32, bc: bool) -> (u32, u32, usize) {
         let texel = if map == 1 { 2 } else { 4 };
         (size, size * texel, (size * size * texel) as usize)
     }
+}
+
+/// Bytes of the three maps of a surface with all mip levels.
+fn layer_bytes(size: u32, bc: bool) -> usize {
+    let map = |map| {
+        let side = map_size(map, size, bc);
+        let mips = 0..=side.ilog2();
+        mips.map(|m| level(map, side >> m, bc).2).sum::<usize>()
+    };
+    (0..3).map(map).sum()
 }
 
 /// `rtd-sim` under the platform's cache directory.
@@ -148,15 +215,8 @@ fn load(data: &Path, s: Surface, size: u32, bc: bool) -> Vec<u8> {
     let prefix = format!("{}-{size}-{}-", s.name(), if bc { "bc" } else { "rgba" });
     let dir = cache_dir().join("textures");
     let path = dir.join(format!("{prefix}{:016x}.bin", key.finish()));
-    let len: usize = (0..3)
-        .map(|map| {
-            let side = map_size(map, size, bc);
-            let mips = 0..=side.ilog2();
-            mips.map(|m| level(map, side >> m, bc).2).sum::<usize>()
-        })
-        .sum();
     if let Ok(bytes) = fs::read(&path)
-        && bytes.len() == len
+        && bytes.len() == layer_bytes(size, bc)
     {
         return bytes;
     }

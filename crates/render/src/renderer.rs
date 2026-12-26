@@ -219,22 +219,19 @@ impl Renderer {
     pub fn new(gpu: Gpu, settings: Settings, data: &Path) -> Self {
         let shared = Shared::new(&gpu, settings.anisotropy);
         let layouts = Layouts::new(&gpu);
+        let library = Library::new(&gpu, settings.texture_size, data);
         // Drivers compile shaders on the thread which asks.
-        let (pipelines, sky, post, gi, library) = std::thread::scope(|s| {
+        let (pipelines, sky, post, gi) = std::thread::scope(|s| {
             let pipelines =
                 s.spawn(|| timed("pipelines", || Pipelines::new(&gpu, &shared, &layouts)));
             let sky = s.spawn(|| timed("sky", || Sky::new(&gpu, &shared, settings.sky_resolution)));
             let post = s.spawn(|| timed("post", || Post::new(&gpu, &shared)));
             let gi = s.spawn(|| timed("gi", || Gi::new(&gpu, &shared)));
-            let library = timed("surfaces", || {
-                Library::new(&gpu, settings.texture_size, data)
-            });
             (
                 pipelines.join().unwrap(),
                 sky.join().unwrap(),
                 post.join().unwrap(),
                 gi.join().unwrap(),
-                library,
             )
         });
         let storage = BufferUsages::STORAGE;
@@ -324,6 +321,12 @@ impl Renderer {
         self.pretended = Some(milliseconds);
     }
 
+    /// Whether [`Self::render`] draws at once.  Otherwise the call waits for
+    /// textures from other threads, for seconds on the first start.
+    pub fn ready(&self) -> bool {
+        self.library.ready()
+    }
+
     /// Clone to register materials and meshes from other threads.
     pub fn uploader(&self) -> &Uploader {
         &self.uploader
@@ -376,6 +379,7 @@ impl Renderer {
         target: Target<'_>,
         ui: impl FnOnce(&mut Ui<'_>),
     ) {
+        self.library.finish();
         self.upload(self.settings.upload_budget);
         let another = self.draws.scene != Some(scene.id);
         self.draws.update(&self.gpu, scene, &mut self.geometry);

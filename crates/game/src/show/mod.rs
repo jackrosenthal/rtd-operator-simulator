@@ -495,6 +495,8 @@ impl Show {
             Some("traffic")
         } else if view.renderer.uploader().pending() > SCRAPS {
             Some("uploads")
+        } else if !view.renderer.ready() {
+            Some("textures")
         } else if !late && !s.set.settled() {
             Some("paint")
         } else {
