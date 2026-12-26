@@ -3,7 +3,7 @@
 use glam::{DVec2, DVec3};
 use rand::RngExt;
 use rand_pcg::Pcg32;
-use rtd_core::world::{Control, EdgeIx, JunctionIx, NodeIx, RoadClass, RoadGraph};
+use rtd_core::world::{AreaKind, Control, EdgeIx, JunctionIx, NodeIx, RoadClass, RoadGraph};
 use rtd_core::{assets, geo};
 use rtd_world::surface::Ground;
 use rtd_world::{ObstacleKind, World};
@@ -208,8 +208,11 @@ struct Mind {
     tip: Tip,
     crosses: Vec<Cross>,
     pace: f64,
-    /// Usual meters left of the path.
+    /// Meters left of the path, now, usually, and where the pavement is wide.
     aside: f64,
+    usual: f64,
+    roams: f64,
+    wide: bool,
     /// Meters to the left to get around something, now and wanted.
     shift: f64,
     detour: f64,
@@ -604,6 +607,8 @@ impl Traffic {
         let bold = free && kind != WalkerKind::Child;
         let calls = matches!(with, With::Alone | With::Tote) && kind != WalkerKind::Child;
         let calls = calls && kind != WalkerKind::Jogger && rng.random_bool(0.12);
+        // People keep right.
+        let usual = -rng.random_range(0.1..0.9);
         Mind {
             pause: None,
             level: [f64::NEG_INFINITY, f64::INFINITY],
@@ -615,8 +620,10 @@ impl Traffic {
             tip: Tip::End,
             crosses: vec![],
             pace,
-            // People keep right.
-            aside: -rng.random_range(0.1..0.9),
+            aside: usual,
+            usual,
+            roams: rng.random_range(-3.2..2.4),
+            wide: false,
             shift: 0.0,
             detour: 0.0,
             room: [f64::NEG_INFINITY, f64::INFINITY],
@@ -684,6 +691,10 @@ impl Traffic {
         presence: f64,
     ) -> WalkerId {
         self.plan_walk(&mut m, world);
+        if m.leader.is_none() && open_ground(world, &m) {
+            m.wide = true;
+            m.aside = m.roams;
+        }
         self.walkers.next += 1;
         let id = WalkerId(self.walkers.next);
         let (p, t) = m.at(m.s);
@@ -1074,6 +1085,30 @@ impl Traffic {
 fn grounded(world: &World, p: DVec3) -> DVec3 {
     let hit = world.ground_within(p.truncate(), p.z, 1.2);
     p.with_z(hit.map_or(p.z, |h| h.z))
+}
+
+/// Whether someone can leave the path and roam, since the pavement beside is
+/// wide and free for the next steps, and no street comes up.
+fn open_ground(world: &World, m: &Mind) -> bool {
+    let street = |c: &Cross| c.to > m.s && c.from < m.s + 8.0;
+    if !m.out_of_doors() || m.crosses.iter().any(street) {
+        return false;
+    }
+    [0.0, 1.5, 3.0, 4.5].iter().all(|ahead| {
+        let (p, t) = m.at((m.s + ahead).min(m.end()));
+        let q = p.truncate() + t.perp() * m.roams;
+        let mut free = world.ground_within(q, p.z, 1.2).is_some_and(|h| {
+            let plaza = Ground::Land(Some(AreaKind::Plaza));
+            matches!(h.ground, Ground::Sidewalk | Ground::Paving) || h.ground == plaza
+        });
+        if free {
+            world.obstacles_near(q, 2.0, |o| {
+                let level = o.z.0 < p.z + 1.8 && o.z.1 > p.z + 0.3;
+                free &= !level || o.distance(q) > 0.5;
+            });
+        }
+        free
+    })
 }
 
 /// Room to the right (negative) and to the left of `p` between the walls beside
@@ -1492,6 +1527,11 @@ impl Traffic {
         } else {
             (w.presence + DT / 1.2).min(1.0)
         };
+        if (self.ticks + u64::from(w.id.0)).is_multiple_of(5) {
+            m.wide = open_ground(world, m);
+        }
+        let usual = if m.wide { m.roams } else { m.usual };
+        m.aside += (usual - m.aside).clamp(-0.5 * DT, 0.5 * DT);
         let (p, t) = m.at(m.s);
         m.room = if m.out_of_doors() {
             between_walls(world, p, t)
@@ -2059,7 +2099,13 @@ impl Traffic {
         } else {
             e.class
         };
+        let [x, y, z] = middle;
+        let ground = world.ground_within(DVec2::new(x, y), z, 1.2);
+        let plaza = ground.is_some_and(|h| {
+            h.ground == Ground::Paving || h.ground == Ground::Land(Some(AreaKind::Plaza))
+        });
         let class = match class {
+            _ if plaza => 1.0,
             RoadClass::Residential => 0.3,
             RoadClass::Tertiary | RoadClass::Footway | RoadClass::Cycleway => 0.6,
             c if minor(c) => 0.25,
