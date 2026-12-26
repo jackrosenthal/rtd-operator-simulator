@@ -557,6 +557,8 @@ impl Plan {
     /// Starts the main green when a platoon arrives which passes the other
     /// signals of a straight street on green.
     fn offset_for(&self, hub: &Hub) -> f64 {
+        /// Seconds of the main phase where two busy streets cross.
+        const PLATOON: f64 = 36.0;
         let Some(stage) = self.stages.get(self.main) else {
             return 0.0;
         };
@@ -587,7 +589,9 @@ impl Plan {
             let half = self.cycle / 2.0;
             (travel / half).round().rem_euclid(2.0) * half
         } else {
-            travel
+            // A longer green begins sooner, not ends later.  The short street
+            // ahead then empties before others turn into it.
+            travel - (self.length(stage) - PLATOON).max(0.0)
         };
         (start - before).rem_euclid(self.cycle)
     }
