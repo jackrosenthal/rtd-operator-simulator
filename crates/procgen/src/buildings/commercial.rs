@@ -457,8 +457,10 @@ fn back(
         return;
     }
     let sign = tenant.and_then(|(t, left)| alley::painted(c, b, w, skin, &t, left, [at, v1], &o));
+    if w.len > 3.0 {
+        alley::fittings(c, b, w, skin, [at, v1], &o, sign, *rng, d);
+    }
     if d == Detail::Near && w.len > 3.0 {
-        alley::fittings(c, b, w, skin, [at, v1], &o, sign, *rng);
         for o in o.iter().filter(|o| matches!(o.fill, Fill::Door { .. })) {
             let ground = w.ground_at((o.u0 + o.u1) / 2.0);
             facades::steps(b, &w.f, [o.u0, o.u1], at, ground);

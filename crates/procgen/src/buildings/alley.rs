@@ -110,7 +110,8 @@ fn metal(k: u32) -> Skin {
 }
 
 /// Downspouts, meters, vents, wall lamps, and tags on a wall `h` tall, around
-/// its `openings` and a painted sign.
+/// its `openings` and a painted sign.  From afar, and in shadows, only air
+/// conditioners remain.
 #[allow(clippy::too_many_arguments)]
 pub fn fittings(
     c: &Ctx,
@@ -121,7 +122,14 @@ pub fn fittings(
     openings: &[Opening],
     sign: Option<[f32; 2]>,
     mut rng: Rng,
+    d: Detail,
 ) {
+    let mut left_out = Builder::new();
+    let fine = if d == Detail::Near {
+        &mut *b
+    } else {
+        &mut left_out
+    };
     let rng = &mut rng;
     let f = &w.f;
     let p = c.palette;
@@ -132,12 +140,12 @@ pub fn fittings(
     let cluster = [from, from + 0.4];
 
     if h > 2.4 {
-        meters(b, f, &mut room, cluster, [at, h], rng);
+        meters(fine, f, &mut room, cluster, [at, h], rng);
     }
     if rng.chance(0.6)
         && let Some(u) = room.find(rng, cluster, 0.7)
     {
-        gas(b, f, u, at, rng);
+        gas(fine, f, u, at, rng);
     }
     let pipe = metal(rng.pick(&[0x4a4038, 0x6a5a4a, 0xd2cec2, 0xb8b4a8]));
     let gap = rng.range(7.0, 11.0);
@@ -145,8 +153,8 @@ pub fn fittings(
     while u < w.len - 0.3 && h > 2.8 {
         if room.take(u, 0.1) {
             let [x, z] = [u - 0.055, u + 0.055];
-            b.bar(pipe, f, x, z, at + 0.15, h - 0.5, 0.02, 0.12, skip::BACK);
-            b.bar(
+            fine.bar(pipe, f, x, z, at + 0.15, h - 0.5, 0.02, 0.12, skip::BACK);
+            fine.bar(
                 pipe,
                 f,
                 u - 0.14,
@@ -157,7 +165,7 @@ pub fn fittings(
                 0.2,
                 skip::BACK,
             );
-            b.bar(pipe, f, x, z, at + 0.1, at + 0.2, 0.02, 0.34, skip::BACK);
+            fine.bar(pipe, f, x, z, at + 0.1, at + 0.2, 0.02, 0.34, skip::BACK);
         }
         u += gap;
     }
@@ -166,6 +174,9 @@ pub fn fittings(
         && let Some(u) = room.find(rng, [0.1, 0.9], 0.55)
     {
         cooler(b, p, f, u, at + rng.range(2.1, 2.5));
+    }
+    if d != Detail::Near {
+        return;
     }
     for _ in 0..(w.len / 9.0) as u32 {
         let v = at + rng.range(2.3, 2.9);
