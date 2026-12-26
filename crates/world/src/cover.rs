@@ -1,4 +1,4 @@
-//! Corrects the survey of what covers open ground.
+//! Corrects the survey of buildings and of what covers open ground.
 
 use glam::{DVec2, Vec2};
 use rtd_core::geo::TILE_SIZE;
@@ -19,10 +19,48 @@ const WALK: usize = 4;
 /// Cells in each direction which tell what lies below a crown.
 const GREENERY: usize = 6;
 
+/// Corrects a tile from the packs.
+pub fn correct(tile: &mut Tile) {
+    drop_awnings(&mut tile.buildings);
+    pave_strips(tile);
+}
+
+/// Outlines traced from above include the awnings which lead from the curb to
+/// the door of low shops.
+fn drop_awnings(buildings: &mut [Building]) {
+    use BuildingKind::*;
+    let shop = |b: &&mut Building| {
+        b.height < 7.0 && matches!(b.kind, House | Retail | Office | Apartments | Other)
+    };
+    for b in buildings.iter_mut().filter(shop) {
+        let ring = &mut b.footprint.outer;
+        while let Some(k) = awning(ring) {
+            let n = ring.len();
+            let (b, c) = ((k + 1) % n, (k + 2) % n);
+            ring.remove(b.max(c));
+            ring.remove(b.min(c));
+        }
+    }
+}
+
+/// Index of the corner before a narrow arm of a counterclockwise ring.
+fn awning(ring: &[[f32; 2]]) -> Option<usize> {
+    let n = ring.len();
+    (0..n).filter(|_| n > 6).find(|k| {
+        let [a, b, c, d] = [0, 1, 2, 3].map(|i| Vec2::from(ring[(k + i) % n]));
+        let (out, back) = (b - a, c - d);
+        let away = -(c - b).normalize_or_zero().perp();
+        (1.0..2.2).contains(&b.distance(c))
+            && (3.0..8.0).contains(&out.length())
+            && out.distance(back) < 0.4
+            && out.normalize().dot(away) > 0.95
+    })
+}
+
 /// Turns narrow strips of soil beside buildings, and the ground below crowns
 /// on shopping streets, into pavement.  The survey caught new buildings before
 /// their walks were poured, and cannot see below crowns.  Vacant lots stay.
-pub fn pave_strips(tile: &mut Tile) {
+fn pave_strips(tile: &mut Tile) {
     let open = |v: &u8| (1..=BARE).contains(v) || *v == CROWN;
     if tile.cover.iter().any(open) {
         let origin = tile.id.origin();
@@ -154,6 +192,28 @@ fn hide(cover: &mut [u8], roofs: &[bool]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arms_toward_the_curb_are_awnings_and_wings_are_not() {
+        let shop = |wide: f32, deep: f32| {
+            let (u, v) = (4.0 + wide, 10.0 + deep);
+            [
+                [0.0, 0.0],
+                [20.0, 0.0],
+                [20.0, 10.0],
+                [u, 10.0],
+                [u, v],
+                [4.0, v],
+                [4.0, 10.0],
+                [0.0, 10.0],
+            ]
+        };
+        assert_eq!(awning(&shop(1.5, 4.0)), Some(3));
+        assert_eq!(awning(&shop(5.0, 4.0)), None);
+        assert_eq!(awning(&shop(1.5, 1.0)), None);
+        // A light well is as narrow, but turns inward.
+        assert_eq!(awning(&shop(1.5, -4.0)), None);
+    }
 
     #[test]
     fn soil_becomes_pavement_only_in_strips_beside_buildings() {

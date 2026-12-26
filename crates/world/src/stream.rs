@@ -10,7 +10,7 @@ use rtd_core::world::Tile;
 use rtd_core::{files, pack};
 use rustc_hash::FxHashSet;
 
-use crate::cover::pave_strips;
+use crate::cover::correct;
 use crate::obstacles::{self, Obstacle, Obstacles};
 use crate::surface::{SurfaceBuilder, TileSurface};
 
@@ -69,7 +69,7 @@ pub enum TileEvent {
 
 impl LoadedTile {
     pub fn new(mut tile: Tile, builder: &SurfaceBuilder, solids: Solids) -> Self {
-        pave_strips(&mut tile);
+        correct(&mut tile);
         let surface = builder.build(&tile);
         let obstacles = Obstacles::new(&tile, solids(&tile, &surface, builder));
         let bytes = tile_bytes(&tile) + surface_bytes(&surface) + obstacles.bytes();

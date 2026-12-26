@@ -14,6 +14,15 @@ width = 14.6
 low = 2.2
 posts = 0
 
+# Colfax and York, from a photo of October 2026.  The place on the roof is an
+# estimate.
+[[billboard]]
+at = [39.740270, -104.959492]
+faces = [95]
+width = 14.6
+low = 1.2
+posts = 0
+
 # East Colfax
 [[billboard]]
 at = [39.740292, -104.965483]

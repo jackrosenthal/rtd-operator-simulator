@@ -38,7 +38,7 @@ use rtd_core::world::*;
 use rtd_core::{files, pack};
 
 pub use choice::{Stretch, choose_lanes};
-pub use cover::pave_strips;
+pub use cover::correct;
 pub use lanes::LaneHit;
 pub use obstacles::{Obstacle, ObstacleKind, Obstacles, prop_size};
 pub use path::{ControlPoint, RoadPath, Turn};
