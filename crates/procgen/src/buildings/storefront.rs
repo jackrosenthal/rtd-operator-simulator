@@ -567,7 +567,8 @@ impl Shop<'_> {
 
     /// Light of a small lamp over the door.
     fn porch(&self, at: Vec3) {
-        self.c.point(at, [1.0, 0.76, 0.48], 60.0, 3.8);
+        // Down only, or light would shine through the awning onto the wall.
+        self.c.spot(at, -Vec3::Z, [1.0, 0.76, 0.48], 60.0, 3.8);
     }
 
     /// The shop's room, for windows on `f`.
@@ -1473,7 +1474,7 @@ impl Shop<'_> {
                 // Farther out than the lamp, to spread light between lamps.
                 let at = f.at(u, v, 0.9);
                 let warm = [1.0, 0.76, 0.48];
-                self.c.spot(at, -f.up * 0.6 - f.n * 0.8, warm, 300.0, 3.2);
+                self.c.spot(at, -f.up * 0.6 - f.n * 0.8, warm, 140.0, 3.2);
             }
         }
     }
