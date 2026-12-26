@@ -467,6 +467,8 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     var depths: array<f32, 9>;
     var around: array<f32, 9>;
     var fellows = 0.0;
+    // Drops outlast the rain by a minute, and the streets stay wet longer.
+    let drops = frame.rain > 0.0 || frame.wetness > 0.35;
     let glass = textureLoad(tex0, pixel, 0).a;
     var clear = glass;
     for (var y = -1; y <= 1; y++) {
@@ -480,7 +482,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
             around[y * 3 + x + 4] = c.x;
             clear = min(clear, raw.a);
             // A drop on the windshield says little about the view beside.
-            if frame.rain <= 0.0 || raw.a < glass + 0.15 {
+            if !drops || raw.a < glass + 0.15 {
                 m1 += c;
                 m2 += c * c;
                 lo = min(lo, c);
@@ -500,7 +502,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     var near = min(weight / 1.3, 1.0);
     // Drops on the windshield stand still before the moving street, and falling
     // drops leave no trace.  Tinted glass mostly shows the surface behind.
-    let drop = max(smoothstep(0.88, 0.94, glass), smoothstep(0.2, 0.4, glass - clear)) * f32(frame.rain > 0.0);
+    let drop = max(smoothstep(0.88, 0.94, glass), smoothstep(0.2, 0.4, glass - clear)) * f32(drops);
     let velocity = textureLoad(tex3, nearest, 0).xy;
     var prev = in.uv + velocity;
     if drop > 0.5 { prev = in.uv; }
@@ -621,7 +623,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let unit = abs(off / extent);
     let most = max(unit.x, max(unit.y, unit.z));
     if most > 1.0 { past = center + off / most; }
-    if frame.rain > 0.0 && drop <= 0.5 {
+    if drops && drop <= 0.5 {
         // What a drop just uncovered would drag the drop's picture along.
         let q = part_of(prev, view.size, textureDimensions(tex0));
         past = mix(past, mean, smoothstep(0.1, 0.35, textureSampleLevel(tex0, clamp_sampler, q, 0.0).a - glass));
