@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
-use glam::{DVec2, DVec3};
+use glam::{Affine3A, DVec2, DVec3};
 use jiff::ToSpan;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::Tile;
@@ -25,7 +25,7 @@ use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, kit, snow};
 use rtd_render::{
-    Bounds, Instance, InstanceId, Light, LightId, Lod, Mark, MeshHandle, Scene, Settings,
+    Bounds, Instance, InstanceId, Light, LightId, Lod, Mark, MeshData, MeshHandle, Scene, Settings,
     Transform, Uploader,
 };
 use rtd_schedule::Schedule;
@@ -45,7 +45,8 @@ use super::signals::Signals;
 const TINY: f64 = 0.004;
 /// Length of a shadow which matters, in heights of the landmark.
 const SHADOW: f64 = 4.0;
-/// Landmarks farther away share a mesh with others in their area.
+/// Landmarks farther away share a mesh with others in their area, or draw
+/// all of their pieces as one.
 const JOINED: f64 = 3000.0;
 /// Side of such an area.  One has its middle downtown.
 const AREA: f64 = 5000.0;
@@ -1237,11 +1238,28 @@ impl Stock {
         let up = palette.uploader();
         let mut range = 0.0..f64::MAX;
         let mut meshes = Vec::new();
-        for lods in &b.pieces {
-            let (first, fits) = levels(lods, d, fineness);
-            range = range.start.max(fits.start)..range.end.min(fits.end);
-            let mesh = up.upload_lods(&lods[first..]);
+        // The size of a station's piece says little about the details, so the
+        // last level comes by distance, too.
+        let joined = JOINED * fineness.max(1.0);
+        if b.pieces.len() > 1 && d > joined {
+            range.start = joined;
+            let mut mesh = MeshData::new();
+            for l in b.pieces.iter().filter_map(|lods| lods.last()) {
+                mesh.append(&l.mesh, Affine3A::IDENTITY);
+            }
+            let screen_size = 0.0;
+            let mesh = up.upload_lods(&[Lod { mesh, screen_size }]);
             meshes.push((mesh, b.origin, true, "landmarks"));
+        } else {
+            if b.pieces.len() > 1 {
+                range.end = joined * APART;
+            }
+            for lods in &b.pieces {
+                let (first, fits) = levels(lods, d, fineness);
+                range = range.start.max(fits.start)..range.end.min(fits.end);
+                let mesh = up.upload_lods(&lods[first..]);
+                meshes.push((mesh, b.origin, true, "landmarks"));
+            }
         }
         let mut shows = Vec::new();
         for mut show in b.shows {
