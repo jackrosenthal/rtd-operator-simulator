@@ -1445,10 +1445,13 @@ impl Traffic {
             }
             // The side of a turning vehicle cuts in.
             let t = m.at(m.s).1;
-            let side = self.space.mover_beside(here, w.position.z, 1.2);
-            if let Some(side) = side.map(|out| out.normalize_or_zero().dot(t))
-                && side.abs() > 0.3
-            {
+            let out = self.space.mover_beside(here, w.position.z, 1.2);
+            let out = out.map_or(DVec2::ZERO, DVec2::normalize_or_zero);
+            let side = out.dot(t);
+            if out != DVec2::ZERO && side.abs() <= 0.3 {
+                m.detour = m.shift + 0.8 * out.dot(t.perp()).signum();
+            }
+            if side.abs() > 0.3 {
                 let spot = Rect {
                     center: here + t * side.signum() * 0.7,
                     axis: t,
