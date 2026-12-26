@@ -1,5 +1,5 @@
-//! Leads published shapes of buses to the first and the last stop, where they
-//! begin, end, or run elsewhere.
+//! Leads published shapes of buses to stops, where they begin, end, or run
+//! elsewhere.
 
 use glam::DVec2;
 use rtd_core::curbs::Bay;
@@ -8,7 +8,7 @@ use rtd_core::geo;
 use crate::geom;
 use crate::matching::Matcher;
 
-/// The first or the last stop of a shape.
+/// A stop of a shape.
 pub struct End<'a> {
     pub shape: &'a str,
     pub id: &'a str,
@@ -124,6 +124,31 @@ pub fn lead(m: &Matcher, shape: &[DVec2], end: &End, last: bool) -> Option<Vec<D
     }
     tracing::warn!(stop, line, lat, lon, d, last, "no way to a stop");
     None
+}
+
+/// Leads a shape to a stop in the middle, and back.
+pub fn call(m: &Matcher, shape: &[DVec2], stop: &End) -> Option<Vec<DVec2>> {
+    /// Meters more by which the place along the shape may be off, since the shape
+    /// passes such a stop only once.
+    const OFF: f64 = 1500.0;
+    let cum = geom::cumulative(shape);
+    let (about, off) = stop.traveled;
+    let (_, s) = passes(shape, stop.at, (about, off + OFF))?;
+    let (p, _) = geom::point_at(shape, &cum, s);
+    let next = cum.partition_point(|c| *c <= s);
+    let to: Vec<DVec2> = shape[..next].iter().copied().chain([p]).collect();
+    let from: Vec<DVec2> = [p]
+        .into_iter()
+        .chain(shape[next..].iter().copied())
+        .collect();
+    let part = |about| End {
+        traveled: (about, 1.0),
+        ..*stop
+    };
+    let mut out = lead(m, &to, &part(s), true)?;
+    out.extend(lead(m, &from, &part(0.0), false)?);
+    out.dedup();
+    Some(out)
 }
 
 #[cfg(test)]

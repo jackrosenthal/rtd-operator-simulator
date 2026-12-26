@@ -1083,6 +1083,33 @@ const REDRAWN: &[&[(f64, f64)]] = &[
         (39.94527, -104.98531),
         (39.94581, -104.98649),
     ],
+    // Route 23 westbound past the stop west of Sheridan, which some shapes leave
+    // out.
+    &[
+        (39.74398, -105.05210),
+        (39.74403, -105.05466),
+        (39.74600, -105.05790),
+        (39.74780, -105.05900),
+    ],
+    // Route 46 around the loop at gate A of Yale Station: eastbound, and then
+    // westbound.
+    &[
+        (39.66861, -104.92798),
+        (39.66877, -104.92743),
+        (39.66829, -104.92747),
+    ],
+    &[
+        (39.66829, -104.92747),
+        (39.66877, -104.92743),
+        (39.66861, -104.92798),
+    ],
+    // Eastbound buses past gate A of US 36 & Table Mesa Station, where shapes stay
+    // on the ramp beside the bus bay.
+    &[
+        (39.98591, -105.23609),
+        (39.98578, -105.23470),
+        (39.98553, -105.23257),
+    ],
     // Route 169L onto Tower Road by the ramp from Peña Boulevard.
     &[(39.83508, -104.76854), (39.83410, -104.77199)],
     // Westbound buses out of US 36 & McCaslin Station merge where the busway
@@ -1100,6 +1127,16 @@ const STARTS: &[(&str, [(f64, f64); 2])] = &[
         "33557",
         [(40.016608, -105.275957), (40.016486, -105.276555)],
     ),
+];
+
+/// Stops in the middle of routes, by ID, which published shapes miss.
+const MISSED: &[&str] = &[
+    // Gate A of Northglenn & 112th Station.  Route 7's shapes to the outlets
+    // cross the parking lot.
+    "23700",
+    // Chestnut Place at 28th Street.  The shapes take the old bend west of the
+    // new street, which is open on Esri's photo of September 6, 2025.
+    "35571", "35572",
 ];
 
 /// Finds how far along a shape passes within `r` of a point, given the part of
@@ -1479,18 +1516,27 @@ fn shape_paths(
             bay.into_iter().for_each(|b| ends::slide(shape, b));
         }
         let placed = stops_of(p);
-        for k in [0, stops.len() - 1] {
-            let (at, part) = placed[k];
+        let last = stops.len() - 1;
+        for (k, &(at, part)) in placed.iter().enumerate() {
+            let end = k == 0 || k == last;
+            if !end && !MISSED.contains(&id(&stops[k])) {
+                continue;
+            }
             let long = geom::length(shape);
             // A detour before this changed the length.
             let off = 500.0 + (long - geom::length(&feed.shapes[i].points)).abs();
-            let end = ends::End {
+            let stop = ends::End {
                 shape: &feed.shapes[i].id,
                 id: id(&stops[k]),
                 at,
                 traveled: (part * long, off),
             };
-            if let Some(led) = ends::lead(m, shape, &end, k > 0) {
+            let led = if end {
+                ends::lead(m, shape, &stop, k > 0)
+            } else {
+                ends::call(m, shape, &stop)
+            };
+            if let Some(led) = led {
                 *shape = led;
             }
         }
@@ -1559,6 +1605,8 @@ fn shape_paths(
         .map(|&e| (e, Drift::new(&graph, EdgeIx(e as u32))))
         .collect();
     let surface = SurfaceBuilder::new(Arc::new(graph), Arc::default());
+    /// Meters from a path to a stop which tell that buses do not reach the curb.
+    const FAR: f64 = 8.0;
     let done: Vec<Out> = feed
         .shapes
         .par_iter()
@@ -1629,7 +1677,12 @@ fn shape_paths(
                 .collect();
             for ((_, at), want) in stops.iter().zip(&patterns) {
                 for (s, w) in at.iter().zip(want) {
-                    q.stop_gap += geom::point_at(&flat, &path.dist, *s).0.distance(w.0);
+                    let gap = geom::point_at(&flat, &path.dist, *s).0.distance(w.0);
+                    if raw.mode == Mode::Bus && gap > FAR {
+                        let at = geo::unproject(w.0);
+                        info!(shape = raw.id.as_str(), ?at, gap, "a path misses a stop");
+                    }
+                    q.stop_gap += gap;
                     q.stops += 1.0;
                 }
             }
