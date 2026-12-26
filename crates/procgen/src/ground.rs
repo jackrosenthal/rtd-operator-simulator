@@ -1876,7 +1876,7 @@ pub fn build(
                     &input.tile.props,
                     &drape,
                     s.part,
-                    &plan.edges,
+                    &plan,
                     origin,
                     &yards,
                     m,

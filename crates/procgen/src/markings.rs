@@ -172,6 +172,11 @@ impl Plan {
         }
     }
 
+    /// Meters at the start and the end of an edge which junctions take.
+    pub fn taken(&self, e: EdgeIx) -> [f64; 2] {
+        [true, false].map(|at_from| self.end(e, at_from).clear)
+    }
+
     fn end(&self, e: EdgeIx, at_from: bool) -> End {
         self.ends.get(&(e, at_from)).copied().unwrap_or_default()
     }

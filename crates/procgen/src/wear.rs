@@ -4,7 +4,7 @@
 use std::f64::consts::TAU;
 
 use glam::{DVec2, Vec2};
-use rtd_core::world::{EdgeIx, LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
+use rtd_core::world::{LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::ribbon::{Drift, Ribbon, street};
 use rtd_world::surface::{Ground, SurfaceBuilder};
@@ -148,7 +148,7 @@ pub fn build(
     props: &[Prop],
     drape: &Drape,
     part: u32,
-    edges: &[EdgeIx],
+    plan: &markings::Plan,
     origin: DVec2,
     yards: &Yards,
     m: &GroundMaterials,
@@ -167,7 +167,7 @@ pub fn build(
             }
         }
     }
-    for &ix in edges {
+    for &ix in &plan.edges {
         let e = &b.roads.edges[ix.ix()];
         let bare = matches!(e.surface, Surface::Gravel | Surface::Dirt);
         if b.part(ix) != part || !street(e.class) || bare {
@@ -185,7 +185,7 @@ pub fn build(
             Surface::Concrete => joints(&mut brush, &road, yards, m),
             Surface::Asphalt => {
                 let name = e.name.map(|n| b.roads.names[n as usize].as_str());
-                asphalt(&mut brush, &road, name, &mut dice, m);
+                asphalt(&mut brush, &road, name, plan.taken(ix), &mut dice, m);
             }
             _ => {}
         }
@@ -340,6 +340,7 @@ fn asphalt(
     brush: &mut Brush,
     road: &Road,
     name: Option<&str>,
+    taken: [f64; 2],
     dice: &mut Dice,
     m: &GroundMaterials,
 ) {
@@ -358,7 +359,7 @@ fn asphalt(
         across(brush, road, age, sealed, dice, m);
         between(brush, road, age, sealed, dice, m);
     }
-    repairs(brush, road, age, dice, m);
+    repairs(brush, road, age, taken, dice, m);
 }
 
 /// Cracks from the cold, which part the pavement every few meters.
@@ -446,8 +447,16 @@ fn between(
     }
 }
 
-/// Trenches to a building's pipes, and lanes milled and filled again.
-fn repairs(brush: &mut Brush, road: &Road, age: f64, dice: &mut Dice, m: &GroundMaterials) {
+/// Trenches to a building's pipes, and lanes milled and filled again, outside
+/// of the ends which junctions have `taken`.
+fn repairs(
+    brush: &mut Brush,
+    road: &Road,
+    age: f64,
+    taken: [f64; 2],
+    dice: &mut Dice,
+    m: &GroundMaterials,
+) {
     if road.e.bridge {
         return;
     }
@@ -473,7 +482,10 @@ fn repairs(brush: &mut Brush, road: &Road, age: f64, dice: &mut Dice, m: &Ground
         } else {
             continue;
         };
-        let b = b.min(len);
+        let b = b.min(len - taken[1]);
+        if a < taken[0] || b - a < 1.0 {
+            continue;
+        }
         let n = ((b - a) / 5.0).ceil().max(1.0) as usize;
         let at = |k: usize, o: f64| road.at(a + (b - a) * k as f64 / n as f64, o).0;
         for k in 0..n {

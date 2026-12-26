@@ -379,7 +379,7 @@ impl GroundMaterials {
             patch: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
                 // Traffic soon grays new asphalt.
-                color: [2.0; 3],
+                color: [1.4; 3],
                 ..Material::surface(Surface::AsphaltNew).mapped(Mapping::World)
             }),
         }
