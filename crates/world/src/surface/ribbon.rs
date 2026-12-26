@@ -122,7 +122,7 @@ fn straight(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<EdgeIx> {
                 && o.class != RoadClass::Busway
                 && o.link == e.link
                 && o.from != o.to
-                && platform(o).is_none()
+                && spread(o).is_some() == spread(e).is_some()
                 && [true, false]
                     .iter()
                     .any(|&a| arrives(e, a) && arrives(o, !a))
@@ -140,7 +140,7 @@ fn straight(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<EdgeIx> {
             .map(|o| o.0)
     };
     let e = &g.edges[ix.ix()];
-    if e.class == RoadClass::Busway || platform(e).is_some() {
+    if e.class == RoadClass::Busway {
         return None;
     }
     best(ix).filter(|&o| {
@@ -396,6 +396,20 @@ pub fn platform(e: &RoadEdge) -> Option<f64> {
     }
 }
 
+/// Width between the bus lane at the left edge and the lanes for cars, along a
+/// platform or past the end of one.
+pub fn spread(e: &RoadEdge) -> Option<f64> {
+    match &e.lanes[..] {
+        [bus, p, _, ..]
+            if bus.kind == LaneKind::Bus
+                && matches!(p.kind, LaneKind::Median | LaneKind::Shoulder) =>
+        {
+            Some(p.width as f64)
+        }
+        _ => None,
+    }
+}
+
 /// Lateral drift of an edge's lanes toward each end, to meet the lanes of a
 /// wider continuation, or to close around the ends of a platform.
 #[derive(Clone, Debug, Default)]
@@ -468,8 +482,8 @@ impl Drift {
             let next = partner(g, ix, node);
             let first = next.is_some_and(|n| ix.0 < n.0);
             let next = next.map(|n| &g.edges[n.ix()]);
-            let beyond = next.and_then(platform);
-            if let Some(w) = platform(e) {
+            let beyond = next.and_then(spread);
+            if let Some(w) = spread(e) {
                 let side = |i: usize| [w / 2.0, 0.0].get(i).copied().unwrap_or(-w / 2.0);
                 return beyond.is_none().then(|| Taper {
                     len: PLATFORM_TAPER.min(len),
@@ -570,7 +584,8 @@ fn seen(e: &RoadEdge, lane: usize, flip: bool) -> f64 {
 
 /// Whether one direction of a street has a bus lane on the left.
 fn bus_by_median(e: &RoadEdge) -> bool {
-    let mut lanes = e.lanes.iter().filter(|l| l.kind != LaneKind::Median);
+    let beside = |l: &&Lane| !matches!(l.kind, LaneKind::Median | LaneKind::Shoulder);
+    let mut lanes = e.lanes.iter().filter(beside);
     e.lanes.iter().all(|l| l.forward)
         && e.lanes.first().is_some_and(|l| l.kind == LaneKind::Bus)
         && lanes.nth(1).is_some_and(|l| l.kind == LaneKind::Drive)

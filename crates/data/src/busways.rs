@@ -22,7 +22,8 @@ const TAPER: f64 = 10.0;
 
 /// One direction of a street with a bus lane beside the median.
 pub fn center_running(a: &RoadEdge) -> bool {
-    let mut lanes = a.lanes.iter().filter(|l| l.kind != LaneKind::Median);
+    let beside = |l: &&Lane| !matches!(l.kind, LaneKind::Median | LaneKind::Shoulder);
+    let mut lanes = a.lanes.iter().filter(beside);
     a.class != RoadClass::Busway
         && a.lanes.iter().all(|l| l.forward)
         && lanes.next().is_some_and(|l| l.kind == LaneKind::Bus)
@@ -213,15 +214,15 @@ fn serving(roads: &Roads, (p, dir): (DVec2, DVec2)) -> Option<(u32, f64, f64)> {
         .map(|(_, i, s, total)| (i, s, total))
 }
 
-/// Adds the platform along part of an edge.  The bus lane runs straight, and
-/// the lanes beyond swing out at the platform's two ends, which lie `before` and
+/// Adds a platform, or flat pavement as wide, along part of an edge.  The bus
+/// lane runs straight, and the lanes beyond swing out and back `before` and
 /// `after` meters past the ends of the edge.
-fn widen(e: &mut Edge, before: f64, after: f64) {
-    if platform(&e.attr) {
+fn widen(e: &mut Edge, kind: LaneKind, before: f64, after: f64) {
+    if ribbon::spread(&e.attr).is_some() {
         return;
     }
     let mut strip = e.attr.lanes[0];
-    (strip.kind, strip.width, strip.turns) = (LaneKind::Median, PLATFORM, 0);
+    (strip.kind, strip.width, strip.turns) = (kind, PLATFORM, 0);
     e.attr.lanes.insert(1, strip);
     let cum = geom::cumulative(&e.pts);
     let total = cum[cum.len() - 1];
@@ -314,13 +315,38 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
             total = geom::length(&roads.edges[i as usize].pts);
             end = total;
         }
+        // The curb runs straight on to the last leg of the cross street.
+        let mut beyond = vec![chain[0]];
+        let (mut legs, mut run) = (0, 0.0);
+        let mut crossing = None;
+        while let Some(j) = next(roads, beyond[beyond.len() - 1], true) {
+            let n = &roads.nodes[roads.edges[j as usize].attr.to.ix()];
+            run += geom::length(&roads.edges[j as usize].pts);
+            if crossing.is_some() && n.junction != crossing || run > 80.0 {
+                break;
+            }
+            crossing = n.junction;
+            beyond.push(j);
+            let crosses = |&e: &u32| {
+                let a = &roads.edges[e as usize].attr;
+                a.class <= RoadClass::Residential && !center_running(a)
+            };
+            if crossing.is_some() && n.edges.iter().any(crosses) {
+                legs = beyond.len() - 1;
+            }
+        }
+        let past = beyond[1..=legs].iter().rev();
+        let all: Vec<(u32, LaneKind)> = past
+            .map(|&i| (i, LaneKind::Shoulder))
+            .chain(chain.into_iter().map(|i| (i, LaneKind::Median)))
+            .collect();
         let mut after = 0.0;
         let length = |roads: &Roads, i: u32| geom::length(&roads.edges[i as usize].pts);
-        let mut before: f64 = chain.iter().map(|&i| length(roads, i)).sum();
-        for i in chain {
+        let mut before: f64 = all.iter().map(|&(i, _)| length(roads, i)).sum();
+        for (i, kind) in all {
             let here = length(roads, i);
             before -= here;
-            widen(&mut roads.edges[i as usize], before, after);
+            widen(&mut roads.edges[i as usize], kind, before, after);
             after += here;
         }
         built += 1;
