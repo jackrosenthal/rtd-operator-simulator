@@ -392,11 +392,11 @@ impl Images {
     }
 
     /// See [`crate::Renderer::tidy`].
-    pub fn tidy(&mut self, gpu: &Gpu) -> bool {
+    pub fn tidy(&mut self, gpu: &Gpu, most: u64) -> bool {
         let fit = self.classes.iter().enumerate().find_map(|(i, c)| {
             let layers = c.texture.depth_or_array_layers();
             let used = layers - c.free.len() as u32;
-            let most = u64::from(c.most(gpu)) * c.layer();
+            let most = most.min(u64::from(c.most(gpu)) * c.layer());
             let bytes = |layers| u64::from(layers) * c.layer();
             let fit = fitting(bytes(layers), bytes(used), most)?;
             let fit = (fit / c.layer()).max(1) as u32;

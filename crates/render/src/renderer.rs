@@ -88,6 +88,10 @@ impl Memory {
     }
 }
 
+/// Bytes that a move of meshes or images may bring the whole memory to during
+/// play, while both the old and the new home exist.
+const TIDY: u64 = 2_500_000_000;
+
 /// Name of the memory which the driver gave out, but which holds no resource.
 const GAPS: &str = "gaps between allocations";
 
@@ -367,14 +371,21 @@ impl Renderer {
     /// back the rest.  Without room, buffers move as the scene grows, which
     /// stalls a frame, so call this once a scene has loaded.
     pub fn reserve(&mut self) {
-        while self.tidy() {}
+        while self.move_one(u64::MAX) {}
     }
 
     /// Does a part of [`Self::reserve`], if worth the work.  Can stall a frame,
-    /// so call this while the view stands still.  Returns whether more may be
-    /// left to do.
-    pub fn tidy(&mut self) -> bool {
-        self.images.tidy(&self.gpu) || self.geometry.tidy(&self.gpu)
+    /// so call this while the view stands still.
+    pub fn tidy(&mut self) {
+        let report = self.gpu.device.generate_allocator_report();
+        let held = report.map_or(TIDY, |r| r.total_reserved_bytes);
+        self.move_one(TIDY.saturating_sub(held));
+    }
+
+    /// Moves the images of one class or one pool of meshes, whose new home
+    /// takes up to `most` bytes.
+    fn move_one(&mut self, most: u64) -> bool {
+        self.images.tidy(&self.gpu, most) || self.geometry.tidy(&self.gpu, most)
     }
 
     /// Uploads as much as a frame does, for screens which draw no scene.

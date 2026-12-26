@@ -20,13 +20,14 @@ const STEP: u64 = 48 << 20;
 const ROOM: u64 = 64 << 20;
 
 /// Bytes that `held` bytes should become, of which `used` hold meshes or
-/// images, if moving them is worth the work.
+/// images, if moving them is worth the work.  `most` is what the new home may
+/// take.
 pub(crate) fn fitting(held: u64, used: u64, most: u64) -> Option<u64> {
     let room = (used / 6).min(ROOM);
-    let fit = (used + room).max(1 << 20).min(most);
+    let fit = (used + room).max(1 << 20);
     let tight = held < fit && held - used < room / 2;
     let loose = held >= fit + (held / 8).max(16 << 20);
-    (tight || loose).then_some(fit)
+    ((tight || loose) && fit <= most).then_some(fit)
 }
 
 struct Pool {
@@ -101,11 +102,11 @@ impl Pool {
     }
 
     /// See [`fitting`], in elements.
-    fn fitting(&self, gpu: &Gpu) -> Option<u32> {
+    fn fitting(&self, gpu: &Gpu, most: u64) -> Option<u32> {
         let capacity = self.ranges.initial_range().end;
         let used = capacity - self.ranges.total_available();
         let bytes = |n: u32| u64::from(n) * self.stride;
-        let most = gpu.device.limits().max_buffer_size;
+        let most = gpu.device.limits().max_buffer_size.min(most);
         Some((fitting(bytes(capacity), bytes(used), most)? / self.stride) as u32)
     }
 
@@ -364,14 +365,14 @@ impl Geometry {
     }
 
     /// See [`crate::Renderer::tidy`].
-    pub fn tidy(&mut self, gpu: &Gpu) -> bool {
+    pub fn tidy(&mut self, gpu: &Gpu, most: u64) -> bool {
         let pools = [
             &mut self.vertices,
             &mut self.indices,
             &mut self.skin,
             &mut self.morphs,
         ];
-        let fit = |(kind, p): (usize, &&mut Pool)| Some((kind, p.fitting(gpu)?));
+        let fit = |(kind, p): (usize, &&mut Pool)| Some((kind, p.fitting(gpu, most)?));
         let Some((kind, capacity)) = pools.iter().enumerate().find_map(fit) else {
             return false;
         };
