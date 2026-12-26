@@ -379,9 +379,9 @@ impl Renderer {
     /// stalls a frame, so call this once a scene has loaded.  Pass `crowd` when
     /// people and vehicles are still on the way.
     pub fn reserve(&mut self, crowd: bool) {
-        /// Bytes of meshes, of colors, and of normal maps which the people and
-        /// the vehicles of a busy street take.
-        const CROWD: u64 = 180 << 20;
+        /// Bytes of colors which the people and the vehicles of a busy street
+        /// wear.
+        const CROWD: u64 = 250 << 20;
         let moves = Moves {
             most: u64::MAX,
             least: 16 << 20,
@@ -412,7 +412,8 @@ impl Renderer {
 
     /// Moves the images of one class, or one pool of meshes.
     fn move_one(&mut self, moves: Moves) -> bool {
-        self.images.tidy(&self.gpu, moves) || self.geometry.tidy(&self.gpu, moves)
+        // The largest pools come first, while little else has grown.
+        self.geometry.tidy(&self.gpu, moves) || self.images.tidy(&self.gpu, moves)
     }
 
     /// Uploads as much as a frame does, for screens which draw no scene.

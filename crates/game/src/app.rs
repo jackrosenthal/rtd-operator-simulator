@@ -692,7 +692,8 @@ impl Game {
             true => self.stood + dt,
             false => 0.0,
         };
-        if self.stood > 1.0 {
+        // Until people are there, the room for them looks like waste.
+        if self.stood > 1.0 && self.view.gathered() {
             self.stood = 0.0;
             self.view.renderer.tidy();
         }

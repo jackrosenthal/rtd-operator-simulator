@@ -26,7 +26,8 @@ pub(crate) struct Moves {
     pub most: u64,
     /// Fewest bytes worth giving back.
     pub least: u64,
-    /// Bytes to leave free besides the usual room, in a large pool or class.
+    /// Bytes of colors on the way.  Pools and classes leave a share of that
+    /// free, besides the usual room.
     pub ahead: u64,
 }
 
@@ -384,11 +385,10 @@ impl Geometry {
             &mut self.skin,
             &mut self.morphs,
         ];
-        // A person has about four bytes of vertices to one of indices, and few
-        // of the rest.
-        let share = [1, 4, 16, 16];
+        // Sixteenths of the bytes of colors which people and vehicles wear.
+        let share = [12, 4, 1, 1];
         let fit = |(kind, p): (usize, &&mut Pool)| {
-            let ahead = moves.ahead / share[kind];
+            let ahead = moves.ahead * share[kind] / 16;
             Some((kind, p.fitting(gpu, Moves { ahead, ..moves })?))
         };
         let Some((kind, capacity)) = pools.iter().enumerate().find_map(fit) else {

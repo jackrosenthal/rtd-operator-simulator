@@ -402,9 +402,13 @@ impl Images {
             let layers = c.texture.depth_or_array_layers();
             let used = layers - c.free.len() as u32;
             let most = moves.most.min(u64::from(c.most(gpu)) * c.layer());
-            // People and vehicles wear images of this size.
-            let worn = c.texture.width() == 1024 && c.texture.format().is_compressed();
-            let ahead = if worn { moves.ahead } else { 0 };
+            // People and vehicles wear images of this size, and some have no
+            // normal map.
+            let ahead = match (c.texture.width(), c.texture.format()) {
+                (1024, Bc3RgbaUnorm) => moves.ahead,
+                (1024, Bc5RgUnorm) => moves.ahead * 3 / 4,
+                _ => 0,
+            };
             let moves = Moves {
                 most,
                 ahead,
