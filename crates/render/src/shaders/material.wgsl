@@ -1143,6 +1143,16 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         }
         s.albedo *= c.rgb;
         dye *= c.rgb;
+        // The small cracks of rock blur from afar, where large ones show.
+        let far = smoothstep(40.0, 160.0, length(v.position));
+        if (m.flags & MAT_LAND) != 0u && far > 0.0 {
+            let dx = uv_dx / 4.0;
+            let dy = uv_dy / 4.0;
+            let shade = luminance(sample_image(m.maps.x, uv / 4.0, dx, dy, true).rgb) / 0.22;
+            let lean = unpack_normal(sample_image(m.maps.y, uv / 4.0, dx, dy, false), 1.3);
+            s.albedo *= mix(vec3f(1.0), vec3f(0.92, 0.96, 1.05) * clamp(shade, 0.45, 1.5), far);
+            s.normal = normalize(s.normal + (t * lean.x + b * lean.y) * far);
+        }
     }
     if m.surfaces.x != NONE && (m.flags & MAT_OBJECT) != 0u && v.indoor >= 1.0 {
         handled(&s, n, place, fine, pixel);

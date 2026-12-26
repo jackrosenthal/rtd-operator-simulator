@@ -335,7 +335,7 @@ pub struct Material {
     /// points forward, and Z = 0 is the ground.
     pub dusty: bool,
     /// Whether the material covers steep rock, whose coarse shape stays behind the
-    /// fine shape in shadow maps.
+    /// fine shape in shadow maps.  Large cracks from the maps show from afar.
     pub land: bool,
     /// Shows a decal only where a pixel covers a good part of the image's
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
