@@ -363,12 +363,18 @@ impl Renderer {
         self.lamp_map.hurry = true;
     }
 
-    /// Makes room for more meshes and images than the scene holds.  Without
-    /// room, buffers move as the scene grows, which stalls a frame, so call
-    /// this once a scene has loaded.
+    /// Makes room for more meshes and images than the scene holds, and gives
+    /// back the rest.  Without room, buffers move as the scene grows, which
+    /// stalls a frame, so call this once a scene has loaded.
     pub fn reserve(&mut self) {
-        self.geometry.reserve(&self.gpu);
-        self.images.reserve(&self.gpu);
+        while self.tidy() {}
+    }
+
+    /// Does a part of [`Self::reserve`], if worth the work.  Can stall a frame,
+    /// so call this while the view stands still.  Returns whether more may be
+    /// left to do.
+    pub fn tidy(&mut self) -> bool {
+        self.images.tidy(&self.gpu) || self.geometry.tidy(&self.gpu)
     }
 
     /// Uploads as much as a frame does, for screens which draw no scene.

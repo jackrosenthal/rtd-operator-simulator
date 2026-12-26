@@ -16,10 +16,15 @@ use crate::uploader::{PackedMesh, Vertex};
 pub(crate) const NONE: u32 = u32::MAX;
 /// Most bytes that a pool grows by at once, unless a mesh needs more.
 const STEP: u64 = 48 << 20;
+/// Most bytes to keep free in a pool or in a class of images.
+const ROOM: u64 = 96 << 20;
 
-/// Bytes to keep free beside `held` bytes of meshes or images.
-pub(crate) fn reserve(held: u64) -> u64 {
-    (held / 4).min(96 << 20)
+/// Bytes that `held` bytes should become, of which `used` hold meshes or
+/// images, if moving them is worth the work.
+pub(crate) fn fitting(held: u64, used: u64, most: u64) -> Option<u64> {
+    const LEAST: u64 = 16 << 20;
+    let fit = (used + (used / 4).min(ROOM)).max(LEAST).min(most);
+    (fit.abs_diff(held) >= (held / 8).max(LEAST)).then_some(fit)
 }
 
 struct Pool {
@@ -93,18 +98,45 @@ impl Pool {
         self.ranges.grow_to(capacity);
     }
 
-    /// See [`crate::Renderer::reserve`].  Returns whether the buffer moved.
-    fn reserve(&mut self, gpu: &Gpu) -> bool {
+    /// See [`fitting`], in elements.
+    fn fitting(&self, gpu: &Gpu) -> Option<u32> {
         let capacity = self.ranges.initial_range().end;
-        let free = self.ranges.total_available();
-        let room = reserve(u64::from(capacity - free) * self.stride) / self.stride;
-        let most = gpu.device.limits().max_buffer_size / self.stride;
-        let new = (u64::from(capacity - free) + room).min(most) as u32;
-        if new <= capacity {
-            return false;
+        let used = capacity - self.ranges.total_available();
+        let bytes = |n: u32| u64::from(n) * self.stride;
+        let most = gpu.device.limits().max_buffer_size;
+        Some((fitting(bytes(capacity), bytes(used), most)? / self.stride) as u32)
+    }
+
+    /// Moves the ranges in use to a buffer of `capacity` elements, side by
+    /// side.  Returns the new start of each, by the old one.
+    fn resize(&mut self, gpu: &Gpu, capacity: u32, mut used: Vec<Range<u32>>) -> HashMap<u32, u32> {
+        used.sort_by_key(|r| r.start);
+        let buffer = gpu.buffer(self.label, u64::from(capacity) * self.stride, self.usage);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let mut to = HashMap::new();
+        let mut end = 0;
+        for run in used.chunk_by(|a, b| a.end == b.start) {
+            let start = end;
+            for r in run {
+                to.insert(r.start, end);
+                end += r.len() as u32;
+            }
+            encoder.copy_buffer_to_buffer(
+                &self.buffer,
+                u64::from(run[0].start) * self.stride,
+                &buffer,
+                u64::from(start) * self.stride,
+                u64::from(end - start) * self.stride,
+            );
         }
-        self.grow(gpu, new);
-        true
+        gpu.queue.submit([encoder.finish()]);
+        self.copied += u64::from(end) * self.stride;
+        self.buffer = buffer;
+        self.ranges = RangeAllocator::new(0..capacity);
+        if end > 0 {
+            self.ranges.allocate_range(end).expect("the pool has room");
+        }
+        to
     }
 
     fn free(&mut self, range: Range<u32>) {
@@ -186,6 +218,16 @@ pub(crate) struct Geometry {
 impl MeshLod {
     pub fn vertex_count(&self) -> u32 {
         self.vertices.len() as u32
+    }
+
+    /// Places in the pools, in the order of [`Geometry::tidy`].
+    fn ranges(&mut self) -> [&mut Range<u32>; 4] {
+        [
+            &mut self.vertices,
+            &mut self.indices,
+            &mut self.skin,
+            &mut self.morph,
+        ]
     }
 }
 
@@ -319,15 +361,43 @@ impl Geometry {
         }
     }
 
-    pub fn reserve(&mut self, gpu: &Gpu) {
+    /// See [`crate::Renderer::tidy`].
+    pub fn tidy(&mut self, gpu: &Gpu) -> bool {
         let pools = [
             &mut self.vertices,
             &mut self.indices,
             &mut self.skin,
             &mut self.morphs,
         ];
-        let moved = pools.into_iter().fold(false, |any, p| p.reserve(gpu) | any);
-        self.generation += moved as u32;
+        let fit = |(kind, p): (usize, &&mut Pool)| Some((kind, p.fitting(gpu)?));
+        let Some((kind, capacity)) = pools.iter().enumerate().find_map(fit) else {
+            return false;
+        };
+        let lods = self.meshes.values_mut().flat_map(|m| &mut m.lods);
+        let mut lods: Vec<_> = lods.map(|l| (l.ranges()[kind].clone(), l)).collect();
+        lods.retain(|(range, _)| !range.is_empty());
+        let used = lods.iter().map(|(range, _)| range.clone()).collect();
+        let to = pools[kind].resize(gpu, capacity, used);
+        for (old, l) in lods {
+            let new = to[&old.start];
+            *l.ranges()[kind] = new..new + old.len() as u32;
+            match kind {
+                0 => {
+                    l.gpu.base_vertex = new;
+                    l.parts.iter_mut().for_each(|p| p.base_vertex = new);
+                }
+                1 => {
+                    for p in &mut l.parts {
+                        p.first_index = p.first_index - old.start + new;
+                    }
+                }
+                2 => l.gpu.skin = new,
+                _ => l.gpu.morph = new,
+            }
+        }
+        self.changed = true;
+        self.generation += 1;
+        true
     }
 
     pub fn copied(&self) -> u64 {

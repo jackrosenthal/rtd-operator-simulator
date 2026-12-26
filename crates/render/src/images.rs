@@ -1,9 +1,9 @@
 //! Images of any size, packed into a few texture arrays so that every
 //! material shares one bind group.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use crate::geometry::reserve;
+use crate::geometry::fitting;
 use crate::gpu::Gpu;
 use crate::material::Image;
 use crate::mips::MipGenerator;
@@ -135,36 +135,47 @@ impl Class {
         }
     }
 
-    fn grow(&mut self, gpu: &Gpu, more: u32) {
+    /// Moves the layers in use to a texture of `layers` layers, side by side.
+    /// Returns the new number of each old layer.
+    fn resize(&mut self, gpu: &Gpu, layers: u32) -> Vec<u32> {
+        let (size, format) = (self.texture.width(), self.texture.format());
+        let free: HashSet<u32> = self.free.iter().copied().collect();
+        let old = 0..self.texture.depth_or_array_layers();
+        let used: Vec<u32> = old.clone().filter(|l| !free.contains(l)).collect();
+        let mut new = Self::new(gpu, size, layers, format);
+        let mut to = vec![0; old.len()];
+        for (new, &old) in used.iter().enumerate() {
+            to[old as usize] = new as u32;
+        }
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        let size = self.texture.width();
-        let old = self.texture.depth_or_array_layers();
-        let max = self.most(gpu);
-        assert!(old < max, "out of {size}-pixel image layers");
-        let mut new = Self::new(gpu, size, (old + more).min(max), self.texture.format());
-        let block = self.texture.format().block_dimensions().0;
-        for mip in 0..mip_count(size) {
-            let copy = |texture| wgpu::TexelCopyTextureInfo {
-                texture,
-                mip_level: mip,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            };
-            encoder.copy_texture_to_texture(
-                copy(&self.texture),
-                copy(&new.texture),
-                wgpu::Extent3d {
-                    width: (size >> mip).max(block),
-                    height: (size >> mip).max(block),
-                    depth_or_array_layers: old,
-                },
-            );
+        for run in used.chunk_by(|a, b| a + 1 == *b) {
+            for mip in 0..mip_count(size) {
+                let copy = |texture, z| wgpu::TexelCopyTextureInfo {
+                    texture,
+                    mip_level: mip,
+                    origin: wgpu::Origin3d { x: 0, y: 0, z },
+                    aspect: wgpu::TextureAspect::All,
+                };
+                let side = (size >> mip).max(format.block_dimensions().0);
+                encoder.copy_texture_to_texture(
+                    copy(&self.texture, run[0]),
+                    copy(&new.texture, to[run[0] as usize]),
+                    wgpu::Extent3d {
+                        width: side,
+                        height: side,
+                        depth_or_array_layers: run.len() as u32,
+                    },
+                );
+            }
         }
         gpu.queue.submit([encoder.finish()]);
-        new.free.retain(|&l| l >= old);
-        new.free.append(&mut self.free);
+        new.free.retain(|&l| l >= used.len() as u32);
         new.strips = std::mem::take(&mut self.strips);
+        for (layer, _) in new.strips.iter_mut().flatten() {
+            *layer = to[*layer as usize];
+        }
         *self = new;
+        to
     }
 }
 
@@ -309,15 +320,13 @@ impl Images {
             }
             self.free(id);
         }
-        let c = &mut self.classes[class];
-        let (layer, strip) = c.take(split).unwrap_or_else(|| {
+        let (layer, strip) = self.classes[class].take(split).unwrap_or_else(|| {
+            let c = &self.classes[class];
             let old = c.texture.depth_or_array_layers();
-            self.copied += c.layer() * u64::from(old);
-            c.grow(
-                gpu,
-                old.min((old / 8).max((STEP / c.layer()) as u32).max(1)),
-            );
-            self.generation += 1;
+            assert!(old < c.most(gpu), "out of layers for images");
+            let more = old.min((old / 8).max((STEP / c.layer()) as u32).max(1));
+            self.resize(gpu, class, old + more);
+            let c = &mut self.classes[class];
             c.take(split).expect("the class just grew")
         });
         let p = Place {
@@ -368,19 +377,35 @@ impl Images {
         }
     }
 
-    /// See [`crate::Renderer::reserve`].
-    pub fn reserve(&mut self, gpu: &Gpu) {
-        for c in &mut self.classes {
-            let layers = c.texture.depth_or_array_layers();
-            let free = c.free.len() as u32;
-            let room = reserve(u64::from(layers - free) * c.layer()) / c.layer();
-            let more = (room as u32).saturating_sub(free);
-            if more > 0 && layers < c.most(gpu) {
-                self.copied += c.layer() * u64::from(layers);
-                c.grow(gpu, more);
-                self.generation += 1;
-            }
+    fn resize(&mut self, gpu: &Gpu, class: usize, layers: u32) {
+        let c = &mut self.classes[class];
+        let used = c.texture.depth_or_array_layers() - c.free.len() as u32;
+        self.copied += c.layer() * u64::from(used);
+        let to = c.resize(gpu, layers.min(c.most(gpu)));
+        for (&id, p) in self.placed.iter_mut().filter(|(_, p)| p.class == class) {
+            p.layer = to[p.layer as usize];
+            self.entries[id as usize][3] = f32::from_bits(p.layer);
         }
+        let bytes = bytemuck::cast_slice(&self.entries);
+        gpu.queue.write_buffer(&self.table, 0, bytes);
+        self.generation += 1;
+    }
+
+    /// See [`crate::Renderer::tidy`].
+    pub fn tidy(&mut self, gpu: &Gpu) -> bool {
+        let fit = self.classes.iter().enumerate().find_map(|(i, c)| {
+            let layers = c.texture.depth_or_array_layers();
+            let used = layers - c.free.len() as u32;
+            let most = u64::from(c.most(gpu)) * c.layer();
+            let bytes = |layers| u64::from(layers) * c.layer();
+            let fit = fitting(bytes(layers), bytes(used), most)?;
+            let fit = (fit / c.layer()).max(1) as u32;
+            (fit != layers).then_some((i, fit))
+        });
+        if let Some((class, layers)) = fit {
+            self.resize(gpu, class, layers);
+        }
+        fit.is_some()
     }
 
     pub fn bytes(&self) -> u64 {

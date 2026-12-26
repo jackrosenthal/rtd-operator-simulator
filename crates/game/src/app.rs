@@ -93,6 +93,8 @@ pub struct Game {
     saved: Option<Saved>,
     view: View,
     play: Option<Play>,
+    /// Seconds since the vehicle last moved, or since memory was last tidied.
+    stood: f64,
     sounds: Sounds,
     today: Date,
     overlay: overlay::Overlay,
@@ -144,6 +146,7 @@ impl Game {
             career,
             saved,
             play: None,
+            stood: 0.0,
             today: today(),
             overlay: overlay::Overlay::default(),
             trouble: None,
@@ -680,6 +683,14 @@ impl Game {
         let camera = self.view.camera(&p.sim, p.f);
         self.sounds
             .update(&p.sim, &camera, self.view.rig.mode, dt as f32);
+        self.stood = match p.sim.speed().abs() < 0.05 {
+            true => self.stood + dt,
+            false => 0.0,
+        };
+        if self.stood > 1.0 {
+            self.stood = 0.0;
+            self.view.renderer.tidy();
+        }
         let done = p.sim.ops.phase() == Phase::Complete;
         if !p.sim.settled() {
             // The vehicle jumped, and the ground there has yet to load.

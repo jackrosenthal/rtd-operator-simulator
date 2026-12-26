@@ -34,8 +34,7 @@ const RANGE: f32 = 900.0;
 
 struct Built {
     blas: wgpu::Blas,
-    /// Identifies the level's place in the pools.
-    first_index: u32,
+    level: usize,
     triangles: u32,
     /// Row of the first part in this frame's table.
     row: u32,
@@ -69,10 +68,6 @@ fn casters(l: &MeshLod) -> impl Iterator<Item = &Part> {
 
 fn triangles(l: &MeshLod) -> u32 {
     casters(l).map(|p| p.index_count / 3).sum()
-}
-
-fn first_index(l: &MeshLod) -> Option<u32> {
-    casters(l).next().map(|p| p.first_index)
 }
 
 /// The level that a mesh draws at `size`, or the next one that is small enough.
@@ -190,10 +185,7 @@ impl Rays {
         let mut held = 0;
         for (_, size, i, slot, mesh) in near {
             let id = slot.inst.mesh.0;
-            let kept = self.built.get(&id).and_then(|b| {
-                let at = |l| first_index(l) == Some(b.first_index);
-                Some((b.seen == index, mesh.lods.iter().position(at)?))
-            });
+            let kept = self.built.get(&id).map(|b| (b.seen == index, b.level));
             let mut chosen = level(mesh, size);
             if let Some((listed, k)) = kept {
                 let near_enough = level(mesh, size * LINGER)..=level(mesh, size / LINGER);
@@ -207,9 +199,9 @@ impl Rays {
             let Some(l) = mesh.lods.get(chosen) else {
                 continue;
             };
-            let Some(first) = first_index(l) else {
+            if casters(l).next().is_none() {
                 continue;
-            };
+            }
             let list = casters(l);
             let count = triangles(l);
             if !matches!(kept, Some((true, _))) {
@@ -227,7 +219,7 @@ impl Rays {
                 self.partial = true;
                 continue;
             }
-            if self.built.get(&id).is_none_or(|b| b.first_index != first) {
+            if self.built.get(&id).is_none_or(|b| b.level != chosen) {
                 if built > 0 && built + count > BUILD_BUDGET {
                     self.partial = true;
                     continue;
@@ -249,7 +241,7 @@ impl Rays {
                     id,
                     Built {
                         blas,
-                        first_index: first,
+                        level: chosen,
                         triangles: count,
                         row: 0,
                         seen: index.wrapping_sub(1),
