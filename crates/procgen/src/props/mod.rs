@@ -6,7 +6,7 @@ mod growth;
 mod items;
 pub(crate) mod lines;
 pub(crate) mod lots;
-mod mountain;
+pub(crate) mod mountain;
 pub(crate) mod regulatory;
 pub(crate) mod signals;
 mod signs;

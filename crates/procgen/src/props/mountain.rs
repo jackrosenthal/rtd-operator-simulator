@@ -3,11 +3,12 @@
 //! slowly a curve has to be taken.
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::geo::TILE_SIZE;
+use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{EdgeIx, LineKind, NodeIx, RoadEdge};
 use rtd_render::Surface;
 use rtd_world::surface::ribbon::{continuation, street};
-use rtd_world::surface::{Ground, Level};
+use rtd_world::surface::{Ground, Level, SurfaceBuilder};
+use rtd_world::{Obstacle, ObstacleKind};
 
 use super::{Item, Site};
 use crate::TileInput;
@@ -26,6 +27,8 @@ const AROUND: f64 = 170.0;
 /// Steel that weathers to brown.
 const WEATHERED: Color = rgb(0x5b4030);
 const TIMBER: Color = rgb(0x6b5a48);
+/// Top of a concrete barrier.
+const HIGH: f32 = 0.86;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Guard {
@@ -47,22 +50,12 @@ struct Spot {
 }
 
 pub(super) fn build(s: &mut Site) {
-    let origin = s.input.tile.id.origin();
-    if district((origin + 256.0).as_vec2()) != District::Foothills {
+    if !foothills(s.input.tile.id) {
         return;
     }
-    let roads = s.input.roads;
-    let (low, high) = (
-        origin.as_vec2() - STEP as f32,
-        origin.as_vec2() + 512.0 + STEP as f32,
-    );
-    let here = |p: &[f32; 3]| {
-        let p = Vec2::new(p[0], p[1]);
-        p.cmpge(low).all() && p.cmplt(high).all()
-    };
     // The tile lists only the roads that start there.
-    for (i, e) in roads.edges.iter().enumerate() {
-        if !street(e.class) || e.bridge || e.tunnel || e.link || !e.points.iter().any(here) {
+    for (i, e) in s.input.roads.edges.iter().enumerate() {
+        if !lined(s.input.tile.id, e) {
             continue;
         }
         let chain = Chain::new(s.input, EdgeIx(i as u32));
@@ -74,6 +67,45 @@ pub(super) fn build(s: &mut Site) {
         }
         signs(s, &chain, e);
     }
+}
+
+/// The rails and barriers which `build` draws.
+pub(crate) fn solids(input: &TileInput, builder: &SurfaceBuilder) -> Vec<Obstacle> {
+    let id = input.tile.id;
+    let mut out = Vec::new();
+    if !foothills(id) {
+        return out;
+    }
+    let origin = id.origin();
+    for ix in builder.edges_within(origin - STEP, origin + TILE_SIZE + STEP) {
+        if !lined(id, &input.roads.edges[ix.ix()]) {
+            continue;
+        }
+        let chain = Chain::new(input, ix);
+        for side in [1.0f32, -1.0] {
+            let mut spots = chain.spots(input, side);
+            settle(&mut spots);
+            for run in runs(id, &spots, side) {
+                out.extend(run.path.windows(2).filter_map(|w| run.solid(w[0], w[1])));
+            }
+        }
+    }
+    out
+}
+
+fn foothills(id: TileId) -> bool {
+    district((id.origin() + TILE_SIZE / 2.0).as_vec2()) == District::Foothills
+}
+
+/// Whether a tile has a part of a road which may need rails.
+fn lined(id: TileId, e: &RoadEdge) -> bool {
+    let low = id.origin().as_vec2() - STEP as f32;
+    let high = low + (TILE_SIZE + 2.0 * STEP) as f32;
+    let here = |p: &[f32; 3]| {
+        let p = Vec2::new(p[0], p[1]);
+        p.cmpge(low).all() && p.cmplt(high).all()
+    };
+    street(e.class) && !e.bridge && !e.tunnel && !e.link && e.points.iter().any(here)
 }
 
 /// An edge, with the road that leads up to and away from the edge.
@@ -258,25 +290,59 @@ fn settle(spots: &mut [Option<Spot>]) {
 }
 
 fn guards(s: &mut Site, spots: &[Option<Spot>], side: f32) {
+    for Run { wall, path } in runs(s.input.tile.id, spots, side) {
+        let path: Vec<Vec3> = path.iter().map(|&p| s.local(p)).collect();
+        if wall {
+            barrier(&mut s.near, &path, true);
+            barrier(&mut s.far, &path, false);
+        } else {
+            rail(&mut s.near, &path, true);
+            rail(&mut s.far, &path, false);
+        }
+    }
+}
+
+/// A rail, or a barrier of concrete.  The road is to the right.
+struct Run {
+    wall: bool,
+    path: Vec<Vec3>,
+}
+
+impl Run {
+    /// The piece between two points of the path.
+    fn solid(&self, a: Vec3, b: Vec3) -> Option<Obstacle> {
+        /// Half the width of a barrier at the height of a bus's body.
+        const HALF: f64 = 0.2;
+        let rail = Obstacle::line(LineKind::GuardRail, a.as_dvec3(), b.as_dvec3())?;
+        Some(if self.wall {
+            Obstacle {
+                radius: HALF,
+                z: (rail.z.0, f64::from(a.z.max(b.z) + HIGH)),
+                kind: ObstacleKind::Barrier,
+                ..rail
+            }
+        } else {
+            rail
+        })
+    }
+}
+
+/// The rails and barriers inside a tile.
+fn runs(tile: TileId, spots: &[Option<Spot>], side: f32) -> Vec<Run> {
+    let mut out = Vec::new();
     let mut run: Vec<Spot> = Vec::new();
-    let end = |s: &mut Site, run: &mut Vec<Spot>| {
+    let mut end = |run: &mut Vec<Spot>| {
         if run.len() > 1 {
-            let wall = run[0].guard == Guard::Wall;
             if side < 0.0 {
                 run.reverse();
             }
-            let path: Vec<Vec3> = run.iter().map(|p| s.local(p.foot)).collect();
-            if wall {
-                barrier(&mut s.near, &path, true);
-                barrier(&mut s.far, &path, false);
-            } else {
-                rail(&mut s.near, &path, true);
-                rail(&mut s.far, &path, false);
-            }
+            out.push(Run {
+                wall: run[0].guard == Guard::Wall,
+                path: run.iter().map(|p| p.foot).collect(),
+            });
         }
         run.clear();
     };
-    let tile = s.input.tile.id;
     // Runs meet the neighboring tile's at the border.
     let border = |last: Spot, before: Spot| {
         let d = (last.foot - before.foot).as_dvec3();
@@ -306,7 +372,7 @@ fn guards(s: &mut Site, spots: &[Option<Spot>], side: f32) {
         let here = spot.filter(|p| {
             p.guard != Guard::Open
                 && !p.clear
-                && rtd_core::geo::TileId::containing(p.foot.truncate().as_dvec2()) == tile
+                && TileId::containing(p.foot.truncate().as_dvec2()) == tile
         });
         match here {
             Some(p) if run.last().is_none_or(|l| l.guard == p.guard) => run.push(p),
@@ -314,13 +380,14 @@ fn guards(s: &mut Site, spots: &[Option<Spot>], side: f32) {
                 // One kind runs into the other without a gap.
                 let last = run[run.len() - 1].guard;
                 run.push(Spot { guard: last, ..p });
-                end(s, &mut run);
+                end(&mut run);
                 run.push(p);
             }
-            None => end(s, &mut run),
+            None => end(&mut run),
         }
     }
-    end(s, &mut run);
+    end(&mut run);
+    out
 }
 
 /// Steel beams on timber posts, brown with age.  The road is to the right of
@@ -366,9 +433,9 @@ fn barrier(b: &mut Builder, path: &[Vec3], fine: bool) {
     let skin = Skin::new(Surface::ConcreteWall.into(), rgb(0xd9cdbb));
     // Out from the middle, and up.
     let near: &[(f32, f32)] = if fine {
-        &[(0.3, -0.4), (0.3, 0.08), (0.17, 0.3), (0.1, 0.86)]
+        &[(0.3, -0.4), (0.3, 0.08), (0.17, 0.3), (0.1, HIGH)]
     } else {
-        &[(0.3, -0.2), (0.1, 0.86)]
+        &[(0.3, -0.2), (0.1, HIGH)]
     };
     for w in path.windows(2) {
         let f = Frame::wall(w[0], w[1]);
@@ -412,7 +479,7 @@ fn delineators(s: &mut Site, chain: &Chain, spots: &[Option<Spot>], side: f32) {
             continue;
         };
         let foot = p.foot + (p.out * 0.9).extend(0.0);
-        if rtd_core::geo::TileId::containing(foot.truncate().as_dvec2()) != tile {
+        if TileId::containing(foot.truncate().as_dvec2()) != tile {
             continue;
         }
         // Drivers on this side see the face.
@@ -449,7 +516,7 @@ fn signs(s: &mut Site, chain: &Chain, e: &RoadEdge) {
         };
         // Signs stand on shoulders and slopes, and not in a pullout.
         if !matches!(h.ground, Ground::Shoulder | Ground::Land(_))
-            || rtd_core::geo::TileId::containing(p.as_dvec2()) != tile
+            || TileId::containing(p.as_dvec2()) != tile
         {
             return;
         }
