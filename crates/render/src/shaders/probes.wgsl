@@ -207,6 +207,25 @@ fn trace_boxes(o: vec3f, d: vec3f) -> ReliefHit {
     return hit;
 }
 
+// Share of a lobe around `d`, `soft` wide as a slope, that meets the relief,
+// and what stands there.  Steady from pixel to pixel, unlike single rays.
+fn outline(o: vec3f, d: vec3f, soft: f32) -> vec2f {
+    let run = max(length(d.xy), 1e-4);
+    let size = f32(textureDimensions(relief_map).x);
+    var highest = vec2f(-1e3, 1.0);
+    var t = 4.0;
+    for (var i = 0; i < 16; i++) {
+        let uv = relief_uv(o + vec3f(d.xy / run * t, 0.0));
+        if any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) { break; }
+        let lod = max(log2(t * 0.25 * frame.relief.z * size), 0.0);
+        let roof = textureSampleLevel(relief_map, clamp_sampler, uv, lod).a + frame.relief.w;
+        let slope = (roof - o.z) / t;
+        if slope > highest.x { highest = vec2f(slope, t); }
+        t *= 1.25;
+    }
+    return vec2f(smoothstep(-soft, soft, highest.x - d.z / run), highest.y);
+}
+
 // Cells by which a wall that faces against `inward` lies farther in at `cell`,
 // or 9 when the wall ends before.
 fn wall_shift(cell: vec2i, inward: vec2i, z: f32) -> f32 {

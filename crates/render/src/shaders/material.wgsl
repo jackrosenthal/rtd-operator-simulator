@@ -999,6 +999,8 @@ fn day_illuminance(n: vec3f) -> vec3f {
 }
 
 fn evaluate(v: Varyings, front: bool) -> Surf {
+    var lanes = vec2f(0.0);
+    var paved = f32(materials[v.ids.x].kind == KIND_DECAL);
     let m = materials[v.ids.x];
     let inst = instances[v.ids.y];
     let vertex_tint = pow(v.color.rgb, vec3f(2.2));
@@ -1166,6 +1168,9 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.ao = mix(1.0, s.ao, 0.4);
         } else if (m.flags & MAT_OBJECT) == 0u {
             unevenness(&s, m.surfaces.x, m.flags, uv, blot, fine, pixel, spots);
+            if is_street { lanes = vec2f(floor((v.color.a * 255.0 + 0.01) / 8.0) + 0.05 + 0.9 * saturate(fract((v.color.a * 255.0 + 0.01) / 8.0) * 8.0 / 7.0), uv.y / 3.5); }
+            if laned { lanes = uv; }
+            paved = select(f32(is_road(m.surfaces.x)), 0.4, is_slab(m.surfaces.x, m.flags));
             if is_street { poured(&s, v.color.a * 255.0 + 0.01, uv, v.position.xy, fine, pixel); }
             if m.surfaces.x <= 2u {
                 // Below 0 for asphalt from this year.
@@ -1519,7 +1524,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     }
 
     if (m.flags & MAT_WEATHERED) != 0u {
-        weather(&s, v, height, blot, fine, m.flags, m.kind, pixel);
+        weather(&s, v, height, blot, fine, m.flags, m.kind, pixel, lanes, paved);
     }
     s.roughness = clamp(s.roughness, 0.03, 1.0);
     return s;
@@ -1675,7 +1680,7 @@ fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, di
     (*t).height = mix((*t).height, 1.0, tar);
 }
 
-fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: vec4f, flags: u32, kind: u32, pixel: f32) {
+fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: vec4f, flags: u32, kind: u32, pixel: f32, lanes: vec2f, paved: f32) {
     if frame.wetness <= 0.0 && frame.snow_cover <= 0.0 { return; }
     let open = open_sky(v.position + view.to_main + (*s).geometric * 0.05, (*s).geometric);
     let exposed = saturate((*s).sky * 1.6 - 0.45) * smoothstep(0.1, 0.75, open);
@@ -1686,19 +1691,29 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         let porous = saturate(((*s).roughness - 0.35) * 1.6) * (1.0 - (*s).metallic);
         (*s).albedo *= mix(1.0, 0.42, wet * porous);
         (*s).roughness = mix((*s).roughness, 0.14 + 0.18 * (*s).roughness, wet * 0.9);
-        // Water stands in dips of level ground.
+        // Water stands in dips of level ground, and in wheel tracks.
+        let count = floor(lanes.x);
+        let x = abs(lanes.y - floor(lanes.y + 0.5));
+        let on = step(-0.5, lanes.y) * step(lanes.y, count - 0.5) * saturate((fract(lanes.x) - 0.05) / 0.9);
+        let track = exp(-pow((x - 0.26) / 0.1, 2.0)) * on;
         let dip = tile_noise(vec3f(v.wrapped.xy / 16.0, 0.4), pixel / 16.0).r * 0.65 + blot.g * 0.25 + (1.0 - height) * 0.18;
         let level = smoothstep(0.985, 0.9995, up);
-        let pool = level * smoothstep(1.02 - frame.wetness * 0.42, 1.1 - frame.wetness * 0.42, dip) * exposed;
-        if pool > 0.0 {
+        // Rain covers pavement whole, and only the tallest stones show.
+        let film = paved * smoothstep(0.35, 0.75, frame.wetness) * exposed * smoothstep(0.9, 0.98, up);
+        let deep = dip + 0.1 * track * film;
+        let edge = mix(0.08, 0.3, film);
+        let brim = 1.1 - frame.wetness * 0.42 + 0.1 * film;
+        let pool = level * smoothstep(brim - edge, brim, deep) * exposed;
+        if max(pool, film) > 0.0 {
             var ripple = vec2f(0.0);
             if frame.rain > 0.0 {
                 ripple = ripples(v.wrapped.xy) * saturate(1.3 - length(v.position) * 0.06);
             }
-            let flat = normalize((*s).geometric + vec3f(ripple * frame.rain * 0.16, 0.0));
-            (*s).normal = normalize(mix((*s).normal, flat, pool));
+            let flat = normalize((*s).geometric + vec3f(ripple * frame.rain * 0.16 * max(pool, 0.4 * film), 0.0));
+            (*s).normal = normalize(mix((*s).normal, flat, max(pool, 0.88 * film)));
+            (*s).roughness = mix((*s).roughness, mix(0.29, 0.16, smoothstep(0.4, 0.75, deep)), film);
             (*s).roughness = mix((*s).roughness, 0.03 + 0.09 * frame.rain, pool);
-            (*s).albedo *= mix(1.0, 0.6, pool);
+            (*s).albedo *= mix(1.0, 0.6, max(pool, 0.5 * film));
             (*s).ao = mix((*s).ao, 1.0, pool);
         }
     }

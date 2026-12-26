@@ -153,11 +153,14 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
     let p = view_position(in.uv);
     var n = normalize((view.rotation * vec4f(oct_unpack(g.xy), 0.0)).xyz);
     let noise = dither(in.position.xy);
-    let xi = vec2f(noise, hash21(in.position.xy + f32(frame.index % 64u) * 5.71));
+    // Neighbors take turns along a spiral over the lobe.
+    let xi = vec2f(fract(noise * 7.0), noise);
     // Sample the visible part of the lobe.
     let a = rough * rough;
     let phi = TAU * xi.x;
-    let e2 = xi.y * 0.7;
+    let level = oct_unpack(g.xy).z > 0.9;
+    // On wet pavement, the blur makes up for the rest.
+    let e2 = xi.y * select(0.7, 0.35, level);
     let ct = sqrt((1.0 - e2) / (1.0 + (a * a - 1.0) * e2));
     let st = sqrt(max(1.0 - ct * ct, 0.0));
     let b = basis(n);
@@ -165,7 +168,6 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
     let r = reflect(normalize(p), n);
     if r.z > 0.95 { return vec4f(0.0); }
 
-    let level = oct_unpack(g.xy).z > 0.9;
     let steps = 36;
     let reach = min(-p.z * 2.5 + 8.0, 120.0);
     var last = 0.0;
@@ -220,26 +222,32 @@ fn fs_reflect_blur(in: Screen) -> @location(0) vec4f {
     let z = p.z;
     let facing = view_normal(in.uv);
     let texel = 1.0 / halved(view.size);
-    let spread = 1.0 + 5.0 * smoothstep(0.03, 0.4, g.z);
+    let wet = n.z > 0.9 && g.z > 0.1 && g.z < 0.5;
+    // Water on level ground draws reflections out toward the eye.
+    let spread = (1.0 + 5.0 * smoothstep(0.03, 0.4, g.z)) * select(vec2f(1.0), vec2f(1.3, 3.0), wet);
+    let count = select(9, 24, wet);
     let phase = dither(in.position.xy) * TAU;
     var sum = vec4f(0.0);
     var fellows = 0.0;
     var weight = 0.0;
-    for (var i = 0; i < 9; i++) {
-        let r = sqrt(f32(i) / 9.0) * spread;
+    for (var i = 0; i < count; i++) {
+        let r = sqrt(f32(i) / f32(count)) * spread;
         let ang = f32(i) * 2.39996323 + phase;
         let uv = in.uv + vec2f(cos(ang), sin(ang)) * r * texel;
         let m = oct_unpack(textureLoad(tex0, fine(uv), 0).xy);
         let c = coarse_smooth(tex1, uv);
         let q = view_position(uv);
-        let w = pow(saturate(dot(n, m)), 32.0) * exp(-abs(q.z - z) / (0.02 * abs(z) + 0.02))
+        // By depth alone, the next row of a distant road would count as another
+        // surface.
+        let off = abs(dot(q - p, facing)) / (0.004 * abs(z) + 0.02);
+        let w = pow(saturate(dot(n, m)), 32.0) * exp(-min(off, abs(q.z - z) / (0.02 * abs(z) + 0.02)))
             / (1.0 + luminance(c.rgb)) + 1e-4;
         sum += c * w;
         weight += w;
-        fellows += pow(saturate(dot(n, m)), 4.0) * exp(-abs(dot(q - p, facing)) / (0.004 * abs(z) + 0.02));
+        fellows += pow(saturate(dot(n, m)), 4.0) * exp(-off);
     }
     // Too few rays on a narrow face leave noise.
-    let known = mix(1.0, smoothstep(3.0, 7.0, fellows), smoothstep(0.05, 0.2, g.z));
+    let known = mix(1.0, smoothstep(0.33, 0.78, fellows / f32(count)), smoothstep(0.05, 0.2, g.z));
     return sum / weight * known;
 }
 
