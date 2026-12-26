@@ -89,7 +89,8 @@ impl Memory {
 }
 
 /// Bytes that a move of meshes or images may bring the whole memory to during
-/// play, while both the old and the new home exist.
+/// play, while both the old and the new home exist, or more if the memory has
+/// already held more.
 const TIDY: u64 = 2_500_000_000;
 
 /// Name of the memory which the driver gave out, but which holds no resource.
@@ -189,6 +190,8 @@ pub struct Renderer {
     /// The data directory, which holds the textures.
     data: PathBuf,
     geometry: Geometry,
+    /// Most bytes on the graphics card so far.
+    peak: u64,
     draws: Draws,
     culling: Culling,
     materials: wgpu::Buffer,
@@ -272,6 +275,7 @@ impl Renderer {
             library,
             data: data.to_owned(),
             geometry: Geometry::new(&gpu),
+            peak: 0,
             draws: Draws::new(&gpu),
             culling: Culling::new(&gpu),
             materials: gpu.buffer("materials", 65536, storage),
@@ -381,13 +385,20 @@ impl Renderer {
     /// Does a part of [`Self::reserve`], if worth the work.  Can stall a frame,
     /// so call this while the view stands still.
     pub fn tidy(&mut self) {
-        let report = self.gpu.device.generate_allocator_report();
-        let held = report.map_or(TIDY, |r| r.total_reserved_bytes);
+        let Some(held) = self.reserved() else {
+            return;
+        };
         self.move_one(Moves {
-            most: TIDY.saturating_sub(held),
+            most: self.peak.max(TIDY).saturating_sub(held),
             // People and buses come and go at every stop.
             least: 64 << 20,
         });
+    }
+
+    /// Bytes on the graphics card, unless the driver manages the memory.
+    fn reserved(&self) -> Option<u64> {
+        let report = self.gpu.device.generate_allocator_report()?;
+        Some(report.total_reserved_bytes)
     }
 
     /// Moves the images of one class, or one pool of meshes.
@@ -400,7 +411,12 @@ impl Renderer {
         self.upload(self.settings.upload_budget);
     }
 
+    fn copied(&self) -> u64 {
+        self.geometry.copied() + self.images.copied
+    }
+
     fn upload(&mut self, budget: u64) {
+        let copied = self.copied();
         for command in self.uploader.take(budget) {
             match command {
                 Command::Mesh(id, mesh) => self.geometry.insert(&self.gpu, id, mesh),
@@ -409,6 +425,10 @@ impl Renderer {
                 Command::Blocks(id, blocks) => self.images.write_blocks(&self.gpu, id, &blocks),
                 Command::FreeImage(id) => self.images.free(id),
             }
+        }
+        if self.copied() > copied {
+            // The old homes are still there.
+            self.peak = self.peak.max(self.reserved().unwrap_or(0));
         }
         if let Some(materials) = self.uploader.changed_materials() {
             let bytes: &[u8] = bytemuck::cast_slice(&materials);
@@ -1527,7 +1547,7 @@ impl Renderer {
                 + self.images.bytes()
                 + self.library.bytes
                 + self.sky.bytes(),
-            copied: self.geometry.copied() + self.images.copied,
+            copied: self.copied(),
             ..self.stats
         }
     }
