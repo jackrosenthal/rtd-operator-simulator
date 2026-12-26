@@ -29,8 +29,8 @@ pub fn brick(rng: &mut Rng, red: f32) -> Skin {
         Skin::new(
             Surface::BrickRed.into(),
             rng.pick(&[
-                WHITE,
-                rgb(0xf8e0e7),
+                rgb(0xe1f1ff),
+                rgb(0xe9e9f8),
                 rgb(0xc5b7c4),
                 rgb(0xdcfaff),
                 rgb(0xb09cae),
