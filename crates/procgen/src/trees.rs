@@ -60,6 +60,17 @@ impl Species {
         self.habit().spread
     }
 
+    /// Radius of the crown over the height, at a share `up` of the height.
+    pub fn outline(self, up: f32) -> f32 {
+        let h = self.habit();
+        let t = (up - h.fork) / (1.0 - h.fork);
+        if (0.0..=1.0).contains(&t) {
+            h.spread * (h.profile)(t)
+        } else {
+            0.0
+        }
+    }
+
     fn habit(self) -> Habit {
         use Species::*;
         let base = Habit {

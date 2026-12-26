@@ -29,13 +29,14 @@ use rtd_core::vehicle::VehicleSpec;
 use rtd_physics::collision::Segment;
 use rtd_procgen::buildings::district;
 use rtd_procgen::palette::{Lamp, Palette};
+use rtd_procgen::props::Screen;
 use rtd_render::{
     Camera, Gpu, Instance, InstanceId, MeshHandle, Renderer, Scene, Settings, Spray, Target,
     Transform, Ui,
 };
 use rtd_traffic::VehicleId;
 use rtd_vehicles::Identity;
-use rtd_world::TileEvent;
+use rtd_world::{ObstacleKind, TileEvent};
 use rustc_hash::FxHashMap;
 
 use crate::devices::Devices;
@@ -318,7 +319,21 @@ impl View {
             });
             share
         };
-        self.rig.update(&s, open, dt);
+        let screens = |p: DVec2, radius: f64| {
+            let mut all: Vec<Screen> = self.tiles.screens(p, radius).copied().collect();
+            if let Some(world) = &sim.world {
+                world.obstacles_near(p, radius, |o| {
+                    let foot = o.a.extend(o.z.0).as_vec3();
+                    let same = |s: &Screen| s.foot.truncate().distance(foot.truncate()) < 1.0;
+                    if o.kind == ObstacleKind::Pole && !all.iter().any(same) {
+                        let height = (o.z.1 - o.z.0) as f32;
+                        all.push(Screen::pole(foot, height, o.radius as f32));
+                    }
+                });
+            }
+            all
+        };
+        self.rig.update(&s, open, screens, dt);
         let camera = self.camera(sim, f);
         let eye = camera.position;
         let up = self.palette.uploader().clone();

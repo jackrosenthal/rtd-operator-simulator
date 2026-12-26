@@ -3,6 +3,7 @@
 use glam::{DQuat, DVec2, DVec3, EulerRot, Quat, Vec3};
 use rtd_core::vehicle::VehicleSpec;
 use rtd_core::world::LineKind;
+use rtd_procgen::props::Screen;
 use rtd_render::Camera;
 use rtd_world::{Obstacle, ObstacleKind};
 
@@ -13,6 +14,15 @@ const UNDER: f64 = 3.6;
 const APART: f64 = 0.5;
 /// Least meters from the follow camera to the middle of the vehicle.
 const NEAREST: f64 = 3.0;
+/// Meters which the follow camera keeps between a crown or a pole and the line
+/// to the vehicle.
+const CLEAR: f64 = 0.9;
+/// Seconds for which the follow camera looks ahead.
+const AHEAD: f64 = 1.2;
+/// Seconds between looks for a clearer view.
+const RETHINK: f32 = 0.2;
+/// Seconds for which a view has to stay clear before the camera returns.
+const CALM: f32 = 1.2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
 pub enum Mode {
@@ -50,6 +60,33 @@ pub enum Look {
     Interior,
 }
 
+/// How far the follow camera leaves the player's orbit for a clear view:
+/// radians around, radians up, and the share of the reach given up.
+#[derive(Clone, Copy, Debug)]
+struct Dodge {
+    now: DVec3,
+    rate: DVec3,
+    goal: DVec3,
+    /// Seconds since the last look for a clearer view.
+    age: f32,
+    /// Seconds for which a view closer to the player's orbit has been clear.
+    calm: f32,
+    /// Where the vehicle was.
+    seen: DVec3,
+}
+
+impl Dodge {
+    /// Moves toward the goal as a damped spring.
+    fn step(&mut self, dt: f64) {
+        const PULL: f64 = 2.6;
+        let off = self.now - self.goal;
+        let push = (self.rate + off * PULL) * dt;
+        let fade = (-PULL * dt).exp();
+        self.now = self.goal + (off + push) * fade;
+        self.rate = (self.rate - push * PULL) * fade;
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Rig {
     pub mode: Mode,
@@ -80,6 +117,7 @@ pub struct Rig {
     under: f64,
     /// Share of the follow camera's reach which walls leave open.
     open: Option<f64>,
+    dodge: Option<Dodge>,
     /// The operator's eye in a modeled cab.
     pub eye: Option<Vec3>,
     /// A rider's eye, and the direction the rider looks.
@@ -106,6 +144,7 @@ impl Default for Rig {
             heading: None,
             under: 0.0,
             open: None,
+            dodge: None,
             eye: None,
             rider: None,
         }
@@ -153,6 +192,7 @@ impl Rig {
         self.mode = mode;
         self.curb = None;
         self.open = None;
+        self.dodge = None;
     }
 
     /// Looks from the seat by degrees to the left and up, and a magnification.
@@ -246,8 +286,14 @@ impl Rig {
     }
 
     /// `open` returns the share of a line which walls leave open, from the
-    /// first point.
-    pub fn update(&mut self, subject: &Subject<'_>, open: impl Fn(DVec3, DVec3) -> f64, dt: f32) {
+    /// first point.  `screens` returns what has a foot within a radius.
+    pub fn update(
+        &mut self,
+        subject: &Subject<'_>,
+        open: impl Fn(DVec3, DVec3) -> f64,
+        screens: impl Fn(DVec2, f64) -> Vec<Screen>,
+        dt: f32,
+    ) {
         let ease = |rate: f32| 1.0 - (-rate * dt).exp();
         let under = if subject.roofed { 1.0 } else { 0.0 };
         self.under += (under - self.under) * f64::from(ease(3.0));
@@ -294,7 +340,8 @@ impl Rig {
             }
         }
         if self.mode == Mode::Follow {
-            let (middle, out) = self.behind(subject);
+            self.dodge(subject, &open, screens, dt);
+            let (middle, out) = self.behind(subject, self.dodged());
             let goal = open(middle, middle + out);
             let before = self.open.unwrap_or(goal);
             let rate = if goal < before { 12.0 } else { 1.5 };
@@ -302,9 +349,106 @@ impl Rig {
         }
     }
 
+    fn dodged(&self) -> DVec3 {
+        self.dodge.map_or(DVec3::ZERO, |d| d.now)
+    }
+
+    /// Moves the follow camera out of crowns and from behind poles.
+    fn dodge(
+        &mut self,
+        subject: &Subject<'_>,
+        open: impl Fn(DVec3, DVec3) -> f64,
+        screens: impl Fn(DVec2, f64) -> Vec<Screen>,
+        dt: f32,
+    ) {
+        let at = subject.position;
+        // Moves with the player, e.g., to another trip.
+        let old = self.dodge.filter(|d| d.seen.distance(at) < 30.0);
+        let Some(mut d) = old else {
+            let (goal, _) = self.clearest(subject, DVec3::ZERO, open, screens);
+            self.open = None;
+            self.dodge = Some(Dodge {
+                now: goal,
+                rate: DVec3::ZERO,
+                goal,
+                age: 0.0,
+                calm: 0.0,
+                seen: at,
+            });
+            return;
+        };
+        d.seen = at;
+        d.age += dt;
+        if d.age >= RETHINK {
+            let (goal, blocked) = self.clearest(subject, d.goal, open, screens);
+            d.calm = if goal == d.goal { 0.0 } else { d.calm + d.age };
+            if blocked || d.calm >= CALM {
+                (d.goal, d.calm) = (goal, 0.0);
+            }
+            d.age = 0.0;
+        }
+        d.step(f64::from(dt));
+        self.dodge = Some(d);
+    }
+
+    /// The best way to leave the player's orbit, and whether something spoils
+    /// the view from `goal`.
+    fn clearest(
+        &self,
+        subject: &Subject<'_>,
+        goal: DVec3,
+        open: impl Fn(DVec3, DVec3) -> f64,
+        screens: impl Fn(DVec2, f64) -> Vec<Screen>,
+    ) -> (DVec3, bool) {
+        /// Meters of hidden view which are as bad as each part of a `Dodge`.
+        const COST: DVec3 = DVec3::new(2.0, 2.5, 2.0);
+        const AROUND: [f64; 7] = [0.0, 0.2, -0.2, 0.45, -0.45, 0.8, -0.8];
+        const UP: [f64; 4] = [0.0, -0.08, 0.2, 0.45];
+        const IN: [f64; 4] = [0.0, 0.25, 0.5, 0.65];
+        let (middle, straight) = self.behind(subject, DVec3::ZERO);
+        let ahead = DVec2::from_angle(subject.heading()) * f64::from(subject.speed) * AHEAD;
+        let reach = straight.length();
+        let near = screens(
+            middle.truncate() + ahead / 2.0,
+            reach + ahead.length() / 2.0 + 8.0,
+        );
+        let free = reach * open(middle, middle + straight);
+        // From afar, trees belong to the view.
+        let scale = (18.0 / reach).min(1.0);
+        let hidden = |d: DVec3| {
+            let (middle, out) = self.behind(subject, d);
+            let out = out * open(middle, middle + out);
+            let sum = |step: DVec2| -> f64 {
+                let middle = middle + step.extend(0.0);
+                near.iter().map(|s| spoiled(s, middle, out)).sum()
+            };
+            let lost = (free.min(reach * (1.0 - d.z)) - out.length()).max(0.0);
+            0.25 * lost + scale * (sum(DVec2::ZERO) + 0.7 * sum(ahead))
+        };
+        let stay = hidden(goal);
+        let blocked = stay > 0.2;
+        let mut best = (goal, stay + COST.dot(goal.abs()) - 0.1);
+        for x in AROUND {
+            for y in UP {
+                for z in IN {
+                    let d = DVec3::new(x, y, z);
+                    let cost = COST.dot(d.abs());
+                    if d == goal || cost >= best.1 {
+                        continue;
+                    }
+                    let cost = cost + hidden(d);
+                    if cost < best.1 {
+                        best = (d, cost);
+                    }
+                }
+            }
+        }
+        (best.0, blocked)
+    }
+
     /// The point which the follow camera looks at, and the way from there to
     /// the camera where no wall stands.
-    fn behind(&self, subject: &Subject<'_>) -> (DVec3, DVec3) {
+    fn behind(&self, subject: &Subject<'_>, dodge: DVec3) -> (DVec3, DVec3) {
         let heading = self.heading.unwrap_or_else(|| subject.heading());
         // Cars would hide the first one from straight behind.
         let (aside, up) = if crate::sim::is_rail(subject.spec.class) {
@@ -312,12 +456,13 @@ impl Rig {
         } else {
             (0.0, 0.0)
         };
-        let around = heading + std::f64::consts::PI + f64::from(self.orbit.0) + aside;
+        let around = heading + std::f64::consts::PI + f64::from(self.orbit.0) + aside + dodge.x;
         let length = f64::from(subject.spec.length.min(18.0));
         let middle =
             subject.position - subject.orientation * DVec3::X * length * 0.45 + DVec3::Z * 1.9;
-        let reach = f64::from(self.orbit.2) + length * 0.3;
+        let reach = (f64::from(self.orbit.2) + length * 0.3) * (1.0 - dodge.z);
         let lift = f64::from(self.orbit.1) + up;
+        let lift = (lift + dodge.y).clamp(lift.min(0.04), lift.max(1.4));
         let low = ((subject.position.z + UNDER - middle.z) / reach).clamp(0.0, 1.0);
         let lift = lift + (lift.min(low.asin()) - lift) * self.under;
         let out = DVec2::from_angle(around).extend(0.0) * lift.cos() + DVec3::Z * lift.sin();
@@ -353,7 +498,7 @@ impl Rig {
                 }
             }
             Mode::Follow => {
-                let (middle, out) = self.behind(subject);
+                let (middle, out) = self.behind(subject, self.dodged());
                 let near = (NEAREST / out.length()).min(1.0);
                 let mut at = middle + out * self.open.unwrap_or(1.0).max(near);
                 let p = subject.orientation.inverse() * (at - subject.position);
@@ -401,6 +546,38 @@ pub fn hides(o: &Obstacle) -> bool {
     }
 }
 
+/// Meters of the way `out` from `middle` to a camera which `s` spoils.  What is
+/// close to the camera counts more.
+fn spoiled(s: &Screen, middle: DVec3, out: DVec3) -> f64 {
+    const STEPS: u32 = 24;
+    /// Meters around `middle` which the vehicle fills.
+    const FILLED: f64 = 3.0;
+    let length = out.length();
+    let span = length - FILLED;
+    if span <= 0.0 {
+        return 0.0;
+    }
+    let foot = s.foot.truncate().as_dvec2() - middle.truncate();
+    let way = out.truncate();
+    let along = (foot.dot(way) / way.length_squared()).clamp(0.0, 1.0);
+    if foot.distance(way * along) > f64::from(s.widest()) + CLEAR {
+        return 0.0;
+    }
+    let sum: f64 = (0..=STEPS)
+        .map(|i| {
+            let k = f64::from(i) / f64::from(STEPS);
+            let p = out * (1.0 - k * span / length);
+            let reach = s.reach((middle.z + p.z) as f32);
+            if reach <= 0.0 {
+                return 0.0;
+            }
+            let gap = foot.distance(p.truncate()) - f64::from(reach);
+            (1.0 - gap / CLEAR).clamp(0.0, 1.0) * (1.0 - 0.5 * k)
+        })
+        .sum();
+    sum * span / f64::from(STEPS)
+}
+
 /// The share of the line between two points which `o` leaves open, from `from`.
 pub fn open(o: &Obstacle, from: DVec3, to: DVec3) -> f64 {
     let way = to - from;
@@ -421,7 +598,61 @@ pub fn open(o: &Obstacle, from: DVec3, to: DVec3) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use rtd_procgen::trees::Species;
+
     use super::*;
+
+    #[test]
+    fn the_follow_camera_keeps_clear_of_trees() {
+        let specs = rtd_core::assets::vehicle_specs().unwrap();
+        let spec = specs.iter().find(|s| s.id.starts_with("mci")).unwrap();
+        // Crowns over the lane, as on a narrow street.
+        let trees: Vec<Screen> = (0..6)
+            .map(|i| {
+                let side = if i % 2 == 0 { 3.5 } else { -3.5 };
+                let foot = Vec3::new(30.0 + 22.0 * i as f32, side, 0.0);
+                Screen::crown(foot, 11.0, 11.0, Species::Honeylocust)
+            })
+            .collect();
+        let screens = |p: DVec2, radius: f64| -> Vec<Screen> {
+            let near = |s: &&Screen| s.foot.truncate().as_dvec2().distance(p) < radius;
+            trees.iter().filter(near).copied().collect()
+        };
+        let mut rig = Rig {
+            mode: Mode::Follow,
+            ..Rig::default()
+        };
+        let (speed, dt) = (9.0, 1.0 / 60.0);
+        let inside = |p: DVec3| {
+            trees.iter().any(|s| {
+                let d = s.foot.truncate().as_dvec2().distance(p.truncate());
+                d < f64::from(s.reach(p.z as f32))
+            })
+        };
+        let mut before: Option<DVec3> = None;
+        let mut plain = 0;
+        for i in 0..(180.0 / speed / dt) as usize {
+            let subject = Subject {
+                spec,
+                position: DVec3::X * speed * dt * i as f64,
+                orientation: DQuat::IDENTITY,
+                acceleration: Vec3::ZERO,
+                speed: speed as f32,
+                roofed: false,
+            };
+            rig.update(&subject, |_, _| 1.0, screens, dt as f32);
+            let eye = rig.camera(&subject).position;
+            assert!(!inside(eye), "{eye}");
+            let (middle, out) = rig.behind(&subject, DVec3::ZERO);
+            plain += usize::from(inside(middle + out));
+            let at = eye - subject.position;
+            if let Some(b) = before {
+                assert!(at.distance(b) / dt < 6.0, "{b} to {at}");
+            }
+            before = Some(at);
+        }
+        assert!(plain > 60, "{plain}");
+    }
 
     #[test]
     fn walls_stop_the_view() {

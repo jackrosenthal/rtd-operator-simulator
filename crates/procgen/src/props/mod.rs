@@ -8,6 +8,7 @@ pub(crate) mod lines;
 pub(crate) mod lots;
 pub(crate) mod mountain;
 pub(crate) mod regulatory;
+mod screen;
 pub(crate) mod signals;
 mod signs;
 mod transit;
@@ -40,6 +41,7 @@ use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
 pub use items::{Item, PlatformHead};
 pub(crate) use items::{face, galvanized, rounded};
+pub use screen::Screen;
 
 /// A tile's furniture.  Indices in the other fields point into `instances`.
 #[derive(Default)]
@@ -56,6 +58,8 @@ pub struct Furniture {
     pub signals: Vec<SignalHead>,
     pub gates: Vec<CrossingGate>,
     pub trees: Vec<usize>,
+    /// Crowns, and the poles of lamps.
+    pub screens: Vec<Screen>,
     /// Where people sit, lean, or have to walk around.
     pub rests: Vec<Rest>,
     pub clocks: Vec<Clock>,
@@ -844,6 +848,8 @@ pub(crate) fn plant(
     i.tint = [v * r.range(0.95, 1.06), v, v * r.range(0.9, 1.04)];
     s.out.trees.push(s.out.instances.len());
     s.out.instances.push(i);
+    let crown = Screen::crown(ground, natural * k, natural * wide, species);
+    s.out.screens.push(crown);
 }
 
 /// Whether a street near `at` is East Colfax between Broadway and Colorado
@@ -924,6 +930,7 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     s.out.lamps.push(i);
     let (sin, cos) = heading.sin_cos();
     let Some([out, up]) = item.lamp() else { return };
+    s.out.screens.push(Screen::pole(at, up, 0.1));
     let p = at + Vec3::new(cos * out, sin * out, up);
     let (candela, range) = match item {
         Item::HighwayLight { .. } => (5200.0, 64.0),

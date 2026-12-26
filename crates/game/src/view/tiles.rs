@@ -19,7 +19,7 @@ use rtd_procgen::horizon::{Backdrop, Budget, Dress, SnowLine};
 use rtd_procgen::landmarks::{self, Now, Show, Stand, Status};
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
-use rtd_procgen::props::{self, Furniture, Library, Rest, RestKind};
+use rtd_procgen::props::{self, Furniture, Library, Rest, RestKind, Screen};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, kit, snow};
@@ -127,6 +127,7 @@ struct Dressing {
     signals: Signals,
     clocks: Clocks,
     rests: Vec<Rest>,
+    screens: Vec<Screen>,
     bystanders: Vec<Bystander>,
 }
 
@@ -901,6 +902,21 @@ impl Tiles {
         all.flat_map(|s| &s.bystanders)
     }
 
+    /// Crowns and lamps whose foot is within `radius`, at most a tile, of `p`.
+    pub fn screens(&self, p: DVec2, radius: f64) -> impl Iterator<Item = &Screen> {
+        let TileId { x, y } = TileId::containing(p);
+        let around = (-1..=1).flat_map(move |dy| {
+            (-1..=1).map(move |dx| TileId {
+                x: x + dx,
+                y: y + dy,
+            })
+        });
+        around
+            .filter_map(|id| self.entries.get(&id)?.scenery.as_ref())
+            .flat_map(|s| &s.screens)
+            .filter(move |s| s.foot.truncate().as_dvec2().distance(p) < radius)
+    }
+
     /// Where cars can park on the loaded tiles.
     pub fn rooms(&self) -> impl Iterator<Item = (TileId, &Arc<Room>)> {
         let all = self.entries.iter();
@@ -1180,6 +1196,7 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
         signals: Signals::new(&s.furniture, &instances),
         clocks: Clocks::new(s.furniture.clocks, s.furniture.boards),
         rests: s.furniture.rests,
+        screens: s.furniture.screens,
         bystanders: s.furniture.bystanders,
         lights: s.furniture.lights,
         shining: Vec::new(),
