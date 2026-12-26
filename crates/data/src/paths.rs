@@ -800,7 +800,7 @@ pub fn bus_path(
     for (stops, placed) in patterns.iter().zip(&placed) {
         for (&s, &(p, _)) in placed.iter().zip(stops) {
             let i = (leg_start.partition_point(|&a| a <= s).max(1) - 1).min(n - 1);
-            let Some((e, _)) = attr(i) else {
+            let Some((e, forward)) = attr(i) else {
                 continue;
             };
             if e.class == RoadClass::Motorway && !e.link {
@@ -847,6 +847,16 @@ pub fn bus_path(
             // The pavement widens toward a wider road ahead.
             let wide = g[i].edge.map(|(e, _)| &drifts[&e]);
             let half = wide.map_or(0.0, |w| w.half(e, along(i, into)));
+            // Riders board from an island beside the lane, not from the curb behind.
+            let islands = (0..e.lanes.len()).filter(|&k| e.lanes[k].kind == LaneKind::Median);
+            let half = islands
+                .map(|k| {
+                    let middle = e.lane_offset(k) as f64;
+                    let middle = if forward { middle } else { -middle };
+                    middle - e.lanes[k].width as f64 / 2.0
+                })
+                .filter(|&edge| edge > lane)
+                .fold(half, f64::min);
             let shift = if busways::platform(e) {
                 // Up to the platform at the right of the bus lane.
                 e.lanes[0].width as f64 / 2.0 - CURB_GAP
