@@ -97,12 +97,12 @@ fn sky_mirrored(p: vec3f, d: vec3f, open: f32, noise: f32) -> f32 {
     if open < 0.9 && (frame.features & FEATURE_PRECIPITATION_MAP) != 0u {
         // Canopies leave the horizon in view, and halls hide the sky even
         // near an end.
-        let c = frame.precipitation * vec4f(p, 1.0);
-        hall = smoothstep(0.0, 0.35, open_ring(c.xyz, 14.0, samples(8, 3), noise));
+        let c = overhead(p);
+        hall = smoothstep(0.0, 0.35, open_ring(c, 14.0, samples(8, 3), noise));
         // A ceiling hides what lies above, however open the sides are.
         for (var i = 0; i < 3 && d.z > 0.08; i++) {
             let climb = 1.5 * exp2(f32(i));
-            let q = frame.precipitation * vec4f(p + d * climb / d.z, 1.0);
+            let q = overhead(p + d * climb / d.z);
             if any(abs(q.xy - 0.5) > vec2f(0.49)) { break; }
             let top = (textureSampleLevel(precipitation_map, point_sampler, q.xy, 0) - q.z) * frame.precipitation_depth;
             hall *= 1.0 - smoothstep(0.0, 0.5, top) * smoothstep(0.08, 0.2, d.z);

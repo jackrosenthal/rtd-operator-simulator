@@ -278,6 +278,13 @@ fn tile_noise(p: vec3f, reach: f32) -> vec4f {
     return textureSampleLevel(noise_volume, repeat_sampler, p, max(level, 0.0));
 }
 
+// A main-camera-relative position in the map from above.  Where the map ends
+// above the ground, the map stores 0, so what lies deeper counts as that deep.
+fn overhead(p: vec3f) -> vec3f {
+    let c = (frame.precipitation * vec4f(p, 1.0)).xyz;
+    return vec3f(c.xy, max(c.z, 0.0));
+}
+
 // Share of light through glass or fabric to a depth in the map from above.
 fn light_through(uv: vec2f, z: f32) -> f32 {
     let cover = textureSampleLevel(cover_map, point_sampler, uv, 0.0).rg;
@@ -292,10 +299,10 @@ fn sky_cover(p: vec3f, n: vec3f, count: i32, noise: f32) -> vec2f {
     // Step off vertical surfaces, so walls do not cover themselves.
     // Step below ceilings, which may be thin.
     let start = p + vec3f(n.xy * 0.75, select(0.12, 0.7, n.z < 0.0) * n.z);
-    let c = frame.precipitation * vec4f(start, 1.0);
+    let c = overhead(start);
     let edge = max(abs(c.x - 0.5), abs(c.y - 0.5)) * 2.0;
     var roof = 0.0;
-    if edge > 0.85 { roof = roof_beyond(c.xyz); }
+    if edge > 0.85 { roof = roof_beyond(c); }
     if edge > 0.98 {
         // The air just below a ceiling counts as open.
         let below = start - vec3f(0.0, 0.0, 0.8 * (1.0 - abs(n.z)));
@@ -333,7 +340,7 @@ fn sky_cover(p: vec3f, n: vec3f, count: i32, noise: f32) -> vec2f {
         // ceiling below.
         let drop = saturate(1.0 - 2.0 * n.z) / frame.precipitation_depth;
         // Without a threshold, which would turn grain into specks.
-        let ring = open_ring(c.xyz - vec3f(0.0, 0.0, drop), 36.0, samples(16, 6), noise);
+        let ring = open_ring(c - vec3f(0.0, 0.0, drop), 36.0, samples(16, 6), noise);
         around = mix(0.12, 0.4, high) * smoothstep(0.0, 0.9, ring);
     }
     let fade = smoothstep(0.85, 0.98, edge) * (1.0 - roof);
@@ -374,16 +381,16 @@ fn open_around(c: vec3f, radius: f32, noise: f32) -> f32 {
 // main-camera-relative position.
 fn open_air(p: vec3f, noise: f32) -> f32 {
     if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return 1.0; }
-    let c = frame.precipitation * vec4f(p, 1.0);
-    let open = open_around(c.xyz, 4.0, noise);
+    let c = overhead(p);
+    let open = open_around(c, 4.0, noise);
     if all(abs(c.xy - 0.5) < vec2f(0.49)) { return open; }
-    return 1.0 - roof_beyond(c.xyz) * (1.0 - open);
+    return 1.0 - roof_beyond(c) * (1.0 - open);
 }
 
 // 1 where a roof covers the whole line of sight from the camera to the edge of
 // the map from above, for a position in that map near or past the edge.
 fn roof_beyond(c: vec3f) -> f32 {
-    let eye = (frame.precipitation * vec4f(0.0, 0.0, 0.0, 1.0)).xyz;
+    let eye = overhead(vec3f(0.0));
     let way = c - eye;
     let reach = min(0.48 / max(abs(way.x), abs(way.y)), 1.0);
     var roof = 1.0;
@@ -399,7 +406,7 @@ fn roof_beyond(c: vec3f) -> f32 {
 // is the surface's normal, or zero in the air.
 fn open_sky(p: vec3f, n: vec3f) -> f32 {
     if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return 1.0; }
-    let q = frame.precipitation * vec4f(p, 1.0);
+    let q = overhead(p);
     if any(q.xy < vec2f(0.0)) || any(q.xy > vec2f(1.0)) { return 1.0; }
     // Wind carries drops under edges, farther the higher the cover.
     let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
