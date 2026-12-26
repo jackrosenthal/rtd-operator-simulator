@@ -328,9 +328,14 @@ pub fn shops(
 /// Whether what stands `out` meters from a wall stays clear of buses, whose
 /// mirrors reach over the curb.
 fn clear_of_buses(c: &Ctx, f: &Frame, u: f32, out: f32) -> bool {
+    walk(c, f, u, out) > 0.7
+}
+
+/// From a point `out` meters from a wall to the curb.
+fn walk(c: &Ctx, f: &Frame, u: f32, out: f32) -> f32 {
     let edge = c.origin + f.at(u, 0.0, out).as_dvec3();
     let street = c.streets.front(edge.truncate().as_vec2(), 30.0);
-    street.is_none_or(|h| h.curb() > 0.7)
+    street.map_or(f32::MAX, |h| h.curb())
 }
 
 /// Brick piers between shops, and what stands on the parapet of a building with
@@ -354,8 +359,10 @@ fn relief(
     let kind = if single { rng.below(10) } else { 9 };
     let capped = kind < 7 && rng.chance(0.7);
     for &u in ends {
+        // Buses which turn right cut across the curb at the building's corner.
+        let corner = u < HALF || u > w.len - HALF;
         let u = u.within(HALF, w.len - HALF);
-        if !clear_of_buses(c, f, u, OUT) {
+        if walk(c, f, u, OUT) < if corner { 3.5 } else { 0.7 } {
             continue;
         }
         let (a, z) = (u - HALF, u + HALF);
