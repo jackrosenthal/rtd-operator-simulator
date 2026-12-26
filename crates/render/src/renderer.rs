@@ -78,10 +78,9 @@ impl Memory {
             "vertices" | "indices" | "skin" | "morphs" => "models",
             "cascades" | "still cascades" | "spot shadows" | "lamp map" => "shadows",
             "albedo" | "normal" | "material" | "motion" | "emissive" | "depth" | "hdr"
-            | "behind" | "history a" | "history b" | "ao" | "ao blur" | "reflections"
-            | "reflections blur" | "bloom" | "fog" | "ray shadow" | "ray shadow blur"
-            | "bounces" | "bounces blur" | "bounces a" | "bounces b" | "mirrored a"
-            | "mirrored b" => "screen",
+            | "history a" | "history b" | "ao" | "reflections" | "bloom" | "fog" | "ray shadow"
+            | "ray shadow blur" | "bounces" | "bounces blur" | "bounces a" | "bounces b"
+            | "mirrored a" | "mirrored b" => "screen",
             GAPS => "gaps",
             _ => "other",
         }
@@ -1114,7 +1113,7 @@ impl Renderer {
             for (i, id) in plan.mirrors.iter().enumerate() {
                 let view = index + i;
                 batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, &targets, view);
-                let light = self.light_group(gpu, &targets, None, &targets.emissive, None);
+                let light = self.light_group(gpu, &targets, None, None);
                 let mut pass = begin(encoder, "mirror", &[color(&targets.hdr, Some(0.0))], None);
                 self.light_pass(&mut pass, &frame, &views, &light, view);
                 pass.set_bind_group(2, &tables, &[]);
@@ -1154,7 +1153,7 @@ impl Renderer {
             self.post.occlusion(gpu, encoder, &groups, s, screen);
         }
         if let (Some(rays), Some(targets)) = (&self.rays, &screen.rays) {
-            let light = self.light_group(gpu, s, None, &s.emissive, None);
+            let light = self.light_group(gpu, s, None, None);
             let group = rays.group(gpu, &self.geometry);
             let trace = |encoder: &mut Recorder, pipeline, target| {
                 let mut pass = begin(encoder, "rays", &[color(target, Some(0.0))], None);
@@ -1191,7 +1190,7 @@ impl Renderer {
         }
         if plan.foggy {
             encoder.mark("fog");
-            let light = self.light_group(gpu, s, Some(screen), &s.emissive, None);
+            let light = self.light_group(gpu, s, Some(screen), None);
             let out = bind(gpu, &self.layouts.fog_out, &[Res::View(&screen.fog)]);
             let mut pass = encoder.begin_compute_pass(&Default::default());
             pass.set_pipeline(&self.pipelines.fog);
@@ -1205,7 +1204,7 @@ impl Renderer {
         encoder.mark("lighting");
         let fog = plan.foggy.then_some(&screen.fog);
         {
-            let light = self.light_group(gpu, s, Some(screen), &s.emissive, fog);
+            let light = self.light_group(gpu, s, Some(screen), fog);
             let mut pass = begin(encoder, "lighting", &[color(&s.hdr, Some(0.0))], None);
             self.light_pass(&mut pass, &frame, &views, &light, 0);
             pass.set_bind_group(2, &tables, &[]);
@@ -1216,7 +1215,7 @@ impl Renderer {
         self.clear_windshield(gpu, encoder, &frame);
         let (rain, snow) = plan.drops;
         if rain + snow > 0 {
-            let light = self.light_group(gpu, s, Some(screen), &s.emissive, fog);
+            let light = self.light_group(gpu, s, Some(screen), fog);
             let mut pass = begin(
                 encoder,
                 "precipitation",
@@ -1229,11 +1228,11 @@ impl Renderer {
         }
         encoder.copy_texture_to_texture(
             s.hdr_texture.as_image_copy(),
-            s.behind_texture.as_image_copy(),
+            s.emissive_texture.as_image_copy(),
             s.hdr_texture.size(),
         );
         {
-            let light = self.light_group(gpu, s, Some(screen), &s.behind, fog);
+            let light = self.light_group(gpu, s, Some(screen), fog);
             let mut pass = begin(
                 encoder,
                 "glass",
@@ -1363,14 +1362,11 @@ impl Renderer {
         )
     }
 
-    /// `behind` is the emissive target while lighting, and the lit scene
-    /// while drawing glass.
     fn light_group(
         &self,
         gpu: &Gpu,
         s: &Surfaces,
         screen: Option<&Screen>,
-        behind: &wgpu::TextureView,
         fog: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
         let m = &self.maps;
@@ -1396,7 +1392,7 @@ impl Renderer {
                 Res::View(&s.normal),
                 Res::View(&s.material),
                 Res::View(&s.depth),
-                Res::View(behind),
+                Res::View(&s.emissive),
                 Res::View(&m.windshield[self.index as usize % 2]),
                 Res::View(&self.lamp_map.view),
                 Res::View(&glow[0]),

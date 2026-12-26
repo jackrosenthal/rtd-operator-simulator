@@ -18,13 +18,13 @@ pub(crate) struct Surfaces {
     pub normal: wgpu::TextureView,
     pub material: wgpu::TextureView,
     pub motion: wgpu::TextureView,
+    /// Light which surfaces give off, until the lighting pass has read that;
+    /// then a copy of `hdr` that glass refracts.
+    pub emissive_texture: wgpu::Texture,
     pub emissive: wgpu::TextureView,
     pub depth: wgpu::TextureView,
     pub hdr_texture: wgpu::Texture,
     pub hdr: wgpu::TextureView,
-    /// Copy of `hdr` that glass refracts.
-    pub behind_texture: wgpu::Texture,
-    pub behind: wgpu::TextureView,
 }
 
 impl Surfaces {
@@ -39,19 +39,18 @@ impl Surfaces {
             TextureSpec::new(w, h, HDR, TextureUsages::RENDER_ATTACHMENT | usage).create(gpu, label)
         };
         let hdr_texture = copy("hdr", TextureUsages::COPY_SRC);
-        let behind_texture = copy("behind", TextureUsages::COPY_DST);
+        let emissive_texture = copy("emissive", TextureUsages::COPY_DST);
         Self {
             size: (w, h),
             albedo: target(ALBEDO, "albedo"),
             normal: target(NORMAL, "normal"),
             material: target(MATERIAL, "material"),
             motion: target(MOTION, "motion"),
-            emissive: target(HDR, "emissive"),
+            emissive: view(&emissive_texture),
+            emissive_texture,
             depth: target(DEPTH, "depth"),
             hdr: view(&hdr_texture),
             hdr_texture,
-            behind: view(&behind_texture),
-            behind_texture,
         }
     }
 }
@@ -109,6 +108,11 @@ impl Screen {
             ..TextureSpec::new(half.0, half.1, HDR, attach)
         }
         .create(gpu, "bloom");
+        let bloom: Vec<_> = (0..bloom.mip_level_count())
+            .map(|i| view_of(&bloom, Dim::D2, i..i + 1, 0..1))
+            .collect();
+        // Bloom comes last, so the blurs before that borrow the first level.
+        let spare = &bloom[0];
         let fog_size = (w.div_ceil(12), h.div_ceil(12), 48);
         let fog = TextureSpec {
             size: fog_size,
@@ -117,17 +121,15 @@ impl Screen {
         }
         .create(gpu, "fog");
         Self {
-            ao: ["ao", "ao blur"].map(|l| make(half.0, half.1, HDR, l)),
-            reflections: ["reflections", "reflections blur"].map(|l| make(half.0, half.1, HDR, l)),
+            ao: [make(half.0, half.1, HDR, "ao"), spare.clone()],
+            reflections: [spare.clone(), make(half.0, half.1, HDR, "reflections")],
             rays: rays.then(|| RayTargets {
                 shadow: ["ray shadow", "ray shadow blur"].map(|l| make(w, h, RAY_SHADOW, l)),
                 gather: ["bounces", "bounces blur"].map(|l| make(half.0, half.1, HDR, l)),
                 kept: ["bounces a", "bounces b"].map(|l| make(half.0, half.1, HDR, l)),
                 mirrored: ["mirrored a", "mirrored b"].map(|l| make(half.0, half.1, HDR, l)),
             }),
-            bloom: (0..bloom.mip_level_count())
-                .map(|i| view_of(&bloom, Dim::D2, i..i + 1, 0..1))
-                .collect(),
+            bloom,
             bloom_size: half,
             fog: view(&fog),
             fog_size,
