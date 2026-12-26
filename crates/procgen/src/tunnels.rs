@@ -158,7 +158,7 @@ pub(crate) fn light(s: &mut Site) {
                 spots(&e.points)
                     .into_iter()
                     .filter(|p| !hall(p.at))
-                    .map(|p| Light::point(p.at + DVec3::Z * 4.4, color, power, 20.0)),
+                    .map(|p| Light::point(p.at + DVec3::Z * 4.4, color, power, 20.0).in_hall(4.4)),
             );
         }
     }
@@ -170,7 +170,7 @@ pub(crate) fn light(s: &mut Site) {
                 spots(&e.points)
                     .into_iter()
                     .step_by(2)
-                    .map(|p| Light::point(p.at + DVec3::Z * 3.0, color, 160.0, 16.0)),
+                    .map(|p| Light::point(p.at + DVec3::Z * 3.0, color, 160.0, 16.0).in_hall(3.0)),
             );
         }
     }
