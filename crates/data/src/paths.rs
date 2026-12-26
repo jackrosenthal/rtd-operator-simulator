@@ -56,6 +56,8 @@ fn angle(a: DVec2, b: DVec2) -> f64 {
 }
 
 const CORNER: f64 = 0.5;
+/// How far past an exit the ramp and the road are apart for certain, in meters.
+const FORK: f64 = 60.0;
 /// Meters around a stop in which a bus stays in the lane at the curb.
 const AT_STOP: f64 = 60.0;
 /// Meters, for a turn at a corner.
@@ -176,6 +178,44 @@ fn corner(g: &[LegGeom], i: usize) -> f64 {
     } else {
         a
     }
+}
+
+/// The way from the start of a line to the place `FORK` meters on.
+fn onward(mut pts: impl Iterator<Item = DVec2>) -> DVec2 {
+    let Some(start) = pts.next() else {
+        return DVec2::X;
+    };
+    let (mut at, mut left) = (start, FORK);
+    for p in pts {
+        let step = at.distance(p);
+        if step >= left {
+            at = at.lerp(p, left / step);
+            break;
+        }
+        left -= step;
+        at = p;
+    }
+    (at - start).normalize_or(DVec2::X)
+}
+
+/// The points of a road and of the roads which carry on from its end, for at
+/// least `FORK` meters where there are that many.
+fn ahead_of(roads: &Roads, first: u32) -> Vec<DVec2> {
+    let (mut pts, mut len, mut next) = (vec![], 0.0, Some(first));
+    while let Some(e) = next.filter(|_| len < FORK) {
+        let edge = &roads.edges[e as usize];
+        pts.extend_from_slice(&edge.pts);
+        len += edge
+            .pts
+            .windows(2)
+            .map(|w| w[0].distance(w[1]))
+            .sum::<f64>();
+        next = (roads.nodes[edge.attr.to.0 as usize].edges.iter().copied()).find(|&o| {
+            let o = &roads.edges[o as usize].attr;
+            o.from == edge.attr.to && o.link == edge.attr.link && o.class == edge.attr.class
+        });
+    }
+    pts
 }
 
 /// Lanes usable by a bus in the direction of travel, left to right, with
@@ -496,7 +536,7 @@ pub fn bus_path(
     // The maneuver at the end of each leg.
     let moves: Vec<Option<Move>> = (0..n)
         .map(|i| {
-            let next = g.get(i + 1)?;
+            g.get(i + 1)?;
             let a = corners[i];
             if a.abs() > CORNER {
                 return Some(if a > 0.0 { Move::Left } else { Move::Right });
@@ -512,11 +552,14 @@ pub fn bus_path(
                 .edges
                 .iter()
                 .filter(|&&e| e != ei && e != en)
-                .map(|&e| &roads.edges[e as usize])
-                .find(|e| e.attr.class.drivable_here() && e.attr.from.0 == node)
-                .map(|e| {
-                    let main = crate::roads::heading_from(e, node);
-                    if angle(main, next.start_dir) > 0.0 {
+                .find(|&&e| {
+                    let e = &roads.edges[e as usize].attr;
+                    e.class.drivable_here() && e.from.0 == node
+                })
+                .map(|&e| {
+                    let ramp = g[i + 1..].iter().flat_map(|l| &l.pts);
+                    let ramp = onward(ramp.map(|p| p.truncate()));
+                    if angle(onward(ahead_of(roads, e).into_iter()), ramp) > 0.0 {
                         Move::KeepLeft
                     } else {
                         Move::KeepRight
