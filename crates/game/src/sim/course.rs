@@ -254,6 +254,30 @@ impl Course {
         }
     }
 
+    /// Marks the right turns which the path takes wide.
+    pub fn widen(&mut self, swings: &[Swing]) {
+        self.swings = swings.to_vec();
+        let count = self.curves.len();
+        for turn in swings.as_chunks::<2>().0 {
+            let i = |s: f32| ((f64::from(s) / STEP) as usize).min(count);
+            for v in &mut self.curves[i(turn[0].end)..i(turn[1].end)] {
+                *v = v.min(CRAWL);
+            }
+        }
+    }
+
+    /// Where the front of the bus is around the turn at `c`.
+    pub fn turned(&self, c: &ControlPoint) -> f64 {
+        let end = c.exit + 6.0;
+        let drawn = self
+            .swings
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .find(|t| f64::from(t[0].start) < c.exit && c.dist < f64::from(t[1].end));
+        drawn.map_or(end, |t| end.max(t[1].end.into()))
+    }
+
     pub fn length(&self) -> f64 {
         self.path.length()
     }

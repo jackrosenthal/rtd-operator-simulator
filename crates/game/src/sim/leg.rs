@@ -149,7 +149,7 @@ pub fn trip(schedule: &Schedule, world: Option<&World>, pattern: PatternIx) -> L
         let roads = world.map(|w| &*w.roads);
         let stops: Vec<f64> = p.stops.iter().map(|s| s.dist.into()).collect();
         let mut course = Course::new(roads, road_path(roads, shape), &stops);
-        course.swings.clone_from(&shape.swings);
+        course.widen(&shape.swings);
         Line::Road(course)
     } else {
         let line = match world {

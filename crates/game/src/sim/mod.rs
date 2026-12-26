@@ -1916,9 +1916,9 @@ impl Sim {
                 .find(|c| {
                     matches!(course.turn(c), Turn::Left | Turn::Right)
                         && c.dist < self.dist
-                        && self.dist < c.exit + 6.0
+                        && self.dist < course.turned(c)
                 })
-                .map(|c| (c.exit + 6.0, c.turn == Turn::Left));
+                .map(|c| (course.turned(c), c.turn == Turn::Left));
         }
         if let Line::Road(course) = &self.leg.line {
             if self.circling.is_some_and(|exit| self.dist >= exit) {
