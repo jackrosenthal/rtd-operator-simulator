@@ -585,6 +585,9 @@ fn row(s: &mut Site, a: Vec3, b: Vec3, share: f32) {
     let d = b - a;
     let mut r = Rng::at((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
     let n = (d.length() / CRACK + r.unit()) as usize;
+    // Blades reach through the walls of a bus hall.
+    let side = (d.truncate().perp().normalize_or_zero() * 0.3).extend(0.0);
+    let hall = |p: Vec3| [p - side, p + side].map(crate::stations::sky) != [None; 2];
     for i in 0..n {
         let at = a + d * (i as f32 + 0.5) / n as f32;
         let thick = (value(at.truncate().as_dvec2(), 11.0, 44) * 2.6 - 1.0).min(share);
@@ -592,7 +595,7 @@ fn row(s: &mut Site, a: Vec3, b: Vec3, share: f32) {
             District::Downtown | District::LoDo | District::UnionStation => 0.3 * thick,
             _ => thick,
         };
-        if !r.chance(thick) || s.streets.front(at.truncate(), 40.0).is_none() {
+        if !r.chance(thick) || s.streets.front(at.truncate(), 40.0).is_none() || hall(at) {
             continue;
         }
         // The shortest arc to a joint which runs west may roll the weeds over.
