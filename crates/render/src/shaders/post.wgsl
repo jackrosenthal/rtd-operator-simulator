@@ -522,6 +522,44 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let still = saturate(2.0 - 2.0 * speed);
     if still > 0.0 {
         let reach = vec2f(textureDimensions(tex1));
+        // The edge of a passing shadow changes the neighbors on a smooth surface
+        // too, where the old light would stay in specks.
+        var bend = 0.0;
+        for (var i = 0; i < 4; i++) { bend = max(bend, abs(depths[i] + depths[8 - i] - 2.0 * depths[4])); }
+        // In meters.
+        bend *= view.near / max(depths[4] * depths[4], 1e-12);
+        var passed = still * (1.0 - smoothstep(0.01, 0.025, bend));
+        if passed > 0.0 {
+            // The history right where this frame has samples, or every small
+            // bright spot would seem to change from frame to frame.
+            let shift = prev - in.uv + (0.5 - view.jitter) / vec2f(size);
+            var ratios = array<f32, 5>();
+            var sum = 0.0;
+            for (var i = 0; i < 5; i++) {
+                let o = vec2i((i % 2) * (i - 2), ((i + 1) % 2) * (i - 2) / 2);
+                let uv = vec2f(pixel + o) / vec2f(size) + shift;
+                let before = to_ycocg(squash(textureSampleLevel(tex1, clamp_sampler, uv, 0.0).rgb * state.exposure / state.prev_exposure)).x;
+                let now = around[o.y * 3 + o.x + 4];
+                ratios[i] = (now - before) / max(max(now, before), 0.02);
+                sum += ratios[i];
+            }
+            // A thin line crosses three samples at most.
+            var same = 0.0;
+            for (var i = 0; i < 5; i++) { same += smoothstep(0.1, 0.25, ratios[i] * sign(sum)); }
+            passed *= smoothstep(0.35, 0.6, abs(sum) / 5.0) * saturate(same - 3.0);
+            // A grille has edges close by, and its wires need the long memory.
+            if passed > 0.0 {
+                var rough = 0.0;
+                for (var i = 0; i < 8; i++) {
+                    let o = (2 + i / 4) * array(vec2i(1, 0), vec2i(1, 1), vec2i(0, 1), vec2i(-1, 1))[i % 4];
+                    let one = textureLoad(depth_map, clamp(pixel + o, vec2i(0), size - 1), 0);
+                    let other = textureLoad(depth_map, clamp(pixel - o, vec2i(0), size - 1), 0);
+                    rough = max(rough, abs(one + other - 2.0 * depths[4]));
+                }
+                passed *= 1.0 - smoothstep(0.01, 0.025, rough * view.near / max(depths[4] * depths[4], 1e-12));
+            }
+            most_seen = mix(most_seen, 4.0, passed);
+        }
         line = floor(textureLoad(tex1, vec2i(min(prev * reach, reach - 1.0)), 0).a / 16.0);
         if line > 8.0 {
             line -= 1.0;
@@ -538,7 +576,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
                 line = max(line, min(line + 1.0, level));
             }
             let kept = max(line - 2.0, 0.0);
-            let wider = kept * kept / 50.0 * still * vec3f(1.0, 0.5, 0.5);
+            let wider = kept * kept / 50.0 * still * (1.0 - passed) * vec3f(1.0, 0.5, 0.5);
             a -= wider;
             b += wider;
         }
