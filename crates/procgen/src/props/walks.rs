@@ -252,7 +252,7 @@ impl Walks<'_> {
                 s.street(spot.at + spot.away * v, spot.z)
                     .is_some_and(|h| h.1)
             });
-        let clear = s.streets.clearance(spot.at, 3.0) > 0.25
+        let clear = s.streets.clearance(spot.at) > 0.25
             && self.taken.iter().all(|(p, r)| p.distance(spot.at) > *r);
         // Half the length by the curb, and half the width.
         let (long, wide) = match item {

@@ -340,7 +340,7 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     // One cabinet serves the intersection.
     if Rng::at(q.x, q.y).chance(0.25) {
         let p = q + right * 1.6 + travel * 1.2;
-        if s.streets.clearance(p, 6.0) > 0.8 {
+        if s.streets.clearance(p) > 0.8 {
             let g = p.extend(s.ground(p, at.z));
             s.add(Item::CabinetTall, g, heading + std::f32::consts::PI);
         }

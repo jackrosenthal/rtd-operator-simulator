@@ -60,7 +60,7 @@ pub fn place(
         let p = h.point + back * (h.half + out) + h.dir * along;
         let hit = surface.at(p.as_dvec2(), h.z.into(), 2.0)?;
         let open = matches!(hit.ground, Ground::Land(_))
-            && streets.clearance(p, 4.0) > 1.0
+            && streets.clearance(p) > 1.0
             && !tile.props.iter().any(|q| {
                 let room = match q.kind {
                     PropKind::BusStopSign { .. } | PropKind::BusShelter => 14.0,

@@ -844,7 +844,7 @@ pub(super) fn curbs(s: &mut Site) {
                     let q = a.lerp(z, along / len).truncate() + right * (half + 0.5);
                     along += SPACE;
                     if s.streets.signalized(q, 15.0).is_some()
-                        || s.streets.clearance(q, 3.0) < 0.3
+                        || s.streets.clearance(q) < 0.3
                         || s.street(q, a.z).is_some_and(|h| h.1)
                     {
                         continue;
@@ -866,6 +866,9 @@ pub(super) fn curbs(s: &mut Site) {
                     } else {
                         q
                     };
+                    if item == Item::Planter && s.streets.clearance(q) < 0.8 {
+                        continue;
+                    }
                     s.add(item, q.extend(s.ground(q, a.z)), heading);
                 }
                 along -= len;
@@ -921,7 +924,7 @@ pub(super) fn lanterns(s: &mut Site) {
                 let at = a.lerp(z, (x - a.x) / (z.x - a.x));
                 let q = at.truncate() + right * (half + 0.65);
                 if s.streets.signalized(q, 14.0).is_some()
-                    || s.streets.clearance(q, 3.0) < 0.3
+                    || s.streets.clearance(q) < 0.3
                     || s.street(q, at.z).is_none_or(|h| h.1)
                     || furniture.iter().any(|(p, room)| p.distance(q) < *room)
                 {
@@ -975,7 +978,7 @@ pub(super) fn mall(s: &mut Site) {
                 k += 1.0;
                 for side in [-1.0, 1.0] {
                     let q = along + dir.perp() * side * (half + 1.7);
-                    let clear = s.streets.clearance(q, 6.0) > 1.2
+                    let clear = s.streets.clearance(q) > 1.2
                         && s.street(q, w[0].z).is_none_or(|h| !h.1)
                         && s.streets.signalized(q, 14.0).is_none()
                         && !s.input.tile.buildings.iter().any(|b| {

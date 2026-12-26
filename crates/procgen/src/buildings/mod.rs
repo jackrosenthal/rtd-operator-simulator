@@ -530,7 +530,7 @@ fn raised_story(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         for k in 0..n {
             let u = w.len * (k as f32 + 0.5) / n as f32;
             let at = w.f.at(u, 0.0, -0.9).truncate();
-            if !open(at) || c.streets.clearance(at + world, 30.0) < 1.0 {
+            if !open(at) || c.streets.clearance(at + world) < 1.0 {
                 continue;
             }
             let foot = (c.ground)(at + world) - c.origin.z as f32;

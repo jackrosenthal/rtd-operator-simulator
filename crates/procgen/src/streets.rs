@@ -358,8 +358,8 @@ impl Streets {
         best.1
     }
 
-    /// The street with the nearest curb within `reach` meters that passes
-    /// `keep`.
+    /// The street with the nearest curb that passes `keep`, among those whose
+    /// center lines lie within `reach` meters.
     pub fn nearest(&self, p: Vec2, reach: f32, keep: impl Fn(RoadClass) -> bool) -> Option<Hit> {
         let r = Vec2::splat(reach);
         let (lo, hi) = (cell(p - r), cell(p + r));
@@ -415,8 +415,10 @@ impl Streets {
         })
     }
 
-    /// Distance to any pavement's edge.
-    pub fn clearance(&self, p: Vec2, reach: f32) -> f32 {
-        self.nearest(p, reach, |_| true).map_or(reach, |h| h.curb())
+    /// Distance to any pavement's edge; negative on the pavement.
+    pub fn clearance(&self, p: Vec2) -> f32 {
+        // Further than from the middle of the widest street to its curb.
+        const REACH: f32 = 30.0;
+        self.nearest(p, REACH, |_| true).map_or(REACH, |h| h.curb())
     }
 }

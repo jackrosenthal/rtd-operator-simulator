@@ -833,7 +833,7 @@ fn outbuilding(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail, service: bool) {
         .map(|i| {
             let w = &l.walls[i];
             let q = plan(&w.f, w.len / 2.0, 1.0) + (l.world - l.center);
-            (i, c.streets.clearance(q, 30.0))
+            (i, c.streets.clearance(q))
         })
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|d| d.0);

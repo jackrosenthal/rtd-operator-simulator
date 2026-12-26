@@ -120,7 +120,8 @@ pub(super) fn catenary(s: &mut Site) {
                 2.9
             };
             let q = p.truncate() + side * shift;
-            if s.streets.clearance(q, 4.0) < 0.3 {
+            let street = s.streets.nearest(q, 4.0, |_| true);
+            if street.is_some_and(|h| h.curb() < 0.3) {
                 continue;
             }
             let z = s.ground(q, p.z);
