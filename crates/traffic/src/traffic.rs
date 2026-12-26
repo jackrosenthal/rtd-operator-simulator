@@ -2845,8 +2845,10 @@ impl Traffic {
     /// Moves one vehicle, and poses its sections.
     fn advance(&mut self, i: usize, m: &Motion, world: &World) {
         let time = self.time;
+        // Whoever serves a stop or lays over is in no jam.
+        let serves = self.serves(i);
         let d = &mut self.drivers[i];
-        if (d.x - d.spot.0).abs() > 6.0 {
+        if serves || (d.x - d.spot.0).abs() > 6.0 {
             d.spot = (d.x, time);
         }
         self.use_horn(i);
@@ -3080,7 +3082,14 @@ impl Traffic {
             }
             // Whoever misses two greens at the head of a queue has no way
             // through, e.g., where another queue stands across.
-            let first = matches!(self.drivers[i].cause, Cause::Junction(..) | Cause::Full(_));
+            let first = match self.drivers[i].cause {
+                Cause::Junction(..) => true,
+                Cause::Full(_) => !matches!(
+                    self.drivers[i].beyond,
+                    Some(Owner::Vehicle(j)) if self.serves(j as usize)
+                ),
+                _ => false,
+            };
             let lost = first && self.stay(i) > 200.0;
             let Some(k) = self.culprit(i).or(lost.then_some(i)) else {
                 continue;
@@ -3116,7 +3125,13 @@ impl Traffic {
         }
     }
 
-    /// Seconds since a vehicle last went anywhere.
+    /// Whether a vehicle stands at a stop or lays over.
+    fn serves(&self, i: usize) -> bool {
+        let activity = self.vehicles.get(i).map(|v| v.activity);
+        matches!(activity, Some(Activity::Boarding | Activity::Layover))
+    }
+
+    /// Seconds since a vehicle last went anywhere, or served a stop.
     pub(crate) fn stay(&self, i: usize) -> f64 {
         if self.vehicles[i].speed > 1.0 {
             0.0
@@ -3170,10 +3185,7 @@ impl Traffic {
                     .max_by(|&a, &b| bus(b).cmp(&bus(a)).then(gap(a).total_cmp(&gap(b))));
             }
             let o = self.vehicles.get(j)?;
-            let waits = matches!(
-                o.activity,
-                Activity::Layover | Activity::Parked | Activity::Disabled
-            );
+            let waits = matches!(o.activity, Activity::Parked | Activity::Disabled);
             if waits && self.stay(j) > 60.0 {
                 let bus = matches!(d.role, Role::Bus(_));
                 return (!bus || stay > 180.0).then_some(k);
