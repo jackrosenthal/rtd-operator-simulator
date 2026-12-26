@@ -223,6 +223,7 @@ fn panel_frame(place: &Place, p: &Panel) -> Affine3A {
 pub struct Artwork {
     pub images: [Image; 2],
     uvs: Vec<Uv>,
+    needles: [Uv; 2],
     labels: HashMap<&'static str, Uv>,
 }
 
@@ -255,6 +256,10 @@ pub fn draw_with(panels: &[Panel], labels: &[(&'static str, f32)]) -> Artwork {
         glow.draw(p.size, 1150.0, |a| draw_panel(a, p, true));
         uvs.push(a);
     }
+    let needles = [0xff5a1e, 0xf0f0ea].map(|paint| {
+        glow.draw(Vec2::splat(0.012), 1150.0, |a| a.fill(paint));
+        color.draw(Vec2::splat(0.012), 2300.0, |a| a.fill(paint))
+    });
     let labels = labels
         .iter()
         .map(|&(name, scale)| {
@@ -267,6 +272,7 @@ pub fn draw_with(panels: &[Panel], labels: &[(&'static str, f32)]) -> Artwork {
     Artwork {
         images: [color.image(), glow.image()],
         uvs,
+        needles,
         labels,
     }
 }
@@ -312,21 +318,31 @@ fn draw_panel(a: &mut Art, p: &Panel, glow: bool) {
                 ..
             } => {
                 let r = *radius;
-                if !glow {
+                if glow {
+                    // Bulbs behind the rim wash over the face.
+                    for k in 0..12 {
+                        let v = 0x30 - 2 * k;
+                        a.circle(
+                            c,
+                            r * (1.0 - 0.07 * k as f32),
+                            (v << 16) | ((v + 2) << 8) | (v - 2),
+                        );
+                    }
+                } else {
                     a.circle(c, r, 0x0c0d0e);
                 }
                 let dir = |t: f32| {
                     let (s, k) = dial_angle(t).sin_cos();
                     v2(s, -k)
                 };
-                if red[1] > red[0] && !glow {
+                if red[1] > red[0] {
                     let pts: Vec<Vec2> = (0..=16)
                         .map(|k| {
                             let v = red[0] + (red[1] - red[0]) * k as f32 / 16.0;
                             c + dir(v / max) * r * 0.90
                         })
                         .collect();
-                    a.line(&pts, r * 0.07, 0xc8282c);
+                    a.line(&pts, r * 0.07, if glow { 0x8c1416 } else { 0xc8282c });
                 }
                 let tick = step / *ticks as f32;
                 let n = (max / tick + 0.01) as u32;
@@ -565,12 +581,12 @@ impl Cab<'_> {
             let node = self.m.node("cab.trim", Some(0), Affine3A::IDENTITY);
             self.m.extend(node, Level::Cab, screws.mesh);
             for i in &p.items {
-                self.item(frame, i);
+                self.item(frame, i, &art.needles);
             }
         }
     }
 
-    fn item(&mut self, frame: Affine3A, i: &Item) {
+    fn item(&mut self, frame: Affine3A, i: &Item, paints: &[Uv; 2]) {
         let at = frame * Affine3A::from_translation(i.at.extend(0.0));
         let body = Some(0);
         let trim = |c: &mut Self, f: &dyn Fn(&mut Builder)| {
@@ -621,8 +637,9 @@ impl Cab<'_> {
                     let long = if ends.is_some() { 0.72 } else { 0.84 } - 0.16 * k as f32;
                     let lift = 0.0035 + 0.0022 * k as f32;
                     let xf = at * Affine3A::from_translation(v3(0.0, 0.0, lift));
-                    let node = self.part(name, body, xf, |b| {
-                        b.set(Mat::Matte, if k == 0 { 0xff5a1e } else { 0xf0f0ea });
+                    let [from, to] = paints[k.min(1)];
+                    let node = self.part(&format!("lamp.{name}"), body, xf, |b| {
+                        b.set(Mat::Dash, 0xffffff);
                         b.sheet(
                             &Flat::new(Vec3::ZERO, Vec3::X, Vec3::Y),
                             &Region::points(&[
@@ -634,6 +651,10 @@ impl Cab<'_> {
                             0.0,
                             rim(0.0, 0.0),
                         );
+                        for (uv, color) in b.mesh.uvs.iter_mut().zip(&mut b.mesh.colors) {
+                            *uv = from + (to - from) * (0.5 + *uv / r * 0.25);
+                            color[3] = 0;
+                        }
                         b.set(Mat::Satin, 0x141416);
                         b.lathe(
                             Vec3::ZERO,
@@ -763,7 +784,7 @@ impl Cab<'_> {
                         -knob_angle(n - 1, n),
                     )
                 } else {
-                    (ControlKind::Analog, 2.2, -2.2)
+                    (ControlKind::Switch { positions: 6 }, 2.2, -2.2)
                 };
                 control(
                     self,

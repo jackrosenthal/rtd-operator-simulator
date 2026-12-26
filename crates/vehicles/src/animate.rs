@@ -328,7 +328,11 @@ impl Animator {
         let low_air = s.air_pressure[0].min(s.air_pressure[1]) < 65.0;
         let doors = s.doors.iter().any(|&d| d > 0.0);
         let on = match name.strip_suffix(".rear").unwrap_or(name) {
-            "lamp.low_beam" | "lamp.tail" | "lamp.marker" | "lamp.dash" => c.headlights,
+            "lamp.low_beam" | "lamp.tail" | "lamp.marker" => c.headlights,
+            n if n == "lamp.dash" || n.starts_with("lamp.needle.") => {
+                // Squared, so that each step of the knob looks alike.
+                return f32::from(u8::from(c.headlights)) * (1.0 - c.panel_dim).powi(2);
+            }
             "lamp.high_beam" | "lamp.tell.high_beams" => c.headlights && c.high_beams,
             "lamp.turn_left" | "lamp.tell.turn.left" => left,
             "lamp.turn_right" | "lamp.tell.turn.right" => right,
@@ -379,6 +383,7 @@ pub fn control_position(name: &str, c: &Controls, signals: &Signals) -> f32 {
         "headlights" => on(c.headlights),
         "high_beams" => on(c.high_beams),
         "interior_lights" => on(c.interior_lights),
+        "dimmer" => 1.0 - c.panel_dim,
         "wipers" => match c.wipers {
             Wipers::Off => 0.0,
             Wipers::Intermittent => 1.0 / 3.0,
@@ -449,6 +454,7 @@ pub fn operate(name: &str, position: f32, c: &mut Controls, signals: &mut Signal
         "headlights" => c.headlights = on,
         "high_beams" => c.high_beams = on,
         "interior_lights" => c.interior_lights = on,
+        "dimmer" => c.panel_dim = 1.0 - position,
         "wipers" => {
             c.wipers = [Wipers::Off, Wipers::Intermittent, Wipers::Low, Wipers::High]
                 [(position.clamp(0.0, 1.0) * 3.0).round() as usize];

@@ -197,6 +197,9 @@ pub struct Controls {
     pub headlights: bool,
     pub high_beams: bool,
     pub interior_lights: bool,
+    /// How far the lights of the gauges are turned down: 0 full, 1 off.
+    #[serde(default)]
+    pub panel_dim: f32,
     pub wipers: Wipers,
     pub horn: bool,
     pub bell: bool,

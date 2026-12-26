@@ -1250,7 +1250,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         s.emissive *= sample_image(m.maps.w, uv, uv_dx, uv_dy, true).rgb;
         // Dash lights dim in the dark.
         if v.indoor >= 1.0 && m.kind != KIND_SCREEN {
-            s.emissive *= min(1.0, 0.3 / max(luminance(m.emissive * inst.emissive) * state.exposure * state.indoor, 1e-6));
+            // The dimmer turns down what remains.
+            s.emissive *= min(1.0, 0.3 / max(luminance(m.emissive * max(inst.emissive, 1.0)) * state.exposure * state.indoor, 1e-6));
         }
     }
     if m.kind == KIND_DECAL {
