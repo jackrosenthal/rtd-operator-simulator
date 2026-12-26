@@ -433,12 +433,15 @@ pub fn stone(origin: DVec2, p: Vec3, n: Vec3) -> (f32, Color) {
     let up = DVec2::new(0.0, f64::from(p.z));
     let iron = 0.65 * value(at + up * 0.7, 23.0, 78) + 0.35 * value(at - up, 4.0, 79);
     let iron = ((iron - 0.62 + 0.3 * high) * 2.6).clamp(0.0, 0.35 + 0.65 * high);
-    let pale = Vec3::new(0.93, 0.93, 0.95);
+    // Boulder Creek granite runs from gray to a pinkish tan.
+    let pink = ((value(at - up * 0.5, 31.0, 98) - 0.3) * 2.2).clamp(0.0, 1.0);
+    let pale = Vec3::new(0.86, 0.85, 0.86).lerp(Vec3::new(0.94, 0.83, 0.76), pink);
     let rust = Vec3::new(0.97, 0.80, 0.60);
     // Lichen and water darken whole faces.
     let stain = 0.6 * value(at + up * 0.8, 13.0, 85) + 0.4 * value(at - up, 5.0, 86);
-    let stain = ((stain - 0.56) * 3.0).clamp(0.0, 1.0);
-    let c = pale.lerp(rust, iron) * (0.9 + 0.1 * value(at + up, 9.0, 84)) * (1.0 - 0.3 * stain);
+    let stain = ((stain - 0.52) * 3.4).clamp(0.0, 1.0);
+    let c = pale.lerp(rust, iron) * (0.84 + 0.16 * value(at + up, 9.0, 84));
+    let c = c.lerp(Vec3::new(0.46, 0.47, 0.43), 0.62 * stain);
     let c = c * 255.0;
     let push = (0.8 * push - 0.2).clamp(-1.3, 0.9);
     (push, [c.x as u8, c.y as u8, c.z as u8, 255])
