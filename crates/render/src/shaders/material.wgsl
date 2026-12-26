@@ -1289,10 +1289,11 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         let low = 1.0 - smoothstep(0.2, mix(0.8, 1.5, rear), up);
         let amount = 0.2 + 0.4 * hash11(inst.seed * 53.0) + 1.1 * inst.dirt;
         film = saturate(amount * low * (0.65 + 0.7 * cloud.g));
+        let salt = smoothstep(0.1, 0.4, inst.dirt);
         // Tires and black plastic stay darker than the body.
-        film *= select(0.3, 0.8, m.kind == KIND_CAR_PAINT);
+        film *= select(mix(0.3, 0.1, salt), 0.8, m.kind == KIND_CAR_PAINT);
         // Salt dries lighter than summer's dust.
-        let dust = mix(vec3f(0.17, 0.145, 0.115), vec3f(0.36, 0.345, 0.32), smoothstep(0.1, 0.4, inst.dirt));
+        let dust = mix(vec3f(0.17, 0.145, 0.115), vec3f(0.36, 0.345, 0.32), salt);
         s.albedo = mix(s.albedo, dust, film);
         s.roughness = mix(s.roughness, 0.9, film);
         // Colored lenses show a spot of light for each diode.
