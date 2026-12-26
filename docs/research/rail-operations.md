@@ -220,10 +220,15 @@ stop off the downtown streets, from aerial photos of 2022.
   - Other stations from Louisiana & Pearl to Belleview, Dayton, and Nine Mile:
     pitched panes under two masts, 9.3 by 4.8 m
   - R Line in Aurora, from Iliff to Fitzsimons: red-brown roof which arches along
-    the track, 13 by 3.7 m
+    the track, 13 by 3.7 m; white at Colfax
   - Peoria: bent glass on posts at the rear, 12.3 by 3.7 m
   - Sky Ridge, Lone Tree, and RidgeGate: white vault, 4.7 by 3.1 m
   - Wadsworth: flat glass, 4.7 by 2.5 m
+- **Large canopies.**  One stands near the middle of a platform or an island.
+  On the R Line in Aurora, except at Colfax, the canopy arches along the track,
+  18.2 by 3.8 m; the northbound platform at Iliff has none.  At Yale and
+  Belleview, pitched panes hang from four masts, 18.5 by 5 m.  **C**, aerial and
+  street photos
 - **Hidden blocks.**  Roofs, bridges, and a plaza hide 14 blocks.  Their places
   come from the roof, or from the station's other blocks.  **I**
 - **Directions.**  The feed describes both stops at Empower Field, Dayton, and

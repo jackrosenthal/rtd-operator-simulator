@@ -258,7 +258,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         style.frame
     };
     guard(s, &deck, &edges, joint.as_ref(), rail);
-    canopies(s, &deck, style, &name, &calls);
+    canopies(s, &deck, joint.as_ref(), style, &name, &calls);
     furnish(s, &deck, style, &name, &calls, commuter);
     if !commuter {
         blocks(s, &deck, style, &name);
@@ -803,7 +803,14 @@ fn bent_railing(near: &mut Builder, far: &mut Builder, pal: &Palette, color: Col
 
 const MODULE: f32 = 9.0;
 
-fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
+fn canopies(
+    s: &mut Site,
+    d: &Deck,
+    joint: Option<&[Vec2; 4]>,
+    style: Style,
+    name: &str,
+    calls: &[Call],
+) {
     // Canopies cover the middle of the platform, with gaps for the ramps.
     if style.roof == Roof::Strip {
         strip(s, d, name, calls);
@@ -817,9 +824,30 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         grid(s, d, name, calls);
         return;
     }
+    let large = landing_roof::large(name, d.both || joint.is_some());
+    let both = d.both || joint.is_some() && large.is_some();
+    // A platform where no train stops has no canopy, and one half of an island
+    // draws the canopy for both.
+    let here = |w: &Way| joint.is_none() || w.north;
+    if large.is_some() && (!d.ways.iter().any(here) || name.contains("Iliff") && !both) {
+        return;
+    }
+    // Where the posts stand: in the middle of an island in two halves.
+    let spine = match joint {
+        Some(q) if large.is_some() => {
+            let out = |p: Vec2| (p - d.center).dot(d.toward);
+            let [a, b] = [out(q[0]), out(q[2])];
+            if a.abs() > b.abs() { a } else { b }
+        }
+        _ => d.spine(),
+    };
     let [first, last] = d.free();
     let usable = last - first;
-    let count = ((usable / 26.0).floor() as i32).clamp(1, 4);
+    let count = if large.is_some() {
+        1
+    } else {
+        ((usable / 26.0).floor() as i32).clamp(1, 4)
+    };
     let spread = |i: i32| {
         let along = (i as f32 - (count - 1) as f32 / 2.0) * (usable / count as f32).min(34.0);
         ((first + last) / 2.0 + along, None)
@@ -835,9 +863,8 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         (0..count).map(spread).collect()
     };
     for (along, way) in places {
-        let spine = d.spine();
         let mid = d.at(along, spine);
-        if !d.holds(d.at(along, 0.0)) || !d.holds(mid) {
+        if !d.holds(d.at(along, 0.0)) || joint.is_none() && !d.holds(mid) {
             continue;
         }
         let heading = d.toward.y.atan2(d.toward.x);
@@ -847,6 +874,9 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
             if let Some((w, v)) = way {
                 crossed(b, pal, &f, reach(d.both), v, name, fine);
                 direction(b, pal, &f, v.half, w.north);
+            } else if let Some(c) = &large {
+                landing_roof::canopy(b, pal, &f, c, fine);
+                screens(b, pal, &f, style, [-3.4, 3.4], both, art(name));
             } else {
                 canopy(b, pal, &f, style, d.both, name, fine);
             }
@@ -860,7 +890,7 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
             Roof::Crossed => 2.25,
             _ => 2.6,
         };
-        let sign = f.moved(0.0, z, if d.both { 0.0 } else { 0.9 });
+        let sign = f.moved(0.0, z, if both { 0.0 } else { 0.9 });
         let sign = if way.is_some() {
             sign
         } else {
@@ -874,10 +904,10 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
             calls,
         );
         for k in [-2.6f32, 2.6] {
-            let p = f.at(k, 0.0, if d.both { 0.55 } else { 0.35 });
+            let p = f.at(k, 0.0, if both { 0.55 } else { 0.35 });
             let world = p + s.origin.as_vec3();
             s.add(Item::Bench, world, heading);
-            if d.both {
+            if both {
                 let q = f.at(k, 0.0, -0.55) + s.origin.as_vec3();
                 s.add(Item::Bench, q, heading + PI);
             }

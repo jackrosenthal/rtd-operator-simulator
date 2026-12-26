@@ -1,5 +1,5 @@
-//! Small roofs over the landings of high blocks, in the shapes that aerial and
-//! street photos show.
+//! Roofs over the landings of high blocks, and large canopies of the same kinds,
+//! in the shapes that aerial and street photos show.
 
 use glam::Vec3;
 use rtd_render::Surface;
@@ -29,14 +29,23 @@ enum Shape {
 }
 
 #[derive(Clone, Copy)]
-struct Cover {
+pub(super) struct Cover {
     shape: Shape,
     frame: Color,
     metal: Color,
-    /// From the end of the landing which lies away from the ramp, toward the ramp.
+    /// Along the track.  Over a landing, from the end which lies away from the
+    /// ramp, toward the ramp.
     along: [f32; 2],
-    /// From the edge of the landing beside the track, away from the track.
+    /// Away from the track.  Over a landing, from the edge beside the track.
     out: [f32; 2],
+}
+
+/// Where a roof stands on its posts.
+struct Stand {
+    posts: Vec<f32>,
+    masts: Vec<f32>,
+    /// Distance of both from the frame's origin, away from the track.
+    line: f32,
 }
 
 fn cover(name: &str) -> Cover {
@@ -58,7 +67,7 @@ fn cover(name: &str) -> Cover {
     if on(&[
         "Florida",
         "Iliff",
-        "2nd",
+        "Abilene",
         "13th",
         "Fitzsimons",
         "Aurora",
@@ -113,6 +122,40 @@ fn cover(name: &str) -> Cover {
     c(Shape::Vault, green, 0xd9ddda, [-1.5, 3.2], [0.1, 3.2])
 }
 
+/// The one large canopy in the middle of a platform, at stations which have a
+/// roof of the same kind there as over the landings.  Posts stand at the origin.
+pub(super) fn large(name: &str, island: bool) -> Option<Cover> {
+    let like = cover(name);
+    let on = |list: &[&str]| list.iter().any(|n| name.contains(n));
+    let (long, wide) = match like.shape {
+        Shape::Arch if !on(&["Colfax"]) => (18.2, 3.8),
+        Shape::Masts if on(&["Yale", "Belleview"]) => (18.5, 5.0),
+        _ => return None,
+    };
+    // Riders beside a single track wait in front of the posts.
+    let rear = if island { wide / 2.0 } else { 0.8 };
+    Some(Cover {
+        along: [-long / 2.0, long / 2.0],
+        out: [rear - wide, rear],
+        ..like
+    })
+}
+
+/// Draws a large canopy on a frame which faces the track.
+pub(super) fn canopy(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, fine: bool) {
+    let masts = vec![-6.9, -2.3, 2.3, 6.9];
+    let stand = Stand {
+        posts: if c.shape == Shape::Masts {
+            masts.clone()
+        } else {
+            vec![-7.4, -3.4, 3.4, 7.4]
+        },
+        masts,
+        line: 0.0,
+    };
+    roof(b, pal, f, 1.0, c, &stand, fine);
+}
+
 impl Shape {
     /// Meters above the eaves, `x` of the way from the middle to an edge.
     fn rise(self, x: f32) -> f32 {
@@ -144,14 +187,42 @@ pub(super) fn draw(s: &mut Site, block: &Standing, name: &str) {
     let n = block.to_track;
     let f = Frame::facing(s.local(block.corner), n.y.atan2(n.x));
     let c = cover(name);
+    let ahead = -block.lead.dot(f.r.truncate()).signum();
+    let [t0, t1] = c.along;
+    // Posts stand clear of the ramp, and of the way to the ramp's foot.
+    let (posts, line) = if c.shape == Shape::Wing {
+        let step = (t1 - t0) / 4.0;
+        let posts = (0..4).map(|k| t0 + step * (k as f32 + 0.5)).collect();
+        (posts, c.out[1] - 0.4)
+    } else if t1 - t0 > 6.0 {
+        let posts = vec![t0 + 1.3, (t0 + t1) / 2.0, t1 - 1.3];
+        (posts, (c.out[0] + c.out[1]) / 2.0)
+    } else if block.block.fold {
+        (vec![t0 + 0.4, t0 + 1.3], LANE)
+    } else {
+        (vec![0.4, 1.8], HighBlock::WIDTH + 0.25)
+    };
+    let stand = Stand {
+        posts,
+        masts: vec![t0 + 2.4, t1 - 2.4],
+        line,
+    };
     let pal = &s.lib.palette;
-    roof(&mut s.near, pal, &f, &c, block, true);
-    roof(&mut s.far, pal, &f, &c, block, false);
+    roof(&mut s.near, pal, &f, ahead, &c, &stand, true);
+    roof(&mut s.far, pal, &f, ahead, &c, &stand, false);
 }
 
-fn roof(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, block: &Standing, fine: bool) {
+/// `ahead` is 1 or -1, for a cover that runs to the right or to the left.
+fn roof(
+    b: &mut Builder,
+    pal: &Palette,
+    f: &Frame,
+    ahead: f32,
+    c: &Cover,
+    stand: &Stand,
+    fine: bool,
+) {
     let frame = pal.painted(c.frame);
-    let ahead = -block.lead.dot(f.r.truncate()).signum();
     let at = |t: f32, v: f32, d: f32| f.at(ahead * t, v, -d);
     let middle = |[lo, hi]: [f32; 2]| ((lo + hi) / 2.0, (hi - lo) / 2.0);
     let ((t_mid, t_half), (d_mid, d_half)) = (middle(c.along), middle(c.out));
@@ -260,19 +331,7 @@ fn roof(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, block: &Standing, 
     }
 
     let [t0, t1] = c.along;
-    let large = t1 - t0 > 6.0;
-    // Posts stand clear of the ramp, and of the way to the ramp's foot.
-    let (posts, line) = if c.shape == Shape::Wing {
-        let step = (t1 - t0) / 4.0;
-        let posts = (0..4).map(|k| t0 + step * (k as f32 + 0.5)).collect();
-        (posts, c.out[1] - 0.4)
-    } else if large {
-        (vec![t0 + 1.3, t_mid, t1 - 1.3], d_mid)
-    } else if block.block.fold {
-        (vec![t0 + 0.4, t0 + 1.3], LANE)
-    } else {
-        (vec![0.4, 1.8], HighBlock::WIDTH + 0.25)
-    };
+    let line = stand.line;
     let sides = if fine { 10 } else { 4 };
     let under = |t: f32, d: f32| {
         let x = if c.shape == Shape::Arch {
@@ -282,7 +341,7 @@ fn roof(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, block: &Standing, 
         };
         EAVE + c.shape.rise(x)
     };
-    for &t in &posts {
+    for &t in &stand.posts {
         let top = under(t, line) - 0.05;
         b.tube(
             Surface::ConcreteWall,
@@ -331,11 +390,20 @@ fn roof(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, block: &Standing, 
         );
     }
     if c.shape == Shape::Masts {
-        masts(b, pal, f, c, [t0 + 2.4, t1 - 2.4].map(|t| ahead * t), fine);
+        for t in &stand.masts {
+            mast(b, pal, f, c, ahead * t, fine);
+        }
     }
-    let lamp = at((t0.max(0.0) + t1.min(3.2)) / 2.0, EAVE - 0.1, d_mid);
-    let sides = if fine { 10 } else { 4 };
-    b.disc(pal.lamp(Lamp::Ceiling), lamp, -f.up, 0.12, sides);
+    // One lamp over the landing, or a row under a large canopy.
+    let lamps = if t0 < -6.0 {
+        vec![-5.4, 0.0, 5.4]
+    } else {
+        vec![(t0.max(0.0) + t1.min(3.2)) / 2.0]
+    };
+    for t in lamps {
+        let place = at(t, EAVE - 0.1, line + (d_mid - line) * 0.8);
+        b.disc(pal.lamp(Lamp::Ceiling), place, -f.up, 0.12, sides);
+    }
 }
 
 /// A board which hangs from `p` to `q`, seen from both sides.
@@ -345,38 +413,36 @@ fn fascia(b: &mut Builder, frame: Skin, p: Vec3, q: Vec3) {
     b.quad(frame, [q - drop, p - drop, p, q]);
 }
 
-/// Ladders of steel above the ridge, which hold the eaves by cables.
-fn masts(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, places: [f32; 2], fine: bool) {
+/// A ladder of steel above the ridge, which holds the eaves by cables.
+fn mast(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, u: f32, fine: bool) {
     const TOP: f32 = 7.4;
     let frame = pal.painted(c.frame);
     let line = -(c.out[0] + c.out[1]) / 2.0;
-    for u in places {
-        let foot = EAVE + 0.9;
-        for k in [-0.24f32, 0.24] {
-            let (u0, u1) = (u + k - 0.05, u + k + 0.05);
-            b.bar(frame, f, u0, u1, foot, TOP, line - 0.07, line + 0.07, 0);
-        }
-        let rungs = if fine { 7 } else { 2 };
-        for i in 0..=rungs {
-            let v = foot + 0.2 + (TOP - foot - 0.3) * i as f32 / rungs as f32;
-            let (u0, u1) = (u - 0.22, u + 0.22);
-            b.bar(
-                frame,
-                f,
-                u0,
-                u1,
-                v - 0.1,
-                v + 0.1,
-                line - 0.03,
-                line + 0.03,
-                0,
-            );
-        }
-        for d in c.out {
-            for k in [-1.6, 1.6] {
-                let path = [f.at(u, TOP - 0.1, line), f.at(u + k, EAVE + 0.1, -d)];
-                b.pipe(Skin::new(pal.steel, WHITE), &path, 0.014, 3);
-            }
+    let foot = EAVE + 0.9;
+    for k in [-0.24f32, 0.24] {
+        let (u0, u1) = (u + k - 0.05, u + k + 0.05);
+        b.bar(frame, f, u0, u1, foot, TOP, line - 0.07, line + 0.07, 0);
+    }
+    let rungs = if fine { 7 } else { 2 };
+    for i in 0..=rungs {
+        let v = foot + 0.2 + (TOP - foot - 0.3) * i as f32 / rungs as f32;
+        let (u0, u1) = (u - 0.22, u + 0.22);
+        b.bar(
+            frame,
+            f,
+            u0,
+            u1,
+            v - 0.1,
+            v + 0.1,
+            line - 0.03,
+            line + 0.03,
+            0,
+        );
+    }
+    for d in c.out {
+        for k in [-1.6, 1.6] {
+            let path = [f.at(u, TOP - 0.1, line), f.at(u + k, EAVE + 0.1, -d)];
+            b.pipe(Skin::new(pal.steel, WHITE), &path, 0.014, 3);
         }
     }
 }
