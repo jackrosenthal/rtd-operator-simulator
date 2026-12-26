@@ -457,15 +457,12 @@ fn shop(
             // Light falls out of the window onto the walk.
             let m = (u0 + u1) / 2.0;
             let dir = s.f.n * 0.8 - s.f.up * 0.6;
-            let color = if style == Style::Aluminum {
-                [1.0, 0.9, 0.76]
-            } else {
-                [1.0, 0.82, 0.6]
-            };
-            let cd = match s.line {
-                Line::Drink => 200.0,
-                Line::Food => 500.0,
-                _ => 700.0,
+            let (cd, color) = match s.line {
+                Line::Drink => (200.0, [1.0, 0.6, 0.3]),
+                Line::Food => (500.0, [1.0, 0.74, 0.46]),
+                Line::Personal => (700.0, [0.97, 0.97, 0.92]),
+                _ if style == Style::Aluminum => (700.0, [1.0, 0.9, 0.76]),
+                _ => (700.0, [1.0, 0.82, 0.6]),
             };
             let k = if style == Style::Barred {
                 0.4
