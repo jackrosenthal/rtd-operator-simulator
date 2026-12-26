@@ -87,6 +87,27 @@ id = "23051" # 30th & Downing
 lat = 39.759231
 lon = -104.973456
 
+# The canopies hide the high blocks in the photos.  These points assume the ends
+# of the platform.
+[[stop]]
+id = "25430" # Union Station, arrivals
+lat = 39.755848
+lon = -105.002676
+confidence = "inferred"
+
+[[stop]]
+id = "25434" # Union Station, departures
+lat = 39.754936
+lon = -105.003465
+confidence = "inferred"
+
+# Trains from the Elati yard leave to the north.
+[[stop]]
+id = "25435" # Evans
+starts = true
+lat = 39.678144
+lon = -104.992750
+
 # From RTD's feed of December 20, 2025, route 101S: the "Holiday Train" to
 # 30th & Downing.  The late trips to Mineral now end at Evans, beside the Elati
 # yard, because the C Line serves the rest of the way.

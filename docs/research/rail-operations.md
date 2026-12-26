@@ -195,6 +195,25 @@ rail.toml estimates one for each curve from RTD's superelevation formula.  **A**
   Street crossing in November 2025.  Welton Street gets new rail in 2027, and
   better access and security at stations.  **C** [project][proj]
 
+### High blocks outside downtown
+
+`assets/service/high_blocks.toml` lists all 93 places where light rail trains
+stop off the downtown streets, from aerial photos of 2022.
+
+- **Stop points.**  The front of a standing train reaches about 0.5 m past the
+  landing, at each station where the photos show a train.  RTD's points mark
+  this place within 6 m at 55 of the 93.  Points for trains to RidgeGate lie up
+  to 70 m too far back.  **C**
+- **Place on the platform.**  The landing stands up to 40 m before the end of the
+  platform.  The ramp leads ahead of the train, mostly around a round end 5 to
+  7 m away.  At Evans, Oxford, Knox, Red Rocks, and I-25 & Broadway, one ramp
+  leads back along the train.  **C**
+- **Hidden blocks.**  Roofs, bridges, and a plaza hide 14 blocks.  Their places
+  come from the roof, or from the station's other blocks.  **I**
+- **Directions.**  The feed describes both stops at Empower Field, Dayton, and
+  Nine Mile, and one at Aurora Metro Center, as if trains went the other way.
+  **C** [GTFS][gtfs], shapes
+
 ### Yards
 
 | Yard | Use | Position |

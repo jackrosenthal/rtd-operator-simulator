@@ -799,3 +799,234 @@ line = [
 ]
 confidence = "confirmed"
 source = "Platforms and lanes in Esri, November 2025, with the north curb in DRAPP 2022"
+
+[[realigned]]
+place = "10th & Osage, north end of the platform"
+ways = [787348970]
+shift = { by = [-3.1, 12.1], center = [39.732112, -105.005634], radius = 2.9, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "10th & Osage, south end of the platform"
+ways = [261971733]
+shift = { by = [4.5, -17.9], center = [39.731428, -105.005475], radius = 2.2, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "2nd & Abilene, south end of the platform"
+ways = [787943348]
+shift = { by = [-0.9, -3.9], center = [39.718976, -104.825884], radius = 4.1, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Alameda, north end of the platform"
+ways = [787346737, 796487507]
+shift = { by = [-3.1, 4.5], center = [39.708745, -104.993176], radius = 2.7, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Alameda, south end of the platform"
+ways = [336770387]
+shift = { by = [7.4, -10.7], center = [39.708154, -104.992751], radius = 3.2, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Ball Arena & Elitch Gardens, north end of the platform"
+ways = [297698040, 786073544]
+shift = { by = [10.4, 6.0], center = [39.748770, -105.009401], radius = 2.9, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Ball Arena & Elitch Gardens, south end of the platform"
+ways = [297698040, 786073544]
+shift = { by = [-9.1, -5.3], center = [39.748396, -105.010246], radius = 3.2, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Colorado, south end of the platform"
+ways = [234382376]
+shift = { by = [3.9, -0.7], center = [39.679484, -104.937193], radius = 4.7, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Dayton, north end of the platform"
+ways = [217819858, 787867225]
+shift = { by = [1.7, 1.1], center = [39.643257, -104.877433], radius = 5.7, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Dayton, south end of the platform"
+ways = [217819858, 787867225]
+shift = { by = [-0.8, -0.5], center = [39.642736, -104.878471], radius = 5.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Decatur & Federal, west end of the platform"
+ways = [323897433]
+shift = { by = [-5.2, -3.1], center = [39.737205, -105.024451], radius = 8.2, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Decatur & Federal, east end of the platform"
+ways = [786081455]
+shift = { by = [6.5, 3.8], center = [39.737405, -105.023577], radius = 4.3, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Empower Field at Mile High, north end of the platform"
+ways = [786111275]
+shift = { by = [9.9, -1.1], center = [39.743339, -105.012542], radius = 1.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Garrison, west end of the platform"
+ways = [786347604]
+shift = { by = [-9.0, -0.0], center = [39.736619, -105.099837], radius = 3.1, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Garrison, east end of the platform"
+ways = [197613565]
+shift = { by = [15.5, 0.0], center = [39.736508, -105.099112], radius = 3.5, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "I-25 & Broadway, south end of the platform"
+ways = [542294746]
+shift = { by = [0.8, -7.5], center = [39.701320, -104.990211], radius = 4.5, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "I-25 & Broadway, south end of the platform"
+ways = [542294747]
+shift = { by = [0.9, -8.5], center = [39.701322, -104.990103], radius = 4.5, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Knox, west end of the platform"
+ways = [786101189]
+shift = { by = [-6.5, 0.0], center = [39.735672, -105.033298], radius = 3.9, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Knox, east end of the platform"
+ways = [786101189]
+shift = { by = [6.0, -0.0], center = [39.735675, -105.032405], radius = 3.4, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Lamar, west end of the platform"
+ways = [786242305]
+shift = { by = [-9.0, -0.0], center = [39.736669, -105.066920], radius = 3.8, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Lamar, east end of the platform"
+ways = [786242305]
+shift = { by = [8.5, 0.0], center = [39.736671, -105.065900], radius = 3.8, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Louisiana & Pearl, south end of the platform"
+ways = [787319617, 914413723, 914413724]
+shift = { by = [2.3, -2.7], center = [39.692648, -104.978028], radius = 4.8, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Nine Mile, north end of the platform"
+ways = [217726520, 787870999]
+shift = { by = [0.8, 0.6], center = [39.657835, -104.844580], radius = 5.7, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Oak, west end of the platform"
+ways = [366071325]
+shift = { by = [-5.9, 1.1], center = [39.737401, -105.120415], radius = 3.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Oak, east end of the platform"
+ways = [366071338]
+shift = { by = [13.3, -2.3], center = [39.737159, -105.119400], radius = 3.3, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Perry, west end of the platform"
+ways = [786107921]
+shift = { by = [-5.5, 0.0], center = [39.734808, -105.040387], radius = 4.9, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Perry, east end of the platform"
+ways = [786107922]
+shift = { by = [7.5, -0.1], center = [39.734666, -105.039590], radius = 6.5, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Sheridan, west end of the platform"
+ways = [324350859]
+shift = { by = [-9.0, 0.2], center = [39.735151, -105.053675], radius = 3.5, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Sheridan, east end of the platform"
+ways = [324350859]
+shift = { by = [16.0, -0.4], center = [39.735130, -105.052765], radius = 2.9, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Southmoor, south end of the platform"
+ways = [234192740, 787170657]
+shift = { by = [1.2, -2.7], center = [39.648138, -104.916007], radius = 5.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Wadsworth, west end of the platform"
+ways = [197613563, 786313395]
+shift = { by = [-7.0, -0.0], center = [39.736639, -105.082042], radius = 4.1, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Wadsworth, east end of the platform"
+ways = [197613563, 786313395]
+shift = { by = [6.5, 0.0], center = [39.736638, -105.080807], radius = 4.7, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Empower Field at Mile High, north end of the platform beneath the interstate"
+ways = [786111275]
+shift = { by = [-0.4, -4.0], center = [39.743324, -105.012427], radius = 0.4, fade = 0.1 }
+confidence = "assumed"
+source = "The map cuts the platform along the edge of the bridge in photos"

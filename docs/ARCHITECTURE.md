@@ -261,6 +261,9 @@ bays along them, and slabs of other pavement which reach into a junction.
 replace the guessed ones nearby.
 `assets/network/realigned-ways.toml` moves ways which the map draws in the wrong
 place, e.g., a bus lane under a roof.
+`assets/service/high_blocks.toml` holds the high block of each light rail stop
+outside downtown.  The pipeline moves the stop there, `rtd-procgen` draws the
+ramp, and the front of a train stops at the point.
 `assets/network/footbridge-decks.tsv` holds the heights of footbridge decks, and
 of the bus ramp to Union Station, from USGS's lidar survey.  Where footbridges
 meet at an elevator or above the ground, each level becomes a node.

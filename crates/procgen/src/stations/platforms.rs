@@ -313,7 +313,12 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
     } else {
         axis.perp()
     };
-    let ways = if matches!(style.roof, Roof::Crossed | Roof::Grid) {
+    let measured: Vec<Way> = (near.iter())
+        .filter_map(|s| Way::measured(s, outline, (center, axis, half), toward, both, edges))
+        .collect();
+    let ways = if !measured.is_empty() {
+        measured
+    } else if matches!(style.roof, Roof::Crossed | Roof::Grid) {
         // The far platform's stop is nearer to that platform's track, and the
         // feed's records of whole stations give no true direction.
         let here = |t: &&Stop| {
@@ -321,7 +326,7 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
             !t.routes.is_empty() && (both || (-half.y..half.y + 3.0).contains(&off))
         };
         let close: Vec<&Stop> = near.iter().copied().filter(here).collect();
-        Way::all(&close, (center, half.x), axis, toward, both)
+        Way::all(&close, (center, half), axis, toward, both)
     } else {
         Vec::new()
     };
@@ -413,7 +418,7 @@ struct Deck<'a> {
     top: f32,
     /// Trains stop on both sides.
     both: bool,
-    /// Ways in which trains leave, for stations with a sign for each.
+    /// Ways in which trains leave, where the place of the ramp is known.
     ways: Vec<Way>,
 }
 
@@ -426,32 +431,129 @@ struct Vaults {
     cross: bool,
 }
 
-/// Trains one way at a platform of the downtown loop.
+/// Trains one way at a platform.
 #[derive(Clone, Copy)]
 struct Way {
     /// End of the platform where the front door stops: 1 or -1 along the axis.
     end: f32,
     /// Side of the platform: 1 toward the track, or -1.
     side: f32,
+    /// Meters from the middle to the edge on that side.
+    edge: f32,
     north: bool,
     /// Where the front of a train stops, from the center toward the end.
     mark: f32,
     /// Shelters, by the meters from the mark back to their middle.
     roofs: [Option<(f32, Vaults)>; 2],
-    /// The ramp leads back along the train, not ahead.
-    back: bool,
-    /// Meters from the mark to the round end where the ramp ahead turns back.
-    nose: Option<f32>,
+    ramp: Approach,
+}
+
+/// Where the ramp to a front door stands, in meters.
+#[derive(Clone, Copy)]
+struct Approach {
+    /// The ramp leads ahead of the train, not back along the train.
+    ahead: bool,
+    /// From the front of the train back to the end of the landing which lies
+    /// away from the ramp.
+    from: f32,
+    landing: f32,
+    ramp: f32,
+    /// The ramp turns back at a round end.
+    fold: bool,
+}
+
+impl Approach {
+    /// From the front of the train to both ends, positive ahead.
+    fn span(&self) -> [f32; 2] {
+        let long = self.landing + self.ramp;
+        if self.ahead {
+            [-self.from, long - self.from]
+        } else {
+            [-self.from - long, -self.from]
+        }
+    }
+
+    fn width(&self) -> f32 {
+        if self.fold {
+            2.0 * LANE
+        } else {
+            HighBlock::WIDTH
+        }
+    }
 }
 
 impl Way {
+    /// The way of trains which stop at a block of
+    /// `assets/service/high_blocks.toml` on this platform.
+    fn measured(
+        s: &Stop,
+        outline: &[Vec2],
+        (center, axis, half): (Vec2, Vec2, Vec2),
+        toward: Vec2,
+        both: bool,
+        edges: &[Edge],
+    ) -> Option<Self> {
+        /// Length of the landing, and how far the front stops past it.
+        const LANDING: f32 = 3.2;
+        const PAST: f32 = 0.5;
+        let block = s.block.as_ref()?;
+        let travel = s.travel()?;
+        let door = s.pos.truncate() - travel * 3.0;
+        if !contains(outline, door) {
+            return None;
+        }
+        // Trains keep right of a platform between the tracks.
+        let side = if both && travel.perp().dot(toward) > 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        let along = |p: Vec2| (p - center).dot(axis);
+        let edge = edges.iter().find_map(|e| {
+            let (a, b) = (along(e.a), along(e.b));
+            let t = (along(door) - a) / (b - a);
+            let out = (e.a.lerp(e.b, t) - center).dot(toward) * side;
+            ((0.0..=1.0).contains(&t) && out > 0.0).then_some(out)
+        });
+        let end = travel.dot(axis).signum();
+        Some(Self {
+            end,
+            side,
+            edge: edge.unwrap_or(half.y),
+            north: travel.y > 0.0,
+            mark: along(s.pos.truncate()) * end,
+            roofs: [None; 2],
+            ramp: Approach {
+                ahead: !block.behind,
+                from: if block.behind { PAST } else { LANDING + PAST },
+                landing: LANDING,
+                ramp: block.ramp,
+                fold: block.turns,
+            },
+        })
+    }
+
     fn all(
         stops: &[&Stop],
-        (center, half): (Vec2, f32),
+        (center, half): (Vec2, Vec2),
         axis: Vec2,
         toward: Vec2,
         both: bool,
     ) -> Vec<Self> {
+        let folded = |ramp| Approach {
+            ahead: true,
+            from: 4.0,
+            landing: 2.9,
+            ramp,
+            fold: true,
+        };
+        let straight = |ahead| Approach {
+            ahead,
+            from: if ahead { 4.6 } else { 1.4 },
+            landing: 3.2,
+            ramp: 8.0,
+            fold: false,
+        };
         let mut out: Vec<Self> = Vec::new();
         for s in stops {
             let Some(travel) = s.travel() else {
@@ -491,18 +593,19 @@ impl Way {
                 side,
                 north,
                 mark: (s.pos.truncate() - center).dot(axis) * end,
+                edge: half.y,
                 roofs,
-                back: on("27th") && north || on("Auraria") && !north,
-                nose: if on("16th") || on("18th") || on("Downing") {
-                    Some(5.2)
+                ramp: if on("16th") || on("18th") || on("Downing") {
+                    folded(6.3)
                 } else if on("Auraria") && north {
-                    Some(7.0)
+                    folded(8.1)
                 } else {
-                    None
+                    let ahead = !(on("27th") && north || on("Auraria"));
+                    straight(ahead)
                 },
             };
             // A platform may be cut in two between tiles.
-            let here = |w: &Self| (-half..half + 5.0).contains(&(w.mark - 3.0));
+            let here = |w: &Self| (-half.x..half.x + 5.0).contains(&(w.mark - 3.0));
             if here(&way) && out.iter().all(|w| w.end != end) {
                 out.push(way);
             }
@@ -511,9 +614,9 @@ impl Way {
                 out.push(Self {
                     end: -end,
                     north: false,
-                    mark: half - 1.0,
+                    mark: half.x - 1.0,
                     roofs: [shelter(6.25, false), None],
-                    nose: None,
+                    ramp: straight(true),
                     ..way
                 });
             }
@@ -523,15 +626,36 @@ impl Way {
 }
 
 impl Deck<'_> {
-    /// Moves a place `along` the platform out of a folded ramp, by `ahead`
-    /// from the mark of the train.
-    fn clear(&self, along: f32, ahead: f32) -> f32 {
+    /// Moves a place `along` the platform out of a ramp in the way: past the
+    /// ramp, or back beside the train.
+    fn clear(&self, along: f32, past: bool) -> f32 {
         let within = |w: &&Way| {
-            let nose = w.nose.unwrap_or(f32::NEG_INFINITY);
-            (-4.4..nose + 0.4).contains(&(along * w.end - w.mark))
+            let [back, front] = w.ramp.span();
+            let narrow = w.edge - w.ramp.width() < self.spine() + 0.4;
+            (w.ramp.fold || narrow) && (back - 0.4..front + 0.4).contains(&(along * w.end - w.mark))
         };
         let way = self.ways.iter().find(within);
-        way.map_or(along, |w| w.end * (w.mark + ahead))
+        way.map_or(along, |w| {
+            let [back, front] = w.ramp.span();
+            let to = if past { front + 2.4 } else { back - 13.0 };
+            w.end * (w.mark + to)
+        })
+    }
+
+    /// The part of the platform where canopies may stand: between the ramps.
+    fn free(&self) -> [f32; 2] {
+        /// Meters kept clear at an end.
+        const END: f32 = 12.0;
+        let mut out = [END - self.half.x, self.half.x - END];
+        for w in &self.ways {
+            let limit = w.mark + w.ramp.span()[0] - 1.0;
+            if w.end > 0.0 {
+                out[1] = out[1].min(limit);
+            } else {
+                out[0] = out[0].max(-limit);
+            }
+        }
+        out
     }
 
     /// World point `along` the axis from the center and `out` toward the track.
@@ -680,11 +804,12 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         grid(s, d, name, calls);
         return;
     }
-    let usable = d.half.x * 2.0 - 24.0;
+    let [first, last] = d.free();
+    let usable = last - first;
     let count = ((usable / 26.0).floor() as i32).clamp(1, 4);
     let spread = |i: i32| {
         let along = (i as f32 - (count - 1) as f32 / 2.0) * (usable / count as f32).min(34.0);
-        (along, None)
+        ((first + last) / 2.0 + along, None)
     };
     let downtown = |w: &Way| {
         let w = *w;
@@ -2197,7 +2322,7 @@ fn furnish(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call], com
     let n = ((d.half.x * 2.0 - 6.0) / 17.0).floor().max(1.0) as i32;
     for i in 0..n {
         let along = (i as f32 - (n - 1) as f32 / 2.0) * 17.0 + 8.0;
-        let along = d.clear(along, 7.6);
+        let along = d.clear(along, true);
         let p = d.at(along, spine - if d.both { 0.0 } else { 0.4 });
         if d.holds(p) {
             crate::props::lamp_post(s, post(name, style, calls), p, heading + PI / 2.0);
@@ -2217,7 +2342,7 @@ fn furnish(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call], com
         .to_owned(),
     );
     for end in [-1.0f32, 1.0] {
-        let along = d.clear(end * (d.half.x - 16.0).max(2.0), -17.0);
+        let along = d.clear(end * (d.half.x - 16.0).max(2.0), false);
         let p = d.at(along, spine * 0.6);
         if d.holds(p) {
             let f = Frame::facing(s.local(p), heading + PI / 2.0 * end);
@@ -2378,7 +2503,10 @@ pub(super) fn ramps(
 }
 
 fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
-    if d.half.y < 1.4 || d.half.x < 25.0 {
+    /// Meters from the front of a train back to the middle of the door.
+    const DOOR: f32 = 2.6;
+    let known = !matches!(style.roof, Roof::Crossed | Roof::Grid | Roof::Strip);
+    if !known && (d.half.y < 1.4 || d.half.x < 25.0) {
         return Vec::new();
     }
     let brick = matches!(style.roof, Roof::Arch);
@@ -2387,44 +2515,45 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
         green: brick || style.roof == Roof::Crossed,
         ..Default::default()
     };
-    // Trains keep right, so the leading end is on the left of a rider who
-    // faces the track.
-    let sides: &[f32] = if d.both { &[1.0, -1.0] } else { &[1.0] };
-    let usual = |&side: &f32| (side, (-(d.toward * side).perp()).dot(d.axis).signum());
-    // The side, which way the ramp leads up along the platform, and where the
-    // landing ends.
-    let last = d.half.x - 3.0;
-    let ends: Vec<(f32, f32, f32, HighBlock)> = if d.ways.is_empty() {
-        let end = |(side, sign): (f32, f32)| (side, sign, sign * last, block);
-        sides.iter().map(usual).map(end).collect()
-    } else {
-        /// Meters from the front of a train back to the middle of the door.
-        const DOOR: f32 = 2.6;
-        // Downtown, the landing stands at the front door.
-        let end = |w: &Way| {
-            let (sign, from, landing, ramp) = match (w.nose, w.back) {
-                (Some(nose), _) => (-1.0, 4.0, 2.9, nose + 1.1),
-                (None, true) => (1.0, 1.4, 3.2, 8.0),
-                (None, false) => (-1.0, 4.6, 3.2, 8.0),
-            };
-            let block = HighBlock {
-                landing,
-                ramp,
-                fold: w.nose.is_some(),
-                door: (from - DOOR).abs(),
-                ..block
-            };
-            (w.side, sign * w.end, w.end * (w.mark - from), block)
+    // The side, the meters to the edge, which way the ramp leads up along the
+    // platform, and where the landing ends.
+    let at = |w: &Way| {
+        let r = w.ramp;
+        let block = HighBlock {
+            landing: r.landing,
+            ramp: r.ramp,
+            fold: r.fold,
+            door: (r.from - DOOR).abs(),
+            ..block
         };
-        d.ways.iter().map(end).collect()
+        let sign = if r.ahead { -1.0 } else { 1.0 };
+        (
+            w.side,
+            w.edge,
+            sign * w.end,
+            w.end * (w.mark - r.from),
+            block,
+        )
     };
-    let place = |(side, sign, start, block): (f32, f32, f32, HighBlock)| {
+    let ends: Vec<(f32, f32, f32, f32, HighBlock)> = if style.roof == Roof::Strip {
+        // Trains keep right, so the leading end is on the left of a rider who
+        // faces the track.
+        let sides: &[f32] = if d.both { &[1.0, -1.0] } else { &[1.0] };
+        let end = |&side: &f32| {
+            let sign = (-(d.toward * side).perp()).dot(d.axis).signum();
+            (side, d.half.y, sign, sign * (d.half.x - 3.0), block)
+        };
+        sides.iter().map(end).collect()
+    } else {
+        d.ways.iter().map(at).collect()
+    };
+    let place = |(side, edge, sign, start, block): (f32, f32, f32, f32, HighBlock)| {
         let out = d.toward * side;
         // Track 11's stands across the track, under the FreeRide's canopy.
         if matches!(style.roof, Roof::Strip) && out.x > 0.0 {
             return None;
         }
-        let edge = d.half.y - 0.12;
+        let edge = edge - 0.12;
         let foot = d.at(
             start - sign * (block.landing + block.ramp),
             side * (edge - HighBlock::WIDTH / 2.0),

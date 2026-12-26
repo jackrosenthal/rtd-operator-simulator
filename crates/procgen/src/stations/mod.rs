@@ -25,6 +25,7 @@ use rtd_core::network::{Mode, Network};
 use rtd_core::world::{AreaKind, Building, Prop, PropKind, Tile};
 use rtd_world::surface::{Ground, TileSurface};
 use rtd_world::{Fixed, Obstacle, ObstacleKind};
+use serde::Deserialize;
 
 use crate::clocks::{Digits, Style};
 use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring, segment};
@@ -56,11 +57,33 @@ pub(crate) struct Stop {
     /// Routes that call here, with a headsign and a color, in the order that
     /// signs list them.
     pub routes: Vec<Call>,
+    pub block: Option<Block>,
+}
+
+/// A high block of `assets/service/high_blocks.toml`, which explains the fields.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct Block {
+    stop: String,
+    heading: f32,
+    pub ramp: f32,
+    #[serde(default)]
+    pub turns: bool,
+    #[serde(default)]
+    pub behind: bool,
+}
+
+#[derive(Deserialize)]
+struct Blocks {
+    block: Vec<Block>,
 }
 
 impl Stop {
-    /// The way that vehicles travel, from the feed's description.
+    /// The way that vehicles travel, from the list of high blocks, or else from
+    /// the feed's description, which has some stations backward.
     pub fn travel(&self) -> Option<Vec2> {
+        if let Some(b) = &self.block {
+            return Some(Vec2::from_angle((90.0 - b.heading).to_radians()));
+        }
         let way = self.desc.rsplit(' ').next()?;
         let has = |w: &str| f32::from(u8::from(way.to_lowercase().contains(w)));
         Vec2::new(has("east") - has("west"), has("north") - has("south")).try_normalize()
@@ -79,6 +102,11 @@ pub(crate) struct Call {
 
 impl Service {
     pub fn new(net: &Network) -> Self {
+        let blocks: Blocks =
+            rtd_core::assets::load("service/high_blocks.toml").expect("shipped blocks are valid");
+        let mut blocks: HashMap<String, Block> = (blocks.block.into_iter())
+            .map(|b| (b.stop.clone(), b))
+            .collect();
         let mut stops: Vec<Stop> = net
             .stops
             .iter()
@@ -90,6 +118,7 @@ impl Service {
                 pos: Vec3::from(s.pos),
                 mode: Mode::Bus,
                 routes: Vec::new(),
+                block: blocks.remove(&s.id),
             })
             .collect();
         for p in &net.patterns {

@@ -18,6 +18,7 @@ use tracing::info;
 use crate::gtfs::{CalendarRow, RouteRow, StopTimeRow, Tables, TripRow};
 
 const LIST: &str = "service/restored_lines.toml";
+const BLOCKS: &str = "service/high_blocks.toml";
 const ARCHIVES: [(&str, &[u8]); 2] = [
     (
         "l-2025-12",
@@ -63,6 +64,18 @@ struct Moved {
 }
 
 #[derive(Deserialize)]
+struct Blocks {
+    block: Vec<Block>,
+}
+
+/// Where the front of a train stops, beside a high block.
+#[derive(Deserialize)]
+struct Block {
+    stop: String,
+    front: [f64; 2],
+}
+
+#[derive(Deserialize)]
 struct Line {
     id: String,
     name: String,
@@ -80,6 +93,7 @@ struct Line {
 pub fn fingerprint() -> Result<String> {
     let mut h = DefaultHasher::new();
     assets::text(LIST)?.hash(&mut h);
+    assets::text(BLOCKS)?.hash(&mut h);
     ARCHIVES.hash(&mut h);
     Ok(format!("{:x}", h.finish()))
 }
@@ -170,6 +184,12 @@ pub fn restore(feed: &mut Tables) -> Result<String> {
                 added.push((i, trip, times));
             }
         }
+    }
+    let blocks: Blocks = assets::load(BLOCKS)?;
+    for b in &blocks.block {
+        let stop = feed.stops.iter_mut().find(|s| s.stop_id == b.stop);
+        let stop = stop.with_context(|| format!("no stop {}", b.stop))?;
+        [stop.stop_lat, stop.stop_lon] = b.front;
     }
     for m in &list.stop {
         if m.starts {

@@ -199,8 +199,7 @@ pub struct Track {
     pub path: RailPath,
     /// Greatest speed every [`GRID`] meters, slowing in time for each limit.
     pace: Vec<f64>,
-    /// Whether trains run by sight, every [`GRID`] meters.
-    street: Vec<bool>,
+    commuter: bool,
     signals: Vec<(f64, SignalIx)>,
     stretches: Vec<Stretch>,
     crossings: Vec<(f64, u32)>,
@@ -222,15 +221,14 @@ impl Track {
         stretches.map(|s| (s.lock, sense(self, s))).collect()
     }
 
-    /// Where the front of a train stops for a platform at `stop`.  In the
-    /// street, RTD's point is the front end of the platform, right before an
-    /// intersection; elsewhere, trains center on the point.
+    /// Where the front of a train stops for a platform at `stop`.  Light rail
+    /// stops there, with the front door at the high block, and commuter rail
+    /// centers on the point.
     fn mark(&self, stop: f64, length: f64) -> f64 {
-        let i = (stop.max(0.0) / GRID) as usize;
-        if self.street[i.min(self.street.len() - 1)] {
-            stop
-        } else {
+        if self.commuter {
             stop + length / 2.0
+        } else {
+            stop
         }
     }
 }
@@ -926,20 +924,13 @@ impl Rail {
             let reach = (pace[i + 1] * pace[i + 1] + 2.0 * 0.7 * GRID).sqrt();
             pace[i] = pace[i].min(reach);
         }
-        let street = (0..cells)
-            .map(|i| {
-                let d = i as f64 * GRID;
-                let edge = path.edge_at(d).map(|e| &self.graph.edges[e.ix()]);
-                edge.is_some_and(|e| by_sight(e, path.at(d).pos.truncate()))
-            })
-            .collect();
         let crossings = self.crossed(shape);
         let track = Arc::new(Track {
             shape: ix,
             signals: self.along(&ways),
             path,
             pace,
-            street,
+            commuter,
             stretches,
             crossings,
         });
@@ -985,7 +976,7 @@ impl Rail {
             shape: ix,
             path: RailPath::from_shape(graph, &shape),
             pace: vec![0.0],
-            street: vec![false],
+            commuter: false,
             signals: vec![],
             stretches: vec![],
             crossings: vec![],

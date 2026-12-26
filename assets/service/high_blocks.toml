@@ -1,0 +1,670 @@
+# High blocks of light rail platforms off the streets of downtown, and where the
+# front of a train stops beside them.  Measured in the aerial photos of DRAPP
+# 2022, where standing trains reach 0.5 m past the landing.
+#
+#   front    where the front of a train stops: [latitude, longitude]
+#   heading  the way the train goes, in degrees from north
+#   ramp     meters from the landing to the far end of the ramp
+#   turns    the ramp turns back at a round end
+#   behind   the ramp leads back along the train, not ahead
+#
+# Where a roof or a bridge hides the block in the photos, the place comes from
+# the roof, or from the station's other blocks, and `confidence` is "inferred".
+
+[[block]]
+stop = "23043" # 10th & Osage, northbound
+front = [39.732163, -105.005635]
+heading = 346
+ramp = 7.0
+turns = true
+
+[[block]]
+stop = "23059" # 10th & Osage, southbound
+front = [39.731368, -105.005451]
+heading = 166
+ramp = 10.5
+
+[[block]]
+stop = "34583" # 13th Ave, northbound
+front = [39.735387, -104.823506]
+heading = 0
+ramp = 6.5
+turns = true
+
+[[block]]
+stop = "34584" # 13th Ave, southbound
+front = [39.734577, -104.823624]
+heading = 180
+ramp = 6.2
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "34581" # 2nd & Abilene, northbound
+front = [39.719770, -104.825521]
+heading = 12
+ramp = 6.5
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "34582" # 2nd & Abilene, southbound
+front = [39.718996, -104.825862]
+heading = 192
+ramp = 6.5
+turns = true
+
+[[block]]
+stop = "23042" # Alameda, northbound
+front = [39.708734, -104.993165]
+heading = 325
+ramp = 7.0
+turns = true
+
+[[block]]
+stop = "23060" # Alameda, southbound
+front = [39.708146, -104.992748]
+heading = 145
+ramp = 11.0
+
+[[block]]
+stop = "25990" # Arapahoe at Village Center, southbound
+front = [39.599785, -104.888252]
+heading = 156
+ramp = 5.7
+turns = true
+
+[[block]]
+stop = "34008" # Arapahoe at Village Center, northbound
+front = [39.600438, -104.888540]
+heading = 336
+ramp = 6.0
+turns = true
+
+[[block]]
+stop = "25427" # Auraria West, northbound
+front = [39.742080, -105.010947]
+heading = 337
+ramp = 6.8
+turns = true
+
+[[block]]
+stop = "25431" # Auraria West, southbound
+front = [39.741245, -105.010656]
+heading = 157
+ramp = 5.8
+turns = true
+
+[[block]]
+stop = "34579" # Aurora Metro Center, northbound
+front = [39.708976, -104.819011]
+heading = 0
+ramp = 6.5
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "34580" # Aurora Metro Center, southbound
+front = [39.708153, -104.819125]
+heading = 180
+ramp = 6.4
+turns = true
+
+[[block]]
+stop = "25429" # Ball Arena & Elitch Gardens, northbound
+front = [39.748763, -105.009381]
+heading = 60
+ramp = 10.0
+
+[[block]]
+stop = "25433" # Ball Arena & Elitch Gardens, southbound
+front = [39.748399, -105.010243]
+heading = 240
+ramp = 10.0
+
+[[block]]
+stop = "25991" # Belleview, southbound
+front = [39.627157, -104.904204]
+heading = 156
+ramp = 6.0
+turns = true
+
+[[block]]
+stop = "34010" # Belleview, northbound
+front = [39.627999, -104.904633]
+heading = 336
+ramp = 6.3
+turns = true
+
+[[block]]
+stop = "34585" # Colfax, northbound
+front = [39.740675, -104.827022]
+heading = 354
+ramp = 6.5
+turns = true
+
+[[block]]
+stop = "34586" # Colfax, southbound
+front = [39.739727, -104.826967]
+heading = 174
+ramp = 6.5
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "25980" # Colorado, southbound
+front = [39.679515, -104.937216]
+heading = 99
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "34013" # Colorado, northbound
+front = [39.679739, -104.938285]
+heading = 279
+ramp = 6.0
+turns = true
+
+[[block]]
+stop = "25988" # County Line, southbound
+front = [39.561230, -104.872306]
+heading = 179
+ramp = 5.7
+turns = true
+
+[[block]]
+stop = "34006" # County Line, northbound
+front = [39.562193, -104.872246]
+heading = 359
+ramp = 6.1
+turns = true
+
+[[block]]
+stop = "25974" # Dayton, northbound
+front = [39.643201, -104.877447]
+heading = 57
+ramp = 6.1
+turns = true
+
+[[block]]
+stop = "34004" # Dayton, southbound
+front = [39.642781, -104.878431]
+heading = 237
+ramp = 6.2
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "33558" # Decatur & Federal, westbound
+front = [39.737152, -105.024404]
+heading = 239
+ramp = 6.3
+turns = true
+
+[[block]]
+stop = "33958" # Decatur & Federal, eastbound
+front = [39.737428, -105.023579]
+heading = 60
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "25989" # Dry Creek, southbound
+front = [39.578524, -104.876359]
+heading = 148
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "34007" # Dry Creek, northbound
+front = [39.579336, -104.876944]
+heading = 328
+ramp = 6.3
+turns = true
+
+[[block]]
+stop = "25428" # Empower Field at Mile High, southbound
+front = [39.743550, -105.013559]
+heading = 276
+ramp = 6.3
+turns = true
+
+[[block]]
+stop = "25432" # Empower Field at Mile High, northbound
+front = [39.743323, -105.012501]
+heading = 96
+ramp = 6.3
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "24890" # Englewood, northbound
+front = [39.655949, -104.999768]
+heading = 18
+ramp = 11.8
+
+[[block]]
+stop = "25436" # Englewood, southbound
+front = [39.655246, -105.000101]
+heading = 198
+ramp = 6.0
+turns = true
+
+[[block]]
+stop = "24882" # Evans, northbound
+front = [39.678139, -104.992721]
+heading = 11
+ramp = 7.8
+turns = true
+behind = true
+
+[[block]]
+stop = "25435" # Evans, southbound
+front = [39.677266, -104.992982]
+heading = 191
+ramp = 4.7
+turns = true
+
+[[block]]
+stop = "33566" # Federal Center, westbound
+front = [39.720049, -105.129639]
+heading = 270
+ramp = 5.2
+turns = true
+
+[[block]]
+stop = "33955" # Federal Center, eastbound
+front = [39.719909, -105.128467]
+heading = 90
+ramp = 6.4
+turns = true
+
+[[block]]
+stop = "34587" # Fitzsimons, northbound
+front = [39.754988, -104.841039]
+heading = 270
+ramp = 6.6
+turns = true
+
+[[block]]
+stop = "34588" # Fitzsimons, southbound
+front = [39.754906, -104.839997]
+heading = 90
+ramp = 6.6
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "34577" # Florida, northbound
+front = [39.690376, -104.828460]
+heading = 0
+ramp = 6.5
+turns = true
+
+[[block]]
+stop = "34578" # Florida, southbound
+front = [39.689566, -104.828524]
+heading = 180
+ramp = 6.5
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "33564" # Garrison, westbound
+front = [39.736605, -105.099816]
+heading = 270
+ramp = 9.7
+
+[[block]]
+stop = "33957" # Garrison, eastbound
+front = [39.736525, -105.099083]
+heading = 90
+ramp = 12.0
+
+[[block]]
+stop = "23041" # I-25 & Broadway, northbound
+front = [39.702207, -104.990184]
+heading = 354
+ramp = 6.2
+turns = true
+behind = true
+
+[[block]]
+stop = "35383" # I-25 & Broadway, southbound
+front = [39.701309, -104.990245]
+heading = 174
+ramp = 6.3
+turns = true
+
+[[block]]
+stop = "23061" # I-25 & Broadway, southbound
+front = [39.701302, -104.990125]
+heading = 174
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "34574" # Iliff, northbound
+front = [39.673636, -104.826542]
+heading = 33
+ramp = 6.5
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "34575" # Iliff, southbound
+front = [39.673001, -104.827218]
+heading = 213
+ramp = 6.5
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "33568" # Jeffco Government Center, westbound
+front = [39.726709, -105.201655]
+heading = 302
+ramp = 7.0
+turns = true
+
+[[block]]
+stop = "33948" # Jeffco Government Center, eastbound
+front = [39.726281, -105.200959]
+heading = 122
+ramp = 6.6
+turns = true
+
+[[block]]
+stop = "33559" # Knox, westbound
+front = [39.735688, -105.033295]
+heading = 270
+ramp = 6.4
+turns = true
+
+[[block]]
+stop = "33941" # Knox, eastbound
+front = [39.735661, -105.032343]
+heading = 90
+ramp = 8.0
+turns = true
+behind = true
+
+[[block]]
+stop = "33562" # Lamar, westbound
+front = [39.736682, -105.066902]
+heading = 270
+ramp = 9.7
+
+[[block]]
+stop = "33959" # Lamar, eastbound
+front = [39.736662, -105.065874]
+heading = 90
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "25973" # Lincoln, southbound
+front = [39.545453, -104.869587]
+heading = 176
+ramp = 5.8
+turns = true
+
+[[block]]
+stop = "34005" # Lincoln, northbound
+front = [39.546348, -104.869663]
+heading = 356
+ramp = 6.0
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "24894" # Littleton & Downtown, northbound
+front = [39.612282, -105.014676]
+heading = 24
+ramp = 5.7
+turns = true
+
+[[block]]
+stop = "25438" # Littleton & Downtown, southbound
+front = [39.611726, -105.015100]
+heading = 204
+ramp = 4.8
+turns = true
+
+[[block]]
+stop = "24896" # Littleton & Mineral Ave, northbound
+front = [39.580709, -105.024675]
+heading = 21
+ramp = 7.0
+turns = true
+
+[[block]]
+stop = "25439" # Littleton & Mineral Ave, southbound
+front = [39.579832, -105.025232]
+heading = 201
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "35207" # Lone Tree City Center, southbound
+front = [39.527257, -104.863259]
+heading = 180
+ramp = 7.0
+turns = true
+
+[[block]]
+stop = "35209" # Lone Tree City Center, northbound
+front = [39.528072, -104.863160]
+heading = 359
+ramp = 7.0
+turns = true
+
+[[block]]
+stop = "25982" # Louisiana & Pearl, southbound
+front = [39.692648, -104.978085]
+heading = 139
+ramp = 6.3
+turns = true
+
+[[block]]
+stop = "34015" # Louisiana & Pearl, northbound
+front = [39.693358, -104.978773]
+heading = 319
+ramp = 6.2
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "25987" # Nine Mile, northbound
+front = [39.657774, -104.844603]
+heading = 57
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "34003" # Nine Mile, southbound
+front = [39.657352, -104.845567]
+heading = 237
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "33565" # Oak, westbound
+front = [39.737387, -105.120398]
+heading = 280
+ramp = 7.5
+turns = true
+
+[[block]]
+stop = "33960" # Oak, eastbound
+front = [39.737168, -105.119376]
+heading = 100
+ramp = 10.8
+
+[[block]]
+stop = "25983" # Orchard, southbound
+front = [39.613238, -104.896047]
+heading = 157
+ramp = 6.0
+turns = true
+
+[[block]]
+stop = "34009" # Orchard, northbound
+front = [39.613874, -104.896342]
+heading = 337
+ramp = 6.3
+turns = true
+
+[[block]]
+stop = "24892" # Oxford - City of Sheridan, northbound
+front = [39.643359, -105.004655]
+heading = 16
+ramp = 5.5
+turns = true
+behind = true
+
+[[block]]
+stop = "25437" # Oxford - City of Sheridan, southbound
+front = [39.642542, -105.004988]
+heading = 196
+ramp = 5.9
+turns = true
+
+[[block]]
+stop = "34744" # Peoria, southbound
+front = [39.767283, -104.849868]
+heading = 95
+ramp = 6.4
+turns = true
+
+[[block]]
+stop = "34745" # Peoria, northbound
+front = [39.767451, -104.851004]
+heading = 275
+ramp = 6.6
+turns = true
+
+[[block]]
+stop = "33560" # Perry, westbound
+front = [39.734788, -105.040368]
+heading = 270
+ramp = 7.0
+turns = true
+
+[[block]]
+stop = "33965" # Perry, eastbound
+front = [39.734695, -105.039564]
+heading = 91
+ramp = 5.2
+turns = true
+
+[[block]]
+stop = "33567" # Red Rocks Community College, westbound
+front = [39.725087, -105.152759]
+heading = 270
+ramp = 7.5
+turns = true
+
+[[block]]
+stop = "33966" # Red Rocks Community College, eastbound
+front = [39.725063, -105.151653]
+heading = 90
+ramp = 9.0
+behind = true
+
+[[block]]
+stop = "35211" # Ridgegate Parkway, southbound
+front = [39.520158, -104.865778]
+heading = 207
+ramp = 7.0
+turns = true
+
+[[block]]
+stop = "35212" # Ridgegate Parkway, northbound
+front = [39.520873, -104.865198]
+heading = 27
+ramp = 6.8
+turns = true
+
+[[block]]
+stop = "33561" # Sheridan, westbound
+front = [39.735160, -105.053652]
+heading = 271
+ramp = 10.0
+
+[[block]]
+stop = "33967" # Sheridan, eastbound
+front = [39.735113, -105.052731]
+heading = 91
+ramp = 12.0
+
+[[block]]
+stop = "35204" # Sky Ridge, southbound
+front = [39.531853, -104.870013]
+heading = 145
+ramp = 7.1
+turns = true
+
+[[block]]
+stop = "35205" # Sky Ridge, northbound
+front = [39.532555, -104.870535]
+heading = 325
+ramp = 7.2
+turns = true
+
+[[block]]
+stop = "25978" # Southmoor, southbound
+front = [39.648155, -104.916053]
+heading = 156
+ramp = 6.3
+turns = true
+
+[[block]]
+stop = "34011" # Southmoor, northbound
+front = [39.648963, -104.916437]
+heading = 336
+ramp = 6.3
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "25981" # University of Denver, southbound
+front = [39.685119, -104.964420]
+heading = 116
+ramp = 5.6
+turns = true
+
+[[block]]
+stop = "34014" # University of Denver, northbound
+front = [39.685439, -104.965177]
+heading = 296
+ramp = 6.2
+turns = true
+
+[[block]]
+stop = "33563" # Wadsworth, westbound
+front = [39.736662, -105.082051]
+heading = 270
+ramp = 5.8
+turns = true
+
+[[block]]
+stop = "33970" # Wadsworth, eastbound
+front = [39.736616, -105.080809]
+heading = 90
+ramp = 6.6
+turns = true
+
+[[block]]
+stop = "25979" # Yale, southbound
+front = [39.668227, -104.926898]
+heading = 158
+ramp = 6.2
+turns = true
+confidence = "inferred"
+
+[[block]]
+stop = "34012" # Yale, northbound
+front = [39.669080, -104.927303]
+heading = 337
+ramp = 6.2
+turns = true
