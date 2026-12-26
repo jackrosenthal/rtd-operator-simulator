@@ -41,6 +41,9 @@ pub struct Track {
     /// Curbs where the track enters a street from a driveway or a bus lane
     /// outside of any intersection, and where the track is across.
     joins: Vec<(f64, f64)>,
+    /// Where a bus on a right turn needs lanes of traffic the other way, along
+    /// the front axle.
+    pub against: Vec<(f64, f64)>,
 }
 
 /// An intersection on a track, worked out when someone comes near.
@@ -111,6 +114,7 @@ impl Track {
             limits,
             points,
             joins,
+            against: Vec::new(),
         }
     }
 
@@ -473,6 +477,20 @@ impl Course {
         };
         let x = x - s.start + s.from;
         t.joins.iter().any(|j| j.0 < x && x < j.1)
+    }
+
+    /// The stretches of [`Track::against`] which end beyond `x` and start before
+    /// `end`.
+    pub fn against(&self, x: f64, end: f64) -> impl Iterator<Item = (f64, f64)> {
+        let s = self.seg(x);
+        let all = match &s.place {
+            Place::Track(t) => &t.against[..],
+            _ => &[],
+        };
+        let shift = s.start - s.from;
+        all.iter()
+            .map(move |w| (w.0 + shift, w.1 + shift))
+            .filter(move |w| w.1 > x && w.0 < end.min(s.end))
     }
 
     /// Speed limit and road at a distance.

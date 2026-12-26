@@ -203,8 +203,15 @@ fn find(world: &World, graph: &RoadGraph, tries: &[[End; 2]]) -> Option<Arc<Trac
 }
 
 fn survey(net: &Network, shape: ShapeIx, graph: &RoadGraph) -> Arc<Track> {
-    let path = RoadPath::from_shape(graph, &net.shapes[shape.ix()]);
-    Arc::new(Track::new(graph, &path))
+    let shape = &net.shapes[shape.ix()];
+    let path = RoadPath::from_shape(graph, shape);
+    let mut track = Track::new(graph, &path);
+    let scale = track.line.len() / path.length().max(1e-6);
+    let swings = shape.swings.iter().filter(|s| s.oncoming);
+    track.against = swings
+        .map(|s| (s.start as f64 * scale, s.end as f64 * scale))
+        .collect();
+    Arc::new(track)
 }
 
 /// Finds ways between trips and to garages.

@@ -1402,6 +1402,99 @@ impl Traffic {
         Some((curb - self.player_x, clear))
     }
 
+    /// The course of a vehicle on the road, how far along the front is, the
+    /// vehicle's length, and the height.
+    fn course_of(&self, owner: Owner) -> Option<(&Course, f64, f64, f64)> {
+        match owner {
+            Owner::Vehicle(j) => {
+                let (o, od) = (&self.vehicles[j as usize], &self.drivers[j as usize]);
+                let drives = !od.leaving && !matches!(od.role, Role::Train(_) | Role::Idle { .. });
+                drives.then(|| (&od.course, od.x, o.length(), o.front().z))
+            }
+            Owner::Player => {
+                let (c, p) = (self.player_course.as_ref()?, self.player.as_ref()?);
+                Some((c, self.player_x, p.length(), p.position.z))
+            }
+            _ => None,
+        }
+    }
+
+    /// Whom bus `i` meets head on after going on now, while the front axle is on
+    /// the stretch `from..to` of the course.
+    fn meets(&self, i: usize, from: f64, to: f64, close: &mut Vec<u32>) -> Option<Owner> {
+        const STEP: f64 = 0.25;
+        /// Speed in the turn.
+        const PACE: f64 = 4.5;
+        /// Seconds before others arrive.
+        const ROOM: f64 = 1.5;
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        let (first, nose) = (&v.sections[0], v.steered());
+        let (half, axle) = (first.rect().half, first.length * 0.78);
+        let front = v.front();
+        let mut rear = front.truncate() - v.heading() * axle;
+        let (mut x, mut speed) = (d.x - nose, v.speed.min(PACE));
+        let mut way = Vec::new();
+        for k in 1..100 {
+            speed = (speed + 1.2 * STEP).min(PACE);
+            x += speed * STEP;
+            if x > to {
+                break;
+            }
+            let steered = d.course.at(x).0.truncate();
+            let axis = (steered - rear).normalize_or(v.heading());
+            let tip = steered + axis * nose;
+            rear = tip - axis * axle;
+            if x > from {
+                way.push((
+                    f64::from(k) * STEP,
+                    Rect {
+                        center: tip - axis * half.x,
+                        axis,
+                        half: half + DVec2::splat(0.2),
+                    },
+                ));
+            }
+        }
+        let middle = d.course.at((from + to) / 2.0).0.truncate();
+        self.space.near([middle].into_iter(), 110.0, close);
+        close.iter().find_map(|&k| {
+            let b = &self.space.bodies[k as usize];
+            let (course, x, length, z) = self
+                .course_of(b.owner)
+                .filter(|_| b.owner != Owner::Vehicle(i as u32))?;
+            if (z - front.z).abs() > 3.0 {
+                return None;
+            }
+            let pace = b.velocity.length();
+            // Others stop behind their line for a red light or a stop sign.
+            let stops = |g: &Gate| match self.aspect(g) {
+                Some((a, _)) => !a.go(),
+                None => matches!(g.control, Control::AllWayStop | Control::MinorStop),
+            };
+            let back = match b.owner {
+                Owner::Vehicle(j) => self.drivers[j as usize].setback,
+                _ => 0.0,
+            };
+            let end = course
+                .gate(x, pace * 12.0)
+                .filter(|g| g.enter - back > x && stops(g))
+                .map_or(f64::INFINITY, |g| g.enter - back);
+            let hits = way.iter().any(|(s, me)| {
+                let front = (x + pace * (s + ROOM)).min(end);
+                let long = length + pace * ROOM;
+                let (p, axis) = course.at(front - long / 2.0);
+                let half = DVec2::new(long / 2.0, b.rect.half.y);
+                axis.dot(me.axis) < -0.5
+                    && me.overlap(&Rect {
+                        center: p.truncate(),
+                        axis,
+                        half,
+                    }) > 0.0
+            });
+            hits.then_some(b.owner)
+        })
+    }
+
     /// Whether the traffic on a street leaves room to enter from a driveway or
     /// a bus lane, and to be `across` at that distance.
     fn may_join(&self, me: &Joiner, across: f64, close: &mut Vec<u32>) -> bool {
@@ -1427,22 +1520,10 @@ impl Traffic {
         let room = if bold { LEAST } else { ROOM };
         close.iter().all(|&k| {
             let b = &self.space.bodies[k as usize];
-            let (course, x, length, z) = match b.owner {
-                o if o == me.owner => return true,
-                Owner::Vehicle(j) => {
-                    let (o, od) = (&self.vehicles[j as usize], &self.drivers[j as usize]);
-                    if od.leaving || matches!(od.role, Role::Train(_) | Role::Idle { .. }) {
-                        return true;
-                    }
-                    (&od.course, od.x, o.length(), o.front().z)
-                }
-                Owner::Player => {
-                    let (Some(c), Some(p)) = (&self.player_course, &self.player) else {
-                        return true;
-                    };
-                    (c, self.player_x, p.length(), p.position.z)
-                }
-                _ => return true,
+            let Some((course, x, length, z)) =
+                self.course_of(b.owner).filter(|_| b.owner != me.owner)
+            else {
+                return true;
             };
             let pace = b.velocity.length();
             // Whoever crawls lets a bus in after a while.
@@ -2177,6 +2258,23 @@ impl Traffic {
                         target = Some(wait);
                         held = Cause::Full(g.hub.ix);
                         last = full;
+                    }
+                }
+                // Wait for oncoming traffic before a turn into the lanes there.
+                let leaves = me.ahead < 1.5 && speed > 0.1 && v.acceleration > 0.0;
+                if target.is_none() && (0.3..30.0).contains(&me.ahead) && !leaves && d.still < 60.0
+                {
+                    for (from, to) in d.course.against(d.x, g.exit + 10.0) {
+                        let hold = (from + v.steered() - d.x).min(me.ahead) - 0.3;
+                        if hold <= 0.0 {
+                            continue;
+                        }
+                        if let Some(other) = self.meets(i, from, to, &mut scratch.close) {
+                            target = Some(hold);
+                            held = Cause::Full(g.hub.ix);
+                            last = Some(other);
+                            break;
+                        }
                     }
                 }
                 if lets_in && target.is_none() {
