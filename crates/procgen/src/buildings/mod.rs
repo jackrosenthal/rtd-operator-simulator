@@ -351,6 +351,14 @@ fn style(l: &Lot) -> Style {
             Style::Other(commercial::old_brick)
         }
         School => Style::Other(commercial::school),
+        Civic
+            if l.area < 70.0
+                && h < 6.0
+                && l.src.name.is_none()
+                && l.walls.iter().all(|w| w.party < 2.0) =>
+        {
+            Style::Other(homes::service)
+        }
         Civic | Station => Style::Other(commercial::civic),
         Hospital => Style::Other(commercial::suburban_office),
         Hotel if h < 10.5 && l.on_street("Colfax") => Style::Other(industrial::motel),

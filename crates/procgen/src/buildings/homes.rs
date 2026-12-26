@@ -796,8 +796,22 @@ fn chimney(b: &mut Builder, q: Vec2, z0: f32, z1: f32, s: Skin) {
 
 /// Detached garages and sheds, most of them on alleys.
 pub fn garage(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
+    outbuilding(c, b, l, d, false);
+}
+
+/// Public toilets and equipment rooms.
+pub fn service(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
+    outbuilding(c, b, l, d, true);
+}
+
+fn outbuilding(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail, service: bool) {
     let mut rng = l.rng(1);
     let wall = match rng.below(4) {
+        0 | 1 if service => {
+            let tint = rng.pick(&[WHITE, rgb(0xfff0dc), rgb(0xe8d2bc)]);
+            Skin::new(Surface::ConcreteBlock.into(), tint)
+        }
+        _ if service => brick(&mut rng, 0.4),
         0 => brick(&mut rng, 0.7),
         1 => Skin::new(Surface::Stucco.into(), WHITE),
         _ => Skin::new(Surface::SidingPainted.into(), rng.pick(SIDING)),
@@ -830,7 +844,34 @@ pub fn garage(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         }
         let mut o = Vec::new();
         let lift = w.ground.min(0.8);
-        if Some(i) == door {
+        if service {
+            let high = (eave - 0.75).min(2.1);
+            let steel = Fill::Door {
+                color: rgb(0x4a5550),
+                light: false,
+            };
+            let louver = Fill::Window(Window::new(Glass::Office, rgb(0x5a6064), 1, 3));
+            let sides: &[f32] = if w.len > 5.0 {
+                &[0.25, 0.75]
+            } else if w.len > 1.8 {
+                &[0.5]
+            } else {
+                &[]
+            };
+            for u in sides.iter().map(|t| w.len * t) {
+                o.push(if Some(i) == door {
+                    Opening::new(u, 1.0, lift, 2.1, steel)
+                } else {
+                    Opening::new(u, 1.0, high, 0.45, louver)
+                });
+            }
+            if Some(i) == door && d == Detail::Near {
+                let up = (eave - 0.4).min(2.5);
+                let gray = rgb(0x55585a);
+                let lamp = facades::wall_lamp(b, c.palette, &w.f, w.len / 2.0, up, gray);
+                c.point(lamp + w.f.n * 0.3, [1.0, 0.94, 0.84], 45.0, 8.0);
+            }
+        } else if Some(i) == door {
             let width = if w.len > 5.6 { 4.9 } else { 2.6 };
             let color = rng.pick(&[rgb(0xe8e4da), rgb(0xbdb6a6), rgb(0x8a8f90), rgb(0x6b5442)]);
             o.push(Opening::new(
