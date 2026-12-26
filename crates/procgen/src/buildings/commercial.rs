@@ -30,21 +30,27 @@ pub fn brick(rng: &mut Rng, red: f32) -> Skin {
             Surface::BrickRed.into(),
             rng.pick(&[
                 WHITE,
-                rgb(0xfff0e0),
-                rgb(0xdcc8c0),
-                rgb(0xffdcc0),
-                rgb(0xd0b0a4),
+                rgb(0xf8e0e7),
+                rgb(0xc5b7c4),
+                rgb(0xdcfaff),
+                rgb(0xb09cae),
             ]),
         )
     } else if rng.chance(0.6) {
         Skin::new(
             Surface::BrickTan.into(),
-            rng.pick(&[WHITE, rgb(0xfff0d8), rgb(0xeadcc8)]),
+            rng.pick(&[
+                WHITE,
+                rgb(0xfff0d8),
+                rgb(0xecffff),
+                rgb(0xd4d7ce),
+                rgb(0xf3e0ec),
+            ]),
         )
     } else {
         Skin::new(
             Surface::BrickBrown.into(),
-            rng.pick(&[WHITE, rgb(0xffe6d6)]),
+            rng.pick(&[WHITE, rgb(0xe7d4c8), rgb(0xc4d4dd)]),
         )
     };
     s.shaded(k)
@@ -490,7 +496,7 @@ pub fn ghost_sign(c: &Ctx, b: &mut Builder, w: &Wall, v: f32, rng: &mut Rng) {
 /// and main streets everywhere.
 pub fn old_brick(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
-    let wall = l.walled(brick(&mut rng, 0.7));
+    let wall = l.walled(brick(&mut rng, 0.55));
     let stone = Skin::new(
         Surface::Stone.into(),
         rng.pick(&[rgb(0xfff2dc), rgb(0xe8d8c4), rgb(0xffe0d0)]),
