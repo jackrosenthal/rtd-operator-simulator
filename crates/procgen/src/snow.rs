@@ -1,6 +1,7 @@
 //! Snow, slush, sand, and ice on roads, from the state that tires feel.
 
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
 use rtd_core::world::{AreaKind, EdgeIx, RoadEdge, Surface};
@@ -581,9 +582,15 @@ impl Road<'_> {
                             cell(out, &quad([u, v], [k, h]), level, m);
                             continue;
                         }
-                        for (u, k) in (u..v).flat_map(|u| (k..h).map(move |k| (u, k))) {
-                            if laid(u, k) {
-                                cell(out, &quad([u, u + 1], [k, k + 1]), level, m);
+                        // Columns laid all the way, and then what is left of
+                        // each row.
+                        let long = |k: usize| (u..v).all(|u| laid(u, k));
+                        for [k, h] in runs(k..h, long) {
+                            cell(out, &quad([u, v], [k, h]), level, m);
+                        }
+                        for u in u..v {
+                            for [k, h] in runs(k..h, |k| laid(u, k) && !long(k)) {
+                                cell(out, &quad([u, u + 1], [k, h]), level, m);
                             }
                         }
                     }
@@ -805,6 +812,18 @@ fn taper(rows: &[Vec<Option<Spot>>]) -> Vec<Vec<Option<Spot>>> {
     (0..rows.len())
         .map(|i| (0..rows[i].len()).map(|k| blend(i, k)).collect())
         .collect()
+}
+
+/// Ranges of neighbors within `all` for which `keep` holds.
+fn runs(all: Range<usize>, keep: impl Fn(usize) -> bool) -> Vec<[usize; 2]> {
+    let mut out: Vec<[usize; 2]> = Vec::new();
+    for k in all.filter(|&k| keep(k)) {
+        match out.last_mut().filter(|r| r[1] == k) {
+            Some(r) => r[1] = k + 1,
+            None => out.push([k, k + 1]),
+        }
+    }
+    out
 }
 
 /// One convex, counterclockwise cell, in each layer that shows.
