@@ -8,8 +8,8 @@ use glam::{DVec2, DVec3};
 use rtd_core::{geo, pack};
 use rtd_schedule::{Schedule, along};
 use rtd_traffic::{
-    Activity, Config, DT, Gait, Kind, Player, PlayerKind, Rect, Traffic, Vehicle, VehicleId,
-    Weather,
+    Activity, Config, DT, Gait, Kind, Player, PlayerKind, RailAspect, Rect, Traffic, Vehicle,
+    VehicleId, Weather,
 };
 use rtd_world::{RoadPath, StreamConfig, World};
 
@@ -427,28 +427,85 @@ fn trains_pass_a_player_who_rests_at_a_terminal() {
         dist: Some(dist),
         ..Player::observer(front)
     };
-    let watch = |from: f64, seconds: f64, see: &mut dyn FnMut(&Vehicle, f64)| {
+    let watch = |from: f64, seconds: f64, see: &mut dyn FnMut(&Traffic, f64)| {
         let mut traffic = Traffic::new(world, day.clone(), Config::default());
         for tick in 0..(seconds / DT) as usize {
             let time = from + tick as f64 * DT;
             traffic.step(world, time, &Weather::default(), &player);
-            let trains = traffic.vehicles().iter();
-            for v in trains.filter(|v| v.kind == Kind::Train) {
-                see(v, v.front().distance(front));
-            }
+            see(&traffic, time);
         }
     };
+    let trains = |t: &Traffic| -> Vec<_> {
+        let trains = t.vehicles().iter().filter(|v| v.kind == Kind::Train);
+        let gap = |v: &Vehicle| v.front().distance(front);
+        trains
+            .map(|v| (v.service.as_ref().map(|s| s.vehicle), gap(v)))
+            .collect()
+    };
     let mut away: f64 = 0.0;
-    watch(start(0) - 60.0, 300.0, &mut |v, d| {
-        if v.service.as_ref().is_some_and(|s| s.vehicle == trips[0].0) {
-            away = away.max(d);
-        }
+    watch(start(0) - 60.0, 300.0, &mut |t, _| {
+        let first = trains(t).into_iter().find(|v| v.0 == Some(trips[0].0));
+        away = away.max(first.map_or(0.0, |v| v.1));
     });
     assert!(away > 400.0, "the train ahead came only {away:.0} m far");
-    // The next train comes in a minute before the player leaves.
-    let mut near = f64::INFINITY;
-    watch(start(1) - 420.0, 400.0, &mut |_, d| near = near.min(d));
-    assert!(near > 150.0, "a train came within {near:.0} m, head-on");
+    // The next train comes in on the other track just before the player leaves,
+    // and must not keep the single track.
+    let (mut near, mut clear) = (f64::INFINITY, false);
+    watch(start(1) - 420.0, 480.0, &mut |t, time| {
+        near = trains(t).iter().fold(near, |n, v| n.min(v.1));
+        let aspect = t.rail_signal_ahead().map(|s| s.aspect);
+        clear |= time > start(1) && aspect.is_some_and(|a| a != RailAspect::Stop);
+    });
+    assert!(near < 150.0, "no train came in");
+    assert!(clear, "the player's signal stayed red");
+}
+
+#[test]
+fn no_train_appears_on_single_track_which_the_player_has() {
+    let Some((world, schedule)) = data() else {
+        return;
+    };
+    let day = Arc::new(schedule.day("2026-10-14".parse().unwrap()));
+    // The N Line at 48th & Brighton, where single track begins to the north.
+    let calls: Vec<_> = (day.ids())
+        .flat_map(|v| (0..day.vehicle(v).trips.len()).map(move |k| (v, k)))
+        .filter_map(|(v, k)| {
+            let line = day.timeline(v, k);
+            let stops = &line.pattern.stops;
+            let name = |s: usize| &schedule.net.stops[stops[s].stop.ix()].name;
+            let here = (0..stops.len()).find(|&s| name(s).starts_with("48th & Brighton"))?;
+            let north = name(0).starts_with("Union Station");
+            let n = schedule.net.routes[line.pattern.route.ix()].short_name == "N";
+            let noon = (12..15).contains(&(line.start().0 / 3600));
+            (n && noon).then(|| (v, k, here, north, line.departure(here).0 as f64))
+        })
+        .collect();
+    let (north, south): (Vec<_>, Vec<_>) = calls.into_iter().partition(|c| c.3);
+    assert!(!north.is_empty() && !south.is_empty());
+    for &(v, k, here, _, leaves) in &north {
+        let line = day.timeline(v, k);
+        let dist = f64::from(line.pattern.stops[here].dist) + 50.0;
+        let (front, _) = along(&schedule.net.shapes[line.pattern.shape.ix()], dist);
+        let player = Player {
+            kind: PlayerKind::Train,
+            trip: Some((v, k)),
+            dist: Some(dist),
+            ..Player::observer(front)
+        };
+        let gap = |c: &&(_, _, _, _, f64)| (c.4 - leaves).abs();
+        let next = south.iter().min_by(|a, b| gap(a).total_cmp(&gap(b)));
+        let from = next.unwrap().4 - 300.0;
+        let mut traffic = Traffic::new(world, day.clone(), Config::default());
+        let mut clear = false;
+        for tick in 0..(600.0 / DT) as usize {
+            let time = from + tick as f64 * DT;
+            traffic.step(world, time, &Weather::default(), &player);
+            let aspect = traffic.rail_signal_ahead().map(|s| s.aspect);
+            let stop = aspect == Some(RailAspect::Stop);
+            assert!(!(clear && stop), "the signal fell to red at {time:.0}");
+            clear |= aspect.is_some() && !stop;
+        }
+    }
 }
 
 #[test]

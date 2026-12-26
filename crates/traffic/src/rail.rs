@@ -30,6 +30,8 @@ use crate::vehicle::*;
 /// near the player see them in time.
 const ENTER: f64 = 1700.0;
 const LEAVE: f64 = 1900.0;
+/// Meters of the longest train.
+const LONGEST: f64 = 110.0;
 /// Crossings and signals within this distance work.
 const RANGE: f64 = 1100.0;
 /// Between signals where stations and junctions are far apart.
@@ -207,6 +209,14 @@ impl Track {
         self.pace[i.min(self.pace.len() - 1)]
     }
 
+    /// Single track under a train, and which way the train goes there.
+    fn single(&self, x: f64, length: f64) -> Vec<(Lock, bool)> {
+        let under =
+            |s: &&Stretch| matches!(s.lock, Lock::Single(_)) && x > s.start && x - length < s.end;
+        let stretches = self.stretches.iter().filter(under);
+        stretches.map(|s| (s.lock, sense(self, s))).collect()
+    }
+
     /// Where the front of a train stops for a platform at `stop`.  In the
     /// street, RTD's point is the front end of the platform, right before an
     /// intersection; elsewhere, trains center on the point.
@@ -294,6 +304,8 @@ struct Presence {
     speed: f64,
     /// Seconds until the train may leave its platform.
     waits: f64,
+    /// Whether the train stands where its trip begins.
+    rests: bool,
     /// Where the train next stops, in meters along the track.
     stop: f64,
 }
@@ -318,6 +330,8 @@ pub struct Rail {
     ahead: Option<RailSignalAhead>,
     crossing_ahead: Option<CrossingAhead>,
     held: FxHashMap<Lock, Vec<(Who, bool)>>,
+    /// Single track under scheduled trains too far away to simulate.
+    distant: FxHashMap<VehicleIx, Vec<(Lock, bool)>>,
     trains: Vec<Presence>,
 }
 
@@ -366,6 +380,7 @@ impl Rail {
             ahead: None,
             crossing_ahead: None,
             held: FxHashMap::default(),
+            distant: FxHashMap::default(),
             trains: vec![],
         };
         let patterns: Vec<PatternIx> = (0..net.patterns.len() as u32)
@@ -380,6 +395,7 @@ impl Rail {
 
     pub fn clear(&mut self) {
         self.held.clear();
+        self.distant.clear();
         self.trains.clear();
         for s in &mut self.sites {
             s.state.active = false;
@@ -1089,24 +1105,39 @@ impl Rail {
         })
     }
 
-    /// Whether a train may enter a stretch: the lock is free, and nobody stands
-    /// head-on past single track.
+    /// Whether a train too far away to simulate comes the other way on single
+    /// track.  Whoever has the lock keeps a clear signal.
+    fn expects(&self, lock: Lock, who: Option<Who>, forward: bool) -> bool {
+        let has = |h: &Vec<(Who, bool)>| h.iter().any(|(o, _)| Some(*o) == who);
+        let mut distant = self.distant.values().flatten();
+        !self.held.get(&lock).is_some_and(has) && distant.any(|&(l, f)| l == lock && f != forward)
+    }
+
+    /// Whether a train may enter a stretch: the lock is free, and nobody comes
+    /// or stands head-on past single track.
     fn open(&self, track: &Track, s: &Stretch, who: Option<Who>) -> bool {
         const PAST: f64 = 400.0;
-        // Of two trains which both wait to go, one must yield.
-        let first = |t: &Presence| t.waits > 0.0 || who.is_none_or(|w| t.who > w);
+        // Of two trains which both wait to go, one must yield: the one which can
+        // still go elsewhere, not the one at the end of the line.
+        let rank = |t: &Presence| (t.x > t.length + 50.0, PLAYER - t.who);
+        let me = self.trains.iter().find(|t| Some(t.who) == who).map(rank);
+        let first = |t: &Presence| t.waits > 0.0 || me.is_none_or(|me| rank(t) < me);
         let ahead =
             |t: &Presence| Some(t.who) != who && first(t) && faces(t, track, s.end, s.end + PAST);
-        self.free(s.lock, who, sense(track, s))
+        let way = sense(track, s);
+        self.free(s.lock, who, way)
+            && !self.expects(s.lock, who, way)
             && (matches!(s.lock, Lock::Switch(_)) || !self.trains.iter().any(ahead))
     }
 
-    /// Whether a train which rests at a terminal stands in the player's way.
+    /// Whether a train stands in the player's way head-on, and no signal can
+    /// help, because one of the two rests at a terminal.
     fn meets_player(&self, t: &Presence) -> bool {
         /// Far enough to come and go out of sight.
         const CLEAR: f64 = 2500.0;
-        let mut trains = self.trains.iter();
-        trains.any(|p| p.who == PLAYER && faces(t, &p.track, p.x, p.x + CLEAR))
+        let players = self.trains.iter().filter(|p| p.who == PLAYER);
+        let mut stuck = players.filter(|p| t.rests || p.rests);
+        stuck.any(|p| faces(t, &p.track, p.x, p.x + CLEAR))
     }
 }
 
@@ -1177,7 +1208,10 @@ impl Traffic {
                 (o.who, there, o.x, o.speed, o.waits, why)
             })
             .collect();
-        Some(format!("{from:.0} to {to:.0}: {locks:?}; {trains:?}"))
+        let distant = &self.rail.distant;
+        Some(format!(
+            "{from:.0} to {to:.0}: {locks:?}; {trains:?}; distant {distant:?}"
+        ))
     }
 
     /// The next grade crossing on the way of the player's bus or train, within
@@ -1191,6 +1225,7 @@ impl Traffic {
         if self.rail.trains.is_empty() {
             // The player's train is there first.
             self.list_trains();
+            self.run_locks();
         }
         self.enter_trains();
         self.list_trains();
@@ -1236,6 +1271,7 @@ impl Traffic {
         for v in (part..day.vehicles.len() as u32).step_by(parts as usize) {
             let v = VehicleIx(v);
             let vehicle = day.vehicle(v);
+            self.rail.distant.remove(&v);
             if vehicle.mode == Mode::Bus
                 || self.fleets[RTD].active.contains_key(&v)
                 || self.players(v)
@@ -1244,10 +1280,21 @@ impl Traffic {
             {
                 continue;
             }
-            if let Some((ghost, late)) = self.fleets[RTD].ghost(&day, v, self.time)
-                && ghost.pos.truncate().distance(center) < ENTER
-            {
+            let Some((ghost, late)) = self.fleets[RTD].ghost(&day, v, self.time) else {
+                continue;
+            };
+            if ghost.pos.truncate().distance(center) < ENTER {
                 self.enter_train(&day, &ghost, late);
+            }
+            if let LegKind::Trip(k) = ghost.leg
+                && !self.fleets[RTD].active.contains_key(&v)
+            {
+                let pattern = day.schedule.net.trips[vehicle.trips[k as usize].ix()].pattern;
+                let track = self.rail.track(&day.schedule, pattern);
+                let under = track.single(ghost.dist, LONGEST);
+                if !under.is_empty() {
+                    self.rail.distant.insert(v, under);
+                }
             }
         }
     }
@@ -1300,9 +1347,15 @@ impl Traffic {
             length: whole,
             speed: 0.0,
             waits: 0.0,
+            rests,
             stop: x,
         };
-        if rests && self.rail.meets_player(&here) {
+        if self.rail.meets_player(&here) {
+            return;
+        }
+        // Never enter head-on to a train on single track.
+        let under = track.single(x, whole);
+        if under.iter().any(|&(l, way)| !self.rail.free(l, None, way)) {
             return;
         }
         // Never enter inside another train.
@@ -1366,6 +1419,9 @@ impl Traffic {
             }),
         };
         self.fleets[RTD].active.insert(v, id);
+        for (lock, way) in under {
+            self.rail.held.entry(lock).or_default().push((id.0, way));
+        }
         pose(&mut out, &track, x);
         for s in &mut out.sections {
             s.previous = s.pose;
@@ -1418,6 +1474,7 @@ impl Traffic {
                 length: v.length(),
                 speed: v.speed,
                 waits,
+                rests: matches!(run.phase, Phase::Layover | Phase::Serving(0, _)),
                 stop: stops
                     .get(k)
                     .map_or(f64::INFINITY, |s| run.track.mark(s.dist.into(), v.length())),
@@ -1448,6 +1505,7 @@ impl Traffic {
                 length,
                 speed,
                 waits,
+                rests,
                 stop: next,
             });
         }
@@ -1455,10 +1513,10 @@ impl Traffic {
 
     /// Gives junctions and single track to one train at a time.
     fn run_locks(&mut self) {
-        let rail = &mut self.rail;
-        let mut held: FxHashMap<Lock, Vec<(Who, bool)>> = FxHashMap::default();
         /// A train which waits longer gives up the track ahead.
         const LAYOVER: f64 = 60.0;
+        let rail = &mut self.rail;
+        let mut held: FxHashMap<Lock, Vec<(Who, bool)>> = FxHashMap::default();
         // Whoever holds a lock keeps it until the last car is out, and
         // whoever stands on one has it.
         for t in &rail.trains {
