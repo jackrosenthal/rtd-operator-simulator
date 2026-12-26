@@ -220,6 +220,7 @@ pub fn line(kind: &str) -> Line {
 pub fn evening(kind: &str) -> f32 {
     match (kind, line(kind)) {
         ("Pawn" | "Check Cashing" | "Auto Parts" | "Wireless", _) => 0.5,
+        ("Records", _) => 1.0,
         ("Tattoo" | "Fitness" | "Yoga" | "Karate", _) => 0.9,
         (_, Line::Drink) => 1.0,
         (_, Line::Food | Line::Corner) => 0.97,

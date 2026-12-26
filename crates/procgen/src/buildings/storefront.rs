@@ -1236,9 +1236,11 @@ impl Shop<'_> {
             self.paint(rng.pick(&[rgb(0x26304a), rgb(0x2a2b2d), rgb(0x4a3024), rgb(0x1f3f30)]));
         // The canopy hides the tops of the windows.
         let low = head - FASCIA;
-        let door = Fill::Door {
-            color: rng.pick(&[rgb(0xe4ddcc), rgb(0x4a3024), DARK, shade(self.hue, 0.8)]),
-            light: true,
+        let color = rng.pick(&[rgb(0x4a3024), DARK, shade(self.hue, 0.8)]);
+        let door = if self.line == Line::Drink {
+            Fill::Door { color, light: true }
+        } else {
+            Fill::GlassDoor(DARK)
         };
         let mut o = vec![Opening::new(u, 1.0, v0 + 0.02, 2.05, door)];
         for (a, z) in [(u0 + 0.45, u - 0.75), (u + 0.75, u1 - 0.45)] {
@@ -1378,13 +1380,21 @@ impl Shop<'_> {
             )
         };
         b.rect(panel, f, a + 0.06, z - 0.06, v0 + 0.06, v1 - 0.06, 0.008);
-        if sign && self.near() {
+        if sign && self.near() && self.repeats() {
             let t = Text::new(self.font, 0.3, self.ink);
             let at = [(a + z) / 2.0, (v0 + v1) / 2.0 - 0.1, 0.012];
             self.c
                 .palette
                 .write_within(b, f, t, at, (z - a) * 0.8, self.kind);
         }
+    }
+
+    /// Whether to write the shop's kind once more: true on the first call only.
+    fn repeats(&self) -> bool {
+        let mut posted = self.posted.borrow_mut();
+        let new = !posted.contains(&self.kind);
+        posted.push(self.kind);
+        new
     }
 
     fn pane(&self, b: &mut Builder, f: &Frame, r: [f32; 4], frame: Color, rng: &mut Rng) {
@@ -1435,14 +1445,10 @@ impl Shop<'_> {
         // Lettering across the glass.
         if rng.chance(0.4) && wide > 1.2 {
             let t = Text::new(self.font, 0.17, rng.pick(&[WHITE, rgb(0xe8c860)]));
-            p.write_within(
-                b,
-                f,
-                t,
-                [m, v0 + (v1 - v0) * 0.62, 0.006],
-                wide * 0.8,
-                self.kind,
-            );
+            if self.repeats() {
+                let at = [m, v0 + (v1 - v0) * 0.62, 0.006];
+                p.write_within(b, f, t, at, wide * 0.8, self.kind);
+            }
         }
         let neon = matches!(self.line, Line::Drink | Line::Corner | Line::Food);
         if rng.chance(if neon { 0.7 } else { 0.25 }) {
@@ -1748,7 +1754,7 @@ impl Shop<'_> {
             if self.shines() {
                 self.porch(f.at(at, head - 0.3, 0.3));
             }
-            if near && c0 == c1 && rng.chance(0.7) {
+            if near && c0 == c1 && rng.chance(0.7) && self.repeats() {
                 let ink = if c0 == rgb(0xb8a27a) {
                     DARK
                 } else {
