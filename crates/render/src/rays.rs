@@ -274,11 +274,15 @@ impl Rays {
         for slot in self.tlas.get_mut_slice(0..self.capacity as usize).unwrap() {
             *slot = placed.next();
         }
-        for (buffer, bytes) in [
-            (&mut self.instances, bytemuck::cast_slice::<_, u8>(&rows)),
-            (&mut self.parts, bytemuck::cast_slice(&parts)),
+        for (label, buffer, bytes) in [
+            (
+                "ray instances",
+                &mut self.instances,
+                bytemuck::cast_slice::<_, u8>(&rows),
+            ),
+            ("ray parts", &mut self.parts, bytemuck::cast_slice(&parts)),
         ] {
-            ensure(gpu, buffer, bytes.len() as u64);
+            ensure(gpu, buffer, label, bytes.len() as u64);
             gpu.queue.write_buffer(buffer, 0, bytes);
         }
         let entries: Vec<_> = fresh

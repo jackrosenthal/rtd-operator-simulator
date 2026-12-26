@@ -325,7 +325,12 @@ impl Draws {
         }
         let grown = self.grow_figures(gpu);
         let stride = size_of::<GpuInstance>() as u64;
-        let all = ensure(gpu, &mut self.instances, self.tracked.len() as u64 * stride);
+        let all = ensure(
+            gpu,
+            &mut self.instances,
+            "instances",
+            self.tracked.len() as u64 * stride,
+        );
         self.generation += (all || grown) as u32;
         if all {
             dirty = (0..self.tracked.len() as u32).collect();
@@ -394,7 +399,7 @@ impl Draws {
                 let c = self.counts.entry(mesh).or_default();
                 c.0 += 1;
                 if c.0 > c.1 {
-                    c.1 = c.0.next_power_of_two();
+                    c.1 = roomy(c.0);
                     self.relayout = true;
                 }
             }
@@ -415,7 +420,7 @@ impl Draws {
     fn grow_figures(&mut self, gpu: &Gpu) -> bool {
         let old = self.figures.clone();
         let need = self.figure_count as u64 * size_of::<GpuFigure>() as u64;
-        if !ensure(gpu, &mut self.figures, need) {
+        if !ensure(gpu, &mut self.figures, "figures", need) {
             return false;
         }
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
@@ -503,8 +508,18 @@ impl Draws {
         touched.sort_unstable();
         touched.dedup();
 
-        let bones = ensure(gpu, &mut self.bones, self.bone_data.len() as u64 * 48);
-        let poses = ensure(gpu, &mut self.poses, self.pose_slots.len() as u64 * 8);
+        let bones = ensure(
+            gpu,
+            &mut self.bones,
+            "bones",
+            self.bone_data.len() as u64 * 48,
+        );
+        let poses = ensure(
+            gpu,
+            &mut self.poses,
+            "poses",
+            self.pose_slots.len() as u64 * 8,
+        );
         self.generation += (bones || poses) as u32;
         if touched.is_empty() && !rebuild {
             return;
@@ -562,6 +577,11 @@ impl Draws {
     /// Assigns every part a draw command and a slice of the visible list.
     fn layout(&mut self, gpu: &Gpu, geometry: &Geometry) {
         self.counts.retain(|_, c| c.0 > 0);
+        for (used, held) in self.counts.values_mut() {
+            if *held > 2 * roomy(*used) {
+                *held = roomy(*used);
+            }
+        }
         let mut meshes = vec![GpuMesh::default(); geometry.slots as usize];
         let mut lods = Vec::new();
         // Parts, and the row of the level that draws each.
@@ -637,20 +657,34 @@ impl Draws {
         self.template
             .resize(self.commands_per_view as usize, DrawCommand::default());
 
-        for (buffer, bytes) in [
-            (&mut self.meshes, bytemuck::cast_slice(&meshes)),
-            (&mut self.lods, bytemuck::cast_slice::<_, u8>(&lods)),
+        for (label, buffer, bytes) in [
             (
+                "mesh table",
+                &mut self.meshes,
+                bytemuck::cast_slice(&meshes),
+            ),
+            (
+                "lod table",
+                &mut self.lods,
+                bytemuck::cast_slice::<_, u8>(&lods),
+            ),
+            (
+                "part commands",
                 &mut self.part_commands,
                 bytemuck::cast_slice(&part_commands),
             ),
-            (&mut self.part_spheres, bytemuck::cast_slice(&spheres)),
             (
+                "part spheres",
+                &mut self.part_spheres,
+                bytemuck::cast_slice(&spheres),
+            ),
+            (
+                "draw template",
                 &mut self.template_buffer,
                 bytemuck::cast_slice(&self.template),
             ),
         ] {
-            self.generation += ensure(gpu, buffer, bytes.len() as u64) as u32;
+            self.generation += ensure(gpu, buffer, label, bytes.len() as u64) as u32;
             gpu.queue.write_buffer(buffer, 0, bytes);
         }
         self.cpu_meshes = meshes;
@@ -671,8 +705,8 @@ impl Draws {
             self.views = n;
             let commands = n as u64 * self.commands_per_view as u64 * COMMAND_SIZE;
             let visible = n as u64 * self.visible_per_view.max(32) as u64 * 8;
-            let a = ensure(gpu, &mut self.commands, commands);
-            let b = ensure(gpu, &mut self.visible, visible);
+            let a = ensure(gpu, &mut self.commands, "draw commands", commands);
+            let b = ensure(gpu, &mut self.visible, "visible", visible);
             self.generation += (a || b) as u32;
         }
         let batch = self.batch(gpu);
@@ -684,7 +718,7 @@ impl Draws {
             let at = i * VIEW_STRIDE as usize;
             bytes[at..at + size_of::<CullView>()].copy_from_slice(bytemuck::bytes_of(v));
         }
-        let grown = ensure(gpu, &mut self.cull_views, bytes.len() as u64);
+        let grown = ensure(gpu, &mut self.cull_views, "cull views", bytes.len() as u64);
         self.generation += grown as u32;
         gpu.queue.write_buffer(&self.cull_views, 0, &bytes);
     }
@@ -915,14 +949,23 @@ impl Draws {
     }
 }
 
+/// Draws to reserve for a mesh with `count` instances, so that few more leave
+/// the layout alone.
+fn roomy(count: u32) -> u32 {
+    match count {
+        0..8 => count.next_power_of_two(),
+        _ => (count + count / 4).next_multiple_of(4),
+    }
+}
+
 /// Reallocates `buffer`, without the contents, when smaller than `size`.
-pub(crate) fn ensure(gpu: &Gpu, buffer: &mut wgpu::Buffer, size: u64) -> bool {
+pub(crate) fn ensure(gpu: &Gpu, buffer: &mut wgpu::Buffer, label: &str, size: u64) -> bool {
     if buffer.size() >= size {
         return false;
     }
     *buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("scene"),
-        size: (size * 3 / 2).next_multiple_of(256),
+        label: Some(label),
+        size: (size * 5 / 4).next_multiple_of(256),
         usage: buffer.usage(),
         mapped_at_creation: false,
     });

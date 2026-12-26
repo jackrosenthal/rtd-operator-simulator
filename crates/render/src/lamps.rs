@@ -188,7 +188,7 @@ impl LampMap {
         self.hurry = false;
         encoder.mark("lamp map");
         let bytes: &[u8] = bytemuck::cast_slice(&splats);
-        ensure(gpu, &mut self.buffer, bytes.len() as u64);
+        ensure(gpu, &mut self.buffer, "lamp splats", bytes.len() as u64);
         gpu.queue.write_buffer(&self.buffer, 0, bytes);
         for map in 0..TEXEL.len() {
             if jobs.iter().all(|j| j.0 != map) {

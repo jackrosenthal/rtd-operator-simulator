@@ -434,7 +434,12 @@ impl Renderer {
         }
         if let Some(materials) = self.uploader.changed_materials() {
             let bytes: &[u8] = bytemuck::cast_slice(&materials);
-            ensure(&self.gpu, &mut self.materials, bytes.len() as u64);
+            ensure(
+                &self.gpu,
+                &mut self.materials,
+                "materials",
+                bytes.len() as u64,
+            );
             self.gpu.queue.write_buffer(&self.materials, 0, bytes);
         }
     }
@@ -784,21 +789,27 @@ impl Renderer {
         for (chunk, v) in bytes.chunks_mut(VIEW_STRIDE as usize).zip(&views) {
             chunk[..size_of::<ViewUniform>()].copy_from_slice(bytemuck::bytes_of(v));
         }
-        ensure(gpu, &mut self.shared.views, bytes.len() as u64);
+        ensure(gpu, &mut self.shared.views, "views", bytes.len() as u64);
         gpu.queue.write_buffer(&self.shared.views, 0, &bytes);
 
-        for (buffer, bytes) in [
+        for (label, buffer, bytes) in [
             (
+                "lights",
                 &mut self.lights,
                 bytemuck::cast_slice::<_, u8>(&lights.lights),
             ),
-            (&mut self.light_grid, bytemuck::cast_slice(&lights.grid)),
             (
+                "light grid",
+                &mut self.light_grid,
+                bytemuck::cast_slice(&lights.grid),
+            ),
+            (
+                "light indices",
                 &mut self.light_indices,
                 bytemuck::cast_slice(&lights.indices),
             ),
         ] {
-            ensure(gpu, buffer, bytes.len() as u64);
+            ensure(gpu, buffer, label, bytes.len() as u64);
             gpu.queue.write_buffer(buffer, 0, bytes);
         }
 
@@ -1476,7 +1487,12 @@ impl Renderer {
             })
             .collect();
         let bytes = bytemuck::cast_slice(&vertices);
-        ensure(gpu, &mut self.line_buffer, size_of_val(bytes) as u64);
+        ensure(
+            gpu,
+            &mut self.line_buffer,
+            "lines",
+            size_of_val(bytes) as u64,
+        );
         gpu.queue.write_buffer(&self.line_buffer, 0, bytes);
         if self
             .pipelines
