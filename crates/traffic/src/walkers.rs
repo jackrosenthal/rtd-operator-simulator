@@ -208,11 +208,12 @@ struct Mind {
     tip: Tip,
     crosses: Vec<Cross>,
     pace: f64,
-    /// Meters left of the path, now, usually, and where the pavement is wide.
+    /// Meters left of the path, now and wanted.
     aside: f64,
+    keeps: f64,
+    /// The same, usually and where the pavement is wide.
     usual: f64,
     roams: f64,
-    wide: bool,
     /// Meters to the left to get around something, now and wanted.
     shift: f64,
     detour: f64,
@@ -621,9 +622,9 @@ impl Traffic {
             crosses: vec![],
             pace,
             aside: usual,
+            keeps: usual,
             usual,
             roams: rng.random_range(-3.2..2.4),
-            wide: false,
             shift: 0.0,
             detour: 0.0,
             room: [f64::NEG_INFINITY, f64::INFINITY],
@@ -691,9 +692,9 @@ impl Traffic {
         presence: f64,
     ) -> WalkerId {
         self.plan_walk(&mut m, world);
-        if m.leader.is_none() && open_ground(world, &m) {
-            m.wide = true;
-            m.aside = m.roams;
+        if m.leader.is_none() && m.out_of_doors() {
+            m.keeps = free_line(world, &m);
+            m.aside = m.keeps;
         }
         self.walkers.next += 1;
         let id = WalkerId(self.walkers.next);
@@ -1087,28 +1088,46 @@ fn grounded(world: &World, p: DVec3) -> DVec3 {
     p.with_z(hit.map_or(p.z, |h| h.z))
 }
 
-/// Whether someone can leave the path and roam, since the pavement beside is
-/// wide and free for the next steps, and no street comes up.
-fn open_ground(world: &World, m: &Mind) -> bool {
-    let street = |c: &Cross| c.to > m.s && c.from < m.s + 8.0;
-    if !m.out_of_doors() || m.crosses.iter().any(street) {
-        return false;
-    }
-    [0.0, 1.5, 3.0, 4.5].iter().all(|ahead| {
-        let (p, t) = m.at((m.s + ahead).min(m.end()));
-        let q = p.truncate() + t.perp() * m.roams;
-        let mut free = world.ground_within(q, p.z, 1.2).is_some_and(|h| {
-            let plaza = Ground::Land(Some(AreaKind::Plaza));
-            matches!(h.ground, Ground::Sidewalk | Ground::Paving) || h.ground == plaza
-        });
-        if free {
-            world.obstacles_near(q, 2.0, |o| {
-                let level = o.z.0 < p.z + 1.8 && o.z.1 > p.z + 0.3;
-                free &= !level || o.distance(q) > 0.5;
-            });
+/// How far to the left of the path someone walks next, clear of trees, posts,
+/// and benches, and across the whole width of wide pavement.
+fn free_line(world: &World, m: &Mind) -> f64 {
+    const LOOK: f64 = 4.5;
+    /// Meters between a person's middle and the face of a thing.
+    const CLEAR: f64 = 0.4;
+    let steps = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, LOOK];
+    let steps = steps.map(|ahead| m.at((m.s + ahead).min(m.end())));
+    let (p, _) = m.at(m.s + LOOK / 2.0);
+    let mut things = Vec::new();
+    world.obstacles_near(p.truncate(), LOOK / 2.0 + 4.0, |o| {
+        if o.z.0 < p.z + 1.8 && o.z.1 > p.z + 0.3 {
+            things.push(*o);
         }
-        free
-    })
+    });
+    let spots = |left: f64| steps.map(|(p, t)| (p.truncate() + t.perp() * left).extend(p.z));
+    let free = |left: f64| {
+        let clear = |q: DVec3| things.iter().all(|o| o.distance(q.truncate()) > CLEAR);
+        spots(left).into_iter().all(clear)
+    };
+    let paved = |left: f64| {
+        spots(left).iter().step_by(3).all(|q| {
+            let hit = world.ground_within(q.truncate(), q.z, 1.2);
+            let plaza = Ground::Land(Some(AreaKind::Plaza));
+            hit.is_some_and(|h| {
+                matches!(h.ground, Ground::Sidewalk | Ground::Paving) || h.ground == plaza
+            })
+        })
+    };
+    let street = |c: &Cross| c.to > m.s && c.from < m.s + 8.0;
+    let street = m.crosses.iter().any(street);
+    if !street && free(m.roams) && paved(m.roams) {
+        return m.roams;
+    }
+    if free(m.usual) {
+        return m.usual;
+    }
+    let around = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6].map(|d| m.usual + d);
+    let around = around.into_iter().find(|&d| free(d) && paved(d));
+    around.unwrap_or(m.usual)
 }
 
 /// Room to the right (negative) and to the left of `p` between the walls beside
@@ -1320,8 +1339,14 @@ impl Traffic {
                 half: DVec2::splat(0.4),
             };
             let door = o.s < o.level[0] - 0.5 || o.s > o.level[1] - 1.5;
-            let wall = left + beside > o.room[1];
-            if door || wall || self.space.vehicle_at(&spot, p.z).is_some() {
+            let mut tight = left + beside > o.room[1];
+            let next = to.truncate() + t * 0.6;
+            world.obstacles_near(next, 1.0, |o| {
+                let post = o.kind != ObstacleKind::Building && o.kind != ObstacleKind::Barrier;
+                let level = o.z.0 < p.z + 1.8 && o.z.1 > p.z + 0.3;
+                tight |= post && level && o.distance(next) < 0.7;
+            });
+            if door || tight || self.space.vehicle_at(&spot, p.z).is_some() {
                 // Falls in line.
                 let (p, t) = o.at(o.s - back.max(0.0) - 0.9);
                 to = p + (t.perp() * left).extend(0.0);
@@ -1528,10 +1553,13 @@ impl Traffic {
             (w.presence + DT / 1.2).min(1.0)
         };
         if (self.ticks + u64::from(w.id.0)).is_multiple_of(5) {
-            m.wide = open_ground(world, m);
+            m.keeps = if m.out_of_doors() {
+                free_line(world, m)
+            } else {
+                m.usual
+            };
         }
-        let usual = if m.wide { m.roams } else { m.usual };
-        m.aside += (usual - m.aside).clamp(-0.5 * DT, 0.5 * DT);
+        m.aside += (m.keeps - m.aside).clamp(-0.6 * DT, 0.6 * DT);
         let (p, t) = m.at(m.s);
         m.room = if m.out_of_doors() {
             between_walls(world, p, t)
