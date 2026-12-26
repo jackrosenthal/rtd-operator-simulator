@@ -11,6 +11,7 @@ use rustc_hash::FxHashMap;
 
 use crate::kit::Color;
 use crate::noise::value;
+use crate::props::canyon;
 use crate::{TileInput, fracture, rocks};
 
 const CELLS: usize = 64;
@@ -19,6 +20,8 @@ const CELL: f32 = TILE_SIZE as f32 / CELLS as f32;
 const SEEN: f32 = 90.0;
 /// The shortest edge, in meters, of the largest pieces of rock anywhere.
 const LEAST: f32 = 2.4;
+/// Meters from a photo which shows blasted rock beside the road.
+const CANYON: f64 = 450.0;
 
 /// How [`rocks::stone`] looks, by the bits of the place and of the normal.
 pub type Stones = FxHashMap<([u32; 3], [u32; 3]), (f32, Color)>;
@@ -26,6 +29,8 @@ pub type Stones = FxHashMap<([u32; 3], [u32; 3]), (f32, Color)>;
 pub struct Cliffs {
     /// Meters from each cell to the nearest road, up to [`SEEN`].
     road: Vec<f32>,
+    /// Places in Boulder Canyon nearby, relative to the tile.
+    canyon: Vec<Vec2>,
 }
 
 /// A corner of the ground, relative to the tile.
@@ -92,7 +97,11 @@ impl Cliffs {
                     .map_or(SEEN, |d| ((d as f32).sqrt() * CELL).min(SEEN))
             })
             .collect();
-        Some(Self { road })
+        let middle = origin + TILE_SIZE / 2.0;
+        let canyon = canyon::places(middle, TILE_SIZE + CANYON)
+            .map(|p| (p - origin).as_vec2())
+            .collect();
+        Some(Self { road, canyon })
     }
 
     /// Meters to the nearest road.
@@ -127,7 +136,13 @@ impl Cliffs {
         // Ribs break through gentler slopes.
         let rib = 0.65 * value(at, 46.0, 94) + 0.35 * value(at, 13.0, 95);
         let rib = ((rib - 0.6) / 0.15).clamp(0.0, 1.0) * (1.0 - 0.6 * wooded);
-        let most = 0.785 + 0.075 * cut + 0.16 * patchy + 0.12 * rib - 0.13 * wooded * (1.0 - cut);
+        // The survey rounds off the walls blasted beside the canyon's highway.
+        let far = self.canyon.iter().map(|c| c.distance(p));
+        let far = far.fold(f32::MAX, f32::min);
+        let blasted = ((CANYON as f32 - far) / 100.0).clamp(0.0, 1.0);
+        let cut_slope = 0.075 + 0.045 * blasted;
+        let most =
+            0.785 + cut_slope * cut + 0.16 * patchy + 0.12 * rib - 0.13 * wooded * (1.0 - cut);
         most.min(0.92) - upright
     }
 
@@ -225,7 +240,10 @@ mod tests {
         let road = (0..CELLS * CELLS)
             .map(|i| ((i % CELLS) as f32 * CELL).min(SEEN))
             .collect();
-        let cliffs = Cliffs { road };
+        let cliffs = Cliffs {
+            road,
+            canyon: Vec::new(),
+        };
         let corner = |x: f32, y: f32| Corner {
             p: Vec3::new(x, y, 1.3 * x),
             n: Vec3::new(-0.8, 0.0, 0.6),

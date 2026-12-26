@@ -207,7 +207,7 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
     }
     // Rock shows on the banks beside mountain roads.
     let steep = if curb < 24.0 && hills(s, at) {
-        0.82
+        0.86
     } else {
         0.7
     };
@@ -437,6 +437,7 @@ pub(super) fn build(s: &mut Site) {
             continue;
         }
         let wild = hills(s, at);
+        let bank = wild && curb < 24.0;
         // Every spot of this square lies within 4 m of the middle.
         let middle = (at - origin).as_dvec2();
         let wet = |c: &Creek| c.p.iter().any(|p| p.distance(middle) < c.half + 6.0);
@@ -469,7 +470,10 @@ pub(super) fn build(s: &mut Site) {
                 (false, true) => (0.4, r.range(0.5, 1.1)),
                 (false, false) => (0.05, r.range(0.5, 1.1)),
             };
-            if r.chance(chance) && matches!(look(s, land, spot, near, 0.5), Some((_, Plot::Wild))) {
+            // Small shrubs alone find a hold on rock.
+            let steep = if bank && size > 0.8 { 0.82 } else { 0.5 };
+            if r.chance(chance) && matches!(look(s, land, spot, near, steep), Some((_, Plot::Wild)))
+            {
                 // Junipers and mahogany keep off the shoulder.
                 let kind = match wild && curb > 8.0 && r.chance(0.4) {
                     true => Growth::Juniper,
@@ -486,7 +490,7 @@ pub(super) fn build(s: &mut Site) {
         if wild
             && curb >= 5.0
             && roll < 0.3
-            && let Some((hit, Plot::Wild)) = look(s, land, at, near, 0.5)
+            && let Some((hit, Plot::Wild)) = look(s, land, at, near, if bank { 0.8 } else { 0.5 })
             && (hit.normal.z < 0.85 || roll < 0.1)
         {
             let turn = Quat::from_rotation_arc(Vec3::Z, hit.normal);

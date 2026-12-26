@@ -91,11 +91,17 @@ const SEEN: &[(f64, f64, u16, Guard, Guard)] = &[
     (39.96437, -105.50580, 245, Open, Open),
 ];
 
+/// Places on the highway through the canyon within `reach` meters of `p`.
+pub(crate) fn places(p: DVec2, reach: f64) -> impl Iterator<Item = DVec2> {
+    SEEN.iter()
+        .map(|&(lat, lon, ..)| project(lat, lon))
+        .filter(move |at| at.distance(p) < reach)
+}
+
 /// Whether the highway at `p` runs through the canyon, whose mouth reaches into
 /// Boulder.
 pub(crate) fn runs_through(p: DVec2) -> bool {
-    SEEN.iter()
-        .any(|&(lat, lon, ..)| project(lat, lon).distance(p) < 350.0)
+    places(p, 350.0).next().is_some()
 }
 
 /// What stands at the edge of the highway at `p`, where `out` points away from
