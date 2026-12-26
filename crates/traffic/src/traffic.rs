@@ -1082,6 +1082,7 @@ impl Traffic {
             // Out of sight, every phase gets a turn.
             calls: vec![!near; n],
             full: vec![false; n],
+            free: vec![!near; n],
             buttons: self.waits_at(j, &s.hub),
             transit: None,
             bus: None,
@@ -1091,6 +1092,8 @@ impl Traffic {
         };
         let claims = self.claims.get(&j).into_iter().flatten();
         let mut moving = vec![false; n];
+        // Phase and way out of everyone who waits or approaches.
+        let (mut ways, mut jammed) = (vec![], vec![]);
         // Everyone else stops for whoever has to get off the tracks.
         let caught = claims.clone().find(|c| match c.owner {
             Owner::Vehicle(i) => {
@@ -1113,11 +1116,14 @@ impl Traffic {
                 && c.ahead > -1.0
             {
                 out.calls[p as usize] = true;
+                let to = s.hub.moves[m].to;
+                ways.push((p, to));
                 let goes = match c.owner {
                     Owner::Vehicle(i) => {
                         let (d, v) = (self.drivers.get(i as usize), self.vehicles.get(i as usize));
                         let full = d.is_some_and(|d| d.cause == Cause::Full(j));
                         out.full[p as usize] |= full;
+                        jammed.extend(full.then_some(to));
                         !full && v.is_some_and(|v| v.speed > 2.0)
                     }
                     _ => true,
@@ -1167,6 +1173,9 @@ impl Traffic {
         }
         for (full, moving) in out.full.iter_mut().zip(moving) {
             *full &= !moving;
+        }
+        for (p, to) in ways {
+            out.free[p as usize] |= !jammed.contains(&to);
         }
         out
     }

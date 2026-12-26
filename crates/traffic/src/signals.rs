@@ -654,6 +654,8 @@ pub struct Demand {
     /// Everyone with a green waits for room beyond the intersection, per
     /// phase.
     pub full: Vec<bool>,
+    /// Someone waits or approaches whose way out has room, per phase.
+    pub free: Vec<bool>,
     /// Someone waits to cross, per arm.
     pub buttons: Vec<bool>,
     /// Phase wanted by a bus with priority.
@@ -791,6 +793,11 @@ impl Controller {
             })
         };
         let elsewhere = (0..plan.stages.len()).any(|i| i != self.stage && called(&plan.stages[i]));
+        // Whoever needs the same full street gains nothing from a green.
+        let frees = (0..plan.stages.len()).any(|i| {
+            let mut phases = plan.stages[i].0.iter().flatten();
+            i != self.stage && phases.any(|&p| demand.free.get(p as usize) == Some(&true))
+        });
         let main = self.stage == plan.main;
         let local = plan.local(time);
         let ends: f64 = plan.stages[..=self.stage]
@@ -820,7 +827,7 @@ impl Controller {
             let least = phase.min.max(walk);
             let calls = demand.calls.get(*p as usize).copied().unwrap_or(false);
             let full = demand.full.get(*p as usize).copied().unwrap_or(false);
-            let over = if full || main && !plan.rests && !calls {
+            let over = if full && frees || main && !plan.rests && !calls {
                 elsewhere
             } else if main {
                 // The coordinated street gives up its green only at its place
