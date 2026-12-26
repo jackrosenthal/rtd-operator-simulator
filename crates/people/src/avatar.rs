@@ -185,6 +185,8 @@ fn head(list: &[Avatar], a: &Appearance, r: &mut Pcg32, body: usize) -> usize {
     }
     let woman = woman(a);
     let child = a.age < 14;
+    let gray = matches!(a.look.hair_color, HairColor::Gray | HairColor::White);
+    let span = if gray || a.age > 60 { 8.0 } else { 12.0 };
     let mut best = (f32::MAX, body);
     for (k, v) in list.iter().enumerate() {
         let t = &v.about;
@@ -222,7 +224,7 @@ fn head(list: &[Avatar], a: &Appearance, r: &mut Pcg32, body: usize) -> usize {
         };
         let score = hat
             + (tone - 1.0).max(0.0) * 0.75
-            + (age.abs() / 12.0).min(4.0)
+            + (age.abs() / span).min(4.0)
             + east
             + beard
             + hair_miss(&t.hair, a)
@@ -648,7 +650,12 @@ fn dye(
     let gap = (luminance(hair) / luminance(head.hair).max(0.002))
         .ln()
         .abs();
-    if gap < 0.7 && !matches!(a.look.hair_color, HairColor::Dyed(_)) && head.hair != [0.0; 3] {
+    // Brown would tint gray hair.
+    let plain = matches!(
+        a.look.hair_color,
+        HairColor::Dyed(_) | HairColor::Gray | HairColor::White
+    );
+    if gap < 0.7 && !plain && head.hair != [0.0; 3] {
         colors[1] = std::array::from_fn(|k| lerp(hair[k], head.hair[k], 0.6));
     }
     let fixed = |s: &str| s == "fixed" || s.is_empty();
