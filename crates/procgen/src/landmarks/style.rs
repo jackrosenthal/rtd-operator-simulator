@@ -1,7 +1,7 @@
 //! Wall and roof finishes, and the materials the landmarks add to the palette.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use rtd_render::{Image, Mapping, Material, MaterialId, Shading, Surface, Uploader, srgb};
 use serde::Deserialize;
@@ -179,7 +179,8 @@ pub struct Materials {
     pub titanium: MaterialId,
     pub rock: MaterialId,
     pub water: MaterialId,
-    cache: Mutex<HashMap<Key, MaterialId>>,
+    /// The lock covers only the table, since some pictures take a second.
+    cache: Mutex<HashMap<Key, Arc<OnceLock<MaterialId>>>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -287,12 +288,8 @@ impl Materials {
     }
 
     fn cached(&self, key: Key, make: impl FnOnce() -> Material) -> MaterialId {
-        *self
-            .cache
-            .lock()
-            .unwrap()
-            .entry(key)
-            .or_insert_with(|| self.uploader.add_material(&make()))
+        let made = self.cache.lock().unwrap().entry(key).or_default().clone();
+        *made.get_or_init(|| self.uploader.add_material(&make()))
     }
 
     /// Library surface recolored to `color`.
