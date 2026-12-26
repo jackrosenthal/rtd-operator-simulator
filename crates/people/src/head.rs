@@ -134,7 +134,7 @@ pub(crate) fn build(
         data,
         part,
         points,
-        m.face[stage],
+        m.faces().face[stage],
         |v| bare(&coords[v]),
         plain,
     );
@@ -165,7 +165,7 @@ pub(crate) fn build(
     let on_brow = |b: Vec3| b.x > 0.05 && (0.728..0.768).contains(&b.z) && b.y.abs() < 0.064;
     over(
         mesh,
-        m.brows[usize::from(!full)],
+        m.faces().brows[usize::from(!full)],
         0.0006,
         [205; 3],
         &on_brow,
@@ -174,10 +174,16 @@ pub(crate) fn build(
     let on_lip = |b: Vec3| (0.660..0.692).contains(&b.z) && b.y.abs() < 0.034 && b.x > 0.10;
     match a.look.facial_hair {
         FacialHair::None => {}
-        FacialHair::Stubble => over(mesh, m.stubble, 0.0005, [150; 3], &on_beard),
+        FacialHair::Stubble => over(mesh, m.faces().stubble, 0.0005, [150; 3], &on_beard),
         FacialHair::Mustache => {
             for (k, lift) in [0.001, 0.003, 0.005].into_iter().enumerate() {
-                over(mesh, m.beard, lift, [115 + 28 * k as u8; 3], &on_lip);
+                over(
+                    mesh,
+                    m.faces().beard,
+                    lift,
+                    [115 + 28 * k as u8; 3],
+                    &on_lip,
+                );
             }
         }
         FacialHair::Beard => {
@@ -185,7 +191,7 @@ pub(crate) fn build(
             for (k, t) in [0.12, 0.4, 0.7, 1.0].into_iter().enumerate() {
                 over(
                     mesh,
-                    m.beard,
+                    m.faces().beard,
                     0.0008 + long * t,
                     [92 + 28 * k as u8; 3],
                     &on_beard,
@@ -199,7 +205,7 @@ pub(crate) fn build(
         data,
         data.part("lashes"),
         points,
-        m.lashes,
+        m.faces().lashes,
         |_| true,
         |_| [255; 3],
     );
@@ -256,7 +262,7 @@ pub(crate) fn build(
         |_| true,
         |_| [150, 78, 76],
     );
-    let iris = m.eyes[iris(a)];
+    let iris = m.faces().eyes[iris(a)];
     for side in Side::BOTH {
         let bone = match side {
             Side::Left => Bone::EyeL,

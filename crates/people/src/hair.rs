@@ -313,7 +313,7 @@ impl Grower<'_> {
             if let Some(b) = before {
                 let b: [u32; 3] = b;
                 for i in 0..2 {
-                    mesh.quad(self.m.strands, [b[i + 1], b[i], ids[i], ids[i + 1]]);
+                    mesh.quad(self.m.faces().strands, [b[i + 1], b[i], ids[i], ids[i + 1]]);
                 }
             }
             before = Some(ids);
@@ -461,18 +461,21 @@ pub(crate) fn build(
     let layers: Vec<(f32, rtd_render::MaterialId, f32)> = match (style, level) {
         (Hair::Coily, 0) => vec![
             (0.25, m.hair, 0.45),
-            (0.78, m.shells[0], 0.62),
-            (0.87, m.shells[1], 0.76),
-            (0.95, m.shells[2], 0.88),
-            (1.04, m.shells[3], 1.0),
+            (0.78, m.faces().shells[0], 0.62),
+            (0.87, m.faces().shells[1], 0.76),
+            (0.95, m.faces().shells[2], 0.88),
+            (1.04, m.faces().shells[3], 1.0),
         ],
         (Hair::Coily, _) => vec![(0.92, m.hair, 0.85)],
         (Hair::Buzzed | Hair::Bald, 0) => vec![
-            (0.15, m.shells[0], 0.8),
-            (0.55, m.shells[1], 0.9),
-            (0.95, m.shells[2], 1.0),
+            (0.15, m.faces().shells[0], 0.8),
+            (0.55, m.faces().shells[1], 0.9),
+            (0.95, m.faces().shells[2], 1.0),
         ],
-        (_, 0) => vec![(0.3, m.shells[0], 0.5), (0.8, m.strands, 0.62)],
+        (_, 0) => vec![
+            (0.3, m.faces().shells[0], 0.5),
+            (0.8, m.faces().strands, 0.62),
+        ],
         _ => vec![(1.0, m.hair, 0.8)],
     };
     let bulk = if level == 0 || style == Hair::Coily {
@@ -483,14 +486,18 @@ pub(crate) fn build(
     };
     for (height, material, shade) in layers {
         // Strands start behind the stubble at the hairline.
-        let line = if material == m.strands { 0.006 } else { 0.0 };
+        let line = if material == m.faces().strands {
+            0.006
+        } else {
+            0.0
+        };
         let place = |mesh: &mut Mesh, a: usize, b: usize, t: f32| {
             let base = coords[a].base.lerp(coords[b].base, t);
             let normal = normal[a].lerp(normal[b], t).normalize_or(Vec3::Z);
             let d = outward(base);
             let polar = base.distance(CROWN) / 0.30;
             let around = (base.y).atan2(base.x - CROWN.x) / TAU + 0.5;
-            let uv = if material == m.strands {
+            let uv = if material == m.faces().strands {
                 let k = (around * 14.0).rem_euclid(2.0);
                 let k = if k > 1.0 { 2.0 - k } else { k };
                 Vec2::new(0.015 + 0.22 * k, polar.clamp(0.10, 0.98))

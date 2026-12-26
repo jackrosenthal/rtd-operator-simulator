@@ -1,6 +1,8 @@
 //! Materials shared by every person.  Colors come from the figure's slots, so
 //! people who differ only in color share meshes.
 
+use std::sync::OnceLock;
+
 use crate::character::LEVELS;
 use anyhow::Result;
 use rayon::prelude::*;
@@ -97,7 +99,12 @@ fn decode(name: &str) -> Result<image::DynamicImage> {
     Ok(image::load_from_memory(&crate::data::asset(name)?)?)
 }
 
-/// Uploads every image that needs no taking apart.
+fn compressed(up: &Uploader, name: &str) -> Result<TextureId> {
+    let image = rgba(decode(name)?.to_rgba8());
+    Ok(up.create_compressed_image(image, name.ends_with("-normal.jpg")))
+}
+
+/// Uploads the cloth.
 fn images(up: &Uploader) -> Result<Images> {
     let mut names: Vec<String> = Fabric::ALL
         .iter()
@@ -108,23 +115,13 @@ fn images(up: &Uploader) -> Result<Images> {
                 format!("cloth-{weave}-normal.jpg"),
             ]
         })
-        .chain(
-            FACES
-                .iter()
-                .flat_map(|f| [format!("{f}.jpg"), format!("{f}-normal.jpg")]),
-        )
-        .chain([String::from("face-orm.jpg")])
         .collect();
     names.sort();
     names.dedup();
     names
         .into_par_iter()
         .map(|name| {
-            let image = rgba(decode(&name)?.to_rgba8());
-            let id = match name.ends_with("-orm.jpg") {
-                true => up.create_image(image),
-                false => up.create_compressed_image(image, name.ends_with("-normal.jpg")),
-            };
+            let id = compressed(up, &name)?;
             Ok((name, id))
         })
         .collect()
@@ -187,82 +184,44 @@ fn quilt() -> (Image, Image) {
     (image(color), image(normal))
 }
 
-pub(crate) struct Materials {
-    /// `[slot - 1][fabric]`
-    cloth: Vec<[MaterialId; Fabric::ALL.len()]>,
-    /// Tinted by the vertices alone.
-    fabric: [MaterialId; Fabric::ALL.len()],
+/// Heads and hair of people drawn without photographs.  Their images are
+/// large, and most games never show such a person.
+pub(crate) struct Faces {
     /// Young, mature, and old.
     pub face: [MaterialId; 3],
     /// Full, and shaped.
     pub brows: [MaterialId; 2],
     pub beard: MaterialId,
     pub stubble: MaterialId,
-    pub skin: MaterialId,
     /// Brown, dark, hazel, green, blue, and gray.
     pub eyes: Vec<MaterialId>,
-    pub mouth: MaterialId,
-    pub hair: MaterialId,
     /// Cards of long strands, whose image holds four strips; see `hair`.
     pub strands: MaterialId,
     pub lashes: MaterialId,
     /// Layers of short hair, from the scalp out.
     pub shells: [MaterialId; 4],
-    pub rubber: MaterialId,
-    pub metal: MaterialId,
-    pub plastic: MaterialId,
-    pub glass: MaterialId,
-    /// A phone's screen.
-    pub screen: MaterialId,
-    /// Sunglasses.
-    pub shade: MaterialId,
-    /// Silver bands which shine in headlights.
-    pub band: MaterialId,
-    /// Masks, labels, and cards.
-    pub paper: MaterialId,
-    /// Quilted down, in the color of the top.
-    pub quilt: MaterialId,
-    /// Everything about people far away.
-    pub far: MaterialId,
 }
 
-impl Materials {
-    /// Without a renderer, for tests of shapes.  Cloth has its slot's number.
+impl Faces {
     #[cfg(test)]
-    pub fn blank() -> Self {
+    fn blank() -> Self {
         let m = MaterialId(0);
         Self {
-            cloth: (1..=8)
-                .map(|slot| [MaterialId(slot); Fabric::ALL.len()])
-                .collect(),
-            fabric: [m; Fabric::ALL.len()],
             face: [m; 3],
             brows: [m; 2],
             beard: m,
             stubble: m,
-            skin: m,
             eyes: vec![m; 6],
-            mouth: m,
-            hair: m,
             strands: m,
             lashes: m,
             shells: [m; 4],
-            rubber: m,
-            metal: m,
-            plastic: m,
-            glass: m,
-            screen: m,
-            shade: m,
-            band: m,
-            paper: m,
-            quilt: m,
-            far: m,
         }
     }
 
-    pub fn new(up: &Uploader) -> Result<Self> {
+    // Runs on one thread, since a second person on a thread of rayon would
+    // wait here for the first.
+    fn new(up: &Uploader) -> Result<Self> {
         let add = |m: Material| up.add_material(&m);
-        let images = images(up)?;
         let hair = |map: Image| Material {
             color_map: Some(up.create_compressed_image(map, false)),
             alpha_test: true,
@@ -301,7 +260,19 @@ impl Materials {
                 })
             })
             .collect();
+        let orm = up.create_image(rgba(decode("face-orm.jpg")?.to_rgba8()));
+        let mut face = [MaterialId(0); 3];
+        for (id, f) in face.iter_mut().zip(FACES) {
+            *id = add(Material {
+                color: [1.0 / SKIN; 3],
+                color_map: Some(compressed(up, &format!("{f}.jpg"))?),
+                normal_map: Some(compressed(up, &format!("{f}-normal.jpg"))?),
+                orm_map: Some(orm),
+                ..Material::slot(Shading::Skin, slot::SKIN, 1.0)
+            });
+        }
         Ok(Self {
+            face,
             eyes,
             brows: [mark(0), mark(1)],
             beard: mark(2),
@@ -315,6 +286,70 @@ impl Materials {
             }),
             strands: add(strands),
             shells: [0.12, 0.35, 0.55, 0.72].map(shell),
+        })
+    }
+}
+
+pub(crate) struct Materials {
+    /// `[slot - 1][fabric]`
+    cloth: Vec<[MaterialId; Fabric::ALL.len()]>,
+    /// Tinted by the vertices alone.
+    fabric: [MaterialId; Fabric::ALL.len()],
+    pub skin: MaterialId,
+    pub mouth: MaterialId,
+    pub hair: MaterialId,
+    pub rubber: MaterialId,
+    pub metal: MaterialId,
+    pub plastic: MaterialId,
+    pub glass: MaterialId,
+    /// A phone's screen.
+    pub screen: MaterialId,
+    /// Sunglasses.
+    pub shade: MaterialId,
+    /// Silver bands which shine in headlights.
+    pub band: MaterialId,
+    /// Masks, labels, and cards.
+    pub paper: MaterialId,
+    /// Quilted down, in the color of the top.
+    pub quilt: MaterialId,
+    /// Everything about people far away.
+    pub far: MaterialId,
+    faces: OnceLock<Faces>,
+    uploader: Uploader,
+}
+
+impl Materials {
+    /// Without a renderer, for tests of shapes.  Cloth has its slot's number.
+    #[cfg(test)]
+    pub fn blank() -> Self {
+        let m = MaterialId(0);
+        Self {
+            cloth: (1..=8)
+                .map(|slot| [MaterialId(slot); Fabric::ALL.len()])
+                .collect(),
+            fabric: [m; Fabric::ALL.len()],
+            skin: m,
+            mouth: m,
+            hair: m,
+            rubber: m,
+            metal: m,
+            plastic: m,
+            glass: m,
+            screen: m,
+            shade: m,
+            band: m,
+            paper: m,
+            quilt: m,
+            far: m,
+            faces: OnceLock::from(Faces::blank()),
+            uploader: Uploader::default(),
+        }
+    }
+
+    pub fn new(up: &Uploader) -> Result<Self> {
+        let add = |m: Material| up.add_material(&m);
+        let images = images(up)?;
+        Ok(Self {
             cloth: (1..=7)
                 .map(|slot| Fabric::ALL.map(|f| add(f.material(slot, &images))))
                 .collect(),
@@ -322,15 +357,6 @@ impl Materials {
                 add(Material {
                     tint_slot: None,
                     ..f.material(1, &images)
-                })
-            }),
-            face: FACES.map(|f| {
-                add(Material {
-                    color: [1.0 / SKIN; 3],
-                    color_map: Some(images[&*format!("{f}.jpg")]),
-                    normal_map: Some(images[&*format!("{f}-normal.jpg")]),
-                    orm_map: Some(images["face-orm.jpg"]),
-                    ..Material::slot(Shading::Skin, slot::SKIN, 1.0)
                 })
             }),
             skin: add(Material::slot(Shading::Skin, slot::SKIN, 0.55)),
@@ -377,12 +403,19 @@ impl Materials {
                 tint_slot: None,
                 ..Material::plain([1.0; 3], 0.85)
             }),
+            faces: OnceLock::new(),
+            uploader: up.clone(),
             paper: add(Material {
                 tint_slot: None,
                 double_sided: true,
                 ..Material::plain([1.0; 3], 0.9)
             }),
         })
+    }
+
+    pub fn faces(&self) -> &Faces {
+        let make = || Faces::new(&self.uploader).expect("the program holds the images");
+        self.faces.get_or_init(make)
     }
 
     /// What becomes of a material at a distance: at level 1, where faces and
@@ -393,9 +426,11 @@ impl Materials {
         if m == self.band || self.fabric[reflective] == m {
             return Distant::Same;
         }
-        let gone = [self.glass, self.lashes];
-        if gone.contains(&m)
-            || level == LEVELS - 1 && (self.brows.contains(&m) || m == self.stubble)
+        let faces = self.faces.get();
+        let on = |has: &dyn Fn(&Faces) -> bool| faces.is_some_and(has);
+        if m == self.glass
+            || on(&|f| f.lashes == m)
+            || level == LEVELS - 1 && on(&|f| f.brows.contains(&m) || f.stubble == m)
         {
             return Distant::Gone;
         }
@@ -425,9 +460,9 @@ impl Materials {
         if level < LEVELS - 1 {
             return Distant::Same;
         }
-        if self.face.contains(&m) || m == self.skin {
+        if m == self.skin || on(&|f| f.face.contains(&m)) {
             bake(slot::SKIN)
-        } else if self.eyes.contains(&m) {
+        } else if on(&|f| f.eyes.contains(&m)) {
             Distant::Baked(self.far, [0.12, 0.10, 0.09])
         } else {
             bake(slot::HAIR)
