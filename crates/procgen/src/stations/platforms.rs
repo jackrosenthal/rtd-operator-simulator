@@ -1882,6 +1882,9 @@ fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
         let at = f.at(0.0, below, 0.0).as_dvec3() + s.origin;
         let light = Light::point(at, kelvin(3800.0), 900.0, 18.0);
         s.out.always.push(light.in_hall(below));
+        // Daylight comes in at the sides, and here adds up from both platforms.
+        let at = f.at(0.0, 2.8, d.half.y).as_dvec3() + s.origin;
+        s.out.always.push(Light::daylight(at, 0.004, 28.0));
         if i % 2 == 1 {
             let sign = f.moved(2.2, 2.6, 0.0).turned(PI / 2.0);
             hanging_sign(&mut s.near, pal, &sign, name, calls);
