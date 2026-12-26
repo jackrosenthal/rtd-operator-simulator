@@ -35,6 +35,8 @@ pub(super) struct HighBlock {
     pub low: f32,
     /// The ramp turns back at a round end.
     pub fold: bool,
+    /// A roof covers the landing.
+    pub roof: bool,
     /// Meters from the end of the landing to the middle of the train's door.
     pub door: f32,
 }
@@ -52,6 +54,7 @@ impl Default for HighBlock {
             ramp: 8.5,
             low: 0.0,
             fold: false,
+            roof: false,
             door: 0.95,
         }
     }

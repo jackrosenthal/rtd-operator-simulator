@@ -10,7 +10,7 @@ use rtd_render::{Light, Surface, kelvin};
 use rtd_world::surface::{TileSurface, platform as shared};
 
 use super::high_block::{Fold, HighBlock, LANE, RISE, Standing};
-use super::{Call, Service, Stop, freeride, short_name, stops, union};
+use super::{Call, Service, Stop, freeride, landing_roof, short_name, stops, union};
 use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
     skip,
@@ -261,7 +261,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     canopies(s, &deck, style, &name, &calls);
     furnish(s, &deck, style, &name, &calls, commuter);
     if !commuter {
-        blocks(s, &deck, style);
+        blocks(s, &deck, style, &name);
     }
     if style.roof == Roof::Crossed && !deck.both {
         divide(s, &deck, &name);
@@ -460,6 +460,8 @@ struct Approach {
     ramp: f32,
     /// The ramp turns back at a round end.
     fold: bool,
+    /// A roof covers the landing.
+    roof: bool,
 }
 
 impl Approach {
@@ -529,6 +531,7 @@ impl Way {
                 landing: LANDING,
                 ramp: block.ramp,
                 fold: block.turns,
+                roof: block.roof,
             },
         })
     }
@@ -546,6 +549,7 @@ impl Way {
             landing: 2.9,
             ramp,
             fold: true,
+            roof: false,
         };
         let straight = |ahead| Approach {
             ahead,
@@ -553,6 +557,7 @@ impl Way {
             landing: 3.2,
             ramp: 8.0,
             fold: false,
+            roof: false,
         };
         let mut out: Vec<Self> = Vec::new();
         for s in stops {
@@ -629,15 +634,23 @@ impl Deck<'_> {
     /// Moves a place `along` the platform out of a ramp in the way: past the
     /// ramp, or back beside the train.
     fn clear(&self, along: f32, past: bool) -> f32 {
+        // Roofs reach past the landing.
+        let margin = |w: &Way| if w.ramp.roof { 2.6 } else { 0.4 };
         let within = |w: &&Way| {
             let [back, front] = w.ramp.span();
+            let margin = margin(w);
             let narrow = w.edge - w.ramp.width() < self.spine() + 0.4;
-            (w.ramp.fold || narrow) && (back - 0.4..front + 0.4).contains(&(along * w.end - w.mark))
+            (w.ramp.fold || narrow)
+                && (back - margin..front + margin).contains(&(along * w.end - w.mark))
         };
         let way = self.ways.iter().find(within);
         way.map_or(along, |w| {
             let [back, front] = w.ramp.span();
-            let to = if past { front + 2.4 } else { back - 13.0 };
+            let to = if past {
+                front + 2.0 + margin(w)
+            } else {
+                back - 13.0
+            };
             w.end * (w.mark + to)
         })
     }
@@ -2474,13 +2487,16 @@ fn divide(s: &mut Site, d: &Deck, name: &str) {
 
 /// Ramps to the first door of a light rail train, at the leading end of each
 /// boarding side.
-fn blocks(s: &mut Site, d: &Deck, style: Style) {
+fn blocks(s: &mut Site, d: &Deck, style: Style, name: &str) {
     for b in high_blocks(d, style, s.input.surface) {
         let f = b.frame(s);
         if b.block.fold {
             folded_block(s, &f, b.block);
         } else {
             high_block(s, &f, b.block);
+        }
+        if b.block.roof {
+            landing_roof::draw(s, &b, name);
         }
     }
 }
@@ -2523,6 +2539,7 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
             landing: r.landing,
             ramp: r.ramp,
             fold: r.fold,
+            roof: r.roof,
             door: (r.from - DOOR).abs(),
             ..block
         };

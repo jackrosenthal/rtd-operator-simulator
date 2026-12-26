@@ -7,6 +7,7 @@
 #   ramp     meters from the landing to the far end of the ramp
 #   turns    the ramp turns back at a round end
 #   behind   the ramp leads back along the train, not ahead
+#   roof     false where the landing stands in the open
 #
 # Where a roof or a bridge hides the block in the photos, the place comes from
 # the roof, or from the station's other blocks, and `confidence` is "inferred".
@@ -365,6 +366,7 @@ front = [39.726709, -105.201655]
 heading = 302
 ramp = 7.0
 turns = true
+roof = false
 
 [[block]]
 stop = "33948" # Jeffco Government Center, eastbound
@@ -443,6 +445,7 @@ front = [39.579832, -105.025232]
 heading = 201
 ramp = 6.2
 turns = true
+roof = false
 
 [[block]]
 stop = "35207" # Lone Tree City Center, southbound

@@ -8,6 +8,7 @@ pub(crate) mod freeride;
 mod garages;
 mod high_block;
 pub(crate) mod junction;
+mod landing_roof;
 mod lynx;
 mod platforms;
 pub(crate) mod plaza;
@@ -70,6 +71,12 @@ pub(crate) struct Block {
     pub turns: bool,
     #[serde(default)]
     pub behind: bool,
+    #[serde(default = "covered")]
+    pub roof: bool,
+}
+
+fn covered() -> bool {
+    true
 }
 
 #[derive(Deserialize)]

@@ -208,6 +208,22 @@ stop off the downtown streets, from aerial photos of 2022.
   platform.  The ramp leads ahead of the train, mostly around a round end 5 to
   7 m away.  At Evans, Oxford, Knox, Red Rocks, and I-25 & Broadway, one ramp
   leads back along the train.  **C**
+- **Roofs.**  A small roof covers each landing, except westbound at Jeffco and
+  southbound at Mineral.  **C** for the shapes and sizes, from aerial and street
+  photos; **I** for the height of the eaves, about 3.5 m above the platform.
+  - W Line and Auraria West: tile-red gable, 5.1 by 2.3 m
+  - Ball Arena and Empower Field: green gable, 4.8 by 3.5 m
+  - Englewood: green hip roof, 4.5 by 3 m
+  - Other stations from 10th & Osage to Mineral: silver vault, 4.7 by 3.1 m
+  - Orchard, Arapahoe, Dry Creek, County Line, and Lincoln: green gable over the
+    landing and the ramp, 8.7 by 5.1 m
+  - Other stations from Louisiana & Pearl to Belleview, Dayton, and Nine Mile:
+    pitched panes under two masts, 9.3 by 4.8 m
+  - R Line in Aurora, from Iliff to Fitzsimons: red-brown roof which arches along
+    the track, 13 by 3.7 m
+  - Peoria: bent glass on posts at the rear, 12.3 by 3.7 m
+  - Sky Ridge, Lone Tree, and RidgeGate: white vault, 4.7 by 3.1 m
+  - Wadsworth: flat glass, 4.7 by 2.5 m
 - **Hidden blocks.**  Roofs, bridges, and a plaza hide 14 blocks.  Their places
   come from the roof, or from the station's other blocks.  **I**
 - **Directions.**  The feed describes both stops at Empower Field, Dayton, and

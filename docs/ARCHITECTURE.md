@@ -263,7 +263,7 @@ replace the guessed ones nearby.
 place, e.g., a bus lane under a roof.
 `assets/service/high_blocks.toml` holds the high block of each light rail stop
 outside downtown.  The pipeline moves the stop there, `rtd-procgen` draws the
-ramp, and the front of a train stops at the point.
+ramp and the roof over the landing, and the front of a train stops at the point.
 `assets/network/footbridge-decks.tsv` holds the heights of footbridge decks, and
 of the bus ramp to Union Station, from USGS's lidar survey.  Where footbridges
 meet at an elevator or above the ground, each level becomes a node.
