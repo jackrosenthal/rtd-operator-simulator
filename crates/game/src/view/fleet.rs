@@ -404,6 +404,7 @@ impl Drawn {
                     reverse: v.lights.reverse,
                     beacon: v.lights.beacon,
                     time: at.time,
+                    daylight: at.ambient,
                     away: at.away as f32,
                 };
                 placed.update(scene, &state, at.dt);

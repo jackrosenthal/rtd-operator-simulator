@@ -123,6 +123,7 @@ fn main() -> Result<()> {
                 left: night,
                 beacon: night,
                 time: args.time,
+                daylight: if night { 0.0 } else { 1.0 },
                 ..State::default()
             };
             placed.update(&mut scene, &state, 0.1);

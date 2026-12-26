@@ -358,6 +358,8 @@ pub struct State<'a> {
     pub beacon: bool,
     /// Seconds, for flashing lamps.
     pub time: f64,
+    /// Daylight from 0 to 1.
+    pub daylight: f32,
     /// Meters from the camera.
     pub away: f32,
 }
@@ -490,7 +492,7 @@ impl Placed {
             (on && f < 1.0, on && f >= 1.0)
         });
         // Signals that show in sunlight would dazzle at night.
-        let signal = if s.head { 0.3 } else { 1.2 };
+        let signal = 0.3 + 0.9 * s.daylight;
         let level = |l: Lamp| -> f32 {
             let lit = |on: bool| if on { signal } else { 0.0 };
             match l {
