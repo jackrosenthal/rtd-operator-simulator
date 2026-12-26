@@ -239,6 +239,19 @@ fn entrance(s: &mut Stage, [a, z]: [Vec2; 2], base: f32) {
     );
 }
 
+/// Brings a wall which ends up to 1 m short of the north hall's rear edge below
+/// that roof.
+fn meet_north_roof(ring: &mut [Vec2]) {
+    let [z, a] = [NORTH[2], NORTH[3]];
+    let way = (a - z).normalize();
+    for p in ring {
+        let (along, off) = (way.dot(*p - z), way.perp_dot(*p - z));
+        if off.abs() < 1.0 && (-2.0..a.distance(z) + 0.1).contains(&along) {
+            *p += way.perp() * (0.04 - off);
+        }
+    }
+}
+
 /// Exhibit halls behind the glass, in gray metal over a ground floor of glass.
 fn exhibits(s: &mut Stage) {
     s.parts(|p| p.bottom() > 0.0);
@@ -265,6 +278,7 @@ fn exhibits(s: &mut Stage) {
             ring.retain(|p| ROOF_LINE.iter().all(|c| p.distance(*c) > 0.1));
             ring.extend([SOUTH[3], SOUTH[2], NORTH[3]]);
         }
+        meet_north_roof(&mut ring);
         s.volume(&foot, &ring, [0.0, FOOT], RoofShape::Flat, 0.0);
         s.volume(&metal, &ring, [FOOT, part.top()], RoofShape::Flat, 0.0);
         if s.near() {
