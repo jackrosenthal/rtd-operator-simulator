@@ -170,8 +170,9 @@ fn serving(roads: &Roads, (p, dir): (DVec2, DVec2)) -> Option<(u32, f64, f64)> {
 }
 
 /// Adds the platform along part of an edge.  The bus lane runs straight, and
-/// the lanes beyond swing out at the platform's two ends.
-fn widen(e: &mut Edge, first: bool, last: bool) {
+/// the lanes beyond swing out at the platform's two ends, which lie `before` and
+/// `after` meters past the ends of the edge.
+fn widen(e: &mut Edge, before: f64, after: f64) {
     if platform(&e.attr) {
         return;
     }
@@ -185,10 +186,7 @@ fn widen(e: &mut Edge, first: bool, last: bool) {
         .map(|k| {
             let s = total * k as f64 / n as f64;
             let (q, d) = geom::point_at(&e.pts, &cum, s);
-            let near = f64::min(
-                if first { s } else { f64::MAX },
-                if last { total - s } else { f64::MAX },
-            );
+            let near = f64::min(before + s, after + total - s);
             q - geom::left(d) * (near / TAPER).min(1.0) * f64::from(PLATFORM) / 2.0
         })
         .collect();
@@ -272,9 +270,14 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
             total = geom::length(&roads.edges[i as usize].pts);
             end = total;
         }
-        let last = chain.len() - 1;
-        for (k, &i) in chain.iter().enumerate() {
-            widen(&mut roads.edges[i as usize], k == last, k == 0);
+        let mut after = 0.0;
+        let length = |roads: &Roads, i: u32| geom::length(&roads.edges[i as usize].pts);
+        let mut before: f64 = chain.iter().map(|&i| length(roads, i)).sum();
+        for i in chain {
+            let here = length(roads, i);
+            before -= here;
+            widen(&mut roads.edges[i as usize], before, after);
+            after += here;
         }
         built += 1;
     }
