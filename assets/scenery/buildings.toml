@@ -563,6 +563,13 @@ date = "2025-09-06"
 confidence = "confirmed"
 outline = [[39.99258, -105.07367], [39.99258, -105.07332], [39.99233, -105.07332], [39.99233, -105.07367]]
 
+[[gone]]
+place = "Larimer at 30th, southwest of the corner: dining stall in the parking lane"
+source = "Esri World Imagery"
+date = "2025-09-06"
+confidence = "confirmed"
+outline = [[39.76223, -104.98072], [39.76223, -104.98054], [39.76205, -104.98054], [39.76205, -104.98072]]
+
 [[building]]
 place = "South Public Road, Lafayette: apartments"
 source = "Esri World Imagery"
