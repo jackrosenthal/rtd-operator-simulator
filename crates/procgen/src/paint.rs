@@ -309,7 +309,7 @@ impl GroundMaterials {
             black: decal(Surface::RoadPaint, 0x232323, 0.35, 0.0),
             red_lane: up.add_material(&Material {
                 shading: Shading::LanePaint { wear: 0.22 },
-                ..Material::tinted(Surface::RoadPaint, srgb(0x84372f)).mapped(Mapping::World)
+                ..Material::tinted(Surface::RoadPaint, srgb(0x8c3c38)).mapped(Mapping::World)
             }),
             green_lane: decal(Surface::RoadPaint, 0x5c8f68, 0.22, 0.0),
             brick: decal(Surface::Pavers, 0x7d5650, 0.0, 0.0),

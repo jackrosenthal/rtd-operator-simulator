@@ -1363,8 +1363,9 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 let old = step(0.2, wear)
                     * smoothstep(0.38, 0.62, tile_noise(place / 128.0 + 0.61, pixel / 128.0).r * 0.7 + blot.b * 0.3);
                 // Tires wear some spots through long before others.
-                let spot = smoothstep(0.4, 0.68, tile_noise(place / 5.0 + 0.23, pixel / 5.0).r);
-                wear += select(0.16 * spot, old * mix(0.06, 0.3, spot), m.params.x >= 0.2);
+                let thin = tile_noise(place / 5.0 + 0.23, pixel / 5.0).r;
+                let spot = smoothstep(0.4, 0.68, thin);
+                wear += select(0.42 * smoothstep(0.58, 0.76, thin), old * mix(0.06, 0.3, spot), m.params.x >= 0.2);
                 // Paint leaves the tops of the stones first, so wear is grainy.
                 let grain = tile_noise(place * 2.0, pixel * 2.0);
                 worn = 0.5 + (grain.r * 0.6 + grain.a * 0.4 - 0.5) * 0.9 + (fine.r - 0.5) * 0.12
@@ -1378,7 +1379,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 let track = exp(-pow((x - 0.26) / 0.13, 2.0));
                 let mark = tile_noise(vec3f(place.xy / 32.0, uv.y * 5.0), pixel);
                 s.albedo *= 0.84 + 0.35 * mark.g;
-                s.albedo = mix(s.albedo, vec3f(0.04, 0.037, 0.034), (0.1 + 0.5 * track) * smoothstep(0.3, 0.65, mark.r));
+                s.albedo = mix(s.albedo, vec3f(0.04, 0.037, 0.034), (0.06 + 0.44 * track) * smoothstep(0.56, 0.82, mark.r));
                 wear += 0.1 * track;
             }
             if m.params.y > 0.0 {
