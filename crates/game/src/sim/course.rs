@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use glam::{DVec2, DVec3};
+use rtd_core::network::Swing;
 use rtd_core::world::{Control, EdgeIx, RoadClass, RoadEdge, RoadGraph};
 use rtd_world::{ControlPoint, RoadPath, Turn};
 
@@ -41,6 +42,8 @@ pub struct Course {
     /// Inside a bus station, every `STEP` meters.
     station: Vec<bool>,
     pub crossings: Vec<RailCrossing>,
+    /// Right turns which the path takes as wide as the rear wheels need.
+    pub swings: Vec<Swing>,
     /// Where the path enters and leaves roundabouts.
     pub roundabouts: Vec<(f64, f64)>,
     /// Elevation every `STEP` meters, without cliffs between mapped levels.
@@ -241,6 +244,7 @@ impl Course {
             .collect();
         Self {
             crossings: crossings(&path),
+            swings: Vec::new(),
             roundabouts,
             ride,
             station: inside,
@@ -340,6 +344,15 @@ impl Course {
         curvature(&self.path, dist)
     }
 
+    /// Whether the front axle at `dist` is on or right beside a turn which the
+    /// path takes as wide as the rear wheels need.
+    pub fn drawn(&self, dist: f64) -> bool {
+        // The curvature at a place counts what lies this close.
+        self.swings
+            .iter()
+            .any(|w| (f64::from(w.start) - HALF..f64::from(w.end) + HALF).contains(&dist))
+    }
+
     /// The next tracks across the street, up to `behind` meters past them.
     pub fn crossing_ahead(&self, dist: f64, behind: f64) -> Option<&RailCrossing> {
         self.crossings.iter().find(|c| c.end + behind > dist)
@@ -372,9 +385,11 @@ fn circled(roundabouts: &[(f64, f64)], c: &ControlPoint) -> bool {
         .any(|&(from, to)| c.exit > from - 1.0 && c.dist < to + 1.0)
 }
 
+/// Meters on each side over which the curvature is averaged.
+const HALF: f64 = 5.0;
+
 /// 1/m, positive to the left, averaged over a wheelbase.
 fn curvature(path: &RoadPath, dist: f64) -> f64 {
-    const HALF: f64 = 5.0;
     let (a, b) = (path.at(dist - HALF).1, path.at(dist + HALF).1);
     angle_between(b, a) / (2.0 * HALF)
 }

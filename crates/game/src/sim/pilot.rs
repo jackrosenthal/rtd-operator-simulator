@@ -580,7 +580,15 @@ impl Pilot {
             bends.iter().fold(0.0, sharper)
         };
         let bends = around.map(|at| course.curvature(at));
-        let bend = sharpest(&bends);
+        // Where the course swings wide by itself, the bus only follows.
+        let bend_of = |at: f64| {
+            if course.drawn(at) {
+                0.0
+            } else {
+                course.curvature(at)
+            }
+        };
+        let bend = sharpest(&around.map(bend_of));
         // The rear wheels follow a short bend before they cut in all the way.
         let turned = around.map(|at| angle_between(course.at(at).1, course.at(around[0]).1));
         let (low, high) = turned
@@ -652,7 +660,7 @@ impl Pilot {
                 let still = 0.2 * (end - 4.0 - s).max(0.0);
                 // Just past a corner, the rear wheels still have to get around.
                 let behind = [1.2, 0.8, 0.4, 0.0].map(|f| s - f * trail);
-                let sharp = behind.map(|at| -course.curvature(at));
+                let sharp = behind.map(|at| -bend_of(at));
                 let sharp = sharp.into_iter().fold(0.0, f64::max);
                 let turned = -angle_between(course.at(s).1, course.at(behind[0]).1);
                 let cut = (0.5 * trail * trail * sharp).min(0.4 * trail * turned);
@@ -670,7 +678,10 @@ impl Pilot {
             Some(b) if bend < 0.0 => (b - half - FRONT).max(0.0),
             _ => f64::INFINITY,
         };
-        self.crowded = least.min(most) > cap;
+        self.crowded = match goal.passing {
+            Some(b) if course.drawn(s) => b < half + FRONT,
+            _ => least.min(most) > cap,
+        };
         let wide = wide.min(cap);
         // Swinging out would spoil the room beside a standing vehicle.
         let wide = match goal.around {
@@ -722,7 +733,8 @@ impl Pilot {
             // far to the inside as to the outside.  A curb on the inside beats
             // what stands across the street.
             let room = room.max(outside - ASTRAY).max(0.0);
-            if inside < outside.max(0.3).min(room) {
+            let floor = if course.drawn(s) { 0.0 } else { 0.3 };
+            if inside < outside.max(floor).min(room) {
                 angle = side * (side * angle).max(lock);
             }
         }

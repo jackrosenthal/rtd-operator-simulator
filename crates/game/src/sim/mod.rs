@@ -2206,6 +2206,13 @@ impl Sim {
             // The joint swings toward the curb while the front pulls away.
             bay.leave = 36.0;
         }
+        let turned = course.swings.iter().map(|w| f64::from(w.end));
+        if let Some(end) = turned.filter(|&end| end < stop_dist).reduce(f64::max) {
+            // The rear wheels are still coming around before.
+            let free = stop_dist - end;
+            bay.length = bay.length.min(0.4 * free);
+            bay.enter = bay.enter.min(free - bay.length).max(1.0);
+        }
         if right > 0.4 {
             let before: Vec<(f64, f64)> = (0..7)
                 .map(|i| 11.0 + 3.5 * f64::from(i))
