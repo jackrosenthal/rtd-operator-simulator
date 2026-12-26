@@ -344,6 +344,84 @@ fn splashes(s: ptr<function, Surf>, c: vec4f, uv: vec2f, place: vec3f, fine: vec
     (*s).roughness = mix((*s).roughness, 0.95, mud);
 }
 
+// Height of a course in the photo of `ConcreteBlock`, and a third of a block's
+// length.  Upright joints move left by a third with each course.
+const COURSE: f32 = 2.4 / 9.0;
+
+// Trowel marks, repairs, cracks with salt below, and dirt under the ledge, on a
+// wall of stucco, or of painted `block`.
+fn settled(s: ptr<function, Surf>, block: bool, base: f32, uv: vec2f, seed: f32, top: f32, fine: vec4f, pixel: f32) {
+    if !block {
+        // Each arm's sweep leaves a shallow hollow, which low sun shows.
+        let sweep = tile_noise(vec3f(uv.x / 3.4 + 0.12 * fine.r, uv.y / 2.2, seed + 0.2), pixel / 2.2);
+        let n = (*s).geometric;
+        let lean = (sweep.gba - vec3f(0.45, 0.45, 0.4)) * 0.05;
+        (*s).normal = normalize((*s).normal + lean - n * dot(lean, n));
+    }
+    // Dust gathers on the ledge, and rain combs the dust down the wall.
+    let comb = tile_noise(vec3f(uv.x / 1.2, uv.y / 14.0, seed + 0.9), pixel / 1.2);
+    let grimy = smoothstep(0.1, 1.0, top * (0.35 + comb.r) + (comb.g - 0.5) * 0.4) * step(0.001, top);
+    (*s).albedo *= 1.0 - vec3f(0.26, 0.28, 0.31) * grimy;
+
+    // Repairs, which never match the old color.
+    let bay = floor(uv.x / 7.0);
+    let h = hash33(vec3f(bay + 0.5, seed, 2.3));
+    let g = hash33(vec3f(bay + 0.5, seed, 6.1));
+    var size = vec2f(0.35 + 0.65 * h.y, 0.3 + 0.5 * h.z);
+    var middle = vec2f((bay + 0.25 + 0.5 * h.z) * 7.0, base + 0.6 + 1.7 * g.x);
+    if block {
+        // Painters stop at the joints.
+        size = round(size / COURSE) * COURSE;
+        middle = round(middle / COURSE) * COURSE;
+    }
+    let off = abs(uv - middle) - size;
+    let past = length(max(off, vec2f(0.0))) + min(max(off.x, off.y), 0.0) + select((fine.g - 0.45) * 0.22 - 0.05, 0.0, block);
+    let soft = max(pixel, select(0.02, 0.006, block));
+    let mended = (1.0 - smoothstep(-soft, soft, past)) * step(h.x, 0.55);
+    (*s).albedo *= mix(vec3f(1.0), select(vec3f(0.84, 0.85, 0.87), vec3f(1.14, 1.13, 1.1), g.y > 0.5), mended);
+
+    if pixel > 0.05 { return; }
+    let stretch = floor(uv.x / 3.6);
+    let c = hash33(vec3f(stretch + 0.5, seed, 8.7));
+    if c.x > 0.15 { return; }
+    let e = hash33(vec3f(stretch + 0.5, seed, 1.9));
+    let start = (stretch + 0.5 + 0.3 * (c.y - 0.5)) * 3.6;
+    let across = uv.x - start;
+    let half_length = 0.5 + 1.1 * e.x;
+    let fade = 1.0 - smoothstep(0.6, 1.0, abs(across) / half_length);
+    let turn = select(-1.0, 1.0, e.y > 0.5);
+    var height = base + 0.7 + 2.2 * c.z;
+    var gap: f32;
+    if block {
+        // In steps along the joints.
+        let run = select(-1.0, 2.0, turn > 0.0);
+        let first = round(height / COURSE);
+        let joint = 3.0 * round((start / COURSE + first - 2.0) / 3.0) + 2.0 - first;
+        let at = uv / COURSE;
+        let head = joint + run * (floor(at.y) - first);
+        let bed = round(at.y);
+        let end = joint + run * (bed - first);
+        let on_bed = min(end - run, end) <= at.x && at.x <= max(end - run, end);
+        gap = min(abs(at.x - head), select(1.0, abs(at.y - bed), on_bed)) * COURSE;
+        height = (first + (at.x - joint) / run) * COURSE;
+    } else {
+        let wander = tile_noise(vec3f(uv.x / 2.0, seed + 0.4, stretch * 0.17), pixel / 2.0);
+        height += across * turn * 0.7 * e.z + (wander.r - 0.64) * 0.5 + (wander.g - 0.5) * 0.12;
+        gap = abs(uv.y - height) / sqrt(1.0 + 0.5 * e.z * e.z);
+    }
+    // Wider in blocks, to stand out from the shaded joints.
+    let open = select(0.006, 0.016, block);
+    let width = max(open, pixel * 0.7);
+    let crack = (1.0 - smoothstep(0.5, 1.5, gap / width)) * (open / width) * fade;
+    (*s).albedo *= 1.0 - select(0.65, 0.85, block) * crack;
+    // Water in the crack brings salt out, which dries in trickles.
+    let trail = tile_noise(vec3f(uv.x * 1.4, uv.y / 5.0, seed + 0.6), pixel * 1.4);
+    let fall = height - uv.y;
+    let reach = 0.12 + 1.5 * max(trail.r - 0.45, 0.0);
+    let salt = smoothstep(0.55, 0.72, trail.g) * step(0.0, fall) * (1.0 - smoothstep(0.3 * reach, reach, fall)) * fade;
+    (*s).albedo = mix((*s).albedo, vec3f(luminance((*s).albedo) * 1.1 + 0.1), 0.45 * salt * step(e.y, 0.7));
+}
+
 // Repairs, cracks, salts, and water marks on a clad wall.  `seed` differs from
 // wall to wall.
 fn aged(s: ptr<function, Surf>, layer: u32, base: f32, uv: vec2f, place: vec3f, seed: f32, fine: vec4f, pixel: f32) {
@@ -397,11 +475,8 @@ fn aged(s: ptr<function, Surf>, layer: u32, base: f32, uv: vec2f, place: vec3f, 
         let grain = mix(each, 0.5, smoothstep(0.02, 0.06, pixel));
         let salt = smoothstep(0.52, 0.7, wide.b * 0.4 + tall.g * 0.6 + (fine.g - 0.5) * 0.3 + (grain - 0.5) * 0.2) * max(0.35, max(top, foot));
         (*s).albedo = mix((*s).albedo, vec3f(luminance((*s).albedo) * 1.15 + 0.09), 0.55 * salt);
-    } else if layer == 16u {
-        // Hairlines in stucco.
-        let crazed = tile_noise(vec3f(uv / 5.0, seed + 0.5), pixel / 5.0);
-        let line = 1.0 - smoothstep(0.004, 0.014, abs(crazed.r - 0.5));
-        (*s).albedo *= 1.0 - 0.35 * line * smoothstep(0.45, 0.6, wide.b) * (1.0 - smoothstep(0.01, 0.035, pixel));
+    } else if layer == 8u || layer == 16u {
+        settled(s, layer == 8u, base, uv, seed, top, fine, pixel);
     }
     // At most one clear mark on each stretch of wall: an opening filled with
     // other brick, or lime below a pipe.  Only the left end of a wall is known
