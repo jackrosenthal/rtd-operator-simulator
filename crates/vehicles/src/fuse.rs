@@ -35,12 +35,18 @@ pub fn fuse(m: &mut VehicleModel) {
     let mut moving: HashSet<usize> = m.drives.iter().map(|d| d.node).collect();
     moving.extend(m.controls.iter().map(|c| c.node));
     moving.extend(m.wipers.iter().map(|w| w.node));
-    let jointed: HashSet<usize> = m
+    let mut jointed: HashSet<usize> = m
         .drives
         .iter()
         .filter(|d| d.input == Input::Articulation)
         .map(|d| d.node)
         .collect();
+    // The sections change detail at different distances, so a stand-in for the
+    // folds in one of them could leave half of the joint open.
+    let bellows = (0..m.nodes.len()).filter(|&i| m.nodes[i].name.starts_with("bellows."));
+    let bellows: Vec<usize> = bellows.collect();
+    moving.extend(&bellows);
+    jointed.extend(&bellows);
 
     let old: Vec<Vec<(Level, MeshData)>> = m
         .nodes

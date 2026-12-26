@@ -30,11 +30,12 @@ pub(crate) fn join(m: &mut VehicleModel, moved: impl Fn(&Input) -> bool) {
     for i in 0..m.nodes.len() {
         let parent = m.nodes[i].parent;
         let fold = m.nodes[i].name.starts_with("bellows.");
-        let moves = |d: &crate::animate::Drive| d.node == i && (fold || moved(&d.input));
+        let moves = |d: &crate::animate::Drive| d.node == i && moved(&d.input);
         // The brightness of lamps and displays changes one by one.
         let lit = m.nodes[i].name.starts_with("lamp.")
             || m.screens.iter().any(|s| s.node == i || s.also.contains(&i));
-        if !lit && (m.drives.iter().any(moves) || parent.is_some_and(|p| bones.contains(&p))) {
+        let part = fold || m.drives.iter().any(moves);
+        if !lit && (part || parent.is_some_and(|p| bones.contains(&p))) {
             bones.push(i);
         }
     }
