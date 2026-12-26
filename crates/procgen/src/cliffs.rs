@@ -184,7 +184,10 @@ impl Cliffs {
             let age = 1.0 + if broken { 0.2 } else { 0.4 } * age;
             let side = fracture::Side::new(origin, t[0].n + t[1].n + t[2].n);
             idx.extend([0, 1, 2].map(|k| {
-                let n = (flat + 0.5 * t[k].n).normalize_or(flat);
+                // Rounder where the rock meets other ground, or a single steep
+                // face there would stay bare in snow.
+                let round = 0.5 + 1.5 * (1.0 - t[k].free);
+                let n = (flat + round * t[k].n).normalize_or(flat);
                 let i = out.vertex(p[k], n, side.uv(p[k]));
                 out.occlusion[i as usize] = sky(t[k].n);
                 let [r, g, b, a] = faces[k].1;
