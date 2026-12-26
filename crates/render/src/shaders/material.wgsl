@@ -1143,18 +1143,21 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         }
         s.albedo *= c.rgb;
         dye *= c.rgb;
-        // The small cracks of rock blur from afar, where large ones show.
-        let far = smoothstep(40.0, 160.0, length(v.position));
-        if (m.flags & MAT_LAND) != 0u && far > 0.0 {
-            let dx = uv_dx / 4.0;
-            let dy = uv_dy / 4.0;
-            let shade = luminance(sample_image(m.maps.x, uv / 4.0, dx, dy, true).rgb) / 0.22;
-            let lean = unpack_normal(sample_image(m.maps.y, uv / 4.0, dx, dy, false), 1.3);
-            // Far granite is gray, except where iron stains the rock orange.
+        if (m.flags & MAT_LAND) != 0u {
+            // Granite is gray, except where iron stains the rock orange.
             let pale = smoothstep(0.3, 0.6, vertex_tint.b / max(vertex_tint.r, 0.01));
-            let gray = mix(vec3f(1.0), vec3f(0.84, 0.985, 1.03), pale);
-            s.albedo *= mix(vec3f(1.0), gray * clamp(shade, 0.45, 1.5), far);
-            s.normal = normalize(s.normal + (t * lean.x + b * lean.y) * far);
+            let far = smoothstep(40.0, 160.0, length(v.position));
+            let gray = mix(vec3f(0.87, 0.965, 1.02), vec3f(0.84, 0.985, 1.03), far);
+            s.albedo *= mix(vec3f(1.0), gray, pale);
+            // The small cracks blur from afar, where large ones show.
+            if far > 0.0 {
+                let dx = uv_dx / 4.0;
+                let dy = uv_dy / 4.0;
+                let shade = luminance(sample_image(m.maps.x, uv / 4.0, dx, dy, true).rgb) / 0.22;
+                let lean = unpack_normal(sample_image(m.maps.y, uv / 4.0, dx, dy, false), 1.3);
+                s.albedo *= mix(1.0, clamp(shade, 0.45, 1.5), far);
+                s.normal = normalize(s.normal + (t * lean.x + b * lean.y) * far);
+            }
         }
     }
     if m.surfaces.x != NONE && (m.flags & MAT_OBJECT) != 0u && v.indoor >= 1.0 {
