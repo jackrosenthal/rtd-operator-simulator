@@ -2035,23 +2035,14 @@ impl Sim {
     /// From the front door and from the drive wheels to the curb.
     fn curb_gaps(&self) -> (Option<f32>, Option<f32>) {
         let door = self.spec.doors.first().map_or(1.0, |d| d.offset);
-        (self.curb_beside(door, 3.0), self.rear_gap(3.0))
+        let rear = self.curb_beside(self.rear_wheels(), 3.0);
+        (self.curb_beside(door, 3.0), rear)
     }
 
-    /// From the drive wheels to a curb at most `reach` meters away.
-    fn rear_gap(&self, reach: f64) -> Option<f32> {
-        let mut axles = self.spec.axles.iter();
-        let rear = axles.rfind(|a| a.driven);
-        self.curb_beside(rear.map_or(self.spec.length * 0.7, |a| a.offset), reach)
-    }
-
-    /// The wheels which cut the corner, in meters behind the front.
+    /// The wheels which cut corners, in meters behind the front.
     fn rear_wheels(&self) -> f32 {
         let spec = &self.spec;
-        let joint = spec.articulation.unwrap_or(f32::INFINITY);
-        let front_part = || spec.axles.iter().filter(|a| a.offset < joint);
-        let driven = front_part().rfind(|a| a.driven);
-        let rear = driven.or_else(|| front_part().next_back());
+        let rear = spec.axles.iter().rfind(|a| a.driven);
         rear.map_or(spec.length * 0.7, |a| a.offset)
     }
 
@@ -2061,8 +2052,9 @@ impl Sim {
         let state = self.player.lead();
         let world = self.world.as_ref()?;
         let half = f64::from(self.spec.width) / 2.0;
-        let from = state.position + state.orientation * DVec3::new(-f64::from(offset), -half, 0.0);
-        let out = (state.orientation * DVec3::NEG_Y).truncate();
+        let (at, turn) = self.section_at((state.position, state.orientation), 0, -offset);
+        let from = at + turn * DVec3::new(-f64::from(offset), -half, 0.0);
+        let out = (turn * DVec3::NEG_Y).truncate();
         curb(world, from, out, reach).map(|d| d as f32)
     }
 
