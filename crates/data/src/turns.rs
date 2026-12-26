@@ -940,6 +940,10 @@ impl Corner<'_> {
         const WHEEL: f64 = 0.15;
         /// Meters which the body may hang over the far curb.
         const HANG: f64 = 0.6;
+        /// Meters into the next lane of the old street, beyond which vehicles
+        /// there have to brake for the bus, and the cost of each meter more.
+        const SWERVE: f64 = 1.7;
+        const BRAKING: f64 = 10.0;
         let Self { curb, rooms, .. } = self;
         let ((p0, d0), (p1, d1)) = (self.turn.from, self.turn.to);
         let n = rear.len();
@@ -986,8 +990,9 @@ impl Corner<'_> {
         // other way.
         let crosses = against.iter().any(|&a| a >= AGAINST);
         let crossing = if crosses { CROSSING } else { 0.0 };
+        let swerve = BRAKING * (wide[0] - SWERVE).max(0.0);
         let way = Way {
-            cost: 2.0 * cost[0] + cost[1] + cost[2] + more + crossing,
+            cost: 2.0 * cost[0] + swerve + cost[1] + cost[2] + more + crossing,
             ends: ends(front[0], front[count - 1]),
             split: split.unwrap_or(n / 2).min(count - 1),
             front,
