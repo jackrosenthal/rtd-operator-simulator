@@ -46,6 +46,11 @@ const ENTRY: f32 = 0.95;
 /// Height of the steel beam over the windows of modern shops.
 const BEAM: f32 = 0.24;
 
+/// How many panes stand side by side in a window.
+fn panes_across(wide: f32) -> f32 {
+    (wide / 1.9).round().max(1.0)
+}
+
 struct Shop<'a> {
     c: &'a Ctx<'a>,
     w: &'a Wall,
@@ -552,7 +557,7 @@ impl Shop<'_> {
         if r[1] - r[0] < 0.12 || r[3] - r[2] < 0.12 {
             return;
         }
-        let across = ((r[1] - r[0]) / 1.9).round().max(1.0) as u8;
+        let across = panes_across(r[1] - r[0]) as u8;
         let win = Window {
             room: Some(self.room(f)),
             ..Window::new(Glass::Shop, frame, across, down)
@@ -991,7 +996,13 @@ impl Shop<'_> {
                 }
             }
             if rng.chance(0.6) {
-                self.posters(b, &f.moved(0.0, 0.0, -0.11), [w.u0, w.u1, w.v0, w.v1], rng);
+                self.posters(
+                    b,
+                    &f.moved(0.0, 0.0, -0.11),
+                    [w.u0, w.u1, w.v0, w.v1],
+                    2.0,
+                    rng,
+                );
             }
         }
         let lamp = facades::wall_lamp(b, p, f, u, v0 + 2.5, rgb(0x55585a));
@@ -1142,12 +1153,19 @@ impl Shop<'_> {
             _ => 0.3,
         };
         if rng.chance(messy) {
-            self.posters(b, f, r, rng);
+            self.posters(b, f, r, panes_across(z - a), rng);
         }
     }
 
     /// Paper and vinyl signs taped to the glass.
-    fn posters(&self, b: &mut Builder, f: &Frame, [a, z, v0, v1]: [f32; 4], rng: &mut Rng) {
+    fn posters(
+        &self,
+        b: &mut Builder,
+        f: &Frame,
+        [a, z, v0, v1]: [f32; 4],
+        panes: f32,
+        rng: &mut Rng,
+    ) {
         let words: &[&'static str] = match self.line {
             Line::Corner => &[
                 "ATM INSIDE",
@@ -1177,11 +1195,18 @@ impl Shop<'_> {
             Line::Personal => &["WALK-INS WELCOME", "GIFT CARDS", "BY APPT", "NOW HIRING"],
             Line::Goods => &["SALE", "NEW ARRIVALS", "50% OFF", "CLEARANCE", "GIFT CARDS"],
         };
+        let pane = (z - a) / panes;
         let mut u = a + 0.15;
         let row = v0 + rng.range(0.15, 0.4).min((v1 - v0) * 0.2);
         let mut posted = self.posted.borrow_mut();
         while u < z - 0.6 {
-            let w = rng.range(0.4, 0.85).min(z - 0.15 - u);
+            // A poster which crossed a bar between panes would lose letters.
+            let bar = pane - (u - a) % pane;
+            if bar < 0.5 {
+                u += bar + 0.08;
+                continue;
+            }
+            let w = rng.range(0.4, 0.85).min(z - 0.15 - u).min(bar - 0.08);
             let h = rng.range(0.4, 0.9).min(v1 - row - 0.4);
             let new: Vec<_> = words
                 .iter()
