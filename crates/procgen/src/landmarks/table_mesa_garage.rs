@@ -881,6 +881,12 @@ fn tower(s: &mut Stage, g: &Garage) {
         strut(&mut s.b, k.rust, out, X.extend(0.0), 0.06);
         let brace = [world([x, 52.8], 16.4), world([x, 49.4], top(49.4))];
         strut(&mut s.b, k.rust, brace, X.extend(0.0), 0.05);
+        let rafter = [48.45, 54.05].map(|y| world([x, y], top(y) - 0.05));
+        strut(&mut s.b, k.rust, rafter, X.extend(0.0), 0.08);
+    }
+    for y in [48.5, 49.9, 51.3, 52.7, 54.0] {
+        let purlin = [39.05, 32.95].map(|x| world([x, y], top(y) - 0.03));
+        strut(&mut s.b, k.rust, purlin, Vec3::Z, 0.06);
     }
 
     // Lower roof over the stairs, which falls toward the street: metal, and
@@ -893,6 +899,11 @@ fn tower(s: &mut Stage, g: &Garage) {
         world([42.1, 48.6], height(48.6)),
     ];
     metal_roof(s, k, q, 4.1);
+    for i in 0..=6 {
+        let y = 48.7 + 1.43 * i as f32;
+        let purlin = [42.05, 38.05].map(|x| world([x, y], height(y) - 0.23));
+        strut(&mut s.b, k.rust, purlin, Vec3::Z, 0.06);
+    }
     let glass = [
         world([38.0, 57.0], height(57.0)),
         world([34.4, 57.0], height(57.0)),

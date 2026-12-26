@@ -65,7 +65,7 @@ pub(super) fn skins(s: &Stage) -> Skins {
     Skins {
         rust: s.tint(Surface::MetalPainted, 0x80523f),
         roof: s.tint(Surface::MetalPainted, 0x5c2e32),
-        soffit: s.matte(0xb7a481),
+        soffit: s.tint(Surface::MetalCorrugated, 0x9a8258),
         precast: s.tint(Surface::Plaster, 0x8a604e),
         pier: s.tint(Surface::ConcretePanel, 0xb1945f),
         stone: s.tint(Surface::Stone, 0x9c7763),
