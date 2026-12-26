@@ -257,7 +257,9 @@ impl Matcher {
                 if best[&a].0 < d {
                     continue;
                 }
-                if best[&a].1.is_some() && to.iter().any(|t| t.0 == a) {
+                let leaves = |at: f64| from.iter().any(|f| f.0 == a && f.1 <= at);
+                let arrives = |t: &(Arc, f64)| t.0 == a && (best[&a].1.is_some() || leaves(t.1));
+                if to.iter().any(arrives) {
                     break a;
                 }
                 let dir = self.dir_end(a);
