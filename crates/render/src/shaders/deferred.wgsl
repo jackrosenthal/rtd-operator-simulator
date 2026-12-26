@@ -327,7 +327,18 @@ fn fs(in: Screen) -> @location(0) vec4f {
             let traced = view.kind == 0u && (frame.features & FEATURE_RAY_REFLECTIONS) != 0u;
             if (s.roughness < 0.4 || coated) && !indoor && !traced {
                 let start = s.main + s.normal * 1.1;
-                let seen = trace_boxes(start, mirror);
+                // Satin surfaces blur the outlines of what they mirror.
+                var toward = mirror;
+                if !coated && s.roughness > 0.1 {
+                    let slant = s.roughness * s.roughness;
+                    let share = noise * 0.7;
+                    let level = sqrt((1.0 - share) / (1.0 + (slant * slant - 1.0) * share));
+                    let turn = TAU * hash21(in.position.xy + f32(frame.index % 64u) * 5.71);
+                    let sides = basis(s.normal);
+                    let facing = s.normal * level + (sides[0] * cos(turn) + sides[1] * sin(turn)) * sqrt(max(1.0 - level * level, 0.0));
+                    toward = reflect(-s.to_eye, facing);
+                }
+                let seen = trace_boxes(start, toward);
                 var c = env_specular(mirror, min(s.roughness, 0.4));
                 if seen.distance > 0.0 { c = relief_light(seen, frame.probe_origin, false); }
                 coat_env = c * sky;
