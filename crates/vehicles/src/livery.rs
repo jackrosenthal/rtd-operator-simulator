@@ -578,10 +578,9 @@ impl Scheme {
             && (gap(a) - gap(b)).abs() < 0.01
     }
 
-    /// Cells of the marks' image, one per row, and the image's size.
+    /// Cells of the marks' image, and the image's size.
     fn cells(&self) -> (Vec<Cell>, Vec2) {
         let mut cells: Vec<Cell> = Vec::new();
-        let mut size = Vec2::ONE;
         for (i, g) in self.marks.iter().enumerate() {
             if cells.iter().any(|c| self.shares(c.mark, i)) {
                 continue;
@@ -601,10 +600,22 @@ impl Scheme {
             let wide = n * (widest + g.spacing / g.height) * rows;
             cells.push(Cell {
                 mark: i,
-                min: Vec2::new(2.0, size.y + 2.0),
+                min: Vec2::ZERO,
                 size: Vec2::new(wide.ceil(), rows),
             });
-            size = Vec2::new(size.x.max(wide.ceil() + 4.0), size.y + rows + 4.0);
+        }
+        // Rows of cells fill the width that the image takes on the card.
+        cells.sort_by(|a, b| b.size.y.total_cmp(&a.size.y));
+        let widest = cells.iter().map(|c| c.size.x + 4.0).fold(1.0, f32::max);
+        let most = (widest as u32).next_power_of_two().max(512) as f32;
+        let (mut at, mut size) = (Vec2::ZERO, Vec2::ONE);
+        for c in &mut cells {
+            if at.x + c.size.x + 4.0 > most {
+                at = Vec2::new(0.0, size.y);
+            }
+            c.min = at + 2.0;
+            at.x += c.size.x + 4.0;
+            size = size.max(Vec2::new(at.x, at.y + c.size.y + 4.0));
         }
         (cells, size)
     }
@@ -613,7 +624,7 @@ impl Scheme {
     pub fn marks(&self, who: &Identity) -> Image {
         let (cells, size) = self.cells();
         let mut map = Pixmap::new(size.x as u32, size.y as u32).expect("nonzero size");
-        for c in cells {
+        for c in &cells {
             let g = &self.marks[c.mark];
             let text = who.fill(g.text.as_deref().unwrap_or_default());
             let dir = g.glyphs.as_deref().unwrap_or("lettering/number");
@@ -638,19 +649,24 @@ impl Scheme {
                 );
                 x += aspect(t) * c.size.y + gap;
             }
-            let ink = g.color.as_deref().map(hex);
-            let (y0, y1) = (c.min.y as u32, (c.min.y + c.size.y) as u32);
-            recolor(&mut map, ink, y0..y1);
         }
-        // Bare pixels keep the ink's color, so that edges blend cleanly.
-        let mut rgba = Vec::with_capacity(map.data().len());
-        let mut last = [0; 3];
-        for p in map.pixels() {
-            let c = p.demultiply();
-            if c.alpha() > 0 {
-                last = [c.red(), c.green(), c.blue()];
+        let mut rgba = vec![0; map.data().len()];
+        for c in &cells {
+            let ink = self.marks[c.mark].color.as_deref().map(hex);
+            // Bare pixels keep the ink's color, so that edges blend cleanly.
+            let mut last = ink.map_or([0; 3], |i| [16, 8, 0].map(|shift| (i >> shift) as u8));
+            let (from, to) = (c.min - 2.0, c.min + c.size + 2.0);
+            for y in from.y as u32..to.y as u32 {
+                for x in from.x as u32..to.x as u32 {
+                    let p = map.pixel(x, y).expect("inside the image").demultiply();
+                    if ink.is_none() && p.alpha() > 0 {
+                        last = [p.red(), p.green(), p.blue()];
+                    }
+                    let at = (y * map.width() + x) as usize * 4;
+                    rgba[at..at + 3].copy_from_slice(&last);
+                    rgba[at + 3] = p.alpha();
+                }
             }
-            rgba.extend([last[0], last[1], last[2], c.alpha()]);
         }
         Image {
             width: map.width(),
