@@ -79,20 +79,22 @@ pub fn build(
     // Where roads overlap, the more important one covers the ground.
     roads.sort_by_key(|r| (r.part, r.e.class));
     let strips = Strips::new(&roads);
+    let mut covered = Covered::default();
     for (i, road) in roads.iter().enumerate() {
         let Some((_, drape)) = drapes.iter().find(|d| d.0 == road.part) else {
             continue;
         };
-        road.pavement(&mut flat, b, drape, c, m, |p| {
-            strips.owner(road.part, p).is_none_or(|o| o == i)
-        });
+        let owns = |p| strips.owner(road.part, p).is_none_or(|o| o == i);
+        for q in road.pavement(&mut flat, b, drape, c, m, owns) {
+            covered.add(road.part, q);
+        }
         if street(road.e.class) && road.part == 0 {
             for side in [1.0, -1.0] {
                 road.bank(&mut banks, drape, side, c, m);
             }
         }
     }
-    corners(&mut flat, input, b, c, m, &strips);
+    corners(&mut flat, input, b, c, m, &covered);
     let mut out = flat.finish(origin, false, REACH, m);
     out.extend(banks.finish(origin, true, REACH, m));
     out
@@ -115,15 +117,15 @@ fn bare(g: Ground) -> bool {
         )
 }
 
-/// Pavement beyond the ends and edges of the roads' strips, as in junctions
-/// and parking lots.
+/// Pavement which the roads' strips leave out, as in junctions and parking
+/// lots.
 fn corners(
     chunks: &mut Chunks,
     input: &TileInput,
     b: &SurfaceBuilder,
     c: &Conditions,
     m: &GroundMaterials,
-    strips: &Strips,
+    covered: &Covered,
 ) {
     let origin = input.tile.id.origin();
     for sheet in &input.surface.sheets {
@@ -177,7 +179,7 @@ fn corners(
                 let curb = if curbs.contains(&i) { 1.0 } else { 0.0 };
                 (sheet.positions[i as usize], curb)
             });
-            for piece in strips.beyond(sheet.part, whole.to_vec()) {
+            for piece in covered.beyond(sheet.part, whole.to_vec()) {
                 let n = piece.len();
                 let mid = piece.iter().map(|v| v.0).sum::<Vec3>() / n as f32;
                 let long = (0..n)
@@ -243,33 +245,30 @@ struct Strips<'a> {
     cells: Vec<Vec<(u32, u32)>>,
 }
 
-const CELL: f64 = 16.0;
-const CELLS: usize = 34;
+/// Pieces of pavement which the strips cover, counterclockwise.
+#[derive(Default)]
+struct Covered {
+    quads: Vec<(u32, [DVec2; 4])>,
+    /// Quads, by cell.
+    cells: HashMap<(usize, usize), Vec<u32>>,
+}
 
-impl<'a> Strips<'a> {
-    fn new(roads: &'a [Road<'a>]) -> Self {
-        let mut cells = vec![Vec::new(); CELLS * CELLS];
-        for (i, r) in roads.iter().enumerate() {
-            for (k, w) in r.r.p.windows(2).enumerate() {
-                let reach = r.r.half[k].max(r.r.half[k + 1]) + 0.2;
-                let lo = Self::cell(w[0].min(w[1]) - reach);
-                let hi = Self::cell(w[0].max(w[1]) + reach);
-                for y in lo.1..=hi.1 {
-                    for x in lo.0..=hi.0 {
-                        cells[y * CELLS + x].push((i as u32, k as u32));
-                    }
-                }
+impl Covered {
+    fn add(&mut self, part: u32, quad: [DVec2; 4]) {
+        let (lo, hi) = (
+            cell_at(quad.into_iter().fold(DVec2::INFINITY, DVec2::min)),
+            cell_at(quad.into_iter().fold(DVec2::NEG_INFINITY, DVec2::max)),
+        );
+        for y in lo.1..=hi.1 {
+            for x in lo.0..=hi.0 {
+                let cell = self.cells.entry((x, y)).or_default();
+                cell.push(self.quads.len() as u32);
             }
         }
-        Self { roads, cells }
+        self.quads.push((part, quad));
     }
 
-    fn cell(p: DVec2) -> (usize, usize) {
-        let q = (p / CELL + 1.0).clamp(DVec2::ZERO, DVec2::splat(CELLS as f64 - 1.0));
-        (q.x as usize, q.y as usize)
-    }
-
-    /// Parts of a triangle outside every strip.
+    /// Parts of a triangle that no quad covers.
     fn beyond(&self, part: u32, triangle: Piece) -> Vec<Piece> {
         // Too small to see.
         const SPECK: f32 = 0.01;
@@ -277,23 +276,19 @@ impl<'a> Strips<'a> {
             let p = triangle.iter().map(|v| v.0.truncate().as_dvec2());
             p.reduce(f).unwrap_or_default()
         };
-        let (lo, hi) = (Self::cell(ends(DVec2::min)), Self::cell(ends(DVec2::max)));
-        let mut near: Vec<(u32, u32)> = (lo.1..=hi.1)
-            .flat_map(|y| (lo.0..=hi.0).flat_map(move |x| &self.cells[y * CELLS + x]))
+        let (lo, hi) = (cell_at(ends(DVec2::min)), cell_at(ends(DVec2::max)));
+        let mut near: Vec<u32> = (lo.1..=hi.1)
+            .flat_map(|y| {
+                (lo.0..=hi.0).flat_map(move |x| self.cells.get(&(x, y)).into_iter().flatten())
+            })
             .copied()
-            .filter(|&(i, _)| self.roads[i as usize].part == part)
+            .filter(|&i| self.quads[i as usize].0 == part)
             .collect();
         near.sort_unstable();
         near.dedup();
         let mut left = vec![triangle];
-        for (i, k) in near {
-            let (road, k) = (&self.roads[i as usize], k as usize);
-            let at = |k: usize, side: f64| {
-                let half = road.r.half[k] + road.over();
-                road.r.p[k] + road.r.n[k] * (side * half)
-            };
-            // Counterclockwise from the right side of the start.
-            let quad = [at(k, -1.0), at(k + 1, -1.0), at(k + 1, 1.0), at(k, 1.0)];
+        for i in near {
+            let quad = self.quads[i as usize].1;
             let mut next = Vec::with_capacity(left.len());
             for mut piece in left {
                 for e in 0..4 {
@@ -314,9 +309,36 @@ impl<'a> Strips<'a> {
         }
         left
     }
+}
+
+const CELL: f64 = 16.0;
+const CELLS: usize = 34;
+
+fn cell_at(p: DVec2) -> (usize, usize) {
+    let q = (p / CELL + 1.0).clamp(DVec2::ZERO, DVec2::splat(CELLS as f64 - 1.0));
+    (q.x as usize, q.y as usize)
+}
+
+impl<'a> Strips<'a> {
+    fn new(roads: &'a [Road<'a>]) -> Self {
+        let mut cells = vec![Vec::new(); CELLS * CELLS];
+        for (i, r) in roads.iter().enumerate() {
+            for (k, w) in r.r.p.windows(2).enumerate() {
+                let reach = r.r.half[k].max(r.r.half[k + 1]) + 0.2;
+                let lo = cell_at(w[0].min(w[1]) - reach);
+                let hi = cell_at(w[0].max(w[1]) + reach);
+                for y in lo.1..=hi.1 {
+                    for x in lo.0..=hi.0 {
+                        cells[y * CELLS + x].push((i as u32, k as u32));
+                    }
+                }
+            }
+        }
+        Self { roads, cells }
+    }
 
     fn owner(&self, part: u32, p: DVec2) -> Option<usize> {
-        let (x, y) = Self::cell(p);
+        let (x, y) = cell_at(p);
         self.cells[y * CELLS + x]
             .iter()
             .find(|&&(i, k)| {
@@ -325,7 +347,8 @@ impl<'a> Strips<'a> {
                 let t = (p - a).dot(d) / d.length_squared().max(1e-9);
                 road.part == part
                     && (0.0..=1.0).contains(&t)
-                    && p.distance(a + d * t) < road.r.half[k] + 0.2
+                    // Neighbors share an edge.
+                    && p.distance(a + d * t) < road.r.half[k] - 0.1
             })
             .map(|c| c.0 as usize)
     }
@@ -425,6 +448,7 @@ impl Road<'_> {
         out
     }
 
+    /// Returns the pieces which this road covers.
     fn pavement(
         &self,
         chunks: &mut Chunks,
@@ -433,7 +457,7 @@ impl Road<'_> {
         c: &Conditions,
         m: &GroundMaterials,
         owns: impl Fn(DVec2) -> bool,
-    ) {
+    ) -> Vec<[DVec2; 4]> {
         let len = self.r.len();
         let count = (len / STEP).round().max(1.0) as usize;
         let traffic = traffic(self.e.class);
@@ -514,6 +538,21 @@ impl Road<'_> {
             .collect();
         let rows = taper(&rows);
         let wide = rows[0].len();
+        let quad = |[u, v]: [usize; 2], [k, h]: [usize; 2]| {
+            [rows[u][h], rows[v][h], rows[v][k], rows[u][k]]
+        };
+        // Cells which run into another road, or off the pavement, are left to
+        // `corners`.
+        let free: Vec<Vec<bool>> = rows
+            .iter()
+            .map(|row| {
+                let free = |s: &Option<Spot>| s.is_some_and(|s| owns(s.p.truncate().as_dvec2()));
+                row.iter().map(free).collect()
+            })
+            .collect();
+        let laid = |u: usize, k: usize| {
+            free[u][k] && free[u][k + 1] && free[u + 1][k] && free[u + 1][k + 1]
+        };
         let mut i = 0;
         while i < count {
             let j = (i + BLOCK).min(count);
@@ -523,24 +562,63 @@ impl Road<'_> {
                 .as_vec2();
             chunks.all(mid, |out, level| {
                 let (along, across) = [(1, 1), (2, 2), (4, 4)][level];
-                let mut u = i;
-                while u < j {
+                for u in (i..j).step_by(along) {
                     let v = (u + along).min(j);
-                    let mut k = 0;
-                    while k + 1 < wide {
+                    for k in (0..wide - 1).step_by(across) {
                         let h = (k + across).min(wide - 1);
-                        let quad = [rows[u][h], rows[v][h], rows[v][k], rows[u][k]];
-                        let middle = quad.iter().flatten().map(|s| s.p).sum::<Vec3>() / 4.0;
-                        if owns(middle.truncate().as_dvec2()) {
-                            cell(out, &quad, LIFT[level], m);
+                        if (u..v).all(|u| (k..h).all(|k| laid(u, k))) {
+                            cell(out, &quad([u, v], [k, h]), LIFT[level], m);
+                            continue;
                         }
-                        k = h;
+                        for (u, k) in (u..v).flat_map(|u| (k..h).map(move |k| (u, k))) {
+                            if laid(u, k) {
+                                cell(out, &quad([u, u + 1], [k, k + 1]), LIFT[level], m);
+                            }
+                        }
                     }
-                    u = v;
                 }
             });
             i = j;
         }
+
+        // Join steps on one straight segment, and cells side by side.
+        let segment = |u: usize| {
+            let s = |i: usize, by: f64| len * i as f64 / count as f64 + by;
+            let at = |s: f64| self.r.s.partition_point(|&x| x <= s);
+            let (a, b) = (at(s(u, 1e-6)), at(s(u + 1, -1e-6)));
+            (a == b && (0..wide - 1).all(|k| laid(u, k))).then_some(a)
+        };
+        let mut covered = Vec::new();
+        let mut add = |u: [usize; 2], k: [usize; 2]| {
+            let q = quad(u, k).map(|s| s.map(|s| s.p.truncate().as_dvec2()));
+            if let [Some(a), Some(b), Some(c), Some(d)] = q {
+                covered.push([a, b, c, d]);
+            }
+        };
+        let mut u = 0;
+        while u < count {
+            let mut v = u + 1;
+            if let Some(line) = segment(u) {
+                while v < count && segment(v) == Some(line) {
+                    v += 1;
+                }
+                add([u, v], [0, wide - 1]);
+            } else {
+                let mut k = 0;
+                while k + 1 < wide {
+                    let mut h = k;
+                    while h + 1 < wide && laid(u, h) {
+                        h += 1;
+                    }
+                    if h > k {
+                        add([u, v], [k, h]);
+                    }
+                    k = h.max(k + 1);
+                }
+            }
+            u = v;
+        }
+        covered
     }
 
     /// Whether the pavement goes on beyond the edge at `p`, toward `out`, into
