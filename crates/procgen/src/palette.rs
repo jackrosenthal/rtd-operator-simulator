@@ -454,6 +454,8 @@ pub struct Palette {
     /// photos show.
     pub shingle: MaterialId,
     pub membrane: MaterialId,
+    /// Gray-green concrete walls of LYNX stations.
+    pub station: MaterialId,
     /// Bare aluminum or stainless steel.
     pub steel: MaterialId,
     pub gold: MaterialId,
@@ -734,6 +736,7 @@ impl Palette {
             }),
             shingle: up.add_material(&Material::tinted(Surface::RoofShingle, srgb(PALE_ROOF))),
             membrane: up.add_material(&Material::tinted(Surface::RoofMembrane, srgb(PALE_ROOF))),
+            station: up.add_material(&Material::tinted(Surface::ConcreteWall, srgb(0x9aa19c))),
             steel: up.add_material(&Material {
                 surface: Some(Surface::MetalBrushed),
                 ..Material::metal([1.0; 3], 1.0)

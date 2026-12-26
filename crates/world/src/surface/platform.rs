@@ -1,9 +1,9 @@
 //! Rail platforms, which climb with the track that runs along them, and the
 //! raised platforms beside bus lanes.
 
-use glam::{DVec2, Vec2};
+use glam::{DVec2, DVec3, Vec2};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{AreaKind, EdgeIx, RailKind, Tile};
+use rtd_core::world::{AreaKind, EdgeIx, RailKind, RoadGraph, Tile};
 
 use super::{CURB, SurfaceBuilder, ribbon};
 
@@ -50,6 +50,129 @@ impl Deck {
     }
 }
 
+/// Raised platform beside a bus lane, from the end where buses come in to the
+/// crosswalk.  Meters run along the road.
+#[derive(Clone, Debug)]
+pub struct Span {
+    /// Edges in the direction of travel, and the meters before each.
+    edges: Vec<(EdgeIx, f64)>,
+    pub length: f64,
+    /// Front of the wall toward buses which come in.
+    pub nose: f64,
+    /// Meters from the crosswalk's end to the raised part.
+    pub ramp: f64,
+}
+
+impl Span {
+    /// Room for the wall's nose with a curb on both sides.
+    const NOSE: f64 = 2.3;
+    /// From the nose to the foot of the short ramp behind the way out.
+    const UP: f64 = 4.4;
+    /// Level ground before the crosswalk.
+    const LANDING: f64 = 2.2;
+
+    /// The platform which the edge belongs to.
+    pub fn new(g: &RoadGraph, ix: EdgeIx) -> Option<Self> {
+        ribbon::platform(&g.edges[ix.ix()])?;
+        let next = |ix: EdgeIx, ahead: bool| {
+            let e = &g.edges[ix.ix()];
+            let node = if ahead { e.to } else { e.from };
+            let mut others = g.nodes[node.ix()].edges.iter().copied();
+            others.find(|&o| {
+                let o = &g.edges[o.ix()];
+                (if ahead { o.from } else { o.to }) == node && ribbon::platform(o).is_some()
+            })
+        };
+        let mut all = vec![ix];
+        while let Some(o) = next(all[0], false).filter(|o| !all.contains(o)) {
+            all.insert(0, o);
+        }
+        while let Some(o) = next(all[all.len() - 1], true).filter(|o| !all.contains(o)) {
+            all.push(o);
+        }
+        let mut length = 0.0;
+        let edges = all
+            .into_iter()
+            .map(|e| {
+                let before = length;
+                length += ribbon::length(&g.edges[e.ix()]);
+                (e, before)
+            })
+            .collect();
+        let mut span = Self {
+            edges,
+            length,
+            nose: 0.0,
+            ramp: (length - 38.6).clamp(6.4, 15.0),
+        };
+        let steps = (0..200).map(|i| 0.6 + 0.1 * f64::from(i));
+        span.nose = steps
+            .take_while(|&s| s < length / 2.0)
+            .find(|&s| span.sides(g, s).is_some_and(|[a, b]| b - a >= Self::NOSE))
+            .unwrap_or(5.4);
+        Some(span)
+    }
+
+    /// Point on the road's line, the direction of travel, and the meters to the
+    /// right at which the platform meets the bus lane and the other lanes.
+    fn section(&self, g: &RoadGraph, s: f64) -> Option<(DVec3, DVec2, [f64; 2])> {
+        let k = self.edges.partition_point(|e| e.1 <= s).max(1) - 1;
+        let (ix, before) = self.edges[k];
+        let e = &g.edges[ix.ix()];
+        let drift = ribbon::Drift::new(g, ix);
+        let s = (s - before).clamp(0.0, ribbon::length(e));
+        let side = |i: usize, sign: f64| {
+            let l = e.lanes.get(i)?;
+            Some(f64::from(e.lane_offset(i)) + drift.lane(i, s) + sign * f64::from(l.width) / 2.0)
+        };
+        let left = side(0, 1.0)?;
+        let right = side(2, -1.0).unwrap_or(left + ribbon::platform(e)?);
+        let mut rest = s;
+        let mut found = None;
+        for w in e.points.windows(2) {
+            let [a, b] = [w[0], w[1]].map(|p| DVec3::from(p.map(f64::from)));
+            let d = a.truncate().distance(b.truncate());
+            let dir = (b - a).truncate().normalize_or_zero();
+            found = Some((a.lerp(b, (rest / d.max(1e-6)).min(1.0)), dir));
+            if rest <= d {
+                break;
+            }
+            rest -= d;
+        }
+        let (p, dir) = found?;
+        Some((p, dir, [left, right]))
+    }
+
+    fn sides(&self, g: &RoadGraph, s: f64) -> Option<[f64; 2]> {
+        self.section(g, s).map(|(_, _, sides)| sides)
+    }
+
+    /// Meters between the bus lane and the other lanes.
+    pub fn width(&self, g: &RoadGraph, s: f64) -> f64 {
+        self.sides(g, s).map_or(0.0, |[a, b]| (b - a).max(0.0))
+    }
+
+    /// Where the platform meets the bus lane, at the height of the road's line.
+    pub fn edge(&self, g: &RoadGraph, s: f64) -> Option<DVec3> {
+        let (p, dir, [left, _]) = self.section(g, s)?;
+        Some(p - (dir.perp() * left).extend(0.0))
+    }
+
+    /// Meters of the platform's top above the street.
+    pub fn top(&self, s: f64) -> f64 {
+        let up = (s - self.nose - Self::UP) / 3.5;
+        let down = (self.length - s - Self::LANDING) / (self.ramp - 0.6 - Self::LANDING);
+        CURB + (BUS - CURB) * up.min(down).clamp(0.0, 1.0)
+    }
+
+    /// Where [`Self::top`] bends: the feet and the heads of the two ramps.
+    pub fn bends(&self) -> [f64; 4] {
+        let up = self.nose + Self::UP;
+        let down = self.length - self.ramp + 0.6;
+        [up, up + 3.5, down, self.length - Self::LANDING]
+    }
+}
+
 /// Median beside a bus lane, whose middle stands higher than a curb.
 #[derive(Clone, Debug)]
 pub(super) struct Raised {
@@ -57,8 +180,9 @@ pub(super) struct Raised {
     /// Meters to the right of the line.
     offset: f64,
     half: f64,
-    /// Whether the platform ramps down at the start and the end of the line.
-    ramps: [bool; 2],
+    span: Span,
+    /// Meters of the platform before the line.
+    before: f64,
 }
 
 impl Raised {
@@ -81,10 +205,7 @@ impl Raised {
         if (side - self.offset).abs() > self.half {
             return 0.0;
         }
-        // Up from the end where buses come in, and down to the crosswalk.
-        let up = |on: bool, d: f64| if on { d.clamp(0.0, 1.0) } else { 1.0 };
-        let share = up(self.ramps[0], (s - 9.5) / 3.5).min(up(self.ramps[1], (before - s) / 5.5));
-        (BUS - CURB) * share
+        self.span.top(self.before + s) - CURB
     }
 }
 
@@ -118,20 +239,14 @@ impl SurfaceBuilder {
     fn raise(&self, ix: EdgeIx) -> Option<Raised> {
         let e = &self.roads.edges[ix.ix()];
         let width = ribbon::platform(e)?;
-        let ramps = [e.from, e.to].map(|n| {
-            ribbon::continuation(&self.roads, ix, n)
-                .and_then(|n| ribbon::platform(&self.roads.edges[n.ix()]))
-                .is_none()
-        });
+        let span = Span::new(&self.roads, ix)?;
+        let before = span.edges.iter().find(|e| e.0 == ix)?.1;
         Some(Raised {
-            line: e
-                .points
-                .iter()
-                .map(|p| DVec2::new(p[0].into(), p[1].into()))
-                .collect(),
+            line: e.points.iter().map(|&p| ribbon::xy(p)).collect(),
             offset: e.lane_offset(1).into(),
             half: width / 2.0 + 0.3,
-            ramps,
+            span,
+            before,
         })
     }
 

@@ -5,39 +5,37 @@ use std::f32::consts::PI;
 
 use glam::{Vec2, Vec3};
 use rtd_core::geo::TileId;
+use rtd_core::world::EdgeIx;
 use rtd_render::{Light, Surface, kelvin};
-use rtd_world::surface::{platform, ribbon};
+use rtd_world::surface::platform::{self, Span};
+use rtd_world::surface::ribbon;
 
 use super::Stop;
-use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
+use crate::kit::{self, Builder, Color, Frame, Rng, Skin, WHITE, rgb, shade, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
 use crate::props::{Site, galvanized};
 
 const NAVY: Color = rgb(0x2b2a5e);
 const ORANGE: Color = rgb(0xe0602a);
 const PANEL: Color = rgb(0xa9ada8);
-const WALL: Color = rgb(0xc9cfd0);
+const RUST: Color = rgb(0x8a5a4a);
 const DARK: Color = rgb(0x25282b);
 
-/// Height of the platform, and its end toward the crosswalk.
+/// Height of the platform.
 const TOP: f32 = platform::BUS as f32;
-const AHEAD: f32 = 8.0;
-/// The lanes for cars close around the platform over the last meters.
-const WIDTH: f32 = 3.2;
-const TAPER: f32 = 10.0;
-/// The stop's position lies in the bus lane, this far from the platform.
-const EDGE: f32 = 1.75;
+/// Meters of pavement between the bus lane or the other lanes and the curb.
+const INSET: f32 = 0.3;
 
 /// Feet of the arch.
-const ARCH: (f32, f32) = (1.6, -24.0);
-/// End of the wall toward buses which arrive, and the way out behind, in meters
-/// from the far end.
-const NOSE: f32 = 5.4;
-const GAP: (f32, f32) = (8.0, 9.4);
-/// From the wall's end toward the crosswalk to the platform's.
-const END: f32 = 4.4;
-/// Poles with lamps, between the lengths of the pipe rail.
-const POLES: [f32; 2] = [12.6, 15.9];
+const ARCH: (f32, f32) = (1.6, -21.4);
+/// Ends of the roof.
+const ROOF: (f32, f32) = (0.5, -16.0);
+/// Where the ramp to the crosswalk meets the edge which buses stop at.
+const NOTCH: f32 = 0.3;
+/// The way out behind the wall's nose, in meters from the nose.
+const GAP: (f32, f32) = (2.6, 4.0);
+/// End of the glass away from the crosswalk.
+const GLASS: f32 = -20.3;
 
 /// Half the thickness of the wall's top, and how far the foot leans out toward
 /// cars.
@@ -68,19 +66,61 @@ struct Place {
     o: Vec3,
     x: Vec3,
     y: Vec3,
-    /// End of the platform away from the crosswalk.
+    span: Span,
+    /// Ends of the platform away from the crosswalk and beside the crosswalk.
     behind: f32,
+    ahead: f32,
+    /// Meters between the bus lane and the other lanes, and the street's height,
+    /// at each meter from `behind`.
+    rows: Vec<(f32, f32)>,
+    /// End of the wall toward the crosswalk.
+    end: f32,
+    /// Whether the wall steps down at the ramp.
+    step: bool,
 }
 
 impl Place {
-    fn width(&self, x: f32) -> f32 {
-        let d = (x - self.behind).min(AHEAD - x);
-        WIDTH * (d / TAPER).clamp(0.0, 1.0)
+    fn row(&self, x: f32) -> (f32, f32) {
+        let last = self.rows.len() - 1;
+        let s = (x - self.behind).clamp(0.0, last as f32);
+        let i = (s as usize).min(last - 1);
+        let (a, b, t) = (self.rows[i], self.rows[i + 1], s - i as f32);
+        (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+    }
+
+    /// The curb beside car traffic.
+    fn curb(&self, x: f32) -> f32 {
+        INSET - self.row(x).0
     }
 
     /// Middle of the wall toward car traffic.
     fn wall(&self, x: f32) -> f32 {
-        0.45 - self.width(x).max(1.4)
+        0.53 - 0.89 * self.row(x).0.max(1.6)
+    }
+
+    /// Height of the wall's top.
+    fn crest(&self, x: f32) -> f32 {
+        let joint = self.joint();
+        if x > joint {
+            let t = (x - joint) / (self.end - joint).max(1.0);
+            return if self.step { 0.9 } else { 1.05 } - 0.06 * t.min(1.0);
+        }
+        let t = (x - self.nose() - GAP.1) / 3.5;
+        0.98 + 0.07 * t.clamp(0.0, 1.0)
+    }
+
+    fn nose(&self) -> f32 {
+        self.behind + self.span.nose as f32
+    }
+
+    /// Where the wall beside the ramp to the crosswalk begins.
+    fn joint(&self) -> f32 {
+        (ARCH.0 + 1.7).min(self.end - 1.0)
+    }
+
+    /// Height of the platform's top.
+    fn top(&self, x: f32) -> f32 {
+        self.span.top(f64::from(x - self.behind)) as f32 + 0.004
     }
 
     /// Position and height above the platform of a point on the arch, which
@@ -89,11 +129,12 @@ impl Place {
         let (x0, x1) = ARCH;
         let a = PI * t;
         let x = (x0 + x1) / 2.0 + (x0 - x1) / 2.0 * a.cos();
-        (x, -0.98 - 1.32 * t, 6.6 * a.sin().powf(0.85))
+        let deep = -self.wall(ROOF.1 / 2.0) - HALF;
+        (x, -deep * (0.45 + 0.42 * t), 6.6 * a.sin().powf(0.85))
     }
 
     fn at(&self, x: f32, y: f32, z: f32) -> Vec3 {
-        self.o + self.x * x + self.y * y + Vec3::Z * z
+        self.o + self.x * x + self.y * y + Vec3::Z * (z + self.row(x).1)
     }
 
     /// Frame that faces against travel, i.e., toward an approaching driver.
@@ -137,84 +178,148 @@ pub(super) fn build(s: &mut Site) {
             -1.0
         };
         let t = road.dir * (road.dir.x * east).signum();
-        if let Some(span) = extent(s, q, t) {
-            station(s, stop, t, span);
+        let near = s.input.roads.edges.iter().enumerate().find(|(_, e)| {
+            let along = |p: &[f32; 3]| (Vec2::new(p[0], p[1]) - q).dot(t);
+            let aside = |p: &[f32; 3]| t.perp_dot(Vec2::new(p[0], p[1]) - q).abs();
+            let Some((a, b)) = e.points.first().zip(e.points.last()) else {
+                return false;
+            };
+            ribbon::platform(e).is_some()
+                && along(a) < along(b)
+                && along(a) < 30.0
+                && along(b) > -60.0
+                && aside(a).max(aside(b)) < 9.0
+        });
+        if let Some(span) = near.and_then(|(i, _)| Span::new(s.input.roads, EdgeIx(i as u32))) {
+            station(s, stop, span);
         }
     }
 }
 
-/// Reach of the platform in the ground behind and ahead of the stop.
-fn extent(s: &Site, q: Vec2, t: Vec2) -> Option<(f32, f32)> {
-    s.input
-        .roads
-        .edges
-        .iter()
-        .filter(|e| ribbon::platform(e).is_some())
-        .filter_map(|e| {
-            let end = |p: &[f32; 3]| Vec2::new(p[0], p[1]) - q;
-            let (a, b) = (end(e.points.first()?), end(e.points.last()?));
-            let near = a.length().min(b.length()) < 60.0
-                && t.perp_dot(a).abs().max(t.perp_dot(b).abs()) < 9.0;
-            (near && (b - a).dot(t) > 0.0).then(|| (a.dot(t), b.dot(t)))
-        })
-        .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
-}
-
-fn station(s: &mut Site, stop: &Stop, t: Vec2, (from, to): (f32, f32)) {
-    let edge = stop.pos.truncate() - t.perp() * EDGE + t * (to - AHEAD);
-    // Raised platforms are part of the ground.
-    let lane = stop.pos.truncate();
-    let z = s.ground(lane, stop.pos.z);
-    let place = Place {
-        o: s.local(edge.extend(z)),
-        x: t.extend(0.0),
-        y: t.perp().extend(0.0),
-        behind: from - to + AHEAD,
+fn station(s: &mut Site, stop: &Stop, span: Span) {
+    let roads = s.input.roads;
+    let from = span.nose + 1.0;
+    let to = span.length - 0.5;
+    let ends = [from, to].map(|at| span.edge(roads, at));
+    let [Some(a), Some(b)] = ends else {
+        return;
     };
+    let t = (b - a).normalize_or_zero();
+    let ahead = span.ramp + f64::from(ARCH.0);
+    let behind = ahead - span.length;
+    let o = b.truncate() - t.truncate().normalize_or_zero() * (to + behind);
+    let z = f64::from(s.ground(stop.pos.truncate(), stop.pos.z));
+    let at = (stop.pos.truncate().as_dvec2() - o).dot(t.truncate()) - behind;
+    let line = span.edge(roads, at).map_or(z, |p| p.z);
+    let rows: Vec<(f32, f32)> = (0..=span.length.ceil() as u32)
+        .map(|i| {
+            let at = f64::from(i).min(span.length);
+            let rise = span.edge(roads, at).map_or(0.0, |p| p.z - line);
+            (span.width(roads, at) as f32, rise as f32)
+        })
+        .collect();
+    let along = t.truncate().normalize_or_zero().as_vec2();
+    let mut place = Place {
+        o: (o.extend(z) - s.origin).as_vec3(),
+        x: along.extend(0.0),
+        y: along.perp().extend(0.0),
+        span,
+        behind: behind as f32,
+        ahead: ahead as f32,
+        rows,
+        end: ahead as f32 - 2.3,
+        step: stop.name.contains("Fillmore"),
+    };
+    // Where the other lanes close in, the wall ends sooner.
+    while place.row(place.end).0 < 2.2 && place.end > ARCH.0 - 1.0 {
+        place.end -= 0.2;
+    }
     let lib = s.lib;
     let p = &lib.palette;
     let name = stop.name.trim_end_matches(" Station").to_owned();
+    let rails = rails(&place);
+    let (far, near) = (
+        (place.ahead - 2.6 - 0.16 * place.span.ramp as f32).min(place.end - 0.7),
+        place.joint() - 0.7,
+    );
     for fine in [true, false] {
         let b = if fine { &mut s.near } else { &mut s.far };
         platform(b, p, &place);
-        barrier(b, p, &place, fine);
+        barrier(b, p, &place, &rails, fine);
         arch(b, p, &place, fine);
-        let [first, second] = POLES.map(|d| place.behind + d);
-        for x in [first, second, AHEAD - 5.3, AHEAD - 7.9] {
+        let poles = rails.iter().map(|r| r.1 + 0.16);
+        for x in poles.chain([near, far]) {
             pole(b, p, &place, x);
         }
-        for x in [first, AHEAD - 5.3] {
+        for x in [rails[0].1 + 0.16, far] {
             blade(b, p, &place, x, &name, fine);
         }
+        rules(b, p, &place, near, fine);
         furniture(b, p, &place, &name, stop, fine);
     }
-    for x in [-20.0, -14.0, -8.0, -2.0] {
+    for x in [-14.0, -10.0, -6.0, -2.0] {
         let at = place.at(x, -1.5, 3.1) + s.origin.as_vec3();
         s.light(Light::point(at.as_dvec3(), kelvin(4000.0), 320.0, 12.0));
     }
 }
 
+/// Both ends of each length of the pipe rail.
+fn rails(f: &Place) -> Vec<(f32, f32)> {
+    let from = (f.nose() + GAP.1 + 0.6).min(GLASS - 1.5);
+    let count = ((GLASS - from) / 5.5).round().clamp(1.0, 3.0);
+    let step = (GLASS - from) / count;
+    (0..count as u32)
+        .map(|i| from + step * i as f32)
+        .map(|x| (x, x + step - 0.32))
+        .collect()
+}
+
+/// Splits a stretch where the platform bends, and at least every 3 m.
+fn stretch(f: &Place, from: f32, to: f32) -> Vec<f32> {
+    let mut out = vec![from, to];
+    let bends = f.span.bends().map(|s| f.behind + s as f32);
+    out.extend(bends.into_iter().chain([NOTCH]));
+    out.retain(|x| (from..=to).contains(x));
+    out.sort_by(f32::total_cmp);
+    out.dedup_by(|a, b| *a - *b < 0.05);
+    let mut fine = vec![out[0]];
+    for w in out.windows(2) {
+        let n = ((w[1] - w[0]) / 3.0).ceil();
+        fine.extend((1..=n as u32).map(|i| w[0] + (w[1] - w[0]) * i as f32 / n));
+    }
+    fine
+}
+
 fn platform(b: &mut Builder, p: &Palette, f: &Place) {
     let deck = Skin::new(Surface::Sidewalk.into(), rgb(0xf4f1e8));
-    let curb = Skin::new(Surface::Sidewalk.into(), rgb(0xd2cfc6));
     let brick = Skin::new(Surface::Pavers.into(), rgb(0xffb3aa));
-    // Ramps lead up from both ends, where the ground has the height of a curb.
-    let line = [
-        (f.behind + 9.5, 0.152),
-        (f.behind + 13.0, TOP),
-        (AHEAD - TAPER, TOP),
-        (AHEAD - 5.5, TOP),
-        (AHEAD - END, 0.292),
-        (AHEAD - 0.3, 0.152),
-    ];
-    for w in line.windows(2) {
-        let ((a, za), (e, ze)) = (w[0], w[1]);
-        let walled = e <= AHEAD - END;
+    let edge = Skin::new(Surface::ConcreteWall.into(), [0xf2, 0xee, 0xe6, kit::CURB]);
+    let dark = p.flat(rgb(0x3c3d3a));
+    // The foot of the ramp lies level with the crosswalk.
+    let last = f.ahead - 0.3;
+    let blunt = f.row(f.ahead - 2.0).0 > 2.2;
+    let foot = f.ahead - 2.0;
+    let top = |x: f32| {
+        let t = ((x - foot) / (last - foot)).clamp(0.0, 1.0);
+        f.top(x) - if blunt { 0.13 * t } else { 0.0 }
+    };
+    let up = f.behind + f.span.bends()[0] as f32;
+    // Buses stop at a face behind the line of the ramp's.
+    let face = |x: f32| if x < NOTCH { -0.06 } else { 0.0 };
+    let mut xs = stretch(f, up, last);
+    xs.extend([f.end, foot]);
+    xs.sort_by(f32::total_cmp);
+    for w in xs.windows(2).filter(|w| w[1] - w[0] > 0.01) {
+        let (a, e) = (w[0], w[1]);
+        let m = (a + e) / 2.0;
+        let (za, ze) = (top(a), top(e));
+        let y = face(m);
+        let walled = m < f.end;
         let back = |x: f32| {
             if walled {
                 f.wall(x) + 0.05
             } else {
-                -f.width(x)
+                f.curb(x).min(-0.2)
             }
         };
         b.quad(
@@ -222,77 +327,132 @@ fn platform(b: &mut Builder, p: &Palette, f: &Place) {
             [
                 f.at(a, back(a), za),
                 f.at(e, back(e), ze),
-                f.at(e, 0.0, ze),
-                f.at(a, 0.0, za),
+                f.at(e, y, ze),
+                f.at(a, y, za),
             ],
         );
-        b.quad(
-            curb,
-            [
-                f.at(e, 0.0, -0.3),
-                f.at(a, 0.0, -0.3),
-                f.at(a, 0.0, za),
-                f.at(e, 0.0, ze),
-            ],
-        );
-        b.quad(
-            curb,
-            [
-                f.at(a, back(a), 0.0),
-                f.at(e, back(e), 0.0),
-                f.at(e, back(e), ze),
-                f.at(a, back(a), za),
-            ],
-        );
-        if za == TOP && ze == TOP {
-            let z = TOP + 0.006;
+        let corner = |b: &mut Builder, x: f32, z: f32, top: f32| {
+            let uv = Vec2::new(x - f.behind, z - top);
+            b.vertex(f.at(x, y, z), f.y, f.x.extend(-1.0), uv, edge.color)
+        };
+        let v = [
+            corner(b, e, -0.1, ze),
+            corner(b, a, -0.1, za),
+            corner(b, a, za, za),
+            corner(b, e, ze, ze),
+        ];
+        b.indices(edge.mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
+        if !walled {
             b.quad(
-                brick,
+                edge.bare(),
                 [
-                    f.at(a, -0.75, z),
-                    f.at(e, -0.75, z),
-                    f.at(e, -0.12, z),
-                    f.at(a, -0.12, z),
+                    f.at(a, back(a), -0.1),
+                    f.at(e, back(e), -0.1),
+                    f.at(e, back(e), ze),
+                    f.at(a, back(a), za),
                 ],
             );
-            // Black strip which buses may rub against.
-            let n = f.lane((a + e) / 2.0, 0.0, 0.0);
-            let half = (e - a) / 2.0;
-            let rubber = p.flat(rgb(0x17181a));
-            b.bar(
-                rubber,
-                &n,
-                -half,
-                half,
-                TOP - 0.1,
-                TOP - 0.02,
-                0.0,
-                0.03,
-                skip::BACK,
+        } else {
+            // Sealant at the foot of the wall.
+            let (ya, ye) = (f.wall(a) + HALF, f.wall(e) + HALF);
+            b.quad(
+                dark,
+                [
+                    f.at(a, ya, za + 0.003),
+                    f.at(e, ye, ze + 0.003),
+                    f.at(e, ye + 0.02, ze + 0.003),
+                    f.at(a, ya + 0.02, za + 0.003),
+                ],
             );
         }
+        if za < TOP || ze < TOP || m > NOTCH {
+            continue;
+        }
+        let strip = |x: f32, y: f32| f.at(x, y, TOP + 0.01);
+        b.quad(
+            brick,
+            [
+                strip(a, -0.8),
+                strip(e, -0.8),
+                strip(e, -0.22),
+                strip(a, -0.22),
+            ],
+        );
+        // Rubber which buses may rub against.
+        let rubber = p.flat(rgb(0x17181a));
+        let (low, high, out) = (0.03, 0.14, y + 0.05);
+        b.quad(
+            rubber,
+            [
+                f.at(e, out, low),
+                f.at(a, out, low),
+                f.at(a, out, high),
+                f.at(e, out, high),
+            ],
+        );
+        b.quad(
+            rubber,
+            [
+                f.at(a, y, high),
+                f.at(e, y, high),
+                f.at(e, out, high),
+                f.at(a, out, high),
+            ],
+        );
     }
+    // Ends of the faces, which look back along the platform.
+    for (x, inner, outer, z) in [(up, -0.5, -0.06, top(up)), (NOTCH, -0.06, 0.0, top(NOTCH))] {
+        b.quad(
+            edge.bare(),
+            [
+                f.at(x, outer, -0.1),
+                f.at(x, inner, -0.1),
+                f.at(x, inner, z),
+                f.at(x, outer, z),
+            ],
+        );
+    }
+    let rust = p.flat(RUST);
     // Pad around the foot of the arch.
     let foot = f.arch(0.0);
-    let q = Vec2::new(foot.0, foot.1);
     b.quad(
-        brick,
-        [(-0.45, -0.45), (0.45, -0.45), (0.45, 0.45), (-0.45, 0.45)]
-            .map(|(x, y)| f.at(q.x + x, q.y + y, TOP + 0.012)),
+        rust,
+        [(-0.6, -0.45), (0.6, -0.45), (0.6, 0.45), (-0.6, 0.45)]
+            .map(|(x, y)| f.at(foot.0 + x, foot.1 + y, top(foot.0 + x) + 0.008)),
     );
+    if blunt {
+        // Warning plates before the crosswalk.
+        let (a, e) = (last - 0.85, last - 0.25);
+        let plates = Skin::new(Surface::TactilePaving.into(), rgb(0xa073ff));
+        b.quad(
+            plates,
+            [
+                f.at(a, f.curb(a) + 0.2, top(a) + 0.008),
+                f.at(e, f.curb(e) + 0.2, top(e) + 0.008),
+                f.at(e, -0.15, top(e) + 0.008),
+                f.at(a, -0.15, top(a) + 0.008),
+            ],
+        );
+        let sign = f.oncoming(last - 1.2, f.wall(f.end) - 0.05, 1.0);
+        keep_right(b, p, &sign.flipped());
+    }
     // Red pad where riders may leave through the gap in the wall.
     let red = Skin::new(Surface::Plaster.into(), rgb(0xb8413c));
-    let (a, e) = (f.behind + GAP.0, f.behind + GAP.1);
-    let z = 0.158;
-    let q = [
-        f.at(a, 0.08 - f.width(a), z),
-        f.at(e, 0.08 - f.width(e), z),
-        f.at(e, -0.9, z),
-        f.at(a, -0.9, z),
-    ];
-    b.quad(red, q);
+    let (a, e) = (f.nose() + GAP.0, f.nose() + GAP.1);
+    let z = 0.165;
+    let inner = |x: f32| (f.wall(x) + 1.6).min(-INSET - 0.2);
+    let outer = |x: f32| f.curb(x) + 0.2;
+    b.quad(
+        red,
+        [
+            f.at(a, outer(a), z),
+            f.at(e, outer(e), z),
+            f.at(e, inner(e), z),
+            f.at(a, inner(a), z),
+        ],
+    );
     let g = Frame {
-        o: f.at((a + e) / 2.0, 0.55 - f.width(e), z + 0.003),
+        o: f.at((a + e) / 2.0, outer(e) + 0.4, z + 0.003),
         r: f.x,
         up: f.y,
         n: Vec3::Z,
@@ -300,6 +460,16 @@ fn platform(b: &mut Builder, p: &Palette, f: &Place) {
     let t = Text::new(Font::Sans, 0.15, WHITE).align(Align::Center);
     p.label_within(b, &g, "EXIT ONLY", &t, 1.0);
     p.label_within(b, &g.moved(0.0, 0.24, 0.0), "EMERGENCY", &t, 1.0);
+}
+
+/// Point of the wall's cross section: meters toward the outer side, the height,
+/// and the shade of the paint.
+struct Point {
+    out: f32,
+    z: f32,
+    tone: f32,
+    /// Whether the side of a groove follows.
+    recess: bool,
 }
 
 /// Stretch of the concrete wall.  `line` lists the middle of the wall's top and
@@ -317,36 +487,69 @@ impl Run<'_> {
     const GROOVE: f32 = 0.035;
     const CHAMFER: f32 = 0.025;
 
-    /// Offset toward the outer side and height of the cross section, up the
-    /// outer face and down the inner one, and whether a groove's side follows.
-    fn section(&self, h: f32) -> Vec<(f32, f32, bool)> {
+    /// Points of the cross section, up the outer face and down the inner one to
+    /// the platform at `floor`.
+    fn section(&self, h: f32, floor: f32) -> Vec<Point> {
         let face = |z: f32| HALF + LEAN * (1.0 - z / h);
-        let mut out = vec![(face(0.0), 0.0, false)];
+        let point = |out: f32, z: f32| Point {
+            out,
+            z,
+            tone: 1.0,
+            recess: false,
+        };
+        let deep = |out: f32, z: f32| Point {
+            recess: true,
+            ..point(out, z)
+        };
+        // Water stands at the foot, just above the curb.
+        let damp = |z: f32| Point {
+            tone: 0.55,
+            ..point(face(z), z)
+        };
+        let mut all = vec![damp(0.0), damp(0.17), point(face(0.21), 0.21)];
         if self.grooves {
             for d in Self::GROOVES {
                 let (lo, hi) = (h - d - Self::GROOVE, h - d);
-                out.extend([
-                    (face(lo), lo, true),
-                    (face(lo) - 0.03, lo + 0.006, true),
-                    (face(hi) - 0.03, hi - 0.006, true),
-                    (face(hi), hi, false),
+                all.extend([
+                    deep(face(lo), lo),
+                    deep(face(lo) - 0.03, lo + 0.006),
+                    deep(face(hi) - 0.03, hi - 0.006),
+                    point(face(hi), hi),
                 ]);
             }
         }
         let c = Self::CHAMFER;
-        out.extend([
-            (HALF, h - c, false),
-            (HALF - c, h, false),
-            (c - HALF, h, false),
-            (-HALF, h - c, false),
-            (-HALF, 0.0, false),
+        all.extend([
+            point(HALF, h - c),
+            point(HALF - c, h),
+            point(c - HALF, h),
+            point(-HALF, h - c),
         ]);
-        out
+        if self.grooves {
+            all.extend([
+                deep(-HALF, h - 0.1),
+                deep(0.014 - HALF, h - 0.104),
+                deep(0.014 - HALF, h - 0.114),
+                point(-HALF, h - 0.118),
+            ]);
+        }
+        // Shoes and mops leave a dark band above the platform.
+        all.extend([
+            point(-HALF, floor + 0.13),
+            Point {
+                tone: 0.72,
+                ..point(-HALF, floor + 0.05)
+            },
+            Point {
+                tone: 0.5,
+                ..point(-HALF, 0.0)
+            },
+        ]);
+        all
     }
 
-    fn build(&self, b: &mut Builder, f: &Place) {
-        let wall = Skin::new(Surface::Plaster.into(), WALL);
-        let recess = wall.shaded(0.4);
+    fn build(&self, b: &mut Builder, p: &Palette, f: &Place) {
+        let wall = Skin::new(p.station, WHITE);
         let n = self.line.len();
         let at = |i: usize| Vec2::new(self.line[i].0, self.line[i].1);
         let dir = |i: usize| (at(i + 1) - at(i)).normalize();
@@ -361,16 +564,16 @@ impl Run<'_> {
                     i if i == n - 1 => a * self.slant[1],
                     _ => Vec2::ZERO,
                 };
-                self.section(h)
+                self.section(h, f.top(self.line[i].0))
                     .into_iter()
-                    .map(|(o, z, _)| {
-                        let q = at(i) + miter * o + on * (1.0 - z / h);
-                        f.at(q.x, q.y, z)
+                    .map(|c| {
+                        let q = at(i) + miter * c.out + on * (1.0 - c.z / h);
+                        f.at(q.x, q.y, c.z)
                     })
                     .collect()
             })
             .collect();
-        let kinds = self.section(1.0);
+        let kinds = self.section(1.0, 0.15);
         // Round corners shade smoothly, and sharp ones stay sharp.
         let along = |segment: usize, other: usize| {
             let (d, e) = (dir(segment), dir(other));
@@ -383,13 +586,14 @@ impl Run<'_> {
             let next = run + at(i).distance(at(i + 1));
             let mut rise = 0.0;
             for k in 0..kinds.len() - 1 {
-                let skin = if kinds[k].2 { recess } else { wall };
+                let deep = if kinds[k].recess { 0.4 } else { 1.0 };
                 let top = rise + w[0][k].distance(w[0][k + 1]);
                 let mut corner = |end: usize, row: usize, v: f32| {
                     let way = ways[end];
                     let out = way.cross(w[end][k + 1] - w[end][k]).normalize_or(Vec3::Z);
                     let uv = Vec2::new([run, next][end], v);
-                    b.vertex(w[end][k + row], out, way.extend(1.0), uv, skin.color)
+                    let color = shade(wall.color, deep * kinds[k + row].tone);
+                    b.vertex(w[end][k + row], out, way.extend(1.0), uv, color)
                 };
                 let v = [
                     corner(0, 0, rise),
@@ -397,14 +601,17 @@ impl Run<'_> {
                     corner(1, 1, top),
                     corner(0, 1, top),
                 ];
-                b.indices(skin.mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
+                b.indices(wall.mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
                 rise = top;
             }
             run = next;
         }
+        // Both feet, and the four corners of the top.
+        let high = kinds.iter().rposition(|k| k.z == 1.0).unwrap_or(2);
         for (ring, first) in [(&rings[0], true), (&rings[n - 1], false)] {
             let mut p = vec![ring[0]];
-            p.extend(&ring[ring.len() - 5..]);
+            p.extend(&ring[high - 2..=high + 1]);
+            p.push(ring[ring.len() - 1]);
             if !first {
                 p.reverse();
             }
@@ -416,56 +623,59 @@ impl Run<'_> {
 }
 
 /// Concrete wall between riders and car traffic, with a pipe rail and glass.
-fn barrier(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
-    let on = |x: f32, h: f32| (x, f.wall(x), h);
-    let nose = f.behind + NOSE;
+fn barrier(b: &mut Builder, p: &Palette, f: &Place, rails: &[(f32, f32)], fine: bool) {
+    let on = |x: f32| (x, f.wall(x), f.crest(x));
+    let nose = f.nose();
     // Blunt, with round corners.
-    const INNER: f32 = -0.55;
-    let half = (INNER - f.wall(nose + 0.7)) / 2.0;
+    let first = nose + 0.6;
+    let inner = (f.wall(first) + 1.4).min(-0.55);
+    let half = (inner - f.wall(first)) / 2.0;
     let steps = if fine { 12 } else { 4 };
-    let mut around = vec![(nose + 1.5, INNER, 1.05)];
+    let mut around = vec![(nose + 1.5, inner, 0.98)];
     around.extend((0..=steps).map(|i| {
         let (sin, cos) = (PI * i as f32 / steps as f32).sin_cos();
         let x = nose + 0.45 * (1.0 - sin.max(0.0).powf(0.7));
-        let y = INNER - half + half * cos.signum() * cos.abs().powf(0.7);
-        (x, y, 1.05)
+        let y = inner - half + half * cos.signum() * cos.abs().powf(0.7);
+        (x, y, 0.98)
     }));
-    around.push(on(nose + 0.7, 1.05));
-    let exit = [on(nose + 0.7, 1.05), on(f.behind + GAP.0 - 0.25, 1.05)];
-    let (from, to) = (f.behind + GAP.1 + 0.25, AHEAD - TAPER);
-    let main = [
-        on(from, 0.98),
-        on(f.behind + TAPER, 0.99),
-        on(f.behind + 13.0, 1.05),
-        on(to, 1.05),
-    ];
-    let ramp = [
-        on(to, 1.05),
-        on(AHEAD - 7.7, 1.05),
-        on(AHEAD - 7.5, 0.9),
-        on(AHEAD - END - 0.5, 0.86),
-    ];
+    around.push(on(first));
+    let (from, to) = (nose + GAP.1 + 0.25, f.joint());
+    let line = |a: f32, z: f32| -> Vec<(f32, f32, f32)> {
+        let n = ((z - a) / 4.0).ceil().max(1.0);
+        (0..=n as u32)
+            .map(|i| on(a + (z - a) * i as f32 / n))
+            .collect()
+    };
+    let exit = line(first, nose + GAP.0 - 0.25);
+    let main = line(from, to);
+    let mut ramp = line(to, f.end);
+    if f.step {
+        ramp[0].2 = 1.05;
+        ramp.insert(1, on(to + 0.15));
+    }
     for (line, slant, grooves) in [
-        (&around[..], [0.0, 0.0], false),
-        (&exit[..], [0.0, 0.25], true),
-        (&main[..], [0.25, 0.0], true),
-        (&ramp[..], [0.0, 0.5], false),
+        (&around, [0.0, 0.0], false),
+        (&exit, [0.0, 0.25], true),
+        (&main, [0.25, 0.0], true),
+        (&ramp, [0.0, 0.5], true),
     ] {
-        let grooves = grooves && fine;
         Run {
             line,
             slant,
-            grooves,
+            grooves: grooves && fine,
         }
-        .build(b, f);
+        .build(b, p, f);
     }
     if fine {
         // Joints lean, like the ends.
         let dark = p.flat(rgb(0x3c3f3d));
-        let count = ((to - from) / 3.0).round();
-        let steps = (1..count as u32).map(|i| from + (to - from) * i as f32 / count);
-        for x in steps.chain([to, AHEAD - 6.3]) {
-            let h = if x > AHEAD - 7.5 { 0.84 } else { 1.0 };
+        let split = |a: f32, z: f32, step: f32| {
+            let count = ((z - a) / step).round().max(1.0);
+            (1..count as u32).map(move |i| a + (z - a) * i as f32 / count)
+        };
+        let joints = split(from, to, 3.0).chain([to]);
+        for x in joints.chain(split(to, f.end, 5.0)) {
+            let h = f.crest(x + 0.2) - 0.02;
             let q = |x: f32, o: f32, z: f32| f.at(x, f.wall(x) + o, z);
             let (out, foot) = (-HALF - 0.004, -HALF - LEAN - 0.004);
             b.quad(
@@ -487,15 +697,18 @@ fn barrier(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
                 ],
             );
         }
+        // Drain of the space behind the nose.
+        let face = |z: f32| nose - HALF - LEAN * (1.0 - z / 0.98) - 0.004;
+        let y = inner - 0.55 * half;
+        b.quad(
+            p.flat(rgb(0x16181a)),
+            [(y, 0.2), (y - 0.09, 0.2), (y - 0.09, 0.34), (y, 0.34)]
+                .map(|(y, z)| f.at(face(z), y, z)),
+        );
     }
     let white = p.painted(rgb(0xeceeed));
     let sides = if fine { 18 } else { 6 };
-    let [first, second] = POLES.map(|d| f.behind + d);
-    for (a, z) in [
-        (f.behind + 10.4, first - 0.16),
-        (first + 0.16, second - 0.16),
-        (second + 0.16, f.behind + 17.0),
-    ] {
+    for &(a, z) in rails {
         const RADIUS: f32 = 0.16;
         let z0 = 1.05 + 0.09 + RADIUS;
         let end = |x: f32| f.at(x, f.wall(x), z0);
@@ -517,7 +730,7 @@ fn barrier(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
             }
         }
     }
-    let mut x = f.behind + 17.6;
+    let mut x = GLASS + 0.5;
     while x < -0.4 {
         let g = f.lane(x, f.wall(x), 0.0);
         // Fins narrow toward the top.
@@ -565,8 +778,8 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
         b.pipe(white, &path, 0.27, sides);
     }
     // Roof, higher toward the bus.
-    let (r0, r1) = (-1.5, -19.5);
-    let (front, back) = ((-0.1, 3.95), (-WIDTH - 0.1, 3.25));
+    let (r0, r1) = ROOF;
+    let (front, back) = ((-0.1, 3.95), (f.wall(r1 / 2.0) - 0.55, 3.25));
     let along = |x: f32, k: f32, lift: f32| {
         f.at(
             x,
@@ -681,7 +894,7 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
 fn pole(b: &mut Builder, p: &Palette, f: &Place, x: f32) {
     let white = p.painted(rgb(0xeceeed));
     let g = f.oncoming(x, f.wall(x), 0.0);
-    let foot = if x > AHEAD - 7.6 { 0.86 } else { 1.05 };
+    let foot = f.crest(x);
     b.bar(
         white,
         &g,
@@ -837,11 +1050,21 @@ fn lynx(b: &mut Builder, p: &Palette, f: &Frame, w: f32) {
 
 fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, fine: bool) {
     let orange = p.painted(rgb(0xd9631f));
-    for x in [-13.5, -10.8] {
-        let g = f.lane(x, f.wall(x) + 0.5, TOP);
-        b.bar(orange, &g, -0.95, 0.95, 0.38, 0.47, -0.05, 0.42, 0);
-        for u in [-0.95f32, -0.02, 0.91] {
-            b.bar(orange, &g, u, u + 0.04, 0.0, 0.38, -0.05, 0.42, skip::CAPS);
+    let spare = (f.nose() + 9.0 < -23.6).then_some(-23.6);
+    for x in [-6.9, -5.6].into_iter().chain(spare) {
+        let g = f.lane(x, f.wall(x) + 0.5, f.top(x));
+        b.bar(orange, &g, -0.6, 0.6, 0.4, 0.46, -0.05, 0.42, 0);
+        for u in [-0.6f32, 0.56] {
+            b.bar(orange, &g, u, u + 0.04, 0.0, 0.4, -0.05, 0.42, skip::CAPS);
+        }
+        if fine {
+            for u in [-0.4, 0.4] {
+                let hoop: Vec<Vec3> = (0..=8)
+                    .map(|i| (PI * i as f32 / 8.0).sin_cos())
+                    .map(|(sin, cos)| g.at(u, 0.45 + 0.24 * sin, 0.18 + 0.2 * cos))
+                    .collect();
+                b.pipe(orange, &hoop, 0.018, 6);
+            }
         }
     }
     // Help column with a blue light.
@@ -859,70 +1082,31 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
     );
     b.sphere(p.lamp(Lamp::PanelBlue), g.at(0.0, 2.42, 0.0), 0.09, 10);
     cabinets(b, p, f, fine);
-    b.tube(
-        p.painted(rgb(0xe4e5e2)),
-        f.at(0.4, f.wall(0.4) + 0.5, TOP),
-        f.at(0.4, f.wall(0.4) + 0.5, TOP + 0.95),
-        0.26,
-        0.26,
-        14,
-        true,
-    );
-    // Keep-right sign over a striped marker, behind the end of the wall.
-    let n = f.oncoming(f.behind + NOSE + 0.45, -1.0, 1.0);
-    b.tube(
-        galvanized(),
-        n.at(0.0, -0.85, 0.0),
-        n.at(0.0, 2.55, 0.0),
-        0.03,
-        0.03,
-        6,
-        true,
-    );
-    b.rect(p.sheeted(rgb(0x17181a)), &n, -0.15, 0.15, 0.2, 1.1, 0.04);
-    for i in 0..6 {
-        let v = 0.2 + i as f32 * 0.15;
-        // Stripes slope down toward the side where traffic passes.
-        b.quad(
-            p.sheeted(rgb(0xf3b31c)),
-            [
-                n.at(-0.15, (v + 0.15).min(1.1), 0.043),
-                n.at(0.15, v, 0.043),
-                n.at(0.15, v + 0.075, 0.043),
-                n.at(-0.15, (v + 0.225).min(1.1), 0.043),
-            ],
+    for x in [0.4, -19.0] {
+        // Mesh basket below a white lid.
+        let at = |z: f32| f.at(x, f.wall(x) + 0.5, TOP + z);
+        b.tube(
+            p.painted(rgb(0xb9bdbb)),
+            at(0.0),
+            at(0.72),
+            0.24,
+            0.26,
+            14,
+            false,
+        );
+        b.tube(
+            p.painted(rgb(0xe9eae8)),
+            at(0.72),
+            at(1.02),
+            0.28,
+            0.25,
+            14,
+            true,
         );
     }
-    b.rect(p.sheeted(rgb(0x17181a)), &n, -0.31, 0.31, 1.75, 2.52, 0.04);
-    b.rect(p.sheeted(WHITE), &n, -0.295, 0.295, 1.765, 2.505, 0.043);
-    let ink = p.sheeted(rgb(0x17181a));
-    b.rect(ink, &n, -0.2, -0.06, 2.2, 2.42, 0.045);
-    b.tri(
-        ink,
-        [
-            n.at(-0.2, 2.2, 0.045),
-            n.at(-0.13, 2.06, 0.045),
-            n.at(-0.06, 2.2, 0.045),
-        ],
-    );
-    b.quad(
-        ink,
-        [
-            n.at(-0.1, 1.82, 0.045),
-            n.at(0.0, 1.82, 0.045),
-            n.at(0.16, 2.1, 0.045),
-            n.at(0.07, 2.13, 0.045),
-        ],
-    );
-    b.rect(ink, &n, 0.07, 0.16, 2.1, 2.28, 0.045);
-    b.tri(
-        ink,
-        [
-            n.at(0.0, 2.27, 0.045),
-            n.at(0.23, 2.27, 0.045),
-            n.at(0.115, 2.45, 0.045),
-        ],
-    );
+    let x = f.nose() + 0.45;
+    let y = (f.wall(x) + 0.65).min(-0.8);
+    keep_right(b, p, &f.oncoming(x, y, 1.0));
     if !fine {
         return;
     }
@@ -934,7 +1118,7 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
         }
     }
     // The name reads down a panel beside the arch.
-    let q = f.oncoming(-22.8, f.wall(-22.8) + 0.35, TOP);
+    let q = f.oncoming(-19.8, f.wall(-19.8) + 0.35, TOP);
     b.bar(p.painted(PANEL), &q, -0.2, 0.2, 0.7, 3.4, -0.04, 0.04, 0);
     for g in [q, q.flipped()] {
         let v = Frame {
@@ -965,7 +1149,7 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
         );
     }
     // Map case on the wall.
-    let m = f.lane(-17.0, f.wall(-17.0) + 0.17, TOP);
+    let m = f.lane(-13.5, f.wall(-13.5) + 0.17, TOP);
     b.bar(
         p.painted(PANEL),
         &m,
@@ -988,13 +1172,102 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
     b.rect(p.sheeted(NAVY), &m, 0.22, 0.5, 0.8, 1.45, 0.033);
 }
 
+/// Keep-right sign over a striped marker.
+fn keep_right(b: &mut Builder, p: &Palette, n: &Frame) {
+    b.tube(
+        galvanized(),
+        n.at(0.0, -0.85, 0.0),
+        n.at(0.0, 2.55, 0.0),
+        0.03,
+        0.03,
+        6,
+        true,
+    );
+    b.rect(p.sheeted(rgb(0x17181a)), n, -0.15, 0.15, 0.2, 1.1, 0.04);
+    for i in 0..6 {
+        let v = 0.2 + i as f32 * 0.15;
+        // Stripes slope down toward the side where traffic passes.
+        b.quad(
+            p.sheeted(rgb(0xf3b31c)),
+            [
+                n.at(-0.15, (v + 0.15).min(1.1), 0.043),
+                n.at(0.15, v, 0.043),
+                n.at(0.15, v + 0.075, 0.043),
+                n.at(-0.15, (v + 0.225).min(1.1), 0.043),
+            ],
+        );
+    }
+    b.rect(p.sheeted(rgb(0x17181a)), n, -0.31, 0.31, 1.75, 2.52, 0.04);
+    b.rect(p.sheeted(WHITE), n, -0.295, 0.295, 1.765, 2.505, 0.043);
+    let ink = p.sheeted(rgb(0x17181a));
+    b.rect(ink, n, -0.2, -0.06, 2.2, 2.42, 0.045);
+    b.tri(
+        ink,
+        [
+            n.at(-0.2, 2.2, 0.045),
+            n.at(-0.13, 2.06, 0.045),
+            n.at(-0.06, 2.2, 0.045),
+        ],
+    );
+    b.quad(
+        ink,
+        [
+            n.at(-0.1, 1.82, 0.045),
+            n.at(0.0, 1.82, 0.045),
+            n.at(0.16, 2.1, 0.045),
+            n.at(0.07, 2.13, 0.045),
+        ],
+    );
+    b.rect(ink, n, 0.07, 0.16, 2.1, 2.28, 0.045);
+    b.tri(
+        ink,
+        [
+            n.at(0.0, 2.27, 0.045),
+            n.at(0.23, 2.27, 0.045),
+            n.at(0.115, 2.45, 0.045),
+        ],
+    );
+}
+
+/// The station's rules, and pictures of what is forbidden, on the pole before
+/// the arch.
+fn rules(b: &mut Builder, p: &Palette, f: &Place, x: f32, fine: bool) {
+    let g = f.oncoming(x, f.wall(x), f.crest(x)).flipped();
+    let white = p.sheeted(WHITE);
+    let (low, high) = ((0.42, 0.8), (0.86, 1.28));
+    for (v0, v1) in [low, high] {
+        b.bar(white, &g, -0.2, 0.2, v0, v1, 0.085, 0.1, 0);
+    }
+    if !fine {
+        return;
+    }
+    let ink = p.sheeted(rgb(0x202a26));
+    b.rect(ink, &g, -0.19, 0.19, 1.19, 1.27, 0.103);
+    let t = Text::new(Font::Sans, 0.036, rgb(0xd7dd5a));
+    p.label_within(b, &g.moved(0.0, 1.212, 0.106), "LYNX STATION", &t, 0.34);
+    for (v, w) in [
+        (1.13, 0.16),
+        (1.09, 0.13),
+        (1.02, 0.15),
+        (0.98, 0.16),
+        (0.91, 0.12),
+    ] {
+        b.rect(ink, &g, -w, w, v, v + 0.018, 0.103);
+    }
+    let t = Text::new(Font::Sans, 0.105, rgb(0xb8322c));
+    for (u, v) in [(-0.09, 0.64), (0.09, 0.64), (-0.09, 0.47), (0.09, 0.47)] {
+        p.label(b, &g.moved(u, v, 0.103), "\u{d8}", &t);
+    }
+}
+
 /// Steel cabinets for the station's equipment, beside the way out.
 fn cabinets(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     // Bare aluminum, too dull to mirror the street.
     let steel = Skin::new(Surface::MetalPainted.into(), rgb(0xe8ebec));
-    let base = Skin::new(Surface::Plaster.into(), WALL);
+    let base = Skin::new(p.station, WHITE);
     let dark = p.flat(rgb(0x4a4d4f));
-    let c = f.oncoming(f.behind + 11.0, -1.95, 0.1);
+    let x = f.nose() + GAP.1 + 1.6;
+    let c = f.oncoming(x, f.wall(x) + 0.8, 0.1);
     for (u0, u1, height, deep) in [(-0.42, 0.42, 1.95, 0.35), (-0.96, -0.47, 1.15, 0.3)] {
         b.bar(
             base,
