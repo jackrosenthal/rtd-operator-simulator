@@ -193,9 +193,10 @@ fn main() -> Result<()> {
         tiles
             .par_iter()
             .map(|(id, samples)| {
-                let Ok(tile) = pack::load::<Tile>(&pack::tile_path(&args.data.dir, *id)) else {
+                let Ok(mut tile) = pack::load::<Tile>(&pack::tile_path(&args.data.dir, *id)) else {
                     return vec![];
                 };
+                rtd_world::correct(&mut tile);
                 let surface = surfaces.build(&tile);
                 let input = TileInput {
                     tile: &tile,
