@@ -3,7 +3,7 @@
 //! 2022 aerial photos, walls from photos of 2008 to 2025.
 
 use glam::{Vec2, Vec3};
-use rtd_render::Surface;
+use rtd_render::{GlassRain, Image, Material, Shading, Surface, kelvin, srgb};
 
 use super::civic::sign;
 use super::massing::RoofShape;
@@ -117,7 +117,15 @@ fn glazing(s: &mut Stage, roof: &Roof, [a, z]: [Vec2; 2], foot: f32) {
     let glass = if s.far() {
         s.p.glass(Glass::Office)
     } else {
-        s.p.clear
+        s.m.custom("coated-glass", |_| Material {
+            shading: Shading::Glass {
+                opacity: 0.68,
+                rain: GlassRain::None,
+            },
+            // The share of the light which the coating mirrors.
+            metallic: 0.24,
+            ..Material::plain(srgb(0xadcec3), 0.02)
+        })
     };
     s.b.quad(
         glass,
@@ -225,7 +233,7 @@ fn entrance(s: &mut Stage, [a, z]: [Vec2; 2], base: f32) {
     ];
     s.volume(&lobby, &ring, [base, base + DOORS[0]], RoofShape::Flat, 0.0);
     if !s.far() {
-        let style = Text::new(Font::Sans, (w * 0.05).min(1.3), rgb(0xf2f4f3)).ink(Ink::Lit);
+        let style = Text::new(Font::Sans, (w * 0.05).min(1.3), rgb(0xf2f4f3)).ink(Ink::Free);
         let at = [w / 2.0, DOORS[1] + 0.1, 2.4];
         (s.p).write(&mut s.b, &f, style, at, "COLORADO CONVENTION CENTER");
     }
@@ -293,6 +301,25 @@ fn exhibits(s: &mut Stage) {
     }
 }
 
+/// Light on a wall from lamps which shine up at the wall's upper part.
+fn uplit() -> Image {
+    let (width, height) = (4, 64);
+    let shade = |y: u32| {
+        let up = 1.0 - (y as f32 + 0.5) / height as f32;
+        let t = ((up - 0.15) / 0.65).clamp(0.0, 1.0);
+        let light = 0.25 + 0.75 * t * t * (3.0 - 2.0 * t);
+        (light.powf(1.0 / 2.2) * 255.0) as u8
+    };
+    let rgba = (0..height)
+        .flat_map(|y| [shade(y); 4].repeat(width as usize))
+        .collect();
+    Image {
+        width,
+        height,
+        rgba,
+    }
+}
+
 /// What shows through the glass: a white wall, galleries, saucers of light
 /// below the roof, and columns.
 fn interior(
@@ -307,10 +334,18 @@ fn interior(
     if s.far() {
         return;
     }
-    let white = Skin::new(s.p.ceiling, rgb(0xf0f4f8));
+    let white = s.m.custom("lit-hall", |up| Material {
+        emissive_map: Some(up.create_image(uplit())),
+        // Luminance near the lamps.
+        emissive: kelvin(4000.0).map(|c| c * 130.0),
+        weathered: false,
+        ..Material::plain(srgb(0xf0f4f8), 0.85)
+    });
     let f = Frame::wall(a.extend(0.0), z.extend(0.0));
     let w = a.distance(z);
-    s.b.quad(
+    // Short of the image's edges, which repeat.
+    let (top, bottom) = (0.02, 0.98);
+    s.b.quad_uv(
         white,
         [
             f.at(0.0, floor, 0.06),
@@ -318,6 +353,7 @@ fn interior(
             f.at(w, roof.soffit(z), 0.06),
             f.at(0.0, roof.soffit(a), 0.06),
         ],
+        [[0.0, bottom], [1.0, bottom], [1.0, top], [0.0, top]].map(Vec2::from),
     );
     let pale = s.paint(0xe6e9e8);
     for [height, depth] in galleries {
@@ -354,8 +390,8 @@ fn interior(
             s.b.tube(pale, c, c + Vec3::Z * 0.7, r, r, sides, true);
         }
         if s.near() {
-            let white = rtd_render::kelvin(4000.0);
-            s.lamp(c.extend(under - 7.0), white, 3200.0, 36.0);
+            let white = kelvin(4000.0);
+            s.lamp(c.extend(under - 7.0), white, 26_000.0, 36.0);
         }
     }
 }
@@ -455,10 +491,10 @@ fn canopy(s: &mut Stage) {
     let ring = [
         Vec2::new(50.0, 132.0),
         Vec2::new(60.0, 122.0),
-        Vec2::new(82.0, 141.0),
-        Vec2::new(71.5, 151.5),
+        Vec2::new(80.0, 140.8),
+        Vec2::new(70.2, 150.5),
     ];
-    let (center, radius) = (Vec2::new(69.6, 141.4), 5.0);
+    let (center, radius) = (Vec2::new(68.9, 141.6), 4.6);
     let mut hole = circle(center, radius, s.sides(radius), 0.0);
     // Clockwise, so that the rim faces the hole.
     hole.reverse();

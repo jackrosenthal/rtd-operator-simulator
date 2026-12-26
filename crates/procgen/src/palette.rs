@@ -115,6 +115,8 @@ pub enum Ink {
     Shadow,
     /// Lamps of a road sign in the letters' color, which dim at night.
     Display,
+    /// Like [`Ink::Lit`], for letters which stand free, e.g., before glass.
+    Free,
 }
 
 impl Text {
@@ -360,7 +362,7 @@ pub struct Palette {
     uploader: Uploader,
     letters: Letters,
     atlas: TextureId,
-    ink: [MaterialId; 8],
+    ink: [MaterialId; 9],
     /// Old paint on each of [`BRICKS`].
     old: [MaterialId; 4],
     logos: [MaterialId; 5],
@@ -619,6 +621,16 @@ impl Palette {
                     ..Material::default()
                 }),
                 ink(0.0, 8.0, 0.0),
+                up.add_material(&Material {
+                    color_map: Some(atlas),
+                    emissive_map: Some(atlas),
+                    emissive: [260.0; 3],
+                    alpha_test: true,
+                    legible: true,
+                    roughness: 0.5,
+                    weathered: false,
+                    ..Material::default()
+                }),
             ],
             old,
             display: up.add_material(&screen(swatches())),
