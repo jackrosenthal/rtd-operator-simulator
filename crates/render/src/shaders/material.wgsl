@@ -784,7 +784,7 @@ fn furniture(trade: i32, plane: i32, p: vec2f, width: f32, h: vec3f, pixel: f32)
 // Light leaving a furnished room behind glass, in cd/m^2.  `p` is in meters
 // on the facade; `ray` points inward along -z, and `eye` is the distance to the
 // glass.
-fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, daylight: vec3f, pixel: f32, eye: f32) -> Room {
+fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, lamps: f32, daylight: vec3f, pixel: f32, eye: f32) -> Room {
     let cell = floor(p / size.xy);
     // Shops are wide, and offices deep.
     let shop = size.x > 6.0;
@@ -920,10 +920,11 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         glow *= 1.0 - closed;
         hot *= 1.0 - closed;
     } else if h3.x > 0.93 {
-        // Only a television.
-        lux = 8.0;
+        // Only a television, which is alike everywhere.
+        lux = 8.0 / lamps;
         tone = vec3f(0.35, 0.55, 1.0);
     }
+    lux *= lamps;
     let lamp = tone * lux * on;
     // Light pools around a lamp in homes, and spreads evenly elsewhere.
     let bulb = vec3f(box.x * (0.25 + 0.5 * h3.y), box.y * mix(0.45, 0.9, h3.z), -box.z * (0.25 + 0.45 * h2.x));
@@ -1386,6 +1387,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             var p = uv;
             var size = m.params.xyz;
             var is_glass = 1.0;
+            let lamps = select(1.0, m.params2.x, m.kind == KIND_WINDOW);
             if m.kind == KIND_FACADE {
                 let cell_size = m.params.xy;
                 let q = fract(uv / cell_size) * cell_size - cell_size * 0.5;
@@ -1409,7 +1411,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             if is_glass > 0.0 {
                 let ray = -vec3f(dot(to_eye, t), dot(to_eye, b), dot(to_eye, n));
                 // Shrink the view into a recess behind the glass.
-                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance(n), pixel_size(v.position), length(v.position));
+                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, lamps, day_illuminance(n), pixel_size(v.position), length(v.position));
                 let facing = abs(ray.z);
                 if m.kind == KIND_WINDOW && v.color.r < 0.99 {
                     // Jambs, head, and sill of an opening in a flat wall.  The

@@ -5,7 +5,7 @@ use glam::{Vec2, Vec3};
 use super::Work;
 use super::masonry::{along, flat, flat_holed, reveal, segmental, solid, sweep, trace};
 use super::relief::{carve, dome, volute};
-use super::sides::{SIDE, sash};
+use super::sides::{SIDE, sash, shopfront};
 use crate::kit::{Frame, polygon, skip};
 
 /// Half the depth of the wings.
@@ -299,13 +299,18 @@ fn wall(w: &mut Work, f: &Frame, [a, z]: [f32; 2], holes: &[Hole], street: bool)
                 0.0,
                 skip::BACK | skip::CAPS,
             );
-            sash(w, f, [l, h.u - 0.14, v0, v1], -0.3);
-            sash(w, f, [h.u + 0.14, r, v0, v1], -0.3);
+            sash(w, f, [l, h.u - 0.14, v0, v1], -0.3, h.u);
+            sash(w, f, [h.u + 0.14, r, v0, v1], -0.3, h.u);
+        } else if v0 < UPPER[0] {
+            shopfront(w, f, [l, r, v0, v1], -0.3);
         } else {
-            sash(w, f, [l, r, v0, v1], -0.3);
+            sash(w, f, [l, r, v0, v1], -0.3, h.u);
         }
         if h.pair && street {
             arch(w, f, h.u, h.half + 0.1, v1);
+            if w.near() {
+                downlight(w, f, h.u, 0.06, 900.0);
+            }
         } else if !street {
             let (l, r) = (l - 0.2, r + 0.2);
             w.b.bar(trim, f, l, r, v1, v1 + 0.5, 0.0, 0.05, skip::BACK);
@@ -395,6 +400,14 @@ fn arch(w: &mut Work, f: &Frame, u: f32, half: f32, z: f32) {
     }
 }
 
+/// Lamp under the eave which grazes the stone below.  `d` is the stone's face.
+fn downlight(w: &mut Work, f: &Frame, u: f32, d: f32, candela: f32) {
+    let from = f.at(u, 12.1, d + 0.4);
+    w.b.disc(w.k.globe, from + f.up * 0.06, -f.up, 0.06, 8);
+    let color = rtd_render::kelvin(2900.0);
+    w.spot(from, f.at(u, 7.4, d), color, candela, 0.35);
+}
+
 fn pilaster(w: &mut Work, f: &Frame, u: f32, half: f32) {
     if w.far() {
         w.b.rect(w.k.trim, f, u - half, u + half, FOOT, EAVE, 0.12);
@@ -435,6 +448,7 @@ fn pilaster(w: &mut Work, f: &Frame, u: f32, half: f32) {
         skip::BACK,
     );
     if w.near() {
+        downlight(w, f, u, 0.2, 3500.0);
         w.b.disc(trim.shaded(0.8), f.at(u, 5.6, 0.215), f.n, 0.24, 16);
         w.b.disc(trim, f.at(u, 5.6, 0.225), f.n, 0.17, 16);
         // Downspout.
@@ -536,8 +550,8 @@ fn entrance(w: &mut Work, f: &Frame, u: f32, half: f32) {
         0.0,
         skip::BACK | skip::CAPS,
     );
-    sash(w, g, [u - wide, u - post, v0, v1], -0.45);
-    sash(w, g, [u + post, u + wide, v0, v1], -0.45);
+    sash(w, g, [u - wide, u - post, v0, v1], -0.45, u);
+    sash(w, g, [u + post, u + wide, v0, v1], -0.45, u);
     w.b.bar(
         trim,
         g,
@@ -676,13 +690,9 @@ fn entrance(w: &mut Work, f: &Frame, u: f32, half: f32) {
         skip::BACK,
     );
     if w.near() {
-        w.spot(
-            g.at(u, 5.4, 2.2),
-            g.at(u, 11.0, 0.0),
-            rtd_render::kelvin(2800.0),
-            160.0,
-            0.6,
-        );
+        for s in [-1.0f32, 1.0] {
+            downlight(w, g, u + s * (half - 0.28), 0.09, 3500.0);
+        }
     }
 }
 

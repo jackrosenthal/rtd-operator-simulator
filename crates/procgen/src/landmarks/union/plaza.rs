@@ -10,6 +10,7 @@ use super::Work;
 use super::masonry::sheet;
 use super::skins::{JETS, SLAB};
 use crate::kit::{Frame, Rng, Skin, mix, rgb, skip};
+use crate::props::road_light;
 use crate::stations::plaza::{GROVE, STREET_TREES};
 
 /// `u0, u1, d0, d1` of the fountain.
@@ -560,6 +561,14 @@ fn patio(w: &mut Work, f: &Frame, [a, z]: [f32; 2], [d0, d1]: [f32; 2], umbrella
             let r = if i % 12 == 0 { 0.022 } else { 0.007 };
             w.b.bar(iron, &g, u - r, u + r, 0.0, 0.96, -r, r, skip::CAPS);
         }
+        if w.december() {
+            let bulbs = (long / 0.35) as i32;
+            for i in 0..bulbs {
+                let u = (i as f32 + 0.5) * 0.35;
+                let sag = 0.05 * (u * 4.0).sin().abs();
+                w.b.sphere(w.k.bulbs[0], g.at(u, 0.99 - sag, 0.05), 0.04, 3);
+            }
+        }
     };
     run([a, d1], [z, d1]);
     run([a, d0], [a, d1]);
@@ -789,13 +798,10 @@ fn lamp(w: &mut Work, f: &Frame, [u, d]: [f32; 2], double: bool) {
         );
         if w.near() {
             let at = c + Vec3::Z * (high - 0.35);
-            w.spot(
-                at,
-                at - Vec3::Z * 5.0,
-                rtd_render::kelvin(3000.0),
-                900.0,
-                1.15,
-            );
+            let toward = (g.r * s).truncate().to_angle();
+            let color = rtd_render::kelvin(4200.0);
+            w.lights
+                .push(road_light(at, high - 0.35, toward, color, 800.0, 26.0));
         }
     }
 }
@@ -870,6 +876,27 @@ fn flagpole(w: &mut Work, f: &Frame) {
     }
 }
 
+/// Lit star with eight points, seen from the street and from the station.
+fn star(w: &mut Work, g: &Frame) {
+    let point = |i: usize| {
+        let long = match i % 16 {
+            0 | 8 => 0.85,
+            4 | 12 => 0.62,
+            i if i % 2 == 0 => 0.42,
+            _ => 0.15,
+        };
+        let (sin, cos) = (i as f32 * TAU / 16.0).sin_cos();
+        Vec3::new(sin * long, cos * long, 0.0)
+    };
+    for side in [*g, g.flipped()] {
+        for i in 0..16 {
+            // Counterclockwise from the front.
+            let [p, q] = [point(i + 1), point(i)].map(|p| side.at(p.x, p.y, 0.0));
+            w.b.tri(w.k.bulbs[0], [side.at(0.0, 0.0, 0.09), p, q]);
+        }
+    }
+}
+
 /// December's tree beside the flagpole.
 fn tree(w: &mut Work, f: &Frame) {
     let g = stand(w, f, -4.6, 54.2);
@@ -899,13 +926,13 @@ fn tree(w: &mut Work, f: &Frame) {
     );
     w.b.lathe(green, g.o, &line, sides);
     let mut rng = Rng::new(25);
-    let count = if w.near() { 900 } else { 220 };
+    let count = if w.near() { 2600 } else { 500 };
     for i in 0..count {
         let t = rng.unit().powf(1.5);
         let a = i as f32 * 2.399;
         let k = r * (1.0 - t).powf(0.9) + 0.06;
         let p = g.o + Vec3::new(a.cos() * k, a.sin() * k, 0.8 + t * (h - 0.2));
-        if w.near() && i % 4 != 0 {
+        if w.near() && i % 4 == 0 {
             let out = Vec3::new(a.cos(), a.sin(), 0.0);
             let side = out.cross(Vec3::Z) * 0.16;
             w.b.tri(
@@ -913,15 +940,17 @@ fn tree(w: &mut Work, f: &Frame) {
                 [p - side, p + side, p + out * 0.45 - Vec3::Z * 0.12],
             );
         }
-        let bulb = w.k.bulbs[i % w.k.bulbs.len()];
+        // Warm white, red, green, blue, and gold.
+        let hue = [3, 0, 2, 1, 3, 0, 2, 3, 1, 4, 2][i % 11];
+        let bulb = w.k.bulbs[hue];
         w.b.sphere(
             bulb,
             p + Vec3::Z * 0.05,
-            if w.near() { 0.035 } else { 0.06 },
-            4,
+            if w.near() { 0.04 } else { 0.07 },
+            3,
         );
     }
-    w.b.sphere(w.k.globe, g.at(0.0, 0.7 + h + 0.2, 0.0), 0.2, 8);
+    star(w, &g.moved(0.0, 0.7 + h + 0.75, 0.0));
     let gift = w.iron(0xa31f24);
     for i in 0..9 {
         let a = i as f32 * TAU / 9.0;

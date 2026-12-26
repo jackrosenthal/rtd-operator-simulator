@@ -51,13 +51,23 @@ pub fn build(w: &mut Work, f: &Frame) {
     rods(w, f);
     hotel(w, f);
     if w.near() {
-        // Lamps under the glass.
+        // Lamps under the glass, which shine down.
+        let mut down = |u: f32, d: f32, candela: f32| {
+            let at = f.at(u, 5.6, d);
+            w.spot(
+                at,
+                at - f.up * 7.0,
+                rtd_render::kelvin(5200.0),
+                candela,
+                1.45,
+            );
+        };
         for u in [-20.4, -6.3, 6.3, 20.4f32] {
-            w.glow(f.at(u, 5.6, 36.6), 5200.0, 330.0, 13.0);
+            down(u, 36.6, 420.0);
         }
         for s in [-1.0f32, 1.0] {
             for d in [27.0, 17.0] {
-                w.glow(f.at(s * 28.0, 5.6, d), 5200.0, 280.0, 12.0);
+                down(s * 28.0, d, 350.0);
             }
         }
     }

@@ -5,8 +5,11 @@ use glam::{Vec2, Vec3};
 use super::center::{OUTER, cap, dormer, lion, sided};
 use super::masonry::{along, courses, flat_holed, reveal, segmental, sweep, trace};
 use super::relief::{carve, dome, leaf, plate, shell, volute};
+use super::skins::ROOMS;
 use super::{BACK, FRONT, Work};
-use crate::kit::{Frame, skip};
+use crate::kit::{Frame, Rng, skip};
+use crate::names::Line;
+use crate::palette::{Glass, ROOM, shop_room};
 
 /// Outer corner of a side block.
 pub const SIDE: f32 = 24.8;
@@ -180,7 +183,7 @@ fn windows(w: &mut Work, f: &Frame, u: f32) {
     for [a, z] in [LOW, HIGH] {
         let ring = segmental(u, HALF, a, z, 0.0, 1);
         reveal(&mut w.b, carved, f, &ring, [-0.45, 0.0]);
-        sash(w, f, [u - HALF, u + HALF, a, z], -0.34);
+        sash(w, f, [u - HALF, u + HALF, a, z], -0.34, u);
         // Sill.
         w.b.bar(
             carved,
@@ -349,13 +352,63 @@ fn windows(w: &mut Work, f: &Frame, u: f32) {
     );
 }
 
-/// Double-hung window with a wide middle pane.
-pub fn sash(w: &mut Work, f: &Frame, [u0, u1, v0, v1]: [f32; 4], d: f32) {
+/// Double-hung window with a wide middle pane, before a room of the hotel.
+/// `middle` is the middle of the opening, which two sashes may share.
+pub fn sash(w: &mut Work, f: &Frame, r: [f32; 4], d: f32, middle: f32) {
+    let cell = Vec2::new(ROOM.x, r[3] - r[2] + 1.0);
+    let place = f.at(middle, r[2], 0.0);
+    let mut rng = Rng::at(place.x + 0.37 * r[2], place.y);
+    // Each window shows another of the shader's rooms.
+    let number = Vec2::new(rng.range(0.0, 60.0).floor(), rng.range(0.0, 60.0).floor());
+    let origin = Vec2::new(middle - cell.x / 2.0, r[2] - 0.75) - cell * number;
+    w.p.glaze(
+        &mut w.b,
+        f,
+        w.k.home,
+        Glass::Home,
+        r,
+        d - 0.02,
+        [cell, origin],
+    );
+    drawn(w, f, r, d - 0.012, &mut rng);
+    casing(w, f, r, d);
+}
+
+/// Curtains or a shade before the lamps of some rooms.
+fn drawn(w: &mut Work, f: &Frame, [u0, u1, v0, v1]: [f32; 4], d: f32, rng: &mut Rng) {
+    let kind = rng.unit();
+    if w.far() || kind > 0.5 {
+        return;
+    }
+    let column = 1.0 / ROOMS as f32;
+    let room = rng.below(ROOMS) as f32 * column;
+    let mut hang = |u: [f32; 2], v: f32| {
+        let x = u.map(|u| room + column * (0.04 + 0.92 * (u - u0) / (u1 - u0)));
+        let y = [(v - v0) / (v1 - v0), 1.0].map(|y| 0.02 + 0.96 * y);
+        let uv = [Vec2::new(x[0], y[0]), Vec2::new(x[1], y[1])];
+        w.b.rect_uv(w.k.drapes, f, [u[0], u[1], v, v1], d, uv);
+    };
+    if kind > 0.36 {
+        hang([u0, u1], v0 + rng.range(0.0, 0.3) * (v1 - v0));
+        return;
+    }
+    let gap = rng.range(0.0, 0.1) * (u1 - u0);
+    let middle = (u0 + u1) / 2.0;
+    hang([u0, middle - gap], v0);
+    hang([middle + gap, u1], v0);
+}
+
+/// Window of a restaurant on the ground floor.
+pub fn shopfront(w: &mut Work, f: &Frame, r: [f32; 4], d: f32) {
+    let place = f.at(r[0], r[2], 0.0);
+    let seed = Rng::at(place.x, place.y).range(0.0, 1000.0) as u32;
+    let cells = shop_room([r[0], r[1], 0.0, r[3]], Line::Food, true, seed);
+    w.p.glaze(&mut w.b, f, w.k.shop, Glass::Shop, r, d - 0.02, cells);
+    casing(w, f, r, d);
+}
+
+fn casing(w: &mut Work, f: &Frame, [u0, u1, v0, v1]: [f32; 4], d: f32) {
     let bar = w.iron(0x24292a);
-    let place = f.at(u0, v0, 0.0);
-    let on = crate::kit::Rng::at(place.x + 0.37 * v0, place.y).chance(0.55);
-    let glass = if on { w.k.lit } else { w.k.dark };
-    w.b.rect(glass, f, u0, u1, v0, v1, d - 0.02);
     let (h, t) = (v1 - v0, 0.07);
     if w.far() {
         return;
@@ -412,15 +465,6 @@ pub fn sash(w: &mut Work, f: &Frame, [u0, u1, v0, v1]: [f32; 4], d: f32) {
                 skip::BACK | skip::CAPS,
             );
         }
-    }
-    // Drawn curtains behind some of the glass.
-    if w.near() {
-        let mut rng = crate::kit::Rng::at(f.o.x + f.r.x * u0 + v0, f.o.y + f.r.y * u0 - v0);
-        let cloth = if on { w.k.curtain } else { w.k.drape };
-        let cloth = cloth.shaded(rng.range(0.6, 1.0));
-        let open = rng.range(0.1, 0.36) * (u1 - u0);
-        w.b.rect(cloth, f, u0 + t, u0 + t + open, v0, v1, d - 0.012);
-        w.b.rect(cloth, f, u1 - t - open, u1 - t, v0, v1, d - 0.012);
     }
 }
 

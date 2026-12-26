@@ -103,7 +103,8 @@ fn shade_hit(hit: RayIntersection, o: vec3f, d: vec3f, noise: f32) -> vec3f {
         }
         let h = hash33(vec3f(floor(t.uv / m.params.xy) + 0.5, inst.seed * 91.7));
         let lit = f32(h.y < m.params.w * window_share() * frame.windows_lit * 2.0);
-        emissive += glass * lit * vec3f(1.0, 0.76, 0.5) * mix(2.0, 9.0, h.z) * inst.emissive;
+        let bright = select(1.0, m.params2.x, m.kind == KIND_WINDOW);
+        emissive += glass * lit * vec3f(1.0, 0.76, 0.5) * mix(2.0, 9.0, h.z) * bright * inst.emissive;
         albedo = mix(albedo, vec3f(0.04), glass);
     }
     albedo *= 1.0 - m.metallic * 0.4;

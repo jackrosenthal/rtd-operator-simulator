@@ -540,13 +540,8 @@ impl Palette {
                 ..Material::default()
             })
         });
-        let window = |tint: u32, room: [f32; 3], lit: f32| {
-            up.add_material(&Material {
-                shading: Shading::Window { room, lit },
-                weathered: false,
-                ..Material::plain(srgb(tint), 0.04)
-            })
-        };
+        let window =
+            |tint: u32, room: [f32; 3], lit: f32| up.add_material(&windows(tint, room, lit, 1.0));
         let home = [ROOM.x, ROOM.y, 4.5];
         let office = [ROOM.x, ROOM.y, 7.0];
         let windows = [
@@ -902,7 +897,7 @@ impl Palette {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn glaze(
+    pub fn glaze(
         &self,
         b: &mut Builder,
         f: &Frame,
@@ -916,6 +911,15 @@ impl Palette {
         let k = room / cell;
         let uv = |u: f32, v: f32| (Vec2::new(u, v) - origin) * k;
         b.rect_uv(skin, f, r, d, [uv(r[0], r[2]), uv(r[1], r[3])]);
+    }
+}
+
+/// Panes with rooms behind; see [`Shading::Window`].
+pub(crate) fn windows(tint: u32, room: [f32; 3], lit: f32, lamps: f32) -> Material {
+    Material {
+        shading: Shading::Window { room, lit, lamps },
+        weathered: false,
+        ..Material::plain(srgb(tint), 0.04)
     }
 }
 

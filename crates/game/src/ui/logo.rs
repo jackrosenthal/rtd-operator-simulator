@@ -41,8 +41,14 @@ pub fn title(ui: &mut Ui, date: &str, color: Color32) {
     ui.painter().image(logo.id(), place, all, Color32::WHITE);
     let left = rect.left() + size.x + gap;
     let foot = rect.center().y + capitals / 2.0;
-    ui.painter()
-        .galley(pos2(left, foot - base), galley, Color32::WHITE);
+    let at = pos2(left, foot - base);
+    // A shadow parts the letters from a bright picture.
+    let dark = theme::INK.gamma_multiply(0.45);
+    for by in [vec2(0.0, 1.5), vec2(1.5, 1.5)] {
+        ui.painter()
+            .galley_with_override_text_color(at + by, galley.clone(), dark);
+    }
+    ui.painter().galley(at, galley, Color32::WHITE);
     ui.painter().text(
         pos2(left + 2.0, rect.bottom()),
         Align2::LEFT_BOTTOM,

@@ -6,6 +6,7 @@ use rtd_render::{Image, Material, MaterialId, Shading, TextureId, Uploader, srgb
 use super::super::style::Materials;
 use crate::kit::{Rng, Skin, rgb};
 use crate::noise::unit;
+use crate::palette::{ROOM, SHOP_ROOM, windows};
 
 /// Materials of the station.  Texture coordinates are meters until
 /// [`Skins::scale`] turns them into repeats.
@@ -53,9 +54,6 @@ pub struct Skins {
     /// Rooms behind ordinary windows, lit at night.
     pub lit: Skin,
     pub curtain: Skin,
-    /// The same room and curtain with the lamps off.
-    pub dark: Skin,
-    pub drape: Skin,
     /// Leaded glass of the hall's lanterns.
     pub lantern: Skin,
     /// Lit globes and bulbs.
@@ -71,6 +69,11 @@ pub struct Skins {
     /// Water in the air, on the image of [`spray`].  The vertex alpha turns
     /// clear water into foam.
     pub water: Skin,
+    /// Drawn curtains of a lit room, on the images of [`drapes`].
+    pub drapes: Skin,
+    /// Panes before the hotel's rooms, and before the restaurants.
+    pub home: Skin,
+    pub shop: Skin,
     /// Speckled granite of the seats, tinted per vertex.
     pub granite: Skin,
     /// Canvas and leaves, tinted per vertex.
@@ -208,6 +211,8 @@ pub const STRIP: f32 = 0.14;
 /// Columns of [`spray`] which each hold one jet, from the nozzle at `v` = 0 to
 /// the ground at `v` = 1.  They fill the left half.
 pub const JETS: usize = 4;
+/// Columns of [`drapes`].
+pub const ROOMS: usize = 4;
 
 fn ashlar(banded: bool) -> [Image; 2] {
     paint(1024, ASHLAR, |uv| {
@@ -387,6 +392,35 @@ fn lead() -> Image {
             .flat_map(|i| [255, 255, 255, (cover(i % N, i / N) * 255.0) as u8])
             .collect(),
     }
+}
+
+/// Folds of curtains side by side in [`ROOMS`] columns, and how the lamps of
+/// each room shine through.
+fn drapes() -> [Image; 2] {
+    let fold = |uv: Vec2| {
+        let sway = 0.004 * wave(Vec2::new(uv.x * 32.0, uv.y * 3.0), 32, 94);
+        0.5 + 0.5 * ((uv.x + sway) * 40.0 * std::f32::consts::TAU).sin()
+    };
+    let [cloth, _] = paint(512, 1.0, |uv| Texel {
+        color: hex(0xcdc3b0) * (0.72 + 0.28 * fold(uv)),
+        height: 0.0,
+    });
+    let [light, _] = paint(512, 1.0, |uv| {
+        let room = (uv.x * ROOMS as f32) as usize % ROOMS;
+        let (power, x, y, reach) = [
+            (1.0, 0.7, 0.55, 0.8),
+            (0.75, 0.3, 0.45, 0.6),
+            (0.8, 0.5, 0.6, 1.2),
+            (0.6, 0.2, 0.5, 0.8),
+        ][room];
+        let at = Vec2::new((uv.x * ROOMS as f32).fract(), uv.y) - Vec2::new(x, y);
+        let pool = 1.0 / (1.0 + at.length_squared() / (reach * reach) * 2.0);
+        Texel {
+            color: Vec3::new(1.0, 0.94, 0.86) * power * pool * (0.55 + 0.45 * fold(uv)),
+            height: 0.0,
+        }
+    });
+    [cloth, light]
 }
 
 /// Dark, coarse crystals with a thermal finish.
@@ -569,7 +603,7 @@ impl Skins {
                     wind: 0.0,
                 },
                 double_sided: true,
-                emissive: srgb(0xffe2b0).map(|c| c * 3.0),
+                emissive: srgb(0xffe2b0).map(|c| c * 0.6),
                 ..Material::plain([1.0; 3], 0.3)
             }),
             pane: plain("union-pane", &|_| glass(0x9fb4c4, 0.2, 0.03)),
@@ -581,7 +615,7 @@ impl Skins {
             },
             slab: image("union-slab", 0xffffff, 0.62, carved),
             letter: plain("union-letter", &|_| Material {
-                emissive: srgb(0xff2408).map(|c| c * 9.0),
+                emissive: srgb(0xff2408).map(|c| c * 25.0),
                 weathered: false,
                 ..Material::plain(srgb(0xe06a40), 0.4)
             }),
@@ -603,8 +637,6 @@ impl Skins {
                 emissive: srgb(0xffcc90).map(|c| c * 8.0),
                 ..Material::plain(srgb(0x8f8c84), 0.35)
             }),
-            dark: plain("union-dark", &|_| Material::plain(srgb(0x1d2326), 0.05)),
-            drape: plain("union-drape", &|_| Material::plain(srgb(0x8f8c84), 0.35)),
             lantern: plain("union-lantern", &|_| Material {
                 emissive: srgb(0xffcf8c).map(|c| c * 260.0),
                 weathered: false,
@@ -620,7 +652,7 @@ impl Skins {
                 ..Material::plain(srgb(0x23282b), 0.08)
             }),
             tube: plain("union-tube", &|_| Material {
-                emissive: srgb(0xff3208).map(|c| c * 2200.0),
+                emissive: srgb(0xff7a3c).map(|c| c * 5000.0),
                 weathered: false,
                 ..Material::plain(srgb(0xf7c4a8), 0.25)
             }),
@@ -642,6 +674,21 @@ impl Skins {
                 double_sided: true,
                 ..Material::plain(srgb(0xf4f8fa), 0.85)
             }),
+            home: plain("union-home", &|_| {
+                windows(0xdfe6e4, [ROOM.x, ROOM.y, 4.5], 0.6, 4.0)
+            }),
+            shop: plain("union-shop", &|_| {
+                windows(0xe6ecea, [SHOP_ROOM.x, SHOP_ROOM.y, 9.0], 1.0, 8.0)
+            }),
+            drapes: plain("union-drapes", &|up| {
+                let [cloth, light] = drapes().map(|i| up.create_compressed_image(i, false));
+                Material {
+                    color_map: Some(cloth),
+                    emissive_map: Some(light),
+                    emissive: srgb(0xffcf96).map(|c| c * 110.0),
+                    ..Material::plain([1.0; 3], 0.25)
+                }
+            }),
             granite: image("union-granite", 0xffffff, 0.75, granite),
             cloth: plain("union-cloth", &|_| Material {
                 shading: Shading::Foliage {
@@ -651,7 +698,7 @@ impl Skins {
                 double_sided: true,
                 ..Material::plain([1.0; 3], 0.9)
             }),
-            bulbs: [0xffd9a0, 0xff2a1a, 0x2adf4a, 0x3a6cff, 0xffb020].map(|hue| {
+            bulbs: [0xffd9a0, 0xff2a1a, 0x2adf4a, 0x2444ff, 0xffb020].map(|hue| {
                 plain(&format!("union-bulb-{hue}"), &|_| Material {
                     emissive: srgb(hue).map(|c| c * 1400.0),
                     weathered: false,

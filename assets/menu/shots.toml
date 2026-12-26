@@ -6,7 +6,7 @@
 id = "union-station"
 caption = "Union Station"
 date = [12, 12]
-time = "sunset+40"
+time = "sunset+26"
 weather = "clear"
 field_of_view = 40.8
 frame = [0.06, 0.0]

@@ -219,10 +219,12 @@ pub enum Shading {
     },
     /// The surface is glass in front of furnished rooms of `room` meters
     /// (width, height, depth).  UVs in meters, `v` measured from the floor
-    /// of the lowest story.  `lit` is the share of rooms lit at night.
+    /// of the lowest story.  `lit` is the share of rooms lit at night, and
+    /// `lamps` how bright, where 1 is usual.
     Window {
         room: [f32; 3],
         lit: f32,
+        lamps: f32,
     },
     /// A wall with a grid of windows cut into `surface`, so one quad stands
     /// for a whole elevation.  UVs in meters, `v` up from the lowest floor.
@@ -596,7 +598,9 @@ impl Material {
                 ),
                 None => (4, [wear, 0.0, 0.0, 0.0], [0.0; 4]),
             },
-            Shading::Window { room, lit } => (5, [room[0], room[1], room[2], lit], [0.0; 4]),
+            Shading::Window { room, lit, lamps } => {
+                (5, [room[0], room[1], room[2], lit], [lamps, 0.0, 0.0, 0.0])
+            }
             Shading::Facade {
                 bay,
                 story,

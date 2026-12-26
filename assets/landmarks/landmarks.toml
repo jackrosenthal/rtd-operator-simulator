@@ -1032,8 +1032,8 @@ position = [39.754448, -105.000503]
 ground = 1580.7
 height = 61.0
 size = [102.7, 102.6]
-materials = "Red-brown brick grid and dark metal, two wings beside the rail platforms"
-night = "Red aircraft beacons, and scattered office windows"
+materials = "Slate siding, white frames around the lower volume and the top floor, and a garage behind tan slats"
+night = "Red aircraft beacons, and scattered windows of homes"
 seen = [
   { route = "A", heading = "SW", side = "right", distance = 67.0 },
   { route = "15L", heading = "SE", side = "left", distance = 65.0 },
@@ -1046,13 +1046,27 @@ source = "https://www.openstreetmap.org/way/307236291"
 
 [landmark.finish.body]
 pattern = "grid"
-surface = "BrickRed"
-color = "7d5445"
-bay = 3.3
+surface = "SidingPainted"
+color = "50546a"
+bay = 3.7
 story = 3.2
-window = [2.2, 2.1]
+window = [2.3, 2.0]
 glass = "Home"
 frame = "2a2a2c"
+
+[landmark.finish.white]
+pattern = "grid"
+surface = "MetalPanel"
+color = "e4e5e4"
+bay = 3.7
+story = 3.3
+window = [2.9, 2.5]
+glass = "Home"
+frame = "2a2a2c"
+
+[landmark.finish.garage]
+surface = "SidingPainted"
+color = "a8906e"
 
 [[landmark]]
 id = "seventeenth-633"

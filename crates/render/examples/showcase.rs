@@ -469,6 +469,7 @@ fn building(up: &Uploader, kind: usize) -> MeshData {
         shading: Shading::Window {
             room: [5.0, 3.6, 7.0],
             lit: 0.8,
+            lamps: 1.0,
         },
         ..Material::default()
     });

@@ -131,13 +131,10 @@ fn shade(ui: &Ui, full: Rect, s: &Scenic<'_>, reach: f32) {
             }
         }
     };
-    let mut side = full;
-    side.set_width(full.width() * reach.max(1.0));
-    // Eased, since a straight ramp shows an edge.
-    band(
-        side,
-        true,
-        &[
+    // The title's few, large words need less than a page of text, and the
+    // picture shows best beside them.
+    let stops = if reach > 1.0 {
+        [
             (0.0, 0.86),
             (0.16, 0.8),
             (0.28, 0.62),
@@ -145,8 +142,22 @@ fn shade(ui: &Ui, full: Rect, s: &Scenic<'_>, reach: f32) {
             (0.47, 0.17),
             (0.55, 0.05),
             (0.62, 0.0),
-        ],
-    );
+        ]
+    } else {
+        [
+            (0.0, 0.64),
+            (0.12, 0.58),
+            (0.2, 0.45),
+            (0.27, 0.27),
+            (0.33, 0.11),
+            (0.37, 0.03),
+            (0.4, 0.0),
+        ]
+    };
+    let mut side = full;
+    side.set_width(full.width() * reach.max(1.0));
+    // Eased, since a straight ramp shows an edge.
+    band(side, true, &stops);
     let mut foot = full;
     foot.min.y = full.bottom() - 110.0;
     band(foot, false, &[(0.0, 0.0), (0.45, 0.16), (1.0, 0.5)]);
