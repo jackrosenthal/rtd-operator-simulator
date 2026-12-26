@@ -12,6 +12,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::geom::Line;
 use crate::shoulder::{Strip, strips};
 use crate::streets::{Cut, Hub, Link, Move, Next, Road, Street, Streets};
+use crate::vehicle::Kind;
 
 /// An intersection on a course.  Distances are course meters.
 #[derive(Clone, Debug)]
@@ -541,6 +542,8 @@ pub struct Choice<'a> {
     pub crowds: &'a FxHashMap<Road, f64>,
     /// Roads closed at this hour.
     pub shut: &'a FxHashSet<Road>,
+    /// The driver's vehicle.
+    pub kind: Kind,
 }
 
 /// How a course goes on.
@@ -722,6 +725,17 @@ impl Course {
                             let room: f64 = 1.0 - full.unwrap_or(&0.0);
                             options.push((m, l, appeal(&hub, m) * room.max(0.1).powi(2)));
                         }
+                    }
+                }
+                if options.len() > 1 {
+                    let fits = |o: &(usize, usize, f64)| {
+                        let mv = &hub.moves[o.0];
+                        let width = street.lanes[lane as usize].width;
+                        mv.turn != Turn::Right || choice.kind.rounds(&mv.links[o.1].line, width)
+                    };
+                    let ways: Vec<_> = options.iter().copied().filter(fits).collect();
+                    if ways.iter().any(|o| o.2 > 0.0) {
+                        options = ways;
                     }
                 }
                 if !choice.bus && options.len() > 1 {
