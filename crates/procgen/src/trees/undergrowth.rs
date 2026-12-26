@@ -357,9 +357,9 @@ impl Undergrowth {
                     };
                     let plant = |n, k| clipped(c, skin, n, k, seed).finish();
                     vec![
-                        lod(plant(90, 0.27), 0.12),
-                        lod(plant(28, 0.46), 0.04),
-                        lod(plant(9, 0.8), 0.01),
+                        lod(plant(170, 0.27), 0.12),
+                        lod(plant(56, 0.46), 0.04),
+                        lod(plant(16, 0.8), 0.01),
                     ]
                 }
                 Growth::Reed => {

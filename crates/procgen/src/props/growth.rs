@@ -282,6 +282,16 @@ pub(super) fn hedge(s: &mut Site, kind: Growth, path: &[Vec3], high: f32) {
             place(s, kind, at, turn, scale, tint);
         }
     }
+    let last = path.len() - 1;
+    for (end, next) in [(path[0], path[1]), (path[last], path[last - 1])] {
+        let Some(dir) = (next - end).truncate().try_normalize() else {
+            continue;
+        };
+        let at = origin + end + (dir * 0.14).extend(0.0);
+        let tall = high * (0.88 + 0.2 * value(at.truncate().as_dvec2(), 3.0, 104));
+        let turn = Quat::from_rotation_z(dir.perp().to_angle());
+        place(s, kind, at, turn, Vec3::new(0.7, 0.35, tall), [0.95; 3]);
+    }
 }
 
 pub(super) fn build(s: &mut Site) {

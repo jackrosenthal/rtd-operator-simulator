@@ -314,15 +314,34 @@ pub(super) fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
                 Growth::Privet
             };
             let high = r.range(0.85, 1.35);
-            // Twigs in the shade, behind the leaves and in their place from afar.
             let skin = Skin::new(Surface::Bark.into(), kind.colors(s.lib.day)[1]);
-            wall(s, &path, skin.shaded(0.8), high * 0.84, 0.6);
+            let whole = (skin.shaded(0.8), high * 0.9, 0.6);
             if s.fine {
+                let near = std::mem::take(&mut s.near);
+                wall(s, &path, whole.0, whole.1, whole.2);
+                s.near = near;
+                // Up close, dark twigs show between the leaves.
+                let far = std::mem::take(&mut s.far);
+                wall(s, &inset(&path, 0.22), skin.shaded(0.22), high * 0.8, 0.36);
+                s.far = far;
                 growth::hedge(s, kind, &path, high);
+            } else {
+                wall(s, &path, whole.0, whole.1, whole.2);
             }
         }
         _ => {}
     }
+}
+
+/// The path, `by` meters shorter at both ends.
+fn inset(path: &[Vec3], by: f32) -> Vec<Vec3> {
+    let mut out = path.to_vec();
+    let last = path.len() - 1;
+    for (end, next) in [(0, 1), (last, last - 1)] {
+        let d = path[next] - path[end];
+        out[end] += d * (by / d.length()).min(0.4);
+    }
+    out
 }
 
 fn fence_kind(s: &Site, p: Vec2, r: &mut Rng) -> Fence {
