@@ -228,7 +228,7 @@ fn passage(c: &Ctx, l: &Lot) -> Option<Passage> {
     let outline = vec![l.outer.clone()];
     match fronts::passage(l.src) {
         Some(room) => Passage::measured(c.streets, outline, c.origin, l.base, room),
-        None => Passage::find(c.streets, outline, c.origin, l.base, l.height),
+        None => Passage::find(c.streets, outline, c.origin, l.base, &|_| None, l.height),
     }
 }
 

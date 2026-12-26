@@ -1266,7 +1266,9 @@ pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         l.outer.iter().copied().fold(Vec2::MIN, Vec2::max) + origin.truncate(),
     ];
     let inside = |p: Vec2| contains(&l.outer, p - origin.truncate());
-    let mut lanes = c.streets.within(bounds, origin.z + l.base, &inside);
+    let mut lanes = c
+        .streets
+        .within(bounds, origin.z + l.base, &|_| None, &inside);
     lanes.iter_mut().for_each(|s| s.a -= origin);
     let buses = h > BUS_FLOOR + 3.0 && lanes.iter().any(|s| s.class != RoadClass::ParkingAisle);
     // The base lies at the lowest ground outside.

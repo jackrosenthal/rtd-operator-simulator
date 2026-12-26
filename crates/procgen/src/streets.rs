@@ -227,23 +227,31 @@ impl Streets {
             .min_by(|a, b| a.center.distance(p).total_cmp(&b.center.distance(p)))
     }
 
-    /// Streets where `keep` holds, within 3 m of elevation `z`, in pieces up to
-    /// 1 m long.
-    pub fn within(&self, [lo, hi]: [Vec2; 2], z: f32, keep: &dyn Fn(Vec2) -> bool) -> Vec<Piece> {
+    /// Streets where `keep` holds, within 3 m of elevation `z` or of the
+    /// `ground`, in pieces up to 1 m long.
+    pub fn within(
+        &self,
+        [lo, hi]: [Vec2; 2],
+        z: f32,
+        ground: &dyn Fn(Vec2) -> Option<f32>,
+        keep: &dyn Fn(Vec2) -> bool,
+    ) -> Vec<Piece> {
         let (lo, hi) = (cell(lo), cell(hi));
         let mut out = Vec::new();
         for c in (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y))) {
             for s in self.cells.get(&c).into_iter().flatten() {
-                if (s.z[0] - z).abs() > 3.0 {
-                    continue;
-                }
+                let level = |a: f32, b: f32| (a - b).abs() <= 3.0;
+                let flat = level(s.z[0], z);
                 let n = s.a.distance(s.b).ceil().max(1.0);
                 let (a, b) = (s.a.extend(s.z[0]), s.b.extend(s.z[1]));
                 for i in 0..n as usize {
                     let (a, b) = (a.lerp(b, i as f32 / n), a.lerp(b, (i + 1) as f32 / n));
                     let p = a.truncate().midpoint(b.truncate());
                     // Long segments lie in several cells.
-                    if cell(p) == c && keep(p) {
+                    if cell(p) == c
+                        && keep(p)
+                        && (flat || ground(p).is_some_and(|g| level(a.z.midpoint(b.z), g)))
+                    {
                         out.push(Piece {
                             a,
                             b,

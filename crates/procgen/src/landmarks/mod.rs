@@ -246,7 +246,7 @@ pub fn build(
     if entry.id.starts_with("elitch-") && !matches!(&entry.id[7..], "carousel" | "theatre") {
         return elitch::build(entry, massing, palette, materials, day, &ground);
     }
-    let way = passage(entry, massing, streets, origin);
+    let way = passage(entry, massing, streets, origin, &|p| ground(p.as_dvec2()));
     let (mut lights, mut clocks) = (Vec::new(), Vec::new());
     let mut always = Vec::new();
     let lods = [
@@ -298,7 +298,13 @@ pub fn build(
     }
 }
 
-fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<Passage> {
+fn passage(
+    e: &Entry,
+    m: &Massing,
+    streets: &Streets,
+    origin: DVec3,
+    ground: &dyn Fn(Vec2) -> Option<f32>,
+) -> Option<Passage> {
     let outline: Vec<_> = m.site.iter().map(|s| massing::points(&s.ring)).collect();
     // These garages model the ways in, US 36 runs below the bridge, and walks
     // cross Louisville's sites in the open.
@@ -310,7 +316,7 @@ fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<P
     let bus = 1596.6 - origin.z as f32;
     let civic = e.id == "civic-center-plaza";
     let floor = if civic { bus } else { 0.0 };
-    let p = Passage::find(streets, outline, origin, floor, e.height)?;
+    let p = Passage::find(streets, outline, origin, floor, ground, e.height)?;
     Some(match e.id.as_str() {
         // Gates 1 and 2 lie inside.  The ways are the turn from 16th Avenue, and the
         // room beside Gate 3.

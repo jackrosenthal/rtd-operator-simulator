@@ -38,16 +38,19 @@ pub(crate) struct Passage {
 }
 
 impl Passage {
-    /// The streets and the light rail tracks through a building.  `outline` is relative to `origin`, and
-    /// so is `base`, the elevation of the ground floor.
+    /// The streets and the light rail tracks through a building.  `outline` is
+    /// relative to `origin`, and so is `base`, the elevation of the ground
+    /// floor.  `ground` gives the elevation of a sloping site at a point of the
+    /// world.
     pub fn find(
         streets: &Streets,
         outline: Vec<Vec<Vec2>>,
         origin: DVec3,
         base: f32,
+        ground: &dyn Fn(Vec2) -> Option<f32>,
         height: f32,
     ) -> Option<Self> {
-        let found = Self::streets(streets, outline, origin, base, LEAST, true)?;
+        let found = Self::streets(streets, outline, origin, base, ground, LEAST, true)?;
         let clear = if found.hall { HALL } else { CLEAR };
         Some(Self {
             clear: clear.min(height - 0.4),
@@ -64,7 +67,7 @@ impl Passage {
         base: f32,
         [side, clear]: [f32; 2],
     ) -> Option<Self> {
-        let found = Self::streets(streets, outline, origin, base, 0.0, false)?;
+        let found = Self::streets(streets, outline, origin, base, &|_| None, 0.0, false)?;
         (!found.lanes.is_empty()).then(|| found.sized(side, clear))
     }
 
@@ -76,7 +79,15 @@ impl Passage {
         origin: DVec3,
         ceiling: f32,
     ) -> Option<Self> {
-        let found = Self::streets(streets, vec![outline], origin, ceiling - 6.5, 0.5, false)?;
+        let found = Self::streets(
+            streets,
+            vec![outline],
+            origin,
+            ceiling - 6.5,
+            &|_| None,
+            0.5,
+            false,
+        )?;
         let floor = found.lanes.iter().map(|q| q.a.z.max(q.b.z));
         let clear = ceiling - floor.fold(f32::MIN, f32::max);
         Some(found.sized(3.0, clear))
@@ -87,6 +98,7 @@ impl Passage {
         outline: Vec<Vec<Vec2>>,
         origin: DVec3,
         base: f32,
+        ground: &dyn Fn(Vec2) -> Option<f32>,
         least: f32,
         trams: bool,
     ) -> Option<Self> {
@@ -102,7 +114,7 @@ impl Passage {
             let near = |r: &Vec<Vec2>| contains(r, p) || edge_distance(r, p) < SLANT;
             outline.iter().any(near)
         };
-        let mut lanes = streets.within(bounds, origin.z + base, &near);
+        let mut lanes = streets.within(bounds, origin.z + base, ground, &near);
         lanes.retain(|p| p.class != RoadClass::ParkingAisle);
         let inside = |p: &&Piece| {
             let p = p.a.midpoint(p.b).truncate() - origin.truncate();
