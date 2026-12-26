@@ -45,7 +45,7 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
     if detail == Detail::Player {
         crate::bake::bake(&mut m);
     }
-    crate::leaves::join(&mut m);
+    crate::leaves::join(&mut m, true);
     m
 }
 

@@ -1,5 +1,5 @@
-//! One skinned mesh for all door panels of a train, with a bone for each
-//! panel, in place of a draw for each.
+//! One skinned mesh for the door panels of a train and the folds of bellows,
+//! with a bone for each, in place of a draw for each.
 
 use std::collections::HashMap;
 
@@ -10,7 +10,7 @@ use crate::animate::Input;
 use crate::model::{Level, VehicleModel, take};
 use crate::palette::Mat;
 
-/// Door panels which share meshes.
+/// Door panels and folds which share meshes.
 #[derive(Clone, Debug)]
 pub struct Leaves {
     /// Node whose motion each bone follows.
@@ -19,16 +19,20 @@ pub struct Leaves {
     pub nodes: Vec<usize>,
 }
 
-/// Paint, which takes the livery; the rest of the panels, with the glass on
-/// the left; and the glass on the right.  The renderer sorts panes by node.
+/// Paint, which takes the livery; the rest of the panels and the folds, with
+/// the glass on the left; and the glass on the right.  The renderer sorts panes
+/// by node.
 const NAMES: [&str; 3] = ["leaves.paint", "leaves.left", "leaves.right"];
 
-pub(crate) fn join(m: &mut VehicleModel) {
+pub(crate) fn join(m: &mut VehicleModel, doors: bool) {
     let mut bones: Vec<usize> = Vec::new();
     for i in 0..m.nodes.len() {
         let parent = m.nodes[i].parent;
-        let door = |d: &crate::animate::Drive| d.node == i && matches!(d.input, Input::Door(_));
-        if m.drives.iter().any(door) || parent.is_some_and(|p| bones.contains(&p)) {
+        let fold = m.nodes[i].name.starts_with("bellows.");
+        let moves = |d: &crate::animate::Drive| {
+            d.node == i && (fold || doors && matches!(d.input, Input::Door(_)))
+        };
+        if m.drives.iter().any(moves) || parent.is_some_and(|p| bones.contains(&p)) {
             bones.push(i);
         }
     }
@@ -76,7 +80,9 @@ pub(crate) fn join(m: &mut VehicleModel) {
         }
     }
     m.painted.retain(|i| !bones.contains(i));
-    m.painted.push(nodes[0]);
+    if !m.nodes[nodes[0]].meshes.is_empty() {
+        m.painted.push(nodes[0]);
+    }
     m.leaves = Some(Leaves {
         bones,
         nodes: nodes.to_vec(),

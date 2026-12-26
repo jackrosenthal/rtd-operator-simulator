@@ -59,6 +59,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         front_light(&mut m);
         crate::bake::bake(&mut m);
     }
+    crate::leaves::join(&mut m, false);
     m
 }
 
