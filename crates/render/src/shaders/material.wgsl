@@ -1190,7 +1190,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             if is_street { lanes = vec2f(floor((v.color.a * 255.0 + 0.01) / 8.0) + 0.05 + 0.9 * saturate(fract((v.color.a * 255.0 + 0.01) / 8.0) * 8.0 / 7.0), uv.y / 3.5); }
             if laned { lanes = uv; }
             paved = select(f32(is_road(m.surfaces.x)), 0.4, is_slab(m.surfaces.x, m.flags));
-            if is_street { poured(&s, v.color.a * 255.0 + 0.01, uv, v.position.xy, fine, pixel); }
+            if is_street {
+                // Pavers drag the surface smooth, unlike the cast concrete in
+                // the texture.
+                s.normal = normalize(mix(s.normal, n, 0.65));
+                poured(&s, v.color.a * 255.0 + 0.01, uv, v.position.xy, fine, pixel);
+            }
             if m.surfaces.x <= 2u {
                 // Below 0 for asphalt from this year.
                 let known = m.surfaces.y != NONE || v.color.a < 0.995;
@@ -1636,6 +1641,15 @@ fn poured(s: ptr<function, Surf>, lanes: f32, uv: vec2f, ground: vec2f, fine: ve
     let path = exp(-pow((x - 0.26) / 0.11, 2.0)) * on * distinct;
     (*s).albedo *= 1.0 - path * (0.11 + 0.12 * streak.g);
     (*s).roughness *= 1.0 - 0.12 * path;
+
+    // The paver's comb draws grooves along the road, which tires wear off.  A
+    // groove thinner than a few pixels would shimmer.
+    let comb = 0.019;
+    let groove = smoothstep(0.1, 0.9, cos(uv.y / comb * 2.0 * PI)) - 0.34;
+    let sharp = 1.0 - smoothstep(0.2, 0.38, fwidth(uv.y) / comb);
+    (*s).albedo *= 1.0 - 0.2 * groove * sharp * (0.4 + 0.6 * streak.b) * (1.0 - 0.75 * path);
+    let pit = tile_noise(vec3f(uv * 1.3, h.z), pixel * 1.3).a;
+    (*s).albedo *= 1.0 - 0.3 * smoothstep(0.8, 0.9, pit) * smoothstep(0.012, 0.005, pixel);
 
     // Edges beside the joints chip and hold dirt.
     let off = min(abs(along - round(along / long) * long), abs(0.466 - x) * 3.5);
