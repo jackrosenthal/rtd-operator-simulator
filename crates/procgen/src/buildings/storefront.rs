@@ -25,6 +25,9 @@ enum Style {
     Modern,
     /// A painted wall with small barred windows and a steel door.
     Barred,
+    /// Windows from the waist up under a sloped canopy of shakes: 1950 to
+    /// 1975.
+    Tavern,
 }
 
 /// Where customers go in and out of a shop.
@@ -45,6 +48,9 @@ const DARK: Color = rgb(0x232425);
 const ENTRY: f32 = 0.95;
 /// Height of the steel beam over the windows of modern shops.
 const BEAM: f32 = 0.24;
+
+/// Height of the board along the edge of a tavern's canopy.
+const FASCIA: f32 = 0.42;
 
 /// How many panes stand side by side in a window.
 fn panes_across(wide: f32) -> f32 {
@@ -139,7 +145,7 @@ impl Tenant {
         let light = hue[0] as u32 + hue[1] as u32 + hue[2] as u32 > 430;
         // Tenants paint the brick of their bay.
         let coat = match (style, trade) {
-            (Style::Barred, _) => 0.75,
+            (Style::Barred | Style::Tavern, _) => 0.75,
             (_, Trade::Colfax) => 0.5,
             (_, Trade::Trendy) => 0.25,
             _ => 0.0,
@@ -212,6 +218,38 @@ impl Tenant {
     }
 }
 
+impl Tenant {
+    /// A display window around the corner from the front, by the `left` or the
+    /// right end of a wall of length `len`, with the floor at `v0`.
+    pub fn corner(&self, len: f32, left: bool, [v0, v1]: [f32; 2]) -> Option<Opening> {
+        /// Meters from the corner.
+        const POST: f32 = 0.45;
+        const SILL: f32 = 0.6;
+        let wide = (len - 2.0).min(3.6);
+        let head = head(v0, v1);
+        if self.vacant || wide < 1.8 || head - v0 < 2.0 {
+            return None;
+        }
+        let middle = POST + wide / 2.0;
+        let u = if left { middle } else { len - middle };
+        let r = [u - wide / 2.0, u + wide / 2.0, v0, head];
+        let win = Window {
+            recess: 0.12,
+            room: Some(palette::shop_room(r, self.line, self.open, len as u32)),
+            ..Window::new(Glass::Shop, DARK, panes_across(wide) as u8, 1)
+        };
+        let high = head - v0 - SILL;
+        Some(Opening::new(u, wide, v0 + SILL, high, Fill::Window(win)))
+    }
+}
+
+/// Bottom of the sign band of a shop from `v0` to `v1`.
+fn head(v0: f32, v1: f32) -> f32 {
+    (v0 + (v1 - v0) * 0.74)
+        .within(v0 + 2.3, v0 + 3.6)
+        .min(v1 - 0.3)
+}
+
 /// Brightness of the brighter over the darker of `ink` and a wall.
 fn contrast(ink: Color, wall: Skin) -> f32 {
     let base = Surface::ALL.iter().find(|&&s| wall.mat == s.into());
@@ -268,13 +306,87 @@ pub fn shops(
     d: Detail,
 ) {
     let foot = Skin::from(Surface::ConcreteWall);
-    for ([u0, u1], s, r) in bays(l, w, trade, rng) {
+    let bays = bays(l, w, trade, rng);
+    if !matches!(trade, Trade::Strip | Trade::Large) && d != Detail::Far {
+        let ends: Vec<f32> = bays.iter().map(|b| b.0[0]).chain([w.len]).collect();
+        relief(b, l, w, [wall, trim], &ends, v1);
+    }
+    for ([u0, u1], s, r) in bays {
         let high = (0..=4).map(|k| w.ground_at(u0 + (u1 - u0) * k as f32 / 4.0));
         let floor = high.fold(0.0, f32::max).min(v0);
         if floor > 0.02 {
             b.rect(foot, &w.f, u0, u1, 0.0, floor, 0.0);
         }
         shop(c, b, l, w, wall, trim, [u0, u1, floor, v1], trade, s, r, d);
+    }
+}
+
+/// Brick piers between shops, and what stands on the parapet of a building with
+/// a single story: caps, gables, or steps.
+fn relief(b: &mut Builder, l: &Lot, w: &Wall, [wall, trim]: [Skin; 2], ends: &[f32], v1: f32) {
+    const HALF: f32 = 0.2;
+    /// Out from the wall, and back over the roof.
+    const OUT: f32 = 0.09;
+    const BACK: f32 = -0.3;
+    let f = &w.f;
+    let mut rng = l.rng(13);
+    let single = l.rise == 0.0 && v1 > l.height - 0.3 && v1 < 7.0;
+    let kind = if single { rng.below(10) } else { 9 };
+    let capped = kind < 7 && rng.chance(0.7);
+    for &u in ends {
+        let u = u.within(HALF, w.len - HALF);
+        let (a, z) = (u - HALF, u + HALF);
+        b.bar(wall, f, a, z, w.ground_at(u), v1, 0.0, OUT, skip::BACK);
+        if capped {
+            let top = v1 + 0.3;
+            b.bar(wall, f, a, z, v1, top, BACK, OUT, skip::BOTTOM);
+            let e = 0.05;
+            b.bar(trim, f, a - e, z + e, top, top + 0.1, BACK - e, OUT + e, 0);
+        }
+    }
+    match kind {
+        // A low gable over each wide shop.
+        0..=2 => {
+            for e in ends.windows(2).filter(|e| e[1] - e[0] > 5.0) {
+                let m = (e[0] + e[1]) / 2.0;
+                let half = rng.range(1.0, 1.4);
+                let line = [(-half, 0.0), (half, 0.0), (half, 0.12), (0.0, 0.62)];
+                let line = line.into_iter().chain([(-half, 0.12)]);
+                let line: Vec<_> = line.map(|(u, v)| Vec2::new(m + u, v1 + v)).collect();
+                plate(b, wall, f, &line, [BACK, 0.02]);
+                for (a, z) in [(line[2], line[3]), (line[3], line[4])] {
+                    let up = Vec2::new(0.0, 0.08);
+                    plate(b, trim, f, &[a, a + up, z + up, z], [BACK - 0.04, 0.07]);
+                }
+            }
+        }
+        // Steps up toward the middle.
+        3..=5 if w.len > 7.0 => {
+            let m = w.len / 2.0;
+            for (share, low, high) in [(0.62, 0.0, 0.3), (0.34, 0.3, 0.6)] {
+                let half = m * share;
+                let (a, z) = (m - half, m + half);
+                let (v0, top) = (v1 + low, v1 + high);
+                b.bar(wall, f, a, z, v0, top, BACK, 0.015, skip::BOTTOM);
+                b.bar(trim, f, a, z, top, top + 0.06, BACK - 0.03, 0.05, 0);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Flat piece with a convex `outline`, counterclockwise as seen from the front,
+/// between two depths.
+fn plate(b: &mut Builder, s: Skin, f: &Frame, outline: &[Vec2], [d0, d1]: [f32; 2]) {
+    let at = |p: Vec2, d: f32| f.at(p.x, p.y, d);
+    for k in 1..outline.len() - 1 {
+        let [p, q, r] = [outline[0], outline[k], outline[k + 1]];
+        b.tri(s, [at(p, d1), at(q, d1), at(r, d1)]);
+        b.tri(s, [at(p, d0), at(r, d0), at(q, d0)]);
+    }
+    for (k, &p) in outline.iter().enumerate() {
+        let q = outline[(k + 1) % outline.len()];
+        b.quad(s, [at(p, d0), at(q, d0), at(q, d1), at(p, d1)]);
     }
 }
 
@@ -301,6 +413,13 @@ fn bays(l: &Lot, w: &Wall, trade: Trade, rng: &mut Rng) -> Vec<([f32; 2], Style,
             style(l, trade, &mut r)
         } else {
             usual
+        };
+        let line = names::line(names::shop_at(trade, middle(l, w, u, to)).1);
+        let low = matches!(trade, Trade::Colfax | Trade::Strip);
+        let s = if low && line == Line::Drink && r.chance(0.6) {
+            Style::Tavern
+        } else {
+            s
         };
         out.push(([u, to], s, r));
         u = to;
@@ -340,14 +459,17 @@ fn style(l: &Lot, trade: Trade, rng: &mut Rng) -> Style {
             Traditional,
             Traditional,
             Traditional,
+            Traditional,
             Aluminum,
             Aluminum,
             Aluminum,
-            Barred,
-            Barred,
+            Aluminum,
             Modern,
+            Modern,
+            Tavern,
+            Barred,
         ]),
-        (Trade::Strip, _) => rng.pick(&[Aluminum, Aluminum, Aluminum, Aluminum, Barred]),
+        (Trade::Strip, _) => rng.pick(&[Aluminum, Aluminum, Aluminum, Aluminum, Tavern]),
         (Trade::Large, _) => Modern,
         (_, District::BoulderCore | District::LoDo) => {
             rng.pick(&[Traditional, Traditional, Traditional, Modern])
@@ -409,9 +531,7 @@ fn shop(
             trim
         },
         r,
-        head: (v0 + (v1 - v0) * 0.74)
-            .within(v0 + 2.3, v0 + 3.6)
-            .min(v1 - 0.3),
+        head: head(v0, v1),
         eaves: if l.rise > 0.0 && v1 > l.height - 0.3 {
             0.45
         } else {
@@ -440,6 +560,7 @@ fn shop(
         Style::Aluminum => s.aluminum(b, &mut rng),
         Style::Modern => (s.modern(b, &mut rng), s.wall),
         Style::Barred => (s.barred(b, &mut rng), s.wall),
+        Style::Tavern => (s.tavern(b, &mut rng), s.wall),
     };
     // Trees and people stand in front of wide walks; doors open onto narrow
     // ones.
@@ -495,7 +616,7 @@ impl Shop<'_> {
         }
         let back = match style {
             Style::Traditional => ENTRY + 0.12,
-            Style::Barred => 0.22,
+            Style::Barred | Style::Tavern => 0.22,
             _ => 0.1,
         };
         let at = |v: f32, d: f32| self.c.origin + self.f.at(u, v, d).as_dvec3();
@@ -838,11 +959,14 @@ impl Shop<'_> {
             facades::reveal(b, f, self.wall, [l, r, v0, head], depth);
         }
         let back = f.moved(0.0, 0.0, -depth);
-        let kick = rng.pick(&[0.15, 0.45, 0.75]);
+        let kick = rng.pick(&[0.3, 0.45, 0.6]);
         let base = rng.pick(&[
             self.wall,
             Skin::new(Surface::Stone.into(), rgb(0xe8dccc)),
             Skin::new(Surface::Granite.into(), rgb(0x9a9088)),
+            // Glazed tile.
+            Skin::new(self.c.palette.satin, rgb(0x1f4a4c)),
+            Skin::new(self.c.palette.satin, rgb(0x6a2420)),
         ]);
         for (a, z) in [(l, u - 0.5), (u + 0.5, r)] {
             if z - a < 0.15 {
@@ -1044,6 +1168,108 @@ impl Shop<'_> {
         u
     }
 
+    fn tavern(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+        /// Up from the floor to the glass.
+        const SILL: f32 = 0.85;
+        /// Between windows.
+        const PIER: f32 = 0.7;
+        let fine = &mut Rng::new(rng.bits());
+        let [u0, u1, v0, v1] = self.r;
+        let (p, f, head) = (self.c.palette, &self.f, self.head);
+        let u = self.door_at(rng, 0.5);
+        let trim =
+            self.paint(rng.pick(&[rgb(0x26304a), rgb(0x2a2b2d), rgb(0x4a3024), rgb(0x1f3f30)]));
+        // The canopy hides the tops of the windows.
+        let low = head - FASCIA;
+        let door = Fill::Door {
+            color: rng.pick(&[rgb(0xe4ddcc), rgb(0x4a3024), DARK, shade(self.hue, 0.8)]),
+            light: true,
+        };
+        let mut o = vec![Opening::new(u, 1.0, v0 + 0.02, 2.05, door)];
+        for (a, z) in [(u0 + 0.45, u - 0.75), (u + 0.75, u1 - 0.45)] {
+            let n = ((z - a) / 3.4).ceil().max(1.0);
+            let each = (z - a + PIER) / n;
+            if each - PIER < 0.7 {
+                continue;
+            }
+            for k in 0..n as u32 {
+                let wide = each - PIER;
+                let win = Window {
+                    recess: 0.12,
+                    room: Some(self.room(f)),
+                    ..Window::new(Glass::Shop, DARK, panes_across(wide) as u8, 1)
+                };
+                let at = a + each * k as f32 + wide / 2.0;
+                let high = low + 0.1 - v0 - SILL;
+                o.push(Opening::new(at, wide, v0 + SILL, high, Fill::Window(win)));
+            }
+        }
+        facades::punched(b, p, f, self.wall, [u0, u1, v0, v1], &o, self.d);
+
+        let out = if self.sheltered(1.1) { 0.85 } else { 0.3 };
+        let top = (v1 - 0.3).min(head + 1.5);
+        let shakes = Skin::new(
+            p.shingle,
+            rng.pick(&[
+                rgb(0xa8362c),
+                rgb(0x8a3a2c),
+                rgb(0x6e5140),
+                rgb(0x55565a),
+                rgb(0x3f5f4c),
+            ]),
+        );
+        let (l, r) = (u0 + 0.02, u1 - 0.02);
+        let board = [[0.0, low], [out, low], [out, head], [0.12, top]].map(Vec2::from);
+        b.sweep(trim, f, [l, r], &board, true);
+        let slope = [[out + 0.05, head - 0.02], [0.12, top + 0.03]].map(Vec2::from);
+        b.sweep(shakes, f, [l - 0.02, r + 0.02], &slope, false);
+        // Piers cut through the shakes, up to the parapet.
+        let post = |b: &mut Builder, a: f32, z: f32| {
+            b.bar(trim, f, a, z, v0, low, 0.0, 0.14, skip::BACK);
+            b.bar(trim, f, a, z, low, v1 + 0.12, -0.05, out + 0.07, 0);
+        };
+        if u1 - u0 > 6.0 {
+            let at = if u > (u0 + u1) / 2.0 {
+                u - 0.9
+            } else {
+                u + 0.62
+            };
+            post(b, at, at + 0.28);
+        }
+        let under = shelf_down(f, 0.0, low - 0.005);
+        let mut lamps = vec![u];
+        lamps.extend(o[1..].iter().map(|w| (w.u0 + w.u1) / 2.0));
+        for (k, &u) in lamps.iter().enumerate() {
+            if self.near() {
+                let d = out * 0.6;
+                let lens = [u - 0.08, u + 0.08];
+                let lamp = self.lamp(Lamp::Warm);
+                b.rect(lamp, &under, lens[0], lens[1], d - 0.08, d + 0.08, 0.0);
+            }
+            if k == 0 && self.shines() {
+                self.porch(f.at(u, low - 0.1, out * 0.6));
+            }
+        }
+        if self.near() {
+            for w in &o[1..] {
+                self.dressed(b, &f.moved(0.0, 0.0, -0.11), [w.u0, w.u1, w.v0, low], fine);
+            }
+        }
+        u
+    }
+
+    /// The name on the board along the edge of a tavern's canopy.
+    fn fascia(&self, b: &mut Builder) {
+        let [u0, u1, ..] = self.r;
+        let out = if self.sheltered(1.1) { 0.85 } else { 0.3 };
+        let size = FASCIA * 0.62;
+        let t = self.glowing(Text::new(self.font, size, rgb(0xf4ead0)));
+        let at = [(u0 + u1) / 2.0, self.head - FASCIA + 0.12, out + 0.012];
+        let max = u1 - u0 - 0.8;
+        let p = self.c.palette;
+        p.write_within(b, &self.f, t, at, max, &self.name);
+    }
+
     /// Display windows between piers, with what hangs in them.
     fn display(&self, b: &mut Builder, f: &Frame, r: [f32; 4], frame: Color, rng: &mut Rng) {
         const MOST: f32 = 5.0;
@@ -1108,9 +1334,13 @@ impl Shop<'_> {
 
     fn pane(&self, b: &mut Builder, f: &Frame, r: [f32; 4], frame: Color, rng: &mut Rng) {
         self.glass(b, f, r, 0.0, frame, 1);
-        if !self.near() || r[1] - r[0] < 0.9 {
-            return;
+        if self.near() && r[1] - r[0] >= 0.9 {
+            self.dressed(b, f, r, rng);
         }
+    }
+
+    /// What hangs in a window.
+    fn dressed(&self, b: &mut Builder, f: &Frame, r: [f32; 4], rng: &mut Rng) {
         let p = self.c.palette;
         let [a, z, v0, v1] = r;
         let m = (a + z) / 2.0;
@@ -1183,8 +1413,7 @@ impl Shop<'_> {
         }
         let messy = match self.line {
             Line::Corner => 0.95,
-            Line::Drink | Line::Personal => 0.5,
-            _ => 0.3,
+            _ => 0.65,
         };
         if rng.chance(messy) {
             self.posters(b, f, r, panes_across(z - a), rng);
@@ -1276,7 +1505,8 @@ impl Shop<'_> {
         let whole = v1 - head;
         let v1 = (v1 - self.eaves).max(head + 0.3);
         let band = v1 - head;
-        let blade = Rng::new(self.number.into()).chance(0.35);
+        let tavern = style == Style::Tavern;
+        let blade = tavern || Rng::new(self.number.into()).chance(0.4);
         // From the street, a blade sign hides the wall behind.
         let clear = if blade && u1 - u0 > 5.0 { 0.9 } else { 0.0 };
         let (l, r) = (u0 + 0.3 + clear, u1 - 0.3);
@@ -1288,6 +1518,7 @@ impl Shop<'_> {
             Style::Barred | Style::Traditional => 0.0,
             Style::Modern if v - size * 0.45 > head + BEAM => 0.0,
             Style::Modern | Style::Aluminum => 0.125,
+            Style::Tavern => 0.0,
         };
         if self.vacant {
             // The ghost of the last tenant's sign.
@@ -1303,6 +1534,15 @@ impl Shop<'_> {
                     v + band * 0.45,
                     out + 0.01,
                 );
+            }
+            return;
+        }
+        // `rng` differs between levels of detail by the time of the last sign.
+        let mast = &mut Rng::new(rng.bits());
+        if tavern {
+            self.fascia(b);
+            if self.sheltered(1.9) {
+                self.shaped(b, mast);
             }
             return;
         }
@@ -1441,7 +1681,12 @@ impl Shop<'_> {
             } else {
                 [(door - 1.2).max(l - clear), (door + 1.2).min(r)]
             };
-            facades::awning(b, f, u, [head - 0.55, head + 0.1], 1.15, [c0, c1]);
+            let high = [head - 0.55, head + 0.1];
+            if c0 == c1 && rng.chance(0.4) {
+                facades::round_awning(b, f, u, high, 1.15, c0);
+            } else {
+                facades::awning(b, f, u, high, 1.15, [c0, c1]);
+            }
             let at = door.within(u[0] + 0.4, u[1] - 0.4);
             if near && self.open {
                 let lens = shelf_down(f, at, head - 0.12);
@@ -1468,7 +1713,12 @@ impl Shop<'_> {
                 );
             }
         }
-        if near && blade && self.sheltered(1.0) {
+        if !blade {
+            return;
+        }
+        if style != Style::Modern && self.sheltered(1.9) && mast.chance(0.35) {
+            self.shaped(b, mast);
+        } else if near && self.sheltered(1.0) {
             self.blade(b, rng);
         }
     }
@@ -1560,6 +1810,94 @@ impl Shop<'_> {
         for s in [g, g.flipped()] {
             let t = Text::new(self.font, size, self.ink);
             p.write_within(b, &s, t, [0.0, 0.3 - size / 2.0, 0.03], 0.7, self.kind);
+        }
+    }
+
+    /// Neon sign of the 1950s on a mast over the walk: two plates of different
+    /// shapes, and an arrow toward the door.
+    fn shaped(&self, b: &mut Builder, rng: &mut Rng) {
+        let p = self.c.palette;
+        let [u0, ..] = self.r;
+        let foot = self.head + 0.1;
+        // `u` runs along the plates, toward the wall.
+        let g = Frame {
+            o: self.f.at(u0 + 0.35, foot, 0.98),
+            r: -self.f.n,
+            up: self.f.up,
+            n: self.f.r,
+        };
+        let arm = self.paint(DARK);
+        b.bar(arm, &g, 0.5, 0.62, -0.2, 2.1, -0.06, 0.06, 0);
+        for v in [0.0, 0.75] {
+            b.bar(arm, &g, 0.62, 0.98, v, v + 0.06, -0.03, 0.03, 0);
+        }
+        let oval = |w: f32, h: f32, power: f32| -> Vec<Vec2> {
+            let bend = |x: f32| x.signum() * x.abs().powf(power);
+            let turn = |k: u32| Vec2::from_angle(std::f32::consts::TAU * k as f32 / 16.0);
+            let at = |a: Vec2| Vec2::new(bend(a.x) * w / 2.0, bend(a.y) * h / 2.0);
+            (0..16).map(|k| at(turn(k))).collect()
+        };
+        // A lens with pointed ends, an oval, or a cushion.
+        let lens = |w: f32, h: f32| -> Vec<Vec2> {
+            let edge = |k: i32, side: f32| {
+                let x = k as f32 / 4.0;
+                Vec2::new(-x * w, (1.0 - x * x) * h) * side / 2.0
+            };
+            let low = (-4..4).map(|k| edge(k, -1.0));
+            low.chain((-4..4).map(|k| edge(k, 1.0))).collect()
+        };
+        let color = |rng: &mut Rng| {
+            rng.pick(&[
+                rgb(0xe8c526),
+                rgb(0xd8a0a4),
+                rgb(0xb3281e),
+                rgb(0x2a6f86),
+                rgb(0xe9e2cf),
+                rgb(0x25364f),
+            ])
+        };
+        let tops = [lens(1.7, 0.78), oval(1.55, 0.7, 1.0), oval(1.4, 0.66, 0.5)];
+        let top = &tops[rng.below(3)];
+        let low = &tops[rng.below(3)];
+        let first = color(rng);
+        let mut second = color(rng);
+        while second == first {
+            second = color(rng);
+        }
+        let word = names::blade(self.kind);
+        let name = self.name.split(' ').next().unwrap_or(&self.name);
+        let plates = [
+            (top, 1.0, 1.72, first, name.to_uppercase()),
+            (low, 0.88, 0.95, second, word),
+        ];
+        for (shape, k, v, color, says) in plates {
+            let at = |by: f32| -> Vec<Vec2> {
+                let move_to = Vec2::new(-0.02, v);
+                shape.iter().map(|q| *q * k * by + move_to).collect()
+            };
+            // A tube of neon around the edge.
+            plate(b, self.lamp(Lamp::PanelRed), &g, &at(1.05), [-0.05, 0.05]);
+            plate(b, Skin::new(p.satin, color), &g, &at(1.0), [-0.09, 0.09]);
+            if !self.near() {
+                continue;
+            }
+            let light = color[0] as u32 + color[1] as u32 + color[2] as u32 > 430;
+            let ink = if light { DARK } else { rgb(0xfff0d0) };
+            let t = self.glowing(Text::new(Font::Poster, 0.32 * k, ink));
+            for s in [g, g.flipped()] {
+                let u = if s.r == g.r { -0.02 } else { 0.02 };
+                p.write_within(b, &s, t, [u, v - 0.115 * k, 0.095], 1.12 * k, &says);
+            }
+        }
+        // The arrow points down, toward the door.
+        let shaft = self.paint(shade(second, 0.6));
+        b.bar(shaft, &g, -0.13, 0.13, 0.22, 0.7, -0.05, 0.05, 0);
+        let tip = [(-0.32, 0.24), (0.0, -0.12), (0.32, 0.24)].map(Vec2::from);
+        plate(b, shaft, &g, &tip, [-0.05, 0.05]);
+        if self.shines() {
+            let [red, green, blue, _] = first.map(|c| (c as f32 / 255.0).powf(2.2).max(0.05));
+            let at = g.at(0.0, 0.9, 0.5);
+            self.c.point(at, [red, green, blue], 40.0, 8.0);
         }
     }
 

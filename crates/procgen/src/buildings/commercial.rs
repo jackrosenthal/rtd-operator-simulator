@@ -430,6 +430,11 @@ fn back(
 ) {
     let at = w.ground.max(v0);
     let mut o = Vec::new();
+    if let Some((t, left)) = &tenant
+        && w.seen
+    {
+        o.extend(t.corner(w.len, *left, [at, v1]));
+    }
     let gray = rng.pick(&[rgb(0x6d6f70), rgb(0x4c4f4b), rgb(0x7a6a58)]);
     let mut u = rng.range(1.5, 4.0);
     while u < w.len - 1.5 {

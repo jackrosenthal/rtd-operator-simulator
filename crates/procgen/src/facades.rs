@@ -5,6 +5,8 @@
 //! floors, not bays times floors.  [`punched`] cuts individual openings, for
 //! houses, gables, and ground floors.
 
+use std::f32::consts::FRAC_PI_2;
+
 use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
@@ -967,6 +969,37 @@ pub fn awning(
             f.at(u, v1, 0.02),
         ];
         b.tri(end, if flip { [t[1], t[0], t[2]] } else { t });
+    }
+}
+
+/// Like [`awning`], in the shape of a quarter of a barrel.
+pub fn round_awning(
+    b: &mut Builder,
+    f: &Frame,
+    ends: [f32; 2],
+    [v0, v1]: [f32; 2],
+    out: f32,
+    color: Color,
+) {
+    const SIDES: u32 = 6;
+    let cloth = Skin::new(Surface::Plaster.into(), color);
+    let low = v0 + 0.22;
+    let arc = (0..=SIDES).map(|k| {
+        let (sin, cos) = (FRAC_PI_2 * k as f32 / SIDES as f32).sin_cos();
+        Vec2::new((out * cos).max(0.02), low + (v1 - low) * sin)
+    });
+    let profile: Vec<Vec2> = [Vec2::new(0.02, low)].into_iter().chain(arc).collect();
+    b.sweep(cloth, f, ends, &profile, true);
+    b.rect(cloth, f, ends[0], ends[1], v0, low, out);
+    for (u, turn) in [(ends[0], -1.0), (ends[1], 1.0)] {
+        let side = Frame {
+            o: f.at(u, 0.0, 0.0),
+            r: f.n * -turn,
+            up: f.up,
+            n: f.r * turn,
+        };
+        let (a, z) = if turn > 0.0 { (-out, 0.0) } else { (0.0, out) };
+        b.rect(cloth.shaded(0.85), &side, a, z, v0, low, 0.0);
     }
 }
 
