@@ -149,6 +149,16 @@ impl Day {
         (((time - from) / edge).min((to - time) / edge)).clamp(0.0, 1.0) as f32
     }
 
+    /// How far the clouds have closed, 0 to 1, over the quarter of an hour
+    /// before something falls, and again after the end.
+    fn gathering(&self, time: f64) -> f32 {
+        let Some((from, to)) = self.spell else {
+            return 1.0;
+        };
+        let away = (from - time).max(time - to).max(0.0);
+        (1.0 - away / 900.0).max(0.0) as f32
+    }
+
     /// Degrees Celsius, lowest before dawn and highest in mid-afternoon.
     pub fn temperature(&self, time: f64) -> f32 {
         let hour = time / 3600.0;
@@ -186,7 +196,7 @@ impl Day {
                 }
             }
             Choice::Rain | Choice::Thunderstorm => Sky {
-                clouds: 0.6,
+                clouds: 0.6 + (Sky::raining(0.0).clouds - 0.6) * self.gathering(time),
                 wetness: if after { 0.4 } else { 0.0 },
                 ..Sky::clear()
             },
