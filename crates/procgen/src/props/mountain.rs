@@ -4,13 +4,13 @@
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::geo::{TILE_SIZE, TileId};
-use rtd_core::world::{EdgeIx, LineKind, NodeIx, RoadEdge};
+use rtd_core::world::{EdgeIx, LineKind, NodeIx, RoadClass, RoadEdge};
 use rtd_render::Surface;
 use rtd_world::surface::ribbon::{continuation, street};
 use rtd_world::surface::{Ground, Level, SurfaceBuilder};
 use rtd_world::{Obstacle, ObstacleKind};
 
-use super::{Item, Site};
+use super::{Item, Site, canyon};
 use crate::TileInput;
 use crate::buildings::district::{District, district};
 use crate::kit::{Builder, Color, Frame, Skin, rgb, segment, skip};
@@ -31,7 +31,7 @@ const TIMBER: Color = rgb(0x6b5a48);
 const HIGH: f32 = 0.86;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Guard {
+pub(super) enum Guard {
     Open,
     Rail,
     /// Concrete, where the land falls away at once.
@@ -116,6 +116,8 @@ struct Chain {
     /// Part of the length which is the edge.
     own: (f64, f64),
     half: f32,
+    /// Highways, not the roads which branch off.
+    major: bool,
 }
 
 impl Chain {
@@ -163,6 +165,7 @@ impl Chain {
             z: all.iter().map(|p| p.z.into()).collect(),
             s,
             half: e.width() / 2.0,
+            major: e.class < RoadClass::Secondary,
         }
     }
 
@@ -234,19 +237,25 @@ impl Chain {
                 // for a rail that gives.
                 let across = -2.0 * self.half - 9.0;
                 let tight = (fall(8.0) > 1.2 || fall(15.0) > 2.0) && fall(across) < -5.0;
-                let guard = if fall(3.2) > 1.8 && fall(7.0) > 4.0 || tight {
+                let seen = self.major.then(|| canyon::guard(edge.truncate(), out));
+                let guard = if let Some(seen) = seen.flatten() {
+                    seen
+                } else if fall(3.2) > 1.8 && fall(7.0) > 4.0 || tight {
                     Guard::Wall
                 } else if fall(4.5) > 1.1 || fall(8.0) > 2.4 || railed(edge.truncate()) {
                     Guard::Rail
                 } else {
                     Guard::Open
                 };
+                // The barrier at the mouth stands between the road and a path.
+                let path = matches!(ground, Ground::Path | Ground::Sidewalk);
+                let walled = path && seen.flatten() == Some(Guard::Wall);
                 let foot = (edge.truncate() + out * OFFSET).extend(z);
                 Some(Spot {
                     foot,
                     out,
                     guard,
-                    clear: !open || level != Level::Base,
+                    clear: !(open || walled) || level != Level::Base,
                 })
             })
             .collect()
