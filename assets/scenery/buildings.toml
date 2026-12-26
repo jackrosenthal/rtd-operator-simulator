@@ -5,6 +5,8 @@
 # [[gone]]      demolished: every building whose middle is inside `outline`.
 # [[moved]]     drawn in the wrong place: every building whose middle is inside
 #               `outline` moves `by` meters east and north.
+# [[walkway]]   crosses above a street: every building whose middle is inside
+#               `outline` hangs `from` and `to` so many meters over the ground.
 # [[building]]  added, in place of any that overlap: one or more `outlines`,
 #               `kind` as in `BuildingKind`, and `height` in meters.
 # [[rebuilt]]   burned, and built again or under construction in the photo: `at`
@@ -284,6 +286,43 @@ date = "2022"
 confidence = "roof against roof"
 outline = [[39.75425, -105.00430], [39.75425, -105.00372], [39.75325, -105.00372], [39.75325, -105.00430]]
 by = [0.5, -1.4]
+
+[[gone]]
+place = "Civic Center, 16th Street drop-off: no shelter on the plaza"
+source = "Esri World Imagery"
+date = "2025-09-06"
+confidence = "confirmed"
+outline = [[39.74166, -104.98720], [39.74166, -104.98708], [39.74156, -104.98708], [39.74156, -104.98720]]
+
+[[walkway]]
+place = "Lutheran Hospital: walkway from the garage"
+source = "Esri World Imagery"
+date = "2025-11-16"
+confidence = "heights inferred"
+from = 5.6
+to = 9.2
+outline = [[39.77130, -105.14460], [39.77130, -105.14448], [39.77118, -105.14448], [39.77118, -105.14460]]
+
+[[walkway]]
+place = "Hampden Avenue at Washington, Englewood: walkway between the hospital and the garage"
+source = "USGS lidar of 2020, and Esri World Imagery"
+date = "2025-09-06"
+confidence = "roof measured, underside inferred"
+from = 5.2
+to = 8.7
+outline = [[39.65335, -104.97967], [39.65335, -104.97958], [39.65326, -104.97958], [39.65326, -104.97967]]
+
+[[building]]
+place = "Eldora: Caribou Lodge as rebuilt"
+source = "Esri World Imagery"
+date = "2025-06-13"
+confidence = "height inferred"
+kind = "Retail"
+height = 8.0
+name = "Caribou Lodge"
+outlines = [
+    [[39.936227, -105.581622], [39.936047, -105.581217], [39.935956, -105.581289], [39.935976, -105.581345], [39.935920, -105.581391], [39.936096, -105.581744]],
+]
 
 [[building]]
 place = "Colfax & Peoria, southeast corner: apartments in four wings"

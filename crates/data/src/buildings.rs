@@ -622,6 +622,14 @@ struct Moved {
 }
 
 #[derive(Deserialize)]
+struct Walkway {
+    place: String,
+    outline: Vec<[f64; 2]>,
+    from: f64,
+    to: f64,
+}
+
+#[derive(Deserialize)]
 struct Added {
     place: String,
     outlines: Vec<Vec<[f64; 2]>>,
@@ -642,6 +650,7 @@ struct Corrections {
     standing: Vec<Standing>,
     gone: Vec<Gone>,
     moved: Vec<Moved>,
+    walkway: Vec<Walkway>,
     building: Vec<Added>,
     rebuilt: Vec<Rebuilt>,
 }
@@ -677,6 +686,17 @@ impl Corrections {
             }
             if !found {
                 tracing::warn!("no building to move at {}", m.place);
+            }
+        }
+        for w in &self.walkway {
+            let area: Vec<DVec2> = w.outline.iter().map(world).collect();
+            let mut found = false;
+            for f in all.iter_mut().filter(|f| geom::contains(&area, f.center)) {
+                found = true;
+                (f.min_height, f.height, f.levels) = (w.from, Some(w.to), Some(1));
+            }
+            if !found {
+                tracing::warn!("no walkway at {}", w.place);
             }
         }
         for a in &self.building {
