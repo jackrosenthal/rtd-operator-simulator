@@ -254,6 +254,7 @@ impl GroundMaterials {
                 let [color, normal] = fracture::granite();
                 up.add_material(&Material {
                     color: [1.34, 1.29, 1.24],
+                    land: true,
                     roughness: 0.92,
                     normal_map: Some(up.create_compressed_image(normal, true)),
                     ..Material::image(up.create_compressed_image(color, false))

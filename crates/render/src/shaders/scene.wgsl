@@ -86,6 +86,7 @@ const MAT_LEGIBLE = 524288u;
 const MAT_WIRES = 1048576u;
 const MAT_SHADOW_ONLY = 2097152u;
 const MAT_DUSTY = 4194304u;
+const MAT_LAND = 8388608u;
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
 @group(2) @binding(1) var<storage, read> lods: array<Lod>;

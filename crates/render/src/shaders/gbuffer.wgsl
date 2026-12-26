@@ -201,10 +201,14 @@ fn flat_depth(v: Vertex, index: u32, draw: u32) -> Depth {
     if materials[id].kind == KIND_FOLIAGE {
         p += sway(p + view.offset + inst.seed * 40.0, materials[id].params.y, v.color.a, frame.time);
     }
-    // Wide shadow maps hold the coarse ground, which rises above the fine ground
-    // on some slopes and would shade the slopes in triangles.
-    let coarse = lods[ids.y].screen_size == 0.0 && (materials[id].flags & MAT_WORLD) != 0u;
-    if view.kind == 2u && coarse && s.normal.z > 0.5 { p.z -= 0.6; }
+    // Wide shadow maps hold the coarse ground, which stands out from the fine
+    // ground on some slopes and would shade the slopes in triangles.
+    if view.kind == 2u && lods[ids.y].screen_size == 0.0 {
+        let flags = materials[id].flags;
+        if (flags & MAT_WORLD) != 0u && s.normal.z > 0.5 { p.z -= 0.6; }
+        // Moved along the light, steep rock lets no light through at the seams.
+        if (flags & MAT_LAND) != 0u { p -= frame.key_dir * 1.5; }
+    }
     return Depth(view.view_proj * vec4f(p, 1.0), v.uv, vec2u(id, ids.x), v.position);
 }
 

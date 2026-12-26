@@ -334,6 +334,9 @@ pub struct Material {
     /// on the lowest meter of a vehicle and on the back.  The mesh's X axis
     /// points forward, and Z = 0 is the ground.
     pub dusty: bool,
+    /// Whether the material covers steep rock, whose coarse shape stays behind the
+    /// fine shape in shadow maps.
+    pub land: bool,
     /// Shows a decal only where a pixel covers a good part of the image's
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
     /// which would flicker as they come close to the size of a pixel.
@@ -379,6 +382,7 @@ impl Default for Material {
             legible: false,
             shadow_only: false,
             dusty: false,
+            land: false,
             distant: false,
             under: None,
             cast: 0.0,
@@ -627,6 +631,7 @@ impl Material {
             (1 << 20, self.wires),
             (1 << 21, self.shadow_only),
             (1 << 22, self.dusty),
+            (1 << 23, self.land),
         ] {
             if on {
                 flags |= bit;
