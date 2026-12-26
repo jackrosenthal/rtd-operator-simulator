@@ -371,7 +371,8 @@ impl Placed {
                 }
             }
             if l.scheme.has_marks() {
-                let image = up.create_image(l.scheme.marks(who));
+                let (scheme, who) = (l.scheme.clone(), who.clone());
+                let image = up.draw_image(move || scheme.marks(&who));
                 marks = Some(image);
                 let ink = Material {
                     shading: Shading::Decal { wear: 0.0 },

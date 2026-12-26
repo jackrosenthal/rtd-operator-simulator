@@ -369,6 +369,7 @@ impl Renderer {
     /// Uploads everything queued, ignoring the budget; for captures and
     /// loading screens.
     pub fn flush_uploads(&mut self) {
+        self.uploader.finish_drawing();
         self.upload(u64::MAX);
         self.lamp_map.hurry = true;
     }

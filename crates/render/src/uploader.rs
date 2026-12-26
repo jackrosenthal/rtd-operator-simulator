@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
@@ -33,6 +34,8 @@ struct Shared {
     compresses: AtomicBool,
     /// By a hash of the pixels, and whether to compress them.
     common: Mutex<HashMap<(u64, bool), TextureId>>,
+    /// Images which other threads still draw.
+    drawing: Mutex<HashSet<u32>>,
     queue: Mutex<Queue>,
 }
 
@@ -176,19 +179,60 @@ impl Uploader {
             return self.create_image(image);
         }
         let id = self.0.next_image.fetch_add(1, Ordering::Relaxed);
+        self.push(Command::Blocks(id, Self::squeeze(image, normal)));
+        TextureId(id)
+    }
+
+    fn squeeze(image: Image, normal: bool) -> Blocks {
+        let need = image.width.max(image.height);
         let image = images::fit(image);
         let size = PACKED.into_iter().find(|&s| s >= need);
         let size = size.unwrap_or(PACKED[2]);
         let height = size >> images::split(size, image.height);
-        let blocks = Blocks {
+        Blocks {
             size,
             height,
             used: [image.width, image.height],
             normal,
             levels: compress_mips(images::pad(&image, [size, height]), [size, height], normal),
+        }
+    }
+
+    /// Like `create_compressed_image` for colors, but returns at once, and
+    /// draws the image on another thread.  The image is clear until then.
+    pub fn draw_image(&self, draw: impl FnOnce() -> Image + Send + 'static) -> TextureId {
+        let id = self.0.next_image.fetch_add(1, Ordering::Relaxed);
+        let clear = Image {
+            width: 1,
+            height: 1,
+            rgba: vec![0; 4],
         };
-        self.push(Command::Blocks(id, blocks));
+        self.update_image(TextureId(id), clear);
+        self.0.drawing.lock().unwrap().insert(id);
+        let up = self.clone();
+        rayon::spawn(move || {
+            let image = draw();
+            let small = image.width.max(image.height) <= PACKED[0] / 2;
+            let command = if small || !up.compresses() {
+                Command::Image(id, image)
+            } else {
+                Command::Blocks(id, Self::squeeze(image, false))
+            };
+            // `free_image` may have come first.
+            let mut drawing = up.0.drawing.lock().unwrap();
+            if drawing.remove(&id) {
+                up.push(command);
+            }
+        });
         TextureId(id)
+    }
+
+    /// Waits for the images of `draw_image`.
+    pub(crate) fn finish_drawing(&self) {
+        let began = Instant::now();
+        while !self.0.drawing.lock().unwrap().is_empty() && began.elapsed().as_secs() < 5 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     /// Like `create_image`, or `create_compressed_image` for colors, but equal
@@ -213,13 +257,14 @@ impl Uploader {
         self.0.compresses.store(on, Ordering::Relaxed);
     }
 
-    /// Replaces an image's pixels.  The size must not change.
+    /// Replaces an image, which may have another size.
     pub fn update_image(&self, id: TextureId, image: Image) {
         assert_eq!(image.rgba.len(), (image.width * image.height * 4) as usize);
         self.push(Command::Image(id.0, image));
     }
 
     pub fn free_image(&self, id: TextureId) {
+        self.0.drawing.lock().unwrap().remove(&id.0);
         self.push(Command::FreeImage(id.0));
     }
 

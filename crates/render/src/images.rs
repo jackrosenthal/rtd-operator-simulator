@@ -316,6 +316,7 @@ impl Images {
     fn place(&mut self, gpu: &Gpu, id: u32, class: usize, split: u32, used: [u32; 2]) -> Place {
         if let Some(&p) = self.placed.get(&id) {
             if (p.class, p.split) == (class, split) {
+                self.set_entry(gpu, id, p, used);
                 return p;
             }
             self.free(id);
@@ -353,12 +354,16 @@ impl Images {
         } else {
             p.class - PACKED.len()
         } as u32;
-        self.entries[ix] = [
+        let entry = [
             used[0] as f32 / size,
             used[1] as f32 / size,
             f32::from_bits(view | p.split << 8 | p.strip << 16),
             f32::from_bits(p.layer),
         ];
+        if self.entries[ix] == entry {
+            return;
+        }
+        self.entries[ix] = entry;
         let bytes = bytemuck::cast_slice(&self.entries);
         if self.table.size() < bytes.len() as u64 {
             self.table = gpu.buffer(
