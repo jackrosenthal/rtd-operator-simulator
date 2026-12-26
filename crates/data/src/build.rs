@@ -32,9 +32,9 @@ use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::turns::{self, Bus, Done, Outcome};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, apart, bends, boarding, busways, curbing, folds, geom, glide, ground, halls, lanes,
-    layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
-    whole,
+    abutments, apart, bends, boarding, busways, corners, curbing, folds, geom, glide, ground,
+    halls, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
+    strands, tiles, whole,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -1384,7 +1384,7 @@ fn shape_paths(
     roads: &mut Roads,
     rails: &Rails,
     dem: &Raster,
-) -> Result<Vec<Vec<DVec2>>> {
+) -> Result<(Vec<Vec<DVec2>>, corners::Radii)> {
     let bus = road_matcher(roads);
     let light = rail_matcher(rails, Mode::LightRail, &[]);
     let commuter = rail_matcher(rails, Mode::CommuterRail, &[]);
@@ -1494,7 +1494,11 @@ fn shape_paths(
         .collect();
     make_room(roads, &ridden);
     let roads = &*roads;
-    let graph = pack_roads(roads);
+    let mut graph = pack_roads(roads);
+    let rebuilt = rebuilt(roads)?;
+    let outlines = pavement::load(data)?;
+    let corners = corners::measure(graph.clone(), &ridden, &rebuilt, &outlines)?;
+    graph.corners.clone_from(&corners);
     let drifts: HashMap<usize, Drift> = ridden
         .par_iter()
         .map(|&e| (e, Drift::new(&graph, EdgeIx(e as u32))))
@@ -1615,7 +1619,7 @@ fn shape_paths(
     }
     report_turns(data, &feed.network, &turned)?;
     report(data, feed, &quality)?;
-    Ok(flats)
+    Ok((flats, corners))
 }
 
 /// Lists what became of every right turn of the buses, by shape.
@@ -1777,6 +1781,7 @@ pub fn pack_roads(roads: &Roads) -> RoadGraph {
             })
             .collect(),
         shoulders: vec![],
+        corners: vec![],
     }
 }
 
@@ -1997,7 +2002,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     if let Some((a, b)) = opt.bbox {
         clip_shapes(&mut feed, a, b);
     }
-    let flats = shape_paths(data, &mut feed, &mut roads, &rails, &dem)?;
+    let (flats, corners) = shape_paths(data, &mut feed, &mut roads, &rails, &dem)?;
     t.lap("map matching");
 
     let pack_dir = data.join("pack");
@@ -2011,6 +2016,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     info!("ridership:\n{text}");
     let mut packed = pack_roads(&roads);
     packed.shoulders = shoulders::build(&packed)?;
+    packed.corners = corners;
     let packed_rails = pack_rails(&rails);
     let (a, b) = rayon::join(
         || pack::save(&pack_dir.join("roads.bin"), &packed),
@@ -2067,6 +2073,22 @@ fn placed() -> Result<HashSet<i64>> {
     let ways = file.into_values().flatten();
     let ways = ways.flat_map(|e| e.ways.into_iter().chain(e.way));
     Ok(ways.flat_map(|w| [w, -w]).collect())
+}
+
+/// Edges whose curbs moved after DRCOG's survey of 2022: ways placed by hand, and
+/// Colfax Avenue with LYNX, from Broadway to Colorado Boulevard.
+fn rebuilt(roads: &Roads) -> Result<HashSet<usize>> {
+    let placed = placed()?;
+    let [west, east] = [-104.9874, -104.9403].map(|lon| geo::project(39.74, lon).x);
+    let lynx = |e: &roads::Edge| {
+        let name = e.attr.name.map(|n| roads.names[n as usize].as_str());
+        name == Some("East Colfax Avenue") && e.pts.iter().any(|p| p.x > west && p.x < east)
+    };
+    let edges = roads.edges.iter().enumerate();
+    Ok(edges
+        .filter(|(_, e)| placed.contains(&e.way) || lynx(e))
+        .map(|(i, _)| i)
+        .collect())
 }
 
 /// Moves the ways that aerial photos show elsewhere.

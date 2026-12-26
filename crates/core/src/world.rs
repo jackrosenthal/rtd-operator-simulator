@@ -19,6 +19,10 @@ pub struct RoadGraph {
     pub bans: Vec<TurnBan>,
     /// Shoulders on which buses may drive.
     pub shoulders: Vec<Shoulder>,
+    /// Meters of radius of the curbs at corners: for each edge, at `from` and at
+    /// `to`, between that street and the next one counterclockwise.  0 where
+    /// unknown, and empty when no corner is known.
+    pub corners: Vec<[f32; 2]>,
 }
 
 /// A turn which signs forbid.

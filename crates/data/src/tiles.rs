@@ -124,7 +124,7 @@ impl Env<'_> {
     fn set_back(&self, p: DVec2, radius: f64, setback: f64) -> Option<DVec2> {
         const FAR: f64 = 2.5;
         const AROUND_CORNER: f64 = 4.5;
-        const WIDEST: f64 = 16.0;
+        const WIDEST: f64 = 32.0;
         /// Asphalt and gravel past the lanes where there is no curb.
         const EDGE: f64 = 1.4;
         let (mut q, mut far) = (p, FAR);
@@ -148,15 +148,16 @@ impl Env<'_> {
                     let c = &self.input.corners[c.data];
                     let short = setback + radius - c.clearance(q)?;
                     let inward = (c.center - q).normalize_or_zero();
-                    (short > 0.0 && short < c.radius).then_some((short, inward))
+                    (short > 0.0 && short < c.radius).then_some((short, inward, c.radius))
                 })
                 .max_by(|a, b| a.0.total_cmp(&b.0));
-            if corner.is_some() {
-                far = AROUND_CORNER;
+            // From where the curbs would meet to the middle of the curve.
+            if let Some((.., radius)) = corner {
+                far = far.max(AROUND_CORNER).max(0.42 * radius + 1.5);
             }
             match short
                 .into_iter()
-                .chain(corner)
+                .chain(corner.map(|c| (c.0, c.1)))
                 .max_by(|a, b| a.0.total_cmp(&b.0))
             {
                 Some((by, out)) if by > 0.0 => q += out * (by + 0.02),

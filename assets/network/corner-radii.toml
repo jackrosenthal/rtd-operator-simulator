@@ -1,0 +1,67 @@
+# Corners measured from aerial photos, where buses turn, but DRCOG's pavement
+# does not show the curb.  `at` is where the straight curbs of both streets would
+# meet as the map draws them.  `radius` is that of the arc between them, in
+# meters, whose middle touches the real curb.
+
+[[corner]]
+place = "51st Avenue and Uvalda Street, northwest corner"
+at = [39.791132, -104.835746]
+radius = 16.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Newark Street and the driveway at 39.7658, northeast corner"
+at = [39.765787, -104.852723]
+radius = 17.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Newark Street and the driveway at 39.7658, southeast corner"
+at = [39.765728, -104.852721]
+radius = 18.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Public Road and City Center Circle, Lafayette, northeast corner"
+at = [39.988548, -105.090399]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "48th Avenue and 46th Avenue Access, northeast corner"
+at = [39.783466, -104.940009]
+radius = 12.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "120th Avenue and Melody Drive, southwest corner"
+at = [39.913716, -104.994738]
+radius = 20.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Ironton Street and the driveway at 39.7118, southwest corner"
+at = [39.711766, -104.863811]
+radius = 10.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "112th Avenue and 111th Circle, northwest corner"
+at = [39.899781, -105.040687]
+radius = 20.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colorado Boulevard and the driveway at 39.8824, northwest corner"
+at = [39.882418, -104.940411]
+radius = 19.0
+confidence = "estimated"
+source = "DRAPP 2022"

@@ -92,6 +92,15 @@ pub struct Corner {
     pub to: DVec2,
     /// A driveway or an alley takes part.
     pub minor: bool,
+    /// The street clockwise of the corner and the other one, and whether each
+    /// edge starts here.
+    pub streets: [(EdgeIx, bool); 2],
+    /// Where the straight curbs would meet, and the way from there to the
+    /// middle of the arc.
+    pub tip: DVec2,
+    pub away: DVec2,
+    /// Radians between both streets.
+    pub angle: f64,
 }
 
 const REACH: f64 = 60.0;
@@ -275,7 +284,7 @@ impl SurfaceBuilder {
     pub(super) fn corners(&self, node: NodeIx, part: u32, origin: DVec2) -> Vec<Corner> {
         let g = &*self.roads;
         let n = &g.nodes[node.ix()];
-        let mut arms: Vec<(f64, DVec2, DVec2, f64, f64, EdgeIx)> = Vec::new();
+        let mut arms = Vec::new();
         for &ix in &n.edges {
             let e = &g.edges[ix.ix()];
             if !ribbon::drivable(e.class) || e.points.len() < 2 || self.part(ix) != part {
@@ -303,7 +312,7 @@ impl SurfaceBuilder {
                 let far = path.len().min(12.0);
                 let (p, t, half) = path.at(far * 0.8);
                 let q = p - origin;
-                arms.push((t.to_angle(), q, t, half, path.len(), ix));
+                arms.push((t.to_angle(), q, t, half, path.len(), (ix, start)));
             }
         }
         arms.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -321,7 +330,7 @@ impl SurfaceBuilder {
             if !(0.3..2.95).contains(&turn) {
                 continue;
             }
-            let (ea, eb) = (&g.edges[a.5.ix()], &g.edges[b.5.ix()]);
+            let (ea, eb) = (&g.edges[a.5.0.ix()], &g.edges[b.5.0.ix()]);
             let la = a.1 + a.2.perp() * a.3;
             let lb = b.1 - b.2.perp() * b.3;
             let det = a.2.perp_dot(b.2);
@@ -334,7 +343,11 @@ impl SurfaceBuilder {
             let room =
                 (a.4.min(28.0) - (c - here).dot(a.2)).min(b.4.min(28.0) - (c - here).dot(b.2));
             let tan = (turn / 2.0).tan();
-            let mut radius = corner_radius(ea, eb);
+            let (street, start) = a.5;
+            let surveyed = g.corners.get(street.ix()).map(|r| r[usize::from(!start)]);
+            let mut radius = surveyed
+                .filter(|r| *r > 0.0)
+                .map_or_else(|| corner_radius(ea, eb), f64::from);
             // A wheel which leaves a deck falls.
             if part > 0 && !minor(ea.class.max(eb.class)) {
                 radius = radius.max(8.5);
@@ -353,6 +366,10 @@ impl SurfaceBuilder {
                 from,
                 to,
                 minor: minor(ea.class) || minor(eb.class),
+                streets: [a.5, b.5],
+                tip: c,
+                away: bisector,
+                angle: turn,
             };
             let mut outline = vec![c - bisector * 0.8, from - a.2.perp() * 0.04 - a.2 * 0.02];
             outline.extend(corner.arc(0.0));
@@ -365,11 +382,13 @@ impl SurfaceBuilder {
 
     /// All rounded corners between streets on the ground.
     pub fn rounded(&self) -> Vec<Corner> {
+        self.curves().filter(|c| !c.minor).collect()
+    }
+
+    /// All rounded corners on the ground, also those of driveways.
+    pub fn curves(&self) -> impl Iterator<Item = Corner> {
         let nodes = 0..self.roads.nodes.len() as u32;
-        nodes
-            .flat_map(|n| self.corners(NodeIx(n), 0, DVec2::ZERO))
-            .filter(|c| !c.minor)
-            .collect()
+        nodes.flat_map(|n| self.corners(NodeIx(n), 0, DVec2::ZERO))
     }
 
     /// Crosswalk nodes that no junction arm claims.
@@ -408,7 +427,7 @@ impl Corner {
     }
 }
 
-/// Curb return radius in meters.
+/// Curb return radius in meters where no survey tells.
 fn corner_radius(a: &RoadEdge, b: &RoadEdge) -> f64 {
     let (big, small) = (a.class.min(b.class), a.class.max(b.class));
     if minor(small) {

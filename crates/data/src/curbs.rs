@@ -50,6 +50,39 @@ impl Curbs {
         Self(geom::index(lines.iter().flatten().map(|l| (0, *l))))
     }
 
+    /// Meters from a place on the pavement along `d` to the curb, when closer
+    /// than `reach`.
+    pub fn ahead(&self, p: DVec2, d: DVec2, reach: f64) -> Option<f64> {
+        /// Widest seam between two outlines.
+        const SEAM: f64 = 0.5;
+        let b = p + d * reach;
+        let mut hits: Vec<(f64, bool)> = self
+            .0
+            .locate(AABB::from_corners(p.min(b).to_array(), p.max(b).to_array()))
+            .filter_map(|s| {
+                let (t, _) = geom::seg_cross(p, b, s.a, s.b)?;
+                Some((t * reach, (s.b - s.a).dot(geom::left(d)) > 0.0))
+            })
+            .collect();
+        hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // Outlines may overlap.
+        let mut depth = 1;
+        for (i, &(at, enters)) in hits.iter().enumerate() {
+            depth += if enters { 1 } else { -1 };
+            let next = hits.get(i + 1);
+            if depth == 0 && next.is_none_or(|n| n.0 - at > SEAM) {
+                return Some(at);
+            }
+        }
+        None
+    }
+
+    /// Whether the pavement of a road toward `d` reaches `p`.
+    pub fn holds(&self, p: DVec2, d: DVec2) -> bool {
+        self.across(p, d, |_, _| false)
+            .is_some_and(|(a, b)| a < 0.0 && b > 0.0)
+    }
+
     /// Pavement across a road at `p`: meters left of `p` where the pavement
     /// begins and ends.  Gaps, from and to meters left of `p`, count as
     /// pavement where `island` holds.
