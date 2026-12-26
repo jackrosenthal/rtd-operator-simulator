@@ -46,6 +46,8 @@ const UNWIND: f64 = 1.3;
 const UNWIND_TIGHT: f64 = 0.5;
 /// Meters before a stop over which the front axle rolls straight on.
 pub const STRAIGHT: f64 = 3.0;
+/// Seconds on the brake after the bus slid back down a hill.
+const REGAIN: f64 = 10.0;
 /// The front rests this close to a mark, in meters.
 pub const CLOSE: f64 = 0.35;
 
@@ -58,6 +60,8 @@ pub struct Pilot {
     /// Wanted less felt acceleration, smoothed.
     error: f64,
     steering: f64,
+    /// Seconds left on the brake after the bus slid back down a hill.
+    slid: f64,
     /// Meters left of the course, for corners.
     wide: f64,
     /// A vehicle on the left leaves no room to swing around the coming corner.
@@ -439,7 +443,12 @@ impl Pilot {
         // An idling engine would creep on.
         let creeping =
             !halted && speed < 0.7 && goal.lead.is_some_and(|(v, gap)| speed > v && gap < 4.6);
-        if halted && stopping || creeping {
+        self.slid = if speed < -0.1 && state.wheel_slip {
+            REGAIN
+        } else {
+            (self.slid - DT).max(0.0)
+        };
+        if halted && stopping || creeping || self.slid > 0.0 {
             controls.throttle = 0.0;
             // Eased while the wheels still turn, so that standing riders feel
             // no jerk, and then firm enough to release the interlock on an
