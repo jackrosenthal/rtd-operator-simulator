@@ -346,6 +346,9 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
             (Style::Solid, false)
         }
         (Median, _) | (_, Median) if beside_bikes(e, i) => (Style::None, false),
+        // Traffic passes both sides of a platform in the same direction.
+        (Median, _) if i > 0 && middle_bus(e, i - 1) => (Style::Wide, false),
+        (_, Median) if i + 2 < e.lanes.len() && middle_bus(e, i + 2) => (Style::Wide, false),
         (Median, _) | (_, Median) => (Style::Solid, true),
         (CenterTurn, _) => (Style::BrokenSolid, true),
         (_, CenterTurn) => (Style::SolidBroken, true),
