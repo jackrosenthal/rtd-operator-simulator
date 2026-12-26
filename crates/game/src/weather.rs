@@ -159,6 +159,12 @@ impl Day {
         (1.0 - away / 900.0).max(0.0) as f32
     }
 
+    /// How wet the first five minutes have left the streets, 0 to 1.
+    fn soaked(&self, time: f64) -> f32 {
+        self.spell
+            .map_or(1.0, |s| ((time - s.0) / 300.0).clamp(0.0, 1.0) as f32)
+    }
+
     /// Degrees Celsius, lowest before dawn and highest in mid-afternoon.
     pub fn temperature(&self, time: f64) -> f32 {
         let hour = time / 3600.0;
@@ -190,17 +196,34 @@ impl Day {
                 } else {
                     0.85
                 };
+                let sky = Sky::raining(amount * f);
                 Sky {
-                    wind: wind * (1.0 + 2.0 * amount),
-                    ..Sky::raining(amount * f)
+                    wetness: sky.wetness * self.soaked(time),
+                    wind: wind * (1.0 + 2.0 * amount * f),
+                    ..sky
                 }
             }
-            Choice::Rain | Choice::Thunderstorm => Sky {
-                clouds: 0.6 + (Sky::raining(0.0).clouds - 0.6) * self.gathering(time),
-                wetness: if after { 0.4 } else { 0.0 },
-                ..Sky::clear()
-            },
-            Choice::Snow if f > 0.0 => Sky::snowing(0.35 * f),
+            Choice::Rain | Choice::Thunderstorm => {
+                let (dry, rain) = (Sky::clear(), Sky::raining(0.0));
+                let near = self.gathering(time);
+                Sky {
+                    clouds: 0.6 + (rain.clouds - 0.6) * near,
+                    visibility: dry.visibility * (rain.visibility / dry.visibility).powf(near),
+                    wetness: if after {
+                        0.4 + (rain.wetness - 0.4) * near
+                    } else {
+                        0.0
+                    },
+                    ..dry
+                }
+            }
+            Choice::Snow if f > 0.0 => {
+                let sky = Sky::snowing(0.35 * f);
+                Sky {
+                    wetness: sky.wetness * f,
+                    ..sky
+                }
+            }
             Choice::Snow => Sky {
                 snow_cover: if after { 0.8 } else { 0.0 },
                 ..Sky::overcast()
