@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use rtd_render::{
-    GlassRain, Instance, InstanceId, Light, LightId, LightKind, Lod, Material, MaterialId,
+    GlassRain, Instance, InstanceId, Light, LightId, LightKind, Lod, Mark, Material, MaterialId,
     MeshData, MeshHandle, Pattern, Scene, Shading, Transform, Uploader, kelvin, srgb,
 };
 
@@ -33,7 +33,7 @@ pub struct Fleet {
     plates: Vec<MeshHandle>,
     wheels: Mutex<HashMap<WheelKey, MeshHandle>>,
     drivers: Mutex<HashMap<i32, Vec<MeshHandle>>>,
-    ready: Vec<OnceLock<Vec<Section>>>,
+    ready: Vec<OnceLock<(Vec<Section>, Mark)>>,
 }
 
 fn materials(
@@ -161,9 +161,10 @@ impl Fleet {
         }
     }
 
-    /// Whether [`Placed::new`] returns at once.
+    /// Whether [`Placed::new`] returns at once, and every part shows.
     pub fn ready(&self, variant: usize) -> bool {
-        self.ready[variant].get().is_some()
+        let built = self.ready[variant].get();
+        built.is_some_and(|(_, mark)| self.up.reached(*mark))
     }
 
     /// Whether [`Fleet::parked`] returns at once for every variant.
@@ -187,12 +188,14 @@ impl Fleet {
     }
 
     fn sections(&self, i: usize) -> &[Section] {
-        self.ready[i].get_or_init(|| {
+        let (sections, _) = self.ready[i].get_or_init(|| {
             let v = &VARIANTS[i];
-            (0..v.sections)
+            let sections = (0..v.sections)
                 .map(|s| self.pack(i, Shape::build(v, s, &self.signs)))
-                .collect()
-        })
+                .collect();
+            (sections, self.up.mark())
+        });
+        sections
     }
 
     fn pack(&self, variant: usize, shape: Shape) -> Section {

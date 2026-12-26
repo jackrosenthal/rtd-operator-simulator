@@ -16,7 +16,7 @@ use rtd_people::{
     Task, in_bay, on_ground, sky_aboard,
 };
 use rtd_procgen::bystanders::{Bystander, Role};
-use rtd_render::{Camera, Scene, Transform, Uploader};
+use rtd_render::{Camera, Mark, Scene, Transform, Uploader};
 use rtd_schedule::DayType;
 use rtd_traffic::{Doing, Walker, WalkerKind, With};
 use rtd_vehicles::bus::common::RAMP_PITCH;
@@ -58,6 +58,9 @@ const LEAP: f64 = 1.0;
 const RAMP: [f32; 2] = [0.45, 1.17];
 /// Characters made at once.
 const MAKERS: usize = 3;
+
+/// Whom, the body, and the moment when the graphics card has every part.
+type Made = (u64, Arc<Character>, Mark);
 
 /// Whom to make.
 struct Order {
@@ -101,8 +104,11 @@ pub struct People {
     visit: Option<i64>,
     waiting: Vec<Order>,
     busy: usize,
-    out: Sender<(u64, Arc<Character>)>,
-    finished: Receiver<(u64, Arc<Character>)>,
+    out: Sender<Made>,
+    finished: Receiver<Made>,
+    /// Made, with parts on the way to the graphics card.
+    held: Option<Made>,
+    up: Uploader,
 }
 
 impl People {
@@ -123,6 +129,8 @@ impl People {
             busy: 0,
             out,
             finished,
+            held: None,
+            up: up.clone(),
         }
     }
 
@@ -141,6 +149,8 @@ impl People {
             busy: 0,
             out,
             finished,
+            held: None,
+            up: self.up.clone(),
         }
     }
 
@@ -156,6 +166,16 @@ impl People {
         self.guests.clear();
         self.visit = None;
         self.waiting.clear();
+    }
+
+    /// The next body, once every part shows.
+    fn arrived(&mut self) -> Option<(u64, Arc<Character>)> {
+        let made = self.held.take().or_else(|| self.finished.try_recv().ok())?;
+        if !self.up.reached(made.2) {
+            self.held = Some(made);
+            return None;
+        }
+        Some((made.0, made.1))
     }
 
     fn take(&mut self, scene: &mut Scene, id: u64, character: Arc<Character>) {
@@ -177,14 +197,14 @@ impl People {
             if !wanted {
                 continue;
             }
-            let (tailor, out) = (tailor.clone(), self.out.clone());
+            let (tailor, out, up) = (tailor.clone(), self.out.clone(), self.up.clone());
             rayon::spawn_fifo(move || {
                 order.props.into_iter().for_each(|p| tailor.prepare(p));
                 let made = match order.looks {
                     Looks::Rider(looks) => Arc::new(tailor.make(&looks)),
                     Looks::Shared(kind, seed, warmth) => tailor.pick(kind, seed, VARIETY, warmth),
                 };
-                let _ = out.send((order.id, made));
+                let _ = out.send((order.id, made, up.mark()));
             });
             self.busy += 1;
         }
@@ -194,7 +214,7 @@ impl People {
     pub fn finish(&mut self, scene: &mut Scene) {
         self.order();
         while self.busy > 0
-            && let Ok((id, c)) = self.finished.recv()
+            && let Some((id, c, _)) = self.held.take().or_else(|| self.finished.recv().ok())
         {
             self.take(scene, id, c);
             self.order();
@@ -210,7 +230,7 @@ impl People {
         drivers: &[Driver],
         dt: f32,
     ) {
-        while let Ok((id, c)) = self.finished.try_recv() {
+        while let Some((id, c)) = self.arrived() {
             self.take(scene, id, c);
         }
         let poses = sim.poses(f);
@@ -327,7 +347,7 @@ impl People {
     ) {
         let began = Instant::now();
         while began.elapsed() < limit
-            && let Ok((id, c)) = self.finished.try_recv()
+            && let Some((id, c)) = self.arrived()
         {
             self.take(scene, id, c);
         }

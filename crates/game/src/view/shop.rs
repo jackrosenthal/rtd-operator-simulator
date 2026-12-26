@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use rtd_core::vehicle::VehicleSpec;
-use rtd_render::Uploader;
+use rtd_render::{Mark, Uploader};
 use rtd_vehicles::bus::Detail;
 use rtd_vehicles::{Identity, Scheme, Uploaded, VehicleModel};
 use rustc_hash::FxHashMap;
@@ -40,26 +40,30 @@ struct Order {
     snow_cover: f32,
 }
 
+/// A product, and the moment when the graphics card has every part.
+type Parcel = (Arc<Product>, Mark);
+
 pub struct Shop {
     orders: Sender<Order>,
-    finished: Receiver<(Key, Arc<Product>)>,
+    finished: Receiver<(Key, Parcel)>,
     /// `None` while the worker builds.
-    shelf: FxHashMap<Key, Option<Arc<Product>>>,
+    shelf: FxHashMap<Key, Option<Parcel>>,
+    up: Uploader,
 }
 
 impl Shop {
     pub fn new(up: &Uploader) -> Self {
         let (orders, inbox) = unbounded::<Order>();
         let (out, finished) = unbounded();
-        let up = up.clone();
+        let to = up.clone();
         std::thread::spawn(move || {
             let mut bench = Bench::default();
             for o in inbox {
-                let product = bench.build(&up, &o);
+                let product = bench.build(&to, &o);
                 product
                     .uploaded
-                    .prepare(&product.model, &up, &o.who, o.snow_cover);
-                if out.send((o.key, product)).is_err() {
+                    .prepare(&product.model, &to, &o.who, o.snow_cover);
+                if out.send((o.key, (product, to.mark()))).is_err() {
                     return;
                 }
             }
@@ -68,10 +72,12 @@ impl Shop {
             orders,
             finished,
             shelf: FxHashMap::default(),
+            up: up.clone(),
         }
     }
 
-    /// The vehicle, once built.  `livery` names a retired one to wear.
+    /// The vehicle, once the graphics card has every part.  `livery` names a
+    /// retired one to wear.
     pub fn get(
         &mut self,
         spec: &VehicleSpec,
@@ -87,8 +93,9 @@ impl Shop {
             number: who.number,
             livery: livery.map(str::to_owned),
         };
-        if let Some(product) = self.shelf.get(&key) {
-            return product.clone();
+        if let Some(parcel) = self.shelf.get(&key) {
+            let (product, mark) = parcel.as_ref()?;
+            return self.up.reached(*mark).then(|| product.clone());
         }
         let order = Order {
             key: key.clone(),
@@ -102,8 +109,8 @@ impl Shop {
     }
 
     fn collect(&mut self) {
-        for (key, product) in self.finished.try_iter() {
-            self.shelf.insert(key, Some(product));
+        for (key, parcel) in self.finished.try_iter() {
+            self.shelf.insert(key, Some(parcel));
         }
     }
 
@@ -116,10 +123,10 @@ impl Shop {
     /// Waits for everything ordered so far.
     pub fn finish(&mut self) {
         while self.busy() {
-            let Ok((key, product)) = self.finished.recv() else {
+            let Ok((key, parcel)) = self.finished.recv() else {
                 return;
             };
-            self.shelf.insert(key, Some(product));
+            self.shelf.insert(key, Some(parcel));
         }
     }
 }
