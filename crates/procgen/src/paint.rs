@@ -287,7 +287,7 @@ impl GroundMaterials {
                 ..Material::metal([0.5, 0.49, 0.475], 0.45)
             }),
             rail_side: up.add_material(
-                &Material::tinted(Surface::MetalRusty, srgb(0x4c382d)).mapped(Mapping::Object),
+                &Material::tinted(Surface::MetalRusty, srgb(0x3b312b)).mapped(Mapping::Object),
             ),
             tie: tinted(Surface::ConcreteWall, TIE_CONCRETE, 1.0),
             wood_tie: tinted(Surface::SidingWood, TIE_WOOD, 1.0),
