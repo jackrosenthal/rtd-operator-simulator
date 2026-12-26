@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use glam::{IVec2, Quat, Vec2, Vec3};
-use rtd_core::world::{AreaKind, BuildingKind, COVER_CELLS, RoadClass};
+use rtd_core::world::{AreaKind, Building, BuildingKind, COVER_CELLS, RoadClass};
 use rtd_render::{Instance, Transform};
 use rtd_world::surface::{Creek, Ground, Hit, Level, Sheet, creeks};
 
@@ -124,6 +124,22 @@ fn look(s: &Site, land: Land, at: Vec2, near: f32, steep: f32) -> Option<(Hit, P
             .any(|p| p.distance_squared(inside) < reach * reach)
     };
     (!land.creeks.iter().any(wet)).then_some((hit, plot))
+}
+
+/// Whether a building is near, for each square of grass.
+fn yards(buildings: &[Building]) -> Vec<bool> {
+    const YARD: f32 = 40.0;
+    let mut near = vec![false; COVER_CELLS * COVER_CELLS];
+    for b in buildings {
+        let corners = || b.footprint.outer.iter().map(|&p| Vec2::from(p));
+        let low = corners().fold(Vec2::MAX, Vec2::min) - YARD;
+        let high = corners().fold(Vec2::MIN, Vec2::max) + YARD;
+        let cell = |v: f32| ((v / PATCH).max(0.0) as usize).min(COVER_CELLS);
+        for y in cell(low.y)..cell(high.y) {
+            near[y * COVER_CELLS..][cell(low.x)..cell(high.x)].fill(true);
+        }
+    }
+    near
 }
 
 struct Paved {
@@ -427,6 +443,7 @@ pub(super) fn build(s: &mut Site) {
     let origin = s.input.tile.id.origin().as_vec2();
     let streams = creeks(s.input.tile, None);
     let paved = Paved::new(&s.input.surface.sheets);
+    let yards = yards(&s.input.tile.buildings);
     for i in 0..COVER_CELLS * COVER_CELLS {
         let (x, y) = (i % COVER_CELLS, i / COVER_CELLS);
         let at = origin + (Vec2::new(x as f32, y as f32) + 0.5) * PATCH;
@@ -446,13 +463,14 @@ pub(super) fn build(s: &mut Site) {
         } else {
             &[]
         };
-        let freeway = street
-            .as_ref()
-            .is_some_and(|h| h.class == RoadClass::Motorway);
+        let class = street.as_ref().map(|h| h.class);
+        let freeway = class == Some(RoadClass::Motorway);
+        // Past the edge of town, houses stand back from the main roads.
+        let open = country(s) || !yards[i] && class.is_some_and(|c| c < RoadClass::Residential);
         let land = Land {
             creeks,
             paved: &paved,
-            rough: !paved.curbs[i] && country(s) && !freeway && curb < 24.0,
+            rough: !paved.curbs[i] && open && !freeway && curb < 24.0,
             bank: !paved.curbs[i] && !wild && freeway,
             edge: wild && curb < 4.5,
         };
