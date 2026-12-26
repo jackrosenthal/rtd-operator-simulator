@@ -2028,6 +2028,11 @@ impl Traffic {
                             full = (end - taken < beyond).then_some(a.owner);
                             break;
                         }
+                        let short = self.moves_up(a).is_some_and(|m| end + m - taken < beyond);
+                        if short && !bold && speed * speed / (2.0 * wait) < 3.0 {
+                            full = Some(a.owner);
+                            break;
+                        }
                         if a.facing > 0.7 {
                             taken += a.depth + 2.0;
                         }
@@ -2249,6 +2254,16 @@ impl Traffic {
             Owner::Walker(_) | Owner::Gate(_) => false,
             _ => a.speed < 1.5,
         }
+    }
+
+    /// Meters which a bus still drives before standing at the next stop.
+    fn moves_up(&self, a: &Ahead) -> Option<f64> {
+        let Owner::Vehicle(j) = a.owner else {
+            return None;
+        };
+        let d = &self.drivers[j as usize];
+        let Role::Bus(run) = &d.role else { return None };
+        run.stop_ahead(d.x).filter(|_| a.facing > 0.7)
     }
 
     /// Whoever keeps vehicle `i` from entering an intersection.
