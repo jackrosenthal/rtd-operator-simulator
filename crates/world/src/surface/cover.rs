@@ -138,7 +138,8 @@ impl Conditions {
         // Where no plow comes, tires and sun take days to open ruts.
         let days = ramp(0.7, 0.95, self.plowed) * (1.0 - plow);
         left -= wear * (0.7 + 0.5 * warm) * (1.0 + 3.0 * days);
-        left = (left - 0.03 * days * sun * warm * ramp(0.35, 0.7, broad)).max(0.0);
+        let melted = 0.03 * sun * warm * ramp(0.35, 0.7, broad) + 0.02 * noise(p, 5.3, 9);
+        left = (left - days * melted).max(0.0);
         // Hardpack stays below the blade until sun or salt loosens the bond.
         let cold = ramp(1.0, -4.0, ground);
         let bond = cold * (0.12 + 0.88 * r.shade) * (1.0 - 0.45 * path) * ramp(0.32, 0.62, broad);
@@ -271,14 +272,49 @@ impl SurfaceBuilder {
         let (_, s, side) = best;
         let drift = self.drift(ix);
         let edge = drift.half(e, s) - side.abs();
+        let track = self.track(e, &drift, s, side);
         Some(OnRoad {
             class: e.class,
-            track: self.track(e, &drift, s, side),
+            track: self.crossed(ix, p, track),
             // Pavement this far outside belongs to a junction, and goes on.
             edge: if edge < -0.3 { f64::INFINITY } else { edge },
             bridge: e.bridge,
             shade: self.shade(p, hit.z),
         })
+    }
+
+    /// Meters to the closest wheel path, given those on the road `ix`, where
+    /// another street may cross or end.
+    pub fn crossed(&self, ix: EdgeIx, p: DVec2, track: f64) -> f64 {
+        const REACH: f64 = 25.0;
+        let e = &self.roads.edges[ix.ix()];
+        let mut best = track;
+        for node in [e.from, e.to] {
+            for &o in &self.roads.nodes[node.ix()].edges {
+                let other = &self.roads.edges[o.ix()];
+                if o == ix || !drivable(other.class) || other.points.len() < 2 {
+                    continue;
+                }
+                let last = other.points.len() - 1;
+                let (a, b) = if other.from == node {
+                    (other.points[0], other.points[1])
+                } else {
+                    (other.points[last], other.points[last - 1])
+                };
+                let (a, b) = (xy(a), xy(b));
+                if p.distance_squared(a) > REACH * REACH {
+                    continue;
+                }
+                let d = (b - a).normalize_or_zero();
+                let (along, across) = (d.dot(p - a), d.perp_dot(p - a));
+                if along > 0.5 {
+                    // Turning cars wear the ground between the paths, too.
+                    let out = across.abs() - other.width() as f64 / 2.0;
+                    best = best.min(0.4 + 1.2 * smooth((out + 0.5) / 1.5));
+                }
+            }
+        }
+        best
     }
 
     /// Meters to the closest wheel path from the offset `side`, positive to

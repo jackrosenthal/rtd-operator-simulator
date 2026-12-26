@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
-use rtd_core::world::{AreaKind, RoadEdge, Surface};
+use rtd_core::world::{AreaKind, EdgeIx, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::cover::{Conditions, Cover, OnRoad, TRACK, WINDROW, traffic};
 use rtd_world::surface::halls::indoors;
@@ -70,6 +70,7 @@ pub fn build(
         let drift = b.drift(ix);
         roads.push(Road {
             part: b.part(ix),
+            ix,
             e,
             r: Ribbon::new(&b.roads, ix, origin, &drift, |_| false),
             drift,
@@ -370,6 +371,7 @@ fn heading(e: &RoadEdge, p: DVec2) -> DVec2 {
 
 struct Road<'a> {
     part: u32,
+    ix: EdgeIx,
     e: &'a RoadEdge,
     r: Ribbon,
     drift: Drift,
@@ -505,6 +507,7 @@ impl Road<'_> {
                         }
                         let goes_on = open[(o > 0.0) as usize];
                         let track = b.track(self.e, &self.drift, s, o);
+                        let track = b.crossed(self.ix, self.origin + q, track);
                         let road = OnRoad {
                             class: self.e.class,
                             // Alike on both halves of the road where they meet.
