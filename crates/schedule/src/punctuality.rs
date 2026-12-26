@@ -26,6 +26,7 @@ type RouteDelays = [[Option<Delay>; Band::COUNT]; 2];
 #[derive(Default)]
 pub(crate) struct Punctuality {
     routes: ByDay<RouteDelays>,
+    starts: ByDay<RouteDelays>,
     bus: Delay,
     rail: Delay,
 }
@@ -59,35 +60,48 @@ struct Row {
     day: DayType,
     band: Band,
     delay: Delay,
+    start: Option<Delay>,
 }
 
 impl Punctuality {
     pub fn new(file: PunctualityFile) -> Self {
-        let mut routes: FxHashMap<(String, DayType), RouteDelays> = FxHashMap::default();
-        for r in file.delays.route {
-            let delays = routes.entry((r.route, r.day)).or_default();
-            if let Some(direction) = delays.get_mut(r.direction as usize) {
-                direction[r.band as usize] = Some(r.delay);
-            }
-        }
-        let mut out = Self {
-            routes: ByDay::default(),
+        let rows = &file.delays.route;
+        Self {
+            routes: table(rows, |r| Some(r.delay)),
+            starts: table(rows, |r| r.start),
             bus: file.total.bus.delay,
             rail: file.total.rail.delay,
-        };
-        for ((route, day), delays) in routes {
-            out.routes.insert(route, day, delays);
         }
-        out
     }
+}
 
-    fn get(&self, route: &str, direction: u8, day: DayType, band: Band) -> Option<Delay> {
-        let bands = self.routes.get(route, day)?.get(direction as usize)?;
-        (0..Band::COUNT)
-            .filter(|&b| bands[b].is_some())
-            .min_by_key(|b| b.abs_diff(band as usize))
-            .and_then(|b| bands[b])
+fn table(rows: &[Row], delay: impl Fn(&Row) -> Option<Delay>) -> ByDay<RouteDelays> {
+    let mut routes: FxHashMap<(&str, DayType), RouteDelays> = FxHashMap::default();
+    for r in rows {
+        let delays = routes.entry((&r.route, r.day)).or_default();
+        if let Some(direction) = delays.get_mut(r.direction as usize) {
+            direction[r.band as usize] = delay(r);
+        }
     }
+    let mut out = ByDay::default();
+    for ((route, day), delays) in routes {
+        out.insert(route.to_owned(), day, delays);
+    }
+    out
+}
+
+fn nearest(
+    table: &ByDay<RouteDelays>,
+    route: &str,
+    direction: u8,
+    day: DayType,
+    band: Band,
+) -> Option<Delay> {
+    let bands = table.get(route, day)?.get(direction as usize)?;
+    (0..Band::COUNT)
+        .filter(|&b| bands[b].is_some())
+        .min_by_key(|b| b.abs_diff(band as usize))
+        .and_then(|b| bands[b])
 }
 
 impl Schedule {
@@ -104,10 +118,25 @@ impl Schedule {
     ) -> Delay {
         let route = &self.net.routes[route.ix()];
         let all = &self.curated.punctuality;
-        all.get(&route.id, direction, day, Band::of(time))
-            .unwrap_or(match route.mode {
+        nearest(&all.routes, &route.id, direction, day, Band::of(time)).unwrap_or(
+            match route.mode {
                 Mode::Bus => all.bus,
                 Mode::LightRail | Mode::CommuterRail => all.rail,
-            })
+            },
+        )
+    }
+
+    /// Observed delay when leaving the first stop, if known.  Takes the same
+    /// arguments as [`Self::typical_delay`].
+    pub fn typical_start(
+        &self,
+        route: RouteIx,
+        direction: u8,
+        day: DayType,
+        time: ServiceTime,
+    ) -> Option<Delay> {
+        let route = &self.net.routes[route.ix()].id;
+        let starts = &self.curated.punctuality.starts;
+        nearest(starts, route, direction, day, Band::of(time))
     }
 }

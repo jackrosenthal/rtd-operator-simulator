@@ -276,23 +276,24 @@ impl Fleet {
         };
         let first = trip.saturating_sub(4);
         let z = (first + 1..=trip).fold(luck(first), |z, k| 0.6 * z + 0.8 * luck(k));
-        // The first stop is a timepoint, so buses leave a little late, or much
-        // later when the trip before ran late.
-        let ready = 8.0 + 12.0 * z.max(0.0);
+        let day_type = day.day_type.unwrap_or(DayType::Weekday);
+        let time = ServiceTime(line.start().0 - vehicle.shift);
+        let (route, direction) = (line.pattern.route, line.pattern.direction);
+        let schedule = &day.schedule;
+        let ready = schedule
+            .typical_start(route, direction, day_type, time)
+            .map_or(8.0 + 12.0 * z.max(0.0), |d| percentile(&d.percentiles, z))
+            .max(8.0);
         let start = if trip == 0 {
             ready
         } else {
             let before = self.model(day, v, trip - 1).1;
             let rest = (line.start() - day.timeline(v, trip - 1).end()) as f64;
-            // Dispatch steps in when a block falls far behind.
-            (before - (rest - 60.0).max(0.0)).min(1200.0).max(ready)
+            // Dispatch steps in when a block falls behind: more than 5 minutes
+            // carried over would make far more late starts than observed.
+            (before - (rest - 60.0).max(0.0)).min(300.0).max(ready)
         };
-        let observed = day.schedule.typical_delay(
-            line.pattern.route,
-            line.pattern.direction,
-            day.day_type.unwrap_or(DayType::Weekday),
-            ServiceTime(line.start().0 - vehicle.shift),
-        );
+        let observed = schedule.typical_delay(route, direction, day_type, time);
         // The observed delays are averages over the whole trip.
         let typical = percentile(&observed.percentiles, z);
         let length = (line.end() - line.start()) as f64;
