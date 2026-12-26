@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail, ensure};
+use glam::DVec3;
 use jiff::civil::Date;
 use rtd_core::time::ServiceTime;
 use rtd_ops::career::Career;
@@ -199,6 +200,8 @@ pub struct Shot {
     pub written: u32,
     /// Degrees by which the head turns to the left per second.
     pub turning: f32,
+    /// Meters per second of a person beside the vehicle, who takes the camera.
+    pub walking: Option<f64>,
     /// Whether the internal resolution falls and rises meanwhile.
     pub strain: bool,
 }
@@ -276,6 +279,15 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     view.rig
         .select(shot.camera, &crate::view::subject(&sim, 1.0));
     view.rig.face(shot.look);
+    let (at, facing) = sim.poses(1.0)[0];
+    let back = facing * DVec3::NEG_X;
+    if shot.walking.is_some() {
+        let (left, up, _) = shot.look;
+        let eyes = at + facing * DVec3::new(1.5, -2.6, 1.65);
+        let yaw = back.y.atan2(back.x) as f32 + left.to_radians();
+        view.rig.mode = Mode::Free;
+        view.rig.free = (eyes, yaw, up.to_radians());
+    }
     view.finish(&sim);
     view.update(&sim, &devices, 1.0, 1.0, Vec::new());
     view.renderer.flush_uploads();
@@ -313,6 +325,9 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
                 events = sim.stream_all(radius);
             }
             view.rig.turn((shot.turning * dt).to_radians(), 0.0);
+            if let Some(speed) = shot.walking {
+                view.rig.free.0 += back * speed * f64::from(dt);
+            }
         }
         let start = Instant::now();
         view.update(&sim, &devices, 1.0, dt, events);

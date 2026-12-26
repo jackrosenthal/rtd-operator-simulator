@@ -74,6 +74,10 @@ struct Cli {
         requires = "moving"
     )]
     turning: f32,
+    /// With --moving, walk along the right side of the vehicle toward the rear
+    /// at this many meters per second.  --look counts from the way ahead.
+    #[arg(long, requires = "moving")]
+    walking: Option<f64>,
     /// With --moving, pretend that the first frames are slow and the later ones
     /// fast, so that the internal resolution falls and rises as in the game.
     #[arg(long, requires = "moving")]
@@ -269,6 +273,7 @@ fn main() -> Result<()> {
             moving: cli.moving,
             written: cli.written,
             turning: cli.turning,
+            walking: cli.walking,
             strain: cli.strain,
         };
         return headless::screenshot(&catalog, &config, &cli.work, &shot);
