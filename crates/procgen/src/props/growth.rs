@@ -22,7 +22,7 @@ const VARIED: f32 = 0.3;
 /// Plants on dry hills are grayer than beside city streets.
 const DUSTY: Vec3 = Vec3::new(0.80, 0.86, 0.94);
 /// Tall grass which feeds on the runoff of a mountain road is straw.
-const STRAW: Vec3 = Vec3::new(1.0, 0.97, 0.88);
+const STRAW: Vec3 = Vec3::new(0.93, 0.93, 0.90);
 
 /// What a spot of open land grows.
 #[derive(Clone, Copy)]
@@ -205,7 +205,13 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
     if land.paved.within(inside, side * clear) {
         return false;
     }
-    let Some((center, plot)) = look(s, land, at, near, 0.7) else {
+    // Rock shows on the banks beside mountain roads.
+    let steep = if curb < 24.0 && hills(s, at) {
+        0.82
+    } else {
+        0.7
+    };
+    let Some((center, plot)) = look(s, land, at, near, steep) else {
         return false;
     };
     let mut r = Rng::at(at.x, at.y);
@@ -255,7 +261,7 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
     };
     for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
         let d = Vec2::new(x, y) * side * spread;
-        let Some((hit, _)) = look(s, land, at + d, near, 0.7) else {
+        let Some((hit, _)) = look(s, land, at + d, near, steep) else {
             return false;
         };
         let plane = center.z as f32 - n.truncate().dot(d) / n.z;
