@@ -42,13 +42,22 @@ struct Source {
     /// Corners of dark trim which takes the color of the main cloth.
     #[serde(default)]
     trim: Vec<[f32; 4]>,
+    /// Corners of shadows painted on the cloth, e.g., of a ponytail.
+    #[serde(default)]
+    shadows: Vec<[f32; 4]>,
     /// Corners of hair, in shares of the head's image, whose color differs from
     /// most of the hair.
     #[serde(default)]
     strands: Vec<[f32; 4]>,
+    /// Corners of cloth painted below the neck on the head's image.
+    #[serde(default)]
+    bib: Vec<[f32; 4]>,
     /// Corners of the images of badges and pens, whose triangles go.
     #[serde(default)]
     cut: Vec<[f32; 4]>,
+    /// The same for strands of hair, in shares of the image of loose hair.
+    #[serde(default)]
+    snip: Vec<[f32; 4]>,
     /// Paths and SHA-256 sums.
     files: Vec<(String, String)>,
 }
@@ -260,16 +269,24 @@ fn avatar(
                 color.cover(&s.cover, false);
             }
             color.recolor(&s.trim);
-            for part in body.mesh.parts.iter_mut().filter(|p| p.sheet == *sheet) {
-                let uvs = &body.mesh.uvs;
-                let gone = |t: &[u32; 3]| {
-                    let inside =
-                        |r: &[f32; 4]| t.iter().all(|&i| cloth::within(r, uvs[i as usize]));
-                    s.cut.iter().any(inside)
-                };
-                let kept = part.indices.as_chunks::<3>().0.iter();
-                part.indices = kept.filter(|t| !gone(t)).flatten().copied().collect();
-            }
+            color.lift(&s.shadows);
+        }
+        if *sheet == Sheet::Head {
+            color.undress(&s.bib);
+        }
+        let cut: &[[f32; 4]] = match sheet {
+            Sheet::Body => &s.cut,
+            Sheet::Cards => &s.snip,
+            _ => &[],
+        };
+        for part in body.mesh.parts.iter_mut().filter(|p| p.sheet == *sheet) {
+            let uvs = &body.mesh.uvs;
+            let gone = |t: &[u32; 3]| {
+                let inside = |r: &[f32; 4]| t.iter().all(|&i| cloth::within(r, uvs[i as usize]));
+                cut.iter().any(inside)
+            };
+            let kept = part.indices.as_chunks::<3>().0.iter();
+            part.indices = kept.filter(|t| !gone(t)).flatten().copied().collect();
         }
         let normal = image(material, "normal")?;
         let done = cloth::dye(

@@ -157,6 +157,39 @@ impl Pixels {
         }
     }
 
+    /// Lightens painted shadows at `spots` to the cloth around them.
+    pub fn lift(&mut self, spots: &[[f32; 4]]) {
+        for s in spots {
+            let inside = |p: &usize| within(s, uv(*p));
+            let area: Vec<usize> = (0..self.rgb.len()).filter(inside).collect();
+            let goal = luminance(median(area.iter().map(|&p| self.rgb[p]).collect()));
+            let mut share = vec![0.0; self.rgb.len()];
+            let mut low = share.clone();
+            for &p in &area {
+                (share[p], low[p]) = (1.0, luminance(self.rgb[p]));
+            }
+            blur(&mut share, 6);
+            blur(&mut low, 6);
+            for p in area {
+                self.rgb[p] *= (goal * share[p] / low[p].max(1e-3)).clamp(1.0, 10.0);
+            }
+        }
+    }
+
+    /// Paints skin over dark cloth at `spots`, which begin above that cloth.
+    pub fn undress(&mut self, spots: &[[f32; 4]]) {
+        for s in spots {
+            let inside = |r: [f32; 4]| (0..N).filter(move |&p| within(&r, uv(p)));
+            let top = inside([s[0], s[1], s[2], s[1] + 0.02]);
+            let skin = median(top.map(|p| self.rgb[p]).collect());
+            for p in inside(*s) {
+                if luminance(self.rgb[p]) < 0.7 * luminance(skin) {
+                    self.rgb[p] = skin;
+                }
+            }
+        }
+    }
+
     pub fn bytes(&self) -> Vec<u8> {
         self.rgb
             .iter()
@@ -398,7 +431,13 @@ pub fn dye(
                 let m = mean(plan.second[p]).lerp(mean(plan.first[p]), plan.mix[p]);
                 // Undertones of the old dye would spoil the new one.
                 let dyed = plan.first[p] != NONE && sheet == Sheet::Body && plan.first[p] != 0;
-                let keep = if dyed { 1.0 - 0.75 * plan.mix[p] } else { 1.0 };
+                let keep = if sheet == Sheet::Cards {
+                    0.3
+                } else if dyed {
+                    1.0 - 0.75 * plan.mix[p]
+                } else {
+                    1.0
+                };
                 let c = Vec3::splat(luminance(c) / luminance(m)).lerp(c / m, keep);
                 match sheet {
                     Sheet::Cards => shoulder(c),
@@ -899,12 +938,34 @@ fn torso(list: &mut [Island], image: &Pixels, about: &About, dyes: &Dyes) -> Pla
                     // Prints and buttons keep their color.
                     let l = ((luminance(c) + 0.004) / (luminance(mean) + 0.004)).ln();
                     let dark = smoothstep(0.04, 0.004, luminance(c).min(luminance(mean)));
-                    let d = chroma(c).distance(chroma(mean)) / (0.10 + 0.16 * dark);
+                    let mut off = chroma(c) - chroma(mean);
+                    // Folds of bright cloth are deeper in color, and dark.
+                    let hue = chroma(mean) - 1.0 / 3.0;
+                    let hue = hue / hue.length().max(0.03);
+                    off -= hue * off.dot(hue).max(0.0) * smoothstep(0.0, -0.4, l);
+                    let d = off.length() / (0.10 + 0.16 * dark);
                     let l = (l / 2.4).max(-l / 3.4);
                     1.0 - smoothstep(0.8, 1.25, d.max(l))
                 }
                 _ => 0.0,
             };
+        }
+    }
+    // Where a top and trousers touch, a texel goes with the cloth it looks like.
+    let garment = |k: u16| k == 1 || k == 3;
+    for _ in 0..8 {
+        let was = first.clone();
+        for p in SIZE..N - SIZE {
+            let own = was[p];
+            let fits = |k: u16| near(rgb[p], means[k as usize]);
+            if !garment(own) || fits(own) {
+                continue;
+            }
+            let around = [p - 1, p + 1, p - SIZE, p + SIZE];
+            let other = |&q: &usize| was[q] != own && garment(was[q]) && fits(was[q]);
+            if let Some(q) = around.into_iter().find(other) {
+                (first[p], second[p], mix[p]) = (was[q], second[q], mix[q]);
+            }
         }
     }
     let mut print = vec![false; N];

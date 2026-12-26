@@ -558,6 +558,8 @@ about.outfits = ["Office", "Dressy", "Casual"]
 about.warmth = [0.3, 0.7]
 about.top = "solid"
 about.bottom = "solid"
+# A twisted strand beside the parting.
+snip = [[0.018, 0.126, 0.370, 0.211]]
 files = [
   ["Adults/Female_Adult_05/Export/Female_Adult_05_facial.fbx", "8fdc024d3a1088839712b9ea2510322d3e9b03e2f20b9f9554e4c7cb30f58d16"],
   ["Adults/Female_Adult_05/Textures/f005_body_color.tga", "e15c1c5c0a7fca62be865c426c69ecad703da904d2456d040bbba73cedae8e81"],
@@ -746,6 +748,7 @@ about.outfits = ["Casual", "Office", "Layered"]
 about.warmth = [0.4, 0.8]
 about.top = "solid"
 about.bottom = "solid"
+bib = [[0.30, 0.70, 0.70, 0.88]]
 files = [
   ["Adults/Female_Adult_14/Export/Female_Adult_14_facial.fbx", "8fcaa34c4ed5c3ea5f6b9add7e9a39ac0184d11232688102ef0811ef8cf2914c"],
   ["Adults/Female_Adult_14/Textures/f017_body_color.tga", "feed2c59b6c4eb2f673cd37d92392686867b4507adf4862c2c3e579f0df51b94"],
@@ -1589,6 +1592,7 @@ about.warmth = [0.0, 0.25]
 about.top = "solid"
 about.bottom = "solid"
 about.bare = true
+shadows = [[0.44, 0.215, 0.575, 0.2842]]
 files = [
   ["Professions/Sports_Female_02/Export/Sports_Female_02_facial.fbx", "fd210811a60683342573b75a51bcd4e152ae023bab073bc78c70286c88863aa5"],
   ["Professions/Sports_Female_02/Textures/f013_body_color.tga", "d1d1dc4329a9cde21dc3692cc5865f7875f29acf70bf242dbe8c949e9be512c9"],
