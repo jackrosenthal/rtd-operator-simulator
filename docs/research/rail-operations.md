@@ -235,6 +235,15 @@ stop off the downtown streets, from aerial photos of 2022.
   - Evans, Oxford, Littleton, and Mineral: silver vault, 18.1 by 3.3 m, with a
     red arch at each end which names the station; a second vault crosses
     Mineral's
+  - 10th & Osage, Alameda, and I-25 & Broadway: the same vault, 12.2 m long, and
+    beside the northbound track at Broadway one of 76 by 5.3 m.  At Alameda
+    southbound and Broadway southbound, the vault also covers the landing
+  - Englewood: green hip roof, 18.2 by 3.1 m, with the city's name along the
+    ridge and red signs at both ends
+  - Colfax on the R Line: two arched white tubes, 77 m long, which carry a glass
+    canopy in the middle.  **C** [photo][colfax-rtd]
+  - Wadsworth: glass folded into triangles between two rows of posts, 94 by
+    5.8 m; **I** for the heights of the folds, 3.6 and 5.3 m
   - Ball Arena and Empower Field: green gable, 18.1 by 3.7 m, below arches with
     the name
   - Sky Ridge, Lone Tree, and RidgeGate: white vault on brick piers, 4.7 m wide
@@ -529,6 +538,7 @@ controls.
 [b2017]: http://rtd.iqm2.com/Citizens/FileOpen.aspx?Type=1&ID=2613&Inline=True
 [longa]: https://denver.streetsblog.org/2019/02/28/longer-airport-trains-rolling-after-ridership-increased-6-percent/
 [proj]: https://www.rtd-denver.com/railproject
+[colfax-rtd]: https://commons.wikimedia.org/wiki/File:Colfax_Station_(RTD).JPG
 [sep]: https://www.rtd-denver.com/service-changes/final-september-2026-service-changes
 [slow]: https://www.rtd-denver.com/light-rail-speed-restrictions
 [curve]: https://www.denver7.com/news/local-news/documents-rtd-r-line-train-was-traveling-nearly-39-mph-into-10-mph-curve-before-derailment

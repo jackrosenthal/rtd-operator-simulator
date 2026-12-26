@@ -10,7 +10,9 @@ use rtd_render::{Light, Surface, kelvin};
 use rtd_world::surface::{TileSurface, platform as shared};
 
 use super::high_block::{Fold, HighBlock, LANE, RISE, Standing};
-use super::{Call, Canopy, Service, Stop, freeride, landing_roof, short_name, stops, union};
+use super::{
+    Call, Canopy, Service, Stop, canopies, freeride, landing_roof, short_name, stops, union,
+};
 use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
     skip,
@@ -27,7 +29,7 @@ const SAGE: Color = rgb(0xb4c6bd);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Roof {
-    /// Corrugated barrel vault under a red arch with the station's name.
+    /// Corrugated barrel vault between red arches with the station's name.
     Arch,
     /// A tall vault across two low ones, each under an arch with the name:
     /// the stations of the downtown loop and Welton Street.
@@ -108,7 +110,13 @@ fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
     if on(&["Yale", "Dayton", "Belleview", "Nine Mile", "Southmoor"]) {
         return s(rgb(0xe4e6e4), Roof::Hung(rgb(0xdfe2e1)));
     }
-    if on(&["Sky Ridge", "Ridgegate", "Lone Tree", "Wadsworth"]) {
+    if on(&[
+        "Sky Ridge",
+        "Ridgegate",
+        "Lone Tree",
+        "Wadsworth",
+        "Colfax Station",
+    ]) {
         return s(rgb(0xe4e6e4), Roof::Vault(rgb(0xdfe2e1)));
     }
     if on(&["University of Denver"]) {
@@ -116,9 +124,6 @@ fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
     }
     if on(&["Florida", "Iliff", "2nd", "13th", "Fitzsimons", "Aurora"]) {
         return s(rgb(0x2b2422), Roof::Vault(rgb(0x9c4a3c)));
-    }
-    if on(&["Colfax Station"]) {
-        return s(rgb(0x2b2422), Roof::Vault(rgb(0xdfe2e1)));
     }
     let letters: Vec<&str> = calls.iter().map(|c| c.route.as_str()).collect();
     let serves = |r: &str| letters.contains(&r);
@@ -254,23 +259,24 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         style.frame
     };
     guard(s, &deck, &edges, joint.as_ref(), rail);
-    let measured = measured.map(|list| {
-        let spine = joint.map_or(0.0, |q| {
-            let out = |p: Vec2| (p - deck.center).dot(deck.toward);
-            let [a, b] = [out(q[0]), out(q[2])];
-            if a.abs() > b.abs() { a } else { b }
-        });
-        let large = |(w, c): (Way, Canopy)| Large::new(&w, c, &name, spine);
-        list.into_iter().map(large).collect::<Vec<_>>()
+    let spine = joint.map_or(0.0, |q| {
+        let out = |p: Vec2| (p - deck.center).dot(deck.toward);
+        let [a, b] = [out(q[0]), out(q[2])];
+        if a.abs() > b.abs() { a } else { b }
     });
-    if let Some(list) = &measured {
-        for c in list {
-            large_canopy(s, &deck, c, style, &name, &calls);
-        }
-    } else {
+    let large: Vec<Large> = (measured.iter())
+        .map(|(w, c)| Large::new(w, *c, &name, spine))
+        .collect();
+    for c in &large {
+        large_canopy(s, &deck, c, style, &name, &calls);
+    }
+    let along = matches!(
+        style.roof,
+        Roof::Crossed | Roof::Grid | Roof::Strip | Roof::Flat(_)
+    );
+    if commuter || along {
         canopies(s, &deck, style, &name, &calls);
     }
-    let large = measured.unwrap_or_default();
     furnish(s, &deck, &large, style, &name, &calls, commuter);
     if !commuter {
         blocks(s, &deck, style, &name);
@@ -289,7 +295,7 @@ struct Plan<'a> {
     commuter: bool,
     /// Canopies measured at this station, and the trains which their places
     /// count from.
-    canopies: Option<Vec<(Way, Canopy)>>,
+    canopies: Vec<(Way, Canopy)>,
 }
 
 /// `None` where no train stops.
@@ -334,12 +340,14 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
             Some((way, *s))
         })
         .collect();
-    let list = |s: &Stop| s.block.as_ref()?.canopies.clone();
-    let canopies = (!commuter && near.iter().any(|s| list(s).is_some())).then(|| {
-        (measured.iter())
-            .flat_map(|(w, s)| list(s).into_iter().flatten().map(|c| (*w, c)))
-            .collect()
-    });
+    let list = |s: &Stop| {
+        s.block
+            .as_ref()
+            .map_or_else(Vec::new, |b| b.canopies.clone())
+    };
+    let canopies = (measured.iter())
+        .flat_map(|(w, s)| list(s).into_iter().map(|c| (*w, c)))
+        .collect();
     let measured: Vec<Way> = measured.into_iter().map(|m| m.0).collect();
     let ways = if !measured.is_empty() {
         measured
@@ -882,7 +890,6 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         }
         // Station name and next trains, under the roof.
         let z = match style.roof {
-            Roof::Arch => 2.75,
             Roof::Crossed => 2.25,
             _ => 2.6,
         };
@@ -935,11 +942,21 @@ impl Large {
         let [from, to] = c.along;
         let long = to - from;
         let mut cover = landing_roof::large(name, c.across.unwrap_or(long));
+        if let Some(wide) = c.wide {
+            cover = cover.widened(wide);
+        }
         let mut wide = cover.width();
         if let Some(reach) = c.across {
-            cover = cover.raised(0.45);
+            cover = cover.widened(long).raised(0.45);
             wide = reach;
         }
+        let landing = if w.ramp.ahead {
+            w.ramp.from - w.ramp.landing
+        } else {
+            w.ramp.from
+        };
+        let above = from < landing + w.ramp.landing && to > landing;
+        cover.rear = above && c.out.is_some_and(|out| out > -1.0);
         let out = (c.out).map_or(spine, |out| w.side * (w.edge - out - wide / 2.0));
         Self {
             cover,
@@ -1000,6 +1017,10 @@ fn crests(b: &mut Builder, p: &Palette, f: &Frame, c: &Large, name: &str, fine: 
     let half = c.cover.width() / 2.0;
     let (arc, inset, text) = match c.cover.crest {
         Crest::None => return,
+        Crest::Board => {
+            canopies::englewood(b, p, f, long, c.cover.eave, fine);
+            return;
+        }
         Crest::Vault => {
             let arc = Arc {
                 half,
@@ -1509,7 +1530,7 @@ fn canopy(
         }
     };
     match style.roof {
-        Roof::Strip | Roof::Flat(_) | Roof::Grid | Roof::Crossed => {}
+        Roof::Strip | Roof::Flat(_) | Roof::Grid | Roof::Crossed | Roof::Arch => {}
         Roof::Butterfly(color) => {
             let metal = Skin::new(Surface::MetalPanel.into(), color);
             let (reach, lift) = (3.0, 1.0);
@@ -1545,67 +1566,6 @@ fn canopy(
             }
             screens(b, p, f, style, posts, both, None);
             lights(b, 3.05, 0.4);
-        }
-        Roof::Arch => {
-            let white = p.painted(rgb(0xd9ddda));
-            let red = p.painted(rgb(0xc4283a));
-            for u in posts {
-                footing(b, u, 0.0);
-                b.tube(
-                    frame,
-                    f.at(u, 0.0, 0.0),
-                    f.at(u, 3.1, 0.0),
-                    0.14,
-                    0.12,
-                    sides,
-                    true,
-                );
-                for d in [front * 0.8, -back * 0.8] {
-                    b.pipe(
-                        frame,
-                        &[f.at(u, 2.3, 0.0), f.at(u, 3.0, d * 0.6), f.at(u, 3.15, d)],
-                        0.05,
-                        sides.min(8),
-                    );
-                }
-            }
-            // Vault along the platform.
-            let mid = (front - back) / 2.0;
-            let r = (front + back) / 2.0;
-            let n = if fine { 14 } else { 6 };
-            let at = |u: f32, i: usize, lift: f32| {
-                let a = PI * i as f32 / n as f32;
-                f.at(u, 3.1 + 0.85 * a.sin() + lift, mid + r * a.cos())
-            };
-            for i in 0..n {
-                let q = [
-                    at(-half, i, 0.0),
-                    at(half, i, 0.0),
-                    at(half, i + 1, 0.0),
-                    at(-half, i + 1, 0.0),
-                ];
-                let roof = Skin::new(Surface::MetalCorrugated.into(), WHITE);
-                b.quad(roof, q);
-                b.quad(white, [q[1], q[0], q[3], q[2]].map(|v| v - f.up * 0.03));
-            }
-            // Red arch with the name, at both ends.
-            for end in [1.0f32, -1.0] {
-                let u = (half + 0.12) * end;
-                for i in 0..n {
-                    let q = [
-                        at(u, i, -0.02),
-                        at(u, i + 1, -0.02),
-                        at(u, i + 1, 0.42),
-                        at(u, i, 0.42),
-                    ];
-                    let out = f.r * end;
-                    let turn = (q[1] - q[0]).cross(q[3] - q[0]).dot(out) > 0.0;
-                    b.quad(red, if turn { q } else { [q[1], q[0], q[3], q[2]] });
-                    b.quad(red, if turn { [q[1], q[0], q[3], q[2]] } else { q });
-                }
-                arched_name(b, p, f, name, u, end, [mid, r]);
-            }
-            lights(b, 3.0, mid);
         }
         Roof::Gable(color) | Roof::Vault(color) => {
             let metal = Skin::new(Surface::MetalPanel.into(), color);
@@ -2282,44 +2242,6 @@ fn mosaic(b: &mut Builder, p: &Palette, f: &Frame, [u0, u1, v0, v1]: [f32; 4], c
             b.tri(tone(0), x);
             b.tri(tone(1), y);
         }
-    }
-}
-
-/// White letters around the arch at a canopy's end.
-fn arched_name(
-    b: &mut Builder,
-    p: &Palette,
-    f: &Frame,
-    name: &str,
-    u: f32,
-    end: f32,
-    [mid, r]: [f32; 2],
-) {
-    let text = name.to_uppercase();
-    let size = 0.26;
-    let width = p.text_width(Font::Sans, size, &text);
-    let span = PI * 0.62;
-    let squeeze = (span * r * 0.92 / width).min(1.0);
-    let t = Text::new(Font::Sans, size, WHITE).align(Align::Center);
-    let mut pen = -width * squeeze / 2.0;
-    for c in text.chars() {
-        let w = p.text_width(Font::Sans, size, &c.to_string()) * squeeze;
-        // Angle from the top of the arch, clockwise as the viewer sees.
-        let a = (pen + w / 2.0) / r;
-        pen += w;
-        let z = 3.1 + 0.85 * a.cos() + 0.08;
-        let across = mid - r * a.sin() * end;
-        let o = f.at(u + 0.012 * end, z, across);
-        let right = -f.n * end;
-        let lean = -a * 0.42;
-        let (sin, cos) = lean.sin_cos();
-        let g = Frame {
-            o,
-            r: right * cos + f.up * sin,
-            up: f.up * cos - right * sin,
-            n: f.r * end,
-        };
-        p.label_within(b, &g, &c.to_string(), &t, w);
     }
 }
 

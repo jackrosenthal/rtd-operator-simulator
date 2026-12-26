@@ -2,6 +2,7 @@
 
 mod airport;
 pub(crate) mod boulder;
+mod canopies;
 mod civic;
 mod concourse;
 pub(crate) mod freeride;
@@ -73,7 +74,8 @@ pub(crate) struct Block {
     pub behind: bool,
     #[serde(default = "covered")]
     pub roof: bool,
-    pub canopies: Option<Vec<Canopy>>,
+    #[serde(default)]
+    pub canopies: Vec<Canopy>,
 }
 
 /// A large canopy of a high block's list.
@@ -81,6 +83,7 @@ pub(crate) struct Block {
 pub(crate) struct Canopy {
     pub along: [f32; 2],
     pub out: Option<f32>,
+    pub wide: Option<f32>,
     pub across: Option<f32>,
 }
 

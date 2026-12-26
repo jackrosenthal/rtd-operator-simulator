@@ -7,14 +7,15 @@
 #   ramp     meters from the landing to the far end of the ramp
 #   turns    the ramp turns back at a round end
 #   behind   the ramp leads back along the train, not ahead
-#   roof     false where the landing stands in the open
+#   roof     false where the landing stands in the open, or below a large canopy
 #   canopies the large canopies, each listed at one stop of the station:
 #            along   meters from the front of the train back to both ends
 #            out     meters from the edge beside the train to the near side; left
-#                    out for a canopy in the middle of an island
+#                    out for a canopy in the middle of an island, and negative
+#                    across the track
+#            wide    meters across, where not the usual width of the station
 #            across  meters from the near to the far side, where a vault turns
 #                    across the platform
-#            Where a station has no list, estimated canopies fill the platform.
 #
 # Where a roof or a bridge hides the block in the photos, the place comes from
 # the roof, or from the station's other blocks, and `confidence` is "inferred".
@@ -31,6 +32,10 @@ stop = "23059" # 10th & Osage, southbound
 front = [39.731368, -105.005451]
 heading = 166
 ramp = 10.5
+canopies = [
+    { along = [80.3, 92.4] },
+    { along = [20.1, 32.4] },
+]
 
 [[block]]
 stop = "34583" # 13th Ave, northbound
@@ -78,6 +83,11 @@ stop = "23060" # Alameda, southbound
 front = [39.708146, -104.992748]
 heading = 145
 ramp = 11.0
+roof = false
+canopies = [
+    { along = [59.9, 72.0] },
+    { along = [1.3, 13.5], out = 0.1 },
+]
 
 [[block]]
 stop = "25990" # Arapahoe at Village Center, southbound
@@ -160,6 +170,7 @@ front = [39.740675, -104.827022]
 heading = 354
 ramp = 6.5
 turns = true
+canopies = [{ along = [14.5, 91.5] }]
 
 [[block]]
 stop = "34586" # Colfax, southbound
@@ -267,6 +278,7 @@ stop = "24890" # Englewood, northbound
 front = [39.655949, -104.999768]
 heading = 18
 ramp = 11.8
+canopies = [{ along = [32.5, 50.7] }]
 
 [[block]]
 stop = "25436" # Englewood, southbound
@@ -359,6 +371,11 @@ heading = 354
 ramp = 6.2
 turns = true
 behind = true
+canopies = [
+    { along = [26.9, 39.2], out = -6.3 },
+    { along = [43.5, 119.9], out = -9.8, wide = 5.3 },
+    { along = [69.4, 75.4], out = -9.8, across = 5.3 },
+]
 
 [[block]]
 stop = "35383" # I-25 & Broadway, southbound
@@ -366,6 +383,8 @@ front = [39.701309, -104.990245]
 heading = 174
 ramp = 6.3
 turns = true
+roof = false
+canopies = [{ along = [0.5, 12.8], out = 0.1 }]
 
 [[block]]
 stop = "23061" # I-25 & Broadway, southbound
@@ -373,6 +392,8 @@ front = [39.701302, -104.990125]
 heading = 174
 ramp = 6.2
 turns = true
+roof = false
+canopies = [{ along = [0.9, 13.2], out = 0.1 }]
 
 [[block]]
 stop = "34574" # Iliff, northbound
@@ -509,7 +530,6 @@ front = [39.692648, -104.978085]
 heading = 139
 ramp = 6.3
 turns = true
-canopies = []
 
 [[block]]
 stop = "34015" # Louisiana & Pearl, northbound
@@ -518,7 +538,6 @@ heading = 319
 ramp = 6.2
 turns = true
 confidence = "inferred"
-canopies = []
 
 [[block]]
 stop = "25987" # Nine Mile, northbound
@@ -713,6 +732,7 @@ front = [39.736662, -105.082051]
 heading = 270
 ramp = 5.8
 turns = true
+canopies = [{ along = [5.3, 99.5] }]
 
 [[block]]
 stop = "33970" # Wadsworth, eastbound

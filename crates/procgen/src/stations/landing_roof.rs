@@ -4,6 +4,7 @@
 use glam::Vec3;
 use rtd_render::Surface;
 
+use super::canopies;
 use super::high_block::{HighBlock, LANE, Standing};
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb, skip};
 use crate::palette::{Lamp, Palette};
@@ -28,6 +29,9 @@ enum Shape {
     Wing,
     /// Pitched panes under masts.
     Masts,
+    /// The arches of Colfax, and the folded glass of Wadsworth.
+    Truss,
+    Folded,
 }
 
 #[derive(Clone, Copy)]
@@ -39,6 +43,8 @@ pub(super) struct Cover {
     pub eave: f32,
     base: Base,
     pub crest: Crest,
+    /// The posts stand behind the landing of a high block.
+    pub rear: bool,
     /// Along the track.  Over a landing, from the end which lies away from the
     /// ramp, toward the ramp.
     along: [f32; 2],
@@ -64,6 +70,8 @@ pub(super) enum Crest {
     Vault,
     /// An arch which stands above the ridge.
     Ridge,
+    /// Englewood's board along the ridge.
+    Board,
 }
 
 /// Where a roof stands on its posts, and what hangs below.
@@ -84,6 +92,7 @@ fn cover(name: &str) -> Cover {
         eave: EAVE,
         base: Base::Concrete,
         crest: Crest::None,
+        rear: false,
         along,
         out,
     };
@@ -158,6 +167,18 @@ pub(super) fn large(name: &str, long: f32) -> Cover {
     let mut c = cover(name);
     let on = |list: &[&str]| list.iter().any(|n| name.contains(n));
     let wide = match c.shape {
+        Shape::Arch if on(&["Colfax"]) => {
+            c.shape = Shape::Truss;
+            2.6
+        }
+        Shape::Glass => {
+            c.shape = Shape::Folded;
+            5.8
+        }
+        Shape::Hip => {
+            c.crest = Crest::Board;
+            3.1
+        }
         Shape::Arch => 3.8,
         Shape::Masts => 5.0,
         Shape::Wing => 3.7,
@@ -196,6 +217,11 @@ pub(super) fn large(name: &str, long: f32) -> Cover {
 /// Draws a large canopy on a frame at the middle, which faces the track.
 pub(super) fn canopy(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, fine: bool) {
     let half = c.along[1];
+    match c.shape {
+        Shape::Truss => return canopies::truss(b, pal, f, half, fine),
+        Shape::Folded => return canopies::folded(b, pal, f, [half, c.out[1]], fine),
+        _ => {}
+    }
     let even = |inset: f32, step: f32| -> Vec<f32> {
         let long = 2.0 * (half - inset);
         if long < 1.0 {
@@ -223,10 +249,17 @@ pub(super) fn canopy(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, fine:
 impl Cover {
     /// Distance of the posts of a large canopy from the middle, toward the track.
     pub fn posts(&self) -> f32 {
-        if self.shape == Shape::Wing {
-            0.4 - self.out[1]
+        if self.shape == Shape::Wing || self.rear {
+            0.45 - self.out[1]
         } else {
             0.0
+        }
+    }
+
+    pub fn widened(self, wide: f32) -> Self {
+        Self {
+            out: [-wide / 2.0, wide / 2.0],
+            ..self
         }
     }
 
@@ -255,7 +288,7 @@ impl Shape {
             Shape::Vault | Shape::Wing => 0.6 * (1.0 - x * x),
             Shape::Arch => 1.5 * (1.0 - x * x),
             Shape::Shed => 0.45 * x,
-            Shape::Glass => 0.0,
+            Shape::Glass | Shape::Truss | Shape::Folded => 0.0,
         }
     }
 
