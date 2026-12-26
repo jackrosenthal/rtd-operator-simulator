@@ -67,6 +67,30 @@ pub struct Memory {
     pub spare: u64,
 }
 
+impl Memory {
+    pub const GROUPS: [&str; 6] = ["textures", "models", "shadows", "screen", "other", "gaps"];
+
+    /// One of [`Memory::GROUPS`].
+    pub fn group(&self) -> &'static str {
+        match self.name.as_str() {
+            "surface library" | "relief" | "relief depth" => "textures",
+            n if n.ends_with("px images") => "textures",
+            "vertices" | "indices" | "skin" | "morphs" => "models",
+            "cascades" | "still cascades" | "spot shadows" | "lamp map" => "shadows",
+            "albedo" | "normal" | "material" | "motion" | "emissive" | "depth" | "hdr"
+            | "behind" | "history a" | "history b" | "ao" | "ao blur" | "reflections"
+            | "reflections blur" | "bloom" | "fog" | "ray shadow" | "ray shadow blur"
+            | "bounces" | "bounces blur" | "bounces a" | "bounces b" | "mirrored a"
+            | "mirrored b" => "screen",
+            GAPS => "gaps",
+            _ => "other",
+        }
+    }
+}
+
+/// Name of the memory which the driver gave out, but which holds no resource.
+const GAPS: &str = "gaps between allocations";
+
 /// What one level of a mesh costs in one view.
 #[derive(Clone, Copy, Debug)]
 pub struct Cost {
@@ -1429,7 +1453,7 @@ impl Renderer {
             add(name, 0, spare);
         }
         let gaps = report.total_reserved_bytes - report.total_allocated_bytes;
-        add("gaps between allocations".into(), gaps, 0);
+        add(GAPS.into(), gaps, 0);
         let mut out: Vec<_> = out.into_values().collect();
         out.sort_by_key(|m| std::cmp::Reverse(m.bytes));
         out

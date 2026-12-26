@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use jiff::civil::Date;
 use rtd_core::time::ServiceTime;
-use rtd_render::Gpu;
+use rtd_render::{Gpu, Memory, Renderer};
 use serde::{Deserialize, Serialize};
 use wgpu::DeviceType;
 
@@ -134,6 +134,12 @@ struct Figures {
     /// Megabytes moved to larger buffers during the slowest frame, and during
     /// the whole drive.
     moved: (f64, f64),
+    /// Megabytes on the graphics card at the end, by [`Memory::GROUPS`], and
+    /// the part of them kept free.  Zeros where the driver reports none.
+    held: [f64; Memory::GROUPS.len()],
+    empty: f64,
+    /// Size of the picture at the end, before upscaling.
+    drawn: (u32, u32),
     stretches: Vec<Stretch>,
 }
 
@@ -256,6 +262,7 @@ impl Progress {
             writeln!(t, "\nThe benchmark is not finished.")?;
         }
         self.pacing(&mut t, &rows)?;
+        self.memory(&mut t, &rows)?;
         self.passes(&mut t, &qualities)?;
         self.stretches(&mut t, &qualities)?;
         Ok(t)
@@ -297,6 +304,36 @@ impl Progress {
             "step: ms between the times of two frames in a row, on average"
         )?;
         writeln!(t, "moves: MB copied to larger buffers, as the scene grows")?;
+        Ok(())
+    }
+
+    fn memory(&self, t: &mut String, rows: &[&Row]) -> Result<()> {
+        let figures = || {
+            let rows = rows.iter().filter_map(|r| Some((r, r.result.as_ref()?)));
+            rows.filter(|(_, f)| f.held.iter().sum::<f64>() > 0.0)
+        };
+        if figures().next().is_none() {
+            writeln!(t, "\nThe graphics driver reports no memory.")?;
+            return Ok(());
+        }
+        writeln!(t, "\nMB on the graphics card at the end of each scene")?;
+        write!(t, "{:<12}{:<24}", "quality", "scene")?;
+        for name in Memory::GROUPS.iter().chain(&["total", "empty"]) {
+            write!(t, "{name:>9}")?;
+        }
+        writeln!(t, "{:>12}", "drawn at")?;
+        for (r, f) in figures() {
+            write!(t, "{:<12}{:<24}", r.quality, r.scene)?;
+            for mb in f.held.iter().chain(&[f.held.iter().sum(), f.empty]) {
+                write!(t, "{mb:>9.0}")?;
+            }
+            writeln!(t, "{:>12}", format!("{}x{}", f.drawn.0, f.drawn.1))?;
+        }
+        writeln!(t, "gaps: lost between the other parts")?;
+        writeln!(
+            t,
+            "empty: room in the textures and models for streets to come, or left by earlier scenes"
+        )?;
         Ok(())
     }
 
@@ -527,7 +564,13 @@ impl Run {
         }
     }
 
-    fn figures(mut self) -> Figures {
+    fn figures(mut self, renderer: &Renderer) -> Figures {
+        let memory = renderer.memory();
+        let mb = |bytes: u64| bytes as f64 / 1e6;
+        let held = Memory::GROUPS.map(|group| {
+            let parts = memory.iter().filter(|m| m.group() == group);
+            mb(parts.map(|m| m.bytes).sum())
+        });
         for s in &mut self.stretches {
             let n = f64::from(s.frames.max(1));
             s.frame /= n;
@@ -565,6 +608,9 @@ impl Run {
             step: steps.sum::<f32>() / n as f32,
             slowest: (f64::from(before) / 1e3, its_cpu.unwrap_or(0.0)),
             moved: (moved(slowest.saturating_sub(1)), last - first),
+            held,
+            empty: mb(memory.iter().map(|m| m.spare).sum()),
+            drawn: renderer.resolution(),
             stretches: self.stretches,
         }
     }
@@ -686,10 +732,11 @@ impl Benchmark {
                 }
                 if *seconds > WARM_UP + self.progress.seconds {
                     let (quality, scene) = std::mem::take(&mut self.progress.now);
+                    let renderer = &game.view_mut().renderer;
                     self.progress.rows.push(Row {
                         quality,
                         scene,
-                        result: Some(std::mem::take(run).figures()),
+                        result: Some(std::mem::take(run).figures(renderer)),
                     });
                     self.progress.next += 1;
                     self.progress.driving = false;
