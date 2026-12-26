@@ -1261,7 +1261,11 @@ impl Operations {
         let scene = record.scene.unwrap_or_default();
         let short = record.short_of_sign;
         let gate = tracker.trip.stops[i].gate.is_some() && o.around.place.station;
-        let regional = tracker.trip.class == ServiceClass::Regional;
+        // Route AB1 runs the same coaches as the regional routes.
+        let regional = matches!(
+            tracker.trip.class,
+            ServiceClass::Regional | ServiceClass::Airport
+        );
         let behind = scene.bus_ahead && short.is_some_and(|s| s > AT_SIGN);
         self.visit.behind = behind;
         self.visit.visually_impaired = scene.visually_impaired_waiting;
