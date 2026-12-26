@@ -308,13 +308,15 @@ impl Way {
 
 /// Redraws the right turns of `path` for all of `buses`.  `stops` lie along the
 /// path.  `room` and `paved` give the room and the pavement at a place along the
-/// path, where a road is known; `paved` also takes the meters to cover.
+/// path, where a road is known; `paved` also takes the meters to cover.  `island`
+/// gives the curb to the left of the slip lanes between two places.
 pub fn redraw(
     path: &mut Path,
     buses: &[Bus],
     stops: &[f64],
     room: impl Fn(f64) -> Option<Room>,
     paved: impl Fn(f64, f64) -> Option<Paved>,
+    island: impl Fn(f64, f64) -> Vec<DVec2>,
 ) -> (Vec<Swing>, Vec<Outcome>) {
     let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
     let line = Line::new(&flat, &path.dist);
@@ -327,6 +329,7 @@ pub fn redraw(
         let reach = 60.0 + (turn.apex - turn.start).max(turn.end - turn.apex);
         let curb = paved(turn.apex, reach).map(|p| Curb::new(p, &line, turn));
         let curb = curb.as_ref();
+        let island = island(turn.start - 40.0, turn.end + 40.0);
         let least = |c: &Curb, places: &[DVec2]| {
             let gaps = buses.iter().map(|b| least_gap(c, b, places));
             gaps.fold(f64::INFINITY, f64::min)
@@ -355,6 +358,7 @@ pub fn redraw(
                 curb,
                 buses,
                 limits: limits(turn, &room, [old, new]),
+                island: &island,
                 rooms: [old, new],
                 free: (last.map_or(from, |s| from.max(s + 1.0)), to),
                 stop: next.copied().unwrap_or(f64::INFINITY),
@@ -689,6 +693,8 @@ struct Corner<'a> {
     rooms: [Room; 2],
     /// Where the lanes of oncoming traffic begin, before the turn and after.
     limits: [Vec<DVec2>; 2],
+    /// Curb to the left of the slip lane in which the bus turns.
+    island: &'a [DVec2],
     /// Where the front axle may leave the old path, and has to be back.
     free: (f64, f64),
     /// The next stop along the path.
@@ -868,7 +874,7 @@ impl Corner<'_> {
         let first = (turn.start - APPROACH + base).max(begin).max(0.0);
         let last = (turn.end + APPROACH).min(end).min(whole + base) - base;
         let fits = turn.start - first >= 4.0 && last - turn.end >= 4.0;
-        for out in 0..if fits { 5 } else { 0 } {
+        for out in if fits { -3..5 } else { 0..0 } {
             let out = 0.5 * f64::from(out);
             let count = ((last - first) / STEP) as i32;
             let mut off = 0.0;
@@ -887,7 +893,7 @@ impl Corner<'_> {
             let rear = soften(&rear, 6);
             if rear.len() > 20 && !self.sharp(&rear) {
                 let ends = |_, _| (first + base, last + base);
-                all.push(self.judge(&rear, 0.5 + 0.4 * out, rear.len(), ends));
+                all.push(self.judge(&rear, 0.5 + 0.4 * out.abs(), rear.len(), ends));
             }
         }
         all.sort_by(|a, b| a.1.cost.total_cmp(&b.1.cost));
@@ -946,6 +952,7 @@ impl Corner<'_> {
             let d = ahead(i);
             let wheel = f + left(d) * HALF;
             let nose = wheel + d * OVERHANG;
+            far |= past_line(self.island, wheel) > -WHEEL || past_line(self.island, nose) > HANG;
             let past = (nose - curb.to.0).dot(d1);
             if (nose - curb.from.0).dot(d0) < 0.0 {
                 let (p, side) = self.street(self.turn.start + (nose - p0).dot(d0), true);
@@ -1123,7 +1130,14 @@ mod tests {
             let all = [FORTY_FOOT, COACH, ARTICULATED];
             assert!(all.iter().any(|b| clearance(&path, &outlines, b) < 0.0));
             let room = |s| Some(lanes(s, 5.4));
-            let (swings, seen) = redraw(&mut path, &all, &[], room, |_, _| Some(paved(&outlines)));
+            let (swings, seen) = redraw(
+                &mut path,
+                &all,
+                &[],
+                room,
+                |_, _| Some(paved(&outlines)),
+                |_, _| vec![],
+            );
             assert!(matches!(
                 seen[..],
                 [Outcome {
@@ -1147,9 +1161,14 @@ mod tests {
         let stop = 94.0;
         let room = |s| Some(lanes(s, 1.8));
         let before = path.pts.clone();
-        let (_, seen) = redraw(&mut path, &[FORTY_FOOT], &[stop], room, |_, _| {
-            Some(paved(&outlines))
-        });
+        let (_, seen) = redraw(
+            &mut path,
+            &[FORTY_FOOT],
+            &[stop],
+            room,
+            |_, _| Some(paved(&outlines)),
+            |_, _| vec![],
+        );
         assert!(matches!(seen[0].done, Done::Left(Left::Short)));
         assert_eq!(path.pts, before);
     }
@@ -1164,9 +1183,37 @@ mod tests {
         };
         assert!(!steers(&[COACH], &front(&path)));
         let room = |s| Some(lanes(s, 5.4));
-        redraw(&mut path, &[COACH], &[], room, |_, _| {
-            Some(paved(&outlines))
-        });
+        redraw(
+            &mut path,
+            &[COACH],
+            &[],
+            room,
+            |_, _| Some(paved(&outlines)),
+            |_, _| vec![],
+        );
         assert!(steers(&[COACH], &front(&path)));
+    }
+
+    #[test]
+    fn a_bus_stays_in_a_slip_lane() {
+        const R: f64 = 20.0;
+        let (mut path, outlines) = street(R, R - 1.9, 1.9);
+        let center = DVec2::new(R, -R);
+        let edge = R + 3.0;
+        let island = |_, _| {
+            let turned = (2..=18).map(|i| std::f64::consts::FRAC_PI_2 * f64::from(i) / 20.0);
+            turned
+                .map(|a| center + DVec2::new(-a.cos(), a.sin()) * edge)
+                .collect()
+        };
+        let room = |s| Some(lanes(s, 5.4));
+        let paved = |_, _| Some(paved(&outlines));
+        let (_, seen) = redraw(&mut path, &[FORTY_FOOT], &[], room, paved, island);
+        assert!(matches!(seen[0].done, Done::Drawn { .. }), "{seen:?}");
+        let turning = path.pts.iter().map(|p| p.truncate() - center);
+        let turning = turning.filter(|p| p.x < -5.0 && p.y > 5.0);
+        let out = turning.map(|p| p.length()).fold(0.0, f64::max);
+        assert!(out + HALF < edge, "{out}");
+        assert!(clearance(&path, &outlines, &FORTY_FOOT) > ROOM - 0.1);
     }
 }

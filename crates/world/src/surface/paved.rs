@@ -18,21 +18,33 @@ impl SurfaceBuilder {
     /// [`super::Sheet::part`].  Medians and islands in a street count as pavement.
     pub fn paved(&self, at: DVec2, radius: f64, part: u32) -> Paved {
         let g = &*self.roads;
-        let near: Vec<EdgeIx> = self
-            .edges_within(at - radius, at + radius)
-            .into_iter()
-            .filter(|&e| drivable(g.edges[e.ix()].class) && self.part(e) == part)
-            .collect();
-        let streets = near.iter().map(|&e| {
-            let r = Ribbon::new(g, e, at, &self.drift(e), |_| false);
-            r.outline(0..=r.p.len() - 1, 0.0, [0.05; 2])
-        });
+        let near = self.near(at, radius, part);
+        let streets = near.iter().map(|&e| self.outline(e, at));
         let ends = near.iter().map(|&e| &g.edges[e.ix()]);
         let mut nodes: Vec<NodeIx> = ends.flat_map(|e| [e.from, e.to]).collect();
         nodes.sort();
         nodes.dedup();
         let corners = nodes.iter().flat_map(|&n| self.corners(n, part, at));
         Paved::new(at, radius, streets.chain(corners.map(|c| c.outline)))
+    }
+
+    /// Like [`SurfaceBuilder::paved`], without ramps, slip lanes, and corners.
+    pub fn streets(&self, at: DVec2, radius: f64, part: u32) -> Paved {
+        let mut near = self.near(at, radius, part);
+        near.retain(|e| !self.roads.edges[e.ix()].link);
+        Paved::new(at, radius, near.iter().map(|&e| self.outline(e, at)))
+    }
+
+    fn near(&self, at: DVec2, radius: f64, part: u32) -> Vec<EdgeIx> {
+        let class = |e: EdgeIx| self.roads.edges[e.ix()].class;
+        let mut near = self.edges_within(at - radius, at + radius);
+        near.retain(|&e| drivable(class(e)) && self.part(e) == part);
+        near
+    }
+
+    fn outline(&self, e: EdgeIx, at: DVec2) -> Vec<DVec2> {
+        let r = Ribbon::new(&self.roads, e, at, &self.drift(e), |_| false);
+        r.outline(0..=r.p.len() - 1, 0.0, [0.05; 2])
     }
 }
 

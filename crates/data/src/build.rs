@@ -1659,7 +1659,26 @@ fn shape_paths(
                     let at = geom::point_at(&flat, &dist, s).0;
                     Some(surface.paved(at, reach, part))
                 };
-                (swings, turned) = turns::redraw(&mut path, &buses, &stops, room, paved);
+                let island = |from: f64, to: f64| {
+                    let end = dist[dist.len() - 1];
+                    let (from, to) = (from.max(0.0), to.min(end));
+                    let slip = |s: f64| {
+                        let arc = arc(s)?;
+                        let link = roads.edges[arc as usize / 2].attr.link;
+                        Some((arc, room(s).filter(|_| link)?.edge.0))
+                    };
+                    let places = (0..=(to - from).max(0.0) as usize).map(|i| from + i as f64);
+                    let mut edge: Vec<(u32, DVec2)> = places.filter_map(slip).collect();
+                    let Some(&(arc, at)) = edge.get(edge.len() / 2) else {
+                        return vec![];
+                    };
+                    // Near its ends, a slip lane lies on the streets.
+                    let part = surface.part(EdgeIx(arc / 2));
+                    let streets = surface.streets(at, to - from, part);
+                    edge.retain(|(_, p)| streets.gap(*p) < -0.3);
+                    edge.into_iter().map(|(_, p)| p).collect()
+                };
+                (swings, turned) = turns::redraw(&mut path, &buses, &stops, room, paved, island);
             }
             let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
             let mut q = quality(m, legs, points, &flat);
