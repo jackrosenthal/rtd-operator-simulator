@@ -367,6 +367,25 @@ pub(crate) fn height(net: &Network, p: DVec2) -> f64 {
         .map_or(0.0, |s| s.pos[2] as f64)
 }
 
+/// A bus with the front at a distance along a track, at the angle of a bay
+/// when the bus stands in one.
+fn laid(day: &Day, v: VehicleIx, track: &Track, x: f64, aside: f64, stands: bool) -> Vec<Section> {
+    let (p, t) = track.line.at(x);
+    let mut p = p + (t.perp() * aside).extend(0.0);
+    let mut body = sections(day, v, p, t.to_angle());
+    match slant(track, x) {
+        Some(bay) if stands => {
+            for s in &mut body {
+                s.pose.position = p;
+                s.pose.heading = bay.along.to_angle();
+                p -= (bay.along * s.length).extend(0.0);
+            }
+        }
+        _ => lay(&mut body, track, x, aside),
+    }
+    body
+}
+
 /// Lays a vehicle along a track, with the front at a distance.
 fn lay(body: &mut [Section], track: &Track, mut x: f64, aside: f64) {
     let at = |x: f64| {
@@ -628,26 +647,18 @@ impl Traffic {
             x = track.stand(x);
         }
         // Wait in line behind whatever stands at the place.
-        for _ in 0..6 {
+        for back in 0..6 {
             let aside = if stands {
                 self.berth(&track, x, world)
             } else {
                 0.0
             };
-            let (p, t) = track.line.at(x);
-            let p = p + (t.perp() * aside).extend(0.0);
-            let mut body = sections(&day, v, p, t.to_angle());
-            match slant(&track, x) {
-                Some(bay) if stands => {
-                    let mut p = p;
-                    for s in &mut body {
-                        s.pose.position = p;
-                        s.pose.heading = bay.along.to_angle();
-                        p -= (bay.along * s.length).extend(0.0);
-                    }
-                }
-                _ => lay(&mut body, &track, x, aside),
+            let body = laid(&day, v, &track, x, aside, stands);
+            // The gate is taken.
+            if back > 0 && matches!(phase, Phase::Layover) && self.bars_gate(f, v, trip, &body) {
+                return;
             }
+            let p = body[0].pose.position;
             let hit = body.iter().any(|s| {
                 // Leave room to pull out.
                 let mut long = s.rect();
@@ -831,22 +842,46 @@ impl Traffic {
         street.is_some_and(|s| s.parking.is_some())
     }
 
-    /// Whether another bus stands where a trip starts, beside a lane which must
-    /// stay open.  Drivers then lay over elsewhere, and come back.
-    fn gate_taken(
-        &mut self,
-        f: usize,
-        i: usize,
-        vehicle: &rtd_schedule::Vehicle,
-        trip: usize,
-    ) -> bool {
+    /// Whether a bus which waits in line for a trip bars the way to or from the
+    /// gate of another.
+    fn bars_gate(&self, f: usize, v: VehicleIx, trip: usize, body: &[Section]) -> bool {
+        /// Meters around the front of a bus at a gate.
+        const ROOM: f64 = 10.0;
+        let day = &self.fleets[f].day;
+        let net = &day.schedule.net;
+        let own = day.timeline(v, trip).pattern.stops[0].stop;
+        let front = body[0].pose.position;
+        net.stops.iter().enumerate().any(|(i, s)| {
+            let at = DVec3::from(s.pos.map(f64::from));
+            let near = i != own.ix() && at.distance(front) < 40.0;
+            near && {
+                let bay = measured().bays.iter().find(|b| b.stop_id == s.id);
+                let gate = Rect {
+                    center: bay.map_or(at.truncate(), |b| b.front),
+                    axis: DVec2::X,
+                    half: DVec2::splat(ROOM),
+                };
+                body.iter().any(|s| s.rect().overlap(&gate) > 0.0)
+            }
+        })
+    }
+
+    /// Whether another bus stands where a trip starts, and the place behind
+    /// must stay open.  Drivers then lay over elsewhere, and come back.
+    fn gate_taken(&mut self, f: usize, i: usize, v: VehicleIx, trip: usize, world: &World) -> bool {
         let day = self.fleets[f].day.clone();
         let net = &day.schedule.net;
-        let pattern = &net.patterns[net.trips[vehicle.trips[trip].ix()].pattern.ix()];
+        let pattern = &net.patterns[net.trips[day.vehicle(v).trips[trip].ix()].pattern.ix()];
         let track = self.fleets[f].track(net, pattern.shape, &mut self.streets);
         let x = pattern.stops[0].dist as f64;
         if !self.beside_lane(&track, x) {
-            return false;
+            let length: f64 = self.vehicles[i].sections.iter().map(|s| s.length).sum();
+            let behind = (x - length - 2.5).max(0.0);
+            let aside = self.berth(&track, behind, world);
+            let body = laid(&day, v, &track, behind, aside, true);
+            if !self.bars_gate(f, v, trip, &body) {
+                return false;
+            }
         }
         let gate = track.line.at(x).0;
         self.vehicles.iter().enumerate().any(|(k, v)| {
@@ -966,7 +1001,7 @@ impl Traffic {
         let phase;
         let next = vehicle.trips.get(trip).filter(|_| {
             let rest = day.timeline(run_vehicle, trip).start().0 as f64 - self.time;
-            let free = rest < DUE || !self.gate_taken(f, i, vehicle, trip);
+            let free = rest < DUE || !self.gate_taken(f, i, run_vehicle, trip, world);
             free && (rest < LONG || !self.lays_over_in_lane(f, vehicle, trip as u16))
         });
         let boarded = if let Some(t) = next {
