@@ -290,7 +290,8 @@ fn dome_main(@builtin(global_invocation_id) id: vec3u) {
         let haze = exp(-near / 55000.0);
         let alpha = (1.0 - left) * haze;
         color = color * (1.0 - alpha) + cloud * haze;
-        through *= 1.0 - alpha;
+        // The haze before a deck does not let the sun's disc through.
+        through *= 1.0 - (1.0 - left) * mix(haze, 1.0, smoothstep(0.55, 0.9, frame.clouds));
     }
 
     color = mix(color, luminance(color) * vec3f(0.93, 1.0, 1.1), deck * 0.75);
