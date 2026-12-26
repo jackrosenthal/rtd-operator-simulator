@@ -1437,6 +1437,75 @@ impl Traffic {
         })
     }
 
+    /// Someone on foot whom the side of this long vehicle would reach in a turn,
+    /// where the front bumper passes just ahead of them, and meters to stop
+    /// short of their way.
+    fn cuts_off(&self, i: usize, close: &mut Vec<u32>) -> Option<(Owner, f64)> {
+        /// Meters along the course.
+        const STEP: f64 = 2.0;
+        const REACH: f64 = 28.0;
+        /// Meters beside the course which the rear may need in a turn.
+        const ROOM: f64 = 1.0;
+        /// Seconds.
+        const HORIZON: f64 = 6.0;
+        /// Meters.  The rear of a shorter vehicle follows the front closely.
+        const LONG: f64 = 8.0;
+        /// Radians.
+        const TURN: f64 = 0.3;
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        if v.length() < LONG {
+            return None;
+        }
+        let front = v.front();
+        let pace = v.speed.max(3.0);
+        let half = v.sections[0].width / 2.0 + ROOM;
+        let rear = d.course.at((d.x - v.length()).max(0.0)).1;
+        let turns = |ahead: f64| rear.angle_to(d.course.at(d.x + ahead).1).abs() > TURN;
+        let at = |n: i32| {
+            let (p, t) = d.course.at(d.x + STEP * f64::from(n));
+            p.truncate() + t.perp() * d.aside
+        };
+        self.space
+            .near([front.truncate()].into_iter(), REACH, close);
+        let mut out: Option<(Owner, f64)> = None;
+        for &k in close.iter() {
+            let b = &self.space.bodies[k as usize];
+            let Owner::Walker(w) = b.owner else { continue };
+            let (way, stride) = (b.velocity, b.velocity.length());
+            if stride < 0.3 || (b.z - front.z).abs() > crate::space::LEVEL {
+                continue;
+            }
+            let meets = (0..(REACH / STEP) as i32).find_map(|n| {
+                let (p, q) = (at(n), at(n + 1));
+                let (r, step) = (p - b.rect.center, q - p);
+                let cross = way.perp_dot(step);
+                let sine = cross.abs() / (stride * step.length()).max(1e-6);
+                let along = r.perp_dot(way) / cross;
+                (sine > 0.3 && (0.0..1.0).contains(&along)).then(|| {
+                    let time = r.perp_dot(step) / cross;
+                    (STEP * (f64::from(n) + along), time, half / (sine * stride))
+                })
+            });
+            let Some((ahead, time, wide)) = meets else {
+                continue;
+            };
+            let (enters, leaves) = (time - wide, time + wide);
+            let gap = ahead - ROOM - 0.5;
+            if enters < HORIZON
+                && enters * stride < self.walkers.to_curb[w as usize]
+                && enters < (ahead + v.length()) / pace
+                && leaves + 0.5 > ahead / pace
+                && gap > 0.3
+                && turns(ahead)
+                && v.speed * v.speed / (2.0 * gap) < 4.0
+                && out.is_none_or(|o| gap < o.1)
+            {
+                out = Some((b.owner, gap));
+            }
+        }
+        out
+    }
+
     /// Someone beside or a little ahead whose way comes together with this
     /// vehicle's within three seconds, e.g., where two lanes become one, or
     /// where a street joins another at an angle: meters of room, and their
@@ -2213,6 +2282,17 @@ impl Traffic {
             // On ice, a vehicle slides past the place.
             if grip > 4.0 || speed < 1.5 {
                 room = room.min(s.max(0.0) + 0.3);
+            }
+        }
+        // Whoever stops before then anyway, e.g., at a red light, does not wait
+        // for people on foot.
+        if let Some((who, gap)) = self.cuts_off(i, &mut scratch.close)
+            && stop_at.is_none_or(|s| gap < s)
+        {
+            let waits = t.follow(speed, wanted, gap, 0.0);
+            if waits < accel {
+                accel = waits;
+                cause = Cause::Behind(who);
             }
         }
         Some(Motion {

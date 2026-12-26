@@ -309,6 +309,9 @@ struct Way {
 pub struct Walkers {
     pub list: Vec<Walker>,
     minds: Vec<Mind>,
+    /// Meters to the curb where each present or next crossing ends, by the index
+    /// which [`Owner::Walker`] held when everyone was laid out.
+    pub(crate) to_curb: Vec<f64>,
     /// Footways and streets with sidewalks by cell.
     cells: FxHashMap<(i32, i32), Vec<EdgeIx>>,
     /// Transit riders per weekday near a place.
@@ -536,6 +539,7 @@ impl Walkers {
         Self {
             list: vec![],
             minds: vec![],
+            to_curb: vec![],
             cells,
             activity: activity.collect(),
             campuses: campuses.collect(),
@@ -1330,6 +1334,16 @@ impl Traffic {
         for body in seen {
             self.space.add(body);
         }
+        let to_curb = self.walkers.minds.iter().map(|m| {
+            let leader = m.leader.and_then(|(id, back, _)| {
+                let l = self.walkers.find(id)?;
+                Some((&self.walkers.minds[l], back))
+            });
+            let (m, back) = leader.unwrap_or((m, 0.0));
+            let next = m.crosses.iter().find(|c| c.to > m.s);
+            next.map_or(0.0, |c| c.to - m.s + back)
+        });
+        self.walkers.to_curb = to_curb.collect();
     }
 
     fn walk(&mut self, world: &World) {
