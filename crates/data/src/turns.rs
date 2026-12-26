@@ -345,7 +345,8 @@ pub fn redraw(
         });
         let way = |turn: &Turn, strict| {
             let curb = curb.ok_or(Left::Unknown)?;
-            let [Some(old), Some(new)] = [turn.start - 1.0, turn.end + 1.0].map(&room) else {
+            let ends = [(turn.start - 1.0, -2.0), (turn.end + 1.0, 2.0)];
+            let [Some(old), Some(new)] = ends.map(|(s, step)| line.beside(s, step, &room)) else {
                 return Err(Left::Unknown);
             };
             // A bus stands along the curb at a stop.
@@ -358,9 +359,9 @@ pub fn redraw(
                 turn,
                 curb,
                 buses,
-                limits: limits(turn, &room, [old, new]),
+                limits: limits(turn, &room, [&old, &new]),
                 island: &island,
-                rooms: [old, new],
+                rooms: [old.1, new.1],
                 free: (last.map_or(from, |s| from.max(s + 1.0)), to),
                 stop: next.copied().unwrap_or(f64::INFINITY),
                 base,
@@ -450,6 +451,18 @@ impl<'a> Line<'a> {
 
     fn at(&self, s: f64) -> (DVec2, DVec2) {
         point_at(self.p, self.cum, s)
+    }
+
+    /// The room at `s`, or farther on by `step` where the road at `s` leads aside,
+    /// e.g., to where a divided street begins, and the place of that room.
+    fn beside(&self, s: f64, step: f64, room: impl Fn(f64) -> Option<Room>) -> Option<(f64, Room)> {
+        /// Radians.
+        const ASIDE: f64 = 0.3;
+        let first = room(s)?;
+        let along = |(at, r): &(f64, Room)| self.at(*at).1.angle_to(r.edge.1).abs() < ASIDE;
+        let places = (0..16).map(|i| s + step * f64::from(i));
+        let mut rooms = places.filter_map(|at| Some((at, room(at)?)));
+        rooms.find(along).or(Some((s, first)))
     }
 
     fn places(&self, from: f64, to: f64) -> Vec<DVec2> {
@@ -702,7 +715,7 @@ fn ease(t: f64) -> f64 {
 fn limits(
     turn: &Turn,
     room: impl Fn(f64) -> Option<Room>,
-    [old, new]: [Room; 2],
+    [(before_at, old), (after_at, new)]: [&(f64, Room); 2],
 ) -> [Vec<DVec2>; 2] {
     /// Meters by which the lines go on straight through the intersection.
     const ON: f64 = 60.0;
@@ -721,10 +734,10 @@ fn limits(
         }
     }
     before.push(old.edge.0);
-    before.extend(along(turn.start - 1.0, -2.0).filter_map(|s| Some(room(s)?.edge.0)));
+    before.extend(along(*before_at, -2.0).filter_map(|s| Some(room(s)?.edge.0)));
     before.reverse();
     let mut after = vec![new.edge.0 - new.edge.1 * ON, new.edge.0];
-    after.extend(along(turn.end + 1.0, 2.0).filter_map(|s| Some(room(s)?.edge.0)));
+    after.extend(along(*after_at, 2.0).filter_map(|s| Some(room(s)?.edge.0)));
     [before, after]
 }
 
@@ -1337,6 +1350,7 @@ mod tests {
                 let mut room = lanes(s, 5.4);
                 if askew && (72.0..90.0).contains(&s) {
                     room.edge.1 = DVec2::from_angle(0.45).rotate(DVec2::Y);
+                    room.lane = 5.4;
                 }
                 Some(room)
             };
