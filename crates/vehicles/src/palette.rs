@@ -272,11 +272,14 @@ pub fn register(up: &Uploader, images: &[Image]) -> Vec<rtd_render::MaterialId> 
         .enumerate()
         .map(|(k, i)| match k {
             // Block artifacts would show on small letters of the dash.
-            IMAGE_DASH | IMAGE_DASH_GLOW if i.width <= 1024 => up.create_image(i.clone()),
-            _ => up.create_compressed_image(i.clone(), false),
+            IMAGE_DASH | IMAGE_DASH_GLOW if i.width <= 1024 => up.share_image(i, false),
+            _ => up.share_image(i, true),
         })
         .collect();
-    let (holes, scuffs) = (up.create_image(holes()), up.create_image(scuffs()));
+    let (holes, scuffs) = (
+        up.share_image(&holes(), false),
+        up.share_image(&scuffs(), false),
+    );
     entries()
         .into_iter()
         .enumerate()

@@ -1,4 +1,5 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -30,6 +31,8 @@ struct Shared {
     next_mesh: AtomicU32,
     next_image: AtomicU32,
     compresses: AtomicBool,
+    /// By a hash of the pixels, and whether to compress them.
+    common: Mutex<HashMap<(u64, bool), TextureId>>,
     queue: Mutex<Queue>,
 }
 
@@ -186,6 +189,19 @@ impl Uploader {
         };
         self.push(Command::Blocks(id, blocks));
         TextureId(id)
+    }
+
+    /// Like `create_image`, or `create_compressed_image` for colors, but equal
+    /// images share one texture.  Do not update or free the texture.
+    pub fn share_image(&self, image: &Image, compress: bool) -> TextureId {
+        let mut hasher = DefaultHasher::new();
+        (image.width, image.height, &image.rgba).hash(&mut hasher);
+        let mut common = self.0.common.lock().unwrap();
+        let entry = common.entry((hasher.finish(), compress));
+        *entry.or_insert_with(|| match compress {
+            true => self.create_compressed_image(image.clone(), false),
+            false => self.create_image(image.clone()),
+        })
     }
 
     /// Whether the graphics card reads compressed images.
