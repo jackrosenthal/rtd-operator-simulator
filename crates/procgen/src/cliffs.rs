@@ -56,6 +56,15 @@ impl Corner {
     }
 }
 
+/// Corners of the pieces of one triangle.
+#[derive(Default)]
+pub struct Pieces {
+    pub rock: Vec<u32>,
+    /// Nearly flat pieces at the foot of a wall beside a road, where broken rock
+    /// and grit collect.
+    pub rubble: Vec<u32>,
+}
+
 /// How many times more an image is stretched on a triangle in one direction than
 /// in the other.
 fn smear(p: [Vec3; 3], uv: [Vec2; 3]) -> f32 {
@@ -158,8 +167,8 @@ impl Cliffs {
         most.min(0.92) - upright
     }
 
-    /// Adds one triangle of rock, and returns the corners of the pieces.  Edges
-    /// split by length and place alone, so that neighbors fit together.
+    /// Adds one triangle of rock.  Edges split by length and place alone, so that
+    /// neighbors fit together.
     /// `stones` keeps what triangles side by side have in common.
     pub fn lay(
         &self,
@@ -168,12 +177,12 @@ impl Cliffs {
         t: [Corner; 3],
         broken: bool,
         stones: &mut Stones,
-    ) -> Vec<u32> {
+    ) -> Pieces {
         // The rounded normals can point away from the face, which would smear the
         // image.
         let land = (t[1].p - t[0].p).cross(t[2].p - t[0].p);
         let side = fracture::Side::new(origin, land * land.z.signum());
-        let mut idx = Vec::new();
+        let mut pieces = Pieces::default();
         let mut left = vec![t];
         while let Some(t) = left.pop() {
             let long = (0..3)
@@ -226,7 +235,17 @@ impl Cliffs {
             // Eyes in the shade by the road see sunlit slopes washed out.
             let far = ((self.road(middle.truncate()) - 30.0) / 50.0).clamp(0.0, 1.0);
             let age = age * (1.0 - 0.18 * far);
-            idx.extend([0, 1, 2].map(|k| {
+            let free = t.iter().fold(1.0, |free: f32, c| free.min(c.free));
+            let z = p.map(|p| p.z);
+            let high = z[0].max(z[1]).max(z[2]) - z[0].min(z[1]).min(z[2]);
+            // Low steps at the edge would show a strip of rock amid the rubble.
+            let low = flat.z > 0.75 + 0.13 * free || free == 0.0 && high < 0.7;
+            let list = if broken && low && self.road(middle.truncate()) < 16.0 {
+                &mut pieces.rubble
+            } else {
+                &mut pieces.rock
+            };
+            list.extend([0, 1, 2].map(|k| {
                 // Rounder where the rock meets other ground, or a single steep
                 // face there would stay bare in snow.
                 let round = 0.6 + 1.4 * (1.0 - t[k].free);
@@ -245,7 +264,7 @@ impl Cliffs {
                 i
             }));
         }
-        idx
+        pieces
     }
 }
 
@@ -275,6 +294,7 @@ mod tests {
             let mut out = MeshData::new();
             let pieces = cliffs
                 .lay(&mut out, DVec2::ZERO, t, true, &mut Stones::default())
+                .rock
                 .len()
                 / 3;
             assert!((4..2000).contains(&pieces), "{pieces} at {x}, {y}");

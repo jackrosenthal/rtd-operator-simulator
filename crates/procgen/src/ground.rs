@@ -420,6 +420,9 @@ fn mesh(
     let mut groups: Vec<(MaterialId, Vec<u32>)> = Vec::new();
     let mut slot: HashMap<MaterialId, usize> = HashMap::default();
     let mut push = |groups: &mut Vec<(MaterialId, Vec<u32>)>, material, v: &[u32]| {
+        if v.is_empty() {
+            return;
+        }
         let g = *slot.entry(material).or_insert_with(|| {
             groups.push((material, Vec::new()));
             groups.len() - 1
@@ -670,7 +673,13 @@ fn mesh(
                 }
             });
             let v = cliffs.lay(out, origin, corners, fine, &mut stones);
-            push(&mut groups, m.cliff, &v);
+            push(&mut groups, m.cliff, &v.rock);
+            for i in v.rubble.iter().map(|&i| i as usize) {
+                let p = out.positions[i].truncate();
+                out.uvs[i] = p;
+                out.colors[i] = foot_soil(origin + p.as_dvec2());
+            }
+            push(&mut groups, m.scree, &v.rubble);
             continue;
         }
         let center = middle(t, positions);
@@ -1319,8 +1328,10 @@ impl Wild {
     /// road.  Away from soil, the ground looks `grown`.
     fn color(&self, place: u32, at: DVec2, road: f32, grown: impl Fn() -> [u8; 4]) -> [u8; 4] {
         if let Some(share) = self.soil[place as usize] {
-            let k = if self.foot[place as usize] { 0.86 } else { 1.0 };
-            let [r, g, b, _] = tint(Look::Grit, at).map(|v| (f32::from(v) * k) as u8);
+            if self.foot[place as usize] {
+                return foot_soil(at);
+            }
+            let [r, g, b, _] = tint(Look::Grit, at);
             return [r, g, b, share];
         }
         // The forest floor beside shows a different soil.
@@ -1340,6 +1351,12 @@ impl Wild {
         }
         out
     }
+}
+
+/// Bare soil at the foot of rock.
+fn foot_soil(at: DVec2) -> [u8; 4] {
+    let [r, g, b, _] = tint(Look::Grit, at).map(|v| (f32::from(v) * 0.86) as u8);
+    [r, g, b, 0]
 }
 
 /// Share of pavement around a spot, by the survey, and how lush the rest is.
