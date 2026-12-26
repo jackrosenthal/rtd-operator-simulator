@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 
 use glam::{DVec2, DVec3};
 use rtd_core::{geo, pack};
-use rtd_schedule::Schedule;
+use rtd_schedule::{Schedule, along};
 use rtd_traffic::{
     Activity, Config, DT, Gait, Kind, Player, PlayerKind, Rect, Traffic, Vehicle, VehicleId,
     Weather,
@@ -375,6 +375,60 @@ fn trains_lay_over_clear_of_through_tracks() {
         }
     });
     assert!(held || data().is_none());
+}
+
+#[test]
+fn trains_pass_a_player_who_rests_at_a_terminal() {
+    let Some((world, schedule)) = data() else {
+        return;
+    };
+    let day = Arc::new(schedule.day("2026-10-14".parse().unwrap()));
+    // L Line trips which leave 30th & Downing around noon, past one switch and
+    // along single track.
+    let mut trips: Vec<_> = (day.ids())
+        .flat_map(|v| (0..day.vehicle(v).trips.len()).map(move |k| (v, k)))
+        .filter(|&(v, k)| {
+            let pattern = day.timeline(v, k).pattern;
+            let stop = &schedule.net.stops[pattern.stops[0].stop.ix()];
+            schedule.net.routes[pattern.route.ix()].short_name == "L"
+                && stop.name.contains("Downing")
+                && (12..14).contains(&(day.timeline(v, k).start().0 / 3600))
+        })
+        .collect();
+    trips.sort_by_key(|&(v, k)| day.timeline(v, k).start());
+    let start = |i: usize| day.timeline(trips[i].0, trips[i].1).start().0 as f64;
+    // The player rests at the platform for the second trip.
+    let line = day.timeline(trips[1].0, trips[1].1);
+    let dist = f64::from(line.pattern.stops[0].dist);
+    let (front, _) = along(&schedule.net.shapes[line.pattern.shape.ix()], dist);
+    let player = Player {
+        kind: PlayerKind::Train,
+        trip: Some(trips[1]),
+        dist: Some(dist),
+        ..Player::observer(front)
+    };
+    let watch = |from: f64, seconds: f64, see: &mut dyn FnMut(&Vehicle, f64)| {
+        let mut traffic = Traffic::new(world, day.clone(), Config::default());
+        for tick in 0..(seconds / DT) as usize {
+            let time = from + tick as f64 * DT;
+            traffic.step(world, time, &Weather::default(), &player);
+            let trains = traffic.vehicles().iter();
+            for v in trains.filter(|v| v.kind == Kind::Train) {
+                see(v, v.front().distance(front));
+            }
+        }
+    };
+    let mut away: f64 = 0.0;
+    watch(start(0) - 60.0, 300.0, &mut |v, d| {
+        if v.service.as_ref().is_some_and(|s| s.vehicle == trips[0].0) {
+            away = away.max(d);
+        }
+    });
+    assert!(away > 400.0, "the train ahead came only {away:.0} m far");
+    // The next train comes in a minute before the player leaves.
+    let mut near = f64::INFINITY;
+    watch(start(1) - 420.0, 400.0, &mut |_, d| near = near.min(d));
+    assert!(near > 150.0, "a train came within {near:.0} m, head-on");
 }
 
 #[test]

@@ -1087,6 +1087,26 @@ impl Rail {
                 .all(|(o, f)| Some(*o) == who || matches!(lock, Lock::Single(_)) && *f == forward)
         })
     }
+
+    /// Whether a train may enter a stretch: the lock is free, and nobody stands
+    /// head-on past single track.
+    fn open(&self, track: &Track, s: &Stretch, who: Option<Who>) -> bool {
+        const PAST: f64 = 400.0;
+        // Of two trains which both wait to go, one must yield.
+        let first = |t: &Presence| t.waits > 0.0 || who.is_none_or(|w| t.who > w);
+        let ahead =
+            |t: &Presence| Some(t.who) != who && first(t) && faces(t, track, s.end, s.end + PAST);
+        self.free(s.lock, who, sense(track, s))
+            && (matches!(s.lock, Lock::Switch(_)) || !self.trains.iter().any(ahead))
+    }
+
+    /// Whether a train which rests at a terminal stands in the player's way.
+    fn meets_player(&self, t: &Presence) -> bool {
+        /// Far enough to come and go out of sight.
+        const CLEAR: f64 = 2500.0;
+        let mut trains = self.trains.iter();
+        trains.any(|p| p.who == PLAYER && faces(t, &p.track, p.x, p.x + CLEAR))
+    }
 }
 
 /// Whether a shape runs along a stretch in the direction of its first edge.
@@ -1190,11 +1210,13 @@ impl Traffic {
             let d = &self.drivers[i];
             // The map has one track where a terminal has two, so whoever lays
             // over makes room for the player.
+            let trains = &self.rail.trains;
+            let me = self.vehicles[i].id.0;
             let in_way = run.phase == Phase::Layover
-                && self.rail.trains.iter().any(|t| {
+                && (trains.iter().any(|t| {
                     let tail = d.x - self.vehicles[i].length();
                     t.who == PLAYER && occupies(t, &run.track, tail - 30.0, d.x + 30.0)
-                });
+                }) || (trains.iter()).any(|t| t.who == me && self.rail.meets_player(t)));
             let taken = self.players(v) || in_way;
             if (far || taken || run.phase == Phase::Gone) && !self.drivers[i].leaving {
                 self.drivers[i].leaving = true;
@@ -1268,6 +1290,19 @@ impl Traffic {
             };
             x = (pocket.path.length + whole) / 2.0;
             (track, phase) = (pocket, Phase::Holding);
+        }
+        let rests = matches!(phase, Phase::Layover | Phase::Serving(0, _));
+        let here = Presence {
+            who: vehicle.block.0,
+            track: track.clone(),
+            x,
+            length: whole,
+            speed: 0.0,
+            waits: 0.0,
+            stop: x,
+        };
+        if rests && self.rail.meets_player(&here) {
+            return;
         }
         // Never enter inside another train.
         let clash = self
@@ -1392,16 +1427,17 @@ impl Traffic {
             && p.kind == PlayerKind::Train
             && let (Some((v, trip)), Some(dist)) = (p.trip, p.dist)
         {
-            let pattern = day.timeline(v, trip);
+            let line = day.timeline(v, trip);
             let ix = day.schedule.net.trips[day.vehicle(v).trips[trip].ix()].pattern;
-            let next = pattern
-                .pattern
-                .stops
-                .iter()
+            let stops = &line.pattern.stops;
+            let next = (stops.iter())
                 .find(|s| s.dist as f64 + 5.0 > dist)
                 .map(|s| f64::from(s.dist));
             let (length, speed) = (p.length(), p.speed.max(0.0));
-            let waits = if p.doors_open { 12.0 } else { 0.0 };
+            let rests = speed < 0.3 && stops.first().is_some_and(|s| dist < s.dist as f64 + 5.0);
+            let early = line.start().0 as f64 - self.time;
+            let waits = if rests { early.max(0.0) } else { 0.0 };
+            let waits = if p.doors_open { waits.max(12.0) } else { waits };
             let track = self.rail.track(&day.schedule, ix);
             let next = next.map_or(f64::INFINITY, |s| track.mark(s, length));
             self.rail.trains.push(Presence {
@@ -1420,12 +1456,15 @@ impl Traffic {
     fn run_locks(&mut self) {
         let rail = &mut self.rail;
         let mut held: FxHashMap<Lock, Vec<(Who, bool)>> = FxHashMap::default();
+        /// A train which waits longer gives up the track ahead.
+        const LAYOVER: f64 = 60.0;
         // Whoever holds a lock keeps it until the last car is out, and
         // whoever stands on one has it.
         for t in &rail.trains {
             for s in &t.track.stretches {
                 let inside = t.x > s.start && t.x - t.length < s.end;
                 let kept = t.x <= s.start
+                    && t.waits < LAYOVER
                     && s.start - t.x < 1500.0
                     && rail
                         .held
@@ -1454,17 +1493,12 @@ impl Traffic {
                     break;
                 }
                 let to = t.track.signals.get(k + 1).map_or(f64::INFINITY, |s| s.0);
-                let block: Vec<(Lock, bool)> = t
-                    .track
-                    .stretches
-                    .iter()
-                    .filter(|s| s.start < to && s.end > from && s.start >= from - 60.0)
-                    .map(|s| (s.lock, sense(&t.track, s)))
-                    .collect();
-                if !block.iter().all(|b| rail.free(b.0, Some(t.who), b.1)) {
+                let block = (t.track.stretches.iter())
+                    .filter(|s| s.start < to && s.end > from && s.start >= from - 60.0);
+                if !block.clone().all(|s| rail.open(&t.track, s, Some(t.who))) {
                     break;
                 }
-                wanted.extend(block);
+                wanted.extend(block.map(|s| (s.lock, sense(&t.track, s))));
             }
             let who = t.who;
             for (lock, way) in wanted {
@@ -1523,7 +1557,7 @@ impl Traffic {
             .stretches
             .iter()
             .filter(|s| s.start < to && s.end > from && s.start >= from - 60.0)
-            .all(|s| self.rail.free(s.lock, who, sense(track, s)));
+            .all(|s| self.rail.open(track, s, who));
         locks
             && self
                 .rail
@@ -1987,6 +2021,32 @@ fn diverges(track: &Track, k: usize) -> bool {
 /// Whether a train stands on a stretch of a track, going the same way.
 fn occupies(t: &Presence, track: &Track, from: f64, to: f64) -> bool {
     tail_on(t, track, from, to).is_some()
+}
+
+/// Whether a train stands on a stretch of a track, and goes the other way.
+fn faces(t: &Presence, track: &Track, from: f64, to: f64) -> bool {
+    let legs = &t.track.path.legs;
+    let a = legs.partition_point(|l| (l.end as f64) < t.x - t.length);
+    let mine = &track.path.legs;
+    let first = mine.partition_point(|l| (l.end as f64) < from);
+    let last = mine.last().map_or(0.0, |m| m.end);
+    let theirs = legs[a..].iter().take_while(|l| (l.start as f64) < t.x);
+    theirs.filter(|l| l.edge.is_some()).any(|l| {
+        let there = mine[first..].iter().take_while(|m| (m.start as f64) < to);
+        let mut meet = there.filter(|m| m.edge == l.edge && m.forward != l.forward);
+        meet.any(|m| {
+            // The first and last legs of a shape cover part of an edge, so
+            // measure from the node at the whole end.
+            let sum = if l.start <= 0.0 || m.end >= last {
+                m.start + l.end
+            } else {
+                m.end + l.start
+            };
+            let head = sum as f64 - t.x.min(l.end as f64);
+            let tail = sum as f64 - (t.x - t.length).max(l.start as f64);
+            head < to && tail > from
+        })
+    })
 }
 
 /// Where a train's body begins on a stretch of a track, when the train is
