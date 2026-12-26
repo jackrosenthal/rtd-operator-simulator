@@ -57,7 +57,7 @@ pub fn raised(
 }
 
 /// Outlines with their holes; outlines run counterclockwise, holes clockwise.
-fn shapes(curves: &[OutlineCurve]) -> Vec<Polygon> {
+pub fn shapes(curves: &[OutlineCurve]) -> Vec<Polygon> {
     let mut rings: Vec<Vec<Vec2>> = Vec::new();
     let mut last: Option<Point> = None;
     for c in curves {

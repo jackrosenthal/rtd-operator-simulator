@@ -1611,9 +1611,9 @@ fn stone_portal(out: &mut Builder, c: &Mouth, ground: &Drape, origin: DVec2, m: 
         [(-w, -h), (w, -h), (w, h), (-w, h)].map(|p| at(x + p.0, y + p.1, 0.46)),
     );
     for piece in glyphs::word("14 FT 11 IN", 1.8, 0.34) {
-        if let [a, b, c, d] = piece[..] {
-            let q = [a, b, c, d].map(|p| at(x + p.x, y - 0.17 + p.y, 0.47));
-            out.quad(paint(0x101010), q);
+        if let [a, b, c] = piece[..] {
+            let q = [a, b, c].map(|p| at(x + p.x, y - 0.17 + p.y, 0.47));
+            out.tri(paint(0x101010), q);
         }
     }
 }

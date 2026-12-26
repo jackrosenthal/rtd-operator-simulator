@@ -1,147 +1,15 @@
 //! Pavement words, arrows, and symbols as strokes and outlines.  Shapes face
 //! +y, the direction of travel, with the origin at the bottom center.
 
+use ab_glyph::{Font as _, FontRef};
 use glam::Vec2;
+
+use crate::kit::triangulate;
+use crate::letters::shapes;
+use crate::palette::{FONTS, Font};
 
 fn v(x: f32, y: f32) -> Vec2 {
     Vec2::new(x, y)
-}
-
-/// Polylines of a letter in a unit box.
-fn letter(c: char) -> &'static [&'static [(f32, f32)]] {
-    match c {
-        'A' => &[
-            &[(0.0, 0.0), (0.4, 1.0), (0.6, 1.0), (1.0, 0.0)],
-            &[(0.15, 0.36), (0.85, 0.36)],
-        ],
-        'B' => &[
-            &[
-                (0.0, 0.0),
-                (0.0, 1.0),
-                (0.7, 1.0),
-                (0.95, 0.88),
-                (0.95, 0.64),
-                (0.7, 0.53),
-                (0.0, 0.53),
-            ],
-            &[(0.7, 0.53), (1.0, 0.4), (1.0, 0.13), (0.7, 0.0), (0.0, 0.0)],
-        ],
-        'C' => &[&[
-            (1.0, 0.75),
-            (0.8, 1.0),
-            (0.2, 1.0),
-            (0.0, 0.8),
-            (0.0, 0.2),
-            (0.2, 0.0),
-            (0.8, 0.0),
-            (1.0, 0.25),
-        ]],
-        'D' => &[&[
-            (0.0, 0.0),
-            (0.0, 1.0),
-            (0.65, 1.0),
-            (1.0, 0.78),
-            (1.0, 0.22),
-            (0.65, 0.0),
-            (0.0, 0.0),
-        ]],
-        'E' => &[
-            &[(1.0, 1.0), (0.0, 1.0), (0.0, 0.0), (1.0, 0.0)],
-            &[(0.0, 0.52), (0.8, 0.52)],
-        ],
-        'F' => &[
-            &[(0.0, 0.0), (0.0, 1.0), (1.0, 1.0)],
-            &[(0.0, 0.53), (0.8, 0.53)],
-        ],
-        'G' => &[&[
-            (1.0, 0.78),
-            (0.8, 1.0),
-            (0.2, 1.0),
-            (0.0, 0.8),
-            (0.0, 0.2),
-            (0.2, 0.0),
-            (0.8, 0.0),
-            (1.0, 0.2),
-            (1.0, 0.45),
-            (0.55, 0.45),
-        ]],
-        'H' => &[
-            &[(0.0, 0.0), (0.0, 1.0)],
-            &[(1.0, 0.0), (1.0, 1.0)],
-            &[(0.0, 0.5), (1.0, 0.5)],
-        ],
-        'I' => &[&[(0.5, 0.0), (0.5, 1.0)]],
-        'K' => &[
-            &[(0.0, 0.0), (0.0, 1.0)],
-            &[(1.0, 1.0), (0.05, 0.45)],
-            &[(0.3, 0.6), (1.0, 0.0)],
-        ],
-        'L' => &[&[(0.0, 1.0), (0.0, 0.0), (1.0, 0.0)]],
-        'N' => &[&[(0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0)]],
-        'O' => &[&[
-            (0.2, 0.0),
-            (0.0, 0.2),
-            (0.0, 0.8),
-            (0.2, 1.0),
-            (0.8, 1.0),
-            (1.0, 0.8),
-            (1.0, 0.2),
-            (0.8, 0.0),
-            (0.2, 0.0),
-        ]],
-        'P' => &[&[
-            (0.0, 0.0),
-            (0.0, 1.0),
-            (0.75, 1.0),
-            (1.0, 0.86),
-            (1.0, 0.6),
-            (0.75, 0.46),
-            (0.0, 0.46),
-        ]],
-        'R' => &[
-            &[
-                (0.0, 0.0),
-                (0.0, 1.0),
-                (0.75, 1.0),
-                (1.0, 0.86),
-                (1.0, 0.62),
-                (0.75, 0.5),
-                (0.0, 0.5),
-            ],
-            &[(0.5, 0.5), (1.0, 0.0)],
-        ],
-        'S' => &[&[
-            (1.0, 0.8),
-            (0.8, 1.0),
-            (0.2, 1.0),
-            (0.0, 0.84),
-            (0.0, 0.66),
-            (0.2, 0.53),
-            (0.8, 0.47),
-            (1.0, 0.34),
-            (1.0, 0.16),
-            (0.8, 0.0),
-            (0.2, 0.0),
-            (0.0, 0.2),
-        ]],
-        'T' => &[&[(0.5, 0.0), (0.5, 1.0)], &[(0.0, 1.0), (1.0, 1.0)]],
-        'U' => &[&[
-            (0.0, 1.0),
-            (0.0, 0.2),
-            (0.2, 0.0),
-            (0.8, 0.0),
-            (1.0, 0.2),
-            (1.0, 1.0),
-        ]],
-        'X' => &[&[(0.0, 0.0), (1.0, 1.0)], &[(0.0, 1.0), (1.0, 0.0)]],
-        'Y' => &[
-            &[(0.0, 1.0), (0.5, 0.45), (1.0, 1.0)],
-            &[(0.5, 0.45), (0.5, 0.0)],
-        ],
-        '1' => &[&[(0.2, 0.8), (0.5, 1.0), (0.5, 0.0)]],
-        '4' => &[&[(0.75, 0.0), (0.75, 1.0), (0.0, 0.3), (1.0, 0.3)]],
-        _ => &[],
-    }
 }
 
 /// Segment of a stroke, `w` wide, as a quad with ends that cover the joints.
@@ -152,29 +20,36 @@ fn stroke(a: Vec2, b: Vec2, w: f32) -> Vec<Vec2> {
     vec![a - n, b - n, b + n, a + n]
 }
 
-/// Convex pieces of a word `width` meters wide and `height` tall.
+/// Triangles of a word `width` meters wide and `height` tall.
 pub fn word(text: &str, width: f32, height: f32) -> Vec<Vec<Vec2>> {
-    let n = text.len() as f32;
-    let gap = 0.34;
-    let w = width / (n + (n - 1.0) * gap);
-    let pen = w * 0.24;
-    // Strokes thicken along the road like the letters do.
-    let stretch = height / (w * 1.45);
+    // Drawn after the letters of highway signs, which paint on the road
+    // stretches along the lane.
+    let font = FontRef::try_from_slice(FONTS[Font::Highway as usize]).expect("bundled font");
+    let glyph = |c: char| font.outline(font.glyph_id(c));
     let mut out = Vec::new();
-    for (i, c) in text.chars().enumerate() {
-        let x0 = -width / 2.0 + i as f32 * w * (1.0 + gap);
-        let at = |p: (f32, f32)| {
-            v(
-                x0 + pen / 2.0 + p.0 * (w - pen),
-                pen / 2.0 + p.1 * (w * 1.45 - pen),
-            )
-        };
-        for line in letter(c) {
-            for s in line.windows(2) {
-                let q = stroke(at(s[0]), at(s[1]), pen);
-                out.push(q.into_iter().map(|p| v(p.x, p.y * stretch)).collect());
-            }
+    let mut pen = 0.0;
+    for c in text.chars() {
+        for p in glyph(c).map_or(vec![], |o| shapes(&o.curves)) {
+            let (points, idx) = triangulate(&p);
+            let corner = |i: u32| points[i as usize] + v(pen, 0.0);
+            out.extend(
+                idx.as_chunks::<3>()
+                    .0
+                    .iter()
+                    .map(|t| t.map(corner).to_vec()),
+            );
         }
+        pen += font.h_advance_unscaled(font.glyph_id(c));
+    }
+    let across = || out.iter().flatten().map(|p| p.x);
+    let (from, to) = (
+        across().fold(f32::INFINITY, f32::min),
+        across().fold(f32::NEG_INFINITY, f32::max),
+    );
+    let capital = glyph('H').map_or(700.0, |o| o.bounds.height().abs());
+    let scale = v(width / (to - from), height / capital);
+    for p in out.iter_mut().flatten() {
+        *p = (*p - v((from + to) / 2.0, 0.0)) * scale;
     }
     out
 }
