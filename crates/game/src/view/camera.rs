@@ -7,6 +7,8 @@ use rtd_procgen::props::Screen;
 use rtd_render::Camera;
 use rtd_world::{Obstacle, ObstacleKind};
 
+use crate::sim::foot::OnFoot;
+
 /// Highest place for a camera under a roof, in meters above the pavement.
 /// The ceiling at Boulder Junction is the lowest, 4.05 m up.
 const UNDER: f64 = 3.6;
@@ -87,6 +89,96 @@ impl Dodge {
     }
 }
 
+/// How the camera follows the operator on foot.
+#[derive(Clone, Copy, Debug, Default)]
+struct Step {
+    /// The operator's feet in the last frame.
+    feet: DVec3,
+    /// From the feet to where the camera takes them to be, which evens out
+    /// curbs and short steps.
+    lag: DVec3,
+    /// Share of the way from the eyes to behind the shoulder, and the rate.
+    back: (f64, f64),
+    berth: f64,
+    /// Where the last bag was, and the seconds since.
+    bag: Option<(DVec3, f32)>,
+}
+
+impl Step {
+    /// Seconds behind the shoulder after the last bag.
+    const STAY: f32 = 1.5;
+    /// Meters from the last bag at which the operator has walked away.
+    const AWAY: f64 = 3.0;
+
+    fn new(o: &OnFoot) -> Self {
+        Self {
+            feet: o.feet,
+            berth: o.berth,
+            ..Self::default()
+        }
+    }
+
+    fn follow(&mut self, o: &OnFoot, dt: f32) {
+        // Faster than anybody walks.
+        const LEAP: f64 = 4.0;
+        if o.lifts {
+            self.bag = Some((o.feet, 0.0));
+        } else if let Some((at, since)) = &mut self.bag {
+            *since = if o.bags { 0.0 } else { *since + dt };
+            if *since > Self::STAY || at.distance(o.feet) > Self::AWAY {
+                self.bag = None;
+            }
+        }
+        let dt = f64::from(dt);
+        let behind = self.bag.is_some();
+        let moved = o.feet - self.feet;
+        let walked = if behind {
+            DVec3::ZERO
+        } else {
+            moved.with_z(0.0).clamp_length_max(LEAP * dt)
+        };
+        let ease = |rate: f64| (-rate * dt).exp();
+        self.lag = (self.lag - (moved - walked)) * ease(if behind { 3.0 } else { 7.0 });
+        self.feet = o.feet;
+        self.berth = o.berth + (self.berth - o.berth) * ease(3.0);
+        // A damped spring.
+        const PULL: f64 = 3.0;
+        let goal = f64::from(u8::from(behind));
+        let off = self.back.0 - goal;
+        let push = (self.back.1 + off * PULL) * dt;
+        self.back = (
+            goal + (off + push) * ease(PULL),
+            (self.back.1 - push * PULL) * ease(PULL),
+        );
+    }
+
+    /// Where the camera stands, for an operator who faces `yaw`.
+    fn eye(&self, yaw: f32, subject: &Subject<'_>) -> DVec3 {
+        let feet = self.feet + self.lag;
+        let back = self.back.0;
+        let (sin, cos) = f64::from(yaw).sin_cos();
+        let behind = DVec3::new(sin - 2.4 * cos, -cos - 2.4 * sin, 0.15);
+        let eye = feet + DVec3::Z * 1.68 + behind * back;
+        let body = |p: DVec3| subject.orientation.inverse() * (p - subject.position);
+        let (mut at, foot) = (body(eye), body(feet));
+        let (half, length) = (
+            f64::from(subject.spec.width) / 2.0,
+            f64::from(subject.spec.length),
+        );
+        // Stays on the operator's side of the vehicle, however they turn.
+        let keep = |foot: f64, berth: f64| foot.min(berth) + (berth - foot.min(berth)) * back;
+        if foot.y.abs() >= half {
+            let side = foot.y.signum();
+            at.y = side * (at.y * side).max(keep(foot.y.abs(), self.berth));
+        } else if foot.x > -0.5 * length {
+            at.x = at.x.max(keep(foot.x, 0.5));
+        } else {
+            at.x = -(-at.x).max(keep(-foot.x, length + 0.5));
+        }
+        subject.position + subject.orientation * at
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Rig {
     pub mode: Mode,
@@ -100,9 +192,7 @@ pub struct Rig {
     /// Orbit around the vehicle.
     orbit: (f32, f32, f32),
     pub free: (DVec3, f32, f32),
-    /// Share of the way from the eyes of the operator on foot to behind the
-    /// shoulder.
-    back: f32,
+    step: Step,
     curb: Option<DVec3>,
     pub look: Option<Look>,
     /// The mirror of `look` in a modeled cab, in body coordinates.
@@ -134,7 +224,7 @@ impl Default for Rig {
             pitch: -0.06,
             orbit: (0.0, 0.13, 15.0),
             free: (DVec3::ZERO, 0.0, -0.2),
-            back: 0.0,
+            step: Step::default(),
             curb: None,
             look: None,
             mirror: None,
@@ -249,28 +339,18 @@ impl Rig {
     }
 
     /// Follows the operator on foot, or returns to the seat.  Steps back while
-    /// `lifts` is set.  `outside` keeps a point out of the vehicle.
-    pub fn follow_foot(
-        &mut self,
-        feet: Option<DVec3>,
-        lifts: bool,
-        outside: impl Fn(DVec3) -> DVec3,
-        subject: &Subject<'_>,
-        dt: f32,
-    ) {
-        match feet {
-            Some(p) => {
+    /// the operator moves bags.
+    pub fn follow_foot(&mut self, operator: Option<OnFoot>, subject: &Subject<'_>, dt: f32) {
+        match operator {
+            Some(o) => {
                 if self.mode != Mode::Walk {
                     self.mode = Mode::Walk;
                     let heading = subject.heading() + std::f64::consts::PI;
                     (self.free.1, self.free.2) = (heading as f32, -0.1);
+                    self.step = Step::new(&o);
                 }
-                let goal = if lifts { 1.0 } else { 0.0 };
-                self.back += (goal - self.back) * (1.0 - (-4.0 * dt).exp());
-                let eyes = p + DVec3::Z * 1.68;
-                let (sin, cos) = f64::from(self.free.1).sin_cos();
-                let behind = DVec3::new(sin - 2.4 * cos, -cos - 2.4 * sin, 0.15);
-                self.free.0 = outside(eyes + behind * f64::from(self.back));
+                self.step.follow(&o, dt);
+                self.free.0 = self.step.eye(self.free.1, subject);
             }
             None if self.mode == Mode::Walk => {
                 self.mode = Mode::Seat;
@@ -652,6 +732,50 @@ mod tests {
             before = Some(at);
         }
         assert!(plain > 60, "{plain}");
+    }
+
+    #[test]
+    fn the_camera_stays_calm_beside_the_bays() {
+        let specs = rtd_core::assets::vehicle_specs().unwrap();
+        let spec = specs.iter().find(|s| s.id.starts_with("mci")).unwrap();
+        let subject = Subject {
+            spec,
+            position: DVec3::ZERO,
+            orientation: DQuat::IDENTITY,
+            acceleration: Vec3::ZERO,
+            speed: 0.0,
+            roofed: false,
+        };
+        for fps in [30, 45, 60] {
+            let dt = 1.0 / f64::from(fps);
+            let mut rig = Rig::default();
+            let mut before: Option<DVec3> = None;
+            for i in 0..40 * fps {
+                // Goes 3 m to a bag on the curb and back, five times, with a
+                // pause after each.
+                let t = f64::from(i) * dt;
+                let share = 1.0 - ((t % 8.0 / 3.0) - 1.0).abs().min(1.0);
+                let feet = DVec3::new(-6.0 - 1.0 * share, -2.1 - 2.8 * share, 0.0);
+                let on_foot = OnFoot {
+                    feet: feet.with_z(if share > 0.4 { 0.15 } else { 0.0 }),
+                    lifts: t % 8.0 < 6.0,
+                    bags: t < 38.0,
+                    berth: 2.2,
+                };
+                rig.follow_foot(Some(on_foot), &subject, dt as f32);
+                let eye = rig.camera(&subject).position;
+                assert!(eye.y < -1.6, "{eye}");
+                if let Some(b) = before {
+                    let speed = eye.distance(b) / dt;
+                    assert!(speed < 3.5, "{speed} m/s after {t} s at {fps}");
+                    assert!((eye.z - b.z).abs() / dt < 1.0, "after {t} s at {fps}");
+                }
+                if (4.0..38.0).contains(&t) {
+                    assert!(rig.step.back.0 > 0.98, "comes forward after {t} s");
+                }
+                before = Some(eye);
+            }
+        }
     }
 
     #[test]

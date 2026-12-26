@@ -55,6 +55,19 @@ pub struct Foot {
     around: bool,
 }
 
+/// The operator on foot, as the camera sees them.
+#[derive(Clone, Copy, Debug)]
+pub struct OnFoot {
+    pub feet: DVec3,
+    /// Lifts or carries a bag.
+    pub lifts: bool,
+    /// More bags wait.
+    pub bags: bool,
+    /// Meters which a camera behind the operator keeps from the middle of the
+    /// vehicle.
+    pub berth: f64,
+}
+
 /// Sides of the vehicle to inspect: the section, meters behind the front as a
 /// share of the length, and the side.
 const SIDES: [(&str, f64, f64); 4] = [
@@ -149,14 +162,45 @@ impl Sim {
         if f.work.is_none() && !lifts {
             f.facing = heading;
             let step = DVec2::from_angle(heading).rotate(wish.as_dvec2()) * dt;
-            f.pos = self.on_ground(self.outside(f.pos + step.extend(0.0)));
+            let to = f.pos + step.extend(0.0);
+            // Steps back from a door at a walk, and may stand below an open one.
+            let aside = self.outside(to) - to;
+            let most = if step != DVec2::ZERO || self.bays_move() {
+                1.4 * dt + step.length()
+            } else {
+                0.0
+            };
+            f.pos = self.on_ground(to + aside.clamp_length_max(most));
         }
         self.foot = Some(f);
     }
 
+    fn bays_move(&self) -> bool {
+        let doors = self.player.lead().luggage_doors.iter();
+        let mut wanted = self.controls.luggage_doors_open.iter().zip(doors);
+        wanted.any(|(&open, &now)| if open { now < 0.98 } else { now > 0.0 })
+    }
+
+    /// The operator on foot, `f` of a physics step after the last one.
+    pub fn on_foot(&self, f: f64) -> Option<OnFoot> {
+        let mut feet = self.foot.as_ref()?.pos;
+        let lifter = self.riders.attendant(PLAYER).filter(|a| a.busy());
+        if let Some(a) = lifter {
+            feet = self.on_ground(a.before.0.lerp(a.pos, self.tick_fraction(f)));
+        }
+        let bays = self.controls.luggage_doors_open.contains(&true);
+        let sweep = if bays { LuggageBay::SWEEP } else { 0.0 };
+        Some(OnFoot {
+            feet,
+            lifts: lifter.is_some(),
+            bags: self.riders.bags_wait(PLAYER),
+            berth: half(self) + ELBOW + f64::from(sweep),
+        })
+    }
+
     /// The nearest place for a person outside the vehicle: slides along the
     /// nearest face.
-    pub fn outside(&self, p: DVec3) -> DVec3 {
+    fn outside(&self, p: DVec3) -> DVec3 {
         let b = body(self, p);
         let (side, back) = (self.side(b), f64::from(self.spec.length) + ELBOW);
         if b.y.abs() >= side || b.x >= ELBOW || b.x <= -back {
@@ -230,13 +274,6 @@ impl Sim {
             f.target = f.target.filter(|t| matches!(t, Target::Bags(_)));
             self.foot = Some(f);
             return;
-        }
-        // Steps back from a door which opens.
-        let b = body(self, f.pos);
-        let short = self.side(b) - b.y.abs();
-        if short > 0.0 && b.x < 0.0 && b.x > -f64::from(self.spec.length) {
-            let step = short.min(1.2 * TICK_DT) * b.y.signum();
-            f.pos = world(self, b + DVec3::Y * step);
         }
         f.target = self.target(&f);
         if let Some(w) = &mut f.work {

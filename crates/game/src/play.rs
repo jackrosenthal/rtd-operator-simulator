@@ -185,6 +185,9 @@ impl Play {
             heard.append(&mut self.sim.heard);
         }
         self.f = self.owed / DT;
+        let subject = crate::view::subject(&self.sim, self.f);
+        view.rig
+            .follow_foot(self.sim.on_foot(self.f), &subject, dt as f32);
         self.cost.push_back(began.elapsed().as_secs_f32() * 1e6);
         if self.cost.len() > 240 {
             self.cost.pop_front();
@@ -439,13 +442,6 @@ impl Play {
             self.sim
                 .stride(wish.clamp_length_max(1.0) * pace, heading, dt);
         }
-        let sim = &self.sim;
-        let feet = sim.foot.as_ref().map(|f| f.pos);
-        let lifts = sim.riders.attendant(crate::sim::PLAYER);
-        let lifts = lifts.is_some_and(|a| a.busy());
-        let subject = crate::view::subject(sim, 1.0);
-        view.rig
-            .follow_foot(feet, lifts, |p| sim.outside(p), &subject, dt as f32);
     }
 
     fn drive(&mut self, input: Option<&Input>, config: &Config, dt: f32) {
