@@ -38,6 +38,11 @@ const CROSSING: f64 = 1000.0;
 const TURN: f64 = 0.95;
 /// Radians by which headings of a straight road differ.
 const AGREE: f64 = 0.09;
+/// Radians which the front wheels turn at most.
+const LOCK: f64 = 0.65;
+/// Meters into the oncoming lane which are worse than a path that is a little
+/// too tight to steer.
+const TOO_FAR: f64 = 1.0;
 
 /// What a turn needs to know about a bus.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -361,8 +366,10 @@ pub fn redraw(
         let next = line.next_lane(turn);
         let mut found = Err(Left::Short);
         let mut fits = false;
+        let steered = steers(buses, &old);
         for strict in Strict::ALL {
-            fits = curb.is_some_and(|c| clears(c, buses, &old, strict));
+            let stays = curb.is_some_and(|c| clears(c, buses, &old, strict));
+            fits = steered && stays;
             if fits {
                 break;
             }
@@ -370,7 +377,8 @@ pub fn redraw(
             if let (Err(_), Some(next)) = (&found, &next) {
                 found = way(next, strict).or(found);
             }
-            if found.is_ok() {
+            if let Ok(p) = &found {
+                fits = stays && p.3.against.iter().any(|&a| a > TOO_FAR);
                 break;
             }
         }
@@ -609,6 +617,21 @@ fn clears(curb: &Curb, buses: &[Bus], front: &[DVec2], strict: Strict) -> bool {
     buses.iter().all(|b| {
         let [first, wheels] = right_wheels(b, front);
         (!strict.front || first.iter().all(enough)) && wheels.iter().all(enough)
+    })
+}
+
+/// Whether all buses can steer along the places of the front axle.
+fn steers(buses: &[Bus], front: &[DVec2]) -> bool {
+    let Some(way) = front.get(..2).map(|p| (p[1] - p[0]).normalize_or_zero()) else {
+        return true;
+    };
+    buses.iter().all(|b| {
+        let mut axle = front[0] - way * b.base;
+        front.windows(5).all(|w| {
+            let d = (w[2] - axle).normalize_or(way);
+            axle = w[2] - d * b.base;
+            d.angle_to(w[4] - w[0]).abs() <= LOCK
+        })
     })
 }
 
@@ -1028,9 +1051,9 @@ mod tests {
     use super::*;
 
     /// North along `x = 0`, and then east along `y = 0`, on the lanes' centers,
-    /// with a curb `beside` meters to the right.
-    fn street(radius: f64, beside: f64) -> (Path, Vec<Vec<DVec2>>) {
-        let r = 13.0;
+    /// with a curb `beside` meters to the right.  The path has the radius `r`,
+    /// and the curb `radius`.
+    fn street(r: f64, radius: f64, beside: f64) -> (Path, Vec<Vec<DVec2>>) {
         let mut p: Vec<DVec2> = (0..40)
             .map(|i| DVec2::new(0.0, -93.0 + 2.0 * f64::from(i)))
             .collect();
@@ -1093,7 +1116,7 @@ mod tests {
     #[test]
     fn every_bus_clears_the_curb() {
         for beside in [2.0, 1.6] {
-            let (mut path, outlines) = street(4.6, beside);
+            let (mut path, outlines) = street(13.0, 4.6, beside);
             let all = [FORTY_FOOT, COACH, ARTICULATED];
             assert!(all.iter().any(|b| clearance(&path, &outlines, b) < 0.0));
             let room = |s| Some(lanes(s, 5.4));
@@ -1117,7 +1140,7 @@ mod tests {
 
     #[test]
     fn a_stop_right_after_the_corner_keeps_the_turn() {
-        let (mut path, outlines) = street(4.6, 2.0);
+        let (mut path, outlines) = street(13.0, 4.6, 2.0);
         let stop = 94.0;
         let room = |s| Some(lanes(s, 1.8));
         let before = path.pts.clone();
@@ -1126,5 +1149,21 @@ mod tests {
         });
         assert!(matches!(seen[0].done, Done::Left(Left::Short)));
         assert_eq!(path.pts, before);
+    }
+
+    #[test]
+    fn a_path_which_no_bus_can_steer_is_drawn_again() {
+        let (mut path, outlines) = street(8.0, 24.0, 2.4);
+        assert!(clearance(&path, &outlines, &COACH) > ROOM);
+        let front = |path: &Path| {
+            let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
+            Line::new(&flat, &path.dist).places(20.0, 150.0)
+        };
+        assert!(!steers(&[COACH], &front(&path)));
+        let room = |s| Some(lanes(s, 5.4));
+        redraw(&mut path, &[COACH], &[], room, |_, _| {
+            Some(paved(&outlines))
+        });
+        assert!(steers(&[COACH], &front(&path)));
     }
 }
