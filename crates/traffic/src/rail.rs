@@ -9,7 +9,7 @@ use std::sync::Arc;
 use glam::{DVec2, DVec3};
 use rand::RngExt;
 use rtd_core::geo;
-use rtd_core::network::{Mode, Network, PathLeg, PatternIx, Shape, ShapeIx, StopIx};
+use rtd_core::network::{Mode, Network, PathLeg, PatternIx, PatternStop, Shape, ShapeIx, StopIx};
 use rtd_core::world::{Control, RailEdge, RailGraph, RailKind, RoadClass, RoadGraph};
 use rtd_schedule::{Day, LegKind, Placement, Schedule, VehicleIx};
 use rtd_world::surface::ribbon::drivable;
@@ -49,6 +49,10 @@ const COMMUTER_WARNING: f64 = 32.0;
 /// Seconds from when a train calls at an intersection until the cross street
 /// has a red light and the bars turn vertical.
 const CROSS: f64 = 6.0;
+/// Seconds for which a player's train at a platform keeps the crossing beyond
+/// closed, and for which the train then waits before the next call.
+const CALL: f64 = 60.0;
+const YIELD: f64 = 60.0;
 /// Meters from the middle of a crossing to the bars before an intersection.
 const BARS: f64 = 13.0;
 /// Least meters from where trains stop at a platform to the next bars.
@@ -333,6 +337,8 @@ pub struct Rail {
     /// Single track under scheduled trains too far away to simulate.
     distant: FxHashMap<VehicleIx, Vec<(Lock, bool)>>,
     trains: Vec<Presence>,
+    /// When the player's train at a platform called the crossing beyond.
+    called: Option<f64>,
 }
 
 fn length(points: &[[f32; 3]]) -> f64 {
@@ -381,6 +387,7 @@ impl Rail {
             crossing_ahead: None,
             held: FxHashMap::default(),
             distant: FxHashMap::default(),
+            called: None,
             trains: vec![],
         };
         let patterns: Vec<PatternIx> = (0..net.patterns.len() as u32)
@@ -1488,16 +1495,26 @@ impl Traffic {
             let line = day.timeline(v, trip);
             let ix = day.schedule.net.trips[day.vehicle(v).trips[trip].ix()].pattern;
             let stops = &line.pattern.stops;
-            let next = (stops.iter())
-                .find(|s| s.dist as f64 + 5.0 > dist)
-                .map(|s| f64::from(s.dist));
-            let (length, speed) = (p.length(), p.speed.max(0.0));
-            let rests = speed < 0.3 && stops.first().is_some_and(|s| dist < s.dist as f64 + 5.0);
-            let early = line.start().0 as f64 - self.time;
-            let waits = if rests { early.max(0.0) } else { 0.0 };
-            let waits = if p.doors_open { waits.max(12.0) } else { waits };
             let track = self.rail.track(&day.schedule, ix);
-            let next = next.map_or(f64::INFINITY, |s| track.mark(s, length));
+            let (length, speed) = (p.length(), p.speed.max(0.0));
+            let mark = |s: &PatternStop| track.mark(s.dist.into(), length);
+            let rests = speed < 0.3 && stops.first().is_some_and(|s| dist < mark(s) + 5.0);
+            let here = (stops.iter()).position(|s| speed < 0.3 && (mark(s) - dist).abs() < 5.0);
+            let early = here.or(rests.then_some(0));
+            let early = early.map_or(0.0, |k| line.departure(k).0 as f64 - self.time);
+            let waits = early.max(if p.doors_open { 12.0 } else { 0.0 });
+            // The road gets a turn while the train stays past the departure.
+            let since = self.rail.called.unwrap_or(self.time);
+            self.rail.called = (here.is_some() && waits <= 12.0).then_some(since);
+            let turn = self.rail.called.map_or(0.0, |_| self.time - since) % (CALL + YIELD);
+            let waits = waits.max(if turn > CALL {
+                CALL + YIELD - turn
+            } else {
+                0.0
+            });
+            // A train which stands at a platform calls the crossing beyond.
+            let past = if speed < 0.3 { 5.0 } else { 1.0 };
+            let next = stops.iter().map(mark).find(|m| *m > dist + past);
             self.rail.trains.push(Presence {
                 who: PLAYER,
                 track,
@@ -1506,7 +1523,7 @@ impl Traffic {
                 speed,
                 waits,
                 rests,
-                stop: next,
+                stop: next.unwrap_or(f64::INFINITY),
             });
         }
     }

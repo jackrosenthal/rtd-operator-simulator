@@ -451,13 +451,24 @@ fn trains_pass_a_player_who_rests_at_a_terminal() {
     // The next train comes in on the other track just before the player leaves,
     // and must not keep the single track.
     let (mut near, mut clear) = (f64::INFINITY, false);
-    watch(start(1) - 420.0, 480.0, &mut |t, time| {
+    // Seconds for which cars wait at the crossing ahead without a train on it.
+    let (mut shut, mut longest) = (0.0, 0.0_f64);
+    watch(start(1) - 420.0, 660.0, &mut |t, time| {
         near = trains(t).iter().fold(near, |n, v| n.min(v.1));
         let aspect = t.rail_signal_ahead().map(|s| s.aspect);
-        clear |= time > start(1) && aspect.is_some_and(|a| a != RailAspect::Stop);
+        let soon = time > start(1) && time < start(1) + 60.0;
+        clear |= soon && aspect.is_some_and(|a| a != RailAspect::Stop);
+        let (_, crossing) = t.crossing_ahead().expect("a crossing past the platform");
+        let wait = crossing.active && !crossing.occupied;
+        shut = if wait { shut + DT } else { 0.0 };
+        longest = longest.max(shut);
     });
     assert!(near < 150.0, "no train came in");
     assert!(clear, "the player's signal stayed red");
+    assert!(
+        (20.0..100.0).contains(&longest),
+        "cars waited {longest:.0} s"
+    );
 }
 
 #[test]
