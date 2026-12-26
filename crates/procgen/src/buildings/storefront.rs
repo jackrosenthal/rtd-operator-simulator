@@ -74,6 +74,8 @@ struct Shop<'a> {
     open: bool,
     age: f32,
     number: u32,
+    /// Too small for a sign or a roof over the walk.
+    kiosk: bool,
     /// What the posters in the windows say so far.
     posted: RefCell<Vec<&'static str>>,
     d: Detail,
@@ -425,6 +427,7 @@ fn shop(
         open: t.open,
         age: t.age,
         number: number(at, &w.f, &mut rng),
+        kiosk: l.area < 20.0,
         posted: RefCell::default(),
         d,
     };
@@ -776,14 +779,16 @@ impl Shop<'_> {
         u
     }
 
-    /// Whether canopies and signs over the walk stay clear of buses, whose
-    /// mirrors reach over the curb.
-    fn sheltered(&self) -> bool {
+    /// Whether what stands `out` meters from the front stays clear of buses,
+    /// whose mirrors reach over the curb.
+    fn sheltered(&self, out: f32) -> bool {
         let [u0, u1, ..] = self.r;
-        [u0, (u0 + u1) / 2.0, u1].into_iter().all(|u| {
-            let edge = self.c.origin + self.f.at(u, 0.0, 1.3).as_dvec3();
-            self.c.streets.clearance(edge.truncate().as_vec2(), 4.0) > 0.7
-        })
+        !self.kiosk
+            && [u0, (u0 + u1) / 2.0, u1].into_iter().all(|u| {
+                let edge = self.c.origin + self.f.at(u, 0.0, out).as_dvec3();
+                let street = self.c.streets.front(edge.truncate().as_vec2(), 30.0);
+                street.is_none_or(|h| h.curb() > 0.7)
+            })
     }
 
     /// Whether the lamps light what stands around.  Every level of detail draws
@@ -866,7 +871,7 @@ impl Shop<'_> {
                 s
             }
         };
-        if rng.chance(0.5) && self.sheltered() {
+        if rng.chance(0.5) && self.sheltered(1.3) {
             // Flat canopy hung from rods, low enough to leave the sign in view.
             let s = self.paint(rng.pick(&[rgb(0xd8d6cc), rgb(0x8f9496), self.hue]));
             let low = (head - 0.3).max(v0 + 2.3);
@@ -928,7 +933,7 @@ impl Shop<'_> {
             0.1,
             skip::BACK,
         );
-        if rng.chance(0.6) && self.sheltered() {
+        if rng.chance(0.6) && self.sheltered(1.3) {
             let k = (u - 1.3).max(u0)..(u + 1.3).min(u1);
             b.bar(s, f, k.start, k.end, h - 0.45, h - 0.33, -0.1, 1.3, 0);
             if self.near() {
@@ -1420,7 +1425,7 @@ impl Shop<'_> {
                 );
             }
         }
-        if awning && self.sheltered() {
+        if awning && self.sheltered(1.3) {
             let c0 = rng.pick(&[
                 rgb(0x274b3a),
                 rgb(0x7b2a2a),
@@ -1463,7 +1468,7 @@ impl Shop<'_> {
                 );
             }
         }
-        if near && blade && self.sheltered() {
+        if near && blade && self.sheltered(1.0) {
             self.blade(b, rng);
         }
     }
@@ -1472,7 +1477,7 @@ impl Shop<'_> {
         let f = &self.f;
         let n = ((r - l) / 2.4).round().max(1.0) as u32;
         let black = self.paint(DARK);
-        let clear = self.sheltered();
+        let clear = self.sheltered(0.7);
         for k in 0..n {
             let u = l + (r - l) * (k as f32 + 0.5) / n as f32;
             let v = v + 0.12;
