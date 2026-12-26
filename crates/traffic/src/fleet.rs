@@ -489,11 +489,13 @@ fn percentile(p: &[f32; 5], z: f64) -> f64 {
     a + (b - a) * (z.clamp(-2.0, 2.2) - Z[i]) / (Z[i + 1] - Z[i])
 }
 
-/// How far the corners reach to the left of the middle of a vehicle whose
-/// front follows the line.  The rear cuts bends, and a trailer more so.
+/// How far the corners reach to the left of the middle of a vehicle which
+/// follows the line with a point `nose` meters behind the front.  The rear cuts
+/// bends, and a trailer more so.
 fn reach_inside(
     line: &Line,
     sections: &[f64],
+    nose: f64,
     range: std::ops::Range<f64>,
     corners: &[DVec2],
 ) -> Option<f64> {
@@ -511,8 +513,10 @@ fn reach_inside(
     let steps = ((range.end - start) / STEP) as usize;
     for k in 0..=steps {
         let mut front = line.at(start + k as f64 * STEP).0.truncate();
+        let mut nose = nose;
         for (l, axle) in sections.iter().zip(&mut axles) {
             let axis = (front - *axle).normalize_or(t);
+            front += axis * std::mem::take(&mut nose);
             *axle = front - axis * *l * AXLE;
             for c in corners {
                 let to = *c - front;
@@ -1304,6 +1308,7 @@ impl Traffic {
         let (track, x) = (run.track.clone(), d.x);
         let (front, length) = (v.front().truncate(), v.length());
         let sections: Vec<f64> = v.sections.iter().map(|s| s.length).collect();
+        let nose = v.steered();
         let street = track.limit(x).1.and_then(|r| self.streets.street(r));
         if street.is_none_or(|s| s.class != RoadClass::Busway) {
             return 0.0;
@@ -1345,7 +1350,7 @@ impl Traffic {
         if corners.is_empty() {
             return 0.0;
         }
-        let inside = reach_inside(line, &sections, range, &corners);
+        let inside = reach_inside(line, &sections, nose, range, &corners);
         inside.map_or(0.0, |r| (r + HALF + ROOM).clamp(0.0, MOST))
     }
 
