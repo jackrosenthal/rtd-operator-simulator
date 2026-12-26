@@ -168,6 +168,7 @@ pub(super) fn platform(s: &mut Site, deck: &shared::Deck) {
         s.out.instances.len(),
         s.out.lights.len(),
         s.out.rests.len(),
+        s.out.always.len(),
     );
     level(s, deck);
     let grade = deck.grade();
@@ -182,7 +183,8 @@ pub(super) fn platform(s: &mut Site, deck: &shared::Deck) {
     for r in &mut s.out.rests[mark.4..] {
         r.pos.z += rise(r.pos.truncate());
     }
-    for l in &mut s.out.lights[mark.3..] {
+    let lights = s.out.lights[mark.3..].iter_mut();
+    for l in lights.chain(&mut s.out.always[mark.5..]) {
         l.position.z += rise(l.position.truncate());
     }
 }
@@ -1834,6 +1836,12 @@ fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
                 );
             }
         }
+        // The hall above keeps the daylight out, and photos show the lamps on
+        // at noon.
+        let below = 3.4;
+        let at = f.at(0.0, below, 0.0).as_dvec3() + s.origin;
+        let light = Light::point(at, kelvin(3800.0), 900.0, 18.0);
+        s.out.always.push(light.in_hall(below));
         if i % 2 == 1 {
             let sign = f.moved(2.2, 2.6, 0.0).turned(PI / 2.0);
             hanging_sign(&mut s.near, pal, &sign, name, calls);
