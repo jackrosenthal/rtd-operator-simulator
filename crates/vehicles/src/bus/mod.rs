@@ -21,6 +21,7 @@ use rtd_core::vehicle::VehicleSpec;
 use glam::Affine3A;
 use rtd_render::Pattern;
 
+use crate::animate::Input;
 use crate::model::{Level, VehicleModel, cut};
 
 /// How much of a vehicle to build.
@@ -59,7 +60,10 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         front_light(&mut m);
         crate::bake::bake(&mut m);
     }
-    crate::leaves::join(&mut m, false);
+    let traffic = detail == Detail::Traffic;
+    crate::leaves::join(&mut m, |i| {
+        traffic && matches!(i, Input::Door(_) | Input::Wheel(_))
+    });
     m
 }
 

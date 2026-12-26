@@ -29,6 +29,7 @@ use rtd_render::Pattern;
 
 pub use controls::{end_lamps, turned};
 
+use crate::animate::Input;
 use crate::build::Builder;
 use crate::bus::Detail;
 use crate::model::{Beam, Level, VehicleModel};
@@ -45,7 +46,7 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
     if detail == Detail::Player {
         crate::bake::bake(&mut m);
     }
-    crate::leaves::join(&mut m, true);
+    crate::leaves::join(&mut m, |i| matches!(i, Input::Door(_)));
     m
 }
 

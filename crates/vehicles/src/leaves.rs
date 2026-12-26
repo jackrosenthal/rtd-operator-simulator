@@ -1,5 +1,5 @@
-//! One skinned mesh for the door panels of a train and the folds of bellows,
-//! with a bone for each, in place of a draw for each.
+//! One skinned mesh for doors, wheels, and the folds of bellows, with a bone
+//! for each, in place of a draw for each.
 
 use std::collections::HashMap;
 
@@ -10,7 +10,7 @@ use crate::animate::Input;
 use crate::model::{Level, VehicleModel, take};
 use crate::palette::Mat;
 
-/// Door panels and folds which share meshes.
+/// Moving parts which share meshes.
 #[derive(Clone, Debug)]
 pub struct Leaves {
     /// Node whose motion each bone follows.
@@ -19,20 +19,22 @@ pub struct Leaves {
     pub nodes: Vec<usize>,
 }
 
-/// Paint, which takes the livery; the rest of the panels and the folds, with
-/// the glass on the left; and the glass on the right.  The renderer sorts panes
+/// Paint, which takes the livery; the rest of the parts, with the glass on
+/// the left; and the glass on the right.  The renderer sorts panes
 /// by node.
 const NAMES: [&str; 3] = ["leaves.paint", "leaves.left", "leaves.right"];
 
-pub(crate) fn join(m: &mut VehicleModel, doors: bool) {
+/// Joins the folds of bellows, and the parts which an input in `moved` works.
+pub(crate) fn join(m: &mut VehicleModel, moved: impl Fn(&Input) -> bool) {
     let mut bones: Vec<usize> = Vec::new();
     for i in 0..m.nodes.len() {
         let parent = m.nodes[i].parent;
         let fold = m.nodes[i].name.starts_with("bellows.");
-        let moves = |d: &crate::animate::Drive| {
-            d.node == i && (fold || doors && matches!(d.input, Input::Door(_)))
-        };
-        if m.drives.iter().any(moves) || parent.is_some_and(|p| bones.contains(&p)) {
+        let moves = |d: &crate::animate::Drive| d.node == i && (fold || moved(&d.input));
+        // The brightness of lamps and displays changes one by one.
+        let lit = m.nodes[i].name.starts_with("lamp.")
+            || m.screens.iter().any(|s| s.node == i || s.also.contains(&i));
+        if !lit && (m.drives.iter().any(moves) || parent.is_some_and(|p| bones.contains(&p))) {
             bones.push(i);
         }
     }

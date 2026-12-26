@@ -298,7 +298,7 @@ pub struct VehicleModel {
     pub areas: Vec<Area>,
     /// Nodes whose whole mesh is body paint, and takes the livery's material.
     pub painted: Vec<usize>,
-    /// Set when door panels or folds share meshes.
+    /// Set when moving parts share meshes.
     pub leaves: Option<Leaves>,
     /// What windows reflect while the cabin lights are on.
     pub cabin: Option<Cabin>,
