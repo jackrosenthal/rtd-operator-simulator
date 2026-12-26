@@ -36,6 +36,8 @@ const CORNER: f64 = 0.5;
 const FRONT: f64 = 0.5;
 /// Farthest swing for a corner.
 const WIDEST: f64 = 2.8;
+/// Extra meters to the left for the nose beside a standing vehicle.
+const NOSE: f64 = 1.0;
 /// Farthest to the outside of a corner for the sake of a curb on the inside.
 const ASTRAY: f64 = 1.5;
 /// Highest lateral acceleration in m/s², however far off the course.
@@ -628,7 +630,19 @@ impl Pilot {
         };
         // Brushing the curb on the left is better than touching a bus.
         let wide = match goal.beside {
-            Some(b) if bend > 0.0 => wide.max((half + hang + 0.2 - b).min(0.0)),
+            Some(b) if bend > 0.0 => {
+                let need = half + hang + 0.2 - b;
+                // The way around a standing vehicle leaves out the nose, which
+                // swings to the right in a tight turn.
+                let extra = match goal.around {
+                    Some(a) if a.right < 0.0 => {
+                        let inside = goal.passing.map_or(most, |p| most.min(p - half - cut));
+                        (need + a.offset(s).0).min(inside).clamp(0.0, NOSE)
+                    }
+                    _ => 0.0,
+                };
+                wide.max(need.min(extra))
+            }
             _ => wide,
         };
         tracing::trace!(s, least, most, wide, bend, cut, arriving, "swing");
