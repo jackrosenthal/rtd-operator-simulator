@@ -322,7 +322,7 @@ pub(super) fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
                 s.near = near;
                 // Up close, dark twigs show between the leaves.
                 let far = std::mem::take(&mut s.far);
-                wall(s, &inset(&path, 0.22), skin.shaded(0.22), high * 0.8, 0.36);
+                wall(s, &inset(&path, 0.22), skin.shaded(0.45), high * 0.8, 0.36);
                 s.far = far;
                 growth::hedge(s, kind, &path, high);
             } else {
