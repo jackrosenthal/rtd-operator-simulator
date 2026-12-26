@@ -6,7 +6,8 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use geo::{Area, BooleanOps};
+use geo::algorithm::buffer::{BufferStyle, LineJoin};
+use geo::{Area, BooleanOps, Buffer};
 use glam::DVec2;
 use rayon::prelude::*;
 use rstar::primitives::{GeomWithData, Rectangle};
@@ -419,6 +420,47 @@ struct Tally {
     gone: usize,
 }
 
+fn home(kind: Option<BuildingKind>) -> bool {
+    use BuildingKind::*;
+    matches!(kind, Some(House | Apartments | Garage | Shelter))
+}
+
+/// What is left of a building beside some of its units, the largest first.
+fn without<'a>(b: &Footprint, units: impl Iterator<Item = &'a Footprint>) -> Vec<Footprint> {
+    /// Half the width, in meters, of strips to leave out.  The sources
+    /// disagree by about a meter.
+    const THIN: f64 = 1.0;
+    /// Smallest piece to keep, in square meters.
+    const SMALL: f64 = 20.0;
+    let o = b.center;
+    let start = geo::MultiPolygon::new(vec![shape(b, o)]);
+    let rest = units.fold(start, |rest, u| rest.difference(&shape(u, o)));
+    let by = |d| BufferStyle::new(d).line_join(LineJoin::Miter(1.0));
+    let rest = rest
+        .buffer_with_style(by(-THIN))
+        .buffer_with_style(by(THIN));
+    let ring = |r: &geo::LineString| {
+        r.coords()
+            .map(|c| DVec2::new(c.x, c.y) + o)
+            .collect::<Vec<_>>()
+    };
+    let mut out: Vec<Footprint> = rest
+        .iter()
+        .filter_map(|p| footprint(ring(p.exterior()), p.interiors().iter().map(ring).collect()))
+        .filter(|f| f.area > SMALL)
+        .map(|f| Footprint {
+            outer: f.outer,
+            holes: f.holes,
+            center: f.center,
+            area: f.area,
+            ..b.clone()
+        })
+        .collect();
+    out.sort_by(|a, b| b.area.total_cmp(&a.area));
+    out.iter_mut().skip(1).for_each(|f| f.name = None);
+    out
+}
+
 /// Gives DRCOG's shapes the tags of OpenStreetMap, and keeps what each knows
 /// better.
 fn join(
@@ -451,6 +493,7 @@ fn join(
     let over = overlaps(&whole, &survey, &ix);
     let mut largest = vec![0.0; survey.len()];
     let mut tags: Vec<Option<usize>> = vec![None; survey.len()];
+    let mut units = Vec::new();
     for (i, (w, over)) in whole.iter().zip(&over).enumerate() {
         let covered: f64 = over.iter().map(|o| o.1).sum();
         if covered < 0.15 * w.area {
@@ -483,10 +526,7 @@ fn join(
             && w.min_height < 1.0
         {
             taken[j] += a;
-            let mut w = w.clone();
-            w.height = survey[j].height;
-            out.push(w);
-            tally.kept += 1;
+            units.push((w, j));
             continue;
         }
         if w.min_height > 1.0 {
@@ -501,6 +541,25 @@ fn join(
                 tags[j] = Some(i);
             }
         }
+    }
+    let mut cuts: Vec<Vec<usize>> = vec![vec![]; survey.len()];
+    for (w, j) in units {
+        let s = &survey[j];
+        let mapped = taken[j] >= 0.5 * s.area;
+        // Photos show the old outline of a house since replaced or extended.
+        if !mapped && home(s.kind) && (w.kind.is_none() || home(w.kind)) {
+            tally.replaced += 1;
+            continue;
+        }
+        let mut w = w.clone();
+        if mapped || w.kind != Some(BuildingKind::Shelter) {
+            w.height = s.height;
+        }
+        if !mapped {
+            cuts[j].push(out.len());
+        }
+        out.push(w);
+        tally.kept += 1;
     }
     for (j, tag) in tags.into_iter().enumerate() {
         let Some(i) = tag else {
@@ -518,11 +577,17 @@ fn join(
             s.name.clone_from(&w.name);
         }
     }
-    let free = survey
+    let free: Vec<Footprint> = survey
         .into_iter()
         .zip(taken)
-        .filter(|(s, t)| *t < 0.5 * s.area);
-    out.extend(free.map(|(s, _)| s));
+        .zip(cuts)
+        .filter(|((s, t), _)| *t < 0.5 * s.area)
+        .flat_map(|((s, _), cuts)| match cuts.is_empty() {
+            true => vec![s],
+            false => without(&s, cuts.iter().map(|&k| &out[k])),
+        })
+        .collect();
+    out.extend(free);
     (out, tally)
 }
 
@@ -776,6 +841,32 @@ pub fn finish(f: &Footprint, zone: Option<AreaKind>) -> (BuildingKind, f64, u8, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn block(x: f64, y: f64, w: f64, h: f64, kind: Option<BuildingKind>) -> Footprint {
+        let corners = [(0., 0.), (w, 0.), (w, h), (0., h)];
+        let ring = corners.map(|(u, v)| DVec2::new(x + u, y + v));
+        Footprint {
+            kind,
+            ..footprint(ring.into(), vec![]).unwrap()
+        }
+    }
+
+    #[test]
+    fn units_are_cut_out_of_shops_but_not_out_of_houses() {
+        // Drawn half a meter off along the outer walls.
+        let unit = block(0.5, 0.5, 12.0, 20.0, None);
+        let joined = |kind| {
+            let survey = vec![block(0.0, 0.0, 40.0, 20.0, kind)];
+            join(vec![unit.clone()], vec![], survey, &[]).0
+        };
+        let shops = joined(None);
+        assert_eq!(shops.len(), 2);
+        assert!((shops[1].area - 27.5 * 20.0).abs() < 1.0);
+        assert!(shared(&shops[0], &shops[1]) < 1.0);
+        let houses = joined(Some(BuildingKind::House));
+        assert_eq!(houses.len(), 1);
+        assert_eq!(houses[0].area, 800.0);
+    }
 
     #[test]
     fn rebuilds_only_listed_lots_which_are_empty() {

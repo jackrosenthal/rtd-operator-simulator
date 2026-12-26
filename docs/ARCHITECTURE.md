@@ -281,7 +281,9 @@ What stands beside the road comes from surveys, best first:
 
 - Buildings: DRCOG's outlines of spring 2024 settle what stands, the shape, and
   the height.  OpenStreetMap adds names, uses, modeled parts, and buildings
-  drawn since.  Microsoft's outlines serve only where DRCOG did not survey.
+  drawn since.  Where DRCOG traced attached shops or offices as one, units
+  from OpenStreetMap are cut out.  Microsoft's outlines serve only where DRCOG
+  did not survey.
 - Roofs: `rtd-data roofs` measures the color and pitch of each packed roof from
   NAIP, and writes `sources/roofs.bin` for the next `build`.  Run the command
   again after a change to the building sources.
