@@ -1535,7 +1535,8 @@ impl Shop<'_> {
             let ink = rng.pick(&[rgb(0xff5038), rgb(0xffe8b0), rgb(0x60ff9c), rgb(0xffb43c)]);
             // Letters that glow at night are pale by day.
             let dark = 4.0 * contrast(WHITE, self.paint(ink));
-            let mut board = self.board();
+            // A low sun on glossier paint would hide the letters.
+            let mut board = Skin::new(self.c.palette.matte, self.hue);
             while contrast(WHITE, board) < dark {
                 board = board.shaded(0.8);
             }
