@@ -134,7 +134,7 @@ impl Face {
         let mut dice = Dice::new(900_000);
         let lines: Vec<_> = (0..9)
             .map(|i| {
-                let turn = [66.0, -20.0, 122.0, -28.0][i % 4] + dice.range(-10.0, 10.0);
+                let turn = [-12.0, 84.0, 28.0, -18.0][i % 4] + dice.range(-10.0, 10.0);
                 let c = Vec2::new(dice.roll(), dice.roll()) * REPEAT;
                 (c, Vec2::from_angle(turn.to_radians()), dice.range(1.5, 4.0))
             })
@@ -164,8 +164,8 @@ impl Face {
     /// Adds blocks, each with a flat, leaning top and sides along
     /// the joints.  The highest block shows.
     fn stamp(&mut self, lot: Lot) {
-        /// Degrees; the second set makes the ledges.
-        const JOINTS: [f32; 3] = [66.0, -20.0, 122.0];
+        /// Degrees; the first set makes the ledges.
+        const JOINTS: [f32; 3] = [84.0, -12.0, 28.0];
         const STEEP: [f32; 4] = [1.3, 2.2, 3.8, 6.0];
         let mut dice = Dice::new(lot.seed);
         let blocks = (0..lot.count).map(|_| {
@@ -179,7 +179,7 @@ impl Face {
                 let turn = (joint + dice.range(-20.0, 20.0)).to_radians();
                 let out = Vec2::from_angle(turn) * if i % 2 == 0 { 1.0 } else { -1.0 };
                 let steep = STEEP[(dice.roll() * 4.0) as usize % 4];
-                let long = [1.15, 0.8, 1.05][i / 2];
+                let long = [1.35, 0.8, 0.95][i / 2];
                 *side = (out, steep, r * dice.range(0.45, 1.0) * long);
             }
             Block {
