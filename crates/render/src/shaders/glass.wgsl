@@ -5,30 +5,38 @@ fn vs(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_index) dra
     return transform(v, index, draw);
 }
 
-struct Drops { normal: vec2f, cover: f32 }
+struct Drops { normal: vec2f, cover: f32, radius: f32 }
 
-// Beads that sit on the glass.  `p` in meters, `amount` 0..1.
-fn beads(p: vec2f, cell_size: f32, amount: f32, seed: f32) -> Drops {
+// Beads that sit on the glass.  `p` and the size of a `pixel` in meters,
+// `amount` 0..1.
+fn beads(p: vec2f, cell_size: f32, amount: f32, seed: f32, pixel: f32) -> Drops {
     let q = p / cell_size;
     let cell = floor(q);
     let h = hash33(vec3f(cell, seed));
-    if h.z > amount { return Drops(vec2f(0.0), 0.0); }
+    if h.z > amount { return Drops(vec2f(0.0), 0.0, 1.0); }
     let grow = saturate((amount - h.z) * 5.0);
     let r = mix(0.16, 0.42, h.x * h.y) * grow;
-    let d = fract(q) - 0.5 - (h.xy - 0.5) * (0.9 - 2.0 * r);
-    let l = length(d * vec2f(1.0, 0.86)) / max(r, 1e-3);
-    return Drops(d / max(r, 1e-3) * step(l, 1.0), smoothstep(1.0, 0.8, l));
+    // Beads thinner than a pixel fade.
+    let wide = min(pixel / cell_size, 0.5);
+    let drawn = max(r, 0.6 * wide);
+    let d = fract(q) - 0.5 - (h.xy - 0.5) * max(0.9 - 2.0 * drawn - wide, 0.0);
+    let l = length(d * vec2f(1.0, 0.86));
+    let rim = drawn + 0.5 * wide;
+    let share = r / drawn;
+    return Drops(d / max(l, drawn), smoothstep(rim, rim - max(0.2 * drawn, wide), l) * share * share, drawn * cell_size);
 }
 
-fn rain_on_glass(uv: vec2f, mode: u32) -> Drops {
+fn rain_on_glass(uv: vec2f, mode: u32, across: vec2f) -> Drops {
     var p = uv;
+    var pixel = max(across.x, across.y);
     var amount = saturate(frame.rain * 1.3 + frame.wetness * 0.2);
     if mode == 2u {
         p = uv * frame.windshield;
+        pixel = max(across.x * frame.windshield.x, across.y * frame.windshield.y);
         amount = textureSampleLevel(windshield_map, clamp_sampler, vec2f(uv.x, 1.0 - uv.y), 0.0).r;
     }
-    var out = beads(p, 0.0065, amount * 0.8, 1.0);
-    let big = beads(p + 3.3, 0.016, amount * 0.5, 2.0);
+    var out = beads(p, 0.0065, amount * 0.8, 1.0, pixel);
+    let big = beads(p + 3.3, 0.016, amount * 0.5, 2.0, pixel);
     if big.cover > out.cover { out = big; }
     // Rivulets that run down and wander.
     let col = floor(p.x / 0.035);
@@ -40,9 +48,10 @@ fn rain_on_glass(uv: vec2f, mode: u32) -> Drops {
         let x = (fract(p.x / 0.035) - 0.5) * 0.035 + wander;
         let head = fract(y / 0.45) * 0.45;
         let width = 0.0028 * smoothstep(0.0, 0.02, head) * smoothstep(0.3, 0.0, head);
-        let k = smoothstep(width, width * 0.5, abs(x)) * step(0.0002, width);
-        if k > out.cover { out = Drops(vec2f(x / max(width, 1e-4), 0.3), k); }
+        let k = smoothstep(width, width - max(width * 0.5, pixel), abs(x)) * step(0.0002, width);
+        if k > out.cover { out = Drops(vec2f(x / max(width, 1e-4), 0.3), k, max(width, pixel)); }
     }
+    out.radius /= pixel;
     return out;
 }
 
@@ -121,6 +130,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         if cover < 0.02 { discard; }
     }
     let screen = v.clip.xy / view.size;
+    let across = vec2f(length(vec2f(dpdx(v.uv.x), dpdy(v.uv.x))), length(vec2f(dpdx(v.uv.y), dpdy(v.uv.y))));
     let t = normalize(v.tangent.xyz);
     let b = cross(normalize(v.normal), t) * v.tangent.w;
     // Behind a lens the glass is tinted by what it absorbs.
@@ -153,13 +163,21 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     var replace = 0.0;
     let rain = u32(max(m.params.y, 0.0));
     if rain > 0u && (frame.rain > 0.0 || rain == 2u) {
-        let d = rain_on_glass(v.uv, rain);
+        let d = rain_on_glass(v.uv, rain, across);
         if d.cover > 0.0 {
             let bulge = normalize(n + (t * d.normal.x + b * d.normal.y) * 0.55);
             // A bead is a tiny wide-angle lens that turns the view over.
             let offset = (view.rotation * vec4f(bulge - n, 0.0)).xy;
-            let uv = part_of(screen + offset * vec2f(0.16, -0.22), view.size, textureDimensions(behind_map));
-            let through = textureSampleLevel(behind_map, clamp_sampler, uv, 0.0).rgb;
+            let uv = screen + offset * vec2f(0.16, -0.22);
+            // Each pixel shows a whole patch of the view, where single rays would
+            // find a lamp in one frame and miss in the next.
+            let spread = 0.55 * vec2f(0.16, 0.22) / max(d.radius, 1.0);
+            var through = vec3f(0.0);
+            for (var i = 0; i < 16; i++) {
+                let o = (vec2f(f32(i % 4), f32(i / 4)) - 1.5) * 0.25;
+                let q = part_of(uv + o * spread, view.size, textureDimensions(behind_map));
+                through += min(textureSampleLevel(behind_map, clamp_sampler, q, 0.0).rgb, vec3f(4.0)) / 16.0;
+            }
             behind = through * mix(0.75, 1.0, saturate(1.0 - dot(d.normal, d.normal)));
             replace = d.cover * 0.92;
             s.normal = bulge;

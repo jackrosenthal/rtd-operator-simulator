@@ -466,19 +466,27 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     var soft = vec4f(0.0);
     var depths: array<f32, 9>;
     var around: array<f32, 9>;
+    var fellows = 0.0;
+    let glass = textureLoad(tex0, pixel, 0).a;
+    var clear = glass;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let q = clamp(pixel + vec2i(x, y), vec2i(0), size - 1);
             let d = textureLoad(depth_map, q, 0);
             depths[y * 3 + x + 4] = d;
             if d > best { best = d; nearest = q; }
-            let raw = squash(textureLoad(tex0, q, 0).rgb);
-            let c = to_ycocg(raw);
+            let raw = textureLoad(tex0, q, 0);
+            let c = to_ycocg(squash(raw.rgb));
             around[y * 3 + x + 4] = c.x;
-            m1 += c;
-            m2 += c * c;
-            lo = min(lo, c);
-            hi = max(hi, c);
+            clear = min(clear, raw.a);
+            // A drop on the windshield says little about the view beside.
+            if frame.rain <= 0.0 || raw.a < glass + 0.15 {
+                m1 += c;
+                m2 += c * c;
+                lo = min(lo, c);
+                hi = max(hi, c);
+                fellows += 1.0;
+            }
             // Distance to the sample in output pixels.
             let o = (vec2f(pixel + vec2i(x, y)) + 0.5 - at) * ratio;
             let w = exp(-2.3 * dot(o, o)) + 1e-6;
@@ -490,11 +498,12 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     var current = sharp / weight;
     // An output pixel far from every sample of the frame learns little.
     var near = min(weight / 1.3, 1.0);
-    // Falling drops move apart from the surface behind.  Tinted glass mostly
-    // shows that surface.
-    let reactive = select(0.0, smoothstep(0.88, 0.94, textureLoad(tex0, pixel, 0).a), frame.rain > 0.0);
+    // Drops on the windshield stand still before the moving street, and falling
+    // drops leave no trace.  Tinted glass mostly shows the surface behind.
+    let drop = max(smoothstep(0.88, 0.94, glass), smoothstep(0.2, 0.4, glass - clear)) * f32(frame.rain > 0.0);
     let velocity = textureLoad(tex3, nearest, 0).xy;
     var prev = in.uv + velocity;
+    if drop > 0.5 { prev = in.uv; }
     // The limit lets the picture follow changes in light.
     let speed = length(velocity * view.size);
     var most_seen = mix(14.0, 6.0, saturate(speed * 0.05));
@@ -518,7 +527,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
         near = mix(near, 1.0, share);
         most_seen = mix(most_seen, min(most_seen, 2.0 / max(apart, 1e-3)), share);
     }
-    if best <= 0.0 {
+    if best <= 0.0 && drop <= 0.5 {
         // The sky only turns with the camera.
         let far = view.inv_view_proj * vec4f(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, 1e-7, 1.0);
         let c = view.prev_view_proj * vec4f(normalize(far.xyz / far.w), 0.0);
@@ -528,12 +537,12 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     if frame.reset == 1u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) {
         return vec4f(unsquash(from_ycocg(current)), near);
     }
-    let mean = m1 / 9.0;
-    let dev = sqrt(max(m2 / 9.0 - mean * mean, vec3f(0.0)));
+    let mean = m1 / fellows;
+    let dev = sqrt(max(m2 / fellows - mean * mean, vec3f(0.0)));
     // Samples of another size span another range at first, and clipping to that
     // would change the whole picture at once.
     let slack = frame.resized;
-    let range = mix(1.35, 0.9, saturate(speed * 0.1)) + 2.0 * slack;
+    let range = mix(1.35, 0.9, saturate(speed * 0.1) * (1.0 - drop)) + 2.0 * slack;
     var a = max(mean - dev * range, lo - (hi - lo) * slack);
     var b = min(mean + dev * range, hi + (hi - lo) * slack);
     // Remember the contrast of thin lines for a while in the history's alpha,
@@ -612,11 +621,16 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let unit = abs(off / extent);
     let most = max(unit.x, max(unit.y, unit.z));
     if most > 1.0 { past = center + off / most; }
+    if frame.rain > 0.0 && drop <= 0.5 {
+        // What a drop just uncovered would drag the drop's picture along.
+        let q = part_of(prev, view.size, textureDimensions(tex0));
+        past = mix(past, mean, smoothstep(0.1, 0.35, textureSampleLevel(tex0, clamp_sampler, q, 0.0).a - glass));
+    }
     let counts = textureGather(3, tex1, clamp_sampler, prev) % 16.0;
     let part = fract(prev * vec2f(textureDimensions(tex1)) - 0.5);
     let count = mix(mix(counts.w, counts.z, part.x), mix(counts.x, counts.y, part.x), part.y);
     let seen = min(count, most_seen) + near;
-    let blend = max(near / max(seen, 1e-3), reactive * 0.85);
+    let blend = max(near / max(seen, 1e-3), drop * 0.1);
     return vec4f(unsquash(from_ycocg(mix(past, current, blend))), seen + 16.0 * line);
 }
 
