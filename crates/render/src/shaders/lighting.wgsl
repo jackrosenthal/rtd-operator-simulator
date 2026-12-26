@@ -4,7 +4,7 @@ struct Light {
     // Relative to the main camera.
     position: vec3f,
     range: f32,
-    // Candela.
+    // Candela, or a share of the light on open ground for `PATTERN_DAYLIGHT`.
     color: vec3f,
     radius: f32,
     direction: vec3f,
@@ -24,6 +24,7 @@ const PATTERN_LOW_BEAM = 2u;
 const PATTERN_HIGH_BEAM = 3u;
 // A street lamp in the lamp map, listed again for the shadows.
 const PATTERN_LAMP = 4u;
+const PATTERN_DAYLIGHT = 5u;
 
 @group(3) @binding(0) var dome_map: texture_2d<f32>;
 @group(3) @binding(1) var aerial_volume: texture_3d<f32>;
@@ -232,7 +233,7 @@ struct Incoming { direction: vec3f, light: vec3f, spread: f32 }
 
 // Illuminance on a surface facing the light.
 fn incoming(l: Light, p: vec3f) -> Incoming {
-    if l.pattern == PATTERN_LAMP { return Incoming(vec3f(0.0, 0.0, 1.0), vec3f(0.0), 0.0); }
+    if l.pattern >= PATTERN_LAMP { return Incoming(vec3f(0.0, 0.0, 1.0), vec3f(0.0), 0.0); }
     let d = l.position - p;
     let r2 = dot(d, d);
     let dir = d / sqrt(max(r2, 1e-6));
@@ -439,6 +440,8 @@ const HALL = 0.355;
 // What smooth surfaces mirror in a hall where the picture ends: the sum of
 // `hall_bounce` over the lamps, set by `all_lights`.
 var<private> hall_glow: vec3f;
+// Share of the daylight on open ground, set by `all_lights`.
+var<private> deck_light: f32;
 
 // Light that the floor, walls, and ceiling of a hall throw around, fitted to a
 // radiosity solution of concrete halls 14 to 30 m wide.
@@ -533,6 +536,13 @@ fn all_lights(s: Point, noise: f32) -> Lit {
             let r = blocked(l, s, noise);
             out.diffuse = max(out.diffuse - r.diffuse, vec3f(0.0));
             out.specular = max(out.specular - r.specular, vec3f(0.0));
+            continue;
+        }
+        if l.pattern == PATTERN_DAYLIGHT {
+            let d = l.position - s.main;
+            let x = dot(d, d) / (l.range * l.range);
+            let window = saturate(1.0 - x * x);
+            deck_light += l.color.r * window * window;
             continue;
         }
         var thrown = bounce(l, s.main, s.normal);

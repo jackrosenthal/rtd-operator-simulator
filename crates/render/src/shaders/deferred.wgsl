@@ -247,6 +247,13 @@ fn fs(in: Screen) -> @location(0) vec4f {
         let r = all_lights(s, noise);
         diffuse += r.diffuse;
         specular += r.specular;
+        if deck_light > 0.0 {
+            // Little sun reaches the ground there, so ceilings get less from below.
+            leaked *= 1.0 - 0.5 * smoothstep(0.0, 0.02, deck_light) * saturate(-s.normal.z);
+            // Most comes off the ground outside, and lights ceilings.
+            let ground = sh_irradiance(vec3f(0.0, 0.0, -1.0)) * max(3.5 * saturate(0.5 - s.normal.z), 1.0);
+            leaked += min(deck_light, 1.0) * (average_sky() + ground);
+        }
 
         // Ambient.
         let nv = max(dot(s.normal, s.to_eye), 1e-3);

@@ -29,6 +29,9 @@ pub enum Pattern {
     /// Headlamp of a spot aimed level.  The pattern replaces the cone.
     LowBeam,
     HighBeam,
+    /// Daylight, on all sides of what stands below a wide deck.  `intensity` is
+    /// the share of the light which falls on open ground.
+    Daylight = 5,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -110,6 +113,17 @@ impl Light {
         Self {
             floor: height,
             ..self
+        }
+    }
+
+    /// Daylight which finds the way in below a wide deck with open sides.  The
+    /// renderer finds only what comes in from up to 36 meters away.  Lights
+    /// which overlap add up, and a `share` of about 0.02 in all suits a deck
+    /// 6 meters above the ground.
+    pub fn daylight(position: DVec3, share: f32, range: f32) -> Self {
+        Self {
+            pattern: Pattern::Daylight,
+            ..Self::point(position, [1.0; 3], share, range)
         }
     }
 
