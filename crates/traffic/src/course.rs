@@ -198,6 +198,12 @@ impl Track {
         None
     }
 
+    /// Where a bus stands to serve a stop at `x`.
+    pub fn stand(&self, x: f64) -> f64 {
+        // Drivers of traffic halt this far from the end of a course.
+        x.min(self.line.len() - 0.5)
+    }
+
     pub fn limit(&self, s: f64) -> (f64, Option<Road>) {
         let i = self.limits.partition_point(|l| l.0 <= s).max(1) - 1;
         self.limits.get(i).map_or((6.7, None), |l| (l.1, l.2))

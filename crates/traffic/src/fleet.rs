@@ -1189,6 +1189,8 @@ impl Traffic {
         let line = day.timeline(run.vehicle, run.trip);
         let stops = &line.pattern.stops;
         let stop_at = |k: usize| stops[k].dist as f64;
+        let track = run.track.clone();
+        let place = |k: usize| track.stand(stop_at(k));
         let mut pace = 1.0;
         let mut stop;
         let mut open = false;
@@ -1200,7 +1202,7 @@ impl Traffic {
                 if v.doors <= 0.0 {
                     run.next_stop = k;
                 }
-                let gap = stop_at(k) - d.x;
+                let gap = place(k) - d.x;
                 run.late = time - line.scheduled(d.x);
                 if run.late < -30.0 {
                     pace = 0.85;
@@ -1216,7 +1218,7 @@ impl Traffic {
                         return (goal, None);
                     }
                     run.skip = Some(k);
-                    run.next = stop_at(k);
+                    run.next = place(k);
                 }
                 stop = Some(gap);
                 // Riders also board from the second bus in line.
@@ -1277,7 +1279,7 @@ impl Traffic {
                 let start = line.start().0 as f64;
                 // Moves up when the line does.
                 stop = Some(if time < start - 90.0 {
-                    (stop_at(0) - d.x).max(0.0)
+                    (place(0) - d.x).max(0.0)
                 } else {
                     0.0
                 });
