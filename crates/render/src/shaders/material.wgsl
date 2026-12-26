@@ -403,12 +403,15 @@ fn aged(s: ptr<function, Surf>, layer: u32, base: f32, uv: vec2f, place: vec3f, 
         let line = 1.0 - smoothstep(0.004, 0.014, abs(crazed.r - 0.5));
         (*s).albedo *= 1.0 - 0.35 * line * smoothstep(0.45, 0.6, wide.b) * (1.0 - smoothstep(0.01, 0.035, pixel));
     }
-    // One clear mark on each stretch of wall: an opening filled with other
-    // brick, or lime below a pipe.
+    // At most one clear mark on each stretch of wall: an opening filled with
+    // other brick, or lime below a pipe.  Only the left end of a wall is known
+    // here, so openings stay near that end, where few walls would cut them off.
     let part = floor(uv.x / 12.0);
     let e = hash33(vec3f(part + 0.5, seed, 7.9));
-    let spot = vec2f(uv.x - (part + 0.3 + 0.4 * e.y) * 12.0, uv.y - base);
-    if brick && e.x < 0.45 {
+    let filled = brick && part == 0.0 && e.x < 0.15;
+    let middle = select((part + 0.3 + 0.4 * e.y) * 12.0, 3.15 + 0.7 * e.y, filled);
+    let spot = vec2f(uv.x - middle, uv.y - base);
+    if filled {
         let size = vec2f(0.55 + 0.45 * e.z, 0.7 + 0.35 * fract(e.z * 5.0));
         let off = vec2f(abs(spot.x) - size.x, abs(spot.y - 0.35 - size.y) - size.y);
         let soft = max(pixel, 0.008);
@@ -424,7 +427,7 @@ fn aged(s: ptr<function, Surf>, layer: u32, base: f32, uv: vec2f, place: vec3f, 
         let sill = max(off.x - 0.08, abs(spot.y - 0.3) - 0.05);
         let stone = 1.0 - smoothstep(-soft, soft, min(lintel, sill));
         (*s).albedo = mix((*s).albedo, vec3f(0.33, 0.3, 0.25) * (0.75 + 0.5 * fine.r), stone);
-    } else if e.x >= 0.45 && e.x < 0.8 {
+    } else if e.x >= 0.15 && e.x < 0.5 {
         let high = 1.6 + 1.4 * e.z;
         let fall = high - spot.y;
         // Each trickle takes a slightly different way down, and dries up
