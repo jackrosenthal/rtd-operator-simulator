@@ -11,6 +11,7 @@ use super::stage::{Stage, circle};
 use super::style::{Finish, Pattern};
 use crate::kit::{Frame, Skin, inset, polygon, rgb, skip};
 use crate::palette::{Font, Glass, Ink, Text};
+use crate::passage::GOLD;
 
 /// Roof corners, counterclockwise.  The first two lie along 14th Street.
 const NORTH: [Vec2; 4] = [
@@ -416,8 +417,7 @@ fn north(s: &mut Stage) {
     let edge = inset(&plan, -0.4);
     let floor = polygon(&edge);
     let white = s.tint(Surface::MetalPanel, 0xd0d3d3);
-    // The gold metal which the station's photos show overhead.
-    let gold = s.tint(Surface::MetalPanel, 0xb9a98a);
+    let gold = Skin::new(Surface::MetalPanel.into(), GOLD);
     s.b.floor(gold, &floor, deck[0], false);
     s.b.floor(white, &floor, deck[1], true);
     s.b.band(white, &edge, deck[0], deck[1]);

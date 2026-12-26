@@ -5,7 +5,7 @@ use glam::{DVec3, Vec2, Vec3};
 use rtd_core::world::RoadClass;
 use rtd_render::{Light, Surface, kelvin};
 
-use crate::kit::{Builder, Cut, Frame, Skin, contains, edge_distance, rgb, segment};
+use crate::kit::{Builder, Color, Cut, Frame, Skin, contains, edge_distance, rgb, segment};
 use crate::palette::{Lamp, Palette};
 use crate::streets::{Piece, Streets};
 
@@ -25,6 +25,8 @@ const LEAST_HALL: f32 = 50.0;
 /// Meters from the middle of a track to the walls of such a hall, with room
 /// for a platform.
 const APRON: f32 = 7.5;
+/// Metal overhead at the station below the Convention Center.
+pub(crate) const GOLD: Color = rgb(0xbaa87a);
 
 pub(crate) struct Passage {
     lanes: Vec<Piece>,
@@ -204,7 +206,7 @@ impl Passage {
         let sky = std::mem::replace(&mut b.sky, 90);
         let concrete = Skin::from(Surface::ConcreteWall);
         let soffit = if self.hall {
-            Skin::new(Surface::MetalPanel.into(), rgb(0xb9a98a))
+            Skin::new(Surface::MetalPanel.into(), GOLD)
         } else {
             concrete.shaded(0.8)
         };
