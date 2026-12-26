@@ -1,5 +1,7 @@
 //! Shop fronts, as seen from a bus a few meters away.
 
+use std::cell::RefCell;
+
 use glam::{DVec3, Vec2};
 use rtd_render::Surface;
 
@@ -66,6 +68,8 @@ struct Shop<'a> {
     vacant: bool,
     age: f32,
     number: u32,
+    /// What the posters in the windows say so far.
+    posted: RefCell<Vec<&'static str>>,
     d: Detail,
 }
 
@@ -401,6 +405,7 @@ fn shop(
         vacant: t.vacant,
         age: t.age,
         number: number(at, &w.f, &mut rng),
+        posted: RefCell::default(),
         d,
     };
     if d == Detail::Far {
@@ -804,18 +809,19 @@ impl Shop<'_> {
             }
         };
         if rng.chance(0.5) {
-            // Flat canopy hung from rods.
+            // Flat canopy hung from rods, low enough to leave the sign in view.
             let s = self.paint(rng.pick(&[rgb(0xd8d6cc), rgb(0x8f9496), self.hue]));
-            let top = head + 0.16;
-            b.bar(s, f, u0 + 0.05, u1 - 0.05, head, top, 0.0, 1.25, skip::BACK);
+            let low = (head - 0.3).max(v0 + 2.3);
+            let top = low + 0.16;
+            b.bar(s, f, u0 + 0.05, u1 - 0.05, low, top, 0.0, 1.25, skip::BACK);
             if self.near() {
                 let n = ((u1 - u0) / 3.2).round().max(1.0) as u32;
-                for k in 0..=n {
-                    let u = u0 + 0.35 + (u1 - u0 - 0.7) * k as f32 / n as f32;
+                // Rods between the ends would run through the sign.
+                for u in [u0 + 0.35, u1 - 0.35] {
                     let rod = [f.at(u, top, 1.1), f.at(u, (top + 0.75).min(v1), 0.02)];
                     b.pipe(self.paint(rgb(0x6c7072)), &rod, 0.012, 4);
                 }
-                let under = shelf_down(f, 0.0, head - 0.005);
+                let under = shelf_down(f, 0.0, low - 0.005);
                 for k in 0..n {
                     let u = u0 + (u1 - u0) * (k as f32 + 0.5) / n as f32;
                     let s = self.c.palette.lamp(Lamp::Ceiling);
@@ -1117,7 +1123,7 @@ impl Shop<'_> {
 
     /// Paper and vinyl signs taped to the glass.
     fn posters(&self, b: &mut Builder, f: &Frame, [a, z, v0, v1]: [f32; 4], rng: &mut Rng) {
-        let words: &[&str] = match self.line {
+        let words: &[&'static str] = match self.line {
             Line::Corner => &[
                 "ATM INSIDE",
                 "WE BUY GOLD",
@@ -1148,10 +1154,18 @@ impl Shop<'_> {
         };
         let mut u = a + 0.15;
         let row = v0 + rng.range(0.15, 0.4).min((v1 - v0) * 0.2);
+        let mut posted = self.posted.borrow_mut();
         while u < z - 0.6 {
             let w = rng.range(0.4, 0.85).min(z - 0.15 - u);
             let h = rng.range(0.4, 0.9).min(v1 - row - 0.4);
-            if h > 0.2 && rng.chance(0.6) {
+            let new: Vec<_> = words
+                .iter()
+                .copied()
+                .filter(|w| !posted.contains(w))
+                .collect();
+            if h > 0.2 && !new.is_empty() && rng.chance(0.6) {
+                let says = rng.pick(&new);
+                posted.push(says);
                 let bg = rng.pick(&[
                     rgb(0xf4f2ea),
                     rgb(0xf0d030),
@@ -1165,9 +1179,7 @@ impl Shop<'_> {
                 b.rect(self.paint(bg), f, u, u + w, row, row + h, 0.007);
                 let t = Text::new(Font::Poster, (h * 0.28).min(0.2), ink);
                 let at = [u + w / 2.0, row + h * 0.45, 0.008];
-                self.c
-                    .palette
-                    .write_within(b, f, t, at, w * 0.78, rng.pick(words));
+                self.c.palette.write_within(b, f, t, at, w * 0.78, says);
             }
             u += w + rng.range(0.1, 0.7);
         }
