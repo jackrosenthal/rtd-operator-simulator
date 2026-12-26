@@ -1,1 +1,171 @@
 street	from_lat	from_lon	to_lat	to_lon	lanes	captured	stripes
+East Colfax Avenue	39.740110	-104.939492	39.740110	-104.938666	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.938643	39.740110	-104.938411	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.938387	39.740110	-104.937807	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.937783	39.740110	-104.937289	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.937265	39.740110	-104.935866	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.935842	39.740110	-104.935610	>shoulder 3.0 >drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.935586	39.740110	-104.934366	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.934342	39.740110	-104.933856	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.933832	39.740110	-104.932144	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.932120	39.740110	-104.931559	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.931535	39.740110	-104.930494	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.930470	39.740110	-104.930228	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.930204	39.740110	-104.929825	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.929801	39.740110	-104.928617	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.928593	39.740110	-104.928095	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.928071	39.740110	-104.927405	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.927381	39.740110	-104.926933	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.926909	39.740110	-104.926212	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.926188	39.740110	-104.925803	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.925779	39.740110	-104.925076	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.925052	39.740110	-104.924632	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.924608	39.740110	-104.923989	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.923965	39.740110	-104.923451	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.923427	39.740110	-104.921696	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.921672	39.740110	-104.921159	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.921135	39.740110	-104.920282	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.920258	39.740110	-104.919994	>shoulder 3.0 >drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.919970	39.740110	-104.917828	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.917804	39.740110	-104.917569	>shoulder 3.0 >drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.917545	39.740110	-104.917009	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.916986	39.740110	-104.916113	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.916089	39.740110	-104.915682	>drive 3.5 >drive 3.4	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.915659	39.740110	-104.914643	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.914619	39.740110	-104.913974	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.913950	39.740110	-104.912959	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.912935	39.740110	-104.912354	>drive 3.5 >drive 3.4	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.912330	39.740110	-104.911249	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.911225	39.740110	-104.910532	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.910508	39.740110	-104.909775	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.909751	39.740110	-104.909391	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.909367	39.740110	-104.908784	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.908760	39.740110	-104.908182	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.908158	39.740110	-104.907367	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.907343	39.740110	-104.906966	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.906942	39.740110	-104.906329	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.906305	39.740110	-104.905823	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.905799	39.740110	-104.905073	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.905049	39.740110	-104.904671	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.904647	39.740110	-104.903942	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.903918	39.740110	-104.903473	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.903449	39.740110	-104.902838	>drive 3.5 >drive 3.4	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.902814	39.740110	-104.902332	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.902308	39.740110	-104.901650	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.901626	39.740110	-104.901157	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.901133	39.740110	-104.900431	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.900407	39.740110	-104.899984	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.899960	39.740110	-104.899249	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.899225	39.740110	-104.898788	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.898764	39.740110	-104.898035	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.898011	39.740110	-104.897583	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.897559	39.740110	-104.896873	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.896849	39.740110	-104.896432	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.896408	39.740110	-104.895713	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.895689	39.740110	-104.895257	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.895233	39.740110	-104.894512	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.894488	39.740110	-104.894053	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.894029	39.740110	-104.893373	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.893349	39.740110	-104.892885	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.892861	39.740110	-104.892146	>drive 3.5 >drive 3.4	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.892122	39.740110	-104.891708	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.891684	39.740110	-104.890983	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.890959	39.740110	-104.890557	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.890533	39.740110	-104.889820	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.889796	39.740110	-104.889386	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.889362	39.740110	-104.888608	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.888584	39.740110	-104.888193	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.888169	39.740110	-104.887357	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.887333	39.740110	-104.887024	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.887000	39.740110	-104.886295	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.886271	39.740110	-104.885846	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.885822	39.740110	-104.885011	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740110	-104.884987	39.740110	-104.884668	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.939080	39.740200	-104.939489	>shoulder 3.0 >drive 3.5 >drive 3.4 >bus 3.4	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.938410	39.740200	-104.939056	>drive 3.5 >drive 3.4 >bus 3.4	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.938029	39.740200	-104.938386	>shoulder 3.0 >drive 3.5 >drive 3.4 >bus 3.4	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.937264	39.740200	-104.938005	>drive 3.5 >drive 3.4 >bus 3.4	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.936617	39.740200	-104.937240	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.935026	39.740200	-104.936593	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.934668	39.740200	-104.935002	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.933836	39.740200	-104.934644	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.933181	39.740200	-104.933812	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.931560	39.740200	-104.933157	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.930853	39.740200	-104.931536	>shoulder 3.0 >drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.930476	39.740200	-104.930829	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.929913	39.740200	-104.930453	>drive 3.5 >drive 3.4	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.929134	39.740200	-104.929889	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.928732	39.740200	-104.929110	>shoulder 3.0 >drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.928101	39.740200	-104.928708	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.927724	39.740200	-104.928077	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.926922	39.740200	-104.927700	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.926528	39.740200	-104.926898	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.925819	39.740200	-104.926504	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.925365	39.740200	-104.925795	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.924638	39.740200	-104.925341	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.924252	39.740200	-104.924614	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.923466	39.740200	-104.924228	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.922808	39.740200	-104.923442	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.920587	39.740200	-104.922784	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.920297	39.740200	-104.920563	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.919486	39.740200	-104.920273	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.918882	39.740200	-104.919462	>shoulder 3.0 >drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.918385	39.740200	-104.918858	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.917989	39.740200	-104.918361	>shoulder 3.0 >drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.916253	39.740200	-104.917965	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.915495	39.740200	-104.916229	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.913988	39.740200	-104.915471	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.913312	39.740200	-104.913964	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.912935	39.740200	-104.913288	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.912326	39.740200	-104.912911	>drive 3.5 >drive 3.4	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.911846	39.740200	-104.912302	>drive:through 3.5 >drive:through 3.4 >drive:right 3.0	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.910532	39.740200	-104.911822	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.910030	39.740200	-104.910508	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.909392	39.740200	-104.910006	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.909036	39.740200	-104.909368	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.908183	39.740200	-104.909012	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.907599	39.740200	-104.908159	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.906968	39.740200	-104.907575	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.906574	39.740200	-104.906944	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.905825	39.740200	-104.906550	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.905361	39.740200	-104.905801	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.904656	39.740200	-104.905337	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.904233	39.740200	-104.904632	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.903360	39.740200	-104.904209	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.903039	39.740200	-104.903336	>drive:left 3.0 >drive:through 3.5 >drive:through 3.4 >drive:right 3.0	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.902304	39.740200	-104.903015	>drive 3.5 >drive 3.4 >bus 3.4	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.901913	39.740200	-104.902280	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.901132	39.740200	-104.901889	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.900703	39.740200	-104.901108	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.899962	39.740200	-104.900679	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.899512	39.740200	-104.899938	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.898785	39.740200	-104.899488	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.898309	39.740200	-104.898761	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.897586	39.740200	-104.898285	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.897136	39.740200	-104.897562	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.896419	39.740200	-104.897112	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.895994	39.740200	-104.896395	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.895240	39.740200	-104.895970	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.894794	39.740200	-104.895216	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.894055	39.740200	-104.894770	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.893600	39.740200	-104.894031	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.892884	39.740200	-104.893576	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.892435	39.740200	-104.892860	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.891709	39.740200	-104.892411	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.891270	39.740200	-104.891685	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.890543	39.740200	-104.891246	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.890095	39.740200	-104.890519	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.889369	39.740200	-104.890071	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.888921	39.740200	-104.889345	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.888193	39.740200	-104.888897	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.887729	39.740200	-104.888169	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.887016	39.740200	-104.887705	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.886543	39.740200	-104.886992	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.885848	39.740200	-104.886519	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.885433	39.740200	-104.885824	>drive:left 3.0 >drive:through 3.5 >drive:through+right 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740200	-104.884670	39.740200	-104.885409	>drive 3.5 >drive 3.4 >parking 2.5	DRAPP 2022	
+East Colfax Avenue	39.740146	-104.939511	39.740146	-104.940578	>bus 3.5 >drive:left 3.0 >drive:through 3.3 >drive:through+right 3.4	Esri November 2025, photo September 2026	
+East Colfax Avenue	39.740175	-104.940602	39.740175	-104.940753	>bus 3.5 >drive 3.4	Esri November 2025, photo September 2026	
+East Colfax Avenue	39.740124	-104.941829	39.740124	-104.941601	>bus 3.5 >drive 3.4	Esri November 2025, photo September 2026	
+East Colfax Avenue	39.740111	-104.941577	39.740111	-104.940754	>bus 3.5 >drive:left 3.3 >drive:through 3.2 >drive:through+right 3.5	Esri November 2025, photo September 2026	
+East Colfax Avenue	39.740076	-104.940730	39.740076	-104.940602	>bus 3.5 >drive 3.4	Esri November 2025, photo September 2026	

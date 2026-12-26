@@ -291,9 +291,6 @@ pub fn correct(roads: &mut Roads) -> Result<Vec<bool>> {
         done.resize(roads.edges.len(), false);
         for (e, ahead) in chain {
             let attr = &mut roads.edges[e as usize].attr;
-            if busways::center_running(attr) {
-                continue;
-            }
             attr.lanes = if ahead {
                 lanes.clone()
             } else {
