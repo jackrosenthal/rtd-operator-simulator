@@ -117,6 +117,14 @@ fn project_view(p: vec3f) -> vec3f {
     return vec3f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, w);
 }
 
+const SIDE = 0.08;
+
+// Moves a point beside the screen to the edge; `w` tells how far.
+fn inside(s: vec3f) -> vec4f {
+    let x = clamp(s.x, 0.001, 0.999);
+    return vec4f(x, s.y, s.z, abs(s.x - x));
+}
+
 // Screen-space reflections: color of the previous frame, and confidence.
 // tex0 normal, tex1 material, tex2 history, tex3 motion.
 @fragment
@@ -142,10 +150,11 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
     let r = reflect(normalize(p), n);
     if r.z > 0.95 { return vec4f(0.0); }
 
+    let level = oct_unpack(g.xy).z > 0.9;
     let steps = 36;
     let reach = min(-p.z * 2.5 + 8.0, 120.0);
     var last = 0.0;
-    var hit = vec3f(0.0);
+    var hit = vec4f(0.0);
     var found = false;
     let start = p + n * 0.01 * (1.0 + 0.05 * -p.z);
     for (var i = 0; i < steps; i++) {
@@ -153,8 +162,8 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
         let t = reach * f * f + 0.02;
         let q = start + r * t;
         if q.z > -view.near { break; }
-        let s = project_view(q);
-        if any(s.xy < vec2f(0.0)) || any(s.xy > vec2f(1.0)) { break; }
+        let s = inside(project_view(q));
+        if any(s.xy < vec2f(0.0)) || any(s.xy > vec2f(1.0)) || (s.w > 0.0 && !level) || s.w > SIDE { break; }
         let scene = -view_position(s.xy).z;
         let gap = s.z - scene;
         let thick = 0.08 + (t - last) * 1.3 + 0.01 * s.z;
@@ -163,10 +172,10 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
             var hi = t;
             for (var k = 0; k < 5; k++) {
                 let mid = (lo + hi) * 0.5;
-                let m = project_view(start + r * mid);
+                let m = inside(project_view(start + r * mid));
                 if m.z > -view_position(m.xy).z { hi = mid; } else { lo = mid; }
             }
-            hit = project_view(start + r * hi);
+            hit = inside(project_view(start + r * hi));
             found = true;
             break;
         }
@@ -176,7 +185,10 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
     let back = view_normal(hit.xy);
     if dot(back, r) > 0.2 { return vec4f(0.0); }
     let prev = hit.xy + textureSampleLevel(tex3, point_sampler, hit.xy, 0.0).xy;
-    let border = smoothstep(vec2f(0.0), vec2f(0.08), prev) * smoothstep(vec2f(1.0), vec2f(0.92), prev);
+    // Level ground shows what stands right above, so the image goes on up to
+    // the sides, where ripples look past them.
+    let edges = smoothstep(vec2f(0.0), vec2f(0.08), prev) * smoothstep(vec2f(1.0), vec2f(0.92), prev);
+    let border = vec2f(select(edges.x, 1.0 - hit.w / SIDE, level), edges.y);
     let sure = border.x * border.y * limit * smoothstep(1.0, 0.6, r.z);
     var c = textureSampleLevel(tex2, clamp_sampler, prev, 0.0).rgb * state.exposure / state.prev_exposure;
     // The few rays of a rough lobe which find a lamp would leave specks.
