@@ -156,14 +156,18 @@ fn unevenness(s: ptr<function, Surf>, layer: u32, flags: u32, uv: vec2f, blot: v
     const LEVEL = vec3f(0.45, 0.45, 0.4);
     let n = (*s).geometric;
     let ground = smoothstep(0.5, 0.9, n.z);
-    var lean = ((fine.gba - LEVEL) + (blot.gba - LEVEL) * 0.5) * mix(0.12, 0.26 * mix(0.4, 1.0, spots), ground);
+    // Pavers and trowels leave hard ground almost level, or a low sun would draw
+    // dents.
+    let paved = layer <= 7u || layer == 9u || layer == 10u;
+    let depth = select(0.26 * mix(0.4, 1.0, spots), 0.02, paved);
+    var lean = ((fine.gba - LEVEL) + (blot.gba - LEVEL) * 0.5) * mix(0.12, depth, ground);
     (*s).ao *= saturate(0.94 + 0.15 * fine.r);
     (*s).roughness = min((*s).roughness * (1.0 + (0.36 * blot.r - 0.18) * spots), 1.0);
     if (layer == 5u || is_slab(layer, flags)) && ground > 0.5 {
         let size = 1.5;
         let q = uv / size;
         let slab = floor(q);
-        lean += vec3f(hash22(slab) - 0.5, 0.0) * 0.03;
+        lean += vec3f(hash22(slab) - 0.5, 0.0) * 0.02;
         (*s).albedo *= 0.955 + 0.09 * hash21(slab + 7.0);
         // Thinner than a pixel, a joint fades instead of breaking up.
         let edge = min(fract(q), 1.0 - fract(q)) * size;
@@ -220,7 +224,7 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
             // Distance within which the closest of scattered points lies for
             // this share of all places, in the units of the noise.
             let grown = 1.0 - pow(-log(1.0 - share) / 4.2, 1.0 / 3.0);
-            let flecks = tile_noise(vec3f(place.xy * 1.5, blot.g * 0.5), pixel * 1.5).a + (height - 0.5) * 0.2;
+            let flecks = tile_noise(vec3f(place.xy * 1.5, blot.g * 2.0), pixel * 1.5).a + (height - 0.5) * 0.2;
             let soft = 0.05 + pixel * 7.0;
             let scuff = mix(smoothstep(grown - soft, grown + soft, flecks), share, smoothstep(0.012, 0.035, pixel));
             (*s).albedo = mix((*s).albedo, vec3f(0.15, 0.141, 0.126), 0.4 * scuff);
@@ -1040,8 +1044,15 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     // Broad stains and fine speckle, from tiling noise.
     let place = select(v.wrapped, v.object, (m.flags & MAT_OBJECT) != 0u);
     let pixel = pixel_size(v.position);
-    let blot = tile_noise(place / 32.0 + inst.seed, pixel / 32.0);
-    let fine = tile_noise(place / 4.0 + inst.seed * 3.0, pixel / 4.0);
+    // Each size of noise moves the lookup of the next smaller size up or down
+    // through the volume, or the ground would repeat every few meters.
+    let level = smoothstep(0.5, 0.9, n.z) * select(1.0, 0.0, (m.flags & MAT_OBJECT) != 0u);
+    var broad = vec4f(0.5);
+    if (m.surfaces.x != NONE || m.kind == KIND_DECAL) && (m.flags & MAT_OBJECT) == 0u {
+        broad = tile_noise(place / 128.0 + 0.37, pixel / 128.0);
+    }
+    let blot = tile_noise(place / 32.0 + inst.seed + vec3f(0.0, 0.0, broad.g * level), pixel / 32.0);
+    let fine = tile_noise(place / 4.0 + inst.seed * 3.0 + vec3f(0.0, 0.0, blot.g * 1.3 * level), pixel / 4.0);
 
     var height = 0.5;
     if m.surfaces.x != NONE {
@@ -1158,7 +1169,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         height = texel.height;
         if (m.surfaces.x == frame.grass || prairie) && n.z > 0.5 {
             // Land heaves and settles, which low sun shows.
-            let near = tile_noise(place / 8.0 + 0.23, pixel / 8.0);
+            let near = tile_noise(place / 8.0 + vec3f(0.23, 0.23, 0.23 + blot.g), pixel / 8.0);
             let lean = (near.rg - 0.5) * 0.3 + (blot.gb - 0.5) * 0.16;
             s.normal = normalize(s.normal + vec3f(lean, 0.0));
             s.albedo *= 1.0 + (near.a - 0.5) * 0.35;
@@ -1201,7 +1212,6 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         // Hide the repeat, near and far.
         s.albedo *= 1.0 + (0.36 * blot.r - 0.18) * spots;
         if (m.flags & MAT_OBJECT) == 0u {
-            let broad = tile_noise(place / 128.0 + 0.37, pixel / 128.0);
             s.albedo *= 1.0 + (broad.r - 0.5) * 0.5 * spots;
             // Damp, dusty, and faded patches differ a little in hue.
             s.albedo *= mix(vec3f(1.0), vec3f(1.06, 1.0, 0.9), (broad.g - 0.5) * 1.6);
@@ -1384,7 +1394,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             }
             if m.params.y > 0.0 {
                 // Tires draw both out along the road.
-                let drawn = vec3f(uv, 0.3);
+                let drawn = vec3f(uv, 0.3 + blot.g * 3.0);
                 let lump = tile_noise(drawn / 2.0 + 0.37, pixel / 2.0);
                 let bare = 0.2 * blot.g + 0.4 * fine.r + 0.25 * lump.r + 0.15 * lump.a;
                 if m.params.y < 2.0 {
@@ -1662,7 +1672,7 @@ const STONES: f32 = 0.6;
 
 // Stains, and winter cracks, most of them sealed with tar.
 fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32, cracked: bool, spots: f32) {
-    let stain = tile_noise(vec3f(p / 4.0, 0.27), size / 4.0);
+    let stain = tile_noise(vec3f(p / 4.0, 0.27 + blot.r * 1.3), size / 4.0);
     (*t).albedo *= 1.0 + (0.4 * stain.r - 0.2) * spots;
     if !cracked || (frame.features & FEATURE_FULL) == 0u || distance > 60.0 { return; }
     // Cracks part the pavement into slabs, and follow edges between cells.
