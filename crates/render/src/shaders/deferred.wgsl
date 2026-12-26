@@ -258,6 +258,12 @@ fn fs(in: Screen) -> @location(0) vec4f {
         // Ambient.
         let nv = max(dot(s.normal, s.to_eye), 1e-3);
         let tint = s.albedo * (1.0 - s.metallic);
+        // A leaf scatters the light of both sides: some comes back, and some comes
+        // through.
+        let leaf = s.model == MODEL_FOLIAGE && s.param >= 0.3 && !sheet;
+        let through = s.param * vec3f(1.05, 1.05, 0.75);
+        // Light which leaves pass on reaches deep into a crown.
+        if leaf { ao = pow(ao, 0.6); }
         // Light bounces between bright surfaces, by Jimenez et al.
         let a3 = 2.0404 * tint - 0.3324;
         let b3 = -4.7951 * tint + 0.6417;
@@ -266,7 +272,11 @@ fn fs(in: Screen) -> @location(0) vec4f {
         var irradiance = sh_irradiance(s.normal);
         // Round twigs gather light from both sides.
         let behind = select(0.4 * s.param, 0.5, s.param == 0.0);
-        if s.model == MODEL_FOLIAGE { irradiance = mix(irradiance, sh_irradiance(-s.normal), behind); }
+        if leaf {
+            irradiance += sh_irradiance(-s.normal) * through;
+        } else if s.model == MODEL_FOLIAGE {
+            irradiance = mix(irradiance, sh_irradiance(-s.normal), behind);
+        }
         if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
         // Under cover, light comes from all around, and bounces off pale walls.
         let around = state.sh[0].rgb * 0.282095;
@@ -282,7 +292,9 @@ fn fs(in: Screen) -> @location(0) vec4f {
         if probed {
             glow = glow_in(s.main + s.normal * 1.6 + s.to_eye * 0.3, frame.probe_origin);
             irradiance = glow_irradiance(glow, s.normal);
-            if s.model == MODEL_FOLIAGE {
+            if leaf {
+                irradiance += glow_irradiance(glow, -s.normal) * through;
+            } else if s.model == MODEL_FOLIAGE {
                 irradiance = mix(irradiance, glow_irradiance(glow, -s.normal), behind);
             }
             if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
