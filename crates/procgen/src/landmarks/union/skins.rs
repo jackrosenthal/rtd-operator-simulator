@@ -66,6 +66,9 @@ pub struct Skins {
     pub plaster: Skin,
     /// The same plaster where the lamps hardly reach.
     pub recess: Skin,
+    /// Walls of the bars on the ground floor, the parts which their lamps
+    /// hardly reach, and the floors.
+    pub bar: [Skin; 3],
     /// Water in the air, on the image of [`spray`].  The vertex alpha turns
     /// clear water into foam.
     pub water: Skin,
@@ -630,7 +633,7 @@ impl Skins {
                 ..Material::plain(srgb(0x5b6e74), 0.15)
             }),
             lit: plain("union-lit", &|_| Material {
-                emissive: srgb(0xffc07c).map(|c| c * 15.0),
+                emissive: srgb(0xffc07c).map(|c| c * 40.0),
                 ..Material::plain(srgb(0x1d2326), 0.05)
             }),
             curtain: plain("union-curtain", &|_| Material {
@@ -666,6 +669,18 @@ impl Skins {
                 emissive: srgb(0xffb468).map(|c| c * 2.2),
                 weathered: false,
                 ..Material::plain([1.0; 3], 0.85)
+            }),
+            bar: [
+                ("union-bar-wall", 0xffc98a, 50.0, 0xffffff),
+                ("union-bar-dim", 0xffb468, 22.0, 0xffffff),
+                ("union-bar-floor", 0xd08a50, 16.0, 0x6b4c33),
+            ]
+            .map(|(name, light, nits, color)| {
+                plain(name, &|_| Material {
+                    emissive: srgb(light).map(|c| c * nits),
+                    weathered: false,
+                    ..Material::plain(srgb(color), 0.85)
+                })
             }),
             water: plain("union-water", &|up| Material {
                 color_map: Some(up.create_compressed_image(spray(), false)),

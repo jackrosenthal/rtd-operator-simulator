@@ -445,8 +445,8 @@ fn room(w: &mut Work, f: &Frame, o: &Opening, d: f32) {
     let top = o.crown() + 0.25;
     let back = d - DEEP;
     let old = std::mem::replace(&mut w.b.sky, 50);
-    let (wall, dim) = (w.k.plaster, w.k.recess);
-    let (wood, brown) = (w.iron(0x3a2417), w.iron(0x6b4c33));
+    let [wall, dim, boards] = w.k.bar;
+    let wood = w.iron(0x3a2417);
     w.b.rect(wall, f, a, z, 0.0, top, back);
     for (s, u) in [(1.0f32, a), (-1.0, z)] {
         let g = Frame {
@@ -461,7 +461,7 @@ fn room(w: &mut Work, f: &Frame, o: &Opening, d: f32) {
     }
     let floor = [(a, back), (z, back), (z, d), (a, d)];
     let [p, q, r, s] = floor.map(|(u, d)| f.at(u, 0.03, d));
-    w.b.quad(brown, [s, r, q, p]);
+    w.b.quad(boards, [s, r, q, p]);
     w.b.quad(dim, floor.map(|(u, d)| f.at(u, top, d)));
     w.b.bar(wood, f, a, z, 0.0, 1.15, back, back + 0.06, skip::BACK);
     if o.door {
