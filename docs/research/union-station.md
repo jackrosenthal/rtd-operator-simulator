@@ -157,6 +157,66 @@ benches and in line is **A**.
 [screens]: https://www.rtd-denver.com/community/news/2026/rtd-updates-live-digital-displays-to-improve-real-time-information
 [sales]: https://www.rtd-denver.com/fares-passes/passes-and-ticket-books/sales-outlets
 
+## Bus concourse on RTD's floor plan
+
+Measured from the floor plan listed in [station-diagrams.md](station-diagrams.md), for a
+later version of the map and the model.  The plan has no scale.  The elevators, whose
+places are known, give 0.0845 m per pixel at a width of 1764 px.  Places along the hall
+are within about 2.5 m, and distances between parts of the plan within about 0.5 m.
+
+| Part | Place |
+|---|---|
+| Walls between the hall and the walks | `n` 21.9 and 35.3 |
+| Island with the hall and both walks | `s` 83.8 to 360.3, with round ends |
+| Southwest curb | `n` 17.0 to 19.3, straight below `s` 127 |
+| Northeast curb | `n` 37.5 to 40.0, straight above `s` 317 and below `s` 105 |
+| Thin line around the curb, probably the gutter | 0.6 m beyond the curb |
+| Outer walls | `n` 7.8 and 52.3, `s` 73 and 371 |
+| Staging area | `n` 47.6 to 52.3, `s` 192 to 351 |
+| Information and ticketing | `s` 242 to 269, up to 4.9 m deep, with a curved front |
+
+Buses circle clockwise: toward the river on the southwest side, and toward the station on
+the northeast side.  Each bay slants toward the hall in the direction of travel, and the
+curb swings out again 1 to 4 m past the gate's pole.  Both passages, to 18th & Chestnut
+and to 18th & Wynkoop, carry buses both ways.
+
+In the table, `s` and `n` are the point on the curb beside the sign's pole, where the
+front door should stop (**I**).  The slant is the angle between the bay and the hall.
+Doors are the middles of the openings nearest to the gate.  Gates B1 and B22 have single
+doors, and the others have pairs.
+
+| Gate | `s` | `n` | Slant | Doors, `s` |
+|---|---|---|---|---|
+| B1 | 105.4 | 18.34 | 0° | 93.6, 103.3, 107.1 |
+| B2 | 124.8 | 18.27 | 0° | 119.1 |
+| B3 | 148.1 | 18.76 | 9° | 144.2 |
+| B4 | 174.0 | 18.81 | 9° | 171.8 |
+| B5 | 195.5 | 18.75 | 9° | 190.6 |
+| B6 | 219.8 | 18.97 | 10° | 219.7 |
+| B7 | 243.6 | 18.90 | 9° | 239.4 |
+| B8 | 266.2 | 18.93 | 9° | 271.3 |
+| B9 | 293.1 | 19.06 | 7° | 289.1, 294.6 |
+| B10 | 318.3 | 18.96 | 7° | 314.3, 319.2 |
+| B11 | 345.2 | 19.15 | 7° | 330.2, 335.1 |
+| B12 | 339.0 | 38.71 | 0° | 330.2, 335.2 |
+| B13 | 320.1 | 38.64 | 0° | 314.3, 319.2 |
+| B14 | 293.8 | 37.82 | 7° | 299.0, 303.9 |
+| B15 | 268.2 | 37.84 | 7° | 271.3, 276.3 |
+| B16 | 241.8 | 37.73 | 7° | 234.5, 239.5 |
+| B17 | 214.8 | 37.76 | 8° | 214.2, 219.7 |
+| B18 | 190.6 | 37.81 | 9° | 190.6 |
+| B19 | 166.3 | 37.75 | 9° | 172.0 |
+| B20 | 143.2 | 37.76 | 9° | 144.4 |
+| B21 | 118.6 | 37.83 | 9° | 119.2 |
+| B22 | 91.1 | 39.90 | 0° | 93.5, 103.4, 107.3 |
+
+Columns stand in both walls, 9.2 m apart above `s` 230 and between `s` 150 and 188, and
+closer together elsewhere.  Their middles are at `s` 348.9, 340.8, 332.7, 324.6, 316.5,
+310.4, 301.2, 292.0, 282.8, 273.6, 264.4, 255.2, 246.0, 236.8, 227.8, 222.0, 216.9, 211.0,
+204.3, 198.2, 192.9, 187.7, 178.5, 169.3, 160.1, 150.9, 146.4, 141.7, 137, 132.5, 126.6,
+111.2, 105.2, and 91.5.  Photos of Gates B5 and B14 and of the ticket windows show the
+same order of columns, doors, and rails as the plan.
+
 ## Plaza
 
 | Part | Place | Mark |
