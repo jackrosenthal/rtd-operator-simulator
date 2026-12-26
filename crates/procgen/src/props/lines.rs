@@ -1132,28 +1132,6 @@ pub(super) fn alleys(s: &mut Site) {
         }
         spans.extend(poles.windows(2).map(|w| [w[0], w[1]]));
     }
-    // Across the street, to the line in the next block.
-    let ends = |poles: &Vec<Vec3>| match poles[..] {
-        [a, b, ..] => {
-            let [.., y, z] = poles[..] else {
-                unreachable!()
-            };
-            vec![(a, a - b), (z, z - y)]
-        }
-        _ => vec![],
-    };
-    for (i, line) in lines.iter().enumerate() {
-        for (a, out) in ends(line) {
-            for (z, back) in lines[i + 1..].iter().flat_map(ends) {
-                let gap = (z - a).truncate();
-                let ahead = |v: Vec3, g: Vec2| v.truncate().normalize_or_zero().dot(g) > 0.95;
-                let way = gap.normalize_or_zero();
-                if (12.0..80.0).contains(&gap.length()) && ahead(out, way) && ahead(back, -way) {
-                    spans.push([a, z]);
-                }
-            }
-        }
-    }
     for [a, z] in spans {
         span(s, a, z, &WIRES);
     }
