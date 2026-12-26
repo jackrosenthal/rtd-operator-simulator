@@ -1345,8 +1345,6 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             // Needles last for years, so few boughs turn yellow.
             let warm = select(vec3f(1.18, 1.04, 0.72), vec3f(1.04, 1.03, 0.93), m.params.x > 0.0 && m.params.x < 0.3);
             s.albedo *= mix(mix(vec3f(0.9, 1.0, 1.05), warm, bough.g), vec3f(1.0), grass * 0.7);
-            // Bright sun would turn a purer green neon.
-            if m.params.x > 0.0 && m.params.x < 0.3 { s.albedo = mix(s.albedo, vec3f(luminance(s.albedo)), 0.25); }
             if grass == 0.0 {
                 s.normal = normalize(s.normal + (vec3f(leaf.g, leaf.b, bough.b) - 0.5) * 1.3);
             }

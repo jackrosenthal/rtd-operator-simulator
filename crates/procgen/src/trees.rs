@@ -180,9 +180,9 @@ impl Species {
         match self {
             // Colorado's tree is the blue spruce.
             Spruce => return f(1.0, 0x708a85, 0x546a60),
-            AustrianPine => return f(1.0, 0x55694c, 0x627853),
-            Ponderosa => return f(1.0, 0x60744d, 0x708258),
-            DouglasFir => return f(1.0, 0x4c6146, 0x5a6e4f),
+            AustrianPine => return f(1.0, 0x586962, 0x65786b),
+            Ponderosa => return f(1.0, 0x637464, 0x748271),
+            DouglasFir => return f(1.0, 0x4f615b, 0x5d6e66),
             Crabapple if (108..132).contains(&day) => return f(1.0, 0xf2b9cc, 0xe58aac),
             _ => {}
         }
