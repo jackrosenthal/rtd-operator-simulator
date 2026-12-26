@@ -241,9 +241,29 @@ struct Campus {
     tth: Vec<f64>,
 }
 
+/// More people than riders alone explain, on some days and hours.
+#[derive(Deserialize)]
+struct Season {
+    center: [f64; 2],
+    radius: f64,
+    people: f64,
+    /// First and last day within a year, as month and day.
+    dates: [String; 2],
+    hours: [f64; 2],
+}
+
 #[derive(Default, Deserialize)]
-struct CampusFile {
+struct CrowdFile {
     campus: Vec<Campus>,
+    season: Vec<Season>,
+}
+
+fn within(dates: &[String; 2], day: (i8, i8)) -> bool {
+    let of = |s: &str| {
+        let (m, d) = s.split_once('-').unwrap_or(("1", "1"));
+        (m.parse().unwrap_or(1), d.parse().unwrap_or(1))
+    };
+    (of(&dates[0])..=of(&dates[1])).contains(&day)
 }
 
 /// A way for people on foot near the player.
@@ -263,6 +283,7 @@ pub struct Walkers {
     /// Transit riders per weekday near a place.
     activity: Vec<(DVec2, f64)>,
     campuses: Vec<Campus>,
+    seasons: Vec<Season>,
     pub crowds: Vec<Crowd>,
     ways: Vec<Way>,
     /// Shares of the people on a main street, for the ways seen so far.
@@ -456,9 +477,9 @@ impl Walkers {
             };
             Some((geo::project(lat, lon), riders))
         });
-        let file: CampusFile = assets::load("traffic/crowds.toml").unwrap_or_else(|e| {
+        let file: CrowdFile = assets::load("traffic/crowds.toml").unwrap_or_else(|e| {
             tracing::warn!("no campuses: {e:#}");
-            CampusFile::default()
+            CrowdFile::default()
         });
         let campuses = file.campus.into_iter().map(|c| {
             let p = geo::project(c.center[0], c.center[1]);
@@ -467,12 +488,20 @@ impl Walkers {
                 ..c
             }
         });
+        let seasons = file.season.into_iter().map(|s| {
+            let p = geo::project(s.center[0], s.center[1]);
+            Season {
+                center: p.to_array(),
+                ..s
+            }
+        });
         Self {
             list: vec![],
             minds: vec![],
             cells,
             activity: activity.collect(),
             campuses: campuses.collect(),
+            seasons: seasons.collect(),
             crowds: vec![],
             ways: vec![],
             shares: FxHashMap::default(),
@@ -1959,13 +1988,7 @@ impl Traffic {
         let minute = hour * 60.0;
         for c in &self.walkers.campuses {
             let gap = DVec2::from_array(c.center).distance(p) / c.radius;
-            let on = c.terms.iter().any(|t| {
-                let of = |s: &str| {
-                    let (m, d) = s.split_once('-').unwrap_or(("1", "1"));
-                    (m.parse().unwrap_or(1), d.parse().unwrap_or(1))
-                };
-                (of(&t[0])..=of(&t[1])).contains(&day)
-            });
+            let on = c.terms.iter().any(|t| within(t, day));
             if gap > 1.3 || !on {
                 continue;
             }
@@ -1986,6 +2009,12 @@ impl Traffic {
             let here = c.people * level * (1.6 - gap).clamp(0.0, 1.0);
             people += here;
             students += here;
+        }
+        for s in &self.walkers.seasons {
+            let gap = DVec2::from_array(s.center).distance(p) / s.radius;
+            if within(&s.dates, day) && (s.hours[0]..s.hours[1]).contains(&hour) {
+                people += s.people * (1.6 - gap).clamp(0.0, 1.0);
+            }
         }
         people *= self.mood();
         for c in &self.walkers.crowds {

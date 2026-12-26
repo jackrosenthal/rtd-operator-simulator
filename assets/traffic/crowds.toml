@@ -1,4 +1,4 @@
-# Where and when students fill the walks.
+# Where and when students and visitors fill the walks.
 #
 # CU Boulder's meeting patterns come from the registrar's "Standard Meeting
 # Patterns" (effective spring 2022),
@@ -39,3 +39,15 @@ confidence = "assumed"
 terms = [["01-04", "06-07"], ["09-08", "11-25"]]
 mwf = [530, 595, 660, 725, 790, 855, 920, 985, 1050]
 tth = [555, 645, 735, 825, 915, 1005, 1095]
+
+# A photo of the plaza at dusk on December 10, 2014 shows about 14 people:
+# https://commons.wikimedia.org/wiki/File:Denver_Union_Station_During_the_Holidays,_2014.jpg
+# The dates and hours are assumed.
+[[season]]
+name = "Union Station's plaza in the holiday season"
+center = [39.75296, -104.99992]
+radius = 90.0
+people = 90.0
+confidence = "assumed"
+dates = ["11-27", "12-31"]
+hours = [16.0, 21.0]
