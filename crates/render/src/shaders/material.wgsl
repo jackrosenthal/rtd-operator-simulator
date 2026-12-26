@@ -1720,7 +1720,12 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
             + 0.1 * (fine.r - 0.5));
         // Clumps stay on boughs, and the rest falls off.
         if (*s).model == MODEL_FOLIAGE {
-            k *= smoothstep(0.42, 0.56, tile_noise(v.wrapped / 2.0, pixel / 2.0).r) * 0.85;
+            let near = smoothstep(0.42, 0.56, tile_noise(v.wrapped / 2.0, pixel / 2.0).r) * 0.85;
+            // Far away, such clumps blur into solid white, though real forests stay
+            // dark.
+            let bough = tile_noise(v.wrapped * vec3f(1.0, 1.0, 3.0) / 8.0, pixel / 4.0).r;
+            let far = smoothstep(0.5, 0.74, bough) * 0.5;
+            k *= mix(near, far, smoothstep(0.02, 0.12, pixel));
             // Sun and wind soon clear bare twigs.
             if (*s).param == 0.0 { k *= mix(0.2, 1.0, saturate(frame.snow * 5.0)); }
             (*s).param *= 1.0 - k;
