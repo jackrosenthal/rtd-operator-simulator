@@ -227,8 +227,11 @@ impl Passage {
                     b.quad(soffit, ceiling);
                 }
                 let open = self.lanes.iter().enumerate().any(|(k, o)| {
-                    let near = segment(mid, o.a.truncate(), o.b.truncate()).0;
-                    k != i && near < reach(o) - 0.05
+                    let (a, d) = (o.a.truncate(), (o.b - o.a).truncate());
+                    // A wider street outside ends at the wall.
+                    let beside =
+                        (-0.05..d.length() + 0.05).contains(&(mid - a).dot(d.normalize_or_zero()));
+                    k != i && beside && segment(mid, a, a + d).0 < reach(o) - 0.05
                 });
                 if !open && inside(mid) {
                     let wall = Frame::wall(e + out, f + out);
