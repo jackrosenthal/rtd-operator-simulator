@@ -20,6 +20,8 @@ use crate::{Placed, TileInput, rocks};
 pub const REACH: [f32; LEVELS] = [70.0, 220.0, 1500.0];
 /// Along the road, at the finest level.
 const STEP: f64 = 2.0;
+/// From the closest wheel path to the edge of a lane, in meters.
+const JOINT: f64 = 0.8;
 /// Steps that share a block.
 const BLOCK: usize = 16;
 /// Above the pavement, by level.
@@ -430,7 +432,7 @@ impl Road<'_> {
         let count = (len / STEP).round().max(1.0) as usize;
         let traffic = traffic(self.e.class);
         let near =
-            |p: DVec2| p.cmpge(DVec2::splat(-3.0)).all() && p.cmple(DVec2::splat(515.0)).all();
+            |p: DVec2| p.cmpge(DVec2::splat(-6.0)).all() && p.cmple(DVec2::splat(518.0)).all();
         let rows: Vec<Vec<Option<Spot>>> = (0..=count)
             .map(|i| {
                 let s = len * i as f64 / count as f64;
@@ -463,10 +465,18 @@ impl Road<'_> {
                         if !on {
                             return None;
                         }
+                        let goes_on = open[(o > 0.0) as usize];
+                        let track = b.track(self.e, &self.drift, s, o);
                         let road = OnRoad {
                             class: self.e.class,
-                            track: b.track(self.e, &self.drift, s, o),
-                            edge: if open[(o > 0.0) as usize] {
+                            // Alike on both halves of the road where they meet.
+                            track: if goes_on {
+                                let own = ((half - o.abs()) / 0.9).clamp(0.0, 1.0);
+                                JOINT + (track - JOINT) * own
+                            } else {
+                                track
+                            },
+                            edge: if goes_on {
                                 f64::INFINITY
                             } else {
                                 half - o.abs()
@@ -487,6 +497,7 @@ impl Road<'_> {
                     .collect()
             })
             .collect();
+        let rows = taper(&rows);
         let wide = rows[0].len();
         let mut i = 0;
         while i < count {
@@ -662,6 +673,34 @@ impl Road<'_> {
             i = j;
         }
     }
+}
+
+/// Spread snow and slush along the road, so that patches end gradually.  The
+/// first and last rows stay as they are, to meet the next road.
+fn taper(rows: &[Vec<Option<Spot>>]) -> Vec<Vec<Option<Spot>>> {
+    const SPREAD: usize = 2;
+    let blend = |i: usize, k: usize| {
+        let mut spot = rows[i][k]?;
+        let reach = SPREAD.min(i).min(rows.len() - 1 - i);
+        let (mut sum, mut total) = ([0.0; 3], 0.0);
+        let near = &rows[i - reach..=i + reach];
+        for (j, row) in near.iter().enumerate() {
+            let Some(c) = row[k].map(|s| s.cover) else {
+                continue;
+            };
+            let weight = (reach + 1 - reach.abs_diff(j)) as f32;
+            for (to, x) in sum.iter_mut().zip([c.snow, c.packed, c.slush]) {
+                *to += x * weight;
+            }
+            total += weight;
+        }
+        let c = &mut spot.cover;
+        [c.snow, c.packed, c.slush] = sum.map(|x| x / total);
+        Some(spot)
+    };
+    (0..rows.len())
+        .map(|i| (0..rows[i].len()).map(|k| blend(i, k)).collect())
+        .collect()
 }
 
 /// One convex, counterclockwise cell, in each layer that shows.
