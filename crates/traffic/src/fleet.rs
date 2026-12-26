@@ -113,6 +113,12 @@ impl Run {
             _ => true,
         }
     }
+
+    /// Meters to the next stop, where the bus is about to stop there.
+    pub fn stop_ahead(&self, x: f64) -> Option<f64> {
+        let stops = matches!(self.phase, Phase::Toward(k) if self.skip == Some(k));
+        stops.then_some(self.next - x)
+    }
 }
 
 /// Steps between ordering a track and using the track.  Fixed, so that the

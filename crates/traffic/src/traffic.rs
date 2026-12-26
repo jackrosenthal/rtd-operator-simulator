@@ -2005,6 +2005,11 @@ impl Traffic {
                     let mut full = None;
                     // After a cycle or so, a crawling queue is good enough.
                     let bold = d.still > 60.0;
+                    // A bus may stop with the rear still in the intersection.
+                    let stop = match &d.role {
+                        Role::Bus(run) => run.stop_ahead(d.x),
+                        _ => None,
+                    };
                     // Whoever is still on the way takes some of the room.
                     let mut taken = 0.0;
                     for a in &scratch.found {
@@ -2014,6 +2019,9 @@ impl Traffic {
                         // Everyone keeps the next intersection clear, too.
                         let end = next.map_or(a.gap, |n| a.gap.min(n.0));
                         if next.is_some_and(|n| n.1 && a.gap > n.0 || a.gap > n.0 + n.2) {
+                            break;
+                        }
+                        if stop.is_some_and(|s| s < a.gap) {
                             break;
                         }
                         if self.dawdles(a) && !(bold && a.speed > 0.8) {
