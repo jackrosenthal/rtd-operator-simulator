@@ -457,9 +457,9 @@ fn part(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         .map_or([190, 192, 190, 255], |c| [c[0], c[1], c[2], 255]);
     let s = crate::kit::Skin::new(c.palette.paint, color);
     let (z0, z1) = (l.base + l.src.min_height, l.base + l.height);
-    let terrace = (2.0..=6.0).contains(&(z1 - z0)) && l.src.min_height < 8.0 && l.area > 60.0;
-    if terrace && d != Detail::Far {
-        return overhang(c, b, l, d);
+    let story = (2.0..=6.0).contains(&(z1 - z0)) && l.src.min_height < 8.0 && l.area > 60.0;
+    if story && d != Detail::Far {
+        return raised_story(c, b, l, d);
     }
     if z1 - z0 > 6.0 {
         let cur = crate::facades::Curtain {
@@ -485,8 +485,11 @@ fn part(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     b.floor(s.shaded(0.7), &l.poly, z0, false);
 }
 
-/// A story on columns over a walk or an entrance, with a terrace on top.
-fn overhang(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
+/// The story over the walk at 101 West Colfax Avenue.
+const TERRACE: Vec2 = Vec2::new(1025.0, -1356.0);
+
+/// A story over a walk, a street, or an entrance.
+fn raised_story(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let color = l
         .src
         .color
@@ -500,24 +503,20 @@ fn overhang(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     for w in &l.walls {
         let skin = stone.clad(panels, 0.0);
         b.rect(skin, &w.f, 0.0, w.len, low, l.height, 0.0);
-        b.bar(
-            stone,
-            &w.f,
-            0.0,
-            w.len,
-            low,
-            low + 0.25,
-            0.0,
-            0.06,
-            skip::BACK,
-        );
+        for v in [low, l.height - 0.25] {
+            b.bar(stone, &w.f, 0.0, w.len, v, v + 0.25, 0.0, 0.06, skip::BACK);
+        }
     }
-    commercial::roof(c, b, l, [stone, stone], 1.0, true, d);
     let under = l.base + low;
     let soffit = Skin::new(c.palette.soffit, rgb(0xe9e8e2));
     b.floor(soffit, &l.poly, under, false);
 
     let world = c.origin.truncate().as_vec2();
+    if !contains(&l.outer, TERRACE - world) {
+        b.floor(stone, &l.poly, l.base + l.height, true);
+        return;
+    }
+    commercial::roof(c, b, l, [stone, stone], 1.0, true, d);
     let below: Vec<Vec<Vec2>> = c
         .tile
         .buildings
