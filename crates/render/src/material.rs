@@ -52,7 +52,7 @@ surfaces! {
     Asphalt { size: 3.0, color: 0x6c6c6b, rough: 0.88, metal: 0.0, normal: 1.0 },
     AsphaltWorn { size: 3.0, color: 0x7d7c7a, rough: 0.9, metal: 0.0, normal: 1.0 },
     AsphaltCracked { size: 4.0, color: 0x74716d, rough: 0.9, metal: 0.0, normal: 1.0 },
-    ConcreteRoad { size: 4.0, color: 0x9a958b, rough: 0.85, metal: 0.0, normal: 0.8 },
+    ConcreteRoad { size: 4.0, color: 0x96958e, rough: 0.85, metal: 0.0, normal: 0.8 },
     Sidewalk { size: 3.0, color: 0xa39e94, rough: 0.88, metal: 0.0, normal: 0.8 },
     ConcreteWall { size: 3.0, color: 0x98948c, rough: 0.82, metal: 0.0, normal: 0.8 },
     ConcretePanel { size: 4.0, color: 0xa8a49b, rough: 0.8, metal: 0.0, normal: 0.8 },

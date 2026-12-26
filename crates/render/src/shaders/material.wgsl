@@ -1646,8 +1646,12 @@ fn poured(s: ptr<function, Surf>, lanes: f32, uv: vec2f, ground: vec2f, fine: ve
     // groove thinner than a few pixels would shimmer.
     let comb = 0.019;
     let groove = smoothstep(0.1, 0.9, cos(uv.y / comb * 2.0 * PI)) - 0.34;
-    let sharp = 1.0 - smoothstep(0.2, 0.38, fwidth(uv.y) / comb);
-    (*s).albedo *= 1.0 - 0.2 * groove * sharp * (0.4 + 0.6 * streak.b) * (1.0 - 0.75 * path);
+    let sharp = 1.0 - smoothstep(0.25, 0.45, fwidth(uv.y) / comb);
+    let worn = 1.0 - 0.75 * path;
+    (*s).albedo *= 1.0 - 0.4 * groove * sharp * (0.4 + 0.6 * streak.b) * worn;
+    // Its teeth press unevenly, which shows farther away.
+    let teeth = tile_noise(vec3f(uv.x / 128.0, uv.y, 0.61), fwidth(uv.y)) - 0.5;
+    (*s).albedo *= 1.0 - (0.22 * teeth.b + 0.16 * teeth.a) * worn;
     let pit = tile_noise(vec3f(uv * 1.3, h.z), pixel * 1.3).a;
     (*s).albedo *= 1.0 - 0.3 * smoothstep(0.8, 0.9, pit) * smoothstep(0.012, 0.005, pixel);
 
