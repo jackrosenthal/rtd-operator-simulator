@@ -91,6 +91,9 @@ pub enum MobilityAid {
     Ramp,
     /// Platform that travels between the ground and the floor.
     Lift,
+    /// Cover over the steps and plate to a high block, which the operator folds
+    /// out by hand.
+    Plate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -191,7 +194,7 @@ pub struct Controls {
     #[serde(default)]
     pub luggage_doors_open: Vec<bool>,
     pub kneel: bool,
-    /// Deploys the ramp, or lowers the lift.
+    /// Deploys the ramp, lowers the lift, or folds out the plate.
     pub ramp: bool,
     pub blinker: Blinker,
     pub headlights: bool,

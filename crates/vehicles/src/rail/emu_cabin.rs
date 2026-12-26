@@ -1060,6 +1060,7 @@ pub fn interior(spec: &VehicleSpec) -> Interior {
                 sill: v3(-d.offset, if d.right_side { -half } else { half }, FLOOR),
                 ramp: false,
                 level: true,
+                plate: None,
                 entrance: true,
             })
             .collect(),

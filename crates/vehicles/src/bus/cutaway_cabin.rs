@@ -433,6 +433,7 @@ fn layout(spec: &VehicleSpec, p: &Plan, seating: &Seating) -> Interior {
                 ),
                 ramp: d.mobility_aid.is_some(),
                 level: false,
+                plate: None,
                 entrance: d.mobility_aid.is_none(),
             })
             .collect(),

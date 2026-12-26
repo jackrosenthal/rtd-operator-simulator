@@ -461,6 +461,7 @@ fn layout(spec: &VehicleSpec, p: &Plan, seating: &Seating) -> Interior {
                 sill: at(d.offset, -1.27, FLOOR),
                 ramp: d.mobility_aid.is_some(),
                 level: false,
+                plate: None,
                 // Riders board and leave through every door.
                 entrance: true,
             })

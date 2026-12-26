@@ -19,6 +19,9 @@ pub enum Input {
     LuggageDoor(usize),
     /// Ramp or lift, 0 stowed to 1 deployed.
     Ramp,
+    /// Plate that the operator folds out at a door, by index, 0 folded away to 1
+    /// on the high block.
+    Plate(usize),
     /// Height of a lift's platform above the body origin.  While `Ramp` goes
     /// from `from` to 1, the platform moves from the height `stow` to the
     /// reading "lift".
@@ -218,6 +221,8 @@ impl Animator {
                 Input::Door(i) => axle(&state.doors, *i),
                 Input::LuggageDoor(i) => axle(&state.luggage_doors, *i),
                 Input::Ramp => state.ramp,
+                Input::Plate(i) if axle(&state.doors, *i) > 0.0 => state.ramp,
+                Input::Plate(_) => 0.0,
                 Input::Lift { stow, from } => {
                     let deck = signals.readings.get("lift").copied().unwrap_or(LOWERED);
                     let t = ((state.ramp - from) / (1.0 - from)).clamp(0.0, 1.0);

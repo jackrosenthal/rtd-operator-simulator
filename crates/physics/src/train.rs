@@ -1,7 +1,9 @@
 use std::f64::consts::TAU;
 
 use glam::{DMat3, DQuat, DVec2, DVec3};
-use rtd_core::vehicle::{Controls, Gear, Powertrain, VehicleClass, VehicleSpec, VehicleState};
+use rtd_core::vehicle::{
+    Controls, Gear, MobilityAid, Powertrain, VehicleClass, VehicleSpec, VehicleState,
+};
 
 use crate::body::{DOOR_ENABLE_SPEED, DoorLeaf};
 use crate::collision::Body;
@@ -155,6 +157,8 @@ pub struct Train {
     holding: bool,
     deadman_released: f64,
     sides: (bool, bool),
+    /// 0 folded away to 1 on the high block, at a front door of the leading car.
+    plate: f64,
     line_current: f64,
     telemetry: TrainTelemetry,
 }
@@ -164,6 +168,8 @@ pub const MAX_CARS: usize = 8;
 /// Rotating wheels, gears, and motors, as a share of the empty mass.
 const ROTATING_MASS: f64 = 0.09;
 const COUPLER_STIFFNESS: f64 = 9e6;
+/// Seconds in which the operator folds the plate out, or back.
+const PLATE_TIME: f64 = 6.0;
 
 impl Train {
     /// Couples `cars` vehicles of one type, with the front of the leading car
@@ -255,6 +261,7 @@ impl Train {
             holding: true,
             deadman_released: 0.0,
             sides: (true, true),
+            plate: 0.0,
             line_current: 0.0,
             telemetry: TrainTelemetry::default(),
             spec: spec.clone(),
@@ -411,14 +418,23 @@ impl Train {
         let stopped = self.speed().abs() < DOOR_ENABLE_SPEED;
         let sides = self.sides;
         let mut any_open = false;
-        for (car, state) in self.cars.iter_mut().zip(&mut self.states) {
+        let mut reached = false;
+        for (k, (car, state)) in self.cars.iter_mut().zip(&mut self.states).enumerate() {
             for (i, (leaf, door)) in car.doors.iter_mut().zip(&self.spec.doors).enumerate() {
+                let front = k == 0 && door.offset < self.spec.length / 2.0;
+                let plate = front && door.mobility_aid == Some(MobilityAid::Plate);
                 let enabled = if door.right_side { sides.1 } else { sides.0 };
                 let wanted = controls.doors_open.get(i).copied().unwrap_or(false);
-                state.doors[i] = leaf.step(wanted && enabled && stopped, DT);
+                // The plate lies in the open door.
+                let held = plate && self.plate > 0.0 && leaf.fully_open();
+                state.doors[i] = leaf.step(held || wanted && enabled && stopped, DT);
                 any_open |= !leaf.closed();
+                reached |= plate && leaf.fully_open();
             }
         }
+        let out = f64::from(controls.ramp && reached);
+        self.plate = approach(self.plate, out, DT / PLATE_TIME);
+        self.states[0].ramp = self.plate as f32;
         any_open
     }
 

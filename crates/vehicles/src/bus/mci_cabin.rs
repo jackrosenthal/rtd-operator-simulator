@@ -648,6 +648,7 @@ fn layout(spec: &VehicleSpec, r: &Room) -> Interior {
                 sill: v3(-d.offset, -1.26, if i == 0 { RISE[0] } else { FLOOR }),
                 ramp: d.mobility_aid.is_some(),
                 level: false,
+                plate: None,
                 entrance: i == 0,
             })
             .collect(),

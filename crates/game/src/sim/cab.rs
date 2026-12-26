@@ -1,6 +1,6 @@
 //! Switches of the cab, from commands to positions.
 
-use rtd_core::vehicle::{Blinker, Controls, Gear, MobilityAid, VehicleSpec, Wipers};
+use rtd_core::vehicle::{Blinker, Controls, Door, Gear, MobilityAid, VehicleSpec, Wipers};
 
 use super::is_rail;
 use crate::input::Command;
@@ -23,6 +23,14 @@ pub fn doors(spec: &VehicleSpec, front: bool) -> impl Iterator<Item = usize> + '
         true => rail || i == 0,
         false => !rail && i > 0 && !lift(i),
     })
+}
+
+/// A ramp or a lift at the door obeys the switch.
+fn powered(door: &Door) -> bool {
+    matches!(
+        door.mobility_aid,
+        Some(MobilityAid::Ramp | MobilityAid::Lift)
+    )
 }
 
 /// Stows the ramp or the lift.  A lift's door then closes by itself.
@@ -50,11 +58,11 @@ pub fn press(command: Command, c: &mut Controls, spec: &VehicleSpec, speed: f32)
             }
         }
         Command::Kneel if !is_rail(spec.class) && (stopped || c.kneel) => c.kneel = !c.kneel,
-        Command::Ramp if stopped && spec.doors.iter().any(|d| d.mobility_aid.is_some()) => {
+        Command::Ramp if stopped && spec.doors.iter().any(powered) => {
             c.ramp = !c.ramp;
             if c.ramp {
                 for (open, door) in c.doors_open.iter_mut().zip(&spec.doors) {
-                    *open |= door.mobility_aid.is_some();
+                    *open |= powered(door);
                 }
             } else {
                 stow_lift(c, spec);

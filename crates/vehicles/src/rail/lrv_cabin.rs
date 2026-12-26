@@ -14,6 +14,7 @@ use super::panels::Shell;
 use super::{End, art, bounce, floor, lrv_door, plain, shade};
 use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, rim};
+use crate::bus::common::keys;
 use crate::interior::{STAINLESS, YELLOW, extrude, fade, fitting, pole};
 use crate::model::{Beam, Level, VehicleModel};
 use crate::palette::Mat;
@@ -691,8 +692,14 @@ fn fittings(b: &mut Builder) {
     }
 }
 
-/// Plate that covers the front stairs for boarding from a high block.  The
-/// input runs from 0, folded against the bulkhead, to 1.
+/// Share of the work in which the cover comes down over the stairs, before the
+/// plate at its outer edge swings out.
+const COVERED: f32 = 0.55;
+/// Slope of the plate down to a high block, in radians.
+const PLATE_PITCH: f32 = 0.17;
+
+/// Cover over the front stairs and the plate to a high block, folded against
+/// the bulkhead.
 fn step_cover(m: &mut VehicleModel, end: End) {
     for (name, side) in [("right", -1.0f32), ("left", 1.0)] {
         let node = end.node(
@@ -700,15 +707,20 @@ fn step_cover(m: &mut VehicleModel, end: End) {
             &format!("step_cover.{name}"),
             shift(-BULKHEAD - 0.055, side * 0.87, FLOOR + 0.012),
         );
-        if end.lead && side < 0.0 {
-            m.drive(
-                node,
-                Input::Ramp,
-                Path::Turn {
-                    axis: Vec3::Y,
-                    gain: -FRAC_PI_2,
-                },
-            );
+        let plate = m.node(
+            &end.name(&format!("bridge_plate.{name}")),
+            Some(node),
+            shift(0.020, side * 0.355, 0.0),
+        );
+        if end.lead {
+            let input = || Input::Plate(usize::from(side > 0.0));
+            let down = |t: f32| Quat::from_rotation_y(-FRAC_PI_2 * (t / COVERED).min(1.0));
+            m.drive(node, input(), keys(20, |t| (Vec3::ZERO, down(t))));
+            let out = |t: f32| {
+                let t = ((t - COVERED) / (1.0 - COVERED)).max(0.0);
+                Quat::from_rotation_z(side * t * (PI + PLATE_PITCH))
+            };
+            m.drive(plate, input(), keys(20, |t| (Vec3::ZERO, out(t))));
         }
         for &level in end.detail.levels() {
             if level > Level::Near {
@@ -770,6 +782,19 @@ fn step_cover(m: &mut VehicleModel, end: End) {
                     b.set(Mat::Steel, 0xb0aea8);
                     b.cylinder(v3(0.0, -w, 0.0), v3(0.0, w, 0.0), 0.012, 10);
                 }
+            });
+            // Folded over the cover, with the free edge toward the aisle.
+            m.mesh(plate, level, |b| {
+                b.sky = 70;
+                let y = |d: f32| -side * d;
+                let slab = |b: &mut Builder, [d0, d1]: [f32; 2], x: f32| {
+                    let (y0, y1) = (y(d0), y(d1));
+                    b.block(v3(-x, y0.min(y1), 0.04), v3(x, y0.max(y1), 1.10), 0.0);
+                };
+                b.set(Mat::Rubber, 0x1d1e20);
+                slab(b, [0.0, 0.62], 0.006);
+                b.set(Mat::Rubber, YELLOW);
+                slab(b, [0.50, 0.615], 0.0075);
             });
         }
     }
@@ -845,9 +870,9 @@ pub fn interior(spec: &VehicleSpec, order: Order) -> Interior {
             .enumerate()
             .map(|(i, d)| Doorway {
                 sill: v3(-d.offset, if d.right_side { -half } else { half }, 0.335),
-                // The step cover and a high block serve the leading door.
-                ramp: i < 2 || i + 2 >= spec.doors.len(),
+                ramp: false,
                 level: false,
+                plate: (i < 2).then_some(FLOOR),
                 entrance: true,
             })
             .collect(),

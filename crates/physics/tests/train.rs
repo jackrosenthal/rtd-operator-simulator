@@ -233,6 +233,31 @@ fn doors_open_only_on_the_enabled_side_and_block_traction() {
 }
 
 #[test]
+fn the_plate_needs_an_open_front_door_and_holds_the_door() {
+    let track = ConstantTrack::default();
+    let spec = spec(LIGHT);
+    let mut train = Train::new(&spec, 2, 0.0);
+    let mut controls = Controls {
+        ramp: true,
+        doors_open: vec![false; spec.doors.len()],
+        ..drive_controls()
+    };
+    run(&mut train, &controls, &track, 10.0);
+    assert_eq!(train.states()[0].ramp, 0.0);
+    controls.doors_open.fill(true);
+    run(&mut train, &controls, &track, 12.0);
+    let ramps = [0, 1].map(|car| train.states()[car].ramp);
+    assert_eq!(ramps, [1.0, 0.0]);
+    controls.doors_open.fill(false);
+    run(&mut train, &controls, &track, 5.0);
+    let doors = |train: &Train| [0, 2].map(|i| train.states()[0].doors[i]);
+    assert_eq!(doors(&train), [1.0, 0.0]);
+    controls.ramp = false;
+    run(&mut train, &controls, &track, 12.0);
+    assert_eq!(doors(&train), [0.0, 0.0]);
+}
+
+#[test]
 fn cars_overhang_curves_and_stay_coupled() {
     let radius = 30.0;
     let track = ConstantTrack {

@@ -1,7 +1,7 @@
 use std::f32::consts::PI;
 
 use glam::{Quat, Vec3};
-use rtd_core::vehicle::{VehicleClass, VehicleSpec};
+use rtd_core::vehicle::{MobilityAid, VehicleClass, VehicleSpec};
 use serde::{Deserialize, Serialize};
 
 /// Where riders can go inside one vehicle, or one car of a train.
@@ -69,6 +69,10 @@ pub struct Doorway {
     pub ramp: bool,
     /// The sill meets the platform, so wheels board without a ramp.
     pub level: bool,
+    /// Height of the floor over the steps, where the operator folds out a plate
+    /// to a high block.
+    #[serde(default)]
+    pub plate: Option<f32>,
     /// Riders board here.  On buses, only the front door.
     pub entrance: bool,
 }
@@ -198,8 +202,9 @@ impl Interior {
             .enumerate()
             .map(|(i, d)| Doorway {
                 sill: Vec3::new(-d.offset, if d.right_side { -half } else { half }, floor),
-                ramp: d.mobility_aid.is_some(),
+                ramp: d.mobility_aid.is_some_and(|a| a != MobilityAid::Plate),
                 level: spec.class == VehicleClass::CommuterRail,
+                plate: (i < 2 && d.mobility_aid == Some(MobilityAid::Plate)).then_some(floor),
                 entrance: rail || i == 0,
             })
             .collect();

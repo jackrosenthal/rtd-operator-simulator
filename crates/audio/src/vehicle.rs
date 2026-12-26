@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 use glam::DVec3;
 use kira::sound::static_sound::{StaticSoundData, StaticSoundHandle};
 use rtd_core::vehicle::{
-    Axle, Blinker, DoorKind, Gear, Powertrain, VehicleClass, VehicleSpec, Wipers,
+    Axle, Blinker, DoorKind, Gear, MobilityAid, Powertrain, VehicleClass, VehicleSpec, Wipers,
 };
 
 use crate::acoustics::{Mount, Shell};
@@ -228,7 +228,7 @@ impl Rig {
         let ramp = spec
             .doors
             .iter()
-            .any(|d| d.mobility_aid.is_some())
+            .any(|d| matches!(d.mobility_aid, Some(MobilityAid::Ramp | MobilityAid::Lift)))
             .then(|| mixer.stem(bus, inside(), Panel::new(seed + 60)))
             .map(|s| place(s, -front_door, -half, floor));
         let bays = spec
@@ -658,7 +658,9 @@ impl Rig {
             _ => {}
         }
         let kneeling = (state.kneel - last.kneel) / dt.max(1e-3);
-        let ramping = (state.ramp - last.ramp) / dt.max(1e-3);
+        // The plate of a light rail car has no motor.
+        let powered = f32::from(u8::from(self.ramp.is_some()));
+        let ramping = powered * (state.ramp - last.ramp) / dt.max(1e-3);
         if let Some(a) = &mut self.air {
             a.stem.params.set(AirParams {
                 compressor: self.compressor,
