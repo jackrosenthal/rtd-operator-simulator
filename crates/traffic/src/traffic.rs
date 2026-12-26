@@ -3457,6 +3457,10 @@ const DETAIL: f64 = 220.0;
 /// The drawn ground lies less than this far below the map's street, in meters.
 const FALL: f64 = 3.0;
 
+/// How far behind the front the axle which follows sits, as a share of a
+/// section's length.
+pub(crate) const AXLE: f64 = 0.78;
+
 /// Moves the front bumper to a point, and lets the rest of the vehicle follow.
 pub(crate) fn place(v: &mut Vehicle, front: DVec3, focus: DVec3, world: &World) {
     let close = front.distance_squared(focus) < DETAIL * DETAIL;
@@ -3472,7 +3476,7 @@ pub(crate) fn place(v: &mut Vehicle, front: DVec3, focus: DVec3, world: &World) 
     };
     let mut front = front;
     for s in &mut v.sections {
-        let axle = s.length * 0.78;
+        let axle = s.length * AXLE;
         let old = s.pose.position.truncate() - DVec2::from_angle(s.pose.heading) * axle;
         let axis = (front.truncate() - old).normalize_or(DVec2::from_angle(s.pose.heading));
         let rear = (front.truncate() - axis * axle).extend(s.pose.position.z);

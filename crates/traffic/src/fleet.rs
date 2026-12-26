@@ -18,11 +18,11 @@ use rustc_hash::FxHashMap;
 
 use crate::course::{Course, Place, Track};
 use crate::drive::Temper;
-use crate::geom::Rect;
+use crate::geom::{Line, Rect};
 use crate::others::Visitor;
 use crate::space::{Body, Owner};
 use crate::streets::Streets;
-use crate::traffic::{Cause, Driver, Goal, PlayerKind, Role, Traffic, hash, place};
+use crate::traffic::{AXLE, Cause, Driver, Goal, PlayerKind, Role, Traffic, hash, place};
 use crate::vehicle::*;
 
 /// Buses appear and disappear this far from the player, in meters.
@@ -393,7 +393,7 @@ fn lay(body: &mut [Section], track: &Track, mut x: f64, aside: f64) {
         p + (t.perp() * aside).extend(0.0)
     };
     for s in body {
-        let (p, q) = (at(x), at(x - s.length * 0.78));
+        let (p, q) = (at(x), at(x - s.length * AXLE));
         s.pose.position = p;
         s.pose.heading = (p - q).truncate().to_angle();
         x -= s.length;
@@ -407,6 +407,46 @@ fn percentile(p: &[f32; 5], z: f64) -> f64 {
     let i = Z[1..4].partition_point(|&k| k < z);
     let (a, b) = (p[i] as f64, p[i + 1] as f64);
     a + (b - a) * (z.clamp(-2.0, 2.2) - Z[i]) / (Z[i + 1] - Z[i])
+}
+
+/// How far the corners reach to the left of the middle of a vehicle whose
+/// front follows the line.  The rear cuts bends, and a trailer more so.
+fn reach_inside(
+    line: &Line,
+    sections: &[f64],
+    range: std::ops::Range<f64>,
+    corners: &[DVec2],
+) -> Option<f64> {
+    const STEP: f64 = 1.0;
+    let length: f64 = sections.iter().sum();
+    let start = (range.start - length).max(0.0);
+    let (p, t) = line.at(start);
+    let mut axles = Vec::with_capacity(sections.len());
+    let mut hitch = p.truncate();
+    for l in sections {
+        axles.push(hitch - t * *l * AXLE);
+        hitch -= t * *l;
+    }
+    let mut most: Option<f64> = None;
+    let steps = ((range.end - start) / STEP) as usize;
+    for k in 0..=steps {
+        let mut front = line.at(start + k as f64 * STEP).0.truncate();
+        for (l, axle) in sections.iter().zip(&mut axles) {
+            let axis = (front - *axle).normalize_or(t);
+            *axle = front - axis * *l * AXLE;
+            for c in corners {
+                let to = *c - front;
+                if (-*l..=0.0).contains(&to.dot(axis)) {
+                    let left = axis.perp_dot(to);
+                    if left.abs() < 6.0 {
+                        most = Some(most.map_or(left, |m| m.max(left)));
+                    }
+                }
+            }
+            front -= axis * *l;
+        }
+    }
+    most
 }
 
 /// Outline of an equipment type: length, joint, width, and height.
@@ -1151,6 +1191,67 @@ impl Traffic {
         goal
     }
 
+    /// Meters to the left at which a bus between two trips passes the bays of
+    /// a station, where others stand with the rear in the lane.  The paths of
+    /// trips lead around the bays already.
+    fn past_bays(&mut self, i: usize) -> f64 {
+        const HALF: f64 = 1.3;
+        const LENGTH: f64 = 12.2;
+        const ROOM: f64 = 0.35;
+        /// Meters which a bus may stand past the front of the bay.
+        const PAST: f64 = 1.0;
+        const AHEAD: f64 = 35.0;
+        const MOST: f64 = 3.8;
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        let Role::Bus(run) = &d.role else { return 0.0 };
+        let (track, x) = (run.track.clone(), d.x);
+        let (front, length) = (v.front().truncate(), v.length());
+        let sections: Vec<f64> = v.sections.iter().map(|s| s.length).collect();
+        let street = track.limit(x).1.and_then(|r| self.streets.street(r));
+        if street.is_none_or(|s| s.class != RoadClass::Busway) {
+            return 0.0;
+        }
+        let line = &track.line;
+        // Others wait in front of the goal, but not beyond.
+        let end = if run.next > x {
+            run.next
+        } else {
+            f64::INFINITY
+        };
+        let (from, to) = (x - length - LENGTH, (x + AHEAD).min(end));
+        let range = from.max(0.0)..to.min(line.len());
+        let goal = self.awaits(i).map(|(f, stop)| {
+            let net = &self.fleets[f].day.schedule.net;
+            net.stops[stop.ix()].id.as_str()
+        });
+        let bays = measured().bays.iter().filter(|b| {
+            b.front.distance(front) < AHEAD + LENGTH && goal != Some(b.stop_id.as_str())
+        });
+        let stands = |b: &Bay| {
+            let mut others = self.vehicles.iter().enumerate();
+            others.any(|(k, o)| {
+                k != i && o.speed < 0.1 && o.front().truncate().distance(b.front) < 3.0
+            })
+        };
+        let corners: Vec<DVec2> = bays
+            .filter_map(|b| {
+                let nose = b.front + b.along * PAST + b.along.perp() * HALF;
+                let rear = nose - b.along * (PAST + LENGTH);
+                let (at, left) = line.project(rear, range.clone());
+                let (p, t) = line.at(at);
+                let beside = (rear - p.truncate()).dot(t).abs() < 1.0 && left.abs() < 12.0;
+                let blocks = t.perp_dot(b.along) < -0.06 || stands(b);
+                (beside && t.dot(b.along) > 0.8 && blocks).then_some([rear, nose])
+            })
+            .flatten()
+            .collect();
+        if corners.is_empty() {
+            return 0.0;
+        }
+        let inside = reach_inside(line, &sections, range, &corners);
+        inside.map_or(0.0, |r| (r + HALF + ROOM).clamp(0.0, MOST))
+    }
+
     /// Steers to the curb at a stop, and back out.
     fn pull_over(&mut self, i: usize, world: &World) {
         let d = &self.drivers[i];
@@ -1163,7 +1264,15 @@ impl Traffic {
             return;
         }
         let near = run.next > d.x && run.next - d.x < 38.0;
+        let stays_clear = !matches!(run.phase, Phase::Toward(_));
+        let clear = if stays_clear { self.past_bays(i) } else { 0.0 };
+        let run = match &self.drivers[i].role {
+            Role::Bus(run) => run,
+            _ => return,
+        };
         let base = match (near, run.curb) {
+            _ if clear > 0.0 => clear,
+            (false, _) if stays_clear => 0.0,
             (false, _) => self.keep_to_shoulder(i),
             (true, Some((x, c))) if x == run.next => c,
             _ => {
