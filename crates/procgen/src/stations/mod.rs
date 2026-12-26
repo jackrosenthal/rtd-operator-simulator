@@ -8,6 +8,7 @@ mod commuter;
 mod concourse;
 pub(crate) mod freeride;
 mod garages;
+mod grates;
 mod high_block;
 pub(crate) mod junction;
 mod landing_roof;
@@ -401,6 +402,7 @@ pub(crate) fn solids(
     out.extend(civic::solids(tile.id));
     out.extend(boulder::solids(tile.id));
     out.extend(airport::solids(tile.id));
+    out.extend(grates::solids(tile.id, surface));
     let on_deck = |d| {
         let ramps = platforms::ramps(d, streets, service, surface);
         ramps.into_iter().map(move |r| r.walk(Some(d)))
@@ -482,6 +484,7 @@ pub(crate) fn build(s: &mut Site) {
     airport::build(s);
     boulder::build(s);
     table_mesa::build(s);
+    grates::build(s);
 }
 
 /// Stands a machine on the closest platform, clear of the edge.

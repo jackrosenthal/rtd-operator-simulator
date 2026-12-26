@@ -3,7 +3,7 @@
 
 use std::f32::consts::PI;
 
-use glam::{DVec2, Vec2, Vec3};
+use glam::{Affine3A, DVec2, Vec2, Vec3};
 use rtd_core::network::Mode;
 use rtd_core::world::{AreaKind, PropKind, RailKind};
 use rtd_render::{Light, Surface, kelvin};
@@ -11,8 +11,8 @@ use rtd_world::surface::{TileSurface, platform as shared};
 
 use super::high_block::{Fold, HighBlock, LANE, RISE, Standing};
 use super::{
-    Call, Canopy, Service, Stop, canopies, commuter, freeride, landing_roof, short_name, stops,
-    union,
+    Call, Canopy, Service, Stop, canopies, commuter, freeride, grates, landing_roof, short_name,
+    stops, union,
 };
 use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
@@ -384,13 +384,19 @@ fn concrete(p: Vec2) -> Skin {
 fn solid(s: &mut Site, outline: &[Vec2], foot: f32, top: f32) {
     let o = s.origin.as_vec3();
     let local: Vec<Vec2> = outline.iter().map(|p| *p - o.truncate()).collect();
-    let flat = polygon(&local);
+    // Joints run square to the track.
+    let turn = bounding_box(outline).1.to_angle();
+    let level: Vec<Vec2> = (local.iter())
+        .map(|p| Vec2::from_angle(-turn).rotate(*p))
+        .collect();
+    let mut slab = Builder::new();
     let deck = top - o.z;
     let under = Passage::below(s.streets, local, s.origin, deck - 1.0);
     let bottom = union::roof(outline).map_or(foot - 1.2, |z| z.max(foot - 1.2));
+    slab.slab(concrete(outline[0]), &polygon(&level), bottom - o.z, deck);
     for b in [&mut s.near, &mut s.far] {
         let from = b.vertex_count();
-        b.slab(concrete(outline[0]), &flat, bottom - o.z, top - o.z);
+        b.merge(&slab, Affine3A::from_rotation_z(turn));
         if let Some(p) = &under {
             p.line(b);
             p.open(b, from);
@@ -2112,6 +2118,7 @@ fn furnish(
         let out = spine - if d.both { 0.0 } else { 0.4 };
         let p = d.at(along, out);
         if d.holds(p) && !shades.iter().any(|c| c.covers(along, out)) {
+            let p = grates::clear(p);
             crate::props::lamp_post(s, post(name, style, calls), p, heading + PI / 2.0);
         }
     }
