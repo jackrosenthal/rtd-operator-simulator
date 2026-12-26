@@ -19,15 +19,23 @@ const STEP: u64 = 48 << 20;
 /// Most bytes to keep free in a pool or in a class of images.
 const ROOM: u64 = 64 << 20;
 
+/// When to move the meshes of a pool, or the images of a class.
+#[derive(Clone, Copy)]
+pub(crate) struct Moves {
+    /// Bytes that the new home may take.
+    pub most: u64,
+    /// Fewest bytes worth giving back.
+    pub least: u64,
+}
+
 /// Bytes that `held` bytes should become, of which `used` hold meshes or
-/// images, if moving them is worth the work.  `most` is what the new home may
-/// take.
-pub(crate) fn fitting(held: u64, used: u64, most: u64) -> Option<u64> {
+/// images, if moving them is worth the work.
+pub(crate) fn fitting(held: u64, used: u64, moves: Moves) -> Option<u64> {
     let room = (used / 6).min(ROOM);
     let fit = (used + room).max(1 << 20);
     let tight = held < fit && held - used < room / 2;
-    let loose = held >= fit + (held / 8).max(16 << 20);
-    ((tight || loose) && fit <= most).then_some(fit)
+    let loose = held >= fit + (held / 8).max(moves.least);
+    ((tight || loose) && fit <= moves.most).then_some(fit)
 }
 
 struct Pool {
@@ -102,12 +110,13 @@ impl Pool {
     }
 
     /// See [`fitting`], in elements.
-    fn fitting(&self, gpu: &Gpu, most: u64) -> Option<u32> {
+    fn fitting(&self, gpu: &Gpu, moves: Moves) -> Option<u32> {
         let capacity = self.ranges.initial_range().end;
         let used = capacity - self.ranges.total_available();
         let bytes = |n: u32| u64::from(n) * self.stride;
-        let most = gpu.device.limits().max_buffer_size.min(most);
-        Some((fitting(bytes(capacity), bytes(used), most)? / self.stride) as u32)
+        let most = gpu.device.limits().max_buffer_size.min(moves.most);
+        let moves = Moves { most, ..moves };
+        Some((fitting(bytes(capacity), bytes(used), moves)? / self.stride) as u32)
     }
 
     /// Moves the ranges in use to a buffer of `capacity` elements, side by
@@ -365,14 +374,14 @@ impl Geometry {
     }
 
     /// See [`crate::Renderer::tidy`].
-    pub fn tidy(&mut self, gpu: &Gpu, most: u64) -> bool {
+    pub fn tidy(&mut self, gpu: &Gpu, moves: Moves) -> bool {
         let pools = [
             &mut self.vertices,
             &mut self.indices,
             &mut self.skin,
             &mut self.morphs,
         ];
-        let fit = |(kind, p): (usize, &&mut Pool)| Some((kind, p.fitting(gpu, most)?));
+        let fit = |(kind, p): (usize, &&mut Pool)| Some((kind, p.fitting(gpu, moves)?));
         let Some((kind, capacity)) = pools.iter().enumerate().find_map(fit) else {
             return false;
         };

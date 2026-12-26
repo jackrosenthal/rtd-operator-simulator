@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::geometry::fitting;
+use crate::geometry::{Moves, fitting};
 use crate::gpu::Gpu;
 use crate::material::Image;
 use crate::mips::MipGenerator;
@@ -392,13 +392,14 @@ impl Images {
     }
 
     /// See [`crate::Renderer::tidy`].
-    pub fn tidy(&mut self, gpu: &Gpu, most: u64) -> bool {
+    pub fn tidy(&mut self, gpu: &Gpu, moves: Moves) -> bool {
         let fit = self.classes.iter().enumerate().find_map(|(i, c)| {
             let layers = c.texture.depth_or_array_layers();
             let used = layers - c.free.len() as u32;
-            let most = most.min(u64::from(c.most(gpu)) * c.layer());
+            let most = moves.most.min(u64::from(c.most(gpu)) * c.layer());
+            let moves = Moves { most, ..moves };
             let bytes = |layers| u64::from(layers) * c.layer();
-            let fit = fitting(bytes(layers), bytes(used), most)?;
+            let fit = fitting(bytes(layers), bytes(used), moves)?;
             let fit = (fit / c.layer()).max(1) as u32;
             (fit != layers).then_some((i, fit))
         });

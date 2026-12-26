@@ -14,7 +14,7 @@ use crate::frame::{
     FEATURE_RAYS_PARTIAL, FEATURE_REFLECTIONS, FEATURE_RELIEF, FEATURE_TEMPORAL,
     FEATURE_VOLUMETRICS, FrameUniform, HDR, SPRAYS, Shared, VIEW_STRIDE, ViewUniform, offsets,
 };
-use crate::geometry::{Geometry, NONE};
+use crate::geometry::{Geometry, Moves, NONE};
 use crate::gi::{self, Gi, Grids};
 use crate::governor::Governor;
 use crate::gpu::Gpu;
@@ -371,7 +371,11 @@ impl Renderer {
     /// back the rest.  Without room, buffers move as the scene grows, which
     /// stalls a frame, so call this once a scene has loaded.
     pub fn reserve(&mut self) {
-        while self.move_one(u64::MAX) {}
+        let moves = Moves {
+            most: u64::MAX,
+            least: 16 << 20,
+        };
+        while self.move_one(moves) {}
     }
 
     /// Does a part of [`Self::reserve`], if worth the work.  Can stall a frame,
@@ -379,13 +383,16 @@ impl Renderer {
     pub fn tidy(&mut self) {
         let report = self.gpu.device.generate_allocator_report();
         let held = report.map_or(TIDY, |r| r.total_reserved_bytes);
-        self.move_one(TIDY.saturating_sub(held));
+        self.move_one(Moves {
+            most: TIDY.saturating_sub(held),
+            // People and buses come and go at every stop.
+            least: 64 << 20,
+        });
     }
 
-    /// Moves the images of one class or one pool of meshes, whose new home
-    /// takes up to `most` bytes.
-    fn move_one(&mut self, most: u64) -> bool {
-        self.images.tidy(&self.gpu, most) || self.geometry.tidy(&self.gpu, most)
+    /// Moves the images of one class, or one pool of meshes.
+    fn move_one(&mut self, moves: Moves) -> bool {
+        self.images.tidy(&self.gpu, moves) || self.geometry.tidy(&self.gpu, moves)
     }
 
     /// Uploads as much as a frame does, for screens which draw no scene.
