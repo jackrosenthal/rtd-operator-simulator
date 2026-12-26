@@ -489,13 +489,45 @@ fn blocked(l: Light, s: Point, noise: f32) -> Lit {
     return out;
 }
 
+// Light that lit pavement within 45 meters of a wall throws at the wall, on the
+// way of several bounces.
+fn wall_glow(s: Point) -> vec3f {
+    let away = max(abs(s.main.x), abs(s.main.y));
+    if frame.lamps == 0u || away > 700.0 { return vec3f(0.0); }
+    let ahead = normalize(s.normal.xy);
+    let world = vec2f(frame.cell.xy & vec2i(7)) * 256.0 + frame.offset.xy + s.main.xy;
+    let z = f32(frame.cell.z) * 256.0 - 1600.0 + frame.offset.z + s.main.z;
+    var glow = vec3f(0.0);
+    // Two strips of ground along the wall, each at three places.
+    var edges = array(3.0, 18.0, 45.0);
+    for (var i = 0; i < 6; i++) {
+        let near = edges[i / 3];
+        let far = edges[i / 3 + 1];
+        let along = vec2f(-ahead.y, ahead.x) * f32(i % 3 - 1);
+        let m = lamp_level(world + (ahead + along) * (near + far) * 0.5, 1);
+        if m[1].w < 1e-4 { continue; }
+        // Most lamps hang about 9 meters up.
+        let rise = z - m[0].w / m[1].w + 9.0;
+        if rise < -3.0 { continue; }
+        // Walls across the street light the foot of a wall.
+        let h = max(rise, 5.0);
+        let seen = h * (inverseSqrt(h * h + near * near) - inverseSqrt(h * h + far * far)) / 6.0;
+        glow += m[0].rgb * m[1].z / m[1].w * seen;
+    }
+    return glow * mix(0.9, 1.3, frame.snow_cover) * smoothstep(700.0, 450.0, away);
+}
+
 // Light of the lamp map on a surface.
 fn mapped_lights(s: Point) -> Lit {
     var out = Lit(vec3f(0.0), vec3f(0.0));
     // The map holds the street in front of a wall.
     let m = street_lamps(s.main + vec3f(s.normal.xy * 0.8, 0.0));
-    if m.rise <= 0.0 { return out; }
     let tint = s.albedo * (1.0 - s.metallic) / PI;
+    let ground = mix(0.12, 0.6, frame.snow_cover);
+    var glow = m.rise * vec3f(1.0, 0.94, 0.86) * ground * (0.55 - 0.45 * s.normal.z);
+    if abs(s.normal.z) < 0.5 { glow = max(glow, wall_glow(s) * saturate(2.0 * s.open)); }
+    let thrown = tint * glow * s.bounced;
+    if m.rise <= 0.0 { return Lit(thrown, vec3f(0.0)); }
     let same = length(m.toward);
     let l = m.toward / max(same, 1e-3);
     if s.open > 0.0 {
@@ -506,8 +538,7 @@ fn mapped_lights(s: Point) -> Lit {
         // Lamps on both sides light a wall more than their mean does.
         out.diffuse += tint * m.light * s.open * (1.0 - same) * 0.35 * (1.0 - s.normal.z * s.normal.z);
     }
-    let ground = mix(0.12, 0.6, frame.snow_cover);
-    out.diffuse += tint * m.rise * vec3f(1.0, 0.94, 0.86) * ground * (0.55 - 0.45 * s.normal.z) * s.bounced;
+    out.diffuse += thrown;
     return out;
 }
 
