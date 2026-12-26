@@ -479,6 +479,8 @@ pub struct Traffic {
     player_way: Option<(Arc<RoadPath>, Arc<Track>)>,
     /// Seconds for which the player's bus has stood with closed doors.
     pub(crate) player_waits: f64,
+    /// Where the player's bus goes next while pulling into a street.
+    player_enters: Option<Rect>,
     pub(crate) player_line: Option<StopLine>,
     player_turn: Option<PlayerTurn>,
     scratch: Scratch,
@@ -560,6 +562,7 @@ impl Traffic {
             player_x: 0.0,
             player_way: None,
             player_waits: 0.0,
+            player_enters: None,
             player_line: None,
             player_turn: None,
             scratch: Scratch::default(),
@@ -747,6 +750,7 @@ impl Traffic {
             }
         }
         self.follow_player();
+        self.player_enters = self.enters_street();
         self.run_signals();
         self.lay_out();
         self.watch_shoulders();
@@ -790,6 +794,22 @@ impl Traffic {
     /// yet.
     pub(crate) fn opening(&self) -> bool {
         self.ticks == 0
+    }
+
+    fn enters_street(&self) -> Option<Rect> {
+        /// Meters.
+        const NEXT: f64 = 6.0;
+        /// Seconds after which others no longer wait for a bus which stands.
+        const PATIENCE: f64 = 30.0;
+        let (course, p) = (self.player_course.as_ref()?, self.player.as_ref()?);
+        let enters = course.joining(self.player_x) && self.player_waits < PATIENCE;
+        enters.then_some(())?;
+        let (at, axis) = course.at(self.player_x + NEXT / 2.0);
+        Some(Rect {
+            center: at.truncate(),
+            axis,
+            half: DVec2::new(NEXT / 2.0, p.sections.first()?.half.y),
+        })
     }
 
     fn follow_player(&mut self) {
@@ -1795,6 +1815,17 @@ impl Traffic {
             if most < room {
                 room = most;
                 hit = Some((a.owner, a.speed));
+            }
+        }
+        if let (Some(next), Some(p)) = (&self.player_enters, &self.player)
+            && let Some(a) = scratch.test(next, p.position.z, DVec2::ZERO, Owner::Player, &sweep)
+            && a.gap > 0.5
+            && speed * speed / (2.0 * a.gap) < 4.0
+        {
+            let waits = t.follow(speed, wanted, a.gap, 0.0);
+            if waits < accel {
+                accel = waits;
+                cause = Cause::Courtesy;
             }
         }
         if let Some((curb, across)) = d.course.join(d.x - 0.5, JOIN)

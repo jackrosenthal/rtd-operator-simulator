@@ -464,6 +464,17 @@ impl Course {
         (enter + shift < (x + range).min(s.end)).then_some((enter + shift, exit + shift))
     }
 
+    /// Whether `x` lies on a street which [`Self::join`] tells of, past the
+    /// curb.
+    pub fn joining(&self, x: f64) -> bool {
+        let s = self.seg(x);
+        let Place::Track(t) = &s.place else {
+            return false;
+        };
+        let x = x - s.start + s.from;
+        t.joins.iter().any(|j| j.0 < x && x < j.1)
+    }
+
     /// Speed limit and road at a distance.
     pub fn limit(&self, x: f64) -> (f64, Option<Road>) {
         let s = self.seg(x);

@@ -172,7 +172,14 @@ impl Scratch {
         })
     }
 
-    fn test(&self, rect: &Rect, z: f64, velocity: DVec2, owner: Owner, s: &Sweep) -> Option<Ahead> {
+    pub fn test(
+        &self,
+        rect: &Rect,
+        z: f64,
+        velocity: DVec2,
+        owner: Owner,
+        s: &Sweep,
+    ) -> Option<Ahead> {
         let k = self
             .points
             .iter()
