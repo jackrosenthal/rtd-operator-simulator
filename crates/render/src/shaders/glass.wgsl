@@ -11,19 +11,25 @@ struct Drops { normal: vec2f, cover: f32, radius: f32 }
 // `amount` 0..1.
 fn beads(p: vec2f, cell_size: f32, amount: f32, seed: f32, pixel: f32) -> Drops {
     let q = p / cell_size;
-    let cell = floor(q);
-    let h = hash33(vec3f(cell, seed));
-    if h.z > amount { return Drops(vec2f(0.0), 0.0, 1.0); }
-    let grow = saturate((amount - h.z) * 5.0);
-    let r = mix(0.16, 0.42, h.x * h.y) * grow;
     // Beads thinner than a pixel fade.
     let wide = min(pixel / cell_size, 0.5);
-    let drawn = max(r, 0.6 * wide);
-    let d = fract(q) - 0.5 - (h.xy - 0.5) * max(0.9 - 2.0 * drawn - wide, 0.0);
-    let l = length(d * vec2f(1.0, 0.86));
-    let rim = drawn + 0.5 * wide;
-    let share = r / drawn;
-    return Drops(d / max(l, drawn), smoothstep(rim, rim - max(0.2 * drawn, wide), l) * share * share, drawn * cell_size);
+    var out = Drops(vec2f(0.0), 0.0, 1.0);
+    // Beads cross the edges of their cells, or they would form a grid.
+    for (var i = 0; i < 4; i++) {
+        let cell = floor(q - 0.5) + vec2f(f32(i % 2), f32(i / 2));
+        let h = hash33(vec3f(cell, seed));
+        if h.z > amount { continue; }
+        let grow = saturate((amount - h.z) * 5.0);
+        let r = mix(0.16, 0.42, h.x * h.y) * grow;
+        let drawn = max(r, 0.6 * wide);
+        let d = q - cell - 0.5 - (hash22(cell + seed * 17.0) - 0.5) * 0.9;
+        let l = length(d * vec2f(1.0, 0.86));
+        let rim = drawn + 0.5 * wide;
+        let share = r / drawn;
+        let cover = smoothstep(rim, rim - max(0.2 * drawn, wide), l) * share * share;
+        if cover > out.cover { out = Drops(d / max(l, drawn), cover, drawn * cell_size); }
+    }
+    return out;
 }
 
 fn rain_on_glass(uv: vec2f, mode: u32, across: vec2f) -> Drops {
