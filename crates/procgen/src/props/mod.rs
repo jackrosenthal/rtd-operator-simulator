@@ -633,6 +633,8 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     // Forest stays whole at every quality.  Only the trees beside the road have
     // models, and the rest of a tile joins one mesh.
     let forest = conifer && district(at) == District::Foothills;
+    // Crews cut the branches that reach over the pavement.
+    let room = street.map_or(f32::MAX, |h| h.curb().max(1.2));
     let near = |s: &Site, d: f32| s.streets.nearest(at, d, |_| true).is_some();
     // Leaves cost several times more to draw than solid cones.
     let modeled = match s.lib.yard_trees {
@@ -644,7 +646,7 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
         // Fewer, wider trees fill a hillside far away.
         let few = s.lib.yard_trees < 1.0;
         let whorls = s.fine && near(s, if few { 150.0 } else { 190.0 });
-        let (left_out, wide) = match (whorls, s.distant) {
+        let (left_out, wide): (_, f32) = match (whorls, s.distant) {
             (true, _) => (0.0, 1.0),
             (_, true) => (0.6, 1.7),
             _ if few => (0.35, 1.42),
@@ -655,11 +657,13 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
         }
         let species = mountain(s.input, pos, r.below(10));
         let foot = s.local(ground);
+        let height = height.clamp(2.5, 32.0);
         s.spires.push(Spire {
             foot,
-            height: height.clamp(2.5, 32.0),
+            height,
             species,
-            wide,
+            // The widest cones reach 0.6 of the height at a width of 1.
+            wide: wide.min(room / (0.6 * height)),
             tiers: match whorls {
                 true if near(s, 80.0) => 3,
                 true => 2,
@@ -717,7 +721,11 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
         Species::Ponderosa => 1.1,
         _ => 1.3,
     };
-    let spread = (crown / (height * species.spread())).clamp(full, 1.5);
+    let natural = height * species.spread();
+    let mut spread = (crown / natural).clamp(full, 1.5);
+    if forest {
+        spread = spread.min(room / natural);
+    }
     plant(s, ground, height, spread, species, &mut r);
     if forest {
         // Leaves are slow to draw into shadow maps, so a solid crown inside of
