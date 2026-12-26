@@ -17,14 +17,16 @@ pub(crate) const NONE: u32 = u32::MAX;
 /// Most bytes that a pool grows by at once, unless a mesh needs more.
 const STEP: u64 = 48 << 20;
 /// Most bytes to keep free in a pool or in a class of images.
-const ROOM: u64 = 96 << 20;
+const ROOM: u64 = 64 << 20;
 
 /// Bytes that `held` bytes should become, of which `used` hold meshes or
 /// images, if moving them is worth the work.
 pub(crate) fn fitting(held: u64, used: u64, most: u64) -> Option<u64> {
-    const LEAST: u64 = 16 << 20;
-    let fit = (used + (used / 4).min(ROOM)).max(LEAST).min(most);
-    (fit.abs_diff(held) >= (held / 8).max(LEAST)).then_some(fit)
+    let room = (used / 6).min(ROOM);
+    let fit = (used + room).max(1 << 20).min(most);
+    let tight = held < fit && held - used < room / 2;
+    let loose = held >= fit + (held / 8).max(16 << 20);
+    (tight || loose).then_some(fit)
 }
 
 struct Pool {

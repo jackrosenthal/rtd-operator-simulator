@@ -167,8 +167,11 @@ impl Gpu {
                     wgpu::ExperimentalFeatures::disabled()
                 },
                 // The renderer keeps a few large arrays, and hardly allocates
-                // while driving.
-                memory_hints: wgpu::MemoryHints::MemoryUsage,
+                // while driving.  Whatever is larger than a block gets memory
+                // of the right size, without a gap.
+                memory_hints: wgpu::MemoryHints::Manual {
+                    suballocated_device_memory_block_size: 8 << 20..16 << 20,
+                },
                 ..Default::default()
             })
             .await?;
