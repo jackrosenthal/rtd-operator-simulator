@@ -1,10 +1,14 @@
-//! Conifers of a distant hillside, as one solid mesh.
+//! Conifers of a distant hillside, as one mesh.
+
+use std::collections::HashMap;
+use std::f32::consts::{PI, TAU};
 
 use glam::{Vec2, Vec3, Vec4};
-use rtd_render::MeshData;
+use rtd_render::{Image, MeshData};
 
 use super::{Species, Trees};
-use crate::kit::{Builder, Rng, mix, rgb};
+use crate::kit::{Builder, Rng};
+use crate::raster::{Canvas, Paste};
 
 /// A tree which stands too far away for a model.
 #[derive(Clone, Copy, Debug)]
@@ -13,110 +17,241 @@ pub struct Spire {
     pub foot: Vec3,
     pub height: f32,
     pub species: Species,
-    /// Width, compared with a common tree.
+    /// Width, compared with a common tree or group.
     pub wide: f32,
-    /// Whorls of branches, more for a tree close by.
-    pub tiers: u8,
+    /// Rise of the ground toward the east and north.
+    pub slope: Vec2,
+    pub form: Form,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Form {
+    Single,
+    /// Stands for the smaller trees around the tree, too.
+    Group,
     /// Only casts the shadow of a tree with leaves.
-    pub core: bool,
+    Core,
+}
+
+/// Pixels of the picture with every card: a row of single trees above a row of
+/// groups.
+const SIZE: [usize; 2] = [1024, 512];
+const SINGLE: usize = 128;
+const GROUP: usize = 256;
+const SINGLES: [(Species, usize); 8] = [
+    (Species::Ponderosa, 0),
+    (Species::Ponderosa, 1),
+    (Species::Ponderosa, 2),
+    (Species::DouglasFir, 0),
+    (Species::DouglasFir, 1),
+    (Species::DouglasFir, 2),
+    (Species::Spruce, 0),
+    (Species::Spruce, 1),
+];
+/// Width of a group over the height.
+const SPREAD: f32 = 0.95;
+
+/// Baked pictures of the shapes of a species, two views each, side by side.
+pub(super) type Pictures = HashMap<Species, Vec<Baked>>;
+
+pub(super) struct Baked {
+    pub image: Image,
+    /// Width of a view over the height.
+    pub aspect: f32,
+}
+
+/// The picture for the cards of [`Trees::mass`].
+pub(super) fn paint(pictures: &Pictures) -> Image {
+    let mut canvas = Canvas::new(SIZE[0], SIZE[1]);
+    let view = |image: &Image, i: usize| {
+        let w = image.width as usize / 2;
+        [i * w, 0, w, image.height as usize]
+    };
+    // A crossed pair hides the sky here, unlike the pair of a tree nearby.
+    const DENSE: f32 = 1.5;
+    // Tips catch the light, and the boughs below stand in the shade of neighbors.
+    const LIGHT: [f32; 2] = [1.35, 0.45];
+    for (i, (species, shape)) in SINGLES.into_iter().enumerate() {
+        let image = &pictures[&species][shape].image;
+        canvas.paste(
+            image,
+            &Paste {
+                from: view(image, 0),
+                foot: Vec2::new((i as f32 + 0.5) * SINGLE as f32, GROUP as f32),
+                size: Vec2::new(SINGLE as f32, GROUP as f32 - 1.0),
+                light: LIGHT,
+                dense: DENSE,
+            },
+        );
+    }
+    for group in 0..SIZE[0] / GROUP {
+        let mut r = Rng::new(group as u64 * 31 + 5);
+        let (lead, mate) = match group {
+            0 | 1 => (Species::Ponderosa, Species::DouglasFir),
+            _ => (Species::DouglasFir, Species::Spruce),
+        };
+        // From the back to the front: place, height, and light.  The trees behind
+        // are in the shade of the others.
+        let spots = [
+            (0.24, 0.84, 0.62),
+            (0.76, 0.74, 0.62),
+            (0.50, 0.99, 0.85),
+            (0.14, 0.52, 0.85),
+            (0.88, 0.60, 0.9),
+            (0.33, 0.64, 1.0),
+            (0.68, 0.47, 1.0),
+        ];
+        for (i, (x, tall, light)) in spots.into_iter().enumerate() {
+            let species = if i != 2 && r.chance(0.3) { mate } else { lead };
+            let baked = &pictures[&species][r.below(super::SHAPES)];
+            let tall = if i == 2 {
+                tall
+            } else {
+                tall * r.range(0.85, 1.1)
+            };
+            let half = 0.5 * tall * baked.aspect / SPREAD;
+            let x = (x + r.range(-0.05, 0.05)).clamp(half, 1.0 - half);
+            let shade = light * r.range(0.9, 1.05);
+            canvas.paste(
+                &baked.image,
+                &Paste {
+                    from: view(&baked.image, r.below(2)),
+                    foot: Vec2::new((group as f32 + x) * GROUP as f32, SIZE[1] as f32),
+                    size: Vec2::new(2.0 * half, tall) * GROUP as f32,
+                    light: LIGHT.map(|l| l * shade),
+                    dense: DENSE,
+                },
+            );
+        }
+    }
+    canvas.finish()
 }
 
 impl Trees {
-    /// Three or four triangles for each tree and tier.  Solid faces hide what
-    /// lies behind, which cards with holes cannot.
+    /// Two crossed cards for each tree or group.
     pub fn mass(&self, trees: &[Spire]) -> MeshData {
         let mut b = Builder::new();
         for t in trees {
             let mut r = Rng::at(t.foot.x * 7.0 + t.foot.z, t.foot.y * 7.0);
-            let habit = t.species.habit();
-            let skin = if t.core { self.core } else { self.solid };
-            // Conifers have the same colors in every shape.
-            let [light, dark] = t.species.foliage(0, self.day).colors;
-            let color = mix(light, dark, r.unit());
-            let k = r.range(0.8, 1.05);
-            let shade = |c: [u8; 4], k: f32| {
-                let v = |v: u8| (f32::from(v) * k) as u8;
-                [v(c[0]), v(c[1]), v(c[2]), 255]
-            };
-            // Pines round off, and firs come to a point.
-            let round = t.species == Species::Ponderosa || t.species == Species::AustrianPine;
+            if t.form == Form::Core {
+                self.crown(&mut b, t, &mut r);
+                continue;
+            }
             // No two trees of a forest look alike.
-            let height = t.height * if t.core { 1.0 } else { r.range(0.8, 1.15) };
-            let sides = match t.tiers {
-                _ if t.core => 5,
-                1 => 3,
-                _ => 4,
+            let height = t.height * r.range(0.78, 1.18);
+            let group = t.form == Form::Group;
+            let aspect = if group {
+                SPREAD
+            } else {
+                self.aspects[&t.species]
             };
-            // As wide as the surveyed crowns, since a triangle covers less than
-            // half of the circle around it.
-            let spread = match round {
-                _ if t.core => habit.spread,
-                true => 0.30 * r.range(0.8, 1.25),
-                false => 0.25 * r.range(0.8, 1.2),
-            };
-            let full = if sides == 3 { 1.2 } else { 1.0 };
-            let wide = t.wide * height * spread * full;
-            // One cone reaches into the slope, so that no gap shows below the rim
-            // from the road.
-            let bottom = match t.tiers {
-                _ if t.core => habit.fork.max(0.18) + 0.06,
-                1 => -0.12,
-                _ if round => 0.16,
-                _ => 0.02,
-            };
-            let peak = if round { 0.94 } else { 1.0 };
-            let lean = Vec2::new(r.range(-0.06, 0.06), r.range(-0.06, 0.06)) * height;
-            let low = shade(mix(color, rgb(0x20261c), 0.3), 0.68 * k);
-            // Needles shade each other, which a solid face lacks.
-            let high = shade(mix(color, rgb(0x3a3a28), 0.15), 0.82 * k);
-            for tier in 0..t.tiers {
-                let at = |up: f32| t.foot + (lean * up).extend(height * up);
-                let from = f32::from(tier) / f32::from(t.tiers);
-                // Each tier reaches into the one above.
-                let to = ((f32::from(tier) + 1.7) / f32::from(t.tiers)).min(1.0);
-                let base = at(bottom + (peak - bottom) * from);
-                let tip = at(bottom + (peak - bottom) * to);
-                let swell = if round {
-                    [0.8, 1.0, 0.85, 0.6][usize::from(tier) * 4 / usize::from(t.tiers)]
-                } else {
-                    1.0 - from
+            let wide = t.wide * height * aspect * r.range(0.85, 1.2);
+            // Old and young needles, in the light which the shader adds to a seed
+            // of zero.
+            let k = r.range(0.76, 0.98);
+            let warm = r.range(0.9, 1.01);
+            let tint = [k * warm, k, k * (1.9 - warm)].map(|c| (c * 255.0) as u8);
+            // Neighbors shade the lower boughs.
+            let shade = tint.map(|c| (f32::from(c) * 0.72) as u8);
+            // Slopes steeper than this are rock, where few trees stand.
+            let slope = t.slope.clamp_length_max(1.0);
+            let turn = r.range(0.0, PI);
+            for side in 0..2 {
+                let right = Vec2::from_angle(turn + side as f32 * PI / 2.0);
+                let [u0, u1, v0, v1] = cell(t.species, group, &mut r);
+                // A card follows the ground, and the trees in the picture stay
+                // upright.
+                let rise = right.dot(slope);
+                let mut vertex = |x: f32, up: f32| {
+                    let p = right * x * wide;
+                    let foot = Vec3::new(p.x, p.y, rise * x * wide - 0.03 * height);
+                    let out = p.extend(0.4 * up * height) / wide + Vec3::Z * 0.6;
+                    let ([red, green, blue], sky) =
+                        if up > 0.0 { (tint, 255) } else { (shade, 90) };
+                    b.sky = sky;
+                    b.vertex(
+                        t.foot + foot + Vec3::Z * up * height,
+                        out.normalize(),
+                        right.extend(0.0).extend(1.0),
+                        Vec2::new(u0 + (u1 - u0) * (x + 0.5), v1 + (v0 - v1) * up),
+                        [red, green, blue, 255],
+                    )
                 };
-                let spin = r.range(0.0, std::f32::consts::TAU);
-                let rim: Vec<(Vec3, Vec3)> = (0..sides)
-                    .map(|i| {
-                        let turn = (i as f32 + r.range(-0.25, 0.25)) / sides as f32;
-                        let out = Vec2::from_angle(spin + turn * std::f32::consts::TAU);
-                        let sag = if t.tiers > 1 {
-                            r.range(-0.05, 0.02)
-                        } else {
-                            0.0
-                        };
-                        let far = out * wide * swell * r.range(0.72, 1.18);
-                        let at = base + far.extend(sag * height);
-                        (at, out.extend(0.4).normalize())
-                    })
-                    .collect();
-                // Snow stays off a core, which leaves hide.
-                let [under, over] = if t.core { [70; 2] } else { [215, 255] };
-                b.sky = under;
-                let v: Vec<u32> = rim
-                    .iter()
-                    .map(|&(p, n)| b.vertex(p, n, Vec4::X, Vec2::ZERO, low))
-                    .collect();
-                if tier == 0 && (t.tiers > 1 || t.core) {
-                    for i in 1..sides - 1 {
-                        b.indices(skin, &[v[0], v[i + 1], v[i]]);
-                    }
-                }
-                b.sky = over;
-                for i in 0..sides {
-                    let j = (i + 1) % sides;
-                    let n = (rim[i].1 + rim[j].1 + Vec3::Z * 0.6).normalize_or(Vec3::Z);
-                    let top = b.vertex(tip, n, Vec4::X, Vec2::ZERO, high);
-                    b.indices(skin, &[v[i], v[j], top]);
-                }
+                let v =
+                    [(-0.5, 0.0), (0.5, 0.0), (0.5, 1.0), (-0.5, 1.0)].map(|(x, up)| vertex(x, up));
+                b.indices(self.stand, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
             }
         }
         b.finish()
     }
+
+    /// A solid crown of two tiers.
+    fn crown(&self, b: &mut Builder, t: &Spire, r: &mut Rng) {
+        const SIDES: usize = 5;
+        const TIERS: usize = 2;
+        let habit = t.species.habit();
+        let round = t.species == Species::Ponderosa || t.species == Species::AustrianPine;
+        let wide = t.wide * t.height * habit.spread;
+        let bottom = habit.fork.max(0.18) + 0.06;
+        let peak = if round { 0.94 } else { 1.0 };
+        b.sky = 70;
+        let dark = [30, 34, 28, 255];
+        for tier in 0..TIERS {
+            let at = |up: f32| t.foot + Vec3::Z * t.height * up;
+            let from = tier as f32 / TIERS as f32;
+            // Each tier reaches into the one above.
+            let to = ((tier as f32 + 1.7) / TIERS as f32).min(1.0);
+            let base = at(bottom + (peak - bottom) * from);
+            let tip = at(bottom + (peak - bottom) * to);
+            let swell = match (round, tier) {
+                (true, 0) => 0.8,
+                (true, _) => 0.85,
+                _ => 1.0 - from,
+            };
+            let spin = r.range(0.0, TAU);
+            let rim: Vec<u32> = (0..SIDES)
+                .map(|i| {
+                    let turn = (i as f32 + r.range(-0.25, 0.25)) / SIDES as f32;
+                    let out = Vec2::from_angle(spin + turn * TAU);
+                    let far = out * wide * swell * r.range(0.72, 1.18);
+                    let sag = r.range(-0.05, 0.02) * t.height;
+                    let n = out.extend(0.4).normalize();
+                    b.vertex(base + far.extend(sag), n, Vec4::X, Vec2::ZERO, dark)
+                })
+                .collect();
+            if tier == 0 {
+                for i in 1..SIDES - 1 {
+                    b.indices(self.core, &[rim[0], rim[i + 1], rim[i]]);
+                }
+            }
+            let top = b.vertex(tip, Vec3::Z, Vec4::X, Vec2::ZERO, dark);
+            for i in 0..SIDES {
+                b.indices(self.core, &[rim[i], rim[(i + 1) % SIDES], top]);
+            }
+        }
+    }
+}
+
+/// Part of the picture for one card, mirrored at random: left, right, top, and
+/// bottom.
+fn cell(species: Species, group: bool, r: &mut Rng) -> [f32; 4] {
+    let (i, wide, top) = if group {
+        let pines = species == Species::Ponderosa;
+        (r.below(2) + if pines { 0 } else { 2 }, GROUP, 0.5)
+    } else {
+        let fits: Vec<usize> = (0..SINGLES.len())
+            .filter(|&i| SINGLES[i].0 == species)
+            .collect();
+        (r.pick(&fits), SINGLE, 0.0)
+    };
+    let w = wide as f32 / SIZE[0] as f32;
+    // Coarse mips mix the neighbors at the edge.
+    let edge = 0.02 * w;
+    let (left, right) = (i as f32 * w + edge, (i + 1) as f32 * w - edge);
+    let (left, right) = if r.chance(0.5) {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    [left, right, top, top + 0.5]
 }

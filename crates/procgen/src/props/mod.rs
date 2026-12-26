@@ -36,7 +36,7 @@ use crate::kit::{Builder, Frame, Rng, contains, ring};
 use crate::palette::Palette;
 use crate::stations::Service;
 use crate::streets::{Streets, Track};
-use crate::trees::mass::Spire;
+use crate::trees::mass::{Form, Spire};
 use crate::trees::undergrowth::Undergrowth;
 use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
@@ -410,25 +410,23 @@ impl<'a> Site<'a> {
             screen_size,
         };
         if !self.spires.is_empty() {
-            // Fewer, wider trees cover the same ground from afar and in mirrors.
-            let (every, wider) = if self.distant || self.lib.yard_trees < 1.0 {
-                (3, 1.6)
-            } else {
-                (2, 1.45)
-            };
+            // Fewer, wider groups cover the same ground from afar and in mirrors.
             let few: Vec<Spire> = self
                 .spires
                 .iter()
-                .step_by(every)
-                .map(|t| Spire {
-                    wide: wider * t.wide,
-                    tiers: 1,
-                    ..*t
+                .enumerate()
+                .filter(|(i, t)| t.form == Form::Single || i % 3 != 0)
+                .map(|(_, t)| match t.form {
+                    Form::Group => Spire {
+                        wide: 1.15 * t.wide,
+                        ..*t
+                    },
+                    _ => *t,
                 })
                 .collect();
             // Shadows end before the farthest tiles.
             let cast_shadows = !self.distant;
-            mass(vec![lod(&self.spires, 0.8), lod(&few, 0.0)], cast_shadows);
+            mass(vec![lod(&self.spires, 0.45), lod(&few, 0.0)], cast_shadows);
         }
         if !self.cores.is_empty() {
             mass(vec![lod(&self.cores, 0.0)], true);
@@ -617,15 +615,8 @@ fn simple(kind: &PropKind) -> Option<Item> {
 /// Douglas fir keeps to the shade, and ponderosa pine to the sun.  Spruce joins
 /// the two near Nederland.  `k` is random, 0 to 9.
 fn mountain(input: &TileInput, pos: [f32; 3], k: usize) -> Species {
-    const CELLS: usize = TERRAIN_CELLS + 1;
-    let origin = input.tile.id.origin();
-    let q = (DVec2::new(pos[0] as f64, pos[1] as f64) - origin) / TILE_SIZE;
-    let q = (q * TERRAIN_CELLS as f64)
-        .as_uvec2()
-        .min(UVec2::splat(TERRAIN_CELLS as u32 - 2));
-    let at = |dy: u32| input.tile.terrain[(q.y + dy) as usize * CELLS + q.x as usize];
     // Slopes that face north fall toward the north.
-    let north = (at(0) - at(2)) / (2.0 * TILE_SIZE as f32 / TERRAIN_CELLS as f32);
+    let north = -slope(input, pos).y;
     let shade = 4.5 + 14.0 * north + (pos[2] - 2200.0) / 250.0;
     if (k as f32) > shade {
         Species::Ponderosa
@@ -634,6 +625,19 @@ fn mountain(input: &TileInput, pos: [f32; 3], k: usize) -> Species {
     } else {
         Species::DouglasFir
     }
+}
+
+/// Rise of the coarse ground toward the east and north.
+fn slope(input: &TileInput, pos: [f32; 3]) -> Vec2 {
+    const CELLS: usize = TERRAIN_CELLS + 1;
+    let origin = input.tile.id.origin();
+    let q = (DVec2::new(pos[0] as f64, pos[1] as f64) - origin) / TILE_SIZE;
+    let q = (q * TERRAIN_CELLS as f64)
+        .as_uvec2()
+        .min(UVec2::splat(TERRAIN_CELLS as u32 - 2));
+    let at = |x: u32, y: u32| input.tile.terrain[(q.y + y) as usize * CELLS + (q.x + x) as usize];
+    let across = 2.0 * TILE_SIZE as f32 / TERRAIN_CELLS as f32;
+    Vec2::new(at(2, 0) - at(0, 0), at(0, 2) - at(0, 0)) / across
 }
 
 /// Meters of a square whose conifers count as neighbors.
@@ -661,9 +665,10 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     // Crews cut the branches that reach over the pavement.
     let room = street.map_or(f32::MAX, |h| h.curb().max(1.2));
     let near = |s: &Site, d: f32| s.streets.nearest(at, d, |_| true).is_some();
-    // Leaves cost several times more to draw than solid cones, which only pass
-    // for trees in a crowd.
-    let alone = s.crowds.get(&stand(pos)).is_none_or(|&n| n <= 3);
+    // Leaves cost several times more to draw than pictures, which only pass for
+    // trees in a crowd.
+    let crowd = s.crowds.get(&stand(pos)).copied().unwrap_or(0);
+    let alone = crowd <= 3;
     let modeled = match (s.lib.yard_trees, s.fine) {
         (..0.5, true) if thin => 60.0,
         (..0.5, true) => 95.0,
@@ -674,49 +679,31 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
         _ => 0.0,
     };
     if forest && !near(s, modeled) {
-        // Fewer, wider trees fill a hillside far away.
-        let few = s.lib.yard_trees < 1.0;
-        let whorls = s.fine && near(s, if few { 150.0 } else { 190.0 });
-        let (left_out, wide): (_, f32) = match (whorls, s.distant) {
-            (true, _) => (0.0, 1.0),
-            (_, true) => (0.6, 1.7),
-            _ if few => (0.35, 1.42),
-            _ => (0.0, 1.15),
+        let species = mountain(s.input, pos, r.below(10));
+        // Dry slopes with pines stay open.
+        let form = match (crowd, species) {
+            (0..=2, _) | (3, Species::Ponderosa) => Form::Single,
+            _ => Form::Group,
+        };
+        // Fewer, wider groups fill a hillside far away.
+        let (left_out, wide): (_, f32) = match (form, s.distant) {
+            (Form::Group, true) => (0.5, 1.3),
+            (Form::Group, _) if s.lib.yard_trees < 1.0 => (0.35, 1.15),
+            _ => (0.0, 1.0),
         };
         if r.unit() < left_out {
             return;
         }
-        let species = mountain(s.input, pos, r.below(10));
-        let foot = s.local(ground);
         let height = height.clamp(2.5, 32.0);
-        let tree = Spire {
-            foot,
+        s.spires.push(Spire {
+            foot: s.local(ground),
             height,
             species,
-            // The widest cones reach 0.6 of the height at a width of 1.
-            wide: wide.min(room / (0.6 * height)),
-            tiers: match whorls {
-                true if near(s, 80.0) => 3,
-                true => 2,
-                false => 1,
-            },
-            core: false,
-        };
-        if tree.wide < 1.3 {
-            s.spires.push(tree);
-            return;
-        }
-        // One cone as wide as two trees looks like a pyramid.
-        let apart =
-            Vec2::from_angle(r.range(0.0, std::f32::consts::TAU)) * 0.1 * height * tree.wide;
-        for (side, tall) in [(1.0, 1.0), (-1.0, r.range(0.55, 0.85))] {
-            s.spires.push(Spire {
-                foot: foot + (side * apart).extend(0.0),
-                height: height * tall,
-                wide: 0.68 * tree.wide,
-                ..tree
-            });
-        }
+            // The widest cards reach 0.75 of the height to each side.
+            wide: wide.min(room / (0.75 * height)),
+            slope: slope(s.input, pos),
+            form,
+        });
         return;
     }
     if thin && !forest {
@@ -785,8 +772,8 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
             height: height.clamp(2.5, 32.0) * 0.94,
             species,
             wide: 0.75 * spread,
-            tiers: 2,
-            core: true,
+            slope: Vec2::ZERO,
+            form: Form::Core,
         });
     }
     if let Some(h) = street

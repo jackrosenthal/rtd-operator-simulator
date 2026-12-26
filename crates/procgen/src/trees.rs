@@ -16,6 +16,7 @@ use rtd_render::{
 use crate::kit::{Builder, Color, Rng, Skin, mix, rgb};
 use crate::raster::{Canvas, Paint, picture};
 use limbs::Skeleton;
+use mass::{Baked, Pictures};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Species {
@@ -1043,11 +1044,12 @@ fn deciduous(
 pub struct Trees {
     meshes: HashMap<Species, Vec<MeshHandle>>,
     images: Vec<TextureId>,
-    /// Untextured foliage of trees far away.
-    solid: MaterialId,
+    /// Pictures of single conifers and groups, for far forests.
+    stand: MaterialId,
+    /// Width of such a conifer over the height.
+    aspects: HashMap<Species, f32>,
     /// Shades the ground below a tree whose leaves cast no shadows.
     core: MaterialId,
-    day: u32,
 }
 
 pub const SHAPES: usize = 3;
@@ -1120,10 +1122,16 @@ impl Trees {
                 .map(|(b, size)| lod(b.finish(), size))
                 .collect();
             let bare = !s.evergreen() && s.foliage(i as usize, day).share < 0.35;
-            let (far, picture) = impostor(up, &lods[0].mesh, &sprigs, bare, s.evergreen());
-            lods.push(lod(far, 0.006));
+            let (picture, span) = impostor(&lods[0].mesh, &sprigs, s.evergreen());
+            let id = up.create_image(picture.clone());
+            let skin = up.add_material(&whole(id, bare, s.evergreen()));
+            lods.push(lod(cards(skin, span, bare), 0.006));
             // Shadows and mirrors are too coarse for the finest level.
-            (up.upload_close_lods(&lods, 1), picture)
+            let baked = Baked {
+                image: picture,
+                aspect: span.x / span.y,
+            };
+            (up.upload_close_lods(&lods, 1), id, baked)
         };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
         let mut meshes: HashMap<Species, Vec<MeshHandle>> = HashMap::new();
@@ -1143,29 +1151,27 @@ impl Trees {
             all.sort_by_key(|d| d.0);
             all
         });
-        for (i, (mesh, picture)) in done {
+        let mut pictures = Pictures::new();
+        for (i, (mesh, id, baked)) in done {
             meshes.entry(work[i].0).or_default().push(mesh);
-            images.push(picture);
+            images.push(id);
+            pictures.entry(work[i].0).or_default().push(baked);
         }
-        // Foliage has less glare against the sun, and snow in clumps.
-        let leafy = Material {
-            shading: Shading::Foliage {
-                translucency: 0.2,
-                wind: 0.0,
-            },
-            ..Material::plain([1.0; 3], 0.95)
-        };
-        let solid = up.add_material(&leafy);
+        let mean = |b: &Vec<Baked>| b.iter().map(|b| b.aspect).sum::<f32>() / b.len() as f32;
+        let aspects = pictures.iter().map(|(&s, b)| (s, mean(b))).collect();
+        let picture = up.create_image(mass::paint(&pictures));
+        images.push(picture);
+        let stand = up.add_material(&whole(picture, false, true));
         let core = up.add_material(&Material {
             shadow_only: true,
-            ..leafy
+            ..Material::plain([1.0; 3], 0.95)
         });
         Self {
             meshes,
             images,
-            solid,
+            stand,
+            aspects,
             core,
-            day,
         }
     }
 
@@ -1188,14 +1194,31 @@ fn lod(mesh: MeshData, screen_size: f32) -> Lod {
     Lod { mesh, screen_size }
 }
 
-/// Two crossed cards with pictures of the tree.
+/// A picture of a whole tree.
+fn whole(picture: TextureId, bare: bool, evergreen: bool) -> Material {
+    Material {
+        shading: Shading::Foliage {
+            translucency: match (bare, evergreen) {
+                (true, _) => 0.0,
+                (_, true) => 0.25,
+                _ => 0.4,
+            },
+            wind: 0.03,
+        },
+        color_map: Some(picture),
+        double_sided: true,
+        alpha_test: true,
+        roughness: 0.8,
+        ..Material::default()
+    }
+}
+
+/// Two views of a tree, side by side, and the width and height of each in meters.
 fn impostor(
-    up: &Uploader,
     mesh: &MeshData,
     sprigs: &HashMap<Sprig, (Image, MaterialId)>,
-    bare: bool,
     evergreen: bool,
-) -> (MeshData, TextureId) {
+) -> (Image, Vec2) {
     const SIZE: [usize; 2] = [256, 256];
     let bounds = mesh
         .positions
@@ -1259,22 +1282,11 @@ fn impostor(
         };
         p[3] = (p[3] as f32 * dense).min(255.0) as u8;
     }
-    let picture = up.create_image(picture);
-    let mat = up.add_material(&Material {
-        shading: Shading::Foliage {
-            translucency: match (bare, evergreen) {
-                (true, _) => 0.0,
-                (_, true) => 0.25,
-                _ => 0.4,
-            },
-            wind: 0.03,
-        },
-        color_map: Some(picture),
-        double_sided: true,
-        alpha_test: true,
-        roughness: 0.8,
-        ..Material::default()
-    });
+    (picture, span)
+}
+
+/// Two crossed cards for a picture.
+fn cards(mat: MaterialId, span: Vec2, bare: bool) -> MeshData {
     let mut b = Builder::new();
     for view in 0..2 {
         let (sin, cos) = (view as f32 * PI / 2.0).sin_cos();
@@ -1295,5 +1307,5 @@ fn impostor(
         ];
         b.indices(mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
     }
-    (b.finish(), picture)
+    b.finish()
 }

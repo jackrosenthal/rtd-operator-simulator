@@ -1324,19 +1324,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         case KIND_FOLIAGE: {
             s.model = MODEL_FOLIAGE;
             s.param = m.params.x;
-            if m.maps.x == NONE {
-                // The solid conifers of far forests.  Fabric and milky glass,
-                // which let more light through, show no leaves.
-                if m.params.x < 0.25 {
-                    let o = v.object * vec3f(1.0, 1.0, 2.4);
-                    let bough = tile_noise(o / 14.0 + 0.37, pixel / 6.0);
-                    let twig = tile_noise(o / 5.0, pixel / 2.1);
-                    let lit = smoothstep(0.34, 0.66, bough.r * 0.5 + twig.g * 0.5);
-                    s.albedo *= mix(vec3f(0.22, 0.26, 0.3), vec3f(0.82, 0.86, 0.9), lit);
-                    s.normal = normalize(s.normal + (vec3f(twig.b, twig.r, bough.g) - 0.5) * 1.8);
-                }
-                break;
-            }
+            // Fabric and milky glass, which show no leaves.
+            if m.maps.x == NONE { break; }
             s.albedo *= 0.8 + 0.4 * hash11(floor(inst.seed * 97.0) + 0.5);
             // Boughs differ in age, light, and thickness.
             let bough = tile_noise(v.object / 9.0 + inst.seed, pixel / 9.0);

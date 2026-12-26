@@ -11,6 +11,19 @@ pub struct Canvas {
     pub pixels: Vec<([f32; 3], f32)>,
 }
 
+/// Where and how [`Canvas::paste`] draws a part of an image.
+pub struct Paste {
+    /// Left, top, width, and height in the image.
+    pub from: [usize; 4],
+    /// Middle of the bottom edge on the canvas.
+    pub foot: Vec2,
+    pub size: Vec2,
+    /// Factors for the color at the top and at the bottom.
+    pub light: [f32; 2],
+    /// Factor for the coverage.
+    pub dense: f32,
+}
+
 impl Canvas {
     pub fn new(width: usize, height: usize) -> Self {
         Self {
@@ -42,6 +55,41 @@ impl Canvas {
                 let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
                 let a = (0.5 - distance(p)).clamp(0.0, 1.0);
                 if a > 0.0 {
+                    self.over(x, y, color, a);
+                }
+            }
+        }
+    }
+
+    /// Draws a part of an image over the canvas, at the same size or smaller.
+    pub fn paste(&mut self, image: &Image, p: &Paste) {
+        let [left, top, w, h] = p.from;
+        let corner = p.foot - Vec2::new(p.size.x / 2.0, p.size.y);
+        let lo = corner.max(Vec2::ZERO).as_usizevec2();
+        let hi = (corner + p.size).ceil().as_usizevec2();
+        let step = Vec2::new(w as f32, h as f32) / p.size;
+        // Samples per pixel along each axis.
+        const N: usize = 3;
+        for y in lo.y..hi.y.min(self.height) {
+            let down = ((y as f32 + 0.5 - corner.y) / p.size.y).clamp(0.0, 1.0);
+            let light = p.light[0] + (p.light[1] - p.light[0]) * down;
+            for x in lo.x..hi.x.min(self.width) {
+                let (mut color, mut cover) = ([0.0; 3], 0.0);
+                for i in 0..N * N {
+                    let sub = Vec2::new((i % N) as f32 + 0.5, (i / N) as f32 + 0.5) / N as f32;
+                    let q = (Vec2::new(x as f32, y as f32) + sub - corner) * step;
+                    if q.x < 0.0 || q.y < 0.0 || q.x >= w as f32 || q.y >= h as f32 {
+                        continue;
+                    }
+                    let at = (top + q.y as usize) * image.width as usize + left + q.x as usize;
+                    let t = &image.rgba[at * 4..at * 4 + 4];
+                    let a = f32::from(t[3]) / 255.0;
+                    (0..3).for_each(|c| color[c] += decode(t[c]) * a);
+                    cover += a;
+                }
+                if cover > 0.0 {
+                    let color = color.map(|c| c / cover * light);
+                    let a = (cover / (N * N) as f32 * p.dense).min(1.0);
                     self.over(x, y, color, a);
                 }
             }
