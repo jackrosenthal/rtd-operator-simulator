@@ -1,7 +1,8 @@
 # Ways which OpenStreetMap draws in the wrong place.  Every node of `ways` moves
 # to the closest point of `line`, or by `shift`: meters east and north within
 # `radius` of `center`, fading to zero over the next `fade` meters.  Where the
-# line covers only a `part`, nodes past either end stay.
+# line covers only a `part`, nodes past either end stay.  Ways without a line stay
+# in place too, and none of these ways follow the survey of 2022.
 #
 # A `redrawn` way runs along `line` from end to end, in the way's direction.  With
 # a `lane`, the way is one lane of that many meters, one way.  The way may end on
@@ -1030,3 +1031,102 @@ ways = [786111275]
 shift = { by = [-0.4, -4.0], center = [39.743324, -105.012427], radius = 0.4, fade = 0.1 }
 confidence = "assumed"
 source = "The map cuts the platform along the edge of the bridge in photos"
+
+[[realigned]]
+place = "East Emma Street, Lafayette, from the roundabout to 120th Street: right in OpenStreetMap, rebuilt since the survey"
+ways = [383362857]
+confidence = "confirmed"
+source = "Curbs in Esri World Imagery of 2025-09-06"
+
+[[redrawn]]
+place = "Roundabout at East Emma Street, way in from the east"
+way = 1327482820
+lane = 4.5
+line = [
+  [39.9938735, -105.0747004],
+  [39.9939115, -105.0749272],
+  [39.9939208, -105.0750496],
+  [39.9939158, -105.0752090],
+  [39.9939064, -105.0753338],
+  [39.9938962, -105.0754469],
+  [39.9938975, -105.0755011],
+  [39.9939089, -105.0755698],
+  [39.9939274, -105.0756317],
+]
+confidence = "confirmed"
+source = "OpenStreetMap; width between the curbs in Esri World Imagery of 2025-09-06"
+
+[[redrawn]]
+place = "Roundabout at East Emma Street, way in from the west"
+way = 1327482821
+lane = 4.5
+line = [
+  [39.9939072, -105.0766307],
+  [39.9938684, -105.0764618],
+  [39.9938509, -105.0763606],
+  [39.9938457, -105.0761917],
+  [39.9938353, -105.0761088],
+  [39.9938139, -105.0760224],
+  [39.9937979, -105.0759761],
+  [39.9937819, -105.0759297],
+]
+confidence = "confirmed"
+source = "OpenStreetMap; width between the curbs in Esri World Imagery of 2025-09-06"
+
+[[redrawn]]
+place = "Roundabout at East Emma Street, way out to the west"
+way = 1327482822
+lane = 4.5
+line = [
+  [39.9939473, -105.0758900],
+  [39.9939172, -105.0760099],
+  [39.9939129, -105.0761005],
+  [39.9939085, -105.0762274],
+  [39.9939152, -105.0764169],
+  [39.9939072, -105.0766307],
+]
+confidence = "confirmed"
+source = "OpenStreetMap; width between the curbs in Esri World Imagery of 2025-09-06"
+
+[[redrawn]]
+place = "Roundabout at East Emma Street, way out to the east"
+way = 1327482823
+lane = 4.5
+line = [
+  [39.9937620, -105.0756328],
+  [39.9938013, -105.0755425],
+  [39.9938315, -105.0754378],
+  [39.9938461, -105.0753271],
+  [39.9938514, -105.0752033],
+  [39.9938572, -105.0750417],
+  [39.9938735, -105.0747004],
+]
+confidence = "confirmed"
+source = "OpenStreetMap; width between the curbs in Esri World Imagery of 2025-09-06"
+
+[[redrawn]]
+place = "Roundabout at Cantebury Drive, way out to the south"
+way = 1327482824
+lane = 4.5
+line = [
+  [39.9937360, -105.0758742],
+  [39.9936013, -105.0758217],
+  [39.9933816, -105.0758216],
+  [39.9933006, -105.0757908],
+]
+confidence = "confirmed"
+source = "OpenStreetMap; width between the curbs in Esri World Imagery of 2025-09-06"
+
+[[redrawn]]
+place = "Roundabout at Cantebury Drive, way in from the south"
+way = 1327482825
+lane = 4.5
+line = [
+  [39.9933006, -105.0757908],
+  [39.9933814, -105.0757508],
+  [39.9936006, -105.0757415],
+  [39.9936909, -105.0756964],
+  [39.9937319, -105.0756752],
+]
+confidence = "confirmed"
+source = "OpenStreetMap; width between the curbs in Esri World Imagery of 2025-09-06"
