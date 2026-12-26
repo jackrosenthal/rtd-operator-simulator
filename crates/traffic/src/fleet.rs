@@ -8,7 +8,7 @@ use rand::{Rng, RngExt, SeedableRng};
 use rand_distr::StandardNormal;
 use rand_pcg::Pcg32;
 use rtd_core::curbs::{Bay, measured};
-use rtd_core::network::{Mode, Network, ShapeIx, Stop};
+use rtd_core::network::{Mode, Network, ShapeIx, Stop, StopIx};
 use rtd_core::time::ServiceTime;
 use rtd_core::world::{RoadClass, RoadGraph};
 use rtd_schedule::{Day, DayType, LegKind, Placement, Schedule, VehicleIx};
@@ -1062,6 +1062,20 @@ impl Traffic {
         if !way.is_some_and(|w| self.board(i, w, 60.0)) {
             self.vanish(i);
         }
+    }
+
+    /// The fleet and stop where a bus waits, or goes to wait, for a trip to start.
+    pub(crate) fn awaits(&self, i: usize) -> Option<(usize, StopIx)> {
+        let Role::Bus(run) = &self.drivers[i].role else {
+            return None;
+        };
+        let waits = matches!(
+            run.phase,
+            Phase::Repositioning | Phase::Toward(0) | Phase::Layover | Phase::Serving(0, _)
+        );
+        let day = &self.fleets[run.fleet].day;
+        let line = waits.then(|| day.timeline(run.vehicle, run.trip))?;
+        Some((run.fleet, line.pattern.stops[0].stop))
     }
 
     /// Whether a bus lays over long before a trip, while another waits for the

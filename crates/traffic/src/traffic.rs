@@ -2525,6 +2525,13 @@ impl Traffic {
         {
             return;
         }
+        // Buses which wait for trips from the same stop form one line.
+        if let Owner::Vehicle(j) = first.owner
+            && let Some(stop) = self.awaits(i)
+            && self.awaits(j as usize) == Some(stop)
+        {
+            return;
+        }
         // Where opposing lanes overlap, both keep farther right.
         let oncoming = matches!(first.owner, Owner::Vehicle(_) | Owner::Player)
             && first.facing < -0.7
