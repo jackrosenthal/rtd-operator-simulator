@@ -72,6 +72,9 @@ pub struct Bay {
     pub along: DVec2,
     /// Pole with the gate's letter.
     pub sign: DVec2,
+    /// A point on the lane past the bay, where the published lines of buses run
+    /// elsewhere.
+    pub lane: Option<DVec2>,
 }
 
 impl Bay {
@@ -122,6 +125,7 @@ struct RawBay {
     front: [f64; 2],
     heading: f64,
     sign: [f64; 2],
+    lane: Option<[f64; 2]>,
 }
 
 fn load() -> Result<Curbs> {
@@ -156,6 +160,7 @@ fn load() -> Result<Curbs> {
                     front: at(b.front),
                     along: DVec2::new(h.sin(), h.cos()),
                     sign: at(b.sign),
+                    lane: b.lane.map(at),
                 }
             })
             .collect(),

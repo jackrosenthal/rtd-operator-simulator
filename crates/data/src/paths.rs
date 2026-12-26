@@ -1481,6 +1481,7 @@ mod tests {
             front: DVec2::new(3.0, 100.0),
             along: DVec2::new(0.2, 1.0).normalize(),
             sign: DVec2::ZERO,
+            lane: None,
         };
         let bay = Bump::new(100.0, 100.0, 3.0, 15.0, Way::Bay(0.2, bay, None));
         let offset = |s: f64| bay.offset(s, DVec2::Y * s, DVec2::Y);

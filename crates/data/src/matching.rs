@@ -334,6 +334,115 @@ impl Matcher {
         Some((start, line, end))
     }
 
+    /// Shortest legal way between two places beside roads.  With a direction, the
+    /// way runs in about that direction there; without one, a place at the right
+    /// of the road comes first.  The way is at most `limit` meters long.
+    pub fn between(
+        &self,
+        a: (DVec2, Option<DVec2>),
+        b: (DVec2, Option<DVec2>),
+        limit: f64,
+    ) -> Option<Vec<DVec2>> {
+        // The nearest road may be on another level.
+        [1.0, f64::INFINITY]
+            .into_iter()
+            .find_map(|more| self.nearest(self.beside(a, more), self.beside(b, more), limit))
+    }
+
+    fn nearest(
+        &self,
+        from: Vec<(Arc, f64, bool)>,
+        to: Vec<(Arc, f64, bool)>,
+        limit: f64,
+    ) -> Option<Vec<DVec2>> {
+        let right = |v: &[(Arc, f64, bool)]| -> Vec<(Arc, f64)> {
+            let right = v.iter().any(|x| x.2);
+            let v = v.iter().filter(|x| x.2 || !right);
+            v.map(|x| (x.0, x.1)).collect()
+        };
+        let all =
+            |v: &[(Arc, f64, bool)]| -> Vec<(Arc, f64)> { v.iter().map(|x| (x.0, x.1)).collect() };
+        let short = |way: &Vec<DVec2>| geom::length(way) < limit;
+        self.across(&right(&from), &right(&to), limit)
+            .filter(short)
+            .or_else(|| self.across(&all(&from), &all(&to), limit).filter(short))
+    }
+
+    fn across(&self, from: &[(Arc, f64)], to: &[(Arc, f64)], limit: f64) -> Option<Vec<DVec2>> {
+        let part = |a: Arc, start: f64, end: f64| {
+            let leg = Leg {
+                arc: Some(a),
+                start,
+                end,
+            };
+            self.leg_points(&leg).into_iter().map(|(_, p)| p)
+        };
+        let direct = from.iter().find_map(|&(a, s)| {
+            let t = to.iter().find(|t| t.0 == a && t.1 > s + 1.0)?;
+            Some(part(a, s, t.1).collect())
+        });
+        if direct.is_some() {
+            return direct;
+        }
+        let out: Vec<(Arc, f64, usize)> = (from.iter().enumerate())
+            .map(|(i, &(a, s))| (a, s - self.edge(a).len(), i))
+            .collect();
+        let into: Vec<(Arc, f64, usize)> = (to.iter().enumerate())
+            .map(|(i, &(a, s))| (a, s, i))
+            .collect();
+        let (i, arcs, k) = self.way(&out, &into, limit)?;
+        let (a, s) = from[i];
+        let mut line: Vec<DVec2> = part(a, s, self.edge(a).len()).collect();
+        for b in arcs {
+            line.extend(part(b, 0.0, self.edge(b).len()));
+        }
+        line.extend(part(to[k].0, 0.0, to[k].1));
+        line.dedup();
+        Some(line)
+    }
+
+    /// Open arcs of the nearest road, and of others at most about `more` meters
+    /// farther away, with the meters along, and whether the place is at the right.
+    fn beside(&self, (p, dir): (DVec2, Option<DVec2>), more: f64) -> Vec<(Arc, f64, bool)> {
+        const REACH: f64 = 25.0;
+        /// Buses rather stop on a street than on the parking aisle behind.
+        const PER_PRICE: f64 = 8.0;
+        let mut near: HashMap<u32, (f64, f64, DVec2, DVec2)> = HashMap::new();
+        for s in self.index.locate(geom::around(p, REACH)) {
+            let (d, t) = geom::seg_dist(p, s.a, s.b);
+            let e = &self.edges[s.id as usize];
+            let open = [0u32, 1].iter().any(|&k| {
+                let along = (s.b - s.a) * if k == 0 { 1.0 } else { -1.0 };
+                e.cost[k as usize] < 8.0
+                    && dir.is_none_or(|d| along.normalize_or_zero().dot(d) > 0.5)
+            });
+            let away = d + PER_PRICE * e.cost[0].min(e.cost[1]);
+            if open && d < REACH && near.get(&s.id).is_none_or(|n| away < n.0) {
+                let along = e.cum[s.i as usize] + s.a.distance(s.b) * t;
+                let tan = (s.b - s.a).normalize_or_zero();
+                near.insert(s.id, (away, along, tan, s.a.lerp(s.b, t)));
+            }
+        }
+        let least = near.values().map(|n| n.0).fold(f64::INFINITY, f64::min);
+        let mut out = Vec::new();
+        for (id, (away, along, tan, q)) in near {
+            if away > least + more {
+                continue;
+            }
+            let e = &self.edges[id as usize];
+            for back in [0u32, 1] {
+                let tan = if back == 0 { tan } else { -tan };
+                if e.cost[back as usize] >= 8.0 || dir.is_some_and(|d| tan.dot(d) <= 0.5) {
+                    continue;
+                }
+                let s = if back == 0 { along } else { e.len() - along };
+                out.push((2 * id + back, s, tan.perp_dot(p - q) < 1.0));
+            }
+        }
+        out.sort_by_key(|x| x.0);
+        out
+    }
+
     /// The arcs in between for `link`.
     fn way(
         &self,

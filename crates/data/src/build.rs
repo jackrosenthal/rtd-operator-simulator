@@ -32,7 +32,7 @@ use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::turns::{self, Bus, Done, Outcome};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, apart, bends, boarding, busways, corners, curbing, folds, geom, glide, ground,
+    abutments, apart, bends, boarding, busways, corners, curbing, ends, folds, geom, glide, ground,
     halls, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
     strands, tiles, whole,
 };
@@ -1459,6 +1459,31 @@ fn shape_paths(
         let ends = |s: Vec<(DVec2, f64)>| [s.first(), s.last()].map(|e| e.map(|e| e.0));
         stops.into_iter().flat_map(ends).flatten().collect()
     };
+    let reach_ends = |m: &Matcher, shape: &mut Vec<DVec2>, i: usize| {
+        let Some(&p) = on_shape[i].first() else {
+            return;
+        };
+        let stops = &feed.network.patterns[p].stops;
+        let id = |s: &PatternStop| feed.network.stops[s.stop.ix()].id.as_str();
+        for s in stops {
+            let bay = measured().bays.iter().find(|b| b.stop_id == id(s));
+            bay.into_iter().for_each(|b| ends::slide(shape, b));
+        }
+        let placed = stops_of(p);
+        for k in [0, stops.len() - 1] {
+            let (at, part) = placed[k];
+            let traveled = part * geom::length(shape);
+            let end = ends::End {
+                shape: &feed.shapes[i].id,
+                id: id(&stops[k]),
+                at,
+                traveled,
+            };
+            if let Some(led) = ends::lead(m, shape, &end, k > 0) {
+                *shape = led;
+            }
+        }
+    };
     let matched: Vec<(Vec<Leg>, Vec<DVec2>)> = feed
         .shapes
         .par_iter()
@@ -1482,7 +1507,11 @@ fn shape_paths(
             let redrawn = (raw.mode == Mode::Bus)
                 .then(|| redraw(m, &points, &ends_of(i)))
                 .flatten();
-            let points = redrawn.as_deref().unwrap_or(&points);
+            let mut points = redrawn.unwrap_or(points);
+            if raw.mode == Mode::Bus {
+                reach_ends(m, &mut points, i);
+            }
+            let points = &points[..];
             let mut legs = m.matches(points);
             let ramped = (raw.mode == Mode::Bus)
                 .then(|| take_ramps(m, roads, &legs, points))

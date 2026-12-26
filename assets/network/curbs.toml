@@ -7,7 +7,8 @@
 # A `slab` is pavement which reaches past the lanes.
 #
 # At a `bay`, the middle of the front bumper stops at `front`, facing the
-# compass `heading`.  `sign` is the place of the pole.
+# compass `heading`.  `sign` is the place of the pole.  `lane` is a point on the
+# lane past the bay, for bays where the published lines of buses run elsewhere.
 
 [[curb]]
 place = "Walnut Street, south side, Gate H"
@@ -1011,3 +1012,245 @@ heading = 90.4
 sign = [39.8479074, -104.6724470]
 confidence = "inferred"
 source = "RTD's drawing of the station (October 2024), which fits the piers and the bridges in DRAPP 2022 within 1 m; GTFS puts the gates closer together"
+
+[[curb]]
+place = "Central Park Station, Gates A1 to A3"
+line = [
+  [39.7693178, -104.8908167],
+  [39.7695140, -104.8907756],
+  [39.7695379, -104.8907706],
+  [39.7695523, -104.8907706],
+  [39.7695714, -104.8907756],
+  [39.7695953, -104.8907893],
+  [39.7696193, -104.8908030],
+  [39.7696384, -104.8908117],
+  [39.7696576, -104.8908105],
+  [39.7697552, -104.8907893],
+  [39.7697705, -104.8907856],
+  [39.7697868, -104.8907856],
+  [39.7698059, -104.8907918],
+  [39.7698299, -104.8908030],
+  [39.7698538, -104.8908117],
+  [39.7698729, -104.8908093],
+  [39.7700452, -104.8907744],
+  [39.7700596, -104.8907706],
+  [39.7700739, -104.8907719],
+]
+road = 5.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[curb]]
+place = "Central Park Station, Gates B1 to B3"
+line = [
+  [39.7694317, -104.8909911],
+  [39.7694432, -104.8909911],
+  [39.7695465, -104.8909662],
+  [39.7695618, -104.8909649],
+  [39.7695752, -104.8909674],
+  [39.7695944, -104.8909749],
+  [39.7696154, -104.8909861],
+  [39.7696470, -104.8909911],
+  [39.7696585, -104.8909911],
+  [39.7697619, -104.8909662],
+  [39.7697772, -104.8909649],
+  [39.7697906, -104.8909674],
+  [39.7698098, -104.8909749],
+  [39.7698308, -104.8909861],
+  [39.7698634, -104.8909911],
+  [39.7698748, -104.8909911],
+  [39.7699782, -104.8909662],
+  [39.7699935, -104.8909649],
+  [39.7700069, -104.8909674],
+  [39.7700261, -104.8909749],
+  [39.7700471, -104.8909861],
+]
+road = 5.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[curb]]
+place = "Central Park Station, Gates C1 to C3"
+line = [
+  [39.7694317, -104.8911704],
+  [39.7694432, -104.8911704],
+  [39.7695465, -104.8911455],
+  [39.7695618, -104.8911442],
+  [39.7695752, -104.8911467],
+  [39.7695944, -104.8911542],
+  [39.7696154, -104.8911654],
+  [39.7696470, -104.8911704],
+  [39.7696585, -104.8911704],
+  [39.7697619, -104.8911455],
+  [39.7697772, -104.8911442],
+  [39.7697906, -104.8911467],
+  [39.7698098, -104.8911542],
+  [39.7698308, -104.8911654],
+  [39.7698634, -104.8911704],
+  [39.7698748, -104.8911704],
+  [39.7699782, -104.8911455],
+  [39.7699935, -104.8911442],
+  [39.7700069, -104.8911467],
+  [39.7700261, -104.8911542],
+  [39.7700471, -104.8911654],
+]
+road = 5.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[curb]]
+place = "Central Park Station, Gates D1 to D3"
+line = [
+  [39.7694317, -104.8913497],
+  [39.7694432, -104.8913497],
+  [39.7695465, -104.8913248],
+  [39.7695618, -104.8913236],
+  [39.7695752, -104.8913261],
+  [39.7695944, -104.8913335],
+  [39.7696154, -104.8913447],
+  [39.7696470, -104.8913497],
+  [39.7696585, -104.8913497],
+  [39.7697619, -104.8913248],
+  [39.7697772, -104.8913236],
+  [39.7697906, -104.8913261],
+  [39.7698098, -104.8913335],
+  [39.7698308, -104.8913447],
+  [39.7698634, -104.8913497],
+  [39.7698748, -104.8913497],
+  [39.7699782, -104.8913248],
+  [39.7699935, -104.8913236],
+  [39.7700069, -104.8913261],
+  [39.7700261, -104.8913335],
+  [39.7700471, -104.8913447],
+]
+road = 5.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34482"
+place = "Central Park Station, Gate A1"
+front = [39.7700691, -104.8907906]
+heading = 8.5
+sign = [39.7700538, -104.8907607]
+lane = [39.7696968, -104.8908714]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34483"
+place = "Central Park Station, Gate A2"
+front = [39.7697897, -104.8908055]
+heading = 8.5
+sign = [39.7697743, -104.8907756]
+lane = [39.7696968, -104.8908714]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34484"
+place = "Central Park Station, Gate A3"
+front = [39.7695484, -104.8907906]
+heading = 8.5
+sign = [39.7695331, -104.8907607]
+lane = [39.7696968, -104.8908714]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34485"
+place = "Central Park Station, Gate B1"
+front = [39.7700098, -104.8909848]
+heading = 8.5
+sign = [39.7699945, -104.8909550]
+lane = [39.7696968, -104.8910446]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34486"
+place = "Central Park Station, Gate B2"
+front = [39.7697944, -104.8909848]
+heading = 8.5
+sign = [39.7697791, -104.8909550]
+lane = [39.7696968, -104.8910446]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34487"
+place = "Central Park Station, Gate B3"
+front = [39.7695791, -104.8909848]
+heading = 8.5
+sign = [39.7695638, -104.8909550]
+lane = [39.7696968, -104.8910446]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34488"
+place = "Central Park Station, Gate C1"
+front = [39.7700098, -104.8911642]
+heading = 8.5
+sign = [39.7699945, -104.8911343]
+lane = [39.7696968, -104.8912205]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34489"
+place = "Central Park Station, Gate C2"
+front = [39.7697935, -104.8911642]
+heading = 8.5
+sign = [39.7697782, -104.8911343]
+lane = [39.7696968, -104.8912205]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34490"
+place = "Central Park Station, Gate C3"
+front = [39.7695800, -104.8911642]
+heading = 8.5
+sign = [39.7695647, -104.8911343]
+lane = [39.7696968, -104.8912205]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34491"
+place = "Central Park Station, Gate D1"
+front = [39.7700117, -104.8913435]
+heading = 8.5
+sign = [39.7699964, -104.8913136]
+lane = [39.7696968, -104.8914311]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34492"
+place = "Central Park Station, Gate D2"
+front = [39.7697944, -104.8913435]
+heading = 8.5
+sign = [39.7697791, -104.8913136]
+lane = [39.7696968, -104.8914311]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[bay]]
+stop_id = "34493"
+place = "Central Park Station, Gate D3"
+front = [39.7695800, -104.8913435]
+heading = 8.5
+sign = [39.7695647, -104.8913136]
+lane = [39.7696968, -104.8914311]
+confidence = "confirmed"
+source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"

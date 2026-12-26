@@ -18,6 +18,7 @@ mod curbs;
 mod dem;
 mod drcog;
 mod ease;
+mod ends;
 mod folds;
 mod geom;
 mod glide;
