@@ -11,7 +11,7 @@ use nalgebra_sparse::na::DMatrix;
 use nalgebra_sparse::{CooMatrix, CscMatrix};
 use rayon::prelude::*;
 use rtd_core::world::*;
-use rtd_world::surface::ribbon::{self, Drift, STRAIGHT, away, smooth, travel};
+use rtd_world::surface::ribbon::{self, Drift, STRAIGHT, Side, away, smooth, travel};
 use tracing::info;
 
 use crate::busways;
@@ -80,6 +80,8 @@ struct Joint {
     node: NodeIx,
     /// Whether a divided street ends here.
     parts: bool,
+    /// Where a slip lane adds or takes a lane.
+    slip: Option<Side>,
 }
 
 /// A point of a lane's line, which moves with one unknown.
@@ -435,7 +437,7 @@ fn solve(
         let near = |k| (a.from(ea, j.node, k), b.from(eb, j.node, k));
         let ends = [(firsts[x] + near(0).0, 1.0), (firsts[y] + near(0).1, -flip)];
         wants.add(&ends, 0.0, 1e4);
-        let pairs = ribbon::pairs(ea, eb, j.node, j.parts);
+        let pairs = ribbon::pairs(ea, eb, j.node, j.parts, j.slip);
         for forward in [true, false] {
             let (p, q): (Vec<usize>, Vec<usize>) = pairs
                 .iter()
@@ -527,6 +529,7 @@ fn joints(graph: &RoadGraph, moving: &[bool]) -> Vec<Vec<Joint>> {
                     edges: [i, o],
                     node,
                     parts,
+                    slip: ribbon::slip(graph, [i, o].map(|e| EdgeIx(e as u32)), node),
                 };
                 joints[i].push(joint);
                 joints[o].push(joint);

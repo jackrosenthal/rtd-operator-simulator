@@ -242,7 +242,7 @@ fn parting(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<(EdgeIx, f64)> {
     let (at, _) = find(&|o| e.name.is_some() && o.name == e.name)
         .or_else(|| find(&|o| alone || o.name == e.name || e.name.is_none() || o.name.is_none()))?;
     let whole = &g.edges[at.ix()];
-    let same = pairs(e, whole, node, true);
+    let same = pairs(e, whole, node, true, None);
     let flip = turned(e, whole, node);
     let by = same
         .iter()
@@ -480,6 +480,7 @@ impl Drift {
                 });
             }
             let next = partner(g, ix, node);
+            let slip = next.and_then(|n| slip(g, [ix, n], node));
             let first = next.is_some_and(|n| ix.0 < n.0);
             let next = next.map(|n| &g.edges[n.ix()]);
             let beyond = next.and_then(spread);
@@ -500,7 +501,7 @@ impl Drift {
             if wb < wa - 0.02 || even && !first {
                 return None;
             }
-            let shift = matched(e, next, node);
+            let shift = matched(e, next, node, slip);
             let aside = shift.iter().fold((wb - wa) / 2.0, |a, s| a.max(s.abs()));
             (aside > 0.01).then(|| Taper {
                 len: taper(aside, e, len * 2.0),
@@ -591,11 +592,60 @@ fn bus_by_median(e: &RoadEdge) -> bool {
         && lanes.nth(1).is_some_and(|l| l.kind == LaneKind::Drive)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+/// The side on which a slip lane adds a lane to a one-way street at `node`, or
+/// takes one along.
+pub fn slip(g: &RoadGraph, street: [EdgeIx; 2], node: NodeIx) -> Option<Side> {
+    const LOOK: f64 = 25.0;
+    let [a, b] = street.map(|e| &g.edges[e.ix()]);
+    let lanes = |e: &RoadEdge| e.lanes.iter().filter(|l| travel(l.kind)).count();
+    let one_way = |e: &RoadEdge| {
+        !e.link && e.class != RoadClass::Motorway && e.lanes.iter().all(|l| l.forward)
+    };
+    let (before, after) = if a.to == node { (a, b) } else { (b, a) };
+    if !one_way(a) || !one_way(b) || before.to != node || after.from != node {
+        return None;
+    }
+    let others = g.nodes[node.ix()].edges.iter();
+    let mut others = others
+        .filter(|e| !street.contains(e))
+        .map(|e| &g.edges[e.ix()])
+        .filter(|e| self::street(e.class));
+    let link = others.next().filter(|e| e.link)?;
+    let joins = link.to == node;
+    let more = if joins {
+        lanes(after).checked_sub(lanes(before))
+    } else {
+        lanes(before).checked_sub(lanes(after))
+    };
+    if others.next().is_some() || !(1..=lanes(link)).contains(&more?) {
+        return None;
+    }
+    let beside = if joins { before } else { after };
+    let turned = away(beside, node, LOOK).perp_dot(away(link, node, LOOK));
+    let left = (turned > 0.0) != joins;
+    Some(if left { Side::Left } else { Side::Right })
+}
+
 /// Lanes of `a` and `b` which carry each other on past `node`.  Traffic both
 /// ways would move aside together, so one shift has to suit both.  Where one of
 /// them is a half of a divided street which `parts` from the other one, lanes
 /// which the undivided part lacks end at the curb, away from oncoming traffic.
-pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usize, usize)> {
+/// A lane which only one of them has lies where the slip lane is.
+pub fn pairs(
+    a: &RoadEdge,
+    b: &RoadEdge,
+    node: NodeIx,
+    parts: bool,
+    slip: Option<Side>,
+) -> Vec<(usize, usize)> {
+    /// Meters of shift which the wrong side costs.  Turn arrows cost more.
+    const ASTRAY: f64 = 5.0;
     let flip = turned(a, b, node);
     let a_is_half = a.lanes.iter().filter(|l| travel(l.kind)).all(|l| l.forward);
     let pocket = |l: &Lane| l.turns & !GREEN != 0 && l.turns & TURN_THROUGH == 0;
@@ -616,7 +666,7 @@ pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usiz
     };
     type Pairs = Vec<(usize, usize)>;
     // For traffic each way, the ways to lay one row of lanes along the other.
-    let ways: Vec<Vec<Pairs>> = [true, false]
+    let ways: Vec<Vec<(f64, Pairs)>> = [true, false]
         .into_iter()
         .filter_map(|forward| {
             let (from, onto) = ((a, forward), (b, forward != flip));
@@ -624,12 +674,17 @@ pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usiz
             if flip {
                 q.reverse();
             }
-            let lay = |k: usize| -> Pairs {
+            let more = p.len().abs_diff(q.len());
+            let lay = |k: usize| -> (f64, Pairs) {
+                let astray = match slip {
+                    Some(Side::Left) => k < more,
+                    Some(Side::Right) => k > 0,
+                    None => false,
+                };
                 let (i, j) = if p.len() < q.len() { (0, k) } else { (k, 0) };
                 let (p, q) = (p[i..].iter().copied(), q[j..].iter().copied());
-                p.zip(q).collect()
+                (if astray { ASTRAY } else { 0.0 }, p.zip(q).collect())
             };
-            let more = p.len().abs_diff(q.len());
             let ends_at_curb = parts && (p.len() > q.len()) == a_is_half;
             let starts = match (ends_at_curb, forward) {
                 (true, true) => 0..=0,
@@ -649,14 +704,17 @@ pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usiz
         });
         each.sum::<f64>() / p.len() as f64
     };
-    let mut shifts: Vec<f64> = ways.iter().flatten().flatten().map(aside).collect();
+    let mut shifts: Vec<f64> = {
+        let all = ways.iter().flatten().flat_map(|w| &w.1);
+        all.map(aside).collect()
+    };
     shifts.sort_by(|x, y| x.abs().total_cmp(&y.abs()));
     if by_median {
         shifts = vec![aside(&(0, 0))];
     }
     let fit = |by: f64| {
         let best = ways.iter().filter_map(|w| {
-            let costs = w.iter().map(|p| (cost(by, p), p));
+            let costs = w.iter().map(|(more, p)| (cost(by, p) + more, p));
             costs.min_by(|x, y| x.0.total_cmp(&y.0))
         });
         best.fold((by.abs() * 0.25, vec![]), |(sum, mut all), (c, p)| {
@@ -673,13 +731,13 @@ pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usiz
 }
 
 /// Shift that takes each lane of `a` to the lane of `b` past `node`.
-fn matched(a: &RoadEdge, b: &RoadEdge, node: NodeIx) -> Vec<f64> {
+fn matched(a: &RoadEdge, b: &RoadEdge, node: NodeIx, slip: Option<Side>) -> Vec<f64> {
     /// Farthest that a lane moves, in meters.
     const MOST: f64 = 4.5;
     let flip = turned(a, b, node);
     let aside = |i: usize, j: usize| seen(b, j, flip) - a.lane_offset(i) as f64;
     let mut shift = vec![f64::NAN; a.lanes.len()];
-    for (i, j) in pairs(a, b, node, false) {
+    for (i, j) in pairs(a, b, node, false, slip) {
         shift[i] = aside(i, j).clamp(-MOST, MOST);
     }
     for (i, l) in a.lanes.iter().enumerate() {
@@ -1033,11 +1091,19 @@ mod tests {
         let a = street(0, 1, &[false, false, true, true]);
         let b = street(1, 2, &[false, false, true, true, true]);
         let on = [(2, 2), (3, 3), (0, 0), (1, 1)];
-        assert_eq!(pairs(&a, &b, NodeIx(1), false), on);
+        assert_eq!(pairs(&a, &b, NodeIx(1), false, None), on);
         // The same street, drawn from the far end.
         let b = street(2, 1, &[false, false, false, true, true]);
         let on = [(2, 2), (3, 1), (0, 4), (1, 3)];
-        assert_eq!(pairs(&a, &b, NodeIx(1), false), on);
+        assert_eq!(pairs(&a, &b, NodeIx(1), false, None), on);
+    }
+
+    #[test]
+    fn a_slip_lane_adds_a_lane_beside_it() {
+        let (a, b) = (street(0, 1, &[true; 2]), street(1, 2, &[true; 3]));
+        let on = |side| pairs(&a, &b, NodeIx(1), false, Some(side));
+        assert_eq!(on(Side::Right), [(0, 0), (1, 1)]);
+        assert_eq!(on(Side::Left), [(0, 1), (1, 2)]);
     }
 
     #[test]
@@ -1051,25 +1117,28 @@ mod tests {
         let mut b = bus(street(1, 2, &[true; 4]));
         b.lanes[1].turns = TURN_LEFT;
         let on = [(0, 0), (1, 2), (2, 3)];
-        assert_eq!(pairs(&a, &b, NodeIx(1), false), on);
+        assert_eq!(pairs(&a, &b, NodeIx(1), false, None), on);
         let mut c = b.clone();
         (c.from, c.to) = (NodeIx(2), NodeIx(3));
         let on = [(0, 0), (1, 1), (2, 2), (3, 3)];
-        assert_eq!(pairs(&b, &c, NodeIx(2), false), on);
+        assert_eq!(pairs(&b, &c, NodeIx(2), false, None), on);
     }
 
     #[test]
     fn halves_of_a_street_stay_on_their_side() {
         let whole = street(0, 1, &[false, true]);
         let away = street(1, 2, &[true, true]);
-        assert_eq!(pairs(&away, &whole, NodeIx(1), true), [(0, 1)]);
+        assert_eq!(pairs(&away, &whole, NodeIx(1), true, None), [(0, 1)]);
         let back = street(2, 1, &[true, true]);
-        assert_eq!(pairs(&back, &whole, NodeIx(1), true), [(0, 0)]);
+        assert_eq!(pairs(&back, &whole, NodeIx(1), true, None), [(0, 0)]);
         // A lane for left turns goes on from the undivided part.
         let mut whole = street(0, 1, &[false, true, true]);
         whole.lanes[1].turns = TURN_LEFT;
         let mut away = street(1, 2, &[true, true]);
         away.lanes[0].turns = TURN_LEFT;
-        assert_eq!(pairs(&away, &whole, NodeIx(1), true), [(0, 1), (1, 2)]);
+        assert_eq!(
+            pairs(&away, &whole, NodeIx(1), true, None),
+            [(0, 1), (1, 2)]
+        );
     }
 }
