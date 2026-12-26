@@ -240,11 +240,13 @@ fn boulder() {
     }
 }
 
-/// Buses leave timepoints on time or a little late, and never early.
+/// Buses never leave early, and traffic holds them up only a little.  Some come
+/// into view late already, as in reality.
 #[test]
 fn buses_keep_their_schedule() {
     let mut serving: HashMap<VehicleId, (f64, usize)> = HashMap::new();
-    let mut late = Vec::new();
+    let mut entered: HashMap<VehicleId, f64> = HashMap::new();
+    let (mut late, mut gained) = (Vec::new(), Vec::new());
     run(
         Place {
             lat: 39.7401,
@@ -260,26 +262,29 @@ fn buses_keep_their_schedule() {
                 if v.kind != Kind::Bus {
                     continue;
                 }
+                let before = *entered.entry(v.id).or_insert(s.late);
                 if v.activity == Activity::Boarding {
                     serving.insert(v.id, (s.late, s.next_stop));
                 } else if let Some((l, _)) = serving.remove(&v.id) {
                     late.push(l);
+                    gained.push(l - before);
                 }
             }
         },
     );
     if data().is_some() {
-        late.sort_unstable_by(f64::total_cmp);
-        let at = |q: f64| late[((late.len() - 1) as f64 * q) as usize];
+        let at = |values: &mut Vec<f64>, q: f64| {
+            values.sort_unstable_by(f64::total_cmp);
+            values[((values.len() - 1) as f64 * q) as usize]
+        };
+        let early = at(&mut late, 0.1);
+        let [half, most] = [0.5, 0.9].map(|q| at(&mut gained, q));
         println!(
-            "{} stops: 10% {:.0} s, half {:.0} s, 90% {:.0} s",
-            late.len(),
-            at(0.1),
-            at(0.5),
-            at(0.9)
+            "{} stops: 10% {early:.0} s; gained: half {half:.0} s, 90% {most:.0} s",
+            late.len()
         );
         assert!(late.len() > 25);
-        assert!(at(0.1) > -90.0 && at(0.5) < 240.0 && at(0.9) < 600.0);
+        assert!(early > -90.0 && half < 60.0 && most < 200.0);
     }
 }
 
