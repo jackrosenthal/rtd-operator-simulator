@@ -252,7 +252,7 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
             let branch = 1.0 - smoothstep(vec2f(0.5), vec2f(1.5), abs(off - wander - apart) / width);
             let open = max(main, branch * (1.0 - smoothstep(0.1, 0.35, apart))) * 0.015 / width;
             let crack = max(open.x * smoothstep(0.42, 0.5, streak.g), open.y * smoothstep(0.58, 0.64, streak.r));
-            (*s).albedo *= 1.0 - 0.7 * crack * on * saturate(3.0 * distinct);
+            (*s).albedo *= 1.0 - 0.7 * crack * on * saturate(3.0 * distinct) * smoothstep(0.03, 0.15, old);
         }
         // Beyond the lanes, grit collects, and parked cars drip.
         let beyond = max(-0.5 - lanes.y, lanes.y - count + 0.5) * meter;
@@ -1089,7 +1089,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             unevenness(&s, m.surfaces.x, m.flags, uv, blot, fine, pixel, spots);
             if m.surfaces.x <= 2u {
                 // Below 0 for asphalt from this year.
-                let old = select(select(0.7, 1.0 - v.color.a, m.surfaces.y != NONE), -1.0, fresh);
+                let known = m.surfaces.y != NONE || v.color.a < 0.995;
+                let old = select(select(0.7, 1.0 - v.color.a, known), -1.0, fresh);
                 traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
             }
             if is_clad { joints(&s, clad, uv, t, b, pixel); }

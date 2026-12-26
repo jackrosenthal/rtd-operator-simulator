@@ -474,6 +474,10 @@ fn mesh(
         }
         if look == Look::Asphalt && cliffs.is_some() {
             material = m.highway;
+            let major = |e: EdgeIx| b.roads.edges[e.ix()].class < RoadClass::Secondary;
+            if t.edge.is_some_and(major) {
+                look = Look::MountainAsphalt;
+            }
         }
         if ground == Ground::Shoulder {
             if cliffs.is_some() {
@@ -1161,6 +1165,9 @@ enum Look {
     Asphalt,
     /// Asphalt of a freeway, laid at once and resurfaced often.
     FastAsphalt,
+    /// Asphalt of a mountain highway, which crews pave again before frost opens
+    /// many cracks.
+    MountainAsphalt,
     Lot,
     Concrete,
     /// Old concrete of lots and yards.
@@ -1739,6 +1746,11 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
             let k = 0.8 + 0.07 * value(p, 90.0, 3);
             let [r, g, b] = [1.0, 0.985, 0.965].map(|c| (c * k * 255.0) as u8);
             [r, g, b, 255]
+        }
+        Look::MountainAsphalt => {
+            let k = 0.76 + 0.08 * value(p, 90.0, 3);
+            let [r, g, b] = [0.985, 1.0, 0.98].map(|c| (c * k * 255.0) as u8);
+            [r, g, b, 250]
         }
         Look::Lot => {
             let age = 0.5 * value(p, 60.0, 4) + 0.5 * value(p, 9.0, 5);

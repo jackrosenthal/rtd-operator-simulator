@@ -1,6 +1,6 @@
 //! Street furniture: shared meshes, and where each tile puts them.
 
-mod canyon;
+pub(crate) mod canyon;
 mod crossings;
 mod gantries;
 mod growth;

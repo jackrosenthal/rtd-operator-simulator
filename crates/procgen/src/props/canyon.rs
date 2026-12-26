@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use glam::Vec2;
+use glam::{DVec2, Vec2};
 use rtd_core::geo::project;
 
 use super::mountain::Guard::{self, Open, Rail, Wall};
@@ -89,6 +89,13 @@ const SEEN: &[(f64, f64, u16, Guard, Guard)] = &[
     (39.96584, -105.50122, 256, Open, Open),
     (39.96437, -105.50580, 245, Open, Open),
 ];
+
+/// Whether the highway at `p` runs through the canyon, whose mouth reaches into
+/// Boulder.
+pub(crate) fn runs_through(p: DVec2) -> bool {
+    SEEN.iter()
+        .any(|&(lat, lon, ..)| project(lat, lon).distance(p) < 350.0)
+}
 
 /// What stands at the edge of the highway at `p`, where `out` points away from
 /// the road.

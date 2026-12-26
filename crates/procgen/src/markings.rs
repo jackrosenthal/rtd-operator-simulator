@@ -9,6 +9,7 @@ use rtd_world::surface::junction::{Arm, CROSSWALK_WIDTH, STOP_WIDTH};
 use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, continuation, length, street, xy};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
+use crate::buildings::district::{District, district};
 use crate::drape::{Corner, Drape};
 use crate::paint::GroundMaterials;
 use crate::stations::boulder;
@@ -719,7 +720,12 @@ fn edge(
     };
     let denver = xy(e.points[0]).length() < 13_000.0;
 
-    let [white, yellow_paint] = if rebuilt(e) {
+    let tile = (plan.origin + 256.0).as_vec2();
+    let canyon = || crate::props::canyon::runs_through(xy(e.points[e.points.len() / 2]));
+    let mountain =
+        e.class < RoadClass::Secondary && (district(tile) == District::Foothills || canyon());
+    // Plows and sand wear paint off, so crews repaint each summer.
+    let [white, yellow_paint] = if rebuilt(e) || mountain {
         [m.new_white, m.new_yellow]
     } else {
         [m.white, m.yellow]
@@ -827,11 +833,11 @@ fn edge(
     let others = beside(b, ix, plan.origin);
     let express = beside_express(b, ix);
     let fast = e.class == RoadClass::Motorway;
-    let width = if fast { FAST } else { LINE };
+    let width = if fast || mountain { FAST } else { LINE };
     let tolled = e.lanes.iter().any(|l| l.kind == LaneKind::Express);
     // Edge line on the right or on the left.
     let rim = |right: bool| match e.surface {
-        _ if !fast => LINE,
+        _ if !fast => width,
         _ if express && !right || tolled && right => WIDE,
         Surface::Asphalt if right => WIDE,
         _ => FAST,
@@ -947,7 +953,7 @@ fn edge(
             Style::DoubleSolid => {
                 // Where a turn pocket is about to open, the lines part.
                 for side in [-1.0, 1.0] {
-                    let o = side * LINE;
+                    let o = side * width;
                     painter.band(
                         paint,
                         r,
@@ -955,7 +961,7 @@ fn edge(
                         |x| {
                             let (a, b) = line(i, x);
                             let c = if side < 0.0 { a.min(b) } else { a.max(b) } + o;
-                            (c - LINE / 2.0, c + LINE / 2.0)
+                            (c - width / 2.0, c + width / 2.0)
                         },
                         LIFT_LINE,
                     );
@@ -963,12 +969,12 @@ fn edge(
             }
             Style::SolidBroken | Style::BrokenSolid => {
                 let (solid, broken) = if style == Style::SolidBroken {
-                    (-LINE, LINE)
+                    (-width, width)
                 } else {
-                    (LINE, -LINE)
+                    (width, -width)
                 };
-                draw(painter, span, solid, LINE);
-                dashes(span).for_each(|d| draw(painter, d, broken, LINE));
+                draw(painter, span, solid, width);
+                dashes(span).for_each(|d| draw(painter, d, broken, width));
             }
             Style::Stalls if full => {
                 // T marks between stalls.
