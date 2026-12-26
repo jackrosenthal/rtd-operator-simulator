@@ -1630,9 +1630,10 @@ impl Autopilot {
         let front = sim.spec.axles.iter().find(|a| a.steered);
         let front = front.map_or(0.0, |a| f64::from(a.offset));
         let (dist, speed) = (sim.dist, sim.speed().max(0.0));
-        let met = course
-            .sweep(dist - front, AHEAD)
-            .and_then(|(from, to)| Some((from + front, street.sweeps(course, bus, to)?)));
+        let met = course.sweep(dist - front, AHEAD).and_then(|turn| {
+            let from = turn.iter().find(|w| w.oncoming)?.start;
+            Some((f64::from(from) + front, street.sweeps(course, bus, &turn)?))
+        });
         let Some((from, (gone, id))) = met else {
             if speed > 1.0 {
                 self.opposed = 0.0;

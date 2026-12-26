@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use glam::{DQuat, DVec2, DVec3};
-use rtd_core::network::StopIx;
+use rtd_core::network::{StopIx, Swing};
 use rtd_core::world::{Control, JunctionIx};
 use rtd_ops::input::{Aspect as Shown, Event, Lead, RailAspect as Block, RailSignal, SignalAhead};
 use rtd_passengers as people;
@@ -1057,10 +1057,14 @@ impl Street {
         None
     }
 
-    /// Meters until the bus would meet a vehicle which comes toward the end of a
-    /// wide turn or stands there, if the bus goes on now.  `to` is where the
-    /// front axle has finished the turn.
-    pub fn sweeps(&self, course: &Course, bus: &Bus, to: f64) -> Option<(f64, VehicleId)> {
+    /// Meters until the bus would meet a vehicle in the oncoming lanes which a
+    /// wide turn needs, if the bus goes on now.
+    pub fn sweeps(
+        &self,
+        course: &Course,
+        bus: &Bus,
+        turn: &[Swing; 2],
+    ) -> Option<(f64, VehicleId)> {
         const STEP: f64 = 0.5;
         const MARGIN: f64 = 0.3;
         /// Meters per second in the turn.
@@ -1068,6 +1072,7 @@ impl Street {
         /// Seconds by which either comes earlier or later than expected.
         const DOUBT: f64 = 1.0;
         const NEAR: f64 = 90.0;
+        let to = f64::from(turn[1].end);
         let spec = bus.spec();
         let front = f64::from(spec.axles.iter().find(|a| a.steered)?.offset);
         let base = f64::from(spec.axles.iter().find(|a| !a.steered)?.offset) - front;
@@ -1083,12 +1088,17 @@ impl Street {
             half: DVec2::new(front + base, f64::from(spec.width)) / 2.0,
         };
         let start = body(axle, ahead);
-        let way = DVec2::from_angle(course.at(to).1);
+        let streets = [(turn[0], turn[0].start), (turn[1], turn[1].end)]
+            .map(|(w, at)| (w.oncoming, DVec2::from_angle(course.at(at.into()).1)));
+        let faces = |v: &Vehicle| {
+            let heading = v.heading();
+            (streets.iter()).any(|(oncoming, way)| *oncoming && heading.dot(*way) < -0.5)
+        };
         let mut near: Vec<Goer> = self
             .traffic
             .vehicles()
             .iter()
-            .filter(|v| v.presence > 0.5 && v.heading().dot(way) < -0.5)
+            .filter(|v| v.presence > 0.5 && faces(v))
             .filter(|v| v.front().distance(nose) < NEAR)
             .filter(|v| (v.front().z - nose.z).abs() < STOREY)
             .map(|v| Goer::new(&self.traffic, v, &start, seconds))
