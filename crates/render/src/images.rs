@@ -402,7 +402,14 @@ impl Images {
             let layers = c.texture.depth_or_array_layers();
             let used = layers - c.free.len() as u32;
             let most = moves.most.min(u64::from(c.most(gpu)) * c.layer());
-            let moves = Moves { most, ..moves };
+            // People and vehicles wear images of this size.
+            let worn = c.texture.width() == 1024 && c.texture.format().is_compressed();
+            let ahead = if worn { moves.ahead } else { 0 };
+            let moves = Moves {
+                most,
+                ahead,
+                ..moves
+            };
             let bytes = |layers| u64::from(layers) * c.layer();
             let fit = fitting(bytes(layers), bytes(used), moves)?;
             let fit = (fit / c.layer()).max(1) as u32;

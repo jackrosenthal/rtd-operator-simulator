@@ -26,16 +26,16 @@ pub(crate) struct Moves {
     pub most: u64,
     /// Fewest bytes worth giving back.
     pub least: u64,
-    /// Times the usual room to leave free.
-    pub room: u64,
+    /// Bytes to leave free besides the usual room, in a large pool or class.
+    pub ahead: u64,
 }
 
 /// Bytes that `held` bytes should become, of which `used` hold meshes or
 /// images, if moving them is worth the work.
 pub(crate) fn fitting(held: u64, used: u64, moves: Moves) -> Option<u64> {
-    let room = (used / 6).min(ROOM) * moves.room;
-    let fit = (used + room).max(1 << 20);
-    let tight = held < fit && held - used < room / 2;
+    let room = (used / 6).min(ROOM);
+    let fit = (used + room + moves.ahead).max(1 << 20);
+    let tight = held < fit && held - used < room / 2 + moves.ahead;
     let loose = held >= fit + (held / 8).max(moves.least);
     ((tight || loose) && fit <= moves.most).then_some(fit)
 }
@@ -118,7 +118,8 @@ impl Pool {
         let bytes = |n: u32| u64::from(n) * self.stride;
         let most = gpu.device.limits().max_buffer_size.min(moves.most);
         let moves = Moves { most, ..moves };
-        Some((fitting(bytes(capacity), bytes(used), moves)? / self.stride) as u32)
+        let fit = (fitting(bytes(capacity), bytes(used), moves)? / self.stride) as u32;
+        (fit != capacity).then_some(fit)
     }
 
     /// Moves the ranges in use to a buffer of `capacity` elements, side by
@@ -383,7 +384,13 @@ impl Geometry {
             &mut self.skin,
             &mut self.morphs,
         ];
-        let fit = |(kind, p): (usize, &&mut Pool)| Some((kind, p.fitting(gpu, moves)?));
+        // A person has about four bytes of vertices to one of indices, and few
+        // of the rest.
+        let share = [1, 4, 16, 16];
+        let fit = |(kind, p): (usize, &&mut Pool)| {
+            let ahead = moves.ahead / share[kind];
+            Some((kind, p.fitting(gpu, Moves { ahead, ..moves })?))
+        };
         let Some((kind, capacity)) = pools.iter().enumerate().find_map(fit) else {
             return false;
         };

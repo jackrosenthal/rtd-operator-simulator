@@ -67,10 +67,6 @@ struct Loading {
     unseen: Option<u32>,
 }
 
-/// Most seconds to wait behind the loading screen for the people and the
-/// vehicles around, once the streets are there.
-const GATHER: f32 = 2.0;
-
 /// Frames until the exposure and the sharpness of a new picture settle.
 const UNSEEN: u32 = 12;
 
@@ -441,13 +437,7 @@ impl Game {
             self.view.update(&p.sim, &p.devices, p.f, 0.02, events);
             self.view.renderer.flush_uploads();
             if *left == UNSEEN {
-                let since = l.waited.get_or_insert((0, std::time::Instant::now())).1;
                 let gathered = self.view.gathered();
-                let seconds = since.elapsed().as_secs_f32();
-                if !gathered && seconds < GATHER {
-                    return;
-                }
-                tracing::debug!(seconds, gathered, "waited for people and vehicles");
                 self.view.renderer.reserve(!gathered);
             }
             *left -= 1;
