@@ -1,6 +1,7 @@
 //! What riders do from one step to the next.
 
 use std::collections::VecDeque;
+use std::f64::consts::PI;
 
 use glam::{DVec3, Vec3};
 use rand::RngExt;
@@ -761,6 +762,7 @@ impl World {
         }
     }
 
+    /// `heading` has the vehicle on the left.
     pub(crate) fn walk_away(&mut self, i: usize, heading: f64) {
         self.riders[i].plan.rest = None;
         let pos = self.position(i);
@@ -847,7 +849,7 @@ impl World {
         if other {
             let gone = cabin.departed[origin].is_some_and(|t| self.clock - t > 120.0);
             if gone {
-                let heading = cabin.plan.stops[origin].heading;
+                let heading = cabin.plan.stops[origin].heading_beside();
                 self.walk_away(i, heading);
             } else if coming && left < 45.0 && cabin.bus() && !self.riders[i].plan.signaled {
                 self.riders[i].plan.signaled = true;
@@ -2224,7 +2226,8 @@ impl World {
         };
         let berth = cabin.berthed;
         let site = berth.map(|b| cabin.plan.stops[b].stop);
-        let heading = cabin.heading(car, cabin.cars[car].doors[door].sill.x);
+        let sill = cabin.cars[car].doors[door].sill;
+        let heading = cabin.heading(car, sill.x);
         self.riders[i].plan.off_here = None;
         self.riders[i].plan.question = None;
         self.on_alighting(i, c);
@@ -2276,7 +2279,8 @@ impl World {
         if self.fetch_from_bay(i, c) {
             return;
         }
-        self.walk_away(i, heading);
+        let back = if sill.y > 0.0 { PI } else { 0.0 };
+        self.walk_away(i, heading + back);
         self.riders[i].journey.vehicle = None;
     }
 

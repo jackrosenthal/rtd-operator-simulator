@@ -1254,8 +1254,9 @@ impl World {
 
     fn start_waiting(&mut self, i: usize, c: usize, stop: usize, time: f64) {
         let s = &self.cabins[c].plan.stops[stop];
-        let heading = s.heading;
-        let (along, left) = axes(heading);
+        let along = axes(s.heading).0;
+        let heading = s.heading_beside();
+        let left = axes(heading).1;
         let site = s.stop;
         let origin = s.pos;
         let bus = self.cabins[c].bus();

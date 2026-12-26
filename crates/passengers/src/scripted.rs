@@ -49,6 +49,7 @@ pub fn sample_plan(start: i32) -> TripPlan {
                 departure: time,
                 pickup: true,
                 bays_closed: false,
+                platform_left: false,
                 drop_off: true,
                 boardings: *on,
                 alightings: *off,

@@ -1401,6 +1401,8 @@ impl Sim {
     }
 
     fn begin_riding(&mut self, trip: usize) {
+        /// Meters from a train to the edge of the platform.
+        const EDGE: f64 = 0.1;
         let ix = self.day.vehicle(self.vehicle).trips[self.first_trip + trip];
         let mut plan = people::TripPlan::from_network(
             &self.schedule.net,
@@ -1411,6 +1413,16 @@ impl Sim {
         let signs = self.ops.trip_plan(trip).stops.iter();
         for (stop, sign) in plan.stops.iter_mut().zip(signs) {
             stop.bays_closed = sign.bays_closed;
+        }
+        if self.rail() {
+            for (i, stop) in plan.stops.iter_mut().enumerate() {
+                let (p, heading) = self.leg.line.at(stop.dist.into());
+                stop.platform_left = self.platform(i).is_some_and(|p| p.doors == Side::Left);
+                let side = if stop.platform_left { 1.0 } else { -1.0 };
+                let out = f64::from(self.spec.width) / 2.0 + EDGE;
+                let edge = p.truncate() + DVec2::from_angle(heading).perp() * side * out;
+                stop.pos = edge.extend(stop.pos.z);
+            }
         }
         let cars = self.cabins.iter().map(|c| c.interior.clone()).collect();
         // Riders due at the stops behind the vehicle are already on board.
@@ -2148,16 +2160,16 @@ impl Sim {
         bay
     }
 
-    pub fn platform_side(&self, stop: usize) -> PlatformSide {
-        let Some(plan) = self.trip_plan() else {
-            return PlatformSide::Right;
-        };
-        let stop = &plan.stops[stop];
+    fn platform(&self, stop: usize) -> Option<&RailPlatform> {
+        let stop = &self.trip_plan()?.stops[stop];
         let ahead = DVec2::from_angle(self.leg.line.at(stop.dist).1);
         let fit = |p: &RailPlatform| p.travel.direction().dot(ahead);
-        let known = (self.schedule.curated.rail_platforms.get(&stop.id))
-            .and_then(|p| p.iter().max_by(|a, b| fit(a).total_cmp(&fit(b))));
-        match known.map(|p| (p.doors, p.also)) {
+        let all = self.schedule.curated.rail_platforms.get(&stop.id)?;
+        all.iter().max_by(|a, b| fit(a).total_cmp(&fit(b)))
+    }
+
+    pub fn platform_side(&self, stop: usize) -> PlatformSide {
+        match self.platform(stop).map(|p| (p.doors, p.also)) {
             Some((_, Some(_))) => PlatformSide::Both,
             Some((Side::Left, _)) => PlatformSide::Left,
             _ => PlatformSide::Right,

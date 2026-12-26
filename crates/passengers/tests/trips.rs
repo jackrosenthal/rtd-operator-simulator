@@ -578,10 +578,15 @@ struct Waiting {
 
 impl Waiting {
     fn new() -> Self {
+        Self::beside(false)
+    }
+
+    fn beside(platform_left: bool) -> Self {
         let specs = assets::vehicle_specs().unwrap();
         let spec = specs.iter().find(|s| s.id == "gillig-lf40-6500").unwrap();
         let mut plan = sample_plan(START);
         plan.stops[0].boardings = 25.0;
+        plan.stops[0].platform_left = platform_left;
         let mut settings = Settings {
             seed: 3,
             ..Default::default()
@@ -621,6 +626,16 @@ fn seat(pos: DVec3) -> Fixture {
         kind: FixtureKind::Seat,
         pos,
         facing: 0.0,
+    }
+}
+
+#[test]
+fn riders_wait_on_the_side_of_the_platform() {
+    for left in [false, true] {
+        let places = Waiting::beside(left).places();
+        assert!(places.len() > 3);
+        // The sample trip runs east.
+        assert!(places.iter().all(|p| (p.y > 0.0) == left), "{places:?}");
     }
 }
 

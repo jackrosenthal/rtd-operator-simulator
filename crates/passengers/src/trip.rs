@@ -1,3 +1,5 @@
+use std::f64::consts::PI;
+
 use glam::{DVec2, DVec3};
 use rtd_core::network::{Mode, Network, StopIx, TripIx};
 use rtd_core::ridership::{Basis, Ridership};
@@ -40,6 +42,10 @@ pub struct TripStop {
     /// A sign keeps luggage and bicycles out of the bays here.
     #[serde(default)]
     pub bays_closed: bool,
+    /// Riders wait to the left of the vehicle, e.g., on a platform between two
+    /// tracks.
+    #[serde(default)]
+    pub platform_left: bool,
     /// Averages over many days for the trip.
     pub boardings: f32,
     pub alightings: f32,
@@ -57,6 +63,14 @@ pub struct Amenities {
     pub lit: bool,
     pub departure_display: bool,
     pub platform: bool,
+}
+
+impl TripStop {
+    /// `heading`, or the way back where riders wait on the left.
+    pub(crate) fn heading_beside(&self) -> f64 {
+        let back = if self.platform_left { PI } else { 0.0 };
+        self.heading + back
+    }
 }
 
 impl TripPlan {
@@ -132,6 +146,7 @@ impl TripPlan {
                     pickup: s.pickup,
                     drop_off: s.drop_off,
                     bays_closed: false,
+                    platform_left: false,
                     boardings: riders.boardings,
                     alightings: riders.alightings,
                     load: riders.load,
