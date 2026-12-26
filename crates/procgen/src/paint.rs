@@ -280,12 +280,15 @@ impl GroundMaterials {
             }),
             chain_link: crate::palette::chain_link(up),
             girder: tinted(Surface::ConcretePanel, 0x9c968b, 1.0),
+            // Wheels brush the steel, so that a blue sky blurs into gray.
             rail_head: up.add_material(&Material {
+                metallic: 0.65,
                 weathered: false,
-                ..Material::metal([0.62, 0.61, 0.60], 0.22)
+                ..Material::metal([0.5, 0.49, 0.475], 0.45)
             }),
-            rail_side: up
-                .add_material(&Material::surface(Surface::MetalRusty).mapped(Mapping::Object)),
+            rail_side: up.add_material(
+                &Material::tinted(Surface::MetalRusty, srgb(0x4c382d)).mapped(Mapping::Object),
+            ),
             tie: tinted(Surface::ConcreteWall, TIE_CONCRETE, 1.0),
             wood_tie: tinted(Surface::SidingWood, TIE_WOOD, 1.0),
             ties: ties(crate::rail::ties_image(false, TIE_CONCRETE)),
