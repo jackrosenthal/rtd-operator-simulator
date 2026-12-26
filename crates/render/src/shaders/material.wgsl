@@ -576,7 +576,18 @@ fn side_wall(p: vec2f, walls: vec3f, h: vec3f, pixel: f32) -> vec3f {
     if one.z < 0.25 || !within(q, vec2f(0.0), half_size) { return walls; }
     if !within(q, vec2f(0.0), half_size - 0.035) { return vec3f(0.04); }
     let art = hash33(vec3f(one.zx * 31.0, h.y));
-    return mix(vec3f(0.5), art, 0.6) * mix(0.35, 1.0, step(art.x * 0.5 - 0.25, q.y + q.x * (art.y - 0.5)));
+    let kind = hash33(vec3f(one.yz * 47.0, h.z));
+    let paper = mix(vec3f(0.55, 0.52, 0.46), art, kind.x);
+    let ink = mix(vec3f(0.08), kind.yzx, 0.5);
+    let r = q / half_size;
+    // A horizon, a round shape, or a block on a wide margin.
+    var drawn = r.y < art.x - 0.6;
+    if kind.z > 0.66 {
+        drawn = length(q - half_size * (art.xy - 0.5) * 0.5) < half_size.y * (0.3 + 0.3 * art.z);
+    } else if kind.z > 0.33 {
+        drawn = all(abs(r) < vec2f(0.45 + 0.2 * art.y));
+    }
+    return select(paper, ink, drawn);
 }
 
 // Color of the furniture on the nearer (0) or farther (1) of two planes, and
