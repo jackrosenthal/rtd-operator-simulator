@@ -91,6 +91,29 @@ const SEEN: &[(f64, f64, u16, Guard, Guard)] = &[
     (39.96437, -105.50580, 245, Open, Open),
 ];
 
+/// Feet of blasted walls, from east to west, which stand on the right: latitude,
+/// longitude, and height in meters.  Land has one height every 8 m, which turns
+/// these walls into slopes.  Read from the survey of 2020 with one height per
+/// meter.
+pub(crate) const WALLS: &[&[(f64, f64, f32)]] = &[
+    // West of Barker Dam.
+    &[
+        (39.967628, -105.481982, 0.4),
+        (39.967591, -105.482051, 2.4),
+        (39.967563, -105.482126, 4.0),
+        (39.967539, -105.482205, 5.2),
+        (39.967528, -105.482292, 6.0),
+        (39.967515, -105.482373, 6.2),
+        (39.967507, -105.482461, 5.7),
+        (39.967509, -105.482545, 5.4),
+        (39.967518, -105.482633, 5.8),
+        (39.967534, -105.482717, 5.9),
+        (39.967559, -105.482800, 5.2),
+        (39.967587, -105.482881, 3.3),
+        (39.967623, -105.482954, 1.0),
+    ],
+];
+
 /// Places on the highway through the canyon within `reach` meters of `p`.
 pub(crate) fn places(p: DVec2, reach: f64) -> impl Iterator<Item = DVec2> {
     SEEN.iter()

@@ -1,19 +1,20 @@
 //! Rock cuts beside mountain roads, and beds of creeks and drains.
 
 use glam::{Affine3A, DVec2, Quat, Vec2, Vec3, Vec4};
-use rtd_core::geo::{TILE_SIZE, unproject};
+use rtd_core::geo::{TILE_SIZE, project, unproject};
 use rtd_core::world::{EdgeIx, Tile};
 use rtd_render::MeshData;
 use rtd_world::surface::ribbon::{self, Ribbon, street};
 use rtd_world::surface::{CREEK_DEPTH, Creek, Ground, SurfaceBuilder, Triangle, creeks};
 
 use crate::chunks::{Chunks, LEVELS};
-use crate::cliffs::Cliffs;
+use crate::cliffs::{Cliffs, smear};
 use crate::drape::{Corner, Drape};
 use crate::facades::Detail;
 use crate::kit::{Builder, Color, Skin, rgb};
 use crate::noise::{Dice, hash, unit, value};
 use crate::paint::GroundMaterials;
+use crate::props::canyon;
 use crate::{Placed, TileInput, fracture};
 
 pub const REACH: [f32; LEVELS] = [90.0, 300.0, 1600.0];
@@ -66,6 +67,9 @@ pub fn build(
         for side in [1.0, -1.0] {
             cut(&mut chunks, b, &r, side, ground, m);
         }
+    }
+    for foot in canyon::WALLS {
+        wall(&mut chunks, foot, origin, ground, m);
     }
     if rocky || cliffs.is_some() {
         crags(&mut chunks, origin, cliffs, ground, m);
@@ -163,6 +167,43 @@ struct Column {
     back: Vec3,
 }
 
+impl Column {
+    /// Rock `height` meters tall at a foot on land at `z`.
+    fn new(foot: DVec2, z: f32, out: DVec2, height: f32, ground: &Drape) -> Self {
+        let top = z + height;
+        let behind = SLOPE + 6.0;
+        let mut back = foot + out * SLOPE;
+        let mut o = 0.8;
+        while o < behind {
+            if land(ground, foot + out * o).is_some_and(|z| z > top - 0.15) {
+                back = foot + out * (o + 0.4);
+                break;
+            }
+            o += 0.7;
+        }
+        Self {
+            foot: foot.as_vec2().extend(z - 0.25),
+            out: out.as_vec2(),
+            height,
+            back: back.as_vec2().extend(top - 0.35),
+        }
+    }
+}
+
+/// Columns of rock along one side of a line.
+struct Line {
+    columns: Vec<Option<Column>>,
+    /// Meters between columns.
+    pitch: f64,
+    /// 1 where the rock stands on the left, and -1 on the right.
+    side: f64,
+    /// Whether other rock carries on at the start and at the end.
+    joins: [bool; 2],
+    /// Meters which the steepest rock leans back per meter of height.
+    lean: f32,
+    salt: u64,
+}
+
 fn column(r: &Ribbon, s: f64, side: f64, ground: &Drape) -> Option<Column> {
     let i = r.s.partition_point(|&x| x <= s).clamp(1, r.s.len() - 1);
     let t = (s - r.s[i - 1]) / (r.s[i] - r.s[i - 1]).max(1e-6);
@@ -192,22 +233,68 @@ fn column(r: &Ribbon, s: f64, side: f64, ground: &Drape) -> Option<Column> {
     // Rock above the slope behind would cast a shadow uphill.
     let height = rise * step((rise - 1.6) / 2.2) * bare * rough.min(1.0);
     let height = height.min(TALLEST);
-    let top = foot + height;
-    let mut back = at(toe + SLOPE);
-    let mut o = toe + 0.8;
-    while o < toe + SLOPE + 6.0 {
-        if land(ground, at(o)).is_some_and(|z| z > top - 0.15) {
-            back = at(o + 0.4);
-            break;
-        }
-        o += 0.7;
+    Some(Column::new(at(toe), foot, n, height, ground))
+}
+
+/// Columns every [`STEP`] along a line, and the exact distance between them.
+fn steps(len: f64) -> (usize, f64) {
+    let count = (len / STEP).round().max(1.0) as usize;
+    (count, len / count as f64)
+}
+
+/// A wall of blasted rock on the right of a line of surveyed feet.
+fn wall(
+    chunks: &mut Chunks,
+    foot: &[(f64, f64, f32)],
+    origin: DVec2,
+    ground: &Drape,
+    m: &GroundMaterials,
+) {
+    let feet: Vec<(DVec2, f32)> = foot
+        .iter()
+        .map(|&(lat, lon, height)| (project(lat, lon) - origin, height))
+        .collect();
+    if !feet.iter().any(|f| inside(f.0)) {
+        return;
     }
-    Some(Column {
-        foot: at(toe).as_vec2().extend(foot - 0.25),
-        out: n.as_vec2(),
-        height,
-        back: back.as_vec2().extend(top - 0.35),
-    })
+    let mut s = vec![0.0];
+    for w in feet.windows(2) {
+        s.push(s[s.len() - 1] + w[0].0.distance(w[1].0));
+    }
+    let last = feet.len() - 1;
+    let out = |i: usize| {
+        let d = feet[(i + 1).min(last)].0 - feet[i.saturating_sub(1)].0;
+        -d.normalize_or_zero().perp()
+    };
+    let (count, pitch) = steps(s[last]);
+    let at = |i: usize| {
+        let along = i as f64 * pitch;
+        let k = s.partition_point(|&x| x <= along).clamp(1, last);
+        (k, (along - s[k - 1]) / (s[k] - s[k - 1]))
+    };
+    let place = |i: usize| {
+        let (k, t) = at(i);
+        feet[k - 1].0.lerp(feet[k].0, t)
+    };
+    let columns = (0..=count)
+        .map(|i| {
+            let (k, t) = at(i);
+            let p = place(i);
+            let n = out(k - 1).lerp(out(k), t).normalize_or(out(k));
+            let height = feet[k - 1].1 + (feet[k].1 - feet[k - 1].1) * t as f32;
+            let z = inside(p).then(|| land(ground, p)).flatten()?;
+            Some(Column::new(p, z, n, height, ground))
+        })
+        .collect();
+    let line = Line {
+        columns,
+        pitch,
+        side: -1.0,
+        joins: [false; 2],
+        lean: 0.5,
+        salt: hash(foot.len() as i64, count as i64, 119),
+    };
+    line.build(chunks, place, ground, m);
 }
 
 /// Face of blasted rock along one side of a road.
@@ -219,14 +306,11 @@ fn cut(
     ground: &Drape,
     m: &GroundMaterials,
 ) {
-    let len = r.len();
-    let count = (len / STEP).round().max(1.0) as usize;
-    let pitch = len / count as f64;
-    let mut columns: Vec<Option<Column>> = (0..=count)
+    let (count, pitch) = steps(r.len());
+    let columns = (0..=count)
         .map(|i| column(r, i as f64 * pitch, side, ground))
         .collect();
-    let high = |c: &Option<Column>| c.as_ref().map_or(0.0, |c| c.height);
-    // Faces rise and end gradually.  At a node, the next edge carries on.
+    // At a node, the next edge carries on.
     let next = |node| {
         ribbon::continuation(&b.roads, EdgeIx(r.edge), node).is_some_and(|e| !b.drift(e).curbed)
     };
@@ -240,147 +324,176 @@ fn cut(
             ((s - r.s[k - 1]) / (r.s[k] - r.s[k - 1]).max(1e-6)).min(1.0),
         )
     };
-    let rise = |columns: &mut [Option<Column>], i: usize, last: usize| {
-        let open = columns[last].is_some() || !inside(place(last));
-        let most = if open {
-            high(&columns[last]) + 0.9
-        } else {
-            0.0
+    let line = Line {
+        columns,
+        pitch,
+        side,
+        joins,
+        lean: 0.16,
+        salt: r.edge as u64 * 2 + u64::from(side > 0.0),
+    };
+    line.build(chunks, place, ground, m);
+}
+
+impl Line {
+    /// Builds the face of the rock.  `place` is where each column stands.
+    fn build(
+        self,
+        chunks: &mut Chunks,
+        place: impl Fn(usize) -> DVec2,
+        ground: &Drape,
+        m: &GroundMaterials,
+    ) {
+        let Self {
+            mut columns,
+            pitch,
+            side,
+            joins,
+            lean,
+            salt,
+        } = self;
+        let count = columns.len() - 1;
+        let high = |c: &Option<Column>| c.as_ref().map_or(0.0, |c| c.height);
+        // Faces rise and end gradually.
+        let rise = |columns: &mut [Option<Column>], i: usize, last: usize| {
+            let open = columns[last].is_some() || !inside(place(last));
+            let most = if open {
+                high(&columns[last]) + 0.9
+            } else {
+                0.0
+            };
+            if let Some(c) = &mut columns[i] {
+                c.height = c.height.min(most);
+                c.back.z = c.back.z.min(c.foot.z + c.height + 0.2);
+            }
         };
-        if let Some(c) = &mut columns[i] {
-            c.height = c.height.min(most);
-            c.back.z = c.back.z.min(c.foot.z + c.height + 0.2);
+        for (i, join) in [(0, joins[0]), (count, joins[1])] {
+            if let Some(c) = columns[i].as_mut().filter(|_| !join) {
+                c.height = 0.0;
+            }
         }
-    };
-    for (i, join) in [(0, joins[0]), (count, joins[1])] {
-        if let Some(c) = columns[i].as_mut().filter(|_| !join) {
-            c.height = 0.0;
+        for i in 1..=count {
+            rise(&mut columns, i, i - 1);
         }
-    }
-    for i in 1..=count {
-        rise(&mut columns, i, i - 1);
-    }
-    for i in (0..count).rev() {
-        rise(&mut columns, i, i + 1);
-    }
-    // Soften the line where the rock meets the slope above.
-    let depth: Vec<f32> = columns
-        .iter()
-        .map(|c| {
-            c.as_ref()
-                .map_or(0.0, |c| (c.back - c.foot).truncate().dot(c.out).max(0.0))
-        })
-        .collect();
-    for (i, c) in columns.iter_mut().enumerate() {
-        let near = &depth[i.saturating_sub(4)..(i + 5).min(depth.len())];
-        if let Some(c) = c {
-            let mean = near.iter().sum::<f32>() / near.len() as f32;
-            let at = c.foot.truncate() + c.out * mean;
-            // Where the slope stays lower than the rock, the top falls away.
-            let z = land(ground, at.as_dvec2()).map_or(c.back.z, |z| c.back.z.min(z - 0.1));
-            c.back = at.extend(z);
+        for i in (0..count).rev() {
+            rise(&mut columns, i, i + 1);
         }
-    }
-    let salt = r.edge as u64 * 2 + u64::from(side > 0.0);
-    let points: Vec<Option<Vec<Rock>>> = columns
-        .iter()
-        .enumerate()
-        .map(|(i, c)| {
-            let c = c.as_ref().filter(|c| c.height > 0.3)?;
-            let s = (i as f64 * pitch) as f32;
-            let lean = 0.16 + 0.42 * value(DVec2::new(s as f64, 7.0), 19.0, salt);
-            let mut deepest = f32::MIN;
-            Some(
-                (0..=ROWS)
-                    .map(|v| {
-                        let v = v as f32 / ROWS as f32;
-                        let z = v * c.height;
-                        let (push, tint) = granite(Vec2::new(s, z), salt, 1.0);
-                        let give = (c.height / 2.5).min(1.0) * (0.35 + v.min(0.65));
-                        // Little stands out over the rock below.
-                        let o = (push * give + lean * z).max(-0.35).max(deepest - 0.3);
-                        deepest = deepest.max(o);
-                        Rock {
-                            p: c.foot + (c.out * o).extend(z),
-                            tint,
-                        }
-                    })
-                    .collect(),
-            )
-        })
-        .collect();
-    let normal = |a: usize, v: usize| {
-        let near = |a: usize, v: usize| points[a].as_ref().map(|c| c[v].p);
-        let here = near(a, v).unwrap_or_default();
-        let left = near(a.saturating_sub(1), v).unwrap_or(here);
-        let right = near((a + 1).min(count), v).unwrap_or(here);
-        let low = near(a, v.saturating_sub(1)).unwrap_or(here);
-        let high = near(a, (v + 1).min(ROWS)).unwrap_or(here);
-        ((right - left).cross(high - low) * side as f32).normalize_or_zero()
-    };
-    let mut i = 0;
-    while i < count {
-        // Blocks of four columns share a level's grid.
-        let j = (i + 4).min(count);
-        let tall = columns[i..=j].iter().map(high).fold(0.0, f32::max);
-        let Some(first) = columns[i..=j]
+        // Soften the line where the rock meets the slope above.
+        let depth: Vec<f32> = columns
             .iter()
-            .flatten()
-            .next()
-            .filter(|_| tall > 0.4)
-        else {
-            i = j;
-            continue;
+            .map(|c| {
+                c.as_ref()
+                    .map_or(0.0, |c| (c.back - c.foot).truncate().dot(c.out).max(0.0))
+            })
+            .collect();
+        for (i, c) in columns.iter_mut().enumerate() {
+            let near = &depth[i.saturating_sub(4)..(i + 5).min(depth.len())];
+            if let Some(c) = c {
+                let mean = near.iter().sum::<f32>() / near.len() as f32;
+                let at = c.foot.truncate() + c.out * mean;
+                // Where the slope stays lower than the rock, the top falls away.
+                let z = land(ground, at.as_dvec2()).map_or(c.back.z, |z| c.back.z.min(z - 0.1));
+                c.back = at.extend(z);
+            }
+        }
+        let points: Vec<Option<Vec<Rock>>> = columns
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let c = c.as_ref().filter(|c| c.height > 0.3)?;
+                let s = (i as f64 * pitch) as f32;
+                let lean = lean + 0.42 * value(DVec2::new(s as f64, 7.0), 19.0, salt);
+                let mut deepest = f32::MIN;
+                Some(
+                    (0..=ROWS)
+                        .map(|v| {
+                            let v = v as f32 / ROWS as f32;
+                            let z = v * c.height;
+                            let (push, tint) = granite(Vec2::new(s, z), salt, 1.0);
+                            let give = (c.height / 2.5).min(1.0) * (0.35 + v.min(0.65));
+                            // Little stands out over the rock below.
+                            let o = (push * give + lean * z).max(-0.35).max(deepest - 0.3);
+                            deepest = deepest.max(o);
+                            Rock {
+                                p: c.foot + (c.out * o).extend(z),
+                                tint,
+                            }
+                        })
+                        .collect(),
+                )
+            })
+            .collect();
+        let normal = |a: usize, v: usize| {
+            let near = |a: usize, v: usize| points[a].as_ref().map(|c| c[v].p);
+            let here = near(a, v).unwrap_or_default();
+            let left = near(a.saturating_sub(1), v).unwrap_or(here);
+            let right = near((a + 1).min(count), v).unwrap_or(here);
+            let low = near(a, v.saturating_sub(1)).unwrap_or(here);
+            let high = near(a, (v + 1).min(ROWS)).unwrap_or(here);
+            ((right - left).cross(high - low) * side as f32).normalize_or_zero()
         };
-        let mid = first.foot.truncate();
-        chunks.all(mid, |out, level| {
-            let step = 1 << level;
-            let mut b = Builder::new();
-            let mut a = i;
-            while a < j {
-                let c = (a + step).min(j);
-                if let (Some(p), Some(q)) = (&points[a], &points[c]) {
-                    for v in (0..ROWS).step_by(step) {
-                        let w = v + step;
-                        let quad = [(p, a, v), (q, c, v), (q, c, w), (p, a, w)]
-                            .map(|(col, a, v)| (col[v].p, normal(a, v), col[v].tint));
-                        face(&mut b, quad, side, m);
+        let mut i = 0;
+        while i < count {
+            // Blocks of four columns share a level's grid.
+            let j = (i + 4).min(count);
+            let tall = columns[i..=j].iter().map(high).fold(0.0, f32::max);
+            let Some(first) = columns[i..=j]
+                .iter()
+                .flatten()
+                .next()
+                .filter(|_| tall > 0.4)
+            else {
+                i = j;
+                continue;
+            };
+            let mid = first.foot.truncate();
+            let toward = -first.out;
+            chunks.all(mid, |out, level| {
+                let step = 1 << level;
+                let mut b = Builder::new();
+                let mut a = i;
+                while a < j {
+                    let c = (a + step).min(j);
+                    if let (Some(p), Some(q)) = (&points[a], &points[c]) {
+                        for v in (0..ROWS).step_by(step) {
+                            let w = v + step;
+                            let quad = [(p, a, v), (q, c, v), (q, c, w), (p, a, w)]
+                                .map(|(col, a, v)| (col[v].p, normal(a, v), col[v].tint));
+                            face(&mut b, quad, side, Some(toward), m);
+                        }
+                        let (Some(near), Some(far)) = (&columns[a], &columns[c]) else {
+                            unreachable!()
+                        };
+                        shelf(&mut b, [p[ROWS].p, q[ROWS].p, far.back, near.back], side, m);
                     }
-                    let (Some(near), Some(far)) = (&columns[a], &columns[c]) else {
-                        unreachable!()
+                    a = c;
+                }
+                // The next edge may lack a cut, so close both ends of this one.
+                for (k, flip) in [(0, -side), (count, side)] {
+                    let (Some(p), Some(c)) = (&points[k], &columns[k]) else {
+                        continue;
                     };
-                    let (p, q) = (&p[ROWS], &q[ROWS]);
-                    let quad = [(p.p, p), (q.p, q), (far.back, q), (near.back, p)]
-                        .map(|(at, r)| (at, Vec3::ZERO, r.tint));
-                    face(&mut b, quad, side, m);
-                }
-                a = c;
-            }
-            // The next edge may lack a cut, so close both ends of this one.
-            for (k, flip) in [(0, -side), (count, side)] {
-                let (Some(p), Some(c)) = (&points[k], &columns[k]) else {
-                    continue;
-                };
-                if k != i && k != j {
-                    continue;
-                }
-                let heel = c.back.truncate().extend(c.foot.z);
-                let mut tri = |low: Vec3, high: Vec3, c: Color| {
-                    let t = if flip > 0.0 {
-                        [low, heel, high]
-                    } else {
-                        [heel, low, high]
+                    if k != i && k != j {
+                        continue;
+                    }
+                    let heel = c.back.truncate().extend(c.foot.z);
+                    let mut tri = |low: Vec3, high: Vec3, c: Color| {
+                        let t = if flip > 0.0 {
+                            [low, heel, high]
+                        } else {
+                            [heel, low, high]
+                        };
+                        b.tri(Skin::new(m.rock, c), t);
                     };
-                    b.tri(Skin::new(m.rock, c), t);
-                };
-                for v in (0..ROWS).step_by(step) {
-                    tri(p[v].p, p[v + step].p, p[v].tint);
+                    for v in (0..ROWS).step_by(step) {
+                        tri(p[v].p, p[v + step].p, p[v].tint);
+                    }
+                    tri(p[ROWS].p, c.back, p[ROWS].tint);
                 }
-                tri(p[ROWS].p, c.back, p[ROWS].tint);
-            }
-            out.append(&b.finish(), Affine3A::IDENTITY);
-        });
-        i = j;
+                out.append(&b.finish(), Affine3A::IDENTITY);
+            });
+            i = j;
+        }
     }
 }
 
@@ -487,8 +600,15 @@ fn granite(q: Vec2, salt: u64, fine: f32) -> (f32, Color) {
 }
 
 /// Two triangles that face the road, split along the shorter diagonal.  Corners
-/// hold a position, the rounded normal or zero, and a color.
-fn face(b: &mut Builder, q: [(Vec3, Vec3, Color); 4], side: f64, m: &GroundMaterials) {
+/// hold a position, the rounded normal or zero, and a color.  Where the rock as
+/// a whole looks `toward` a direction, the image goes on from face to face.
+fn face(
+    b: &mut Builder,
+    q: [(Vec3, Vec3, Color); 4],
+    side: f64,
+    toward: Option<Vec2>,
+    m: &GroundMaterials,
+) {
     let q = if side > 0.0 {
         q
     } else {
@@ -508,14 +628,44 @@ fn face(b: &mut Builder, q: [(Vec3, Vec3, Color); 4], side: f64, m: &GroundMater
         let flat = flat.normalize();
         let along = flat.truncate().perp().extend(0.0).normalize_or(Vec3::X);
         let along = along.extend(1.0);
-        let side = fracture::Side::new(DVec2::ZERO, flat);
-        let i = t.map(|(p, n, c)| {
+        let p = t.map(|c| c.0);
+        let image = |n: Vec3| {
+            let side = fracture::Side::new(DVec2::ZERO, n);
+            p.map(|p| side.uv(p))
+        };
+        let uv = toward
+            .map(|d| image(d.extend(0.0)))
+            .filter(|&uv| smear(p, uv) <= 2.0)
+            .unwrap_or_else(|| image(flat));
+        let i = [0, 1, 2].map(|k| {
+            let (p, n, c) = t[k];
             // Between faceted and rounded.
             let n = if n.dot(flat) > 0.2 { flat + n } else { flat };
-            b.vertex(p, n.normalize(), along, side.uv(p), c)
+            b.vertex(p, n.normalize(), along, uv[k], c)
         });
         b.indices(m.cliff, &i);
     }
+}
+
+/// Soil and dry grass on top of a cut.
+fn shelf(b: &mut Builder, q: [Vec3; 4], side: f64, m: &GroundMaterials) {
+    let i = q.map(|p| {
+        let grass = value(p.truncate().as_dvec2(), 3.0, 120);
+        let color = [206, 198, 170, (60.0 + 150.0 * grass) as u8];
+        b.vertex(
+            p,
+            Vec3::Z,
+            Vec4::new(1.0, 0.0, 0.0, 1.0),
+            p.truncate(),
+            color,
+        )
+    });
+    let [i, j, k, l] = if side > 0.0 {
+        i
+    } else {
+        [i[1], i[0], i[3], i[2]]
+    };
+    b.indices(m.scree, &[i, j, k, i, k, l]);
 }
 
 /// Rocks which broke off the cliffs beside the road.
@@ -741,6 +891,7 @@ fn crag(
                 b,
                 [grid[k], grid[k + 1], grid[k + w + 1], grid[k + w]],
                 1.0,
+                Some(-back),
                 m,
             );
         }
@@ -749,7 +900,7 @@ fn crag(
     for i in 0..around {
         let k = rings * w + i;
         let tip = (top, Vec3::ZERO, grid[k].2);
-        face(b, [grid[k], grid[k + 1], tip, tip], 1.0, m);
+        face(b, [grid[k], grid[k + 1], tip, tip], 1.0, Some(-back), m);
     }
 }
 
@@ -956,7 +1107,7 @@ fn boulder(b: &mut Builder, salt: f32, k: usize, level: usize, m: &GroundMateria
         let at = |p: Vec3| (p, Vec3::ZERO, [color[0], color[1], color[2], 255]);
         let (a, d) = (ring(0, i), ring(0, i + 1));
         let (e, f) = (ring(1, i), ring(1, i + 1));
-        face(b, [at(a), at(d), at(f), at(e)], 1.0, m);
-        face(b, [at(e), at(f), at(top), at(top)], 1.0, m);
+        face(b, [at(a), at(d), at(f), at(e)], 1.0, None, m);
+        face(b, [at(e), at(f), at(top), at(top)], 1.0, None, m);
     }
 }

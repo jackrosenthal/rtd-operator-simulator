@@ -67,7 +67,7 @@ pub struct Pieces {
 
 /// How many times more an image is stretched on a triangle in one direction than
 /// in the other.
-fn smear(p: [Vec3; 3], uv: [Vec2; 3]) -> f32 {
+pub fn smear(p: [Vec3; 3], uv: [Vec2; 3]) -> f32 {
     let (a, b) = (p[1] - p[0], p[2] - p[0]);
     let (c, d) = (uv[1] - uv[0], uv[2] - uv[0]);
     let sum = d.length_squared() * a.length_squared() - 2.0 * c.dot(d) * a.dot(b)
