@@ -43,6 +43,27 @@ fn mist(dir: vec3f, t0: f32, t1: f32) -> f32 {
     return sum;
 }
 
+// Mean light that air throws to the eye from a lamp, along `dir` from `t0` to
+// `t1`.  Single points would flash, since some of them land next to the lamp.
+// `wide` is the width of a ray at one meter.
+fn lamp_glow(l: Light, dir: vec3f, t0: f32, t1: f32, wide: f32, noise: f32) -> vec3f {
+    let nearest = dot(l.position, dir);
+    let miss = l.position - dir * nearest;
+    let half_width = 0.5 * wide * clamp(nearest, t0, t1);
+    let reflector = select(0.0, 6.0, l.pattern >= PATTERN_LOW_BEAM);
+    let h = sqrt(dot(miss, miss) + half_width * half_width + reflector + 1e-4);
+    // Steps of equal angle seen from the lamp get equal light.
+    let a = atan((t0 - nearest) / h);
+    let b = atan((t1 - nearest) / h);
+    let p = dir * (nearest + h * tan(mix(a, b, noise)));
+    let g = incoming(l, p);
+    if max(g.light.r, max(g.light.g, g.light.b)) <= 0.0 { return vec3f(0.0); }
+    let d = l.position - p;
+    let candela = g.light * max(dot(d, d) + reflector, 0.01);
+    let phase = (hg(-sin(a), 0.5) + 4.0 * hg(-sin((a + b) * 0.5), 0.5) + hg(-sin(b), 0.5)) / 6.0;
+    return candela * (b - a) / (h * (t1 - t0)) * (phase + 0.02);
+}
+
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let size = textureDimensions(out_fog);
@@ -50,6 +71,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let far = unproject(uv, 1e-5);
     let dir = normalize(far);
     let along = view_depth(dir);
+    let wide = length(normalize(unproject(uv + vec2f(1.0 / f32(size.x), 0.0), 1e-5)) - dir);
     let beta = 3.0 / min(frame.visibility, 30000.0) + frame.rain * 0.0006 + frame.snow * 0.0015;
     let noise = dither(vec2f(id.xy));
     let sky = average_sky();
@@ -70,11 +92,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         let seen = sun_visibility(p, vec3f(0.0), 1.0, noise);
         e += key_light() * phase * beta * (seen - 0.55 * cloud_light_at(p)) * 0.5;
         e += street_lamps(p).light * beta * 0.12;
-        let cell = light_cell(p);
-        for (var k = cell.x; k < cell.x + min(cell.y, 24u); k++) {
-            let l = lights[light_indices[k]];
-            let g = incoming(l, p);
-            e += g.light * beta * (hg(dot(dir, -g.direction) * -1.0, 0.5) + 0.02) * 1.4;
+        let cell = light_cell(dir * (t0 + dt * 0.5));
+        for (var k = cell.x; k < cell.x + min(cell.y, 48u); k++) {
+            e += lamp_glow(lights[light_indices[k]], dir, t0, t1, wide, noise) * beta * 1.4;
         }
         let spray = mist(dir, t0, t1);
         var white = vec3f(0.0);
