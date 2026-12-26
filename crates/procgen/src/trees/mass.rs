@@ -43,7 +43,7 @@ impl Trees {
             // No two trees of a forest look alike.
             let height = t.height * if t.core { 1.0 } else { r.range(0.8, 1.15) };
             let sides = match t.tiers {
-                _ if t.core => 7,
+                _ if t.core => 5,
                 1 => 3,
                 _ => 4,
             };

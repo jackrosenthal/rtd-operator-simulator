@@ -328,7 +328,7 @@ pub struct Material {
     /// Whether the glow of a sign dims in the dark until people can read the
     /// letters.
     pub legible: bool,
-    /// Whether the material casts shadows without showing.  Needs `alpha_test`.
+    /// Whether the material casts shadows without showing.
     pub shadow_only: bool,
     /// Shows a decal only where a pixel covers a good part of the image's
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
@@ -507,12 +507,19 @@ pub(crate) enum Bucket {
     Cutout,
     Decal,
     Glass,
+    /// Only in shadow maps.
+    Shade,
 }
 
 impl Bucket {
-    pub const COUNT: usize = 4;
-    pub const ALL: [Bucket; Self::COUNT] =
-        [Bucket::Opaque, Bucket::Cutout, Bucket::Decal, Bucket::Glass];
+    pub const COUNT: usize = 5;
+    pub const ALL: [Bucket; Self::COUNT] = [
+        Bucket::Opaque,
+        Bucket::Cutout,
+        Bucket::Decal,
+        Bucket::Glass,
+        Bucket::Shade,
+    ];
 }
 
 impl Material {
@@ -526,6 +533,7 @@ impl Material {
 
     fn bucket(&self) -> Bucket {
         match self.shading {
+            _ if self.shadow_only => Bucket::Shade,
             Shading::Glass { .. } => Bucket::Glass,
             Shading::Decal { .. } | Shading::Remains { .. } => Bucket::Decal,
             Shading::Grass { .. } => Bucket::Cutout,

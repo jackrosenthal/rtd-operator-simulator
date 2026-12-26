@@ -528,7 +528,7 @@ impl Renderer {
         let mut culls = vec![CullView::new(
             camera.position,
             &camera.planes(aspect),
-            &Bucket::ALL,
+            &[Bucket::Opaque, Bucket::Cutout, Bucket::Decal, Bucket::Glass],
             camera.position,
             lod,
         )];
@@ -890,8 +890,14 @@ impl Renderer {
             };
             let mut pass = begin(encoder, "shadow", cover.as_slice(), depth);
             self.geometry_pass(&mut pass, &plain, &views, &tables, index);
-            for (pipeline, bucket) in self.pipelines.depth.iter().zip(CASTERS) {
-                pass.set_pipeline(cover.as_ref().map_or(pipeline, |_| &self.pipelines.cover));
+            for bucket in CASTERS {
+                let [solid, holed] = &self.pipelines.depth;
+                pass.set_pipeline(match bucket {
+                    _ if cover.is_some() => &self.pipelines.cover,
+                    Bucket::Opaque => solid,
+                    Bucket::Shade if !self.settings.fine_shading => solid,
+                    _ => holed,
+                });
                 self.draws.draw(gpu, &mut pass, index, bucket);
                 batches += 1;
             }

@@ -1146,7 +1146,6 @@ impl Trees {
         };
         let solid = up.add_material(&leafy);
         let core = up.add_material(&Material {
-            alpha_test: true,
             shadow_only: true,
             ..leafy
         });

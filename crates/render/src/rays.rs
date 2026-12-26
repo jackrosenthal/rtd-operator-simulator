@@ -60,7 +60,7 @@ pub(crate) struct Rays {
 }
 
 fn casts(bucket: Bucket) -> bool {
-    matches!(bucket, Bucket::Opaque | Bucket::Cutout)
+    matches!(bucket, Bucket::Opaque | Bucket::Cutout | Bucket::Shade)
 }
 
 fn casters(l: &MeshLod) -> impl Iterator<Item = &Part> {

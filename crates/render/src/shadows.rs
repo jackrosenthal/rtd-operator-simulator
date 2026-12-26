@@ -6,7 +6,7 @@ use crate::camera::Camera;
 use crate::draws::{CullView, FLAG_SHADOW};
 use crate::material::Bucket;
 
-pub(crate) const CASTERS: [Bucket; 2] = [Bucket::Opaque, Bucket::Cutout];
+pub(crate) const CASTERS: [Bucket; 3] = [Bucket::Opaque, Bucket::Cutout, Bucket::Shade];
 
 pub(crate) struct Cascade {
     /// Camera-relative position to clip space.
