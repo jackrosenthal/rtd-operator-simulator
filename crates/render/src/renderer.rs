@@ -206,13 +206,37 @@ pub struct Renderer {
     seen: Vec<(&'static str, CullView)>,
 }
 
+/// Logs how long a part of the start takes.
+fn timed<T>(part: &str, f: impl FnOnce() -> T) -> T {
+    let began = std::time::Instant::now();
+    let made = f();
+    tracing::debug!(part, seconds = began.elapsed().as_secs_f32(), "started");
+    made
+}
+
 impl Renderer {
     /// `data` is the data directory.
     pub fn new(gpu: Gpu, settings: Settings, data: &Path) -> Self {
         let shared = Shared::new(&gpu, settings.anisotropy);
-        let sky = Sky::new(&gpu, &shared, settings.sky_resolution);
         let layouts = Layouts::new(&gpu);
-        let pipelines = Pipelines::new(&gpu, &shared, &layouts);
+        // Drivers compile shaders on the thread which asks.
+        let (pipelines, sky, post, gi, library) = std::thread::scope(|s| {
+            let pipelines =
+                s.spawn(|| timed("pipelines", || Pipelines::new(&gpu, &shared, &layouts)));
+            let sky = s.spawn(|| timed("sky", || Sky::new(&gpu, &shared, settings.sky_resolution)));
+            let post = s.spawn(|| timed("post", || Post::new(&gpu, &shared)));
+            let gi = s.spawn(|| timed("gi", || Gi::new(&gpu, &shared)));
+            let library = timed("surfaces", || {
+                Library::new(&gpu, settings.texture_size, data)
+            });
+            (
+                pipelines.join().unwrap(),
+                sky.join().unwrap(),
+                post.join().unwrap(),
+                gi.join().unwrap(),
+                library,
+            )
+        });
         let storage = BufferUsages::STORAGE;
         let uploader = Uploader::default();
         uploader.set_compresses(gpu.caps.bc);
@@ -220,14 +244,14 @@ impl Renderer {
             uploader,
             images: Images::new(&gpu),
             mips: MipGenerator::new(&gpu),
-            library: Library::new(&gpu, settings.texture_size, data),
+            library,
             data: data.to_owned(),
             geometry: Geometry::new(&gpu),
             draws: Draws::new(&gpu),
             culling: Culling::new(&gpu),
             materials: gpu.buffer("materials", 65536, storage),
-            post: Post::new(&gpu, &shared),
-            gi: Gi::new(&gpu, &shared),
+            post,
+            gi,
             rays: None,
             maps: Maps::new(&gpu, &settings),
             lights: gpu.buffer("lights", 4096, storage),
@@ -1794,159 +1818,181 @@ impl MeshPipeline<'_> {
     }
 }
 
+/// Builds pipelines side by side.
+fn build_all<const N: usize>(
+    gpu: &Gpu,
+    list: [(MeshPipeline<'_>, &str); N],
+) -> [wgpu::RenderPipeline; N] {
+    std::thread::scope(|s| {
+        list.map(|(p, label)| s.spawn(move || p.build(gpu, label)))
+            .map(|made| made.join().unwrap())
+    })
+}
+
+/// Pipelines which run the shaders of the materials.
+fn mesh_pipelines(gpu: &Gpu, layout: &wgpu::PipelineLayout) -> [wgpu::RenderPipeline; 10] {
+    let code = module(
+        gpu,
+        &[
+            "frame",
+            "atmosphere",
+            "view",
+            "scene",
+            "material",
+            "gbuffer",
+        ],
+    );
+    let targets = |blend: Option<wgpu::BlendState>| {
+        let mask = if blend.is_some() {
+            wgpu::ColorWrites::COLOR
+        } else {
+            wgpu::ColorWrites::ALL
+        };
+        [ALBEDO, NORMAL, MATERIAL, MOTION, HDR].map(|format| {
+            Some(wgpu::ColorTargetState {
+                format,
+                blend: blend.filter(|_| format != MOTION),
+                write_mask: if blend.is_some() && format == MOTION {
+                    wgpu::ColorWrites::empty()
+                } else {
+                    mask
+                },
+            })
+        })
+    };
+    let solid = targets(None);
+    let decal = targets(Some(wgpu::BlendState::ALPHA_BLENDING));
+    let back = Some(wgpu::Face::Back);
+    let mesh = |fragment, targets, cull, write_depth, bias| MeshPipeline {
+        module: &code,
+        layout,
+        vertex: "vs",
+        fragment: Some(fragment),
+        targets,
+        cull,
+        write_depth,
+        compare: wgpu::CompareFunction::GreaterEqual,
+        bias,
+    };
+    let toward = wgpu::DepthBiasState {
+        constant: 64,
+        slope_scale: 1.5,
+        clamp: 0.0,
+    };
+    let away = wgpu::DepthBiasState {
+        constant: -2,
+        slope_scale: -1.75,
+        clamp: 0.0,
+    };
+    let seen_by_depth = |fragment, targets, cull, bias| MeshPipeline {
+        module: &code,
+        layout,
+        vertex: "vs_depth",
+        fragment,
+        targets,
+        cull,
+        write_depth: true,
+        compare: wgpu::CompareFunction::GreaterEqual,
+        bias,
+    };
+    let max = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Max,
+    };
+    let covers = wgpu::ColorTargetState {
+        format: COVER,
+        blend: Some(wgpu::BlendState {
+            color: max,
+            alpha: max,
+        }),
+        write_mask: wgpu::ColorWrites::ALL,
+    };
+    let covers = [Some(covers)];
+    let hdr = [Some(HDR.into())];
+    let none = wgpu::DepthBiasState::default();
+    build_all(
+        gpu,
+        [
+            (mesh("fs", &solid, back, true, none), "opaque"),
+            (mesh("fs_cutout", &solid, None, true, none), "cutout"),
+            (mesh("fs_decal", &decal, back, false, toward), "decal"),
+            (
+                // The nearest leaf is the only one at the depth which
+                // `first` left.
+                MeshPipeline {
+                    compare: wgpu::CompareFunction::Equal,
+                    ..mesh("fs_cutout_again", &solid, None, false, none)
+                },
+                "cutout again",
+            ),
+            (seen_by_depth(None, &[], back, none), "depth"),
+            (
+                MeshPipeline {
+                    vertex: "vs_leaf",
+                    ..seen_by_depth(Some("fs_leaf"), &[], None, none)
+                },
+                "leaves",
+            ),
+            (seen_by_depth(None, &[], None, away), "depth"),
+            (seen_by_depth(Some("fs_depth"), &[], None, away), "depth"),
+            (
+                seen_by_depth(Some("fs_cover"), &covers, None, away),
+                "cover",
+            ),
+            (mesh("fs_relief", &hdr, None, true, none), "relief"),
+        ],
+    )
+}
+
 impl Pipelines {
     fn new(gpu: &Gpu, shared: &Shared, layouts: &Layouts) -> Self {
-        let code = module(
-            gpu,
-            &[
-                "frame",
-                "atmosphere",
-                "view",
-                "scene",
-                "material",
-                "gbuffer",
-            ],
-        );
         let (f, v) = (Some(&shared.frame_layout), Some(&shared.view_layout));
         let (scene, light) = (Some(&layouts.scene), Some(&layouts.light));
         let geometry = pipeline_layout(gpu, &[f, v, scene]);
         let lit = pipeline_layout(gpu, &[f, v, None, light]);
         let full = pipeline_layout(gpu, &[f, v, scene, light]);
-
-        let targets = |blend: Option<wgpu::BlendState>| {
-            let mask = if blend.is_some() {
-                wgpu::ColorWrites::COLOR
-            } else {
-                wgpu::ColorWrites::ALL
-            };
-            [ALBEDO, NORMAL, MATERIAL, MOTION, HDR].map(|format| {
-                Some(wgpu::ColorTargetState {
-                    format,
-                    blend: blend.filter(|_| format != MOTION),
-                    write_mask: if blend.is_some() && format == MOTION {
-                        wgpu::ColorWrites::empty()
-                    } else {
-                        mask
-                    },
-                })
-            })
-        };
-        let solid = targets(None);
-        let decal = targets(Some(wgpu::BlendState::ALPHA_BLENDING));
-        let back = Some(wgpu::Face::Back);
-        let mesh = |fragment, targets, cull, write_depth, bias| MeshPipeline {
-            module: &code,
-            layout: &geometry,
-            vertex: "vs",
-            fragment: Some(fragment),
-            targets,
-            cull,
-            write_depth,
-            compare: wgpu::CompareFunction::GreaterEqual,
-            bias,
-        };
-        let toward = wgpu::DepthBiasState {
-            constant: 64,
-            slope_scale: 1.5,
-            clamp: 0.0,
-        };
-        let gbuffer = [
-            mesh("fs", &solid, back, true, Default::default()).build(gpu, "opaque"),
-            mesh("fs_cutout", &solid, None, true, Default::default()).build(gpu, "cutout"),
-            mesh("fs_decal", &decal, back, false, toward).build(gpu, "decal"),
-        ];
-        // The nearest leaf is the only one at the depth which `first` left.
-        let cutout_again = MeshPipeline {
-            compare: wgpu::CompareFunction::Equal,
-            ..mesh("fs_cutout_again", &solid, None, false, Default::default())
-        }
-        .build(gpu, "cutout again");
-        let away = wgpu::DepthBiasState {
-            constant: -2,
-            slope_scale: -1.75,
-            clamp: 0.0,
-        };
-        let seen_by_depth = |fragment, targets, cull, bias| MeshPipeline {
-            module: &code,
-            layout: &geometry,
-            vertex: "vs_depth",
-            fragment,
-            targets,
-            cull,
-            write_depth: true,
-            compare: wgpu::CompareFunction::GreaterEqual,
-            bias,
-        };
-        let depth_only =
-            |fragment, cull, bias| seen_by_depth(fragment, &[], cull, bias).build(gpu, "depth");
-        let first = [
-            depth_only(None, back, Default::default()),
-            MeshPipeline {
-                vertex: "vs_leaf",
-                ..seen_by_depth(Some("fs_leaf"), &[], None, Default::default())
-            }
-            .build(gpu, "leaves"),
-        ];
-        let depth = [None, Some("fs_depth")].map(|fragment| depth_only(fragment, None, away));
-
-        let max = wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Max,
-        };
-        let covers = wgpu::ColorTargetState {
-            format: COVER,
-            blend: Some(wgpu::BlendState {
-                color: max,
-                alpha: max,
-            }),
-            write_mask: wgpu::ColorWrites::ALL,
-        };
-        let covers = [Some(covers)];
-        let cover = seen_by_depth(Some("fs_cover"), &covers, None, away).build(gpu, "cover");
-        let relief = mesh(
-            "fs_relief",
-            &[Some(HDR.into())],
-            None,
-            true,
-            Default::default(),
-        )
-        .build(gpu, "relief");
-
+        let fog_layout = pipeline_layout(gpu, &[f, v, Some(&layouts.fog_out), light]);
+        let windshield_layout = pipeline_layout(gpu, &[f, Some(&layouts.windshield)]);
         let lighting = ["frame", "atmosphere", "view", "lighting", "probes"];
         let with = |extra: &str| {
             let mut files = lighting.to_vec();
             files.push(extra);
             module(gpu, &files)
         };
-        let deferred_code = module(
-            gpu,
-            &[
-                "frame",
-                "atmosphere",
-                "view",
-                "scene",
-                "lighting",
-                "probes",
-                "cabin",
-                "deferred",
-            ],
-        );
-        let deferred = fullscreen(gpu, &deferred_code, "fs", &full, HDR, None);
-        let glass_code = module(
-            gpu,
-            &[
-                "frame",
-                "atmosphere",
-                "view",
-                "scene",
-                "lighting",
-                "probes",
-                "around_relief",
-                "cabin",
-                "glass",
-            ],
-        );
+        let deferred = || {
+            let code = module(
+                gpu,
+                &[
+                    "frame",
+                    "atmosphere",
+                    "view",
+                    "scene",
+                    "lighting",
+                    "probes",
+                    "cabin",
+                    "deferred",
+                ],
+            );
+            fullscreen(gpu, &code, "fs", &full, HDR, None)
+        };
+        let glass = || {
+            let code = module(
+                gpu,
+                &[
+                    "frame",
+                    "atmosphere",
+                    "view",
+                    "scene",
+                    "lighting",
+                    "probes",
+                    "around_relief",
+                    "cabin",
+                    "glass",
+                ],
+            );
+            glass_pipeline(gpu, &code, &full)
+        };
         let blended = |alpha| {
             [Some(wgpu::ColorTargetState {
                 format: HDR,
@@ -1954,61 +2000,75 @@ impl Pipelines {
                 write_mask: wgpu::ColorWrites::ALL,
             })]
         };
-        let glass = glass_pipeline(gpu, &glass_code, &full);
-        let weather_code = with("weather");
-        let weather = gpu
-            .device
-            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("precipitation"),
-                layout: Some(&lit),
-                vertex: wgpu::VertexState {
-                    module: &weather_code,
-                    entry_point: Some("vs"),
-                    compilation_options: Default::default(),
-                    buffers: &[],
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleStrip,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &weather_code,
-                    entry_point: Some("fs"),
-                    compilation_options: Default::default(),
-                    targets: &blended(wgpu::BlendFactor::One),
-                }),
-                multiview_mask: None,
-                cache: None,
-            });
-        let fog_layout = pipeline_layout(gpu, &[f, v, Some(&layouts.fog_out), light]);
-        let windshield_layout = pipeline_layout(gpu, &[f, Some(&layouts.windshield)]);
-        Self {
-            first,
-            cutout_again,
-            gbuffer,
-            depth,
-            relief,
-            cover,
-            deferred,
-            glass,
-            weather,
-            fog: compute(gpu, &with("fog"), "main", &fog_layout),
-            windshield: compute(
-                gpu,
-                &module(gpu, &["frame", "windshield"]),
-                "main",
-                &windshield_layout,
-            ),
-            lines: None,
-        }
+        let weather = || {
+            let weather_code = with("weather");
+            gpu.device
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("precipitation"),
+                    layout: Some(&lit),
+                    vertex: wgpu::VertexState {
+                        module: &weather_code,
+                        entry_point: Some("vs"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleStrip,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: DEPTH,
+                        depth_write_enabled: Some(false),
+                        depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                        stencil: Default::default(),
+                        bias: Default::default(),
+                    }),
+                    multisample: Default::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &weather_code,
+                        entry_point: Some("fs"),
+                        compilation_options: Default::default(),
+                        targets: &blended(wgpu::BlendFactor::One),
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                })
+        };
+        std::thread::scope(|s| {
+            let meshes = s.spawn(|| mesh_pipelines(gpu, &geometry));
+            let deferred = s.spawn(deferred);
+            let glass = s.spawn(glass);
+            let weather = s.spawn(weather);
+            let fog = s.spawn(|| compute(gpu, &with("fog"), "main", &fog_layout));
+            let code = module(gpu, &["frame", "windshield"]);
+            let windshield = compute(gpu, &code, "main", &windshield_layout);
+            let [
+                opaque,
+                cutout,
+                decal,
+                cutout_again,
+                front,
+                leaves,
+                solid,
+                holed,
+                cover,
+                relief,
+            ] = meshes.join().unwrap();
+            Self {
+                first: [front, leaves],
+                cutout_again,
+                gbuffer: [opaque, cutout, decal],
+                depth: [solid, holed],
+                relief,
+                cover,
+                deferred: deferred.join().unwrap(),
+                glass: glass.join().unwrap(),
+                weather: weather.join().unwrap(),
+                fog: fog.join().unwrap(),
+                windshield,
+                lines: None,
+            }
+        })
     }
 }
 
