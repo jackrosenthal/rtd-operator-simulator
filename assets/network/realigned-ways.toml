@@ -10,6 +10,14 @@
 #
 # A `divided` way becomes two one-way ones.  The new one, whose ID is negative,
 # runs along `line` against the way's direction, and on to the way `onto`.
+#
+# A `gone` way is left out.
+
+[[gone]]
+place = "Eldora, private track where the new Caribou Lodge stands"
+way = 1453445793
+confidence = "confirmed"
+source = "Foundation in NAIP 2023 and Esri World Imagery of 2025-06-13"
 
 [[realigned]]
 place = "Downtown Boulder Station, bus lane through the hall"

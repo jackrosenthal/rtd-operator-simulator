@@ -2227,6 +2227,11 @@ fn realign(osm: &mut Osm) -> Result<()> {
         realigned: Vec<Realigned>,
         redrawn: Vec<Redrawn>,
         divided: Vec<Divided>,
+        gone: Vec<Gone>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Gone {
+        way: i64,
     }
     #[derive(serde::Deserialize)]
     struct Realigned {
@@ -2259,6 +2264,7 @@ fn realign(osm: &mut Osm) -> Result<()> {
         lane: f64,
     }
     let file: File = toml::from_str(REALIGNED).context("parsing realigned-ways.toml")?;
+    osm.ways.retain(|w| file.gone.iter().all(|g| g.way != w.id));
     let project =
         |line: &[[f64; 2]]| -> Vec<DVec2> { line.iter().map(|p| project(p[0], p[1])).collect() };
     for d in file.divided {
