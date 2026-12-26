@@ -622,9 +622,13 @@ impl Traffic {
             }
             LegKind::PullIn => return,
         };
+        let stands = !matches!(phase, Phase::Toward(_) | Phase::Repositioning);
+        if stands {
+            track.prepare(&mut self.streets, x, x);
+            x = track.stand(x);
+        }
         // Wait in line behind whatever stands at the place.
         for _ in 0..6 {
-            let stands = !matches!(phase, Phase::Toward(_) | Phase::Repositioning);
             let aside = if stands {
                 self.berth(&track, x, world)
             } else {

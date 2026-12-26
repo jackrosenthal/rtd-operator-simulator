@@ -198,8 +198,17 @@ impl Track {
         None
     }
 
-    /// Where a bus stands to serve a stop at `x`.
+    /// Where a bus stands to serve a stop at `x`: behind the stop line when
+    /// the stop lies right there.  Knows only prepared intersections.
     pub fn stand(&self, x: f64) -> f64 {
+        /// Closer to the line, a bus counts as waiting for a green light.
+        const BEHIND: f64 = 1.5;
+        const BEYOND: f64 = 5.0;
+        let line = self.gate(x, x + BEHIND).map(|g| g.enter);
+        let x = match line {
+            Some(line) if x - line < BEYOND => line - BEHIND,
+            _ => x,
+        };
         // Drivers of traffic halt this far from the end of a course.
         x.min(self.line.len() - 0.5)
     }
