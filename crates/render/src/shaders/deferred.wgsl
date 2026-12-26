@@ -392,8 +392,12 @@ fn fs(in: Screen) -> @location(0) vec4f {
         // rather than by the surface, so that black stays black.
         let sun = sunlit.diffuse + sunlit.specular;
         let lit = max(luminance(specular - sunlit.specular) * 0.3, arrived * 0.3) / max(state.average, 1e-3);
-        // Tinted glass takes much of the light which slants through.
-        color = (color - sun) * (1.0 + (state.indoor - 1.0) / (1.0 + 5.0 * lit)) + sun * 0.55;
+        // Tinted glass takes much of the light which slants through, and eyes
+        // adapt to the sun in the cab where the street lies in shade.
+        let through = 0.55 * pow(max(luminance(key_light()) / (35.0 * max(state.average, 1e-3)), 1.0), -0.8);
+        // Grain breaks up the wide highlight on plastic.
+        let shine = sunlit.specular * mix(0.4, 1.0, s.metallic);
+        color = (color - sun) * (1.0 + (state.indoor - 1.0) / (1.0 + 5.0 * lit)) + (sunlit.diffuse + shine) * through;
         // Eyes adapt to a patch of sun on the dash as well.
         let bright = luminance(color) / max(state.average, 1e-3);
         let day = smoothstep(4.0, 8.0, log2(state.average));
