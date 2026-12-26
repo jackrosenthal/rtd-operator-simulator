@@ -21,6 +21,8 @@ const TENDED: i32 = 6;
 const VARIED: f32 = 0.3;
 /// Plants on dry hills are grayer than beside city streets.
 const DUSTY: Vec3 = Vec3::new(0.80, 0.86, 0.94);
+/// Tall grass which feeds on the runoff of a mountain road is straw.
+const STRAW: Vec3 = Vec3::new(1.0, 0.97, 0.88);
 
 /// What a spot of open land grows.
 #[derive(Clone, Copy)]
@@ -50,6 +52,8 @@ struct Land<'a> {
     rough: bool,
     /// Beside a freeway, where the state mows a strip and leaves the bank.
     bank: bool,
+    /// Next to the pavement of a mountain road.
+    edge: bool,
 }
 
 /// `wild` land has no lawns, and the survey takes the pale soil of a freeway's
@@ -95,6 +99,19 @@ fn look(s: &Site, land: Land, at: Vec2, near: f32, steep: f32) -> Option<(Hit, P
     let inside = at.as_dvec2() - s.input.tile.id.origin();
     let cover = s.input.tile.cover_at(inside.x as f32, inside.y as f32);
     let wild = land.rough || land.bank || hills(s, at);
+    // The survey's cells reach over the road's edge, but not over a pullout.
+    let open = |d: Vec2| {
+        let (at, inside) = (at + d, inside.as_vec2() + d);
+        let hit = s.input.surface.at(at.as_dvec2(), near.into(), 6.0);
+        hit.is_some_and(|h| matches!(h.ground, Ground::Land(_)))
+            && s.input.tile.cover_at(inside.x, inside.y) > Some(0.0)
+    };
+    let sides = [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y];
+    let cover = if land.edge && cover == Some(0.0) && sides.iter().any(|&d| open(d * PATCH)) {
+        None
+    } else {
+        cover
+    };
     let plot = plot(hit.ground, cover, wild, land.bank)?;
     if hit.normal.z < steep {
         return None;
@@ -183,7 +200,9 @@ impl Paved {
 /// whole square is open land.  `curb` is the distance to the nearest pavement.
 fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) -> bool {
     let inside = (at.as_dvec2() - s.input.tile.id.origin()).as_vec2();
-    if land.paved.within(inside, side) {
+    // Beside mountain roads, clumps hang over the gravel.
+    let [clear, spread] = if land.edge { [0.4, 0.2] } else { [1.0, 0.43] };
+    if land.paved.within(inside, side * clear) {
         return false;
     }
     let Some((center, plot)) = look(s, land, at, near, 0.7) else {
@@ -198,7 +217,8 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
             let lush = s.input.tile.cover_at(inside.x, inside.y).unwrap_or(1.0);
             let thick = if hills(s, at) {
                 // Runoff from the road feeds the tall grass.
-                (value(at.as_dvec2(), 17.0, 43) * 2.4 - 0.4) * (1.0 - curb / 30.0)
+                let thick = (value(at.as_dvec2(), 17.0, 43) * 2.4 - 0.4) * (1.0 - curb / 30.0);
+                thick.max(1.2 - curb / 14.0)
             } else {
                 // From above, dry grass beside a road looks like soil.
                 let least = match value(at.as_dvec2(), 17.0, 43) {
@@ -234,7 +254,7 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
         _ => 0.12,
     };
     for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-        let d = Vec2::new(x, y) * side * 0.43;
+        let d = Vec2::new(x, y) * side * spread;
         let Some((hit, _)) = look(s, land, at + d, near, 0.7) else {
             return false;
         };
@@ -257,7 +277,10 @@ fn grass(s: &mut Site, land: Land, at: Vec2, near: f32, side: f32, curb: f32) ->
     let v = light * r.range(0.92, 1.06);
     let tint = match plot {
         Plot::Verge => [v * 1.18, v * 1.02, v],
-        Plot::Wild if hills(s, at) => (DUSTY * v).to_array(),
+        Plot::Wild if hills(s, at) => {
+            let far = ((curb - 6.0) / 10.0).clamp(0.0, 1.0);
+            (STRAW.lerp(DUSTY, far) * v).to_array()
+        }
         // Runoff keeps the edge green.
         Plot::Wild if (land.rough || land.bank) && curb < 1.6 => [v * 0.84, v, v * 0.7],
         _ => [v; 3],
@@ -424,6 +447,7 @@ pub(super) fn build(s: &mut Site) {
             paved: &paved,
             rough: !paved.curbs[i] && country(s) && !freeway && curb < 24.0,
             bank: !paved.curbs[i] && !wild && freeway,
+            edge: wild && curb < 4.5,
         };
         let sown = wild || curb < reach || !s.streets.tracks(at, reach).is_empty();
         let near = crate::buildings::terrain(s.input.tile, at);

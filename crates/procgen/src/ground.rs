@@ -1248,8 +1248,8 @@ impl Wild {
                 }
                 let share = match look {
                     _ if pavement[at] => 0,
-                    // Dry grass grows into the outer edge.
-                    Look::Grit => 110,
+                    // Weeds come up through the gravel.
+                    Look::Grit => 50,
                     Look::Trail => 25,
                     _ => continue,
                 };
@@ -1291,7 +1291,7 @@ impl Wild {
         };
         // Dry grass beside the road, and darker litter beyond.
         let dark = if road <= VERGE {
-            [0.90, 0.83, 0.78]
+            [0.88, 0.86, 0.76]
         } else {
             [0.64, 0.64, 0.60]
         };
@@ -1737,7 +1737,7 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
     let grey = |v: u8, a: u8| [v, v, v, a];
     match look {
         Look::Plain => [255; 4],
-        Look::Grit | Look::Trail => [255, 226, 200, 255],
+        Look::Grit | Look::Trail => [240, 230, 198, 255],
         Look::Asphalt => {
             let age = 0.6 * value(p, 140.0, 1) + 0.4 * value(p, 17.0, 2);
             grey(shade(0.84, 1.0, value(p, 45.0, 3)), shade(1.0, 0.1, age))
@@ -1748,8 +1748,8 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
             [r, g, b, 255]
         }
         Look::MountainAsphalt => {
-            let k = 0.76 + 0.08 * value(p, 90.0, 3);
-            let [r, g, b] = [0.985, 1.0, 0.98].map(|c| (c * k * 255.0) as u8);
+            let k = 0.86 + 0.08 * value(p, 90.0, 3);
+            let [r, g, b] = [0.95, 1.0, 0.985].map(|c| (c * k * 255.0) as u8);
             [r, g, b, 250]
         }
         Look::Lot => {
