@@ -142,6 +142,18 @@ impl Cliffs {
         broken: bool,
         stones: &mut Stones,
     ) -> Vec<u32> {
+        // The rounded normals of a foot or a rim can point away from the face,
+        // which would smear the image.
+        let land = (t[1].p - t[0].p).cross(t[2].p - t[0].p);
+        let land = land * land.z.signum();
+        let mean = t[0].n + t[1].n + t[2].n;
+        let aim = |n: Vec3| n.truncate().normalize_or_zero();
+        let faced = if aim(land).dot(aim(mean)) < 0.5 {
+            land
+        } else {
+            mean
+        };
+        let side = fracture::Side::new(origin, faced);
         let mut idx = Vec::new();
         let mut left = vec![t];
         while let Some(t) = left.pop() {
@@ -174,7 +186,9 @@ impl Cliffs {
             });
             let p = [0, 1, 2].map(|k| {
                 let push = if broken { faces[k].0 * t[k].free } else { 0.0 };
-                t[k].p + t[k].n * push
+                let d = t[k].n * push;
+                // Rock which sinks at its foot leaves a pit beside the road.
+                t[k].p + d.with_z(d.z.max(0.0))
             });
             let flat = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or(t[0].n);
             // Faces differ in age and lichen, which shows from far away.
@@ -182,11 +196,10 @@ impl Cliffs {
             let at = origin + middle.truncate().as_dvec2() + f64::from(middle.z) * 0.6;
             let age = ((value(at, 7.0, 83) - 0.5) * 1.8).clamp(-0.5, 0.5);
             let age = 1.0 + if broken { 0.2 } else { 0.4 } * age;
-            let side = fracture::Side::new(origin, t[0].n + t[1].n + t[2].n);
             idx.extend([0, 1, 2].map(|k| {
                 // Rounder where the rock meets other ground, or a single steep
                 // face there would stay bare in snow.
-                let round = 0.5 + 1.5 * (1.0 - t[k].free);
+                let round = 0.8 + 1.2 * (1.0 - t[k].free);
                 let n = (flat + round * t[k].n).normalize_or(flat);
                 let i = out.vertex(p[k], n, side.uv(p[k]));
                 out.occlusion[i as usize] = sky(t[k].n);

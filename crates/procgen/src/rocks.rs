@@ -295,7 +295,7 @@ fn cut(
                     .map(|v| {
                         let v = v as f32 / ROWS as f32;
                         let z = v * c.height;
-                        let (push, tint) = granite(Vec2::new(s, z), salt);
+                        let (push, tint) = granite(Vec2::new(s, z), salt, 1.0);
                         let give = (c.height / 2.5).min(1.0) * (0.35 + v.min(0.65));
                         // Little stands out over the rock below.
                         let o = (push * give + lean * z).max(-0.35).max(deepest - 0.3);
@@ -427,30 +427,33 @@ pub fn stone(origin: DVec2, p: Vec3, n: Vec3) -> (f32, Color) {
     let along = DVec2::from_angle(f64::from(side) * std::f64::consts::FRAC_PI_4).perp();
     let at = origin + p.truncate().as_dvec2();
     let q = Vec2::new(at.dot(along).rem_euclid(4096.0) as f32, p.z);
-    let (push, _) = granite(q, 77);
+    // The surveyed land has too few corners for small blocks, which would turn
+    // into spikes.
+    let (push, _) = granite(q, 77, 0.35);
     // Fresh breaks are orange with iron.  Cuts near Nederland are weathered,
     // and turn to orange soil.
     let high = ((p.z - 2380.0) / 120.0).clamp(0.0, 1.0);
     let up = DVec2::new(0.0, f64::from(p.z));
     let iron = 0.65 * value(at + up * 0.7, 23.0, 78) + 0.35 * value(at - up, 4.0, 79);
-    let iron = ((iron - 0.62 + 0.3 * high) * 2.6).clamp(0.0, 0.35 + 0.65 * high);
-    // Boulder Creek granite runs from gray to a pinkish tan.
+    let iron = ((iron - 0.62 + 0.5 * high) * 2.6).clamp(0.0, 0.35 + 0.65 * high);
+    // Boulder Creek granite runs from gray to a pale tan.
     let pink = ((value(at - up * 0.5, 31.0, 98) - 0.3) * 2.2).clamp(0.0, 1.0);
-    let pale = Vec3::new(0.86, 0.85, 0.86).lerp(Vec3::new(0.94, 0.83, 0.76), pink);
-    let rust = Vec3::new(0.97, 0.80, 0.60);
+    let pale = Vec3::new(0.86, 0.85, 0.86).lerp(Vec3::new(0.95, 0.87, 0.78), pink);
+    let rust = Vec3::new(0.97, 0.80, 0.60).lerp(Vec3::new(1.0, 0.80, 0.56), high);
     // Lichen and water darken whole faces.
     let stain = 0.6 * value(at + up * 0.8, 13.0, 85) + 0.4 * value(at - up, 5.0, 86);
     let stain = ((stain - 0.52) * 3.4).clamp(0.0, 1.0);
     let c = pale.lerp(rust, iron) * (0.84 + 0.16 * value(at + up, 9.0, 84));
-    let c = c.lerp(Vec3::new(0.46, 0.47, 0.43), 0.62 * stain);
+    let c = c.lerp(Vec3::new(0.46, 0.47, 0.43), (0.5 - 0.25 * high) * stain);
     let c = c * 255.0;
     let push = (0.8 * push - 0.2).clamp(-1.3, 0.9);
     (push, [c.x as u8, c.y as u8, c.z as u8, 255])
 }
 
 /// How far fractured granite stands out at a spot on a face, in meters, and the
-/// color.  Joints dip, and each block has a face at an angle of its own.
-fn granite(q: Vec2, salt: u64) -> (f32, Color) {
+/// color.  Joints dip, and each block has a face at an angle of its own.  `fine`
+/// is the share of the relief from small blocks and cracks.
+fn granite(q: Vec2, salt: u64, fine: f32) -> (f32, Color) {
     let wide = |size: f64, k: u64| value(q.as_dvec2() + DVec2::new(0.0, 90.0), size, salt ^ k);
     let part = |h: u64, k: u32| (h >> k & 0xFF) as f32 / 255.0 - 0.5;
     let dip = Vec2::new(q.x + 0.45 * q.y, (q.y - 0.22 * q.x) * 0.72);
@@ -460,7 +463,7 @@ fn granite(q: Vec2, salt: u64) -> (f32, Color) {
     let (h2, to, edge2) = joint(Vec2::new(dip.x * 0.8, dip.y * 1.1), 1.25, salt ^ 12);
     let small = part(h2, 32) * 0.3 + to.x * part(h2, 40) * 0.6 + to.y * (part(h2, 48) + 0.2) * 0.5;
     let crack = 1.0 - (edge / 0.3).min(1.0);
-    let push = (wide(8.0, 13) - 0.5) * 1.4 + big + small - 0.3 * crack;
+    let push = (wide(8.0, 13) - 0.5) * 1.4 + big + fine * (small - 0.3 * crack);
 
     let gray = Vec3::new(0.90, 0.88, 0.85);
     let tan = Vec3::new(1.0, 0.91, 0.78);
@@ -719,7 +722,7 @@ fn crag(
             let a = (i % around) as f32 / around as f32 * std::f32::consts::TAU;
             let d = Vec2::from_angle(a);
             let q = Vec2::new(a * size, v * size * 1.3);
-            let (push, tint) = granite(q + Vec2::new((salt % 997) as f32, 0.0), salt);
+            let (push, tint) = granite(q + Vec2::new((salt % 997) as f32, 0.0), salt, 1.0);
             let wide = size * (1.15 - 0.95 * v * v) * (1.0 + 0.22 * push);
             // Uphill the block runs into the slope.
             let along = d.dot(back);
