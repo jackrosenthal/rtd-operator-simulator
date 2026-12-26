@@ -1001,6 +1001,35 @@ pub(super) fn mall(s: &mut Site) {
     }
 }
 
+/// Alleys whose pieces between drives and lots are joined, each toward the east
+/// or the north, with half of the width.
+fn joined(mut pieces: Vec<(Vec<Vec3>, f32)>) -> Vec<(Vec<Vec3>, f32)> {
+    for (points, _) in &mut pieces {
+        let run = points[points.len() - 1] - points[0];
+        if run.x + run.y < 0.0 {
+            points.reverse();
+        }
+    }
+    let way = |a: Vec3, b: Vec3| (b - a).truncate().normalize_or_zero();
+    let mut i = 0;
+    while i < pieces.len() {
+        let next = pieces.iter().position(|(next, _)| {
+            let last = &pieces[i].0[pieces[i].0.len() - 2..];
+            last[1].distance(next[0]) < 1.0
+                && way(last[0], last[1]).dot(way(next[0], next[1])) > 0.9
+        });
+        match next {
+            Some(k) if k != i => {
+                let (points, _) = pieces.remove(k);
+                i -= usize::from(k < i);
+                pieces[i].0.extend(&points[1..]);
+            }
+            _ => i += 1,
+        }
+    }
+    pieces
+}
+
 /// Denver strings power and phone lines along the alleys of older
 /// neighborhoods.
 pub(super) fn alleys(s: &mut Site) {
@@ -1022,61 +1051,103 @@ pub(super) fn alleys(s: &mut Site) {
             .any(|(lo, hi, r)| p.cmpge(*lo).all() && p.cmple(*hi).all() && contains(r, p))
     };
     let roads = s.input.roads;
-    for &e in &s.input.tile.roads {
+    let pieces = s.input.tile.roads.iter().filter_map(|e| {
         let edge = &roads.edges[e.ix()];
-        if edge.class != RoadClass::Alley || edge.points.len() < 2 {
-            continue;
-        }
         let points: Vec<Vec3> = edge.points.iter().map(|&p| Vec3::from(p)).collect();
-        let total: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
-        let mid = points[points.len() / 2].truncate();
         let wired = matches!(
-            district(mid),
+            district(points.get(points.len() / 2)?.truncate()),
             District::Prewar | District::CapitolHill | District::Midcentury | District::RiNo
         );
-        if !wired || total < 45.0 {
+        (edge.class == RoadClass::Alley && points.len() > 1 && wired)
+            .then(|| (points, edge.width() / 2.0))
+    });
+    let mut lines: Vec<Vec<Vec3>> = Vec::new();
+    for (points, half) in joined(pieces.collect()) {
+        let total: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
+        if total < 45.0 {
             continue;
         }
-        let n = (total / 38.0).round().max(2.0) as usize;
-        // One side for a whole street of alleys.
-        let side = if ((mid.x / 120.0) as i32 ^ (mid.y / 200.0) as i32) & 1 == 0 {
+        let run = points[points.len() - 1] - points[0];
+        let mid = points[points.len() / 2];
+        // The same side on both sides of a street.
+        let across = if run.x > run.y.abs() { mid.y } else { mid.x };
+        let side = if (across / 120.0).floor() as i32 & 1 == 0 {
             1.0
         } else {
             -1.0
         };
-        let mut poles: Vec<Vec3> = Vec::new();
-        for k in 0..=n {
-            let mut d = (total - 8.0) * k as f32 / n as f32 + 4.0;
-            let mut spot = None;
+        let spot = |mut d: f32| {
             for w in points.windows(2) {
                 let len = w[0].distance(w[1]);
-                if d <= len || w[1] == points[points.len() - 1] {
+                if d <= len {
                     let dir = (w[1] - w[0]).truncate().normalize_or(Vec2::X);
-                    let p = w[0].lerp(w[1], (d / len.max(0.01)).min(1.0));
-                    let q = p.truncate() + dir.perp() * side * (edge.width() / 2.0 + 0.45);
-                    spot = Some((q, p.z));
-                    break;
+                    let p = w[0].lerp(w[1], d / len.max(0.01));
+                    let q = p.truncate() + dir.perp() * side * (half + 0.45);
+                    return Some(q.extend(s.ground(q, p.z)));
                 }
                 d -= len;
             }
-            if let Some((q, z)) = spot
-                && !blocked(q)
-            {
-                let p = q.extend(s.ground(q, z));
-                if !bridged(s, p) {
-                    poles.push(p);
-                }
-            }
+            None
+        };
+        let open = |p: &Vec3| {
+            let q = p.truncate();
+            let ground = s.input.surface.at(q.as_dvec2(), p.z.into(), 1.0);
+            !blocked(q)
+                && ground.is_none_or(|h| !matches!(h.ground, Ground::Sidewalk))
+                && s.streets.clearance(q) > 0.3
+                && s.streets.front(q, 25.0).is_none_or(|h| h.curb() > 3.0)
+                && !bridged(s, *p)
+        };
+        let n = (total / 38.0).round().max(2.0) as usize;
+        let mut poles: Vec<Vec3> = Vec::new();
+        for k in 0..=n {
+            let d = (total - 8.0) * k as f32 / n as f32 + 4.0;
+            let near = [
+                0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 12.0, -12.0, 15.0, -15.0,
+            ];
+            let found = near
+                .iter()
+                .filter_map(|by| spot(d + by).filter(|_| d + by > 0.0))
+                .find(open);
+            poles.extend(found.filter(|p| poles.last().is_none_or(|q| q.distance(*p) > 15.0)));
         }
-        let mut r = Rng::at(mid.x, mid.y);
+        lines.push(poles);
+    }
+    let mut spans: Vec<[Vec3; 2]> = Vec::new();
+    for poles in &lines {
+        let Some(first) = poles.first() else { continue };
+        let mut r = Rng::at(first.x, first.y);
         for (i, &p) in poles.iter().enumerate() {
             let to = poles[(i + 1).min(poles.len() - 1)] - poles[i.saturating_sub(1)];
             let transformer = r.chance(0.5);
             s.add(Item::PowerPole { transformer }, p, to.y.atan2(to.x));
         }
-        for w in poles.windows(2) {
-            span(s, w[0], w[1], &WIRES);
+        spans.extend(poles.windows(2).map(|w| [w[0], w[1]]));
+    }
+    // Across the street, to the line in the next block.
+    let ends = |poles: &Vec<Vec3>| match poles[..] {
+        [a, b, ..] => {
+            let [.., y, z] = poles[..] else {
+                unreachable!()
+            };
+            vec![(a, a - b), (z, z - y)]
         }
+        _ => vec![],
+    };
+    for (i, line) in lines.iter().enumerate() {
+        for (a, out) in ends(line) {
+            for (z, back) in lines[i + 1..].iter().flat_map(ends) {
+                let gap = (z - a).truncate();
+                let ahead = |v: Vec3, g: Vec2| v.truncate().normalize_or_zero().dot(g) > 0.95;
+                let way = gap.normalize_or_zero();
+                if (12.0..70.0).contains(&gap.length()) && ahead(out, way) && ahead(back, -way) {
+                    spans.push([a, z]);
+                }
+            }
+        }
+    }
+    for [a, z] in spans {
+        span(s, a, z, &WIRES);
     }
     debug_assert!(WIRES.iter().all(|w| w.1 < POLE_HEIGHT));
 }
