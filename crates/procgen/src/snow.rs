@@ -20,6 +20,8 @@ use crate::{Placed, TileInput, rocks};
 pub const REACH: [f32; LEVELS] = [70.0, 220.0, 1500.0];
 /// Along the road, at the finest level.
 const STEP: f64 = 2.0;
+/// How much longer the marks in slush and snow are along the road than across.
+const STREAK: f64 = 3.0;
 /// From the closest wheel path to the edge of a lane, in meters.
 const JOINT: f64 = 0.8;
 /// Steps that share a block.
@@ -165,6 +167,7 @@ fn corners(
                     };
                     Spot {
                         p,
+                        grain: p.truncate(),
                         cover,
                         traffic: road.and(class).map_or(0.0, traffic),
                     }
@@ -354,6 +357,9 @@ struct Road<'a> {
 #[derive(Clone, Copy)]
 struct Spot {
     p: Vec3,
+    /// Along the road, shortened by `STREAK`, and across.  Continuous where
+    /// one road follows another.
+    grain: Vec2,
     cover: Cover,
     traffic: f32,
 }
@@ -363,8 +369,8 @@ fn layers(s: &Spot, m: &GroundMaterials) -> [(MaterialId, [f32; 4]); 4] {
     let c = &s.cover;
     let white = c.white();
     // Tires and exhaust gray the snow.
-    let clean = 1.0 - 0.09 * s.traffic - 0.14 * c.sand;
-    let warm = 1.0 - 0.12 * c.sand;
+    let clean = (1.0 - 0.09 * s.traffic - 0.14 * c.sand) * (1.0 - 0.5 * c.grime);
+    let warm = 1.0 - 0.12 * c.sand - 0.1 * c.grime;
     [
         (m.sand, [1.0, 1.0, 1.0, 0.2 * c.sand * (1.0 - white)]),
         (m.slush, [0.47, 0.455, 0.435, 0.88 * c.slush]),
@@ -431,6 +437,14 @@ impl Road<'_> {
         let len = self.r.len();
         let count = (len / STEP).round().max(1.0) as usize;
         let traffic = traffic(self.e.class);
+        let along = (self.r.p[1] - self.r.p[0]).normalize_or(DVec2::X);
+        // The same for either direction of the road.
+        let way = if along.x + 0.3 * along.y > 0.0 {
+            1.0
+        } else {
+            -1.0
+        };
+        let start = (way * along.dot(self.origin + self.r.p[0])).rem_euclid(256.0 * STREAK);
         let near =
             |p: DVec2| p.cmpge(DVec2::splat(-6.0)).all() && p.cmple(DVec2::splat(518.0)).all();
         let rows: Vec<Vec<Option<Spot>>> = (0..=count)
@@ -486,6 +500,7 @@ impl Road<'_> {
                         };
                         Some(Spot {
                             p: at.extend(z),
+                            grain: DVec2::new((start + way * s) / STREAK, way * o).as_vec2(),
                             cover: if indoors(self.origin + q) {
                                 Cover::default()
                             } else {
@@ -721,7 +736,7 @@ fn cell<const N: usize>(
         }
         let v: [u32; N] = std::array::from_fn(|i| {
             let p = corners[i].p + Vec3::Z * lift;
-            let v = out.vertex(p, Vec3::Z, p.truncate());
+            let v = out.vertex(p, Vec3::Z, corners[i].grain);
             out.colors[v as usize] = colors[i][l].1.map(|x| (x.clamp(0.0, 1.0) * 255.0) as u8);
             v
         });

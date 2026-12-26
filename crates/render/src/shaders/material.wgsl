@@ -1365,20 +1365,22 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 s.albedo *= mix(1.0, 0.82, old * blot.g);
             }
             if m.params.y > 0.0 {
-                let lump = tile_noise(place / 2.0 + 0.37, pixel / 2.0);
+                // Tires draw both out along the road.
+                let drawn = vec3f(uv, 0.3);
+                let lump = tile_noise(drawn / 2.0 + 0.37, pixel / 2.0);
                 let bare = 0.2 * blot.g + 0.4 * fine.r + 0.25 * lump.r + 0.15 * lump.a;
                 if m.params.y < 2.0 {
                     s.alpha *= smoothstep(-0.05, 0.12, v.color.a * 1.25 - bare);
                     break;
                 }
                 // Long tongues and gaps, along with the lumps.
-                let ragged = tile_noise(place / 7.0 + 0.71, pixel / 7.0);
+                let ragged = tile_noise(drawn / 8.0 + 0.71, pixel / 8.0);
                 let grit = tile_noise(place * 2.0, pixel * 2.0);
                 let left = v.color.a * 1.1 - 0.53 - (bare - 0.58) * 1.3 - (ragged.r - 0.64) * 0.5 - (grit.r - 0.64) * 0.3;
                 let thick = smoothstep(-0.02, 0.45, left + (lump.g - 0.5) * 0.35 + (lump.a - 0.4) * 0.3 + (fine.g - 0.5) * 0.4);
                 // Paint and asphalt show through a thin film.
                 s.alpha *= smoothstep(-0.02, 0.05, left) * mix(0.45, 1.0, smoothstep(0.03, 0.3, left));
-                s.albedo *= mix(0.35, 1.3, thick);
+                s.albedo *= mix(0.55, 1.1, thick);
                 s.roughness = mix(0.34, 0.8, thick);
                 s.normal = normalize(n + vec3f((fine.gb - 0.5) * 0.7 + (lump.gb - 0.5) * 1.1, 0.0));
                 break;

@@ -47,6 +47,8 @@ pub struct Cover {
     /// Share glazed with ice, which is hard to see.
     pub ice: f32,
     pub sand: f32,
+    /// Dirt that tires have worked into old snow.
+    pub grime: f32,
 }
 
 impl Cover {
@@ -133,7 +135,10 @@ impl Conditions {
         let mut left = snow * (1.0 - 0.93 * plow * self.plowed);
         let wear = traffic * (0.012 + 0.046 * path) * (0.4 + 0.6 * sun);
         let warm = ramp(-7.0, 2.0, ground + 5.0 * self.sanded * plow);
-        left = (left - wear * (0.7 + 0.5 * warm)).max(0.0);
+        // Where no plow comes, tires and sun take days to open ruts.
+        let days = ramp(0.7, 0.95, self.plowed) * (1.0 - plow);
+        left -= wear * (0.7 + 0.5 * warm) * (1.0 + 3.0 * days);
+        left = (left - 0.03 * days * sun * warm * ramp(0.35, 0.7, broad)).max(0.0);
         // Hardpack stays below the blade until sun or salt loosens the bond.
         let cold = ramp(1.0, -4.0, ground);
         let bond = cold * (0.12 + 0.88 * r.shade) * (1.0 - 0.45 * path) * ramp(0.32, 0.62, broad);
@@ -144,7 +149,9 @@ impl Conditions {
         let depth = left * (0.55 + 0.9 * patchy);
         let cover = ramp(0.001, 0.009, depth);
         let pressed = (traffic * 3.0).min(1.0) * ramp(1.4, 0.7, r.track as f32);
-        let slush = cover * ramp(-2.5, 1.5, ground + 4.0 * self.sanded * plow);
+        // Between the ruts, old snow stays hard into the afternoon.
+        let hard = 0.75 * days * ramp(0.006, 0.02, depth);
+        let slush = cover * ramp(-2.5, 1.5, ground + 4.0 * self.sanded * plow) * (1.0 - hard);
         let firm = cover * pressed * (1.0 - slush);
         let loose = depth * (1.0 - 0.85 * pressed) * (1.0 - slush);
 
@@ -165,6 +172,7 @@ impl Conditions {
             slush,
             ice: ice.clamp(0.0, 1.0),
             sand: self.sanded * plow * (0.35 + 0.65 * fine) * (1.0 - 0.6 * path),
+            grime: days * pressed,
         }
     }
 
