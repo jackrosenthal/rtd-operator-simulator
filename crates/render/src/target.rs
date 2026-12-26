@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use wgpu::{CurrentSurfaceTexture as Current, TextureUsages};
+use wgpu::{CurrentSurfaceTexture as Current, TextureFormat, TextureUsages};
 
 use crate::gpu::Gpu;
 use crate::material::Image;
@@ -25,6 +25,11 @@ pub struct Capture {
 
 impl Capture {
     pub fn new(gpu: &Gpu, width: u32, height: u32) -> Self {
+        Self::with_format(gpu, TextureFormat::Rgba8Unorm, width, height)
+    }
+
+    /// `format` is `Rgba8Unorm` or `Bgra8Unorm`.
+    pub fn with_format(gpu: &Gpu, format: TextureFormat, width: u32, height: u32) -> Self {
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("capture"),
             size: wgpu::Extent3d {
@@ -35,7 +40,7 @@ impl Capture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
+            format,
             usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
             view_formats: &[],
         });
@@ -81,11 +86,15 @@ impl Capture {
         gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
         rx.recv()??;
         let data = buffer.get_mapped_range(..)?;
-        let rgba = data
+        let mut rgba: Vec<u8> = data
             .chunks_exact(stride as usize)
             .flat_map(|row| &row[..width as usize * 4])
             .copied()
             .collect();
+        if self.texture.format() == TextureFormat::Bgra8Unorm {
+            let pixels = rgba.as_chunks_mut::<4>().0;
+            pixels.iter_mut().for_each(|p| p.swap(0, 2));
+        }
         Ok(Image {
             width,
             height,
@@ -165,6 +174,10 @@ impl WindowTarget {
             config,
             last: None,
         })
+    }
+
+    pub fn format(&self) -> TextureFormat {
+        self.config.format
     }
 
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {

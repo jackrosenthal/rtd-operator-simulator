@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use rtd_render::{Capture, Gpu, NoAdapter, WindowTarget};
+use rtd_render::{Gpu, NoAdapter, WindowTarget};
 use wgpu::DeviceType;
 use winit::application::ApplicationHandler;
 use winit::event::{
@@ -202,7 +202,12 @@ impl Open {
         self.tended = Instant::now();
         self.egui.handle_platform_output(&self.window, output);
         if std::mem::take(&mut self.game.want_screenshot) {
-            self.screenshot();
+            let size = self.window.inner_size();
+            let format = self.target.format();
+            self.game
+                .screenshot(format, size.width, size.height)
+                .inspect_err(|e| tracing::warn!("the screenshot failed: {e:#}"))
+                .ok();
         }
         self.follow_settings(&gpu);
         self.hold_pointer();
@@ -235,39 +240,6 @@ impl Open {
         self.hidden = hidden;
         if hidden {
             self.game.pause();
-        }
-    }
-
-    fn screenshot(&mut self) {
-        let gpu = self.game.gpu();
-        let size = self.window.inner_size();
-        let capture = Capture::new(&gpu, size.width, size.height);
-        self.game.frame(
-            0.0,
-            egui::RawInput::default(),
-            glam::Vec2::ZERO,
-            capture.target(),
-        );
-        let name = jiff::Timestamp::now()
-            .strftime("%Y-%m-%d-%H%M%S")
-            .to_string();
-        let path = self
-            .game
-            .config
-            .flags
-            .folder
-            .join("screenshots")
-            .join(format!("{name}.png"));
-        let saved = path
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .map_err(anyhow::Error::from)
-            .and_then(|()| capture.save_png(&gpu, &path));
-        if let Some(p) = self.game.play_mut() {
-            p.say(match saved {
-                Ok(()) => format!("Saved {}.", path.display()),
-                Err(e) => format!("The screenshot failed: {e:#}."),
-            });
         }
     }
 

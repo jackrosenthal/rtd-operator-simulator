@@ -10,7 +10,7 @@ use jiff::civil::Date;
 use rtd_ops::career::Career;
 use rtd_ops::debrief::Debrief;
 use rtd_ops::output::Phase;
-use rtd_render::{Gpu, Target};
+use rtd_render::{Capture, Gpu, Target};
 use rtd_world::World;
 
 use crate::config::{Config, Preset};
@@ -642,6 +642,37 @@ impl Game {
             self.overlay.report(dt as f32 * 1e3, &self.view);
         }
         platform
+    }
+
+    /// Saves a picture of the game as now, and returns where.  `format` is
+    /// the format of the frames, since the interface's textures last only while
+    /// that stays the same.
+    pub fn screenshot(
+        &mut self,
+        format: wgpu::TextureFormat,
+        width: u32,
+        height: u32,
+    ) -> Result<PathBuf> {
+        let gpu = self.gpu();
+        let capture = Capture::with_format(&gpu, format, width, height);
+        let mut raw = RawInput::default();
+        // Another scale would lay the text out anew.
+        let root = raw.viewports.entry(raw.viewport_id).or_default();
+        root.native_pixels_per_point = self.ctx.native_pixels_per_point();
+        self.frame(0.0, raw, glam::Vec2::ZERO, capture.target());
+        let name = jiff::Timestamp::now().strftime("%Y-%m-%d-%H%M%S");
+        let folder = self.config.flags.folder.join("screenshots");
+        let path = folder.join(format!("{name}.png"));
+        let saved = std::fs::create_dir_all(&folder)
+            .map_err(anyhow::Error::from)
+            .and_then(|()| capture.save_png(&gpu, &path));
+        if let Some(p) = self.play_mut() {
+            p.say(match &saved {
+                Ok(()) => format!("Saved {}.", path.display()),
+                Err(e) => format!("The screenshot failed: {e:#}."),
+            });
+        }
+        saved.map(|()| path)
     }
 
     /// Plays on without a picture, for scripts.

@@ -138,7 +138,13 @@ impl Player {
         game.draw_world = false;
         game.ctx.add_plugin(Reader(seen.clone()));
         Ok(Self {
-            capture: Capture::new(&game.gpu(), size.0, size.1),
+            // As most windows.
+            capture: Capture::with_format(
+                &game.gpu(),
+                wgpu::TextureFormat::Bgra8Unorm,
+                size.0,
+                size.1,
+            ),
             game,
             seen,
             folder,
@@ -828,6 +834,11 @@ impl Player {
         self.tap(Command::Screenshot)?;
         let wanted = std::mem::take(&mut self.game.want_screenshot);
         self.expect(wanted, "the screenshot key takes no screenshot");
+        let target = self.capture.target();
+        let (format, width, height) = (target.format, target.width, target.height);
+        let saved = self.game.screenshot(format, width, height)?;
+        println!("  screenshot {}", saved.display());
+        self.frames(3);
         for command in [Command::Greet, Command::Announce] {
             self.tap(command)?;
         }
