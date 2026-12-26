@@ -175,7 +175,10 @@ impl Conditions {
             slush,
             ice: ice.clamp(0.0, 1.0),
             sand: self.sanded * plow * (0.35 + 0.65 * fine) * (1.0 - 0.6 * path),
-            grime: days * pressed,
+            // Splashes reach past the paths, and some spots stay cleaner.
+            grime: days
+                * pressed.max(0.7 * ramp(2.8, 1.0, r.track as f32))
+                * (0.55 + 0.45 * ramp(0.25, 0.65, patchy)),
         }
     }
 

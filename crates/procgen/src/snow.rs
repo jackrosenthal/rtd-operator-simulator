@@ -403,8 +403,8 @@ fn layers(s: &Spot, m: &GroundMaterials) -> [(MaterialId, [f32; 4]); 4] {
     let c = &s.cover;
     let white = c.white();
     // Tires and exhaust gray the snow.
-    let clean = (1.0 - 0.09 * s.traffic - 0.14 * c.sand) * (1.0 - 0.5 * c.grime);
-    let warm = 1.0 - 0.12 * c.sand - 0.1 * c.grime;
+    let clean = (1.0 - 0.09 * s.traffic - 0.14 * c.sand) * (1.0 - 0.6 * c.grime);
+    let warm = 1.0 - 0.12 * c.sand - 0.2 * c.grime;
     [
         (m.sand, [1.0, 1.0, 1.0, 0.2 * c.sand * (1.0 - white)]),
         (m.slush, [0.47, 0.455, 0.435, 0.88 * c.slush]),
