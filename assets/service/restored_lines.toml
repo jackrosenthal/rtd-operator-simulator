@@ -108,6 +108,123 @@ starts = true
 lat = 39.678144
 lon = -104.992750
 
+# Front doors of buses at Union Station's gates, from RTD's floor plan of the
+# concourse.  The feed's points lie up to 10 m from there.
+[[stop]]
+id = "34321" # B2
+lat = 39.753613
+lon = -105.000876
+
+[[stop]]
+id = "34322" # B3
+lat = 39.753765
+lon = -105.001063
+
+[[stop]]
+id = "34323" # B4
+lat = 39.753931
+lon = -105.001276
+
+[[stop]]
+id = "34324" # B5
+lat = 39.754068
+lon = -105.001453
+
+[[stop]]
+id = "34325" # B6
+lat = 39.754224
+lon = -105.001651
+
+[[stop]]
+id = "34326" # B7
+lat = 39.754376
+lon = -105.001848
+
+[[stop]]
+id = "34327" # B8
+lat = 39.754520
+lon = -105.002034
+
+[[stop]]
+id = "34328" # B9
+lat = 39.754693
+lon = -105.002254
+
+[[stop]]
+id = "34329" # B10
+lat = 39.754853
+lon = -105.002462
+
+[[stop]]
+id = "34330" # B11
+lat = 39.755026
+lon = -105.002682
+
+[[stop]]
+id = "34310" # B13
+lat = 39.754990
+lon = -105.002314
+
+[[stop]]
+id = "34311" # B14
+lat = 39.754817
+lon = -105.002104
+
+[[stop]]
+id = "34313" # B15
+lat = 39.754653
+lon = -105.001894
+
+[[stop]]
+id = "34314" # B16
+lat = 39.754484
+lon = -105.001677
+
+[[stop]]
+id = "34312" # B17
+lat = 39.754312
+lon = -105.001455
+
+[[stop]]
+id = "34315" # B18
+lat = 39.754157
+lon = -105.001255
+
+[[stop]]
+id = "34316" # B19
+lat = 39.754002
+lon = -105.001056
+
+[[stop]]
+id = "34319" # B22
+lat = 39.753535
+lon = -105.000419
+
+# Gates which no trip of the feed uses.
+[[gate]]
+name = "B1"
+beside = "34321"
+lat = 39.753490
+lon = -105.000715
+
+[[gate]]
+name = "B12"
+beside = "34310"
+lat = 39.755111
+lon = -105.002469
+
+[[gate]]
+name = "B20"
+beside = "34316"
+lat = 39.753854
+lon = -105.000866
+
+[[gate]]
+name = "B21"
+beside = "34316"
+lat = 39.753698
+lon = -105.000663
+
 # From RTD's feed of December 20, 2025, route 101S: the "Holiday Train" to
 # 30th & Downing.  The late trips to Mineral now end at Evans, beside the Elati
 # yard, because the C Line serves the rest of the way.

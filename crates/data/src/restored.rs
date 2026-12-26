@@ -49,6 +49,7 @@ const TRIP_SHIFT: i32 = 5;
 struct List {
     remove: Vec<String>,
     stop: Vec<Moved>,
+    gate: Vec<Gate>,
     line: Vec<Line>,
 }
 
@@ -59,6 +60,16 @@ struct Moved {
     /// Only trips which begin here stand at this place.
     #[serde(default)]
     starts: bool,
+    lat: f64,
+    lon: f64,
+}
+
+/// A gate which the feed lacks.
+#[derive(Deserialize)]
+struct Gate {
+    name: String,
+    /// A stop at the same platform.
+    beside: String,
     lat: f64,
     lon: f64,
 }
@@ -200,6 +211,17 @@ pub fn restore(feed: &mut Tables) -> Result<String> {
         let stop = feed.stops.iter_mut().find(|s| s.stop_id == m.id);
         let stop = stop.with_context(|| format!("no stop {}", m.id))?;
         (stop.stop_lat, stop.stop_lon) = (m.lat, m.lon);
+    }
+    for g in list.gate {
+        let beside = feed.stops.iter().find(|s| s.stop_id == g.beside);
+        let mut stop = beside
+            .with_context(|| format!("no stop {}", g.beside))?
+            .clone();
+        stop.stop_name = stop.stop_name.replace(&stop.platform_code, &g.name);
+        stop.stop_id = format!("{}-{}", stop.parent_station, g.name);
+        (stop.stop_lat, stop.stop_lon) = (g.lat, g.lon);
+        stop.platform_code = g.name;
+        feed.stops.push(stop);
     }
 
     let mut report = "service\tline\ttrip\theadsign\tarchived_start\tshift_minutes\n".to_owned();
