@@ -43,7 +43,9 @@ impl Tone {
     /// dB SPL at one meter.
     pub(crate) fn spl(self) -> f32 {
         match self {
-            Tone::StopRequested | Tone::Attention => 80.0,
+            // As loud as the announcements.
+            Tone::StopRequested => 94.0,
+            Tone::Attention => 80.0,
             Tone::Key => 58.0,
             Tone::TicketPrinter => 62.0,
             Tone::Coin | Tone::Unlatch => 66.0,

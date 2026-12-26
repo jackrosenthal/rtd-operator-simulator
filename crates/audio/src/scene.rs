@@ -30,6 +30,8 @@ const VEHICLES: usize = 7;
 const VEHICLE_RANGE: f64 = 400.0;
 /// Seconds between the clips of one announcement.
 const GAP: f64 = 0.07;
+/// Seconds from the ding to "Stop requested".
+const DING: f64 = 0.8;
 /// Seconds an announcement may wait for its turn.
 const PATIENCE: f64 = 20.0;
 /// Riders and other brief sounds at once.
@@ -82,6 +84,9 @@ struct Line {
     spl: f32,
     /// Plays before the words.
     chime: Option<Tone>,
+    /// Goes before the lines which wait, but not before this time, when the
+    /// ding has rung.
+    first: Option<f64>,
 }
 
 /// Speech waiting for its clips.
@@ -301,6 +306,7 @@ impl Mix {
                     channel,
                     spl,
                     chime: None,
+                    first: None,
                 };
                 self.say("operator", text, variables, line);
             }
@@ -318,6 +324,7 @@ impl Mix {
                     channel: Channel::Radio,
                     spl: 77.0,
                     chime: None,
+                    first: None,
                 };
                 self.say(voice, text, variables, line);
             }
@@ -432,23 +439,31 @@ impl Mix {
                 channel: Channel::Exterior(vehicle),
                 spl: 80.0 + 3.0 * steps,
                 chime: None,
+                first: None,
             }
         } else {
             Line {
                 channel: Channel::Interior(vehicle),
                 spl: 79.0,
                 chime: None,
+                first: None,
             }
         };
         match chime.as_deref() {
             Some("two-tone") => line.chime = Some(Tone::TrainChime),
             Some(_) if self.own == Some(vehicle) => {
+                line.first = Some(self.clock + DING);
                 // The chime sounds at once, even over another announcement.
-                let ceiling = DVec3::new(-2.0, 0.0, 2.2);
-                self.play(Event::Tone {
-                    spot: Spot::Aboard(vehicle, ceiling),
-                    tone: Tone::StopRequested,
-                });
+                let ceiling = Spot::Aboard(vehicle, DVec3::new(-2.0, 0.0, 2.2));
+                let data = self.tone(Tone::StopRequested);
+                self.transient(
+                    ceiling,
+                    Bus::Announcements,
+                    data,
+                    level(Tone::StopRequested.spl()),
+                    None,
+                    Mount::Interior,
+                );
             }
             _ => {}
         }
@@ -512,7 +527,11 @@ impl Mix {
                         clips.insert(0, self.tone(tone));
                     }
                     let queue = self.queues.entry(line.channel).or_default();
-                    queue.lines.push_back((self.clock, line, clips));
+                    if line.first.is_some() {
+                        queue.lines.push_front((self.clock, line, clips));
+                    } else {
+                        queue.lines.push_back((self.clock, line, clips));
+                    }
                 }
                 Some(Request::Rider { spot, spl, mumble }) => {
                     if let Some(clip) = clips.into_iter().next() {
@@ -556,7 +575,7 @@ impl Mix {
                             .and_then(|r| r.radio.as_mut()),
                     };
                     if let Some((emitter, _)) = emitter {
-                        let mut at = 0.0;
+                        let mut at = line.first.map_or(0.0, |t| (t - clock).max(0.0));
                         for clip in clips {
                             let length = clip.duration().as_secs_f64();
                             let clip = clip

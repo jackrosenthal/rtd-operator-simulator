@@ -860,7 +860,7 @@ impl Autopilot {
             return false;
         };
         cabin.stop_requested
-            || sim.rail()
+            || cabin.serves_every_stop()
             || sim
                 .riders
                 .waiting(s.stop)

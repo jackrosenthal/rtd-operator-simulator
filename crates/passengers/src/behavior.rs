@@ -1885,10 +1885,10 @@ impl World {
         let left = cabin.plan.stops[destination].dist - cabin.dist;
         let p = &r.person;
         let ahead = 170.0 + 280.0 * p.personality.worry + if p.wheeled() { 120.0 } else { 0.0 };
-        if left > ahead && !(cabin.berthed.is_some_and(|b| b >= destination)) {
+        let announced = cabin.announced == Some(destination) && p.hearing != Hearing::Deaf;
+        if left > ahead && !announced && !(cabin.berthed.is_some_and(|b| b >= destination)) {
             return;
         }
-        let announced = cabin.announced == Some(destination) && p.hearing != Hearing::Deaf;
         let last = destination + 1 == cabin.plan.stops.len();
         let blind = matches!(p.vision, Vision::Blind { .. });
         let missed = r.plan.missed;
@@ -1911,7 +1911,10 @@ impl World {
         self.riders[i].plan.rang = true;
         self.riders[i].plan.asleep = false;
         self.feel(i, Cause::MyStopSoon, Emotion::Calm, 0.06);
-        let rings = self.cabins[c].bus() && !last && !self.cabins[c].stop_requested;
+        // Only a newcomer asks for the end of the line.
+        let asks = !last || self.riders[i].person.familiarity < 0.3;
+        let cabin = &self.cabins[c];
+        let rings = asks && !cabin.serves_every_stop() && !cabin.stop_requested;
         if rings && self.cabins[c].berthed.is_none() {
             self.cabins[c].stop_requested = true;
             self.emit(i, EventKind::StopRequest);

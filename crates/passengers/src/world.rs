@@ -142,6 +142,11 @@ impl VehicleCabin {
         &self.bikes
     }
 
+    /// Trains and the Free MallRide stop at every stop, so nobody asks.
+    pub fn serves_every_stop(&self) -> bool {
+        !self.bus() || self.plan.route == "FreeRide"
+    }
+
     pub(crate) fn bus(&self) -> bool {
         self.plan.mode == Mode::Bus
     }

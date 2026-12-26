@@ -252,7 +252,7 @@ impl ScriptedDriver {
         let Some(cabin) = world.cabin(self.id) else {
             return last;
         };
-        last || self.plan.mode != Mode::Bus
+        last || cabin.serves_every_stop()
             || (cabin.stop_requested && cabin.next_stop == stop)
             || world.waiting(self.plan.stops[stop].stop).any(|r| {
                 r.journey.vehicle == Some(self.id) && usize::from(r.journey.origin) == stop

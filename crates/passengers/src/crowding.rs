@@ -115,6 +115,7 @@ impl World {
         };
         self.fullness(vehicle) == Some(Fullness::Full)
             && !cabin.stop_requested
+            && !cabin.serves_every_stop()
             && !self.riders.iter().any(|r| waits(r) && protected(r))
     }
 

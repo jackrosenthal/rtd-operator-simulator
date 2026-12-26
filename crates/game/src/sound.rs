@@ -22,12 +22,6 @@ const FAREBOX: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.6, 0.2, 1.4));
 const LATCH: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.75, 0.2, 1.24));
 /// Scheduled vehicles farther away are silent.
 const EARSHOT: f64 = 220.0;
-/// Meters, and seconds at the current speed, before a stop at which the bus
-/// names the stop.
-const STOP_CALL: f64 = 300.0;
-const STOP_CALL_SECONDS: f64 = 20.0;
-/// Meters before a light rail station, about where the platform begins.
-const STATION_CALL: f64 = 120.0;
 
 /// The 16th Street FreeRide, whose doors speak.
 const MALL: &str = "FreeRide";
@@ -230,10 +224,6 @@ impl Sounds {
                         manner,
                     });
                 }
-                EventKind::StopRequest if sim.rail() => self.engine.play(Event::Tone {
-                    spot: Spot::Aboard(car(0), DVec3::new(-3.0, 0.0, 2.6)),
-                    tone: Tone::StopRequested,
-                }),
                 EventKind::StopRequest => self.announce(sim, "bus-stop-requested", &[]),
                 EventKind::BagStowed { .. } | EventKind::BagSetOut { .. } => {
                     let skis = sim.riders.rider(e.rider).is_some_and(|r| {
@@ -368,15 +358,8 @@ impl Sounds {
         let route = t.trip.route.clone();
         let sign = t.trip.headsign.clone();
         let name = announced_stop(&stops[next].name);
-        let left = stops[next].dist - sim.dist;
-        let near = match class {
-            VehicleClass::LightRail => left < STATION_CALL,
-            VehicleClass::CommuterRail => true,
-            _ => left < STOP_CALL.max(sim.player.speed() * STOP_CALL_SECONDS),
-        };
-        let clear = next == 0 || sim.dist > stops[next - 1].dist + 35.0;
-        if clear && near && next > 0 && self.called != Some((trip, next)) && left > 20.0 {
-            self.called = Some((trip, next));
+        if sim.called == Some((trip, next)) && self.called != sim.called {
+            self.called = sim.called;
             match class {
                 VehicleClass::LightRail => {
                     for id in [

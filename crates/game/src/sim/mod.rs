@@ -314,6 +314,8 @@ pub struct Sim {
     pub heard: Vec<people::Event>,
     /// Whom the vehicle left at a stop in the last tick.
     pub left: Vec<people::PassUp>,
+    /// The trip and the stop which the automatic voice named last.
+    pub called: Option<(usize, usize)>,
 }
 
 impl Sim {
@@ -494,6 +496,7 @@ impl Sim {
             said: Vec::new(),
             heard: Vec::new(),
             left: Vec::new(),
+            called: None,
         };
         sim.brief();
         if sim.in_lot() {
@@ -1500,6 +1503,42 @@ impl Sim {
         self.riders.set_solids(found);
     }
 
+    /// The automatic voice names the next stop.
+    fn call_stop(&mut self) {
+        /// Meters, and seconds at the current speed, before a stop.
+        const STOP: f64 = 300.0;
+        const SECONDS: f64 = 20.0;
+        /// Meters before a light rail station, about where the platform begins.
+        const STATION: f64 = 120.0;
+        let (Some(t), Some(trip)) = (self.ops.tracker(), self.trip()) else {
+            return;
+        };
+        let Some(next) = t.next_stop().filter(|&n| n > 0) else {
+            return;
+        };
+        if !self.ops.announcements_work() || self.called == Some((trip, next)) {
+            return;
+        }
+        let stops = &t.trip.stops;
+        let left = stops[next].dist - self.dist;
+        let near = match self.spec.class {
+            VehicleClass::LightRail => left < STATION,
+            VehicleClass::CommuterRail => true,
+            _ => left < STOP.max(self.player.speed() * SECONDS),
+        };
+        if near && left > 20.0 && self.dist > stops[next - 1].dist + 35.0 {
+            self.called = Some((trip, next));
+            self.name_stop(next);
+        }
+    }
+
+    /// Riders hear which stop comes next.
+    fn name_stop(&mut self, stop: usize) {
+        let stop = stop as u16;
+        self.riders
+            .act(PLAYER, people::OperatorAction::AnnounceStop { stop });
+    }
+
     fn step_riders(&mut self) {
         if let LegKind::Trip(trip) = self.leg.kind
             && self.riding != Some(trip)
@@ -1510,6 +1549,7 @@ impl Sim {
         {
             self.begin_riding(trip);
         }
+        self.call_stop();
         self.show_solids();
         let env = self.environment();
         let states = self.player.states();
@@ -2198,6 +2238,7 @@ impl Sim {
                 Action::SetReflectors(true) => self.warnings = self.reflectors(),
                 Action::SetReflectors(false) => self.warnings.clear(),
                 Action::TradeBus(number) => self.change_bus(&number),
+                Action::AnnounceStop(stop) => self.name_stop(stop),
                 _ => {}
             }
         }
