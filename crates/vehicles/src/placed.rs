@@ -261,6 +261,8 @@ pub struct Placed {
     /// Images behind the displays in sight, by name.  Update these with
     /// [`Placed::show`].
     pub displays: HashMap<String, TextureId>,
+    /// Image of the numbers and plates.
+    marks: Option<TextureId>,
     /// Image pixels across one LED: `LED_PIXELS`, or fewer in traffic.
     led_pixels: u32,
     /// Nodes of each display, and the nits of a white pixel at emissive 1.
@@ -359,6 +361,7 @@ impl Placed {
                 scene.instance_mut(i).material = Some(up.add_material(m));
             }
         };
+        let mut marks = None;
         if let Some(l) = &uploaded.livery {
             for &node in &model.painted {
                 if let Some(i) = scene.node_instance(id, node) {
@@ -366,9 +369,11 @@ impl Placed {
                 }
             }
             if l.scheme.has_marks() {
+                let image = up.create_image(l.scheme.marks(who));
+                marks = Some(image);
                 let ink = Material {
                     shading: Shading::Decal { wear: 0.0 },
-                    ..Material::image(up.create_image(l.scheme.marks(who)))
+                    ..Material::image(image)
                 };
                 for &node in &l.marks {
                     cover(scene, node, &ink);
@@ -450,6 +455,7 @@ impl Placed {
             id,
             leaves,
             displays,
+            marks,
             led_pixels,
             glass,
             lights,
@@ -519,7 +525,7 @@ impl Placed {
             scene.remove_pose(l.pose);
         }
         scene.remove_model(self.id);
-        for image in self.displays.into_values() {
+        for image in self.displays.into_values().chain(self.marks) {
             up.free_image(image);
         }
     }
