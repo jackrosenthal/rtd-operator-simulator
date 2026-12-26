@@ -1766,6 +1766,17 @@ impl Traffic {
                 gap = (gap / 2.0 - 1.0).max(0.0);
                 lead = 0.0;
             }
+            // Whoever comes around an obstacle needs room to pull back in.
+            if let Owner::Vehicle(j) = a.owner
+                && a.facing < -0.7
+                && d.passing.is_none()
+                && let (o, body) = (&self.drivers[j as usize], &self.vehicles[j as usize])
+                && let Some(end) = o.passing
+            {
+                let over = end + body.length() + (o.aside - o.base).abs() / SWING + 2.0;
+                gap = gap.min(a.gap - (over - o.x).max(0.0)).max(0.0);
+                lead = lead.min(0.0);
+            }
             // Leave room to pull out around a bus at a stop.
             if v.kind == Kind::Bus && d.passing.is_none() && self.stands(i, a.owner) {
                 gap = (gap - 6.0 * v.sections.len() as f64 + 3.0).max(0.0);
