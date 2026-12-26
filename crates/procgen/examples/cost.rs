@@ -42,7 +42,10 @@ fn main() -> Result<()> {
     let library = Library::new(palette.clone(), 358).thinned(&Settings::new(Quality::Medium));
     let service = Service::new(&pack::load(&args.data.dir.join("pack/network.bin"))?);
     let streets = Streets::new(&roads, &rails);
-    let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone());
+    let horizon = pack::load(&args.data.dir.join("pack/horizon.bin"))?;
+    let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone())
+        .with_horizon(Arc::new(horizon))
+        .with_stored(&args.data.dir);
     let tiles = if args.tiles.is_empty() {
         ["1,-1", "0,-1", "4,-4", "4,-1", "4,-3", "14,-12", "-46,57"]
             .map(str::to_owned)
@@ -71,20 +74,19 @@ fn main() -> Result<()> {
             pave(&t, &input, &surfaces, &paint);
             continue;
         }
-        let mut best = Duration::MAX;
-        for _ in 0..12 {
-            let start = cpu();
-            std::hint::black_box(props::build(
-                &library,
-                &streets,
-                &service,
-                &input,
-                Detail::Near,
-            ));
-            best = best.min(cpu() - start);
-        }
+        let furniture = [Detail::Near, Detail::Middle].map(|d| {
+            let mut best = Duration::MAX;
+            for _ in 0..12 {
+                let start = cpu();
+                std::hint::black_box(props::build(&library, &streets, &service, &input, d));
+                best = best.min(cpu() - start);
+            }
+            best
+        });
         print!(
-            "{t}: furniture {best:.1?}; {} buildings",
+            "{t}: furniture {:.1?}, farther {:.1?}; {} buildings",
+            furniture[0],
+            furniture[1],
             tile.buildings.len()
         );
         for d in [Detail::Near, Detail::Middle] {
