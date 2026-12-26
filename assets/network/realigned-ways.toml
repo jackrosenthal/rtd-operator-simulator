@@ -665,3 +665,129 @@ line = [
 ]
 confidence = "inferred"
 source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[realigned]]
+place = "Colfax at Galapago Street, eastbound"
+ways = [427701926, 427701927]
+line = [
+  [39.7400390, -104.9977400],
+  [39.7400360, -104.9974100],
+  [39.7400330, -104.9970600],
+  [39.7400320, -104.9965000],
+]
+confidence = "confirmed"
+source = "Middle between the yellow line and the south curb in DRAPP 2022"
+
+[[redrawn]]
+place = "I-70 westbound express lane, west of Brighton Boulevard"
+way = 1094379874
+line = [
+  [39.7799990, -104.9696390],
+  [39.7799622, -104.9702214],
+  [39.7799243, -104.9708038],
+  [39.7798866, -104.9713863],
+  [39.7798502, -104.9719687],
+  [39.7798155, -104.9725511],
+  [39.7797826, -104.9731335],
+  [39.7797513, -104.9737159],
+  [39.7797215, -104.9742983],
+  [39.7796932, -104.9748808],
+  [39.7796662, -104.9754632],
+  [39.7796405, -104.9760456],
+  [39.7796163, -104.9766280],
+  [39.7795961, -104.9772104],
+  [39.7795827, -104.9777928],
+  [39.7795791, -104.9783752],
+  [39.7795882, -104.9789576],
+  [39.7796120, -104.9795400],
+]
+confidence = "inferred"
+source = "Middle between the median barrier and the solid white line in Esri of September 2025, at three places"
+
+[[redrawn]]
+place = "I-70 eastbound express lane, west of Brighton Boulevard"
+way = 1112412830
+line = [
+  [39.7795650, -104.9795390],
+  [39.7795372, -104.9789563],
+  [39.7795220, -104.9783735],
+  [39.7795222, -104.9777907],
+  [39.7795347, -104.9772080],
+  [39.7795557, -104.9766252],
+  [39.7795818, -104.9760425],
+  [39.7796098, -104.9754597],
+  [39.7796391, -104.9748769],
+  [39.7796695, -104.9742942],
+  [39.7797008, -104.9737114],
+  [39.7797326, -104.9731286],
+  [39.7797647, -104.9725459],
+  [39.7797970, -104.9719631],
+  [39.7798291, -104.9713803],
+  [39.7798613, -104.9707975],
+  [39.7798943, -104.9702148],
+  [39.7799290, -104.9696320],
+]
+confidence = "inferred"
+source = "Middle between the median barrier and the solid white line in Esri of September 2025, at three places"
+
+[[redrawn]]
+place = "Colfax and Colorado Station, westbound"
+way = 600493712
+line = [
+  [39.7401462, -104.9399190],
+  [39.7401462, -104.9403000],
+  [39.7401540, -104.9404300],
+  [39.7401660, -104.9405750],
+]
+confidence = "confirmed"
+source = "Platforms and lanes in Esri, November 2025, with the north curb in DRAPP 2022"
+
+[[redrawn]]
+place = "Colfax and Colorado, eastbound east of Colorado Boulevard"
+way = 600493711
+line = [
+  [39.7400674, -104.9405900],
+  [39.7400557, -104.9405000],
+  [39.7400557, -104.9397000],
+  [39.7400660, -104.9395000],
+  [39.7400700, -104.9394000],
+  [39.7400700, -104.9391480],
+  [39.7400931, -104.9388810],
+]
+confidence = "confirmed"
+source = "Platforms and lanes in Esri, November 2025, with the north curb in DRAPP 2022"
+
+[[realigned]]
+place = "Colfax and Colorado, westbound beside the stations"
+ways = [600488982, 427848502, 427848503, 600493714, 600493717]
+part = true
+line = [
+  [39.7402075, -104.9394500],
+  [39.7401804, -104.9396510],
+  [39.7401462, -104.9399190],
+  [39.7401462, -104.9403000],
+  [39.7401540, -104.9404300],
+  [39.7401660, -104.9405750],
+  [39.7401690, -104.9406200],
+  [39.7402025, -104.9408700],
+  [39.7402021, -104.9414200],
+  [39.7401948, -104.9417000],
+  [39.7401894, -104.9420000],
+]
+confidence = "confirmed"
+source = "Platforms and lanes in Esri, November 2025, with the north curb in DRAPP 2022"
+
+[[realigned]]
+place = "Colfax and Colorado Station, eastbound"
+ways = [600493710, 600493715, 600493713]
+part = true
+line = [
+  [39.7401282, -104.9420000],
+  [39.7401264, -104.9417500],
+  [39.7401111, -104.9415000],
+  [39.7401106, -104.9409200],
+  [39.7400726, -104.9407580],
+  [39.7400674, -104.9405900],
+]
+confidence = "confirmed"
+source = "Platforms and lanes in Esri, November 2025, with the north curb in DRAPP 2022"

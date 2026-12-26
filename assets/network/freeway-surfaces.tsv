@@ -1,6 +1,7 @@
 # Freeway and highway ways whose surface OpenStreetMap leaves out or gets wrong,
 # from `rtd-data inspect surfaces`: brightness in NAIP photos of 2023-09-25,
-# below 132 for asphalt and above 165 for concrete.
+# below 132 for asphalt and above 165 for concrete.  A row without brightness was
+# read by eye.
 way	surface	brightness	meters	lat,lon	road
 7673587	concrete	165	440	40.08446,-104.97989	ramp
 10974144	concrete	188	140	39.54903,-104.78966	ramp
@@ -811,6 +812,7 @@ way	surface	brightness	meters	lat,lon	road
 628662239	concrete	175	64	39.88567,-104.88132	US 85
 628662245	concrete	170	20	39.88529,-104.88179	US 85
 628662287	concrete	167	39	39.89986,-104.86813	ramp
+628677811	asphalt	-	30	39.74044,-104.98834	West Colfax Avenue
 628708702	concrete	175	73	39.97751,-104.96479	ramp
 628708765	concrete	172	96	40.00628,-104.98091	I 25
 628708769	concrete	172	77	40.00868,-104.98051	I 25

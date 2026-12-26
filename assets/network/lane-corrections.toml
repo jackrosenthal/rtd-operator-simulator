@@ -58,8 +58,8 @@ place = "Boarding island at Wazee Street"
 
 [[lanes]]
 street = "18th Street"
-from = [39.753320, -104.997935]
-to = [39.753570, -104.998280]
+from = [39.753375, -104.998003]
+to = [39.753701, -104.998441]
 lanes = "<drive 3.0 >drive:left+through 3.3 >bus:right+through 3.3 >shoulder 2.3 >bike 2.2"
 source = "DRAPP, Esri"
 place = "Midblock to Wynkoop Street"
@@ -498,11 +498,27 @@ place = "Boulder, Canyon Boulevard to Walnut Street: buses and bikes only, and n
 
 [[lanes]]
 street = "14th Street"
-from = [40.016231, -105.276621]
-to = [40.015211, -105.276279]
-lanes = "<drive 4.8 >drive 4.5"
+from = [40.016340, -105.276657]
+to = [40.016231, -105.276621]
+lanes = "<drive 4.0 >drive 5.4"
 source = "Esri, October 2025"
-place = "Boulder, Canyon Boulevard to Arapahoe Avenue: rebuilt in 2025, without parking"
+place = "Boulder, at Canyon Boulevard: rebuilt in 2025"
+
+[[lanes]]
+street = "14th Street"
+from = [40.016231, -105.276621]
+to = [40.015730, -105.276453]
+lanes = "<drive 3.6 >drive 5.7"
+source = "Esri, October 2025"
+place = "Boulder, Canyon Boulevard to Gate S: rebuilt in 2025, without parking"
+
+[[lanes]]
+street = "14th Street"
+from = [40.015730, -105.276453]
+to = [40.015211, -105.276279]
+lanes = "<drive 4.4 >drive 4.9"
+source = "Esri, October 2025"
+place = "Boulder, Gate S to Arapahoe Avenue: rebuilt in 2025, without parking"
 
 [[lanes]]
 street = "14th Street"
@@ -546,7 +562,7 @@ place = "Northbound past Parker Road, where the road widens toward the median"
 
 [[lanes]]
 street = "South Peoria Street"
-from = [39.659942, -104.847333]
+from = [39.659978, -104.847327]
 to = [39.660124, -104.847304]
 lanes = ">drive 3.2 >drive 3.3 >drive 3.3 >drive 3.6"
 source = "DRAPP"
@@ -639,3 +655,363 @@ to = [39.847790, -104.675426]
 lanes = ">drive 3.8 >drive 3.8"
 source = "DRAPP"
 place = "Denver Airport, past the hotel's valet entrance"
+
+[[lanes]]
+street = "West 38th Avenue"
+from = [39.769445, -105.080210]
+to = [39.769480, -105.080870]
+lanes = ">drive 3.1 >drive 3.0 >drive 3.3"
+source = "DRAPP"
+place = "Westbound from the end of the median, before the turn lanes at Wadsworth"
+
+[[lanes]]
+street = "West 38th Avenue"
+from = [39.769480, -105.080870]
+to = [39.769470, -105.081280]
+lanes = ">drive:left 3.0 >drive:left 3.1 >drive:through 3.1 >drive:through 3.1 >drive:right 3.2"
+source = "DRAPP"
+place = "Westbound turn lanes at Wadsworth"
+
+[[lanes]]
+street = "West 38th Avenue"
+from = [39.769330, -105.081350]
+to = [39.769390, -105.080210]
+lanes = ">drive 3.0 >drive 3.1 >drive 3.7"
+source = "DRAPP"
+place = "Eastbound from Wadsworth to the end of the median"
+
+[[lanes]]
+street = "West 38th Avenue"
+from = [39.769426, -105.081320]
+to = [39.769385, -105.082340]
+lanes = ">drive 3.4 >drive 3.4"
+source = "DRAPP"
+place = "Westbound from Wadsworth to the end of the median"
+
+[[lanes]]
+street = "West 38th Avenue"
+from = [39.769340, -105.082340]
+to = [39.769305, -105.081405]
+lanes = ">drive:left 2.9 >drive:left 3.1 >drive:through 3.1 >drive:through+right 3.5"
+source = "DRAPP"
+place = "Eastbound turn lanes at Wadsworth"
+
+[[lanes]]
+street = "East Mainstreet"
+from = [39.519760, -104.780500]
+to = [39.517920, -104.785440]
+lanes = ">drive 4.0 >drive 4.0"
+source = "DRAPP"
+place = "Westbound beside the Cherry Creek Trail: the map gives the lanes of both directions"
+
+[[lanes]]
+street = "East 40th Avenue"
+from = [39.772754, -104.789100]
+to = [39.772749, -104.785250]
+lanes = ">drive 4.0 >drive 4.0"
+source = "DRAPP"
+place = "Eastbound west of Salida Street: the map gives the lanes of both directions"
+
+[[lanes]]
+street = "South Buckley Road"
+from = [39.598500, -104.787715]
+to = [39.596000, -104.787350]
+lanes = ">drive 4.0 >drive 4.0"
+source = "DRAPP"
+place = "Southbound from Peakview Avenue: the map gives the lanes of both directions"
+
+[[lanes]]
+street = "Decatur Street"
+from = [39.732950, -105.021740]
+to = [39.732690, -105.021740]
+lanes = "<parking 2.7 <drive 3.6 >drive 3.6"
+source = "DRAPP"
+place = "South of 10th Avenue: the west curb steps out in place of the parking"
+
+[[lanes]]
+street = ""
+from = [39.537854, -105.301027]
+to = [39.537560, -105.300735]
+lanes = "<drive 4.2 >drive 4.2"
+source = "NAIP"
+place = "Ramp of US 285 to Main Street in Conifer"
+
+[[lanes]]
+street = ""
+from = [39.779999, -104.969639]
+to = [39.779654, -104.980270]
+lanes = ">shoulder 0.6 >express 3.6 >shoulder 0.6"
+source = "Esri; DRAPP shows construction"
+place = "I-70 westbound express lane, west of Brighton Boulevard"
+
+[[lanes]]
+street = ""
+from = [39.779673, -104.981101]
+to = [39.779929, -104.969632]
+lanes = ">shoulder 1.2 >express 3.6 >shoulder 1.0"
+source = "Esri; DRAPP shows construction"
+place = "I-70 eastbound express lane, west of Brighton Boulevard"
+
+[[lanes]]
+street = "West 68th Avenue"
+from = [39.820090, -105.043270]
+to = [39.820153, -105.039063]
+lanes = "<drive:through+right 3.8 center 3.1 >drive:through+right 4.1"
+source = "DRAPP"
+place = "Along the lake, center turn lane"
+
+[[lanes]]
+street = "West 68th Avenue"
+from = [39.820153, -105.039016]
+to = [39.820163, -105.035469]
+lanes = "<bike 1.8 <drive:through+right 3.5 center 3.2 >drive:through+right 3.4 >bike 1.9"
+source = "DRAPP"
+place = "Along the park, center turn lane"
+
+[[lanes]]
+street = "West 68th Avenue"
+from = [39.820163, -105.035469]
+to = [39.820170, -105.034638]
+lanes = "<drive 4.5 >drive:left 2.9 >drive:through 3.0 >drive:right 3.3"
+source = "DRAPP"
+place = "Eastbound to Lowell Boulevard"
+
+[[lanes]]
+street = "West 68th Avenue"
+from = [39.820160, -105.034374]
+to = [39.820132, -105.033990]
+lanes = "<drive:through+right 3.7 <drive:left 3.0 >drive 3.3"
+source = "DRAPP"
+place = "Westbound to Lowell Boulevard"
+
+[[lanes]]
+street = "Thornton Parkway"
+from = [39.870617, -104.961200]
+to = [39.870613, -104.960560]
+lanes = "<drive 3.7 <drive 3.5 center 3.3 >drive 3.5 >drive 3.7"
+source = "DRAPP, Esri"
+place = "Turn lane and painted median east of the crossing at 39.8706,-104.9618"
+
+[[lanes]]
+street = "Uptown Avenue"
+from = [39.900560, -105.078830]
+to = [39.900170, -105.078355]
+lanes = "<shoulder 1.6 <drive 3.4 >drive:left 3.4 >drive:through+right 3.6"
+source = "DRAPP"
+place = "Eastbound to West 112th Avenue, with a turn arrow in the left lane"
+
+[[lanes]]
+street = "West 112th Avenue"
+from = [39.899955, -105.077955]
+to = [39.900065, -105.078190]
+lanes = "<shoulder 1.5 <drive 3.4 >drive:left 3.3 >drive:through+right 3.5 >shoulder 1.5"
+source = "DRAPP"
+place = "Westbound to Uptown Avenue"
+
+[[lanes]]
+street = "Cheyenne Place"
+from = [39.740710, -104.987420]
+to = [39.740670, -104.987520]
+lanes = ">drive 5.0"
+source = "DRAPP, Esri"
+place = "At Broadway"
+
+[[lanes]]
+street = "Cheyenne Place"
+from = [39.740661, -104.987541]
+to = [39.740455, -104.987857]
+lanes = ">drive 5.0 >parking 2.2"
+source = "DRAPP, Esri"
+place = "Parking bay beside the Pioneer Monument"
+
+[[lanes]]
+street = "Cheyenne Place"
+from = [39.740455, -104.987857]
+to = [39.740348, -104.988022]
+lanes = ">drive 5.0"
+source = "DRAPP, Esri"
+place = "Parking bay to the crosswalk"
+
+[[lanes]]
+street = "Cheyenne Place"
+from = [39.740340, -104.988035]
+to = [39.740298, -104.988092]
+lanes = ">drive 5.0"
+source = "DRAPP, Esri"
+place = "At Colfax Avenue"
+
+[[lanes]]
+street = "East 20th Avenue"
+from = [39.747487, -104.977440]
+to = [39.747483, -104.976985]
+lanes = "<shoulder 3.0 <drive 3.6 >drive 3.6 >parking 2.9"
+source = "DRAPP"
+place = "Clarkson Street, south leg to north leg"
+
+[[lanes]]
+street = "Claude Court"
+from = [39.921390, -104.963683]
+to = [39.927675, -104.965398]
+lanes = "<bike 1.7 <shoulder 0.8 <drive 3.2 center 3.3 >drive 3.2 >shoulder 0.8 >bike 1.7"
+source = "DRAPP"
+place = "West of Eastlake and 124th Station"
+
+[[lanes]]
+street = "18th Street"
+from = [39.754160, -104.999080]
+to = [39.754305, -104.999258]
+lanes = "<drive 4.6 >drive 4.3"
+source = "DRCOG pavement of 2022, since a building shades the street in all photos"
+place = "Corner behind Union Station"
+
+[[lanes]]
+street = "Wadsworth Boulevard"
+from = [39.744362, -105.081358]
+to = [39.744810, -105.081385]
+lanes = "<drive:through+right 3.8 <drive:through 3.4 <drive:left 3.3 >drive:left 3.3 >drive:through 3.4 >drive:through 3.4 >drive:through+right 3.7"
+source = "DRAPP"
+place = "Driveways north of the median near West 17th Avenue"
+
+[[lanes]]
+street = "South University Boulevard"
+from = [39.568110, -104.960483]
+to = [39.568400, -104.960450]
+lanes = "<drive:right 3.4 <drive:through 3.9 <drive:through 3.6 <drive:left 3.3 >drive 4.6 >drive 3.6 >shoulder 3.4"
+source = "DRAPP"
+place = "Turn lanes north of East Otero Circle"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.583725, -104.988420]
+to = [39.583757, -104.988425]
+lanes = "<drive:through 3.6 <drive:through 3.6 shoulder 1.6 >drive:left 3.6 >drive:through 3.5 >drive:through 3.4 >drive:right 3.4"
+source = "DRAPP"
+place = "South half of the crossing with Fremont"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.583788, -104.988420]
+to = [39.583860, -104.988410]
+lanes = "<drive:right 3.2 <drive:through 3.6 <drive:through 3.2 shoulder 3.2 <drive:left 2.8 >drive:through 3.5 >drive:through 3.6"
+source = "DRAPP"
+place = "North half of the crossing with Fremont"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.583896, -104.988395]
+to = [39.584238, -104.988385]
+lanes = "<drive:right 3.2 <drive:through 3.6 <drive:through 3.2 shoulder 3.2 <drive:left 2.8 >drive:through 3.5 >drive:through 3.6 >shoulder 1.2"
+source = "DRAPP"
+place = "North of Fremont: painted median beside the left-turn lane"
+
+[[lanes]]
+street = "South Monaco Parkway"
+from = [39.710630, -104.912866]
+to = [39.710500, -104.912886]
+lanes = "<drive 4.5 <drive 3.7 center 3.8 >drive 3.6 >drive 3.6"
+source = "DRAPP"
+place = "Head of the median south of Alameda Avenue"
+
+[[lanes]]
+street = "East 17th Avenue"
+from = [40.188579, -105.092573]
+to = [40.188579, -105.092993]
+lanes = "<drive 3.4 <drive 3.4 median 3.8 >drive 3.3 >drive 3.3"
+source = "Esri, September 2025"
+place = "Longmont, east of the railroad crossing: median built after DRAPP"
+
+[[lanes]]
+street = "17th Avenue"
+from = [40.188588, -105.093477]
+to = [40.188583, -105.093142]
+lanes = "<drive 3.3 <drive 3.3 median 2.4 >drive 3.5 >drive 3.5"
+source = "Esri, September 2025"
+place = "Longmont, west of the railroad crossing: median built after DRAPP"
+
+[[lanes]]
+street = "East Arapahoe Road"
+from = [39.595074, -104.927926]
+to = [39.595080, -104.927313]
+lanes = "<drive 3.9 <drive 3.9 <drive 4.0 >drive:left 4.6 >drive 3.7 >drive 3.7 >drive:right 4.1"
+source = "DRAPP"
+place = "West of South Forest Way: a lane for right turns, and no parking"
+
+[[lanes]]
+street = "Ken Pratt Boulevard"
+from = [40.152372, -105.109040]
+to = [40.152370, -105.108440]
+lanes = "<shoulder 2.8 <drive 3.6 <drive 3.8 median 1.8 >drive 3.8 >drive 3.8 >shoulder 1.5"
+source = "Esri 2025-11-16"
+place = "Longmont, west of South Pratt Parkway"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000037, -105.226758]
+to = [40.000039, -105.226741]
+lanes = ">drive:left 3.3 >drive:through+right 3.1 >shoulder 2.0 >bike 1.5"
+source = "DRAPP"
+place = "Boulder, across the driveways west of 55th Street"
+
+[[lanes]]
+street = "South Adams County Parkway"
+from = [39.918262, -104.818250]
+to = [39.918290, -104.817230]
+lanes = "<drive:right 3.6 <shoulder 4.0 <drive:left 3.4 median 5.4 >drive 3.6 >shoulder 1.6"
+source = "DRAPP"
+place = "Brighton, at the west end"
+
+[[lanes]]
+street = "South Adams County Parkway"
+from = [39.918292, -104.817180]
+to = [39.918316, -104.816703]
+lanes = "<shoulder 2.8 <drive 3.8 median 5.3 >drive 3.6 >shoulder 1.8"
+source = "DRAPP"
+place = "Brighton, at the west end"
+
+[[lanes]]
+street = "South Adams County Parkway"
+from = [39.918330, -104.816655]
+to = [39.918560, -104.816120]
+lanes = "<shoulder 1.5 <drive 3.7 median 2.6 >drive:left 3.2 >drive:through 3.4 >shoulder 2.0"
+source = "DRAPP"
+place = "Brighton, at the west end"
+
+[[lanes]]
+street = "East 8th Avenue"
+from = [39.729072, -104.985075]
+to = [39.729060, -104.985495]
+lanes = ">parking 2.9 >drive 3.8 >drive 3.7 >drive 3.6"
+source = "DRAPP"
+place = "Sherman Street to the alley before Lincoln Street"
+
+[[lanes]]
+street = "East 8th Avenue"
+from = [39.729070, -104.985545]
+to = [39.729088, -104.985670]
+lanes = ">parking 2.7 >drive 3.4 >drive 3.4 >drive:through+right 3.5 >drive:right 2.9"
+source = "DRAPP"
+place = "Start of the turn lane at Lincoln Street"
+
+[[lanes]]
+street = "East 8th Avenue"
+from = [39.729089, -104.985725]
+to = [39.729089, -104.985990]
+lanes = ">parking 3.5 >drive 3.2 >drive 3.5 >drive:through+right 3.0 >drive:right 2.9"
+source = "DRAPP"
+place = "Turn lane at Lincoln Street"
+
+[[lanes]]
+street = "South Monaco Street Parkway"
+from = [39.648925, -104.913085]
+to = [39.648815, -104.913070]
+lanes = ">drive:left 3.3 >drive:through 3.5 >drive:right 4.4"
+source = "DRAPP"
+place = "Southbound at East Hampden Avenue"
+
+[[lanes]]
+street = "South Holly Street"
+from = [39.696505, -104.921960]
+to = [39.696030, -104.922178]
+lanes = "<drive:right 5.4 <drive 4.6 >drive 4.6 >drive:right 5.4"
+source = "DRAPP"
+place = "Bridge at Cherry Creek South Drive"
