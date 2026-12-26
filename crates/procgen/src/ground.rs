@@ -738,7 +738,7 @@ fn mesh(
             if let (Some(wild), Some(cliffs)) = (wild, cliffs) {
                 out.occlusion[k as usize] = cliffs::sky(n);
                 let road = cliffs.road(p.truncate());
-                let grown = turf(tile, Look::Dry, origin, p.truncate());
+                let grown = || turf(tile, Look::Dry, origin, p.truncate());
                 let color = &mut out.colors[k as usize];
                 *color = wild.color(place(i), at, road, grown);
                 let open = 1.0 - ((road - VERGE) / 10.0).clamp(0.0, 1.0);
@@ -1270,7 +1270,7 @@ impl Wild {
 
     /// The color of a place, which is `at` in the world and `road` meters from a
     /// road.  Away from soil, the ground looks `grown`.
-    fn color(&self, place: u32, at: DVec2, road: f32, grown: [u8; 4]) -> [u8; 4] {
+    fn color(&self, place: u32, at: DVec2, road: f32, grown: impl Fn() -> [u8; 4]) -> [u8; 4] {
         if let Some(share) = self.soil[place as usize] {
             let k = if self.foot[place as usize] { 0.86 } else { 1.0 };
             let [r, g, b, _] = tint(Look::Grit, at).map(|v| (f32::from(v) * k) as u8);
@@ -1280,7 +1280,7 @@ impl Wild {
         let mut out = if self.met[place as usize] {
             slope(at, rockiness(self.normal(place)))
         } else {
-            grown
+            grown()
         };
         // Dry grass beside the road, and darker litter beyond.
         let dark = if road <= VERGE {
@@ -1346,11 +1346,14 @@ fn paved(tile: &Tile, p: Vec2) -> f32 {
             0.5 * (0.5 + f).powi(2),
         ]
     };
+    let index = |c: f32, k: usize| (c as i32 + k as i32 - 1).clamp(0, COVER_CELLS as i32 - 1);
+    let columns = [0, 1, 2].map(|k| index(c.x, k) as usize);
+    let across = near(f.x);
     let mut share = 0.0;
     for (y, v) in near(f.y).into_iter().enumerate() {
-        for (x, u) in near(f.x).into_iter().enumerate() {
-            let at = (c + Vec2::new(x as f32, y as f32) - 0.5) * cell;
-            if tile.cover_at(at.x, at.y) == Some(0.0) {
+        let row = index(c.y, y) as usize * COVER_CELLS;
+        for (column, u) in columns.into_iter().zip(across) {
+            if tile.cover.get(row + column) == Some(&0) {
                 share += u * v;
             }
         }
@@ -1557,19 +1560,22 @@ fn cut(
     }
     cutter.made.clear();
     let origin = tile.id.origin();
+    let mut levels: HashMap<u32, f32> = HashMap::default();
     for t in &land {
         let level = t.v.map(|i| {
             if verge.contains(&i) {
                 return -0.5;
             }
-            let p = cutter.positions[i as usize].truncate();
-            let (size, wide) = if built(p) { (0.12, 6.0) } else { (0.45, 2.6) };
-            let ragged = if fine {
-                size * (value(origin + p.as_dvec2(), wide, 21) - 0.5)
-            } else {
-                0.0
-            };
-            paved(p) + ragged
+            *levels.entry(i).or_insert_with(|| {
+                let p = cutter.positions[i as usize].truncate();
+                let (size, wide) = if built(p) { (0.12, 6.0) } else { (0.45, 2.6) };
+                let ragged = if fine {
+                    size * (value(origin + p.as_dvec2(), wide, 21) - 0.5)
+                } else {
+                    0.0
+                };
+                paved(p) + ragged
+            })
         });
         cutter.cut(t, level, &mut pieces);
         for (t, paved) in pieces.drain(..) {
@@ -1581,6 +1587,7 @@ fn cut(
         }
     }
     cutter.made.clear();
+    levels.clear();
     for t in open {
         let spots = t.v.map(|i| cutter.positions[i as usize].truncate());
         if built(spots.iter().sum::<Vec2>() / 3.0) {
@@ -1588,8 +1595,10 @@ fn cut(
             continue;
         }
         let level = t.v.map(|i| {
-            let p = cutter.positions[i as usize].truncate();
-            around(tile, p).1.unwrap_or(SPARSE) - 0.5
+            *levels.entry(i).or_insert_with(|| {
+                let p = cutter.positions[i as usize].truncate();
+                around(tile, p).1.unwrap_or(SPARSE) - 0.5
+            })
         });
         cutter.cut(&t, level, &mut pieces);
         out.extend(pieces.drain(..).map(|(t, lush)| {

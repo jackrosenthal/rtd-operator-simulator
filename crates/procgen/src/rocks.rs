@@ -637,6 +637,9 @@ fn crags(
         for i in 0..n {
             let r = |k| unit(i, j, hash(origin.x as i64, origin.y as i64, k));
             let p = DVec2::new(i as f64 + r(1) as f64, j as f64 + r(2) as f64) * CELL;
+            if cliffs.is_some_and(|c| r(3) > 0.7 || !(14.0..130.0).contains(&c.road(p.as_vec2()))) {
+                continue;
+            }
             let at = origin + p;
             // Rock breaks through along ribs.
             let rib = 0.6 * value(at, 90.0, 41) + 0.4 * value(at, 27.0, 42);
@@ -657,9 +660,8 @@ fn crags(
                 Some(cliffs) => {
                     let q = p.as_vec2();
                     let upright = 1.0 / (1.0 + steep * steep).sqrt();
-                    let close = (14.0..130.0).contains(&cliffs.road(q));
                     let bare = cliffs.bare(origin, q, upright, 0.0);
-                    f32::from(close && (-0.05..0.03).contains(&bare)) * 0.7
+                    f32::from((-0.05..0.03).contains(&bare)) * 0.7
                 }
                 None => (rib - 0.5) * 3.0 + (steep - 0.6).min(0.6),
             };
@@ -677,12 +679,20 @@ fn crags(
             }
             let salt = hash(i, j, hash(origin.x as i64, origin.y as i64, 6));
             let foot = p.as_vec2().extend(c);
-            chunks.all(foot.truncate(), |out, level| {
-                if level < 2 || size > 1.4 {
-                    let mut b = Builder::new();
-                    crag(&mut b, foot, up, size, salt, [2, 1, 1][level], m);
-                    out.append(&b.finish(), Affine3A::IDENTITY);
+            let build = |detail| {
+                let mut b = Builder::new();
+                crag(&mut b, foot, up, size, salt, detail, m);
+                b.finish()
+            };
+            let mut plain = None;
+            chunks.all(foot.truncate(), |out, level| match level {
+                0 => out.append(&build(2), Affine3A::IDENTITY),
+                1 => out.append(plain.insert(build(1)), Affine3A::IDENTITY),
+                _ if size > 1.4 => {
+                    let plain = plain.get_or_insert_with(|| build(1));
+                    out.append(plain, Affine3A::IDENTITY);
                 }
+                _ => {}
             });
         }
     }
