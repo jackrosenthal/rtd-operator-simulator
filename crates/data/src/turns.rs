@@ -328,58 +328,65 @@ pub fn redraw(
         };
         let old = line.places(turn.start - 10.0, turn.end + 20.0);
         let before = curb.map(|c| least(c, &old));
-        let done = if curb.is_some_and(|c| clears(c, buses, &old, 0.0)) {
-            Done::Fits
-        } else {
-            // Two turns in a row share the road between them.
-            let from = parts.last().map_or(0.0, |p| p.1);
-            let to = turns.get(i + 1).map_or(whole, |next| {
-                let gap = next.start - turn.end;
-                turn.end + (gap / 2.0).max(gap - 20.0)
-            });
-            let way = |turn: &Turn, tight| {
-                let curb = curb.ok_or(Left::Unknown)?;
-                let [Some(old), Some(new)] = [turn.start - 1.0, turn.end + 1.0].map(&room) else {
-                    return Err(Left::Unknown);
-                };
-                // A bus stands along the curb at a stop.
-                let last = stops.iter().rev().find(|&&s| s < turn.apex);
-                let next = stops.iter().find(|&&s| s >= turn.apex);
-                let base = buses.iter().map(|b| b.base).fold(0.0, f64::max);
-                let radius = buses.iter().map(|b| b.radius).fold(0.0, f64::max);
-                let corner = Corner {
-                    line: &line,
-                    turn,
-                    curb,
-                    buses,
-                    limits: limits(turn, &room, [old, new]),
-                    rooms: [old, new],
-                    free: (last.map_or(from, |s| from.max(s + 1.0)), to),
-                    stop: next.copied().unwrap_or(f64::INFINITY),
-                    base,
-                    tightest: (radius * radius - base * base).sqrt(),
-                };
-                corner.around(tight)
+        // Two turns in a row share the road between them.
+        let from = parts.last().map_or(0.0, |p| p.1);
+        let to = turns.get(i + 1).map_or(whole, |next| {
+            let gap = next.start - turn.end;
+            turn.end + (gap / 2.0).max(gap - 20.0)
+        });
+        let way = |turn: &Turn, strict| {
+            let curb = curb.ok_or(Left::Unknown)?;
+            let [Some(old), Some(new)] = [turn.start - 1.0, turn.end + 1.0].map(&room) else {
+                return Err(Left::Unknown);
             };
-            let next = line.next_lane(turn);
-            let other = |tight| next.as_ref().and_then(|n| way(n, tight).ok());
-            let found = way(turn, false)
-                .or_else(|why| other(false).ok_or(why))
-                .or_else(|_| way(turn, true))
-                .or_else(|why| other(true).ok_or(why));
-            match found {
-                Ok(p) if parts.last().is_none_or(|q| q.1 < p.0) => {
-                    let done = Done::Drawn {
-                        room: curb.map_or(0.0, |c| least(c, &p.3.driven(&line))),
-                        wide: p.3.wide,
-                        against: p.3.against,
-                    };
-                    parts.push(p);
-                    done
-                }
-                Ok(_) => Done::Left(Left::Short),
-                Err(why) => Done::Left(why),
+            // A bus stands along the curb at a stop.
+            let last = stops.iter().rev().find(|&&s| s < turn.apex);
+            let next = stops.iter().find(|&&s| s >= turn.apex);
+            let base = buses.iter().map(|b| b.base).fold(0.0, f64::max);
+            let radius = buses.iter().map(|b| b.radius).fold(0.0, f64::max);
+            let corner = Corner {
+                line: &line,
+                turn,
+                curb,
+                buses,
+                limits: limits(turn, &room, [old, new]),
+                rooms: [old, new],
+                free: (last.map_or(from, |s| from.max(s + 1.0)), to),
+                stop: next.copied().unwrap_or(f64::INFINITY),
+                base,
+                tightest: (radius * radius - base * base).sqrt(),
+            };
+            corner.around(strict)
+        };
+        let next = line.next_lane(turn);
+        let mut found = Err(Left::Short);
+        let mut fits = false;
+        for strict in Strict::ALL {
+            fits = curb.is_some_and(|c| clears(c, buses, &old, strict));
+            if fits {
+                break;
             }
+            found = way(turn, strict);
+            if let (Err(_), Some(next)) = (&found, &next) {
+                found = way(next, strict).or(found);
+            }
+            if found.is_ok() {
+                break;
+            }
+        }
+        let done = match found {
+            _ if fits => Done::Fits,
+            Ok(p) if parts.last().is_none_or(|q| q.1 < p.0) => {
+                let done = Done::Drawn {
+                    room: curb.map_or(0.0, |c| least(c, &p.3.driven(&line))),
+                    wide: p.3.wide,
+                    against: p.3.against,
+                };
+                parts.push(p);
+                done
+            }
+            Ok(_) => Done::Left(Left::Short),
+            Err(why) => Done::Left(why),
         };
         outcomes.push(Outcome { at, before, done });
     }
@@ -524,17 +531,20 @@ impl<'a> Line<'a> {
 }
 
 /// Follows the front axle with the axles behind, and returns the places of the
-/// right wheels.
-fn right_wheels(bus: &Bus, front: &[DVec2]) -> Vec<DVec2> {
+/// right front wheel, and of the right wheels behind.
+fn right_wheels(bus: &Bus, front: &[DVec2]) -> [Vec<DVec2>; 2] {
     let Some(way) = front.get(..2).map(|p| (p[1] - p[0]).normalize_or_zero()) else {
-        return Vec::new();
+        return Default::default();
     };
     let mut axle = front[0] - way * bus.base;
     let mut last = bus.trailer.map(|(joint, base)| axle - way * (joint + base));
+    let mut first = Vec::with_capacity(front.len());
     let mut wheels = Vec::with_capacity(2 * front.len());
     for &f in front {
         let d = (f - axle).normalize_or(way);
         axle = f - d * bus.base;
+        // The front swings toward the curb as the bus straightens.
+        first.push(f - left(d) * HALF);
         wheels.push(axle - left(d) * HALF);
         if let (Some(rear), Some((joint, base))) = (&mut last, bus.trailer) {
             let pin = axle - d * joint;
@@ -543,35 +553,63 @@ fn right_wheels(bus: &Bus, front: &[DVec2]) -> Vec<DVec2> {
             wheels.push(*rear - left(d) * HALF);
         }
     }
-    wheels
+    [first, wheels]
 }
 
 /// The least room of a right wheel near the corner.
 fn least_gap(curb: &Curb, bus: &Bus, front: &[DVec2]) -> f64 {
-    let wheels = right_wheels(bus, front).into_iter();
+    let wheels = right_wheels(bus, front).into_iter().flatten();
     let near = wheels.filter(|&w| curb.room(w).is_some());
     near.map(|w| curb.paved.gap(w))
         .fold(f64::INFINITY, f64::min)
 }
 
-/// The least room of a right wheel in the corner itself, or 0 without a corner.
+/// The least room of a right rear wheel in the corner itself, or 0 without a
+/// corner.
 fn corner_gap(curb: &Curb, bus: &Bus, front: &[DVec2]) -> f64 {
     const NEAR: f64 = 3.0;
     let inside = |&w: &DVec2| {
         (curb.from.0 - w).dot(curb.from.1) < NEAR && (w - curb.to.0).dot(curb.to.1) < NEAR
     };
-    let wheels = right_wheels(bus, front).into_iter().filter(inside);
+    let [_, wheels] = right_wheels(bus, front);
+    let wheels = wheels.into_iter().filter(inside);
     wheels
         .map(|w| curb.paved.gap(w))
         .reduce(f64::min)
         .unwrap_or(0.0)
 }
 
-/// Whether the right wheels of all buses have at least `least` more than enough
-/// room.
-fn clears(curb: &Curb, buses: &[Bus], front: &[DVec2], least: f64) -> bool {
-    let mut wheels = buses.iter().flat_map(|b| right_wheels(b, front));
-    wheels.all(|w| curb.room(w).is_none_or(|room| room >= least))
+/// How strictly the right wheels have to stay off the curb.
+#[derive(Clone, Copy)]
+struct Strict {
+    /// Whether the front wheel counts.
+    front: bool,
+    /// Whether the full [`ROOM`] counts, and not only what [`LAST`] leaves.
+    room: bool,
+}
+
+impl Strict {
+    /// Strictest first.
+    const ALL: [Self; 4] = [
+        Self::new(true, true),
+        Self::new(true, false),
+        Self::new(false, true),
+        Self::new(false, false),
+    ];
+
+    const fn new(front: bool, room: bool) -> Self {
+        Self { front, room }
+    }
+}
+
+/// Whether the right wheels of all buses have enough room.
+fn clears(curb: &Curb, buses: &[Bus], front: &[DVec2], strict: Strict) -> bool {
+    let least = if strict.room { 0.0 } else { -LAST };
+    let enough = |w: &DVec2| curb.room(*w).is_none_or(|room| room >= least);
+    buses.iter().all(|b| {
+        let [first, wheels] = right_wheels(b, front);
+        (!strict.front || first.iter().all(enough)) && wheels.iter().all(enough)
+    })
 }
 
 fn ease(t: f64) -> f64 {
@@ -636,8 +674,8 @@ struct Corner<'a> {
 }
 
 impl Corner<'_> {
-    /// Finds a way which leaves each wheel enough room, or a `tight` one.
-    fn around(&self, tight: bool) -> Result<Part, Left> {
+    /// Finds a way which leaves the wheels enough room.
+    fn around(&self, strict: Strict) -> Result<Part, Left> {
         /// Meters over which a bus goes straight along the curb before a stop,
         /// and the cost of having fewer.  With less than 0, the bus stands at a
         /// slight angle, up to 0.8 m off the curb.
@@ -656,7 +694,6 @@ impl Corner<'_> {
         /// Room beside the rear wheels in the corner, beyond which cars and
         /// bicycles squeeze in.
         const SNUG: f64 = 1.0;
-        let least = if tight { -LAST } else { 0.0 };
         let mut best: Option<(f64, Way)> = None;
         let mut why = Left::Short;
         let near = self.stop < self.turn.end + 60.0;
@@ -666,11 +703,11 @@ impl Corner<'_> {
             if across.is_some_and(|a| a < enough) {
                 break;
             }
-            let (ways, beyond) = self.ways(self.stop - straight + 2.0, tight);
+            let (ways, beyond) = self.ways(self.stop - straight + 2.0, !strict.room);
             if ways.is_empty() && beyond.is_empty() {
                 continue;
             }
-            let fits = |w: &Way| clears(self.curb, self.buses, &w.driven(self.line), least);
+            let fits = |w: &Way| clears(self.curb, self.buses, &w.driven(self.line), strict);
             for way in ways {
                 let bound = best.as_ref().map_or(f64::INFINITY, |b| b.0);
                 let cost = way.cost + more;
@@ -725,6 +762,9 @@ impl Corner<'_> {
         let bend = d0.perp_dot(d1).atan2(d0.dot(d1)).abs();
         let cross = d0.perp_dot(d1);
         let (begin, end) = (self.free.0 - base, end.min(self.free.1));
+        // An axle which is `off` the path follows the front axle, `front` off the
+        // path.  Were the rear to lead the way back, the front would swing past.
+        let behind = |off: f64, front: f64| off + (front - off) * (STEP / base);
         let mut all = Vec::new();
         // Rear axle: along the old street, around the arc, and along the new
         // street, where the arc moves to the left by `a` and `b`.  The rear may
@@ -776,12 +816,14 @@ impl Corner<'_> {
                     rear.push(center + DVec2::from_angle(turned).rotate(left(d0)) * r);
                 }
                 let (p, side) = self.street(s1, false);
-                let off = (leave - p).dot(side);
+                let first = (leave - p).dot(side);
+                let mut off = first;
                 for k in 1..=count(tail) {
                     let v = f64::from(k) * STEP;
                     let (p, side) = self.street(s1 + v, false);
                     let gone = ease((v - 2.0) / (tail - base - 4.0).max(2.0));
-                    rear.push(p + side * (off * (1.0 - gone)));
+                    off = behind(off, first * (1.0 - gone));
+                    rear.push(p + side * off);
                 }
                 let rear = soften(&rear, 4);
                 if !self.sharp(&rear) {
@@ -803,11 +845,17 @@ impl Corner<'_> {
         for out in 0..if fits { 5 } else { 0 } {
             let out = 0.5 * f64::from(out);
             let count = ((last - first) / STEP) as i32;
+            let mut off = 0.0;
             let place = |k: i32| {
                 let s = first + f64::from(k) * STEP;
                 let (p, d) = self.line.at(s);
-                let into = ease((s - first) / (turn.start - first));
-                p + left(d) * (out * into * ease((last - s) / (last - turn.end)))
+                let into = out * ease((s - first) / (turn.start - first));
+                off = if s < turn.end {
+                    into
+                } else {
+                    behind(off, out * ease((last - s) / (last - turn.end)))
+                };
+                p + left(d) * off
             };
             let rear: Vec<DVec2> = (0..=count).map(place).collect();
             let rear = soften(&rear, 6);
@@ -1037,7 +1085,8 @@ mod tests {
         let line = Line::new(&flat, &path.dist);
         let front = line.places(20.0, path.dist[path.dist.len() - 1] - 10.0);
         let paved = paved(outlines);
-        let gaps = right_wheels(bus, &front).into_iter().map(|w| paved.gap(w));
+        let wheels = right_wheels(bus, &front).into_iter().flatten();
+        let gaps = wheels.map(|w| paved.gap(w));
         gaps.fold(f64::INFINITY, f64::min)
     }
 
