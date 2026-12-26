@@ -17,7 +17,7 @@ mod walks;
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use glam::{DVec2, DVec3, Quat, UVec2, Vec2, Vec3};
+use glam::{DVec2, DVec3, IVec2, Quat, UVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{AreaKind, EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
 use rtd_render::{
@@ -249,6 +249,8 @@ pub(crate) struct Site<'a> {
     pub fine: bool,
     /// The whole tile lies far away.
     distant: bool,
+    /// How many conifers stand in each square of [`STAND`].
+    crowds: HashMap<IVec2, u32>,
     /// Conifers in the mountains without a model.
     spires: Vec<Spire>,
     /// Solid crowns inside the leaves of models, which cast the shadows.
@@ -304,6 +306,7 @@ impl<'a> Site<'a> {
             out: Furniture::default(),
             fine: true,
             distant: false,
+            crowds: HashMap::new(),
             spires: Vec::new(),
             cores: Vec::new(),
             canopies: Vec::new(),
@@ -471,6 +474,11 @@ pub fn build(
     let mut s = Site::new(lib, streets, service, input);
     s.fine = finest == Detail::Near;
     s.distant = finest == Detail::Far;
+    for p in &input.tile.props {
+        if matches!(p.kind, PropKind::Tree { conifer: true, .. }) {
+            *s.crowds.entry(stand(p.pos)).or_default() += 1;
+        }
+    }
     let water: Vec<Vec<Vec2>> = input
         .tile
         .areas
@@ -618,6 +626,13 @@ fn mountain(input: &TileInput, pos: [f32; 3], k: usize) -> Species {
     }
 }
 
+/// Meters of a square whose conifers count as neighbors.
+const STAND: f32 = 16.0;
+
+fn stand(pos: [f32; 3]) -> IVec2 {
+    (Vec2::new(pos[0], pos[1]) / STAND).floor().as_ivec2()
+}
+
 fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     let at = Vec2::new(pos[0], pos[1]);
     // Branches would reach through the walls of a tunnel's shallow end.
@@ -636,13 +651,19 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     // Crews cut the branches that reach over the pavement.
     let room = street.map_or(f32::MAX, |h| h.curb().max(1.2));
     let near = |s: &Site, d: f32| s.streets.nearest(at, d, |_| true).is_some();
-    // Leaves cost several times more to draw than solid cones.
-    let modeled = match s.lib.yard_trees {
-        1.0.. => 130.0,
-        _ if thin => 60.0,
-        _ => 95.0,
+    // Leaves cost several times more to draw than solid cones, which only pass
+    // for trees in a crowd.
+    let alone = s.crowds.get(&stand(pos)).is_none_or(|&n| n <= 3);
+    let modeled = match (s.lib.yard_trees, s.fine) {
+        (..0.5, true) if thin => 60.0,
+        (..0.5, true) => 95.0,
+        (0.5.., true) if alone => 300.0,
+        (0.5..1.0, true) => 95.0,
+        (1.0.., true) => 130.0,
+        (0.5.., false) if alone && !s.distant => 130.0,
+        _ => 0.0,
     };
-    if forest && (!s.fine || !near(s, modeled)) {
+    if forest && !near(s, modeled) {
         // Fewer, wider trees fill a hillside far away.
         let few = s.lib.yard_trees < 1.0;
         let whorls = s.fine && near(s, if few { 150.0 } else { 190.0 });
