@@ -555,7 +555,15 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
         f.at(x, y, TOP + z)
     };
     let path: Vec<Vec3> = (0..=n).map(|i| on(i as f32 / n as f32)).collect();
-    b.pipe(white, &path, 0.27, sides);
+    if fine {
+        // People and buses pass close to the feet.
+        const FOOT: usize = 8;
+        b.pipe(white, &path[..=FOOT], 0.27, 3 * sides);
+        b.pipe(white, &path[FOOT - 1..=n - FOOT + 1], 0.27, sides);
+        b.pipe(white, &path[n - FOOT..], 0.27, 3 * sides);
+    } else {
+        b.pipe(white, &path, 0.27, sides);
+    }
     // Roof, higher toward the bus.
     let (r0, r1) = (-1.5, -19.5);
     let (front, back) = ((-0.1, 3.95), (-WIDTH - 0.1, 3.25));
