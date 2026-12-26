@@ -172,10 +172,14 @@ impl GroundMaterials {
                 ..Material::tinted(Surface::ConcreteRoad, srgb(hex)).mapped(Mapping::World)
             })
         };
+        // Beads and stones make paint as rough as the asphalt below, or a low
+        // sun would hide words in the glare.
+        const BEADS: f32 = 1.5;
         let decal = |s: Surface, hex: u32, wear: f32, retro: f32| {
             up.add_material(&Material {
                 shading: Shading::Decal { wear },
                 retroreflection: retro,
+                roughness: if s == Surface::RoadPaint { BEADS } else { 1.0 },
                 ..Material::tinted(s, srgb(hex)).mapped(Mapping::World)
             })
         };
@@ -309,6 +313,7 @@ impl GroundMaterials {
             black: decal(Surface::RoadPaint, 0x232323, 0.35, 0.0),
             red_lane: up.add_material(&Material {
                 shading: Shading::LanePaint { wear: 0.22 },
+                roughness: BEADS,
                 ..Material::tinted(Surface::RoadPaint, srgb(0x8c3c38)).mapped(Mapping::World)
             }),
             green_lane: decal(Surface::RoadPaint, 0x5c8f68, 0.22, 0.0),
