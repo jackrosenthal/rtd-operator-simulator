@@ -16,6 +16,11 @@
 #            wide    meters across, where not the usual width of the station
 #            across  meters from the near to the far side, where a vault turns
 #                    across the platform
+#   towers   the elevator towers, each listed at one stop of the station:
+#            along   meters from the front of the train back to the middle
+#            out     meters from the middle of the platform toward the train
+#   stairs   a solid roof over stairs, from the end by the lower steps to the
+#            end by the top step, in meters like `along`
 #
 # Where a roof or a bridge hides the block in the photos, the place comes from
 # the roof, or from the station's other blocks, and `confidence` is "inferred".
@@ -171,6 +176,7 @@ heading = 354
 ramp = 6.5
 turns = true
 canopies = [{ along = [14.5, 91.5] }]
+towers = [{ along = 8.7 }, { along = 97.3 }]
 
 [[block]]
 stop = "34586" # Colfax, southbound
@@ -553,6 +559,7 @@ heading = 237
 ramp = 6.2
 turns = true
 canopies = [{ along = [22.8, 41.3] }]
+towers = [{ along = 48.1 }, { along = 55.8 }]
 
 [[block]]
 stop = "33565" # Oak, westbound
@@ -702,6 +709,8 @@ heading = 156
 ramp = 6.3
 turns = true
 canopies = [{ along = [62.5, 81.0] }]
+towers = [{ along = 45.8 }, { along = 53.0 }]
+stairs = [38.4, 26.0]
 
 [[block]]
 stop = "34011" # Southmoor, northbound
@@ -733,6 +742,7 @@ heading = 270
 ramp = 5.8
 turns = true
 canopies = [{ along = [5.3, 99.5] }]
+towers = [{ along = 9.7, out = 0.65 }, { along = 95.1, out = -0.65 }]
 
 [[block]]
 stop = "33970" # Wadsworth, eastbound

@@ -126,7 +126,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         always: RefCell::default(),
         doors: RefCell::default(),
     };
-    let shown = shown(tile);
+    let shown = shown(tile, streets);
     let lots = prepare(&shown, tile, input.roads, input.surface, streets);
     let decks = skyway::decks(input.roads, origin, TILE_SIZE as f32);
     let skyways = Skyway::all(&c, &lots, &decks);
@@ -175,12 +175,12 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
 
 /// The buildings of a tile, except those which a station or a landmark
 /// replaces.
-fn shown(tile: &Tile) -> Vec<Cow<'_, Building>> {
+fn shown<'a>(tile: &'a Tile, streets: &Streets) -> Vec<Cow<'a, Building>> {
     tile.buildings
         .iter()
         .filter(|b| {
             let ring = crate::kit::ring(&b.footprint.outer);
-            !crate::stations::replaces(tile, b)
+            !crate::stations::replaces(tile, streets, b)
                 && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
         })
         .flat_map(|b| {

@@ -89,33 +89,48 @@ pub(super) fn truss(b: &mut Builder, p: &Palette, f: &Frame, half: f32, fine: bo
     }
 }
 
-/// Wadsworth: glass folded into triangles between two rows of posts.
+/// Wadsworth: glass folded into triangles between two rows of posts, which
+/// climbs over the elevator towers at both ends.
 pub(super) fn folded(b: &mut Builder, p: &Palette, f: &Frame, half: [f32; 2], fine: bool) {
-    const LOW: f32 = 3.6;
-    const HIGH: f32 = 5.3;
+    /// Corners from an end toward the middle: meters from the end, and height.
+    const END: [[f32; 2]; 7] = [
+        [0.0, 7.8],
+        [1.8, 8.2],
+        [5.2, 8.6],
+        [9.0, 7.3],
+        [11.1, 6.4],
+        [13.6, 6.8],
+        [17.0, 4.4],
+    ];
+    const LOW: f32 = 4.2;
+    const HIGH: f32 = 5.6;
+    /// Along the platform between corners in the middle.
+    const STEP: f32 = 2.9;
     let [half, wide] = half;
     let white = p.painted(PALE);
     let steel = Skin::new(p.steel, rgb(0xc4c8ca));
-    let n = (half * 2.0 / 6.25).round().max(2.0) as i32;
-    let step = half * 2.0 / n as f32;
-    // Corners of the triangles go back and forth between the edges.
-    let corner = |i: i32| {
-        let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+    // Corners go back and forth between the edges.  Turned by half a circle, the
+    // canopy looks the same, which takes an odd number of steps.
+    let reach = half - END[END.len() - 1][0];
+    let steps = 2 * (reach / STEP - 0.5).round().max(0.0) as i32 + 1;
+    let middle = (1..steps).map(|i| {
         let v = if i / 2 % 2 == 0 { LOW } else { HIGH };
-        (-half + step * i as f32 / 2.0, v, side)
-    };
-    let at = |i: i32| {
-        let (u, v, side) = corner(i);
-        f.at(u, v, side * wide)
-    };
-    let last = n * 2;
-    for i in 0..=last - 2 {
-        let t = [at(i), at(i + 1), at(i + 2)];
+        (reach - 2.0 * reach * i as f32 / steps as f32, v)
+    });
+    let corners: Vec<(f32, f32, f32)> = (END.iter().map(|c| (half - c[0], c[1])))
+        .chain(middle)
+        .chain(END.iter().rev().map(|c| (c[0] - half, c[1])))
+        .enumerate()
+        .map(|(i, (u, v))| (u, v, if i % 2 == 0 { 1.0 } else { -1.0 }))
+        .collect();
+    let at = |c: &(f32, f32, f32)| f.at(c.0, c.1, c.2 * wide);
+    for (i, w) in corners.windows(3).enumerate() {
+        let t = [at(&w[0]), at(&w[1]), at(&w[2])];
         b.tri(p.frosted, t);
         let r = if fine { 0.08 } else { 0.1 };
         b.pipe(white, &[t[0], t[1]], r, 4);
         b.pipe(white, &[t[0], t[2]], r, 4);
-        if i == last - 2 {
+        if i + 3 == corners.len() {
             b.pipe(white, &[t[1], t[2]], r, 4);
         }
         if fine {
@@ -125,12 +140,23 @@ pub(super) fn folded(b: &mut Builder, p: &Palette, f: &Frame, half: [f32; 2], fi
         }
     }
     let sides = if fine { 10 } else { 4 };
-    for i in 0..=last {
-        let (u, v, side) = corner(i);
-        let d = side * (wide - 1.3);
-        let (foot, head) = (f.at(u, 0.0, d), f.at(u, v + 0.8, d));
-        b.tube(steel, foot, head, 0.13, 0.13, sides, true);
+    let last = corners.len() - 1;
+    for (i, &(u, v, side)) in corners.iter().enumerate() {
+        let d = side * (wide - 0.55);
+        // Posts stand in pairs, on both sides of a tower.
+        let pair: &[f32] = match i {
+            0 => &[-0.3],
+            2 => &[2.9, -1.3],
+            _ if i == last => &[0.3],
+            _ if i + 2 == last => &[1.3, -2.9],
+            _ => &[-0.55, 0.55],
+        };
+        for off in pair {
+            let (foot, head) = (f.at(u + off, 0.0, d), f.at(u + off, v + 1.0, d));
+            b.tube(steel, foot, head, 0.13, 0.13, sides, true);
+        }
         if i % 2 == 0 {
+            let u = u + pair[0];
             let arm = f.at(u, 3.1, d - side * 0.45);
             b.pipe(steel, &[f.at(u, 3.15, d), arm + f.up * 0.05], 0.04, 4);
             b.disc(p.lamp(Lamp::Ceiling), arm, -f.up, 0.14, sides);

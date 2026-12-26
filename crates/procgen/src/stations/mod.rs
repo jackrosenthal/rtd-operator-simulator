@@ -19,6 +19,7 @@ mod shell;
 mod signs;
 mod stops;
 pub(crate) mod table_mesa;
+mod towers;
 pub(crate) mod union;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -35,7 +36,7 @@ use crate::clocks::{Digits, Style};
 use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring, segment};
 use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
-use crate::streets::Streets;
+use crate::streets::{Streets, Track};
 pub use garages::{Stall, stalls};
 pub(crate) use stops::title;
 
@@ -80,6 +81,17 @@ pub(crate) struct Block {
     pub roof: bool,
     #[serde(default)]
     pub canopies: Vec<Canopy>,
+    #[serde(default)]
+    pub towers: Vec<Tower>,
+    pub stairs: Option<[f32; 2]>,
+}
+
+/// An elevator tower of a high block's list.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub(crate) struct Tower {
+    pub along: f32,
+    #[serde(default)]
+    pub out: f32,
 }
 
 /// A large canopy of a high block's list.
@@ -267,7 +279,7 @@ pub(crate) fn short_name(name: &str) -> String {
 }
 
 /// Whether a station's model takes the place of a building.
-pub fn replaces(tile: &Tile, b: &Building) -> bool {
+pub fn replaces(tile: &Tile, streets: &Streets, b: &Building) -> bool {
     if union::replaces(b)
         || civic::replaces(b)
         || garages::replaces(b)
@@ -285,18 +297,23 @@ pub fn replaces(tile: &Tile, b: &Building) -> bool {
     if b.height >= 9.0 || b.name.is_some() {
         return false;
     }
-    let mut platforms = tile
-        .areas
-        .iter()
-        .filter(|a| a.kind == AreaKind::Platform)
-        .peekable();
-    if platforms.peek().is_none() {
-        return false;
-    }
+    let mut platforms = tile.areas.iter().filter(|a| a.kind == AreaKind::Platform);
     let (c, _, _) = bounding_box(&ring(&b.footprint.outer));
     platforms.any(|a| {
         let r = ring(&a.shape.outer);
         contains(&r, c) || edge_distance(&r, c) < 2.0
+    }) || between_tracks(streets, c, b.base)
+}
+
+/// Whether a point lies between two tracks, i.e., on a platform which may
+/// belong to the next tile.
+fn between_tracks(streets: &Streets, p: Vec2, z: f32) -> bool {
+    let mut tracks = streets.tracks(p, 8.0);
+    tracks.retain(|t| (t.point.z - z).abs() < 3.0);
+    let side = |t: &Track| t.point.truncate() - p;
+    tracks.iter().enumerate().any(|(i, a)| {
+        let across = |b: &Track| side(a).dot(side(b)) < 0.0 && a.dir.dot(b.dir).abs() > 0.98;
+        tracks[i + 1..].iter().any(across)
     })
 }
 
@@ -403,6 +420,8 @@ pub(crate) fn solids(
     out.extend(boulder::solids(tile.id));
     out.extend(airport::solids(tile.id));
     out.extend(grates::solids(tile.id, surface));
+    let decks = surface.decks.iter();
+    out.extend(decks.flat_map(|d| platforms::solids(tile, d, streets, service)));
     let on_deck = |d| {
         let ramps = platforms::ramps(d, streets, service, surface);
         ramps.into_iter().map(move |r| r.walk(Some(d)))

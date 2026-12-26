@@ -5,14 +5,15 @@ use std::f32::consts::PI;
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
 use rtd_core::network::Mode;
-use rtd_core::world::{AreaKind, PropKind, RailKind};
+use rtd_core::world::{Area, AreaKind, PropKind, RailKind, Tile};
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::Obstacle;
 use rtd_world::surface::{TileSurface, platform as shared};
 
 use super::high_block::{Fold, HighBlock, LANE, RISE, Standing};
 use super::{
     Call, Canopy, Service, Stop, canopies, commuter, freeride, grates, landing_roof, short_name,
-    stops, union,
+    stops, towers, union,
 };
 use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
@@ -206,7 +207,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         crew_lamps(s, center, axis, half.x, top);
         return;
     }
-    let joint = joint(s, outline, &tracks);
+    let joint = joint(&s.input.tile.areas, outline, &tracks);
     if let Some(q) = joint {
         solid(s, &q, foot, top + 0.03);
     }
@@ -233,6 +234,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         calls,
         commuter,
         canopies: measured,
+        mut rises,
     } = plan;
     let rail = if commuter && !matches!(style.roof, Roof::Flat(_)) {
         BLACK
@@ -240,11 +242,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         style.frame
     };
     guard(s, &deck, &edges, joint.as_ref(), rail);
-    let spine = joint.map_or(0.0, |q| {
-        let out = |p: Vec2| (p - deck.center).dot(deck.toward);
-        let [a, b] = [out(q[0]), out(q[2])];
-        if a.abs() > b.abs() { a } else { b }
-    });
+    let spine = joint.map_or(0.0, |q| deck.seam(&q));
     let large: Vec<Large> = (measured.iter())
         .map(|(w, c)| {
             let large = Large::new(w, *c, &name, spine, deck.toward);
@@ -273,7 +271,21 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     if along {
         canopies(s, &deck, style, &name, &calls);
     }
-    furnish(s, &deck, &shades, style, &name, &calls, commuter);
+    Rise::center(&mut rises, spine);
+    draw_rises(s, &deck, &rises, &name);
+    if joint.is_some() {
+        for t in service.rail(center, half.x + 40.0) {
+            let Some((w, block)) = Way::beyond(t, &deck, spine).zip(t.block.as_ref()) else {
+                continue;
+            };
+            let island = block.canopies.iter().filter(|c| c.out.is_none());
+            shades.extend(island.map(|c| Large::new(&w, *c, &name, spine).shade));
+            let mut others = Rise::all(&w, block, &name);
+            Rise::center(&mut others, spine);
+            rises.append(&mut others);
+        }
+    }
+    furnish(s, &deck, &shades, &rises, style, &name, &calls, commuter);
     if !commuter {
         blocks(s, &deck, style, &name);
     }
@@ -292,6 +304,127 @@ struct Plan<'a> {
     /// Canopies measured at this station, and the trains which their places
     /// count from.
     canopies: Vec<(Way, Canopy)>,
+    rises: Vec<Rise>,
+}
+
+/// What stands over a way down from the platform.
+struct Rise {
+    shade: Shade,
+    /// The end along the axis to which the frame points: 1 or -1.
+    end: f32,
+    /// `None` for a roof over stairs.
+    tower: Option<towers::Kind>,
+}
+
+impl Rise {
+    /// Moves all to the middle of a platform of two halves.
+    fn center(list: &mut [Self], spine: f32) {
+        for r in list {
+            r.shade.middle.y += spine;
+        }
+    }
+
+    fn all(w: &Way, block: &super::Block, name: &str) -> Vec<Self> {
+        let along = |from: f32| w.end * (w.mark - from);
+        let list = &block.towers;
+        let middle = list.iter().map(|t| along(t.along)).sum::<f32>() / list.len().max(1) as f32;
+        let kind = towers::Kind::of(name);
+        let tower = list.iter().map(|t| Self {
+            shade: Shade {
+                middle: Vec2::new(along(t.along), w.side * t.out),
+                half: kind.half(),
+            },
+            end: (along(t.along) - middle).signum(),
+            tower: Some(kind),
+        });
+        let stairs = block.stairs.map(|[low, top]| Self {
+            shade: Shade {
+                middle: Vec2::new(along((low + top) / 2.0), 0.0),
+                half: Vec2::new((top - low).abs() / 2.0, 2.35),
+            },
+            end: (along(top) - along(low)).signum(),
+            tower: None,
+        });
+        tower.chain(stairs).collect()
+    }
+}
+
+fn draw_rises(s: &mut Site, d: &Deck, rises: &[Rise], name: &str) {
+    let frame = |middle: Vec2, end: f32| {
+        let away = (d.axis * end).extend(0.0);
+        let n = away.cross(Vec3::Z);
+        Frame::facing(s.local(d.at(middle.x, middle.y)), n.y.atan2(n.x))
+    };
+    let link = match rises {
+        [a, b, ..] if matches!(b.tower, Some(towers::Kind::Braced { .. })) => {
+            let [a, b] = [a, b].map(|r| r.shade);
+            let gap = (a.middle.x - b.middle.x).abs() / 2.0 - a.half.x;
+            Some((frame((a.middle + b.middle) / 2.0, 1.0), gap))
+        }
+        _ => None,
+    };
+    let frames: Vec<Frame> = (rises.iter())
+        .map(|r| frame(r.shade.middle, r.end))
+        .collect();
+    let pal = &s.lib.palette;
+    for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+        for (r, f) in rises.iter().zip(&frames) {
+            match r.tower {
+                Some(kind) => towers::draw(b, pal, f, kind, fine),
+                None => towers::stairs(b, pal, f, r.shade.half, fine),
+            }
+        }
+        if let Some((f, gap)) = &link {
+            towers::link(b, pal, f, *gap, fine);
+        }
+    }
+}
+
+/// Elevator towers and stairs, which people walk around.
+pub(super) fn solids(
+    tile: &Tile,
+    shared: &shared::Deck,
+    streets: &Streets,
+    service: &Service,
+) -> Vec<Obstacle> {
+    let (center, _, half) = bounding_box(&shared.outline);
+    let edges = boarding(streets, &shared.outline);
+    if half.x < 8.0 || edges.is_empty() || union::crew(center, half) {
+        return Vec::new();
+    }
+    let Some(Plan {
+        deck, mut rises, ..
+    }) = plan(service, shared, &edges)
+    else {
+        return Vec::new();
+    };
+    if rises.is_empty() {
+        return Vec::new();
+    }
+    let tracks = streets.tracks(center, half.x.max(half.y) + 6.0);
+    if let Some(q) = joint(&tile.areas, &shared.outline, &tracks) {
+        Rise::center(&mut rises, deck.seam(&q));
+    }
+    let solid = |r: &Rise| {
+        // The rails of stairs stand inside the roof.
+        let (half, top) = match r.tower {
+            Some(kind) => (r.shade.half, kind.height()),
+            None => (r.shade.half - Vec2::new(0.8, 0.65), 1.1),
+        };
+        let radius = half.min_element();
+        let long = if half.x > half.y {
+            deck.axis
+        } else {
+            deck.toward
+        };
+        let [a, b] = [-1.0f32, 1.0].map(|k| {
+            let p = deck.at(r.shade.middle.x, r.shade.middle.y).truncate();
+            p + long * (k * (half.max_element() - radius))
+        });
+        let z = shared.height(a.midpoint(b).as_dvec2()) as f32;
+        super::solid(a, b, radius, [z, z + top])
+    };
+    rises.iter().map(solid).collect()
 }
 
 /// `None` where no train stops.
@@ -344,6 +477,10 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
     let canopies = (measured.iter())
         .flat_map(|(w, s)| list(s).into_iter().map(|c| (*w, c)))
         .collect();
+    let rises = (measured.iter())
+        .filter_map(|(w, s)| Some(Rise::all(w, s.block.as_ref()?, &name)))
+        .flatten()
+        .collect();
     let measured: Vec<Way> = measured.into_iter().map(|m| m.0).collect();
     let ways = if !measured.is_empty() {
         measured
@@ -377,6 +514,7 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
         calls,
         commuter,
         canopies,
+        rises,
     })
 }
 
@@ -414,10 +552,10 @@ fn solid(s: &mut Site, outline: &[Vec2], foot: f32, top: f32) {
 /// Deck between two halves of one platform, which the map draws apart when an
 /// elevator or stairs come up between them.  Reaches from the middle of this
 /// half to the middle of the gap.
-fn joint(s: &Site, outline: &[Vec2], tracks: &[Track]) -> Option<[Vec2; 4]> {
+fn joint(areas: &[Area], outline: &[Vec2], tracks: &[Track]) -> Option<[Vec2; 4]> {
     let (center, axis, half) = bounding_box(outline);
     let across = axis.perp();
-    s.input.tile.areas.iter().find_map(|a| {
+    areas.iter().find_map(|a| {
         if a.kind != AreaKind::Platform {
             return None;
         }
@@ -534,10 +672,7 @@ impl Way {
         both: bool,
         edges: &[Edge],
     ) -> Option<Self> {
-        /// Length of the landing, and how far the front stops past it.
-        const LANDING: f32 = 3.2;
-        const PAST: f32 = 0.5;
-        let block = s.block.as_ref()?;
+        s.block.as_ref()?;
         let travel = s.travel()?;
         let door = s.pos.truncate() - travel * 3.0;
         if !contains(outline, door) {
@@ -559,8 +694,33 @@ impl Way {
             })
         };
         let edge = edge_at(along(door)).unwrap_or(half.y);
+        let mut way = Self::new(s, (center, axis), side, edge)?;
+        let near = way.end * (way.mark - way.ramp.from);
+        let away = if way.ramp.ahead { way.end } else { -way.end };
+        let far = near + away * (way.ramp.landing + way.ramp.ramp);
+        if let (Some(a), Some(b)) = (edge_at(near), edge_at(far)) {
+            let run = axis * (far - near) + toward * side * (b - a);
+            way.seat = (a, run.normalize_or(axis) * (far - near).signum());
+        }
+        Some(way)
+    }
+
+    /// The way of trains at the other half of this platform, across the `seam`.
+    fn beyond(s: &Stop, d: &Deck, seam: f32) -> Option<Self> {
+        let door = s.pos.truncate() - s.travel()? * 3.0;
+        let out = (door - d.center).dot(d.toward) * seam.signum();
+        (!contains(d.outline, door) && (0.0..12.0).contains(&out))
+            .then(|| Self::new(s, (d.center, d.axis), seam.signum(), 0.0))?
+    }
+
+    fn new(s: &Stop, (center, axis): (Vec2, Vec2), side: f32, edge: f32) -> Option<Self> {
+        /// Length of the landing, and how far the front stops past it.
+        const LANDING: f32 = 3.2;
+        const PAST: f32 = 0.5;
+        let block = s.block.as_ref()?;
+        let travel = s.travel()?;
         let end = travel.dot(axis).signum();
-        let mark = along(s.pos.truncate()) * end;
+        let mark = (s.pos.truncate() - center).dot(axis) * end;
         let ramp = Approach {
             ahead: !block.behind,
             from: if block.behind { PAST } else { LANDING + PAST },
@@ -569,21 +729,11 @@ impl Way {
             fold: block.turns,
             roof: block.roof,
         };
-        let near = end * (mark - ramp.from);
-        let away = if ramp.ahead { end } else { -end };
-        let far = near + away * (ramp.landing + ramp.ramp);
-        let seat = match (edge_at(near), edge_at(far)) {
-            (Some(a), Some(b)) => {
-                let run = axis * (far - near) + toward * side * (b - a);
-                (a, run.normalize_or(axis) * (far - near).signum())
-            }
-            _ => (edge, axis),
-        };
         Some(Self {
             end,
             side,
             edge,
-            seat,
+            seat: (edge, axis),
             north: travel.y > 0.0,
             mark,
             roofs: [None; 2],
@@ -714,6 +864,14 @@ impl Deck<'_> {
     /// World point `along` the axis from the center and `out` toward the track.
     fn at(&self, along: f32, out: f32) -> Vec3 {
         (self.center + self.axis * along + self.toward * out).extend(self.top)
+    }
+
+    /// Meters toward the track to the seam with the other half, given the
+    /// [`joint`].
+    fn seam(&self, joint: &[Vec2; 4]) -> f32 {
+        let out = |p: Vec2| (p - self.center).dot(self.toward);
+        let [a, b] = [out(joint[0]), out(joint[2])];
+        if a.abs() > b.abs() { a } else { b }
     }
 
     fn holds(&self, p: Vec3) -> bool {
@@ -964,6 +1122,7 @@ fn seats(s: &mut Site, f: &Frame, heading: f32, both: bool, calls: &[Call]) {
 }
 
 /// Part of the platform below a canopy.
+#[derive(Clone, Copy)]
 struct Shade {
     /// Middle on the platform, along the axis and toward the track.
     middle: Vec2,
@@ -2242,10 +2401,12 @@ pub(super) fn pylon(b: &mut Builder, p: &Palette, f: &Frame, title: &str, lines:
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn furnish(
     s: &mut Site,
     d: &Deck,
     shades: &[Shade],
+    rises: &[Rise],
     style: Style,
     name: &str,
     calls: &[Call],
@@ -2259,7 +2420,8 @@ fn furnish(
         let along = d.clear(along, true);
         let out = spine - if d.both { 0.0 } else { 0.4 };
         let p = d.at(along, out);
-        if d.holds(p) && !shades.iter().any(|c| c.covers(along, out)) {
+        let mut covered = shades.iter().chain(rises.iter().map(|r| &r.shade));
+        if d.holds(p) && !covered.any(|c| c.covers(along, out)) {
             let p = grates::clear(p);
             crate::props::lamp_post(s, post(name, style, calls), p, heading + PI / 2.0);
         }
@@ -2279,6 +2441,9 @@ fn furnish(
     );
     for end in [-1.0f32, 1.0] {
         let along = d.clear(end * (d.half.x - 16.0).max(2.0), false);
+        let near = |r: &&Rise| (r.shade.middle.x - along).abs() < r.shade.half.x + 1.5;
+        let along = (rises.iter().find(near))
+            .map_or(along, |r| r.shade.middle.x - end * (r.shade.half.x + 2.5));
         let p = d.at(along, spine * 0.6);
         if d.holds(p) {
             let f = Frame::facing(s.local(p), heading + PI / 2.0 * end);

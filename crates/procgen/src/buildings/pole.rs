@@ -86,7 +86,7 @@ pub fn place(
 
 /// Feet of a tile's signs, in the world.
 pub fn all(tile: &Tile, roads: &RoadGraph, surface: &TileSurface, streets: &Streets) -> Vec<Vec3> {
-    let shown = super::shown(tile);
+    let shown = super::shown(tile, streets);
     let lots = super::prepare(&shown, tile, roads, surface, streets);
     lots.iter()
         .filter_map(|l| Some(place(l, tile, streets, surface)?.0))
