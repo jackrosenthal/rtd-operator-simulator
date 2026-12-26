@@ -345,8 +345,8 @@ impl Rig {
             Some(o) => {
                 if self.mode != Mode::Walk {
                     self.mode = Mode::Walk;
-                    let heading = subject.heading() + std::f64::consts::PI;
-                    (self.free.1, self.free.2) = (heading as f32, -0.1);
+                    let heading = subject.heading() as f32 + o.look;
+                    (self.free.1, self.free.2) = (heading, -0.1);
                     self.step = Step::new(&o);
                 }
                 self.step.follow(&o, dt);
@@ -761,6 +761,7 @@ mod tests {
                     lifts: t % 8.0 < 6.0,
                     bags: t < 38.0,
                     berth: 2.2,
+                    look: std::f32::consts::PI,
                 };
                 rig.follow_foot(Some(on_foot), &subject, dt as f32);
                 let eye = rig.camera(&subject).position;

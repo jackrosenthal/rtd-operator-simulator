@@ -1,6 +1,8 @@
 //! The operator out of the seat: the walk-around, the luggage bays, and tips.
 
-use glam::{DVec2, DVec3, Vec2};
+use std::f32::consts::{FRAC_PI_2, PI};
+
+use glam::{DVec2, DVec3, Vec2, Vec3};
 use rtd_ops::input::Action;
 use rtd_passengers::{
     Attendant, Bag, BagPlace, BagWork, EventKind, LuggageBay, OperatorAction, RiderId, Tone,
@@ -13,6 +15,10 @@ const ELBOW: f64 = 0.35;
 const REACH: f64 = 1.9;
 /// Seconds to look over one item of the inspection.
 const LOOK: f64 = 1.6;
+/// Seconds from the seat of a train to the front door.
+const TO_DOOR: f64 = 5.0;
+/// Seconds of help at the plate before a train leaves whoever does not move.
+const HELPS: f64 = 300.0;
 /// Seconds to pace off the reflectors' distances, and to come back.
 const PACE: f64 = 45.0;
 
@@ -33,6 +39,8 @@ pub enum Target {
     Section(String),
     /// To set the reflectors out, or to pick them up.
     Reflectors(bool),
+    /// To fold the bridge plate out to a high block, or away.
+    Plate(bool),
 }
 
 #[derive(Clone, Debug)]
@@ -66,6 +74,8 @@ pub struct OnFoot {
     /// Meters which a camera behind the operator keeps from the middle of the
     /// vehicle.
     pub berth: f64,
+    /// Where they look first, in radians from the heading of the vehicle.
+    pub look: f32,
 }
 
 /// Sides of the vehicle to inspect: the section, meters behind the front as a
@@ -116,10 +126,11 @@ pub struct Tip {
 impl Sim {
     /// Why the operator cannot leave the seat now.
     fn must_stay(&self) -> Option<&'static str> {
-        if self.rail() {
-            Some("The train needs an operator in the cab.")
-        } else if self.speed().abs() > 0.05 {
+        if self.speed().abs() > 0.05 {
             Some("Stop first.")
+        } else if self.rail() {
+            let away = "Stay in the cab, except to help customers at a high block.";
+            self.beside_plate().is_none().then_some(away)
         } else if !self.controls.parking_brake {
             Some("Set the parking brake before you leave the seat.")
         } else if self.player.lead().doors.first().is_some_and(|&d| d < 0.9) {
@@ -131,6 +142,13 @@ impl Sim {
 
     /// Leaves the seat, or sits down again.  Returns why not.
     pub fn walk(&mut self) -> Option<&'static str> {
+        if self.rail() && self.foot.is_some() {
+            if self.controls.ramp || self.player.lead().ramp > 0.0 {
+                return Some("Fold the bridge plate away first.");
+            }
+            self.foot = None;
+            return None;
+        }
         if let Some(f) = &self.foot {
             if f.pos.distance(world(self, front_door(self))) > 3.0 {
                 return Some("Walk back to the front door first.");
@@ -141,8 +159,10 @@ impl Sim {
         }
         let stay = self.must_stay();
         if stay.is_none() {
+            let ground = front_door(self) - DVec3::Y * 0.9;
+            let at = self.beside_plate().map_or(ground, |p| p.0.as_dvec3());
             self.foot = Some(Foot {
-                pos: world(self, front_door(self) - DVec3::Y * 0.9),
+                pos: world(self, at),
                 facing: 0.0,
                 target: None,
                 work: None,
@@ -153,13 +173,29 @@ impl Sim {
         stay
     }
 
+    /// In the axes of the first car, where the operator stands to handle the
+    /// bridge plate, and the way to face.
+    pub fn beside_plate(&self) -> Option<(Vec3, f32)> {
+        let cabin = self.riders.cabin(PLAYER).filter(|_| self.rail())?;
+        let door = &cabin.cars[0].doors[cabin.door_at_ramp()?];
+        let side = door.sill.y.signum();
+        let at = Vec3::new(door.sill.x + 0.2, -0.3 * side, door.plate?);
+        Some((at, side * FRAC_PI_2))
+    }
+
+    /// Where an operator who leaves the seat looks first, in radians from the
+    /// heading of the vehicle.
+    fn first_look(&self) -> f32 {
+        self.beside_plate().map_or(PI, |p| p.1)
+    }
+
     /// Moves the operator on foot; `wish` is forward and left, at most 1 long.
     pub fn stride(&mut self, wish: Vec2, heading: f64, dt: f64) {
         let lifts = self.riders.attendant(PLAYER).is_some_and(Attendant::busy);
         let Some(mut f) = self.foot.take() else {
             return;
         };
-        if f.work.is_none() && !lifts {
+        if f.work.is_none() && !lifts && !self.rail() {
             f.facing = heading;
             let step = DVec2::from_angle(heading).rotate(wish.as_dvec2()) * dt;
             let to = f.pos + step.extend(0.0);
@@ -195,6 +231,7 @@ impl Sim {
             lifts: lifter.is_some(),
             bags: self.riders.bags_wait(PLAYER),
             berth: half(self) + ELBOW + f64::from(sweep),
+            look: self.first_look(),
         })
     }
 
@@ -258,6 +295,13 @@ impl Sim {
             let t = self.tips.remove(i);
             self.reply_to_tip(t.rider, false, Tone::Curt);
         }
+        if self.rail() {
+            let target = self.plate_target();
+            if let Some(f) = &mut self.foot {
+                f.target = target;
+            }
+            return;
+        }
         if !self.porter.busy() {
             let base = self.player.lead().position.z;
             let at = self.foot.as_ref();
@@ -303,6 +347,16 @@ impl Sim {
             self.act(Action::WalkAround);
         }
         self.foot = Some(f);
+    }
+
+    fn plate_target(&self) -> Option<Target> {
+        let wanted = self.riders.plate_wanted(PLAYER);
+        match (self.controls.ramp, self.player.lead().ramp) {
+            (false, r) if r <= 0.0 && !wanted => Some(Target::Seat),
+            (false, r) if r <= 0.0 => Some(Target::Plate(true)),
+            (true, r) if r >= 1.0 && !wanted => Some(Target::Plate(false)),
+            _ => None,
+        }
     }
 
     fn inspect(&mut self, section: &str) {
@@ -445,6 +499,14 @@ impl Sim {
     /// What pressing the key would do, and the progress of work under way.
     pub fn prompt(&self) -> Option<(String, Option<f32>)> {
         let f = self.foot.as_ref()?;
+        let (out, ramp) = (self.controls.ramp, self.player.lead().ramp);
+        if self.rail() && ramp > 0.0 && ramp < 1.0 {
+            return Some(if out {
+                ("Folding the bridge plate out".into(), Some(ramp))
+            } else {
+                ("Folding the bridge plate away".into(), Some(1.0 - ramp))
+            });
+        }
         if let Some(w) = &f.work {
             let done = 1.0 - w.left / w.total;
             let text = match w.on {
@@ -455,7 +517,10 @@ impl Sim {
             return Some((text.into(), Some(done as f32)));
         }
         let text = match f.target.as_ref()? {
+            Target::Seat if self.rail() => "Go back to the cab".into(),
             Target::Seat => "Board, and sit down".into(),
+            Target::Plate(true) => "Fold out the bridge plate".into(),
+            Target::Plate(false) => "Fold the bridge plate away".into(),
             Target::Bay(i) if self.controls.luggage_doors_open[*i] => "Close the bay".into(),
             Target::Bay(_) => "Open the bay".into(),
             Target::Bags(r) => return self.bag_prompt(*r, f.pos),
@@ -550,6 +615,7 @@ impl Sim {
                     });
                 }
             }
+            Target::Plate(out) => self.controls.ramp = out,
             Target::Reflectors(_) => {
                 if let Some(f) = &mut self.foot
                     && f.work.is_none()
@@ -596,12 +662,16 @@ impl Sim {
     }
 }
 
-/// Works the bays without the player.
+/// Works the bays, or the bridge plate, without the player.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Porter {
     /// On the way out, at work, or on the way back.
     out: bool,
     checked: bool,
+    /// Seconds from the seat toward the front door of a train.
+    walked: f64,
+    /// Seconds for which customers have needed the plate at this stop.
+    helped: f64,
 }
 
 impl Porter {
@@ -609,10 +679,35 @@ impl Porter {
         self.out
     }
 
+    /// Whether the operator of a train has reached the front door.
+    pub fn at_plate(&self) -> bool {
+        self.walked >= TO_DOOR
+    }
+
+    fn lay_plate(&mut self, sim: &mut Sim) {
+        if sim.autopilot.is_none() || sim.speed().abs() > 0.05 {
+            *self = Self::default();
+            return;
+        }
+        let wanted = sim.riders.plate_wanted(PLAYER) && self.helped < HELPS;
+        let out = sim.player.lead().ramp > 0.0;
+        if wanted {
+            self.helped += TICK_DT;
+        }
+        let step = if wanted || out { TICK_DT } else { -TICK_DT };
+        self.walked = (self.walked + step).clamp(0.0, TO_DOOR);
+        sim.controls.ramp = wanted && self.at_plate();
+        self.out = self.walked > 0.0;
+    }
+
     /// Runs with every tick.
     pub fn step(&mut self, sim: &mut Sim) {
         if sim.foot.is_some() {
-            self.out = false;
+            *self = Self::default();
+            return;
+        }
+        if sim.rail() {
+            self.lay_plate(sim);
             return;
         }
         let waits = sim.riders.bags_wait(PLAYER);

@@ -91,6 +91,9 @@ impl World {
             let Some(s) = cabin.plan.stops.get(usize::from(r.journey.origin)) else {
                 continue;
             };
+            if self.goes_by_ramp(i) {
+                continue;
+            }
             let step = (DVec2::from_angle(s.heading) * 0.35).extend(0.0);
             if let Some(&to) = r.plan.path.back() {
                 let to = self.clear_of_fixtures(to, step);
@@ -106,6 +109,9 @@ impl World {
     /// Sends a waiting rider to a free place for `kind`, and tells whether
     /// there is one.  A rider at rest stays.
     pub(crate) fn go_rest(&mut self, i: usize, kind: ActivityKind) -> bool {
+        if self.goes_by_ramp(i) {
+            return false;
+        }
         let from = self.position(i);
         let taken = |f: &Fixture| {
             self.riders

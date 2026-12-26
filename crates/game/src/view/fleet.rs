@@ -49,6 +49,11 @@ pub enum Post {
         at: Vec3,
         facing: f32,
     },
+    /// Helps customers at the front door of a train.
+    Door {
+        at: Vec3,
+        facing: f32,
+    },
 }
 
 /// Seconds before departure when a coach's operator starts to load bags.
@@ -148,11 +153,13 @@ impl Driver {
             }
             _ => None,
         });
+        let door = sim.beside_plate().filter(|_| sim.porter.at_plate());
+        let door = door.map(|(at, facing)| Post::Door { at, facing });
         let (p, q) = sim.poses(f)[0];
         Some(Self {
             id: PLAYER_SEAT,
             frame: Transform::new(p, q.as_quat()),
-            post: chair.unwrap_or(Post::Wheel(wheel)),
+            post: chair.or(door).unwrap_or(Post::Wheel(wheel)),
         })
     }
 }

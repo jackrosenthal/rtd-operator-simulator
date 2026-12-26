@@ -11,7 +11,7 @@ use rtd_core::time::ServiceTime;
 use rtd_ops::career::Career;
 use rtd_ops::incidents::{Kind, Trouble};
 use rtd_ops::output::{NoticeKind, Phase};
-use rtd_passengers::{ActivityKind, Ticket};
+use rtd_passengers::{ActivityKind, EventKind, Ticket};
 use rtd_render::{Capture, Cost, Gpu, Memory};
 
 use crate::app::Game;
@@ -61,6 +61,10 @@ pub struct WorkArgs {
     /// Repeats the same riders and incidents.
     #[arg(long)]
     pub seed: Option<u64>,
+    /// Multiplies the share of riders with mobility devices in a picture or a
+    /// drive without a window.
+    #[arg(long, default_value_t = 1.0, help_heading = "Development")]
+    pub mobility_aids: f32,
 }
 
 /// `H:MM` or `H:MM:SS`; hours past 24 belong to the day before.
@@ -233,6 +237,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         traffic: config.play.traffic,
     };
     let mut sim = Sim::new(catalog, world, job, realism, true)?;
+    sim.riders.settings.rates.mobility_aids = work.mobility_aids;
     let mut view = View::new(
         Gpu::headless(&config.flags.gpu)?,
         config.graphics.renderer(),
@@ -697,6 +702,7 @@ pub fn autopilot(
         traffic: 1.0,
     };
     let mut sim = Sim::new(catalog, world, job, realism, true)?;
+    sim.riders.settings.rates.mobility_aids = work.mobility_aids;
     let plan = sim.trip_plan().context("no trip")?;
     println!(
         "{} to {}, {} stops, {:.1} km, {} {}",
@@ -725,12 +731,26 @@ pub fn autopilot(
     sim.stream_all(400.0);
     let began = sim.time;
     let mut departures: Vec<f64> = Vec::new();
+    // On, off, and left behind.
+    let mut wheelchairs = [0; 3];
     while sim.time < end && !sim.complete() {
         sim.stream_all(400.0);
         let before = sim.costs;
         let frame = Instant::now();
         for _ in 0..12 {
             sim.step();
+            for e in &sim.heard {
+                let count = match e.kind {
+                    EventKind::Boarded { .. } => 0,
+                    EventKind::Alighted { .. } => 1,
+                    EventKind::LeftBehind { .. } => 2,
+                    _ => continue,
+                };
+                let rider = sim.riders.rider(e.rider);
+                if rider.is_some_and(|r| r.person.wheeled()) {
+                    wheelchairs[count] += 1;
+                }
+            }
         }
         let cost = frame.elapsed().as_secs_f64();
         if cost > 0.03 {
@@ -837,6 +857,8 @@ pub fn autopilot(
         "Boarded {}",
         d.trips.iter().map(|t| t.tally.boarded).sum::<u32>()
     );
+    let [on, off, left] = wheelchairs;
+    println!("Wheelchairs: {on} on, {off} off, {left} left behind");
     let r = sim.printer.record;
     let taken = r.taken.max(1);
     println!(

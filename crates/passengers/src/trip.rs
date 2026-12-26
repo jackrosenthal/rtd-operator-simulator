@@ -46,6 +46,10 @@ pub struct TripStop {
     /// tracks.
     #[serde(default)]
     pub platform_left: bool,
+    /// Way up the ramp to a train's front door, from the platform to where a
+    /// rider waits for the door.  Empty without a high block.
+    #[serde(default)]
+    pub high_block: Vec<DVec3>,
     /// Averages over many days for the trip.
     pub boardings: f32,
     pub alightings: f32,
@@ -147,6 +151,7 @@ impl TripPlan {
                     drop_off: s.drop_off,
                     bays_closed: false,
                     platform_left: false,
+                    high_block: Vec::new(),
                     boardings: riders.boardings,
                     alightings: riders.alightings,
                     load: riders.load,

@@ -447,6 +447,12 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     let open = state.doors.iter().any(|&d| d > 0.02);
     let k = |c| key(b, c);
     let duty = status.duties.iter().find(|d| !d.done);
+    if sim.riders.plate_wanted(PLAYER) && sim.beside_plate().is_some() {
+        return Some(format!(
+            "A customer needs the bridge plate at the front door.  Leave the seat with {}.",
+            k(Command::Walk)
+        ));
+    }
     if status.at_accident || status.trouble.is_some() || status.reflectors_out {
         let d = duty?;
         let hurry = k(Command::Hurry);
@@ -566,6 +572,12 @@ pub fn go(sim: &Sim, b: &Bindings) -> Option<String> {
     let k = |c| key(b, c);
     if !sim.engine_on {
         return Some(format!("Start the engine with {}.", k(Command::Engine)));
+    }
+    if c.ramp && sim.rail() {
+        return Some(format!(
+            "Leave the seat with {}, and fold the bridge plate away.",
+            k(Command::Walk)
+        ));
     }
     if c.ramp {
         let what = if lift(sim) {

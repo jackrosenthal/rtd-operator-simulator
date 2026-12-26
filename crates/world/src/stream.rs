@@ -4,7 +4,7 @@ use std::thread;
 
 use anyhow::Result;
 use crossbeam_channel::{Receiver, Sender, unbounded};
-use glam::DVec2;
+use glam::{DVec2, DVec3};
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::Tile;
 use rtd_core::{files, pack};
@@ -17,10 +17,18 @@ use crate::surface::{SurfaceBuilder, TileSurface};
 /// Keep tiles loaded within this distance of a focus, whatever the budget.
 const ESSENTIAL: f64 = 400.0;
 
-/// Lists the solid things on a tile besides the buildings and the props.
-pub type Solids = fn(&Tile, &TileSurface, &SurfaceBuilder) -> Vec<Obstacle>;
+/// What stands on a tile besides the buildings and the props.
+#[derive(Default)]
+pub struct Fixed {
+    pub solids: Vec<Obstacle>,
+    /// Ways up to the first door of a train, from the platform to the landing.
+    pub ramps: Vec<Vec<DVec3>>,
+}
 
-#[derive(Clone, Debug)]
+/// Lists what stands on a tile.
+pub type Solids = Arc<dyn Fn(&Tile, &TileSurface, &SurfaceBuilder) -> Fixed + Send + Sync>;
+
+#[derive(Clone)]
 pub struct StreamConfig {
     /// Tiles stay loaded until they are this many meters beyond the radius
     /// which loaded them.
@@ -39,7 +47,10 @@ impl Default for StreamConfig {
             hysteresis: TILE_SIZE,
             budget_bytes: 1 << 30,
             threads: 3,
-            solids: |tile, _, _| obstacles::lines(tile),
+            solids: Arc::new(|tile, _, _| Fixed {
+                solids: obstacles::lines(tile),
+                ramps: Vec::new(),
+            }),
         }
     }
 }
@@ -58,6 +69,8 @@ pub struct LoadedTile {
     /// The ground that queries read; draw the same triangles.
     pub surface: Arc<TileSurface>,
     pub obstacles: Obstacles,
+    /// Ways up to the first door of a train, from the platform to the landing.
+    pub ramps: Vec<Vec<DVec3>>,
     pub(crate) bytes: usize,
 }
 
@@ -68,15 +81,17 @@ pub enum TileEvent {
 }
 
 impl LoadedTile {
-    pub fn new(mut tile: Tile, builder: &SurfaceBuilder, solids: Solids) -> Self {
+    pub fn new(mut tile: Tile, builder: &SurfaceBuilder, solids: &Solids) -> Self {
         correct(&mut tile);
         let surface = builder.build(&tile);
-        let obstacles = Obstacles::new(&tile, solids(&tile, &surface, builder));
+        let Fixed { solids, ramps } = solids(&tile, &surface, builder);
+        let obstacles = Obstacles::new(&tile, solids);
         let bytes = tile_bytes(&tile) + surface_bytes(&surface) + obstacles.bytes();
         Self {
             tile: Arc::new(tile),
             surface: Arc::new(surface),
             obstacles,
+            ramps,
             bytes,
         }
     }
@@ -196,7 +211,7 @@ impl Streamer {
         for i in 0..config.threads.max(1) {
             let (jobs, done) = (jobs.clone(), done.clone());
             let (builder, data_dir) = (builder.clone(), data_dir.clone());
-            let solids = config.solids;
+            let solids = config.solids.clone();
             // Dropping the streamer closes `requests`, which ends the threads.
             thread::Builder::new()
                 .name(format!("tiles-{i}"))
@@ -205,7 +220,7 @@ impl Streamer {
                         let tile = pack::load(&pack::tile_path(&data_dir, id))
                             .inspect_err(|e| tracing::error!("tile {id:?}: {e:#}"))
                             .ok()
-                            .map(|t| LoadedTile::new(t, &builder, solids));
+                            .map(|t| LoadedTile::new(t, &builder, &solids));
                         if done.send((id, tile)).is_err() {
                             return;
                         }

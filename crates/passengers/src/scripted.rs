@@ -50,6 +50,7 @@ pub fn sample_plan(start: i32) -> TripPlan {
                 pickup: true,
                 bays_closed: false,
                 platform_left: false,
+                high_block: Vec::new(),
                 drop_off: true,
                 boardings: *on,
                 alightings: *off,
@@ -89,6 +90,8 @@ pub struct ScriptedDriver {
     /// Drives past this stop, whoever wants it.
     pub skips: Option<usize>,
     pub deploys_ramp: bool,
+    /// Opens a train to platforms on both sides.
+    pub opens_both_sides: bool,
     /// Stops for customers who ask to get off between stops.
     pub lets_off: bool,
     plan: TripPlan,
@@ -128,6 +131,7 @@ impl ScriptedDriver {
             cabin_temperature: 21.0,
             skips: None,
             deploys_ramp: true,
+            opens_both_sides: false,
             lets_off: true,
             doors: spec.doors.iter().map(|d| bus || d.right_side).collect(),
             car_length: f64::from(spec.length),
@@ -193,7 +197,8 @@ impl ScriptedDriver {
         if first && clock < departs - 240.0 {
             return;
         }
-        let needs_ramp = self.deploys_ramp && world.ramp_wanted(self.id);
+        let wanted = world.ramp_wanted(self.id) || world.plate_wanted(self.id);
+        let needs_ramp = self.deploys_ramp && wanted;
         let patient = self.patient(world);
         self.leaving &= !patient;
         if self.leaving {
@@ -338,7 +343,13 @@ impl ScriptedDriver {
                 doors: self
                     .doors
                     .iter()
-                    .map(|d| if *d { self.door } else { 0.0 })
+                    .map(|d| {
+                        if *d || self.opens_both_sides {
+                            self.door
+                        } else {
+                            0.0
+                        }
+                    })
                     .collect(),
                 luggage_doors: vec![self.bay; self.bays],
                 kneel: self.kneel,

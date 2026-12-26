@@ -173,6 +173,17 @@ switches in the cab also work with the pointer.
 On foot, the driving keys walk, and F does what the prompt says, e.g., opens a
 luggage bay.
 
+### High blocks
+
+A high block is the raised end of a light rail platform, where customers with
+mobility devices, and those for whom steps are difficult, board at the front
+door.  The operator lays a plate over the steps and the gap by hand.
+
+1. Stop with the front door at the high block, and open the doors.
+2. Leave the seat with U, and press F to fold out the plate.
+3. After the customers have crossed, press F to fold the plate away, and once
+   more to go back to the cab.
+
 ### Transfers
 
 A transfer is a 3-hour pass or a day pass from the printer on the dash.

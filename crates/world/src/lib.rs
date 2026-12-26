@@ -45,7 +45,7 @@ pub use path::{ControlPoint, RoadPath, Turn};
 pub use rail::{RailPath, Switch, SwitchKind, TrackPoint};
 pub use route::{Driver, Route};
 pub use stops::StopIndex;
-pub use stream::{Focus, LoadedTile, Solids, StreamConfig, TileEvent};
+pub use stream::{Fixed, Focus, LoadedTile, Solids, StreamConfig, TileEvent};
 pub use surface::Hit;
 pub use surface::cover::{Conditions, Cover};
 
@@ -235,6 +235,23 @@ impl World {
     /// Meters along an edge's `points`.
     pub fn edge_length(&self, edge: EdgeIx) -> f64 {
         self.lengths[edge.ix()] as f64
+    }
+
+    /// Ways up ramps which end within `radius` of `p`.
+    pub fn ramps_near(&self, p: DVec2, radius: f64) -> impl Iterator<Item = &[DVec3]> {
+        let TileId { x, y } = TileId::containing(p);
+        let ids = (-1..=1).flat_map(move |dy| {
+            (-1..=1).map(move |dx| TileId {
+                x: x + dx,
+                y: y + dy,
+            })
+        });
+        let ramps = ids
+            .filter_map(move |id| self.tile(id))
+            .flat_map(|t| &t.ramps);
+        let ends =
+            move |w: &&Vec<DVec3>| w.last().is_some_and(|q| q.truncate().distance(p) < radius);
+        ramps.filter(ends).map(Vec::as_slice)
     }
 
     /// Visits each building wall, barrier, and post within `radius` of `p` in

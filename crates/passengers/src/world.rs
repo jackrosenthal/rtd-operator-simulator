@@ -216,7 +216,8 @@ impl VehicleCabin {
 
     pub(crate) fn ramp_ready(&self, car: usize, door: usize) -> bool {
         let d = &self.cars[car].doors[door];
-        d.level || (d.ramp && self.states.get(car).is_some_and(|s| s.ramp > 0.95))
+        let out = self.states.get(car).is_some_and(|s| s.ramp > 0.95);
+        d.level || out && (d.ramp || self.landing(car, door).is_some())
     }
 
     pub(crate) fn to_world(&self, car: usize, p: Vec3) -> DVec3 {
@@ -529,6 +530,8 @@ pub struct World {
     /// Shoppers of the day, between trips too.
     pub(crate) neighbors: Vec<Neighbor>,
     pub(crate) solids: Vec<Solid>,
+    /// Every ramp that `set_ramp` named.
+    pub(crate) ramps: Vec<Vec<DVec3>>,
 }
 
 impl World {
@@ -552,6 +555,7 @@ impl World {
             fixtures: Vec::new(),
             neighbors: Vec::new(),
             solids: Vec::new(),
+            ramps: Vec::new(),
         }
     }
 
@@ -640,7 +644,7 @@ impl World {
     }
 
     /// Riders in line at the doors or at the bike rack, or running for the doors.
-    /// Leaves out those for whom the vehicle has no room.
+    /// Leaves out those for whom the vehicle has no room, or no way in or out.
     pub fn at_doors(&self, vehicle: VehicleId) -> impl Iterator<Item = &Rider> {
         let cabin = self.cabin(vehicle);
         self.riders
@@ -649,6 +653,7 @@ impl World {
             .filter(move |(r, _)| {
                 r.journey.vehicle == Some(vehicle) && r.plan.other_route.is_none()
             })
+            .filter(|(r, cabin)| !cabin.strands(r))
             .filter(|(r, cabin)| match r.plan.phase {
                 _ if r.steps_off() => true,
                 Phase::ToVehicle => !r.plan.turned_away,
@@ -830,7 +835,14 @@ impl World {
                     continue;
                 }
                 // Those without a place took another bus.
-                let cars = 0..self.cabins[c].cars.len();
+                let cars = &self.cabins[c].cars;
+                // The plate to a high block is in the first car.
+                let plates = cars[0].doors.iter().any(|d| d.plate.is_some());
+                let first = plates
+                    && self.riders[range.clone()]
+                        .iter()
+                        .any(|r| r.person.wheeled());
+                let cars = 0..if first { 1 } else { cars.len() };
                 let roomy: Vec<usize> = cars.filter(|k| self.fits(range.start, c, *k)).collect();
                 let Some(&car) = roomy.choose(&mut self.rng) else {
                     self.riders.truncate(range.start);
@@ -1258,6 +1270,11 @@ impl World {
     }
 
     fn start_waiting(&mut self, i: usize, c: usize, stop: usize, time: f64) {
+        if self.goes_by_ramp(i) {
+            self.riders[i].plan.order = time;
+            self.wait_on_ramp(i, c, stop, self.clock - time > 30.0);
+            return;
+        }
         let s = &self.cabins[c].plan.stops[stop];
         let along = axes(s.heading).0;
         let heading = s.heading_beside();

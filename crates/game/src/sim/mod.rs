@@ -1473,6 +1473,10 @@ impl Sim {
         const AROUND: f64 = 45.0;
         const AHEAD: f64 = 400.0;
         const EVERY: f64 = 2.0;
+        /// Meters from the track to a rider at the edge of a high block, and
+        /// how far the ends of a ramp may lie from there.
+        const LANDING: f64 = 2.3;
+        const NEAR: f64 = 2.5;
         if self.time - self.solids_at < EVERY {
             return;
         }
@@ -1482,8 +1486,19 @@ impl Sim {
         };
         let mut found: Vec<people::Solid> = Vec::new();
         let near = -AROUND..AHEAD;
-        let ahead = |s: &&people::TripStop| near.contains(&(f64::from(s.dist) - self.dist));
-        for s in cabin.plan.stops.iter().filter(ahead) {
+        let ahead = |s: &people::TripStop| near.contains(&(f64::from(s.dist) - self.dist));
+        let door = self.spec.doors.first().map_or(0.0, |d| d.offset);
+        let mut ramps: Vec<(usize, Vec<DVec3>)> = Vec::new();
+        for (i, s) in cabin.plan.stops.iter().enumerate().filter(|s| ahead(s.1)) {
+            if self.rail() {
+                let (p, heading) = self.leg.line.at((s.dist - door).into());
+                let side = if s.platform_left { LANDING } else { -LANDING };
+                let at = p.truncate() + DVec2::from_angle(heading).perp() * side;
+                let away = |w: &&[DVec3]| w.last().map_or(NEAR, |q| q.truncate().distance(at));
+                let ways = world.ramps_near(at, NEAR);
+                let way = ways.min_by(|a, b| away(a).total_cmp(&away(b)));
+                ramps.extend(way.map(|w| (i, w.to_vec())));
+            }
             world.obstacles_near(s.pos.truncate(), AROUND, |o| {
                 // Riders wait in shelters and on benches.
                 if o.kind == ObstacleKind::Furniture || misplaced(world, o) {
@@ -1499,6 +1514,9 @@ impl Sim {
                     found.push(solid);
                 }
             });
+        }
+        for (stop, way) in ramps {
+            self.riders.set_ramp(PLAYER, stop, &way);
         }
         self.riders.set_solids(found);
     }

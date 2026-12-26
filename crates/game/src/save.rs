@@ -92,6 +92,7 @@ impl Saved {
             weather: self.weather,
             report: false,
             seed: Some(self.seed),
+            mobility_aids: 1.0,
         }
         .job(catalog)
         .context("the schedule no longer has the saved trip")?;

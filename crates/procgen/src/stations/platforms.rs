@@ -7,9 +7,10 @@ use glam::{DVec2, Vec2, Vec3};
 use rtd_core::network::Mode;
 use rtd_core::world::{AreaKind, PropKind, RailKind};
 use rtd_render::{Light, Surface, kelvin};
-use rtd_world::surface::platform as shared;
+use rtd_world::surface::{TileSurface, platform as shared};
 
-use super::{Call, Stop, freeride, short_name, stops, union};
+use super::high_block::{Fold, HighBlock, LANE, RISE, Standing};
+use super::{Call, Service, Stop, freeride, short_name, stops, union};
 use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
     skip,
@@ -17,7 +18,7 @@ use crate::kit::{
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
 use crate::passage::Passage;
 use crate::props::{Item, PlatformHead, Ramp, Site, galvanized};
-use crate::streets::Track;
+use crate::streets::{Streets, Track};
 
 const YELLOW: Color = rgb(0xffd25a);
 const BLACK: Color = rgb(0x1c1e20);
@@ -199,8 +200,6 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     let Some(track) = tracks.first() else { return };
     let track = *track;
     let service = s.service;
-    let near = service.rail(center, half.x + 40.0);
-    let commuter = shared.kind == RailKind::CommuterRail;
     let crew = union::crew(center, half);
     let low = if crew {
         shared::COMMUTER_RAIL - 0.2
@@ -216,7 +215,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     let shift = s.origin.truncate().as_vec2();
     let oz = s.origin.z as f32;
     let foot = ground.min(top - 0.3);
-    let edges = boarding(s, outline);
+    let edges = boarding(s.streets, outline);
     if edges.is_empty() && serves_buses(s, outline) {
         curbside(s, outline, track.point.z);
         return;
@@ -243,8 +242,48 @@ fn level(s: &mut Site, shared: &shared::Deck) {
             }
         }
     }
-    let Some(stop) = near.first() else { return };
-    let stop: &Stop = stop;
+    let Some(plan) = plan(service, shared, &edges) else {
+        return;
+    };
+    let Plan {
+        deck,
+        style,
+        name,
+        calls,
+        commuter,
+    } = plan;
+    let rail = if commuter && !matches!(style.roof, Roof::Flat(_)) {
+        BLACK
+    } else {
+        style.frame
+    };
+    guard(s, &deck, &edges, joint.as_ref(), rail);
+    canopies(s, &deck, style, &name, &calls);
+    furnish(s, &deck, style, &name, &calls, commuter);
+    if !commuter {
+        blocks(s, &deck, style);
+    }
+    if style.roof == Roof::Crossed && !deck.both {
+        divide(s, &deck, &name);
+    }
+}
+
+/// What the signs, the shelters, and the ramps of a platform go by.
+struct Plan<'a> {
+    deck: Deck<'a>,
+    style: Style,
+    name: String,
+    calls: Vec<Call>,
+    commuter: bool,
+}
+
+/// `None` where no train stops.
+fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Option<Plan<'a>> {
+    let outline = &shared.outline[..];
+    let (center, axis, half) = bounding_box(outline);
+    let near = service.rail(center, half.x + 40.0);
+    let commuter = shared.kind == RailKind::CommuterRail;
+    let stop: &Stop = near.first()?;
     let mut calls: Vec<Call> = Vec::new();
     for t in &near {
         for c in &t.routes {
@@ -293,24 +332,17 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         axis,
         half,
         toward,
-        top,
+        top: shared.height(center.as_dvec2()) as f32,
         both,
         ways,
     };
-    let rail = if commuter && !matches!(style.roof, Roof::Flat(_)) {
-        BLACK
-    } else {
-        style.frame
-    };
-    guard(s, &deck, &edges, joint.as_ref(), rail);
-    canopies(s, &deck, style, &name, &calls);
-    furnish(s, &deck, style, &name, &calls, commuter);
-    if !commuter {
-        blocks(s, &deck, style);
-    }
-    if style.roof == Roof::Crossed && !both {
-        divide(s, &deck, &name);
-    }
+    Some(Plan {
+        deck,
+        style,
+        name,
+        calls,
+        commuter,
+    })
 }
 
 fn concrete(p: Vec2) -> Skin {
@@ -542,7 +574,7 @@ fn serves_buses(s: &Site, outline: &[Vec2]) -> bool {
     })
 }
 
-fn boarding(s: &Site, outline: &[Vec2]) -> Vec<Edge> {
+fn boarding(streets: &Streets, outline: &[Vec2]) -> Vec<Edge> {
     let mut out = Vec::new();
     for i in 0..outline.len() {
         let (a, b) = (outline[i], outline[(i + 1) % outline.len()]);
@@ -550,14 +582,9 @@ fn boarding(s: &Site, outline: &[Vec2]) -> Vec<Edge> {
         if a.distance(b) < 2.0 {
             continue;
         }
-        let beside = s
-            .streets
-            .tracks((a + b) / 2.0, 3.6)
-            .iter()
-            .any(|t: &Track| {
-                t.dir.dot(d).abs() > 0.94
-                    && (t.point.truncate() - (a + b) / 2.0).dot(d.perp()) < 0.0
-            });
+        let beside = streets.tracks((a + b) / 2.0, 3.6).iter().any(|t: &Track| {
+            t.dir.dot(d).abs() > 0.94 && (t.point.truncate() - (a + b) / 2.0).dot(d.perp()) < 0.0
+        });
         if beside {
             out.push(Edge { a, b });
         }
@@ -2323,130 +2350,118 @@ fn divide(s: &mut Site, d: &Deck, name: &str) {
 /// Ramps to the first door of a light rail train, at the leading end of each
 /// boarding side.
 fn blocks(s: &mut Site, d: &Deck, style: Style) {
+    for b in high_blocks(d, style, s.input.surface) {
+        let f = b.frame(s);
+        if b.block.fold {
+            folded_block(s, &f, b.block);
+        } else {
+            high_block(s, &f, b.block);
+        }
+    }
+}
+
+/// The ramps of a platform which light rail trains serve.
+pub(super) fn ramps(
+    shared: &shared::Deck,
+    streets: &Streets,
+    service: &Service,
+    surface: &TileSurface,
+) -> Vec<Standing> {
+    let (center, _, half) = bounding_box(&shared.outline);
+    let edges = boarding(streets, &shared.outline);
+    if half.x < 8.0 || edges.is_empty() || union::crew(center, half) {
+        return Vec::new();
+    }
+    plan(service, shared, &edges)
+        .filter(|p| !p.commuter)
+        .map_or_else(Vec::new, |p| high_blocks(&p.deck, p.style, surface))
+}
+
+fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
     if d.half.y < 1.4 || d.half.x < 25.0 {
-        return;
+        return Vec::new();
     }
     let brick = matches!(style.roof, Roof::Arch);
-    let green = brick || style.roof == Roof::Crossed;
+    let block = HighBlock {
+        brick,
+        green: brick || style.roof == Roof::Crossed,
+        ..Default::default()
+    };
     // Trains keep right, so the leading end is on the left of a rider who
     // faces the track.
     let sides: &[f32] = if d.both { &[1.0, -1.0] } else { &[1.0] };
     let usual = |&side: &f32| (side, (-(d.toward * side).perp()).dot(d.axis).signum());
-    // Where the landing begins, which way the ramp leads from there, the
-    // length of the landing, and that of the ramp.
+    // The side, which way the ramp leads up along the platform, and where the
+    // landing ends.
     let last = d.half.x - 3.0;
-    let ends: Vec<(f32, f32, f32, [f32; 2], bool)> = if d.ways.is_empty() {
-        let end = |(side, sign): (f32, f32)| (side, sign, sign * last, [1.9, 8.5], false);
+    let ends: Vec<(f32, f32, f32, HighBlock)> = if d.ways.is_empty() {
+        let end = |(side, sign): (f32, f32)| (side, sign, sign * last, block);
         sides.iter().map(usual).map(end).collect()
     } else {
+        /// Meters from the front of a train back to the middle of the door.
+        const DOOR: f32 = 2.6;
         // Downtown, the landing stands at the front door.
         let end = |w: &Way| {
-            if let Some(nose) = w.nose {
-                let start = w.end * (w.mark - 4.0);
-                return (w.side, -w.end, start, [2.9, nose + 1.1], true);
-            }
-            let (sign, from) = if w.back { (1.0, 1.4) } else { (-1.0, 4.6) };
-            (
-                w.side,
-                sign * w.end,
-                w.end * (w.mark - from),
-                [3.2, 8.0],
-                false,
-            )
+            let (sign, from, landing, ramp) = match (w.nose, w.back) {
+                (Some(nose), _) => (-1.0, 4.0, 2.9, nose + 1.1),
+                (None, true) => (1.0, 1.4, 3.2, 8.0),
+                (None, false) => (-1.0, 4.6, 3.2, 8.0),
+            };
+            let block = HighBlock {
+                landing,
+                ramp,
+                fold: w.nose.is_some(),
+                door: (from - DOOR).abs(),
+                ..block
+            };
+            (w.side, sign * w.end, w.end * (w.mark - from), block)
         };
         d.ways.iter().map(end).collect()
     };
-    for (side, sign, start, [landing, ramp], fold) in ends {
+    let place = |(side, sign, start, block): (f32, f32, f32, HighBlock)| {
         let out = d.toward * side;
         // Track 11's stands across the track, under the FreeRide's canopy.
         if matches!(style.roof, Roof::Strip) && out.x > 0.0 {
-            continue;
+            return None;
         }
-        let lead = d.axis * sign;
         let edge = d.half.y - 0.12;
-        let f = {
-            let o = d.at(start, side * edge);
-            Frame {
-                o: s.local(o),
-                r: lead.extend(0.0),
-                up: Vec3::Z,
-                n: out.extend(0.0),
-            }
-        };
         let foot = d.at(
-            start - sign * (landing + ramp),
+            start - sign * (block.landing + block.ramp),
             side * (edge - HighBlock::WIDTH / 2.0),
         );
         let at = foot.truncate().as_dvec2();
         let level = d.shared.height(at);
-        let below = s.input.surface.below_decks(at, level, 2.5);
-        let low = match below {
+        let low = match surface.below_decks(at, level, 2.5) {
             Some(g) if !d.holds(foot) => (g.z - level).clamp(-0.5, 0.0) as f32,
             _ => 0.0,
         };
-        let block = HighBlock {
-            brick,
-            green,
-            landing,
-            ramp,
-            low,
-        };
-        if fold {
-            folded_block(s, &f, block);
-        } else {
-            high_block(s, &f, block);
-        }
-    }
-}
-
-pub(super) struct HighBlock {
-    pub brick: bool,
-    pub green: bool,
-    /// Length of the landing, and of the ramp behind.
-    pub landing: f32,
-    pub ramp: f32,
-    /// Height of the ramp's foot, from the platform.
-    pub low: f32,
-}
-
-impl HighBlock {
-    const WIDTH: f32 = 1.5;
-}
-
-impl Default for HighBlock {
-    fn default() -> Self {
-        Self {
-            brick: false,
-            green: false,
-            landing: 1.9,
-            ramp: 8.5,
-            low: 0.0,
-        }
-    }
+        Some(Standing {
+            corner: d.at(start, side * edge),
+            lead: d.axis * sign,
+            to_track: out,
+            block: HighBlock { low, ..block },
+        })
+    };
+    ends.into_iter().filter_map(place).collect()
 }
 
 /// Ramp up to a car's floor which turns back at a round end, on a frame which
 /// faces the track, with the landing at the origin and the round end to the left.
 fn folded_block(s: &mut Site, f: &Frame, block: HighBlock) {
-    const LANE: f32 = 1.25;
-    /// From the end of the rail between the lanes to the tip, and of that, the
-    /// part which bends.
-    const TURN: f32 = 2.2;
-    const BEND: f32 = 1.0;
-    let HighBlock {
-        landing, ramp, low, ..
-    } = block;
-    let (h, wide, tip) = (0.74, 2.0 * LANE, landing + ramp);
-    let (turn, foot) = (tip - TURN, 0.3);
+    let HighBlock { landing, low, .. } = block;
+    let (h, wide) = (RISE, 2.0 * LANE);
+    let Fold {
+        tip,
+        turn,
+        foot,
+        mid,
+    } = block.folded();
     s.ramps.push(Ramp {
         corner: f.o.truncate() + s.origin.truncate().as_vec2(),
         along: -f.r.truncate(),
         to_track: f.n.truncate(),
         size: Vec2::new(tip, wide),
     });
-    // Both lanes have one slope.
-    let run = [turn - landing, turn - foot];
-    let mid = h * run[1] / (run[0] + run[1]);
     let pal = &s.lib.palette;
     let deck = Skin::new(Surface::Sidewalk.into(), rgb(0xf2f0ea));
     let concrete = Skin::from(Surface::ConcreteWall);
@@ -2457,14 +2472,6 @@ fn folded_block(s: &mut Site, f: &Frame, block: HighBlock) {
         b.quad(s, if flip { [q[1], q[0], q[3], q[2]] } else { q });
     };
     let v = |t: f32, z: f32, d: f32| f.at(-t, z, d);
-    // The round end, `inset` from the edge of the deck.
-    let bend = |n: usize, inset: f32| {
-        (0..=n).map(move |i| {
-            let (sin, cos) = (PI * i as f32 / n as f32).sin_cos();
-            let t = tip - BEND + (BEND - inset) * sin;
-            (t, (LANE - inset) * cos - LANE)
-        })
-    };
     for (b, n) in [(&mut s.near, 12), (&mut s.far, 5)] {
         // Tops of the landing, the lanes, and the turn.
         for ([t0, t1], [z0, z1], [d0, d1]) in [
@@ -2477,7 +2484,7 @@ fn folded_block(s: &mut Site, f: &Frame, block: HighBlock) {
         }
         let edge: Vec<(f32, f32)> = [(turn, 0.0)]
             .into_iter()
-            .chain(bend(n, 0.0))
+            .chain(block.bend(n, 0.0))
             .chain([(turn, -wide)])
             .collect();
         for w in edge.windows(2) {
@@ -2524,18 +2531,9 @@ fn folded_block(s: &mut Site, f: &Frame, block: HighBlock) {
             wall(steel, (p.0, mid - 0.09, p.2), (q.0, mid - 0.09, q.2), None);
         }
     }
-    let i = 0.06;
-    let between = [
-        v(i, h, -i),
-        v(i, h, -LANE),
-        v(landing, h, -LANE),
-        v(turn, mid, -LANE),
-    ];
-    let mut around = vec![v(landing + 0.1, h, -i), v(turn, mid, -i)];
-    around.extend(bend(8, i).map(|(t, d)| v(t, mid, d)));
-    around.extend([v(turn, mid, i - wide), v(foot, 0.0, i - wide)]);
-    for path in [&between[..], &around] {
-        bent_railing(&mut s.near, &mut s.far, pal, DARK_GREEN, path);
+    for path in block.rails() {
+        let path: Vec<Vec3> = path.into_iter().map(|(t, z, d)| v(t, z, d)).collect();
+        bent_railing(&mut s.near, &mut s.far, pal, DARK_GREEN, &path);
     }
     let sign = f.at(-landing - 0.2, 0.0, -wide - 0.05);
     access_sign(s, f, sign);
@@ -2550,6 +2548,7 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, block: HighBlock) {
         landing,
         ramp,
         low,
+        ..
     } = block;
     let wall: Skin = if brick {
         Surface::BrickRed.into()
@@ -2557,7 +2556,7 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, block: HighBlock) {
         Surface::ConcreteWall.into()
     };
     // Landing at the car's floor, and a ramp behind.
-    let (h, w) = (0.74, HighBlock::WIDTH);
+    let (h, w) = (RISE, HighBlock::WIDTH);
     s.ramps.push(Ramp {
         corner: f.o.truncate() + s.origin.truncate().as_vec2(),
         along: -f.r.truncate(),
@@ -2634,19 +2633,9 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, block: HighBlock) {
         );
     }
     let rail = if green { DARK_GREEN } else { BLACK };
-    for (a, z) in [
-        (f.at(0.0, h, -w + 0.06), f.at(-landing, h, -w + 0.06)),
-        (
-            f.at(-landing, h, -w + 0.06),
-            f.at(-landing - ramp, low, -w + 0.06),
-        ),
-        (
-            f.at(-landing - 0.1, h, -0.08),
-            f.at(-landing - ramp, low, -0.08),
-        ),
-        (f.at(-0.05, h, -0.1), f.at(-0.05, h, -w + 0.06)),
-    ] {
-        railing(&mut s.near, &mut s.far, pal, rail, a, z);
+    for path in block.rails() {
+        let path: Vec<Vec3> = path.into_iter().map(|(t, z, d)| f.at(-t, z, d)).collect();
+        bent_railing(&mut s.near, &mut s.far, pal, rail, &path);
     }
     access_sign(s, f, f.at(-landing - 0.2, 0.0, -w - 0.02));
 }

@@ -480,7 +480,7 @@ impl World {
         match self.fits(i, c, car) {
             false if r.person.takes_area() => LeftBehind::NoSecurement,
             false => LeftBehind::Full,
-            true if r.person.wheeled() && served => LeftBehind::NoRamp,
+            true if served && (r.person.wheeled() || self.goes_by_ramp(i)) => LeftBehind::NoRamp,
             true if self.blocked(c, car) => LeftBehind::AisleBlocked,
             true => LeftBehind::PassedUp,
         }
@@ -766,6 +766,8 @@ impl World {
     pub(crate) fn walk_away(&mut self, i: usize, heading: f64) {
         self.riders[i].plan.rest = None;
         let pos = self.position(i);
+        let mut down = self.down_ramp(pos);
+        let pos = down.back().copied().unwrap_or(pos);
         let r = &mut self.riders[i];
         let (along, left) = axes(heading);
         let mut side = if r.plan.rng.random::<bool>() {
@@ -779,7 +781,8 @@ impl World {
             side = -1.0;
         }
         let curb = (pos.truncate() - left * 1.6).extend(pos.z);
-        r.plan.path = VecDeque::from([curb, curb + (along * side * far).extend(0.0)]);
+        down.extend([curb, curb + (along * side * far).extend(0.0)]);
+        r.plan.path = down;
         r.plan.phase = Phase::Leaving;
     }
 
@@ -1001,6 +1004,11 @@ impl World {
         {
             return Some((0, door));
         }
+        if self.riders[i].person.avoids_steps()
+            && let Some(door) = cabin.door_at_ramp()
+        {
+            return Some((0, door));
+        }
         let from = self.position(i);
         let wheeled = self.riders[i].person.wheeled();
         let mut best = None;
@@ -1010,7 +1018,8 @@ impl World {
             let by_ramp = wheeled && car.doors.iter().any(accessible);
             for (n, d) in car.doors.iter().enumerate() {
                 let usable = if by_ramp { accessible(d) } else { d.entrance };
-                if !usable || !(cabin.bus() || cabin.door_open(k, n)) {
+                let at_ramp = cabin.landing(k, n).is_some();
+                if !usable || at_ramp || !(cabin.bus() || cabin.door_open(k, n)) {
                     continue;
                 }
                 let away = (cabin.outside(k, n) - from).length();
@@ -1047,6 +1056,10 @@ impl World {
             // Out of the way of the ramp.
             spot = cabin.to_world(car, foot - Vec3::X * 0.8 * k.min(1) as f32);
         }
+        let up = cabin.landing(car, door).map(|_| self.up_ramp(i, c, k));
+        if let Some((place, _)) = &up {
+            spot = *place;
+        }
         let bike = self.pushes_bike(i);
         if bike && k == 0 {
             let at = self.in_door(i, c, true, BIKE_TURNS[0]).with_z(0.0);
@@ -1062,7 +1075,7 @@ impl World {
             let path = &mut self.riders[i].plan.path;
             // The way around a column stays the same while the line stands.
             if path.back().is_none_or(|to| to.distance(spot) > 0.05) {
-                *path = VecDeque::from([spot]);
+                *path = up.map_or_else(|| VecDeque::from([spot]), |u| u.1);
             }
             self.moving(i);
             self.walk(i, pace, dt);
@@ -1079,13 +1092,14 @@ impl World {
         let p = &self.riders[i].person;
         let wheeled = p.wheeled();
         let cabin = &self.cabins[c];
+        let assisted = wheeled || cabin.landing(car, door).is_some();
         let open = cabin.door_open(car, door);
         let ready = cabin.ramp_ready(car, door);
         let ramp = cabin.states.get(car).map_or(0.0, |s| s.ramp);
         let stowed = !cabin.cars[car].doors[door].ramp || ramp < 0.02;
         // The operator opens a lift's door only for a customer who asks.
         let served = open || cabin.lift(car, door) && cabin.any_door_open();
-        if served && wheeled && !ready && away < 4.0 {
+        if served && assisted && !ready && away < 4.0 {
             if !self.riders[i].plan.asked {
                 self.riders[i].plan.asked = true;
                 self.riders[i].plan.timer = 12.0;
@@ -1263,7 +1277,8 @@ impl World {
         let (car, door) = (self.riders[i].plan.car, self.riders[i].plan.door);
         let cabin = &self.cabins[c];
         let bus = cabin.bus();
-        let sill = cabin.cars[car].doors[door].sill;
+        let sill = cabin.sill(car, door);
+        let landing = cabin.landing(car, door);
         let farebox = cabin.cars[car].farebox;
         let pays = bus && farebox.is_some() && !cabin.plan.fare_free;
         let wheeled = self.riders[i].person.wheeled();
@@ -1312,7 +1327,8 @@ impl World {
             .unwrap_or(Vec3::new(sill.x, 0.0, sill.z));
         let inside = stand.unwrap_or(inside);
         let foot = cabin.ramp_foot(car, door).filter(|_| wheeled);
-        let from = cabin.to_car(car, self.position(i)).with_z(sill.z);
+        let from = cabin.to_car(car, self.position(i));
+        let from = from.with_z(landing.map_or(sill.z, |l| l.z));
         let mut path = match foot {
             Some(_) => cabin.way_up(car, door),
             None => vec![self.in_door(i, c, true, 0.0)],
@@ -1349,6 +1365,8 @@ impl World {
         r.speed = 0.6;
         let kind = if wheeled {
             ActivityKind::TravelRamp { boarding: true }
+        } else if landing.is_some() {
+            ActivityKind::Walk
         } else {
             ActivityKind::StepUp
         };
@@ -2007,13 +2025,25 @@ impl World {
         let ramp = p.wheeled();
         let front = p.bike() || (p.mobility != Mobility::Unaided && !p.wheeled());
         let moving = cabin.berthed.is_none();
+        let stop = cabin
+            .berthed
+            .unwrap_or(self.riders[i].journey.destination.into());
+        let high_block =
+            car == 0 && (cabin.plan.stops.get(stop)).is_some_and(|s| !s.high_block.is_empty());
+        // Both front doors have a plate, and a train between two platforms opens
+        // both.
+        let at_ramp = cabin.door_at_ramp().filter(|_| car == 0);
         let mut best: Option<(f32, usize)> = None;
         for (n, d) in cabin.cars[car].doors.iter().enumerate() {
             let shut = !cabin.bus() && !moving && cabin.any_door_open() && !cabin.door_open(car, n);
-            if shut || !ramp && cabin.lift(car, n) {
+            let plate = high_block && d.plate.is_some();
+            if shut || !ramp && cabin.lift(car, n) || plate && !p.avoids_steps() {
                 continue;
             }
             let mut cost = (d.sill.x - from).abs();
+            if high_block && p.avoids_steps() && at_ramp.map_or(!plate, |a| a != n) {
+                cost += 100.0;
+            }
             if ramp && !(d.ramp || d.level) {
                 cost += 100.0;
             }
@@ -2045,7 +2075,14 @@ impl World {
                 self.route_inside(i, c, to);
             }
         } else {
-            self.route_inside(i, c, Vec3::new(sill.x, sill.y * 0.5, sill.z));
+            // Beside the steps, until the cover lies there.
+            let plate = self.cabins[c].cars[car].doors[door].plate;
+            let plate = plate.filter(|_| car == 0 && self.riders[i].person.avoids_steps());
+            let to = match plate {
+                Some(z) => Vec3::new(sill.x, sill.y * 0.2, z),
+                None => Vec3::new(sill.x, sill.y * 0.5, sill.z),
+            };
+            self.route_inside(i, c, to);
         }
         let r = &mut self.riders[i];
         r.plan.phase = Phase::ToDoor;
@@ -2097,12 +2134,20 @@ impl World {
             return;
         }
         let wheeled = self.riders[i].person.wheeled();
+        let landing = cabin.landing(car, door);
+        let by_ramp = self.riders[i].person.avoids_steps();
+        let elsewhere = car == 0 && cabin.door_at_ramp().is_some_and(|d| d != door);
+        if landing.is_some() && !by_ramp || elsewhere && by_ramp {
+            self.head_for_door(i, c);
+            return;
+        }
+        let assisted = wheeled || landing.is_some();
         let asks = wheeled && !plan.attended && cabin.lift(car, door) && cabin.any_door_open();
         if cabin.door_open(car, door) || asks {
             let ready = cabin.ramp_ready(car, door);
             let ramp = cabin.states[car].ramp;
             // Paramedics carry a wheelchair down without the ramp.
-            if wheeled && !ready && !self.riders[i].plan.attended {
+            if assisted && !ready && !self.riders[i].plan.attended {
                 if !self.riders[i].plan.asked {
                     self.riders[i].plan.asked = true;
                     self.emit(i, EventKind::AssistanceNeeded(Assistance::Ramp));
@@ -2117,7 +2162,8 @@ impl World {
             let first = q.iter().find(|w| {
                 self.index(w.1).is_some_and(|j| {
                     let r = &self.riders[j];
-                    let able = ready || r.plan.attended || !r.person.wheeled();
+                    let steps = landing.is_none() && !r.person.wheeled();
+                    let able = ready || r.plan.attended || steps;
                     // Some stand up early for the next stop.
                     able && cabin.stands_for(r)
                 })
@@ -2125,6 +2171,19 @@ impl World {
             let ramp_still = ready || !cabin.cars[car].doors[door].ramp || ramp < 0.02;
             if first.is_some_and(|w| w.1 == id) && cabin.door_free[car][door] <= clock && ramp_still
             {
+                if let Some(landing) = landing.filter(|_| ready) {
+                    let sill = self.cabins[c].sill(car, door);
+                    let path = [sill, landing].map(|p| p.as_dvec3());
+                    self.riders[i].plan.path = path.into();
+                    if wheeled {
+                        let kind = ActivityKind::TravelRamp { boarding: false };
+                        self.set_activity(i, kind, None);
+                    } else {
+                        self.moving(i);
+                    }
+                    self.cabins[c].door_free[car][door] = clock + 6.0;
+                    return;
+                }
                 let foot = self.cabins[c]
                     .ramp_foot(car, door)
                     .filter(|_| wheeled && ready);
@@ -2183,7 +2242,7 @@ impl World {
     /// outside of the sill.
     fn in_door(&self, i: usize, c: usize, inward: bool, out: f32) -> Vec3 {
         let plan = &self.riders[i].plan;
-        let sill = self.cabins[c].cars[plan.car].doors[plan.door].sill;
+        let sill = self.cabins[c].sill(plan.car, plan.door);
         let side = sill.y.signum();
         let at = sill + Vec3::Y * side * out;
         if !self.pushes_bike(i) {
@@ -2238,7 +2297,10 @@ impl World {
         }
         self.cabins[c].load -= 1;
         let cabin = &self.cabins[c];
+        let ready = cabin.ramp_ready(car, door);
+        let landing = cabin.landing(car, door).filter(|_| ready);
         let foot = cabin.ramp_foot(car, door).filter(|_| wheeled);
+        let foot = landing.or(foot);
         let out = match foot {
             Some(foot) => cabin.to_world(car, foot),
             None if self.pushes_bike(i) => {

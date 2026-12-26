@@ -8,6 +8,8 @@ use crossbeam_channel::{Receiver, TryRecvError, bounded};
 use rtd_core::network::Network;
 use rtd_core::ridership::Ridership;
 use rtd_core::{files, pack};
+use rtd_procgen::solids::solids;
+use rtd_procgen::stations::Service;
 use rtd_schedule::{Curated, Schedule};
 use rtd_world::{StreamConfig, World};
 
@@ -67,11 +69,18 @@ impl Catalog {
 /// The streets and tracks, or `None` when only the schedule was built: the
 /// game then runs on bare ground.
 pub fn load_world(dir: &Path) -> Option<World> {
-    let config = StreamConfig {
-        solids: rtd_procgen::solids::solids,
-        ..StreamConfig::default()
+    let load = || {
+        let net: Network = pack::load(&dir.join("pack/network.bin"))?;
+        let service = Service::new(&net);
+        let config = StreamConfig {
+            solids: Arc::new(move |tile, surface, builder| {
+                solids(tile, surface, builder, &service)
+            }),
+            ..StreamConfig::default()
+        };
+        World::load(dir, config)
     };
-    match World::load(dir, config) {
+    match load() {
         Ok(w) => Some(w),
         Err(e) => {
             tracing::warn!("no streets or tracks: {e:#}");

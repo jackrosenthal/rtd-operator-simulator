@@ -21,6 +21,7 @@ mod names;
 mod outing;
 mod person;
 mod porter;
+mod ramp;
 mod rest;
 mod rider;
 pub mod scripted;

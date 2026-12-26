@@ -22,6 +22,7 @@ struct Run {
     lateness: f64,
     skips: Option<usize>,
     deploys_ramp: bool,
+    opens_both_sides: bool,
     lets_off: bool,
 }
 
@@ -40,6 +41,7 @@ impl Default for Run {
             lateness: 0.0,
             skips: None,
             deploys_ramp: true,
+            opens_both_sides: false,
             lets_off: true,
         }
     }
@@ -65,6 +67,7 @@ impl Run {
         driver.lateness = self.lateness;
         driver.skips = self.skips;
         driver.deploys_ramp = self.deploys_ramp;
+        driver.opens_both_sides = self.opens_both_sides;
         driver.lets_off = self.lets_off;
         let mut events = Vec::new();
         let mut after = 600;
@@ -272,6 +275,82 @@ fn a_wheelchair_user_boards_by_ramp() {
         .find(|e| e.rider == asked.rider && matches!(e.kind, EventKind::Boarded { .. }))
         .expect("boards");
     assert!((5.0..60.0).contains(&(boarded.time - asked.time)));
+}
+
+const LOW: StopIx = StopIx(2);
+
+/// A light rail line with straight and folded ramps, and none at `LOW`.
+fn high_blocks(seed: u64) -> Run {
+    let specs = assets::vehicle_specs().unwrap();
+    let spec = specs.iter().find(|s| s.id == "siemens-sd160").unwrap();
+    let door = Interior::generic(spec).doors[0].sill;
+    let mut run = Run::default().seed(seed);
+    run.spec = "siemens-sd160";
+    run.plan.mode = Mode::LightRail;
+    run.settings.rates.mobility_aids = 40.0;
+    for (i, s) in run.plan.stops.iter_mut().enumerate() {
+        let end = s.pos + DVec3::new(f64::from(door.x), 1.7 + f64::from(door.y) - 0.9, 0.89);
+        let turn = end + DVec3::new(-6.0, 0.0, -0.4);
+        let foot = turn + DVec3::new(6.0, -1.3, -0.49);
+        s.high_block = match i {
+            _ if s.stop == LOW => Vec::new(),
+            i if i % 2 == 0 => vec![end + DVec3::new(-12.0, 0.0, -0.89), end],
+            _ => vec![foot, turn - DVec3::Y * 1.3, turn, end],
+        };
+    }
+    run
+}
+
+#[test]
+fn riders_who_avoid_steps_take_the_high_block_of_a_train() {
+    let (mut on, mut off) = (0, 0);
+    for seed in 0..12 {
+        let mut people = BTreeMap::new();
+        let events = high_blocks(seed).go(|w| {
+            for r in w.riders() {
+                people.insert(r.id, (r.person.avoids_steps(), r.person.wheeled()));
+            }
+        });
+        for e in events {
+            let (door, low, count) = match e.kind {
+                EventKind::Boarded { door } => (door, None, &mut on),
+                EventKind::Alighted { door, stop } => (door, Some(stop == Some(LOW)), &mut off),
+                _ => continue,
+            };
+            let (avoids, wheeled) = people[&e.rider];
+            if wheeled {
+                assert!(door == 0 && low != Some(true), "{e:?}");
+                *count += 1;
+            } else if !avoids && low == Some(false) {
+                assert_ne!(door, 0, "{e:?}");
+            }
+        }
+    }
+    assert!(on > 0 && off > 0, "{on} on, {off} off");
+}
+
+#[test]
+fn riders_find_the_high_block_on_the_left_of_a_train_open_on_both_sides() {
+    const LEFT_FRONT: u8 = 1;
+    let mut off = 0;
+    for seed in 0..6 {
+        let mut run = high_blocks(seed);
+        run.opens_both_sides = true;
+        let end = run.plan.stops.last_mut().unwrap();
+        let (track, stop) = (end.pos.y + 1.7, end.stop);
+        for p in &mut end.high_block {
+            p.y = 2.0 * track - p.y;
+        }
+        let mut aboard = 0;
+        let events = run.go(|w| aboard = w.aboard(BUS).count());
+        assert_eq!(aboard, 0, "seed {seed}");
+        let left = EventKind::Alighted {
+            door: LEFT_FRONT,
+            stop: Some(stop),
+        };
+        off += events.iter().filter(|e| e.kind == left).count();
+    }
+    assert!(off > 0, "nobody took the high block");
 }
 
 #[test]

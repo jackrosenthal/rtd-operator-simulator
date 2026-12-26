@@ -75,6 +75,16 @@ impl Person {
         )
     }
 
+    /// Boards light rail trains from the high block, which RTD keeps for
+    /// customers with mobility devices, and those for whom steps are difficult.
+    pub fn avoids_steps(&self) -> bool {
+        match self.mobility {
+            Mobility::Unaided => false,
+            Mobility::Cane => self.age >= 75,
+            _ => true,
+        }
+    }
+
     /// Entitled to a priority seat under RTD's policy.
     pub fn needs_priority_seat(&self) -> bool {
         self.mobility != Mobility::Unaided

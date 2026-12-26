@@ -147,6 +147,7 @@ impl Scenario {
             weather: self.weather,
             report: false,
             seed: None,
+            mobility_aids: 1.0,
         };
         let mut job = Err(anyhow!("no day for {}", self.name));
         // The route may rest on a holiday.

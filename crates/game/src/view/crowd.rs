@@ -244,6 +244,14 @@ impl People {
             })
         };
         let blend = sim.tick_fraction(f);
+        let cabin = sim.riders.cabin(PLAYER);
+        let edge = Edge {
+            half: sim.spec.width / 2.0,
+            car: poses[0],
+            ramp: cabin.and_then(|c| c.ramp_sill()),
+            plate: cabin.and_then(|c| c.plate()),
+            riders: Some(&sim.riders),
+        };
         let elbow = if sim.foot.is_some() { 0.85 } else { 0.55 };
         let mut near = Vec::new();
         for r in sim.riders.riders() {
@@ -281,7 +289,8 @@ impl People {
                     // On the floor of a hall, not on the road below.
                     let near = at.z + 0.3;
                     let hit = world.and_then(|w| w.ground_within(at.truncate(), near, 2.0));
-                    floor = (hit.map_or(at.z, |h| h.z) - k.ground.z) as f32;
+                    let ground = edge.high(at).or(hit.map(|h| h.z));
+                    floor = (ground.unwrap_or(at.z) - k.ground.z) as f32;
                     Transform::at(k.ground)
                 }
                 Place::Aboard { .. } => Transform::new(section.0, section.1.as_quat()),
@@ -310,11 +319,6 @@ impl People {
             self.work(sim, a, blend, warmth(&out), &mut near);
         }
         self.lay_out_bags(scene, sim, &poses);
-        let sill = sim.riders.cabin(PLAYER).and_then(|c| c.ramp_sill());
-        let edge = Edge {
-            half: sim.spec.width / 2.0,
-            ramp: sill.map(|s| (poses[0], s)),
-        };
         self.join(scene, &out, eye, DVec3::ZERO, drivers, edge, dt, near);
     }
 
@@ -372,7 +376,7 @@ impl People {
         eye: DVec3,
         ahead: DVec3,
         drivers: &[Driver],
-        edge: Edge,
+        edge: Edge<'_>,
         dt: f32,
         mut near: Vec<(u64, Stage, f32)>,
     ) {
@@ -721,6 +725,10 @@ impl People {
                 });
                 stage.task = Some(Task::Drive(wheel));
             }
+            &Post::Door { at, facing } => {
+                stage.position = at;
+                stage.facing = facing;
+            }
             &Post::Chair { at, facing } => {
                 // From the aisle, which runs down the middle.
                 let aisle = -at.y.signum();
@@ -815,17 +823,38 @@ fn kind(k: WalkerKind) -> Kind {
 
 /// Where the floor of the player's vehicle ends.
 #[derive(Clone, Copy, Default)]
-struct Edge {
+struct Edge<'a> {
     /// Half of the vehicle's width.
     half: f32,
-    /// Pose of the car whose ramp is out, and the sill in the car's axes.
-    ramp: Option<((DVec3, DQuat), Vec3)>,
+    /// Pose of the first car.
+    car: (DVec3, DQuat),
+    /// The sill where the ramp is out, in the car's axes.
+    ramp: Option<Vec3>,
+    /// The ends of a plate to a high block, in the car's axes.
+    plate: Option<[Vec3; 2]>,
+    /// Who knows the ramps up to high blocks.
+    riders: Option<&'a rtd_passengers::World>,
 }
 
-impl Edge {
-    /// Height of the ramp under a point.
+impl Edge<'_> {
+    /// Height of a high block under a point, or of the ramp or plate there.
+    fn high(&self, p: DVec3) -> Option<f64> {
+        let plate = || {
+            let ((at, turn), [a, b]) = (self.car, self.plate?);
+            let q = (turn.inverse() * (p - at)).as_vec3();
+            let t = (q.y - a.y) / (b.y - a.y);
+            let on = (q.x - a.x).abs() < RAMP[0] && (0.0..1.0).contains(&t);
+            on.then(|| (at + turn * q.with_z(a.lerp(b, t).z).as_dvec3()).z)
+        };
+        plate().or_else(|| self.riders?.ramp_under(p))
+    }
+
+    /// Height of the vehicle's ramp, or of a high block, under a point.
     fn ramp(&self, p: DVec3) -> Option<f64> {
-        let ((at, turn), sill) = self.ramp?;
+        if let Some(z) = self.high(p) {
+            return Some(z);
+        }
+        let ((at, turn), sill) = (self.car, self.ramp?);
         let q = (turn.inverse() * (p - at)).as_vec3();
         let out = (q.y - sill.y) * sill.y.signum();
         let [wide, long] = RAMP;

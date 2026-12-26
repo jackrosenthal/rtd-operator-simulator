@@ -933,7 +933,7 @@ impl Autopilot {
         let leaving = sim
             .riders
             .aboard(PLAYER)
-            .any(|r| usize::from(r.journey.destination) <= stop);
+            .any(|r| usize::from(r.journey.destination) <= stop && !sim.riders.stranded(r));
         let settling = sim.riders.awaited(PLAYER) > 0 && now - since < SETTLE;
         // The bus in front leaves first.  Behind a parked car, whoever cannot
         // see the bus needs time to come.
@@ -2062,6 +2062,10 @@ impl Autopilot {
                     e.kind,
                     EventKind::AssistanceNeeded(Assistance::Ramp | Assistance::Kneel)
                 )
+            })
+            .filter(|e| {
+                let rider = sim.riders.rider(e.rider);
+                !rider.is_some_and(|r| sim.riders.stranded(r))
             })
             .map(|e| e.rider)
             .collect();

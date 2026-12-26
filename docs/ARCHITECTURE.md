@@ -151,7 +151,9 @@ A bus hits an `Obstacle` of `rtd-world`.  The buildings and props of a tile
 become obstacles directly.  `rtd_procgen::solids` adds everything else, e.g.,
 fences, freeway barriers, parapets, tunnel walls, and rock faces, from the same
 code which draws them.  When you draw something new which should stop a bus,
-return the shape from there as well.
+return the shape from there as well.  The same call returns the ways up the
+ramps to high blocks, and `World::set_ramp` of `rtd-passengers` tells the riders
+which one leads to a train.
 
 `cargo run --release -p rtd-procgen --example solids` lists the places where
 these stand closest to the lines which buses drive.

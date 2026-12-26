@@ -14,6 +14,7 @@ use rtd_core::network::{Mode, Network};
 use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{Horizon, RailGraph, RoadGraph, Tile};
 use rtd_procgen::solids::solids;
+use rtd_procgen::stations::Service;
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Obstacle, ObstacleKind};
 
@@ -58,8 +59,9 @@ fn main() -> Result<()> {
     let builder = SurfaceBuilder::new(roads, rails)
         .with_horizon(horizon)
         .with_stored(&args.data.dir);
+    let service = Service::new(&network);
     if !args.near.is_empty() {
-        return near(&args, &builder);
+        return near(&args, &builder, &service);
     }
     let mut tiles: BTreeMap<(i32, i32), Vec<Spot>> = BTreeMap::new();
     let mut shapes: Vec<(usize, usize)> = network
@@ -96,7 +98,7 @@ fn main() -> Result<()> {
                 let tile: Tile = pack::load(&pack::tile_path(&args.data.dir, id)).ok()?;
                 let surface = builder.build(&tile);
                 let start = Instant::now();
-                let all = solids(&tile, &surface, &builder);
+                let all = solids(&tile, &surface, &builder, &service).solids;
                 let took = start.elapsed();
                 let cells = cells(&all, id.origin());
                 let near = spots.iter().filter_map(|s| {
@@ -135,14 +137,14 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn near(args: &Args, builder: &SurfaceBuilder) -> Result<()> {
+fn near(args: &Args, builder: &SurfaceBuilder, service: &Service) -> Result<()> {
     const AROUND: f64 = 60.0;
     for at in args.near.as_chunks::<2>().0 {
         let p = geo::project(at[0], at[1]);
         let [lo, hi] = [-AROUND, AROUND].map(|d| TileId::containing(p + d));
         for (x, y) in (lo.x..=hi.x).flat_map(|x| (lo.y..=hi.y).map(move |y| (x, y))) {
             let tile: Tile = pack::load(&pack::tile_path(&args.data.dir, TileId { x, y }))?;
-            for o in solids(&tile, &builder.build(&tile), builder) {
+            for o in solids(&tile, &builder.build(&tile), builder, service).solids {
                 let d = o.b - o.a;
                 let t = ((p - o.a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
                 if (o.a + d * t).distance(p) < AROUND {

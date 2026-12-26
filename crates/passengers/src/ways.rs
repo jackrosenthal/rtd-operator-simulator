@@ -151,7 +151,7 @@ impl World {
             let Place::Ground { stop, pos } = self.riders[i].place else {
                 continue;
             };
-            if !waits {
+            if !waits || self.goes_by_ramp(i) {
                 continue;
             }
             if let Some(&to) = plan.path.back() {

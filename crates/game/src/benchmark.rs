@@ -91,6 +91,7 @@ impl Scene {
             weather: self.weather,
             report: false,
             seed: Some(1),
+            mobility_aids: 1.0,
         };
         work(self.headsign)
             .job(catalog)

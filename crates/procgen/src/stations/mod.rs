@@ -6,6 +6,7 @@ mod civic;
 mod concourse;
 pub(crate) mod freeride;
 mod garages;
+mod high_block;
 pub(crate) mod junction;
 mod lynx;
 mod platforms;
@@ -23,12 +24,13 @@ use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
 use rtd_core::world::{AreaKind, Building, Prop, PropKind, Tile};
 use rtd_world::surface::{Ground, TileSurface};
-use rtd_world::{Obstacle, ObstacleKind};
+use rtd_world::{Fixed, Obstacle, ObstacleKind};
 
 use crate::clocks::{Digits, Style};
 use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring, segment};
 use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
+use crate::streets::Streets;
 pub use garages::{Stall, stalls};
 pub(crate) use stops::title;
 
@@ -332,14 +334,29 @@ pub(crate) fn opens(p: Vec2) -> bool {
     union::opens(p) || junction::opens(p)
 }
 
-/// Walls and columns of the halls and stations.
-pub(crate) fn solids(tile: &Tile) -> Vec<Obstacle> {
+/// Walls and columns of the halls and stations, and high blocks with the ways
+/// up.
+pub(crate) fn solids(
+    tile: &Tile,
+    surface: &TileSurface,
+    streets: &Streets,
+    service: &Service,
+) -> Fixed {
     let mut out = union::solids(tile.id);
     out.extend(junction::solids(tile.id));
     out.extend(civic::solids(tile.id));
     out.extend(boulder::solids(tile.id));
     out.extend(airport::solids(tile.id));
-    out
+    let on_deck = |d| {
+        let ramps = platforms::ramps(d, streets, service, surface);
+        ramps.into_iter().map(move |r| r.walk(Some(d)))
+    };
+    let beside = freeride::ramp(tile.id, streets, surface);
+    let ramps = surface.decks.iter().flat_map(on_deck);
+    let ramps = ramps.chain(beside.map(|r| r.walk(None)));
+    let (ramps, bodies): (Vec<_>, Vec<_>) = ramps.unzip();
+    out.extend(bodies.into_iter().flatten());
+    Fixed { solids: out, ramps }
 }
 
 /// A wall between two points, or a column where both agree.

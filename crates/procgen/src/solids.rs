@@ -7,15 +7,21 @@ use rtd_core::geo::TileId;
 use rtd_core::world::{RoadEdge, Tile};
 use rtd_world::surface::ribbon::drivable;
 use rtd_world::surface::{Level, SurfaceBuilder, TileSurface};
-use rtd_world::{Obstacle, ObstacleKind};
+use rtd_world::{Fixed, Obstacle, ObstacleKind};
 
 use crate::buildings::pole;
 use crate::drape::Drape;
+use crate::stations::Service;
 use crate::streets::Streets;
 use crate::{TileInput, landmarks, median, props, stations, structures};
 
 /// Lists what stands on a tile besides the buildings and the props.
-pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> Vec<Obstacle> {
+pub fn solids(
+    tile: &Tile,
+    surface: &TileSurface,
+    builder: &SurfaceBuilder,
+    service: &Service,
+) -> Fixed {
     let origin = tile.id.origin();
     let sheets = &surface.sheets;
     let drapes: Vec<(u32, Drape)> = sheets.iter().map(|s| (s.part, Drape::new(s))).collect();
@@ -29,7 +35,8 @@ pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> V
         surface,
     };
     out.extend(props::mountain::solids(&input, builder));
-    out.extend(stations::solids(tile));
+    let Fixed { solids, ramps } = stations::solids(tile, surface, &streets, service);
+    out.extend(solids);
     out.extend(landmarks::solids(surface));
     let poles = pole::all(tile, &builder.roads, surface, &streets);
     out.extend(poles.into_iter().map(pole::solid));
@@ -48,7 +55,7 @@ pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> V
             slopes(&mut out, surface, e);
         }
     }
-    out
+    Fixed { solids: out, ramps }
 }
 
 /// Meters from the pavement within which rock and the sides of cuts count.
