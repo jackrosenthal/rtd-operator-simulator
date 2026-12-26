@@ -2208,8 +2208,10 @@ impl Sim {
         }
         let turned = course.swings.iter().map(|w| f64::from(w.end));
         if let Some(end) = turned.filter(|&end| end < stop_dist).reduce(f64::max) {
-            // The rear wheels are still coming around before.
-            let free = stop_dist - end;
+            // The rear wheels are still coming around before, and those behind a
+            // joint a little longer.
+            let behind = self.spec.articulation.map_or(0.0, |_| 6.0);
+            let free = (stop_dist - end - behind).max(0.0);
             bay.length = bay.length.min(0.4 * free);
             bay.enter = bay.enter.min(free - bay.length).max(1.0);
         }
