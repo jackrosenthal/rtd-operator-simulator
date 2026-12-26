@@ -142,6 +142,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     s.lamps = 1.0;
     s.bounced = 1.0;
     let noise = dither(v.clip.xy);
+    // The body keeps lamps behind the vehicle off the panes' inner faces.
+    if inside && in_cabin(s.main) { s.traced = 1.0; }
 
     var behind = vec3f(0.0);
     var replace = 0.0;
