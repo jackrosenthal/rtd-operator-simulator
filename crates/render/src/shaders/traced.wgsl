@@ -62,7 +62,9 @@ fn fs_shadow(in: Screen) -> @location(0) vec4f {
     let xi = vec2f(noise, hash21(in.position.xy + f32(frame.index % 64u) * 3.17));
     var out = vec4f(1.0, 1.0, 0.0, 0.0);
     let disc = vec2f(cos(TAU * xi.x), sin(TAU * xi.x)) * sqrt(xi.y);
-    if (frame.features & FEATURE_RAY_SUN) != 0u && max(key_light().r, key_light().b) > 1e-5 {
+    // Closed clouds hide the sun; see `cloud_shadow_main`.
+    let sunny = max(key_light().r, key_light().b) > 1e-5 && frame.clouds < 0.95;
+    if (frame.features & FEATURE_RAY_SUN) != 0u && sunny {
         let b = basis(frame.key_dir);
         let d = normalize(frame.key_dir + (b[0] * disc.x + b[1] * disc.y) * 0.0047);
         out.r = 0.0;

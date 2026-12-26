@@ -342,7 +342,9 @@ fn cloud_shadow_main(@builtin(global_invocation_id) id: vec3u) {
         depth += cloud_density(ground + dir.xy / z * up, h, false);
     }
     depth *= cloud_height() / z / f32(steps) * 0.012;
-    textureStore(out_2d, id.xy, vec4f(exp(-depth), 0.0, 0.0, 1.0));
+    // `Weather::closed` leaves out the shadows from where the light ends.
+    let light = exp(-depth) * (1.0 - smoothstep(0.9, 0.95, frame.clouds));
+    textureStore(out_2d, id.xy, vec4f(light, 0.0, 0.0, 1.0));
 }
 
 fn face_direction(face: u32, uv: vec2f) -> vec3f {

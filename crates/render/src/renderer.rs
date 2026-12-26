@@ -512,14 +512,19 @@ impl Renderer {
         if scene.environment.weather.wetness > 0.1 && sky.sun.z < 0.08 {
             lights::add_glints(&mut lights, scene, camera.position, s.glints as usize);
         }
-        let now = shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution);
+        let now = if w.closed() {
+            Vec::new()
+        } else {
+            shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution)
+        };
+        let new = self.cascades.len() != now.len();
         // Still things take turns in the wide maps.  Moving things join them
         // every frame, or a vehicle would stand in the shade of the place
         // where the vehicle was before.
         let stirred = |p: &DVec3| p.distance(camera.position) < f64::from(s.shadow_distance);
-        let all = redraw || self.above.is_none() || scene.stirred.iter().any(stirred);
+        let all = redraw || new || self.above.is_none() || scene.stirred.iter().any(stirred);
         let due = |i: usize| all || i < NARROW || index % 4 == 2 * (i - NARROW) as u32;
-        if self.cascades.len() != now.len() {
+        if new {
             self.cascades = now;
         } else {
             for (i, c) in now.into_iter().enumerate().filter(|(i, _)| due(*i)) {

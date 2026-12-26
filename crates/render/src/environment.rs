@@ -91,6 +91,12 @@ impl Weather {
             ..Self::clear()
         }
     }
+
+    /// Whether the clouds hide the sun and the moon everywhere.
+    /// `cloud_shadow_main` in `sky.wgsl` lets the light fade before.
+    pub fn closed(&self) -> bool {
+        self.clouds >= 0.95
+    }
 }
 
 /// From an overcast day's visibility at 0 to `heaviest` at 1.
