@@ -318,7 +318,7 @@ fn joints(s: ptr<function, Surf>, c: vec4f, uv: vec2f, t: vec3f, b: vec3f, pixel
 
 // Dirt which rain splashes up from the ground, and paint of nearly the same
 // color which was rolled over graffiti.
-fn splashes(s: ptr<function, Surf>, c: vec4f, uv: vec2f, fine: vec4f, blot: vec4f, pixel: f32) {
+fn splashes(s: ptr<function, Surf>, c: vec4f, uv: vec2f, place: vec3f, fine: vec4f, blot: vec4f, pixel: f32) {
     if c.w > 0.5 {
         let cell = floor(uv.x / 5.0);
         let h = hash33(vec3f(cell + 0.5, (*s).geometric.xy * 17.0));
@@ -331,12 +331,22 @@ fn splashes(s: ptr<function, Surf>, c: vec4f, uv: vec2f, fine: vec4f, blot: vec4
     }
     let up = uv.y - max(c.z - 0.35, 0.0);
     let dirt = smoothstep(0.35 + 0.7 * blot.g, 0.0, up) * saturate(0.25 + fine.r);
-    (*s).albedo = mix((*s).albedo, (*s).albedo * 0.5 + vec3f(0.04, 0.034, 0.026), 0.75 * dirt);
+    (*s).albedo = mix((*s).albedo, (*s).albedo * 0.5 + vec3f(0.04, 0.034, 0.026), 0.45 * dirt);
+    // Mud and salt thrown up from the walk, thickest at the ground.
+    let ragged = tile_noise(place / 2.0 + 0.27, pixel / 2.0);
+    let reach = max(0.22 + 0.5 * blot.g + 0.9 * (ragged.r - 0.64), 0.08);
+    // The ground hides the foot of a wall, mostly up to here.
+    let above = uv.y - max(c.z - 0.55, 0.0);
+    let band = (1.0 - smoothstep(0.1 * reach, reach, above)) * mix(1.0, 0.65, smoothstep(0.0, 0.5, -above));
+    let drops = smoothstep(0.62, 0.75, ragged.a) * (1.0 - smoothstep(reach, reach + 0.45, above)) * (1.0 - smoothstep(0.02, 0.06, pixel));
+    let mud = max(band, 0.5 * drops);
+    (*s).albedo = mix((*s).albedo, (*s).albedo * 0.32 + vec3f(0.022, 0.018, 0.013), 0.85 * mud);
+    (*s).roughness = mix((*s).roughness, 0.95, mud);
 }
 
 // Repairs, cracks, salts, and water marks on a clad wall.  `seed` differs from
 // wall to wall.
-fn aged(s: ptr<function, Surf>, layer: u32, uv: vec2f, place: vec3f, seed: f32, fine: vec4f, pixel: f32) {
+fn aged(s: ptr<function, Surf>, layer: u32, base: f32, uv: vec2f, place: vec3f, seed: f32, fine: vec4f, pixel: f32) {
     let brick = layer >= 12u && layer <= 15u;
     // From 1 at the parapet to 0 some way below; see `eaved` in `kit.rs`.
     let top = saturate((1.0 - (*s).sky) * 5.0);
@@ -360,10 +370,8 @@ fn aged(s: ptr<function, Surf>, layer: u32, uv: vec2f, place: vec3f, seed: f32, 
         let half = 0.7 + 1.6 * h.z;
         let off = abs(x - cell * 7.0 - 3.5 - (h.y - 0.5) * 2.0) - half;
         let soft = max(pixel, 0.01);
-        // Most repairs run up to the parapet, and some fill an old opening.
-        let filled = abs(course * 0.075 - 1.2 - 2.6 * h.y) < 0.5 + 0.6 * fract(h.z * 7.0);
-        let crowned = smoothstep(0.0, 0.05, top - 0.2 - 0.4 * h.y) * step(h.x, 0.4);
-        let rebuilt = (1.0 - smoothstep(-soft, soft, off)) * select(crowned, 1.0, filled && h.x > 0.8);
+        let crowned = smoothstep(0.0, 0.05, top - 0.2 - 0.4 * h.y) * step(h.x, 0.3);
+        let rebuilt = (1.0 - smoothstep(-soft, soft, off)) * crowned;
         (*s).albedo *= mix(vec3f(1.0), select(vec3f(0.74, 0.72, 0.73), vec3f(1.26, 1.14, 1.05), h.y > 0.45), rebuilt);
 
         // Settling opens joints in steps, which masons fill with new mortar.
@@ -394,6 +402,42 @@ fn aged(s: ptr<function, Surf>, layer: u32, uv: vec2f, place: vec3f, seed: f32, 
         let crazed = tile_noise(vec3f(uv / 5.0, seed + 0.5), pixel / 5.0);
         let line = 1.0 - smoothstep(0.004, 0.014, abs(crazed.r - 0.5));
         (*s).albedo *= 1.0 - 0.35 * line * smoothstep(0.45, 0.6, wide.b) * (1.0 - smoothstep(0.01, 0.035, pixel));
+    }
+    // One clear mark on each stretch of wall: an opening filled with other
+    // brick, or lime below a pipe.
+    let part = floor(uv.x / 12.0);
+    let e = hash33(vec3f(part + 0.5, seed, 7.9));
+    let spot = vec2f(uv.x - (part + 0.3 + 0.4 * e.y) * 12.0, uv.y - base);
+    if brick && e.x < 0.45 {
+        let size = vec2f(0.55 + 0.45 * e.z, 0.7 + 0.35 * fract(e.z * 5.0));
+        let off = vec2f(abs(spot.x) - size.x, abs(spot.y - 0.35 - size.y) - size.y);
+        let soft = max(pixel, 0.008);
+        let inside = 1.0 - smoothstep(-soft, soft, max(off.x, off.y));
+        // The bricks came from another kiln, and the stone stayed in place.
+        let tone = luminance((*s).albedo);
+        let other = select(vec3f(0.95, 0.66, 0.5), vec3f(1.75, 1.35, 0.98), e.y > 0.5) * mix(tone, 0.13, 0.35);
+        (*s).albedo = mix((*s).albedo, other, inside);
+        let wide_joint = max(0.018, pixel);
+        let rim = (1.0 - smoothstep(0.5, 1.5, abs(max(off.x, off.y)) / wide_joint)) * (0.018 / wide_joint);
+        (*s).albedo = mix((*s).albedo, vec3f(0.3, 0.28, 0.25), 0.7 * rim);
+        let lintel = max(off.x - 0.15, abs(spot.y - 0.35 - 2.0 * size.y - 0.09) - 0.09);
+        let sill = max(off.x - 0.08, abs(spot.y - 0.3) - 0.05);
+        let stone = 1.0 - smoothstep(-soft, soft, min(lintel, sill));
+        (*s).albedo = mix((*s).albedo, vec3f(0.33, 0.3, 0.25) * (0.75 + 0.5 * fine.r), stone);
+    } else if e.x >= 0.45 && e.x < 0.8 {
+        let high = 1.6 + 1.4 * e.z;
+        let fall = high - spot.y;
+        // Each trickle takes a slightly different way down, and dries up
+        // somewhere else.
+        let trail = tile_noise(vec3f(uv.x * 2.0, uv.y / 3.0, seed + 0.3), pixel * 2.0);
+        let broken = tile_noise(vec3f(uv / 1.5, seed + 0.7), pixel / 1.5);
+        let spread = 0.1 + 0.34 * sqrt(max(fall, 0.0));
+        let within = 1.0 - smoothstep(0.0, 1.0, abs(spot.x) / spread);
+        let crust = within * 0.75 + (trail.g - 0.5) * 1.1 + (broken.r - 0.64) * 0.9 - 0.22 * fall / high;
+        let lime = smoothstep(0.0, 1.0, crust) * step(0.0, fall) * smoothstep(0.0, 0.35, within);
+        (*s).albedo = mix((*s).albedo, (*s).albedo * 0.6 + vec3f(0.23, 0.22, 0.2), 0.85 * lime * (0.55 + 0.7 * fine.r));
+        let pipe = 1.0 - smoothstep(0.035, 0.045 + pixel, length(vec2f(spot.x, fall)));
+        (*s).albedo = mix((*s).albedo, vec3f(0.03), pipe);
     }
     // Water runs over the wall where a roof drains badly.
     let bay = floor(uv.x / 8.0);
@@ -1050,10 +1094,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             }
             if is_clad { joints(&s, clad, uv, t, b, pixel); }
             if is_clad && !is_curb {
-                splashes(&s, clad, uv, fine, blot, pixel);
+                splashes(&s, clad, uv, place, fine, blot, pixel);
                 // The left end of the wall tells buildings apart.
                 let end = vec2i(floor((place - t * uv.x).xy / 2.0)) & vec2i(127);
-                aged(&s, layer, uv, place, hash22(vec2f(end)).x * 64.0, fine, pixel);
+                aged(&s, layer, clad.z, uv, place, hash22(vec2f(end)).x * 64.0, fine, pixel);
             }
             if upright && distance < 150.0 && v.indoor < 1.0 { streaks(&s, place, blot, pixel); }
             // Full roughness marks distant land, which has no sheen: a surface
