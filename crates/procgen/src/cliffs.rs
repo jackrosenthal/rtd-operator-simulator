@@ -56,6 +56,18 @@ impl Corner {
     }
 }
 
+/// How many times more an image is stretched on a triangle in one direction than
+/// in the other.
+fn smear(p: [Vec3; 3], uv: [Vec2; 3]) -> f32 {
+    let (a, b) = (p[1] - p[0], p[2] - p[0]);
+    let (c, d) = (uv[1] - uv[0], uv[2] - uv[0]);
+    let sum = d.length_squared() * a.length_squared() - 2.0 * c.dot(d) * a.dot(b)
+        + c.length_squared() * b.length_squared();
+    // The mean of the ratio and its inverse.
+    let mean = sum / (2.0 * a.cross(b).length() * c.perp_dot(d).abs());
+    mean + (mean * mean - 1.0).max(0.0).sqrt()
+}
+
 /// Sky seen by a slope, 255 at most.  The winter sun melts snow on slopes that
 /// face south, and less sky keeps the snow thin.
 pub fn sky(n: Vec3) -> u8 {
@@ -197,7 +209,15 @@ impl Cliffs {
                 // Rock which sinks at its foot leaves a pit beside the road.
                 t[k].p + d.with_z(d.z.max(0.0))
             });
-            let flat = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or(t[0].n);
+            let moved = (p[1] - p[0]).cross(p[2] - p[0]);
+            let flat = moved.normalize_or(t[0].n);
+            // The corners before the move keep the image whole from piece to
+            // piece, but smear the image where the move turned the piece.
+            let mut uv = t.map(|c| side.uv(c.p));
+            if smear(p, uv) > 1.6 {
+                let side = fracture::Side::new(origin, moved * moved.z.signum());
+                uv = p.map(|p| side.uv(p));
+            }
             // Faces differ in age and lichen, which shows from far away.
             let middle = (p[0] + p[1] + p[2]) / 3.0;
             let at = origin + middle.truncate().as_dvec2() + f64::from(middle.z) * 0.6;
@@ -211,8 +231,7 @@ impl Cliffs {
                 // face there would stay bare in snow.
                 let round = 0.6 + 1.4 * (1.0 - t[k].free);
                 let n = (flat + round * t[k].n).normalize_or(flat);
-                // Overhangs would squeeze the image at the moved corner.
-                let i = out.vertex(p[k], n, side.uv(t[k].p));
+                let i = out.vertex(p[k], n, uv[k]);
                 out.occlusion[i as usize] = sky(t[k].n);
                 let [r, g, b, a] = faces[k].1;
                 let shade = |c: u8, k: f32| (f32::from(c) * k) as u8;
