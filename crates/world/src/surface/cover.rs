@@ -5,7 +5,7 @@ use glam::DVec2;
 use rtd_core::world::*;
 
 use super::halls::indoors;
-use super::ribbon::{Drift, drivable, smooth, xy};
+use super::ribbon::{Drift, drivable, smooth, street, xy};
 use super::{Ground, Hit, Level, SurfaceBuilder};
 
 /// What the weather and the road crews have left, for the whole region.
@@ -138,7 +138,9 @@ impl Conditions {
         // Where no plow comes, tires and sun take days to open ruts.
         let days = ramp(0.7, 0.95, self.plowed) * (1.0 - plow);
         left -= wear * (0.7 + 0.5 * warm) * (1.0 + 3.0 * days);
-        let melted = 0.03 * sun * warm * ramp(0.35, 0.7, broad) + 0.02 * noise(p, 5.3, 9);
+        // Banks at the curb outlast the ridges between ruts.
+        let driven = 0.02 * ramp(2.0, 1.2, r.track as f32) * noise(p, 5.3, 9);
+        let melted = 0.03 * sun * warm * ramp(0.35, 0.7, broad) + driven;
         left = (left - days * melted).max(0.0);
         // Hardpack stays below the blade until sun or salt loosens the bond.
         let cold = ramp(1.0, -4.0, ground);
@@ -235,6 +237,18 @@ fn noise(p: DVec2, size: f64, seed: u32) -> f32 {
     (low + (high - low) * f.y) as f32
 }
 
+/// Direction in which `e` leaves `node`, past bends right beside the node.
+fn outward(e: &RoadEdge, node: NodeIx) -> DVec2 {
+    const PAST: f64 = 8.0;
+    let mut points: Vec<DVec2> = e.points.iter().map(|&p| xy(p)).collect();
+    if e.from != node {
+        points.reverse();
+    }
+    let far = points.iter().find(|p| p.distance(points[0]) > PAST);
+    far.or(points.last())
+        .map_or(DVec2::ZERO, |p| (*p - points[0]).normalize_or_zero())
+}
+
 impl SurfaceBuilder {
     /// Snow, ice, and water at a point which [`TileSurface::at`] found.
     ///
@@ -284,33 +298,29 @@ impl SurfaceBuilder {
     }
 
     /// Meters to the closest wheel path, given those on the road `ix`, where
-    /// another street may cross or end.
+    /// another street crosses or ends.
     pub fn crossed(&self, ix: EdgeIx, p: DVec2, track: f64) -> f64 {
         const REACH: f64 = 25.0;
         let e = &self.roads.edges[ix.ix()];
         let mut best = track;
         for node in [e.from, e.to] {
+            let at = xy(self.roads.nodes[node.ix()].pos);
+            if p.distance_squared(at) > REACH * REACH {
+                continue;
+            }
+            let own = outward(e, node);
             for &o in &self.roads.nodes[node.ix()].edges {
                 let other = &self.roads.edges[o.ix()];
-                if o == ix || !drivable(other.class) || other.points.len() < 2 {
+                let d = outward(other, node);
+                // Streets which fork or go on share their gutters.
+                if o == ix || !street(other.class) || d.dot(own).abs() > 0.7 {
                     continue;
                 }
-                let last = other.points.len() - 1;
-                let (a, b) = if other.from == node {
-                    (other.points[0], other.points[1])
-                } else {
-                    (other.points[last], other.points[last - 1])
-                };
-                let (a, b) = (xy(a), xy(b));
-                if p.distance_squared(a) > REACH * REACH {
-                    continue;
-                }
-                let d = (b - a).normalize_or_zero();
-                let (along, across) = (d.dot(p - a), d.perp_dot(p - a));
+                let (along, across) = (d.dot(p - at), d.perp_dot(p - at));
                 if along > 0.5 {
                     // Turning cars wear the ground between the paths, too.
                     let out = across.abs() - other.width() as f64 / 2.0;
-                    best = best.min(0.4 + 1.2 * smooth((out + 0.5) / 1.5));
+                    best = best.min(0.4 + 0.8 * (out + 0.5).max(0.0));
                 }
             }
         }
