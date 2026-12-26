@@ -570,6 +570,42 @@ fn appeal(h: &Hub, m: usize) -> f64 {
     class * same * turn * back
 }
 
+/// Whether cars find a way on from the end of a road, instead of a dead end or
+/// a street for buses only.
+pub(crate) fn leads_on(streets: &mut Streets, road: Road) -> bool {
+    if let Some(known) = streets.leads.get(&road) {
+        return *known;
+    }
+    let leads = way_on(streets, road, 3);
+    streets.leads.insert(road, leads);
+    leads
+}
+
+fn way_on(streets: &mut Streets, road: Road, hops: u8) -> bool {
+    if let Some(known) = streets.leads.get(&road) {
+        return *known;
+    }
+    let Some(s) = streets.street(road) else {
+        return false;
+    };
+    let Some(hops) = hops.checked_sub(1) else {
+        return true;
+    };
+    match s.next {
+        Next::End => false,
+        Next::Road(next) => way_on(streets, next, hops),
+        Next::Hub(j, arm) => {
+            let hub = streets.hub(j);
+            (0..hub.moves.len()).any(|m| {
+                let mv = &hub.moves[m];
+                let goes = mv.from == arm && !mv.back && appeal(&hub, m) > 0.0;
+                let exit = hub.arms[mv.to as usize].exit;
+                goes && exit.is_some_and(|c| way_on(streets, c.road, hops))
+            })
+        }
+    }
+}
+
 /// How many drivers want to go where a lane leads at the next intersection,
 /// for a comparison with the lanes beside.
 fn demand(streets: &mut Streets, road: Road, lane: u8, hops: u8) -> Option<f64> {
@@ -675,6 +711,16 @@ impl Course {
                             let room: f64 = 1.0 - full.unwrap_or(&0.0);
                             options.push((m, l, appeal(&hub, m) * room.max(0.1).powi(2)));
                         }
+                    }
+                }
+                if !choice.bus && options.len() > 1 {
+                    let on = |o: &(usize, usize, f64)| {
+                        let exit = hub.arms[hub.moves[o.0].to as usize].exit;
+                        o.2 > 0.0 && exit.is_some_and(|c| leads_on(streets, c.road))
+                    };
+                    let ways: Vec<_> = options.iter().copied().filter(on).collect();
+                    if !ways.is_empty() {
+                        options = ways;
                     }
                 }
                 let total: f64 = options.iter().map(|o| o.2).sum();

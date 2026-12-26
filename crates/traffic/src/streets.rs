@@ -310,6 +310,8 @@ pub struct Streets {
     streets: FxHashMap<Road, Arc<Street>>,
     pub(crate) hubs: FxHashMap<JunctionIx, Arc<Hub>>,
     arms: FxHashMap<JunctionIx, Arc<Vec<Arm>>>,
+    /// Whether cars get anywhere on a road.
+    pub(crate) leads: FxHashMap<Road, bool>,
     /// Set before the first use of [`Self::hub`].
     pub(crate) level: Vec<LevelTracks>,
 }
@@ -369,6 +371,7 @@ impl Streets {
             streets: FxHashMap::default(),
             hubs: FxHashMap::default(),
             arms: FxHashMap::default(),
+            leads: FxHashMap::default(),
             level: vec![],
         }
     }

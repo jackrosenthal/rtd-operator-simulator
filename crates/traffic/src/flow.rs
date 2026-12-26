@@ -15,7 +15,7 @@ use rtd_world::{Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 
-use crate::course::{Course, Place};
+use crate::course::{Course, Place, leads_on};
 use crate::curbs::{CELL, Rides, STOP, Way, apart, cell, curb, home, stall, touched};
 use crate::drive::Temper;
 use crate::fleet::chain;
@@ -589,7 +589,10 @@ impl Traffic {
                 let (_, density) = self.flow.demand(&street, &graph, time, weekday);
                 let line = &street.lanes[0].line;
                 let n = parts(line.len());
-                let wanted = density * lanes * line.len() / n * self.config.density * quiet;
+                let mut wanted = density * lanes * line.len() / n * self.config.density * quiet;
+                if self.streets.leads.get(&road) == Some(&false) {
+                    wanted = 0.0;
+                }
                 for part in 0..n as u16 {
                     let (p, _) = line.at(line.len() * (part as f64 + 0.5) / n);
                     let gap = p.truncate().distance(center);
@@ -706,6 +709,9 @@ impl Traffic {
     }
 
     fn spawn(&mut self, world: &World, street: &Arc<Street>, part: u16, rng: &mut Pcg32) -> bool {
+        if !leads_on(&mut self.streets, street.road) {
+            return false;
+        }
         let hour = (self.time / 3600.0).rem_euclid(24.0);
         let cold = self.weather.temperature < 5.0 || self.weather.snow_cover > 0.05;
         let trucks = self.flow.trucks(street.road);
