@@ -237,6 +237,10 @@ show, and to the bends which last.  Where the number of lanes changes,
 shift suits traffic both ways.  Roundabouts, freeways, tunnels, and the ways in
 `realigned-ways.toml` stay in place.
 
+DRCOG's survey also tells which streets have no curb.  Those streets keep only
+the sidewalks which the survey shows, drawn as footways at the surveyed
+distance, unless the survey shows a curb in front of the walk.
+
 Where buses pull in at an angle, the curb does not follow the lanes.
 `assets/network/curbs.toml` holds such curbs, measured from aerial photos, the
 bays along them, and slabs of other pavement which reach into a junction.

@@ -1,6 +1,7 @@
 //! DRCOG's pavement outlines, traced from the 2024 DRAPP photos: curb to curb
 //! at the flowline, with medians and islands apart.  The same edges come a
-//! second time as lines, which tell where there is a curb.
+//! second time as lines, which tell where there is a curb.  Another file has
+//! the outlines of the sidewalks.
 
 use std::fs::File;
 use std::io::BufReader;
@@ -21,6 +22,10 @@ pub const URL: &str = "https://rdcarchive.s3.us-east-2.amazonaws.com/geospatial_
 pub const LINES: &str = "drcog/edge_pavement_line_total.json";
 pub const LINES_URL: &str = "https://rdcarchive.s3.us-east-2.amazonaws.com/geospatial_data/\
     planimetrics_2024_edge_pavement_line_total/planimetrics_2024_edge_pavement_line_total.json";
+
+pub const WALKS: &str = "drcog/drcog-sidewalks.json";
+pub const WALKS_URL: &str = "https://rdcarchive.s3.us-east-2.amazonaws.com/geospatial_data/\
+    planimetrics_2024_polygon_sidewalks_total/planimetrics_2024_polygon_sidewalks_total.json";
 
 /// Edges of the pavement in world meters, and whether each has a curb.
 pub type Lines = Vec<(Vec<DVec2>, bool)>;
@@ -97,10 +102,11 @@ enum Vertex {
     },
 }
 
-/// Identifies both files.
+/// Identifies the files.
 pub fn key(data: &Path) -> Result<String> {
-    let [outlines, lines] = [FILE, LINES].map(|f| fingerprint(&data.join("sources").join(f)));
-    Ok(format!("{} {}", outlines?, lines?))
+    let [outlines, lines, walks] =
+        [FILE, LINES, WALKS].map(|f| fingerprint(&data.join("sources").join(f)));
+    Ok(format!("{} {} {}", outlines?, lines?, walks?))
 }
 
 fn read(path: &Path) -> Result<Vec<Feature>> {
@@ -110,8 +116,17 @@ fn read(path: &Path) -> Result<Vec<Feature>> {
 }
 
 pub fn load(data: &Path) -> Result<Shapes> {
-    let path = data.join("sources").join(FILE);
-    cached(data, "pavement.bin", &fingerprint(&path)?, || {
+    shapes(data, FILE, "pavement.bin")
+}
+
+/// Outlines of the sidewalks.
+pub fn walks(data: &Path) -> Result<Shapes> {
+    shapes(data, WALKS, "sidewalks.bin")
+}
+
+fn shapes(data: &Path, file: &str, cache: &str) -> Result<Shapes> {
+    let path = data.join("sources").join(file);
+    cached(data, cache, &fingerprint(&path)?, || {
         Ok(read(&path)?
             .into_par_iter()
             .filter_map(|f| {

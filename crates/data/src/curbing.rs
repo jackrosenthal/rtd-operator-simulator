@@ -10,14 +10,17 @@ use crate::geom;
 use crate::lanes;
 use crate::pavement::{Lines, Shapes};
 use crate::roads::{Roads, RoadsExt};
+use crate::walks::{self, Survey, Walk};
 
 /// Shortest stretch over which a street between two crossings may gain or lose
 /// the curbs, in meters.
 const LONG: f64 = 150.0;
+/// Right and left, as factors of the way to the left.
+const SIDES: [f64; 2] = [-1.0, 1.0];
 
-/// Sets `RoadEdge::curb` on streets which the survey covers.  Those without
-/// curbs lose the sidewalks against the curb.
-pub fn mark(roads: &mut Roads, outlines: &Shapes, lines: &Lines) {
+/// Sets `RoadEdge::curb` on streets which the survey covers.  Streets without
+/// curbs keep only surveyed sidewalks, drawn as footways of their own.
+pub fn mark(roads: &mut Roads, outlines: &Shapes, lines: &Lines, surveyed: &Shapes) {
     /// Meters between an outline and the line drawn along the same edge.
     const SAME: f64 = 1.0;
     let wanted = |a: &RoadEdge| a.class.street() && !a.tunnel;
@@ -39,16 +42,16 @@ pub fn mark(roads: &mut Roads, outlines: &Shapes, lines: &Lines) {
     };
     let ways = lanes::ways(roads);
     let index = curbs::index(&ways);
-    let mut found: Vec<Option<bool>> = (0..ways.len())
+    let (mut found, sides): (Vec<Option<bool>>, Vec<[[usize; 2]; 2]>) = (0..ways.len())
         .into_par_iter()
         .map(|i| {
             let way = &ways[i];
-            if !wanted(way.attr) {
-                return None;
-            }
-            let cum = geom::cumulative(way.pts);
             // Places without and with a curb, on the right and on the left.
             let mut sides = [[0; 2]; 2];
+            if !wanted(way.attr) {
+                return (None, sides);
+            }
+            let cum = geom::cumulative(way.pts);
             for (s, x) in curbs::sections(&edges, &ways, &index, i) {
                 let (p, d) = geom::point_at(way.pts, &cum, s);
                 for (side, at) in sides.iter_mut().zip([x.right, x.left]) {
@@ -57,22 +60,51 @@ pub fn mark(roads: &mut Roads, outlines: &Shapes, lines: &Lines) {
                     }
                 }
             }
-            verdict(sides, way.attr.sidewalk_left || way.attr.sidewalk_right)
+            let walk = way.attr.sidewalk_left || way.attr.sidewalk_right;
+            (verdict(sides, walk), sides)
         })
-        .collect();
+        .unzip();
     drop(ways);
     settle(roads, &mut found);
-    let [mut with, mut without, mut walks] = [0; 3];
-    for (e, curb) in roads.edges.iter_mut().zip(found) {
-        e.attr.curb = curb;
-        with += usize::from(curb == Some(true));
+    let survey = Survey::new(roads, surveyed, &near);
+    let seen: Vec<[Option<Walk>; 2]> = (0..found.len())
+        .into_par_iter()
+        .map(|i| {
+            let e = &roads.edges[i];
+            let walk = [e.attr.sidewalk_right, e.attr.sidewalk_left];
+            [0, 1].map(|k| {
+                let look = found[i] == Some(false) && walk[k];
+                look.then(|| survey.beside(e, SIDES[k])).flatten()
+            })
+        })
+        .collect();
+    let [mut with, mut without, mut lost] = [0; 3];
+    let mut apart = vec![];
+    for (i, curb) in found.into_iter().enumerate() {
+        let a = &mut roads.edges[i].attr;
+        a.curb = curb;
         if curb == Some(false) {
-            without += 1;
-            walks += usize::from(e.attr.sidewalk_left || e.attr.sidewalk_right);
-            (e.attr.sidewalk_left, e.attr.sidewalk_right) = (false, false);
+            // A walk behind a curb outweighs the rest of the street.
+            let raised =
+                |k: usize| seen[i][k].is_some() && (a.bridge || sides[i][k][1] > sides[i][k][0]);
+            let raised = raised(0) || raised(1);
+            a.curb = Some(raised);
+            lost += usize::from(a.sidewalk_left || a.sidewalk_right);
+            lost -= usize::from(seen[i].iter().any(Option::is_some));
+            [a.sidewalk_right, a.sidewalk_left] = seen[i].map(|w| raised && w.is_some());
+            if !raised {
+                let walks = SIDES.into_iter().zip(seen[i]);
+                apart.extend(walks.filter_map(|(side, w)| Some((i, side, w?))));
+            }
         }
+        with += usize::from(a.curb == Some(true));
+        without += usize::from(a.curb == Some(false));
     }
-    info!("{with} roads with curbs, and {without} without, of which {walks} lost a sidewalk");
+    let drawn = walks::draw(roads, &apart);
+    info!(
+        "{with} roads with curbs, and {without} without; {lost} lost a sidewalk, and \
+         {drawn} sidewalks stand apart"
+    );
 }
 
 /// Whether a road has curbs, from the number of places without and with one on

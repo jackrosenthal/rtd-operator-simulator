@@ -56,6 +56,7 @@ mod tracks;
 mod trees;
 mod vertical;
 mod voice;
+mod walks;
 mod whole;
 
 use std::io::IsTerminal;

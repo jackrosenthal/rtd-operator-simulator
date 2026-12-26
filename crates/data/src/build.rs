@@ -1865,7 +1865,8 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         let known = lanes::correct(&mut roads)?;
         let outlines = pavement::load(data)?;
         lanes::fit(&mut roads, &outlines, &known, &osm);
-        curbing::mark(&mut roads, &outlines, &pavement::lines(data)?);
+        let (lines, walks) = (pavement::lines(data)?, pavement::walks(data)?);
+        curbing::mark(&mut roads, &outlines, &lines, &walks);
         info!(
             "{} edges of divided streets moved apart",
             apart::part(&mut roads)

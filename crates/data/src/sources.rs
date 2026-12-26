@@ -315,6 +315,7 @@ pub fn fetch(data: &Path, refresh: bool) -> Result<()> {
     files.push((landcover::URL.to_owned(), dir.join(landcover::ARCHIVE)));
     files.push((pavement::URL.to_owned(), dir.join(pavement::FILE)));
     files.push((pavement::LINES_URL.to_owned(), dir.join(pavement::LINES)));
+    files.push((pavement::WALKS_URL.to_owned(), dir.join(pavement::WALKS)));
     for (res, tiles) in [("13", &DEM_FINE[..]), ("1", &DEM_COARSE[..])] {
         files.extend(tiles.iter().map(|t| {
             let name = format!("USGS_{res}_{t}.tif");
