@@ -123,7 +123,7 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     var gain = pow(clamp(vec3f(hue.x, (1.0 - 0.2126 * hue.x - 0.0722 * hue.y) / 0.7152, hue.y), vec3f(0.3), vec3f(3.0)), vec3f(-warm));
     // Cameras and eyes balance for sunlight, and keep the orange of a low sun.
     let daylight = max(state.sun.rgb * max(frame.sun_dir.z, 0.0) + state.sh[0].rgb * 0.282095 * PI, vec3f(1e-3));
-    let balance = 0.35 * clear * smoothstep(0.1, 0.35, frame.sun_dir.z) * (1.0 - state.roof);
+    let balance = 0.85 * clear * smoothstep(-0.05, 0.4, frame.sun_dir.z);
     gain *= pow(daylight / luminance(daylight), vec3f(-balance));
     gain /= luminance(gain);
     out_state.red = mix(state.red, gain.r, settled);
