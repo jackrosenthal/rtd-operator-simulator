@@ -274,8 +274,35 @@ pub(crate) struct Site<'a> {
     /// Screens of the station under construction.
     pub sheets: Vec<(Frame, Sheet)>,
     pub ramps: Vec<Ramp>,
+    /// Roofs over platforms.
+    pub roofs: Vec<Footprint>,
     /// Trees with an opening in the walk.
     beds: Vec<Vec2>,
+}
+
+/// What lies below a roof.
+pub(crate) struct Footprint {
+    pub middle: Vec2,
+    pub along: Vec2,
+    pub half: Vec2,
+}
+
+impl Footprint {
+    pub fn covers(&self, p: Vec2, room: f32) -> bool {
+        let d = p - self.middle;
+        let d = Vec2::new(d.dot(self.along), d.dot(self.along.perp())).abs();
+        d.cmplt(self.half + room).all()
+    }
+
+    /// Where a pole for the wires stands: past the end of the roof.
+    pub fn clear(&self, p: Vec2) -> Vec2 {
+        const ROOM: f32 = 0.6;
+        if !self.covers(p, ROOM) {
+            return p;
+        }
+        let u = (p - self.middle).dot(self.along);
+        p + self.along * ((self.half.x + ROOM).copysign(u) - u)
+    }
 }
 
 /// Footprint of a ramp up to a car's floor.
@@ -326,6 +353,7 @@ impl<'a> Site<'a> {
             canopies: Vec::new(),
             sheets: Vec::new(),
             ramps: Vec::new(),
+            roofs: Vec::new(),
             beds: Vec::new(),
         }
     }

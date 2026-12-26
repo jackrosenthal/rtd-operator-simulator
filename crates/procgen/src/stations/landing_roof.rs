@@ -298,7 +298,7 @@ impl Shape {
 }
 
 /// Draws `q` with the side that faces up in `top`, and the other in `under`.
-fn sheet(b: &mut Builder, top: Skin, under: Skin, q: [Vec3; 4]) {
+pub(super) fn sheet(b: &mut Builder, top: Skin, under: Skin, q: [Vec3; 4]) {
     let up = (q[1] - q[0]).cross(q[3] - q[0]).z > 0.0;
     let back = [q[1], q[0], q[3], q[2]];
     let (over, below) = if up { (q, back) } else { (back, q) };
@@ -524,7 +524,7 @@ fn roof(
 }
 
 /// Brick around a post, under a cap of concrete.
-fn pier(b: &mut Builder, f: &Frame, [u, d]: [f32; 2], h: f32, half: f32) {
+pub(super) fn pier(b: &mut Builder, f: &Frame, [u, d]: [f32; 2], h: f32, half: f32) {
     let brick = Surface::BrickRed;
     let (r, cap) = (half, half + 0.05);
     b.bar(
@@ -543,7 +543,7 @@ fn pier(b: &mut Builder, f: &Frame, [u, d]: [f32; 2], h: f32, half: f32) {
 }
 
 /// A board which hangs from `p` to `q`, seen from both sides.
-fn fascia(b: &mut Builder, frame: Skin, p: Vec3, q: Vec3) {
+pub(super) fn fascia(b: &mut Builder, frame: Skin, p: Vec3, q: Vec3) {
     let drop = Vec3::Z * 0.2;
     b.quad(frame, [p - drop, q - drop, q, p]);
     b.quad(frame, [q - drop, p - drop, p, q]);

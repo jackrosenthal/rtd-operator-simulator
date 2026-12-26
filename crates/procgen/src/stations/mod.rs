@@ -4,6 +4,7 @@ mod airport;
 pub(crate) mod boulder;
 mod canopies;
 mod civic;
+mod commuter;
 mod concourse;
 pub(crate) mod freeride;
 mod garages;
@@ -45,6 +46,8 @@ pub struct Service {
     rail: HashMap<(i32, i32), Vec<String>>,
     /// Pieces of the paths of buses, by 256 m cell.
     buses: HashMap<(i32, i32), Vec<[Vec2; 2]>>,
+    /// Canopies of commuter rail platforms.
+    canopies: Vec<commuter::Canopy>,
 }
 
 #[derive(Clone, Debug)]
@@ -160,7 +163,10 @@ impl Service {
                 }
             }
         }
-        let mut out = Self::default();
+        let mut out = Self {
+            canopies: commuter::list(),
+            ..Self::default()
+        };
         for mut s in stops {
             s.routes.sort_by_cached_key(|c| order(&c.route));
             if s.mode != Mode::Bus {
@@ -442,6 +448,10 @@ pub(crate) fn build(s: &mut Site) {
             PropKind::BusShelter if freeride::clears(p) || table_mesa::replaces(p) => {}
             PropKind::BusShelter
                 if union::opens(Vec2::new(p.pos[0], p.pos[1])) || union::below(p.pos.into()) => {}
+            PropKind::BusShelter
+                if s.roofs
+                    .iter()
+                    .any(|r| r.covers(Vec2::new(p.pos[0], p.pos[1]), 0.0)) => {}
             PropKind::BusShelter => {
                 let at = s.clear(p.pos, 1.0);
                 stops::shelter(s, at, p.heading);

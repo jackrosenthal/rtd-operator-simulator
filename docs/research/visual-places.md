@@ -285,15 +285,22 @@ Each line was built at once, so stations on one line share parts.
 - Platforms are high, level with the train floor, with chain-link or picket fence
   between the tracks.  Gray steel portals carry the wires.
 - **A Line:** near-black or dark green steel posts and ribs, with pale green
-  frosted-glass roofs tilted up toward the track.  Each station has a different
-  art-glass or steel lattice screen.  Posts stand on square concrete bases.
-  61st / Peña has white posts and dark roofs.
-- **G Line and B Line:** the same kit, with exceptions.  Olde Town Arvada has dark
-  green gables and ornate black twin lamps.  Wheat Ridge / Ward has tan steel with
-  hipped, rounded roof ends.  Pecos Junction has a long teal truss footbridge.
-- **N Line:** 72nd has cream steel, teal glass, and rust-colored screens.  Thornton /
-  88th has blue masts with white louvers.  104th and 112th have tan roofs folded up
-  like wings, and Eastlake / 124th has tan, timber-shaped posts.
+  frosted-glass roofs tilted up toward the track, below short masts with rods.  Each
+  station has a different art-glass or steel lattice screen.  Posts stand on square
+  concrete bases.  61st / Peña has white posts and pale metal roofs, folded up at
+  both edges.
+- **G Line and B Line:** 41st / Fox and Westminster have folded glass roofs below
+  paired masts, dark at the former and white at the latter.  A glass arch covers
+  Westminster's stairs.  Clear Creek / Federal and Wheat Ridge / Ward have tan steel
+  below dark roofs with round ends, and a raised strip of glass along the ridge.
+  60th / Sheridan and Arvada Ridge have brown hip roofs, cream frames, and brick
+  piers at both ends.  Olde Town Arvada has dark green gables, a short cross gable,
+  and ornate black twin lamps.  Pecos Junction has a long teal truss footbridge.
+- **N Line:** 48th / Brighton has cream posts below a red-brown roof.  72nd has cream
+  steel, teal glass, and rust-colored screens.  Thornton / 88th has blue masts, and
+  104th rust-red ones, with pale plates at two heights.  112th has a flat cream roof
+  on brown beams which branch from posts shaped like tree trunks.  Eastlake / 124th
+  has red gables on tan, timber-shaped posts.
 - Street crossings have gates, pedestrian swing gates with yellow diamonds, and "NO
   TRAIN HORN" plaques.  Project photo 219, 2026-04-14
 - Trackside: straw-colored weeds, gray ballast, warehouses, and graffiti near the

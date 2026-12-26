@@ -1,0 +1,369 @@
+# Canopies of commuter rail platforms outside Union Station and the airport.
+# Places and sizes were measured in the aerial photos of DRAPP 2022, and shapes
+# and colors come from the photos in reference-images/commuter-rail-platforms.
+#
+#   shape   wing         bent glass, low above the posts and high beside the track
+#           sail         one slope, high beside the track
+#           valley       low above the posts, and high at both edges
+#           hip          four slopes
+#           lantern      round ends, and a raised strip of glass along the ridge
+#           cross-gable  a gable, and a short one across the middle
+#           arch         glass which springs from the platform over the stairs
+#   size    meters along and across the track
+#   track   meters from the middle to the center of the track; left out where the
+#           canopy stands midway between two tracks
+#   roof    color of the metal; left out for glass
+#   lining  color below the metal, where not the color of the frame
+#   mast    color of the posts, where not the color of the frame
+#   screen  color of the frames of the wind screens, likewise
+#   post    meters from the middle to the posts, toward the track
+#   low     height of the lowest edge above the platform
+#   rise    meters from the lowest edge to the highest
+#   masts   meters which the posts reach above the roof
+#   leaves  two roofs at two heights, which overlap in the middle
+#   panels  windows of glass between the posts
+#   art     wind screens fill the middle bay too
+#   base    brick piers at both ends, or trunks of trees
+#   at      middles: [latitude, longitude]
+#
+# Roofs lean in the photos, and the map's tracks lie up to 2 m beside those in
+# the photos.  So `track` counts across the platform, and `at` only along.
+# Where both platforms have canopies, `track` is the mean of the two sides.
+
+[[canopy]]
+station = "38th & Blake"
+shape = "wing"
+size = [12.3, 3.9]
+track = 5.25
+frame = 0x20332b
+post = -1.05
+rise = 0.75
+masts = 1.2
+art = true
+at = [
+    [39.770528, -104.974067],
+    [39.770646, -104.973917],
+    [39.770800, -104.973715],
+    [39.770918, -104.973564],
+    [39.770431, -104.973942],
+    [39.770547, -104.973789],
+    [39.770702, -104.973589],
+    [39.770820, -104.973438],
+]
+
+[[canopy]]
+station = "40th & Colorado"
+shape = "wing"
+size = [12.3, 3.9]
+track = 5.25
+frame = 0x20332b
+post = -1.05
+rise = 0.75
+masts = 1.2
+art = true
+at = [
+    [39.776093, -104.942908],
+    [39.776104, -104.942695],
+    [39.776120, -104.942411],
+    [39.776132, -104.942197],
+    [39.775956, -104.942896],
+    [39.775968, -104.942682],
+    [39.775984, -104.942398],
+    [39.775995, -104.942184],
+]
+
+[[canopy]]
+station = "Central Park"
+shape = "wing"
+size = [12.3, 3.9]
+track = 5.55
+frame = 0x20332b
+post = -1.05
+rise = 0.75
+masts = 1.2
+art = true
+at = [
+    [39.770720, -104.891955],
+    [39.770705, -104.891742],
+    [39.770682, -104.891459],
+    [39.770668, -104.891246],
+    [39.770580, -104.891973],
+    [39.770566, -104.891760],
+    [39.770543, -104.891476],
+    [39.770528, -104.891263],
+]
+
+[[canopy]]
+station = "Peoria"
+shape = "wing"
+size = [12.3, 3.9]
+track = 5.5
+frame = 0x20332b
+post = -1.05
+rise = 0.75
+masts = 1.2
+art = true
+at = [
+    [39.767640, -104.850755],
+    [39.767625, -104.850543],
+    [39.767604, -104.850259],
+    [39.767588, -104.850047],
+    [39.767502, -104.850774],
+    [39.767485, -104.850561],
+    [39.767464, -104.850277],
+    [39.767448, -104.850064],
+]
+
+[[canopy]]
+station = "40th Avenue & Airport Boulevard"
+shape = "wing"
+size = [12.3, 3.9]
+track = 5.55
+frame = 0x20332b
+post = -1.05
+rise = 0.75
+masts = 1.2
+art = true
+at = [
+    [39.770155, -104.787564],
+    [39.769989, -104.787562],
+    [39.769769, -104.787559],
+    [39.769603, -104.787559],
+    [39.770153, -104.787745],
+    [39.769989, -104.787745],
+    [39.769768, -104.787741],
+    [39.769603, -104.787740],
+]
+
+[[canopy]]
+station = "61st & Peña"
+shape = "valley"
+size = [13.0, 5.4]
+track = 4.75
+frame = 0xdadddd
+roof = 0xb4b9ba
+rise = 0.75
+at = [
+    [39.806606, -104.784065],
+    [39.806771, -104.784070],
+    [39.806992, -104.784078],
+    [39.807158, -104.784083],
+    [39.806613, -104.783901],
+    [39.806778, -104.783908],
+    [39.806997, -104.783913],
+    [39.807162, -104.783918],
+]
+
+[[canopy]]
+station = "41st & Fox"
+shape = "valley"
+size = [12.3, 4.6]
+frame = 0x1d2b28
+rise = 0.6
+masts = 2.2
+at = [
+    [39.773101, -104.996895],
+    [39.773321, -104.996894],
+]
+
+[[canopy]]
+station = "Pecos Junction"
+shape = "valley"
+size = [12.3, 4.2]
+frame = 0x2f5a57
+rise = 0.6
+at = [
+    [39.805158, -105.005207],
+]
+
+[[canopy]]
+station = "Clear Creek & Federal"
+shape = "lantern"
+size = [13.0, 3.9]
+track = 4.55
+frame = 0xb3a596
+roof = 0x4a3a36
+rise = 1.25
+art = true
+at = [
+    [39.804009, -105.023601],
+    [39.803981, -105.023248],
+    [39.803886, -105.023617],
+    [39.803859, -105.023263],
+]
+
+[[canopy]]
+station = "60th & Sheridan"
+shape = "hip"
+size = [12.7, 3.65]
+track = 4.8
+frame = 0xcfc4ae
+roof = 0x4b3733
+rise = 0.8
+base = "brick"
+at = [
+    [39.803697, -105.049361],
+    [39.803768, -105.049018],
+    [39.803574, -105.049318],
+    [39.803644, -105.048974],
+]
+
+[[canopy]]
+station = "Olde Town Arvada"
+shape = "cross-gable"
+size = [12.4, 3.35]
+track = 4.6
+frame = 0x1f2a26
+roof = 0x2c4a42
+rise = 1.0
+at = [
+    [39.798989, -105.080397],
+    [39.799074, -105.080134],
+]
+
+[[canopy]]
+station = "Arvada Ridge"
+shape = "hip"
+size = [12.7, 3.6]
+frame = 0xcfc4ae
+roof = 0x4b3733
+rise = 0.8
+base = "brick"
+at = [
+    [39.792505, -105.111604],
+    [39.792577, -105.111260],
+]
+
+[[canopy]]
+station = "Wheat Ridge & Ward"
+shape = "lantern"
+size = [13.0, 3.85]
+frame = 0xc4b697
+roof = 0x4a4846
+rise = 1.25
+art = true
+at = [
+    [39.787975, -105.133136],
+    [39.788048, -105.132828],
+]
+
+[[canopy]]
+station = "Westminster"
+shape = "valley"
+size = [12.6, 4.6]
+track = 6.0
+frame = 0xe4e8e4
+rise = 0.6
+masts = 2.2
+at = [
+    [39.822873, -105.029451],
+    [39.822589, -105.028878],
+]
+
+[[canopy]]
+station = "48th & Brighton"
+shape = "sail"
+size = [12.6, 3.85]
+track = 4.5
+frame = 0xd9c8a8
+roof = 0x7a3a32
+lining = 0x5f2f2a
+post = -1.2
+rise = 0.9
+masts = 0.3
+at = [
+    [39.784744, -104.968522],
+    [39.784998, -104.968184],
+    [39.784655, -104.968409],
+    [39.784910, -104.968072],
+]
+
+[[canopy]]
+station = "Commerce City & 72nd"
+shape = "sail"
+size = [12.6, 3.9]
+track = 4.5
+frame = 0xd8cdb2
+roof = 0xd2c8ae
+screen = 0x9c4a34
+post = -1.2
+rise = 1.0
+masts = 0.7
+panels = true
+at = [
+    [39.826493, -104.943022],
+    [39.826140, -104.942907],
+    [39.826462, -104.943177],
+    [39.826110, -104.943059],
+]
+
+[[canopy]]
+station = "Original Thornton & 88th"
+shape = "sail"
+size = [12.5, 4.1]
+track = 5.5
+frame = 0xdfe4e2
+mast = 0x2a5d86
+post = -0.9
+rise = 0.45
+masts = 2.4
+leaves = true
+at = [
+    [39.858642, -104.953164],
+    [39.858965, -104.952944],
+]
+
+[[canopy]]
+station = "Thornton Crossroads & 104th"
+shape = "valley"
+size = [12.4, 4.4]
+frame = 0xc9cac4
+mast = 0x7a3a30
+rise = 0.5
+masts = 2.4
+leaves = true
+at = [
+    [39.882280, -104.942543],
+    [39.882021, -104.942209],
+]
+
+[[canopy]]
+station = "Northglenn & 112th"
+shape = "valley"
+size = [12.2, 3.85]
+track = 4.4
+frame = 0x8f5a34
+roof = 0xe9e3cd
+post = -0.6
+low = 3.75
+rise = 0.0
+base = "trunk"
+at = [
+    [39.902583, -104.960137],
+    [39.902945, -104.960075],
+]
+
+[[canopy]]
+station = "Eastlake & 124th"
+shape = "cross-gable"
+size = [12.6, 3.7]
+track = 4.5
+frame = 0xcdbb98
+roof = 0x8a3a32
+screen = 0x8f2d2a
+rise = 1.0
+at = [
+    [39.923072, -104.962055],
+    [39.922738, -104.961868],
+    [39.923024, -104.962202],
+    [39.922689, -104.962014],
+]
+
+[[canopy]]
+station = "Westminster"
+shape = "arch"
+size = [19.5, 13.4]
+track = 12.0
+frame = 0xe4e8e4
+rise = 5.6
+at = [[39.822685, -105.029204]]

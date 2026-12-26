@@ -140,6 +140,7 @@ pub(super) fn catenary(s: &mut Site) {
         let p = stations::street(p);
         let foot = p.truncate();
         let foot = s.ramps.iter().fold(foot, |q, r| r.clear(q));
+        let foot = s.roofs.iter().fold(foot, |q, r| r.clear(q));
         let p = foot.extend(p.z);
         let tracks = s.streets.tracks(p.truncate(), 6.5);
         let heading = tracks.first().map_or(0.0, |t| {

@@ -597,7 +597,7 @@ pub(super) fn mapped(s: &mut Site) {
             matches!(p.kind, PropKind::BusShelter)
                 && Vec2::new(p.pos[0], p.pos[1]).distance(c) < 14.0
         });
-        if known {
+        if known || s.roofs.iter().any(|r| r.covers(c, 0.0)) {
             continue;
         }
         let mut n = axis.perp();
