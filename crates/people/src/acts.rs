@@ -853,7 +853,7 @@ fn finish(mut act: Act, stage: &Stage, m: &Manner, step: Step, time: f32) -> Act
         put(
             a,
             m.hand,
-            [0.42 - 0.05 * puff, 0.16 + 0.18 * puff, -0.62 + 0.80 * puff],
+            [0.42 - 0.07 * puff, 0.16 + 0.18 * puff, -0.62 + 0.92 * puff],
             [0.1, 0.8, 0.45],
             [-0.9, 0.1, 0.4],
         );
