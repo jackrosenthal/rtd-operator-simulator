@@ -85,6 +85,8 @@ pub(crate) struct FrameUniform {
     pub glint_count: u32,
     pub spray_count: u32,
     pub resized: f32,
+    pub drawn: [f32; 2],
+    pub drawn_before: [f32; 2],
     pub probe_origin: [[f32; 4]; 3],
     pub probe_before: [[f32; 4]; 3],
     pub probe_cell: [[i32; 4]; 3],

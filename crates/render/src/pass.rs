@@ -349,6 +349,11 @@ pub(crate) fn begin<'e>(
     })
 }
 
+/// Draws into the upper left `size` pixels only.
+pub(crate) fn fit(pass: &mut wgpu::RenderPass<'_>, (w, h): (u32, u32)) {
+    pass.set_viewport(0.0, 0.0, w as f32, h as f32, 0.0, 1.0);
+}
+
 /// Goes on with the depth of an earlier pass.
 pub(crate) fn depth_again(
     view: &wgpu::TextureView,

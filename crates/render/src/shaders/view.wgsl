@@ -30,3 +30,8 @@ struct View {
 
 @group(1) @binding(0) var<uniform> view: View;
 @group(1) @binding(1) var<storage, read> visible: array<vec2u>;
+
+// Samples a picture at half of the internal resolution between texels.
+fn coarse_smooth(t: texture_2d<f32>, uv: vec2f) -> vec4f {
+    return textureSampleLevel(t, clamp_sampler, part_of(uv, halved(view.size), textureDimensions(t)), 0.0);
+}

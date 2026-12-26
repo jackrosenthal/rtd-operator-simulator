@@ -18,21 +18,36 @@ fn vs(@builtin(vertex_index) i: u32) -> Screen {
     return Screen(vec4f(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0), p);
 }
 
+// Texel at the full internal resolution.  The nudge settles half-resolution
+// pixels, whose centers fall on texel corners.
+fn fine(uv: vec2f) -> vec2i {
+    return vec2i(clamp(floor(uv * view.size + 0.25), vec2f(0.0), view.size - 1.0));
+}
+
+// Texel at half of the internal resolution.
+fn coarse(uv: vec2f) -> vec2i {
+    let size = halved(view.size);
+    return vec2i(clamp(uv * size, vec2f(0.0), size - 1.0));
+}
+
+// Like `coarse_smooth`, for a picture of the last frame.
+fn coarse_before(t: texture_2d<f32>, uv: vec2f) -> vec4f {
+    return textureSampleLevel(t, clamp_sampler, part_of(uv, halved(frame.drawn_before), textureDimensions(t)), 0.0);
+}
+
 // View space: x right, y up, z toward the viewer.
 fn view_position(at: vec2f) -> vec3f {
-    // Use the texel's center, or level ground turns into steps.  The nudge
-    // settles half-resolution pixels, whose centers fall on texel corners.
-    let size = vec2f(textureDimensions(depth_map));
-    let texel = clamp(floor(at * size + 0.25), vec2f(0.0), size - 1.0);
-    let uv = (texel + 0.5) / size;
-    let d = textureLoad(depth_map, vec2i(texel), 0);
+    // Use the texel's center, or level ground turns into steps.
+    let texel = fine(at);
+    let uv = (vec2f(texel) + 0.5) / view.size;
+    let d = textureLoad(depth_map, texel, 0);
     let z = view.near / max(d, 1e-7);
     let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     return vec3f(ndc * view.tan_half_fov * vec2f(view.aspect, 1.0) * z, -z);
 }
 
 fn view_normal(uv: vec2f) -> vec3f {
-    let n = oct_unpack(textureSampleLevel(tex0, point_sampler, uv, 0.0).xy);
+    let n = oct_unpack(textureLoad(tex0, fine(uv), 0).xy);
     return normalize((view.rotation * vec4f(n, 0.0)).xyz);
 }
 
@@ -84,23 +99,23 @@ fn fs_ao(in: Screen) -> @location(0) vec4f {
     // Bumps in the normal map hide a little of the sky from flat ground, which
     // looks like noise.
     let ao = pow(saturate(total / f32(slices) * 1.2), 1.7);
-    let g = textureSampleLevel(tex0, point_sampler, in.uv, 0.0);
+    let g = textureLoad(tex0, fine(in.uv), 0);
     let main = (vec4f(p, 0.0) * view.rotation).xyz;
     return vec4f(ao, sky_cover(above_cabin(main, g.w < 0.0), oct_unpack(g.xy), samples(32, 12), noise), -p.z);
 }
 
-// Edge-aware blur; `arg.xy` is one texel along the blur's axis.
+// Edge-aware blur; `arg.xy` is the blur's axis.
 @fragment
 fn fs_ao_blur(in: Screen) -> @location(0) vec4f {
-    let own = textureSampleLevel(tex1, point_sampler, in.uv, 0.0);
+    let own = textureLoad(tex1, coarse(in.uv), 0);
     let z = own.a;
     let p = view_position(in.uv);
     let n = view_normal(in.uv);
     var sum = vec3f(0.0);
     var weight = vec2f(0.0);
     for (var i = -3; i <= 3; i++) {
-        let uv = in.uv + arg.xy * f32(i);
-        let c = textureSampleLevel(tex1, point_sampler, uv, 0.0);
+        let uv = in.uv + arg.xy * f32(i) / halved(view.size);
+        let c = textureLoad(tex1, coarse(uv), 0);
         let near = exp(-f32(i * i) * 0.12);
         let w = near * exp(-abs(c.a - z) / (0.03 * z + 0.02) * 2.0);
         // Daylight changes abruptly between a wall and the ceiling.
@@ -129,10 +144,10 @@ fn inside(s: vec3f) -> vec4f {
 // tex0 normal, tex1 material, tex2 history, tex3 motion.
 @fragment
 fn fs_reflect(in: Screen) -> @location(0) vec4f {
-    let g = textureSampleLevel(tex0, point_sampler, in.uv, 0.0);
-    let model = u32(textureSampleLevel(tex1, point_sampler, in.uv, 0.0).a * 255.0 + 0.5);
+    let g = textureLoad(tex0, fine(in.uv), 0);
+    let model = u32(textureLoad(tex1, fine(in.uv), 0).a * 255.0 + 0.5);
     let rough = select(g.z, 0.03, model == 1u);
-    let depth = textureSampleLevel(depth_map, point_sampler, in.uv, 0);
+    let depth = textureLoad(depth_map, fine(in.uv), 0);
     let limit = smoothstep(0.55, 0.3, rough);
     if depth <= 0.0 || limit <= 0.0 || model == 3u || frame.reset == 1u { return vec4f(0.0); }
     let p = view_position(in.uv);
@@ -184,7 +199,7 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
     if !found { return vec4f(0.0); }
     let back = view_normal(hit.xy);
     if dot(back, r) > 0.2 { return vec4f(0.0); }
-    let prev = hit.xy + textureSampleLevel(tex3, point_sampler, hit.xy, 0.0).xy;
+    let prev = hit.xy + textureLoad(tex3, fine(hit.xy), 0).xy;
     // Level ground shows what stands right above, so the image goes on up to
     // the sides, where ripples look past them.
     let edges = smoothstep(vec2f(0.0), vec2f(0.08), prev) * smoothstep(vec2f(1.0), vec2f(0.92), prev);
@@ -199,12 +214,12 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
 // Joint blur that keeps edges; also fills the noise of rough reflections.
 @fragment
 fn fs_reflect_blur(in: Screen) -> @location(0) vec4f {
-    let g = textureSampleLevel(tex0, point_sampler, in.uv, 0.0);
+    let g = textureLoad(tex0, fine(in.uv), 0);
     let n = oct_unpack(g.xy);
     let p = view_position(in.uv);
     let z = p.z;
     let facing = view_normal(in.uv);
-    let texel = 1.0 / vec2f(textureDimensions(tex1));
+    let texel = 1.0 / halved(view.size);
     let spread = 1.0 + 5.0 * smoothstep(0.03, 0.4, g.z);
     let phase = dither(in.position.xy) * TAU;
     var sum = vec4f(0.0);
@@ -214,8 +229,8 @@ fn fs_reflect_blur(in: Screen) -> @location(0) vec4f {
         let r = sqrt(f32(i) / 9.0) * spread;
         let ang = f32(i) * 2.39996323 + phase;
         let uv = in.uv + vec2f(cos(ang), sin(ang)) * r * texel;
-        let m = oct_unpack(textureSampleLevel(tex0, point_sampler, uv, 0.0).xy);
-        let c = textureSampleLevel(tex1, clamp_sampler, uv, 0.0);
+        let m = oct_unpack(textureLoad(tex0, fine(uv), 0).xy);
+        let c = coarse_smooth(tex1, uv);
         let q = view_position(uv);
         let w = pow(saturate(dot(n, m)), 32.0) * exp(-abs(q.z - z) / (0.02 * abs(z) + 0.02))
             / (1.0 + luminance(c.rgb)) + 1e-4;
@@ -238,11 +253,10 @@ fn alike(uv: vec2f, p: vec3f, n: vec3f, sharp: f32) -> f32 {
 // tex0 normal, tex1 shares of light and radii; `arg.x` is the step in pixels.
 @fragment
 fn fs_ray_shadow_blur(in: Screen) -> @location(0) vec4f {
-    let texel = 1.0 / vec2f(textureDimensions(tex1));
     let p = view_position(in.uv);
     let n = view_normal(in.uv);
     let phase = dither(in.position.xy) * TAU;
-    let own = textureSampleLevel(tex1, point_sampler, in.uv, 0.0);
+    let own = textureLoad(tex1, vec2i(in.position.xy), 0);
     var taken: array<vec4f, 9>;
     var kept: array<vec2f, 9>;
     taken[0] = own;
@@ -253,8 +267,9 @@ fn fs_ray_shadow_blur(in: Screen) -> @location(0) vec4f {
     for (var i = 1; i < 9; i++) {
         let a = f32(i) * 2.39996323 + phase;
         let r = sqrt((f32(i) - 0.5) / 8.0) * 2.5 * arg.x;
-        let uv = in.uv + vec2f(cos(a), sin(a)) * r * texel;
-        taken[i] = textureSampleLevel(tex1, point_sampler, uv, 0.0);
+        let at = clamp(in.position.xy + vec2f(cos(a), sin(a)) * r, vec2f(0.0), view.size - 1.0);
+        let uv = at / view.size;
+        taken[i] = textureLoad(tex1, vec2i(at), 0);
         kept[i] = vec2f(r, alike(uv, p, n, 16.0));
         let w = step(vec2f(0.002), taken[i].ba) * kept[i].y;
         radii += taken[i].ba * w;
@@ -278,21 +293,21 @@ fn fs_ray_shadow_blur(in: Screen) -> @location(0) vec4f {
 // whose alpha counts frames, tex3 motion.
 @fragment
 fn fs_accumulate(in: Screen) -> @location(0) vec4f {
-    let texel = 1.0 / vec2f(textureDimensions(tex1));
-    let now = textureSampleLevel(tex1, point_sampler, in.uv, 0.0).rgb;
-    let prev = in.uv + textureSampleLevel(tex3, point_sampler, in.uv, 0.0).xy;
+    let texel = 1.0 / halved(view.size);
+    let now = textureLoad(tex1, coarse(in.uv), 0).rgb;
+    let prev = in.uv + textureLoad(tex3, fine(in.uv), 0).xy;
     if frame.reset == 1u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) { return vec4f(now, 1.0); }
     var m1 = vec3f(0.0);
     var m2 = vec3f(0.0);
     for (var i = 0; i < 25; i++) {
         let o = vec2f(f32(i % 5 - 2), f32(i / 5 - 2)) * 1.5;
-        let c = textureSampleLevel(tex1, clamp_sampler, in.uv + o * texel, 0.0).rgb;
+        let c = coarse_smooth(tex1, in.uv + o * texel).rgb;
         m1 += c;
         m2 += c * c;
     }
     let mean = m1 / 25.0;
     let dev = sqrt(max(m2 / 25.0 - mean * mean, vec3f(0.0)));
-    let past = textureSampleLevel(tex2, clamp_sampler, prev, 0.0);
+    let past = coarse_before(tex2, prev);
     let old = past.rgb * state.exposure / state.prev_exposure;
     let held = clamp(old, mean - dev * 0.9, mean + dev * 0.9);
     // Light that the clamp changes much is stale.
@@ -304,23 +319,23 @@ fn fs_accumulate(in: Screen) -> @location(0) vec4f {
 // Averages reflections over frames.  tex1 new, tex2 average, tex3 motion.
 @fragment
 fn fs_settle(in: Screen) -> @location(0) vec4f {
-    let texel = 1.0 / vec2f(textureDimensions(tex1));
-    let now = textureSampleLevel(tex1, point_sampler, in.uv, 0.0);
-    let motion = textureSampleLevel(tex3, point_sampler, in.uv, 0.0).xy;
+    let texel = 1.0 / halved(view.size);
+    let now = textureLoad(tex1, coarse(in.uv), 0);
+    let motion = textureLoad(tex3, fine(in.uv), 0).xy;
     let prev = in.uv + motion;
     if frame.reset == 1u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) { return now; }
     var m1 = vec4f(0.0);
     var m2 = vec4f(0.0);
     for (var i = 0; i < 9; i++) {
         let o = vec2f(f32(i % 3 - 1), f32(i / 3 - 1)) * 1.5;
-        let c = textureSampleLevel(tex1, clamp_sampler, in.uv + o * texel, 0.0);
+        let c = coarse_smooth(tex1, in.uv + o * texel);
         m1 += c;
         m2 += c * c;
     }
     let mean = m1 / 9.0;
     let dev = sqrt(max(m2 / 9.0 - mean * mean, vec4f(0.0)));
     let gain = vec4f(vec3f(state.exposure / state.prev_exposure), 1.0);
-    let old = clamp(textureSampleLevel(tex2, clamp_sampler, prev, 0.0) * gain, mean - dev * 1.2, mean + dev * 1.2);
+    let old = clamp(coarse_before(tex2, prev) * gain, mean - dev * 1.2, mean + dev * 1.2);
     // What moves reflects something else in the next frame.
     let speed = length(motion / texel);
     return mix(old, now, mix(0.08, 0.3, saturate(speed * 0.1)));
@@ -329,7 +344,7 @@ fn fs_settle(in: Screen) -> @location(0) vec4f {
 // tex0 normal, tex1 color; `arg.x` is the step in pixels.
 @fragment
 fn fs_spread(in: Screen) -> @location(0) vec4f {
-    let texel = 1.0 / vec2f(textureDimensions(tex1));
+    let texel = 1.0 / halved(view.size);
     let p = view_position(in.uv);
     let n = view_normal(in.uv);
     var sum = vec4f(0.0);
@@ -337,7 +352,7 @@ fn fs_spread(in: Screen) -> @location(0) vec4f {
     for (var i = 0; i < 25; i++) {
         let o = vec2f(f32(i % 5 - 2), f32(i / 5 - 2));
         let uv = in.uv + o * arg.x * texel;
-        let c = textureSampleLevel(tex1, point_sampler, uv, 0.0);
+        let c = textureLoad(tex1, coarse(uv), 0);
         var w = exp(-dot(o, o) * 0.35) / (1.0 + luminance(c.rgb));
         if i != 12 { w *= alike(uv, p, n, 12.0); }
         sum += c * w;
@@ -426,7 +441,7 @@ fn thin_lines(around: array<f32, 9>, at: vec2i, size: vec2i) -> f32 {
 // tex0 current, tex1 history, tex3 motion.
 @fragment
 fn fs_taa(in: Screen) -> @location(0) vec4f {
-    let size = vec2i(textureDimensions(tex0));
+    let size = vec2i(view.size);
     let ratio = f32(textureDimensions(tex1).y) / f32(size.y);
     // Where the jitter moved this point.
     let at = in.uv * vec2f(size) + view.jitter;
@@ -736,7 +751,7 @@ fn fs_tonemap(in: Screen) -> @location(0) vec4f {
         c = clamp(c + (c - around * 0.25) * frame.sharpen, lo, hi);
     }
     if frame.motion_blur > 0.0 {
-        let v = textureSampleLevel(tex3, clamp_sampler, in.uv, 0.0).xy * frame.motion_blur * 0.5;
+        let v = textureSampleLevel(tex3, clamp_sampler, part_of(in.uv, view.size, textureDimensions(tex3)), 0.0).xy * frame.motion_blur * 0.5;
         let clipped = v * min(1.0, 0.03 / max(length(v), 1e-6));
         let noise = dither(in.position.xy) - 0.5;
         for (var i = 1; i < 8; i++) {

@@ -158,7 +158,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
             let bulge = normalize(n + (t * d.normal.x + b * d.normal.y) * 0.55);
             // A bead is a tiny wide-angle lens that turns the view over.
             let offset = (view.rotation * vec4f(bulge - n, 0.0)).xy;
-            let uv = clamp(screen + offset * vec2f(0.16, -0.22), vec2f(0.0), vec2f(1.0));
+            let uv = part_of(screen + offset * vec2f(0.16, -0.22), view.size, textureDimensions(behind_map));
             let through = textureSampleLevel(behind_map, clamp_sampler, uv, 0.0).rgb;
             behind = through * mix(0.75, 1.0, saturate(1.0 - dot(d.normal, d.normal)));
             replace = d.cover * 0.92;

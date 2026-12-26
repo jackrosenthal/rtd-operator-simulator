@@ -42,9 +42,14 @@ pub(crate) struct Governor {
 }
 
 impl Governor {
+    /// Largest scale that [`Self::scale`] returns.
+    pub fn top(s: &Settings) -> f32 {
+        s.render_scale.clamp(0.25, 1.0)
+    }
+
     /// `spent` is the milliseconds of a recent frame, or 0 when unknown.
     pub fn scale(&mut self, s: &Settings, spent: f32) -> f32 {
-        let top = s.render_scale.clamp(0.25, 1.0);
+        let top = Self::top(s);
         let low = s.min_scale.clamp(0.25, top);
         if s.frame_budget <= 0.0 || spent <= 0.0 {
             return top;

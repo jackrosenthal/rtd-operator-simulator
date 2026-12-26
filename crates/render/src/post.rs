@@ -6,7 +6,7 @@ use wgpu::{BufferUsages, ShaderStages, TextureFormat, TextureUsages, TextureView
 use crate::frame::{HDR, Shared};
 use crate::gpu::Gpu;
 use crate::pass::{
-    Res, Slot, TextureSpec, begin, bind, color, compute, fullscreen, layout, module,
+    Res, Slot, TextureSpec, begin, bind, color, compute, fit, fullscreen, layout, module,
     pipeline_layout, view,
 };
 use crate::targets::{RAY_SHADOW, RayTargets, Screen, Surfaces};
@@ -46,6 +46,19 @@ pub(crate) struct Groups<'a> {
     pub frame: &'a wgpu::BindGroup,
     pub view: &'a wgpu::BindGroup,
     pub offsets: [u32; 2],
+    /// Pixels in use of the pictures at the internal resolution.
+    pub drawn: (u32, u32),
+}
+
+impl Groups<'_> {
+    fn full(&self) -> Option<(u32, u32)> {
+        Some(self.drawn)
+    }
+
+    fn half(&self) -> Option<(u32, u32)> {
+        let (w, h) = self.drawn;
+        Some((w.div_ceil(2), h.div_ceil(2)))
+    }
 }
 
 impl Post {
@@ -117,8 +130,8 @@ impl Post {
                 .write_buffer(&self.args[i], 0, bytemuck::cast_slice(&v));
         };
         let (w, h) = (screen.bloom_size.0 as f32, screen.bloom_size.1 as f32);
-        set(ARG_AO_X, [1.0 / w, 0.0, 0.0, 0.0]);
-        set(ARG_AO_Y, [0.0, 1.0 / h, 0.0, 0.0]);
+        set(ARG_AO_X, [1.0, 0.0, 0.0, 0.0]);
+        set(ARG_AO_Y, [0.0, 1.0, 0.0, 0.0]);
         for i in 0..4 {
             set(ARG_STEP + i, [(1 << i) as f32, 0.0, 0.0, 0.0]);
         }
@@ -136,6 +149,7 @@ impl Post {
         }
     }
 
+    /// Fills `area` of `output`, or all of that.
     #[allow(clippy::too_many_arguments)]
     fn draw(
         &self,
@@ -148,6 +162,7 @@ impl Post {
         depth: &wgpu::TextureView,
         arg: usize,
         keep: bool,
+        area: Option<(u32, u32)>,
     ) {
         let t = textures.map(|t| Res::View(t.unwrap_or(&self.blank)));
         let [a, b, c, d] = t;
@@ -158,6 +173,9 @@ impl Post {
         );
         let clear = if keep { None } else { Some(0.0) };
         let mut pass = begin(encoder, "post", &[color(output, clear)], None);
+        if let Some(area) = area {
+            fit(&mut pass, area);
+        }
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, groups.frame, &[]);
         pass.set_bind_group(1, groups.view, &groups.offsets);
@@ -176,7 +194,18 @@ impl Post {
         let normal = Some(&s.normal);
         let mut run = |pipeline, out, input, arg| {
             let t = [normal, input, None, None];
-            self.draw(gpu, encoder, groups, pipeline, out, t, &s.depth, arg, false);
+            self.draw(
+                gpu,
+                encoder,
+                groups,
+                pipeline,
+                out,
+                t,
+                &s.depth,
+                arg,
+                false,
+                groups.half(),
+            );
         };
         let [a, b] = &screen.ao;
         run(&self.ao, a, None, ARG_NONE);
@@ -211,6 +240,7 @@ impl Post {
             &s.depth,
             ARG_NONE,
             false,
+            groups.half(),
         );
         self.blur_reflections(gpu, encoder, groups, s, screen, &screen.reflections[0]);
     }
@@ -236,6 +266,7 @@ impl Post {
             &s.depth,
             ARG_NONE,
             false,
+            groups.half(),
         );
     }
 
@@ -259,7 +290,18 @@ impl Post {
             Some(&s.motion),
         ];
         let (out, p) = (&rays.mirrored[now], &self.settle);
-        self.draw(gpu, encoder, groups, p, out, t, &s.depth, ARG_NONE, false);
+        self.draw(
+            gpu,
+            encoder,
+            groups,
+            p,
+            out,
+            t,
+            &s.depth,
+            ARG_NONE,
+            false,
+            groups.half(),
+        );
         self.blur_reflections(gpu, encoder, groups, s, screen, out);
     }
 
@@ -281,7 +323,18 @@ impl Post {
             let t = [Some(&s.normal), Some(from), None, None];
             let p = &self.shadow_blur;
             let arg = ARG_STEP + i;
-            self.draw(gpu, encoder, groups, p, to, t, &s.depth, arg, false);
+            self.draw(
+                gpu,
+                encoder,
+                groups,
+                p,
+                to,
+                t,
+                &s.depth,
+                arg,
+                false,
+                groups.full(),
+            );
         }
     }
 
@@ -306,7 +359,18 @@ impl Post {
             Some(&s.motion),
         ];
         let (out, p) = (&rays.kept[now], &self.accumulate);
-        self.draw(gpu, encoder, groups, p, out, t, &s.depth, ARG_NONE, false);
+        self.draw(
+            gpu,
+            encoder,
+            groups,
+            p,
+            out,
+            t,
+            &s.depth,
+            ARG_NONE,
+            false,
+            groups.half(),
+        );
         let [a, b] = &rays.gather;
         let steps = [(&rays.kept[now], a), (a, b), (b, a)];
         for (i, (from, to)) in steps.into_iter().enumerate() {
@@ -322,6 +386,7 @@ impl Post {
                 &s.depth,
                 arg,
                 false,
+                groups.half(),
             );
         }
     }
@@ -338,7 +403,7 @@ impl Post {
     ) {
         let t = [Some(&s.hdr), Some(history), None, Some(&s.motion)];
         self.draw(
-            gpu, encoder, groups, &self.taa, out, t, &s.depth, ARG_NONE, false,
+            gpu, encoder, groups, &self.taa, out, t, &s.depth, ARG_NONE, false, None,
         );
     }
 
@@ -368,6 +433,7 @@ impl Post {
                 &s.depth,
                 ARG_BLOOM + i,
                 false,
+                None,
             );
         }
         for i in (1..levels.len()).rev() {
@@ -384,6 +450,7 @@ impl Post {
                 &s.depth,
                 arg,
                 true,
+                None,
             );
         }
         if self.tonemap.as_ref().is_none_or(|t| t.0 != target.format) {
@@ -408,6 +475,7 @@ impl Post {
             &s.depth,
             ARG_NONE,
             false,
+            None,
         );
     }
 

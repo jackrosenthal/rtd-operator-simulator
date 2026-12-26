@@ -24,8 +24,8 @@ use crate::lights::{self, Kept, LightSet, SHADOWS};
 use crate::material::{Bucket, Surface};
 use crate::mips::MipGenerator;
 use crate::pass::{
-    Res, Slot, TextureSpec, begin, bind, color, compute, depth, depth_again, fullscreen, layout,
-    module, pipeline_layout, view, view_of,
+    Res, Slot, TextureSpec, begin, bind, color, compute, depth, depth_again, fit, fullscreen,
+    layout, module, pipeline_layout, view, view_of,
 };
 use crate::post::{Groups, Post};
 use crate::rays::Rays;
@@ -206,8 +206,8 @@ pub struct Renderer {
     light_grid: wgpu::Buffer,
     light_indices: wgpu::Buffer,
     line_buffer: wgpu::Buffer,
-    /// The current internal size first, and then the one before.
-    main: Vec<(Surfaces, Screen)>,
+    /// Large enough for every internal resolution.
+    main: Option<(Surfaces, Screen)>,
     history: Option<History>,
     governor: Governor,
     pretended: Option<f32>,
@@ -226,6 +226,8 @@ pub struct Renderer {
     settled: u32,
     /// See `resized` in `frame.wgsl`.
     resized: f32,
+    /// Sizes that the scene was drawn at in this frame and in the last one.
+    drawn: [(u32, u32); 2],
     /// Offset of the clouds in the last frame.
     clouds_at: Vec2,
     time: f32,
@@ -290,7 +292,7 @@ impl Renderer {
             sky,
             layouts,
             pipelines,
-            main: Vec::new(),
+            main: None,
             history: None,
             governor: Governor::default(),
             pretended: None,
@@ -305,6 +307,7 @@ impl Renderer {
             index: 0,
             settled: 0,
             resized: 0.0,
+            drawn: [(0, 0); 2],
             clouds_at: Vec2::ZERO,
             time: 0.0,
             cloud_drift: Vec2::ZERO,
@@ -455,7 +458,7 @@ impl Renderer {
         let resized = self.history.as_ref().is_none_or(|h| h.size != output);
         if resized {
             self.history = Some(History::new(&gpu, output));
-            self.main.clear();
+            self.main = None;
         }
         let traced = Rays::wanted(&gpu, &self.settings);
         if !traced {
@@ -465,26 +468,33 @@ impl Renderer {
             let s = &self.shared;
             let groups = [&s.frame_layout, &s.view_layout, &l.scene, &l.light];
             self.rays = Some(Rays::new(&gpu, groups));
-            self.main.clear();
+            self.main = None;
         }
         let measured = self.timer.timings.iter().map(|t| t.1).sum();
         let spent = self.pretended.unwrap_or(measured);
-        let scale = self.governor.scale(&self.settings, spent);
-        let size = [output.0, output.1].map(|n| ((n as f32 * scale) as u32).max(16));
-        let size = (size[0], size[1]);
+        let sized = |scale: f32| {
+            let [w, h] = [output.0, output.1].map(|n| ((n as f32 * scale) as u32).max(16));
+            (w, h)
+        };
+        let size = sized(self.governor.scale(&self.settings, spent));
+        // The passes after the averaging over time read whole pictures.
+        let whole = if self.settings.taa {
+            sized(Governor::top(&self.settings))
+        } else {
+            size
+        };
         self.resized = (self.resized - 0.08).max(0.0);
-        if self.main.first().is_none_or(|m| m.0.size != size) {
+        self.drawn = [size, self.drawn[0]];
+        if self.main.as_ref().is_none_or(|m| m.0.size != whole) {
+            // Free the old pictures first.
+            self.main = None;
+            let new = (Surfaces::new(&gpu, whole), Screen::new(&gpu, whole, traced));
+            self.post.resize(&gpu, &new.1);
+            self.main = Some(new);
+            self.drawn[1] = (0, 0);
+        }
+        if self.drawn[0] != self.drawn[1] {
             self.resized = 1.0;
-            // The sizes to either side of a limit take turns.
-            match self.main.iter().position(|m| m.0.size == size) {
-                Some(i) => self.main.swap(0, i),
-                None => {
-                    self.main.truncate(1);
-                    let new = (Surfaces::new(&gpu, size), Screen::new(&gpu, size, traced));
-                    self.main.insert(0, new);
-                }
-            }
-            self.post.resize(&gpu, &self.main[0].1);
         }
         let cut = std::mem::take(&mut scene.cut) || another;
         let reset = cut || resized || self.previous.is_none();
@@ -850,6 +860,7 @@ impl Renderer {
         let jump = self.clouds_at.distance(drift) > 20.0;
         self.clouds_at = drift;
         let refresh = self.settled < 2 || jump;
+        let drawn = self.drawn.map(|(w, h)| [w.max(1) as f32, h.max(1) as f32]);
         let uniform = FrameUniform {
             sun_dir: sky.sun.to_array(),
             time: self.time,
@@ -907,6 +918,8 @@ impl Renderer {
             glint_count: (lights.lights.len() - lights.in_grid) as u32,
             spray_count: scene.spray.len().min(SPRAYS) as u32,
             resized: self.resized,
+            drawn: drawn[0],
+            drawn_before: drawn[1],
             probe_turns: s.probe_turns.max(1),
             probe_rays: s.probe_rays,
             probe_origin: grids.origin,
@@ -1112,7 +1125,9 @@ impl Renderer {
             );
             for (i, id) in plan.mirrors.iter().enumerate() {
                 let view = index + i;
-                batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, &targets, view);
+                let size = targets.size;
+                batches +=
+                    self.gbuffer(gpu, encoder, &frame, &views, &tables, &targets, size, view);
                 let light = self.light_group(gpu, &targets, None, None);
                 let mut pass = begin(encoder, "mirror", &[color(&targets.hdr, Some(0.0))], None);
                 self.light_pass(&mut pass, &frame, &views, &light, view);
@@ -1132,13 +1147,15 @@ impl Renderer {
             self.mirror = Some(targets);
         }
 
-        let (s, screen) = &self.main[0];
+        let (s, screen) = self.main.as_ref().expect("render sized the targets");
+        let drawn = self.drawn[0];
         let history = self.history.as_ref().expect("render sized the targets");
-        batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, s, 0);
+        batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, s, drawn, 0);
         let groups = Groups {
             frame: &frame,
             view: &views,
             offsets: offsets(&self.draws, 0),
+            drawn,
         };
         let [new, old] = {
             let [a, b] = &history.images;
@@ -1155,30 +1172,32 @@ impl Renderer {
         if let (Some(rays), Some(targets)) = (&self.rays, &screen.rays) {
             let light = self.light_group(gpu, s, None, None);
             let group = rays.group(gpu, &self.geometry);
-            let trace = |encoder: &mut Recorder, pipeline, target| {
+            let trace = |encoder: &mut Recorder, pipeline, target, area| {
                 let mut pass = begin(encoder, "rays", &[color(target, Some(0.0))], None);
+                fit(&mut pass, area);
                 self.light_pass(&mut pass, &frame, &views, &light, 0);
                 pass.set_bind_group(2, &tables, &[]);
                 pass.set_bind_group(4, &group, &[]);
                 pass.set_pipeline(pipeline);
                 pass.draw(0..3, 0..1);
             };
+            let half = (drawn.0.div_ceil(2), drawn.1.div_ceil(2));
             let set = &self.settings;
             if set.ray_sun_shadows || set.ray_lamp_shadows {
                 encoder.mark("ray shadows");
-                trace(encoder, &rays.shadow, &targets.shadow[0]);
+                trace(encoder, &rays.shadow, &targets.shadow[0], drawn);
                 self.post.smooth_shadows(gpu, encoder, &groups, s, targets);
             }
             if set.ray_bounces {
                 encoder.mark("ray bounces");
-                trace(encoder, &rays.gather, &targets.gather[0]);
+                trace(encoder, &rays.gather, &targets.gather[0], half);
                 let index = self.index;
                 self.post
                     .smooth_bounces(gpu, encoder, &groups, s, targets, index);
             }
             if set.ray_reflections {
                 encoder.mark("ray reflections");
-                trace(encoder, &rays.reflect, &screen.reflections[0]);
+                trace(encoder, &rays.reflect, &screen.reflections[0], half);
                 let index = self.index;
                 self.post
                     .smooth_reflections(gpu, encoder, &groups, s, screen, targets, index);
@@ -1206,6 +1225,7 @@ impl Renderer {
         {
             let light = self.light_group(gpu, s, Some(screen), fog);
             let mut pass = begin(encoder, "lighting", &[color(&s.hdr, Some(0.0))], None);
+            fit(&mut pass, drawn);
             self.light_pass(&mut pass, &frame, &views, &light, 0);
             pass.set_bind_group(2, &tables, &[]);
             pass.set_pipeline(&self.pipelines.deferred);
@@ -1222,6 +1242,7 @@ impl Renderer {
                 &[color(&s.hdr, None)],
                 depth(&s.depth, false),
             );
+            fit(&mut pass, drawn);
             self.light_pass(&mut pass, &frame, &views, &light, 0);
             pass.set_pipeline(&self.pipelines.weather);
             pass.draw(0..4, 0..rain + snow);
@@ -1229,7 +1250,11 @@ impl Renderer {
         encoder.copy_texture_to_texture(
             s.hdr_texture.as_image_copy(),
             s.emissive_texture.as_image_copy(),
-            s.hdr_texture.size(),
+            wgpu::Extent3d {
+                width: drawn.0,
+                height: drawn.1,
+                depth_or_array_layers: 1,
+            },
         );
         {
             let light = self.light_group(gpu, s, Some(screen), fog);
@@ -1239,6 +1264,7 @@ impl Renderer {
                 &[color(&s.hdr, None)],
                 depth(&s.depth, false),
             );
+            fit(&mut pass, drawn);
             self.geometry_pass(&mut pass, &frame, &views, &tables, 0);
             pass.set_bind_group(3, &light, &[]);
             let traced = self.rays.as_ref().filter(|_| self.settings.ray_reflections);
@@ -1301,6 +1327,7 @@ impl Renderer {
         views: &wgpu::BindGroup,
         tables: &wgpu::BindGroup,
         s: &Surfaces,
+        area: (u32, u32),
         index: usize,
     ) -> u32 {
         // Materials cost far more than triangles, so hidden pixels go first.
@@ -1309,6 +1336,7 @@ impl Renderer {
         if main {
             encoder.mark("depth");
             let mut pass = begin(encoder, "depth", &[], depth(&s.depth, true));
+            fit(&mut pass, area);
             self.geometry_pass(&mut pass, frame, views, tables, index);
             let buckets = [Bucket::Opaque, Bucket::Cutout];
             for (pipeline, bucket) in self.pipelines.first.iter().zip(buckets) {
@@ -1335,6 +1363,7 @@ impl Renderer {
                 depth(&s.depth, true)
             },
         );
+        fit(&mut pass, area);
         self.geometry_pass(&mut pass, frame, views, tables, index);
         let buckets = [Bucket::Opaque, Bucket::Cutout, Bucket::Decal];
         for (pipeline, bucket) in self.pipelines.gbuffer.iter().zip(buckets) {
@@ -1515,7 +1544,7 @@ impl Renderer {
 
     /// Width and height that the scene is drawn at, before upscaling.
     pub fn resolution(&self) -> (u32, u32) {
-        self.main.first().map_or((0, 0), |m| m.0.size)
+        self.drawn[0]
     }
 
     /// GPU milliseconds by part of the latest measured frame, in drawing

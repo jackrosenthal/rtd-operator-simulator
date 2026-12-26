@@ -25,7 +25,7 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
         let at = vec2i(uv * size);
         let c = textureLoad(color, at, 0).rgb / state.exposure;
         let l = log2(max(luminance(c), 1e-5));
-        let within = textureLoad(normal_map, vec2i(uv * vec2f(textureDimensions(normal_map))), 0).a < 0.0;
+        let within = textureLoad(normal_map, vec2i(uv * frame.drawn), 0).a < 0.0;
         if within {
             atomicAdd(&indoor[0], 1u);
             atomicAdd(&indoor[1], u32(clamp(l - log2(state.indoor) - LOW, 0.0, HIGH - LOW) * 64.0));
@@ -33,7 +33,7 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
         let b = u32(clamp((l - LOW) / (HIGH - LOW) * 64.0, 0.0, 63.0));
         // Weigh the road ahead over the edges and the sky.
         let q = (uv - vec2f(0.5, 0.58)) * vec2f(1.4, 2.0);
-        let ground = textureLoad(depth_map, vec2i(uv * vec2f(textureDimensions(depth_map))), 0) > 0.0;
+        let ground = textureLoad(depth_map, vec2i(uv * frame.drawn), 0) > 0.0;
         let w = select(0.1, 1.0, ground) * (40.0 + 280.0 * exp(-dot(q, q) * 3.0));
         atomicAdd(&bins[b + select(0u, 64u, within)], u32(w));
         if ground {

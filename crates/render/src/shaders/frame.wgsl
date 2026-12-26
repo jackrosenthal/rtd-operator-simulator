@@ -83,6 +83,10 @@ struct Frame {
     spray_count: u32,
     // Falls from 1 to 0 in the frames after the internal resolution changed.
     resized: f32,
+    // Texels in use, from the upper left, of the pictures at the internal
+    // resolution, in this frame and in the last one.
+    drawn: vec2f,
+    drawn_before: vec2f,
     // First probe of each grid relative to the main camera, and the spacing.
     probe_origin: array<vec4f, 3>,
     // The same for the textures of the last frame.
@@ -218,6 +222,14 @@ fn value_noise(p: vec2f) -> f32 {
 
 fn fbm(p: vec2f) -> f32 {
     return value_noise(p) * 0.5 + value_noise(p * 2.03 + 17.1) * 0.3 + value_noise(p * 4.11 + 5.7) * 0.2;
+}
+
+// Texels in use of a picture at half the resolution.
+fn halved(size: vec2f) -> vec2f { return ceil(size * 0.5); }
+
+// Where to sample a picture of `whole` texels, of which `size` are in use.
+fn part_of(uv: vec2f, size: vec2f, whole: vec2u) -> vec2f {
+    return clamp(uv * size, vec2f(0.5), size - 0.5) / vec2f(whole);
 }
 
 // How many samples to take.  Fewer lean on the temporal filter.

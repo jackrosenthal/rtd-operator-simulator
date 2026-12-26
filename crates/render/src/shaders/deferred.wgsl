@@ -92,7 +92,7 @@ fn contact(p: vec3f, n: vec3f, noise: f32) -> f32 {
         if c.w <= view.near { return 1.0; }
         let uv = c.xy / c.w * vec2f(0.5, -0.5) + 0.5;
         if any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) { return 1.0; }
-        let d = textureLoad(gb_depth, vec2i(uv * view.size), 0);
+        let d = textureLoad(gb_depth, vec2i(min(uv * view.size, view.size - 1.0)), 0);
         let behind = c.w - view.near / max(d, 1e-9);
         let bias = 0.01 * reach + c.w * (0.001 + row);
         if behind > bias && behind < max(reach * 0.4, bias * 2.0) { return 0.0; }
@@ -103,7 +103,7 @@ fn contact(p: vec3f, n: vec3f, noise: f32) -> f32 {
 // `sky_cover` from the blurred half-resolution map, by the texels on the same
 // surface as `s`, and directly for what is too thin for the map.
 fn smooth_cover(uv: vec2f, s: Point, indoor: bool, noise: f32) -> vec2f {
-    let size = vec2f(textureDimensions(ao_map));
+    let size = halved(view.size);
     let at = uv * size - 0.5;
     let f = fract(at);
     let reach = 0.004 * length(s.position) + 0.03;
@@ -205,7 +205,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
     // `ao` occludes the sky, and `crevice` only what is close.
     var ao = g0.a;
     if (frame.features & FEATURE_AO) != 0u && view.kind == 0u {
-        ao = min(ao, textureSampleLevel(ao_map, clamp_sampler, in.uv, 0.0).r);
+        ao = min(ao, coarse_smooth(ao_map, in.uv).r);
     }
 
     var diffuse = vec3f(0.0);
@@ -318,7 +318,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             }
         }
         if view.kind == 0u && (frame.features & FEATURE_RAY_BOUNCES) != 0u {
-            irradiance = textureSampleLevel(ray_bounce_map, clamp_sampler, in.uv, 0.0).rgb / state.exposure;
+            irradiance = coarse_smooth(ray_bounce_map, in.uv).rgb / state.exposure;
             // Rays miss what only a texture shows.
             diffuse += irradiance * tint * mix(1.0, g0.a, 0.7);
         } else {
@@ -380,7 +380,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
         env += (leaked + hall_glow) * ao;
         var hit = vec4f(0.0);
         if (frame.features & (FEATURE_SSR | FEATURE_RAY_REFLECTIONS)) != 0u && view.kind == 0u {
-            hit = textureSampleLevel(reflection_map, clamp_sampler, in.uv, 0.0);
+            hit = coarse_smooth(reflection_map, in.uv);
         }
         let reflected = env * (1.0 - hit.a) + hit.rgb / state.exposure;
         if coated {
