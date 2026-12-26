@@ -16,6 +16,7 @@ use rtd_world::{ObstacleKind, prop_size};
 
 use super::{Env, Site, gantries};
 use crate::amenities::{self, Amenities, Shelter};
+use crate::buildings::Footprint;
 use crate::geom;
 use crate::landcover::{LandCover, class};
 use crate::layers;
@@ -109,6 +110,29 @@ pub fn collect(env: &Env) -> Result<Props> {
         out.entry(id).or_default().extend(props);
     }
     Ok(out)
+}
+
+fn hut_sized(f: &Footprint, area: f64) -> bool {
+    f.area < area && matches!(f.kind, None | Some(BuildingKind::Shelter))
+}
+
+/// Indices of the footprints which bus shelters among `props` stand for.
+pub fn shelters(env: &Env, props: &Props) -> HashSet<usize> {
+    let places: Vec<[f64; 2]> = props
+        .values()
+        .flatten()
+        .filter(|p| matches!(p.kind, PropKind::BusShelter))
+        .map(|p| [p.pos[0] as f64, p.pos[1] as f64])
+        .collect();
+    let index = RTree::bulk_load(places);
+    let stands = |f: &Footprint| {
+        let near = index.nearest_neighbor(f.center.to_array());
+        near.is_some_and(|&p| f.center.distance(p.into()) < 2.5)
+    };
+    let all = env.footprints.iter().enumerate();
+    all.filter(|(_, f)| hut_sized(f, 20.0) && stands(f))
+        .map(|(i, _)| i)
+        .collect()
 }
 
 /// Nearest street edge: closest point, direction of the edge, and distance.
@@ -805,6 +829,17 @@ fn stops(out: &mut Placer) -> Result<()> {
             if let Some(k) = k {
                 standing.insert(k, p);
             }
+        }
+    }
+    // Unmapped shelters look like sheds in the survey.
+    for f in env.footprints.iter().filter(|f| hut_sized(f, 16.0)) {
+        let k = around(f.center).find(|&k| {
+            known[k]
+                .as_ref()
+                .is_some_and(|a| a.shelter != Shelter::Missing && a.places.is_empty())
+        });
+        if let Some(k) = k.filter(|&k| sites[k].1.p.distance(f.center) < 12.0) {
+            standing.entry(k).or_insert(f.center);
         }
     }
     for (k, (i, s)) in sites.iter().enumerate() {

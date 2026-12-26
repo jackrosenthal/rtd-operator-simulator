@@ -143,6 +143,7 @@ pub fn osm_kind(t: &Tags) -> Option<BuildingKind> {
     ) {
         (Some("school" | "university" | "college" | "kindergarten"), ..) => Some(School),
         (Some("place_of_worship"), ..) => Some(Church),
+        (Some("shelter"), ..) => Some(Shelter),
         (Some("hospital" | "clinic"), ..) => Some(Hospital),
         (Some("parking"), ..) => Some(Parking),
         (

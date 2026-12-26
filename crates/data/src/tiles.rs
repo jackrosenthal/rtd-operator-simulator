@@ -455,6 +455,11 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
     }
     let mut lines_of = areas::lines(input, grader)?;
     let mut props_of = props::collect(&env)?;
+    let shelters = props::shelters(&env, &props_of);
+    info!("{} buildings drawn as bus shelters instead", shelters.len());
+    for list in building_of.values_mut() {
+        list.retain(|i| !shelters.contains(i));
+    }
     let mut holes_of: HashMap<TileId, Vec<Polygon>> = HashMap::new();
     for h in grader.holes() {
         let c = h.outer[0];
