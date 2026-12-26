@@ -92,7 +92,7 @@ impl Ctx<'_> {
 pub struct Built {
     pub meshes: Vec<Placed>,
     /// Shop, porch, and door lamps, which burn after dark.  Beyond `Near`
-    /// detail, only the canopies of gas stations have any.
+    /// detail, only shop windows and the canopies of gas stations have any.
     pub lights: Vec<Light>,
     /// Lamps indoors, which burn by day, too.
     pub always: Vec<Light>,

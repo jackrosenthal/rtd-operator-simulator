@@ -970,7 +970,7 @@ impl Elevation<'_> {
                     b.rect(sill, f, u0 - 0.1, u1 + 0.1, v0 - 0.16, v0, 0.03);
                 }
             }
-            if self.near() && self.d == self.c.finest && s.glass == Glass::Shop && s.v < 2.0 {
+            if self.d == self.c.finest && s.glass == Glass::Shop && s.v < 2.0 {
                 let to = f.n * 0.55 - f.up * 0.83;
                 let color = [1.0, 0.82, 0.6];
                 let at = f.at(u, v1 - 0.4, -0.1);

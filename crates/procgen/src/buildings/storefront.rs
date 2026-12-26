@@ -453,26 +453,27 @@ fn shop(
         facades::steps(b, &w.f, [door - half, door + half], v0, w.ground_at(door));
         s.sidewalk(b, door, walk, &mut rng);
         c.doors.borrow_mut().extend(s.way_out(style, door));
-        if s.open {
-            // Light falls out of the window onto the walk.
-            let m = (u0 + u1) / 2.0;
-            let dir = s.f.n * 0.8 - s.f.up * 0.6;
-            let (cd, color) = match s.line {
-                Line::Drink => (200.0, [1.0, 0.6, 0.3]),
-                Line::Food => (500.0, [1.0, 0.74, 0.46]),
-                Line::Personal => (700.0, [0.97, 0.97, 0.92]),
-                _ if style == Style::Aluminum => (700.0, [1.0, 0.9, 0.76]),
-                _ => (700.0, [1.0, 0.82, 0.6]),
-            };
-            let k = if style == Style::Barred {
-                0.4
-            } else {
-                rng.range(0.6, 1.2)
-            };
-            // Wide windows shine farther.
-            let k = k * ((u1 - u0) / 8.0).clamp(0.5, 1.5);
-            c.spot(s.f.at(m, s.head - 0.4, -0.2), dir, color, cd * k, 24.0);
-        }
+    }
+    if s.open && d == c.finest {
+        // Light falls out of the window onto the walk.  `Middle` detail has the
+        // light too, so that no lamp comes on in front of the bus.
+        let m = (u0 + u1) / 2.0;
+        let dir = s.f.n * 0.8 - s.f.up * 0.6;
+        let (cd, color) = match s.line {
+            Line::Drink => (200.0, [1.0, 0.6, 0.3]),
+            Line::Food => (500.0, [1.0, 0.74, 0.46]),
+            Line::Personal => (700.0, [0.97, 0.97, 0.92]),
+            _ if style == Style::Aluminum => (700.0, [1.0, 0.9, 0.76]),
+            _ => (700.0, [1.0, 0.82, 0.6]),
+        };
+        let k = if style == Style::Barred {
+            0.4
+        } else {
+            Rng::at(at.x, at.y).range(0.6, 1.2)
+        };
+        // Wide windows shine farther.
+        let k = k * ((u1 - u0) / 8.0).clamp(0.5, 1.5);
+        c.spot(s.f.at(m, s.head - 0.4, -0.2), dir, color, cd * k, 24.0);
     }
 }
 
