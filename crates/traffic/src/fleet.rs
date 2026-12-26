@@ -860,7 +860,8 @@ impl Traffic {
             }),
             visitor: (f == OTHERS).then(|| Visitor::new(&day.schedule.net, vehicle.trips[trip])),
         };
-        place(&mut out, front, self.focus, world);
+        let axle = front - (out.heading() * out.steered()).extend(0.0);
+        place(&mut out, axle, self.focus, world);
         for s in &mut out.sections {
             s.previous = s.pose;
         }

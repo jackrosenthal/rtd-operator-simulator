@@ -3011,9 +3011,8 @@ impl Traffic {
         };
         let before = deep(v);
         let old: Vec<Pose> = v.sections.iter().map(|s| s.pose).collect();
-        let (p, t) = d.course.at(d.x - step);
-        let front = p + (t.perp() * d.aside).extend(0.0);
-        place(v, front, self.focus, world);
+        let (p, t) = d.course.at(d.x - step - v.steered());
+        place(v, p + (t.perp() * d.aside).extend(0.0), self.focus, world);
         if deep(v) > before + 0.02 {
             for (s, old) in v.sections.iter_mut().zip(old) {
                 s.pose = old;
@@ -3167,7 +3166,8 @@ impl Traffic {
             let (p, t) = d.course.at(x);
             (p + (t.perp() * d.aside).extend(0.0), t)
         };
-        let (front, course) = at(d.x);
+        let (_, course) = at(d.x);
+        let (axle, _) = at(d.x - v.steered());
         let old: Vec<Pose> = v.sections.iter().map(|s| s.pose).collect();
         let from = v.front().truncate();
         let depth = |v: &Vehicle| {
@@ -3178,7 +3178,7 @@ impl Traffic {
         };
         d.squeeze = (d.squeeze - DT).max(0.0);
         let touching = depth(v).map_or(0.0, |t| t.0);
-        place(v, front, self.focus, world);
+        place(v, axle, self.focus, world);
         // The rear cuts corners, so the path ahead does not show everything.
         for _ in 0..2 {
             if !swing_out(v, course, &self.space, me) {
@@ -3204,7 +3204,7 @@ impl Traffic {
             for (s, old) in v.sections.iter_mut().zip(&old) {
                 s.pose = *old;
             }
-            let (p, t) = d.course.at(d.x);
+            let (p, t) = d.course.at(d.x - v.steered());
             place(v, p + (t.perp() * d.aside).extend(0.0), self.focus, world);
             hit = bump(v, d);
             if hit.is_none() {
@@ -3641,9 +3641,10 @@ const FALL: f64 = 3.0;
 /// section's length.
 pub(crate) const AXLE: f64 = 0.78;
 
-/// Moves the front bumper to a point, and lets the rest of the vehicle follow.
-pub(crate) fn place(v: &mut Vehicle, front: DVec3, focus: DVec3, world: &World) {
-    let close = front.distance_squared(focus) < DETAIL * DETAIL;
+/// Moves the point of [`Vehicle::steered`] to `at`, and lets the rest of the
+/// vehicle follow.
+pub(crate) fn place(v: &mut Vehicle, at: DVec3, focus: DVec3, world: &World) {
+    let close = at.distance_squared(focus) < DETAIL * DETAIL;
     let settle = |p: DVec3| {
         // Below a hole in a deck lies another street.
         if close
@@ -3654,11 +3655,12 @@ pub(crate) fn place(v: &mut Vehicle, front: DVec3, focus: DVec3, world: &World) 
         }
         p
     };
-    let mut front = front;
+    let (mut front, mut nose) = (at, v.steered());
     for s in &mut v.sections {
         let axle = s.length * AXLE;
         let old = s.pose.position.truncate() - DVec2::from_angle(s.pose.heading) * axle;
         let axis = (front.truncate() - old).normalize_or(DVec2::from_angle(s.pose.heading));
+        front += (axis * std::mem::take(&mut nose)).extend(0.0);
         let rear = (front.truncate() - axis * axle).extend(s.pose.position.z);
         let (f, r) = (settle(front), settle(rear.with_z(front.z)));
         s.pose = Pose {

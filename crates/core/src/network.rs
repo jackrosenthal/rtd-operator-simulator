@@ -70,7 +70,8 @@ pub struct Stop {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Shape {
     pub id: String,
-    /// Path the vehicle's centerline follows: lane-accurate, with elevation.
+    /// Path which the middle of the vehicle follows, on right turns of buses the
+    /// middle of the front axle: lane-accurate, with elevation.
     pub path: Vec<[f32; 3]>,
     /// Cumulative meters along `path`; same length.
     pub dist: Vec<f32>,

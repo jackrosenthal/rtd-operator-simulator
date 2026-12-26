@@ -244,6 +244,12 @@ impl Vehicle {
         DVec2::from_angle(self.sections[0].pose.heading)
     }
 
+    /// Meters behind the front bumper of the point which follows the way.  Bus
+    /// paths are drawn for the front axle.
+    pub(crate) fn steered(&self) -> f64 {
+        if self.kind == Kind::Bus { 2.2 } else { 0.0 }
+    }
+
     pub fn velocity(&self) -> DVec2 {
         self.heading() * self.speed
     }
