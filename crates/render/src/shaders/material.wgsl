@@ -334,6 +334,77 @@ fn splashes(s: ptr<function, Surf>, c: vec4f, uv: vec2f, fine: vec4f, blot: vec4
     (*s).albedo = mix((*s).albedo, (*s).albedo * 0.5 + vec3f(0.04, 0.034, 0.026), 0.75 * dirt);
 }
 
+// Repairs, cracks, salts, and water marks on a clad wall.  `seed` differs from
+// wall to wall.
+fn aged(s: ptr<function, Surf>, layer: u32, uv: vec2f, place: vec3f, seed: f32, fine: vec4f, pixel: f32) {
+    let brick = layer >= 12u && layer <= 15u;
+    // From 1 at the parapet to 0 some way below; see `eaved` in `kit.rs`.
+    let top = saturate((1.0 - (*s).sky) * 5.0);
+    // By place, to run on where two pieces of a wall meet.
+    let wide = tile_noise(place / 8.0 + 0.19, pixel / 8.0);
+    let tall = tile_noise(vec3f(place.xy / 4.0, place.z / 16.0) + 0.43, pixel / 4.0);
+    if brick || layer == 8u || layer == 16u {
+        // Soot, sun, and damp leave no wall in one tone.
+        // Stucco has no joints to break up spots, so only broad ones look right.
+        let even = select(0.0, 1.0, layer == 16u);
+        let tone = smoothstep(0.3, 0.7, mix(wide.r * 0.7 + tall.g * 0.3, tile_noise(place / 32.0 + 0.61, pixel / 32.0).r, even));
+        let worn = mix(vec3f(0.74, 0.75, 0.78), vec3f(1.12, 1.1, 1.06), tone);
+        (*s).albedo *= mix(worn, vec3f(1.0), 0.45 * even);
+    }
+    if brick {
+        // Rebuilt courses never match, and end in teeth.
+        let course = floor(uv.y / 0.075);
+        let x = uv.x + (hash11(course + 0.5) - 0.5) * 0.3 * (1.0 - smoothstep(0.03, 0.08, pixel));
+        let cell = floor(x / 7.0);
+        let h = hash33(vec3f(cell + 0.5, seed, 3.7));
+        let half = 0.7 + 1.6 * h.z;
+        let off = abs(x - cell * 7.0 - 3.5 - (h.y - 0.5) * 2.0) - half;
+        let soft = max(pixel, 0.01);
+        // Most repairs run up to the parapet, and some fill an old opening.
+        let filled = abs(course * 0.075 - 1.2 - 2.6 * h.y) < 0.5 + 0.6 * fract(h.z * 7.0);
+        let crowned = smoothstep(0.0, 0.05, top - 0.2 - 0.4 * h.y) * step(h.x, 0.4);
+        let rebuilt = (1.0 - smoothstep(-soft, soft, off)) * select(crowned, 1.0, filled && h.x > 0.8);
+        (*s).albedo *= mix(vec3f(1.0), select(vec3f(0.74, 0.72, 0.73), vec3f(1.26, 1.14, 1.05), h.y > 0.45), rebuilt);
+
+        // Settling opens joints in steps, which masons fill with new mortar.
+        let block = floor(uv.x / 11.0);
+        let g = hash33(vec3f(block + 0.5, seed, 9.1));
+        let k = floor(uv.y / 0.15);
+        let turn = select(-1.0, 1.0, g.y > 0.5);
+        let start = (block + 0.35 + 0.3 * g.z) * 11.0;
+        let bends = sin(vec2f(k, k + 1.0) * 0.8 + g.z * 40.0) * 0.22 + sin(vec2f(k, k + 1.0) * 2.3 + g.y * 40.0) * 0.12;
+        let at = vec2f(k, k + 1.0) * 0.08 * turn + bends + (vec2f(hash11(k + 0.5), hash11(k + 1.5)) - 0.5) * 0.1 + start;
+        let width = max(0.015, pixel * 0.7);
+        let rise = uv.y - k * 0.15;
+        let upright = 1.0 - smoothstep(0.5, 1.5, abs(uv.x - at.x) / width);
+        let bed = (1.0 - smoothstep(0.5, 1.5, (0.15 - rise) / width)) * step(min(at.x, at.y), uv.x) * step(uv.x, max(at.x, at.y));
+        let span = smoothstep(0.3, 0.5, uv.y - g.z) * (1.0 - smoothstep(2.0, 2.4, uv.y - g.z - g.y));
+        let mortar = max(upright, bed) * (0.015 / width) * span * step(g.x, 0.45);
+        (*s).albedo = mix((*s).albedo, vec3f(luminance((*s).albedo) * 1.3 + 0.06), 0.6 * mortar);
+
+        // Salts which water leaves behind.
+        let foot = 1.0 - smoothstep(0.3, 1.6, uv.y);
+        let row = floor(uv.y / 0.075);
+        let each = hash21(vec2f(floor(uv.x / 0.21 + 0.5 * fract(row * 0.5) * 2.0), row) + seed);
+        let grain = mix(each, 0.5, smoothstep(0.02, 0.06, pixel));
+        let salt = smoothstep(0.52, 0.7, wide.b * 0.4 + tall.g * 0.6 + (fine.g - 0.5) * 0.3 + (grain - 0.5) * 0.2) * max(0.35, max(top, foot));
+        (*s).albedo = mix((*s).albedo, vec3f(luminance((*s).albedo) * 1.15 + 0.09), 0.55 * salt);
+    } else if layer == 16u {
+        // Hairlines in stucco.
+        let crazed = tile_noise(vec3f(uv / 5.0, seed + 0.5), pixel / 5.0);
+        let line = 1.0 - smoothstep(0.004, 0.014, abs(crazed.r - 0.5));
+        (*s).albedo *= 1.0 - 0.35 * line * smoothstep(0.45, 0.6, wide.b) * (1.0 - smoothstep(0.01, 0.035, pixel));
+    }
+    // Water runs over the wall where a roof drains badly.
+    let bay = floor(uv.x / 8.0);
+    let d = hash33(vec3f(bay + 0.5, seed, 5.3));
+    let run = tile_noise(vec3f(uv.x / 1.5, uv.y / 12.0, seed), pixel / 1.5);
+    let reach = 0.12 + 0.25 * d.z;
+    let beside = abs(uv.x - (bay + 0.2 + 0.6 * d.y) * 8.0) / reach + (run.r - 0.5) * 1.2;
+    let stain = (1.0 - smoothstep(0.3, 1.0, beside)) * smoothstep(0.02, 0.5, top) * step(d.x, 0.35);
+    (*s).albedo *= 1.0 - vec3f(0.42, 0.44, 0.47) * stain;
+}
+
 // Streaks which rain leaves below roofs and sills.
 fn streaks(s: ptr<function, Surf>, place: vec3f, blot: vec4f, pixel: f32) {
     let run = tile_noise(vec3f(place.xy / 8.0, place.z / 32.0), pixel / 8.0);
@@ -896,7 +967,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
             }
             if is_clad { joints(&s, clad, uv, t, b, pixel); }
-            if is_clad && !is_curb { splashes(&s, clad, uv, fine, blot, pixel); }
+            if is_clad && !is_curb {
+                splashes(&s, clad, uv, fine, blot, pixel);
+                // The left end of the wall tells buildings apart.
+                let end = vec2i(floor((place - t * uv.x).xy / 2.0)) & vec2i(127);
+                aged(&s, layer, uv, place, hash22(vec2f(end)).x * 64.0, fine, pixel);
+            }
             if upright && distance < 150.0 && v.indoor < 1.0 { streaks(&s, place, blot, pixel); }
             // Full roughness marks distant land, which has no sheen: a surface
             // which crossed that limit in spots would look wet there.
