@@ -313,7 +313,7 @@ pub fn shops(
     let bays = bays(l, w, trade, rng);
     if !matches!(trade, Trade::Strip | Trade::Large) && d != Detail::Far {
         let ends: Vec<f32> = bays.iter().map(|b| b.0[0]).chain([w.len]).collect();
-        relief(b, l, w, [wall, trim], &ends, v1);
+        relief(c, b, l, w, [wall, trim], &ends, v1);
     }
     for ([u0, u1], s, r) in bays {
         let high = (0..=4).map(|k| w.ground_at(u0 + (u1 - u0) * k as f32 / 4.0));
@@ -325,9 +325,25 @@ pub fn shops(
     }
 }
 
+/// Whether what stands `out` meters from a wall stays clear of buses, whose
+/// mirrors reach over the curb.
+fn clear_of_buses(c: &Ctx, f: &Frame, u: f32, out: f32) -> bool {
+    let edge = c.origin + f.at(u, 0.0, out).as_dvec3();
+    let street = c.streets.front(edge.truncate().as_vec2(), 30.0);
+    street.is_none_or(|h| h.curb() > 0.7)
+}
+
 /// Brick piers between shops, and what stands on the parapet of a building with
 /// a single story: caps, gables, or steps.
-fn relief(b: &mut Builder, l: &Lot, w: &Wall, [wall, trim]: [Skin; 2], ends: &[f32], v1: f32) {
+fn relief(
+    c: &Ctx,
+    b: &mut Builder,
+    l: &Lot,
+    w: &Wall,
+    [wall, trim]: [Skin; 2],
+    ends: &[f32],
+    v1: f32,
+) {
     const HALF: f32 = 0.2;
     /// Out from the wall, and back over the roof.
     const OUT: f32 = 0.09;
@@ -339,6 +355,9 @@ fn relief(b: &mut Builder, l: &Lot, w: &Wall, [wall, trim]: [Skin; 2], ends: &[f
     let capped = kind < 7 && rng.chance(0.7);
     for &u in ends {
         let u = u.within(HALF, w.len - HALF);
+        if !clear_of_buses(c, f, u, OUT) {
+            continue;
+        }
         let (a, z) = (u - HALF, u + HALF);
         b.bar(wall, f, a, z, w.ground_at(u), v1, 0.0, OUT, skip::BACK);
         if capped {
@@ -573,6 +592,12 @@ fn shop(
         s.far(b);
         return;
     }
+    // A bus along the wall would hit even a narrow canopy.
+    let style = if style == Style::Tavern && !s.sheltered(0.4) {
+        Style::Modern
+    } else {
+        style
+    };
     let (door, band) = match style {
         Style::Traditional => (s.traditional(b, &mut rng), s.wall),
         Style::Aluminum => s.aluminum(b, &mut rng),
@@ -918,16 +943,12 @@ impl Shop<'_> {
         u
     }
 
-    /// Whether what stands `out` meters from the front stays clear of buses,
-    /// whose mirrors reach over the curb.
+    /// Whether a roof or a sign `out` meters from the front stays clear of
+    /// buses.
     fn sheltered(&self, out: f32) -> bool {
         let [u0, u1, ..] = self.r;
-        !self.kiosk
-            && [u0, (u0 + u1) / 2.0, u1].into_iter().all(|u| {
-                let edge = self.c.origin + self.f.at(u, 0.0, out).as_dvec3();
-                let street = self.c.streets.front(edge.truncate().as_vec2(), 30.0);
-                street.is_none_or(|h| h.curb() > 0.7)
-            })
+        let mut ends = [u0, (u0 + u1) / 2.0, u1].into_iter();
+        !self.kiosk && ends.all(|u| clear_of_buses(self.c, &self.f, u, out))
     }
 
     /// Whether the lamps light what stands around.  Every level of detail draws
