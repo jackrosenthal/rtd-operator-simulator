@@ -410,20 +410,25 @@ impl<'a> Site<'a> {
             screen_size,
         };
         if !self.spires.is_empty() {
-            // Half of the trees cover the same ground from afar and in mirrors.
-            let half: Vec<Spire> = self
+            // Fewer, wider trees cover the same ground from afar and in mirrors.
+            let (every, wider) = if self.distant || self.lib.yard_trees < 1.0 {
+                (3, 1.6)
+            } else {
+                (2, 1.45)
+            };
+            let few: Vec<Spire> = self
                 .spires
                 .iter()
-                .step_by(2)
+                .step_by(every)
                 .map(|t| Spire {
-                    wide: 1.45 * t.wide,
+                    wide: wider * t.wide,
                     tiers: 1,
                     ..*t
                 })
                 .collect();
             // Shadows end before the farthest tiles.
             let cast_shadows = !self.distant;
-            mass(vec![lod(&self.spires, 0.8), lod(&half, 0.0)], cast_shadows);
+            mass(vec![lod(&self.spires, 0.8), lod(&few, 0.0)], cast_shadows);
         }
         if !self.cores.is_empty() {
             mass(vec![lod(&self.cores, 0.0)], true);
@@ -684,7 +689,7 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
         let species = mountain(s.input, pos, r.below(10));
         let foot = s.local(ground);
         let height = height.clamp(2.5, 32.0);
-        s.spires.push(Spire {
+        let tree = Spire {
             foot,
             height,
             species,
@@ -696,7 +701,22 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
                 false => 1,
             },
             core: false,
-        });
+        };
+        if tree.wide < 1.3 {
+            s.spires.push(tree);
+            return;
+        }
+        // One cone as wide as two trees looks like a pyramid.
+        let apart =
+            Vec2::from_angle(r.range(0.0, std::f32::consts::TAU)) * 0.1 * height * tree.wide;
+        for (side, tall) in [(1.0, 1.0), (-1.0, r.range(0.55, 0.85))] {
+            s.spires.push(Spire {
+                foot: foot + (side * apart).extend(0.0),
+                height: height * tall,
+                wide: 0.68 * tree.wide,
+                ..tree
+            });
+        }
         return;
     }
     if thin && !forest {
