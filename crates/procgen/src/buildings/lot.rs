@@ -259,7 +259,13 @@ pub fn lots<'a>(
                 let f = Frame::wall(a.extend(l.base), b.extend(l.base));
                 let n = f.n.truncate();
                 let party = [0.25, 0.5, 0.75]
-                    .map(|t| covered(i, a.lerp(b, t) + n * 0.6, 0.4) - l.base)
+                    .map(|t| {
+                        // Where maps draw a building twice, the outlines stand
+                        // a few centimeters apart.
+                        let q = a.lerp(b, t);
+                        let close = covered(i, q + n * 0.1, 0.0);
+                        close.max(covered(i, q + n * 0.6, 0.4)) - l.base
+                    })
                     .into_iter()
                     .fold(f32::MAX, f32::min)
                     .max(0.0);
