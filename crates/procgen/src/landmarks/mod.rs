@@ -11,7 +11,7 @@ mod airport;
 mod art;
 mod cheesman;
 mod civic;
-mod convention;
+pub(crate) mod convention;
 mod culture;
 mod depot_square;
 mod elitch;

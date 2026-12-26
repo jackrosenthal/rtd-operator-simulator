@@ -29,6 +29,8 @@ const SOUTH: [Vec2; 4] = [
 /// Underside and floor of the north hall above the ground, clear of the
 /// trains' wire.
 const DECK: [f32; 2] = [7.2, 8.6];
+/// From the roof's edge along 14th Street in to the front of the deck.
+const FRONT: f32 = 6.0;
 /// Points of the surveyed outline which follow the roofs.
 const ROOF_LINE: [Vec2; 5] = [
     Vec2::new(74.89, 147.11),
@@ -49,6 +51,16 @@ const PANE: Vec2 = Vec2::new(3.0, 1.5);
 pub fn undercroft() -> Vec<Vec2> {
     let ring = [NORTH[0], NORTH[1], NORTH[2], NORTH[3], SOUTH[2], SOUTH[1]];
     inset(&ring, -1.5)
+}
+
+/// A point on the front edge of the ceiling above the platforms, and the way
+/// in from there, in the world.
+pub(crate) fn front() -> Option<[Vec2; 2]> {
+    let entry = super::entries()
+        .iter()
+        .find(|e| e.id == "convention-center")?;
+    let roof = Roof::new(NORTH, 0.0, 0.0);
+    Some([entry.plan().as_vec2() + roof.at(0.0, FRONT), roof.inward])
 }
 
 struct Roof {
@@ -441,8 +453,8 @@ fn north(s: &mut Stage) {
     let deck = DECK.map(|v| track + v);
     let plan = [
         roof.rear(-5.0),
-        roof.at(6.0, 6.0),
-        roof.at(60.0, 6.0),
+        roof.at(6.0, FRONT),
+        roof.at(60.0, FRONT),
         roof.rear(5.0),
     ];
     for w in plan.windows(2) {

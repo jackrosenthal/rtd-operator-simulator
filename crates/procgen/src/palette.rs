@@ -897,6 +897,21 @@ impl Palette {
         b.quad_uv(skin, [q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
     }
 
+    /// Thin rod, which fades where the view is wider than the rod.
+    pub fn rod(&self, b: &mut Builder, c: Color, [a, z]: [Vec3; 2], width: f32) {
+        // Two cards, each with one of the bars.
+        let half = width * BAR_PITCH / 2.0;
+        let along = (z - a).normalize_or(Vec3::Z);
+        let side = along.any_orthonormal_vector();
+        let uv = [0.0, 1.0, 1.0, 0.0].map(|u| Vec2::new(u / PICKETS as f32, 0.0));
+        let skin = Skin::new(self.pickets, c);
+        for h in [side * half, along.cross(side) * half] {
+            let q = [a - h, a + h, z + h, z - h];
+            b.quad_uv(skin, q, uv);
+            b.quad_uv(skin, [q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
+        }
+    }
+
     pub fn flat(&self, c: Color) -> Skin {
         Skin::new(self.matte, c)
     }
@@ -1020,6 +1035,8 @@ pub(crate) fn chain_link(up: &Uploader) -> MaterialId {
 
 /// Bars across the picture of `pickets`.
 const PICKETS: u32 = 8;
+/// Widths of a bar from one to the next.
+const BAR_PITCH: f32 = 8.0;
 
 fn pickets(up: &Uploader) -> MaterialId {
     const N: u32 = 256;
@@ -1027,7 +1044,7 @@ fn pickets(up: &Uploader) -> MaterialId {
     let row: Vec<u8> = (0..N)
         .flat_map(|x| {
             let off = ((x as f32 + 0.5) % pitch - pitch / 2.0).abs();
-            let a = (0.5 + pitch / 16.0 - off).clamp(0.0, 1.0);
+            let a = (0.5 + pitch / BAR_PITCH / 2.0 - off).clamp(0.0, 1.0);
             [255, 255, 255, (a * 255.0) as u8]
         })
         .collect();

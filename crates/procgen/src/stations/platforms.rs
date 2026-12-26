@@ -19,6 +19,7 @@ use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
     skip,
 };
+use crate::landmarks::convention;
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
 use crate::passage::Passage;
 use crate::props::{Footprint, Item, PlatformHead, Ramp, Site, galvanized};
@@ -2085,10 +2086,18 @@ fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, north: [bool; 2
 /// Ceiling of a dark grid in white frames on round columns, under the
 /// Convention Center.
 fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
+    /// Meters from the platform up into the slabs, which hide the ends of columns
+    /// and rods.
+    const OVERHEAD: f32 = 7.5;
     let heading = d.toward.y.atan2(d.toward.x);
     let spine = if d.both { 0.0 } else { d.spine() * 0.4 };
     let bays = ((d.half.x * 2.0 / 14.0).floor() as i32).max(2);
     let step = d.half.x * 2.0 / bays as f32;
+    // The ends of the platforms lie in front of the hall.
+    let front = convention::front();
+    let shift = s.origin.truncate().as_vec2();
+    let covered =
+        |p: Vec3| front.is_some_and(|[at, inward]| (p.truncate() + shift - at).dot(inward) > 0.2);
     for i in 0..bays {
         let along = (i as f32 + 0.5) * step - d.half.x;
         let mid = d.at(along, spine);
@@ -2097,6 +2106,7 @@ fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
         }
         let f = Frame::facing(s.local(mid), heading);
         let pal = &s.lib.palette;
+        let column = if covered(f.o) { OVERHEAD } else { 5.6 };
         let white = pal.painted(rgb(0xcfd1cc));
         let dark = pal.painted(rgb(0x4b4338));
         let deep = (d.half.y - 0.3).clamp(1.2, 2.6);
@@ -2104,7 +2114,7 @@ fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
             b.tube(
                 Surface::ConcreteWall,
                 f.at(0.0, 0.0, 0.0),
-                f.at(0.0, 5.6, 0.0),
+                f.at(0.0, column, 0.0),
                 0.5,
                 0.5,
                 if fine { 20 } else { 6 },
@@ -2151,6 +2161,27 @@ fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
                     0.14,
                     12,
                 );
+            }
+            let steel = rgb(0x77756f);
+            let place = |k: i32, n: i32, reach: f32| reach * (2.0 * k as f32 / n as f32 - 1.0);
+            let columns = (2.0 * u / 1.5).round() as i32;
+            let rows = (2.0 * deep / 1.3).round() as i32;
+            for k in 0..=columns {
+                let x = place(k, columns, u - 0.3);
+                for row in 0..=rows {
+                    let out = place(row, rows, deep - 0.2);
+                    let foot = f.at(x, v + 0.18, out);
+                    if !covered(foot) || Vec2::new(x, out).length() < 0.6 {
+                        continue;
+                    }
+                    let head = f.at(x, OVERHEAD, out);
+                    pal.rod(b, steel, [foot, head], 0.014);
+                    // Braces between some of the outer rods.
+                    if k % 3 == 1 && k < columns && row % rows == 0 {
+                        let next = f.at(place(k + 1, columns, u - 0.3), v + 0.18, out);
+                        pal.rod(b, steel, [next, head], 0.007);
+                    }
+                }
             }
         }
         // The hall above keeps the daylight out, and photos show the lamps on
