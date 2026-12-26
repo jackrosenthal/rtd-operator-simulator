@@ -43,7 +43,7 @@ pub fn brick(rng: &mut Rng, red: f32) -> Skin {
                 WHITE,
                 rgb(0xfff0d8),
                 rgb(0xecffff),
-                rgb(0xd4d7ce),
+                rgb(0xdcd4c8),
                 rgb(0xf3e0ec),
             ]),
         )
