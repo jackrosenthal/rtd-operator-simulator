@@ -122,7 +122,9 @@ pub(crate) fn gather(
         let (world, basis) = scene.light_world(light);
         let p = (world - eye).as_vec3();
         let distance = p.length();
-        if distance > reach + light.range {
+        // Small lamps matter only up close, and crowd the coarse cells far away.
+        let near = ((60.0 - distance / light.range) / 10.0).clamp(0.0, 1.0);
+        if distance > reach + light.range || near == 0.0 {
             continue;
         }
         let (direction, inner, outer) = match light.kind {
@@ -140,7 +142,7 @@ pub(crate) fn gather(
         let gpu = GpuLight {
             position: p.to_array(),
             range: light.range,
-            color: light.color.map(|c| c * light.intensity),
+            color: light.color.map(|c| c * light.intensity * near),
             radius: light.radius,
             direction: direction.to_array(),
             // A point light passes every direction.
