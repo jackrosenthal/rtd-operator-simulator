@@ -2022,6 +2022,7 @@ fn realign(osm: &mut Osm) -> Result<()> {
     struct Redrawn {
         way: i64,
         line: Vec<[f64; 2]>,
+        onto: Option<i64>,
         lane: Option<f64>,
     }
     #[derive(serde::Deserialize)]
@@ -2041,6 +2042,9 @@ fn realign(osm: &mut Osm) -> Result<()> {
     }
     for r in file.redrawn {
         let line = project(&r.line);
+        if let (Some(onto), Some(&end)) = (r.onto, line.last()) {
+            join(osm, r.way, onto, end);
+        }
         redraw_way(osm, r.way, &line).with_context(|| format!("redrawing way {}", r.way))?;
         if let Some(width) = r.lane {
             one_lane(osm, r.way, width);
@@ -2132,6 +2136,28 @@ fn divide(osm: &mut Osm, way: i64, onto: i64, line: &[DVec2]) -> Result<()> {
         tags: old.tags,
     });
     redraw_way(osm, -way, line)
+}
+
+/// Ends `way` on `onto`, at a new node near `p`.
+fn join(osm: &mut Osm, way: i64, onto: i64, p: DVec2) {
+    let find = |id: i64| osm.ways.iter().position(|w| w.id == id);
+    let (Some(way), Some(onto)) = (find(way), find(onto)) else {
+        return;
+    };
+    let line = osm.ways[onto].nodes.windows(2).enumerate().map(|(i, n)| {
+        let [a, b] = [n[0], n[1]].map(|n| osm.pos[n as usize]);
+        let (d, t) = geom::seg_dist(p, a, b);
+        (d, i + 1, a.lerp(b, t))
+    });
+    let Some((_, i, q)) = line.min_by(|a, b| a.0.total_cmp(&b.0)) else {
+        return;
+    };
+    let new = osm.pos.len() as u32;
+    osm.pos.push(q);
+    osm.ways[onto].nodes.insert(i, new);
+    if let Some(last) = osm.ways[way].nodes.last_mut() {
+        *last = new;
+    }
 }
 
 /// Lays a way along `line` from end to end.

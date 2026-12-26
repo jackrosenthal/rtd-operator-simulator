@@ -4,7 +4,8 @@
 # line covers only a `part`, nodes past either end stay.
 #
 # A `redrawn` way runs along `line` from end to end, in the way's direction.  With
-# a `lane`, the way is one lane of that many meters, one way.
+# a `lane`, the way is one lane of that many meters, one way.  The way may end on
+# another one, `onto`.
 #
 # A `divided` way becomes two one-way ones.  The new one, whose ID is negative,
 # runs along `line` against the way's direction, and on to the way `onto`.
@@ -269,16 +270,23 @@ line = [
 confidence = "inferred"
 source = "Middle of the pavement between the curbs in DRAPP 2022; same layout in Esri 2025"
 
-[[realigned]]
-place = "US 36 & Broomfield Station, road past Gates E and F"
-ways = [579964325]
+[[redrawn]]
+place = "US 36 & Broomfield Station, road past Gates E and F to the way out"
+way = 579964325
+onto = 368958714
+lane = 8.0
 line = [
   [39.9063230, -105.0860970],
   [39.9066004, -105.0863166],
-  [39.9069017, -105.0865864],
+  [39.9067821, -105.0864703],
+  [39.9068382, -105.0865232],
+  [39.9068944, -105.0865619],
+  [39.9069494, -105.0865962],
+  [39.9069912, -105.0866420],
+  [39.9070166, -105.0867064],
 ]
-confidence = "confirmed"
-source = "Middle of the pavement between the planted island and the median in DRAPP 2022"
+confidence = "inferred"
+source = "Middle of the pavement between the planted island and the median in DRAPP 2022, and then the open pavement north of the median; the gates are on the right of buses toward the way out"
 
 [[realigned]]
 place = "Lafayette Park-n-Ride, road beside the planted island"
