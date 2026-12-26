@@ -78,8 +78,14 @@ struct Shop<'a> {
     font: Font,
     vacant: bool,
     open: bool,
+    glows: bool,
     age: f32,
     number: u32,
+    /// Whether the one tall sign over the walk of this part of the block hangs
+    /// here.
+    landmark: bool,
+    /// How many shops have an awning.
+    awnings: f32,
     /// Too small for a sign or a roof over the walk.
     kiosk: bool,
     /// What the posters in the windows say so far.
@@ -97,9 +103,11 @@ pub struct Tenant {
     pub ink: Color,
     pub font: Font,
     pub vacant: bool,
-    /// Whether customers still come after dark.  Closed shops turn off the
-    /// signs and most lamps.
+    /// Whether customers still come after dark.  Closed shops turn off most
+    /// lamps.
     pub open: bool,
+    /// Whether the signs shine after dark.
+    glows: bool,
     wall: Skin,
     /// Wear of letters painted on the wall, to 1.
     pub age: f32,
@@ -184,15 +192,10 @@ impl Tenant {
             Trade::Strip | Trade::Trendy => 0.05,
             _ => 0.0,
         });
-        let evening = match line {
-            Line::Drink => 1.0,
-            Line::Corner => 0.9,
-            Line::Food => 0.85,
-            Line::Goods => 0.4,
-            Line::Personal => 0.3,
-        };
         let place = u64::from(at.x.to_bits()) << 32 | u64::from(at.y.to_bits());
-        let open = !vacant && Rng::new(place).chance(evening);
+        let mut place = Rng::new(place);
+        let open = !vacant && place.chance(names::evening(kind));
+        let glows = open || !vacant && place.chance(0.5);
         // Half of the shops keep their paint fresh, and one in ten lets it go.
         let age = if rng.chance(0.2) {
             0.0
@@ -212,6 +215,7 @@ impl Tenant {
             font,
             vacant,
             open,
+            glows,
             wall,
             age,
         }
@@ -225,7 +229,7 @@ impl Tenant {
         /// Meters from the corner.
         const POST: f32 = 0.45;
         const SILL: f32 = 0.6;
-        let wide = (len - 2.0).min(3.6);
+        let wide = (len - 1.4).min(5.0);
         let head = head(v0, v1);
         if self.vacant || wide < 1.8 || head - v0 < 2.0 {
             return None;
@@ -467,6 +471,7 @@ fn style(l: &Lot, trade: Trade, rng: &mut Rng) -> Style {
             Modern,
             Modern,
             Tavern,
+            Tavern,
             Barred,
         ]),
         (Trade::Strip, _) => rng.pick(&[Aluminum, Aluminum, Aluminum, Aluminum, Tavern]),
@@ -486,6 +491,16 @@ fn style(l: &Lot, trade: Trade, rng: &mut Rng) -> Style {
             Modern,
         ]),
     }
+}
+
+/// Whether the one tall sign of about 60 m of street hangs on a front of width
+/// `wide` around `at`.  Tall signs stand out only while they are rare.
+fn landmark(at: Vec2, f: &Frame, wide: f32) -> bool {
+    const EACH: f32 = 60.0;
+    let (along, out) = (at.dot(f.r.truncate()), at.dot(f.n.truncate()));
+    let part = (along / EACH).floor();
+    let place = Rng::at(part, (out / 25.0).round()).range(0.1, 0.9);
+    ((part + place) * EACH - along).abs() < wide / 2.0
 }
 
 /// Street number at a wall.  Denver counts from Broadway and Ellsworth Avenue,
@@ -545,8 +560,11 @@ fn shop(
         font: t.font,
         vacant: t.vacant,
         open: t.open,
+        glows: t.glows,
         age: t.age,
         number: number(at, &w.f, &mut rng),
+        landmark: landmark(at, &w.f, u1 - u0),
+        awnings: if trade == Trade::Colfax { 0.7 } else { 0.5 },
         kiosk: l.area < 20.0,
         posted: RefCell::default(),
         d,
@@ -927,9 +945,18 @@ impl Shop<'_> {
         }
     }
 
-    /// Letters which glow while the shop is open.
+    /// A lamp in a sign.
+    fn neon(&self, l: Lamp) -> Skin {
+        if self.glows {
+            self.c.palette.lamp(l).into()
+        } else {
+            self.paint(l.off())
+        }
+    }
+
+    /// Letters of a sign, which may glow.
     fn glowing(&self, t: Text) -> Text {
-        if self.open { t.ink(Ink::Lit) } else { t }
+        if self.glows { t.ink(Ink::Lit) } else { t }
     }
 
     fn piers(&self, b: &mut Builder, post: f32) {
@@ -1506,7 +1533,7 @@ impl Shop<'_> {
         let v1 = (v1 - self.eaves).max(head + 0.3);
         let band = v1 - head;
         let tavern = style == Style::Tavern;
-        let blade = tavern || Rng::new(self.number.into()).chance(0.4);
+        let blade = tavern || self.landmark || Rng::new(self.number.into()).chance(0.4);
         // From the street, a blade sign hides the wall behind.
         let clear = if blade && u1 - u0 > 5.0 { 0.9 } else { 0.0 };
         let (l, r) = (u0 + 0.3 + clear, u1 - 0.3);
@@ -1541,9 +1568,7 @@ impl Shop<'_> {
         let mast = &mut Rng::new(rng.bits());
         if tavern {
             self.fascia(b);
-            if self.sheltered(1.9) {
-                self.shaped(b, mast);
-            }
+            self.hang(b, style, mast);
             return;
         }
         let write = |b: &mut Builder, t: Text, at: [f32; 3], max: f32, s: &str| {
@@ -1552,9 +1577,9 @@ impl Shop<'_> {
         let lit = matches!(self.line, Line::Corner | Line::Drink);
         let awning = style != Style::Barred
             && rng.chance(match style {
-                Style::Traditional => 0.5,
-                Style::Modern => 0.15,
-                _ => 0.3,
+                Style::Traditional => self.awnings,
+                Style::Modern => self.awnings * 0.3,
+                _ => self.awnings * 0.6,
             });
         match rng.below(10) {
             // Letters painted on the wall.
@@ -1613,7 +1638,7 @@ impl Shop<'_> {
                 let case = self.paint(rgb(0x55585a));
                 b.bar(case, f, l, r, a, z, 0.0, 0.3, skip::BACK | skip::FRONT);
                 b.rect(
-                    self.lamp(lamp),
+                    self.neon(lamp),
                     f,
                     l + 0.03,
                     r - 0.03,
@@ -1628,7 +1653,7 @@ impl Shop<'_> {
                     width - 0.8,
                     &self.name,
                 );
-                if self.shines() {
+                if self.glows && self.d == self.c.finest {
                     let color = match lamp {
                         Lamp::PanelRed => [1.0, 0.25, 0.16],
                         Lamp::PanelYellow => [1.0, 0.74, 0.24],
@@ -1713,13 +1738,22 @@ impl Shop<'_> {
                 );
             }
         }
-        if !blade {
-            return;
+        if blade {
+            self.hang(b, style, mast);
         }
-        if style != Style::Modern && self.sheltered(1.9) && mast.chance(0.35) {
-            self.shaped(b, mast);
-        } else if near && self.sheltered(1.0) {
-            self.blade(b, rng);
+    }
+
+    /// A sign across the walk: small, or tall on a landmark.
+    fn hang(&self, b: &mut Builder, style: Style, rng: &mut Rng) {
+        let stacks = matches!(self.line, Line::Drink | Line::Corner | Line::Food);
+        if self.landmark && self.sheltered(1.9) {
+            if style == Style::Modern || stacks && rng.chance(0.4) {
+                self.stacked(b, rng);
+            } else {
+                self.shaped(b, rng);
+            }
+        } else if self.near() && self.sheltered(1.0) {
+            self.blade(b);
         }
     }
 
@@ -1761,49 +1795,77 @@ impl Shop<'_> {
     }
 
     /// Sign on a bracket, which faces along the walk.
-    fn blade(&self, b: &mut Builder, rng: &mut Rng) {
-        let (p, f) = (self.c.palette, &self.f);
-        let [u0, _, _, v1] = self.r;
-        let tall = matches!(self.line, Line::Drink | Line::Corner | Line::Food) && rng.chance(0.5);
-        let u = u0 + 0.22;
-        let sign = |v: f32, out: f32| Frame {
-            o: f.at(u, v, out),
+    /// Where a sign hangs, at `v` and `out` meters from the wall, seen from the
+    /// left.
+    fn across(&self, v: f32, out: f32) -> Frame {
+        let f = &self.f;
+        Frame {
+            o: f.at(self.r[0] + 0.22, v, out),
             r: -f.n,
             up: f.up,
             n: f.r,
-        };
-        let arm = self.paint(DARK);
-        if tall {
-            // Stacked neon letters, above the shop next door's sign.
-            let word = names::blade(self.kind);
-            let n = word.chars().count() as f32;
-            let (h, w) = (n * 0.36 + 0.3, 0.62);
-            let g = sign(self.head + 0.25, 0.62);
-            for v in [0.2, h - 0.2] {
-                b.bar(arm, &g, 0.25, 0.62, v - 0.03, v + 0.03, -0.03, 0.03, 0);
-            }
-            let ink = rng.pick(&[rgb(0xff5038), rgb(0xffe8b0), rgb(0x60ff9c), rgb(0xffb43c)]);
-            // Letters that glow at night are pale by day.
-            let dark = 4.0 * contrast(WHITE, self.paint(ink));
-            // A low sun on glossier paint would hide the letters.
-            let mut board = Skin::new(self.c.palette.matte, self.hue);
-            while contrast(WHITE, board) < dark {
-                board = board.shaded(0.8);
-            }
-            b.bar(board, &g, -w / 2.0, w / 2.0, 0.0, h, -0.11, 0.11, 0);
-            for s in [g, g.flipped()] {
-                let t = self.glowing(Text::new(Font::Poster, 0.27, ink));
-                for (k, c) in word.chars().enumerate() {
-                    let v = h - 0.42 - 0.36 * k as f32;
-                    p.write(b, &s, t, [0.0, v, 0.11], c.encode_utf8(&mut [0; 4]));
-                }
-            }
-            let _ = v1;
+        }
+    }
+
+    /// Stacked neon letters, above the sign of the shop next door.
+    fn stacked(&self, b: &mut Builder, rng: &mut Rng) {
+        let p = self.c.palette;
+        let word = names::blade(self.kind);
+        let n = word.chars().count() as f32;
+        let (h, w) = (n * 0.36 + 0.3, 0.62);
+        let g = self.across(self.head + rng.pick(&[0.25, 0.6, 1.0]), 0.62);
+        for v in [0.2, h - 0.2] {
+            b.bar(
+                self.paint(DARK),
+                &g,
+                0.25,
+                0.62,
+                v - 0.03,
+                v + 0.03,
+                -0.03,
+                0.03,
+                0,
+            );
+        }
+        let ink = rng.pick(&[rgb(0xff5038), rgb(0xffe8b0), rgb(0x60ff9c), rgb(0xffb43c)]);
+        // Letters that glow at night are pale by day.
+        let dark = 4.0 * contrast(WHITE, self.paint(ink));
+        // A low sun on glossier paint would hide the letters.
+        let mut board = Skin::new(p.matte, self.hue);
+        while contrast(WHITE, board) < dark {
+            board = board.shaded(0.8);
+        }
+        b.bar(board, &g, -w / 2.0, w / 2.0, 0.0, h, -0.11, 0.11, 0);
+        if !self.near() {
             return;
         }
+        for s in [g, g.flipped()] {
+            let t = self.glowing(Text::new(Font::Poster, 0.27, ink));
+            for (k, c) in word.chars().enumerate() {
+                let v = h - 0.42 - 0.36 * k as f32;
+                p.write(b, &s, t, [0.0, v, 0.11], c.encode_utf8(&mut [0; 4]));
+            }
+        }
+    }
+
+    /// A small painted board on an arm.
+    fn blade(&self, b: &mut Builder) {
+        let (p, f) = (self.c.palette, &self.f);
+        let [u0, _, _, v1] = self.r;
+        let u = u0 + 0.22;
         let v = (self.head + 0.05).min(v1 - 0.6);
-        b.bar(arm, f, u - 0.02, u + 0.02, v + 0.64, v + 0.68, 0.0, 1.0, 0);
-        let g = sign(v, 0.55);
+        b.bar(
+            self.paint(DARK),
+            f,
+            u - 0.02,
+            u + 0.02,
+            v + 0.64,
+            v + 0.68,
+            0.0,
+            1.0,
+            0,
+        );
+        let g = self.across(v, 0.55);
         b.bar(self.board(), &g, -0.4, 0.4, 0.0, 0.6, -0.03, 0.03, 0);
         // Fills the board's width, or the height with a short word.
         let size = (0.62 / p.text_width(self.font, 1.0, self.kind)).clamp(0.1, 0.34);
@@ -1819,6 +1881,7 @@ impl Shop<'_> {
         let p = self.c.palette;
         let [u0, ..] = self.r;
         let foot = self.head + 0.1;
+        let lift = rng.pick(&[0.0, 0.5, 1.1]);
         // `u` runs along the plates, toward the wall.
         let g = Frame {
             o: self.f.at(u0 + 0.35, foot, 0.98),
@@ -1827,8 +1890,8 @@ impl Shop<'_> {
             n: self.f.r,
         };
         let arm = self.paint(DARK);
-        b.bar(arm, &g, 0.5, 0.62, -0.2, 2.1, -0.06, 0.06, 0);
-        for v in [0.0, 0.75] {
+        b.bar(arm, &g, 0.5, 0.62, -0.2, 2.1 + lift, -0.06, 0.06, 0);
+        for v in [0.0, 0.75 + lift] {
             b.bar(arm, &g, 0.62, 0.98, v, v + 0.06, -0.03, 0.03, 0);
         }
         let oval = |w: f32, h: f32, power: f32| -> Vec<Vec2> {
@@ -1837,7 +1900,6 @@ impl Shop<'_> {
             let at = |a: Vec2| Vec2::new(bend(a.x) * w / 2.0, bend(a.y) * h / 2.0);
             (0..16).map(|k| at(turn(k))).collect()
         };
-        // A lens with pointed ends, an oval, or a cushion.
         let lens = |w: f32, h: f32| -> Vec<Vec2> {
             let edge = |k: i32, side: f32| {
                 let x = k as f32 / 4.0;
@@ -1856,9 +1918,21 @@ impl Shop<'_> {
                 rgb(0x25364f),
             ])
         };
-        let tops = [lens(1.7, 0.78), oval(1.55, 0.7, 1.0), oval(1.4, 0.66, 0.5)];
-        let top = &tops[rng.below(3)];
-        let low = &tops[rng.below(3)];
+        // A ball, a lens, an oval, a cushion, or a kite.
+        let kite = [(-1.0, 0.05), (0.0, -0.41), (1.0, 0.05), (0.0, 0.55)].map(Vec2::from);
+        let ball = rng.chance(0.3);
+        let shapes = [
+            lens(1.7, 0.78),
+            oval(1.55, 0.7, 1.0),
+            oval(1.4, 0.66, 0.5),
+            kite.to_vec(),
+        ];
+        let top = if ball {
+            &oval(1.3, 1.3, 1.0)
+        } else {
+            &shapes[rng.below(4)]
+        };
+        let low = &shapes[rng.below(3)];
         let first = color(rng);
         let mut second = color(rng);
         while second == first {
@@ -1866,9 +1940,10 @@ impl Shop<'_> {
         }
         let word = names::blade(self.kind);
         let name = self.name.split(' ').next().unwrap_or(&self.name);
+        let high = lift + if ball { 2.0 } else { 1.72 };
         let plates = [
-            (top, 1.0, 1.72, first, name.to_uppercase()),
-            (low, 0.88, 0.95, second, word),
+            (top, 1.0, high, first, name.to_uppercase()),
+            (low, 0.88, 0.95 + lift, second, word),
         ];
         for (shape, k, v, color, says) in plates {
             let at = |by: f32| -> Vec<Vec2> {
@@ -1876,7 +1951,7 @@ impl Shop<'_> {
                 shape.iter().map(|q| *q * k * by + move_to).collect()
             };
             // A tube of neon around the edge.
-            plate(b, self.lamp(Lamp::PanelRed), &g, &at(1.05), [-0.05, 0.05]);
+            plate(b, self.neon(Lamp::PanelRed), &g, &at(1.05), [-0.05, 0.05]);
             plate(b, Skin::new(p.satin, color), &g, &at(1.0), [-0.09, 0.09]);
             if !self.near() {
                 continue;
@@ -1891,10 +1966,10 @@ impl Shop<'_> {
         }
         // The arrow points down, toward the door.
         let shaft = self.paint(shade(second, 0.6));
-        b.bar(shaft, &g, -0.13, 0.13, 0.22, 0.7, -0.05, 0.05, 0);
+        b.bar(shaft, &g, -0.13, 0.13, 0.22, 0.7 + lift, -0.05, 0.05, 0);
         let tip = [(-0.32, 0.24), (0.0, -0.12), (0.32, 0.24)].map(Vec2::from);
         plate(b, shaft, &g, &tip, [-0.05, 0.05]);
-        if self.shines() {
+        if self.glows && self.d == self.c.finest {
             let [red, green, blue, _] = first.map(|c| (c as f32 / 255.0).powf(2.2).max(0.05));
             let at = g.at(0.0, 0.9, 0.5);
             self.c.point(at, [red, green, blue], 40.0, 8.0);

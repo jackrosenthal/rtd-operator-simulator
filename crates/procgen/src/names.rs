@@ -216,6 +216,18 @@ pub fn line(kind: &str) -> Line {
     }
 }
 
+/// Share of the shops of a kind which customers still visit after dark.
+pub fn evening(kind: &str) -> f32 {
+    match (kind, line(kind)) {
+        ("Pawn" | "Check Cashing" | "Auto Parts" | "Wireless", _) => 0.5,
+        ("Tattoo" | "Fitness" | "Yoga" | "Karate", _) => 0.9,
+        (_, Line::Drink) => 1.0,
+        (_, Line::Food | Line::Corner) => 0.97,
+        (_, Line::Goods) => 0.35,
+        (_, Line::Personal) => 0.25,
+    }
+}
+
 /// One word for a tall, narrow sign.
 pub fn blade(kind: &str) -> String {
     let word = match kind {
