@@ -10,7 +10,7 @@ use rtd_render::{Light, Surface, kelvin};
 use rtd_world::surface::{TileSurface, platform as shared};
 
 use super::high_block::{Fold, HighBlock, LANE, RISE, Standing};
-use super::{Call, Service, Stop, freeride, landing_roof, short_name, stops, union};
+use super::{Call, Canopy, Service, Stop, freeride, landing_roof, short_name, stops, union};
 use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
     skip,
@@ -114,16 +114,11 @@ fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
     if on(&["University of Denver"]) {
         return s(rgb(0x5a1f24), Roof::Gable(rgb(0x6b2a2c)));
     }
-    if on(&[
-        "Florida",
-        "Iliff",
-        "2nd",
-        "13th",
-        "Colfax Station",
-        "Fitzsimons",
-        "Aurora",
-    ]) {
+    if on(&["Florida", "Iliff", "2nd", "13th", "Fitzsimons", "Aurora"]) {
         return s(rgb(0x2b2422), Roof::Vault(rgb(0x9c4a3c)));
+    }
+    if on(&["Colfax Station"]) {
+        return s(rgb(0x2b2422), Roof::Vault(rgb(0xdfe2e1)));
     }
     let letters: Vec<&str> = calls.iter().map(|c| c.route.as_str()).collect();
     let serves = |r: &str| letters.contains(&r);
@@ -251,6 +246,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         name,
         calls,
         commuter,
+        canopies: measured,
     } = plan;
     let rail = if commuter && !matches!(style.roof, Roof::Flat(_)) {
         BLACK
@@ -258,8 +254,24 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         style.frame
     };
     guard(s, &deck, &edges, joint.as_ref(), rail);
-    canopies(s, &deck, joint.as_ref(), style, &name, &calls);
-    furnish(s, &deck, style, &name, &calls, commuter);
+    let measured = measured.map(|list| {
+        let spine = joint.map_or(0.0, |q| {
+            let out = |p: Vec2| (p - deck.center).dot(deck.toward);
+            let [a, b] = [out(q[0]), out(q[2])];
+            if a.abs() > b.abs() { a } else { b }
+        });
+        let large = |(w, c): (Way, Canopy)| Large::new(&w, c, &name, spine);
+        list.into_iter().map(large).collect::<Vec<_>>()
+    });
+    if let Some(list) = &measured {
+        for c in list {
+            large_canopy(s, &deck, c, style, &name, &calls);
+        }
+    } else {
+        canopies(s, &deck, style, &name, &calls);
+    }
+    let large = measured.unwrap_or_default();
+    furnish(s, &deck, &large, style, &name, &calls, commuter);
     if !commuter {
         blocks(s, &deck, style, &name);
     }
@@ -275,6 +287,9 @@ struct Plan<'a> {
     name: String,
     calls: Vec<Call>,
     commuter: bool,
+    /// Canopies measured at this station, and the trains which their places
+    /// count from.
+    canopies: Option<Vec<(Way, Canopy)>>,
 }
 
 /// `None` where no train stops.
@@ -313,9 +328,19 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
     } else {
         axis.perp()
     };
-    let measured: Vec<Way> = (near.iter())
-        .filter_map(|s| Way::measured(s, outline, (center, axis, half), toward, both, edges))
+    let measured: Vec<(Way, &Stop)> = (near.iter())
+        .filter_map(|s| {
+            let way = Way::measured(s, outline, (center, axis, half), toward, both, edges)?;
+            Some((way, *s))
+        })
         .collect();
+    let list = |s: &Stop| s.block.as_ref()?.canopies.clone();
+    let canopies = (!commuter && near.iter().any(|s| list(s).is_some())).then(|| {
+        (measured.iter())
+            .flat_map(|(w, s)| list(s).into_iter().flatten().map(|c| (*w, c)))
+            .collect()
+    });
+    let measured: Vec<Way> = measured.into_iter().map(|m| m.0).collect();
     let ways = if !measured.is_empty() {
         measured
     } else if matches!(style.roof, Roof::Crossed | Roof::Grid) {
@@ -347,6 +372,7 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
         name,
         calls,
         commuter,
+        canopies,
     })
 }
 
@@ -803,14 +829,7 @@ fn bent_railing(near: &mut Builder, far: &mut Builder, pal: &Palette, color: Col
 
 const MODULE: f32 = 9.0;
 
-fn canopies(
-    s: &mut Site,
-    d: &Deck,
-    joint: Option<&[Vec2; 4]>,
-    style: Style,
-    name: &str,
-    calls: &[Call],
-) {
+fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
     // Canopies cover the middle of the platform, with gaps for the ramps.
     if style.roof == Roof::Strip {
         strip(s, d, name, calls);
@@ -824,30 +843,10 @@ fn canopies(
         grid(s, d, name, calls);
         return;
     }
-    let large = landing_roof::large(name, d.both || joint.is_some());
-    let both = d.both || joint.is_some() && large.is_some();
-    // A platform where no train stops has no canopy, and one half of an island
-    // draws the canopy for both.
-    let here = |w: &Way| joint.is_none() || w.north;
-    if large.is_some() && (!d.ways.iter().any(here) || name.contains("Iliff") && !both) {
-        return;
-    }
-    // Where the posts stand: in the middle of an island in two halves.
-    let spine = match joint {
-        Some(q) if large.is_some() => {
-            let out = |p: Vec2| (p - d.center).dot(d.toward);
-            let [a, b] = [out(q[0]), out(q[2])];
-            if a.abs() > b.abs() { a } else { b }
-        }
-        _ => d.spine(),
-    };
+    let spine = d.spine();
     let [first, last] = d.free();
     let usable = last - first;
-    let count = if large.is_some() {
-        1
-    } else {
-        ((usable / 26.0).floor() as i32).clamp(1, 4)
-    };
+    let count = ((usable / 26.0).floor() as i32).clamp(1, 4);
     let spread = |i: i32| {
         let along = (i as f32 - (count - 1) as f32 / 2.0) * (usable / count as f32).min(34.0);
         ((first + last) / 2.0 + along, None)
@@ -864,7 +863,7 @@ fn canopies(
     };
     for (along, way) in places {
         let mid = d.at(along, spine);
-        if !d.holds(d.at(along, 0.0)) || joint.is_none() && !d.holds(mid) {
+        if !d.holds(d.at(along, 0.0)) || !d.holds(mid) {
             continue;
         }
         let heading = d.toward.y.atan2(d.toward.x);
@@ -873,10 +872,7 @@ fn canopies(
         for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
             if let Some((w, v)) = way {
                 crossed(b, pal, &f, reach(d.both), v, name, fine);
-                direction(b, pal, &f, v.half, w.north);
-            } else if let Some(c) = &large {
-                landing_roof::canopy(b, pal, &f, c, fine);
-                screens(b, pal, &f, style, [-3.4, 3.4], both, art(name));
+                direction(b, pal, &f, v.half, [w.north; 2]);
             } else {
                 canopy(b, pal, &f, style, d.both, name, fine);
             }
@@ -890,32 +886,148 @@ fn canopies(
             Roof::Crossed => 2.25,
             _ => 2.6,
         };
-        let sign = f.moved(0.0, z, if both { 0.0 } else { 0.9 });
+        let sign = f.moved(0.0, z, if d.both { 0.0 } else { 0.9 });
         let sign = if way.is_some() {
             sign
         } else {
             sign.turned(PI / 2.0)
         };
         hanging_sign(&mut s.near, pal, &sign, name, calls);
-        led(
-            &mut s.near,
-            pal,
-            &f.moved(-3.2, 2.75, 0.8).turned(PI / 2.0),
-            calls,
-        );
-        for k in [-2.6f32, 2.6] {
-            let p = f.at(k, 0.0, if both { 0.55 } else { 0.35 });
-            let world = p + s.origin.as_vec3();
-            s.add(Item::Bench, world, heading);
-            if both {
-                let q = f.at(k, 0.0, -0.55) + s.origin.as_vec3();
-                s.add(Item::Bench, q, heading + PI);
-            }
-        }
+        seats(s, &f, heading, d.both, calls);
         // Behind the shelter's posts, away from the ramp.
         let rear = way.map_or(1.0, |(w, _)| -w.end * f.r.truncate().dot(d.axis).signum());
         let can = f.at(4.6 * rear, 0.0, 0.2) + s.origin.as_vec3();
         s.add(Item::TrashCan, can, heading);
+    }
+}
+
+/// The next trains, and benches between the posts, under a canopy.
+fn seats(s: &mut Site, f: &Frame, heading: f32, both: bool, calls: &[Call]) {
+    let screen = f.moved(-3.2, 2.75, 0.8).turned(PI / 2.0);
+    led(&mut s.near, &s.lib.palette, &screen, calls);
+    for k in [-2.6f32, 2.6] {
+        let p = f.at(k, 0.0, if both { 0.55 } else { 0.35 });
+        s.add(Item::Bench, p + s.origin.as_vec3(), heading);
+        if both {
+            let q = f.at(k, 0.0, -0.55) + s.origin.as_vec3();
+            s.add(Item::Bench, q, heading + PI);
+        }
+    }
+}
+
+/// A canopy measured in aerial photos.
+struct Large {
+    cover: landing_roof::Cover,
+    /// Middle on the platform, along the axis and toward the track.
+    middle: Vec2,
+    half: Vec2,
+    /// Side of the platform with the track: 1 toward the track, or -1.
+    side: f32,
+    north: bool,
+    /// Trains stop on both sides.
+    island: bool,
+    /// A vault which turns across the platform.
+    across: bool,
+}
+
+impl Large {
+    fn new(w: &Way, c: Canopy, name: &str, spine: f32) -> Self {
+        let [from, to] = c.along;
+        let long = to - from;
+        let mut cover = landing_roof::large(name, c.across.unwrap_or(long));
+        let mut wide = cover.width();
+        if let Some(reach) = c.across {
+            cover = cover.raised(0.45);
+            wide = reach;
+        }
+        let out = (c.out).map_or(spine, |out| w.side * (w.edge - out - wide / 2.0));
+        Self {
+            cover,
+            middle: Vec2::new(w.end * (w.mark - (from + to) / 2.0), out),
+            half: Vec2::new(long, wide) / 2.0,
+            side: w.side,
+            north: w.north,
+            island: c.out.is_none(),
+            across: c.across.is_some(),
+        }
+    }
+
+    /// Whether the canopy reaches over a place on the platform.
+    fn covers(&self, along: f32, out: f32) -> bool {
+        let d = (Vec2::new(along, out) - self.middle).abs();
+        d.x < self.half.x + 0.4 && d.y < self.half.y + 0.4
+    }
+}
+
+fn large_canopy(s: &mut Site, d: &Deck, c: &Large, style: Style, name: &str, calls: &[Call]) {
+    /// Longest canopy with one group of seats.
+    const GROUP: f32 = 25.0;
+    let toward = d.toward * c.side;
+    let heading = toward.y.atan2(toward.x);
+    let f = Frame::facing(s.local(d.at(c.middle.x, c.middle.y)), heading);
+    let pal = &s.lib.palette;
+    let over = if c.across { f.turned(PI / 2.0) } else { f };
+    let line = f.moved(0.0, 0.0, c.cover.posts());
+    let long = 2.0 * c.half.x;
+    let groups = (long / GROUP).ceil().max(1.0);
+    let groups: Vec<Frame> = (0..groups as i32)
+        .map(|i| line.moved(long * ((i as f32 + 0.5) / groups - 0.5), 0.0, 0.0))
+        .collect();
+    for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+        landing_roof::canopy(b, pal, &over, &c.cover, fine);
+        crests(b, pal, &over, c, name, fine);
+        for g in groups.iter().filter(|_| !c.across) {
+            screens(b, pal, g, style, [-3.4, 3.4], c.island, art(name));
+        }
+    }
+    if c.across {
+        return;
+    }
+    for g in &groups {
+        let sign = g.moved(0.0, 2.6, if c.island { 0.0 } else { 0.9 });
+        let sign = sign.turned(PI / 2.0);
+        hanging_sign(&mut s.near, &s.lib.palette, &sign, name, calls);
+        seats(s, g, heading, c.island, calls);
+        let can = g.at(4.6, 0.0, 0.2) + s.origin.as_vec3();
+        s.add(Item::TrashCan, can, heading);
+    }
+}
+
+/// Name signs at both ends of a large canopy, on a frame at the middle.
+fn crests(b: &mut Builder, p: &Palette, f: &Frame, c: &Large, name: &str, fine: bool) {
+    use landing_roof::Crest;
+    let long = c.half.x;
+    let half = c.cover.width() / 2.0;
+    let (arc, inset, text) = match c.cover.crest {
+        Crest::None => return,
+        Crest::Vault => {
+            let arc = Arc {
+                half,
+                foot: c.cover.eave,
+                rise: 0.6,
+            };
+            // Each end of an island tells the direction which leads out there.
+            let north = [1.0f32, -1.0].map(|e| if c.island { f.r.y * e > 0.0 } else { c.north });
+            direction(b, p, &f.moved(0.0, 0.7, -0.6), long, north);
+            (arc, -0.05, format!("{name} Station"))
+        }
+        Crest::Ridge => {
+            let arc = Arc {
+                half: 1.5,
+                foot: c.cover.eave + 0.55,
+                rise: 0.45,
+            };
+            (arc, 0.6, name.to_owned())
+        }
+    };
+    for e in [1.0f32, -1.0] {
+        let g = Frame {
+            o: f.at((long - inset) * e, 0.0, 0.0),
+            r: -f.n * e,
+            up: f.up,
+            n: f.r * e,
+        };
+        named_arch(b, p, &g, arc, &text, if fine { 14 } else { 6 });
     }
 }
 
@@ -1978,14 +2090,15 @@ fn named_arch(b: &mut Builder, p: &Palette, f: &Frame, arc: Arc, name: &str, n: 
     }
 }
 
-/// Bands under both ends of a shelter, which tell the direction of the trains.
-fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, north: bool) {
-    let (color, text) = if north {
-        (rgb(0x0f8f6c), "Northbound")
-    } else {
-        (rgb(0x1f5fb0), "Southbound")
-    };
-    for e in [1.0f32, -1.0] {
+/// Bands under both ends of a shelter, which tell the direction of the trains:
+/// first at the end to the frame's right.
+fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, north: [bool; 2]) {
+    for (e, north) in [1.0f32, -1.0].into_iter().zip(north) {
+        let (color, text) = if north {
+            (rgb(0x0f8f6c), "Northbound")
+        } else {
+            (rgb(0x1f5fb0), "Southbound")
+        };
         let g = Frame {
             o: f.at((half - 0.15) * e, 2.62, 0.6),
             r: -f.n * e,
@@ -2136,16 +2249,14 @@ fn art(name: &str) -> Option<&'static [u32]> {
         "Nine Mile",
         "University of Denver",
         "County Line",
-        "Colorado Station",
         "Dry Creek",
         "Arapahoe",
         "Orchard",
         "Southmoor",
-        "Lincoln Station",
         "Louisiana",
         "Fitzsimons",
     ];
-    on(&bright).then_some(&ART)
+    (on(&bright) || matches!(name, "Colorado" | "Lincoln")).then_some(&ART)
 }
 
 /// Diamonds of tinted glass between `[u0, u1, v0, v1]`.
@@ -2359,15 +2470,24 @@ pub(super) fn pylon(b: &mut Builder, p: &Palette, f: &Frame, title: &str, lines:
     }
 }
 
-fn furnish(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call], commuter: bool) {
+fn furnish(
+    s: &mut Site,
+    d: &Deck,
+    large: &[Large],
+    style: Style,
+    name: &str,
+    calls: &[Call],
+    commuter: bool,
+) {
     let heading = d.toward.y.atan2(d.toward.x);
     let spine = d.spine();
     let n = ((d.half.x * 2.0 - 6.0) / 17.0).floor().max(1.0) as i32;
     for i in 0..n {
         let along = (i as f32 - (n - 1) as f32 / 2.0) * 17.0 + 8.0;
         let along = d.clear(along, true);
-        let p = d.at(along, spine - if d.both { 0.0 } else { 0.4 });
-        if d.holds(p) {
+        let out = spine - if d.both { 0.0 } else { 0.4 };
+        let p = d.at(along, out);
+        if d.holds(p) && !large.iter().any(|c| c.covers(along, out)) {
             crate::props::lamp_post(s, post(name, style, calls), p, heading + PI / 2.0);
         }
     }

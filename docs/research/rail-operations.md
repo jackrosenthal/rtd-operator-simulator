@@ -224,11 +224,27 @@ stop off the downtown streets, from aerial photos of 2022.
   - Peoria: bent glass on posts at the rear, 12.3 by 3.7 m
   - Sky Ridge, Lone Tree, and RidgeGate: white vault, 4.7 by 3.1 m
   - Wadsworth: flat glass, 4.7 by 2.5 m
-- **Large canopies.**  One stands near the middle of a platform or an island.
-  On the R Line in Aurora, except at Colfax, the canopy arches along the track,
-  18.2 by 3.8 m; the northbound platform at Iliff has none.  At Yale and
-  Belleview, pitched panes hang from four masts, 18.5 by 5 m.  **C**, aerial and
-  street photos
+- **Large canopies.**  `canopies` in the same list gives the place of each.  Most
+  stations have one, on an island or beside each track.  **C** for places, sizes,
+  and shapes, from aerial and street photos; **I** for the height of the eaves
+  - R Line in Aurora, except Colfax: arch along the track, 18.2 by 3.8 m
+  - University, Colorado, Yale, Southmoor, Belleview, Dayton, and Nine Mile:
+    pitched panes under four masts, 18.5 by 5 m; red frames at University
+  - Orchard, Arapahoe, Dry Creek, County Line, and Lincoln: green gable, 20 by
+    5.4 m
+  - Evans, Oxford, Littleton, and Mineral: silver vault, 18.1 by 3.3 m, with a
+    red arch at each end which names the station; a second vault crosses
+    Mineral's
+  - Ball Arena and Empower Field: green gable, 18.1 by 3.7 m, below arches with
+    the name
+  - Sky Ridge, Lone Tree, and RidgeGate: white vault on brick piers, 4.7 m wide
+    and 34 to 70 m long; Sky Ridge has two on each side
+  - Peoria: bent glass on posts at the rear, 18.4 by 3.7 m
+  - W Line islands: tile-red gable, 12.3 by 3.9 m
+  - Perry, Decatur, Garrison, and Oak: one slope on brick piers, low beside the
+    track, 12.3 by 2.8 m
+  - Auraria West, southbound: tile-red gable, 12.3 by 3.75 m
+  - Louisiana & Pearl has none
 - **Hidden blocks.**  Roofs, bridges, and a plaza hide 14 blocks.  Their places
   come from the roof, or from the station's other blocks.  **I**
 - **Directions.**  The feed describes both stops at Empower Field, Dayton, and

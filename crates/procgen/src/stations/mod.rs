@@ -73,6 +73,15 @@ pub(crate) struct Block {
     pub behind: bool,
     #[serde(default = "covered")]
     pub roof: bool,
+    pub canopies: Option<Vec<Canopy>>,
+}
+
+/// A large canopy of a high block's list.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub(crate) struct Canopy {
+    pub along: [f32; 2],
+    pub out: Option<f32>,
+    pub across: Option<f32>,
 }
 
 fn covered() -> bool {

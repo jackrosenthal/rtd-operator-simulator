@@ -20,6 +20,8 @@ enum Shape {
     Vault,
     /// An arch along the track, not across.
     Arch,
+    /// One slope, low beside the track.
+    Shed,
     /// Flat panes.
     Glass,
     /// Bent panes which reach over from posts at the rear.
@@ -33,6 +35,10 @@ pub(super) struct Cover {
     shape: Shape,
     frame: Color,
     metal: Color,
+    /// Height of the eaves above the platform.
+    pub eave: f32,
+    base: Base,
+    pub crest: Crest,
     /// Along the track.  Over a landing, from the end which lies away from the
     /// ramp, toward the ramp.
     along: [f32; 2],
@@ -40,10 +46,31 @@ pub(super) struct Cover {
     out: [f32; 2],
 }
 
-/// Where a roof stands on its posts.
+/// Foot of each post.
+#[derive(Clone, Copy, PartialEq)]
+enum Base {
+    Concrete,
+    /// A brick pier, meters high.
+    Brick(f32),
+    /// Brick from the platform to the roof.
+    Pier,
+}
+
+/// Name signs of a large canopy, one at each end.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Crest {
+    None,
+    /// On the curve of the roof, above a band which tells the direction.
+    Vault,
+    /// An arch which stands above the ridge.
+    Ridge,
+}
+
+/// Where a roof stands on its posts, and what hangs below.
 struct Stand {
     posts: Vec<f32>,
     masts: Vec<f32>,
+    lamps: Vec<f32>,
     /// Distance of both from the frame's origin, away from the track.
     line: f32,
 }
@@ -54,6 +81,9 @@ fn cover(name: &str) -> Cover {
         shape,
         frame: rgb(frame),
         metal: rgb(metal),
+        eave: EAVE,
+        base: Base::Concrete,
+        crest: Crest::None,
         along,
         out,
     };
@@ -122,38 +152,97 @@ fn cover(name: &str) -> Cover {
     c(Shape::Vault, green, 0xd9ddda, [-1.5, 3.2], [0.1, 3.2])
 }
 
-/// The one large canopy in the middle of a platform, at stations which have a
-/// roof of the same kind there as over the landings.  Posts stand at the origin.
-pub(super) fn large(name: &str, island: bool) -> Option<Cover> {
-    let like = cover(name);
+/// A large canopy of a station, `long` meters along the track, with the middle
+/// at the origin.
+pub(super) fn large(name: &str, long: f32) -> Cover {
+    let mut c = cover(name);
     let on = |list: &[&str]| list.iter().any(|n| name.contains(n));
-    let (long, wide) = match like.shape {
-        Shape::Arch if !on(&["Colfax"]) => (18.2, 3.8),
-        Shape::Masts if on(&["Yale", "Belleview"]) => (18.5, 5.0),
-        _ => return None,
+    let wide = match c.shape {
+        Shape::Arch => 3.8,
+        Shape::Masts => 5.0,
+        Shape::Wing => 3.7,
+        _ if on(&["Lincoln", "Orchard", "Dry Creek", "Arapahoe", "County Line"]) => 5.4,
+        _ if on(&["Ball Arena", "Empower"]) => {
+            c.crest = Crest::Ridge;
+            3.7
+        }
+        _ if on(&["Sky Ridge", "Ridgegate", "Lone Tree"]) => {
+            c.eave = 3.7;
+            c.base = Base::Brick(1.05);
+            4.7
+        }
+        _ if on(&["Perry", "Garrison", "Decatur", "Oak"]) => {
+            c.shape = Shape::Shed;
+            c.eave = 3.1;
+            c.base = Base::Pier;
+            2.8
+        }
+        Shape::Gable(_) if on(&["Auraria West"]) => 3.75,
+        Shape::Gable(_) => {
+            c.shape = Shape::Gable(0.8);
+            3.9
+        }
+        _ => {
+            c.crest = Crest::Vault;
+            c.base = Base::Brick(0.55);
+            3.3
+        }
     };
-    // Riders beside a single track wait in front of the posts.
-    let rear = if island { wide / 2.0 } else { 0.8 };
-    Some(Cover {
-        along: [-long / 2.0, long / 2.0],
-        out: [rear - wide, rear],
-        ..like
-    })
+    c.along = [-long / 2.0, long / 2.0];
+    c.out = [-wide / 2.0, wide / 2.0];
+    c
 }
 
-/// Draws a large canopy on a frame which faces the track.
+/// Draws a large canopy on a frame at the middle, which faces the track.
 pub(super) fn canopy(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, fine: bool) {
-    let masts = vec![-6.9, -2.3, 2.3, 6.9];
+    let half = c.along[1];
+    let even = |inset: f32, step: f32| -> Vec<f32> {
+        let long = 2.0 * (half - inset);
+        if long < 1.0 {
+            return vec![0.0];
+        }
+        let n = (long / step).round().max(1.0);
+        (0..=n as i32)
+            .map(|i| long * (i as f32 / n - 0.5))
+            .collect()
+    };
+    let posts = if c.shape == Shape::Arch {
+        [-0.81, -0.37, 0.37, 0.81].map(|t| t * half).to_vec()
+    } else {
+        even(2.35, 4.7)
+    };
     let stand = Stand {
-        posts: if c.shape == Shape::Masts {
-            masts.clone()
-        } else {
-            vec![-7.4, -3.4, 3.4, 7.4]
-        },
-        masts,
-        line: 0.0,
+        masts: posts.clone(),
+        posts,
+        lamps: even(3.7, 5.4),
+        line: -c.posts(),
     };
     roof(b, pal, f, 1.0, c, &stand, fine);
+}
+
+impl Cover {
+    /// Distance of the posts of a large canopy from the middle, toward the track.
+    pub fn posts(&self) -> f32 {
+        if self.shape == Shape::Wing {
+            0.4 - self.out[1]
+        } else {
+            0.0
+        }
+    }
+
+    pub fn width(&self) -> f32 {
+        self.out[1] - self.out[0]
+    }
+
+    /// The same roof, higher, with posts of steel on concrete.
+    pub fn raised(self, by: f32) -> Self {
+        Self {
+            eave: self.eave + by,
+            base: Base::Concrete,
+            crest: Crest::None,
+            ..self
+        }
+    }
 }
 
 impl Shape {
@@ -165,6 +254,7 @@ impl Shape {
             Shape::Masts => 1.0 - x.abs(),
             Shape::Vault | Shape::Wing => 0.6 * (1.0 - x * x),
             Shape::Arch => 1.5 * (1.0 - x * x),
+            Shape::Shed => 0.45 * x,
             Shape::Glass => 0.0,
         }
     }
@@ -205,6 +295,7 @@ pub(super) fn draw(s: &mut Site, block: &Standing, name: &str) {
     let stand = Stand {
         posts,
         masts: vec![t0 + 2.4, t1 - 2.4],
+        lamps: vec![(t0.max(0.0) + t1.min(3.2)) / 2.0],
         line,
     };
     let pal = &s.lib.palette;
@@ -228,7 +319,7 @@ fn roof(
     let ((t_mid, t_half), (d_mid, d_half)) = (middle(c.along), middle(c.out));
     // `x` runs across the bend or the ridge, and `y` along, both from -1 to 1.
     let spot = |x: f32, y: f32, lift: f32| {
-        let v = EAVE + c.shape.rise(x) + lift;
+        let v = c.eave + c.shape.rise(x) + lift;
         if c.shape == Shape::Arch {
             at(t_mid + x * t_half, v, d_mid + y * d_half)
         } else {
@@ -248,7 +339,7 @@ fn roof(
     };
     let reach = |x: f32| ridge + (1.0 - ridge) * x.abs();
     let count = match c.shape {
-        Shape::Glass => 1,
+        Shape::Glass | Shape::Shed => 1,
         Shape::Gable(_) | Shape::Hip | Shape::Masts => 2,
         _ if fine => 8,
         _ => 4,
@@ -278,7 +369,7 @@ fn roof(
             sheet(b, metal, frame, q);
         }
         // Standing seams.
-        if fine && matches!(c.shape, Shape::Gable(_) | Shape::Arch) {
+        if fine && matches!(c.shape, Shape::Gable(_) | Shape::Arch | Shape::Shed) {
             for y in ribs.clone() {
                 let [p, r] = [spot(x, y, 0.0), spot(z, y, 0.0)];
                 let lip = f.up * 0.04;
@@ -339,28 +430,27 @@ fn roof(
         } else {
             (d - d_mid) / d_half
         };
-        EAVE + c.shape.rise(x)
+        c.eave + c.shape.rise(x)
     };
     for &t in &stand.posts {
         let top = under(t, line) - 0.05;
-        b.tube(
-            Surface::ConcreteWall,
-            at(t, 0.0, line),
-            at(t, 0.25, line),
-            0.24,
-            0.24,
-            sides,
-            true,
-        );
-        b.tube(
-            frame,
-            at(t, 0.25, line),
-            at(t, top, line),
-            0.12,
-            0.12,
-            sides,
-            false,
-        );
+        let low = match c.base {
+            Base::Concrete => {
+                let (foot, head) = (at(t, 0.0, line), at(t, 0.25, line));
+                b.tube(Surface::ConcreteWall, foot, head, 0.24, 0.24, sides, true);
+                0.25
+            }
+            Base::Brick(h) => {
+                pier(b, f, [ahead * t, -line], h, 0.36);
+                h
+            }
+            Base::Pier => {
+                pier(b, f, [ahead * t, -line], c.eave - 0.35, 0.26);
+                c.eave - 0.35
+            }
+        };
+        let (foot, head) = (at(t, low, line), at(t, top, line));
+        b.tube(frame, foot, head, 0.12, 0.12, sides, false);
         for d in [c.out[0] + 0.15, c.out[1] - 0.15] {
             if (d - line).abs() < 0.5 {
                 continue;
@@ -368,7 +458,7 @@ fn roof(
             let end = at(t, under(t, d) - 0.12, d);
             b.pipe(frame, &[at(t, top - 0.12, line), end], 0.06, 4);
             let brace = [
-                at(t, EAVE - 0.9, line),
+                at(t, c.eave - 0.9, line),
                 end.lerp(at(t, top - 0.12, line), 0.4),
             ];
             b.pipe(frame, &brace, 0.045, 4);
@@ -394,16 +484,29 @@ fn roof(
             mast(b, pal, f, c, ahead * t, fine);
         }
     }
-    // One lamp over the landing, or a row under a large canopy.
-    let lamps = if t0 < -6.0 {
-        vec![-5.4, 0.0, 5.4]
-    } else {
-        vec![(t0.max(0.0) + t1.min(3.2)) / 2.0]
-    };
-    for t in lamps {
-        let place = at(t, EAVE - 0.1, line + (d_mid - line) * 0.8);
+    for &t in &stand.lamps {
+        let place = at(t, c.eave - 0.1, line + (d_mid - line) * 0.8);
         b.disc(pal.lamp(Lamp::Ceiling), place, -f.up, 0.12, sides);
     }
+}
+
+/// Brick around a post, under a cap of concrete.
+fn pier(b: &mut Builder, f: &Frame, [u, d]: [f32; 2], h: f32, half: f32) {
+    let brick = Surface::BrickRed;
+    let (r, cap) = (half, half + 0.05);
+    b.bar(
+        brick,
+        f,
+        u - r,
+        u + r,
+        0.0,
+        h - 0.1,
+        d - r,
+        d + r,
+        skip::CAPS,
+    );
+    let stone = Surface::ConcreteWall;
+    b.bar(stone, f, u - cap, u + cap, h - 0.1, h, d - cap, d + cap, 0);
 }
 
 /// A board which hangs from `p` to `q`, seen from both sides.
@@ -418,7 +521,7 @@ fn mast(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, u: f32, fine: bool
     const TOP: f32 = 7.4;
     let frame = pal.painted(c.frame);
     let line = -(c.out[0] + c.out[1]) / 2.0;
-    let foot = EAVE + 0.9;
+    let foot = c.eave + 0.9;
     for k in [-0.24f32, 0.24] {
         let (u0, u1) = (u + k - 0.05, u + k + 0.05);
         b.bar(frame, f, u0, u1, foot, TOP, line - 0.07, line + 0.07, 0);
@@ -441,7 +544,7 @@ fn mast(b: &mut Builder, pal: &Palette, f: &Frame, c: &Cover, u: f32, fine: bool
     }
     for d in c.out {
         for k in [-1.6, 1.6] {
-            let path = [f.at(u, TOP - 0.1, line), f.at(u + k, EAVE + 0.1, -d)];
+            let path = [f.at(u, TOP - 0.1, line), f.at(u + k, c.eave + 0.1, -d)];
             b.pipe(Skin::new(pal.steel, WHITE), &path, 0.014, 3);
         }
     }
