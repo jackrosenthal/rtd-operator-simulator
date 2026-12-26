@@ -769,6 +769,12 @@ impl Shop<'_> {
         u
     }
 
+    /// Whether a canopy over the walk stays clear of buses, whose mirrors
+    /// reach over the curb.
+    fn sheltered(&self) -> bool {
+        self.w.street.is_none_or(|h| h.curb() > 2.0)
+    }
+
     /// A lamp, which is off in closed shops.
     fn lamp(&self, l: Lamp) -> Skin {
         if self.open {
@@ -842,7 +848,7 @@ impl Shop<'_> {
                 s
             }
         };
-        if rng.chance(0.5) {
+        if rng.chance(0.5) && self.sheltered() {
             // Flat canopy hung from rods, low enough to leave the sign in view.
             let s = self.paint(rng.pick(&[rgb(0xd8d6cc), rgb(0x8f9496), self.hue]));
             let low = (head - 0.3).max(v0 + 2.3);
@@ -903,7 +909,7 @@ impl Shop<'_> {
             0.1,
             skip::BACK,
         );
-        if rng.chance(0.6) {
+        if rng.chance(0.6) && self.sheltered() {
             let k = (u - 1.3).max(u0)..(u + 1.3).min(u1);
             b.bar(s, f, k.start, k.end, h - 0.45, h - 0.33, -0.1, 1.3, 0);
             if self.near() {
@@ -1389,7 +1395,7 @@ impl Shop<'_> {
                 );
             }
         }
-        if awning {
+        if awning && self.sheltered() {
             let c0 = rng.pick(&[
                 rgb(0x274b3a),
                 rgb(0x7b2a2a),
