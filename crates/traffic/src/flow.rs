@@ -514,6 +514,24 @@ impl Kind {
         matches!(self, Self::Bicycle | Self::Scooter)
     }
 
+    /// Whether a truck keeps the wheels off the curb in a right turn along
+    /// `line`, from a lane of this width.
+    pub(crate) fn rounds(self, line: &Line, width: f64) -> bool {
+        /// Meters between a lane and the curb inside a corner.
+        const BESIDE: f64 = 0.8;
+        let trucks = matches!(
+            self,
+            Self::Semi | Self::DumpTruck | Self::GarbageTruck | Self::DeliveryTruck
+        );
+        if !trucks {
+            return true;
+        }
+        let t = self.traits();
+        // Axles behind one another cut a bend like one of this wheelbase.
+        let base = (0.6 * (t.length - t.trailer)).hypot(0.85 * t.trailer);
+        line.cut_by(base) < (width - t.width) / 2.0 + BESIDE
+    }
+
     fn parts(self) -> Vec<f64> {
         let t = self.traits();
         if t.trailer > 0.0 {

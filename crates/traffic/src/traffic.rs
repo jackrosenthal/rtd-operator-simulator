@@ -2941,6 +2941,7 @@ impl Traffic {
                 bus: matches!(d.role, Role::Bus(_)),
                 crowds: &self.flow.crowds,
                 shut: &self.flow.shut,
+                kind: self.vehicles[i].kind,
             };
             match d.course.extend(&mut self.streets, &choice) {
                 Extension::Added => {}

@@ -111,6 +111,27 @@ impl Line {
         (best.1, best.2)
     }
 
+    /// Meters by which an axle cuts the inside of the line's bends, when an axle
+    /// `base` meters ahead follows the line.
+    pub fn cut_by(&self, base: f64) -> f64 {
+        let ends = [-base, self.len() + base].map(|s| self.at(s).0);
+        let within = self.p.iter().copied();
+        let line = Line::new(
+            ends[..1]
+                .iter()
+                .copied()
+                .chain(within)
+                .chain(ends[1..].iter().copied()),
+        );
+        let mut axle = ends[0].truncate();
+        let cuts = (0..=(self.len() + base) as usize).map(|s| {
+            let front = line.at(base + s as f64).0.truncate();
+            axle = front + (axle - front).normalize_or_zero() * base;
+            line.project(axle, 0.0..line.len()).1.abs()
+        });
+        cuts.fold(0.0, f64::max)
+    }
+
     /// The part between two distances.
     pub fn cut(&self, from: f64, to: f64) -> Line {
         let to = to.max(from + 0.05);
@@ -263,5 +284,13 @@ mod tests {
             let middle = ramp.bends[ramp.bends.len() / 2].radius;
             assert!((middle / radius - 1.0).abs() < 0.1);
         }
+    }
+
+    #[test]
+    fn a_long_vehicle_cuts_a_tight_corner() {
+        let corner =
+            |r: f64| connect(DVec3::ZERO, DVec2::X, DVec3::new(r, -r, 0.0), -DVec2::Y).cut_by(12.0);
+        assert!(corner(12.0) > 3.0);
+        assert!(corner(80.0) < 1.5);
     }
 }
