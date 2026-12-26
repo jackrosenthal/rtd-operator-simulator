@@ -1090,9 +1090,11 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         // Only the asphalt of roads has coordinates across the lanes.
         let fresh = layer == 0u;
         let laned = layer <= 2u && (m.kind == KIND_STANDARD || fresh) && (m.flags & (MAT_PLOWED | MAT_CRACKED)) == MAT_PLOWED;
+        // Concrete streets, apart from paths and driveways.
+        let is_street = layer == 4u && (m.flags & (MAT_PLOWED | MAT_WORLD)) == MAT_PLOWED && v.color.a < 0.51;
         // Traffic wears lanes evenly, and walks differ from slab to slab, so spots
         // stand out less than on lots.
-        var spots = select(1.0, 0.35, laned || layer == 5u || is_slab(layer, m.flags));
+        var spots = select(1.0, 0.35, laned || is_street || layer == 5u || is_slab(layer, m.flags));
         if laned && fresh { spots = 0.1; }
         var texel = sample_surface(layer, scale, map, frame3, m.normal_strength, vary);
         if m.surfaces.y != NONE && v.color.a < 0.999 {
@@ -1162,6 +1164,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.ao = mix(1.0, s.ao, 0.4);
         } else if (m.flags & MAT_OBJECT) == 0u {
             unevenness(&s, m.surfaces.x, m.flags, uv, blot, fine, pixel, spots);
+            if is_street { poured(&s, v.color.a * 255.0 + 0.01, uv, v.position.xy, fine, pixel); }
             if m.surfaces.x <= 2u {
                 // Below 0 for asphalt from this year.
                 let known = m.surfaces.y != NONE || v.color.a < 0.995;
@@ -1569,6 +1572,52 @@ fn handled(s: ptr<function, Surf>, n: vec3f, place: vec3f, fine: vec4f, pixel: f
 fn strand_angle(n: vec3f, strand: vec3f) -> f32 {
     let ref_frame = basis(n);
     return fract(atan2(dot(strand, ref_frame[1]), dot(strand, ref_frame[0])) / PI + 1.0);
+}
+
+// Slabs of a concrete road, between the joints which `wear.rs` draws.  `lanes`
+// is `poured_alpha` in `ground.rs`, and `uv` holds meters along the road, and
+// across, where every 3.5 m is the middle of a lane.
+fn poured(s: ptr<function, Surf>, lanes: f32, uv: vec2f, ground: vec2f, fine: vec4f, pixel: f32) {
+    let count = floor(lanes / 8.0);
+    if count < 1.0 { return; }
+    let distinct = saturate((lanes - count * 8.0) / 7.0);
+    let long = 4.6;
+    let along = uv.x - 2.3;
+    let across = uv.y / 3.5;
+    let x = abs(across - floor(across + 0.5));
+    let on = step(-0.5, across) * step(across, count - 0.5);
+    let slab = floor(vec2f(along / long, across + 0.5 - 0.034));
+    let h = hash33(vec3f(slab + 0.5, count));
+    // A few slabs were poured again.
+    (*s).albedo *= (1.0 + 0.16 * (h.x - 0.5)) * mix(1.0, select(0.82, 1.13, h.z > 0.4), step(h.y, 0.09));
+
+    // Rubber darkens the paths of tires.
+    let streak = tile_noise(vec3f(uv.x / 128.0, uv.y / 4.0, 0.37), pixel / 4.0);
+    let path = exp(-pow((x - 0.26) / 0.11, 2.0)) * on * distinct;
+    (*s).albedo *= 1.0 - path * (0.11 + 0.12 * streak.g);
+    (*s).roughness *= 1.0 - 0.12 * path;
+
+    // Edges beside the joints chip and hold dirt.
+    let off = min(abs(along - round(along / long) * long), abs(0.466 - x) * 3.5);
+    let chipped = (1.0 - smoothstep(0.0, 0.09, off)) * smoothstep(0.5, 0.66, fine.b);
+    (*s).albedo *= 1.0 - 0.22 * chipped * (1.0 - smoothstep(0.02, 0.08, pixel));
+    // Dirt along the joints across the road, which the decals are too narrow
+    // to show at the driver's low angle.
+    let reach = max(0.045, fwidth(uv.x));
+    let right = dpdx(ground);
+    let down = dpdy(ground);
+    let slope = dpdx(uv.x) * vec2f(down.y, -down.x) + dpdy(uv.x) * vec2f(-right.y, right.x);
+    // Slivers where roads meet stay at one distance, and would darken whole.
+    let true_length = step(0.6 * abs(right.x * down.y - right.y * down.x), length(slope));
+    let gap = abs(along - round(along / long) * long);
+    let dirt = (1.0 - smoothstep(0.35, 1.0, gap / reach)) * 0.045 / reach;
+    (*s).albedo *= 1.0 - 0.5 * dirt * true_length * smoothstep(0.02, 0.2, 0.466 - x + 0.1);
+    // Some slabs broke across the middle.
+    let bend = tile_noise(vec3f(uv.y / 4.0, h.z, 0.71), pixel / 4.0).r - 0.64;
+    let middle = (slab.x + 0.5 + (h.z - 0.5) * 0.3) * long + bend * 0.9 + (across - slab.y) * (h.y - 0.5) * 1.6;
+    let thin = max(0.008, pixel * 0.7);
+    let broken = 1.0 - smoothstep(0.5, 1.5, abs(along - middle) / thin);
+    (*s).albedo *= 1.0 - 0.55 * broken * (0.008 / thin) * step(h.x, 0.1);
 }
 
 // Concrete of walks and medians rather than roads.

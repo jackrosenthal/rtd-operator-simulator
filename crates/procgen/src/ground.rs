@@ -266,6 +266,17 @@ impl<'a> Way<'a> {
     }
 }
 
+/// Meters which one lane takes across the texture of concrete.
+const LANE: f32 = 3.5;
+
+/// Lanes of a concrete road, as [`Way::lanes`] counts them, for the shader:
+/// eights are the count, and the rest is how distinct the paths of tires are.
+fn poured_alpha(lanes: f32) -> u8 {
+    let count = lanes.floor();
+    let distinct = ((lanes - count - 0.05) / 0.9).clamp(0.0, 1.0);
+    (count.min(15.0) * 8.0 + (distinct * 7.0).round()) as u8
+}
+
 fn travel(kind: LaneKind) -> bool {
     matches!(kind, LaneKind::Drive | LaneKind::Bus | LaneKind::Express)
 }
@@ -703,6 +714,7 @@ fn mesh(
         let way = street.map(|e| &*ways.entry(e).or_insert_with(|| Way::new(b, e)));
         let class = smooth(t.ground);
         let key = (material, look, street);
+        let poured = matches!(t.ground, Ground::Road(_)) && material == m.concrete_road;
         let v = t.v.map(|i| {
             if let Some(k) = made.get(i, key) {
                 return k;
@@ -717,7 +729,9 @@ fn mesh(
                 way.map_or(Vec2::ZERO, |w| w.lanes(at))
             } else if let Some(w) = way {
                 let q = w.line.follow(at).as_vec2();
-                if material == m.curb {
+                if poured {
+                    Vec2::new(q.x, w.lanes(at).y * LANE)
+                } else if material == m.curb {
                     // On across the gutter, and up the face.
                     Vec2::new(q.x, q.y.abs() + p.z)
                 } else {
@@ -781,6 +795,11 @@ fn mesh(
                 _ if material == m.curb => {
                     let [r, g, b, _] = tint(look, at);
                     [r, g, b, CURB]
+                }
+                _ if poured => {
+                    let lanes = way.map_or(0.0, |w| w.lanes(at).x);
+                    let [r, g, b, _] = tint(look, at);
+                    [r, g, b, poured_alpha(lanes)]
                 }
                 _ => tint(look, at),
             };
@@ -1790,13 +1809,13 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
             grey((k * 255.0) as u8, 255)
         }
         Look::Street => {
-            let k = 0.86 + 0.14 * value(p, 11.0, 7);
-            let [r, g, b] = [0.92, 0.965, 1.0].map(|c| (c * k * 255.0) as u8);
+            let k = 0.92 + 0.08 * value(p, 11.0, 7);
+            let [r, g, b] = [1.0, 0.995, 0.985].map(|c| (c * k * 255.0) as u8);
             [r, g, b, 255]
         }
         Look::FastConcrete => {
             let k = 0.93 + 0.07 * value(p, 37.0, 7);
-            let [r, g, b] = [0.9, 0.96, 1.0].map(|c| (c * k * 255.0) as u8);
+            let [r, g, b] = [0.97, 0.98, 0.985].map(|c| (c * k * 255.0) as u8);
             [r, g, b, 255]
         }
         Look::Gutter => grey(shade(0.7, 0.92, value(p, 6.0, 8)), 255),
