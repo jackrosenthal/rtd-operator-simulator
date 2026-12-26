@@ -116,8 +116,13 @@ impl View {
         let up = palette.uploader().clone();
         let road = rtd_vehicles::road::Fleet::new(&up);
         road.prepare(MODELERS);
+        // Both paint pictures, which takes seconds.
+        let (tiles, people) = std::thread::scope(|s| {
+            let people = s.spawn(|| People::new(&up, data));
+            (Tiles::new(palette.clone()), people.join().unwrap())
+        });
         Self {
-            tiles: Tiles::new(palette.clone()),
+            tiles,
             renderer,
             scene,
             palette,
@@ -125,7 +130,7 @@ impl View {
             bodies: FxHashMap::default(),
             road,
             shop: Shop::new(&up),
-            people: People::new(&up, data),
+            people,
             props: Props::default(),
             parked: Parked::default(),
             lot: lot::Lot::default(),

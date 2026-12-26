@@ -83,6 +83,19 @@ struct Lot {
     seed: u64,
 }
 
+struct Block {
+    center: Vec2,
+    top: f32,
+    lean: Vec2,
+    /// Weather rounds the edges.
+    round: f32,
+    /// Direction, steepness, and distance.
+    sides: [(Vec2, f32, f32); 6],
+    number: f32,
+    /// Texels to each side.
+    reach: i64,
+}
+
 impl Face {
     fn new() -> Self {
         let at = (0..SIZE * SIZE)
@@ -155,13 +168,11 @@ impl Face {
         const JOINTS: [f32; 3] = [66.0, -20.0, 122.0];
         const STEEP: [f32; 4] = [1.3, 2.2, 3.8, 6.0];
         let mut dice = Dice::new(lot.seed);
-        for _ in 0..lot.count {
-            let c = Vec2::new(dice.roll(), dice.roll()) * REPEAT;
+        let blocks = (0..lot.count).map(|_| {
+            let center = Vec2::new(dice.roll(), dice.roll()) * REPEAT;
             let r = dice.range(lot.radius[0], lot.radius[1]);
             let top = lot.height + dice.range(-0.5, 0.5);
             let lean = Vec2::new(dice.range(-0.39, 0.45), dice.range(-0.54, 0.3));
-            // Weather rounds the edges.
-            let round = 0.1 * r;
             let mut sides = [(Vec2::X, 0.0, 0.0); 6];
             for (i, side) in sides.iter_mut().enumerate() {
                 let joint = JOINTS[i / 2];
@@ -171,26 +182,49 @@ impl Face {
                 let long = [1.15, 0.8, 1.05][i / 2];
                 *side = (out, steep, r * dice.range(0.45, 1.0) * long);
             }
-            let block = dice.roll();
-            let reach = (r * 1.9 / TEXEL) as i64;
-            let middle = (c / TEXEL).as_ivec2();
-            for y in -reach..=reach {
-                for x in -reach..=reach {
-                    let i = (i64::from(middle.x) + x).rem_euclid(SIZE as i64) as usize;
-                    let j = (i64::from(middle.y) + y).rem_euclid(SIZE as i64) as usize;
-                    let k = j * SIZE + i;
-                    let d = self.at[k] - c;
-                    let d = d - (d / REPEAT).round() * REPEAT;
-                    let mut h = top + lean.dot(d);
-                    for (out, steep, far) in sides {
-                        let side = top - steep * (out.dot(d) - far);
-                        let near = (round - (h - side).abs()).max(0.0);
-                        h = h.min(side) - near * near / (4.0 * round);
-                    }
-                    if h > self.height[k] {
-                        (self.height[k], self.block[k]) = (h, block);
-                    }
-                }
+            Block {
+                center,
+                top,
+                lean,
+                round: 0.1 * r,
+                sides,
+                number: dice.roll(),
+                reach: (r * 1.9 / TEXEL) as i64,
+            }
+        });
+        let blocks: Vec<_> = blocks.collect();
+        let rows = self.height.par_chunks_mut(SIZE);
+        let rows = rows.zip(self.block.par_chunks_mut(SIZE));
+        let rows = rows.zip(self.at.par_chunks(SIZE));
+        rows.enumerate().for_each(|(j, ((height, number), at))| {
+            for b in &blocks {
+                b.stamp(j as i64, height, number, at);
+            }
+        });
+    }
+}
+
+impl Block {
+    /// Adds the part of the block in row `j`.
+    fn stamp(&self, j: i64, height: &mut [f32], number: &mut [f32], at: &[Vec2]) {
+        let size = SIZE as i64;
+        let middle = (self.center / TEXEL).as_ivec2();
+        let from_low = (j - i64::from(middle.y) + self.reach).rem_euclid(size);
+        if from_low > 2 * self.reach {
+            return;
+        }
+        for x in -self.reach..=self.reach {
+            let i = (i64::from(middle.x) + x).rem_euclid(size) as usize;
+            let d = at[i] - self.center;
+            let d = d - (d / REPEAT).round() * REPEAT;
+            let mut h = self.top + self.lean.dot(d);
+            for (out, steep, far) in self.sides {
+                let side = self.top - steep * (out.dot(d) - far);
+                let near = (self.round - (h - side).abs()).max(0.0);
+                h = h.min(side) - near * near / (4.0 * self.round);
+            }
+            if h > height[i] {
+                (height[i], number[i]) = (h, self.number);
             }
         }
     }

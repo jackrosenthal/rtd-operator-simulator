@@ -108,10 +108,24 @@ fn rough(uv: Vec2, cells: i64, octaves: u32, salt: u64) -> f32 {
 }
 
 /// Paints a square of `size` meters: color, and normals from the height.
-fn paint(n: u32, size: f32, f: impl Fn(Vec2) -> Texel) -> [Image; 2] {
-    let texels: Vec<Texel> = (0..n * n)
-        .map(|i| f(Vec2::new((i % n) as f32 + 0.5, n as f32 - (i / n) as f32 - 0.5) / n as f32))
-        .collect();
+fn paint(n: u32, size: f32, f: impl Fn(Vec2) -> Texel + Sync) -> [Image; 2] {
+    let texel =
+        |i: u32| f(Vec2::new((i % n) as f32 + 0.5, n as f32 - (i / n) as f32 - 0.5) / n as f32);
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get() / 2);
+    let rows = n.div_ceil(threads.clamp(1, 8) as u32);
+    // No parallel iterator: a worker which waits for one may start on another
+    // landmark, and wait there for this picture.
+    let texels: Vec<Texel> = std::thread::scope(|s| {
+        let texel = &texel;
+        let parts: Vec<_> = (0..n)
+            .step_by(rows as usize)
+            .map(|y| {
+                let part = y * n..(y + rows).min(n) * n;
+                s.spawn(move || part.map(texel).collect::<Vec<_>>())
+            })
+            .collect();
+        parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
+    });
     let at = |x: u32, y: u32| texels[((y % n) * n + x % n) as usize].height;
     let step = size / n as f32;
     let (mut color, mut normal) = (Vec::new(), Vec::new());
