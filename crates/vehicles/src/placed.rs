@@ -414,11 +414,11 @@ impl Placed {
             if nodes.iter().all(|&n| scene.node_instance(id, n).is_none()) {
                 continue;
             }
-            let [width, height] = s.pixels.map(|p| if s.led { p * led_pixels } else { p });
+            // Many stay dark, so `show` makes room for the pixels.
             let image = up.create_image(Image {
-                width,
-                height,
-                rgba: [0, 0, 0, 255].repeat((width * height) as usize),
+                width: 1,
+                height: 1,
+                rgba: vec![0, 0, 0, 255],
             });
             let nits = if s.led { LED } else { LCD };
             let mut material = Material::screen(image, nits);
