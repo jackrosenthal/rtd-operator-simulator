@@ -80,9 +80,7 @@ impl Shop {
         livery: Option<&str>,
         snow_cover: f32,
     ) -> Option<Arc<Product>> {
-        for (key, product) in self.finished.try_iter() {
-            self.shelf.insert(key, Some(product));
-        }
+        self.collect();
         let key = Key {
             spec: spec.id.clone(),
             player,
@@ -103,9 +101,21 @@ impl Shop {
         None
     }
 
+    fn collect(&mut self) {
+        for (key, product) in self.finished.try_iter() {
+            self.shelf.insert(key, Some(product));
+        }
+    }
+
+    /// Whether an order is still in the works.
+    pub fn busy(&mut self) -> bool {
+        self.collect();
+        self.shelf.values().any(Option::is_none)
+    }
+
     /// Waits for everything ordered so far.
     pub fn finish(&mut self) {
-        while self.shelf.values().any(Option::is_none) {
+        while self.busy() {
             let Ok((key, product)) = self.finished.recv() else {
                 return;
             };

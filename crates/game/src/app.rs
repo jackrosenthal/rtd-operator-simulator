@@ -67,6 +67,10 @@ struct Loading {
     unseen: Option<u32>,
 }
 
+/// Seconds to wait behind the loading screen for the people and the vehicles
+/// around.
+const GATHER: u64 = 10;
+
 /// Frames until the exposure and the sharpness of a new picture settle.
 const UNSEEN: u32 = 12;
 
@@ -436,6 +440,14 @@ impl Game {
         if let Some(left) = &mut l.unseen {
             self.view.update(&p.sim, &p.devices, p.f, 0.02, events);
             self.view.renderer.flush_uploads();
+            if *left == UNSEEN {
+                let since = l.waited.get_or_insert((0, std::time::Instant::now())).1;
+                if !self.view.gathered() && since.elapsed().as_secs() < GATHER {
+                    return;
+                }
+                tracing::debug!(seconds = since.elapsed().as_secs_f32(), "gathered");
+                self.view.renderer.reserve();
+            }
             *left -= 1;
             if *left == 0 {
                 self.sounds.set_paused(false);
@@ -451,7 +463,7 @@ impl Game {
         };
         if ready || since.elapsed().as_secs() > 60 {
             l.unseen = Some(UNSEEN);
-            self.view.renderer.reserve();
+            l.waited = None;
             self.view.rig.center();
             self.view.cut();
         }

@@ -249,6 +249,11 @@ impl View {
         self.tiles.waiting()
     }
 
+    /// Whether the people and the vehicles around have their final look.
+    pub fn gathered(&mut self) -> bool {
+        self.people.dressed() && !self.shop.busy() && self.renderer.uploader().pending() == 0
+    }
+
     /// Whether streets, meshes, or textures are on the way to the graphics
     /// card.
     pub fn loading(&self) -> bool {
