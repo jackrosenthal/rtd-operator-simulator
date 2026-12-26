@@ -10,8 +10,13 @@ use rtd_render::{Fixed, Light};
 use crate::TileInput;
 use crate::kit::ring;
 
-/// Marks lamps outdoors as fixed, and finds the walls around each.  Leave out
-/// lamps in tunnels and halls, whose light would reach the street above.
+/// Shorter range than this leaves a lamp out of the map, which lights little
+/// but the ground: signs and doors need direct light.
+const SMALL: f32 = 4.0;
+
+/// Marks lamps outdoors as fixed, except small ones, and finds the walls
+/// around each.  Leave out lamps in tunnels and halls, whose light would reach
+/// the street above.
 pub fn fix(input: &TileInput, lights: &mut [Light]) {
     let walls: Vec<(Vec2, Vec2, Vec<Vec2>)> = input
         .tile
@@ -25,7 +30,7 @@ pub fn fix(input: &TileInput, lights: &mut [Light]) {
             (lo, hi, r)
         })
         .collect();
-    for l in lights {
+    for l in lights.iter_mut().filter(|l| l.range >= SMALL) {
         let at = l.position.truncate().as_vec2();
         let mount = || {
             let z = l.position.z;

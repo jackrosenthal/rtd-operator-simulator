@@ -567,7 +567,7 @@ impl Shop<'_> {
 
     /// Light of a small lamp over the door.
     fn porch(&self, at: Vec3) {
-        self.c.point(at, [1.0, 0.76, 0.48], 30.0, 5.0);
+        self.c.point(at, [1.0, 0.76, 0.48], 60.0, 3.8);
     }
 
     /// The shop's room, for windows on `f`.
@@ -1469,20 +1469,13 @@ impl Shop<'_> {
             );
             let lens = shelf_down(f, u, v - 0.09);
             b.rect(self.lamp(Lamp::Warm), &lens, -0.06, 0.06, 0.54, 0.66, 0.0);
+            if self.open {
+                // Farther out than the lamp, to spread light between lamps.
+                let at = f.at(u, v, 0.9);
+                let warm = [1.0, 0.76, 0.48];
+                self.c.spot(at, -f.up * 0.6 - f.n * 0.8, warm, 300.0, 3.2);
+            }
         }
-        if !self.open {
-            return;
-        }
-        // One light stands for all of the lamps, farther out for wide boards.
-        let out = (0.25 * (r - l)).clamp(0.9, 1.8);
-        let dir = -f.up * 0.6 - f.n * 0.8;
-        self.c.spot(
-            f.at((l + r) / 2.0, v + 0.4, out),
-            dir,
-            [1.0, 0.76, 0.48],
-            300.0 * out * out,
-            8.0,
-        );
     }
 
     /// Sign on a bracket, which faces along the walk.
