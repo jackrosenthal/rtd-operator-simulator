@@ -198,16 +198,23 @@ pub fn read(source: Source, data: &Path, center: DVec2) -> Result<Texture> {
     Ok(Texture::photo(&photo, center))
 }
 
+/// Median offset of Esri over 814 cells.
+const ESRI: DVec2 = DVec2::new(-1.2, 1.4);
+
 /// Offset of a source near a place, measured against NAIP once per 300 m, and
-/// kept.  DRAPP and NAIP agree with our map to about a meter.
+/// kept.  DRAPP and NAIP agree with our map to about a meter.  Over fields, water,
+/// and tall buildings the best match is chance, so the usual offset stands in.
 pub fn local_shift(source: Source, data: &Path, p: DVec2) -> Result<DVec2> {
     if source != Source::Esri {
         return Ok(source.offset());
     }
     let cell = (p / 300.0).round();
     let path = data.join(format!("sources/aerial/esri/shifts/{}_{}", cell.x, cell.y));
+    let likely = |v: DVec2| {
+        if v.distance(ESRI) < 1.5 { v } else { ESRI }
+    };
     if let Ok(v) = serde_json::from_slice(&fs::read(&path).unwrap_or_default()) {
-        return Ok(v);
+        return Ok(likely(v));
     }
     let c = cell * 300.0;
     static PAVEMENT: OnceLock<Pavement> = OnceLock::new();
@@ -222,5 +229,5 @@ pub fn local_shift(source: Source, data: &Path, p: DVec2) -> Result<DVec2> {
     let (shift, _) = naip.compare(&read(source, data, c)?).best();
     let shift = shift + Source::Naip.offset();
     super::source::store(&path, &serde_json::to_vec(&shift)?)?;
-    Ok(shift)
+    Ok(likely(shift))
 }
