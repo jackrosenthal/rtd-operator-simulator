@@ -1082,7 +1082,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.roughness *= 0.8 + 0.4 * worn.r;
             s.albedo *= 0.88 + 0.24 * worn.g;
             if v.indoor >= 1.0 {
-                s.albedo += vec3f(0.008, 0.0075, 0.0065) * smoothstep(0.45, 0.75, worn.b) * smoothstep(0.3, 0.9, n.z);
+                handled(&s, n, place, worn, fine, pixel);
+                let polish = 1.0 - v.color.a;
+                // Without the texture, which `m.color` makes up for.
+                s.albedo = mix(s.albedo, vertex_tint * tint, 0.9 * polish);
+                s.normal = normalize(mix(s.normal, n, 0.9 * polish));
+                s.roughness = mix(s.roughness, 0.3, polish);
             }
         }
         if m.surfaces.x == frame.grass || prairie {
@@ -1417,6 +1422,48 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     }
     s.roughness = clamp(s.roughness, 0.03, 1.0);
     return s;
+}
+
+// Marks of use on molded plastic within reach: grain, smudges, polished edges,
+// scratches, and dust.
+fn handled(s: ptr<function, Surf>, n: vec3f, place: vec3f, worn: vec4f, fine: vec4f, pixel: f32) {
+    let bend = length(fwidth(n)) / max(length(fwidth(place)), 1e-6);
+    let facing = abs(cross(dpdx(place), dpdy(place)));
+    let rub = tile_noise(place * 2.0 + 0.31, pixel * 2.0);
+    let small = tile_noise(place * 9.0 + 0.67, pixel * 9.0);
+    let dusty = smoothstep(0.35, 0.7, worn.b * 0.5 + fine.g * 0.2 + small.b * 0.3);
+    (*s).albedo += vec3f(0.02, 0.0186, 0.0163) * dusty * smoothstep(0.3, 0.9, n.z);
+    // A film of dust and skin oil dulls some spots, and sleeves shine others.
+    let film = smoothstep(0.3, 0.7, rub.g * 0.65 + small.g * 0.35);
+    (*s).albedo = (*s).albedo * mix(0.9, 1.04, film) + vec3f(0.0025, 0.0024, 0.0021) * film;
+    (*s).roughness *= mix(0.8, 1.08, film);
+    let close = 1.0 - smoothstep(0.002, 0.006, pixel);
+    if close <= 0.0 { return; }
+    let grain = tile_noise(place * 5.0 + 0.11, pixel * 5.0).gba - 0.5;
+    (*s).normal = normalize((*s).normal + (grain - n * dot(grain, n)) * 0.09 * close);
+    // Edges, where normals turn within millimeters, lose their dye first.
+    let bare = smoothstep(80.0, 160.0, bend) * smoothstep(0.35, 0.65, rub.b * 0.85 + small.a * 0.15) * close;
+    (*s).albedo = mix((*s).albedo, max((*s).albedo, vec3f(0.16, 0.156, 0.15)), bare * 0.4);
+    (*s).roughness *= mix(1.0, 0.65, bare);
+
+    var p = place.xy;
+    if facing.x > max(facing.y, facing.z) { p = place.yz; } else if facing.y > facing.z { p = place.xz; }
+    for (var k = 0; k < 2; k++) {
+        let size = select(0.07, 0.16, k == 0);
+        let q = p / size + 0.37 * f32(k);
+        let h = hash33(vec3f(floor(q), 5.3 + f32(k)));
+        if h.x > 0.6 { continue; }
+        let along = vec2f(cos(h.y * TAU), sin(h.y * TAU));
+        let d = fract(q) - 0.5;
+        let reach = dot(d, along);
+        let half_length = 0.12 + 0.33 * h.z;
+        let off = abs(dot(d, vec2f(-along.y, along.x)) + (h.z - 0.5) * reach * reach) * size;
+        let width = 0.0005;
+        let line = saturate(1.0 - off / max(width, pixel)) * min(width / pixel, 1.0) * close
+            * smoothstep(half_length, half_length * 0.5, abs(reach)) * smoothstep(0.35, 0.6, small.r - 0.14 + (rub.a - 0.5) * 0.8);
+        (*s).albedo += vec3f(0.045) * line;
+        (*s).roughness *= 1.0 - 0.3 * line;
+    }
 }
 
 // Direction of strands around the normal, as a share of half a turn.

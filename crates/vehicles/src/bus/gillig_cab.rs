@@ -336,7 +336,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool, id: &str) {
     } else {
         (panels(), &ART)
     };
-    c.fixed("cab.shell", Level::Near, |b| shell(b, head, art));
+    c.fixed("cab.shell", Level::Near, |b| shell(b, head, flyer, art));
     for (k, p) in list[..3].iter().enumerate() {
         c.housing(&format!("cab.housing.{k}"), p, 0.10);
     }
@@ -732,9 +732,21 @@ fn ledge(b: &mut Builder) {
     }
 }
 
-fn shell(b: &mut Builder, head: f32, art: &Artwork) {
+fn shell(b: &mut Builder, head: f32, flyer: bool, art: &Artwork) {
     b.within(Affine3A::from_translation(v3(DASH, 0.0, 0.0)), dash);
-    room(b, head, art);
+    room(b, art);
+    pillar(b, head, flyer);
+    if b.detail > 0.6 {
+        // Lip and screws of the console's side.
+        b.set(Mat::Satin, 0x1c1d1f);
+        b.block(v3(-1.068, 1.000, 1.292), v3(-0.442, 1.010, 1.302), 0.003);
+        b.set(Mat::Steel, SCREW);
+        for x in [-1.03, -0.85, -0.66, -0.48] {
+            for z in [0.86, 1.265] {
+                screw(b, v3(x, 1.006, z), Vec3::NEG_Y);
+            }
+        }
+    }
 }
 
 /// Where the ledge ends, inside the curved corner of the body.
@@ -849,7 +861,83 @@ fn overhead_lamp(b: &mut Builder, k: usize) {
     });
 }
 
-fn room(b: &mut Builder, head: f32, art: &Artwork) {
+/// Pillar between the operator's window and the windshield, which leans back
+/// with the front of the body to `head`.
+fn pillar(b: &mut Builder, head: f32, flyer: bool) {
+    const FOOT: f32 = -0.215;
+    const REAR: f32 = -0.42;
+    const THICK: f32 = 0.022;
+    /// Where the two parts of the Gillig's cover meet.
+    const SEAM: f32 = 2.027;
+    let z = [1.24, 2.44];
+    let share = |up: f32| (up - z[0]) / (z[1] - z[0]);
+    let front = |up: f32| FOOT + (head - FOOT) * share(up);
+    // Strip along the front edge, between two distances from that edge.
+    let edge = |far: f32, near: f32| {
+        [
+            (FOOT - far, z[0]),
+            (FOOT - near, z[0]),
+            (head - near, z[1]),
+            (head - far, z[1]),
+        ]
+    };
+    let fine = b.detail > 0.6;
+    b.set(Mat::Satin, 0x1c1d1f);
+    slab(b, &edge(THICK, 0.0), 1.09, 1.19, 0.004);
+    let cover = [(REAR, z[0]), (FOOT, z[0]), (head, z[1]), (REAR, z[1])];
+    slab(b, &cover, 1.16, 1.19, 0.004);
+    if !fine {
+        return;
+    }
+    if flyer {
+        // Molded ribs, which draw together toward the top.
+        b.set(Mat::Matte, 0x17181a);
+        let span = [FOOT - THICK - REAR, head - THICK - REAR];
+        for k in 0..5 {
+            let x = |i: usize, side: f32| REAR + span[i] * (k as f32 + 0.5 + side) / 5.0;
+            let rib = [
+                (x(0, -0.32), z[0]),
+                (x(0, 0.32), z[0]),
+                (x(1, 0.32), z[1]),
+                (x(1, -0.32), z[1]),
+            ];
+            slab(b, &rib, 1.150, 1.162, 0.002);
+        }
+    } else {
+        // The upper part of the cover laps over the lower one.
+        let rear = REAR + 0.004;
+        let upper = [
+            (rear, SEAM),
+            (front(SEAM) - THICK, SEAM),
+            (head - THICK, z[1]),
+            (rear, z[1]),
+        ];
+        slab(b, &upper, 1.157, 1.162, 0.0015);
+    }
+    b.set(Mat::Matte, 0x0c0d0e);
+    b.block(
+        v3(REAR - 0.0075, 1.152, z[0] + 0.01),
+        v3(REAR + 0.0015, 1.166, z[1] - 0.03),
+        0.003,
+    );
+    slab(b, &edge(0.012, 0.002), 1.084, 1.096, 0.002);
+    b.set(Mat::Steel, SCREW);
+    if !flyer {
+        let face = |up: f32| if up > SEAM { 1.157 } else { 1.16 };
+        for up in [1.34, 1.66, 1.94, 2.11, 2.33] {
+            screw(b, v3(REAR + 0.02, face(up), up), Vec3::NEG_Y);
+        }
+        for up in [1.34, 1.94, 2.11, 2.33] {
+            screw(b, v3(front(up) - THICK - 0.018, face(up), up), Vec3::NEG_Y);
+        }
+    }
+    let rear = v3(z[0] - z[1], 0.0, head - FOOT).normalize();
+    for up in [1.36, 2.00, 2.28] {
+        screw(b, v3(front(up) - THICK, 1.125, up), rear);
+    }
+}
+
+fn room(b: &mut Builder, art: &Artwork) {
     let z0 = PLACE.floor;
     // Operator's floor, and one step down, the platform under the farebox.
     let high = [
@@ -991,17 +1079,6 @@ fn room(b: &mut Builder, head: f32, art: &Artwork) {
             sign_size("extinguisher"),
         );
     }
-    // Pillar between the operator's window and the windshield.
-    b.set(Mat::Satin, 0x1c1d1f);
-    // Leans back with the front of the body.
-    let foot = (-0.215, 1.24);
-    let side = [(-0.42, 1.24), foot, (head, 2.44), (-0.42, 2.44)];
-    slab(b, &side, 1.16, 1.19, 0.004);
-    let back = [(-0.237, 1.24), foot, (head, 2.44), (head - 0.022, 2.44)];
-    slab(b, &back, 1.09, 1.19, 0.004);
-    // Post between the halves of the operator's window.
-    b.set(Mat::Matte, 0x131416);
-    b.block(v3(-1.008, 1.175, 1.28), v3(-0.962, 1.222, 2.36), 0.003);
     // Panel above the operator's window, with papers and small lamps.
     b.set(Mat::Matte, 0x151618);
     b.block(v3(-2.10, 1.085, 2.33), v3(-0.42, 1.21, 2.74), 0.010);

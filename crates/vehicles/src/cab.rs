@@ -896,7 +896,19 @@ impl Cab<'_> {
             let ring: Vec<Vec3> = (0..=sides)
                 .map(|k| (Vec2::from_angle(k as f32 / sides as f32 * TAU) * r).extend(0.0))
                 .collect();
+            let first = b.mesh.positions.len();
             b.tube(&ring, 0.0155, 14);
+            // Hands polish the rim, most of all at the upper left and right.
+            // The shader reads polish from the alpha.
+            let mesh = &mut b.mesh;
+            for (p, color) in mesh.positions[first..]
+                .iter()
+                .zip(&mut mesh.colors[first..])
+            {
+                let away = (p.y.atan2(p.x).abs() - 1.05).abs();
+                let held = (1.6 - away / 0.45).clamp(0.0, 1.0);
+                color[3] = (255.0 * (0.6 - 0.6 * held)) as u8;
+            }
             b.set(spokes.0, spokes.1);
             for a in [FRAC_PI_2, FRAC_PI_2 + 2.15, FRAC_PI_2 - 2.15] {
                 let d = Vec2::from_angle(a);

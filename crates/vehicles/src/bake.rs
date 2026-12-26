@@ -751,10 +751,12 @@ fn refine(m: &MeshData, most: impl Fn(Vec3) -> f32) -> MeshData {
             let k = (0..3)
                 .max_by(|&a, &b| edges[a][1].total_cmp(&edges[b][1]))
                 .unwrap_or(0);
-            // Halves of a thin strip would look the same.
+            // Halves of a thin strip would look the same, except of a long
+            // post, whose ends may lie inside other parts, in the dark.
             let [p, q, r] = corners;
             let across = (q - p).cross(r - p).length() / edges[k][0].max(1e-4);
-            if edges[k][1] <= 1.0 || across < 0.05 {
+            let limit = if across < 0.05 { 2.6 } else { 1.0 };
+            if edges[k][1] <= limit {
                 done.push(t);
                 continue;
             }

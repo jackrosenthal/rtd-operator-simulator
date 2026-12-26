@@ -15,7 +15,7 @@ use crate::interior::*;
 use crate::model::{Level, VehicleModel};
 use crate::palette::{self, IMAGE_FABRIC, Mat};
 use crate::parts::*;
-use crate::patch::Flat;
+use crate::patch::{Flat, Patch};
 use crate::region::Region;
 
 const WALL: f32 = 1.232;
@@ -185,6 +185,39 @@ fn one(b: &mut Builder, section: &[Vec2], x: [f32; 2], side: f32) {
     extrude(b, &q, x, v2(0.0, 2.4));
 }
 
+/// Rubber ribs on the frame of the operator's window, and the screws in the wall
+/// around that frame.
+fn window_seals(b: &mut Builder, wall: &dyn Patch) {
+    b.set(Mat::Rubber, 0x0c0d0e);
+    for inset in [-0.020, -0.002, 0.018] {
+        let path: Vec<Vec2> = operator_window(inset).shapes[0][0]
+            .iter()
+            .rev()
+            .copied()
+            .collect();
+        let rib = [
+            v2(-0.0055, 0.0055),
+            v2(-0.0040, 0.0105),
+            v2(0.0, 0.0125),
+            v2(0.0040, 0.0105),
+            v2(0.0055, 0.0055),
+        ];
+        b.bead(wall, &path, true, &rib);
+    }
+    b.set(Mat::Steel, 0xa9abac);
+    let around = &operator_window(-0.055).shapes[0][0];
+    for (i, &p) in around.iter().enumerate() {
+        let q = around[(i + 1) % around.len()];
+        for t in [0.12, 0.37, 0.63, 0.88] {
+            let at = p.lerp(q, t);
+            // The front edge reaches into the corner post.
+            if at.x > 0.60 {
+                screw(b, wall.at(at), wall.normal(at));
+            }
+        }
+    }
+}
+
 fn shell(b: &mut Builder, p: &Plan, r: &Room) {
     p.skin.lining(
         b,
@@ -205,6 +238,9 @@ fn shell(b: &mut Builder, p: &Plan, r: &Room) {
             0.006,
             rim(0.003, 0.055),
         );
+        if b.detail > 0.6 {
+            window_seals(b, &Behind(&left, 0.055));
+        }
     }
     let gray = 0x8c9093;
     let f = Region::points(&[

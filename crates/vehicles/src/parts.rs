@@ -187,7 +187,93 @@ impl Window {
                 -0.02,
             );
         }
+        let operator = self.pane == Pane::Sliding && self.max.x < 1.8;
+        if operator {
+            self.stiles(b, patch, depth);
+            if b.detail > 0.6 {
+                self.fittings(b, patch, depth);
+            }
+        }
     }
+
+    /// Where the halves of the operator's window meet, inside, between the
+    /// lower and the upper frame.
+    fn stiles(&self, b: &mut Builder, patch: &dyn Patch, depth: f32) {
+        let inner = Behind(patch, depth);
+        let middle = (self.min.x + self.max.x) * 0.5;
+        let z = [self.min.y + self.frame, self.max.y - self.frame];
+        let strip = |x: [f32; 2]| Region::rect(v2(middle + x[0], z[0]), v2(middle + x[1], z[1]));
+        b.set(Mat::Matte, 0x131416);
+        if b.detail < 0.6 {
+            b.sheet(&inner, &strip([-0.020, 0.020]), 0.004, rim(0.003, 0.045));
+            return;
+        }
+        b.sheet(&inner, &strip([-0.020, -0.0045]), 0.004, rim(0.003, 0.045));
+        b.sheet(&inner, &strip([0.0045, 0.020]), -0.002, rim(0.003, 0.040));
+        b.set(Mat::Rubber, 0x0c0d0e);
+        b.sheet(&inner, &strip([-0.026, 0.026]), -0.018, rim(0.002, 0.020));
+    }
+
+    /// Rubber seal, tracks, and screws of the operator's window, inside.
+    fn fittings(&self, b: &mut Builder, patch: &dyn Patch, depth: f32) {
+        let inner = Behind(patch, depth);
+        let path: Vec<Vec2> = self.glass(b.segs(6, 1)).shapes[0][0]
+            .iter()
+            .rev()
+            .copied()
+            .collect();
+        b.set(Mat::Rubber, 0x0c0d0e);
+        b.bead(
+            &inner,
+            &path,
+            true,
+            &[
+                v2(-0.0150, 0.0120),
+                v2(-0.0135, 0.0165),
+                v2(-0.0100, 0.0190),
+                v2(-0.0050, 0.0190),
+                v2(0.0, 0.0165),
+                v2(0.0040, 0.0110),
+                v2(0.0060, 0.006 - depth),
+            ],
+        );
+        let (lo, hi) = (
+            self.min + Vec2::splat(self.frame),
+            self.max - Vec2::splat(self.frame),
+        );
+        b.set(Mat::Steel, 0x9b9da0);
+        for z in [lo.y + 0.004, hi.y - 0.010] {
+            let track = Region::rect(v2(lo.x + 0.05, z), v2(hi.x - 0.05, z + 0.006));
+            b.sheet(&Behind(patch, depth * 0.5), &track, 0.0, rim(0.001, 0.012));
+        }
+        b.set(Mat::Steel, SCREW);
+        let out = 0.035;
+        let level = [0.10, 0.37, 0.63, 0.90]
+            .into_iter()
+            .flat_map(|t| [lo.y - out, hi.y + out].map(|z| v2(lo.x + (hi.x - lo.x) * t, z)));
+        let upright = [0.2, 0.5, 0.8]
+            .into_iter()
+            .flat_map(|t| [lo.x - out, hi.x + out].map(|x| v2(x, lo.y + (hi.y - lo.y) * t)));
+        for p in level.chain(upright) {
+            let n = inner.normal(p);
+            screw(b, inner.at(p) + n * 0.0125, n);
+        }
+    }
+}
+
+/// Blackened steel.
+pub const SCREW: u32 = 0x3a3b3d;
+
+/// Head of a socket screw, 11 mm across.
+pub fn screw(b: &mut Builder, at: Vec3, normal: Vec3) {
+    let head = [
+        (0.0055, 0.0),
+        (0.0048, 0.0019),
+        (0.0024, 0.0024),
+        (0.0019, 0.0006),
+        (0.0, 0.0006),
+    ];
+    b.lathe(at, normal, &head, 10);
 }
 
 /// The inner face of a wall `.1` thick: same layout, seen from behind.

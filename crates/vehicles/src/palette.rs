@@ -181,7 +181,7 @@ pub fn entries() -> Vec<Entry> {
                     coat()
                 }
                 Gloss => coat(),
-                Satin => grained(0.42, 0.35),
+                Satin => grained(0.45, 0.6),
                 Matte => grained(0.72, 1.0),
                 Rubber => Material {
                     grime: 0.3,
