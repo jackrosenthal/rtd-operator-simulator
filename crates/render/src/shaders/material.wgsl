@@ -191,7 +191,9 @@ fn unevenness(s: ptr<function, Surf>, layer: u32, flags: u32, uv: vec2f, blot: v
 // across the road changes along `dx` and `dy`.
 fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f, slope: vec2f) {
     // Averages over larger pixels vary less, but the eye still sees the grain.
-    let grain = mix(4.5, 7.0, smoothstep(0.004, 0.03, pixel)) * saturate(1.5 - pixel * 14.0) * select(0.85, 1.0, old < 0.0);
+    // Fresh binder covers the stones, so that new asphalt soon looks smooth.
+    let worn_grain = mix(4.5, 7.0, smoothstep(0.004, 0.03, pixel)) * saturate(1.5 - pixel * 14.0) * 0.85;
+    let grain = select(worn_grain, 4.0 * saturate(1.25 - pixel * 60.0), old < 0.0);
     // `mend` lifts tar above every stone.
     let stone = stones * (1.0 - smoothstep(0.85, 0.95, height));
     // Marks along the lanes fade out where the lanes change.
@@ -208,18 +210,22 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
         (*s).albedo *= 1.0 + (streak.r - 0.45) * select(0.4, 0.12, old < 0.0) * distinct;
         let path = exp(-pow((x - 0.26) / 0.1, 2.0)) * on * distinct * saturate(0.35 + 1.3 * streak.g);
         if old < 0.0 {
-            // Tires wear the black binder off the stones in small flecks along
-            // the wheel paths.
-            let track = exp(-pow((x - 0.26) / 0.15, 2.0)) * on * distinct;
-            let share = 0.02 + 0.33 * track * smoothstep(0.1, 0.6, streak.g);
-            let bar = 0.74 - 0.6 * share;
-            let dots = tile_noise(vec3f(place.xy * 5.0, blot.g * 1.5), pixel * 5.0);
-            let near = smoothstep(bar - 0.05, bar + 0.05, dots.a * 0.65 + dots.r * 0.25 + height * 0.1);
-            // From afar, the eye sees clumps of flecks, and then a tone.
-            let clumps = tile_noise(vec3f(place.xy * 2.0, 0.3 + blot.g), pixel * 2.0);
-            let far = smoothstep(bar - 0.08, bar + 0.08, clumps.a * 0.6 + clumps.r * 0.4);
-            let fleck = mix(mix(near, far, smoothstep(0.008, 0.025, pixel)), share, smoothstep(0.05, 0.15, pixel));
-            (*s).albedo = mix((*s).albedo, vec3f(0.125), mix(0.35, 0.5, smoothstep(0.008, 0.025, pixel)) * fleck);
+            // Tires wear the black binder off the stones in flecks of a few
+            // centimeters, which crowd into ragged streaks along the wheel paths.
+            let track = exp(-pow((x - 0.26) / 0.13, 2.0)) * on * distinct;
+            let long = tile_noise(vec3f(place.xy / 64.0, lanes.y * meter / 2.0), pixel / 2.0);
+            let broad = tile_noise(vec3f(place.xy / 16.0, 0.19), pixel / 16.0);
+            let ragged = tile_noise(vec3f(place.xy / 4.0, lanes.y * meter / 2.0), pixel / 2.0);
+            let share = 0.02 + 0.62 * smoothstep(-0.12, 0.62, track - 0.7 + (long.r - 0.64) * 2.6 + (ragged.r - 0.64) * 1.6);
+            // Distance within which the closest of scattered points lies for
+            // this share of all places, in the units of the noise.
+            let grown = 1.0 - pow(-log(1.0 - share) / 4.2, 1.0 / 3.0);
+            let flecks = tile_noise(vec3f(place.xy * 1.5, blot.g * 0.5), pixel * 1.5).a + (height - 0.5) * 0.2;
+            let soft = 0.05 + pixel * 7.0;
+            let scuff = mix(smoothstep(grown - soft, grown + soft, flecks), share, smoothstep(0.012, 0.035, pixel));
+            (*s).albedo = mix((*s).albedo, vec3f(0.15, 0.141, 0.126), 0.4 * scuff);
+            // Oil and rubber darken long patches elsewhere.
+            (*s).albedo *= 1.0 - 0.07 * smoothstep(0.5, 0.68, long.g * 0.6 + broad.g * 0.4) * (1.0 - scuff) * on;
         } else {
             (*s).albedo *= 1.0 + path * mix(0.1, 0.18, old);
             // Engines drip between the paths.
@@ -234,7 +240,9 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
         let width = max(0.015, pixel);
         if old < 0.0 {
             let seam = (1.0 - smoothstep(0.5, 1.5, (0.5 - x) * meter / width)) * 0.015 / width;
-            (*s).albedo *= 1.0 - 0.5 * seam * on * smoothstep(0.3, 0.6, fine.a);
+            // The roller leaves a band beside the seam a little smoother.
+            let band = exp(-pow((0.5 - x) * meter / 0.12, 2.0));
+            (*s).albedo *= 1.0 - (0.7 * seam * smoothstep(0.2, 0.5, fine.a) + 0.14 * band) * on;
         } else {
             // Thin cracks open where two passes of the paver met, beside the
             // lines, and a few within lanes.
@@ -1356,13 +1364,22 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                     * smoothstep(0.38, 0.62, tile_noise(place / 128.0 + 0.61, pixel / 128.0).r * 0.7 + blot.b * 0.3);
                 // Tires wear some spots through long before others.
                 let spot = smoothstep(0.4, 0.68, tile_noise(place / 5.0 + 0.23, pixel / 5.0).r);
-                wear += old * mix(0.06, 0.3, spot);
+                wear += select(0.16 * spot, old * mix(0.06, 0.3, spot), m.params.x >= 0.2);
                 // Paint leaves the tops of the stones first, so wear is grainy.
                 let grain = tile_noise(place * 2.0, pixel * 2.0);
                 worn = 0.5 + (grain.r * 0.6 + grain.a * 0.4 - 0.5) * 0.9 + (fine.r - 0.5) * 0.12
                     + (0.5 - height) * 0.5 * saturate(1.6 - pixel * 60.0);
                 s.alpha *= mix(0.94, mix(0.82, 0.4, spot), old);
                 s.albedo *= mix(1.0, 0.82, old * blot.g);
+            }
+            if m.params.z > 0.0 {
+                // Tires thin the paint of a lane, and leave rubber.
+                let x = abs(uv.y - floor(uv.y + 0.5));
+                let track = exp(-pow((x - 0.26) / 0.13, 2.0));
+                let mark = tile_noise(vec3f(place.xy / 32.0, uv.y * 5.0), pixel);
+                s.albedo *= 0.84 + 0.35 * mark.g;
+                s.albedo = mix(s.albedo, vec3f(0.04, 0.037, 0.034), (0.1 + 0.5 * track) * smoothstep(0.3, 0.65, mark.r));
+                wear += 0.1 * track;
             }
             if m.params.y > 0.0 {
                 // Tires draw both out along the road.

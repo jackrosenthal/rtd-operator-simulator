@@ -1,5 +1,6 @@
 //! Road markings, following the MUTCD and Denver's practice.
 
+use std::cell::LazyCell;
 use std::collections::HashMap;
 
 use glam::{DVec2, Vec2};
@@ -730,10 +731,10 @@ fn edge(
     } else {
         [m.white, m.yellow]
     };
+    let way = LazyCell::new(|| ground::Way::new(b, ix));
+    let uv = |p: Vec2| way.lanes(plan.origin + p.as_dvec2());
     if rebuilt(e) {
         let half = |s: f64| drift.half(e, s.clamp(0.0, len));
-        let way = ground::Way::new(b, ix);
-        let uv = |p: Vec2| way.lanes(plan.origin + p.as_dvec2());
         // New asphalt runs through a junction to the next rebuilt stretch.
         let on = |n: NodeIx| {
             let mut edges = g.nodes[n.ix()].edges.iter();
@@ -775,22 +776,24 @@ fn edge(
             LaneKind::Bus if middle_bus(e, i) => {
                 // Panels only at junctions, under the words.
                 for s in panels(len, ends, l.forward).into_iter().flatten() {
-                    painter.band(
+                    painter.mapped_band(
                         m.red_lane,
                         r,
                         (s - PANEL / 2.0, s + PANEL / 2.0),
                         |s| (center(i, s) - w + 0.12, center(i, s) + w - 0.12),
                         LIFT_LANE,
+                        &uv,
                     );
                 }
             }
             LaneKind::Bus if e.class != RoadClass::Busway && denver => {
-                painter.band(
+                painter.mapped_band(
                     m.red_lane,
                     r,
                     span,
                     |s| (center(i, s) - w, center(i, s) + w),
                     LIFT_LANE,
+                    &uv,
                 );
             }
             LaneKind::Bike if l.turns & GREEN != 0 => {

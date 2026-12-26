@@ -212,6 +212,12 @@ pub enum Shading {
     Decal {
         wear: f32,
     },
+    /// A decal of paint across a whole lane, with tire marks.  The second UV
+    /// tells the place across the road in lanes, where whole numbers are the
+    /// middles of lanes.
+    LanePaint {
+        wear: f32,
+    },
     /// A decal of the snow which traffic and plows leave, in patches with
     /// ragged edges.  The vertices' alpha tells how much there is.
     Remains {
@@ -553,7 +559,9 @@ impl Material {
         match self.shading {
             _ if self.shadow_only => Bucket::Shade,
             Shading::Glass { .. } | Shading::Foam { .. } => Bucket::Glass,
-            Shading::Decal { .. } | Shading::Remains { .. } => Bucket::Decal,
+            Shading::Decal { .. } | Shading::LanePaint { .. } | Shading::Remains { .. } => {
+                Bucket::Decal
+            }
             Shading::Grass { .. } => Bucket::Cutout,
             _ if self.has_holes() || self.has_back() => Bucket::Cutout,
             _ => Bucket::Opaque,
@@ -587,6 +595,7 @@ impl Material {
             }
             Shading::Foam { opacity } => (3, [opacity, -1.0, 0.0, 0.0], [0.0; 4]),
             Shading::Decal { .. } if self.cast > 0.0 => (14, [self.cast, 0.0, 0.0, 0.0], [0.0; 4]),
+            Shading::LanePaint { wear } => (4, [wear, 0.0, 1.0, 0.0], [0.0; 4]),
             Shading::Remains { slush } => {
                 (4, [0.0, if slush { 2.0 } else { 1.0 }, 0.0, 0.0], [0.0; 4])
             }

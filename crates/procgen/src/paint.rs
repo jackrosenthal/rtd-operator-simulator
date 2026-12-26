@@ -304,10 +304,13 @@ impl GroundMaterials {
             }),
             white: decal(Surface::RoadPaint, 0xc9c7bf, 0.35, 0.35),
             yellow: decal(Surface::RoadPaint, 0xb58a26, 0.35, 0.3),
-            new_white: decal(Surface::RoadPaint, 0xdcdbd5, 0.05, 0.35),
-            new_yellow: decal(Surface::RoadPaint, 0xb98a17, 0.05, 0.3),
+            new_white: decal(Surface::RoadPaint, 0xd2d2cb, 0.14, 0.35),
+            new_yellow: decal(Surface::RoadPaint, 0xb98a17, 0.1, 0.3),
             black: decal(Surface::RoadPaint, 0x232323, 0.35, 0.0),
-            red_lane: decal(Surface::RoadPaint, 0x8a322b, 0.22, 0.0),
+            red_lane: up.add_material(&Material {
+                shading: Shading::LanePaint { wear: 0.22 },
+                ..Material::tinted(Surface::RoadPaint, srgb(0x84372f)).mapped(Mapping::World)
+            }),
             green_lane: decal(Surface::RoadPaint, 0x5c8f68, 0.22, 0.0),
             brick: decal(Surface::Pavers, 0x7d5650, 0.0, 0.0),
             stain: up.add_material(&Material {
