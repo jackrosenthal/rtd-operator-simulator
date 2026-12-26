@@ -1305,6 +1305,10 @@ impl Shop<'_> {
                     paint(rgb(0x1c2226), size * 0.08);
                 }
                 paint(if ink == DARK { ink } else { rgb(0xe2e6de) }, 0.0);
+                if near && self.open {
+                    let half = p.text_width(self.font, size, &self.name).min(width - 0.4) / 2.0;
+                    self.goosenecks(b, [m - half, m + half], (v + size * 1.45).min(v1));
+                }
             }
             // Painted board under gooseneck lamps.
             0..=3 if !lit => {
@@ -1318,7 +1322,7 @@ impl Shop<'_> {
                     &self.name,
                 );
                 if near {
-                    self.goosenecks(b, [l, r], z, rng);
+                    self.goosenecks(b, [l, r], z);
                 }
             }
             // Cabinet lit from inside.
@@ -1441,7 +1445,7 @@ impl Shop<'_> {
         }
     }
 
-    fn goosenecks(&self, b: &mut Builder, [l, r]: [f32; 2], v: f32, _rng: &mut Rng) {
+    fn goosenecks(&self, b: &mut Builder, [l, r]: [f32; 2], v: f32) {
         let f = &self.f;
         let n = ((r - l) / 2.4).round().max(1.0) as u32;
         let black = self.paint(DARK);
@@ -1476,7 +1480,7 @@ impl Shop<'_> {
             f.at((l + r) / 2.0, v + 0.4, out),
             dir,
             [1.0, 0.76, 0.48],
-            110.0 * out * out,
+            300.0 * out * out,
             8.0,
         );
     }

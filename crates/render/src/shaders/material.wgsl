@@ -1087,7 +1087,11 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.emissive *= min(1.0, 0.3 / max(luminance(m.emissive * inst.emissive) * state.exposure * state.indoor, 1e-6));
         }
     }
-    if m.kind == KIND_DECAL { s.emissive *= vertex_tint; }
+    if m.kind == KIND_DECAL {
+        // Lamps make deep colors shine, while black ink stays black.
+        let most = max(vertex_tint.r, max(vertex_tint.g, vertex_tint.b));
+        s.emissive *= vertex_tint * clamp(1.0 / max(most, 1e-3), 1.0, 5.0);
+    }
     if (m.flags & MAT_LEGIBLE) != 0u {
         // By the brightest channel, so that white letters outshine a red sign.
         let glow = m.emissive * inst.emissive;
