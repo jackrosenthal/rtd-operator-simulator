@@ -536,6 +536,17 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
         let now = view.clean_view_proj * vec4f(normalize(far.xyz / far.w), 0.0);
         prev = in.uv + (c.xy / c.w - now.xy / now.w) * vec2f(0.5, -0.5);
     }
+    // The street which the cab just uncovered has no past, only the cab's color.
+    var bare = 0.0;
+    if speed > 2.0 && best > 0.0 && drop <= 0.5 {
+        for (var i = 0; i < 4; i++) {
+            let q = clamp(vec2i(prev * vec2f(size)) + vec2i(i % 2, i / 2) * 2 - 1, vec2i(0), size - 1);
+            if textureLoad(depth_map, q, 0) < best * 1.5 { continue; }
+            bare = max(bare, step(length(textureLoad(tex3, q, 0).xy * view.size), speed * 0.25));
+        }
+        current = mix(current, soft.rgb / soft.a, bare);
+        near = mix(near, 1.0, bare);
+    }
     if frame.reset == 1u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) {
         return vec4f(unsquash(from_ycocg(current)), near);
     }
@@ -631,7 +642,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let counts = textureGather(3, tex1, clamp_sampler, prev) % 16.0;
     let part = fract(prev * vec2f(textureDimensions(tex1)) - 0.5);
     let count = mix(mix(counts.w, counts.z, part.x), mix(counts.x, counts.y, part.x), part.y);
-    let seen = min(count, most_seen) + near;
+    let seen = min(count, most_seen) * (1.0 - bare) + near;
     let blend = max(near / max(seen, 1e-3), drop * 0.1);
     return vec4f(unsquash(from_ycocg(mix(past, current, blend))), seen + 16.0 * line);
 }
