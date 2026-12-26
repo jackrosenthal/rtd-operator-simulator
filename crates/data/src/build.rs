@@ -1173,12 +1173,13 @@ fn restart(shape: &[DVec2], first_stop: &str) -> Option<Vec<DVec2>> {
     Some([start, join].into_iter().chain(rest).collect())
 }
 
-fn redraw(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
+/// `ends` are the first and the last stop.
+fn redraw(m: &Matcher, shape: &[DVec2], ends: &[DVec2]) -> Option<Vec<DVec2>> {
     let mut now = shape.to_vec();
     let mut changed = false;
     for via in REDRAWN {
         let via: Vec<DVec2> = via.iter().map(|p| geo::project(p.0, p.1)).collect();
-        if let Some(new) = redraw_part(m, &now, &via) {
+        if let Some(new) = redraw_part(m, &now, &via, ends) {
             now = new;
             changed = true;
         }
@@ -1186,7 +1187,7 @@ fn redraw(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
     changed.then_some(now)
 }
 
-fn redraw_part(m: &Matcher, shape: &[DVec2], via: &[DVec2]) -> Option<Vec<DVec2>> {
+fn redraw_part(m: &Matcher, shape: &[DVec2], via: &[DVec2], ends: &[DVec2]) -> Option<Vec<DVec2>> {
     let cum = geom::cumulative(shape);
     let passes = passing(shape);
     let a = passes(via[0], 25.0, 0.0..f64::MAX)?;
@@ -1206,6 +1207,15 @@ fn redraw_part(m: &Matcher, shape: &[DVec2], via: &[DVec2]) -> Option<Vec<DVec2>
         warn!(at = ?geo::unproject(via[0]), "no way for a redrawn shape");
         return None;
     };
+    // Another route may start or end between the two points.
+    let old: Vec<DVec2> = part(head..tail).collect();
+    let near = |line: &[DVec2], p: DVec2, r: f64| passing(line)(p, r, 0.0..f64::MAX).is_some();
+    if ends
+        .iter()
+        .any(|&p| near(&old, p, 30.0) && !near(&way, p, 40.0))
+    {
+        return None;
+    }
     let mut out: Vec<DVec2> = part(0.0..head).collect();
     out.extend(way);
     out.extend(part(tail..f64::INFINITY));
@@ -1444,6 +1454,11 @@ fn shape_paths(
         })
         .collect()
     };
+    let ends_of = |shape: usize| -> Vec<DVec2> {
+        let stops = on_shape[shape].first().map(|&p| stops_of(p));
+        let ends = |s: Vec<(DVec2, f64)>| [s.first(), s.last()].map(|e| e.map(|e| e.0));
+        stops.into_iter().flat_map(ends).flatten().collect()
+    };
     let matched: Vec<(Vec<Leg>, Vec<DVec2>)> = feed
         .shapes
         .par_iter()
@@ -1465,7 +1480,7 @@ fn shape_paths(
                 .flatten();
             let points = fixed.unwrap_or(straight);
             let redrawn = (raw.mode == Mode::Bus)
-                .then(|| redraw(m, &points))
+                .then(|| redraw(m, &points, &ends_of(i)))
                 .flatten();
             let points = redrawn.as_deref().unwrap_or(&points);
             let mut legs = m.matches(points);
