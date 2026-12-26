@@ -1005,6 +1005,7 @@ impl World {
         let wheeled = self.riders[i].person.wheeled();
         let mut best = None;
         for (k, car) in cabin.cars.iter().enumerate() {
+            let full = cabin.cars.len() > 1 && !self.fits(i, c, k);
             let accessible = |d: &crate::Doorway| d.ramp || d.level;
             let by_ramp = wheeled && car.doors.iter().any(accessible);
             for (n, d) in car.doors.iter().enumerate() {
@@ -1013,8 +1014,8 @@ impl World {
                     continue;
                 }
                 let away = (cabin.outside(k, n) - from).length();
-                if best.is_none_or(|(b, _)| away < b) {
-                    best = Some((away, (k, n)));
+                if best.is_none_or(|(b, _)| (full, away) < b) {
+                    best = Some(((full, away), (k, n)));
                 }
             }
         }
@@ -1132,6 +1133,9 @@ impl World {
                 self.feel(i, Cause::SecurementAreaTaken, Emotion::Frustrated, 0.4);
             }
             self.riders[i].plan.turned_away = !fits;
+            if !fits && self.try_another_car(i, c) {
+                return;
+            }
         }
         // Somebody waiting for the ramp does not hold up the rest.
         let ahead = q.on[..k].iter().any(|w| {
@@ -1163,6 +1167,22 @@ impl World {
             }
             self.board(i, c);
         }
+    }
+
+    /// Sends a rider who finds a car full to the nearest one with places.
+    fn try_another_car(&mut self, i: usize, c: usize) -> bool {
+        let Some((car, door)) = self.boarding_door(i, c) else {
+            return false;
+        };
+        let plan = &mut self.riders[i].plan;
+        if car == plan.car {
+            return false;
+        }
+        (plan.car, plan.door) = (car, door);
+        plan.turned_away = false;
+        plan.path.clear();
+        plan.order = self.clock;
+        true
     }
 
     /// Riders are on the way to this door to get off.

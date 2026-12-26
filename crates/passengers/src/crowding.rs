@@ -72,6 +72,13 @@ pub(crate) fn protected(r: &Rider) -> bool {
 }
 
 impl World {
+    /// Free places for wheelchairs in all cars.
+    pub fn free_areas(&self, vehicle: VehicleId) -> usize {
+        let cabin = self.cabin_index(Some(vehicle)).map(|c| &self.cabins[c]);
+        let areas = cabin.into_iter().flat_map(|c| c.areas.iter().flatten());
+        areas.filter(|a| a.is_none()).count()
+    }
+
     /// `None` when no trip is under way.
     pub fn fullness(&self, vehicle: VehicleId) -> Option<Fullness> {
         let c = self.cabin_index(Some(vehicle))?;

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use glam::DVec3;
 use rtd_core::assets;
-use rtd_core::network::{Network, StopIx};
+use rtd_core::network::{Mode, Network, StopIx};
 use rtd_core::pack;
 use rtd_passengers::scripted::{ScriptedDriver, Style, sample_plan};
 use rtd_passengers::*;
@@ -17,6 +17,7 @@ struct Run {
     settings: Settings,
     env: Environment,
     spec: &'static str,
+    cars: usize,
     style: Style,
     lateness: f64,
     skips: Option<usize>,
@@ -34,6 +35,7 @@ impl Default for Run {
             },
             env: Environment::default(),
             spec: "gillig-lf40-6500",
+            cars: 1,
             style: Style::Careful,
             lateness: 0.0,
             skips: None,
@@ -56,9 +58,9 @@ impl Run {
         let mut world = World::new(self.settings, Characters::load().unwrap());
         let first = f64::from(self.plan.stops[0].departure.0);
         let mut clock = first - 900.0;
-        let cars = vec![Interior::generic(spec)];
+        let cars = vec![Interior::generic(spec); self.cars];
         world.begin_trip(BUS, self.plan.clone(), cars, clock, &self.env, 0);
-        let mut driver = ScriptedDriver::new(BUS, spec, 1, &self.plan, 0);
+        let mut driver = ScriptedDriver::new(BUS, spec, self.cars, &self.plan, 0);
         driver.style = self.style;
         driver.lateness = self.lateness;
         driver.skips = self.skips;
@@ -270,6 +272,32 @@ fn a_wheelchair_user_boards_by_ramp() {
         .find(|e| e.rider == asked.rider && matches!(e.kind, EventKind::Boarded { .. }))
         .expect("boards");
     assert!((5.0..60.0).contains(&(boarded.time - asked.time)));
+}
+
+#[test]
+fn wheelchair_users_who_find_a_car_full_take_the_next() {
+    let mut left = 0;
+    for seed in 0..6 {
+        let mut run = Run::default().seed(seed);
+        run.spec = "rotem-silverliner-v";
+        run.cars = 2;
+        run.plan.mode = Mode::CommuterRail;
+        run.settings.rates.mobility_aids = 40.0;
+        for s in &mut run.plan.stops[..3] {
+            s.boardings = 25.0;
+        }
+        let mut free = Vec::new();
+        let start = f64::from(run.plan.stops[0].departure.0) - 900.0;
+        for e in run.go(|w| free.push(w.free_areas(BUS))) {
+            let reason = LeftBehind::NoSecurement;
+            if matches!(e.kind, EventKind::LeftBehind { reason: r, .. } if r == reason) {
+                let step = ((e.time - start) / 0.1).round() as usize;
+                assert_eq!(free[step - 1], 0, "seed {seed}: {e:?}");
+                left += 1;
+            }
+        }
+    }
+    assert!(left > 0, "every rider found a place");
 }
 
 #[test]
