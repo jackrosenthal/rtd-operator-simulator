@@ -7,7 +7,7 @@ use glam::{DVec2, DVec3};
 use rtd_core::curbs::{Bay, Curb, measured};
 use rtd_core::geo::project;
 use rtd_core::world::*;
-use rtd_world::surface::ribbon::Drift;
+use rtd_world::surface::ribbon::{self, Drift};
 use rtd_world::{Stretch, choose_lanes};
 
 use crate::busways;
@@ -56,6 +56,8 @@ fn angle(a: DVec2, b: DVec2) -> f64 {
 }
 
 const CORNER: f64 = 0.5;
+/// Meters by which sums of lengths may differ.
+const ROUNDING: f64 = 0.01;
 /// How far past an exit the ramp and the road are apart for certain, in meters.
 const FORK: f64 = 60.0;
 /// Meters around a stop in which a bus stays in the lane at the curb.
@@ -143,16 +145,19 @@ fn leg_geometry(
 }
 
 /// The angle between leg `i` and the next, or 0 at the end, and where only a
-/// kink in the map bends a street which goes straight on.
-fn corner(g: &[LegGeom], i: usize) -> f64 {
+/// kink in the map bends a street which goes straight on, or steps aside.
+/// `street` holds the first and last legs of a street on which both legs lie, and
+/// whose middle moves over where the street divides.
+fn corner(g: &[LegGeom], i: usize, street: Option<(usize, usize)>) -> f64 {
     const AROUND: f64 = 25.0;
+    const BEYOND: f64 = 45.0;
     let Some(next) = g.get(i + 1) else {
         return 0.0;
     };
     let node = next.pts[0].truncate();
-    // The way to a place `AROUND` meters off, and the heading there.
-    let far = |pts: &mut dyn Iterator<Item = DVec2>| {
-        let (mut at, mut left, mut heading) = (node, AROUND, DVec2::ZERO);
+    // The way to a place some meters off, and the heading there.
+    let far = |pts: &mut dyn Iterator<Item = DVec2>, meters: f64| {
+        let (mut at, mut left, mut heading) = (node, meters, DVec2::ZERO);
         for p in pts {
             let step = at.distance(p);
             if step > 0.01 {
@@ -167,13 +172,28 @@ fn corner(g: &[LegGeom], i: usize) -> f64 {
         }
         (at - node, heading)
     };
-    let back = g[..=i].iter().rev().flat_map(|l| l.pts.iter().rev());
-    let on = g[i + 1..].iter().flat_map(|l| &l.pts);
-    let (from, before) = far(&mut back.map(|p| p.truncate()));
-    let (to, after) = far(&mut on.map(|p| p.truncate()));
-    let straight = |a: DVec2, b: DVec2| angle(-a, b).abs() < CORNER / 2.0;
+    let back = |first: usize, meters| {
+        let pts = g[first..=i].iter().rev().flat_map(|l| l.pts.iter().rev());
+        far(&mut pts.map(|p| p.truncate()), meters)
+    };
+    let on = |last: usize, meters| {
+        let pts = g[i + 1..=last].iter().flat_map(|l| &l.pts);
+        far(&mut pts.map(|p| p.truncate()), meters)
+    };
+    let ((from, before), (to, after)) = (back(0, AROUND), on(g.len() - 1, AROUND));
+    let bend = |a: DVec2, b: DVec2| angle(-a, b).abs();
+    if let Some((first, last)) = street {
+        let (start, end) = (back(first, BEYOND).0, on(last, BEYOND).0);
+        let (a, b) = (start - back(first, AROUND).0, end - on(last, AROUND).0);
+        let short = a.length().min(b.length()) < 1.0;
+        if bend(start, end) < 0.7 && (short || bend(a, b) < 0.35) {
+            return 0.0;
+        }
+    }
     let a = angle(g[i].end_dir, next.start_dir);
-    if straight(from, to) && straight(before, after) {
+    // A street offset at a crossing leads aside, too, but with a sharp turn.
+    let most = if a.abs() < 1.0 { CORNER } else { CORNER / 2.0 };
+    if bend(from, to) < most && bend(before, after) < CORNER / 2.0 {
         0.0
     } else {
         a
@@ -210,10 +230,20 @@ fn ahead_of(roads: &Roads, first: u32) -> Vec<DVec2> {
             .windows(2)
             .map(|w| w[0].distance(w[1]))
             .sum::<f64>();
-        next = (roads.nodes[edge.attr.to.0 as usize].edges.iter().copied()).find(|&o| {
-            let o = &roads.edges[o as usize].attr;
-            o.from == edge.attr.to && o.link == edge.attr.link && o.class == edge.attr.class
-        });
+        let end = edge.pts[edge.pts.len() - 1] - edge.pts[edge.pts.len() - 2];
+        let turn = |&o: &u32| {
+            let pts = &roads.edges[o as usize].pts;
+            angle(end, pts[1] - pts[0]).abs()
+        };
+        let onto = roads.nodes[edge.attr.to.0 as usize].edges.iter().copied();
+        next = onto
+            .filter(|&o| {
+                let o = &roads.edges[o as usize].attr;
+                o.from == edge.attr.to && o.link == edge.attr.link && o.class == edge.attr.class
+            })
+            // The other half of a divided street leads back.
+            .filter(|o| turn(o) < 1.0)
+            .min_by(|a, b| turn(a).total_cmp(&turn(b)));
     }
     pts
 }
@@ -532,7 +562,27 @@ pub fn bus_path(
     let n = g.len();
     let attr = |i: usize| g[i].edge.map(|(e, f)| (&roads.edges[e].attr, f));
 
-    let corners: Vec<f64> = (0..n).map(|i| corner(&g, i)).collect();
+    let two_way = |i: usize| {
+        attr(i).is_some_and(|(e, forward)| {
+            let other = |l: &Lane| l.forward != forward && l.kind != LaneKind::Bike;
+            e.lanes.iter().any(other)
+        })
+    };
+    // The names of a street and of the halves may differ a little.
+    let same_street = |i: usize| match (attr(i), attr(i + 1)) {
+        (Some((a, _)), Some((b, _))) => {
+            let alike = a.class == b.class && !ribbon::minor(a.class) && !a.link && !b.link;
+            a.name.is_some() && a.name == b.name || alike && two_way(i) != two_way(i + 1)
+        }
+        _ => false,
+    };
+    let divides = |i: usize| same_street(i) && two_way(i) != two_way(i + 1);
+    let along = |i: usize| {
+        let first = (0..i).rev().take_while(|&j| same_street(j)).last();
+        let last = (i..n - 1).take_while(|&j| same_street(j)).last()?;
+        Some((first.unwrap_or(i), last + 1))
+    };
+    let corners: Vec<f64> = (0..n).map(|i| corner(&g, i, along(i))).collect();
     // The maneuver at the end of each leg.
     let moves: Vec<Option<Move>> = (0..n)
         .map(|i| {
@@ -626,18 +676,72 @@ pub fn bus_path(
         placed.iter().flatten().any(|s| near.contains(s))
     };
 
+    // Where a street divides or a turn lane begins, the line steps aside from the
+    // middle over a few meters, and the lanes go straight on.
+    let aside_of = |k: usize, limits: (f64, f64)| -> Option<Jog> {
+        let at = || Jog::at(&center, &center_cum, leg_start[k + 1], limits);
+        if divides(k) {
+            return at();
+        }
+        let ((a, _), (b, _)) = attr(k).zip(attr(k + 1))?;
+        if a.link == b.link || [a.class, b.class].contains(&RoadClass::Motorway) {
+            return None;
+        }
+        // A slip lane leaves at an angle, and the bus follows the bend.
+        at().filter(|jog| {
+            let street = if b.link {
+                jog.joint - jog.from
+            } else {
+                jog.to - jog.joint
+            };
+            street < 1.0 && angle(jog.dirs[0], jog.dirs[1]).abs() < 0.1
+        })
+    };
+    let along = |i: usize, s: f64| {
+        let (from, to) = g[i].along;
+        from + (to - from) * s / g[i].len.max(0.1)
+    };
+    let drift = |i: usize, s: f64| {
+        g[i].edge.map_or(0.0, |(e, forward)| {
+            let by = drifts[&e].lane(0, along(i, s));
+            if forward { by } else { -by }
+        })
+    };
+    // Meters by which the line has stepped to the right before each leg.
+    let mut stepped = vec![0.0; n];
+    for k in 1..n {
+        let by = match aside_of(k - 1, (0.0, leg_start[n])) {
+            Some(jog) => jog.right,
+            None if divides(k - 1) => drift(k, 0.0) - drift(k - 1, g[k - 1].len),
+            None => 0.0,
+        };
+        stepped[k] = stepped[k - 1] + by;
+    }
+
+    // The bus moves over for a left turn once the last stop is behind.
+    let stops_first = |i: usize| {
+        let Some((Move::Left | Move::KeepLeft, d)) = ahead[i] else {
+            return false;
+        };
+        let before = leg_start[i]..leg_start[i + 1] + d - 40.0;
+        placed.iter().flatten().any(|s| before.contains(s))
+    };
     let set: Vec<Option<f64>> = (0..n)
-        .map(|i| attr(i).and_then(|(e, f)| set_lane(e, f, ahead[i], express[i])))
+        .map(|i| {
+            let ahead = ahead[i].filter(|_| !stops_first(i));
+            attr(i).and_then(|(e, f)| set_lane(e, f, ahead, express[i]))
+        })
         .collect();
     let way: Vec<Stretch> = (0..n)
         .map(|i| {
-            let lanes = attr(i).map_or(vec![], |(e, f)| bus_lanes(e, f));
+            let mut lanes = attr(i).map_or(vec![], |(e, f)| bus_lanes(e, f));
             let off = |k: usize, to: f64| (lanes[k].0 - to).abs();
             let keep = match set[i] {
                 Some(to) => (0..lanes.len()).min_by(|&a, &b| off(a, to).total_cmp(&off(b, to))),
                 None if stops_at(i) => stop_lane(&lanes),
                 None => None,
             };
+            lanes.iter_mut().for_each(|l| l.0 += stepped[i]);
             Stretch {
                 length: g[i].len,
                 through: moves[i].is_none(),
@@ -649,7 +753,7 @@ pub fn bus_path(
     let chosen = choose_lanes(&way);
     let mut base: Vec<f64> = (0..n)
         .map(|i| {
-            let lane = set[i].or(chosen[i].map(|k| way[i].lanes[k].0));
+            let lane = set[i].or(chosen[i].map(|k| way[i].lanes[k].0 - stepped[i]));
             let lane = lane.unwrap_or(0.0);
             past_bays(&g[i], lane, attr(i).is_some_and(|(e, _)| coach_bays(e)))
         })
@@ -682,10 +786,6 @@ pub fn bus_path(
             (0..e.lanes.len()).min_by(|&a, &b| off(a).total_cmp(&off(b)))
         })
         .collect();
-    let along = |i: usize, s: f64| {
-        let (from, to) = g[i].along;
-        from + (to - from) * s / g[i].len.max(0.1)
-    };
     let aside = |i: usize, s: f64| -> f64 {
         let (Some((e, forward)), Some(lane)) = (g[i].edge, lanes[i]) else {
             return 0.0;
@@ -816,10 +916,33 @@ pub fn bus_path(
             j += 1;
         }
         let (s0, s1) = (leg_start[i], leg_start[j + 1]);
-        // Lane changes as eased steps.
-        let mut steps: Vec<(f64, f64, f64, usize)> = Vec::new();
+        let mut jogs: Vec<Jog> = Vec::new();
         for k in i..j {
-            let d = base[k + 1] + aside(k + 1, 0.0) - base[k] - aside(k, g[k].len);
+            let from = jogs.last().map_or(s0, |j| j.to);
+            jogs.extend(aside_of(k, (from, s1)).filter(|j| j.from >= from));
+        }
+        // The lane at the start or the end of a jog, from the line of that leg.
+        let lane_at = |s: f64, end: bool| {
+            let after = leg_start.partition_point(|&a| if end { a <= s } else { a < s });
+            let leg = (after.max(i + 1) - 1).min(j);
+            base[leg] + aside(leg, (s - leg_start[leg]).clamp(0.0, g[leg].len))
+        };
+        // Lane changes as eased steps, and the place from which `d` is part of the
+        // line.
+        let mut steps: Vec<(f64, f64, f64, f64)> = Vec::new();
+        for k in i..j {
+            let joint = leg_start[k + 1];
+            let jog = jogs.iter().find(|j| (j.from..=j.to).contains(&joint));
+            let (d, past) = match jog {
+                Some(j) if j.joint == joint => {
+                    (lane_at(j.to, true) + j.right - lane_at(j.from, false), j.to)
+                }
+                Some(_) => continue,
+                None => {
+                    let d = base[k + 1] + aside(k + 1, 0.0) - base[k] - aside(k, g[k].len);
+                    (d, joint)
+                }
+            };
             if d.abs() < 0.01 {
                 continue;
             }
@@ -848,7 +971,7 @@ pub fn bus_path(
                 let a = (at - (len / 2.0).min(behind)).max(left.min(at - 2.0));
                 (a, (a + len).min(at + 0.9 * room).min(next.max(at + 6.0)))
             };
-            steps.push((a, b.max(a + 4.0), d, k));
+            steps.push((a, b.max(a + 4.0), d, past));
         }
         let mut run = Vec::new();
         for leg in i..=j {
@@ -859,7 +982,7 @@ pub fn bus_path(
             let count = (l.len / STEP).ceil().max(1.0) as usize;
             for k in usize::from(leg > i)..=count {
                 let s = l.len * k as f64 / count as f64;
-                let (p, _) = geom::point_at(&flat, &cum, s);
+                let (mut p, _) = geom::point_at(&flat, &cum, s);
                 // Average the heading so that offsets turn bends smoothly.
                 let a = geom::point_at(&flat, &cum, (s - 2.0).max(0.0)).0;
                 let b = geom::point_at(&flat, &cum, (s + 2.0).min(l.len)).0;
@@ -870,12 +993,19 @@ pub fn bus_path(
                     d = (d + g[leg + 1].start_dir).normalize_or(d);
                 }
                 let at = (leg_start[leg] + s).clamp(s0, s1);
-                let lane = base[leg]
-                    + aside(leg, s)
+                let jog = jogs.iter().find(|j| j.from < at && at <= j.to + ROUNDING);
+                let own = match jog {
+                    Some(jog) => {
+                        (p, d) = jog.straight(at);
+                        lane_at(jog.from, false)
+                    }
+                    None => base[leg] + aside(leg, s),
+                };
+                let lane = own
                     + steps
                         .iter()
-                        .map(|&(a, b, d, k)| {
-                            let there = if leg > k { 1.0 } else { 0.0 };
+                        .map(|&(a, b, d, past)| {
+                            let there = if at > past + ROUNDING { 1.0 } else { 0.0 };
                             d * (ease((at - a) / (b - a)) - there)
                         })
                         .sum::<f64>();
@@ -947,6 +1077,83 @@ pub fn bus_path(
             6.0
         }
     })
+}
+
+/// A place where the line of a street steps aside, and the lanes do not.
+struct Jog {
+    /// Meters along the way at which the step begins and ends, and those of the
+    /// joint in between.
+    from: f64,
+    to: f64,
+    joint: f64,
+    /// Meters by which the line steps to the right.
+    right: f64,
+    start: DVec2,
+    /// The way ahead without the step, as long as the step.
+    ahead: DVec2,
+    /// Headings before and after.
+    dirs: [DVec2; 2],
+}
+
+impl Jog {
+    /// The step near a joint, between two places where the line runs straight on
+    /// in the same direction.
+    fn at(line: &[DVec2], cum: &[f64], joint: f64, (s0, s1): (f64, f64)) -> Option<Self> {
+        const REACH: usize = 40;
+        const STEADY: f64 = 12.0;
+        let point = |s: f64| geom::point_at(line, cum, s.clamp(s0, s1)).0;
+        let heading = |a: f64, b: f64| (point(b) - point(a)).normalize_or_zero();
+        // The headings of the places from which the line runs straight, by meters
+        // from the joint.
+        let steady = |side: f64| -> Vec<(usize, DVec2)> {
+            let mut found = vec![];
+            for k in 0..=REACH {
+                let s = joint + side * k as f64;
+                let h = |from: f64, to: f64| {
+                    let (a, b) = (s + side * from, s + side * to);
+                    heading(a.min(b), a.max(b))
+                };
+                let (near, far) = (h(0.0, 3.0), h(STEADY - 4.0, STEADY));
+                let mid = h(3.0, STEADY - 4.0);
+                let same = |b: DVec2| near.dot(b) > 0.99;
+                if near != DVec2::ZERO && same(mid) && same(far) {
+                    found.push((k, near));
+                }
+            }
+            found
+        };
+        let (before, after) = (steady(-1.0), steady(1.0));
+        let pairs = before
+            .iter()
+            .flat_map(|a| after.iter().map(move |b| (*a, *b)));
+        // A bend of 0.2 counts like 40 m, so that a long step has no end inside.
+        let cost = |((a, da), (b, db)): &((usize, DVec2), (usize, DVec2))| {
+            (a + b) as f64 + 1000.0 * angle(*da, *db).powi(2)
+        };
+        let ((a, da), (b, db)) = pairs
+            .filter(|((_, a), (_, b))| angle(*a, *b).abs() < CORNER / 2.0)
+            .min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
+        let (from, to) = (joint - a as f64, joint + b as f64);
+        let (start, end) = (point(from), point(to));
+        let u = (da + db).normalize();
+        let right = -u.perp_dot(end - start);
+        (1.0..15.0).contains(&right.abs()).then_some(Self {
+            from,
+            to,
+            joint,
+            right,
+            start,
+            ahead: u * u.dot(end - start),
+            dirs: [da, db],
+        })
+    }
+
+    /// The place and the heading `s` meters along the way, without the step.
+    fn straight(&self, s: f64) -> (DVec2, DVec2) {
+        let t = (s - self.from) / (self.to - self.from);
+        let [a, b] = self.dirs;
+        (self.start + self.ahead * t, a.lerp(b, t).normalize())
+    }
 }
 
 fn bay_at(stop: DVec2) -> Option<&'static Bay> {
@@ -1324,16 +1531,39 @@ mod tests {
             (130.0, 0.0),
         ]);
         assert!(angle(jog[1].end_dir, jog[2].start_dir).abs() > CORNER);
-        assert_eq!(corner(&jog, 1), 0.0);
+        assert_eq!(corner(&jog, 1, None), 0.0);
+        // The middle of a street moves over where the street divides, unlike a
+        // turn into another street.
+        let half = legs(&[(0.0, 0.0), (60.0, 0.0), (64.0, 8.0), (130.0, 8.0)]);
+        assert_eq!(corner(&half, 0, Some((0, 2))), 0.0);
+        assert!(corner(&half, 0, None) > CORNER);
+        // The same, with a turn into another street close behind.
+        let near = legs(&[(0.0, 0.0), (60.0, 0.0), (66.0, 4.0), (66.0, -60.0)]);
+        assert_eq!(corner(&near, 0, Some((0, 1))), 0.0);
+        assert!(corner(&near, 1, None) < -CORNER);
         // A turn whose corner is cut by a short leg.
         let turn = legs(&[(0.0, 0.0), (60.0, 0.0), (66.0, 6.0), (66.0, 70.0)]);
-        assert!(corner(&turn, 0) > CORNER && corner(&turn, 1) > CORNER);
+        let all = Some((0, 2));
+        assert!(corner(&turn, 0, all) > CORNER && corner(&turn, 1, all) > CORNER);
         // A turn over a gap which the map leaves in the new street.
         let mut gap = legs(&[(0.0, 0.0), (60.0, 0.0), (62.0, 0.0), (60.0, 90.0)]);
         gap.remove(1);
         gap[1].pts[0].x = 60.0;
         gap[1].pts[0].y = 22.0;
-        assert!(corner(&gap, 0) > CORNER);
+        assert!(corner(&gap, 0, None) > CORNER);
+    }
+
+    #[test]
+    fn the_lanes_go_straight_on_where_the_line_steps_aside() {
+        let line = [(0.0, 0.0), (60.0, 0.0), (68.0, 7.0), (130.0, 7.0)];
+        let line = line.map(|(x, y)| DVec2::new(x, y));
+        let cum = geom::cumulative(&line);
+        let jog = Jog::at(&line, &cum, 60.0, (0.0, 130.0)).unwrap();
+        assert!((jog.right + 7.0).abs() < 0.1 && jog.to < 75.0);
+        assert!(jog.straight(jog.to).0.y.abs() < 0.1);
+        let bend = [line[0], line[1], DVec2::new(90.0, 60.0)];
+        let cum = geom::cumulative(&bend);
+        assert!(Jog::at(&bend, &cum, 60.0, (0.0, 125.0)).is_none());
     }
 
     #[test]
