@@ -207,7 +207,7 @@ impl Uploaded {
                 roughness: 0.9,
                 // Above the numbers.
                 order: 1,
-                ..Material::image(up.create_compressed_image(image, false))
+                ..Material::image(up.share_image(&image, true))
             }))
         })
     }
@@ -225,8 +225,10 @@ struct Coat {
 impl Coat {
     fn new(up: &Uploader, scheme: &Scheme, image: &Image, rail: bool) -> Self {
         let metal = scheme.metal(image);
-        let metal = metal.map(|m| up.create_image(m));
-        let map = Some(up.create_compressed_image(image.clone(), false));
+        // Kinds which differ inside, e.g., a bus with a cab and one in
+        // traffic, wear the same paint.
+        let metal = metal.map(|m| up.share_image(&m, false));
+        let map = Some(up.share_image(image, true));
         let mut coat = match metal {
             Some(_) => Material {
                 orm_map: metal,

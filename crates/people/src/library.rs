@@ -21,6 +21,8 @@ const SPARE: usize = 12;
 /// An avatar, how much older than photographed, and whether the sleeves carry
 /// reflective stripes.
 type Key = (usize, Years, bool);
+/// By avatar, sheet, and what `read` paints on the sheet.
+type Sheets = FxHashMap<(usize, Sheet, Years, bool), Weak<Maps>>;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) enum Years {
@@ -46,6 +48,7 @@ pub(crate) struct Library {
     materials: Mutex<FxHashMap<Key, Arc<Vec<Dyed>>>>,
     loaded: Mutex<FxHashMap<Key, Arc<Mutex<Weak<Loaded>>>>>,
     recent: Mutex<VecDeque<Arc<Loaded>>>,
+    maps: Mutex<Sheets>,
     wrinkles: OnceLock<Option<Wrinkles>>,
     uploader: Uploader,
 }
@@ -58,13 +61,20 @@ pub(crate) struct Loaded {
     pub lashes: MaterialId,
     /// Small copies of the images, for coloring vertices far away.
     pub thumbs: FxHashMap<Sheet, Thumb>,
-    images: Vec<TextureId>,
+    /// Keeps the images.
+    _maps: Vec<Arc<Maps>>,
+}
+
+/// Images of one sheet.
+struct Maps {
+    color: TextureId,
+    normal: Option<TextureId>,
     uploader: Uploader,
 }
 
-impl Drop for Loaded {
+impl Drop for Maps {
     fn drop(&mut self) {
-        for &i in &self.images {
+        for i in [Some(self.color), self.normal].into_iter().flatten() {
             self.uploader.free_image(i);
         }
     }
@@ -172,6 +182,7 @@ impl Library {
             materials: Mutex::default(),
             loaded: Mutex::default(),
             recent: Mutex::default(),
+            maps: Mutex::default(),
             wrinkles: OnceLock::new(),
             uploader: uploader.clone(),
         })
@@ -247,18 +258,40 @@ impl Library {
                 }
             }
         }
-        let mut ids = Vec::new();
         let mut maps = FxHashMap::default();
         let mut thumbs = FxHashMap::default();
         for (sheet, mut color, normal) in images {
             thumbs.insert(sheet, Thumb::new(&color));
-            if striped && sheet == Sheet::Body {
+            let striped = striped && sheet == Sheet::Body;
+            if striped {
                 paint_stripes(&mut color, &mesh, &avatar.joints);
             }
-            let color = self.uploader.create_compressed_image(rgba(color), false);
-            let normal = normal.map(|n| self.uploader.create_compressed_image(rgba(n), true));
-            ids.extend([Some(color), normal].into_iter().flatten());
-            maps.insert(sheet, (color, normal));
+            let years = if sheet == Sheet::Head {
+                years
+            } else {
+                Years::Same
+            };
+            let place = (k.0, sheet, years, striped);
+            let known = self
+                .maps
+                .lock()
+                .unwrap()
+                .get(&place)
+                .and_then(Weak::upgrade);
+            let made = known.unwrap_or_else(|| {
+                let compress = |i, normal| self.uploader.create_compressed_image(rgba(i), normal);
+                let made = Arc::new(Maps {
+                    color: compress(color, false),
+                    normal: normal.map(|n| compress(n, true)),
+                    uploader: self.uploader.clone(),
+                });
+                self.maps
+                    .lock()
+                    .unwrap()
+                    .insert(place, Arc::downgrade(&made));
+                made
+            });
+            maps.insert(sheet, made);
         }
         let scarf = avatar.about.wears == "Hijab";
         let mut all = self.materials.lock().unwrap();
@@ -279,23 +312,22 @@ impl Library {
             Arc::new(mesh.parts.iter().map(of).chain([lashes]).collect())
         });
         for d in dyed.iter() {
-            let Some(&(color, normal)) = maps.get(&d.sheet) else {
+            let Some(m) = maps.get(&d.sheet) else {
                 continue;
             };
-            let m = Material {
-                color_map: Some(color),
-                normal_map: normal,
+            let material = Material {
+                color_map: Some(m.color),
+                normal_map: m.normal,
                 ..d.material.clone()
             };
-            self.uploader.update_material(d.id, &m);
+            self.uploader.update_material(d.id, &material);
         }
         Ok(Loaded {
             materials: dyed.iter().map(|d| d.id).collect(),
             lashes: dyed[mesh.parts.len()].id,
             mesh,
             thumbs,
-            images: ids,
-            uploader: self.uploader.clone(),
+            _maps: maps.into_values().collect(),
         })
     }
 
