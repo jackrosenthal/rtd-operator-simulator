@@ -1069,14 +1069,14 @@ pub(super) fn alleys(s: &mut Site) {
         }
         let run = points[points.len() - 1] - points[0];
         let mid = points[points.len() / 2];
-        // The same side on both sides of a street.
+        // The same side on both sides of a street, where both have room.
         let across = if run.x > run.y.abs() { mid.y } else { mid.x };
         let side = if (across / 120.0).floor() as i32 & 1 == 0 {
             1.0
         } else {
             -1.0
         };
-        let spot = |mut d: f32| {
+        let spot = |side: f32, mut d: f32| {
             for w in points.windows(2) {
                 let len = w[0].distance(w[1]);
                 if d <= len {
@@ -1099,19 +1099,27 @@ pub(super) fn alleys(s: &mut Site) {
                 && !bridged(s, *p)
         };
         let n = (total / 38.0).round().max(2.0) as usize;
-        let mut poles: Vec<Vec3> = Vec::new();
-        for k in 0..=n {
-            let d = (total - 8.0) * k as f32 / n as f32 + 4.0;
-            let near = [
-                0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 12.0, -12.0, 15.0, -15.0,
-            ];
-            let found = near
-                .iter()
-                .filter_map(|by| spot(d + by).filter(|_| d + by > 0.0))
-                .find(open);
-            poles.extend(found.filter(|p| poles.last().is_none_or(|q| q.distance(*p) > 15.0)));
-        }
-        lines.push(poles);
+        let along = |side: f32| {
+            let mut poles: Vec<Vec3> = Vec::new();
+            for k in 0..=n {
+                let d = (total - 8.0) * k as f32 / n as f32 + 4.0;
+                let near = [
+                    0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 12.0, -12.0, 15.0, -15.0,
+                ];
+                let found = near
+                    .iter()
+                    .filter_map(|by| spot(side, d + by).filter(|_| d + by > 0.0))
+                    .find(open);
+                poles.extend(found.filter(|p| poles.last().is_none_or(|q| q.distance(*p) > 15.0)));
+            }
+            poles
+        };
+        let (poles, other) = (along(side), along(-side));
+        lines.push(if other.len() > poles.len() {
+            other
+        } else {
+            poles
+        });
     }
     let mut spans: Vec<[Vec3; 2]> = Vec::new();
     for poles in &lines {
@@ -1140,7 +1148,7 @@ pub(super) fn alleys(s: &mut Site) {
                 let gap = (z - a).truncate();
                 let ahead = |v: Vec3, g: Vec2| v.truncate().normalize_or_zero().dot(g) > 0.95;
                 let way = gap.normalize_or_zero();
-                if (12.0..70.0).contains(&gap.length()) && ahead(out, way) && ahead(back, -way) {
+                if (12.0..80.0).contains(&gap.length()) && ahead(out, way) && ahead(back, -way) {
                     spans.push([a, z]);
                 }
             }
