@@ -215,6 +215,9 @@ const GUTTER: [Vec2; 5] = [
 ];
 /// Height of the board below the edge of a roof.
 pub const FASCIA: f32 = 0.19;
+/// How far the undersides of roofs reach in past the edges of a [`Rect`], which
+/// stand out from walls that step back.
+const LAP: f32 = 1.0;
 
 /// Fascia and gutter below the edge of a roof, from `a` to `z`, as seen from
 /// outside.
@@ -372,6 +375,9 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
             if s.braces && s.seen.has(r.axis * side) {
                 braces(b, r, side, eave, s);
             }
+            let (i, y) = (x - LAP.min(hx) * side, hy * side);
+            let floor = [p(i, -y, eave), p(i, y, eave), p(x, y, eave), p(x, -y, eave)];
+            b.shaded(130, |b| b.quad(s.trim.shaded(0.85), floor));
         }
     }
     if near {
@@ -380,8 +386,12 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
             let d = Vec3::Z * thick;
             edge(b, a, z, s);
             let (ia, iz) = (p(-ex * k, -hy * k, low), p(ex * k, -hy * k, low));
+            let i = (hy - LAP).max(0.0) * k;
+            let lap = [(-hx, -i), (hx, -i), (hx, -hy * k), (-hx, -hy * k)];
+            let lap = lap.map(|(x, y)| p(x * k, y, low) - d);
             b.shaded(130, |b| {
-                b.quad(s.trim.shaded(0.85), [ia - d, iz - d, z - d, a - d])
+                b.quad(s.trim.shaded(0.85), [ia - d, iz - d, z - d, a - d]);
+                b.quad(s.trim.shaded(0.85), lap);
             });
         }
     }
@@ -390,7 +400,8 @@ pub fn pitched(b: &mut Builder, r: &Rect, eave: f32, s: &Pitched, detail: Detail
 
 fn eaves(b: &mut Builder, r: &Rect, e: Vec2, z: f32, s: &Pitched) {
     let outer = Rect { half: e, ..*r }.corners();
-    let inner = r.corners();
+    let half = (r.half - LAP).max(Vec2::ZERO);
+    let inner = Rect { half, ..*r }.corners();
     for i in 0..4 {
         edge(b, outer[i].extend(z), outer[(i + 1) % 4].extend(z), s);
     }
