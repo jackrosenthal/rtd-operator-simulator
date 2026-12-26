@@ -249,6 +249,19 @@ impl View {
         self.tiles.waiting()
     }
 
+    /// Orders the people and the vehicles around while the streets load.
+    fn gather(&mut self, sim: &Sim) {
+        let eye = self.camera(sim, 1.0).position;
+        let (out, dt) = (Outdoors::of(sim, 1.0), 0.02);
+        self.scene.spray.clear();
+        let drivers = self.place_fleet(&out, eye, dt, Some(Duration::from_millis(5)));
+        self.scene.label = "people";
+        self.people.thrift = self.renderer.settings().lod_bias;
+        self.people.invite(self.tiles.bystanders(), &out, eye);
+        self.people
+            .update(&mut self.scene, sim, 1.0, eye, &drivers, dt);
+    }
+
     /// Whether the people and the vehicles around have their final look.
     pub fn gathered(&mut self) -> bool {
         self.people.dressed() && !self.shop.busy() && self.renderer.uploader().pending() == 0
@@ -269,6 +282,9 @@ impl View {
             self.load(sim, 0.0, Vec::new());
         }
         self.own(sim);
+        if sim.settled() {
+            self.gather(sim);
+        }
         // No drawing takes the meshes to the graphics card meanwhile.
         self.renderer.flush_uploads();
         let modeled = matches!(self.own, Some(Own::Modeled(_)));

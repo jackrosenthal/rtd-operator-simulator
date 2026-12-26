@@ -731,7 +731,7 @@ impl Benchmark {
                     *busy = Instant::now();
                 } else if busy.elapsed().as_secs_f64() > QUIET {
                     p.sim.autopilot = Some(Box::new(Autopilot::taking_over(&p.sim)));
-                    game.view_mut().renderer.reserve();
+                    game.view_mut().renderer.reserve(false);
                     self.stage = Stage::Driving {
                         seconds: 0.0,
                         run: Run::default(),

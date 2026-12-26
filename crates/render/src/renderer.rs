@@ -376,11 +376,13 @@ impl Renderer {
 
     /// Makes room for more meshes and images than the scene holds, and gives
     /// back the rest.  Without room, buffers move as the scene grows, which
-    /// stalls a frame, so call this once a scene has loaded.
-    pub fn reserve(&mut self) {
+    /// stalls a frame, so call this once a scene has loaded.  Pass `more` when
+    /// a large part of the scene is still on the way.
+    pub fn reserve(&mut self, more: bool) {
         let moves = Moves {
             most: u64::MAX,
             least: 16 << 20,
+            room: if more { 3 } else { 1 },
         };
         while self.move_one(moves) {}
     }
@@ -395,6 +397,7 @@ impl Renderer {
             most: self.peak.max(TIDY).saturating_sub(held),
             // People and buses come and go at every stop.
             least: 64 << 20,
+            room: 1,
         });
     }
 

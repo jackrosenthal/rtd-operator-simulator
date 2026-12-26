@@ -26,12 +26,14 @@ pub(crate) struct Moves {
     pub most: u64,
     /// Fewest bytes worth giving back.
     pub least: u64,
+    /// Times the usual room to leave free.
+    pub room: u64,
 }
 
 /// Bytes that `held` bytes should become, of which `used` hold meshes or
 /// images, if moving them is worth the work.
 pub(crate) fn fitting(held: u64, used: u64, moves: Moves) -> Option<u64> {
-    let room = (used / 6).min(ROOM);
+    let room = (used / 6).min(ROOM) * moves.room;
     let fit = (used + room).max(1 << 20);
     let tight = held < fit && held - used < room / 2;
     let loose = held >= fit + (held / 8).max(moves.least);
