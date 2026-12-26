@@ -353,6 +353,18 @@ impl Course {
             .any(|w| (f64::from(w.start) - HALF..f64::from(w.end) + HALF).contains(&dist))
     }
 
+    /// The next turn within `ahead` meters of the front axle at `dist` for which
+    /// the bus needs lanes of traffic the other way: where the bus swings into
+    /// the new street, and where the turn is over.
+    pub fn sweep(&self, dist: f64, ahead: f64) -> Option<(f64, f64)> {
+        self.swings.chunks_exact(2).find_map(|turn| {
+            let (from, to) = (f64::from(turn[0].start), f64::from(turn[1].end));
+            let near = from < dist + ahead && to > dist;
+            let oncoming = turn.iter().any(|w| w.oncoming);
+            (near && oncoming).then_some((turn[0].end.into(), to))
+        })
+    }
+
     /// The next tracks across the street, up to `behind` meters past them.
     pub fn crossing_ahead(&self, dist: f64, behind: f64) -> Option<&RailCrossing> {
         self.crossings.iter().find(|c| c.end + behind > dist)

@@ -65,6 +65,9 @@ const CALM: f64 = 5.0;
 const YIELD: f64 = 60.0;
 /// Seconds to wait before a right turn for room to swing to the left.
 const CROWDED: f64 = 30.0;
+/// Seconds to wait for vehicles in the oncoming lanes which a turn needs, about
+/// one round of a signal.
+const OPPOSED: f64 = 100.0;
 /// Gap in seconds which the bus takes after such a wait.
 const TIGHT: f64 = 3.5;
 /// Seconds until the bus goes and trusts others to brake.
@@ -216,6 +219,8 @@ pub struct Autopilot {
     crawled: f64,
     /// Seconds of waiting for room to swing.
     crowded: f64,
+    /// Seconds of waiting for oncoming traffic before a wide turn.
+    opposed: f64,
     /// The stop line of a yellow signal for which the bus brakes.
     halting: Option<f64>,
     late_reported: Option<usize>,
@@ -268,6 +273,7 @@ impl Default for Autopilot {
             crawled: 0.0,
             halting: None,
             crowded: 0.0,
+            opposed: 0.0,
             late_reported: None,
             glanced: f64::MIN,
             shut: None,
@@ -1610,6 +1616,58 @@ impl Autopilot {
         self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |m| m.min(mark)));
     }
 
+    /// Waits before a turn which takes the bus into oncoming lanes, while
+    /// somebody comes or stands there.
+    fn mind_oncoming(&mut self, sim: &Sim) {
+        const AHEAD: f64 = 40.0;
+        /// Braking in m/s² for somebody who has just come into sight.
+        const BRAKES: f64 = 2.0;
+        let (Player::Bus(bus), Some(street), Line::Road(course)) =
+            (&sim.player, &sim.street, &sim.leg.line)
+        else {
+            return;
+        };
+        let front = sim.spec.axles.iter().find(|a| a.steered);
+        let front = front.map_or(0.0, |a| f64::from(a.offset));
+        let (dist, speed) = (sim.dist, sim.speed().max(0.0));
+        let met = course
+            .sweep(dist - front, AHEAD)
+            .and_then(|(from, to)| Some((from + front, street.sweeps(course, bus, to)?)));
+        let Some((from, (gone, id))) = met else {
+            if speed > 1.0 {
+                self.opposed = 0.0;
+            }
+            return;
+        };
+        if self.opposed > OPPOSED {
+            return;
+        }
+        let stops = dist + speed * speed / (2.0 * BRAKES);
+        let light = street
+            .light
+            .map(|l| l.line - 1.0)
+            .filter(|l| *l < from + 10.0);
+        let line = light.unwrap_or(from).min(from);
+        // Past the line, the bus still waits short of the other lanes.
+        let mark = if stops < line + 0.5 {
+            line.max(dist)
+        } else {
+            (dist + gone - 2.0).max(dist)
+        };
+        if mark < stops - 0.5 {
+            return;
+        }
+        if speed < 0.1 {
+            self.opposed += TICK_DT;
+            // Nobody drives around whoever waits at the other line.
+            self.queued = 0.0;
+        }
+        if sim.time.fract() < TICK_DT {
+            tracing::debug!("waits for {} in the oncoming lane", id.0);
+        }
+        self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |m| m.min(mark)));
+    }
+
     /// Waits for a gap before the way moves over into another lane.
     fn change_lanes(&mut self, sim: &Sim) {
         /// Meters into the change by which the bus either stops or goes on.
@@ -1675,6 +1733,7 @@ impl Autopilot {
     fn follow_lead(&mut self, sim: &Sim, mark: Option<f64>) {
         self.mind_corners(sim);
         self.change_lanes(sim);
+        self.mind_oncoming(sim);
         if self.use_shoulder(sim) {
             return;
         }

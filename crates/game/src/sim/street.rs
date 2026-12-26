@@ -1057,6 +1057,68 @@ impl Street {
         None
     }
 
+    /// Meters until the bus would meet a vehicle which comes toward the end of a
+    /// wide turn or stands there, if the bus goes on now.  `to` is where the
+    /// front axle has finished the turn.
+    pub fn sweeps(&self, course: &Course, bus: &Bus, to: f64) -> Option<(f64, VehicleId)> {
+        const STEP: f64 = 0.5;
+        const MARGIN: f64 = 0.3;
+        /// Meters per second in the turn.
+        const PACE: f64 = 2.5;
+        /// Seconds by which either comes earlier or later than expected.
+        const DOUBT: f64 = 1.0;
+        const NEAR: f64 = 90.0;
+        let spec = bus.spec();
+        let front = f64::from(spec.axles.iter().find(|a| a.steered)?.offset);
+        let base = f64::from(spec.axles.iter().find(|a| !a.steered)?.offset) - front;
+        let (nose, rotation) = bus.section_pose(0);
+        let ahead = (rotation * DVec3::X).truncate().normalize_or(DVec2::X);
+        let axle = nose.truncate() - ahead * front;
+        let (from, _) = course.path.project(axle, to - 80.0..to);
+        let pace = f64::from(bus.state().speed).clamp(PACE, 2.0 * PACE);
+        let seconds = (to - from).max(STEP) / pace;
+        let body = |axle: DVec2, way: DVec2| Rect {
+            center: axle + way * ((front - base) / 2.0),
+            axis: way,
+            half: DVec2::new(front + base, f64::from(spec.width)) / 2.0,
+        };
+        let start = body(axle, ahead);
+        let way = DVec2::from_angle(course.at(to).1);
+        let mut near: Vec<Goer> = self
+            .traffic
+            .vehicles()
+            .iter()
+            .filter(|v| v.presence > 0.5 && v.heading().dot(way) < -0.5)
+            .filter(|v| v.front().distance(nose) < NEAR)
+            .filter(|v| (v.front().z - nose.z).abs() < STOREY)
+            .map(|v| Goer::new(&self.traffic, v, &start, seconds))
+            .collect();
+        if near.is_empty() {
+            return None;
+        }
+        let mut rear = axle - ahead * base;
+        for i in 1..=((to - from) / STEP) as u32 {
+            let gone = STEP * f64::from(i);
+            let axle = course.at(from + gone).0.truncate();
+            let way = (axle - rear).normalize_or(ahead);
+            rear = axle - way * base;
+            let here = body(axle, way);
+            let met = near.iter_mut().find_map(|g| {
+                g.advance(gone / pace);
+                let doubt = DVec2::new(g.vehicle.speed * DOUBT, 0.0);
+                let meets = g.parts.iter().any(|(there, now)| {
+                    let half = there.half + doubt;
+                    *now < 0.0 && here.overlap(&Rect { half, ..*there }) > -MARGIN
+                });
+                meets.then_some(g.vehicle.id)
+            });
+            if let Some(id) = met {
+                return Some((gone, id));
+            }
+        }
+        None
+    }
+
     /// A vehicle or person who comes from the side and would be hit in the next
     /// seconds, with the gap to that place and the speed along the leg.
     pub fn crossing(&self, course: &Course, dist: f64, speed: f64) -> Option<Lead> {
