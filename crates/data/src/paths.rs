@@ -513,7 +513,9 @@ impl Bump {
                 if d < -self.far - 10.0 || across < 0.7 {
                     return 0.0;
                 }
-                let line = (bay.front - p).perp_dot(bay.along) / across;
+                // Before a bend to the left, the line leads off the road.
+                let near = ease(1.0 - dir.perp_dot(bay.along) / 0.6);
+                let line = (bay.front - p).perp_dot(bay.along) / across * near;
                 let out = (d + AXLE).max(0.0);
                 let left = if hall.is_some() {
                     full_lock(*slope, out)

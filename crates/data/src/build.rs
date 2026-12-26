@@ -914,6 +914,7 @@ fn road_matcher(roads: &Roads) -> Matcher {
                     Busway => 10.0,
                     _ => 0.0,
                 },
+                half: f64::from(a.width()) / 2.0,
             }
         })
         .collect();
@@ -978,6 +979,7 @@ fn rail_matcher(rails: &Rails, mode: Mode, berths: &[Berth]) -> Matcher {
                 aloft: e.attr.bridge || e.attr.tunnel,
                 cost: [way(1), way(-1)],
                 slack: 0.0,
+                half: 0.0,
             }
         })
         .collect();
@@ -1122,6 +1124,13 @@ fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
     let at = |p: &(f64, f64)| geo::project(p.0, p.1);
     let cum = geom::cumulative(shape);
     let passes = passing(shape);
+    let way = |via: &[DVec2]| {
+        let way = m.route(via);
+        if way.is_none() {
+            warn!(at = ?geo::unproject(via[0]), "no way for a detour");
+        }
+        way
+    };
     for d in DETOURS {
         let gate = at(&d.gate);
         let Some(mid) = passes(gate, 60.0, 0.0..f64::MAX) else {
@@ -1139,7 +1148,7 @@ fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
             Some(s) => {
                 let via: Vec<DVec2> = d.inbound.iter().map(at).chain([gate]).collect();
                 out.extend(part(0.0, s));
-                out.extend(m.route(&via)?);
+                out.extend(way(&via)?);
             }
             None => out.extend(part(0.0, mid)),
         }
@@ -1149,7 +1158,7 @@ fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
                     .into_iter()
                     .chain(d.outbound.iter().map(at))
                     .collect();
-                out.extend(m.route(&via)?);
+                out.extend(way(&via)?);
                 out.extend(part(s, f64::MAX));
             }
             None => out.extend(part(mid, f64::MAX)),
@@ -1472,12 +1481,14 @@ fn shape_paths(
         let placed = stops_of(p);
         for k in [0, stops.len() - 1] {
             let (at, part) = placed[k];
-            let traveled = part * geom::length(shape);
+            let long = geom::length(shape);
+            // A detour before this changed the length.
+            let off = 500.0 + (long - geom::length(&feed.shapes[i].points)).abs();
             let end = ends::End {
                 shape: &feed.shapes[i].id,
                 id: id(&stops[k]),
                 at,
-                traveled,
+                traveled: (part * long, off),
             };
             if let Some(led) = ends::lead(m, shape, &end, k > 0) {
                 *shape = led;

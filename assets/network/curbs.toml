@@ -1254,3 +1254,190 @@ sign = [39.7695647, -104.8913136]
 lane = [39.7696968, -104.8914311]
 confidence = "confirmed"
 source = "RTD's drawing \"Central Park Station Gates\" (October 2024), which fits the curbs and two buses in DRAPP 2022 within 1 m; the published stops and lines lie a lane too far east"
+
+[[curb]]
+place = "Peoria Station, Gates F and G"
+line = [
+  [39.7667058, -104.8508476],
+  [39.7666842, -104.8508471],
+  [39.7666481, -104.8508513],
+  [39.7666121, -104.8508607],
+  [39.7665761, -104.8508691],
+  [39.7665545, -104.8508719],
+  [39.7665401, -104.8508709],
+  [39.7665257, -104.8508644],
+  [39.7665112, -104.8508551],
+  [39.7664968, -104.8508485],
+  [39.7664824, -104.8508457],
+  [39.7664680, -104.8508457],
+  [39.7664320, -104.8508523],
+  [39.7663960, -104.8508588],
+  [39.7662591, -104.8508812],
+  [39.7662519, -104.8508784],
+  [39.7662396, -104.8508709],
+  [39.7662230, -104.8508569],
+  [39.7662086, -104.8508467],
+  [39.7661906, -104.8508439],
+  [39.7661726, -104.8508457],
+]
+road = 5.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022, where a bus at Gate G covers a part of the curb"
+
+[[curb]]
+place = "Peoria Station, Gates B, C, and D"
+line = [
+  [39.7660645, -104.8506605],
+  [39.7661078, -104.8506535],
+  [39.7661510, -104.8506465],
+  [39.7662014, -104.8506381],
+  [39.7662194, -104.8506348],
+  [39.7662302, -104.8506357],
+  [39.7662483, -104.8506418],
+  [39.7662627, -104.8506558],
+  [39.7662807, -104.8506675],
+  [39.7663023, -104.8506745],
+  [39.7663239, -104.8506745],
+  [39.7663455, -104.8506698],
+  [39.7663743, -104.8506628],
+  [39.7664032, -104.8506558],
+  [39.7664320, -104.8506511],
+  [39.7664536, -104.8506502],
+  [39.7664752, -104.8506558],
+  [39.7664932, -104.8506675],
+  [39.7665112, -104.8506749],
+  [39.7665257, -104.8506768],
+  [39.7665545, -104.8506735],
+  [39.7665977, -104.8506665],
+  [39.7666481, -104.8506572],
+  [39.7666842, -104.8506502],
+]
+road = 8.5
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[curb]]
+place = "Littleton Downtown Station, Gates A to C"
+line = [
+  [39.6104821, -105.0160936],
+  [39.6105722, -105.0160061],
+  [39.6106010, -105.0159949],
+  [39.6106226, -105.0159921],
+  [39.6106478, -105.0159856],
+  [39.6106658, -105.0159688],
+  [39.6107271, -105.0159130],
+  [39.6107451, -105.0158990],
+  [39.6107667, -105.0158925],
+  [39.6107955, -105.0158906],
+  [39.6108135, -105.0158850],
+  [39.6108352, -105.0158664],
+  [39.6108820, -105.0158245],
+  [39.6109216, -105.0157947],
+  [39.6109324, -105.0157873],
+  [39.6109540, -105.0157863],
+]
+road = 5.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022, where a bus at Gate C covers a part of the curb"
+
+[[curb]]
+place = "Littleton Downtown Station, Gate D"
+line = [
+  [39.6111161, -105.0157947],
+  [39.6111522, -105.0158198],
+  [39.6111846, -105.0158664],
+  [39.6112192, -105.0159223],
+  [39.6112927, -105.0160433],
+]
+road = 5.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022, where a bus covers a part of the curb"
+
+[[bay]]
+stop_id = "34499"
+place = "Peoria Station, Gate F"
+front = [39.7665516, -104.8508551]
+heading = 188
+sign = [39.7665548, -104.8508846]
+confidence = "inferred"
+source = "Curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "34738"
+place = "Peoria Station, Gate G"
+front = [39.7662598, -104.8508691]
+heading = 187.7
+sign = [39.7662629, -104.8508987]
+confidence = "confirmed"
+source = "Bus standing at the gate in DRAPP 2022"
+
+[[bay]]
+stop_id = "34495"
+place = "Peoria Station, Gate B"
+front = [39.7662230, -104.8506525]
+heading = 8
+sign = [39.7662198, -104.8506230]
+confidence = "inferred"
+source = "Curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "34496"
+place = "Peoria Station, Gate C"
+front = [39.7664378, -104.8506675]
+heading = 8
+sign = [39.7664345, -104.8506379]
+confidence = "inferred"
+source = "Curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "34497"
+place = "Peoria Station, Gate D"
+front = [39.7666878, -104.8506665]
+heading = 7.5
+sign = [39.7666848, -104.8506369]
+confidence = "inferred"
+source = "Curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "24884"
+place = "Littleton Downtown Station, Gate A"
+front = [39.6105837, -105.0160173]
+heading = 36
+sign = [39.6105702, -105.0159932]
+confidence = "inferred"
+source = "Curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "26266"
+place = "Littleton Downtown Station, Gate B"
+front = [39.6107530, -105.0159139]
+heading = 35
+sign = [39.6107398, -105.0158895]
+confidence = "inferred"
+source = "Curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "33235"
+place = "Littleton Downtown Station, Gate C"
+front = [39.6109382, -105.0158059]
+heading = 34.4
+sign = [39.6109252, -105.0157813]
+confidence = "confirmed"
+source = "Bus standing at the gate in DRAPP 2022"
+
+[[bay]]
+stop_id = "26268"
+place = "Littleton Downtown Station, Gate D"
+front = [39.6112826, -105.0160555]
+heading = 308.7
+sign = [39.6113006, -105.0160368]
+confidence = "confirmed"
+source = "Bus standing at the gate in DRAPP 2022"

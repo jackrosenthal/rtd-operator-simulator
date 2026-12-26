@@ -23,6 +23,8 @@ pub struct MatchEdge {
     pub aloft: bool,
     /// Meters a shape may stray from the edge at no cost.
     pub slack: f64,
+    /// Meters from the middle to the curb.
+    pub half: f64,
 }
 
 impl MatchEdge {
@@ -336,25 +338,16 @@ impl Matcher {
 
     /// Shortest legal way between two places beside roads.  With a direction, the
     /// way runs in about that direction there; without one, a place at the right
-    /// of the road comes first.  The way is at most `limit` meters long.
+    /// of the road comes first.  Roads at most about `more` meters farther away than
+    /// the nearest one count.  The way is at most `limit` meters long.
     pub fn between(
         &self,
         a: (DVec2, Option<DVec2>),
         b: (DVec2, Option<DVec2>),
+        more: f64,
         limit: f64,
     ) -> Option<Vec<DVec2>> {
-        // The nearest road may be on another level.
-        [1.0, f64::INFINITY]
-            .into_iter()
-            .find_map(|more| self.nearest(self.beside(a, more), self.beside(b, more), limit))
-    }
-
-    fn nearest(
-        &self,
-        from: Vec<(Arc, f64, bool)>,
-        to: Vec<(Arc, f64, bool)>,
-        limit: f64,
-    ) -> Option<Vec<DVec2>> {
+        let (from, to) = (self.beside(a, more), self.beside(b, more));
         let right = |v: &[(Arc, f64, bool)]| -> Vec<(Arc, f64)> {
             let right = v.iter().any(|x| x.2);
             let v = v.iter().filter(|x| x.2 || !right);
@@ -403,6 +396,7 @@ impl Matcher {
 
     /// Open arcs of the nearest road, and of others at most about `more` meters
     /// farther away, with the meters along, and whether the place is at the right.
+    /// Parking aisles and alleys count only where there is no other road.
     fn beside(&self, (p, dir): (DVec2, Option<DVec2>), more: f64) -> Vec<(Arc, f64, bool)> {
         const REACH: f64 = 25.0;
         /// Buses rather stop on a street than on the parking aisle behind.
@@ -416,12 +410,19 @@ impl Matcher {
                 e.cost[k as usize] < 8.0
                     && dir.is_none_or(|d| along.normalize_or_zero().dot(d) > 0.5)
             });
-            let away = d + PER_PRICE * e.cost[0].min(e.cost[1]);
+            let away = (d - e.half).max(0.0) + PER_PRICE * e.cost[0].min(e.cost[1]);
             if open && d < REACH && near.get(&s.id).is_none_or(|n| away < n.0) {
                 let along = e.cum[s.i as usize] + s.a.distance(s.b) * t;
                 let tan = (s.b - s.a).normalize_or_zero();
                 near.insert(s.id, (away, along, tan, s.a.lerp(s.b, t)));
             }
+        }
+        let street = |id: &u32| {
+            let cost = self.edges[*id as usize].cost;
+            cost[0].min(cost[1]) < 2.0
+        };
+        if near.keys().any(street) {
+            near.retain(|id, _| street(id));
         }
         let least = near.values().map(|n| n.0).fold(f64::INFINITY, f64::min);
         let mut out = Vec::new();

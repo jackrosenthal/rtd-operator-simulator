@@ -8,41 +8,23 @@ use rtd_core::geo;
 use crate::geom;
 use crate::matching::Matcher;
 
-/// Bays beside the roadway which the published shapes follow: the stop's ID,
-/// and the way through the bay.
-const BAYS: &[(&str, &[(f64, f64)])] = &[
-    // Gate G of Peoria Station.
-    (
-        "34738",
-        &[
-            (39.766485, -104.850808),
-            (39.766437, -104.850846),
-            (39.766365, -104.850875),
-            (39.766275, -104.850879),
-            (39.766224, -104.850855),
-            (39.766170, -104.850810),
-        ],
-    ),
-];
-
 /// The first or the last stop of a shape.
 pub struct End<'a> {
     pub shape: &'a str,
     pub id: &'a str,
     pub at: DVec2,
-    /// Meters along the published shape.
-    pub traveled: f64,
+    /// Meters along the shape, and how far off that may be.
+    pub traveled: (f64, f64),
 }
 
-/// Where a shape passes a place, given about how far along: the distance to the
-/// shape, and the meters along.
-pub fn passes(shape: &[DVec2], p: DVec2, about: f64) -> Option<(f64, f64)> {
-    const WINDOW: f64 = 500.0;
+/// Where a shape passes a place, given about how far along, and how far off that
+/// may be: the distance to the shape, and the meters along.
+fn passes(shape: &[DVec2], p: DVec2, (about, off): (f64, f64)) -> Option<(f64, f64)> {
     let cum = geom::cumulative(shape);
     let near = shape.windows(2).zip(&cum).filter_map(|(w, s)| {
         let (d, t) = geom::seg_dist(p, w[0], w[1]);
         let s = s + w[0].distance(w[1]) * t;
-        ((s - about).abs() < WINDOW).then_some((d, s))
+        ((s - about).abs() < off).then_some((d, s))
     });
     near.min_by(|a, b| a.0.total_cmp(&b.0))
 }
@@ -71,20 +53,6 @@ pub fn slide(shape: &mut [DVec2], bay: &Bay) {
     shape[first..last].iter_mut().for_each(|p| *p += by);
 }
 
-/// Leads a shape which begins or ends in a listed bay through the bay.
-fn through_bay(shape: &[DVec2], end: &End, last: bool) -> Option<Vec<DVec2>> {
-    let (_, way) = BAYS.iter().find(|b| b.0 == end.id)?;
-    let way: Vec<DVec2> = way.iter().map(|p| geo::project(p.0, p.1)).collect();
-    let cum = geom::cumulative(shape);
-    let total = cum[cum.len() - 1];
-    let join = if last { way[0] } else { way[way.len() - 1] };
-    let (d, s) = passes(shape, join, if last { total } else { 0.0 })?;
-    if d > 25.0 {
-        return None;
-    }
-    Some(splice(shape, s, way, last))
-}
-
 /// Puts a way in place of the part of a shape before or after `s`.
 fn splice(shape: &[DVec2], s: f64, way: Vec<DVec2>, last: bool) -> Vec<DVec2> {
     let cum = geom::cumulative(shape);
@@ -108,9 +76,8 @@ pub fn lead(m: &Matcher, shape: &[DVec2], end: &End, last: bool) -> Option<Vec<D
     const BESIDE: f64 = 30.0;
     /// Farther away, the shape is wrong for more than the stop.
     const MOST: f64 = 400.0;
-    if let Some(way) = through_bay(shape, end, last) {
-        return Some(way);
-    }
+    /// Meters which a join farther along has to save.
+    const LOOP: f64 = 30.0;
     let cum = geom::cumulative(shape);
     let total = cum[cum.len() - 1];
     let (d, s) = passes(shape, end.at, end.traveled)?;
@@ -125,23 +92,35 @@ pub fn lead(m: &Matcher, shape: &[DVec2], end: &End, last: bool) -> Option<Vec<D
         tracing::warn!(stop, line, lat, lon, d, "a shape misses the end by far");
         return None;
     }
-    for reach in [0.0, 40.0, 80.0, 160.0] {
-        let reach = reach + (1.5 * d).max(40.0);
-        let to = if last { s - reach } else { s + reach };
-        if !(0.0..=total).contains(&to) {
-            break;
+    let join = |near: f64| {
+        let mut best: Option<(f64, f64, Vec<DVec2>)> = None;
+        // Joining the shape farther away may save a loop.
+        for reach in [0.0, 40.0, 80.0, 160.0, 320.0] {
+            let reach = reach + (1.5 * d).max(40.0);
+            let to = if last { s - reach } else { s + reach };
+            if !(0.0..=total).contains(&to) {
+                break;
+            }
+            let (p, dir) = geom::point_at(shape, &cum, to);
+            let longest = 3.0 * d + 1.5 * reach + 60.0;
+            let way = if last {
+                m.between((p, Some(dir)), (end.at, None), near, longest)
+            } else {
+                m.between((end.at, None), (p, Some(dir)), near, longest)
+            };
+            let Some(way) = way else { continue };
+            let more = geom::length(&way) - reach;
+            if best.as_ref().is_none_or(|b| more < b.0 - LOOP) {
+                best = Some((more, to, way));
+            }
         }
-        let (p, dir) = geom::point_at(shape, &cum, to);
-        let longest = 3.0 * d + 1.5 * reach + 60.0;
-        let way = if last {
-            m.between((p, Some(dir)), (end.at, None), longest)
-        } else {
-            m.between((end.at, None), (p, Some(dir)), longest)
-        };
-        if let Some(way) = way {
-            tracing::info!(stop, line, lat, lon, d, reach, last, "led to a stop");
-            return Some(splice(shape, to, way, last));
-        }
+        best
+    };
+    // The nearest road may be on another level.
+    if let Some((more, to, way)) = join(1.0).or_else(|| join(f64::INFINITY)) {
+        let reach = (to - s).abs();
+        tracing::info!(stop, line, lat, lon, d, reach, more, last, "led to a stop");
+        return Some(splice(shape, to, way, last));
     }
     tracing::warn!(stop, line, lat, lon, d, last, "no way to a stop");
     None
