@@ -109,6 +109,9 @@ pub fn osm_kind(t: &Tags) -> Option<BuildingKind> {
     if t.is("amenity", "post_office") {
         return Some(Civic);
     }
+    if t.is("amenity", "toilets") {
+        return Some(Civic);
+    }
     let kind = match b {
         "house" | "detached" | "semidetached_house" | "terrace" | "bungalow" | "static_caravan"
         | "cabin" | "farm" | "townhouse" => House,
@@ -144,6 +147,14 @@ pub fn osm_kind(t: &Tags) -> Option<BuildingKind> {
         (Some("school" | "university" | "college" | "kindergarten"), ..) => Some(School),
         (Some("place_of_worship"), ..) => Some(Church),
         (Some("shelter"), ..) => Some(Shelter),
+        (Some("bicycle_parking"), ..) => {
+            let walled = matches!(
+                t.get("bicycle_parking"),
+                Some("building" | "shed" | "lockers")
+            );
+            let locked = t.is("access", "permit");
+            Some(if walled || locked { Civic } else { Shelter })
+        }
         (Some("hospital" | "clinic"), ..) => Some(Hospital),
         (Some("parking"), ..) => Some(Parking),
         (
@@ -811,6 +822,7 @@ pub fn finish(f: &Footprint, zone: Option<AreaKind>) -> (BuildingKind, f64, u8, 
             Apartments => 8.0 + 3.3 * (r(3) * 2.0).round(),
             Office => 8.5 + 3.6 * (r(3) * 2.0).round(),
             Industrial => 8.5,
+            Civic if f.area < 70.0 => 4.0,
             School | Civic | Hospital => 8.0,
             Church => 10.0,
             Hotel => 13.0,
