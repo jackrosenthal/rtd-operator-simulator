@@ -236,7 +236,7 @@ pub fn entries() -> Vec<Entry> {
                     e.emissive_map = Some(IMAGE_DASH_GLOW);
                     inside(Material {
                         emissive: [6.0; 3],
-                        ..plain(0.6, 0.0)
+                        ..grained(0.62, 0.7)
                     })
                 }
                 Sign => {

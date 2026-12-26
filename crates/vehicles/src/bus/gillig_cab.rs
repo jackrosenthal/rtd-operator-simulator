@@ -790,6 +790,12 @@ fn dash(b: &mut Builder) {
         0.37,
         0.015,
     );
+    if b.detail > 0.6 {
+        b.set(Mat::Steel, SCREW);
+        for y in [-0.95, -0.65, -0.35, -0.05, 0.25] {
+            screw(b, v3(-0.852, y, 1.196), Vec3::Z);
+        }
+    }
     // Defroster slots.
     b.set(Mat::Matte, 0x08090a);
     for k in 0..6 {

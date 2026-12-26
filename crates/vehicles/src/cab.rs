@@ -287,7 +287,7 @@ fn draw_panel(a: &mut Art, p: &Panel, glow: bool) {
     let ink = if glow { 0xd8f0d0 } else { INK };
     if !glow {
         a.fill(plastic(0x26282b));
-        // Moulded border and screws.
+        // Moulded border.
         a.outline(
             &[
                 v2(0.004, 0.004),
@@ -298,14 +298,6 @@ fn draw_panel(a: &mut Art, p: &Panel, glow: bool) {
             0.0016,
             plastic(0x35383c),
         );
-        for (x, y) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
-            let c = v2(
-                0.010 + x * (p.size.x - 0.020),
-                0.010 + y * (p.size.y - 0.020),
-            );
-            a.circle(c, 0.0035, 0x4b4e52);
-            a.line(&[c - v2(0.002, 0.0), c + v2(0.002, 0.0)], 0.0009, 0x1c1d1f);
-        }
     }
     for i in &p.items {
         let c = v2(half.x + i.at.x, half.y - i.at.y);
@@ -540,8 +532,38 @@ impl Cab<'_> {
                     ],
                     *uv,
                 );
+                // Dials lie behind glass, out of the dust.
+                let flat = Flat::new(Vec3::ZERO, Vec3::X, Vec3::Y);
+                for i in &p.items {
+                    let Kind::Gauge { radius, .. } = &i.kind else {
+                        continue;
+                    };
+                    let first = b.mesh.positions.len();
+                    let dial = Region::circle(i.at, *radius, 32);
+                    b.sheet(&flat, &dial, 0.0006, rim(0.0, 0.0));
+                    let mesh = &mut b.mesh;
+                    for (at, color) in mesh.uvs[first..].iter_mut().zip(&mut mesh.colors[first..]) {
+                        let share = *at / p.size + 0.5;
+                        *at = v2(
+                            uv[0].x + (uv[1].x - uv[0].x) * share.x,
+                            uv[1].y + (uv[0].y - uv[1].y) * share.y,
+                        );
+                        color[3] = 0;
+                    }
+                }
             });
             self.m.extend(face, Level::Cab, faces.mesh);
+            let mut screws = Builder::new(1.0);
+            screws.sky = 200;
+            screws.set(Mat::Satin, 0x1c1d1f);
+            screws.within(frame, |b| {
+                let c = h - Vec2::splat(0.010);
+                for (x, y) in [(-c.x, -c.y), (c.x, -c.y), (-c.x, c.y), (c.x, c.y)] {
+                    screw(b, v3(x, y, 0.0), Vec3::Z);
+                }
+            });
+            let node = self.m.node("cab.trim", Some(0), Affine3A::IDENTITY);
+            self.m.extend(node, Level::Cab, screws.mesh);
             for i in &p.items {
                 self.item(frame, i);
             }
@@ -907,7 +929,7 @@ impl Cab<'_> {
             {
                 let away = (p.y.atan2(p.x).abs() - 1.05).abs();
                 let held = (1.6 - away / 0.45).clamp(0.0, 1.0);
-                color[3] = (255.0 * (0.6 - 0.6 * held)) as u8;
+                color[3] = (255.0 * (0.25 - 0.25 * held)) as u8;
             }
             b.set(spokes.0, spokes.1);
             for a in [FRAC_PI_2, FRAC_PI_2 + 2.15, FRAC_PI_2 - 2.15] {
@@ -973,6 +995,7 @@ impl Cab<'_> {
             Affine3A::from_translation(v3(0.0, 0.0, 0.006)),
             |b| {
                 b.set(Mat::Satin, 0x4b4d50);
+                b.color[3] = 64;
                 b.lathe(
                     Vec3::ZERO,
                     Vec3::Z,

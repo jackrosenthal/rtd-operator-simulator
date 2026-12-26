@@ -204,7 +204,22 @@ fn window_seals(b: &mut Builder, wall: &dyn Patch) {
         ];
         b.bead(wall, &path, true, &rib);
     }
+    // Strip over the joint of two wall panels.
+    let joint = |z: [f32; 2]| Region::rect(v2(1.312, z[0]), v2(1.330, z[1]));
+    b.set(Mat::Satin, 0xb9bbba);
+    b.sheet(wall, &joint([SPLIT + 0.012, 3.0]), 0.003, rim(0.001, 0.003));
+    b.set(Mat::Satin, 0x7b7e82);
+    b.sheet(
+        wall,
+        &joint([FLOOR, SPLIT - 0.012]),
+        0.003,
+        rim(0.001, 0.003),
+    );
     b.set(Mat::Steel, 0xa9abac);
+    for k in 0..7 {
+        let at = v2(1.321, 1.40 + 0.24 * k as f32);
+        screw(b, wall.at(at) + wall.normal(at) * 0.003, wall.normal(at));
+    }
     let around = &operator_window(-0.055).shapes[0][0];
     for (i, &p) in around.iter().enumerate() {
         let q = around[(i + 1) % around.len()];

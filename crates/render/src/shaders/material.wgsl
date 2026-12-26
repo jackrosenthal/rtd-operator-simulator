@@ -1081,14 +1081,6 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let worn = tile_noise(place / 0.9 + 0.17, pixel / 0.9);
             s.roughness *= 0.8 + 0.4 * worn.r;
             s.albedo *= 0.88 + 0.24 * worn.g;
-            if v.indoor >= 1.0 {
-                handled(&s, n, place, worn, fine, pixel);
-                let polish = 1.0 - v.color.a;
-                // Without the texture, which `m.color` makes up for.
-                s.albedo = mix(s.albedo, vertex_tint * tint, 0.9 * polish);
-                s.normal = normalize(mix(s.normal, n, 0.9 * polish));
-                s.roughness = mix(s.roughness, 0.3, polish);
-            }
         }
         if m.surfaces.x == frame.grass || prairie {
             // Tufts already darken the hollows between them.
@@ -1139,6 +1131,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         s.metallic = c.b;
     }
     var scalp = 0.0;
+    // Color without the surface's texture, which `m.color` makes up for.
+    var dye = vertex_tint * tint;
     if m.maps.x != NONE {
         let c = sample_image(m.maps.x, uv, uv_dx, uv_dy, true);
         if (m.flags & MAT_SECOND_TINT) != 0u {
@@ -1148,6 +1142,14 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.alpha = c.a;
         }
         s.albedo *= c.rgb;
+        dye *= c.rgb;
+    }
+    if m.surfaces.x != NONE && (m.flags & MAT_OBJECT) != 0u && v.indoor >= 1.0 {
+        handled(&s, n, place, fine, pixel);
+        let polish = 1.0 - v.color.a;
+        s.albedo = mix(s.albedo, dye, 0.9 * polish);
+        s.normal = normalize(mix(s.normal, n, 0.9 * polish));
+        s.roughness = mix(s.roughness, select(0.3, 0.6, m.maps.x != NONE), polish);
     }
     s.emissive = m.emissive * inst.emissive;
     if m.maps.w != NONE {
@@ -1426,19 +1428,24 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
 
 // Marks of use on molded plastic within reach: grain, smudges, polished edges,
 // scratches, and dust.
-fn handled(s: ptr<function, Surf>, n: vec3f, place: vec3f, worn: vec4f, fine: vec4f, pixel: f32) {
+fn handled(s: ptr<function, Surf>, n: vec3f, place: vec3f, fine: vec4f, pixel: f32) {
     let bend = length(fwidth(n)) / max(length(fwidth(place)), 1e-6);
     let facing = abs(cross(dpdx(place), dpdy(place)));
     let rub = tile_noise(place * 2.0 + 0.31, pixel * 2.0);
     let small = tile_noise(place * 9.0 + 0.67, pixel * 9.0);
-    let dusty = smoothstep(0.35, 0.7, worn.b * 0.5 + fine.g * 0.2 + small.b * 0.3);
-    (*s).albedo += vec3f(0.02, 0.0186, 0.0163) * dusty * smoothstep(0.3, 0.9, n.z);
+    let dusty = smoothstep(0.35, 0.7, fine.b * 0.4 + rub.a * 0.3 + small.b * 0.3);
+    // Marks are lighter than black plastic, and darker than pale walls.
+    let pale = smoothstep(0.1, 0.35, luminance((*s).albedo));
+    (*s).albedo += vec3f(0.013, 0.0121, 0.0106) * dusty * smoothstep(0.3, 0.9, n.z);
     // A film of dust and skin oil dulls some spots, and sleeves shine others.
     let film = smoothstep(0.3, 0.7, rub.g * 0.65 + small.g * 0.35);
-    (*s).albedo = (*s).albedo * mix(0.9, 1.04, film) + vec3f(0.0025, 0.0024, 0.0021) * film;
+    (*s).albedo = (*s).albedo * mix(mix(0.95, 0.8, pale), 1.02, film) + vec3f(0.0025, 0.0024, 0.0021) * film;
     (*s).roughness *= mix(0.8, 1.08, film);
     let close = 1.0 - smoothstep(0.002, 0.006, pixel);
     if close <= 0.0 { return; }
+    // Specks of dust, which settle on what faces up.
+    let speck = tile_noise(place * 24.0 + 0.23, pixel * 24.0);
+    (*s).albedo += vec3f(0.05, 0.047, 0.042) * smoothstep(0.6, 0.8, speck.g) * dusty * smoothstep(-0.2, 0.7, n.z) * close;
     let grain = tile_noise(place * 5.0 + 0.11, pixel * 5.0).gba - 0.5;
     (*s).normal = normalize((*s).normal + (grain - n * dot(grain, n)) * 0.09 * close);
     // Edges, where normals turn within millimeters, lose their dye first.
@@ -1461,7 +1468,7 @@ fn handled(s: ptr<function, Surf>, n: vec3f, place: vec3f, worn: vec4f, fine: ve
         let width = 0.0005;
         let line = saturate(1.0 - off / max(width, pixel)) * min(width / pixel, 1.0) * close
             * smoothstep(half_length, half_length * 0.5, abs(reach)) * smoothstep(0.35, 0.6, small.r - 0.14 + (rub.a - 0.5) * 0.8);
-        (*s).albedo += vec3f(0.045) * line;
+        (*s).albedo += mix(vec3f(0.045), -0.25 * (*s).albedo, pale) * line;
         (*s).roughness *= 1.0 - 0.3 * line;
     }
 }
