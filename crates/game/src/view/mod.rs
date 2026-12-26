@@ -276,19 +276,25 @@ impl View {
     /// Works on the first frame behind a loading screen, and returns whether
     /// everything is there.
     pub fn prepare(&mut self, sim: &Sim, tiles: Vec<TileEvent>) -> bool {
+        /// Streets which leave threads idle for people and vehicles.
+        const LAST: usize = 6;
         self.load(sim, 0.02, tiles);
         let began = Instant::now();
         while self.tiles.waiting() > 0 && began.elapsed().as_millis() < 10 {
             self.load(sim, 0.0, Vec::new());
         }
         self.own(sim);
-        if sim.settled() {
+        if sim.settled() && self.tiles.waiting() <= LAST {
             self.gather(sim);
         }
         // No drawing takes the meshes to the graphics card meanwhile.
         self.renderer.flush_uploads();
         let modeled = matches!(self.own, Some(Own::Modeled(_)));
-        !self.loading() && !self.parked.absent && (modeled || !shop::modeled(&sim.spec))
+        // People and vehicles may still be on the way, so uploads do not count.
+        self.tiles.waiting() == 0
+            && self.renderer.ready()
+            && !self.parked.absent
+            && (modeled || !shop::modeled(&sim.spec))
     }
 
     /// Takes streamed tiles, and adds what the worker threads finished.
