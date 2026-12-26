@@ -335,6 +335,8 @@ pub(crate) struct Driver {
     pub lead: f64,
     /// Course meters where the obstacle being passed ends.
     pub passing: Option<f64>,
+    /// Pulls back in after passing.
+    pub returns: bool,
     /// The grade crossing where the driver last stopped to look.
     pub looked: Option<u32>,
     pub cause: Cause,
@@ -403,6 +405,7 @@ impl Driver {
             gate: None,
             lead: f64::INFINITY,
             passing: None,
+            returns: false,
             looked: None,
             cause: Cause::Road,
             motion: None,
@@ -1700,7 +1703,7 @@ impl Traffic {
         let mut sweep = Sweep {
             x: d.x,
             aside: (d.aside, d.wanted_aside),
-            swing: if d.passing.is_some() {
+            swing: if d.passing.is_some() || d.returns {
                 SWING
             } else {
                 drift(speed)
@@ -1771,9 +1774,11 @@ impl Traffic {
                 && a.facing < -0.7
                 && d.passing.is_none()
                 && let (o, body) = (&self.drivers[j as usize], &self.vehicles[j as usize])
-                && let Some(end) = o.passing
+                && (o.passing.is_some() || o.returns)
             {
-                let over = end + body.length() + (o.aside - o.base).abs() / SWING + 2.0;
+                // `pass` waits until the lane is free 3 m behind, too.
+                let clear = o.passing.map_or(o.x, |end| end + body.length() + 3.0);
+                let over = clear.max(o.x) + (o.aside - o.base).abs() / SWING + 2.0;
                 gap = gap.min(a.gap - (over - o.x).max(0.0)).max(0.0);
                 lead = lead.min(0.0);
             }
@@ -2454,6 +2459,7 @@ impl Traffic {
                         d.passing = Some(d.x + 3.0);
                     } else {
                         d.passing = None;
+                        d.returns = true;
                         d.wanted_aside = d.base;
                     }
                 }
@@ -2896,9 +2902,10 @@ impl Traffic {
         }
         let error = d.wanted_aside - d.aside;
         let time = self.time;
-        let slide = if d.passing.is_some() {
+        let slide = if d.passing.is_some() || d.returns {
             // Close behind the obstacle, the driver works the wheel hard.
-            (SWING * v.speed).clamp(if m.lead < 5.0 { 0.4 } else { 0.0 }, 1.8)
+            let hard = d.passing.is_some() && m.lead < 5.0;
+            (SWING * v.speed).clamp(if hard { 0.4 } else { 0.0 }, 1.8)
         } else {
             drift(v.speed) * v.speed
         } * DT;
@@ -2931,6 +2938,7 @@ impl Traffic {
         if !crowds && !(back && v.sections.iter().any(beside)) {
             d.aside += side;
         }
+        d.returns &= d.passing.is_none() && d.aside - d.base > 0.3;
         let stood = d.still + DT;
         // Assumed: sixty hours of driving hold one long look away, so that an
         // operator seldom meets a crash.
