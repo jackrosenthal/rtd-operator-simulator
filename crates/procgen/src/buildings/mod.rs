@@ -22,8 +22,8 @@ use rtd_render::{Light, Lod, Surface};
 use rtd_world::surface::TileSurface;
 
 use crate::facades::Detail;
-use crate::kit::{Builder, contains, ring};
-use crate::palette::Palette;
+use crate::kit::{Builder, Cladding, Frame, Joints, Skin, bounding_box, contains, rgb, ring, skip};
+use crate::palette::{Lamp, Palette};
 use crate::passage::Passage;
 use crate::streets::{Hit, Streets};
 use crate::{Placed, TileInput};
@@ -457,6 +457,10 @@ fn part(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         .map_or([190, 192, 190, 255], |c| [c[0], c[1], c[2], 255]);
     let s = crate::kit::Skin::new(c.palette.paint, color);
     let (z0, z1) = (l.base + l.src.min_height, l.base + l.height);
+    let terrace = (2.0..=6.0).contains(&(z1 - z0)) && l.src.min_height < 8.0 && l.area > 60.0;
+    if terrace && d != Detail::Far {
+        return overhang(c, b, l, d);
+    }
     if z1 - z0 > 6.0 {
         let cur = crate::facades::Curtain {
             glass: crate::palette::Glass::Office,
@@ -479,4 +483,99 @@ fn part(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     }
     b.floor(s, &l.poly, z1, true);
     b.floor(s.shaded(0.7), &l.poly, z0, false);
+}
+
+/// A story on columns over a walk or an entrance, with a terrace on top.
+fn overhang(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
+    let color = l
+        .src
+        .color
+        .map_or(rgb(0xe4e0d6), |[r, g, b]| [r, g, b, 255]);
+    let stone = Skin::new(Surface::ConcretePanel.into(), color);
+    let panels = Cladding {
+        joints: Joints::Precast,
+        ..Cladding::default()
+    };
+    let low = l.src.min_height;
+    for w in &l.walls {
+        let skin = stone.clad(panels, 0.0);
+        b.rect(skin, &w.f, 0.0, w.len, low, l.height, 0.0);
+        b.bar(
+            stone,
+            &w.f,
+            0.0,
+            w.len,
+            low,
+            low + 0.25,
+            0.0,
+            0.06,
+            skip::BACK,
+        );
+    }
+    commercial::roof(c, b, l, [stone, stone], 1.0, true, d);
+    let under = l.base + low;
+    let soffit = Skin::new(c.palette.soffit, rgb(0xe9e8e2));
+    b.floor(soffit, &l.poly, under, false);
+
+    let world = c.origin.truncate().as_vec2();
+    let below: Vec<Vec<Vec2>> = c
+        .tile
+        .buildings
+        .iter()
+        .filter(|o| o.min_height < 1.0)
+        .map(|o| ring(&o.footprint.outer))
+        .collect();
+    let open = |p: Vec2| contains(&l.outer, p) && !below.iter().any(|r| contains(r, p + world));
+    for w in l.walls.iter().filter(|w| w.party < 2.0 && w.len > 4.0) {
+        let n = (w.len / 6.0).ceil() as u32;
+        for k in 0..n {
+            let u = w.len * (k as f32 + 0.5) / n as f32;
+            let at = w.f.at(u, 0.0, -0.9).truncate();
+            if !open(at) || c.streets.clearance(at + world, 30.0) < 1.0 {
+                continue;
+            }
+            let foot = (c.ground)(at + world) - c.origin.z as f32;
+            b.tube(
+                stone,
+                at.extend(foot),
+                at.extend(under),
+                0.28,
+                0.28,
+                12,
+                false,
+            );
+        }
+    }
+
+    // Lamps in the ceiling; every other one lights the walk.
+    const APART: f32 = 3.6;
+    let (middle, axis, half) = bounding_box(&l.outer);
+    let [nx, ny] = [half.x, half.y].map(|h| (h / APART) as i32);
+    let mut lit = 0;
+    for (i, j) in (-nx..=nx).flat_map(|i| (-ny..=ny).map(move |j| (i, j))) {
+        let at = middle + (axis * i as f32 + axis.perp() * j as f32) * APART;
+        if !open(at) {
+            continue;
+        }
+        if d == Detail::Near {
+            let f = Frame {
+                o: at.extend(under - 0.01),
+                r: axis.extend(0.0),
+                up: -axis.perp().extend(0.0),
+                n: -Vec3::Z,
+            };
+            let lamp = c.palette.lamp(Lamp::Ceiling);
+            b.rect(lamp, &f, -0.12, 0.12, -0.12, 0.12, 0.0);
+        }
+        if d == c.finest && (i + j) % 2 == 0 && lit < 8 {
+            c.spot(
+                at.extend(under - 0.1),
+                -Vec3::Z,
+                [1.0, 0.9, 0.76],
+                160.0,
+                9.0,
+            );
+            lit += 1;
+        }
+    }
 }
