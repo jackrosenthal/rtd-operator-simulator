@@ -503,8 +503,9 @@ fn within(p: vec2f, center: vec2f, half_size: vec2f) -> bool {
 }
 
 // Color, and glow, of the back wall of a bar, a restaurant, or a salon at `p`
-// in meters.
-fn back_wall(trade: i32, p: vec2f, width: f32, walls: vec3f, h: vec3f, pixel: f32) -> vec4f {
+// in meters.  A pixel covers `pixel` meters of the glass, and `behind` meters
+// of the wall.
+fn back_wall(trade: i32, p: vec2f, width: f32, walls: vec3f, h: vec3f, pixel: f32, behind: f32) -> vec4f {
     if trade == DRINK {
         // Bottles stand before a lit wall, over a dark counter.
         if p.y < 1.05 { return vec4f(0.07, 0.045, 0.03, 0.0); }
@@ -536,9 +537,12 @@ fn back_wall(trade: i32, p: vec2f, width: f32, walls: vec3f, h: vec3f, pixel: f3
         if within(q, vec2f(0.0), vec2f(0.57, 0.36)) && abs(p.x - width * 0.5) < width * 0.36 {
             let row = floor(q.y / 0.075);
             let part = hash33(vec3f(row, floor(p.x / 1.25), h.y * 37.0));
-            let line = f32(abs(fract(q.y / 0.075) - 0.5) < 0.24 && q.x > -0.5 && q.x < -0.1 + 0.45 * part.x);
-            let photo = f32(part.z > 0.4 && within(q, vec2f(0.34, 0.12), vec2f(0.15, 0.16)));
-            var c = mix(vec3f(0.75, 0.7, 0.6), vec3f(0.12), line * 0.8 * (1.0 - smoothstep(0.4, 1.0, pixel / 0.075)));
+            let print = f32(abs(fract(q.y / 0.075) - 0.5) < 0.24 && q.x < -0.1 + 0.45 * part.x);
+            let gray = 0.48 * saturate((0.35 - q.x) / 0.45);
+            let line = step(-0.5, q.x) * mix(print, gray, smoothstep(0.08, 0.14, behind / 0.075));
+            let dish = hash33(vec3f(floor(p.x / 1.25), h.yz * 53.0));
+            let photo = f32(dish.z > 0.4 && within(q, vec2f(0.34, 0.12), vec2f(0.15, 0.16)));
+            var c = mix(vec3f(0.75, 0.7, 0.6), vec3f(0.12), line * 0.8);
             c = mix(c, vec3f(0.55, 0.25, 0.1), photo);
             return vec4f(c, 0.55 * luminance(c));
         }
@@ -638,8 +642,9 @@ fn furniture(trade: i32, plane: i32, p: vec2f, width: f32, h: vec3f, pixel: f32)
 }
 
 // Light leaving a furnished room behind glass, in cd/m^2.  `p` is in meters
-// on the facade; `ray` points inward along -z.
-fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, daylight: vec3f, pixel: f32) -> Room {
+// on the facade; `ray` points inward along -z, and `eye` is the distance to the
+// glass.
+fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, daylight: vec3f, pixel: f32, eye: f32) -> Room {
     let cell = floor(p / size.xy);
     // Shops are wide, and offices deep.
     let shop = size.x > 6.0;
@@ -681,7 +686,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         // Doorway or picture on the back wall.
         let u = hit.xy / box.xy;
         if trade > 0 {
-            let back = back_wall(trade, hit.xy, box.x, albedo, h, pixel);
+            let back = back_wall(trade, hit.xy, box.x, albedo, h, pixel, pixel * (1.0 + length(ray) * tz / eye));
             albedo = back.rgb;
             glow = back.a;
         } else if shop {
@@ -1192,7 +1197,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             if is_glass > 0.0 {
                 let ray = -vec3f(dot(to_eye, t), dot(to_eye, b), dot(to_eye, n));
                 // Shrink the view into a recess behind the glass.
-                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance(n), pixel_size(v.position));
+                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance(n), pixel_size(v.position), length(v.position));
                 let facing = abs(ray.z);
                 if m.kind == KIND_WINDOW && v.color.r < 0.99 {
                     // Jambs, head, and sill of an opening in a flat wall.  The
