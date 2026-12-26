@@ -28,6 +28,10 @@ const JOINT: f64 = 0.8;
 const BLOCK: usize = 16;
 /// Above the pavement, by level.
 const LIFT: [f32; LEVELS] = [0.008, 0.02, 0.05];
+/// Opacity below which a layer is left out, by level.
+const FAINT: [f32; LEVELS] = [0.03, 0.08, 0.15];
+/// Square meters below which a piece between the strips is left out, by level.
+const SPECK: [f32; LEVELS] = [0.0, 0.1, 0.6];
 
 /// Snow on one tile's roads.  Build again when the conditions change, and draw
 /// over the ground from [`crate::ground::build`], which stays as it is.
@@ -186,19 +190,23 @@ fn corners(
                 let long = (0..n)
                     .map(|e| piece[e].0.distance(piece[(e + 1) % n].0))
                     .fold(0.0, f32::max);
+                let size = area(&piece);
                 let ring: Vec<Spot> = piece.iter().map(&mut spot).collect();
                 let center = (long >= 4.0).then(|| spot(&(mid, 0.0)));
                 chunks.all(mid.truncate(), |out, level| {
+                    if size < SPECK[level] {
+                        return;
+                    }
                     if let Some(center) = center.filter(|_| level == 0) {
                         for i in 0..n {
                             let corners = [Some(ring[i]), Some(ring[(i + 1) % n]), Some(center)];
-                            cell(out, &corners, LIFT[level], m);
+                            cell(out, &corners, level, m);
                         }
                         return;
                     }
                     for i in 2..n {
                         let corners = [Some(ring[0]), Some(ring[i - 1]), Some(ring[i])];
-                        cell(out, &corners, LIFT[level], m);
+                        cell(out, &corners, level, m);
                     }
                 });
             }
@@ -272,7 +280,7 @@ impl Covered {
     /// Parts of a triangle that no quad covers.
     fn beyond(&self, part: u32, triangle: Piece) -> Vec<Piece> {
         // Too small to see.
-        const SPECK: f32 = 0.01;
+        const LEAST: f32 = 0.01;
         let ends = |f: fn(DVec2, DVec2) -> DVec2| {
             let p = triangle.iter().map(|v| v.0.truncate().as_dvec2());
             p.reduce(f).unwrap_or_default()
@@ -294,7 +302,7 @@ impl Covered {
             for mut piece in left {
                 for e in 0..4 {
                     let [inside, outside] = split(&piece, quad[e], quad[(e + 1) % 4] - quad[e]);
-                    if outside.len() > 2 && area(&outside) > SPECK {
+                    if outside.len() > 2 && area(&outside) > LEAST {
                         next.push(outside);
                     }
                     piece = inside;
@@ -570,12 +578,12 @@ impl Road<'_> {
                     for k in (0..wide - 1).step_by(across) {
                         let h = (k + across).min(wide - 1);
                         if (u..v).all(|u| (k..h).all(|k| laid(u, k))) {
-                            cell(out, &quad([u, v], [k, h]), LIFT[level], m);
+                            cell(out, &quad([u, v], [k, h]), level, m);
                             continue;
                         }
                         for (u, k) in (u..v).flat_map(|u| (k..h).map(move |k| (u, k))) {
                             if laid(u, k) {
-                                cell(out, &quad([u, u + 1], [k, k + 1]), LIFT[level], m);
+                                cell(out, &quad([u, u + 1], [k, k + 1]), level, m);
                             }
                         }
                     }
@@ -803,7 +811,7 @@ fn taper(rows: &[Vec<Option<Spot>>]) -> Vec<Vec<Option<Spot>>> {
 fn cell<const N: usize>(
     out: &mut MeshData,
     corners: &[Option<Spot>; N],
-    lift: f32,
+    level: usize,
     m: &GroundMaterials,
 ) {
     if corners.iter().any(Option::is_none) {
@@ -812,11 +820,11 @@ fn cell<const N: usize>(
     let corners = corners.map(Option::unwrap);
     let colors = corners.map(|s| layers(&s, m));
     for l in 0..colors[0].len() {
-        if colors.iter().all(|c| c[l].1[3] < 0.03) {
+        if colors.iter().all(|c| c[l].1[3] < FAINT[level]) {
             continue;
         }
         let v: [u32; N] = std::array::from_fn(|i| {
-            let p = corners[i].p + Vec3::Z * lift;
+            let p = corners[i].p + Vec3::Z * LIFT[level];
             let v = out.vertex(p, Vec3::Z, corners[i].grain);
             out.colors[v as usize] = colors[i][l].1.map(|x| (x.clamp(0.0, 1.0) * 255.0) as u8);
             v
