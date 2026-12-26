@@ -23,13 +23,15 @@ const STALL: f64 = 6.7;
 const STAY: f64 = 4000.0;
 /// Meters around a stop where nobody parks.
 pub(crate) const STOP: f64 = 32.0;
+/// Half the width of a car, and room to pass.
+const CAR: f64 = 1.2;
 
 /// Meters along the curb to the front of the car in a space.
 pub(crate) fn stall(k: usize) -> f64 {
     7.0 + (k as f64 + 0.9) * STALL
 }
 
-/// A bus shape, and where the shape crosses a cell, in meters.
+/// A shape, and where the shape crosses a cell, in meters.
 type Ride = (ShapeIx, f32, f32);
 
 /// Part of a bus's way: a point, the way to the next point, and the widest
@@ -64,18 +66,32 @@ pub(crate) fn touched(line: &[DVec2]) -> Vec<(i32, i32)> {
     out
 }
 
-/// Parts of bus shapes in each cell, in meters along the shape.
-pub(crate) struct Rides(FxHashMap<(i32, i32), Vec<Ride>>);
+/// Parts of shapes in each cell, in meters along the shape.
+pub(crate) struct Rides {
+    buses: FxHashMap<(i32, i32), Vec<Ride>>,
+    /// Light rail, which runs along and across streets.
+    trains: FxHashMap<(i32, i32), Vec<Ride>>,
+}
 
 impl Rides {
     pub fn new(graph: &RoadGraph, net: &Network) -> Self {
         let mut rides: FxHashMap<(i32, i32), Vec<Ride>> = FxHashMap::default();
+        let mut trains: FxHashMap<(i32, i32), Vec<Ride>> = FxHashMap::default();
         let mut seen = FxHashSet::default();
         for p in &net.patterns {
-            if net.routes[p.route.ix()].mode != Mode::Bus || !seen.insert(p.shape) {
+            let mode = net.routes[p.route.ix()].mode;
+            if mode == Mode::CommuterRail || !seen.insert(p.shape) {
                 continue;
             }
             let shape = &net.shapes[p.shape.ix()];
+            if mode == Mode::LightRail {
+                for (w, d) in shape.path.windows(2).zip(shape.dist.windows(2)) {
+                    for c in touched(&[xy(w[0]), xy(w[1])]) {
+                        trains.entry(c).or_default().push((p.shape, d[0], d[1]));
+                    }
+                }
+                continue;
+            }
             for l in &shape.legs {
                 let points = match l.edge {
                     Some(e) => &graph.edges[e as usize].points[..],
@@ -91,7 +107,10 @@ impl Rides {
                 }
             }
         }
-        Self(rides)
+        Self {
+            buses: rides,
+            trains,
+        }
     }
 
     /// Bus shapes which cross the cells of a box.
@@ -99,7 +118,7 @@ impl Rides {
         let (low, high) = (cell(low), cell(high));
         let mut shapes: Vec<ShapeIx> = (low.1..=high.1)
             .flat_map(|y| (low.0..=high.0).map(move |x| (x, y)))
-            .filter_map(|c| self.0.get(&c))
+            .filter_map(|c| self.buses.get(&c))
             .flatten()
             .map(|r| r.0)
             .collect();
@@ -116,7 +135,7 @@ impl Rides {
         let (a, b) = (cell(low), cell(high));
         let mut parts: Vec<Ride> = (a.1..=b.1)
             .flat_map(|y| (a.0..=b.0).map(move |x| (x, y)))
-            .filter_map(|c| self.0.get(&c))
+            .filter_map(|c| self.buses.get(&c))
             .flatten()
             .copied()
             .collect();
@@ -147,15 +166,42 @@ impl Rides {
         ways
     }
 
+    /// Tracks of light rail in a box.
+    fn tracks(&self, net: &Network, low: DVec2, high: DVec2) -> Vec<Way> {
+        const HALF: f64 = 1.65;
+        let (a, b) = (cell(low), cell(high));
+        let mut parts: Vec<&Ride> = (a.1..=b.1)
+            .flat_map(|y| (a.0..=b.0).map(move |x| (x, y)))
+            .filter_map(|c| self.trains.get(&c))
+            .flatten()
+            .collect();
+        parts.sort_by_key(|r| (r.0.0, r.1.to_bits()));
+        parts.dedup();
+        let way = |r: &Ride| {
+            let s = &net.shapes[r.0.ix()];
+            let i = s.dist.partition_point(|d| *d < r.2).max(1);
+            let (p, q) = (xy(s.path[i - 1]), xy(s.path[i]));
+            let meets = p.max(q).cmpge(low).all() && p.min(q).cmple(high).all();
+            meets.then_some((p, q - p, HALF))
+        };
+        parts.into_iter().filter_map(way).collect()
+    }
+
+    /// Whether a car with the front at `p` would stand in the way of trains.
+    pub fn on_tracks(&self, net: &Network, p: DVec2, facing: DVec2) -> bool {
+        let tracks = self.tracks(net, p - 15.0, p + 15.0);
+        let near = |p: DVec2| tracks.iter().any(|w| apart(p, w) < w.2 + CAR);
+        (0..3).any(|n| near(p - facing * (2.4 * n as f64)))
+    }
+
     /// Where cars may park along a curb.  The way of a bus may touch the curb,
-    /// e.g., after a ramp or before a turn.
+    /// e.g., after a ramp or before a turn, and tracks may cross the street.
     pub fn stalls(&self, net: &Network, curb: &Line) -> Vec<bool> {
-        /// Half the width of a car, and room to pass.
-        const CAR: f64 = 1.2;
         let (low, high) = curb.p.iter().fold((DVec2::MAX, DVec2::MIN), |b, p| {
             (b.0.min(p.truncate() - 15.0), b.1.max(p.truncate() + 15.0))
         });
-        let ways = self.ways(net, low, high, 12.0);
+        let mut ways = self.ways(net, low, high, 12.0);
+        ways.extend(self.tracks(net, low, high));
         let near = |p: DVec2| ways.iter().any(|w| apart(p, w) < w.2 + CAR);
         let count = ((curb.len() - 14.0) / STALL).max(0.0) as usize;
         (0..count)

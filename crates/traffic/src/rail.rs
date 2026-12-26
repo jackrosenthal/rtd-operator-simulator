@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use glam::{DVec2, DVec3};
 use rand::RngExt;
+use rtd_core::geo;
 use rtd_core::network::{Mode, Network, PathLeg, PatternIx, Shape, ShapeIx, StopIx};
 use rtd_core::world::{Control, RailEdge, RailGraph, RailKind, RoadClass, RoadGraph};
 use rtd_schedule::{Day, LegKind, Placement, Schedule, VehicleIx};
@@ -90,7 +91,7 @@ pub fn by_sight(edge: &RailEdge, p: DVec2) -> bool {
     edge.in_street
         && !edge.yard
         && edge.kind == RailKind::LightRail
-        && p.distance(rtd_core::geo::project(lat, lon)) < radius
+        && p.distance(geo::project(lat, lon)) < radius
 }
 
 /// Top speed by sight.
@@ -1865,7 +1866,7 @@ impl Traffic {
                 if let Owner::Vehicle(k) = owner
                     && room < target
                     && d.still > 20.0
-                    && matches!(self.drivers[k as usize].role, Role::Car | Role::Bus(_))
+                    && self.may_tow(k as usize)
                     && self.stay(k as usize) > self.jam_limit(k as usize)
                 {
                     held_by = Some(k as usize);
@@ -1916,6 +1917,10 @@ impl Traffic {
             pose(v, &track, x);
         }
         if let Some(k) = held_by.filter(|&k| !self.drivers[k].leaving) {
+            if matches!(self.drivers[k].role, Role::Idle { .. }) {
+                let (lat, lon) = geo::unproject(self.vehicles[k].front().truncate());
+                tracing::warn!("a car parked on the track at {lat:.6}, {lon:.6}");
+            }
             self.take_away(k);
         }
     }

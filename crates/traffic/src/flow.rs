@@ -1120,7 +1120,11 @@ impl Traffic {
         }
         let (p, t) = line.at(x);
         let gap = p.truncate().distance(self.focus.truncate());
-        if gap > 170.0 || !self.opening() && gap < 90.0 {
+        let net = &self.day.schedule.net;
+        if gap > 170.0
+            || !self.opening() && gap < 90.0
+            || self.flow.rides.on_tracks(net, p.truncate(), t)
+        {
             return;
         }
         let kind = match rng.random::<f64>() {

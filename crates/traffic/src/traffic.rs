@@ -3115,6 +3115,19 @@ impl Traffic {
         if seen { 90.0 } else { 40.0 }
     }
 
+    /// Whether a vehicle in the way of a train may go: crews and wrecks stay,
+    /// and nobody sees a parked car vanish.  `stay` has no time for a parked
+    /// car, which therefore goes at once.
+    pub(crate) fn may_tow(&self, k: usize) -> bool {
+        const SEEN: f64 = 95.0;
+        let away = (self.vehicles[k].front() - self.focus).truncate().length();
+        match self.drivers[k].role {
+            Role::Car | Role::Bus(_) => true,
+            Role::Idle { until, .. } => until.is_finite() && away > SEEN,
+            _ => false,
+        }
+    }
+
     /// Takes away a vehicle which has no way out of a jam.
     pub(crate) fn take_away(&mut self, k: usize) {
         self.work.jams += 1;

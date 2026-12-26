@@ -378,6 +378,26 @@ fn trains_lay_over_clear_of_through_tracks() {
 }
 
 #[test]
+fn parked_cars_leave_room_for_trains() {
+    // Welton Street at 30th & Downing, where the L Line runs beside the curb.
+    let place = Place {
+        lat: 39.7583,
+        lon: -104.9729,
+        time: 13.3,
+        minutes: 20.0,
+    };
+    let mut still: HashMap<VehicleId, f64> = HashMap::new();
+    run(place, |t| {
+        for v in t.vehicles().iter().filter(|v| v.kind == Kind::Train) {
+            let stands = v.speed < 0.05 && v.activity == Activity::Driving;
+            let long = still.entry(v.id).or_default();
+            *long = if stands { *long + DT } else { 0.0 };
+            assert!(*long < 400.0, "a train is held at {}", self::place(v));
+        }
+    });
+}
+
+#[test]
 fn trains_pass_a_player_who_rests_at_a_terminal() {
     let Some((world, schedule)) = data() else {
         return;
