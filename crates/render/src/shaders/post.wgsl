@@ -189,11 +189,14 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
 fn fs_reflect_blur(in: Screen) -> @location(0) vec4f {
     let g = textureSampleLevel(tex0, point_sampler, in.uv, 0.0);
     let n = oct_unpack(g.xy);
-    let z = view_position(in.uv).z;
+    let p = view_position(in.uv);
+    let z = p.z;
+    let facing = view_normal(in.uv);
     let texel = 1.0 / vec2f(textureDimensions(tex1));
     let spread = 1.0 + 5.0 * smoothstep(0.03, 0.4, g.z);
     let phase = dither(in.position.xy) * TAU;
     var sum = vec4f(0.0);
+    var fellows = 0.0;
     var weight = 0.0;
     for (var i = 0; i < 9; i++) {
         let r = sqrt(f32(i) / 9.0) * spread;
@@ -201,12 +204,16 @@ fn fs_reflect_blur(in: Screen) -> @location(0) vec4f {
         let uv = in.uv + vec2f(cos(ang), sin(ang)) * r * texel;
         let m = oct_unpack(textureSampleLevel(tex0, point_sampler, uv, 0.0).xy);
         let c = textureSampleLevel(tex1, clamp_sampler, uv, 0.0);
-        let w = pow(saturate(dot(n, m)), 32.0) * exp(-abs(view_position(uv).z - z) / (0.02 * abs(z) + 0.02))
+        let q = view_position(uv);
+        let w = pow(saturate(dot(n, m)), 32.0) * exp(-abs(q.z - z) / (0.02 * abs(z) + 0.02))
             / (1.0 + luminance(c.rgb)) + 1e-4;
         sum += c * w;
         weight += w;
+        fellows += pow(saturate(dot(n, m)), 4.0) * exp(-abs(dot(q - p, facing)) / (0.004 * abs(z) + 0.02));
     }
-    return sum / weight;
+    // Too few rays on a narrow face leave noise.
+    let known = mix(1.0, smoothstep(3.0, 7.0, fellows), smoothstep(0.05, 0.2, g.z));
+    return sum / weight * known;
 }
 
 // How alike two pixels' surfaces are, for blurs that keep edges.
