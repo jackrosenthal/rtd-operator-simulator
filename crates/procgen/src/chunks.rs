@@ -31,6 +31,10 @@ impl Chunks {
         }
     }
 
+    pub fn finest(&self) -> usize {
+        self.first
+    }
+
     fn block(&mut self, p: Vec2) -> &mut [MeshData; LEVELS] {
         &mut self.blocks[index(p)]
     }

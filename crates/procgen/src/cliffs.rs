@@ -7,7 +7,9 @@ use rtd_core::geo::TILE_SIZE;
 use rtd_render::MeshData;
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::ribbon::{street, xy};
+use rustc_hash::FxHashMap;
 
+use crate::kit::Color;
 use crate::noise::value;
 use crate::{TileInput, fracture, rocks};
 
@@ -15,6 +17,11 @@ const CELLS: usize = 64;
 const CELL: f32 = TILE_SIZE as f32 / CELLS as f32;
 /// Meters from a road within which the surveyed shape is worth breaking up.
 const SEEN: f32 = 90.0;
+/// The shortest edge, in meters, of the largest pieces of rock anywhere.
+const LEAST: f32 = 2.4;
+
+/// How [`rocks::stone`] looks, by the bits of the place and of the normal.
+pub type Stones = FxHashMap<([u32; 3], [u32; 3]), (f32, Color)>;
 
 pub struct Cliffs {
     /// Meters from each cell to the nearest road, up to [`SEEN`].
@@ -105,7 +112,7 @@ impl Cliffs {
         let at = origin + p.truncate().as_dvec2() + f64::from(p.z) * 0.7;
         let road = self.road(p.truncate());
         // Large blocks stand among smaller ones.
-        let near = 2.4 + 2.2 * ramp(value(at, 16.0, 87), 0.3, 0.7);
+        let near = LEAST + 2.2 * ramp(value(at, 16.0, 87), 0.3, 0.7);
         near + (4.6 - near) * ramp(road, 16.0, 32.0) + 9.4 * ramp(road, 36.0, 76.0)
     }
 
@@ -126,18 +133,26 @@ impl Cliffs {
 
     /// Adds one triangle of rock, and returns the corners of the pieces.  Edges
     /// split by length and place alone, so that neighbors fit together.
-    pub fn lay(&self, out: &mut MeshData, origin: DVec2, t: [Corner; 3], broken: bool) -> Vec<u32> {
+    /// `stones` keeps what triangles side by side have in common.
+    pub fn lay(
+        &self,
+        out: &mut MeshData,
+        origin: DVec2,
+        t: [Corner; 3],
+        broken: bool,
+        stones: &mut Stones,
+    ) -> Vec<u32> {
         let mut idx = Vec::new();
         let mut left = vec![t];
         while let Some(t) = left.pop() {
             let long = (0..3)
-                .map(|k| {
+                .filter_map(|k| {
                     let (a, b) = (t[k].p, t[(k + 1) % 3].p);
-                    let step = self.block(origin, (a + b) * 0.5);
-                    (k, a.distance(b) / step)
+                    let long = a.distance(b);
+                    (broken && long > LEAST).then(|| (k, long / self.block(origin, (a + b) * 0.5)))
                 })
                 .max_by(|a, b| a.1.total_cmp(&b.1));
-            if let Some((k, _)) = long.filter(|l| broken && l.1 > 1.0) {
+            if let Some((k, _)) = long.filter(|l| l.1 > 1.0) {
                 let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
                 // The same bits come out from either side.
                 let m = if a.p.to_array() < b.p.to_array() {
@@ -148,7 +163,15 @@ impl Cliffs {
                 left.extend([[a, m, c], [m, b, c]]);
                 continue;
             }
-            let faces = t.map(|c| rocks::stone(origin, c.p, c.n));
+            let faces = t.map(|c| {
+                let key = (
+                    c.p.to_array().map(f32::to_bits),
+                    c.n.to_array().map(f32::to_bits),
+                );
+                *stones
+                    .entry(key)
+                    .or_insert_with(|| rocks::stone(origin, c.p, c.n))
+            });
             let p = [0, 1, 2].map(|k| {
                 let push = if broken { faces[k].0 * t[k].free } else { 0.0 };
                 t[k].p + t[k].n * push
@@ -159,10 +182,10 @@ impl Cliffs {
             let at = origin + middle.truncate().as_dvec2() + f64::from(middle.z) * 0.6;
             let age = ((value(at, 7.0, 83) - 0.5) * 1.8).clamp(-0.5, 0.5);
             let age = 1.0 + if broken { 0.2 } else { 0.4 } * age;
-            let facing = t[0].n + t[1].n + t[2].n;
+            let side = fracture::Side::new(origin, t[0].n + t[1].n + t[2].n);
             idx.extend([0, 1, 2].map(|k| {
                 let n = (flat + 0.5 * t[k].n).normalize_or(flat);
-                let i = out.vertex(p[k], n, fracture::uv(origin, p[k], facing));
+                let i = out.vertex(p[k], n, side.uv(p[k]));
                 out.occlusion[i as usize] = sky(t[k].n);
                 let [r, g, b, a] = faces[k].1;
                 let shade = |c: u8, k: f32| (f32::from(c) * k) as u8;
@@ -201,7 +224,10 @@ mod tests {
             let (x, y) = ((k % 6) as f32 * 14.0, k as f32 * 8.0);
             let t = [corner(x, y), corner(x + 16.0, y), corner(x + 9.0, y + 16.0)];
             let mut out = MeshData::new();
-            let pieces = cliffs.lay(&mut out, DVec2::ZERO, t, true).len() / 3;
+            let pieces = cliffs
+                .lay(&mut out, DVec2::ZERO, t, true, &mut Stones::default())
+                .len()
+                / 3;
             assert!((4..2000).contains(&pieces), "{pieces} at {x}, {y}");
         }
     }

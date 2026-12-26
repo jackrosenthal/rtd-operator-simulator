@@ -1510,7 +1510,7 @@ fn brow(
                     let (push, color) = rocks::stone(origin, p, facing);
                     let border = i == 0 || i == ACROSS || j == 0 || j == UP;
                     let p = p + facing * if border { 0.0 } else { push };
-                    let uv = fracture::uv(origin, p, facing);
+                    let uv = fracture::Side::new(origin, facing).uv(p);
                     out.vertex(p, facing, along, uv, color)
                 })
                 .collect()

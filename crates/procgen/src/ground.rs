@@ -16,7 +16,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::buildings::district::{District, district};
 use crate::chunks::{self, Chunks};
-use crate::cliffs::{self, Cliffs, Corner};
+use crate::cliffs::{self, Cliffs, Corner, Stones};
 use crate::drape::Drape;
 use crate::facades::Detail;
 use crate::kit::{CURB, contains, ring};
@@ -525,12 +525,15 @@ fn mesh(
         }
         (material, look)
     };
+    let styles: Vec<(MaterialId, Look)> = pieces
+        .iter()
+        .map(|(t, cover)| styled(t, *cover, &positions))
+        .collect();
     let outlined = cliffs.map(|cliffs| {
         let wild: Vec<bool> = pieces
             .iter()
-            .map(|(t, cover)| {
-                matches!(t.ground, Ground::Land(_)) && styled(t, *cover, &positions).1 == Look::Dry
-            })
+            .zip(&styles)
+            .map(|((t, _), style)| matches!(t.ground, Ground::Land(_)) && style.1 == Look::Dry)
             .collect();
         outline(
             cliffs,
@@ -570,9 +573,11 @@ fn mesh(
         }
     }
     let mut made = Made::new(positions.len());
-    let dress = |t: &Triangle, cover: Cover| {
+    let mut stones = Stones::default();
+    let dress = |k: usize, t: &Triangle| {
         let center = middle(t, positions);
-        let (mut material, mut look) = styled(t, cover, positions);
+        let whole = outlined.as_ref().map_or(k, |o| o.from[k]);
+        let (mut material, mut look) = styles[whole];
         let open = cliffs.is_none() && matches!(look, Look::Prairie | Look::Dry);
         if open && t.v.iter().any(|&i| rockiness(i) > 0.0) {
             (material, look) = (m.slope, Look::Slope);
@@ -591,8 +596,11 @@ fn mesh(
         }
         (material, look)
     };
-    let mut dressed: Vec<(MaterialId, Look)> =
-        pieces.iter().map(|(t, cover)| dress(t, *cover)).collect();
+    let mut dressed: Vec<(MaterialId, Look)> = pieces
+        .iter()
+        .enumerate()
+        .map(|(k, (t, _))| dress(k, t))
+        .collect();
     pave_islands(pieces, positions, &places, &mut dressed, &hard);
     let wild = cliffs.map(|_| {
         let looks = dressed.iter().enumerate();
@@ -646,7 +654,7 @@ fn mesh(
                     },
                 }
             });
-            let v = cliffs.lay(out, origin, corners, fine);
+            let v = cliffs.lay(out, origin, corners, fine, &mut stones);
             push(&mut groups, m.cliff, &v);
             continue;
         }
@@ -848,6 +856,8 @@ struct Outline {
     pieces: Vec<(Triangle, Cover)>,
     /// Whether each piece is rock.
     rock: Vec<bool>,
+    /// The piece before the cuts, for each piece.
+    from: Vec<usize>,
 }
 
 /// Tells rock from soil among the `wild` pieces, and cuts them along a ragged
@@ -899,13 +909,13 @@ fn outline(
             && !(held.contains(&a) && held.contains(&b))
             && (level(a, cutter) > 0.0) != (level(b, cutter) > 0.0)
     };
-    let mut small: Vec<(Triangle, Cover, bool)> = Vec::with_capacity(pieces.len());
-    for ((t, cover), wild) in pieces.iter().zip(wild) {
+    let mut small: Vec<(Triangle, Cover, bool, usize)> = Vec::with_capacity(pieces.len());
+    for (k, ((t, cover), wild)) in pieces.iter().zip(wild).enumerate() {
         if *wild && fine {
             let halves = halve(&mut cutter, *t, &mut split);
-            small.extend(halves.into_iter().map(|t| (t, *cover, true)));
+            small.extend(halves.into_iter().map(|t| (t, *cover, true, k)));
         } else {
-            small.push((*t, *cover, *wild));
+            small.push((*t, *cover, *wild, k));
         }
     }
     cutter.made.clear();
@@ -913,9 +923,10 @@ fn outline(
         positions: Vec::new(),
         pieces: Vec::with_capacity(small.len()),
         rock: Vec::with_capacity(small.len()),
+        from: Vec::with_capacity(small.len()),
     };
     let mut parts = Vec::new();
-    for (t, cover, wild) in small {
+    for (t, cover, wild, from) in small {
         let levels = wild.then(|| t.v.map(|i| level(i, &cutter)));
         match levels {
             Some(levels) if fine => cutter.cut(&t, levels, &mut parts),
@@ -926,6 +937,7 @@ fn outline(
         for (t, rock) in parts.drain(..) {
             out.pieces.push((t, cover));
             out.rock.push(rock);
+            out.from.push(from);
         }
     }
     out.positions = cutter.positions;

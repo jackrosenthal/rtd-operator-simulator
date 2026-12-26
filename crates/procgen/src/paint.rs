@@ -55,7 +55,7 @@ pub struct GroundMaterials {
     pub mulch: MaterialId,
     /// Boulders.
     pub rock: MaterialId,
-    /// Faces of broken granite; see [`crate::fracture::uv`].
+    /// Faces of broken granite; see [`crate::fracture::Side`].
     pub cliff: MaterialId,
     pub water: MaterialId,
     pub wall: MaterialId,

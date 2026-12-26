@@ -1,6 +1,6 @@
 //! Rock cuts beside mountain roads, and beds of creeks and drains.
 
-use glam::{Affine3A, DVec2, Vec2, Vec3, Vec4};
+use glam::{Affine3A, DVec2, Quat, Vec2, Vec3, Vec4};
 use rtd_core::geo::{TILE_SIZE, unproject};
 use rtd_core::world::{EdgeIx, Tile};
 use rtd_render::MeshData;
@@ -71,8 +71,9 @@ pub fn build(
         crags(&mut chunks, origin, cliffs, ground, m);
     }
     if let Some(cliffs) = cliffs {
-        fallen(&mut chunks, origin, cliffs, ground, m);
-        talus(&mut chunks, origin, cliffs, ground, m);
+        let boulders = Boulders::new(m);
+        fallen(&mut chunks, origin, cliffs, ground, &boulders);
+        talus(&mut chunks, origin, cliffs, ground, &boulders);
     }
     for (i, c) in streams(input, ground).iter().enumerate() {
         let seed = hash(origin.x as i64, origin.y as i64, i as u64);
@@ -504,16 +505,11 @@ fn face(b: &mut Builder, q: [(Vec3, Vec3, Color); 4], side: f64, m: &GroundMater
         let flat = flat.normalize();
         let along = flat.truncate().perp().extend(0.0).normalize_or(Vec3::X);
         let along = along.extend(1.0);
+        let side = fracture::Side::new(DVec2::ZERO, flat);
         let i = t.map(|(p, n, c)| {
             // Between faceted and rounded.
             let n = if n.dot(flat) > 0.2 { flat + n } else { flat };
-            b.vertex(
-                p,
-                n.normalize(),
-                along,
-                fracture::uv(DVec2::ZERO, p, flat),
-                c,
-            )
+            b.vertex(p, n.normalize(), along, side.uv(p), c)
         });
         b.indices(m.cliff, &i);
     }
@@ -525,16 +521,19 @@ fn fallen(
     origin: DVec2,
     cliffs: &Cliffs,
     ground: &Drape,
-    m: &GroundMaterials,
+    boulders: &Boulders,
 ) {
     const CELL: f64 = 2.6;
+    const LEAST: [f32; LEVELS] = [0.0, 0.3, 0.6];
+    let least = LEAST[chunks.finest()];
     const AROUND: [DVec2; 4] = [DVec2::X, DVec2::Y, DVec2::NEG_X, DVec2::NEG_Y];
     let salt = hash(origin.x as i64, origin.y as i64, 90);
     let n = (512.0 / CELL) as i64;
     for (i, j) in (0..n).flat_map(|i| (0..n).map(move |j| (i, j))) {
         let r = |k| unit(i, j, salt ^ k);
         let p = DVec2::new(i as f64 + r(1) as f64, j as f64 + r(2) as f64) * CELL;
-        if r(3) > 0.6 || cliffs.road(p.as_vec2()) > 30.0 {
+        let size = 0.12 + 0.65 * r(4).powi(3);
+        if r(3) > 0.6 || size <= least || cliffs.road(p.as_vec2()) > 30.0 {
             continue;
         }
         let Some(z) = land(ground, p) else { continue };
@@ -552,13 +551,10 @@ fn fallen(
         if near > 1.6 || far < 1.9 {
             continue;
         }
-        let size = 0.12 + 0.65 * r(4).powi(3);
         chunks.all(p.as_vec2(), |out, level| {
-            if size > [0.0, 0.3, 0.6][level] {
-                let mut b = Builder::new();
+            if size > LEAST[level] {
                 let c = p.as_vec2().extend(z + size * 0.2);
-                boulder(&mut b, c, size, r(5), (r(6) * 4.0) as usize, level, m);
-                out.append(&b.finish(), Affine3A::IDENTITY);
+                boulders.set(out, c, size, r(5), (r(6) * 4.0) as usize, level);
             }
         });
     }
@@ -593,28 +589,37 @@ pub(crate) fn apron(road: f32, land: impl Fn(DVec2) -> Option<f32>) -> bool {
 }
 
 /// Aprons of broken rock on the slopes below cliffs.
-fn talus(chunks: &mut Chunks, origin: DVec2, cliffs: &Cliffs, ground: &Drape, m: &GroundMaterials) {
+fn talus(chunks: &mut Chunks, origin: DVec2, cliffs: &Cliffs, ground: &Drape, boulders: &Boulders) {
     const CELL: f64 = 1.7;
+    /// Stones per side of a patch, which lies on an apron or not as a whole.
+    const PATCH: i64 = 3;
+    const LEAST: [f32; LEVELS] = [0.0, 0.55, 0.95];
+    let least = LEAST[chunks.finest()];
     let salt = hash(origin.x as i64, origin.y as i64, 91);
-    let n = (TILE_SIZE / CELL) as i64;
+    let n = (TILE_SIZE / CELL) as i64 / PATCH;
     for (i, j) in (0..n).flat_map(|i| (0..n).map(move |j| (i, j))) {
-        let r = |k| unit(i, j, salt ^ k);
-        let p = DVec2::new(i as f64 + r(1) as f64, j as f64 + r(2) as f64) * CELL;
-        if !apron(cliffs.road(p.as_vec2()), |d| land(ground, p + d)) {
+        let middle = (DVec2::new(i as f64, j as f64) + 0.5) * CELL * PATCH as f64;
+        if !apron(cliffs.road(middle.as_vec2()), |d| land(ground, middle + d)) {
             continue;
         }
-        let Some(here) = land(ground, p) else {
-            continue;
-        };
-        let size = 0.35 + r(4).powf(2.5);
-        chunks.all(p.as_vec2(), |out, level| {
-            if size > [0.0, 0.55, 0.95][level] {
-                let mut b = Builder::new();
-                let c = p.as_vec2().extend(here + size * 0.15);
-                boulder(&mut b, c, size, r(5), (r(6) * 4.0) as usize, level, m);
-                out.append(&b.finish(), Affine3A::IDENTITY);
+        for k in 0..PATCH * PATCH {
+            let (i, j) = (i * PATCH + k / PATCH, j * PATCH + k % PATCH);
+            let r = |k| unit(i, j, salt ^ k);
+            let size = 0.35 + r(4).powf(2.5);
+            let p = DVec2::new(i as f64 + r(1) as f64, j as f64 + r(2) as f64) * CELL;
+            if size <= least || cliffs.road(p.as_vec2()) < 9.0 {
+                continue;
             }
-        });
+            let Some(here) = land(ground, p) else {
+                continue;
+            };
+            chunks.all(p.as_vec2(), |out, level| {
+                if size > LEAST[level] {
+                    let c = p.as_vec2().extend(here + size * 0.15);
+                    boulders.set(out, c, size, r(5), (r(6) * 4.0) as usize, level);
+                }
+            });
+        }
     }
 }
 
@@ -886,25 +891,52 @@ fn cobble(
     }
 }
 
-fn boulder(
-    b: &mut Builder,
-    c: Vec3,
-    size: f32,
-    salt: f32,
-    k: usize,
-    level: usize,
-    m: &GroundMaterials,
-) {
+/// Boulders of 1 m, to set at any size and turn.
+struct Boulders(Vec<MeshData>);
+
+impl Boulders {
+    const SHAPES: usize = 8;
+
+    fn new(m: &GroundMaterials) -> Self {
+        let kinds = (0..2).flat_map(|level| (0..Self::SHAPES).map(move |shape| (level, shape)));
+        let kinds =
+            kinds.flat_map(|(level, shape)| (0..FRESH.len()).map(move |k| (level, shape, k)));
+        let build = |(level, shape, k): (usize, usize, usize)| {
+            let mut b = Builder::new();
+            boulder(&mut b, shape as f32 / Self::SHAPES as f32, k, level, m);
+            b.finish()
+        };
+        Self(kinds.map(build).collect())
+    }
+
+    /// `salt` from 0 to 1 picks the shape and the turn, and `k` the color.
+    fn set(&self, out: &mut MeshData, c: Vec3, size: f32, salt: f32, k: usize, level: usize) {
+        let part = salt * Self::SHAPES as f32;
+        let shape = level.min(1) * Self::SHAPES + (part as usize).min(Self::SHAPES - 1);
+        let turn = Quat::from_rotation_z(part.fract() * std::f32::consts::TAU);
+        let first = out.positions.len();
+        out.append(
+            &self.0[shape * FRESH.len() + k % FRESH.len()],
+            Affine3A::from_scale_rotation_translation(Vec3::splat(size), turn, c),
+        );
+        // Every size shows another part of the image, at the same scale.
+        for uv in &mut out.uvs[first..] {
+            *uv = *uv * size + Vec2::new(salt * 7.0, size * 5.0).fract();
+        }
+    }
+}
+
+fn boulder(b: &mut Builder, salt: f32, k: usize, level: usize, m: &GroundMaterials) {
     let sides = if level == 0 { 6 } else { 4 };
     let seed = (salt * 1e6) as i64;
-    let r = |i: usize, j: usize| size * (0.75 + 0.5 * unit(seed + i as i64, j as i64, 5));
+    let r = |i: usize, j: usize| 0.75 + 0.5 * unit(seed + i as i64, j as i64, 5);
     let ring = |j: usize, i: usize| {
         let i = i % sides;
         let a = (i as f32 + 0.5 * j as f32) / sides as f32 * std::f32::consts::TAU;
         let (h, w) = [(-0.35, 0.9), (0.35, 0.72)][j];
-        c + Vec3::new(a.cos() * w, a.sin() * w, h) * r(i, j)
+        Vec3::new(a.cos() * w, a.sin() * w, h) * r(i, j)
     };
-    let top = c + Vec3::new(0.1, 0.05, 0.72) * size;
+    let top = Vec3::new(0.1, 0.05, 0.72);
     for i in 0..sides {
         let shade = |v: u8| (f32::from(v) * (0.82 + 0.18 * salt)) as u8;
         let color = FRESH[(k + i / 3) % 4].map(shade);

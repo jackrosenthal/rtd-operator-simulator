@@ -13,17 +13,33 @@ const REPEAT: f32 = 14.0;
 const SIZE: usize = 1024;
 const TEXEL: f32 = REPEAT / SIZE as f32;
 
-/// Image coordinates on a rock face, continuous among faces which look to the
-/// same eighth of the compass.  `v` points up the face.
-pub fn uv(origin: DVec2, p: Vec3, normal: Vec3) -> Vec2 {
-    let side = (normal.truncate().to_angle() / FRAC_PI_4).round() * FRAC_PI_4;
-    let out = DVec2::from_angle(side.into());
-    let at = origin + p.truncate().as_dvec2();
-    let repeat = f64::from(REPEAT);
-    // Stretches gentle and upright faces by a fifth at most.
-    let start = (DVec2::new(origin.dot(out.perp()), -0.7 * origin.dot(out)) / repeat).floor();
-    let up = f64::from(p.z) - 0.7 * at.dot(out);
-    (DVec2::new(at.dot(out.perp()), up) / repeat - start).as_vec2()
+/// The image on rock faces which look to the same eighth of the compass, where
+/// the image goes on from face to face.
+pub struct Side {
+    origin: DVec2,
+    out: DVec2,
+    start: DVec2,
+}
+
+impl Side {
+    pub fn new(origin: DVec2, normal: Vec3) -> Self {
+        let side = (normal.truncate().to_angle() / FRAC_PI_4).round() * FRAC_PI_4;
+        let out = DVec2::from_angle(side.into());
+        let start = DVec2::new(origin.dot(out.perp()), -0.7 * origin.dot(out));
+        Self {
+            origin,
+            out,
+            start: (start / f64::from(REPEAT)).floor(),
+        }
+    }
+
+    /// Image coordinates of a spot.  `v` points up the face.
+    pub fn uv(&self, p: Vec3) -> Vec2 {
+        let at = self.origin + p.truncate().as_dvec2();
+        // Stretches gentle and upright faces by a fifth at most.
+        let up = f64::from(p.z) - 0.7 * at.dot(self.out);
+        (DVec2::new(at.dot(self.out.perp()), up) / f64::from(REPEAT) - self.start).as_vec2()
+    }
 }
 
 /// Smooth noise in 0..1 which repeats with the image, by cells per repeat.
