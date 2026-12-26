@@ -29,6 +29,7 @@ mod watch;
 
 pub use curbs::{Curbs, Occupant, Space};
 pub use demand::Weather;
+pub use fleet::ELBOW_ROOM;
 pub use geom::Rect;
 pub use incidents::{Prop, PropKind, Scene, SceneKind};
 pub use others::Visitor;

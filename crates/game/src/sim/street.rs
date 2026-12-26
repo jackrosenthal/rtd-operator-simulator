@@ -12,8 +12,8 @@ use rtd_physics::collision::{Body, Collider, Obstacles};
 use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
-    Activity, Aspect, BusAspect, Config, Kind, Player, RailAspect, RailSignalAhead, RailSignalKind,
-    Rect, Shape, Traffic, Turning, Vehicle, VehicleId, WalkerId, Weather,
+    Activity, Aspect, BusAspect, Config, ELBOW_ROOM, Kind, Player, RailAspect, RailSignalAhead,
+    RailSignalKind, Rect, Shape, Traffic, Turning, Vehicle, VehicleId, WalkerId, Weather,
 };
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -24,8 +24,6 @@ use super::leg::{Leg, Line};
 use super::{PLAYER, TICK_DT};
 use crate::weather;
 
-/// Half of a bus and half of the space which a driver wants beside the bus.
-const LANE: f64 = 1.55;
 /// `Lead::id` of cones and people, who are no vehicles.
 pub const ROAD_WORK: u32 = u32::MAX;
 pub const ON_FOOT: u32 = u32::MAX - 1;
@@ -726,7 +724,7 @@ impl Street {
                     };
                     let end = end + r.half.y * (1.0 - along * along).max(0.0).sqrt();
                     let gap = at - dist - end;
-                    if (left - shift(at)).abs() - half < LANE
+                    if (left - shift(at)).abs() - half < ELBOW_ROOM
                         && gap > 0.0
                         && best.is_none_or(|b| gap < f64::from(b.lead.gap))
                     {
@@ -767,7 +765,7 @@ impl Street {
             let gap = at - dist - 0.3;
             if (on.z - p.z).abs() < STOREY
                 && p.truncate().distance(on.truncate()) < left.abs() + 1.0
-                && (left - shift(at)).abs() < if stands { LANE + 0.3 } else { 1.5 }
+                && (left - shift(at)).abs() < if stands { ELBOW_ROOM + 0.3 } else { 1.5 }
                 && gap > 0.0
                 && best.is_none_or(|b| gap < f64::from(b.lead.gap))
             {

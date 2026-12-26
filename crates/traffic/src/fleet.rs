@@ -34,6 +34,10 @@ const FAR: f64 = 1500.0;
 /// for a way which does not exist covers the whole district.
 pub(crate) const LONGEST: f64 = 300.0;
 
+/// Meters from the middle of a bus which its driver wants free on either side
+/// to go past something which stands.
+pub const ELBOW_ROOM: f64 = 1.55;
+
 /// Where a layover would block a traffic lane, a bus which has to wait longer
 /// than these seconds drives off, and comes back just before the trip.
 const LONG: f64 = 480.0;
@@ -1138,7 +1142,7 @@ impl Traffic {
         let bars = |c: &Course| {
             (1..=10).any(|k| {
                 let (p, axis) = c.at(self.player_x + 3.0 * k as f64);
-                let half = DVec2::new(1.5, front.half.y);
+                let half = DVec2::new(1.5, ELBOW_ROOM);
                 let center = p.truncate();
                 let there = Rect { center, axis, half };
                 v.sections.iter().any(|s| s.rect().overlap(&there) > 0.0)
