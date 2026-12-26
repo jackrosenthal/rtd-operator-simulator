@@ -662,16 +662,19 @@ fn limits(
     [before, after]
 }
 
-/// Meters from a line to `p`, positive on the left.
+/// Meters from a line to `p`, positive on the left.  Past the ends of the line,
+/// `p` counts as far on the right.
 fn past_line(line: &[DVec2], p: DVec2) -> f64 {
     let near = line
         .windows(2)
         .filter(|w| w[0].distance_squared(w[1]) > 1e-4)
-        .map(|w| (geom::seg_dist(p, w[0], w[1]).0, w))
-        .min_by(|a, b| a.0.total_cmp(&b.0));
-    near.map_or(f64::NEG_INFINITY, |(d, w)| {
-        d.copysign((w[1] - w[0]).perp_dot(p - w[0]))
-    })
+        .map(|w| (geom::seg_dist(p, w[0], w[1]), w))
+        .min_by(|a, b| a.0.0.total_cmp(&b.0.0));
+    let ends = [line.first(), line.last()];
+    near.filter(|((_, t), w)| !ends.contains(&Some(&w[0].lerp(w[1], *t))))
+        .map_or(f64::NEG_INFINITY, |((d, _), w)| {
+            d.copysign((w[1] - w[0]).perp_dot(p - w[0]))
+        })
 }
 
 type Part = (f64, f64, Vec<(f64, DVec2)>, Way);
