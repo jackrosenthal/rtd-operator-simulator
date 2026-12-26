@@ -280,6 +280,10 @@ pub fn stalls(
         let at = foot.truncate() - o;
         taken.entry(cell(at)).or_default().push((at, 0.25));
     }
+    for (foot, half) in crate::props::billboards::feet(input.tile) {
+        let at = foot.truncate() - o;
+        taken.entry(cell(at)).or_default().push((at, half));
+    }
     let walls: Vec<(Vec<Vec2>, Vec2, Vec2)> = input
         .tile
         .buildings

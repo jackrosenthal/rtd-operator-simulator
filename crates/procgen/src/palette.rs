@@ -480,7 +480,7 @@ fn swatches() -> Image {
 }
 
 /// Renders vector art `width` pixels wide.
-fn rasterize(svg: &str, width: u32) -> Image {
+pub(crate) fn rasterize(svg: &str, width: u32) -> Image {
     use resvg::{tiny_skia, usvg};
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())
         .expect("bundled art is valid");

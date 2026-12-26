@@ -32,6 +32,7 @@ pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> V
     out.extend(stations::solids(tile));
     let poles = pole::all(tile, &builder.roads, surface, &streets);
     out.extend(poles.into_iter().map(pole::solid));
+    out.extend(props::billboards::solids(tile));
     out.extend(median::solids(builder, &drapes, origin));
     out.extend(structures::solids(
         builder,

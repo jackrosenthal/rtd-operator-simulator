@@ -1,0 +1,191 @@
+# Billboards along the routes, from OpenStreetMap and DRAPP's aerial photos of
+# 2022, which give the place, the length, and the direction.  Shadows in those
+# photos give the heights.
+#
+# `faces` holds the compass direction in which each face looks, front to back.
+# `low` is the lower edge of the face above the ground, or above the roof for a
+# billboard without `posts`.
+
+# Austin Building, Colfax and Josephine
+[[billboard]]
+at = [39.739930, -104.958635]
+faces = [270]
+width = 14.6
+low = 2.2
+posts = 0
+
+# East Colfax
+[[billboard]]
+at = [39.740292, -104.965483]
+faces = [90, 270]
+width = 14.6
+low = 5.0
+posts = 3
+
+# Auraria campus
+[[billboard]]
+at = [39.740743, -105.009582]
+faces = [64, 244]
+width = 14.6
+low = 8.5
+posts = 4
+
+# West Colfax
+[[billboard]]
+at = [39.740554, -105.050454]
+faces = [90, 270]
+width = 14.6
+low = 4.0
+posts = 3
+
+# South Broadway
+[[billboard]]
+at = [39.705961, -104.987282]
+faces = [180, 0]
+width = 14.6
+low = 3.6
+posts = 1
+
+# South Broadway
+[[billboard]]
+at = [39.687197, -104.987795]
+faces = [186, 6]
+width = 14.6
+low = 4.0
+posts = 1
+
+# South Broadway
+[[billboard]]
+at = [39.685182, -104.987796]
+faces = [180, 0]
+width = 14.6
+low = 3.2
+posts = 1
+
+# South Broadway
+[[billboard]]
+at = [39.676612, -104.987912]
+faces = [180, 0]
+width = 14.6
+low = 3.0
+posts = 1
+
+# Alameda
+[[billboard]]
+at = [39.711000, -105.019351]
+faces = [82, 262]
+width = 14.6
+low = 3.8
+posts = 1
+
+# Alameda
+[[billboard]]
+at = [39.711334, -105.022802]
+faces = [90, 270]
+width = 7.3
+low = 3.6
+posts = 1
+
+# Alameda
+[[billboard]]
+at = [39.711370, -105.002491]
+faces = [90, 270]
+width = 14.6
+low = 4.0
+posts = 1
+
+# Alameda
+[[billboard]]
+at = [39.711087, -105.017487]
+faces = [90, 270]
+width = 7.3
+low = 3.6
+posts = 1
+
+# East 40th
+[[billboard]]
+at = [39.773152, -104.942659]
+faces = [90, 270]
+width = 7.3
+low = 3.2
+posts = 1
+
+# Wadsworth
+[[billboard]]
+at = [39.719756, -105.081894]
+faces = [180, 0]
+width = 14.6
+low = 3.4
+posts = 1
+
+# Federal
+[[billboard]]
+at = [39.809691, -105.025723]
+faces = [180, 0]
+width = 7.3
+low = 4.0
+posts = 1
+
+# I-25
+[[billboard]]
+at = [39.863468, -104.988107]
+faces = [180, 0]
+width = 14.6
+low = 4.3
+posts = 5
+
+# I-25
+[[billboard]]
+at = [39.829184, -104.980179]
+faces = [307]
+width = 14.6
+low = 5.5
+posts = 1
+
+# I-25
+[[billboard]]
+at = [39.829100, -104.980162]
+faces = [218]
+width = 14.6
+low = 5.5
+posts = 1
+
+# Colorado
+[[billboard]]
+at = [39.707003, -104.940450]
+faces = [180, 0]
+width = 14.6
+low = 3.8
+posts = 5
+
+# Colorado
+[[billboard]]
+at = [39.707026, -104.940249]
+faces = [180, 0]
+width = 7.3
+low = 6.4
+posts = 3
+
+# Downtown
+[[billboard]]
+at = [39.757045, -104.990350]
+faces = [141, 321]
+width = 14.6
+low = 4.0
+posts = 1
+
+# Colorado
+[[billboard]]
+at = [39.773346, -104.940811]
+faces = [180, 0]
+width = 14.6
+low = 3.6
+posts = 1
+
+# Colorado
+[[billboard]]
+at = [39.774194, -104.940860]
+faces = [180, 0]
+width = 14.6
+low = 4.0
+posts = 1

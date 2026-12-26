@@ -1,5 +1,6 @@
 //! Street furniture: shared meshes, and where each tile puts them.
 
+pub(crate) mod billboards;
 pub(crate) mod canyon;
 mod crossings;
 mod gantries;
@@ -17,13 +18,14 @@ mod turns;
 mod walks;
 
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 use glam::{DVec2, DVec3, IVec2, Quat, UVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{AreaKind, EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
 use rtd_render::{
-    Fixed, Instance, InstanceId, Light, Lod, MeshData, MeshHandle, Scene, Settings, Transform,
+    Fixed, Instance, InstanceId, Light, Lod, MaterialId, MeshData, MeshHandle, Scene, Settings,
+    Transform,
 };
 use rtd_world::surface::{Ground, TileSurface};
 
@@ -155,6 +157,8 @@ pub struct Library {
     /// Density of the grass and shrubs, 0 to 1.
     undergrowth: f32,
     items: RwLock<HashMap<Item, MeshHandle>>,
+    /// Sheets of ads for billboards.
+    ads: OnceLock<[MaterialId; 2]>,
 }
 
 impl Library {
@@ -168,7 +172,12 @@ impl Library {
             palette,
             day,
             items: RwLock::default(),
+            ads: OnceLock::new(),
         }
+    }
+
+    fn ads(&self) -> [MaterialId; 2] {
+        *self.ads.get_or_init(|| billboards::sheets(&self.palette))
     }
 
     /// Thins out the trees away from streets, and plants grass and shrubs, as
@@ -592,6 +601,7 @@ pub fn build(
     walks::build(&mut s, &plan);
     crossings::catenary(&mut s);
     delineators(&mut s);
+    billboards::build(&mut s);
     growth::build(&mut s);
     s.finish()
 }
