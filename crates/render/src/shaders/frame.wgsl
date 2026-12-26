@@ -282,8 +282,8 @@ fn sky_cover(p: vec3f, n: vec3f, count: i32, noise: f32) -> vec2f {
     let start = p + vec3f(n.xy * 0.75, select(0.12, 0.7, n.z < 0.0) * n.z);
     let c = frame.precipitation * vec4f(start, 1.0);
     let edge = max(abs(c.x - 0.5), abs(c.y - 0.5)) * 2.0;
-    var roof = state.roof;
-    if edge > 0.85 { roof = max(roof, roof_beyond(c.xyz)); }
+    var roof = 0.0;
+    if edge > 0.85 { roof = roof_beyond(c.xyz); }
     if edge > 0.98 {
         // The air just below a ceiling counts as open.
         let below = start - vec3f(0.0, 0.0, 0.8 * (1.0 - abs(n.z)));
@@ -365,8 +365,7 @@ fn open_air(p: vec3f, noise: f32) -> f32 {
     let c = frame.precipitation * vec4f(p, 1.0);
     let open = open_around(c.xyz, 4.0, noise);
     if all(abs(c.xy - 0.5) < vec2f(0.49)) { return open; }
-    // Past the edge of the map, a roof goes on when the camera is under one.
-    return 1.0 - max(state.roof, roof_beyond(c.xyz)) * (1.0 - open);
+    return 1.0 - roof_beyond(c.xyz) * (1.0 - open);
 }
 
 // 1 where a roof covers the whole line of sight from the camera to the edge of
