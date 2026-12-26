@@ -122,6 +122,8 @@ struct Figures {
     memory_mb: f64,
     /// Height drawn on average, before upscaling.
     height: f64,
+    /// Meters of streets loaded.
+    streets: f64,
     /// Times on the graphics card.
     passes: Vec<(String, f64)>,
     card_95: f32,
@@ -198,7 +200,7 @@ impl Progress {
         writeln!(t, "{:<13}{:.0} s\n", "Per scene", self.seconds)?;
         writeln!(
             t,
-            "{:<12}{:<24}{:>6}{:>9}{:>8}{:>8}{:>8}{:>8}{:>9}{:>7}{:>8}{:>9}{:>8}{:>8}",
+            "{:<12}{:<24}{:>6}{:>9}{:>8}{:>8}{:>8}{:>8}{:>9}{:>7}{:>8}{:>9}{:>8}{:>8}{:>9}",
             "quality",
             "scene",
             "fps",
@@ -212,7 +214,8 @@ impl Progress {
             "M tris",
             "card MB",
             "RAM MB",
-            "height"
+            "height",
+            "streets"
         )?;
         let mut rows: Vec<&Row> = self.rows.iter().collect();
         let mut qualities: Vec<&str> = Vec::new();
@@ -231,7 +234,7 @@ impl Progress {
             };
             writeln!(
                 t,
-                "{:>6.0}{:>9.1}{:>8.1}{:>8.1}{:>8.1}{:>8.1}{:>9.2}{:>7.0}{:>8.2}{:>9.0}{:>8.0}{:>8.0}",
+                "{:>6.0}{:>9.1}{:>8.1}{:>8.1}{:>8.1}{:>8.1}{:>9.2}{:>7.0}{:>8.2}{:>9.0}{:>8.0}{:>8.0}{:>9.0}",
                 1e3 / f.mean.max(0.01),
                 f.mean,
                 f.within_95,
@@ -244,8 +247,13 @@ impl Progress {
                 f.card_mb,
                 f.memory_mb,
                 f.height,
+                f.streets,
             )?;
         }
+        writeln!(
+            t,
+            "streets: meters of streets loaded; reports up to version 0.4.2 loaded 2000 at every quality"
+        )?;
         if self.done {
             let smooth = |q: &&&str| {
                 let mut rows = self.rows.iter().filter(|r| r.quality == **q);
@@ -564,7 +572,7 @@ impl Run {
         }
     }
 
-    fn figures(mut self, renderer: &Renderer) -> Figures {
+    fn figures(mut self, renderer: &Renderer, streets: f64) -> Figures {
         let memory = renderer.memory();
         let mb = |bytes: u64| bytes as f64 / 1e6;
         let held = Memory::GROUPS.map(|group| {
@@ -601,6 +609,7 @@ impl Run {
             triangles: self.triangles as f64 / n,
             card_mb: self.bytes as f64 / 1e6,
             height: self.height as f64 / n,
+            streets,
             memory_mb: resident().unwrap_or(0.0),
             passes: passes.map(|&(p, ms)| (p.to_owned(), ms / timed)).collect(),
             card_95: within(&self.card, 0.95),
@@ -683,6 +692,7 @@ impl Benchmark {
                     fullscreen: game.config.graphics.fullscreen,
                     vsync: game.config.graphics.vsync,
                     preset,
+                    view_distance: game.config.graphics.view_distance,
                     ..Graphics::default()
                 };
                 game.apply_settings();
@@ -732,11 +742,12 @@ impl Benchmark {
                 }
                 if *seconds > WARM_UP + self.progress.seconds {
                     let (quality, scene) = std::mem::take(&mut self.progress.now);
+                    let streets = game.config.graphics.view_distance;
                     let renderer = &game.view_mut().renderer;
                     self.progress.rows.push(Row {
                         quality,
                         scene,
-                        result: Some(std::mem::take(run).figures(renderer)),
+                        result: Some(std::mem::take(run).figures(renderer, streets)),
                     });
                     self.progress.next += 1;
                     self.progress.driving = false;
