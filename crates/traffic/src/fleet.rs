@@ -1,9 +1,10 @@
 //! RTD's buses on their schedules.
 
+use std::hash::Hash;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use glam::{DVec2, DVec3, I64Vec2};
+use glam::{DVec2, DVec3, I64Vec3};
 use rand::{Rng, RngExt, SeedableRng};
 use rand_distr::StandardNormal;
 use rand_pcg::Pcg32;
@@ -28,11 +29,17 @@ use crate::vehicle::*;
 /// Buses appear and disappear this far from the player, in meters.
 const ENTER: f64 = 700.0;
 const LEAVE: f64 = 800.0;
+/// Meters around the player where buses only drive in.
+const NEAR: f64 = 300.0;
 /// Buses to and from garages follow a planned way for about this long.
 const FAR: f64 = 1500.0;
 /// Seconds of driving after which a way is no use.  Without a limit, the search
 /// for a way which does not exist covers the whole district.
 pub(crate) const LONGEST: f64 = 300.0;
+/// The same for buses between trips.  The router's penalties for turning back
+/// add up along the loop of a station; only backing out of a dead end costs
+/// more than this.
+const LONGEST_RUN: f64 = 10_000.0;
 
 /// Meters from the middle of a bus which its driver wants free on either side
 /// to go past something which stands.
@@ -121,28 +128,32 @@ impl Run {
     }
 }
 
-/// Steps between ordering a track and using the track.  Fixed, so that the
+/// Steps between giving out an errand and using the result.  Fixed, so that the
 /// speed of the machine does not change what happens.
 const SURVEY: u64 = 40;
 
-/// Lays out the tracks of whole shapes on another thread.
-struct Surveyor {
-    orders: Sender<ShapeIx>,
-    finished: Receiver<(ShapeIx, Arc<Track>)>,
-    /// The step when each ordered track is due.
-    due: FxHashMap<ShapeIx, u64>,
+/// Slow work which another thread does, by key.
+struct Errands<K, Q, V> {
+    orders: Sender<(K, Q)>,
+    finished: Receiver<(K, V)>,
+    /// The step when each result is due.
+    due: FxHashMap<K, u64>,
     /// Finished, but not due yet.
-    early: FxHashMap<ShapeIx, Arc<Track>>,
+    early: FxHashMap<K, V>,
 }
 
-impl Surveyor {
-    fn new(schedule: Arc<Schedule>, graph: Arc<RoadGraph>) -> Self {
-        let (orders, inbox) = channel::<ShapeIx>();
+impl<K, Q, V> Errands<K, Q, V>
+where
+    K: Copy + Eq + Hash + Send + 'static,
+    Q: Send + 'static,
+    V: Send + 'static,
+{
+    fn new(mut work: impl FnMut(Q) -> V + Send + 'static) -> Self {
+        let (orders, inbox) = channel::<(K, Q)>();
         let (out, finished) = channel();
         std::thread::spawn(move || {
-            for shape in inbox {
-                let track = survey(&schedule.net, shape, &graph);
-                if out.send((shape, track)).is_err() {
+            for (key, order) in inbox {
+                if out.send((key, work(order))).is_err() {
                     return;
                 }
             }
@@ -154,6 +165,40 @@ impl Surveyor {
             early: FxHashMap::default(),
         }
     }
+
+    /// Whether a result is due.  Gives out the errand when new.
+    fn due(&mut self, key: K, order: impl FnOnce() -> Q, step: u64) -> bool {
+        if let Some(&due) = self.due.get(&key) {
+            return step >= due;
+        }
+        self.due.insert(key, step + SURVEY);
+        self.orders.send((key, order())).is_err()
+    }
+
+    /// The result of an errand, if given out.  Waits when need be.
+    fn take(&mut self, key: K) -> Option<V> {
+        self.due.remove(&key)?;
+        loop {
+            if let Some(v) = self.early.remove(&key) {
+                return Some(v);
+            }
+            let (k, v) = self.finished.recv().ok()?;
+            self.early.insert(k, v);
+        }
+    }
+}
+
+/// A place on a way, and the direction there.
+type End = (DVec3, Option<f64>);
+/// Both ends of a way in steps of 10 m, 4 m of height, and 0.25 rad.
+type WayKey = [(I64Vec3, Option<i64>); 2];
+
+fn find(world: &World, graph: &RoadGraph, tries: &[[End; 2]]) -> Option<Arc<Track>> {
+    tries.iter().find_map(|&[from, to]| {
+        let way = world.route_within(from.0, from.1, to.0, to.1, LONGEST_RUN, Router::Bus)?;
+        let path = world.route_path(&way, Router::Bus);
+        (path.length() > 5.0).then(|| Arc::new(Track::new(graph, &path)))
+    })
 }
 
 fn survey(net: &Network, shape: ShapeIx, graph: &RoadGraph) -> Arc<Track> {
@@ -161,13 +206,17 @@ fn survey(net: &Network, shape: ShapeIx, graph: &RoadGraph) -> Arc<Track> {
     Arc::new(Track::new(graph, &path))
 }
 
+/// Finds ways between trips and to garages.
+type Scout = Errands<WayKey, Vec<[End; 2]>, Option<Arc<Track>>>;
+
 pub struct Fleet {
     pub day: Arc<Day>,
     seed: u64,
-    surveyor: Option<Surveyor>,
+    surveyor: Option<Errands<ShapeIx, ShapeIx, Arc<Track>>>,
+    scout: Option<Scout>,
     tracks: FxHashMap<ShapeIx, Arc<Track>>,
-    /// Ways between trips and to garages, by their ends in 10 m steps.
-    routes: FxHashMap<(I64Vec2, I64Vec2), Option<Arc<Track>>>,
+    /// Ways between trips and to garages.
+    ways: FxHashMap<WayKey, Option<Arc<Track>>>,
     /// Delay at the start and the end of each trip.
     delays: FxHashMap<(VehicleIx, u16), (f64, f64)>,
     /// Difference between the simulated and the modeled delay when a vehicle
@@ -186,8 +235,9 @@ impl Fleet {
             day,
             seed,
             surveyor: None,
+            scout: None,
             tracks: FxHashMap::default(),
-            routes: FxHashMap::default(),
+            ways: FxHashMap::default(),
             delays: FxHashMap::default(),
             drift: FxHashMap::default(),
             active: FxHashMap::default(),
@@ -219,39 +269,52 @@ impl Fleet {
         if self.tracks.contains_key(&shape) {
             return true;
         }
-        let surveyor = self
-            .surveyor
-            .get_or_insert_with(|| Surveyor::new(schedule.clone(), graph.clone()));
-        let Some(&due) = surveyor.due.get(&shape) else {
-            surveyor.due.insert(shape, step + SURVEY);
-            return surveyor.orders.send(shape).is_err();
-        };
-        if step < due {
-            return false;
+        let surveyor = self.surveyor.get_or_insert_with(|| {
+            let (schedule, graph) = (schedule.clone(), graph.clone());
+            Errands::new(move |shape| survey(&schedule.net, shape, &graph))
+        });
+        let ready = surveyor.due(shape, || shape, step);
+        if ready {
+            self.fetch(shape);
         }
-        self.fetch(shape);
-        true
+        ready
     }
 
-    /// Takes an ordered track from the surveyor, and waits for the track if
-    /// need be.
     fn fetch(&mut self, shape: ShapeIx) {
-        let Some(surveyor) = &mut self.surveyor else {
-            return;
-        };
-        if surveyor.due.remove(&shape).is_none() {
-            return;
+        let track = self.surveyor.as_mut().and_then(|s| s.take(shape));
+        self.tracks.extend(track.map(|t| (shape, t)));
+    }
+
+    /// The first way which exists between any of the pairs of ends, or `None`
+    /// while the search goes on.
+    fn way(
+        &mut self,
+        world: &World,
+        graph: &Arc<RoadGraph>,
+        tries: Vec<[End; 2]>,
+        step: Option<u64>,
+    ) -> Option<Option<Arc<Track>>> {
+        let key = tries[0].map(|(p, h)| {
+            let place = (p / DVec3::new(10.0, 10.0, 4.0)).round().as_i64vec3();
+            (place, h.map(|h| (h * 4.0).round() as i64))
+        });
+        if let Some(way) = self.ways.get(&key) {
+            return Some(way.clone());
         }
-        let track = loop {
-            if let Some(t) = surveyor.early.remove(&shape) {
-                break t;
+        let mut found = None;
+        if let Some(step) = step {
+            let scout = self.scout.get_or_insert_with(|| {
+                let (world, graph) = (world.bare(), graph.clone());
+                Errands::new(move |tries: Vec<[End; 2]>| find(&world, &graph, &tries))
+            });
+            if !scout.due(key, || tries.clone(), step) {
+                return None;
             }
-            let Ok((s, track)) = surveyor.finished.recv() else {
-                return;
-            };
-            surveyor.early.insert(s, track);
-        };
-        self.tracks.insert(shape, track);
+            found = scout.take(key);
+        }
+        let way = found.unwrap_or_else(|| find(world, graph, &tries));
+        self.ways.insert(key, way.clone());
+        Some(way)
     }
 
     /// Seconds behind schedule at the start and the end of a trip, drawn from
@@ -633,7 +696,7 @@ impl Traffic {
             }
             LegKind::Layover(k)
                 if !self.lays_over_in_lane(f, vehicle, k)
-                    && (self.opening() || ghost.pos.truncate().distance(center) > 300.0) =>
+                    && (self.opening() || ghost.pos.truncate().distance(center) > NEAR) =>
             {
                 if far(ghost.pos) || !self.surveyed(f, vehicle, k) {
                     return;
@@ -666,20 +729,23 @@ impl Traffic {
                 if due > DUE && (in_lane || !self.opening()) {
                     return;
                 }
-                let from = if let LegKind::Layover(_) = leg.kind {
+                // From outside the station which the player watches.
+                let close = !self.opening() && leg.from.truncate().distance(center) < NEAR;
+                let from = if close || matches!(leg.kind, LegKind::Layover(_)) {
                     let track = self.fleets[f].track(net, shape(k), &mut self.streets);
                     let (p, t) = track.line.at(1.0);
                     p - (t * 2.0 * FAR).extend(0.0)
                 } else {
                     leg.from
                 };
-                let Some(track) = self.approach(f, world, from, None, shape(k)) else {
+                let way = self.approach(f, world, from, None, shape(k));
+                let Some(track) = way.flatten() else {
                     return;
                 };
                 let mut x = (track.line.len() - due * 7.0).max(1.0);
                 while !self.opening()
                     && x > 1.0
-                    && track.line.at(x).0.truncate().distance(center) < 300.0
+                    && track.line.at(x).0.truncate().distance(center) < NEAR
                 {
                     x = (x - 40.0).max(1.0);
                 }
@@ -717,6 +783,10 @@ impl Traffic {
                         .any(|o| o.sections.iter().any(|b| b.rect().overlap(&long) > -0.5))
             });
             if !hit {
+                if !self.opening() && self.in_view(world, p) {
+                    self.fleets[f].asleep[v.ix()] = self.time + 3.0;
+                    return;
+                }
                 self.put(f, world, v, trip, track, x, aside, phase, body, late);
                 return;
             }
@@ -939,7 +1009,8 @@ impl Traffic {
         })
     }
 
-    /// A way over the streets to the start of a shape.
+    /// A way over the streets to the start of a shape, or `None` while the
+    /// search goes on.
     fn approach(
         &mut self,
         f: usize,
@@ -947,11 +1018,12 @@ impl Traffic {
         from: DVec3,
         heading: Option<f64>,
         shape: ShapeIx,
-    ) -> Option<Arc<Track>> {
+    ) -> Option<Option<Arc<Track>>> {
         let day = self.fleets[f].day.clone();
         let net = &day.schedule.net;
         let track = self.fleets[f].track(net, shape, &mut self.streets);
-        let to = track.line.at(1.0).0;
+        let (to, t) = track.line.at(1.0);
+        let facing = Some(t.to_angle());
         let from = if from.z == 0.0 {
             from.with_z(to.z)
         } else {
@@ -959,36 +1031,32 @@ impl Traffic {
         };
         // Of a long way in from a garage, only the end matters.
         let away = from.truncate() - to.truncate();
-        if heading.is_none() && away.length() > FAR {
-            return [FAR, FAR * 0.8, FAR * 1.2, FAR * 0.6].iter().find_map(|r| {
-                let near = to.truncate() + away.normalize() * r;
-                let near = near.extend(height(&self.day.schedule.net, near));
-                self.route(world, near, None, to)
-            });
+        if heading.is_some() && away.length() > 2.0 * FAR {
+            return Some(None);
         }
-        self.route(world, from, heading, to)
+        let tries = if heading.is_none() && away.length() > FAR {
+            around(to.truncate(), away)
+                .map(|near| [(self.on_ground(world, near), None), (to, facing)])
+                .collect()
+        } else {
+            vec![
+                [(from, heading), (to, facing)],
+                [(from, heading), (to, None)],
+            ]
+        };
+        self.find_way(world, tries)
     }
 
-    fn route(
-        &mut self,
-        world: &World,
-        from: DVec3,
-        heading: Option<f64>,
-        to: DVec3,
-    ) -> Option<Arc<Track>> {
-        let near = |p: DVec3| (p.truncate() / 10.0).round().as_i64vec2();
-        let key = (near(from), near(to));
-        if let Some(t) = self.fleets[RTD].routes.get(&key) {
-            return t.clone();
-        }
-        let track = world
-            .route_from(from, heading, to, LONGEST, Router::Bus)
-            .and_then(|r| {
-                let path = world.route_path(&r, Router::Bus);
-                (path.length() > 5.0).then(|| Arc::new(Track::new(&self.streets.graph, &path)))
-            });
-        self.fleets[RTD].routes.insert(key, track.clone());
-        track
+    /// A place at about the height of the streets there.
+    fn on_ground(&self, world: &World, p: DVec2) -> DVec3 {
+        let ground = world.horizon_height(p);
+        p.extend(ground.unwrap_or_else(|| height(&self.day.schedule.net, p)))
+    }
+
+    /// See [`Fleet::way`].
+    fn find_way(&mut self, world: &World, tries: Vec<[End; 2]>) -> Option<Option<Arc<Track>>> {
+        let step = (!self.opening()).then_some(self.ticks);
+        self.fleets[RTD].way(world, &self.streets.graph, tries, step)
     }
 
     /// Puts a bus on another track, and lets the bus drift onto the line.
@@ -1000,7 +1068,8 @@ impl Traffic {
             .line
             .project(v.front().truncate(), 0.0..reach.min(whole));
         let along = track.line.at(x).1.dot(v.heading());
-        if left.abs() > 6.0 || along < 0.5 {
+        // Out of a bay or a turn, or into the lane beside.
+        if left.abs() > if along > 0.9 { 13.0 } else { 9.0 } || along < 0.4 {
             return false;
         }
         let mut course = Course::default();
@@ -1031,80 +1100,69 @@ impl Traffic {
         self.fleets[f].left(&day, v, self.time, late);
     }
 
-    /// Leaves the last stop of a trip for whatever comes next.
+    /// Leaves the last stop of a trip for whatever comes next, once the search
+    /// for a way is done.
     fn turn_around(&mut self, i: usize, world: &World) {
-        let Role::Bus(run) = &mut self.drivers[i].role else {
+        let Role::Bus(run) = &self.drivers[i].role else {
             return;
         };
-        let f = run.fleet;
+        let (f, v, trip) = (run.fleet, run.vehicle, run.trip + 1);
         let day = self.fleets[f].day.clone();
-        let run_vehicle = run.vehicle;
-        let vehicle = day.vehicle(run_vehicle);
-        run.trip += 1;
-        let trip = run.trip;
-        let front = self.vehicles[i].front();
-        let heading = Some(self.vehicles[i].sections[0].pose.heading);
-        let phase;
+        let vehicle = day.vehicle(v);
         let next = vehicle.trips.get(trip).filter(|_| {
-            let rest = day.timeline(run_vehicle, trip).start().0 as f64 - self.time;
-            let free = rest < DUE || !self.gate_taken(f, i, run_vehicle, trip, world);
+            let rest = day.timeline(v, trip).start().0 as f64 - self.time;
+            let free = rest < DUE || !self.gate_taken(f, i, v, trip, world);
             free && (rest < LONG || !self.lays_over_in_lane(f, vehicle, trip as u16))
         });
-        let boarded = if let Some(t) = next {
+        let mut goes = None;
+        if let Some(t) = next {
             let net = &day.schedule.net;
             let shape = net.patterns[net.trips[t.ix()].pattern.ix()].shape;
             let track = self.fleets[f].track(net, shape, &mut self.streets);
             if self.board(i, track, 60.0) {
-                phase = Phase::Toward(0);
-                true
+                goes = Some(Phase::Toward(0));
             } else {
-                phase = Phase::Repositioning;
-                let way = self.approach(f, world, front, heading, shape);
-                way.is_some_and(|w| self.board(i, w, 60.0))
+                let front = self.vehicles[i].front();
+                let heading = Some(self.vehicles[i].sections[0].pose.heading);
+                let Some(way) = self.approach(f, world, front, heading, shape) else {
+                    return;
+                };
+                if way.is_some_and(|w| self.board(i, w, 60.0)) {
+                    goes = Some(Phase::Repositioning);
+                }
             }
-        } else {
+        }
+        let Some(phase) = goes else {
             // The current trip stays the last one.
-            if let Role::Bus(run) = &mut self.drivers[i].role {
-                run.trip -= 1;
-            }
             self.pull_in(i, world);
             return;
         };
         if let Role::Bus(run) = &mut self.drivers[i].role {
-            run.phase = phase;
-        }
-        if !boarded {
-            self.vanish(i);
+            (run.phase, run.trip) = (phase, trip);
         }
     }
 
-    /// Drives off toward the garage.
+    /// Drives off toward the garage, once the search for a way is done.
     fn pull_in(&mut self, i: usize, world: &World) {
-        let Role::Bus(run) = &mut self.drivers[i].role else {
+        let Role::Bus(run) = &self.drivers[i].role else {
             return;
         };
-        run.phase = Phase::PullIn;
         let (f, v) = (run.fleet, run.vehicle);
         let day = self.fleets[f].day.clone();
         let front = self.vehicles[i].front();
         let heading = Some(self.vehicles[i].sections[0].pose.heading);
         let legs = day.vehicle(v).legs();
         let home = legs.last().filter(|l| l.kind == LegKind::PullIn);
-        let way = home.and_then(|l| {
-            let to = if l.to.z == 0.0 {
-                l.to.with_z(front.z)
-            } else {
-                l.to
-            };
-            let away = to.truncate() - front.truncate();
-            [FAR, FAR * 1.2, FAR * 0.8, FAR * 0.6]
-                .iter()
-                .find_map(|&reach| {
-                    let to = front.truncate() + away.clamp_length_max(reach);
-                    let to = to.extend(height(&self.day.schedule.net, to));
-                    self.route(world, front, heading, to)
-                })
-        });
+        let away = home.map_or(DVec2::X, |l| (l.to - front).truncate());
+        let tries = around(front.truncate(), away)
+            .map(|to| [(front, heading), (self.on_ground(world, to), None)])
+            .collect();
+        let Some(way) = self.find_way(world, tries) else {
+            return;
+        };
+        if let Role::Bus(run) = &mut self.drivers[i].role {
+            run.phase = Phase::PullIn;
+        }
         if !way.is_some_and(|w| self.board(i, w, 60.0)) {
             self.vanish(i);
         }
@@ -1161,7 +1219,7 @@ impl Traffic {
     }
 
     /// Joins the shape of the next trip at the end of a deadhead.
-    fn join_trip(&mut self, i: usize) {
+    fn join_trip(&mut self, i: usize, world: &World) {
         let Role::Bus(run) = &mut self.drivers[i].role else {
             return;
         };
@@ -1186,7 +1244,7 @@ impl Traffic {
             run.phase = Phase::Toward(0);
         }
         if !self.board(i, track, 80.0) {
-            self.vanish(i);
+            self.pull_in(i, world);
         }
     }
 
@@ -1206,7 +1264,10 @@ impl Traffic {
                 }
             }
             Some(Change::TurnAround) => self.turn_around(i, world),
-            Some(Change::JoinTrip) => self.join_trip(i),
+            Some(Change::JoinTrip) => self.join_trip(i, world),
+            Some(Change::Vanish) if self.in_view(world, self.vehicles[i].front()) => {
+                self.pull_in(i, world);
+            }
             Some(Change::Vanish) => self.vanish(i),
             None => {}
         }
@@ -1506,6 +1567,16 @@ impl Traffic {
         let goal = Goal { stop, pace, ..free };
         (goal, change)
     }
+}
+
+/// Places out of sight from a station, those in the wanted direction first.
+fn around(center: DVec2, toward: DVec2) -> impl Iterator<Item = DVec2> {
+    const TURNS: [f64; 7] = [0.0, 0.5, -0.5, 1.2, -1.2, 2.2, -2.2];
+    let ahead = toward.normalize_or(DVec2::X);
+    TURNS.into_iter().flat_map(move |turn| {
+        let way = DVec2::from_angle(turn).rotate(ahead);
+        [FAR, FAR * 0.7].map(|r| center + way * r)
+    })
 }
 
 /// What a bus does after its current course.

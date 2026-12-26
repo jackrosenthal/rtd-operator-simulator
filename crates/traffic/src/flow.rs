@@ -712,6 +712,16 @@ impl Traffic {
 
     /// Whether the player could watch something appear at `p`.
     fn in_sight(&self, world: &World, p: DVec3) -> bool {
+        let way = p.truncate() - self.focus.truncate();
+        let behind = self.player.as_ref().is_some_and(|p| {
+            let front = p.sections.first();
+            front.is_some_and(|s| s.axis.dot(way) < 0.0)
+        });
+        !behind && self.in_view(world, p)
+    }
+
+    /// The same, wherever the player looks.
+    pub(crate) fn in_view(&self, world: &World, p: DVec3) -> bool {
         /// Meters from which a car is too small to notice.
         const NOTICE: f64 = 450.0;
         /// Height of the eyes, and of the top of a car.
@@ -721,11 +731,7 @@ impl Traffic {
         const STEP: f64 = 12.0;
         let (a, b) = (self.focus.truncate(), p.truncate());
         let way = b - a;
-        let behind = self.player.as_ref().is_some_and(|p| {
-            let front = p.sections.first();
-            front.is_some_and(|s| s.axis.dot(way) < 0.0)
-        });
-        if behind || way.length() > NOTICE {
+        if way.length() > NOTICE {
             return false;
         }
         let steps = (way.length() / STEP).ceil();

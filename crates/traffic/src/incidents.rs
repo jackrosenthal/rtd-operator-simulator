@@ -651,7 +651,7 @@ impl Traffic {
                 continue;
             }
             let Some(path) = world
-                .route_from(from, Some(t.to_angle()), goal, LONGEST, Router::Car)
+                .route_within(from, Some(t.to_angle()), goal, None, LONGEST, Router::Car)
                 .map(|r| world.route_path(&r, Router::Car))
                 .filter(|p| p.length() > 120.0)
             else {

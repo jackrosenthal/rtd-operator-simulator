@@ -22,6 +22,9 @@ const FORBIDDEN: f64 = 240.0;
 const U_TURN: f32 = 32.0;
 /// The same through a parking lot, whose aisles bend too tightly.
 const LOT_TURN: f32 = 150.0;
+/// Meters which a way within a limit may lead away from the goal, beyond the
+/// distance at the start.
+const ASTRAY: f64 = 1500.0;
 /// Seconds of detour which a bus prefers to a way through a lot.
 const THROUGH_LOT: f64 = 240.0;
 /// Radians from which a bend is a corner, and from which no bus gets around in
@@ -196,17 +199,18 @@ impl World {
         self.route_between(from, None, to, None, driver)
     }
 
-    /// Like [`World::route`], leaving in the direction of `heading`, and
-    /// giving up on ways longer than `most` seconds.
-    pub fn route_from(
+    /// Like [`World::route_between`], giving up on ways which take longer than
+    /// `most` seconds with the penalties for bad turns, or lead far astray.
+    pub fn route_within(
         &self,
         from: DVec3,
         heading: Option<f64>,
         to: DVec3,
+        facing: Option<f64>,
         most: f64,
         driver: Driver,
     ) -> Option<Route> {
-        self.search(from, heading, to, None, most, driver)
+        self.search(from, heading, to, facing, most, driver)
     }
 
     /// Like [`World::route`], leaving in the direction of `heading`, and
@@ -244,6 +248,11 @@ impl World {
             (meters / (edge.speed_limit as f64).clamp(3.0, TOP_SPEED) * factor).max(0.0)
         };
         let target = to.truncate();
+        let astray = if most.is_finite() {
+            from.truncate().distance(target) + ASTRAY
+        } else {
+            f64::INFINITY
+        };
         let at = |state: u32| {
             let edge = &roads.edges[(state / 2) as usize];
             let p = roads.nodes[arrival(edge, state % 2 == 1).0.ix()].pos;
@@ -337,7 +346,8 @@ impl World {
                 }
                 let reached = cost + turn + travel(n.0, whole);
                 let key = n.0 * 2 + f as u32;
-                if best.get(&key).is_none_or(|b| reached < b.0) {
+                if best.get(&key).is_none_or(|b| reached < b.0) && at(key).distance(target) < astray
+                {
                     best.insert(key, (reached, state));
                     open.push(Open {
                         total: reached + at(key).distance(target) / TOP_SPEED,
