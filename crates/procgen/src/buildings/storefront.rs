@@ -456,18 +456,25 @@ fn shop(
         if s.open {
             // Light falls out of the window onto the walk.
             let m = (u0 + u1) / 2.0;
-            let dir = s.f.n * 0.55 - s.f.up * 0.83;
-            let (cd, color) = if style == Style::Aluminum {
-                (240.0, [1.0, 0.9, 0.76])
+            let dir = s.f.n * 0.8 - s.f.up * 0.6;
+            let color = if style == Style::Aluminum {
+                [1.0, 0.9, 0.76]
             } else {
-                (200.0, [1.0, 0.82, 0.6])
+                [1.0, 0.82, 0.6]
+            };
+            let cd = match s.line {
+                Line::Drink => 200.0,
+                Line::Food => 500.0,
+                _ => 700.0,
             };
             let k = if style == Style::Barred {
                 0.4
             } else {
-                rng.range(0.4, 1.3)
+                rng.range(0.6, 1.2)
             };
-            c.spot(s.f.at(m, s.head - 0.4, -0.2), dir, color, cd * k, 13.0);
+            // Wide windows shine farther.
+            let k = k * ((u1 - u0) / 8.0).clamp(0.5, 1.5);
+            c.spot(s.f.at(m, s.head - 0.4, -0.2), dir, color, cd * k, 24.0);
         }
     }
 }
