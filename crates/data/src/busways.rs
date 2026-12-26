@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use glam::DVec2;
 use rtd_core::world::*;
+use rtd_world::surface::ribbon::{self, Drift};
 
 use crate::geom::{self, Seg};
 use crate::roads::{Edge, Node, Roads};
@@ -68,25 +69,40 @@ fn join(roads: &mut Roads) {
         ((other - p).dot(left) > 0.0)
             .then(|| left * (gap / 2.0 - f64::from(e.attr.width()) / 2.0).clamp(-3.0, 3.0))
     };
-    let mut node: HashMap<u32, (DVec2, f64)> = HashMap::new();
-    let mut moved: Vec<(u32, Vec<DVec2>)> = Vec::new();
+    let moved: Vec<Vec<DVec2>> = ours
+        .iter()
+        .map(|&i| {
+            let e = &roads.edges[i as usize];
+            let by = |k| shift(e, e.pts[k], direction(&e.pts, k)).unwrap_or(DVec2::ZERO);
+            (0..e.pts.len()).map(|k| e.pts[k] + by(k)).collect()
+        })
+        .collect();
+    for (&i, pts) in ours.iter().zip(moved) {
+        roads.edges[i as usize].pts = pts;
+    }
+    // Nodes follow the widest road there, and narrower ones run over to them.
+    let mut node: HashMap<u32, (f64, Vec<DVec2>)> = HashMap::new();
     for &i in &ours {
         let e = &roads.edges[i as usize];
-        let by: Vec<DVec2> = (0..e.pts.len())
-            .map(|k| shift(e, e.pts[k], direction(&e.pts, k)).unwrap_or(DVec2::ZERO))
-            .collect();
-        for (n, d) in [(e.attr.from.0, by[0]), (e.attr.to.0, by[by.len() - 1])] {
-            let v = node.entry(n).or_default();
-            *v = (v.0 + d, v.1 + 1.0);
+        let width = f64::from(e.attr.width());
+        let ends = [
+            (e.attr.from.0, e.pts[0]),
+            (e.attr.to.0, e.pts[e.pts.len() - 1]),
+        ];
+        for (n, p) in ends {
+            let (widest, places) = node.entry(n).or_default();
+            if width > *widest + 0.02 {
+                (*widest, *places) = (width, vec![]);
+            }
+            if width > *widest - 0.02 {
+                places.push(p);
+            }
         }
-        moved.push((i, e.pts.iter().zip(&by).map(|(p, d)| *p + *d).collect()));
     }
-    for (i, p) in moved {
-        roads.edges[i as usize].pts = p;
-    }
-    for (n, (sum, count)) in node {
-        roads.nodes[n as usize].p += sum / count;
-        let p = roads.nodes[n as usize].p;
+    run_over(roads, &ours);
+    for (n, (_, places)) in node {
+        let p = places.iter().sum::<DVec2>() / places.len() as f64;
+        roads.nodes[n as usize].p = p;
         for e in roads.nodes[n as usize].edges.clone() {
             let e = &mut roads.edges[e as usize];
             let last = e.pts.len() - 1;
@@ -97,6 +113,34 @@ fn join(roads: &mut Roads) {
                 e.pts[last] = p;
             }
         }
+    }
+}
+
+/// Moves the middle of roads with fewer lanes than the next one, e.g., before a
+/// turn lane, as far as the lanes drift there, so that the bus lane runs
+/// straight on.
+fn run_over(roads: &mut Roads, ours: &[u32]) {
+    let graph = crate::build::pack_roads(roads);
+    for &i in ours {
+        let (ix, a) = (EdgeIx(i), &graph.edges[i as usize]);
+        let goes_on = [a.from, a.to].map(|n| {
+            ribbon::partner(&graph, ix, n).is_some_and(|o| center_running(&graph.edges[o.ix()]))
+        });
+        let drift = Drift::new(&graph, ix).toward(goes_on);
+        if drift.widest().is_none() {
+            continue;
+        }
+        let e = &mut roads.edges[i as usize];
+        let cum = geom::cumulative(&e.pts);
+        let total = cum[cum.len() - 1];
+        let n = (total / 2.0).ceil().max(1.0) as usize;
+        e.pts = (0..=n)
+            .map(|k| {
+                let s = total * k as f64 / n as f64;
+                let (p, d) = geom::point_at(&e.pts, &cum, s);
+                p + geom::left(d) * drift.lane(0, s)
+            })
+            .collect();
     }
 }
 

@@ -510,6 +510,14 @@ impl Drift {
         }
     }
 
+    /// Keeps the drift only toward the marked ends.
+    pub fn toward(mut self, ends: [bool; 2]) -> Self {
+        for (end, keep) in self.ends.iter_mut().zip(ends) {
+            end.take_if(|_| !keep);
+        }
+        self
+    }
+
     /// Greatest half width at the ends, when the lanes taper at all.
     pub fn widest(&self) -> Option<f64> {
         self.ends.iter().flatten().map(|e| e.half).reduce(f64::max)
@@ -560,6 +568,14 @@ fn seen(e: &RoadEdge, lane: usize, flip: bool) -> f64 {
     if flip { -o } else { o }
 }
 
+/// Whether one direction of a street has a bus lane on the left.
+fn bus_by_median(e: &RoadEdge) -> bool {
+    let mut lanes = e.lanes.iter().filter(|l| l.kind != LaneKind::Median);
+    e.lanes.iter().all(|l| l.forward)
+        && e.lanes.first().is_some_and(|l| l.kind == LaneKind::Bus)
+        && lanes.nth(1).is_some_and(|l| l.kind == LaneKind::Drive)
+}
+
 /// Lanes of `a` and `b` which carry each other on past `node`.  Traffic both
 /// ways would move aside together, so one shift has to suit both.  Where one of
 /// them is a half of a divided street which `parts` from the other one, lanes
@@ -568,11 +584,18 @@ pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usiz
     let flip = turned(a, b, node);
     let a_is_half = a.lanes.iter().filter(|l| travel(l.kind)).all(|l| l.forward);
     let pocket = |l: &Lane| l.turns & !GREEN != 0 && l.turns & TURN_THROUGH == 0;
-    let ahead = |e: &RoadEdge, forward: bool| -> Vec<usize> {
-        let all = (0..e.lanes.len())
+    // Such a bus lane runs on past turn lanes which open beside it.
+    let by_median = !flip && bus_by_median(a) && bus_by_median(b);
+    let ahead = |(e, forward): (&RoadEdge, bool), (next, onward): (&RoadEdge, bool)| {
+        let all = (usize::from(by_median)..e.lanes.len())
             .filter(|&i| travel(e.lanes[i].kind) && e.lanes[i].forward == forward);
         let arrives = forward == (e.to == node);
-        let leaves = |i: &usize| arrives && pocket(&e.lanes[*i]);
+        // A turn lane may go on past the joint.
+        let goes_on = |l: &Lane| {
+            let mut there = next.lanes.iter().filter(|m| m.forward == onward);
+            there.any(|m| pocket(m) && m.turns & !GREEN == l.turns & !GREEN)
+        };
+        let leaves = |i: &usize| arrives && pocket(&e.lanes[*i]) && !goes_on(&e.lanes[*i]);
         let (turning, on): (Vec<usize>, Vec<usize>) = all.partition(leaves);
         if on.is_empty() { turning } else { on }
     };
@@ -581,7 +604,8 @@ pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usiz
     let ways: Vec<Vec<Pairs>> = [true, false]
         .into_iter()
         .filter_map(|forward| {
-            let (p, mut q) = (ahead(a, forward), ahead(b, forward != flip));
+            let (from, onto) = ((a, forward), (b, forward != flip));
+            let (p, mut q) = (ahead(from, onto), ahead(onto, from));
             if flip {
                 q.reverse();
             }
@@ -612,6 +636,9 @@ pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usiz
     };
     let mut shifts: Vec<f64> = ways.iter().flatten().flatten().map(aside).collect();
     shifts.sort_by(|x, y| x.abs().total_cmp(&y.abs()));
+    if by_median {
+        shifts = vec![aside(&(0, 0))];
+    }
     let fit = |by: f64| {
         let best = ways.iter().filter_map(|w| {
             let costs = w.iter().map(|p| (cost(by, p), p));
@@ -623,8 +650,11 @@ pub fn pairs(a: &RoadEdge, b: &RoadEdge, node: NodeIx, parts: bool) -> Vec<(usiz
         })
     };
     let fits = shifts.into_iter().map(fit);
-    fits.min_by(|x, y| x.0.total_cmp(&y.0))
-        .map_or(vec![], |f| f.1)
+    let best = fits.min_by(|x, y| x.0.total_cmp(&y.0));
+    let bus = by_median.then_some((0, 0));
+    bus.into_iter()
+        .chain(best.map_or(vec![], |f| f.1))
+        .collect()
 }
 
 /// Shift that takes each lane of `a` to the lane of `b` past `node`.
@@ -996,11 +1026,35 @@ mod tests {
     }
 
     #[test]
+    fn a_bus_lane_by_the_median_runs_on() {
+        let bus = |mut e: RoadEdge| {
+            e.lanes[0].kind = LaneKind::Bus;
+            e
+        };
+        // A left-turn lane opens, and goes on past a node.
+        let a = bus(street(0, 1, &[true; 3]));
+        let mut b = bus(street(1, 2, &[true; 4]));
+        b.lanes[1].turns = TURN_LEFT;
+        let on = [(0, 0), (1, 2), (2, 3)];
+        assert_eq!(pairs(&a, &b, NodeIx(1), false), on);
+        let mut c = b.clone();
+        (c.from, c.to) = (NodeIx(2), NodeIx(3));
+        let on = [(0, 0), (1, 1), (2, 2), (3, 3)];
+        assert_eq!(pairs(&b, &c, NodeIx(2), false), on);
+    }
+
+    #[test]
     fn halves_of_a_street_stay_on_their_side() {
         let whole = street(0, 1, &[false, true]);
         let away = street(1, 2, &[true, true]);
         assert_eq!(pairs(&away, &whole, NodeIx(1), true), [(0, 1)]);
         let back = street(2, 1, &[true, true]);
         assert_eq!(pairs(&back, &whole, NodeIx(1), true), [(0, 0)]);
+        // A lane for left turns goes on from the undivided part.
+        let mut whole = street(0, 1, &[false, true, true]);
+        whole.lanes[1].turns = TURN_LEFT;
+        let mut away = street(1, 2, &[true, true]);
+        away.lanes[0].turns = TURN_LEFT;
+        assert_eq!(pairs(&away, &whole, NodeIx(1), true), [(0, 1), (1, 2)]);
     }
 }
