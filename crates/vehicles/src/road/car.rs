@@ -552,7 +552,7 @@ impl Car {
         }
         if kit.level < 2 {
             // About a pixel wide where each level starts to show.
-            let w = kit.pick([0.011, 0.022, 0.0, 0.0]);
+            let w = kit.pick([0.011, 0.015, 0.0, 0.0]);
             for p in &self.seams {
                 k.cut(&View::SIDE, &strip(&pts(p), w), &[PAINT], SEAM);
             }
@@ -675,7 +675,7 @@ impl Car {
         }
         self.load(b, &skin, kit.level);
         cover(b, &skin, &[CLAD], Finish::new(Mat::Matte, 0x2a2b2d), None);
-        let gap = if near { 0x262626 } else { 0x8c8c8c };
+        let gap = if near { 0x262626 } else { 0x303030 };
         cover(b, &skin, &[SEAM], Finish::new(Mat::Gloss, gap), None);
         cover(b, &skin, &[RECESS], Finish::new(Mat::Gloss, 0xb4b4b4), None);
         cover(b, &skin, &[REFLECTOR], Finish::new(SHINY, 0x6d0a0e), None);

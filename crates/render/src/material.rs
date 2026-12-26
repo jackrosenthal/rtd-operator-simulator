@@ -330,6 +330,10 @@ pub struct Material {
     pub legible: bool,
     /// Whether the material casts shadows without showing.
     pub shadow_only: bool,
+    /// Whether `Instance::dirt` is dust or salt which tires throw up, thickest
+    /// on the lowest meter of a vehicle and on the back.  The mesh's X axis
+    /// points forward, and Z = 0 is the ground.
+    pub dusty: bool,
     /// Shows a decal only where a pixel covers a good part of the image's
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
     /// which would flicker as they come close to the size of a pixel.
@@ -374,6 +378,7 @@ impl Default for Material {
             cracked: false,
             legible: false,
             shadow_only: false,
+            dusty: false,
             distant: false,
             under: None,
             cast: 0.0,
@@ -621,6 +626,7 @@ impl Material {
             (1 << 19, self.legible),
             (1 << 20, self.wires),
             (1 << 21, self.shadow_only),
+            (1 << 22, self.dusty),
         ] {
             if on {
                 flags |= bit;

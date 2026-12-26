@@ -1096,7 +1096,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     }
 
     // Dust in the hollows, and streaks below edges.
-    let dirt = saturate(m.grime + inst.dirt);
+    let dusty = (m.flags & MAT_DUSTY) != 0u;
+    if dusty && m.kind == KIND_CAR_PAINT && vertex_tint.g < 0.5 {
+        // Gaps thinner than a pixel would flicker as the car moves.
+        s.albedo = mix(s.albedo, m.color * tint, smoothstep(0.009, 0.018, pixel));
+    }
+    let dirt = saturate(m.grime + inst.dirt * select(1.0, 0.4, dusty));
     if dirt > 0.0 {
         let vertical = 1.0 - abs(n.z);
         let streaks = tile_noise(vec3f(place.xy / 2.0, place.z / 32.0), pixel / 2.0).g;
@@ -1104,6 +1109,27 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         s.albedo = mix(s.albedo, s.albedo * 0.45 + vec3f(0.035, 0.03, 0.024), k);
         s.roughness = mix(s.roughness, 0.92, k * 0.8);
         s.metallic *= 1.0 - 0.7 * k;
+    }
+    var film = 0.0;
+    if dusty {
+        let rear = smoothstep(0.3, 0.9, -dot(n, rotate_direction(inst, vec3f(1.0, 0.0, 0.0))));
+        let cloud = tile_noise(v.object / 2.0 + inst.seed * 7.0, pixel / 2.0);
+        let up = v.object.z + (cloud.r - 0.5) * 0.35;
+        let low = 1.0 - smoothstep(0.2, mix(0.8, 1.5, rear), up);
+        let amount = 0.2 + 0.4 * hash11(inst.seed * 53.0) + 1.1 * inst.dirt;
+        film = saturate(amount * low * (0.65 + 0.7 * cloud.g));
+        // Tires and black plastic stay darker than the body.
+        film *= select(0.3, 0.8, m.kind == KIND_CAR_PAINT);
+        // Salt dries lighter than summer's dust.
+        let dust = mix(vec3f(0.17, 0.145, 0.115), vec3f(0.36, 0.345, 0.32), smoothstep(0.1, 0.4, inst.dirt));
+        s.albedo = mix(s.albedo, dust, film);
+        s.roughness = mix(s.roughness, 0.9, film);
+        // Colored lenses show a spot of light for each diode.
+        if m.emissive.r > 2.0 * m.emissive.g {
+            let cell = fract(v.object.yz / 0.04) - 0.5;
+            let spot = mix(0.35, 2.4, smoothstep(0.45, 0.1, length(cell)));
+            s.emissive *= mix(spot, 1.0, smoothstep(0.008, 0.02, pixel));
+        }
     }
 
     switch m.kind {
@@ -1114,10 +1140,13 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 let sparkle = hash33(floor(v.object * 700.0)) - 0.5;
                 let near = saturate(1.5 - length(v.position) * 0.15);
                 s.normal = normalize(s.normal + sparkle * m.params.x * 0.25 * near);
-                s.metallic = m.params.x * 0.8;
+                // Most paints hold metal flakes, which split a body into the sky
+                // above the crease and the road below.
+                let flakes = select(0.08, 0.5, hash11(inst.seed * 91.0) < 0.6);
+                s.metallic = flakes * (1.0 - film);
             }
             // Dirt dulls the clearcoat.
-            s.param = 1.0 - 0.6 * dirt * blot.g;
+            s.param = (1.0 - 0.6 * dirt * blot.g) * (1.0 - 0.9 * film);
         }
         case KIND_FOLIAGE: {
             s.model = MODEL_FOLIAGE;

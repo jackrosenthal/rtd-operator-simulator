@@ -76,6 +76,10 @@ fn materials(
                     retroreflection: 0.7,
                     ..Material::plain([1.0; 3], 0.35)
                 };
+            } else if is(Mat::LampRed) {
+                m.color = srgb(0xa80d14);
+            } else if is(Mat::LampAmber) {
+                m.color = srgb(0xb4560c);
             } else if is(Mat::Windshield) {
                 m = pane(0x5d6b66, 0.3);
             } else if is(Mat::Glass) {
@@ -102,6 +106,7 @@ fn materials(
                 m.color_map = None;
                 m.emissive_map = None;
             }
+            m.dusty = !is(Mat::Slot);
             up.add_material(&m)
         })
         .collect()
