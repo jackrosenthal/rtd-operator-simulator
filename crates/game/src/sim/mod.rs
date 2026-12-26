@@ -83,8 +83,10 @@ const TICK: u64 = 12;
 pub const TICK_DT: f64 = DT * TICK as f64;
 /// The player's vehicle, as riders know it.
 pub const PLAYER: VehicleId = VehicleId(0);
-/// Seconds past the scheduled time to wait for connecting vehicles.
-const CONNECTION: f64 = 180.0;
+/// Seconds past the scheduled time to wait for connecting vehicles.  One in
+/// sight takes no longer to come in, and at a busy station the next one is
+/// always in sight.
+const CONNECTION: f64 = 90.0;
 /// Tiles within this distance must load before the vehicle appears.
 const SOLID: f64 = 150.0;
 /// Meters between an express lane and the lane beside, up to which only paint

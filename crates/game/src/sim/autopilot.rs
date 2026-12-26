@@ -998,7 +998,12 @@ impl Autopilot {
                 .cabin(PLAYER)
                 .and_then(|c| c.plan.stops.get(stop))
             {
-                let ours = |r: &&Rider| r.journey.vehicle == Some(PLAYER) && !r.arriving();
+                let route = sim.ops.tracker().map(|t| &t.trip.route);
+                let ours = |r: &&Rider| {
+                    r.journey.vehicle == Some(PLAYER)
+                        && Some(&r.journey.route) == route
+                        && !r.arriving()
+                };
                 for rider in sim.riders.waiting(s.stop).filter(ours) {
                     tracing::debug!(?rider, "leaves behind");
                 }
