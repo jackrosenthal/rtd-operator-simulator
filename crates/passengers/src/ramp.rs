@@ -133,6 +133,7 @@ impl VehicleCabin {
         let aboard = matches!(r.place, Place::Aboard { .. });
         self.cars.first().is_some_and(plates)
             && r.person.wheeled()
+            && !r.plan.lifted
             && self.berthed.is_some()
             && self.any_door_open()
             && (self.door_at_ramp().is_none() || aboard && r.plan.car > 0)

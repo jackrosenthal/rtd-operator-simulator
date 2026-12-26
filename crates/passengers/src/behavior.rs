@@ -42,6 +42,10 @@ const CROWDED: f32 = 0.85;
 /// Meters per second of a wheelchair lift.  49 CFR 38.23 allows 6 inches.
 const LIFT_SPEED: f32 = 0.12;
 
+/// Seconds at the door of the last stop after which others lift a rider down who
+/// cannot get off a train.
+const LIFTED: f64 = 180.0;
+
 /// Share of the usual pace on ramps and through doors.
 const UP_AND_DOWN: f32 = 0.8;
 
@@ -2141,13 +2145,22 @@ impl World {
             self.head_for_door(i, c);
             return;
         }
+        let ends = cabin
+            .berthed
+            .is_some_and(|b| b + 1 == cabin.plan.stops.len());
+        if ends && !cabin.bus() && clock - plan.order > LIFTED && !plan.lifted {
+            let stop = cabin.plan.stops.last().map(|s| s.stop);
+            tracing::warn!(?stop, car, door, "a rider had to be lifted off a train");
+            self.riders[i].plan.lifted = true;
+        }
+        let plan = &self.riders[i].plan;
         let assisted = wheeled || landing.is_some();
         let asks = wheeled && !plan.attended && cabin.lift(car, door) && cabin.any_door_open();
         if cabin.door_open(car, door) || asks {
             let ready = cabin.ramp_ready(car, door);
             let ramp = cabin.states[car].ramp;
             // Paramedics carry a wheelchair down without the ramp.
-            if assisted && !ready && !self.riders[i].plan.attended {
+            if assisted && !ready && !plan.attended && !plan.lifted {
                 if !self.riders[i].plan.asked {
                     self.riders[i].plan.asked = true;
                     self.emit(i, EventKind::AssistanceNeeded(Assistance::Ramp));
@@ -2163,7 +2176,7 @@ impl World {
                 self.index(w.1).is_some_and(|j| {
                     let r = &self.riders[j];
                     let steps = landing.is_none() && !r.person.wheeled();
-                    let able = ready || r.plan.attended || steps;
+                    let able = ready || r.plan.attended || r.plan.lifted || steps;
                     // Some stand up early for the next stop.
                     able && cabin.stands_for(r)
                 })

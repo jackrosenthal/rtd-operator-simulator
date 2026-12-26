@@ -432,6 +432,8 @@ pub(crate) struct Plan {
     pub helped: bool,
     /// Paramedics are with the rider.
     pub attended: bool,
+    /// Others help the rider down the steps.
+    pub lifted: bool,
     pub rang: bool,
     pub missed: bool,
     pub shouted: bool,
@@ -1166,6 +1168,7 @@ impl World {
                 asked: false,
                 helped: false,
                 attended: false,
+                lifted: false,
                 rang: false,
                 missed: false,
                 shouted: false,

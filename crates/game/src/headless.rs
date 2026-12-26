@@ -731,8 +731,10 @@ pub fn autopilot(
     sim.stream_all(400.0);
     let began = sim.time;
     let mut departures: Vec<f64> = Vec::new();
-    // On, off, and left behind.
-    let mut wheelchairs = [0; 3];
+    // On, and off.
+    let mut wheelchairs = [0; 2];
+    // By reason, how many stayed behind, and how many of them with a place free.
+    let mut stayed: BTreeMap<String, [usize; 2]> = BTreeMap::new();
     while sim.time < end && !sim.complete() {
         sim.stream_all(400.0);
         let before = sim.costs;
@@ -740,15 +742,19 @@ pub fn autopilot(
         for _ in 0..12 {
             sim.step();
             for e in &sim.heard {
-                let count = match e.kind {
-                    EventKind::Boarded { .. } => 0,
-                    EventKind::Alighted { .. } => 1,
-                    EventKind::LeftBehind { .. } => 2,
-                    _ => continue,
-                };
                 let rider = sim.riders.rider(e.rider);
-                if rider.is_some_and(|r| r.person.wheeled()) {
-                    wheelchairs[count] += 1;
+                if rider.is_none_or(|r| !r.person.wheeled()) {
+                    continue;
+                }
+                match e.kind {
+                    EventKind::Boarded { .. } => wheelchairs[0] += 1,
+                    EventKind::Alighted { .. } => wheelchairs[1] += 1,
+                    EventKind::LeftBehind { reason, .. } => {
+                        let n = stayed.entry(format!("{reason:?}")).or_default();
+                        n[0] += 1;
+                        n[1] += usize::from(sim.riders.free_areas(PLAYER) > 0);
+                    }
+                    _ => {}
                 }
             }
         }
@@ -857,8 +863,13 @@ pub fn autopilot(
         "Boarded {}",
         d.trips.iter().map(|t| t.tally.boarded).sum::<u32>()
     );
-    let [on, off, left] = wheelchairs;
-    println!("Wheelchairs: {on} on, {off} off, {left} left behind");
+    let [on, off] = wheelchairs;
+    let stayed = (stayed.iter())
+        .map(|(why, [n, free])| format!("; {n} left behind, {why}, {free} with a place free"));
+    println!(
+        "Wheelchairs: {on} on, {off} off{}",
+        stayed.collect::<String>()
+    );
     let r = sim.printer.record;
     let taken = r.taken.max(1);
     println!(
