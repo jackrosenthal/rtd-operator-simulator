@@ -408,6 +408,8 @@ struct Way {
     roofs: [Option<(f32, Vaults)>; 2],
     /// The ramp leads back along the train, not ahead.
     back: bool,
+    /// Meters from the mark to the round end where the ramp ahead turns back.
+    nose: Option<f32>,
 }
 
 impl Way {
@@ -459,6 +461,13 @@ impl Way {
                 mark: (s.pos.truncate() - center).dot(axis) * end,
                 roofs,
                 back: on("27th") && north || on("Auraria") && !north,
+                nose: if on("16th") || on("18th") || on("Downing") {
+                    Some(5.2)
+                } else if on("Auraria") && north {
+                    Some(7.0)
+                } else {
+                    None
+                },
             };
             // A platform may be cut in two between tiles.
             let here = |w: &Self| (-half..half + 5.0).contains(&(w.mark - 3.0));
@@ -472,6 +481,7 @@ impl Way {
                     north: false,
                     mark: half - 1.0,
                     roofs: [shelter(6.25, false), None],
+                    nose: None,
                     ..way
                 });
             }
@@ -481,6 +491,17 @@ impl Way {
 }
 
 impl Deck<'_> {
+    /// Moves a place `along` the platform out of a folded ramp, by `ahead`
+    /// from the mark of the train.
+    fn clear(&self, along: f32, ahead: f32) -> f32 {
+        let within = |w: &&Way| {
+            let nose = w.nose.unwrap_or(f32::NEG_INFINITY);
+            (-4.4..nose + 0.4).contains(&(along * w.end - w.mark))
+        };
+        let way = self.ways.iter().find(within);
+        way.map_or(along, |w| w.end * (w.mark + ahead))
+    }
+
     /// World point `along` the axis from the center and `out` toward the track.
     fn at(&self, along: f32, out: f32) -> Vec3 {
         (self.center + self.axis * along + self.toward * out).extend(self.top)
@@ -581,22 +602,39 @@ pub(super) fn railing(
     a: Vec3,
     b: Vec3,
 ) {
+    bent_railing(near, far, pal, color, &[a, b]);
+}
+
+fn bent_railing(near: &mut Builder, far: &mut Builder, pal: &Palette, color: Color, path: &[Vec3]) {
     let skin = pal.painted(color);
-    let len = a.distance(b);
     let up = Vec3::Z;
-    for z in [0.12, 0.95, 1.07] {
-        near.tube(skin, a + up * z, b + up * z, 0.019, 0.019, 5, false);
-    }
-    for z in [0.12, 1.07] {
-        far.tube(skin, a + up * z, b + up * z, 0.02, 0.02, 3, false);
-    }
-    let posts = (len / 1.8).ceil().max(1.0) as usize;
-    for i in 0..=posts {
-        let p = a.lerp(b, i as f32 / posts as f32);
+    let len: f32 = path.windows(2).map(|w| w[0].distance(w[1])).sum();
+    let gap = len / (len / 1.8).ceil().max(1.0);
+    let mut post = |p: Vec3| {
         near.tube(skin, p, p + up * 1.07, 0.025, 0.025, 6, false);
         far.tube(skin, p, p + up * 1.07, 0.025, 0.025, 3, false);
+    };
+    // Meters from the path's start to the next post.
+    let (mut next, mut done) = (0.0, 0.0);
+    for w in path.windows(2) {
+        let step = w[0].distance(w[1]);
+        while next < done + step - 0.01 {
+            post(w[0].lerp(w[1], (next - done) / step));
+            next += gap;
+        }
+        done += step;
     }
-    pal.pickets(near, color, [a + up * 0.12, b + up * 0.12], 0.83, 0.13);
+    path.last().copied().into_iter().for_each(&mut post);
+    for w in path.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        for z in [0.12, 0.95, 1.07] {
+            near.tube(skin, a + up * z, b + up * z, 0.019, 0.019, 5, false);
+        }
+        for z in [0.12, 1.07] {
+            far.tube(skin, a + up * z, b + up * z, 0.02, 0.02, 3, false);
+        }
+        pal.pickets(near, color, [a + up * 0.12, b + up * 0.12], 0.83, 0.13);
+    }
 }
 
 const MODULE: f32 = 9.0;
@@ -679,7 +717,9 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
                 s.add(Item::Bench, q, heading + PI);
             }
         }
-        let can = f.at(4.6, 0.0, 0.2) + s.origin.as_vec3();
+        // Behind the shelter's posts, away from the ramp.
+        let rear = way.map_or(1.0, |(w, _)| -w.end * f.r.truncate().dot(d.axis).signum());
+        let can = f.at(4.6 * rear, 0.0, 0.2) + s.origin.as_vec3();
         s.add(Item::TrashCan, can, heading);
     }
 }
@@ -2127,6 +2167,7 @@ fn furnish(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call], com
     let n = ((d.half.x * 2.0 - 6.0) / 17.0).floor().max(1.0) as i32;
     for i in 0..n {
         let along = (i as f32 - (n - 1) as f32 / 2.0) * 17.0 + 8.0;
+        let along = d.clear(along, 7.6);
         let p = d.at(along, spine - if d.both { 0.0 } else { 0.4 });
         if d.holds(p) {
             crate::props::lamp_post(s, post(name, style, calls), p, heading + PI / 2.0);
@@ -2146,7 +2187,8 @@ fn furnish(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call], com
         .to_owned(),
     );
     for end in [-1.0f32, 1.0] {
-        let p = d.at(end * (d.half.x - 16.0).max(2.0), spine * 0.6);
+        let along = d.clear(end * (d.half.x - 16.0).max(2.0), -17.0);
+        let p = d.at(along, spine * 0.6);
         if d.holds(p) {
             let f = Frame::facing(s.local(p), heading + PI / 2.0 * end);
             pylon(&mut s.near, &s.lib.palette, &f, name, &lines);
@@ -2290,18 +2332,28 @@ fn blocks(s: &mut Site, d: &Deck, style: Style) {
     // Where the landing begins, which way the ramp leads from there, the
     // length of the landing, and that of the ramp.
     let last = d.half.x - 3.0;
-    let ends: Vec<(f32, f32, f32, [f32; 2])> = if d.ways.is_empty() {
-        let end = |(side, sign): (f32, f32)| (side, sign, sign * last, [1.9, 8.5]);
+    let ends: Vec<(f32, f32, f32, [f32; 2], bool)> = if d.ways.is_empty() {
+        let end = |(side, sign): (f32, f32)| (side, sign, sign * last, [1.9, 8.5], false);
         sides.iter().map(usual).map(end).collect()
     } else {
         // Downtown, the landing stands at the front door.
         let end = |w: &Way| {
+            if let Some(nose) = w.nose {
+                let start = w.end * (w.mark - 4.0);
+                return (w.side, -w.end, start, [2.9, nose + 1.1], true);
+            }
             let (sign, from) = if w.back { (1.0, 1.4) } else { (-1.0, 4.6) };
-            (w.side, sign * w.end, w.end * (w.mark - from), [3.2, 8.0])
+            (
+                w.side,
+                sign * w.end,
+                w.end * (w.mark - from),
+                [3.2, 8.0],
+                false,
+            )
         };
         d.ways.iter().map(end).collect()
     };
-    for (side, sign, start, [landing, ramp]) in ends {
+    for (side, sign, start, [landing, ramp], fold) in ends {
         let out = d.toward * side;
         // Track 11's stands across the track, under the FreeRide's canopy.
         if matches!(style.roof, Roof::Strip) && out.x > 0.0 {
@@ -2336,7 +2388,11 @@ fn blocks(s: &mut Site, d: &Deck, style: Style) {
             ramp,
             low,
         };
-        high_block(s, &f, block);
+        if fold {
+            folded_block(s, &f, block);
+        } else {
+            high_block(s, &f, block);
+        }
     }
 }
 
@@ -2364,6 +2420,122 @@ impl Default for HighBlock {
             low: 0.0,
         }
     }
+}
+
+/// Ramp up to a car's floor which turns back at a round end, on a frame which
+/// faces the track, with the landing at the origin and the round end to the left.
+fn folded_block(s: &mut Site, f: &Frame, block: HighBlock) {
+    const LANE: f32 = 1.25;
+    /// From the end of the rail between the lanes to the tip, and of that, the
+    /// part which bends.
+    const TURN: f32 = 2.2;
+    const BEND: f32 = 1.0;
+    let HighBlock {
+        landing, ramp, low, ..
+    } = block;
+    let (h, wide, tip) = (0.74, 2.0 * LANE, landing + ramp);
+    let (turn, foot) = (tip - TURN, 0.3);
+    s.ramps.push(Ramp {
+        corner: f.o.truncate() + s.origin.truncate().as_vec2(),
+        along: -f.r.truncate(),
+        to_track: f.n.truncate(),
+        size: Vec2::new(tip, wide),
+    });
+    // Both lanes have one slope.
+    let run = [turn - landing, turn - foot];
+    let mid = h * run[1] / (run[0] + run[1]);
+    let pal = &s.lib.palette;
+    let deck = Skin::new(Surface::Sidewalk.into(), rgb(0xf2f0ea));
+    let concrete = Skin::from(Surface::ConcreteWall);
+    let steel = pal.painted(rgb(0x25292a));
+    let green = pal.painted(DARK_GREEN);
+    let flip = f.r.cross(f.up).dot(f.n) < 0.0;
+    let quad = |b: &mut Builder, s: Skin, q: [Vec3; 4]| {
+        b.quad(s, if flip { [q[1], q[0], q[3], q[2]] } else { q });
+    };
+    let v = |t: f32, z: f32, d: f32| f.at(-t, z, d);
+    // The round end, `inset` from the edge of the deck.
+    let bend = |n: usize, inset: f32| {
+        (0..=n).map(move |i| {
+            let (sin, cos) = (PI * i as f32 / n as f32).sin_cos();
+            let t = tip - BEND + (BEND - inset) * sin;
+            (t, (LANE - inset) * cos - LANE)
+        })
+    };
+    for (b, n) in [(&mut s.near, 12), (&mut s.far, 5)] {
+        // Tops of the landing, the lanes, and the turn.
+        for ([t0, t1], [z0, z1], [d0, d1]) in [
+            ([0.0, landing], [h, h], [0.0, -LANE]),
+            ([landing, turn], [h, mid], [0.0, -LANE]),
+            ([foot, turn], [0.0, mid], [-LANE, -wide]),
+        ] {
+            let q = [v(t1, z1, d0), v(t0, z0, d0), v(t0, z0, d1), v(t1, z1, d1)];
+            quad(b, deck, q);
+        }
+        let edge: Vec<(f32, f32)> = [(turn, 0.0)]
+            .into_iter()
+            .chain(bend(n, 0.0))
+            .chain([(turn, -wide)])
+            .collect();
+        for w in edge.windows(2) {
+            let [p, q] = [w[0], w[1]].map(|(t, d)| v(t, mid, d));
+            let c = v(turn, mid, -LANE);
+            b.tri(deck, if flip { [c, p, q] } else { [c, q, p] });
+        }
+        let strip = Skin::new(Surface::TactilePaving.into(), YELLOW);
+        let z = h + 0.008;
+        let q = [
+            v(landing, z, 0.0),
+            v(0.0, z, 0.0),
+            v(0.0, z, -0.6),
+            v(landing, z, -0.6),
+        ];
+        quad(b, strip, q);
+        let mut wall = |skin: Skin, p: (f32, f32, f32), q: (f32, f32, f32), down: Option<f32>| {
+            let bottom = |z: f32| down.map_or(low, |d| z - d);
+            let q = [
+                v(q.0, bottom(q.1), q.2),
+                v(p.0, bottom(p.1), p.2),
+                v(p.0, p.1, p.2),
+                v(q.0, q.1, q.2),
+            ];
+            quad(b, skin, q);
+        };
+        // Around the landing and the first lane, from the wall between lanes.
+        let sides = [
+            (turn, mid, -LANE),
+            (landing, h, -LANE),
+            (0.0, h, -LANE),
+            (0.0, h, 0.0),
+            (landing, h, 0.0),
+            (turn, mid, 0.0),
+        ];
+        for w in sides.windows(2) {
+            wall(concrete, w[0], w[1], None);
+        }
+        wall(concrete, (turn, mid, -wide), (foot, 0.0, -wide), None);
+        // A steel shell with a green lip closes the turn.
+        for w in edge.windows(2) {
+            let [p, q] = [w[0], w[1]].map(|(t, d)| (t, mid, d));
+            wall(green, p, q, Some(0.09));
+            wall(steel, (p.0, mid - 0.09, p.2), (q.0, mid - 0.09, q.2), None);
+        }
+    }
+    let i = 0.06;
+    let between = [
+        v(i, h, -i),
+        v(i, h, -LANE),
+        v(landing, h, -LANE),
+        v(turn, mid, -LANE),
+    ];
+    let mut around = vec![v(landing + 0.1, h, -i), v(turn, mid, -i)];
+    around.extend(bend(8, i).map(|(t, d)| v(t, mid, d)));
+    around.extend([v(turn, mid, i - wide), v(foot, 0.0, i - wide)]);
+    for path in [&between[..], &around] {
+        bent_railing(&mut s.near, &mut s.far, pal, DARK_GREEN, path);
+    }
+    let sign = f.at(-landing - 0.2, 0.0, -wide - 0.05);
+    access_sign(s, f, sign);
 }
 
 /// Ramp up to a car's floor, on a frame which faces the track, with the high
@@ -2473,19 +2645,23 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, block: HighBlock) {
     ] {
         railing(&mut s.near, &mut s.far, pal, rail, a, z);
     }
-    // Blue wheelchair sign.
-    let back = f.at(-landing - 0.2, 0.0, -w - 0.02);
+    access_sign(s, f, f.at(-landing - 0.2, 0.0, -w - 0.02));
+}
+
+/// Blue wheelchair sign on a post beside a ramp.
+fn access_sign(s: &mut Site, f: &Frame, foot: Vec3) {
+    let pal = &s.lib.palette;
     s.near.tube(
         galvanized(),
-        back,
-        back + Vec3::Z * 2.6,
+        foot,
+        foot + Vec3::Z * 2.6,
         0.022,
         0.022,
         6,
         true,
     );
     let h = f.n.y.atan2(f.n.x) + PI;
-    let g = Frame::facing(back + Vec3::Z * 2.15, h).moved(0.0, 0.0, 0.03);
+    let g = Frame::facing(foot + Vec3::Z * 2.15, h).moved(0.0, 0.0, 0.03);
     for g in [g, g.flipped().moved(0.0, 0.0, 0.05)] {
         s.near
             .rect(pal.sheeted(rgb(0x1f5fb0)), &g, -0.2, 0.2, 0.0, 0.4, 0.0);
