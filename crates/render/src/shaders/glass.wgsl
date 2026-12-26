@@ -132,7 +132,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     s.to_eye = to_eye;
     s.normal = n;
     s.albedo = vec3f(0.0);
-    s.f0 = vec3f(0.04);
+    s.f0 = vec3f(max(0.04, m.metallic));
     s.roughness = max(m.roughness, 0.02);
     s.metallic = 0.0;
     s.param = 0.0;
@@ -160,7 +160,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         }
     }
 
-    let f = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+    let bare = s.f0.x;
+    let f = bare + (1.0 - bare) * pow(1.0 - nv, 5.0);
     let mirror = reflect(-to_eye, s.normal);
     // Look past the edge of the vehicle's roof.
     let open = open_air(s.main + n * select(select(2.5, -2.5, inside), 0.0, lens), noise);
@@ -199,7 +200,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let absorb = saturate(1.0 - (1.0 - tinted) * v.color.g + f * 0.8);
     let glow = select(m.emissive * inst.emissive, vec3f(0.0), has_room);
     // Tinted absorption lets the tint's color through.
-    let haze = tint * average_sky() * tinted * 0.12 * v.sky * cabin * open;
+    let haze = tint * average_sky() * tinted * mix(0.12, 0.3, saturate(m.metallic * 4.0)) * v.sky * cabin * open;
     var c = (reflected + film + glow + haze) * state.exposure;
     let alpha = 1.0 - (1.0 - absorb) * (1.0 - replace);
     c += behind * replace * (1.0 - absorb);

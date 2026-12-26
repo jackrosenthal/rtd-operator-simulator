@@ -195,6 +195,8 @@ pub enum Shading {
         wind: f32,
     },
     /// Blended glass.  `opacity` is the share of transmitted light absorbed.
+    /// The material's `metallic` is the share which a coating reflects head-on,
+    /// e.g., 0.24 for the walls of offices.
     Glass {
         opacity: f32,
         rain: GlassRain,
