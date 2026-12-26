@@ -117,6 +117,7 @@ impl Run {
         match self.phase {
             Phase::Toward(k) => self.skip == Some(k) && self.next - x < reach,
             Phase::Repositioning => course.end() - x < reach,
+            Phase::PullIn => false,
             _ => true,
         }
     }
