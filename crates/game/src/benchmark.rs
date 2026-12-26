@@ -103,7 +103,7 @@ impl Scene {
 struct Row {
     quality: String,
     scene: String,
-    /// Absent when the scene stopped the game.
+    /// Absent when the scene did not finish.
     result: Option<Figures>,
 }
 
@@ -229,7 +229,7 @@ impl Progress {
         for r in &rows {
             write!(t, "{:<12}{:<24}", r.quality, r.scene)?;
             let Some(f) = &r.result else {
-                writeln!(t, "  stopped the game; rtd-sim.log has the reason")?;
+                writeln!(t, "  did not finish; rtd-sim.log has the reason")?;
                 continue;
             };
             writeln!(
@@ -337,6 +337,10 @@ impl Progress {
             }
             writeln!(t, "{:>12}", format!("{}x{}", f.drawn.0, f.drawn.1))?;
         }
+        writeln!(
+            t,
+            "total: everything on the card, where card MB above counts the scene alone"
+        )?;
         writeln!(t, "gaps: lost between the other parts")?;
         writeln!(
             t,
