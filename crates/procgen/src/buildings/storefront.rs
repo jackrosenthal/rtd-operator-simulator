@@ -177,7 +177,7 @@ impl Tenant {
             _ => 0.0,
         });
         let evening = match line {
-            Line::Drink => 0.95,
+            Line::Drink => 1.0,
             Line::Corner => 0.9,
             Line::Food => 0.85,
             Line::Goods => 0.4,
