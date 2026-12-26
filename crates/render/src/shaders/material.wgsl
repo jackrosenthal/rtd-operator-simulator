@@ -508,7 +508,7 @@ fn back_wall(trade: i32, p: vec2f, width: f32, walls: vec3f, h: vec3f, pixel: f3
     if trade == DRINK {
         // Bottles stand before a lit wall, over a dark counter.
         if p.y < 1.05 { return vec4f(0.07, 0.045, 0.03, 0.0); }
-        if p.y > 2.35 || abs(p.x - width * 0.5) > width * 0.4 { return vec4f(walls * 0.4, 0.0); }
+        if p.y > 2.35 || abs(p.x - width * 0.5) > width * 0.4 { return vec4f(walls, 0.0); }
         let shelf = floor((p.y - 1.05) / 0.43);
         let up = p.y - 1.05 - shelf * 0.43;
         if up < 0.03 { return vec4f(0.1, 0.06, 0.03, 0.0); }
@@ -526,9 +526,9 @@ fn back_wall(trade: i32, p: vec2f, width: f32, walls: vec3f, h: vec3f, pixel: f3
         // Labels are paper.
         if up > 0.07 && up < 0.15 { glass = mix(glass, vec3f(0.55, 0.5, 0.4), step(0.3, one.y)); }
         // Strips under each shelf light the wall.
-        let light = vec3f(0.75, 0.42, 0.16) * mix(1.0, 0.25, up / 0.43);
-        let c = mix(light, glass * 0.6, mix(f32(bottle), 0.45, smoothstep(0.3, 0.9, pixel / pitch)));
-        return vec4f(c, 0.7 * luminance(c));
+        let light = mix(vec3f(1.0, 0.27, 0.035), vec3f(1.0, 0.09, 0.02), step(0.65, h.z)) * mix(1.0, 0.2, up / 0.43);
+        let c = mix(light, glass * light * 0.7, mix(f32(bottle), 0.45, smoothstep(0.3, 0.9, pixel / pitch)));
+        return vec4f(c, 1.0);
     }
     if trade == FOOD {
         // Panels with the menu.
@@ -554,6 +554,23 @@ fn back_wall(trade: i32, p: vec2f, width: f32, walls: vec3f, h: vec3f, pixel: f3
     if within(q, vec2f(0.0, 0.84), vec2f(0.6, 0.035)) { return vec4f(0.12, 0.09, 0.07, 0.0); }
     if q.y < 0.8 && abs(q.x) < 0.42 { return vec4f(0.3, 0.29, 0.27, 0.0); }
     return vec4f(mix(walls, vec3f(0.68), 0.5), 0.0);
+}
+
+// Color of a shop's side wall at `p`, in meters from the window and the floor.
+fn side_wall(p: vec2f, walls: vec3f, h: vec3f, pixel: f32) -> vec3f {
+    if h.x < 0.45 {
+        // Panels up to a rail.
+        let gap = abs(fract(p.x / 0.6) - 0.5) > 0.47 - 0.4 * saturate(pixel - 0.03);
+        let panel = mix(vec3f(0.1, 0.055, 0.03), walls * 0.35, step(0.25, h.x)) * select(1.0, 0.6, gap);
+        return select(walls, panel, p.y < 1.15);
+    }
+    let one = hash33(vec3f(floor(p.x / 1.7), h.y * 53.0, h.z * 17.0));
+    let q = vec2f(fract(p.x / 1.7) * 1.7 - 0.85, p.y - 1.7);
+    let half_size = mix(vec2f(0.22, 0.2), vec2f(0.5, 0.42), one.xy);
+    if one.z < 0.25 || !within(q, vec2f(0.0), half_size) { return walls; }
+    if !within(q, vec2f(0.0), half_size - 0.035) { return vec3f(0.04); }
+    let art = hash33(vec3f(one.zx * 31.0, h.y));
+    return mix(vec3f(0.5), art, 0.6) * mix(0.35, 1.0, step(art.x * 0.5 - 0.25, q.y + q.x * (art.y - 0.5)));
 }
 
 // Color of the furniture on the nearer (0) or farther (1) of two planes, and
@@ -649,6 +666,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     let walls = mix(paint, h3 * 0.6 + 0.1, 0.35 * h3.y) * (0.7 + 0.5 * h.y);
     var albedo = walls;
     var glow = 0.0;
+    if trade == DRINK { albedo = mix(vec3f(0.12, 0.05, 0.03), vec3f(0.05, 0.06, 0.06), step(0.6, h3.z)); }
     if t == ty {
         if ray.y > 0.0 {
             albedo = vec3f(0.7);
@@ -663,7 +681,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         // Doorway or picture on the back wall.
         let u = hit.xy / box.xy;
         if trade > 0 {
-            let back = back_wall(trade, hit.xy, box.x, walls, h, pixel);
+            let back = back_wall(trade, hit.xy, box.x, albedo, h, pixel);
             albedo = back.rgb;
             glow = back.a;
         } else if shop {
@@ -676,7 +694,10 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
             let picture = f32(abs(u.x - 0.75 + 0.5 * h.z) < 0.13 && abs(u.y - 0.58) < 0.14);
             albedo = mix(albedo, h2 * 0.5, picture);
         }
+    } else if furnished {
+        albedo = side_wall(vec2f(-hit.z, hit.y), albedo, fract(h3 * 7.0 + h2.zxy), pixel);
     }
+    var hot = 0.0;
     // Desks, sofas, and racks as planes part way in.
     for (var i = 0; i < 2; i++) {
         var share = select(0.55 + 0.25 * h.y, 0.18 + 0.2 * h.x, i == 0);
@@ -686,6 +707,20 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         let tf = -box.z * share / min(ray.z, -1e-4);
         if tf >= t { continue; }
         let f = o + ray * tf;
+        if i == 0 && (trade == DRINK || trade == FOOD) {
+            // Lamps on cords over the tables or the bar.
+            let q = vec2f(fract(f.x / 1.8) * 1.8 - 0.9, f.y - 2.15 - 0.3 * h.x);
+            let soft = max(pixel, 0.015);
+            hot = (1.0 - smoothstep(0.07 - soft, 0.07 + soft, length(q))) * 0.0049 / (0.0049 + 0.5 * pixel * pixel);
+            let shade = q.y > 0.03 && q.y < 0.2 && abs(q.x) < 0.17 - 0.75 * q.y || q.y >= 0.2 && abs(q.x) < max(0.008, pixel * 0.3);
+            if shade {
+                albedo = vec3f(0.03);
+                glow = 0.0;
+                t = tf;
+                hit = f;
+                continue;
+            }
+        }
         if trade > 0 {
             let piece = furniture(trade, i, f.xy, box.x, h, pixel);
             if piece.a > 0.0 {
@@ -724,11 +759,11 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         lux = select(mix(3.0, 7.0, h.z), mix(20.0, 44.0, h.z), h2.z > 0.4);
         tone = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.92, 0.97, 1.0), step(0.55, h3.x));
         if trade == DRINK {
-            lux = mix(6.0, 11.0, h.z);
+            lux = mix(4.0, 7.0, h.z);
             tone = vec3f(1.0, 0.6, 0.3);
         } else if trade == FOOD {
-            lux = mix(14.0, 28.0, h.z);
-            tone = vec3f(1.0, 0.74, 0.46);
+            lux = mix(15.0, 26.0, h.z);
+            tone = vec3f(1.0, 0.68, 0.36);
         } else if trade == PERSONAL {
             lux = mix(28.0, 44.0, h.z);
             tone = vec3f(0.97, 0.97, 0.92);
@@ -744,15 +779,30 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     let away = hit - bulb;
     let pool = 2.6 / (1.0 + dot(away, away) * 0.45);
     let into = -hit.z / box.z;
-    let spread = select(pool, 0.75 + 0.5 * into, shop || office);
+    var spread = select(pool, 0.75 + 0.5 * into, shop || office);
+    if shop {
+        // Pools below lamps in the ceiling, which leave the tops of the walls
+        // and the floor by the window darker.
+        let below = vec3f((fract(hit.x / 2.4) - 0.5) * 2.4, box.y + 0.15 - hit.y, (fract(-hit.z / 2.4) - 0.5) * 2.4);
+        let far = dot(below, below);
+        spread = (0.3 + 7.5 * below.y * below.y * below.y / (far * far * sqrt(far))) * mix(0.45, 1.0, smoothstep(0.0, 0.4, into));
+        if trade == DRINK || trade == FOOD {
+            let share = select(0.18 + 0.2 * h.x, 0.61, trade == DRINK);
+            let under = vec3f((fract(hit.x / 1.8) - 0.5) * 1.8, 2.1 + 0.3 * h.x - hit.y, hit.z + box.z * share);
+            let d2 = dot(under, under) + 0.05;
+            spread += select(1.6, 0.7, trade == DRINK) * max(under.y, 0.0) / (d2 * sqrt(d2));
+        }
+    }
     var c = albedo / PI * (lamp * spread + daylight * 0.2 * exp(-into * 2.4));
-    if trade > 0 {
+    if shop {
         // Corners get less of the light.
         let gap = min(vec3f(hit.xy, -hit.z), box - vec3f(hit.xy, -hit.z));
         let nearest = min(max(gap.x, gap.y), min(max(gap.y, gap.z), max(gap.x, gap.z)));
-        c *= mix(0.55, 1.0, smoothstep(0.0, 0.8, nearest));
+        c *= mix(0.4, 1.0, smoothstep(0.0, 1.0, nearest));
     }
-    c += lamp * glow * 1.6;
+    // Bottles stand in a light apart from the lamps.
+    c += select(lamp * glow, albedo * glow * 1.5 * on, trade == DRINK && t == tz) * 1.6;
+    c += lamp / max(lux, 1.0) * hot * 260.0;
     if !shop && !office {
         // The lampshade.
         let near = length(cross(bulb - o, normalize(ray)));
