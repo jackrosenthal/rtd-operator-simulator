@@ -492,7 +492,7 @@ fn goods(p: vec2f, rise: f32, seed: f32, pixel: f32) -> vec3f {
 // Rows of shop rooms from here on are furnished by the trade, and light up to
 // `SHOP_ROOMS` rooms side by side alike; `palette.rs` has the same numbers.
 const FURNISHED: f32 = 64.0;
-// Rows from a room to the same room after closing time.
+// Rows from a room to the same room which closes by evening.
 const CLOSED: i32 = 4;
 const SHOP_ROOMS: f32 = 4.0;
 const DRINK: i32 = 1;
@@ -621,7 +621,11 @@ fn furniture(trade: i32, plane: i32, p: vec2f, width: f32, h: vec3f, pixel: f32)
                 let heap = q.y < 0.3 + 0.3 * sqrt(saturate(1.0 - 4.5 * (q.x - 0.5) * (q.x - 0.5)));
                 return vec4f(select(vec3f(0.5, 0.47, 0.4), mix(vec3f(0.36, 0.2, 0.08), vec3f(0.24, 0.1, 0.05), one), heap && q.x > 0.06), 1.0);
             }
-            return vec4f(wood, 1.0);
+            // Framed panels over a dark kick board.
+            if p.y < 0.1 { return vec4f(wood * 0.25, 1.0); }
+            let edge = max(abs(fract(p.x / 0.9) - 0.5) * 0.9 - 0.36, abs(p.y - 0.57) - 0.37);
+            let groove = (1.0 - smoothstep(0.5, 1.0, abs(edge) / max(0.02, pixel))) * min(1.0, 0.02 / pixel);
+            return vec4f(wood * mix(select(1.2, 1.0, edge < 0.0), 0.4, groove), 1.0);
         }
         let slot = floor(p.x / 1.8);
         let one = hash21(vec2f(slot, h.z * 43.0));
@@ -663,7 +667,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     let shop = size.x > 6.0;
     let furnished = shop && cell.y >= FURNISHED;
     let row = select(0, i32(cell.y - FURNISHED), furnished);
-    let closed = row >= CLOSED;
+    let closed = select(0.0, dusk(), row >= CLOSED);
     let trade = row % CLOSED;
     let unit = select(cell, vec2f(floor(cell.x / SHOP_ROOMS), FURNISHED), furnished);
     let h = hash33(vec3f(unit + 0.5, seed * 91.7 + 3.1));
@@ -789,11 +793,9 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
             lux = mix(28.0, 44.0, h.z);
             tone = vec3f(0.97, 0.97, 0.92);
         }
-        if closed {
-            lux = mix(1.2, 3.0, h.z);
-            glow = 0.0;
-            hot = 0.0;
-        }
+        lux = mix(lux, mix(1.2, 3.0, h.z), closed);
+        glow *= 1.0 - closed;
+        hot *= 1.0 - closed;
     } else if h3.x > 0.93 {
         // Only a television.
         lux = 8.0;
@@ -856,9 +858,13 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     return Room(c, blind);
 }
 
+// From 0 by day to 1 at night.
+fn dusk() -> f32 {
+    return smoothstep(0.1, -0.1, frame.sun_dir.z);
+}
+
 fn window_share() -> f32 {
-    let dusk = smoothstep(0.1, -0.1, frame.sun_dir.z);
-    return mix(0.35, 1.35, dusk);
+    return mix(0.35, 1.35, dusk());
 }
 
 // On a pane which faces `n`.  Half the sun, since the caller does not know
