@@ -211,6 +211,8 @@ fn letter(w: &mut Work, f: &Frame, h: f32, wide: f32, c: char) {
     let outer: Vec<Vec2> = outer.iter().map(place).collect();
     let hole: Vec<Vec2> = hole.iter().map(place).collect();
     let face = w.k.letter;
+    // The sides stay dark at night, which parts the letters.
+    let side = w.iron(0xc4603c);
     let holes = if hole.is_empty() {
         vec![]
     } else {
@@ -219,7 +221,7 @@ fn letter(w: &mut Work, f: &Frame, h: f32, wide: f32, c: char) {
     if !w.near() {
         flat_holed(&mut w.b, face, f, &outer, &holes, DEPTH);
         if w.middle() {
-            edge(&mut w.b, face, f, &outer, [0.0, DEPTH]);
+            edge(&mut w.b, side, f, &outer, [0.0, DEPTH]);
         }
         let back: Vec<Vec2> = outer.iter().rev().map(|p| Vec2::new(-p.x, p.y)).collect();
         let dull = w.iron(0x4a4038);
@@ -228,7 +230,7 @@ fn letter(w: &mut Work, f: &Frame, h: f32, wide: f32, c: char) {
         // An open pan: the rim stands in front of the face.
         let rim = 0.022;
         flat_holed(&mut w.b, face, f, &outer, &holes, 0.05);
-        edge(&mut w.b, face, f, &outer, [0.0, DEPTH]);
+        edge(&mut w.b, side, f, &outer, [0.0, DEPTH]);
         let lip = inset(&outer, rim);
         super::masonry::reveal(&mut w.b, face, f, &lip, [0.05, DEPTH]);
         ring(w, f, &outer, &lip, DEPTH);
@@ -246,7 +248,7 @@ fn letter(w: &mut Work, f: &Frame, h: f32, wide: f32, c: char) {
         return;
     }
     let glow = w.k.tube;
-    let (r, sides) = if w.near() { (0.018, 5) } else { (0.03, 3) };
+    let (r, sides) = if w.near() { (0.026, 5) } else { (0.03, 3) };
     let mut tube = |ring: Vec<Vec2>| {
         let mut path: Vec<Vec3> = ring.iter().map(|p| f.at(p.x, p.y, 0.17)).collect();
         path.push(path[0]);
@@ -354,7 +356,7 @@ fn script(w: &mut Work, f: &Frame) {
         }
         if !w.far() {
             let tube: Vec<Vec3> = line.iter().map(|p| f.at(p.x, p.y, D + 0.05)).collect();
-            let (r, sides) = if w.near() { (0.014, 5) } else { (0.03, 3) };
+            let (r, sides) = if w.near() { (0.04, 5) } else { (0.03, 3) };
             w.b.pipe(w.k.tube, &tube, r, sides);
         }
     }

@@ -655,7 +655,7 @@ impl Skins {
                 ..Material::plain(srgb(0x23282b), 0.08)
             }),
             tube: plain("union-tube", &|_| Material {
-                emissive: srgb(0xff7a3c).map(|c| c * 5000.0),
+                emissive: srgb(0xffa070).map(|c| c * 7000.0),
                 weathered: false,
                 ..Material::plain(srgb(0xf7c4a8), 0.25)
             }),
