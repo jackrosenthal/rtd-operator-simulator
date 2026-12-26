@@ -1301,7 +1301,7 @@ impl Bus {
         self.retard_limit = (self.retard_limit + retard_rate * DT).clamp(0.0, 1.0);
         let spin = spinning.contains(&true) && throttle > 0.0;
         let cut = spin && (!slow || spinning == [true; 2]);
-        let traction_rate = if cut { -4.0 } else { 0.7 };
+        let traction_rate = if cut { -4.0 } else { 2.0 };
         self.traction_limit = (self.traction_limit + traction_rate * DT).clamp(0.08, 1.0);
         self.telemetry.abs_active = abs_active;
         self.telemetry.traction_control_active = spin;
