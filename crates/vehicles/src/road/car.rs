@@ -37,6 +37,7 @@ const LENS: Tag = 19;
 const REFLECTOR: Tag = 20;
 const RECESS: Tag = 21;
 const HANDLE: Tag = 22;
+const CHROME: Tag = 23;
 
 const BLACK: u32 = 0x0d0e10;
 const PLASTIC: u32 = 0x1d1e20;
@@ -134,6 +135,8 @@ pub struct Car {
     pub rack: Rack,
     /// Color of trim around the windows.
     pub trim: u32,
+    /// Whether a bright line frames the side windows.
+    pub chrome: bool,
     /// Hip point of the driver.
     pub seat: (f32, f32),
     /// Distances behind the front of the rows of rear seats.
@@ -452,10 +455,16 @@ impl Car {
         }
         if !self.top.is_empty() {
             if kit.level < 3 {
-                let glass = self.panes(0.012);
+                // Wide enough to last until the next level.
+                let edge = kit.pick([0.018, 0.026, 0.03, 0.0]);
+                let glass = self.panes(edge);
                 let split = Region::rect(v2(-1.0, -1.0), v2(self.privacy, 4.0));
                 k.cut(&View::SIDE, &glass.intersect(&split), &[PAINT], GLASS);
                 k.cut(&View::SIDE, &glass.minus(&split), &[PAINT], PRIVACY);
+                if self.chrome && kit.level < 2 {
+                    let line = self.daylight(0.0).minus(&self.daylight(edge * 0.7));
+                    k.cut(&View::SIDE, &line, &[PAINT], CHROME);
+                }
                 k.cut(&View::SIDE, &self.daylight(0.0), &[PAINT], TRIM);
             } else {
                 k.cut(&View::SIDE, &self.daylight(0.0), &[PAINT], GLASS);
@@ -684,6 +693,9 @@ impl Car {
         cover(b, &skin, &[GLASS], glass(Mat::Windshield, 0x23292b), None);
         cover(b, &skin, &[PRIVACY], glass(Mat::Glass, 0x14181a), None);
         cover(b, &skin, &[TRIM], Finish::new(SHINY, self.trim), None);
+        // Duller from afar, before the line gives way to black trim.
+        let bright = if near { 0xa2a5a8 } else { 0x7c7f82 };
+        cover(b, &skin, &[CHROME], Finish::new(SHINY, bright), None);
         if let Some((.., color)) = self.bumper {
             let mat = if color == 0xffffff {
                 Mat::Chrome

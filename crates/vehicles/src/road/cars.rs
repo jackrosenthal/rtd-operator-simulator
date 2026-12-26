@@ -248,6 +248,7 @@ pub fn crossover() -> Car {
         mirror: (1.64, 1.18),
         rack: Rack::Rails,
         trim: 0x0c0d0f,
+        chrome: false,
         seat: (2.32, 0.66),
         rows: vec![3.2],
         floor: 0.38,
@@ -348,6 +349,7 @@ pub fn wagon(rack: Rack) -> Car {
 /// Full-size truck-based wagon with square corners.
 pub fn hauler() -> Car {
     let base = Car {
+        chrome: true,
         ends: [0.0, 4.9],
         width: 1.98,
         axles: vec![0.93, 3.78],
@@ -588,6 +590,7 @@ pub fn trail() -> Car {
 
 pub fn sedan() -> Car {
     let base = Car {
+        chrome: true,
         width: 1.84,
         ends: [0.0, 4.8],
         axles: vec![0.95, 3.77],
@@ -766,6 +769,7 @@ pub fn saloon() -> Car {
 /// Electric fastback with a closed front.
 pub fn fastback() -> Car {
     let base = Car {
+        chrome: false,
         ends: [0.0, 4.72],
         width: 1.85,
         axles: vec![0.86, 3.74],
@@ -811,6 +815,7 @@ pub fn fastback() -> Car {
 
 pub fn hatchback() -> Car {
     let base = Car {
+        chrome: false,
         ends: [0.0, 4.3],
         width: 1.80,
         axles: vec![0.88, 3.50],
