@@ -330,6 +330,20 @@ impl<'a> Site<'a> {
         }
     }
 
+    /// Whether open ground borders the [`STAND`] at `p`, as far as the tile
+    /// shows.
+    fn edge(&self, p: Vec2) -> bool {
+        let origin = self.input.tile.id.origin().as_vec2();
+        [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y]
+            .into_iter()
+            .map(|d| p + d * STAND)
+            .filter(|q| {
+                let q = q - origin;
+                q.cmpge(Vec2::ZERO).all() && q.cmplt(Vec2::splat(TILE_SIZE as f32)).all()
+            })
+            .any(|q| !self.crowds.contains_key(&square(q)))
+    }
+
     pub fn local(&self, p: Vec3) -> Vec3 {
         (p.as_dvec3() - self.origin).as_vec3()
     }
@@ -493,7 +507,9 @@ pub fn build(
     s.distant = finest == Detail::Far;
     for p in &input.tile.props {
         if matches!(p.kind, PropKind::Tree { conifer: true, .. }) {
-            *s.crowds.entry(stand(p.pos)).or_default() += 1;
+            *s.crowds
+                .entry(square(Vec2::new(p.pos[0], p.pos[1])))
+                .or_default() += 1;
         }
     }
     let water: Vec<Vec<Vec2>> = input
@@ -653,8 +669,8 @@ fn slope(input: &TileInput, pos: [f32; 3]) -> Vec2 {
 /// Meters of a square whose conifers count as neighbors.
 const STAND: f32 = 16.0;
 
-fn stand(pos: [f32; 3]) -> IVec2 {
-    (Vec2::new(pos[0], pos[1]) / STAND).floor().as_ivec2()
+fn square(p: Vec2) -> IVec2 {
+    (p / STAND).floor().as_ivec2()
 }
 
 fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
@@ -677,7 +693,7 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     let near = |s: &Site, d: f32| s.streets.nearest(at, d, |_| true).is_some();
     // Leaves cost several times more to draw than pictures, which only pass for
     // trees in a crowd.
-    let crowd = s.crowds.get(&stand(pos)).copied().unwrap_or(0);
+    let crowd = s.crowds.get(&square(at)).copied().unwrap_or(0);
     let alone = crowd <= 3;
     let modeled = match (s.lib.yard_trees, s.fine) {
         (..0.5, true) if thin => 60.0,
@@ -690,9 +706,11 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     };
     if forest && !near(s, modeled) {
         let species = mountain(s.input, pos, r.below(10));
-        // Dry slopes with pines stay open.
+        // Dry slopes with pines stay open, and the straight foot of a group would
+        // show at the edge of a forest.
         let form = match (crowd, species) {
             (0..=2, _) | (3, Species::Ponderosa) => Form::Single,
+            _ if s.edge(at) => Form::Single,
             _ => Form::Group,
         };
         // Fewer, wider groups fill a hillside far away.

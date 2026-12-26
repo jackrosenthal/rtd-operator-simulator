@@ -148,11 +148,11 @@ impl Trees {
             let wide = t.wide * height * aspect * r.range(0.85, 1.2);
             // Old and young needles, in the light which the shader adds to a seed
             // of zero.
-            let k = r.range(0.76, 0.98);
+            let k = r.range(0.64, 1.0);
             let warm = r.range(0.9, 1.01);
             let tint = [k * warm, k, k * (1.9 - warm)].map(|c| (c * 255.0) as u8);
             // Neighbors shade the lower boughs.
-            let shade = tint.map(|c| (f32::from(c) * 0.72) as u8);
+            let shade = tint.map(|c| (f32::from(c) * 0.55) as u8);
             // Slopes steeper than this are rock, where few trees stand.
             let slope = t.slope.clamp_length_max(1.0);
             let turn = r.range(0.0, PI);
