@@ -621,9 +621,13 @@ fn tone(color: vec3f) -> vec3f {
 // something else, and would draw halos.
 fn local_gain(uv: vec2f, c: f32) -> f32 {
     let texel = 1.0 / vec2f(textureDimensions(tex2));
-    let own = mix(log2(max(c, 1e-4)), textureSampleLevel(tex1, clamp_sampler, uv, 0.0).a, 0.7);
+    let near = textureSampleLevel(tex1, clamp_sampler, uv, 0.0).a;
+    let own = mix(log2(max(c, 1e-4)), near, 0.7);
     var sum = own * 0.15;
     var weight = 0.15;
+    // Only what is about as bright, so that sky and shade beside a slope do not count.
+    var peers = near * 0.15;
+    var peer_weight = 0.15;
     for (var i = 0; i < 25; i++) {
         let o = vec2f(f32(i % 5 - 2), f32(i / 5 - 2));
         let l = textureSampleLevel(tex2, clamp_sampler, uv + o * texel * 1.3, 0.0).a;
@@ -631,16 +635,29 @@ fn local_gain(uv: vec2f, c: f32) -> f32 {
         let w = exp(-dot(o, o) * 0.28 - d * d);
         sum += l * w;
         weight += w;
+        let e = (l - near) / 0.7;
+        let v = exp(-dot(o, o) * 0.28 - e * e);
+        peers += l * v;
+        peer_weight += v;
     }
     // Stops below a sunlit street.
     let below = LOCAL_MIDDLE - sum / weight;
     let day = smoothstep(2.0, 7.0, log2(max(state.average, 1e-3)));
-    return exp2(LOCAL_REACH * (1.0 - exp(-max(below, 0.0) * LOCAL_SHARE / LOCAL_REACH)) * day);
+    // What the sun lights beyond a shaded street keeps its shading too.
+    let street = log2(max(state.average * state.exposure, 1e-4));
+    let above = max(peers / peer_weight - max(street + GLARE_ABOVE, GLARE_LEVEL) + 0.5, 0.0);
+    let eased = select(above - 0.5, above * above * 0.5, above < 1.0);
+    let burn = GLARE_REACH * (1.0 - exp(-eased * GLARE_SHARE / GLARE_REACH)) * (1.0 - state.roof);
+    return exp2((LOCAL_REACH * (1.0 - exp(-max(below, 0.0) * LOCAL_SHARE / LOCAL_REACH)) - burn) * day);
 }
 
 const LOCAL_MIDDLE = -4.2;
 const LOCAL_SHARE = 0.4;
 const LOCAL_REACH = 1.8;
+const GLARE_ABOVE = 2.0;
+const GLARE_LEVEL = -0.7;
+const GLARE_SHARE = 0.9;
+const GLARE_REACH = 4.0;
 
 // Final image.  tex0 color, tex1 bloom, tex2 a coarse level of bloom, tex3
 // motion.
