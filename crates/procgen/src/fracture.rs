@@ -258,10 +258,10 @@ pub fn granite() -> [Image; 2] {
             .fold(0.0, f32::max);
         let light = light[i] * (1.0 - 0.5 * (ledge / 0.1).min(1.0));
         let (p, id) = (spot(i), block[i]);
-        let gray = Vec3::new(0.72, 0.71, 0.69);
-        let buff = Vec3::new(0.80, 0.745, 0.65);
+        let gray = Vec3::new(0.62, 0.61, 0.60);
+        let buff = Vec3::new(0.76, 0.70, 0.60);
         let fresh = Vec3::new(0.89, 0.86, 0.80);
-        let rust = Vec3::new(0.76, 0.60, 0.44);
+        let rust = Vec3::new(0.72, 0.55, 0.38);
         let some = |v: f32, over: f32, k: f32| ((v - over) * k).clamp(0.0, 1.0);
         let warm = (noise(p, 3, 4, 91) - 0.45) * 3.0 + (id - 0.5) * 0.9;
         let c = gray.lerp(buff, warm.clamp(0.0, 1.0));
@@ -276,7 +276,7 @@ pub fn granite() -> [Image; 2] {
             * some(noise(p, 4, 5, 77), 0.47, 5.0)
             * (0.6 + 0.8 * noise(p, 28, 3, 78));
         let grain = 0.78 + 0.44 * noise(p, 56, 4, 103);
-        let tone = 0.92 + 0.16 * (id * 23.0).fract();
+        let tone = 0.82 + 0.36 * (id * 23.0).fract();
         let c = c * (1.0 - 0.25 * run) * (1.0 - 0.75 * joints[i]) * grain * tone * light;
         [[byte(c.x), byte(c.y), byte(c.z), 255], normal]
     };
