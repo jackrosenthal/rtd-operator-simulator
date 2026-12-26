@@ -12,7 +12,7 @@ use rtd_passengers::{
     Assistance, EventKind, Fullness, Injury, OperatorAction, PassUpVerdict, Rider, RiderId, Tone,
 };
 use rtd_physics::RoadCondition;
-use rtd_traffic::Aspect;
+use rtd_traffic::{Aspect, VehicleId};
 use rtd_world::Turn;
 
 use super::course::{Course, RailCrossing, full_stop};
@@ -174,6 +174,8 @@ pub struct Autopilot {
     /// The next change of lanes, and seconds spent waiting for a gap there.
     over: Option<Over>,
     beside: f64,
+    /// Who passes before the bus changes lanes, and where the bus waits.
+    yields: Option<(VehicleId, f64)>,
     /// Seconds spent waiting for a gap in traffic.
     yielded: f64,
     /// Seconds behind a vehicle which stands.
@@ -243,6 +245,7 @@ impl Default for Autopilot {
             cornered: 0.0,
             over: None,
             beside: 0.0,
+            yields: None,
             yielded: 0.0,
             queued: 0.0,
             around: None,
@@ -1611,8 +1614,11 @@ impl Autopilot {
     fn change_lanes(&mut self, sim: &Sim) {
         /// Meters into the change by which the bus either stops or goes on.
         const LATEST: f64 = 3.0;
+        /// As far into the change, a bus which would brake hard may stop.
+        const DEEPEST: f64 = 8.0;
         /// Braking in m/s² which standing customers bear.
         const GENTLY: f64 = 1.3;
+        const FIRMLY: f64 = 1.8;
         /// Faster than this, a stop would endanger those behind.
         const FAST: f64 = 18.0;
         let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line) else {
@@ -1621,14 +1627,18 @@ impl Autopilot {
         let (dist, speed) = (sim.dist, sim.speed().max(0.0));
         let ahead = (speed * speed / 2.0 + 15.0).min(150.0);
         self.over = Over::find(course, dist, ahead);
-        let Some(over) = self.over.filter(|o| dist < o.from + LATEST) else {
+        let yields = self.yields.take();
+        let latest = |o: &Over| yields.map_or(o.from + LATEST, |(_, mark)| mark + 0.5);
+        let Some(over) = self.over.filter(|o| dist < latest(o)) else {
             self.beside = 0.0;
             return;
         };
-        let mark = over.from + LATEST;
-        let close = speed * speed > 2.0 * GENTLY * (mark - dist).max(0.1);
+        let near = over.from + LATEST;
+        let close = speed * speed > 2.0 * GENTLY * (near - dist).max(0.1);
         let length = sim.spec.length.into();
-        let Some(v) = street.in_lane(&over, course, dist, speed, length, close) else {
+        let first = yields.map(|(id, _)| id);
+        let after = |id| close && first != Some(id);
+        let Some(v) = street.in_lane(&over, course, dist, speed, length, after) else {
             self.beside = 0.0;
             return;
         };
@@ -1644,9 +1654,19 @@ impl Autopilot {
             self.goal.limit = Some(self.goal.limit.map_or(slower, |l| l.min(slower)));
             return;
         }
-        if sim.time.fract() < TICK_DT {
-            tracing::debug!("waits for {} in the other lane", v.id.0);
+        let mark = yields.map_or_else(
+            || (dist + speed * speed / (2.0 * FIRMLY)).clamp(near, over.from + DEEPEST),
+            |(_, mark)| mark,
+        );
+        if first != Some(v.id) {
+            tracing::debug!(
+                "waits for {} at {:.1} m/s in the other lane, {:.1} m before {mark:.1} m",
+                v.id.0,
+                v.speed,
+                mark - dist
+            );
         }
+        self.yields = Some((v.id, mark));
         self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |m| m.min(mark)));
     }
 
@@ -1678,7 +1698,7 @@ impl Autopilot {
         {
             if let Some(Lead { gap, id, speed }) = street.crossing(course, sim.dist, sim.speed()) {
                 if self.leader != id && tracing::enabled!(tracing::Level::DEBUG) {
-                    let id = rtd_traffic::VehicleId(id);
+                    let id = VehicleId(id);
                     let v = street.traffic.vehicle(id);
                     let to = v.map(|v| (v.front() - sim.player.lead().position).truncate());
                     let turned = v.map(|v| v.heading().to_angle() - course.at(sim.dist).1);

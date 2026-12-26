@@ -1167,7 +1167,7 @@ impl Street {
     }
 
     /// The vehicle which will be beside the bus where the way moves over into
-    /// its lane.  With `close`, whoever is still behind the bus gives way.
+    /// its lane.  Whoever goes `after` the bus gives way while still behind.
     pub fn in_lane(
         &self,
         over: &Over,
@@ -1175,7 +1175,7 @@ impl Street {
         dist: f64,
         speed: f64,
         length: f64,
-        close: bool,
+        after: impl Fn(VehicleId) -> bool,
     ) -> Option<&Vehicle> {
         let (lane, way) = over.lane;
         let (front, _) = course.at(dist);
@@ -1194,7 +1194,7 @@ impl Street {
                 && to.z.abs() < STOREY
                 && way.perp_dot(to.truncate()).abs() > 1.8
                 && way.dot(v.heading()) > 0.7
-                && if close {
+                && if after(v.id) {
                     along > -length && meets(along, v.length(), faster, seconds, 0.0, length)
                 } else {
                     meets(along, v.length(), faster, seconds, 3.0, length + 2.0)
