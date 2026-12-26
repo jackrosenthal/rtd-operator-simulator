@@ -83,10 +83,11 @@ fn prop(p: DVec2, z: f64, facing: DVec2, kind: PropKind) -> Prop {
 }
 
 pub fn collect(env: &Env) -> Result<Props> {
-    let stages: [fn(&mut Placer) -> Result<()>; 7] = [
+    let stages: [fn(&mut Placer) -> Result<()>; 8] = [
         mapped,
         trees,
         intersections,
+        street_lamps,
         along_streets,
         sign_bridges,
         along_tracks,
@@ -516,10 +517,28 @@ fn sign_bridges(out: &mut Placer) -> Result<()> {
     Ok(())
 }
 
-fn along_streets(out: &mut Placer) -> Result<()> {
+/// Whether a road the other way runs left of the road at `p`, across a median.
+fn other_half(env: &Env, p: DVec2, dir: DVec2, half: f64) -> bool {
+    /// Widest median.
+    const MEDIAN: f64 = 12.0;
+    env.streets
+        .locate(geom::around(p, half + MEDIAN + 16.0))
+        .any(|s| {
+            let e = &env.input.roads.edges[s.id as usize].attr;
+            let (distance, t) = geom::seg_dist(p, s.a, s.b);
+            e.class.street()
+                && e.lanes.iter().all(|l| l.forward)
+                && (s.b - s.a).normalize_or_zero().dot(dir) < -0.9
+                && (s.a.lerp(s.b, t) - p).dot(geom::left(dir)) > 0.0
+                && distance < half + MEDIAN + e.width() as f64 / 2.0
+        })
+}
+
+/// Lamps along streets where OpenStreetMap maps none.
+fn street_lamps(out: &mut Placer) -> Result<()> {
+    /// Meters between a lamp on a signal's pole and the next one.
+    const FROM_SIGNAL: f64 = 18.0;
     let env = out.env;
-    let roads = env.input.roads;
-    let bridges = gantries::load()?;
     let lamps: RTree<[f64; 2]> = RTree::bulk_load(
         env.input
             .osm
@@ -529,6 +548,79 @@ fn along_streets(out: &mut Placer) -> Result<()> {
             .map(|(n, _)| env.input.osm.pos[*n as usize].to_array())
             .collect(),
     );
+    let lined = |e: &Edge| {
+        let a = &e.attr;
+        let open = !a.tunnel && !a.bridge && !a.link;
+        open && a.lit && a.class.street() && a.class > RoadClass::Trunk
+    };
+    // Driveways and crosswalks cut a street into short edges.
+    let runs: Vec<&[Edge]> = env
+        .input
+        .roads
+        .edges
+        .chunk_by(|a, b| a.way == b.way && a.attr.to == b.attr.from && lined(a) == lined(b))
+        .filter(|run| lined(&run[0]))
+        .collect();
+    let found: Vec<Vec<(DVec2, DVec2)>> = runs
+        .par_iter()
+        .map(|run| {
+            let class = run[0].attr.class;
+            let mut ends = vec![0.0];
+            let mut signals = Vec::new();
+            let cums: Vec<Vec<f64>> = run.iter().map(|e| geom::cumulative(&e.pts)).collect();
+            for (e, cum) in run.iter().zip(&cums) {
+                let start = ends[ends.len() - 1];
+                let end = start + cum[cum.len() - 1];
+                let at = [(e.attr.control_from, start), (e.attr.control_to, end)];
+                signals.extend(at.iter().filter(|c| c.0 == Control::Signal).map(|c| c.1));
+                ends.push(end);
+            }
+            let total = ends[ends.len() - 1];
+            if total <= 30.0 {
+                return Vec::new();
+            }
+            let spacing = match class {
+                RoadClass::Residential => 75.0,
+                RoadClass::Tertiary => 60.0,
+                _ if run[0].attr.width() > 16.0 => 36.0,
+                _ => 48.0,
+            };
+            let n = (total / spacing).round().max(1.0) as usize;
+            let place = |k: usize| {
+                let s = total * (k as f64 + 0.5) / n as f64;
+                if class <= RoadClass::Tertiary
+                    && signals.iter().any(|at| (at - s).abs() < FROM_SIGNAL)
+                {
+                    return None;
+                }
+                let i = ends.partition_point(|&v| v <= s) - 1;
+                let (p, d) = geom::point_at(&run[i].pts, &cums[i], s - ends[i]);
+                let half = run[i].attr.width() as f64 / 2.0;
+                let right = class == RoadClass::Residential
+                    || k.is_multiple_of(2)
+                    || other_half(env, p, d, half);
+                let dir = if right { -geom::left(d) } else { geom::left(d) };
+                let q = p + dir * (half + 0.9);
+                let q = off_pavement(env, q, dir);
+                let mapped = lamps
+                    .nearest_neighbor(q.to_array())
+                    .is_some_and(|l| DVec2::from(*l).distance(q) < 45.0);
+                (!mapped && env.buildings_near(q, 60.0) > 1 && !env.on_street(q, 0.3))
+                    .then_some((q, -dir))
+            };
+            (0..n).filter_map(place).collect()
+        })
+        .collect();
+    for (p, facing) in found.into_iter().flatten() {
+        out.ground(p, facing, PropKind::StreetLight);
+    }
+    Ok(())
+}
+
+fn along_streets(out: &mut Placer) -> Result<()> {
+    let env = out.env;
+    let roads = env.input.roads;
+    let bridges = gantries::load()?;
     let found: Vec<Vec<(DVec2, DVec2, PropKind)>> = roads
         .edges
         .par_iter()
@@ -541,30 +633,6 @@ fn along_streets(out: &mut Placer) -> Result<()> {
             let half = a.width() as f64 / 2.0;
             let cum = geom::cumulative(&e.pts);
             let total = cum[cum.len() - 1];
-            let spacing = match a.class {
-                RoadClass::Residential => 75.0,
-                RoadClass::Tertiary => 60.0,
-                _ => 48.0,
-            };
-            if a.lit && !a.link && a.class > RoadClass::Trunk && total > 30.0 {
-                let n = (total / spacing).round().max(1.0) as usize;
-                for k in 0..n {
-                    let (p, d) = geom::point_at(&e.pts, &cum, total * (k as f64 + 0.5) / n as f64);
-                    let side = if a.class == RoadClass::Residential || k % 2 == 0 {
-                        -1.0
-                    } else {
-                        1.0
-                    };
-                    let dir = geom::left(d) * side;
-                    let q = p + dir * (half + 0.9);
-                    let mapped = lamps
-                        .nearest_neighbor(q.to_array())
-                        .is_some_and(|l| DVec2::from(*l).distance(q) < 45.0);
-                    if !mapped && env.buildings_near(q, 60.0) > 1 && !env.on_street(q, 0.3) {
-                        v.push((q, -dir, PropKind::StreetLight));
-                    }
-                }
-            }
             let r = geom::hash01(e.way, a.from.0 as i64, 21);
             if !a.link && total > 130.0 && a.class <= RoadClass::Tertiary && r < 0.4 {
                 let (p, d) = geom::point_at(&e.pts, &cum, 45.0);
