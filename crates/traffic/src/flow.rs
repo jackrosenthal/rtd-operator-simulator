@@ -11,7 +11,7 @@ use rtd_core::geo;
 use rtd_core::network::Network;
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, RoadGraph};
 use rtd_world::surface::ribbon::street;
-use rtd_world::{Turn, World};
+use rtd_world::{ObstacleKind, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 
@@ -684,6 +684,8 @@ impl Traffic {
             .collect();
         let mut sum: f64 = options.iter().map(|o| o.1).sum();
         let mut tries = if opening { target * 4 } else { 3 };
+        // Empty streets look worse than a car which appears far away.
+        let picky = !opening && count as f64 > 0.85 * target as f64;
         let mut rng = self.rng((3u8, self.time.to_bits()));
         while count < target && tries > 0 && sum > 0.01 {
             tries -= 1;
@@ -696,7 +698,7 @@ impl Traffic {
             };
             let s = &self.flow.region[options[k].0];
             let (street, part) = (s.street.clone(), s.part);
-            if self.spawn(world, &street, part, &mut rng) {
+            if self.spawn(world, &street, part, picky, &mut rng) {
                 count += 1;
                 let less = options[k].1.min(1.0);
                 options[k].1 -= less;
@@ -708,7 +710,52 @@ impl Traffic {
         }
     }
 
-    fn spawn(&mut self, world: &World, street: &Arc<Street>, part: u16, rng: &mut Pcg32) -> bool {
+    /// Whether the player could watch something appear at `p`.
+    fn in_sight(&self, world: &World, p: DVec3) -> bool {
+        /// Meters from which a car is too small to notice.
+        const NOTICE: f64 = 450.0;
+        /// Height of the eyes, and of the top of a car.
+        const EYES: f64 = 2.5;
+        const TOP: f64 = 1.5;
+        /// Meters between looks for buildings.
+        const STEP: f64 = 12.0;
+        let (a, b) = (self.focus.truncate(), p.truncate());
+        let way = b - a;
+        let behind = self.player.as_ref().is_some_and(|p| {
+            let front = p.sections.first();
+            front.is_some_and(|s| s.axis.dot(way) < 0.0)
+        });
+        if behind || way.length() > NOTICE {
+            return false;
+        }
+        let steps = (way.length() / STEP).ceil();
+        !(0..steps as usize).any(|k| {
+            let middle = a + way * ((k as f64 + 0.5) / steps);
+            let mut hidden = false;
+            world.obstacles_near(middle, STEP / 2.0, |o| {
+                let wall = o.b - o.a;
+                let cross = way.perp_dot(wall);
+                if o.kind != ObstacleKind::Building || cross.abs() < 1e-6 {
+                    return;
+                }
+                let f = (o.a - a).perp_dot(wall) / cross;
+                let g = (o.a - a).perp_dot(way) / cross;
+                let z = self.focus.z + EYES + (p.z + TOP - self.focus.z - EYES) * f;
+                let hit = (0.0..1.0).contains(&f) && (0.0..=1.0).contains(&g);
+                hidden |= hit && o.z.0 < z && z < o.z.1;
+            });
+            hidden
+        })
+    }
+
+    fn spawn(
+        &mut self,
+        world: &World,
+        street: &Arc<Street>,
+        part: u16,
+        picky: bool,
+        rng: &mut Pcg32,
+    ) -> bool {
         if !leads_on(&mut self.streets, street.road) {
             return false;
         }
@@ -753,7 +800,7 @@ impl Traffic {
             axis: t,
             half: DVec2::new(traits.length / 2.0 + room, 1.2),
         };
-        if self.space.blocked(&spot, p.z, 0.0, None) {
+        if self.space.blocked(&spot, p.z, 0.0, None) || picky && self.in_sight(world, p) {
             return false;
         }
         let mut course = Course::default();
