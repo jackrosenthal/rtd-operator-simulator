@@ -1,6 +1,8 @@
 //! The name and the icon of the game, with RTD's logo.
 
-use egui::{Align2, Color32, ColorImage, Rect, Sense, TextureHandle, Ui, pos2, vec2};
+use std::sync::Arc;
+
+use egui::{Color32, ColorImage, Galley, Pos2, Rect, Sense, TextureHandle, Ui, pos2, vec2};
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
 use winit::window::Icon;
@@ -42,20 +44,22 @@ pub fn title(ui: &mut Ui, date: &str, color: Color32) {
     let left = rect.left() + size.x + gap;
     let foot = rect.center().y + capitals / 2.0;
     let at = pos2(left, foot - base);
-    // A shadow parts the letters from a bright picture.
+    shaded(ui, at, galley, Color32::WHITE, 1.5);
+    let date = ui
+        .painter()
+        .layout_no_wrap(date.to_owned(), theme::body(17.0), color);
+    let at = pos2(left + 2.0, rect.bottom() - date.size().y);
+    shaded(ui, at, date, color, 1.0);
+}
+
+/// Letters over a shadow, which parts them from a bright picture.
+fn shaded(ui: &Ui, at: Pos2, text: Arc<Galley>, color: Color32, reach: f32) {
     let dark = theme::INK.gamma_multiply(0.45);
-    for by in [vec2(0.0, 1.5), vec2(1.5, 1.5)] {
+    for by in [vec2(0.0, reach), vec2(reach, reach)] {
         ui.painter()
-            .galley_with_override_text_color(at + by, galley.clone(), dark);
+            .galley_with_override_text_color(at + by, text.clone(), dark);
     }
-    ui.painter().galley(at, galley, Color32::WHITE);
-    ui.painter().text(
-        pos2(left + 2.0, rect.bottom()),
-        Align2::LEFT_BOTTOM,
-        date,
-        theme::body(17.0),
-        color,
-    );
+    ui.painter().galley(at, text, color);
 }
 
 /// The window's icon, where the system takes one from the program.
