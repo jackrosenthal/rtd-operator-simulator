@@ -1511,6 +1511,57 @@ impl Shop<'_> {
         self.stalks(b, r, top - 0.07, count, rng);
     }
 
+    /// A bench by the wall, on the side of the door with less room.
+    fn bench(&self, b: &mut Builder, door: f32, rng: &mut Rng) {
+        const HALF: f32 = 0.8;
+        let [u0, u1, ..] = self.r;
+        let left = door - u0 < u1 - door;
+        let (a, z) = if left {
+            (u0 + 0.3, door - 1.6)
+        } else {
+            (door + 1.6, u1 - 0.3)
+        };
+        if z - a < 2.0 * HALF {
+            return;
+        }
+        let f = &self.f;
+        let u = (a + z) / 2.0;
+        let v = self.w.ground_at(u);
+        let wood = self.paint(rng.pick(&[rgb(0x7a5a3c), rgb(0x8c8478), rgb(0x3f5a48)]));
+        for d in [0.24, 0.38, 0.52] {
+            b.bar(
+                wood,
+                f,
+                u - HALF,
+                u + HALF,
+                v + 0.42,
+                v + 0.455,
+                d,
+                d + 0.12,
+                0,
+            );
+        }
+        for up in [0.56, 0.7] {
+            b.bar(
+                wood,
+                f,
+                u - HALF,
+                u + HALF,
+                v + up,
+                v + up + 0.11,
+                0.17,
+                0.2,
+                0,
+            );
+        }
+        let iron = self.paint(DARK);
+        for u in [u - HALF + 0.12, u + HALF - 0.17] {
+            b.bar(iron, f, u, u + 0.05, v, v + 0.42, 0.54, 0.6, 0);
+            b.bar(iron, f, u, u + 0.05, v, v + 0.82, 0.14, 0.17, 0);
+            b.bar(iron, f, u, u + 0.05, v + 0.38, v + 0.42, 0.17, 0.6, 0);
+        }
+    }
+
     /// Tufts of ornamental grass in a rectangle of the walk: along the wall,
     /// and out from the wall.
     fn stalks(&self, b: &mut Builder, r: [f32; 4], v: f32, count: u32, rng: &mut Rng) {
@@ -1539,8 +1590,12 @@ impl Shop<'_> {
             return;
         }
         let trendy = matches!(self.line, Line::Food | Line::Goods | Line::Personal);
-        if walk > 4.5 && rng.chance(0.4) {
+        let wide = walk > 7.0 && u1 - u0 > 8.0;
+        if walk > 4.5 && rng.chance(if wide { 0.8 } else { 0.4 }) {
             self.bed(b, door, rng);
+        }
+        if wide && rng.chance(0.6) {
+            self.bench(b, door, rng);
         }
         if rng.chance(if trendy { 0.5 } else { 0.15 }) {
             // Planters on both sides.
