@@ -1118,8 +1118,7 @@ impl Traffic {
         Some((run.fleet, line.pattern.stops[0].stop))
     }
 
-    /// Whether a bus lays over long before a trip, while another waits for the
-    /// place.
+    /// Whether a bus lays over long before a trip, while another waits behind.
     fn should_make_way(&mut self, i: usize) -> bool {
         let Role::Bus(run) = &self.drivers[i].role else {
             return false;
@@ -1129,13 +1128,30 @@ impl Traffic {
         }
         let day = &self.fleets[run.fleet].day;
         let rest = day.timeline(run.vehicle, run.trip).start().0 as f64 - self.time;
-        let behind = Cause::Behind(Owner::Vehicle(i as u32));
-        let waits = |d: &Driver| d.cause == behind && d.still > 10.0 && d.passing.is_none();
-        if rest < DUE + 30.0 || !self.drivers.iter().any(waits) {
+        if rest < DUE + 30.0 {
             return false;
         }
+        let behind = Cause::Behind(Owner::Vehicle(i as u32));
+        let waits = |d: &Driver| d.cause == behind && d.still > 10.0 && d.passing.is_none();
+        let mut waiting = (0..self.drivers.len()).filter(|&k| waits(&self.drivers[k]));
+        if waiting.clone().any(|k| self.goes_before(k, i)) {
+            return true;
+        }
+        let waited_for = waiting.next().is_some();
         let (track, x) = (run.track.clone(), self.drivers[i].x);
-        self.beside_lane(&track, x)
+        waited_for && self.beside_lane(&track, x)
+    }
+
+    /// Whether bus `k` has to leave before bus `i`, which waits for a trip.
+    fn goes_before(&self, k: usize, i: usize) -> bool {
+        let start = |i: usize| match &self.drivers[i].role {
+            Role::Bus(run) => {
+                let day = &self.fleets[run.fleet].day;
+                Some(day.timeline(run.vehicle, run.trip).start())
+            }
+            _ => None,
+        };
+        start(k).is_some_and(|s| self.awaits(k) != self.awaits(i) || Some(s) < start(i))
     }
 
     /// Joins the shape of the next trip at the end of a deadhead.
