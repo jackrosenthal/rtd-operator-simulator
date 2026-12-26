@@ -160,6 +160,7 @@ struct Monument {
     fineness: f64,
     meshes: Vec<Mesh>,
     lights: Vec<Light>,
+    always: Vec<Light>,
     clocks: Clocks,
     shows: Vec<(MeshHandle, DVec3, Show)>,
 }
@@ -173,6 +174,9 @@ struct Landmark {
     shown: Owned,
     lights: Vec<Light>,
     shining: Vec<LightId>,
+    /// Lamps along ways through, lit all day.
+    always: Vec<Light>,
+    burning: Vec<LightId>,
     clocks: Clocks,
     /// Rides and lamps that follow the opening hours, and the moment that
     /// they show.
@@ -875,10 +879,11 @@ impl Tiles {
                         let old = std::mem::replace(&mut l.stands, new);
                         dismantle(scene, &up, old);
                         l.showing = None;
-                        for id in l.shining.drain(..) {
+                        for id in l.shining.drain(..).chain(l.burning.drain(..)) {
                             scene.remove_light(id);
                         }
                         l.lights = m.lights;
+                        l.always = m.always;
                         std::mem::replace(&mut l.clocks, m.clocks).remove(scene, &self.palette);
                         (l.settled, l.range) = (m.settled, m.range);
                         (l.fineness, l.ordered) = (m.fineness, false);
@@ -1013,6 +1018,8 @@ impl Tiles {
                     shown: Vec::new(),
                     lights: Vec::new(),
                     shining: Vec::new(),
+                    always: Vec::new(),
+                    burning: Vec::new(),
                     clocks: Clocks::default(),
                     stands: Vec::new(),
                     showing: None,
@@ -1063,6 +1070,7 @@ impl Tiles {
                         fineness,
                         meshes,
                         lights: b.lights,
+                        always: b.always,
                         clocks: Clocks::new(b.clocks, Vec::new()),
                         shows,
                     },
@@ -1101,6 +1109,7 @@ impl Tiles {
                 &mut l.shining,
                 sun < -0.02 && away < LIT * 2.0,
             );
+            shine(scene, &l.always, &mut l.burning, away < LIT * 2.0);
             l.clocks.update(scene, &self.palette, &[]);
             // Rides in the distance stand still.
             let seconds = if away < WATCHED * 3.0 {
@@ -1260,7 +1269,7 @@ fn remove_landmark(scene: &mut Scene, palette: &Palette, mut l: Landmark) {
     l.clocks.remove(scene, palette);
     remove(scene, palette.uploader(), l.shown);
     dismantle(scene, palette.uploader(), l.stands);
-    for id in l.shining {
+    for id in l.shining.into_iter().chain(l.burning) {
         scene.remove_light(id);
     }
 }

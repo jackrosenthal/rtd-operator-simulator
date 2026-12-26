@@ -627,6 +627,9 @@ fn populate(
         clocks.extend(b.clocks);
         if b.origin.truncate().distance(center) < 1500.0 {
             lights.extend(b.lights);
+            for l in b.always {
+                scene.add_light(l);
+            }
         }
     }
     worst.sort_by_key(|w| w.0.iter().sum::<Duration>());

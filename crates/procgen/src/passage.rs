@@ -3,7 +3,7 @@
 
 use glam::{DVec3, Vec2, Vec3};
 use rtd_core::world::RoadClass;
-use rtd_render::Surface;
+use rtd_render::{Light, Surface, kelvin};
 
 use crate::kit::{Builder, Cut, Frame, Skin, contains, edge_distance, rgb, segment};
 use crate::palette::{Lamp, Palette};
@@ -225,6 +225,11 @@ impl Passage {
             }
         }
         b.sky = sky;
+    }
+
+    /// Light of one of the fluorescent lamps which [`Self::lamps`] places.
+    pub fn lamp(&self, at: DVec3) -> Light {
+        Light::point(at, kelvin(4000.0), 1000.0, 20.0).in_hall(self.clear)
     }
 
     /// Draws lamps on the ceiling, and gives their places.

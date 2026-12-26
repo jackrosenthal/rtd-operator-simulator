@@ -164,6 +164,7 @@ pub(super) fn build(
         origin,
         pieces: park.pieces,
         lights: Vec::new(),
+        always: Vec::new(),
         clocks: Vec::new(),
         shows: park.shows,
     }

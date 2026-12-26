@@ -210,6 +210,8 @@ pub struct Built {
     pub pieces: Vec<Vec<Lod>>,
     /// In world coordinates, for use after dark.
     pub lights: Vec<Light>,
+    /// The same, lit all day, along the ways through.
+    pub always: Vec<Light>,
     pub clocks: Vec<Clock>,
     /// Rides and lamps that follow the opening hours.
     pub shows: Vec<Show>,
@@ -246,6 +248,7 @@ pub fn build(
     }
     let way = passage(entry, massing, streets, origin);
     let (mut lights, mut clocks) = (Vec::new(), Vec::new());
+    let mut always = Vec::new();
     let lods = [
         (Detail::Near, 0.42),
         (Detail::Middle, 0.1),
@@ -266,7 +269,11 @@ pub fn build(
             }
             p.open(&mut stage.b, 0);
             if lined && detail == Detail::Near {
-                p.lamps(&mut stage.b, palette);
+                always = p
+                    .lamps(&mut stage.b, palette)
+                    .into_iter()
+                    .map(|at| p.lamp(at.as_dvec3() + origin))
+                    .collect();
             }
         }
         if detail == Detail::Near {
@@ -285,6 +292,7 @@ pub fn build(
         origin,
         pieces: vec![lods.into()],
         lights,
+        always,
         clocks: Clock::join(origin, clocks),
         shows: Vec::new(),
     }
