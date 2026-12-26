@@ -632,6 +632,13 @@ impl Inputs<'_> {
                 surfaces.push((s, r.tidy(1.0, 0.03)));
             }
         }
+        if !surfaces.is_empty() {
+            let mut rolled = [asphalt.contours, rolled.contours].concat();
+            let turns = aprons.iter().filter(|a| a.0 == Surface::Asphalt);
+            rolled.extend(turns.flat_map(|a| a.1.contours.iter().cloned()));
+            let rolled = Region::union(&rolled);
+            close_seams(&pavement, &rolled, &mut surfaces);
+        }
         let mut parts = outlines(true);
         parts.extend(self.joints(&drawn, &nodes, minor));
         let drive = Region::union(&parts).tidy(FINE.0, FINE.1);
@@ -2121,6 +2128,44 @@ const ISLAND_CLEAR: f64 = 2.0;
 
 fn has_median(e: &RoadEdge) -> bool {
     e.lanes.iter().any(|l| l.kind == LaneKind::Median)
+}
+
+/// Gives pavement outside the strips of the roads, e.g., wedges at bends and
+/// rounded corners, the surface which borders most of the outline.
+fn close_seams(pavement: &Region, asphalt: &Region, surfaces: &mut Vec<(Surface, Region)>) {
+    const BESIDE: f64 = 0.1;
+    const STEP: f64 = 0.5;
+    let mut known = asphalt.contours.clone();
+    known.extend(surfaces.iter().flat_map(|s| s.1.contours.iter().cloned()));
+    let bare = pavement.minus(&Region::union(&known)).tidy(0.05, 0.0);
+    let mut lookups = vec![Lookup::new(asphalt)];
+    lookups.extend(surfaces.iter().map(|s| Lookup::new(&s.1)));
+    let mut seams: Vec<Vec<Contour>> = vec![vec![]; lookups.len()];
+    for c in bare.contours.into_iter().filter(|c| area(c) > 0.0) {
+        let mut borders = vec![0.0; lookups.len()];
+        for (i, &q) in c.iter().enumerate() {
+            let (a, b) = (unsnap(c[(i + c.len() - 1) % c.len()]), unsnap(q));
+            let out = -(b - a).normalize_or_zero().perp() * BESIDE;
+            let n = (a.distance(b) / STEP).ceil();
+            for k in 0..n as usize {
+                let p = a.lerp(b, (k as f64 + 0.5) / n) + out;
+                if let Some(i) = lookups.iter().position(|l| l.contains(p)) {
+                    borders[i] += a.distance(b) / n;
+                }
+            }
+        }
+        let most = (0..borders.len()).max_by(|&a, &b| borders[a].total_cmp(&borders[b]));
+        if let Some(i) = most.filter(|&i| borders[i] > 0.0) {
+            seams[i].push(c);
+        }
+    }
+    for ((_, r), seams) in surfaces.iter_mut().zip(seams.into_iter().skip(1)) {
+        if !seams.is_empty() {
+            let seams = Region { contours: seams }.offset(0.05).minus(asphalt);
+            r.contours.extend(seams.contours);
+            *r = Region::union(&r.contours).tidy(1.0, 0.03);
+        }
+    }
 }
 
 impl Labels {
