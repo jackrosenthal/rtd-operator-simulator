@@ -11,9 +11,9 @@ use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::Placed;
 use crate::drape::Drape;
-use crate::kit::{Builder, bounding_box, contains, edge_distance, ring, segment};
+use crate::kit::{Builder, Rng, Skin, bounding_box, contains, edge_distance, rgb, ring, segment};
 use crate::paint::GroundMaterials;
-use crate::{fracture, rocks, tunnels};
+use crate::{fracture, glyphs, rocks, tunnels};
 
 const PARAPET: f32 = 0.86;
 /// Deck slab, and the depth of the girders below.
@@ -495,7 +495,11 @@ pub fn build(
                     bore(&mut out, l, m);
                 }
                 for c in mouths {
-                    arch_portal(&mut out, c, ground, origin, m);
+                    if masonry(c, origin) {
+                        stone_portal(&mut out, c, ground, origin, m);
+                    } else {
+                        arch_portal(&mut out, c, ground, origin, m);
+                    }
                 }
             }
             Level::Tunnel => {
@@ -1434,6 +1438,196 @@ fn arch_portal(out: &mut Builder, c: &Mouth, ground: &Drape, origin: DVec2, m: &
         out.quad(m.wall, cap);
         out.quad(m.wall, [cap[1], cap[0], cap[3], cap[2]]);
     }
+}
+
+/// The west end of the tunnel in Boulder Canyon has a face of stone, unlike
+/// the east end.
+fn masonry(c: &Mouth, origin: DVec2) -> bool {
+    let tunnel = rtd_core::geo::project(40.0056, -105.3349);
+    c.out.x < 0.0 && (origin + c.p.as_dvec2()).distance(tunnel) < 200.0
+}
+
+/// Face of pink stone in steps, with a ring of pale blocks around an arched
+/// opening.
+fn stone_portal(out: &mut Builder, c: &Mouth, ground: &Drape, origin: DVec2, m: &GroundMaterials) {
+    /// Depth of the blocks around the opening.
+    const RING: f32 = 1.1;
+    const FOOT: f32 = -0.4;
+    const CAP: f32 = 0.34;
+    if !inside(c.p.as_dvec2()) {
+        return;
+    }
+    // To the right for drivers who enter.
+    let n = c.out.perp();
+    let at = |x: f32, y: f32, front: f32| (c.p + n * x + c.out * front).extend(c.z + y);
+    let half = c.half - 0.5;
+    let open = half + LINING as f32;
+    let wide = open + 2.3;
+    let land = |x: f32, back: f32| {
+        let g = ground.ground(c.p + n * x - c.out * back);
+        g.map_or(8.5, |g| g.0 - c.z)
+    };
+    let top = (land(0.0, 2.0) + 0.6).clamp(8.4, 9.6);
+    brow(out, c, (wide, top - 1.1), ground, origin, m);
+
+    let pink = rgb(0xffe4f4);
+    let buff = rgb(0xfff0d4);
+    let mut steps = vec![
+        (-wide, -0.67 * open, top - 0.35, pink),
+        (-0.67 * open, 0.84 * open, top, pink),
+        (0.84 * open, wide, top - 0.35, pink),
+    ];
+    // The wall goes on to the left as far as the hill stands behind.
+    let wing = (1..=8)
+        .map(|k| wide + 0.5 * k as f32)
+        .take_while(|&x| land(-x, 2.0) > 4.0)
+        .last();
+    if let Some(x) = wing {
+        steps.insert(0, (-x, -wide, top - 0.7, buff));
+    }
+
+    let stone = Surface::Stone.into();
+    let (around, over) = (open + RING - 0.2, RISE + RING - 0.2);
+    let facing = c.out.extend(0.0);
+    let along = n.extend(0.0).extend(1.0);
+    for &(x0, x1, high, color) in &steps {
+        let arc = (0..=16)
+            .map(|k| -around * (std::f32::consts::PI * k as f32 / 16.0).cos())
+            .filter(|x| (x0 + 0.02..x1 - 0.02).contains(x));
+        let xs: Vec<f32> = std::iter::once(x0).chain(arc).chain([x1]).collect();
+        for w in xs.windows(2) {
+            let above = w[0].midpoint(w[1]).abs() < around;
+            let low = |x: f32| match above {
+                true => SPRING + over * (1.0 - (x / around).powi(2)).max(0.0).sqrt(),
+                false => FOOT,
+            };
+            let corners = [
+                (w[0], low(w[0])),
+                (w[1], low(w[1])),
+                (w[1], high),
+                (w[0], high),
+            ];
+            // Larger stones than those of buildings.
+            let v = corners.map(|(x, y)| {
+                let uv = Vec2::new(x, y) * 0.42;
+                out.vertex(at(x, y, 0.3), facing, along, uv, color)
+            });
+            out.indices(stone, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
+        }
+        let mut rng = Rng::at(x0, high);
+        let count = ((x1 - x0) / 1.2).round().max(1.0);
+        for k in 0..count as usize {
+            let x = |k: usize| x0 + (x1 - x0) * k as f32 / count;
+            let (a, b) = (x(k) + 0.01, x(k + 1) - 0.01);
+            let (y0, y1) = (high, high + CAP);
+            let skin = pale(&mut rng);
+            out.quad(
+                skin,
+                [
+                    at(a, y0, 0.44),
+                    at(b, y0, 0.44),
+                    at(b, y1, 0.44),
+                    at(a, y1, 0.44),
+                ],
+            );
+            out.quad(
+                skin,
+                [
+                    at(a, y1, 0.44),
+                    at(b, y1, 0.44),
+                    at(b, y1, -0.5),
+                    at(a, y1, -0.5),
+                ],
+            );
+            out.quad(
+                skin,
+                [
+                    at(b, y0, 0.3),
+                    at(a, y0, 0.3),
+                    at(a, y0, 0.44),
+                    at(b, y0, 0.44),
+                ],
+            );
+        }
+        for (x, f0, f1) in [(x0, -2.5, 0.3), (x1, 0.3, -2.5)] {
+            // Only the ends of the wall reach the ground.
+            let low = if x.abs() < wide - 0.01 {
+                high - 0.4
+            } else {
+                FOOT
+            };
+            let q = [
+                at(x, low, f0),
+                at(x, low, f1),
+                at(x, high + CAP, f1),
+                at(x, high + CAP, f0),
+            ];
+            out.quad(Skin::new(stone, color), q);
+        }
+    }
+
+    // Blocks from the left foot over the crown to the right foot, as pairs of
+    // points on the opening and on the outside.
+    const COURSES: usize = 3;
+    const BLOCKS: usize = 21;
+    let course = |k: usize| FOOT + (SPRING - FOOT) * k as f32 / COURSES as f32;
+    let leg = |x: f32, k: usize| {
+        [
+            Vec2::new(open * x, course(k)),
+            Vec2::new((open + RING) * x, course(k)),
+        ]
+    };
+    let bend = |k: usize| {
+        let (sin, cos) = (std::f32::consts::PI * k as f32 / BLOCKS as f32).sin_cos();
+        [0.0, RING].map(|r| Vec2::new(-(open + r) * cos, SPRING + (RISE + r) * sin))
+    };
+    let joints: Vec<[Vec2; 2]> = (0..COURSES)
+        .map(|k| leg(-1.0, k))
+        .chain((0..=BLOCKS).map(bend))
+        .chain((0..COURSES).rev().map(|k| leg(1.0, k)))
+        .collect();
+    let mortar = Skin::new(Surface::ConcreteWall.into(), rgb(0x8c847a));
+    let mut rng = Rng::at(c.p.x, c.p.y);
+    for w in joints.windows(2) {
+        let [a, b] = [w[0], w[1]];
+        let front = |[a0, a1]: [Vec2; 2], [b0, b1]: [Vec2; 2], d: f32| {
+            [a0, b0, b1, a1].map(|p| at(p.x, p.y, d))
+        };
+        out.quad(mortar, front(a, b, 0.38));
+        let gap = 0.014 / a[1].distance(b[1]);
+        let cut = |t: f32| [a[0].lerp(b[0], t), a[1].lerp(b[1], t)];
+        let skin = pale(&mut rng);
+        out.quad(skin, front(cut(gap), cut(1.0 - gap), 0.42));
+        let lip = [(a, 0.42), (a, -0.1), (b, -0.1), (b, 0.42)];
+        out.quad(skin, lip.map(|(p, d)| at(p[0].x, p[0].y, d)));
+    }
+
+    // Clearance.
+    let paint = |hex: u32| Skin::new(Surface::MetalPainted.into(), rgb(hex));
+    let (x, y) = (0.45 * open, SPRING + RISE + 0.75);
+    let (w, h) = (1.1, 0.34);
+    out.quad(
+        paint(0xf7b500),
+        [(-w, -h), (w, -h), (w, h), (-w, h)].map(|p| at(x + p.0, y + p.1, 0.46)),
+    );
+    for piece in glyphs::word("14 FT 11 IN", 1.8, 0.34) {
+        if let [a, b, c, d] = piece[..] {
+            let q = [a, b, c, d].map(|p| at(x + p.x, y - 0.17 + p.y, 0.47));
+            out.quad(paint(0x101010), q);
+        }
+    }
+}
+
+/// Gray to buff stone of blocks cut to size.
+fn pale(rng: &mut Rng) -> Skin {
+    let color = rng.pick(&[
+        rgb(0xfffaf0),
+        rgb(0xf0ece4),
+        rgb(0xfff0dc),
+        rgb(0xe0dcd6),
+        rgb(0xf6e4d0),
+    ]);
+    Skin::new(Surface::ConcreteWall.into(), color)
 }
 
 /// From the opening of a tunnel to the ends of the wall around it.
