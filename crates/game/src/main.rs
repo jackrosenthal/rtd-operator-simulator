@@ -65,6 +65,15 @@ struct Cli {
     /// flashes.
     #[arg(long, default_value_t = 4, requires = "moving")]
     written: u32,
+    /// With --moving, turn the operator's head to the left by this many degrees
+    /// per second.
+    #[arg(
+        long,
+        allow_hyphen_values = true,
+        default_value_t = 0.0,
+        requires = "moving"
+    )]
+    turning: f32,
     /// With --moving, pretend that the first frames are slow and the later ones
     /// fast, so that the internal resolution falls and rises as in the game.
     #[arg(long, requires = "moving")]
@@ -259,6 +268,7 @@ fn main() -> Result<()> {
             frames: cli.frames,
             moving: cli.moving,
             written: cli.written,
+            turning: cli.turning,
             strain: cli.strain,
         };
         return headless::screenshot(&catalog, &config, &cli.work, &shot);

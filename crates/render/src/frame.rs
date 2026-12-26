@@ -91,6 +91,7 @@ pub(crate) struct FrameUniform {
     pub probe_before: [[f32; 4]; 3],
     pub probe_cell: [[i32; 4]; 3],
     pub relief: [f32; 4],
+    pub cab_before: Mat4,
     pub cabin: Cabin,
     pub spray: [[[f32; 4]; 2]; SPRAYS],
 }
@@ -112,6 +113,15 @@ pub(crate) struct Cabin {
     pub image: u32,
     /// Brightness of the lamps.
     pub lamps: f32,
+}
+
+impl Cabin {
+    /// `None` far from any cabin.
+    pub fn matrix(&self) -> Option<Mat4> {
+        let [x, y, z] = self.space;
+        let m = Mat4::from_cols_array_2d(&[x, y, z, [0.0, 0.0, 0.0, 1.0]]).transpose();
+        (m.determinant() != 0.0).then_some(m)
+    }
 }
 
 /// Mirrors `View` in `view.wgsl`.

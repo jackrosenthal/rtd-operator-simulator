@@ -221,6 +221,8 @@ pub struct Renderer {
     mirrored: [Option<u32>; MAX_VIEWS],
     previous: Option<Camera>,
     windshield: Windshield,
+    /// Takes camera-relative positions into the last frame's cabin.
+    cab: Option<Mat4>,
     index: u32,
     /// Frames since the history was discarded.
     settled: u32,
@@ -304,6 +306,7 @@ impl Renderer {
             mirrored: [None; MAX_VIEWS],
             previous: None,
             windshield: Windshield::default(),
+            cab: None,
             index: 0,
             settled: 0,
             resized: 0.0,
@@ -874,6 +877,15 @@ impl Renderer {
             }
         }
         self.windshield = scene.windshield;
+        let cabin = cabin(scene, &self.geometry, camera.position);
+        let cab = cabin.matrix();
+        let cab_before = match (
+            std::mem::replace(&mut self.cab, cab).filter(|_| !reset),
+            cab,
+        ) {
+            (Some(before), Some(now)) => views[0].prev_view_proj * before.inverse() * now,
+            _ => views[0].clean_view_proj,
+        };
         // The dome's texels take turns, so a jump would show old clouds among
         // the new.
         let jump = self.clouds_at.distance(drift) > 20.0;
@@ -945,7 +957,8 @@ impl Renderer {
             probe_before: grids.before,
             probe_cell: grids.cell,
             relief: grids.relief,
-            cabin: cabin(scene, &self.geometry, camera.position),
+            cab_before,
+            cabin,
             spray: spray(scene, camera.position),
         };
         gpu.queue

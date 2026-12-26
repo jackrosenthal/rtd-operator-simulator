@@ -445,6 +445,19 @@ fn thin_lines(around: array<f32, 9>, at: vec2i, size: vec2i) -> f32 {
     return most;
 }
 
+fn ray(uv: vec2f) -> vec3f {
+    let far = view.inv_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1e-7, 1.0);
+    return normalize(far.xyz / far.w);
+}
+
+// How far across the picture a point lay from its place now in the last frame,
+// whose projection is `before`.
+fn moved(p: vec4f, before: mat4x4f) -> vec2f {
+    let then = before * p;
+    let now = view.clean_view_proj * p;
+    return (then.xy / then.w - now.xy / now.w) * vec2f(0.5, -0.5);
+}
+
 // Temporal antialiasing, and upscaling to the size of the history.
 // tex0 current, tex1 history, tex3 motion.
 @fragment
@@ -505,7 +518,9 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let drop = max(smoothstep(0.88, 0.94, glass), smoothstep(0.2, 0.4, glass - clear)) * f32(drops);
     let velocity = textureLoad(tex3, nearest, 0).xy;
     var prev = in.uv + velocity;
-    if drop > 0.5 { prev = in.uv; }
+    // Of the windshield, about an arm's length from the eyes.
+    let cab = moved(vec4f(0.9 * ray(in.uv), 1.0), frame.cab_before);
+    if drop > 0.5 { prev = in.uv + cab; }
     // The limit lets the picture follow changes in light.
     let speed = length(velocity * view.size);
     var most_seen = mix(14.0, 6.0, saturate(speed * 0.05));
@@ -531,18 +546,17 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     }
     if best <= 0.0 && drop <= 0.5 {
         // The sky only turns with the camera.
-        let far = view.inv_view_proj * vec4f(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, 1e-7, 1.0);
-        let c = view.prev_view_proj * vec4f(normalize(far.xyz / far.w), 0.0);
-        let now = view.clean_view_proj * vec4f(normalize(far.xyz / far.w), 0.0);
-        prev = in.uv + (c.xy / c.w - now.xy / now.w) * vec2f(0.5, -0.5);
+        prev = in.uv + moved(vec4f(ray(in.uv), 0.0), view.prev_view_proj);
     }
     // The street which the cab just uncovered has no past, only the cab's color.
     var bare = 0.0;
-    if speed > 2.0 && best > 0.0 && drop <= 0.5 {
+    let passing = length((velocity - cab) * view.size);
+    if passing > 2.0 && best > 0.0 && drop <= 0.5 {
         for (var i = 0; i < 4; i++) {
-            let q = clamp(vec2i(prev * vec2f(size)) + vec2i(i % 2, i / 2) * 2 - 1, vec2i(0), size - 1);
+            let q = clamp(vec2i((prev - cab) * vec2f(size)) + vec2i(i % 2, i / 2) * 2 - 1, vec2i(0), size - 1);
             if textureLoad(depth_map, q, 0) < best * 1.5 { continue; }
-            bare = max(bare, step(length(textureLoad(tex3, q, 0).xy * view.size), speed * 0.25));
+            let fixed = length((textureLoad(tex3, q, 0).xy - cab) * view.size);
+            bare = max(bare, step(fixed, passing * 0.25));
         }
         current = mix(current, soft.rgb / soft.a, bare);
         near = mix(near, 1.0, bare);

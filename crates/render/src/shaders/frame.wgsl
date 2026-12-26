@@ -96,6 +96,9 @@ struct Frame {
     // Middle of the relief relative to the main camera, one over the width,
     // and the height to add to the relief's heights.
     relief: vec4f,
+    // Takes main-camera-relative positions fixed to the cab to where the last
+    // frame drew them.
+    cab_before: mat4x4f,
     // Start and radius of each trail of mist, and then the length and density.
     // Rows which take camera-relative positions into the nearest cabin.
     cabin: array<vec4f, 3>,

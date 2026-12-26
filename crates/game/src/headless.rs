@@ -197,6 +197,8 @@ pub struct Shot {
     pub moving: bool,
     /// Frames which a moving picture writes.
     pub written: u32,
+    /// Degrees by which the head turns to the left per second.
+    pub turning: f32,
     /// Whether the internal resolution falls and rises meanwhile.
     pub strain: bool,
 }
@@ -310,6 +312,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
             if i % 60 == 0 {
                 events = sim.stream_all(radius);
             }
+            view.rig.turn((shot.turning * dt).to_radians(), 0.0);
         }
         let start = Instant::now();
         view.update(&sim, &devices, 1.0, dt, events);
