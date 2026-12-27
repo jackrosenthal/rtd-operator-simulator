@@ -376,7 +376,7 @@ fn curbs(s: ptr<function, Surf>, kind: u32, uv: vec2f, place: vec3f, blot: vec4f
         let scuff = smoothstep(0.46, 0.62, rub.g) * smoothstep(0.35, 0.5, blot.a) * smoothstep(0.0, 0.3, face);
         grime = max(grime, 0.7 * near * scuff);
         // The face stays dirtier than the top, which feet and rain clean.
-        grime = max(grime, (0.15 + 0.5 * smoothstep(0.35, 0.6, spots.r)) * mix(0.25, 1.0, face));
+        grime = max(grime, (0.05 + 0.4 * smoothstep(0.42, 0.66, spots.r)) * mix(0.4, 1.0, face));
     }
     (*s).albedo *= 1.0 - vec3f(0.62, 0.64, 0.68) * grime;
     (*s).roughness = mix((*s).roughness, 1.0, grime);
