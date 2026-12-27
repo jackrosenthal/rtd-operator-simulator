@@ -367,7 +367,7 @@ outline = [
 ]
 
 [[place.paving]]
-finish = "Slabs b5a992"
+finish = "Slabs c2a67c"
 over = true
 outline = [
   [[-23703.51, 29537.82], [-23698.87, 29539.08], [-23700.80, 29546.22], [-23705.43, 29544.97]],
