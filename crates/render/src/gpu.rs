@@ -24,6 +24,10 @@ pub struct GpuArgs {
     /// Read shaders from this folder, to try changes without a build.
     #[arg(long, value_name = "FOLDER", help_heading = "Development")]
     pub shaders: Option<PathBuf>,
+    /// Draw the shadow map nearest the camera with this share of the detail of
+    /// the picture, from 0 to 1.
+    #[arg(long, value_name = "SHARE", help_heading = "Development")]
+    pub first_shadow_detail: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -55,6 +59,8 @@ pub struct Gpu {
     pub(crate) caps: Caps,
     /// See [`GpuArgs::shaders`].
     pub(crate) shaders: Option<Arc<Path>>,
+    /// See [`GpuArgs::first_shadow_detail`].
+    pub(crate) first_shadow_detail: Option<f32>,
 }
 
 /// No driver offers an interface which the renderer can use.
@@ -198,6 +204,7 @@ impl Gpu {
             queue,
             caps,
             shaders: args.shaders.as_deref().map(Arc::from),
+            first_shadow_detail: args.first_shadow_detail,
         })
     }
 
