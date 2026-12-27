@@ -213,7 +213,7 @@ pub fn take_part(config: Config, dir: PathBuf, args: &FilmArgs, size: (u32, u32)
     let mut last = began;
     let mut moments = args.race_at.iter().filter(|_| args.race_pictures.is_some());
     let mut next = moments.next();
-    let (mut asked, mut longest) = (false, 0.0_f32);
+    let (mut asked, mut frames) = (false, Vec::new());
     loop {
         let dt = last.elapsed().as_secs_f64();
         last = Instant::now();
@@ -236,10 +236,10 @@ pub fn take_part(config: Config, dir: PathBuf, args: &FilmArgs, size: (u32, u32)
         let Some(client) = &race.client else { continue };
         if let Some(run) = &client.run {
             if run.going() {
-                longest = longest.max(dt as f32);
+                frames.push((dt as f32, run.now.time()));
             }
             if run.now.ended.is_some() {
-                report(run, longest);
+                report(run, frames);
                 // Lets the others hear the end.
                 std::thread::sleep(Duration::from_secs(1));
                 return Ok(());
@@ -260,8 +260,22 @@ pub fn take_part(config: Config, dir: PathBuf, args: &FilmArgs, size: (u32, u32)
     }
 }
 
-fn report(run: &Run, longest: f32) {
-    println!("longest frame: {:.0} ms", longest * 1e3);
+/// `frames` has the seconds which each frame took, and the race's time then.
+fn report(run: &Run, mut frames: Vec<(f32, f32)>) {
+    frames.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let part = |p: f32| {
+        let i = (frames.len() as f32 * p) as usize;
+        frames.get(i).map_or(0.0, |f| f.0 * 1e3)
+    };
+    println!(
+        "{} frames: half within {:.0} ms, and 99 % within {:.0} ms",
+        frames.len(),
+        part(0.5),
+        part(0.99)
+    );
+    for (took, at) in frames.iter().rev().take(5) {
+        println!("  {:.0} ms at {at:.1} s", took * 1e3);
+    }
     for (what, d) in ["my bus", "the others"].iter().zip(&run.drift) {
         println!(
             "corrections of {what}: {:.3} m on average, {:.2} m at most, {} of {} above 0.5 m",
