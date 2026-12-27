@@ -155,6 +155,7 @@ benches and in line is **A**.
 
 [directory]: https://www.rtd-denver.com/about-rtd/projects/restoring-dus
 [screens]: https://www.rtd-denver.com/community/news/2026/rtd-updates-live-digital-displays-to-improve-real-time-information
+[box]: https://www.enr.com/articles/22641-denver-union-station-remodel-becomes-multi-modal-transit-hub?page=2
 [sales]: https://www.rtd-denver.com/fares-passes/passes-and-ticket-books/sales-outlets
 
 ### Bus lanes
@@ -179,6 +180,12 @@ Measured from the floor plan listed in [station-diagrams.md](station-diagrams.md
 later version of the map and the model.  The plan has no scale.  The elevators, whose
 places are known, give 0.0845 m per pixel at a width of 1764 px.  Places along the hall
 are within about 2.5 m, and distances between parts of the plan within about 0.5 m.
+
+The width agrees with [ENR][box], which gives the bus facility as 150 ft wide with outer
+walls 2 ft thick (**C**), so 44.5 m inside.  From curb to far wall, the lanes are 9.2 to
+11.5 m wide on the southwest side, and 12.3 to 14.8 m on the northeast side.  Three buses
+fit side by side: one at the gate, one passing, and one along the far wall.  The plan shows
+staged buses on the northeast side only.  The map's lanes are still about 7 m wide.
 
 | Part | Place |
 |---|---|
