@@ -767,6 +767,8 @@ fn around<'a>(
         date: plan.date,
         weather: &plan.weather,
         time: plan.start,
+        pace: 1.0,
+        pulse: plan.start,
         world: Some(world),
         traffic: None,
         tick: 0.0,

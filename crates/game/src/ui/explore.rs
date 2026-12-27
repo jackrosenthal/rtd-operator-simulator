@@ -13,6 +13,7 @@ use super::theme::{self, AMBER, INK, LINE, MUTED, TEXT};
 use super::{hud, map, screens, work};
 use crate::config::Units;
 use crate::data::Catalog;
+use crate::explore::board::Board;
 use crate::explore::places::{self, Corner, Entry, Place};
 use crate::explore::{LENS, Light, Plan};
 use crate::input::Device;
@@ -403,6 +404,8 @@ pub struct Readout {
     /// Meters above the ground, and meters per second.
     pub height: f64,
     pub speed: f64,
+    /// How much faster than normal the clock runs, if so.
+    pub pace: Option<f64>,
     pub device: Device,
     /// Names of the buttons for the menu, for the display, and for a picture.
     pub menu: Option<String>,
@@ -446,7 +449,13 @@ pub fn display(ctx: &Context, r: &Readout, units: Units, shown: bool, controls: 
     glass(ctx, "drone", Align2::LEFT_BOTTOM, vec2(12.0, -10.0), |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         let clock = RichText::new(hud::clock(r.time)).font(theme::condensed(26.0));
-        ui.label(clock.color(Color32::WHITE));
+        ui.horizontal(|ui| {
+            ui.label(clock.color(Color32::WHITE));
+            if let Some(pace) = r.pace {
+                let text = RichText::new(format!("{pace:.0}×"));
+                ui.label(text.font(theme::condensed(26.0)).color(AMBER));
+            }
+        });
         let date = r.date.strftime("%A, %B %-d, %Y");
         ui.label(theme::muted(date.to_string()).size(14.0));
         let sky = format!("{}, {}", r.sky, units.temperature(r.celsius));
@@ -470,6 +479,51 @@ pub fn display(ctx: &Context, r: &Readout, units: Units, shown: bool, controls: 
     }
 }
 
+/// The next departures from the stop below.
+pub fn departures(ctx: &Context, b: &Board, net: &Network) {
+    glass(
+        ctx,
+        "drone-departures",
+        Align2::LEFT_TOP,
+        vec2(12.0, 12.0),
+        |ui| {
+            ui.set_width(380.0);
+            let title = RichText::new(&b.name).font(theme::condensed(22.0));
+            ui.label(title.color(Color32::WHITE));
+            if b.rows.is_empty() {
+                theme::note(ui, "No departures in the next two hours");
+            }
+            for row in &b.rows {
+                ui.horizontal(|ui| {
+                    theme::route_badge(ui, &net.routes[row.route.ix()], 22.0);
+                    let (left, width) = (ui.cursor().left(), ui.available_width());
+                    let (rect, _) = ui.allocate_exact_size(vec2(width, 22.0), Sense::hover());
+                    let clip = rect.with_max_x(left + width - 118.0);
+                    let font = theme::body(15.0);
+                    theme::line(ui, clip, clip.left_center(), &row.headsign, font, TEXT);
+                    let p = ui.painter();
+                    if let Some(gate) = &row.gate {
+                        let at = pos2(clip.right() + 22.0, rect.center().y);
+                        p.text(at, Align2::CENTER_CENTER, gate, theme::strong(14.0), MUTED);
+                    }
+                    // Two minutes make a bus late in the eyes of a rider.
+                    let color = if row.late >= 120.0 {
+                        AMBER
+                    } else {
+                        Color32::WHITE
+                    };
+                    let wait = match (row.wait / 60.0) as u32 {
+                        0 => "Now".to_owned(),
+                        m => format!("{m} min"),
+                    };
+                    let at = rect.right_center();
+                    p.text(at, Align2::RIGHT_CENTER, wait, theme::strong(15.0), color);
+                });
+            }
+        },
+    );
+}
+
 fn keys(r: &Readout) -> Vec<(String, &'static str)> {
     let fixed: &[(&str, &str)] = if r.device == Device::Keyboard {
         &[
@@ -478,6 +532,8 @@ fn keys(r: &Readout) -> Vec<(String, &'static str)> {
             ("Arrows, or right mouse button", "Look around"),
             ("Shift, Ctrl", "Faster, slower"),
             ("Mouse wheel", "Zoom"),
+            ("Comma, period", "Slower, faster clock"),
+            ("T", "Departures"),
             ("P", "Freeze the moment for a picture"),
             ("H", "Hide the controls"),
         ]
@@ -488,6 +544,8 @@ fn keys(r: &Readout) -> Vec<(String, &'static str)> {
             ("Right stick", "Look around"),
             ("Right, left bumper", "Faster, slower"),
             ("D-pad up, down", "Zoom"),
+            ("D-pad left, right", "Slower, faster clock"),
+            ("View", "Departures"),
             ("X", "Freeze the moment for a picture"),
             ("Y", "Hide the controls"),
         ]

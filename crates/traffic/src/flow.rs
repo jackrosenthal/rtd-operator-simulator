@@ -83,7 +83,7 @@ pub struct Flow {
     inside: FxHashSet<(Road, u16)>,
     /// How far the region reaches, from 0 to 1.
     reach: f64,
-    surveyed: Option<(DVec2, f64)>,
+    pub(crate) surveyed: Option<(DVec2, f64)>,
     /// Who stands in each space.
     pub(crate) parked: FxHashMap<u64, VehicleId>,
     rides: Rides,

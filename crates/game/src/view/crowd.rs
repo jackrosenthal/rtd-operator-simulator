@@ -329,7 +329,8 @@ impl People {
         let near: Vec<&Bystander> = near.collect();
         let day = i64::from(rtd_schedule::calendar::ymd(out.date));
         let now = day * 1440 + (out.time / 60.0) as i64;
-        if !near.iter().any(|b| b.pos.distance(eye) < SEEN) {
+        // At a faster pace, whoever watches expects people to come and go.
+        if out.pace > 1.0 || !near.iter().any(|b| b.pos.distance(eye) < SEEN) {
             self.visit = None;
         }
         let minute = *self.visit.get_or_insert(now);

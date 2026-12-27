@@ -450,7 +450,7 @@ impl Game {
                 self.trouble = Some("The streets did not load.  See the log.".into());
                 self.screen = Screen::Title;
             } else if !self.explore.loading() {
-                self.sounds.set_paused(false);
+                self.sounds.set_paused(self.explore.silent());
             }
             return;
         }
@@ -834,6 +834,13 @@ impl Game {
         let cover = self.explore.flight().map_or(0.0, |f| f.cover());
         let p = &self.config.play;
         explore::display(ui.ctx(), &r, p.units, p.hud, p.drone_controls, cover);
+        let board = self.explore.flight().and_then(|f| f.board());
+        if let Some((b, c)) = board.zip(self.catalog.as_ref())
+            && p.hud
+            && p.drone_departures
+        {
+            explore::departures(ui.ctx(), b, &c.schedule.net);
+        }
         if p.hud
             && let Some(f) = self.explore.flight_mut()
             && let Some(mut light) = f.light()
@@ -844,7 +851,7 @@ impl Game {
             f.set_light((choice != Some(StillChoice::Continue)).then_some(light));
             match choice {
                 Some(StillChoice::Save) => self.want_screenshot = true,
-                Some(StillChoice::Continue) => self.sounds.set_paused(false),
+                Some(StillChoice::Continue) => self.sounds.set_paused(self.explore.silent()),
                 None => {}
             }
         }
@@ -855,7 +862,7 @@ impl Game {
         let chosen = explore::menu(ui);
         Some(match chosen.or(resume.then_some(MenuChoice::Continue))? {
             MenuChoice::Continue => {
-                self.sounds.set_paused(self.explore.still());
+                self.sounds.set_paused(self.explore.silent());
                 Screen::Flight
             }
             MenuChoice::Change => {

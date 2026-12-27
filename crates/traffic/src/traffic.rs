@@ -781,6 +781,14 @@ impl Traffic {
         self.work.vehicles = self.vehicles.len();
     }
 
+    /// Changes [`Config::span`] and [`Config::vehicles`].
+    pub fn resize(&mut self, span: f64, vehicles: usize) {
+        if (span, vehicles) != (self.config.span, self.config.vehicles) {
+            (self.config.span, self.config.vehicles) = (span, vehicles);
+            self.flow.surveyed = None;
+        }
+    }
+
     /// Sets the lights of vehicles for other weather, without a step.
     pub fn relight(&mut self, weather: &Weather) {
         for v in self.vehicles.iter_mut().filter(|v| v.kind != Kind::Train) {

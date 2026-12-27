@@ -48,7 +48,7 @@ pub fn next(out: &Outdoors<'_>) -> Vec<Departure> {
 }
 
 /// Seconds behind schedule, unless the vehicle has left.
-fn late(out: &Outdoors<'_>, c: &Call) -> Option<f64> {
+pub fn late(out: &Outdoors<'_>, c: &Call) -> Option<f64> {
     let due = f64::from(c.departure.0);
     if let Some(own) = out.own.filter(|o| o.vehicle == c.vehicle) {
         let stop = out.day.pattern_of(c).stops[c.seq as usize].dist;
