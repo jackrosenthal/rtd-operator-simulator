@@ -31,6 +31,8 @@ const CEILING: Ceiling = Ceiling {
     cove: Vec2::new(0.62, 2.765),
     top: 2.79,
 };
+/// Height of the overhead rails.
+const RAIL: f32 = 2.31;
 const STYLE: SeatStyle = SeatStyle::Stainless;
 
 /// The number of bikes and the place are guesses; RTD publishes neither.
@@ -251,8 +253,12 @@ fn front_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
             0x7f8486,
         );
         b.within(shift(-4.56, side * 0.79, FLOOR), |b| {
-            wheelchair_barrier(b, side)
+            wheelchair_barrier(b, side);
+            barrier_grip(b, side);
         });
+        arched_pole(b, v3(-4.56, side * 0.45, FLOOR + 1.08));
+        let wall = p.skins[0].layout(side < 0.0);
+        rail_arm(b, wall, 4.16, side * 0.46, RAIL, side * WALL);
         if cab {
             let wall = side * (WALL - 0.010);
             sign(
@@ -271,8 +277,15 @@ fn front_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
             );
         }
     }
-    feet(b, &r.seating[0]);
-    rails(b, 2.75, JOINT[0] - 0.12, cab);
+    let ends = [2.75, JOINT[0] - 0.12];
+    poles(b, &r.seating[0], ends, &[3.50]);
+    // On the edges of the pedestals over the middle wheels.
+    let [m0, m1] = r.middle;
+    for side in [-1.0f32, 1.0] {
+        for s in [m0 + 0.10, m1 - 0.10] {
+            arched_pole(b, v3(-s, side * 0.53, FLOOR + 0.35));
+        }
+    }
     // Panels at the joint, with steel frames, beside the inward seats.
     for side in [-1.0f32, 1.0] {
         end_panel(b, JOINT[0] - 0.06, side);
@@ -375,7 +388,6 @@ fn rear_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     if level > Level::Near {
         return;
     }
-    feet(b, &r.seating[1]);
     for (at, turn) in (0..r.bikes.slots()).filter_map(|k| r.bikes.stand(k)) {
         bike_stand(b, at, turn);
     }
@@ -383,7 +395,13 @@ fn rear_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         let at = v3(-13.1, WALL - 0.02, 1.16);
         sign(b, "bike_zone", at, Vec3::NEG_Y, sign_size("bike_zone"));
     }
-    rails(b, JOINT[1] + 0.12, BACK - 1.1, cab);
+    let ends = [JOINT[1] + 0.12, BACK - 1.1];
+    poles(b, &r.seating[1], ends, &[11.40, r.deck + 1.80]);
+    if cab {
+        for s in [0.32, 0.46] {
+            strap(b, v3(-JOINT[1] - s, 0.46, RAIL - 0.018), 0.28);
+        }
+    }
     let door = p.doors[p.doors.len() - 1];
     door_panels(b, door, FLOOR, cab);
     stub_wall(
@@ -535,36 +553,32 @@ fn door_panels(b: &mut Builder, [d0, d1]: [f32; 2], z: f32, cab: bool) {
     }
 }
 
-fn feet(b: &mut Builder, seating: &Seating) {
-    for (i, p) in seating.places.iter().enumerate() {
-        if !p.loop_grip || p.seat.window {
-            continue;
-        }
-        let at = p.seat.pos;
-        seat_foot(b, at + v3(-0.08, 0.0, 0.0), 0.38);
-        if i % 4 == 1 {
-            let side = at.y.signum();
-            let foot = v3(at.x - 0.36, at.y - side * 0.10, at.z + 1.05);
-            let top = v3(at.x - 0.36, side * 0.46, 2.30);
-            fitting(
-                b,
-                foot - v3(0.0, 0.0, 0.05),
-                foot + v3(0.0, 0.0, 0.10),
-                0.028,
-            );
-            pole(b, &[foot, foot + v3(0.0, 0.0, 0.62), top], 0.10);
-        }
-    }
+/// Where the pole at `s` crosses the rail, and where the pole meets the ceiling.
+fn arc(s: f32, side: f32) -> [Vec3; 2] {
+    [v3(-s, side * 0.46, RAIL), v3(-s, side * 0.62, 2.77)]
 }
 
-fn rails(b: &mut Builder, s0: f32, s1: f32, cab: bool) {
+/// Pole from a grip at `foot` past the rail to the ceiling, in one curve.
+fn arched_pole(b: &mut Builder, foot: Vec3) {
+    let [rail, top] = arc(-foot.x, foot.y.signum());
+    grip_pole(b, &[foot, rail, top], 0.50);
+    fitting(b, rail - Vec3::X * 0.03, rail + Vec3::X * 0.03, 0.024);
+}
+
+/// Seat feet and poles, and the overhead rails, with hangers at `hangers`.
+fn poles(b: &mut Builder, seating: &Seating, [s0, s1]: [f32; 2], hangers: &[f32]) {
+    for (_, at) in seating.rows() {
+        seat_foot(b, at + v3(-0.08, 0.0, 0.0), 0.38);
+        arched_pole(b, at + v3(-0.36, at.y.signum() * -0.10, 1.05));
+    }
     for side in [-1.0f32, 1.0] {
-        overhead_rail(b, [-s0, -s1], side * 0.46, 2.31, 2.77);
-        if cab {
-            let n = ((s1 - s0 - 0.8) / 0.62) as i32;
-            for i in 0..n {
-                strap(b, v3(-s0 - 0.4 - 0.62 * i as f32, side * 0.46, 2.292));
-            }
+        let ([a, up], [c, down]) = (arc(s0 + 0.06, side), arc(s1 - 0.06, side));
+        let ends = [up.with_x(-s0), down.with_x(-s1)];
+        pole(b, &[ends[0], a, c, ends[1]], 0.12);
+        for &s in hangers {
+            let [rail, top] = arc(s, side);
+            pole(b, &[rail, top], 0.0);
+            fitting(b, rail - Vec3::X * 0.03, rail + Vec3::X * 0.03, 0.024);
         }
     }
 }
@@ -631,21 +645,25 @@ fn layout(spec: &VehicleSpec, p: &Plan, r: &Room) -> Interior {
         let mut s = from;
         let mut k = 0;
         while s < to {
-            let hold = match k % 4 {
-                0 => Hold::Pole,
-                2 => Hold::SeatBack,
-                _ => Hold::Strap,
+            let hold = if k % 2 == 0 {
+                Hold::Pole
+            } else {
+                Hold::SeatBack
             };
             out.standing.push(StandingSpot {
                 pos: v3(-s, if k % 2 == 0 { 0.2 } else { -0.2 }, z),
                 hold,
             });
-            s += 0.30;
+            s += 0.25;
             k += 1;
         }
     };
-    stand(r.front[1], r.deck - 0.2, FLOOR);
-    stand(r.deck + 0.55, BACK - 0.9, DECK);
+    // The joint, and the aisle between the benches on the deck, are out of reach
+    // of the poles.
+    stand(r.front[1], JOINT[0] - 0.2, FLOOR);
+    stand(11.8, r.deck - 0.2, FLOOR);
+    stand(r.deck + 0.55, r.deck + 1.6, DECK);
+    stand(r.deck + 2.6, BACK - 0.9, DECK);
     out.standing.truncate(spec.standees as usize);
     out.stowage = p.doors[1..]
         .iter()
