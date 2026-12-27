@@ -11,7 +11,7 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
 use super::field::{
-    Apron, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, Span, TRACKWAY, Track,
+    Apron, BALLAST, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, Span, TRACKWAY, Track,
     elevation, wedge,
 };
 use super::halls::BOULDER_JUNCTION;
@@ -960,20 +960,27 @@ impl Inputs<'_> {
         Region::union(&parts)
     }
 
-    /// Bridges in and around the tile.
-    fn spans(&self) -> Vec<Span> {
+    /// Bridges in and around the tile: those of trains, and with `streets` all.
+    fn spans(&self, streets: bool) -> Vec<Span> {
         /// Past the pavement.
         const SIDE: f64 = 0.6;
+        /// From the middle of a track to the edge of its deck.
+        const TRACK: f64 = 2.4;
         let near = DVec2::splat(20.0);
         let top = DVec2::splat(TILE_SIZE) + near;
         let b = self.builder;
-        let edges = b.edges_within(self.origin - near, self.origin + top);
+        let (lo, hi) = (self.origin - near, self.origin + top);
+        let edges = b.edges_within(lo, hi).into_iter().filter(|_| streets);
+        let edges = edges.map(|e| &b.roads.edges[e.ix()]);
+        let edges = edges.filter(|e| e.bridge);
+        let roads = edges.map(|e| (&e.points[..], f64::from(e.width()) / 2.0, 0.0));
+        let tracks = b.rails_within(lo, hi).into_iter();
+        let tracks = tracks.map(|e| &b.rails.edges[e.ix()]);
+        let tracks = tracks.filter(|e| e.bridge);
+        let rails = tracks.map(|e| (&e.points[..], TRACK, BALLAST));
         let mut out = Vec::new();
-        for e in edges.iter().map(|e| &b.roads.edges[e.ix()]) {
-            if !e.bridge {
-                continue;
-            }
-            let p: Vec<DVec2> = e.points.iter().map(|&q| xy(q) - self.origin).collect();
+        for (points, half, down) in roads.chain(rails) {
+            let p: Vec<DVec2> = points.iter().map(|&q| xy(q) - self.origin).collect();
             let mut s = vec![0.0];
             for w in p.windows(2) {
                 s.push(s[s.len() - 1] + w[0].distance(w[1]));
@@ -987,8 +994,8 @@ impl Inputs<'_> {
                 }
                 out.push(Span {
                     ends: [a, z],
-                    z: ends.map(|k| e.points[k][2].into()),
-                    half: f64::from(e.width()) / 2.0 + SIDE,
+                    z: ends.map(|k| f64::from(points[k][2]) - down),
+                    half: half + SIDE,
                     over: ends.map(|k| s[k].min(len - s[k])),
                 });
             }
@@ -1275,8 +1282,8 @@ impl Inputs<'_> {
                 field.add_pad(xy(p.pos) - self.origin, ahead, p.pos[2].into());
             }
         }
-        if field.relief.is_some() {
-            field.spans = self.spans();
+        if base {
+            field.spans = self.spans(field.relief.is_some());
         }
 
         // Points that only shape the height.
