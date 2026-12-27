@@ -104,6 +104,8 @@ pub struct Corner {
 }
 
 const REACH: f64 = 60.0;
+/// Meters from a node within which its corners are round.
+const ROUND: f64 = 28.0;
 
 impl SurfaceBuilder {
     /// Follows `edge` away from `node` through nodes without other streets.
@@ -150,6 +152,34 @@ impl SurfaceBuilder {
             }
         }
         (chain, path)
+    }
+
+    /// Follows a driveway from the end where it starts, or from the other one,
+    /// through nodes without other roads, e.g., a crosswalk.
+    fn drive(&self, edge: EdgeIx, start: bool) -> Vec<DVec2> {
+        let g = &*self.roads;
+        let (mut e, mut start) = (edge, start);
+        let mut path: Vec<DVec2> = Vec::new();
+        loop {
+            let r = &g.edges[e.ix()];
+            let mut p: Vec<DVec2> = r.points.iter().map(|&q| xy(q)).collect();
+            if !start {
+                p.reverse();
+            }
+            path.extend(p.into_iter().skip(usize::from(!path.is_empty())));
+            let at = if start { r.to } else { r.from };
+            let class = |o: EdgeIx| g.edges[o.ix()].class;
+            let roads = g.nodes[at.ix()].edges.iter().copied();
+            let mut others = roads.filter(|&o| o != e && ribbon::drivable(class(o)));
+            let (Some(next), None) = (others.next(), others.next()) else {
+                return path;
+            };
+            let long = ribbon::cumulative(&path).last().is_some_and(|&s| s > ROUND);
+            if long || !minor(class(next)) || next == edge || self.part(next) != self.part(edge) {
+                return path;
+            }
+            (start, e) = (g.edges[next.ix()].from == at, next);
+        }
     }
 
     /// Street arms of a junction.
@@ -299,10 +329,7 @@ impl SurfaceBuilder {
                 let path = if street(e.class) {
                     self.walk(node, ix).1
                 } else {
-                    let mut p: Vec<DVec2> = e.points.iter().map(|&q| xy(q)).collect();
-                    if !start {
-                        p.reverse();
-                    }
+                    let p = self.drive(ix, start);
                     Path {
                         s: ribbon::cumulative(&p),
                         half: vec![e.width() as f64 / 2.0; p.len()],
@@ -341,7 +368,7 @@ impl SurfaceBuilder {
             let c = la + a.2 * u;
             let here = xy(n.pos) - origin;
             let room =
-                (a.4.min(28.0) - (c - here).dot(a.2)).min(b.4.min(28.0) - (c - here).dot(b.2));
+                (a.4.min(ROUND) - (c - here).dot(a.2)).min(b.4.min(ROUND) - (c - here).dot(b.2));
             let tan = (turn / 2.0).tan();
             let (street, start) = a.5;
             let surveyed = g.corners.get(street.ix()).map(|r| r[usize::from(!start)]);
