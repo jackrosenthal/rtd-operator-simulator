@@ -323,7 +323,7 @@ impl Unit {
         }
         let c = &mut self.controls;
         c.headlights = v.lights.head;
-        c.interior_lights = v.lights.interior;
+        c.interior_lights = v.lights.interior || self.spec.lit_by_day();
         c.brake = if v.lights.brake { 0.3 } else { 0.0 };
         c.blinker = blinker(v);
         let model = &self.product.model;

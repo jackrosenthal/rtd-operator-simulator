@@ -183,7 +183,7 @@ fn main() -> Result<()> {
             parking_brake: true,
             headlights: args.sky.night,
             high_beams: args.sky.high,
-            interior_lights: args.sky.night,
+            interior_lights: args.sky.night || spec.lit_by_day(),
             blinker: if args.open {
                 Blinker::Hazard
             } else {

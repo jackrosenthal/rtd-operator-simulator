@@ -41,6 +41,16 @@ pub struct VehicleSpec {
     pub performance: Performance,
 }
 
+impl VehicleSpec {
+    /// Whether the passenger lights stay on by day.  Photos from 2024 to 2026
+    /// show so for RTD's buses and coaches, and the opposite for the HOP.
+    pub fn lit_by_day(&self) -> bool {
+        use VehicleClass::*;
+        matches!(self.class, TransitBus | ArticulatedBus | Coach | ShuttleBus)
+            && !self.id.ends_with("-hop")
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum VehicleClass {
