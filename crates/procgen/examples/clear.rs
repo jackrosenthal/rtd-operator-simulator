@@ -1,5 +1,6 @@
 //! Lists the places where a bus on a route would drive through a building, a
-//! station, or furniture, or off the pavement.
+//! station, or furniture, or off the pavement.  With `--trains`, lists what
+//! stands in the way of trains, and the crossing gates which guard no road.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
@@ -14,14 +15,18 @@ use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{RailGraph, RoadGraph, Tile};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::kit::{Builder, contains, edge_distance, ring};
+use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Library};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
-use rtd_procgen::{TileInput, buildings, landmarks, parking};
+use rtd_procgen::{TileInput, buildings, ground, landmarks, parking};
 use rtd_render::{MeshData, MeshHandle, Surface, Uploader};
 use rtd_traffic::Curbs;
 use rtd_world::surface::{Ground, SurfaceBuilder, TileSurface};
+
+#[path = "clear/trains.rs"]
+mod trains;
 
 #[derive(Parser)]
 struct Args {
@@ -35,6 +40,9 @@ struct Args {
     /// Only near stations and gates of buses.
     #[arg(long)]
     stations: bool,
+    /// Trains instead of buses, in a table with a row for each place.
+    #[arg(long)]
+    trains: bool,
 }
 
 /// Half the width of a bus, and heights above the road of the lines tested.
@@ -47,6 +55,9 @@ struct Sample {
     from: DVec3,
     to: DVec3,
     route: String,
+    mode: Mode,
+    /// Meters which a train takes up to the left and right of the track.
+    sides: [f64; 2],
 }
 
 /// Corners, and what the triangle belongs to.
@@ -66,12 +77,15 @@ fn cell(v: f64) -> i32 {
 impl<'a> Solid<'a> {
     fn add(&mut self, name: &'a str, m: &MeshData, place: impl Fn(Vec3) -> DVec3) {
         for t in m.indices.as_chunks::<3>().0 {
-            let t = t.map(|i| place(m.positions[i as usize]));
-            let (lo, hi) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2]));
-            for x in cell(lo.x)..=cell(hi.x) {
-                for y in cell(lo.y)..=cell(hi.y) {
-                    self.0.entry((x, y)).or_default().push((t, name));
-                }
+            self.triangle(name, t.map(|i| place(m.positions[i as usize])));
+        }
+    }
+
+    fn triangle(&mut self, name: &'a str, t: [DVec3; 3]) {
+        let (lo, hi) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2]));
+        for x in cell(lo.x)..=cell(hi.x) {
+            for y in cell(lo.y)..=cell(hi.y) {
+                self.0.entry((x, y)).or_default().push((t, name));
             }
         }
     }
@@ -168,18 +182,26 @@ fn main() -> Result<()> {
                         from: q,
                         to: at(i + 1),
                         route: route.short_name.clone(),
+                        mode: Mode::Bus,
+                        sides: [HALF; 2],
                     });
                 }
             }
         }
     }
+    if args.trains {
+        let near = |p: DVec2| center.is_none_or(|c| c.distance(p) < args.radius);
+        tiles = trains::samples(&net, &rails, near);
+    }
     let up = Uploader::default();
+    let paint = GroundMaterials::new(&up);
     let palette = Palette::new(&up);
     let materials = landmarks::Materials::new(&up, &palette);
     let library = Library::new(palette, 172);
     let streets = Streets::new(&roads, &rails);
     let service = Service::new(&net);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone()).with_stored(&args.data.dir);
+    let surfaces = surfaces.with_horizon(Arc::new(pack::load(&load("horizon.bin"))?));
     let curbs = Curbs::new(roads.clone(), &net);
     let models = Models::default();
     let model = |mesh| {
@@ -261,13 +283,39 @@ fn main() -> Result<()> {
                         }
                     }
                 }
-                report(&tile, samples, &solid, &surface, &gates)
+                if !args.trains {
+                    return report(&tile, samples, &solid, &surface, &gates);
+                }
+                for s in &surface.sheets {
+                    for t in &s.triangles {
+                        let corner = |i: u32| {
+                            let p = s.positions[i as usize].as_dvec3();
+                            p + id.origin().extend(0.0)
+                        };
+                        solid.triangle(trains::ground(t.ground), t.v.map(corner));
+                    }
+                }
+                let below = ground::build(&input, &surfaces, &paint, d);
+                for m in &below {
+                    solid.add("structure", &m.lods[0].mesh, |v| m.origin + v.as_dvec3());
+                }
+                let arms = props.gates.iter().filter_map(|g| {
+                    let at = props.instances[g.arm].transform.position;
+                    let long = model(props.instances[g.arm].mesh)?;
+                    let long = long.1.positions.iter().fold(0.0, |a: f32, p| a.max(p.x));
+                    Some((at, (g.down * Vec3::X).truncate(), long))
+                });
+                let mut found = trains::report(samples, &solid, &net);
+                found.extend(trains::gates(arms, &streets, &roads));
+                found
             })
             .collect()
     });
     let mut lines: Vec<String> = found.into_iter().flatten().collect();
     lines.sort();
-    println!("{} places", lines.len());
+    lines.dedup();
+    let gates = lines.iter().filter(|l| l.starts_with("gate:")).count();
+    println!("{} places, {gates} gates", lines.len() - gates);
     lines.iter().for_each(|l| println!("{l}"));
     Ok(())
 }
