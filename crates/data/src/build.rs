@@ -1757,7 +1757,7 @@ fn report_turns(data: &Path, net: &Network, turned: &[Vec<Outcome>]) -> Result<(
         routes[p.shape.ix()].insert(&net.routes[p.route.ix()].short_name);
     }
     let mut text = "routes\tshape\tlat\tlon\tresult\troom_before\troom\tleft_old_street\t\
-                    left_new_street\toncoming_old_street\toncoming_new_street\n"
+                    left_new_street\toncoming_old_street\toncoming_new_street\tfar_curb\n"
         .to_owned();
     for ((routes, shape), turns) in routes.iter().zip(&net.shapes).zip(turned) {
         let routes = routes.iter().copied().collect::<Vec<_>>().join(" ");
@@ -1765,13 +1765,16 @@ fn report_turns(data: &Path, net: &Network, turned: &[Vec<Outcome>]) -> Result<(
             let (lat, lon) = geo::unproject(t.at);
             let before = t.before.map_or(String::new(), |b| format!("{b:.2}"));
             let rest = match t.done {
-                Done::Fits => format!("fits\t{before}\t{before}\t\t\t\t"),
-                Done::Left(why) => format!("{why:?}\t{before}\t{before}\t\t\t\t"),
+                Done::Fits => format!("fits\t{before}\t{before}\t\t\t\t\t"),
+                Done::Left(why) => format!("{why:?}\t{before}\t{before}\t\t\t\t\t"),
                 Done::Drawn {
                     room,
                     wide: [a, b],
                     against: [c, d],
-                } => format!("drawn\t{before}\t{room:.2}\t{a:.2}\t{b:.2}\t{c:.2}\t{d:.2}"),
+                    beyond,
+                } => format!(
+                    "drawn\t{before}\t{room:.2}\t{a:.2}\t{b:.2}\t{c:.2}\t{d:.2}\t{beyond:.2}"
+                ),
             };
             writeln!(text, "{routes}\t{}\t{lat:.6}\t{lon:.6}\t{rest}", shape.id)?;
         }

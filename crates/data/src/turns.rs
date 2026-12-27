@@ -50,6 +50,8 @@ const LOCK: f64 = 0.65;
 /// Meters into the oncoming lane which are worse than a path that is a little
 /// too tight to steer.
 const TOO_FAR: f64 = 1.0;
+/// Meters past the far curb beyond which the old path over the near curb stays.
+const FAR: f64 = 2.0;
 
 /// What a turn needs to know about a bus.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -295,11 +297,12 @@ pub struct Outcome {
 pub enum Done {
     /// The turn left enough room already.
     Fits,
-    /// The least room now, and the [`Way`]'s `wide` and `against`.
+    /// The least room now, and the [`Way`]'s `wide`, `against`, and `beyond`.
     Drawn {
         room: f64,
         wide: [f64; 2],
         against: [f64; 2],
+        beyond: f64,
     },
     Left(Left),
 }
@@ -331,6 +334,8 @@ struct Way {
     /// lane, and past the last lane which leads the same way.
     wide: [f64; 2],
     against: [f64; 2],
+    /// Meters past the far curb.
+    beyond: f64,
 }
 
 impl Way {
@@ -411,6 +416,7 @@ pub fn redraw(
                 rooms: [old.1, new.1],
                 free: (last.map_or(from, |s| from.max(s + 1.0)), to),
                 stop: next.copied().unwrap_or(f64::INFINITY),
+                most: before.map_or(0.0, |b| -b).min(FAR),
                 base,
                 tightest: (radius * radius - base * base).sqrt(),
             };
@@ -423,7 +429,7 @@ pub fn redraw(
         for strict in Strict::ALL {
             // The wheels stay off the curb even if the bus has to cross into the
             // lanes of oncoming traffic.
-            if found.is_ok() && !(strict.front && strict.least != Least::Last) {
+            if found.is_ok() && (strict.far || !strict.front || strict.least == Least::Last) {
                 break;
             }
             let stays = curb.is_some_and(|c| clears(c, buses, &old, strict));
@@ -455,6 +461,7 @@ pub fn redraw(
                     room: curb.map_or(0.0, |c| least(c, &p.3.driven(&line))),
                     wide: p.3.wide,
                     against: p.3.against,
+                    beyond: p.3.beyond,
                 };
                 parts.push(p);
                 done
@@ -757,17 +764,27 @@ struct Strict {
     least: Least,
     /// Whether the bus steers no more than usual.
     gentle: bool,
+    /// Whether the front may pass the far curb a little.
+    far: bool,
 }
 
 impl Strict {
     /// Strictest first.
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 8] = [
         Self::new(true, Least::Full, true),
         Self::new(true, Least::Full, false),
         Self::new(true, Least::Guide, false),
         Self::new(true, Least::Last, false),
         Self::new(false, Least::Full, false),
         Self::new(false, Least::Last, false),
+        Self {
+            far: true,
+            ..Self::new(true, Least::Full, false)
+        },
+        Self {
+            far: true,
+            ..Self::new(false, Least::Last, false)
+        },
     ];
 
     const fn new(front: bool, least: Least, gentle: bool) -> Self {
@@ -775,6 +792,7 @@ impl Strict {
             front,
             least,
             gentle,
+            far: false,
         }
     }
 }
@@ -908,6 +926,8 @@ struct Corner<'a> {
     free: (f64, f64),
     /// The next stop along the path.
     stop: f64,
+    /// Most meters past the far curb where a bus has no other way.
+    most: f64,
     /// Meters between the axles of the longest bus.
     base: f64,
     /// Tightest circle of that bus's rear axle.
@@ -971,7 +991,10 @@ impl Corner<'_> {
             if best.is_some() {
                 continue;
             }
-            if beyond.iter().any(fits) {
+            if let Some(way) = beyond.into_iter().find(fits) {
+                if strict.far && way.beyond < self.most {
+                    return Ok(self.part(way));
+                }
                 why = Left::Narrow;
             } else if why != Left::Narrow {
                 why = Left::Tight;
@@ -995,8 +1018,8 @@ impl Corner<'_> {
     }
 
     /// Ways which bring the bus back to the old path at `end`, cheapest first,
-    /// and those which cross the far curb.  The `tight` ones move aside on fewer
-    /// meters.
+    /// and those which cross the far curb, by how far.  The `tight` ones move
+    /// aside on fewer meters.
     fn ways(&self, end: f64, tight: bool) -> (Vec<Way>, Vec<Way>) {
         let Self { turn, base, .. } = *self;
         let ((p0, d0), (p1, d1)) = (turn.from, turn.to);
@@ -1120,7 +1143,8 @@ impl Corner<'_> {
             }
         }
         all.sort_by(|a, b| a.1.cost.total_cmp(&b.1.cost));
-        let (beyond, ways): (Vec<_>, Vec<_>) = all.into_iter().partition(|w| w.0);
+        let (mut beyond, ways): (Vec<_>, Vec<_>) = all.into_iter().partition(|w| w.0);
+        beyond.sort_by(|a, b| a.1.beyond.total_cmp(&b.1.beyond));
         let only = |ways: Vec<(bool, Way)>| ways.into_iter().map(|w| w.1).collect();
         (only(ways), only(beyond))
     }
@@ -1179,12 +1203,14 @@ impl Corner<'_> {
         let front: Vec<DVec2> = (0..n).map(|i| rear[i] + ahead(i) * self.base).collect();
         let mut cost = [0.0_f64; 3];
         let (mut wide, mut against) = ([0.0_f64; 2], [0.0_f64; 2]);
-        let (mut split, mut far) = (None, false);
+        let (mut split, mut beyond) = (None, 0.0_f64);
         for (i, f) in front.iter().enumerate() {
             let d = ahead(i);
             let wheel = f + left(d) * HALF;
             let nose = wheel + d * OVERHANG;
-            far |= past_line(self.island, wheel) > -WHEEL || past_line(self.island, nose) > HANG;
+            let mut far = |past: f64| beyond = beyond.max(past);
+            far(past_line(self.island, wheel) + WHEEL);
+            far(past_line(self.island, nose) - HANG);
             let past = (nose - curb.to.0).dot(d1);
             // The curb of the old street may open early, e.g., for another lane.
             let along = |p: DVec2| (nose - p).dot(d0);
@@ -1203,7 +1229,11 @@ impl Corner<'_> {
                 let (p, side) = self.street(self.turn.end + (nose - p1).dot(d1), false);
                 let off = (nose - p).dot(side);
                 let over = off - rooms[1].lane;
-                let other = past_line(&self.limits[1], nose);
+                let mut other = past_line(&self.limits[1], nose);
+                if (nose - p1).dot(d1) > 0.0 {
+                    // The path may turn left soon.
+                    other = other.min(over);
+                }
                 wide[1] = wide[1].max(over);
                 // Vehicles which come toward the junction stand behind the
                 // stop line.
@@ -1213,9 +1243,9 @@ impl Corner<'_> {
                 }
                 let (k, weight) = if waiting { (2, 10.0) } else { (1, 3.0) };
                 cost[k] = cost[k].max(over + weight * other.max(0.0));
-                far |= (wheel - p).dot(side) > rooms[1].all - WHEEL
-                    || curb.paved.gap(wheel) < WHEEL
-                    || curb.paved.gap(nose) < -HANG;
+                far((wheel - p).dot(side) - rooms[1].all + WHEEL);
+                far(WHEEL - curb.paved.gap(wheel));
+                far(-HANG - curb.paved.gap(nose));
             }
         }
         // Into the lanes of oncoming traffic only where the corner leaves no
@@ -1231,8 +1261,9 @@ impl Corner<'_> {
             count,
             wide,
             against,
+            beyond,
         };
-        (far, way)
+        (beyond > 0.0, way)
     }
 }
 
