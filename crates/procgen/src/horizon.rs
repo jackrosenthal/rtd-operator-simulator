@@ -1100,8 +1100,13 @@ fn standing(g: &Grid<u8>, i: i64, j: i64) -> u8 {
     }
     let reach = |salt| (unit(i, j, salt) * 7.0) as i64 - 3;
     let around = |k| g.at(i + reach(k), j + reach(k + 1)) & 15;
-    let mut found = [98, 100, 102].into_iter().map(around);
-    found.find(|&k| stands(k)).unwrap_or(kind)
+    let found = [98, 100, 102].map(around);
+    // Below a road across a slope, the bank and the brush hide the pavement.
+    if [metro::ASPHALT, metro::CONCRETE].contains(&kind) && found == [metro::BRUSH; 3] {
+        let bank = unit(i, j, 104) < 0.5;
+        return if bank { metro::SOIL } else { metro::BRUSH };
+    }
+    found.into_iter().find(|&k| stands(k)).unwrap_or(kind)
 }
 
 /// Adds the light of lamps, by the kinds of roads.
