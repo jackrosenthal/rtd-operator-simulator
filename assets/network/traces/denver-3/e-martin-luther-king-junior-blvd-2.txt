@@ -103,6 +103,7 @@ stop > 1169.7/1170.5
 walk 1171.7/1173.4
 walk 1231/1232.7
 stop < 1234/1234.8
+1197 1212 curb <shoulder solid@11.8/11.5 <bike solid@10.4/10 <drive dash@7.1/6.6 <drive solid@3.2/3 <drive:left y@0.2/0 >drive:left solid@-3.2/-3.5 >drive dash@-6.9 >drive solid@=-10/-10.15/-10.3 >bike solid@-11.6/-11.9 >shoulder curb
 1236 1245 curb <shoulder none@12.2 <bike dots@10.5 <drive dash@7.3 <drive solid@3.7 <drive:left curb median curb >drive dash@-6.4 >drive dots@-9.6 >bike dots@-11 >shoulder curb
 1245 1265 curb <parking solid@12.2/12 <bike solid@10.6/10.4 <drive dash@7.3 <drive solid@3.7 <drive:left curb median curb >drive dash@-6.4 >drive dots@-9.6 >bike dots@-11 >shoulder curb
 1294 1305 curb <shoulder none@11.5 <bike dots@10 <drive dash@6.8 <drive curb median curb >drive dash@-6.9/-7 >drive solid@-10.1/-10.2 >bike solid@-11.6 >parking curb
@@ -128,7 +129,6 @@ stop < 1234/1234.8
 1719 1752 curb <parking solid@11.2 <bike solid@9.7 <drive dash@6.4 <drive curb median curb >drive dash@-7.3/-7.5 >drive solid@-10.5/-10.6 >bike solid@-12/-12.1 >parking curb
 1752 1763 curb <parking solid@11.1 <bike solid@9.7 <drive dash@6.4 <drive curb median curb >drive:left none@-3.9 >drive dash@-7.5 >drive solid@-10.6 >bike solid@-12.1 >parking curb
 1763 1776 curb <parking solid@11.1 <bike solid@9.7 <drive dash@6.4 <drive curb median curb >drive:left solid@-3.9 >drive dash@-7.5 >drive dots@-10.6 >bike none@-12.1 >shoulder curb
-1197 1212 curb <shoulder solid@11.8/11.5 <bike solid@10.4/10 <drive dash@7.1/6.6 <drive solid@3.2/3 <drive:left y@0.2/0 >drive:left solid@-3.2/-3.5 >drive dash@-6.9 >drive solid@=-10/-10.15/-10.3 >bike solid@-11.6/-11.9 >shoulder curb
 stop < 1194/1198
 stop > 1209.5/1213.8
 walk 770.5/772.5
