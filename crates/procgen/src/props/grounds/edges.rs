@@ -1,6 +1,7 @@
 //! Low walls and railings along a line.
 
 use glam::{Vec2, Vec3};
+use rtd_render::Surface;
 use serde::Deserialize;
 
 use super::super::Site;
@@ -36,6 +37,8 @@ pub(super) struct Wall {
     /// Whether small bars fill the railing below the top.
     #[serde(default)]
     fret: bool,
+    /// Height of a chain-link fence on top.
+    link: Option<f32>,
 }
 
 fn thick() -> f32 {
@@ -238,8 +241,11 @@ impl Wall {
                 }
             }
         }
+        let feet: Vec<Vec3> = cuts.iter().map(|(j, _, top)| at(j, 0.0, *top)).collect();
+        if let Some(height) = self.link {
+            link(s, &feet, height);
+        }
         if let Some(height) = self.rail {
-            let feet: Vec<Vec3> = cuts.iter().map(|(j, _, top)| at(j, 0.0, *top)).collect();
             if self.fret {
                 fret(s, &feet, height);
             } else {
@@ -302,6 +308,28 @@ impl Fence {
                     .tube(skin, p + Vec3::Z * 0.05, top, 0.009, 0.009, 3, false);
             }
         }
+    }
+}
+
+/// Chain-link fence with posts at the feet.
+pub(super) fn link(s: &mut Site, feet: &[Vec3], height: f32) {
+    /// Meters which one image of the mesh covers.
+    const MESH: f32 = 0.4;
+    let (mesh, steel) = (s.lib.palette.chain_link, Surface::MetalGalvanized);
+    let up = Vec3::Z * height;
+    let mut u = 0.0;
+    for w in feet.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let v = u + a.distance(b) / MESH;
+        let uv = [(u, 0.0), (v, 0.0), (v, height / MESH), (u, height / MESH)].map(Vec2::from);
+        for out in [&mut s.near, &mut s.far] {
+            out.quad_uv(mesh, [a, b, b + up, a + up], uv);
+            out.tube(steel, a + up, b + up, 0.022, 0.022, 4, false);
+        }
+        u = v;
+    }
+    for p in feet {
+        s.near.tube(steel, *p, *p + up, 0.03, 0.03, 6, false);
     }
 }
 

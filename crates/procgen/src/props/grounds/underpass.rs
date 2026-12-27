@@ -1,5 +1,4 @@
-//! Underpasses for people below streets: the lining, and the faces around both
-//! openings.
+//! Underpasses below streets: the lining, and the faces around both openings.
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_render::{Light, kelvin};
@@ -22,6 +21,11 @@ pub(super) struct Underpass {
     wide: f32,
     /// Elevations of the floor at both ends.
     floor: [f32; 2],
+    /// How far the middle lies above the line between both ends.
+    #[serde(default)]
+    crown: f32,
+    /// Covers the floor, where the map's tunnel is narrower than the box.
+    bed: Option<Finish>,
     /// Floor to ceiling.
     rise: f32,
     lining: Finish,
@@ -56,6 +60,9 @@ struct Lamps {
     /// Whether the lamps are round, and in the walls.
     #[serde(default)]
     walls: bool,
+    /// Whether the track's lamps light the tunnel.
+    #[serde(default)]
+    track: bool,
 }
 
 /// Wall around an opening.
@@ -76,6 +83,8 @@ struct Portal {
     band: Option<(Finish, f32)>,
     /// Height of a railing on top.
     rail: Option<f32>,
+    /// Height of a chain-link fence on top.
+    link: Option<f32>,
     words: Option<Words>,
 }
 
@@ -147,7 +156,8 @@ impl Underpass {
         let [a, b] = self.ends();
         let way = b - a;
         let t = (p - a).dot(way) / way.length_squared().max(1.0);
-        (self.floor[1] - self.floor[0]) * t.clamp(0.0, 1.0)
+        let t = t.clamp(0.0, 1.0);
+        (self.floor[1] - self.floor[0]) * t + self.crown * 4.0 * t * (1.0 - t)
     }
 
     pub(super) fn solids(&self) -> impl Iterator<Item = ([Vec2; 2], [f32; 2])> {
@@ -179,6 +189,18 @@ impl Underpass {
             let back = self.portal[end].thick;
             [half, -half].map(|x| (origin + self.corner(end, x, back)).extend(floors[0]))
         });
+        let bed = self.bed.map(|bed| {
+            /// Meters past the openings.
+            const PAST: f32 = 0.1;
+            let ends = [0, 1].map(|end| {
+                let at = |x| origin + self.corner(end, x, -PAST);
+                [half, -half].map(|x| at(x).extend(floors[0]))
+            });
+            (bed.skin(&palette), ends)
+        });
+        // Pieces which follow the crown.
+        let n = if self.crown > 0.0 { 10 } else { 1 };
+        let steps = || (0..n).map(move |i| [i, i + 1].map(|k| k as f32 / n as f32));
         let up = Vec3::Z * self.rise;
         // Seen from inside, the left wall runs forward, and the right one back.
         let walls = [
@@ -202,7 +224,12 @@ impl Underpass {
                             out.rect(lining, f, 0.0, long[i], -0.2, self.rise, 0.0);
                             ribs(out, lining, f, long[i], self.rise);
                         }
-                        None => out.rect(lining, f, 0.0, long[i], -0.2, self.rise, 0.0),
+                        None => {
+                            for [a, b] in steps() {
+                                let [a, b] = [a, b].map(|t| t * long[i]);
+                                out.rect(lining, f, a, b, -0.2, self.rise, 0.0);
+                            }
+                        }
                     }
                     if let Some((finish, wide)) = self.strip {
                         let skin = finish.skin(&palette);
@@ -217,8 +244,16 @@ impl Underpass {
                         );
                     }
                 }
-                let [[a, b], [d, c]] = box_;
-                out.quad(ceiling, [a + up, d + up, c + up, b + up]);
+                let across =
+                    |[near, far]: [[Vec3; 2]; 2], t: f32| [0, 1].map(|i| near[i].lerp(far[i], t));
+                for t in steps() {
+                    let [[a, b], [d, c]] = t.map(|t| across(box_, t));
+                    out.quad(ceiling, [a + up, d + up, c + up, b + up]);
+                    if let Some((skin, ends)) = bed {
+                        let [[a, b], [d, c]] = t.map(|t| across(ends, t));
+                        out.quad(skin, [a, b, c, d]);
+                    }
+                }
             });
             out.raise(mark, climb);
         }
@@ -258,6 +293,9 @@ impl Underpass {
                     s.near.rect(glow, &c, -half, half, -half, half, 0.02);
                 }
             }
+        }
+        if l.track {
+            return;
         }
         let [a, b] = self.ends();
         let n = (a.distance(b) / SHARE).round().max(1.0);
@@ -442,13 +480,16 @@ impl Underpass {
                 }
             }
         }
+        let n = (long / 2.4).ceil().max(1.0);
+        let feet: Vec<Vec3> = (0..=n as usize)
+            .map(|i| long * i as f32 / n)
+            .map(|u| f.at(u, top(u), -p.thick / 2.0))
+            .collect();
         if let Some(height) = p.rail {
-            let n = (long / 2.4).ceil().max(1.0);
-            let feet: Vec<Vec3> = (0..=n as usize)
-                .map(|i| long * i as f32 / n)
-                .map(|u| f.at(u, top(u), -p.thick / 2.0))
-                .collect();
             edges::fret(s, &feet, height);
+        }
+        if let Some(height) = p.link {
+            edges::link(s, &feet, height);
         }
     }
 }

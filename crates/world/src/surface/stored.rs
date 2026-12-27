@@ -147,6 +147,9 @@ impl SurfaceBuilder {
             for c in &u.courts {
                 let ring: Vec<[f64; 2]> = c.ring.iter().map(|p| p.to_array()).collect();
                 h = postcard::to_extend(&(ring, &c.z, c.walled, c.paved), h)?;
+                if let Some(cover) = c.cover {
+                    h = postcard::to_extend(&cover, h)?;
+                }
             }
             for s in &u.steps {
                 let ends = s.ends.map(|p| p.to_array());

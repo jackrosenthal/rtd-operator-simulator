@@ -3,7 +3,7 @@
 use earcut::Earcut;
 use glam::{DVec2, DVec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::underpasses::{Court, Underpass, measured};
+use rtd_core::underpasses::{Court, Cover, Underpass, measured};
 use rtd_core::world::*;
 
 use super::plan::{Lookup, Region, shape, unsnap};
@@ -63,6 +63,18 @@ pub(super) fn near(origin: DVec2) -> impl Iterator<Item = &'static Underpass> {
         let rings = u.courts.iter().map(|c| &c.ring[..]);
         let steps = u.steps.iter().map(|s| &s.ends[..]);
         rings.chain(steps).any(|p| super::reaches(origin, p))
+    })
+}
+
+/// Whether a tunnel ends at a measured opening, so that the ground needs no other.
+pub(super) fn opened(origin: DVec2, line: &[DVec2]) -> bool {
+    /// From the middle of an opening to a track.
+    const TRACK: f64 = 3.0;
+    let courts = near(origin).flat_map(|u| &u.courts);
+    let mut openings = courts.filter(|c| c.cover == Some(Cover::Opening));
+    openings.any(|c| {
+        let middle = c.ring.iter().sum::<DVec2>() / c.ring.len() as f64;
+        closest(line, middle - origin).2 < TRACK
     })
 }
 
@@ -272,6 +284,7 @@ pub(super) struct Cut {
     pub open: Region,
     pub rim: Region,
     pub paved: Region,
+    pub covers: Vec<(Cover, Region)>,
     inside: Lookup,
     /// Outlines of the bottom.
     sides: Vec<[DVec2; 2]>,
@@ -418,6 +431,10 @@ impl Cut {
             (inside, within)
         });
         let rooms: Vec<(Lookup, Vec<usize>)> = rooms.filter(|r| !r.1.is_empty()).collect();
+        let covers = [Cover::Ballast, Cover::Land, Cover::Opening].map(|k| {
+            let all = courts.iter().filter(|c| c.cover == Some(k));
+            (k, Region::union(&all.map(|c| ring(c)).collect::<Vec<_>>()))
+        });
         let around = |c: &Court| {
             let mut line: Vec<DVec2> = c.ring.iter().map(|p| *p - origin).collect();
             line.extend(line.first().copied());
@@ -441,6 +458,7 @@ impl Cut {
             sides: sides.collect(),
             rim: open.nudge(RIM),
             paved: Region::union(&paved),
+            covers: covers.into(),
             walls: courts
                 .iter()
                 .filter(|c| c.walled)
@@ -600,6 +618,7 @@ mod tests {
             sides: (0..4).map(|i| [p[i], p[(i + 1) % 4]]).collect(),
             rim: open.nudge(RIM),
             paved: Region::default(),
+            covers: vec![],
             open,
             floors: vec![Floor {
                 p: vec![at, at + DVec2::Y * 40.0],
@@ -650,6 +669,7 @@ mod tests {
             z: vec![-3.0, -3.0, 1.0, 1.0],
             walled: false,
             paved: false,
+            cover: None,
         };
         let cut = Cut {
             beds: beds(&c, DVec2::ZERO),

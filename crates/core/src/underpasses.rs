@@ -1,14 +1,22 @@
-//! Underpasses for people on foot and on bicycles, measured from aerial photos
-//! and plans.
+//! Underpasses measured from aerial photos and plans.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use anyhow::{Result, ensure};
 use glam::DVec2;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::geo::project;
+
+/// What a court with measured heights is made of, whatever the map says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub enum Cover {
+    Ballast,
+    Land,
+    /// No ground, e.g., below the face of a portal.
+    Opening,
+}
 
 /// Open ground at the height of the paths below, at one end of a tunnel.
 #[derive(Clone, Debug)]
@@ -21,6 +29,7 @@ pub struct Court {
     /// there is room.
     pub walled: bool,
     pub paved: bool,
+    pub cover: Option<Cover>,
 }
 
 /// Steps which OpenStreetMap leaves out.
@@ -67,11 +76,28 @@ struct RawWidth {
 
 #[derive(Deserialize)]
 struct RawCourt {
+    #[serde(default)]
     ring: Vec<Vec<f64>>,
+    #[serde(default)]
+    rungs: Vec<[[f64; 3]; 2]>,
     #[serde(default)]
     walled: bool,
     #[serde(default)]
     paved: bool,
+    cover: Option<Cover>,
+}
+
+impl RawCourt {
+    /// Outlines with heights: the ring, or the quads between the rungs.
+    fn rings(&self) -> Vec<Vec<Vec<f64>>> {
+        if self.rungs.is_empty() {
+            return vec![self.ring.clone()];
+        }
+        let quads = self.rungs.array_windows();
+        quads
+            .map(|[[a, b], [d, c]]| [a, d, c, b].map(|p| p.to_vec()).into())
+            .collect()
+    }
 }
 
 #[derive(Deserialize)]
@@ -98,11 +124,14 @@ fn load() -> Result<Vec<Underpass>> {
         courts: u
             .court
             .into_iter()
-            .map(|c| Court {
-                ring: c.ring.iter().map(|p| at([p[0], p[1]])).collect(),
-                z: c.ring.iter().filter_map(|p| p.get(2).copied()).collect(),
-                walled: c.walled,
-                paved: c.paved,
+            .flat_map(|c| {
+                c.rings().into_iter().map(move |ring| Court {
+                    ring: ring.iter().map(|p| at([p[0], p[1]])).collect(),
+                    z: ring.iter().filter_map(|p| p.get(2).copied()).collect(),
+                    walled: c.walled,
+                    paved: c.paved,
+                    cover: c.cover,
+                })
             })
             .collect(),
         steps: u

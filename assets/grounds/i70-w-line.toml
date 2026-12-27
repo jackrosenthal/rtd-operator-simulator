@@ -1,0 +1,55 @@
+[[place]]
+name = "W Line's tunnel below I-70"
+evidence = """The aerial of 2022 gives the plan of the walls, the ballast, and the strips of
+concrete behind the walls.  A photo of November 2010 shows the east portal: a square
+opening from wall to wall below a deep beam, walls which slope down with the
+embankment, and chain-link fences on top.  Heights come from the same photo and the
+surveyed land above.  The west portal is assumed to look like the east one, and the
+lamps are assumed."""
+sources = ["aerial/DRAPP 2022", "reference-images/w-line-i70-tunnel"]
+clear = [
+  [[-15404.95, -2973.99], [-15404.18, -2964.02], [-15363.30, -2967.16], [-15364.07, -2977.13]],
+  [[-15277.97, -2983.75], [-15277.20, -2973.78], [-15233.68, -2977.12], [-15234.45, -2987.10]],
+]
+wall = [
+  { line = [[-15400.97, -2974.39], [-15393.99, -2974.93], [-15388.00, -2975.39], [-15382.02, -2975.85], [-15376.04, -2976.31], [-15370.06, -2976.77], [-15364.07, -2977.23], [-15363.97, -2977.24]], top = [1797.60, 1798.20, 1799.00, 1800.20, 1802.00, 1803.20, 1803.70, 1803.70], foot = 1795.5, thick = 0.6, finish = "ConcretePanel a8a49b", link = 2.4 },
+  { line = [[-15382.24, -2965.60], [-15375.26, -2966.14], [-15369.27, -2966.60], [-15363.29, -2967.06], [-15363.19, -2967.07]], top = [1797.50, 1799.90, 1802.00, 1803.70, 1803.70], foot = 1795.5, thick = 0.6, finish = "ConcretePanel a8a49b", link = 2.4 },
+  { line = [[-15278.08, -2983.84], [-15277.98, -2983.85], [-15272.35, -2984.28], [-15266.36, -2984.74], [-15260.38, -2985.20], [-15255.40, -2985.59]], top = [1802.63, 1802.63, 1801.23, 1799.53, 1797.83, 1796.43], foot = 1793.6, thick = 0.6, finish = "ConcretePanel a8a49b", link = 2.4 },
+  { line = [[-15277.30, -2973.67], [-15277.20, -2973.68], [-15271.56, -2974.11], [-15265.58, -2974.57], [-15259.60, -2975.03], [-15253.62, -2975.49], [-15247.63, -2975.95], [-15241.65, -2976.41], [-15237.16, -2976.76]], top = [1802.63, 1802.63, 1801.73, 1800.83, 1800.23, 1799.63, 1799.33, 1798.23, 1796.83], foot = 1793.6, thick = 0.6, finish = "ConcretePanel a8a49b", link = 2.4 },
+]
+
+[[place.paving]]
+finish = "Slabs a8a196"
+wide = 1.0
+line = [
+  [[-15401.03, -2975.24], [-15364.14, -2978.08]],
+  [[-15382.17, -2964.76], [-15363.23, -2966.21]],
+  [[-15278.04, -2984.70], [-15255.46, -2986.43]],
+  [[-15276.48, -2972.88], [-15271.50, -2973.26]],
+  [[-15262.52, -2973.95], [-15255.55, -2974.49]],
+]
+
+[[place.underpass]]
+line = [[-15363.68, -2972.14], [-15277.59, -2978.76]]
+wide = 9.6
+floor = [1796.48, 1795.41]
+crown = 0.345
+bed = "Ballast 726c66"
+rise = 5.72
+lining = "ConcretePanel 9a968d"
+ceiling = "ConcretePanel 8f8b83"
+lamps = { every = 12.0, inset = 2.8, size = 0.3, walls = true, track = true }
+
+[[place.underpass.portal]]
+face = [[-15363.27, -2966.76], [-15364.10, -2977.53]]
+top = [1803.70, 1803.70]
+arch = [5.72, 5.72]
+finish = "ConcretePanel a8a49b"
+link = 2.4
+
+[[place.underpass.portal]]
+face = [[-15278.00, -2984.15], [-15277.17, -2973.38]]
+top = [1802.63, 1802.63]
+arch = [5.72, 5.72]
+finish = "ConcretePanel a8a49b"
+link = 2.4

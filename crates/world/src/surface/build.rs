@@ -5,13 +5,14 @@ use std::collections::{HashMap, HashSet};
 use glam::{DVec2, DVec3, Vec3};
 use rtd_core::curbs::Curb;
 use rtd_core::geo::TILE_SIZE;
+use rtd_core::underpasses::Cover;
 use rtd_core::world::*;
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
 use super::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
-use super::cut::Cut;
+use super::cut::{self, Cut};
 use super::field::{
     Apron, BALLAST, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, Span, TRACKWAY, Track,
     elevation, wedge,
@@ -222,6 +223,7 @@ struct Labels {
     /// The bottom of cuts to tunnels, the same with the upright sides, and the
     /// paved part.
     cut: [Lookup; 3],
+    covers: Vec<(Cover, Lookup)>,
     areas: Vec<(DVec2, DVec2, Lookup, AreaKind, Option<f32>)>,
 }
 
@@ -1154,6 +1156,9 @@ impl Inputs<'_> {
         let tunnels = roads.chain(rails).filter(|r| r.0 && !station(r.1));
         for (_, points, half, part, mouths) in tunnels {
             let line: Vec<DVec2> = points.iter().map(|&q| xy(q) - self.origin).collect();
+            if cut::opened(self.origin, &line) {
+                continue;
+            }
             // Meters along the line, the lowest and highest points above the
             // floor, and whether the mouth is close.
             let (mut cover, mut walked, mut hill) = (Vec::new(), 0.0, f64::MIN);
@@ -1323,6 +1328,9 @@ impl Inputs<'_> {
                 Some(c) => [&c.open, &c.rim, &c.paved].map(Lookup::new),
                 None => [(); 3].map(|()| Lookup::new(&Region::default())),
             },
+            covers: (l.cut.iter().flat_map(|c| &c.covers))
+                .map(|(k, r)| (*k, Lookup::new(r)))
+                .collect(),
             areas: l
                 .areas
                 .iter()
@@ -1491,6 +1499,7 @@ impl Inputs<'_> {
         lines.push(&ramp_region);
         if let Some(c) = &l.cut {
             lines.extend([&c.open, &c.rim, &c.paved]);
+            lines.extend(c.covers.iter().map(|c| &c.1));
         }
         let shared = lines.len();
         lines.push(&sides);
@@ -2136,6 +2145,15 @@ impl Inputs<'_> {
         }
         if l.panel.contains(p) {
             return Some((Ground::TrackSlab, false));
+        }
+        if l.cut[0].contains(p)
+            && let Some((cover, _)) = l.covers.iter().find(|c| c.1.contains(p))
+        {
+            return match cover {
+                Cover::Ballast => Some((Ground::Ballast, false)),
+                Cover::Land => Some((Ground::Land(None), false)),
+                Cover::Opening => None,
+            };
         }
         if let Some(r) = s.rail
             && r.clear > 0.0

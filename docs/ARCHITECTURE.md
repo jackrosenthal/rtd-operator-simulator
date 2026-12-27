@@ -319,7 +319,8 @@ Where a path leads down to a tunnel below a street, the ground is cut open.
 `rtd-data` takes the floor from the lidar survey (`underpass.rs`), and
 `rtd-world` cuts the ground along the paths, with a bank where there is room, and
 a wall elsewhere (`surface/cut.rs`).  `assets/network/underpasses.toml` holds what
-the map leaves out, e.g., the outline of a court in front of a portal.
+the map leaves out, e.g., the outline of a court in front of a portal, or the
+shape of the ground around a tunnel for trains.
 
 `RoadGraph::shoulders` holds the shoulders on which buses may drive, traced
 from `assets/network/bus-shoulders.toml`: the bus's path through each gore, and
