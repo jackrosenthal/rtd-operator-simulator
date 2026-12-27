@@ -29,9 +29,13 @@ impl Parked {
         let mut cells: HashMap<_, Vec<_>> = HashMap::new();
         for l in TABLE.lines().skip(1) {
             let v: Vec<f64> = l.split(',').filter_map(|v| v.parse().ok()).collect();
-            let [lat, lon, heading, length, left, right, ..] = v[..] else {
+            let [lat, lon, heading, length, left, right, _, photos] = v[..] else {
                 continue;
             };
+            // Without a photo, the shares come from a model alone.
+            if photos == 0.0 {
+                continue;
+            }
             let middle = geo::project(lat, lon);
             let (east, north) = heading.to_radians().sin_cos();
             let stretch = Stretch {
