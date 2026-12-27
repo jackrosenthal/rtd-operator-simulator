@@ -4,10 +4,18 @@
 name = "Central Park"
 evidence = """The shell, the stage, the seats, and the walks are measured in the
 aerial images of 2022.  Photos show the shell's arches, the colors, and the
-benches.  The heights are scaled from people beside the stage."""
+benches.  The heights are scaled from people beside the stage.
+The bridge of Broadway over Boulder Creek has a white balustrade with four
+pylons; photos of October 2025 show the west side, and the east side repeats
+that side, which is an estimate."""
 sources = [
   "DRAPP 2022, 3 in",
   "reference-images/boulder-central-park, before 2010 to 2022",
+  "Panoramax, Broadway, October 5, 2025",
+]
+balustrade = [
+  [[-23835.58, 29178.20], [-23833.39, 29170.09], [-23822.58, 29130.02], [-23819.95, 29120.27]],
+  [[-23811.95, 29181.99], [-23810.42, 29176.29], [-23799.61, 29136.22], [-23797.89, 29129.85]],
 ]
 gone = [[-23790.76, 29247.78]]
 clear = [
@@ -140,4 +148,13 @@ at = [
   [-23768.74, 29225.99, 330.4],
   [-23765.19, 29228.16, 326.5],
   [-23763.15, 29229.57, 324.2],
+]
+
+[[place.piece]]
+style = "Pylon"
+at = [
+  [-23833.24, 29169.51, 74.9],
+  [-23822.43, 29129.45, 74.9],
+  [-23810.26, 29175.71, 74.9],
+  [-23799.45, 29135.65, 74.9],
 ]

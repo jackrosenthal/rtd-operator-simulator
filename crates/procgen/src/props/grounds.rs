@@ -19,6 +19,7 @@ use crate::buildings::fronts::{Finish, split, tint};
 use crate::drape::{Corner, Drape};
 use crate::kit::{Builder, Color, Rng, Skin, area, contains, inset, polygon, rgb, triangulate};
 use crate::paint::GroundMaterials;
+use crate::palette::Palette;
 use crate::stations::freeride::paving::{street, walk};
 use crate::trees::Species;
 use crate::trees::undergrowth::Growth;
@@ -61,6 +62,9 @@ struct Place {
     /// Lines of railings on a low curb between stone posts.
     #[serde(default)]
     railing: Vec<Vec<[f32; 2]>>,
+    /// Lines of the balustrade of a bridge.
+    #[serde(default)]
+    balustrade: Vec<Vec<[f32; 2]>>,
     /// Points in the map's buildings which pieces replace.
     #[serde(default)]
     gone: Vec<[f32; 2]>,
@@ -281,6 +285,7 @@ impl TryFrom<String> for Style {
             "Acorn" => Item::Acorn,
             "Beaver" => Item::Animal(Animal::Beaver),
             "Frog" => Item::Animal(Animal::Frog),
+            "Pylon" => Item::Pylon,
             "Rabbit" => Item::Animal(Animal::Rabbit),
             "Snail" => Item::Animal(Animal::Snail),
             "Elk" => Item::Elk,
@@ -498,12 +503,19 @@ pub(super) fn build(s: &mut Site) {
                 }
             }
         }
-        for w in k.railing.iter().flat_map(|l| l.windows(2)) {
-            let ends = [w[0], w[1]].map(Vec2::from);
-            if here(ends[0].midpoint(ends[1])) {
-                let ends = ends.map(|p| s.local(foot(s, p)));
-                plaza::railing(&mut s.near, &s.lib.palette, ends, true);
-                plaza::railing(&mut s.far, &s.lib.palette, ends, false);
+        type Draw = fn(&mut Builder, &Palette, [Vec3; 2], bool);
+        let kinds: [(_, Draw); 2] = [
+            (&k.railing, plaza::railing),
+            (&k.balustrade, plaza::balustrade),
+        ];
+        for (lines, draw) in kinds {
+            for w in lines.iter().flat_map(|l| l.windows(2)) {
+                let ends = [w[0], w[1]].map(Vec2::from);
+                if here(ends[0].midpoint(ends[1])) {
+                    let ends = ends.map(|p| s.local(foot(s, p)));
+                    draw(&mut s.near, &s.lib.palette, ends, true);
+                    draw(&mut s.far, &s.lib.palette, ends, false);
+                }
             }
         }
     }

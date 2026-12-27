@@ -1,13 +1,13 @@
 //! Kiosks, statues, and stones of Pearl Street in Boulder.
 
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
 use super::items::BLACK;
 use crate::kit::{Builder, Color, Frame, Skin, polygon, rgb, skip};
-use crate::palette::{Glass, Palette};
+use crate::palette::{Glass, Lamp, Palette};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kiosk {
@@ -591,6 +591,77 @@ pub(super) fn railing(b: &mut Builder, p: &Palette, [a, z]: [Vec3; 2], fine: boo
             p.pickets(b, BLACK, ends, 0.67, 0.12);
         }
     }
+}
+
+const CAST: u32 = 0xe2ddcc;
+
+/// White balustrade of the Broadway bridge over Boulder Creek, with a post at
+/// `a` and at every step to `z`.
+pub(super) fn balustrade(b: &mut Builder, p: &Palette, [a, z]: [Vec3; 2], fine: bool) {
+    let white = p.painted(rgb(CAST));
+    let n = (a.distance(z) / 2.0).round().max(1.0) as u32;
+    let heading = (z - a).y.atan2((z - a).x);
+    for i in 0..=n {
+        let foot = a.lerp(z, i as f32 / n as f32);
+        let f = Frame::facing(foot, heading);
+        b.block(white, &f, [-0.14, 0.14], [-0.2, 1.12], [-0.14, 0.14], 0.03);
+        if i == n {
+            break;
+        }
+        let next = a.lerp(z, (i + 1) as f32 / n as f32);
+        let f = Frame::wall(foot, next);
+        let (u0, u1) = (0.14, foot.distance(next) - 0.14);
+        let mut rail = |v: [f32; 2], half: f32| {
+            b.bar(white, &f, u0, u1, v[0], v[1], -half, half, skip::ENDS);
+        };
+        rail([-0.2, 0.2], 0.17);
+        rail([0.34, 0.42], 0.05);
+        rail([0.9, 1.02], 0.08);
+        if !fine {
+            // The lattice blurs into a plate with gaps.
+            rail([0.54, 0.76], 0.03);
+            continue;
+        }
+        rail([0.63, 0.67], 0.035);
+        let bay = (u1 - u0) / 4.0;
+        for k in 0..4 {
+            let u = u0 + bay * k as f32;
+            for (from, to) in [(0.42, 0.9), (0.9, 0.42)] {
+                b.tube(
+                    white,
+                    f.at(u, from, 0.0),
+                    f.at(u + bay, to, 0.0),
+                    0.022,
+                    0.022,
+                    4,
+                    false,
+                );
+            }
+        }
+    }
+}
+
+/// Tower of cast concrete with a globe on top, at the bridge over Boulder
+/// Creek.
+pub(super) fn pylon(b: &mut Builder, p: &Palette, fine: bool) {
+    let white = p.painted(rgb(CAST));
+    let dark = p.painted(BLACK);
+    let f = Frame::ground(Vec3::ZERO, 0.0);
+    b.block(white, &f, [-0.55, 0.55], [-0.55, 0.55], [-0.3, 2.75], 0.04);
+    b.block(white, &f, [-0.46, 0.46], [-0.46, 0.46], [2.7, 3.3], 0.04);
+    if fine {
+        for i in 0..4 {
+            let face = Frame::facing(Vec3::ZERO, i as f32 * FRAC_PI_2);
+            for u in [-0.24, 0.24] {
+                b.bar(dark, &face, u - 0.035, u + 0.035, 2.2, 3.32, 0.4, 0.58, 0);
+            }
+        }
+    }
+    let n = if fine { 16 } else { 6 };
+    let ring = [(0.3, 0.0), (0.66, 0.04), (0.66, 0.1), (0.3, 0.12)];
+    b.lathe(dark, Vec3::Z * 3.3, &ring, n);
+    b.sphere(p.lamp(Lamp::PanelWhite), Vec3::Z * 3.68, 0.31, n);
+    b.tube(dark, Vec3::Z * 3.62, Vec3::Z * 3.67, 0.318, 0.318, n, false);
 }
 
 /// Points of half an ellipse from right to left, `r` wide and `k` times as high.

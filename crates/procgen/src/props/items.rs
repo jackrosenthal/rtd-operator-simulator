@@ -133,6 +133,8 @@ pub enum Item {
     Bollard,
     /// Fir around the post of a lamp, with a red bow.
     Garland,
+    /// Tower of a bridge with a globe on top.
+    Pylon,
     /// String of lights around a trunk; `pearl::TRUNK` is the radius.
     TreeLights,
     BikeRack,
@@ -432,6 +434,7 @@ impl Item {
             | Item::Mall
             | Item::Globe
             | Item::Globes { .. }
+            | Item::Pylon
             | Item::SingleGlobe
             | Item::Column { .. }
             | Item::PostTop
@@ -497,6 +500,7 @@ impl Item {
             Item::Mall => [0.0, 3.75],
             Item::Globe => [0.0, 4.35],
             Item::Globes { .. } => [0.0, 5.0],
+            Item::Pylon => [0.0, 3.68],
             Item::SingleGlobe => [0.0, 3.6],
             Item::Column { .. } => [0.0, 4.3],
             Item::PostTop => [0.0, 3.9],
@@ -836,6 +840,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::Animal(kind) => plaza::animal(b, p, kind, fine),
         Item::Elk => plaza::elk(b, p, fine),
         Item::Monolith => plaza::monolith(b, p, fine),
+        Item::Pylon => plaza::pylon(b, p, fine),
         Item::Soldier => plaza::soldier(b, p, fine),
         Item::Stele => plaza::stele(b),
         Item::Fountain => plaza::fountain(b, p, fine),
