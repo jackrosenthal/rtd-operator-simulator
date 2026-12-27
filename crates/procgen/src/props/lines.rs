@@ -2,7 +2,7 @@
 
 use glam::{Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{LaneKind, Line, LineKind, PropKind, RoadClass, Tile};
+use rtd_core::world::{LaneKind, Line, LineKind, PropKind, RailKind, RoadClass, Tile};
 use rtd_render::Surface;
 use rtd_world::Obstacle;
 use rtd_world::surface::{Ground, Hit, Level, TileSurface};
@@ -13,7 +13,7 @@ use super::{Site, growth};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
 use crate::stations::plaza;
-use crate::streets::Streets;
+use crate::streets::{Streets, Track};
 use crate::trees::undergrowth::Growth;
 
 /// Tint which makes plaster look like cast concrete.
@@ -126,7 +126,14 @@ fn off_streets(
         {
             return true;
         }
-        if in_tunnel(p) || !streets.tracks(p.truncate(), 1.6).is_empty() {
+        let in_track = |t: Track| {
+            t.distance
+                < match t.kind {
+                    RailKind::LightRail => 1.8,
+                    _ => 2.1,
+                }
+        };
+        if in_tunnel(p) || streets.tracks(p.truncate(), 2.1).into_iter().any(in_track) {
             return true;
         }
         // The median's barrier stands there.
