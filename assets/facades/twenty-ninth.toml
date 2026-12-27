@@ -4958,3 +4958,230 @@ walls = [[3.35, "Stucco 6f665f"]]
 curtains = [
   { u = [0.3, -0.3], v = [0.15, 3.0], out = 0.03, glass = "Shop", bar = "2a2826", bay = 1.5, story = 2.9 },
 ]
+
+[[building]]
+name = "Burger King"
+address = "1760 28th Street"
+evidence = """Photos from 28th Street show the gray walls with a red stripe and white
+awnings, and the tall brown box with the door and the sign on the west side.
+The east side is an estimate."""
+sources = ["reference-images/twenty-ninth-street/pano-190.jpg", "reference-images/twenty-ninth-street/pano-193.jpg", "reference-images/twenty-ninth-street/pano-194.jpg", "reference-images/twenty-ninth-street/pano-196.jpg"]
+side = "Stucco aba298"
+coping = "Matte 8b857a"
+part = [
+  { at = [-21995.0, 29562.0], fronts = true, height = 4.4, parapet = 0.6, outline = [[-21984.4, 29554.6], [-21984.4, 29571.0], [-22001.8, 29571.0], [-22001.8, 29569.7], [-22009.4, 29569.7], [-22009.4, 29554.6]] },
+  { at = [-22011.0, 29565.0], height = 5.6, bare = true, blind = true, side = "SidingWood 755a43", outline = [[-22012.9, 29561.3], [-22008.6, 29561.3], [-22008.6, 29568.6], [-22012.9, 29568.6]] },
+]
+
+[[building.front]]
+lines = [[[-21984.4, 29554.6], [-21984.4, 29571.0]]]
+v = [0.0, 4.4]
+walls = [[0.6, "Stone 7d7164"], [4.4, "Stucco aba298"]]
+bands = [
+  { v = 3.98, steps = [[0.34, 0.06]], finish = "Matte a8262c" },
+]
+
+[[building.front]]
+lines = [[[-21984.4, 29571.0], [-22001.8, 29571.0]]]
+v = [0.0, 4.4]
+walls = [[0.6, "Stone 7d7164"], [4.4, "Stucco aba298"]]
+rows = [
+  { at = [2.9, 8.7, 14.5], v = 0.7, w = 2.6, h = 1.6, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+]
+awnings = [
+  { at = [2.9, 8.7, 14.5], w = 3.0, v = [2.40, 2.95], out = 0.8, cloth = "dcdad2" },
+]
+bands = [
+  { v = 3.98, steps = [[0.34, 0.06]], finish = "Matte a8262c" },
+]
+
+[[building.front]]
+lines = [[[-22001.8, 29569.7], [-22009.4, 29569.7]]]
+v = [0.0, 4.4]
+walls = [[0.6, "Stone 7d7164"], [4.4, "Stucco aba298"]]
+rows = [
+  { at = [1.9, 5.7], v = 0.7, w = 2.6, h = 1.6, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+]
+awnings = [
+  { at = [1.9, 5.7], w = 3.0, v = [2.40, 2.95], out = 0.8, cloth = "dcdad2" },
+]
+bands = [
+  { v = 3.98, steps = [[0.34, 0.06]], finish = "Matte a8262c" },
+]
+
+[[building.front]]
+lines = [[[-22009.4, 29569.7], [-22009.4, 29554.6]]]
+v = [0.0, 4.4]
+walls = [[0.6, "Stone 7d7164"], [4.4, "Stucco aba298"]]
+rows = [
+  { at = [2.52, 7.55, 12.58], v = 0.7, w = 2.6, h = 2.0, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+]
+awnings = [
+  { at = [2.52, 7.55, 12.58], w = 3.0, v = [2.80, 3.35], out = 0.8, cloth = "dcdad2" },
+]
+bands = [
+  { v = 3.98, steps = [[0.34, 0.06]], finish = "Matte a8262c" },
+]
+
+[[building.front]]
+lines = [[[-22009.4, 29554.6], [-21984.4, 29554.6]]]
+v = [0.0, 4.4]
+walls = [[0.6, "Stone 7d7164"], [4.4, "Stucco aba298"]]
+rows = [
+  { at = [1.79, 5.36, 8.93, 12.5, 16.07, 19.64, 23.21], v = 0.7, w = 2.6, h = 2.0, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+]
+awnings = [
+  { at = [1.79, 5.36, 8.93, 12.5, 16.07, 19.64, 23.21], w = 3.0, v = [2.80, 3.35], out = 0.8, cloth = "dcdad2" },
+]
+bands = [
+  { v = 3.98, steps = [[0.34, 0.06]], finish = "Matte a8262c" },
+]
+
+[[building.front]]
+lines = [[[-22012.9, 29568.6], [-22012.9, 29561.3]]]
+v = [0.0, 5.6]
+walls = [[0.6, "SidingWood 755a43"], [5.6, "SidingWood 755a43"]]
+blocks = [
+  { u = [1.9, 5.4], v = [2.95, 3.1], out = [0.0, 1.5], finish = "MetalPainted 3b3b3d" },
+  { u = [2.4, 4.9], v = [0.0, 2.9], out = [0.0, 0.05], finish = "Matte 6f2226" },
+]
+rows = [
+  { at = [1.22, 6.08], v = 0.7, w = 1.63, h = 2.0, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+  { at = [3.65], v = 0.05, w = 1.9, h = 2.6, kind = "door", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.25 },
+]
+signs = [
+  { text = "BURGER KING", at = [3.65], v = 4.35, h = 0.62, out = 0.12, font = "Sans", color = "c8252c", lit = true },
+]
+
+[[building]]
+name = "McDonald's"
+address = "1850 28th Street"
+evidence = """The aerial of 2022 shows the plan, the lane for cars around the building, and
+the wall-high boxes on the north and south sides.  No public photo shows the
+walls, which are estimates."""
+sources = ["DRAPP 2022", "Esri World Imagery, October 2025"]
+side = "Stucco 9a948b"
+coping = "Matte 5a5853"
+part = [
+  { at = [-22020.0, 29633.0], fronts = true, height = 5.4, parapet = 0.7, outline = [[-22003.6, 29626.7], [-22003.6, 29640.3], [-22038.7, 29640.3], [-22038.7, 29626.0]] },
+  { at = [-22022.0, 29626.0], height = 6.0, bare = true, blind = true, side = "SidingWood 755a43", outline = [[-22023.6, 29625.1], [-22020.4, 29625.1], [-22020.4, 29627.0], [-22023.6, 29627.0]] },
+  { at = [-22021.9, 29640.5], height = 6.0, bare = true, blind = true, side = "SidingWood 755a43", outline = [[-22023.4, 29639.6], [-22020.4, 29639.6], [-22020.4, 29641.4], [-22023.4, 29641.4]] },
+  { at = [-22009.2, 29640.5], height = 6.0, bare = true, blind = true, side = "SidingWood 755a43", outline = [[-22010.7, 29639.6], [-22007.7, 29639.6], [-22007.7, 29641.4], [-22010.7, 29641.4]] },
+]
+
+[[building.front]]
+lines = [[[-22003.6, 29626.7], [-22003.6, 29640.3]]]
+v = [0.0, 5.4]
+walls = [[0.6, "Stone 6d665d"], [5.4, "Stucco 9a948b"]]
+blocks = [
+  { v = [3.2, 3.32], out = [0.0, 0.9], finish = "MetalPainted 3b3b3d" },
+]
+rows = [
+  { at = [1.7, 8.5, 11.9], v = 0.7, w = 2.6, h = 2.0, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+  { at = [5.1], v = 0.05, w = 1.9, h = 2.6, kind = "door", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.25 },
+]
+bands = [
+  { v = 4.98, steps = [[0.34, 0.06]], finish = "Matte 4a4742" },
+]
+signs = [
+  { text = "McDonald's", at = [6.8], v = 4.1, h = 0.7, out = 0.1, font = "Sans", color = "f1c232", lit = true },
+]
+
+[[building.front]]
+lines = [[[-22003.6, 29640.3], [-22038.7, 29640.3]]]
+v = [0.0, 5.4]
+walls = [[0.6, "Stone 6d665d"], [5.4, "Stucco 9a948b"]]
+blocks = [
+  { v = [3.2, 3.32], out = [0.0, 0.9], finish = "MetalPainted 3b3b3d" },
+]
+rows = [
+  { at = [1.95, 5.85, 9.75, 13.65, 17.55, 21.45, 25.35, 29.25, 33.15], v = 0.7, w = 2.6, h = 2.0, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+]
+bands = [
+  { v = 4.98, steps = [[0.34, 0.06]], finish = "Matte 4a4742" },
+]
+signs = [
+  { text = "McDonald's", at = [7.0], v = 4.1, h = 0.7, out = 0.1, font = "Sans", color = "f1c232", lit = true },
+]
+
+[[building.front]]
+lines = [[[-22038.7, 29640.3], [-22038.7, 29626.0]]]
+v = [0.0, 5.4]
+walls = [[0.6, "Stone 6d665d"], [5.4, "Stucco 9a948b"]]
+blocks = [
+  { v = [3.2, 3.32], out = [0.0, 0.9], finish = "MetalPainted 3b3b3d" },
+]
+rows = [
+  { at = [1.79, 5.36, 8.94, 12.51], v = 0.7, w = 2.6, h = 2.0, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+]
+bands = [
+  { v = 4.98, steps = [[0.34, 0.06]], finish = "Matte 4a4742" },
+]
+signs = [
+  { text = "McDonald's", at = [7.2], v = 4.1, h = 0.7, out = 0.1, font = "Sans", color = "f1c232", lit = true },
+]
+
+[[building.front]]
+lines = [[[-22038.7, 29626.0], [-22003.6, 29626.7]]]
+v = [0.0, 5.4]
+walls = [[0.6, "Stone 6d665d"], [5.4, "Stucco 9a948b"]]
+blocks = [
+  { v = [3.2, 3.32], out = [0.0, 0.9], finish = "MetalPainted 3b3b3d" },
+]
+rows = [
+  { at = [1.95, 5.85, 9.75, 13.65, 17.55, 25.36, 29.26, 33.16], v = 0.7, w = 2.6, h = 2.0, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+  { at = [21.45], v = 0.05, w = 1.9, h = 2.6, kind = "door", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.25 },
+]
+bands = [
+  { v = 4.98, steps = [[0.34, 0.06]], finish = "Matte 4a4742" },
+]
+signs = [
+  { text = "McDonald's", at = [10.0], v = 4.1, h = 0.7, out = 0.1, font = "Sans", color = "f1c232", lit = true },
+]
+
+[[building]]
+name = "Mattress Firm"
+address = "1750 28th Street"
+evidence = """The aerials show red awnings along 28th Street.  A photo from the street
+shows the end of one, and the red sign.  The walls are estimates."""
+sources = ["reference-images/twenty-ninth-street/pano-196.jpg"]
+side = "Stucco a4937c"
+coping = "Matte 7b7466"
+part = [
+  { at = [-22098.0, 29548.0], fronts = true, height = 7.0, parapet = 0.8, outline = [[-22112.8, 29538.1], [-22084.8, 29538.1], [-22084.7, 29557.0], [-22111.4, 29557.0], [-22111.4, 29545.3], [-22112.8, 29545.3]] },
+]
+
+[[building.front]]
+lines = [[[-22084.8, 29538.1], [-22084.7, 29557.0]]]
+v = [0.0, 7.0]
+walls = [[0.6, "BrickRed 7a4a3c"], [7.0, "Stucco a4937c"]]
+rows = [
+  { at = [1.89, 5.67, 13.23, 17.01], v = 0.7, w = 2.6, h = 2.7, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+  { at = [9.45], v = 0.05, w = 1.9, h = 2.6, kind = "door", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.25 },
+]
+awnings = [
+  { at = [1.89, 5.67, 9.45, 13.23, 17.01], w = 3.0, v = [3.50, 4.05], out = 0.8, cloth = "b3262b" },
+]
+signs = [
+  { text = "MATTRESS FIRM", at = [9.4], v = 5.0, h = 0.8, out = 0.12, font = "Sans", color = "c8252c", lit = true },
+]
+
+[[building.front]]
+lines = [[[-22112.8, 29538.1], [-22084.8, 29538.1]]]
+v = [0.0, 7.0]
+walls = [[0.6, "BrickRed 7a4a3c"], [7.0, "Stucco a4937c"]]
+rows = [
+  { at = [2.0, 6.0, 10.0, 14.0, 18.0, 26.0], v = 0.7, w = 2.6, h = 2.7, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.12 },
+  { at = [22.0], v = 0.05, w = 1.9, h = 2.6, kind = "door", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.25 },
+]
+awnings = [
+  { at = [2.0, 6.0, 10.0, 14.0, 18.0, 22.0, 26.0], w = 3.0, v = [3.50, 4.05], out = 0.8, cloth = "b3262b" },
+]
+signs = [
+  { text = "MATTRESS FIRM", at = [19.0], v = 5.0, h = 0.8, out = 0.12, font = "Sans", color = "c8252c", lit = true },
+]
+
+[[building.front]]
+lines = [[[-22084.7, 29557.0], [-22111.4, 29557.0]]]
+v = [0.0, 7.0]
+walls = [[0.6, "BrickRed 7a4a3c"], [7.0, "Stucco a4937c"]]
