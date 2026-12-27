@@ -1453,7 +1453,7 @@ impl Traffic {
             }
             if side.abs() > 0.3 {
                 let spot = Rect {
-                    center: here + t * side.signum() * 0.7,
+                    center: here + t * side.signum() * 0.1,
                     axis: t,
                     half: DVec2::splat(0.35),
                 };
