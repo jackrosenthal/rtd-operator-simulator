@@ -771,6 +771,7 @@ fn around<'a>(
         pulse: plan.start,
         world: Some(world),
         traffic: None,
+        patrons: &[],
         tick: 0.0,
         own: None,
     }

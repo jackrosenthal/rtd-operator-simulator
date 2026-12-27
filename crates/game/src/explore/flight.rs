@@ -47,6 +47,8 @@ const OVER: f64 = 27.0 * 3600.0;
 pub const PACES: [f64; 5] = [1.0, 2.0, 5.0, 10.0, 30.0];
 /// Seconds over which the pace is measured.
 const MEASURE: f64 = 1.0;
+/// Meters above the ground up to which riders come to the stops.
+const CLOSE: f64 = 90.0;
 /// Meters above the ground between which traffic reaches farther out.
 const LOW: f64 = 20.0;
 const HIGH: f64 = 80.0;
@@ -178,10 +180,12 @@ impl Flight {
         let height = drone.position.z - limits::ground(&world, drone.position);
         let scene = Scene {
             day,
+            ridership: catalog.ridership.clone(),
             world: Arc::new(world.bare()),
             weather: weather::Day::new(plan.weather, plan.date, SEED),
             focus: goal(&world, &drone),
             span: span(height),
+            close: height < CLOSE,
         };
         let mut set = view.new_set();
         set.reach = FLEET;
@@ -226,6 +230,7 @@ impl Flight {
         let p = self.drone.position;
         self.height = p.z - limits::ground(&self.world, p);
         self.scene.span = span(self.height);
+        self.scene.close = self.height < CLOSE;
         let old = self.life.release();
         self.life = Life::new(self.scene.clone(), plan.time, old);
         self.plan = plan;
@@ -456,6 +461,7 @@ impl Flight {
         let ease = 1.0 - (-2.0 * dt).exp();
         self.scene.focus += (way * ease).clamp_length_max(CHASE * dt);
         self.scene.span = span(self.height);
+        self.scene.close = self.height < CLOSE;
         if self.still.is_none() {
             let before = self.life.now();
             self.life.advance(&self.scene, dt, pace);
@@ -574,6 +580,7 @@ fn outdoors<'a>(
         pulse: clock.pulse,
         world: Some(world),
         traffic: life.traffic(),
+        patrons: life.patrons(),
         tick: life.tick(),
         own: None,
     }
