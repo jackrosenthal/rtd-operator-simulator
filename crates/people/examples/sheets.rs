@@ -64,6 +64,8 @@ enum Sheet {
     /// One person from several sides.
     Turn,
     Faces,
+    /// Three rows of heads, as large as from the seat behind.
+    Backs,
     /// One person's head from three sides.
     Head,
     /// One face, close.
@@ -354,6 +356,22 @@ impl Studio {
                     Vec3::new(2.4, 0.0, 1.64),
                     Vec3::new(0.0, 0.0, 1.60),
                     fov,
+                )
+            }
+            Sheet::Backs => {
+                for (i, c) in self.cast(count.unwrap_or(18)).iter().enumerate() {
+                    let (row, y) = ((i / 6) as f32 - 1.0, (i % 6) as f32 - 2.5);
+                    let turn = std::f32::consts::PI + 0.4 * ((i % 3) as f32 - 1.0);
+                    let mut s = at(0.6 * row, 0.38 * y, turn);
+                    s.frame.position.z = f64::from(1.75 - 0.42 * row - c.skeleton.height);
+                    shot.place(c, s);
+                }
+                self.shoot(
+                    "backs",
+                    shot,
+                    Vec3::new(5.0, 0.0, 1.8),
+                    Vec3::new(0.0, 0.0, 1.58),
+                    14.6,
                 )
             }
             Sheet::Head => {
