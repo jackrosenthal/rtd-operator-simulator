@@ -29,11 +29,11 @@ const CLOSES: f64 = 7.0;
 /// behind fences in the imagery, moves by `ASIDE`.
 const YELLOW: [(f64, f64); 9] = [
     (-104.98153, 0.0),
-    (-104.98053, 0.0),
+    (-104.98053, 3.5),
     (-104.97380, 0.3),
-    (-104.97260, 0.3),
+    (-104.97260, 3.5),
     (-104.96895, 0.3),
-    (-104.96785, 1.0),
+    (-104.96785, 3.5),
     (-104.96026, 3.3),
     (-104.94125, 2.2),
     (-104.94007, 2.4),
@@ -270,7 +270,7 @@ struct Bow {
 impl Bow {
     /// Meters over which the middle moves over before the platform, and back
     /// past the crosswalk.
-    const EASE: [f64; 2] = [40.0, 22.0];
+    const EASE: [f64; 2] = [40.0, SWING];
     /// Meters from the platform within which roads move along, and beyond which
     /// they stay.
     const SIDE: [f64; 2] = [12.0, 36.0];
@@ -284,6 +284,25 @@ impl Bow {
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map_or(ASIDE, |y| y.1);
         Self { from, to, by }
+    }
+
+    /// Meters past this platform until the strip has closed, when another
+    /// platform faces this one across the cross street.  The lanes for cars close
+    /// in as the middle moves toward them, and so run nearly straight.
+    fn closes(&self, bows: &[Self]) -> Option<f64> {
+        const HALF: f64 = SWING / 2.0;
+        let along = (self.to - self.from).normalize_or_zero();
+        let facing = bows.iter().filter_map(|b| {
+            let across = b.to - self.to;
+            let gap = across.dot(along);
+            let faces = (b.to - b.from).dot(along) < 0.0
+                && across.perp_dot(along).abs() < 20.0
+                && (0.0..60.0).contains(&gap);
+            faces.then_some((gap, b.by))
+        });
+        let (gap, by) = facing.min_by(|a, b| a.0.total_cmp(&b.0))?;
+        let middle = (self.by * HALF + by * (gap - HALF)) / (self.by + by);
+        Some((middle + HALF).max(SWING))
     }
 
     /// Whether any of a line may move.
@@ -416,31 +435,30 @@ fn back(
     }
 }
 
-/// Edges which carry the strip past the platform that ends with edge `i`: to the
-/// last leg of the cross street, and on past the crosswalk there.
-fn past(roads: &mut Roads, i: u32) -> Vec<u32> {
-    let mut beyond = vec![i];
+/// Edges from the platform that ends with edge `i` to the last leg of the cross
+/// street, and the meters from there past the crosswalk beyond.
+fn legs(roads: &Roads, i: u32) -> (Vec<u32>, f64) {
+    let mut out = vec![i];
     let (mut legs, mut run) = (0, 0.0);
     let mut crossing = None;
-    while let Some(j) = next(roads, beyond[beyond.len() - 1], true) {
+    while let Some(j) = next(roads, out[out.len() - 1], true) {
         let n = &roads.nodes[roads.edges[j as usize].attr.to.ix()];
         run += length(roads, j);
         if crossing.is_some() && n.junction != crossing || run > 80.0 {
             break;
         }
         crossing = n.junction;
-        beyond.push(j);
+        out.push(j);
         let crosses = |&e: &u32| {
             let a = &roads.edges[e as usize].attr;
             a.class <= RoadClass::Residential && !center_running(a)
         };
         if crossing.is_some() && n.edges.iter().any(crosses) {
-            legs = beyond.len() - 1;
+            legs = out.len() - 1;
         }
     }
-    beyond.truncate(legs + 1);
-    let mut at = beyond[legs];
-    let done: f64 = beyond[1..].iter().map(|&j| length(roads, j)).sum();
+    out.truncate(legs + 1);
+    let mut at = out[legs];
     // Half a street, where the map shows no crosswalk.
     let mut walk = 6.0;
     let mut run = 0.0;
@@ -455,12 +473,26 @@ fn past(roads: &mut Roads, i: u32) -> Vec<u32> {
         }
         at = j;
     }
-    let mut need = (walk + CLOSES).max(SWING - done);
-    let mut at = beyond[legs];
+    let done: f64 = out[1..].iter().map(|&j| length(roads, j)).sum();
+    (out, (walk + CLOSES).max(SWING - done))
+}
+
+/// Edges which carry the strip past the platform that ends with edge `i`, for
+/// `closes` meters, or else past the crosswalk beyond the cross street.
+fn past(roads: &mut Roads, i: u32, closes: Option<f64>) -> Vec<u32> {
+    let (mut beyond, mut need) = closes.map_or_else(|| legs(roads, i), |need| (vec![i], need));
+    let mut at = beyond[beyond.len() - 1];
     while let Some(j) = next(roads, at, true).filter(|_| need > 2.0) {
         let total = length(roads, j);
         if total - need > 2.0 {
+            let ends = |a: &RoadEdge| [a.from, a.to].map(|n| roads.nodes[n.ix()].junction);
+            let [from, to] = ends(&roads.edges[j as usize].attr);
             split(roads, j, need);
+            if let Some(inside) = from.filter(|_| from == to) {
+                let n = roads.nodes.len() - 1;
+                roads.nodes[n].junction = Some(inside);
+                roads.junctions[inside.ix()].nodes.push(NodeIx(n as u32));
+            }
         }
         beyond.push(j);
         need -= total;
@@ -487,7 +519,7 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
     }
     join(roads);
     let mut bows: Vec<Bow> = Vec::new();
-    let mut strips: Vec<Vec<(u32, LaneKind)>> = Vec::new();
+    let mut platforms: Vec<[Vec<u32>; 2]> = Vec::new();
     for &p in stations {
         let Some((mut i, s, mut total)) = serving(roads, p) else {
             continue;
@@ -560,12 +592,19 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
         let start = roads.edges[last as usize].pts[0];
         let front = &roads.edges[platform[0] as usize].pts;
         bows.push(Bow::new(start, front[front.len() - 1]));
+        platforms.push([platform, approach]);
+    }
+    let mut strips: Vec<Vec<(u32, LaneKind)>> = Vec::new();
+    for (bow, [platform, approach]) in bows.iter().zip(platforms) {
         // From the far end back.
         let flat = |i: u32| (i, LaneKind::Shoulder);
-        let ahead = past(roads, platform[0]).into_iter().rev().map(flat);
+        let ahead = past(roads, platform[0], bow.closes(&bows));
         let raised = platform.into_iter().map(|i| (i, LaneKind::Median));
         strips.push(
             ahead
+                .into_iter()
+                .rev()
+                .map(flat)
                 .chain(raised)
                 .chain(approach.into_iter().map(flat))
                 .collect(),

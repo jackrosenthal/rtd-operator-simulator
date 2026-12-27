@@ -182,7 +182,8 @@ impl Plan {
             }
         }
         for &e in edges.iter().filter(|&&e| offset(g, e)) {
-            for at_from in [true, false] {
+            let ends_of = [(g.edges[e.ix()].from, true), (g.edges[e.ix()].to, false)];
+            for (_, at_from) in ends_of.into_iter().filter(|&(n, _)| !through(g, n)) {
                 ends.entry((e, at_from)).or_default().clear = LEG;
             }
         }
@@ -269,12 +270,39 @@ fn signaled(g: &RoadGraph, e: &RoadEdge) -> bool {
     junction.is_some_and(|j| g.junctions[j.ix()].control == Control::Signal)
 }
 
-/// Whether an edge of rebuilt Colfax, inside one intersection, leads from one
-/// leg of a cross street to the other, farther along.
-fn offset(g: &RoadGraph, e: EdgeIx) -> bool {
-    let e = &g.edges[e.ix()];
-    let [from, to] = [e.from, e.to].map(|n| g.nodes[n.ix()].junction);
-    from.is_some() && from == to && signaled(g, e) && rebuilt(e) && length(e) > 2.5 * LEG
+/// Whether an edge only runs on as another at a node.
+fn through(g: &RoadGraph, n: NodeIx) -> bool {
+    let n = &g.nodes[n.ix()];
+    n.edges.len() == 2 && !n.crosswalk
+}
+
+/// Whether an edge of rebuilt Colfax, inside one intersection, is on the way
+/// from one leg of a cross street to the other, farther along.
+fn offset(g: &RoadGraph, ix: EdgeIx) -> bool {
+    let e = &g.edges[ix.ix()];
+    let junction = |n: NodeIx| g.nodes[n.ix()].junction;
+    let inside = junction(e.from);
+    if inside.is_none() || inside != junction(e.to) || !signaled(g, e) || !rebuilt(e) {
+        return false;
+    }
+    let mut run = length(e);
+    for mut node in [e.from, e.to] {
+        let mut at = ix;
+        while through(g, node) && run < 2.5 * LEG {
+            let edges = &g.nodes[node.ix()].edges;
+            let Some(&next) = edges.iter().find(|&&o| o != at) else {
+                break;
+            };
+            let o = &g.edges[next.ix()];
+            node = if o.from == node { o.to } else { o.from };
+            if junction(node) != inside {
+                break;
+            }
+            run += length(o);
+            at = next;
+        }
+    }
+    run > 2.5 * LEG
 }
 
 pub struct Painter<'a> {
