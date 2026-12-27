@@ -843,6 +843,15 @@ struct Copy<'a> {
     trousers: Option<(MaterialId, [u8; 3])>,
 }
 
+/// The normal of a card of hair at `p` from the middle of the head.  Cards
+/// which stand on edge would show as dark lines, so they take the light of the
+/// hair around them.
+fn fluff(normal: Vec3, p: Vec3) -> Vec3 {
+    let out = p.with_z(p.z.max(0.0)).normalize_or(Vec3::Z);
+    let flat = normal.dot(out);
+    (normal * flat + out * (1.0 - flat.abs())).normalize_or(out)
+}
+
 impl Copy<'_> {
     /// Adds the triangles which `keep` accepts, by their corners as modeled.
     /// `shape` moves points as modeled.
@@ -859,6 +868,7 @@ impl Copy<'_> {
     ) {
         let m = &l.mesh;
         let eyes = [Bone::EyeL, Bone::EyeR].map(|b| self.build.from[b as usize] - shift);
+        let middle = (eyes[0] + eyes[1]) * 0.5 + Vec3::new(-0.085, 0.0, 0.02);
         let mut map = FxHashMap::<(u32, bool, bool), u32>::default();
         let start = near.vertices.len();
         let mut from = Vec::new();
@@ -894,6 +904,11 @@ impl Copy<'_> {
                         .or_insert_with(|| {
                             let k = i as usize;
                             let normal = Vec3::from(m.normals[k]);
+                            let normal = if part.region == Region::Cards && !lash {
+                                fluff(normal, Vec3::from(m.positions[k]) - middle)
+                            } else {
+                                normal
+                            };
                             let p = shape(part, m.positions[k].into(), normal, m.uvs[k]) + shift;
                             let (joints, weights) = (m.joints[k], m.weights[k]);
                             let p = if glove.is_some() {

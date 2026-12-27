@@ -1078,8 +1078,9 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     let vertex_tint = pow(v.color.rgb, vec3f(2.2));
     var s: Surf;
     var n = normalize(v.normal);
-    // Normals of leaves point out of the crown on both sides of a card.
-    if !front && (m.flags & MAT_DOUBLE_SIDED) != 0u && m.kind != KIND_FOLIAGE { n = -n; }
+    // Normals of leaves and of people's hair point outward on both sides of a card.
+    let outward = m.kind == KIND_FOLIAGE || m.kind == KIND_SKIN;
+    if !front && (m.flags & MAT_DOUBLE_SIDED) != 0u && !outward { n = -n; }
     s.geometric = n;
     let t = normalize(v.tangent.xyz - n * dot(n, v.tangent.xyz) + vec3f(1e-6, 0.0, 0.0));
     let b = cross(n, t) * v.tangent.w;
