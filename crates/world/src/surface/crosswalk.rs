@@ -101,7 +101,11 @@ pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Ve
             true => l,
             false => l.past_lanes(legs, &halves),
         });
-        for &i in &halves {
+        // Halves which a trace covers keep what the trace shows.
+        for &i in halves
+            .iter()
+            .filter(|&&i| mapped[i].is_some() || !drawn(g, &legs[i]))
+        {
             let place = |s: f64| match exact(i) {
                 true => s,
                 false => past_lanes(legs, i, s),
