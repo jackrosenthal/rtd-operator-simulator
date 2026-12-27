@@ -54,6 +54,10 @@ const ISLAND: f64 = 2.5;
 /// Shortest bus lane which tells traffic to keep out.  Shorter ones are bays at
 /// stops.
 const BUS_LANE: f64 = 200.0;
+/// Meters before an opening in which a curb bends into the corner, and the least
+/// bend.
+const CORNER: f64 = 14.0;
+const BEND: f64 = 1.2;
 /// Meters from a node within which a crosswalk is at the node.
 const NODE: f64 = 3.0;
 /// Meters between points of a street.
@@ -283,7 +287,7 @@ impl Street {
             let start = b.row(b.from());
             if s < b.from() {
                 let t = (s - a.to()) / (b.from() - a.to());
-                return mix(&row, &follow(&row, &start, &start), t);
+                return self.across(k, row, start, t);
             }
             row = follow(&row, &start, &b.row(s));
             k += 1;
@@ -296,12 +300,50 @@ impl Street {
             let start = b.row(b.to());
             if s > b.to() {
                 let t = (a.from() - s) / (a.from() - b.to());
-                return mix(&row, &follow(&row, &start, &start), t);
+                return self.across(k - 1, row, start, t);
             }
             row = follow(&row, &start, &b.row(s));
             k -= 1;
         }
         row
+    }
+
+    /// Borders between section `k` and the next one: `t` is 0 at `row`, and 1 at
+    /// `other`.  A curb which bends into a corner stays there, since a turn lane
+    /// and an island may lie beside the opening.
+    fn across(&self, k: usize, mut row: Vec<f64>, mut other: Vec<f64>, t: f64) -> Vec<f64> {
+        let (from, to) = (self.sections[k].to(), self.sections[k + 1].from());
+        if to - from > SHORT {
+            let (a, b) = (self.sides(from, -1.0), self.sides(to, 1.0));
+            let (left, right) = (a[0].max(b[0]), a[1].min(b[1]));
+            for v in [&mut row, &mut other] {
+                let n = v.len() - 1;
+                if v[0] - left > BEND {
+                    v[0] = left.max(v[1]);
+                }
+                if right - v[n] > BEND {
+                    v[n] = right.min(v[n - 1]);
+                }
+            }
+        }
+        mix(&row, &follow(&row, &other, &other), t)
+    }
+
+    /// The outer borders beside an opening which begins at `s`, without the bend
+    /// into a corner.  `way` leads away from the opening.
+    fn sides(&self, s: f64, way: f64) -> [f64; 2] {
+        const STEPS: u32 = 5;
+        let mut out = [f64::INFINITY, f64::NEG_INFINITY];
+        for i in 0..=STEPS {
+            let s = s + way * CORNER * f64::from(i) / f64::from(STEPS);
+            let here = |x: &&Section| x.s.len() > 1 && (x.from()..=x.to()).contains(&s);
+            let Some(x) = self.sections.iter().find(here) else {
+                break;
+            };
+            let row = x.row(s);
+            out = [out[0].min(row[0]), out[1].max(row[row.len() - 1])];
+        }
+        out
     }
 
     /// Offsets of the left and the right side of the lanes which lead one way.
@@ -1414,6 +1456,22 @@ mod tests {
         assert_eq!(with_strips(a, (0, 0), false), (0, 0));
         assert_eq!(with_strips(b, (3, 3), true), (3, 3));
         assert_eq!(with_strips(b, (0, 0), false), (0, 1));
+    }
+
+    #[test]
+    fn a_bent_curb_stays_at_the_corner() {
+        let s = street(
+            "curb >drive curb\n0 5 -5\n20 5 -5\n30 9 -5\n\
+             curb >drive curb\n50 5 -5\n80 5 -5",
+        );
+        assert_eq!(s.borders(0, 30.0), [9.0, -5.0]);
+        assert_eq!(s.borders(0, 40.0), [5.0, -5.0]);
+        // The street stays wide.
+        let s = street(
+            "curb >drive curb\n0 5 -5\n20 5 -5\n30 9 -5\n\
+             curb >drive curb\n50 9 -5\n80 9 -5",
+        );
+        assert_eq!(s.borders(0, 40.0), [9.0, -5.0]);
     }
 
     #[test]

@@ -105,7 +105,12 @@ e.g., below a bridge, add `=`: `dash@=-3.4`, `curb@=-9.2/-11`.
 ### Junctions
 
 End the rows at the stop bars or where the curbs turn away, and begin again on
-the other side.  The lanes cross a break of up to 45 m by themselves.
+the other side.  The lanes cross a break of up to 80 m by themselves.
+
+Where a right-turn lane curves away, end the rows before the corner island.  The
+outer border follows the curb of the turn lane up to that place, and never the
+curve into the side street.  The game does not carry the bend across the break.
+
 The game draws paint and medians only where rows run, and leaves out crosswalks:
 where lines run on past a side street, run the rows on, too.
 
@@ -144,7 +149,8 @@ the two photos along the whole street, since many streets were restriped.  Read
 the date which `sheet --photo esri` prints, and add a `note` with the date.
 
 Where the newer photo shows construction, trace the lanes of the older photo, and
-add a `note` with the date.  Trace what is finished from the newer photo.
+add a `note` with the date.  Trace what is finished from the newer photo.  Where
+DRAPP's photo shows bare soil, leave out `aligned`, which can be 3 m off there.
 
 Read high bridges from Esri's photo, since DRAPP's leans there, up to 2 m.
 
