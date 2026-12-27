@@ -1358,7 +1358,9 @@ impl Stock {
         let entry = &landmarks::entries()[i];
         let height = |p: DVec2| {
             let id = TileId::containing(p);
-            let t = tiles?.iter().find(|t| t.id() == id)?;
+            let Some(t) = tiles.and_then(|t| t.iter().find(|t| t.id() == id)) else {
+                return entry.on_hillside().then(|| self.backdrop.land(p));
+            };
             let z = terrain(&t.tile, p);
             let paved = entry.level.then(|| t.surface.below_decks(p, z.into(), 1.5));
             Some(paved.flatten().map_or(z, |h| h.z as f32))

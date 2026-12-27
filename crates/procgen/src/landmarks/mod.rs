@@ -132,6 +132,10 @@ impl Entry {
         self.stature.unwrap_or(self.height).into()
     }
 
+    pub fn on_hillside(&self) -> bool {
+        self.slope != [0.0; 2]
+    }
+
     fn hillside(&self, p: Vec2) -> f32 {
         Vec2::from(self.slope).dot(p)
     }

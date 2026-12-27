@@ -123,7 +123,7 @@ pub fn mines_m(s: &mut Stage) {
     let sides: Vec<(Vec2, Vec2)> = ring.iter().copied().zip(next.copied()).collect();
     let ground = s.surface();
     // Distant land misses the slope by up to 1.8 m.
-    let lift = if s.far() { 2.2 } else { 0.25 };
+    let lift = if s.far() { 2.2 } else { 0.5 };
     let at = |p: Vec2, z: f32| p.extend(ground(p) + lift + z);
     let white = s.tint(Surface::Gravel, 0xeeece6);
     let mut edge = Vec::new();
@@ -168,13 +168,15 @@ pub fn mines_m(s: &mut Stage) {
     for &(a, z) in &sides {
         let (a, z) = (at(a, 0.4), at(z, 0.4));
         if s.far() {
-            s.b.tube(s.m.glow(glow), a, z, 0.5, 0.5, 4, false);
+            s.b.tube(s.m.glow(glow), a, z, 1.2, 1.2, 4, false);
             continue;
         }
-        let n = (a.distance(z) / 0.65).round() as u32;
+        // Smaller lamps would fall between pixels from a few hundred meters.
+        let (r, apart) = if s.near() { (0.1, 0.65) } else { (0.2, 1.3) };
+        let n = (a.distance(z) / apart).round() as u32;
         for i in 0..n {
             let c = a.lerp(z, i as f32 / n as f32);
-            let shape = [(0.0, -0.1), (0.1, 0.0), (0.0, 0.1)];
+            let shape = [(0.0, -r), (r, 0.0), (0.0, r)];
             s.b.lathe(s.m.glow(glow), c, &shape, 4);
         }
     }

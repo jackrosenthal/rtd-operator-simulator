@@ -475,7 +475,7 @@ impl Backdrop {
         };
         // Land under landmarks on a hillside, which a miss would bury.
         let exact: Vec<TileId> = (landmarks::entries().iter())
-            .filter(|e| e.slope != [0.0; 2])
+            .filter(|e| e.on_hillside())
             .map(|e| TileId::containing(e.plan()))
             .collect();
         let close = View {
@@ -568,6 +568,30 @@ impl Backdrop {
             let q = q.round().clamp(DVec2::ZERO, top);
             h.elevation[q.y as usize * h.width as usize + q.x as usize]
         })
+    }
+
+    /// Height of the land at full detail, where no sheet covers it.  Either
+    /// diagonal may split a cell, so this takes the higher one.
+    pub fn land(&self, p: DVec2) -> f32 {
+        let h = &*self.horizon;
+        let width = h.width as usize;
+        let top = DVec2::new(f64::from(h.width), f64::from(h.height)) - 2.0;
+        let q = (p - DVec2::from(h.origin)) / f64::from(h.cell);
+        let low = q.floor().clamp(DVec2::ZERO, top);
+        let f = (q - low).as_vec2();
+        let first = low.y as usize * width + low.x as usize;
+        let [a, b, c, d] = [0, 1, width, width + 1].map(|k| h.elevation[first + k]);
+        let rising = if f.x > f.y {
+            a + (b - a) * f.x + (d - b) * f.y
+        } else {
+            a + (c - a) * f.y + (d - c) * f.x
+        };
+        let falling = if f.x + f.y < 1.0 {
+            a + (b - a) * f.x + (c - a) * f.y
+        } else {
+            d + (c - d) * (1.0 - f.x) + (b - d) * (1.0 - f.y)
+        };
+        rising.max(falling)
     }
 
     /// Trees that the camera can see, first those on ridges and at the edges of

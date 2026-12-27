@@ -126,7 +126,7 @@ pub enum Glow {
     /// Red aircraft warning lamps.
     Beacon,
     /// Strings of [`Glow::White`] or [`Glow::Red`] lamps seen from afar, as
-    /// tubes a meter wide.
+    /// tubes 2.4 m wide, which look like the white stones below by day.
     WhiteString,
     RedString,
 }
@@ -159,8 +159,8 @@ impl Glow {
             Glow::White => (0xf2f6ff, 1500.0),
             Glow::Bulb => (0xffd08a, 5000.0),
             Glow::Beacon => (0xff1808, 6000.0),
-            Glow::WhiteString => (0xf2f6ff, 80.0),
-            Glow::RedString => (0xff2a18, 70.0),
+            Glow::WhiteString => (0xf2f6ff, 40.0),
+            Glow::RedString => (0xff2a18, 35.0),
         }
     }
 
@@ -210,10 +210,14 @@ impl Materials {
     pub fn new(up: &Uploader, palette: &Palette) -> Self {
         let lit = |g: Glow, k: f32| g.color().map(|c| c * g.light().1 * k);
         let glow = Glow::ALL.map(|g| {
+            let lens = match g {
+                Glow::WhiteString | Glow::RedString => [0.75; 3],
+                _ => g.color().map(|c| 0.25 + c * 0.6),
+            };
             up.add_material(&Material {
                 emissive: lit(g, 1.0),
                 weathered: false,
-                ..Material::plain(g.color().map(|c| 0.25 + c * 0.6), 0.25)
+                ..Material::plain(lens, 0.25)
             })
         });
         let letters = Glow::ALL.map(|g| {

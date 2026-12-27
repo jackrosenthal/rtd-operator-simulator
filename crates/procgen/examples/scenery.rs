@@ -585,7 +585,7 @@ fn populate(
         .iter()
         .filter(|e| {
             let d = e.plan().distance(center);
-            e.status == Status::Modeled && e.height as f64 > d * 0.004
+            e.status == Status::Modeled && e.stature() > d * 0.004
         })
         .collect();
     let beside = |id: TileId| {
@@ -616,7 +616,10 @@ fn populate(
                     &world.landmarks,
                     world.library.day,
                     &world.streets,
-                    |p| ground(e.level, p),
+                    |p| {
+                        let land = || e.on_hillside().then(|| world.backdrop.land(p));
+                        ground(e.level, p).or_else(land)
+                    },
                 )
             })
             .collect()
