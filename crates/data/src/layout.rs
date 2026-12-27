@@ -26,6 +26,8 @@ pub struct Street {
     pub adds: [bool; 2],
     /// Cost of parking on the map, where the map likely guesses.
     pub doubt: Option<f64>,
+    /// Extra cost of parking which the map lacks.
+    pub unseen: f64,
     /// Cost of a right-turn lane which the map lacks.
     pub turn_lane: f64,
     /// Whether the left curb is a median's.
@@ -41,6 +43,7 @@ impl Street {
             parks: !a.link,
             adds: [true; 2],
             doubt: None,
+            unseen: 0.0,
             turn_lane: 2.0,
             parted: false,
         }
@@ -197,7 +200,7 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
         .map(|(i, l)| {
             let curb = i == 0 || i == last;
             let mut usual = widths(l.kind, curb, class);
-            if paint.seen && curb && travels(l.kind) {
+            if paint.seen && (curb && travels(l.kind) || l.kind == LaneKind::Bike) {
                 usual.3 += 1.0;
             }
             match l.kind {
@@ -262,6 +265,8 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
         let above = match lanes[k].kind {
             _ if wide => 0.9,
             kind if paint.seen && travels(kind) => 0.7,
+            // Paint may keep traffic away from bikes.
+            LaneKind::Bike if paint.seen => 1.2,
             _ => sd,
         };
         let edge = (k < last).then(|| {
@@ -412,10 +417,21 @@ fn resized(travel: &[Lane], by: Step) -> Option<Vec<Lane>> {
     match by {
         Step::Keep => {}
         Step::Add => {
-            let mut l = *travel.iter().find(|l| l.kind == LaneKind::Drive)?;
-            l.turns = 0;
-            let i = if l.forward { 0 } else { v.len() };
-            v.insert(i, l);
+            let ahead = travel.iter().any(|l| l.forward);
+            let drives = |l: &&mut Lane| l.kind == LaneKind::Drive;
+            let inner = if ahead {
+                v.iter_mut().find(drives)?
+            } else {
+                v.iter_mut().rfind(drives)?
+            };
+            // Of two inner lanes, only the first is sure to turn.
+            let l = *inner;
+            if l.turns == TURN_LEFT {
+                inner.turns = 0;
+            }
+            let turns = if l.turns == TURN_LEFT { l.turns } else { 0 };
+            let i = if ahead { 0 } else { v.len() };
+            v.insert(i, Lane { turns, ..l });
         }
         Step::Double => return resized(&resized(travel, Step::Add)?, Step::Add),
         Step::Close => {
@@ -654,7 +670,8 @@ pub fn options(
         } else if left && street.parted {
             6.0
         } else {
-            street.doubt.filter(|_| !new(now, side)).unwrap_or(0.0)
+            let unseen = new(now, side).then_some(street.unseen);
+            unseen.or(street.doubt).unwrap_or(0.0)
         }
     };
     // Doubtful parking goes without a charge, and so do shoulders, which the map
@@ -798,6 +815,7 @@ mod tests {
             parks: true,
             adds: [true; 2],
             doubt: None,
+            unseen: 0.0,
             turn_lane: 2.0,
             parted: false,
         }
