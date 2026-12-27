@@ -960,13 +960,15 @@ fn face(b: &mut Builder, p: &Palette, a: Vec2, e: Vec2, z: f32, h: f32) {
     }
 }
 
-/// Dark panels along the edge of the deck, from the underside up.
+/// Gray panels along the edge of the deck, from the underside up.
 fn fascia(b: &mut Builder, p: &Palette, f: &Frame, len: f32, fine: bool) {
-    let panel = Skin::new(Surface::MetalPanel.into(), rgb(0x5a5e62));
+    let panel = p.painted(rgb(0x6f6e6c));
     b.bar(panel, f, -0.02, len + 0.02, -0.15, 2.0, -0.5, 0.6, 0);
     if fine {
-        for v in [0.55, 1.25] {
-            b.rect(p.painted(rgb(0x43474b)), f, 0.0, len, v, v + 0.015, 0.602);
+        let count = (len / 0.6).round().max(1.0);
+        for i in 0..count as i32 {
+            let u = len * i as f32 / count;
+            b.rect(p.painted(rgb(0x484746)), f, u, u + 0.015, -0.15, 2.0, 0.602);
         }
     }
 }
