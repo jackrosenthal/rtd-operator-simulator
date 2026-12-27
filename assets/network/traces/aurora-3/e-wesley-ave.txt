@@ -5,3 +5,11 @@ map 0 11 >drive >drive >parking
 map 11 76 >parking >drive >drive >parking
 map 76 103 >parking >drive >parking
 map 103 117 >parking >drive >drive
+walk 9
+11 18 curb@3.7/4.8 >drive solid@-.2 >drive curb@-4.2/-5.4
+19 47 curb@5.5/5.9 >parking none@3.5 >drive dash@-.3/-.1 >drive none@-3.6 >parking curb@-5.8/-5.6
+47 66 curb@5.9/6.5 >parking none@3.6/4 >drive:left dots@0/.7 >drive none@-3.5/-3 >parking curb@-5.6/-5.1
+66 75 curb@6.5/6.8 >drive:left dots@.7/1.2 >drive curb@=-5/-3.2/-2.9
+75 80 curb@=6.7/5.6/4.9 >drive:left solid@1.2/1.4 >drive curb@-2.8
+island 82.8,1.8 87.6,6.4 92.6,1.4 92.3,.9 83,.9
+95 117 curb@4.6/3.6 >drive none@1.2/.6 >drive curb@-3.2/-4.4

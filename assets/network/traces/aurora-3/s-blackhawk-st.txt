@@ -6,3 +6,18 @@ map 10 147 <parking <drive <drive >drive >drive >parking
 map 147 187 <drive <drive center:left >drive >drive:right
 map 187 279 <parking <drive <drive center:left >drive >parking
 map 279 322 <parking <drive <drive >drive:left >drive >parking
+photo esri 0 147 aligned
+note 0 147 Repainted after 2022: Esri's photo of June 1, 2025 shows a right-turn lane toward Mississippi, and the left-turn lines moved about 6 m toward 0
+good 100 120
+walk 20/22.3
+25 88 curb@=9.2 <drive:right solid@6 <drive solid@2.5/2.8 <drive:left yy@-.7 >drive dots@-4.6 >drive:right curb@=-9.2
+88 92 curb@=9.2 <drive dots@6 <drive none@2.8 <drive:left yy@-.7 >drive dots@-4.6 >drive:right curb@=-9.2
+92 110 curb@=9.3 <drive dots@6/6.1 <drive none@2.8 <drive:left yy@=-.7/-.3/.7/1.9/2.7 >drive dots@-4.6 >drive:right curb@=-9.2
+110 116 curb@=9.4 <drive dots@6.1 <drive yy@2.8 >drive:left solid@-.6 >drive dots@-4.6 >drive:right curb@=-9.2
+116 130 curb@=9.4 <drive dots@6.1 <drive yy@2.8 >drive:left solid@-.6 >drive solid@-4.6 >drive:right curb@=-9.2
+147 180 curb@9.8 <drive dash@5.8/6.3 <drive yturn@2.8/3.4 center yturn@-.5/-.2 >drive solid@-4.4/-4 >drive:right curb@-9
+212 224 curb@9.8 <drive dash@6.2/6 <drive yturn@3.3/3 center yturn@-.6 >drive solid@=-8.2/-7.7 >shoulder curb@-9.1
+224 252 curb@9.8 <drive dash@6/6.5 <drive yturn@3/2.7 center yturn@-.6/-.7 >drive solid@-7.7/-6.5/-5.6 >shoulder curb@-9
+263 270 curb@10.4 <drive dash@6.9 <drive yturn@3.4 center yturn@0/.1 >drive solid@-5.4 >shoulder curb@-9
+270 286 curb@10.4 <drive dash@6.9/6.5 <drive yy@3.4/3 center none@0/-.7 >drive solid@-5.5/-5.6 >shoulder curb@-9
+286 315 curb@10.2/9.9 <drive dash@6.4/5.8 <drive yy@2.9/2.4 >drive:left solid@-.8/-1.3 >drive solid@-5.6/-5.2 >shoulder curb@-9.2

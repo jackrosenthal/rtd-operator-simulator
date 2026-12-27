@@ -4,3 +4,10 @@ trips 63
 map 0 60 >parking >drive >drive >parking
 map 60 83 >parking >drive >parking
 map 83 97 <drive >drive >parking
+2 9 curb@3.8/4 >drive none@.3 >drive curb@=-4.8/-3.8
+9 23 curb@4.2/4.7 >drive:left solid@.5/.9 >drive:through curb@-3.6/-3
+23 42 curb@4.7 >drive:left dots@.9/.5 >drive:through curb@-3
+42 50 curb@4.6 >drive:left solid@.4/.2 >drive:through curb@=-3.1/-3.4/-4.1
+50 65 curb@4.5/4.1 >drive:left solid@.2/-.1 >drive:through curb@-4.2
+island 68.2,0 71.6,3.4 72.6,3.4 76.2,0 76,-.5 68.5,-.5
+77 96 curb@4 <drive ydash@0/-.2 >drive curb@-4.3

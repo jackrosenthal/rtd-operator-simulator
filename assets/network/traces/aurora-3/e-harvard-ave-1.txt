@@ -3,3 +3,11 @@ line 39.6708398,-104.8283854 39.6708707,-104.8283730 39.6709031,-104.8283592 39.
 trips 31
 map 0 185 <bike <drive center:left >drive >bike
 map 185 210 <parking <drive >drive >parking
+0 8 curb@7.3 <bike solid@5.2/5.4 <drive yturn@2.1/2.3 center yturn@-1.4/-1.3 >drive none@-4.5 >bike curb@-6.6
+8 12.5 curb@7.4 <bike solid@5.4 <drive yturn@2.3 center yturn@-1.3 >drive solid@-4.5 >bike curb@-6.6
+12.5 33.5 curb@7.5 <bike solid@5.5 <drive yturn@2.4/2.3 center yturn@-1.2 >drive none@-4.5 >bike curb@-6.6
+33.5 131 curb@7.4 <bike solid@5.4 <drive yturn@2.3/2.2/2.3 center yturn@-1.2/-1.3 >drive solid@-4.5/-4.8 >bike curb@-6.6
+131 151 curb@7.5 <bike none@5.4/5.6 <drive yturn@2.3/2.2 center yturn@-1.3/-1.2 >drive solid@-4.8/-4.7 >bike curb@-6.6
+151 165 curb@7.5 <bike solid@5.6 <drive yturn@2.2 center yturn@-1.1 >drive solid@-4.7 >bike curb@-6.5
+165 179.5 curb@7.5 <bike solid@5.6/5.4 <drive yturn@2.2/2 center yturn@-1/-1.2 >drive none@-4.7 >shoulder curb@-6.6
+201 210 curb@7.2/6.7 <drive yy@.8/.1 <shoulder yy@-1.9/-2.3 >drive curb@-7.7/-8

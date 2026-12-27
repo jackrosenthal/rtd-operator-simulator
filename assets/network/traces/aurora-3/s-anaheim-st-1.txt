@@ -3,3 +3,25 @@ line 39.6711695,-104.8256166 39.6709597,-104.8256100 39.6708012,-104.8256023 39.
 trips 32
 map 0 37 <parking <drive >drive >parking
 map 37 398 <parking <bike <drive >drive
+good 348 358
+0 14 curb@6.5 <parking solid@4.4/4 <drive yy@-.9 >drive curb@-5.6/-5.8
+14 25.5 curb@6.4 <parking none@3.9 <drive yy@-1 >drive curb@-5.9/-6
+43.5 50 curb@5.4 <parking none@3.5 <bike none@2 <drive yy@-1.8 >drive none@-4.8 >parking curb@-6.7
+50 63.5 curb@5.5/5.8 <parking solid@3.5/3.3 <bike solid@2/1.85 <drive yy@-1.8/-1.6 >drive none@-4.8 >parking curb@-6.8
+63.5 80.5 curb@5.8/6 <parking none@3.3/3.8 <bike none@1.9/2.3 <drive yy@-1.6/-1 >drive solid@-4.7/-4.3 >parking curb@-6.8/-6.3
+80.5 87.5 curb@6 <parking none@3.8/4 <bike none@2.3 <drive yy@-1/-.9 >drive solid@-4.3 >parking curb@-6.3
+87.5 99 curb@6/6.3 <parking solid@4 <bike solid@2.4/2.6 <drive yy@-.9/-.7 >drive solid@-4.2/-4 >parking curb@-6.2/-6
+99 105 curb@6.4 <parking none@4 <bike none@2.6 <drive yy@-.6 >drive solid@-3.9 >parking curb@-5.9
+125.5 139 curb@7 <parking solid@4.6/4.9 <bike solid@3.1/3.35 <drive yy@-.3/.1 >drive curb@-5
+153.5 159 curb@6.7 <parking none@4.6 <bike none@3 <drive yy@.1/-.2 >drive curb@-5.3
+159 176 curb@6.6/5.7 <parking solid@4.4/3.3 <bike solid@2.9/2 <drive yy@-.2/-1.2 >drive none@-3.4/-4.5 >parking curb@-5.5/-6.4
+176 198 curb@5.7/5 <parking solid@3.3/2.7 <bike solid@2/1 <drive yy@-1.2/-2 >drive solid@-4.5/-5.2 >parking curb@-6.4/-7.2
+198 209 curb@5 <parking solid@2.7 <bike solid@1/1.3 <drive yy@-2 >drive none@-5.2 >parking curb@-7.2
+228.5 244.5 curb@5.6/6.3 <parking none@3.6/4.2 <bike none@2/2.7 <drive yy@-1.1/-.5 >drive none@-4/-3.7 >parking curb@-6.4/-6
+244.5 256 curb@6.4 <parking none@4.2 <bike none@2.7 <drive yy@-.4 >drive solid@-3.7 >parking curb@-6
+256 294 curb@6.4 <parking solid@4.3/3.9 <bike solid@2.7/2.4 <drive yy@-.4/-.7 >drive solid@-3.7/-4.1 >parking curb@-6.1
+294 302.5 curb@6.4 <parking solid@3.9 <bike solid@2.4 <drive yy@-.8 >drive none@-4.1 >parking curb@-6.1
+320 332 curb@6.3 <parking solid@3.9/4 <bike solid@2.35/2.5 <drive yy@-.9/-.8 >drive none@-4 >parking curb@-6.2
+332 342 curb@6.2 <parking solid@4/4.6 <bike solid@2.5/3 <drive yy@-.8/-.4 >drive solid@-4 >parking curb@-6.2
+342 353 curb@6.1 <parking solid@4.6/5.5 <bike solid@3/3.7 <drive yy@-.4/.3 >drive curb@-6.1
+353 385.5 curb@6 <bike solid@3.8/3.9 <drive yy@.3/.6/.6 >drive solid@-2.8 >drive curb@-6

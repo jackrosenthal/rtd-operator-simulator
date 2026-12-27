@@ -4,3 +4,29 @@ trips 31
 map 0 45 <bike <drive center:left >drive >bike
 map 45 204 <parking <bike <drive center:left >drive >bike >parking
 map 204 345 <bike <drive >drive:left >drive:through >drive:right >bike
+half 13
+photo esri 43 261 aligned
+good 223 233
+good 256 266
+note 43 261 Repaved after 2022, which shows construction beside the street: Esri's photo of June 1, 2025 has a left-turn lane at 98-133, and yellow lines around the middle
+1 26 curb@6.6/6.5 <bike solid@4.6/4.4/4.5 <drive yturn@1.3/1.4 center yturn@-2.2/-2.1 >drive solid@-5.3/-5.4 >bike curb@-7.8/-7.5
+26 34 curb@6.6/7.2 <bike solid@4.6/5 <drive yturn@1.4/1.7 center yturn@-2.1 >drive solid@-5.5/-5.6 >shoulder solid@-5.6/-6.1 >bike curb@-7.6/-7.8
+34 43 curb@7.3/8 <bike solid@=5.1/6/6.6 <shoulder solid@=4.9/5.3/5.9 <drive yturn@1.7/2 center yturn@-2.1/-2.3 >drive solid@-5.6/-5.8 >shoulder solid@-6.1/-6.5 >bike curb@-7.8/-8.1
+43 64 curb@=8.2/8.7/8.7 <bike solid@6.8/7.3/7.3 <shoulder solid@6.2/6.7/6.7 <drive yturn@2.4/3.3 center yturn@-2.3/-2.7 >drive solid@-5.7/-5.8 >shoulder solid@-6.4/-6.5 >bike curb@=-8.1/-8.3
+64 68 curb@=8.7 <bike solid@7.3 <shoulder solid@6.7 <drive yy@3.4 center yy@-2.7 >drive solid@-5.8 >shoulder solid@-6.5 >bike curb@=-8.3
+68 78 curb@=8.7 <bike dots@6.7 <drive yy@3.4 center yy@-2.8 >drive solid@-5.9 >shoulder solid@-6.6 >bike curb@=-8.3
+78 86 curb@=8.7 <bike dots@6.7 <drive yy@=3.4/3.1/2/.4 center yy@-2.8 >drive solid@-6 >shoulder solid@-6.7 >bike curb@=-8.4
+104 106 curb@=8.7 <bike dots@6.6 <drive solid@3.2 <drive:left yy@-1.4 <shoulder yy@-2.8 >drive solid@-6 >shoulder solid@-6.7 >bike curb@=-8.5
+106 119.5 curb@=8.7 <bike solid@7.2 <shoulder solid@6.6 <drive solid@3.3 <drive:left yy@-1/-.4/0 <shoulder yy@-2.9 >drive solid@-6 >shoulder solid@-6.7 >bike curb@=-8.5
+119.5 135 curb@=8.7 <bike solid@7.2 <shoulder solid@6.6 <drive none@3.3 <drive:left yy@=0/.3/1.3/2.4/3.1 <shoulder yy@-2.9 >drive solid@-6 >shoulder solid@-6.7 >bike curb@=-8.6
+135 141.5 curb@=8.7 <bike solid@7.1 <shoulder solid@6.6 <drive yy@3.1 <shoulder yy@-2.9 >drive solid@-6 >shoulder solid@-6.7 >bike curb@=-8.6
+141.5 163 curb@=8.7 <bike dots@6.6 <drive yy@3.1 <shoulder yy@-3 >drive solid@-6.1 >shoulder solid@-6.8 >bike curb@=-8.6
+163 214 curb@=8.6/8.4 <bike solid@7.1/6.7 <shoulder solid@6.5/6.1 <drive yy@3.1/2.8 <shoulder yy@-3/-3.4 >drive solid@-6.2/-6.5 >shoulder solid@-6.8/-7.2 >bike curb@=-8.7/-9
+214 225 curb@=8.5 <bike solid@6.8 <shoulder solid@6.3 <drive yy@2.9 <shoulder yy@-3.4/-2.7 >drive solid@-6.4 >shoulder solid@-7 >bike curb@=-8.9
+225 228 curb@=8.6 <bike dots@6.5 <drive yy@3 <shoulder yy@-2.6/-2.3 >drive solid@-6.3 >shoulder solid@-6.8 >bike curb@=-8.8
+228 245 curb@=8.6/8.8 <bike dots@6.5 <drive yy@3 <shoulder yy@-2.3/-.9/.6 >drive dots@-6.3/-4.8 >bike dots@-8.3/-6.7 >drive:right curb@=-8.7
+245 250 curb@=8.8 <bike dots@6.5 <drive yy@3.1 <shoulder yy@=.6/1.4 >drive dots@-4.8/-4.3 >bike dots@-6.7/-6.2 >drive:right curb@=-8.6
+250 261 curb@=8.9/9 <bike solid@6.6 <drive yy@3.1/3.2 <shoulder yy@1.4/2.9 >drive dots@-4.3/-3.4 >bike dots@-6.2/-5.2 >drive:right curb@=-8.5
+261 272.5 curb@9 <bike solid@6.5 <drive yy@3.1 >drive:left none@.1 >drive solid@-3.2 >bike solid@-5.1 >drive:right curb@-8.3
+272.5 331 curb@9.2 <bike solid@6.4/6.7 <drive yy@3.1/3.3 >drive:left solid@.1/.5 >drive solid@-3.2/-2.7 >bike solid@-5/-4.6 >drive:right curb@-8.2/-7.5
+walk 334.4
