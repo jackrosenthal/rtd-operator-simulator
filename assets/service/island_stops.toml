@@ -1,4 +1,4 @@
-# Floating island stops: the bike lane runs between the stop and the sidewalk,
+# Raised floating islands: the bike lane runs between the stop and the sidewalk,
 # and the bus says bus-cross-bike-lane from announcements.toml after the name.
 # docs/research/onboard-systems.md lists the doubtful stops.
 #
@@ -63,28 +63,6 @@ date = "2022"
 id = "34308"
 name = "18th St & Wazee St"
 towards = "Northwest"
-source = "drapp"
-date = "2022"
-
-[[stops]]
-id = "17752"
-name = "Lawrence St & 16th Street"
-towards = "North"
-source = "drapp"
-date = "2022"
-
-[[stops]]
-id = "17753"
-name = "Lawrence St & 18th St"
-towards = "North"
-source = "drapp"
-date = "2022"
-note = "The island is just southwest of the GTFS point."
-
-[[stops]]
-id = "23222"
-name = "Lawrence St & 20th St"
-towards = "Northeast"
 source = "drapp"
 date = "2022"
 

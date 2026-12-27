@@ -794,7 +794,7 @@ the route, the destination, and two safety messages.
 |---|---|---|---|
 | Shortly before the stop | Inside, and on the sign | The stop, e.g., "Prince and Alamo", without "next stop" | **RTD** (the project owner, December 23, 2026; [RTD staff, October 2, 2013][nfb]) |
 | A customer pulls the cord | Inside, and on the sign | "Stop requested", after a ding | **RTD** (the project owner's clip; [a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
-| Right after the name of a floating island stop | Inside | "Cross bike lane to reach sidewalk" | **RTD** (the project owner, December 26, 2026) |
+| Right after the name of a raised island stop | Inside | "Cross bike lane to reach sidewalk" | **RTD** (the project owner, December 26, 2026) |
 | The door opens | Outside | "RTD.  Route JUMP.  Lafayette Park and Ride via Sir Galahad.  Please watch your step, surfaces may be slippery.  Attention passengers: strollers must be collapsed prior to boarding, thank you!" | **RTD** (the project owner, December 26, 2026; stroller line in [meeting 2350, September 8, 2015][m2350]) |
 | The doors close on 16th Street | Inside | "Doors are closing" | **RTD** [A59][tb] |
 
@@ -853,18 +853,25 @@ the route, the destination, and two safety messages.
   ([September 2014][acainno]), which was INIT's subsidiary ([INIT][initplan]).
   Neither page names RTD's buses, and "Denver" may mean another system.
 - **Floating islands**: [island_stops.toml](../../assets/service/island_stops.toml)
-  lists 36 stops where the bike lane runs between the stop and the sidewalk.
-  About 1,120 stops on streets with a painted bike lane were not checked from
-  the air.  These stops are doubtful:
+  lists 33 raised islands, where the bike lane runs between the stop and the
+  sidewalk.  The bus says "Cross bike lane to reach sidewalk" at raised islands
+  only; elsewhere, the bus crosses the bike lane to reach the stop.
+  **Recollection**, December 2026: "afaik, raised islands only"
 
-  | Stop ids | Open question |
+  A second look at 148 stops beside protected bike lanes, in photos of 2022 and
+  2025, found no more raised islands.  About 1,120 stops on streets with a
+  painted bike lane were not checked from the air.  The game stays silent at the
+  stops below.
+
+  | Stop ids | Reason |
   |---|---|
-  | 35373 Brighton & 47th; 12426 Brighton & 43rd; 17750 and 20522 Larimer; 17756 Market & 16th | Whether there is an island: too small, or shaded |
-  | 21374 Market & 14th | Whether the island planned for the end of 2026 is built |
-  | 16962, 16964, 16966, 16967, 16970, 16972, and 17084 Wadsworth; 17169 Washington & 47th; 24426 Uvalda & Tulsa | Under construction in the images |
-  | 12346, 19694, 19819, 22807, and 22880 Baseline | Not in the city's plan for floating stops; the plan removes 12346 |
-  | 17596 Potomac & Arkansas; 35571 and 35572 Chestnut & 28th; 10829 and 25465 30th & Colorado | The lane runs at the curb, without an island: whether the bus says the line |
-  | 12432, 12439, 12585, 12603, 12608, 17892, and 19179 Broadway in Boulder | Paint divides one path behind the stop: whether the bus says the line |
+  | 17752, 17753, and 23222 Lawrence | The island is painted, not raised |
+  | 25840 Brighton & 36th; 17750 Larimer & 19th; 20522 Larimer & 21st; 17596 Potomac & Arkansas; 35571 and 35572 Chestnut & 28th; 10829 and 25465 30th & Colorado | The bike lane runs at the curb, without an island |
+  | 21374 Market & 14th | The same, but an island was planned for the end of 2026: whether the island is built is unknown |
+  | 12432, 12439, 12585, 12603, 12608, 17892, and 19179 Broadway in Boulder | Paint divides one path behind the stop |
+  | 12346, 19694, 19819, 22807, and 22880 Baseline | Not in the city's plan for floating stops; the plan removes 12346, which trees hide in the images |
+  | 35373 Brighton & 47th; 17756 Market & 16th; 10228 W 14th & Galapago; 26073 Central Park & Verbena | Whether there is an island is unknown: too small, or shaded |
+  | 16962, 16964, 16966, 16967, 16970, 16972, and 17084 Wadsworth; 17169 Washington & 47th; 24426 Uvalda & Tulsa; 12922 Colfax & Krameria | Whether there is an island is unknown: under construction in the images |
 
 - **Length**: RTD shortened the announcements in [August 2013][m1203] to finish
   before the next stop.
