@@ -139,8 +139,9 @@ pub(super) fn replaces(b: &Building) -> bool {
     b.name.is_none()
         && b.height < 9.0
         && half.max_element() < 20.0
-        && (-24.0..88.0).contains(&q.x)
+        && (-24.0..122.0).contains(&q.x)
         && (-6.0..rail_side(q.x) + 8.0).contains(&q.y)
+        && (q.x < 88.0 || q.y > rail_side(q.x) - 14.0)
 }
 
 /// Whether this model has what a survey put there.
@@ -195,7 +196,19 @@ pub(super) fn build(s: &mut Site) {
         levels: Default::default(),
         pal: &lib.palette,
     };
-    y.draw(3, 0.0, canopy::build);
+    y.draw(3, 0.0, |b, p, level| canopy::FREERIDE.build(b, p, level));
+    // Middle of the vault over Track 11's far ramp, and the track's direction.
+    let (middle, along) = (Vec2::new(113.0, 20.7), 0.134);
+    let z = ground(s, middle);
+    y.draw(3, z, |b, p, level| {
+        let mut vault = Builder::new();
+        canopy::TRACK_11.build(&mut vault, p, level);
+        let turn = Quat::from_rotation_z(along);
+        b.merge(
+            &vault,
+            Affine3A::from_rotation_translation(turn, middle.extend(0.0)),
+        );
+    });
     yard::build(s, &mut y, &ground);
     track_side(s, &mut y);
     guard(s);
@@ -215,7 +228,11 @@ pub(super) fn build(s: &mut Site) {
 
 /// Lamps under the canopy shine up at the fabric, which spreads the light.
 fn lights(s: &mut Site, base: f32) {
-    for q in [[-8.5, 5.4], [-1.0, 5.5], [6.5, 5.6], [13.5, 5.6]] {
+    let far = [[108.0, 21.0], [115.5, 22.8]];
+    for q in [[-8.5, 5.4], [-1.0, 5.5], [6.5, 5.6], [13.5, 5.6]]
+        .into_iter()
+        .chain(far)
+    {
         let at = world(q.into()).extend(base + 3.8);
         s.light(Light::point(at.as_dvec3(), kelvin(4200.0), 420.0, 13.0));
     }

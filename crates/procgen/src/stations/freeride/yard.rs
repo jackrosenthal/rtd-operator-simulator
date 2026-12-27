@@ -573,7 +573,7 @@ fn signs(s: &mut Site, y: &mut Yard, ground: Ground) {
                 b.tube(gray, f.at(0.0, -2.2, 0.0), f.o, 0.055, 0.055, 6, false);
                 b.bar(gray, &f, -0.22, 0.22, -1.25, -0.95, -0.12, 0.12, 0);
             } else {
-                let roof = super::canopy::under(q.x, q.y).z;
+                let roof = super::canopy::FREERIDE.under(q.x, q.y).z;
                 b.tube(black, f.o, q.extend(roof), 0.025, 0.025, 6, false);
             }
             if level < 2 {
