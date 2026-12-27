@@ -137,8 +137,8 @@ the `photo` line with `aligned` first, and then read places from the sheet.  Com
 the two photos along the whole street, since many streets were restriped.  Read
 the date which `sheet --photo esri` prints, and add a `note` with the date.
 
-Where the newer photo shows construction, trace what is finished, and write a
-`gap` for the rest.
+Where the newer photo shows construction, trace the lanes of the older photo, and
+add a `note` with the date.  Trace what is finished from the newer photo.
 
 Read high bridges from Esri's photo, since DRAPP's leans there, up to 2 m.
 
