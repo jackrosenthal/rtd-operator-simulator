@@ -1293,7 +1293,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     }
     if m.maps.y != NONE {
         let c = sample_image(m.maps.y, uv, uv_dx, uv_dy, false);
-        s.normal = normalize(frame3 * unpack_normal(c, m.normal_strength));
+        var lean = unpack_normal(c, m.normal_strength);
+        // A picture of a tree bulges toward whichever side the eye is on.
+        if m.kind == KIND_FOLIAGE && dot(b, v.position) > 0.0 { lean.y = -lean.y; }
+        s.normal = normalize(frame3 * lean);
     }
     if m.maps.z != NONE {
         let c = sample_image(m.maps.z, uv, uv_dx, uv_dy, false);

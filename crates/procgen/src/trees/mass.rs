@@ -50,6 +50,9 @@ const SINGLES: [(Species, usize); 8] = [
 ];
 /// Width of a group over the height.
 const SPREAD: f32 = 0.95;
+/// Share of a cell's height which the trees fill.  Coarse mips would smear the
+/// feet of the row above into a dark line over the tips.
+const FILL: f32 = 0.95;
 
 /// Baked pictures of the shapes of a species, two views each, side by side.
 pub(super) type Pictures = HashMap<Species, Vec<Baked>>;
@@ -60,9 +63,44 @@ pub(super) struct Baked {
     pub aspect: f32,
 }
 
-/// The picture for the cards of [`Trees::mass`].
-pub(super) fn paint(pictures: &Pictures) -> Image {
+/// Which way each crown of a picture faces, as a normal map with the blue axis
+/// upward.
+fn round(species: Species, baked: &Baked) -> Image {
+    // Boughs scatter the light, so a crown looks flatter than a cone.
+    const ACROSS: f32 = 0.7;
+    const TOWARD: f32 = 0.35;
+    let mut image = baked.image.clone();
+    let (w, h) = (image.width as usize / 2, image.height as f32);
+    let byte = |v: f32| ((v * 0.5 + 0.5) * 255.0) as u8;
+    for (i, p) in image.rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = (i % (2 * w) % w, i / (2 * w));
+        let across = ((x as f32 + 0.5) / w as f32 - 0.5) * baked.aspect;
+        let radius = species.outline(1.0 - (y as f32 + 0.5) / h).max(0.03);
+        let side = (across / radius).clamp(-1.0, 1.0);
+        let front = (1.0 - side * side).sqrt();
+        *p = [byte(ACROSS * side), byte(TOWARD * front), 255, p[3]];
+    }
+    image
+}
+
+/// The picture for the cards of [`Trees::mass`], and the normal map.
+pub(super) fn paint(pictures: &Pictures) -> [Image; 2] {
     let mut canvas = Canvas::new(SIZE[0], SIZE[1]);
+    let mut lean = Canvas::new(SIZE[0], SIZE[1]);
+    let rounds: HashMap<Species, Vec<Image>> = pictures
+        .iter()
+        .map(|(&s, all)| (s, all.iter().map(|b| round(s, b)).collect()))
+        .collect();
+    let mut paste = |species: Species, shape: usize, p: Paste| {
+        canvas.paste(&pictures[&species][shape].image, &p);
+        lean.paste(
+            &rounds[&species][shape],
+            &Paste {
+                light: [1.0; 2],
+                ..p
+            },
+        );
+    };
     let view = |image: &Image, i: usize| {
         let w = image.width as usize / 2;
         [i * w, 0, w, image.height as usize]
@@ -70,15 +108,16 @@ pub(super) fn paint(pictures: &Pictures) -> Image {
     // A crossed pair hides the sky here, unlike the pair of a tree nearby.
     const DENSE: f32 = 1.5;
     // Tips catch the light, and the boughs below stand in the shade of neighbors.
-    const LIGHT: [f32; 2] = [1.35, 0.45];
+    const LIGHT: [f32; 2] = [1.7, 0.5];
     for (i, (species, shape)) in SINGLES.into_iter().enumerate() {
         let image = &pictures[&species][shape].image;
-        canvas.paste(
-            image,
-            &Paste {
+        paste(
+            species,
+            shape,
+            Paste {
                 from: view(image, 0),
                 foot: Vec2::new((i as f32 + 0.5) * SINGLE as f32, GROUP as f32),
-                size: Vec2::new(SINGLE as f32, GROUP as f32 - 1.0),
+                size: Vec2::new(SINGLE as f32, GROUP as f32 * FILL),
                 light: LIGHT,
                 dense: DENSE,
             },
@@ -93,28 +132,32 @@ pub(super) fn paint(pictures: &Pictures) -> Image {
         // From the back to the front: place, height, and light.  The trees behind
         // are in the shade of the others.
         let spots = [
-            (0.24, 0.84, 0.62),
-            (0.76, 0.74, 0.62),
-            (0.50, 0.99, 0.85),
-            (0.14, 0.52, 0.85),
-            (0.88, 0.60, 0.9),
-            (0.33, 0.64, 1.0),
-            (0.68, 0.47, 1.0),
+            (0.12, 0.66, 0.6),
+            (0.28, 0.84, 0.6),
+            (0.66, 0.86, 0.6),
+            (0.84, 0.72, 0.6),
+            (0.46, 1.00, 0.85),
+            (0.93, 0.52, 0.85),
+            (0.19, 0.54, 0.9),
+            (0.74, 0.62, 0.95),
+            (0.35, 0.64, 1.0),
+            (0.58, 0.48, 1.0),
         ];
-        for (i, (x, tall, light)) in spots.into_iter().enumerate() {
-            let species = if i != 2 && r.chance(0.3) { mate } else { lead };
-            let baked = &pictures[&species][r.below(super::SHAPES)];
-            let tall = if i == 2 {
-                tall
-            } else {
-                tall * r.range(0.85, 1.1)
-            };
-            let half = 0.5 * tall * baked.aspect / SPREAD;
-            let x = (x + r.range(-0.05, 0.05)).clamp(half, 1.0 - half);
+        // Cards of far groups are stretched, which would make the trees fat.
+        const SLIM: f32 = 0.8;
+        for (x, tall, light) in spots {
+            let leads = tall == 1.0;
+            let species = if !leads && r.chance(0.3) { mate } else { lead };
+            let shape = r.below(super::SHAPES);
+            let baked = &pictures[&species][shape];
+            let tall = FILL * tall * if leads { 1.0 } else { r.range(0.85, 1.1) };
+            let half = 0.5 * SLIM * tall * baked.aspect / SPREAD;
+            let x = (x + r.range(-0.04, 0.04)).clamp(half, 1.0 - half);
             let shade = light * r.range(0.9, 1.05);
-            canvas.paste(
-                &baked.image,
-                &Paste {
+            paste(
+                species,
+                shape,
+                Paste {
                     from: view(&baked.image, r.below(2)),
                     foot: Vec2::new((group as f32 + x) * GROUP as f32, SIZE[1] as f32),
                     size: Vec2::new(2.0 * half, tall) * GROUP as f32,
@@ -124,7 +167,7 @@ pub(super) fn paint(pictures: &Pictures) -> Image {
             );
         }
     }
-    canvas.finish()
+    [canvas.finish(), lean.finish()]
 }
 
 impl Trees {
@@ -150,7 +193,7 @@ impl Trees {
             // of zero.
             let k = r.range(0.64, 1.0);
             let warm = r.range(0.9, 1.01);
-            let tint = [k * warm, k, k * (1.9 - warm)].map(|c| (c * 255.0) as u8);
+            let tint = [k * warm, k, k * (1.84 - warm)].map(|c| (c * 255.0) as u8);
             // Neighbors shade the lower boughs.
             let shade = tint.map(|c| (f32::from(c) * 0.55) as u8);
             // Slopes steeper than this are rock, where few trees stand.
@@ -162,17 +205,18 @@ impl Trees {
                 // A card follows the ground, and the trees in the picture stay
                 // upright.
                 let rise = right.dot(slope);
+                // The normal map turns around with a mirrored picture.
+                let tangent = (right * (u1 - u0).signum()).extend(0.0).extend(1.0);
                 let mut vertex = |x: f32, up: f32| {
                     let p = right * x * wide;
                     let foot = Vec3::new(p.x, p.y, rise * x * wide - 0.03 * height);
-                    let out = p.extend(0.4 * up * height) / wide + Vec3::Z * 0.6;
                     let ([red, green, blue], sky) =
                         if up > 0.0 { (tint, 255) } else { (shade, 90) };
                     b.sky = sky;
                     b.vertex(
                         t.foot + foot + Vec3::Z * up * height,
-                        out.normalize(),
-                        right.extend(0.0).extend(1.0),
+                        Vec3::Z,
+                        tangent,
                         Vec2::new(u0 + (u1 - u0) * (x + 0.5), v1 + (v0 - v1) * up),
                         [red, green, blue, 255],
                     )
@@ -253,5 +297,6 @@ fn cell(species: Species, group: bool, r: &mut Rng) -> [f32; 4] {
     } else {
         (right, left)
     };
-    [left, right, top, top + 0.5]
+    // Less than the gap over the tips.
+    [left, right, top + 0.01, top + 0.5]
 }

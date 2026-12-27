@@ -1247,9 +1247,14 @@ impl Trees {
         }
         let mean = |b: &Vec<Baked>| b.iter().map(|b| b.aspect).sum::<f32>() / b.len() as f32;
         let aspects = pictures.iter().map(|(&s, b)| (s, mean(b))).collect();
-        let picture = up.create_image(mass::paint(&pictures));
-        images.push(picture);
-        let stand = up.add_material(&whole(picture, false, true));
+        let [picture, lean] = mass::paint(&pictures);
+        let picture = up.create_image(picture);
+        let lean = up.create_compressed_image(lean, true);
+        images.extend([picture, lean]);
+        let stand = up.add_material(&Material {
+            normal_map: Some(lean),
+            ..whole(picture, false, true)
+        });
         let core = up.add_material(&Material {
             shadow_only: true,
             ..Material::plain([1.0; 3], 0.95)
