@@ -262,8 +262,8 @@ OpenStreetMap gives the lanes, and three later sources correct them, in order:
    the pavement, and moves the centerline to the middle.  Where the lanes do
    not fit, parking or a shoulder comes or goes, and the blocks of a street
    agree on both where the pavement has room (`blocks::agree`).  Main streets
-   gain no parking which the map lacks, except tertiary ones where
-   `parked.csv` counts parked cars.  Halves of a street with measured lanes
+   gain no parking which the map lacks, except where `parked.csv` counts
+   parked cars.  Halves of a street with measured lanes
    meet at the yellow line.  An entry with `rebuilt = true` keeps its widths and
    place, since the outlines show the old curbs.  On freeways where only paint
    parts the roads, e.g., the express lanes of US 36, the lanes stay where the

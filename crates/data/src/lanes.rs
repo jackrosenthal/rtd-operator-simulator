@@ -43,8 +43,9 @@ const BEND: f64 = 0.94;
 const WIDEST: f64 = 6.0;
 /// Most that the ends of a road move apart, for each meter between them.
 const SKEW: f64 = 0.2;
-/// Percent of full spaces which show that cars park at a curb.
-const PARKED: f64 = 5.0;
+/// Percent of full spaces which show that cars park at a curb, and the same on
+/// a busier street than a collector, where cars also wait for signals.
+const PARKED: [f64; 2] = [5.0, 15.0];
 /// Most times to undo the fit of roads which overlap.
 const ROUNDS: usize = 5;
 
@@ -613,8 +614,9 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[Origin], osm: &Osm) {
                 !rounds.contains(&roads.edges[i].way) && !curbs::parted(&around, &index, i);
             // Leftover width of a main street is seldom a place to park.
             if a.class <= RoadClass::Tertiary {
-                let seen = parked.at(p, d).filter(|_| a.class == RoadClass::Tertiary);
-                street.adds = seen.map_or([false; 2], |s| s.map(|full| full >= PARKED));
+                let least = PARKED[usize::from(a.class < RoadClass::Tertiary)];
+                let seen = parked.at(p, d);
+                street.adds = seen.map_or([false; 2], |s| s.map(|full| full >= least));
             }
             chosen = Some(street);
             layout::choose(&a.lanes, width, street, None)?.0.lanes
