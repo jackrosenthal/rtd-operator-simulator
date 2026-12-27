@@ -815,24 +815,8 @@ pub fn bus_path(
     // Meters from the line of a leg to the edge of the pavement at the right.
     let edge_of = |i: usize, s: f64| {
         let (ix, forward) = g[i].edge?;
-        let (road, drift, at) = (&roads.edges[ix], &drifts[&ix], along(i, s));
-        let e = &road.attr;
-        let half = drift.half(e, at);
-        let near = if at < geom::length(&road.pts) / 2.0 {
-            e.from
-        } else {
-            e.to
-        };
-        // Where all lanes move over to meet those beyond a crossing, the
-        // pavement gets wider on one side only.
-        if roads.nodes[near.ix()].junction.is_none() {
-            return Some(half);
-        }
-        let outer = if forward { e.lanes.len() - 1 } else { 0 };
-        let middle = f64::from(e.lane_offset(outer)) + drift.lane(outer, at);
-        let middle = if forward { middle } else { -middle };
-        let lane = middle + f64::from(e.lanes[outer].width) / 2.0;
-        Some(half.min(lane + drift.verge(at)))
+        let [left, right] = drifts[&ix].reach(&roads.edges[ix].attr, along(i, s));
+        Some(if forward { right } else { left })
     };
 
     let mut bumps: Vec<Bump> = Vec::new();
