@@ -1277,6 +1277,8 @@ impl Corner<'_> {
                 continue;
             }
             split = split.or(Some(i));
+            far(WHEEL - curb.paved.gap(wheel));
+            far(-HANG - curb.paved.gap(nose));
             if past > 0.0 {
                 let (p, side) = self.street(self.along(nose, false), false);
                 let off = (nose - p).dot(side);
@@ -1296,8 +1298,6 @@ impl Corner<'_> {
                 let (k, weight) = if waiting { (2, 10.0) } else { (1, 3.0) };
                 cost[k] = cost[k].max(over + weight * other.max(0.0));
                 far((wheel - p).dot(side) - rooms[1].all + WHEEL);
-                far(WHEEL - curb.paved.gap(wheel));
-                far(-HANG - curb.paved.gap(nose));
             }
         }
         // Into the lanes of oncoming traffic only where the corner leaves no
