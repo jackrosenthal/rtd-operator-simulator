@@ -33,6 +33,8 @@ const SNAP: f64 = 9.0;
 const MOST: f64 = 5.0;
 /// Roads shorter than this many meters only follow their ends.
 const SHORT: f64 = 20.0;
+/// Longest piece at a corner which takes the lanes of the street behind.
+const CORNER_PIECE: f64 = 25.0;
 /// Most that the ends of a road move apart, for each meter between them.
 const SKEW: f64 = 0.2;
 /// Most times to undo the fit of roads which overlap.
@@ -406,6 +408,76 @@ fn beyond_crossing(roads: &Roads, i: usize, width: impl Fn(usize) -> f64) -> Opt
     [e.from, e.to].into_iter().filter_map(side).reduce(f64::max)
 }
 
+/// Lanes, and the middle of the pavement along the edge.
+type Fitted = (Vec<Lane>, Vec<(f64, f64)>);
+
+/// The lanes of the same street next to a short piece at a corner, where both
+/// have the same lanes to drive in.
+fn behind(roads: &Roads, fitted: &[Option<Fitted>], i: usize) -> Option<Fitted> {
+    let e = &roads.edges[i];
+    let total = geom::length(&e.pts);
+    if total > CORNER_PIECE {
+        return None;
+    }
+    let through = |l: &&Lane| {
+        matches!(
+            l.kind,
+            LaneKind::Drive | LaneKind::Bus | LaneKind::Express | LaneKind::Bike
+        )
+    };
+    let kinds = |lanes: &[Lane]| -> Vec<(LaneKind, bool)> {
+        let through = lanes.iter().filter(through);
+        through.map(|l| (l.kind, l.forward)).collect()
+    };
+    let mine = kinds(&e.attr.lanes);
+    let out = |pts: &[DVec2], end: bool| {
+        let (a, b) = if end {
+            (pts[pts.len() - 1], pts[pts.len() - 2])
+        } else {
+            (pts[0], pts[1])
+        };
+        (b - a).normalize_or_zero()
+    };
+    [(e.attr.from, false), (e.attr.to, true)]
+        .into_iter()
+        .flat_map(|(node, end)| {
+            let near = roads.nodes[node.ix()].edges.iter();
+            near.map(move |&j| (node, end, j as usize))
+        })
+        .filter_map(|(node, end, j)| {
+            let (o, (lanes, middles)) = (&roads.edges[j], fitted[j].as_ref()?);
+            // Whether the neighbor runs the same way.
+            let same = end == (o.attr.from == node);
+            let straight = out(&e.pts, end).dot(out(&o.pts, o.attr.to == node)) < -0.95;
+            if j == i || !straight || o.attr.name != e.attr.name || o.attr.class != e.attr.class {
+                return None;
+            }
+            let mut lanes = lanes.clone();
+            if !same {
+                lanes.reverse();
+                lanes.iter_mut().for_each(|l| l.forward = !l.forward);
+            }
+            if kinds(&lanes) != mine {
+                return None;
+            }
+            // Each lane keeps the arrows of this piece.
+            let mut turns = e.attr.lanes.iter().filter(through);
+            for l in lanes.iter_mut().filter(|l| through(&&**l)) {
+                l.turns = turns.next()?.turns;
+            }
+            let middle = if o.attr.from == node {
+                middles.first()
+            } else {
+                middles.last()
+            };
+            let middle = middle.map(|m| if same { m.1 } else { -m.1 });
+            let middles = middle.map_or(vec![], |m| vec![(0.0, m), (total, m)]);
+            Some((geom::length(&o.pts), (lanes, middles)))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, f)| f)
+}
+
 /// Fits roads between the curbs: lanes fill the pavement, and the centerline
 /// moves to the middle.  Lanes in `known` keep their kinds.
 pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
@@ -432,8 +504,6 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         .collect();
     let rails = geom::index(tracks.iter().enumerate().map(|(i, t)| (i as u32, &t[..])));
     let rounds = roundabouts(osm);
-    // Lanes, and the middle of the pavement along the edge.
-    type Fitted = (Vec<Lane>, Vec<(f64, f64)>);
     // `most` limits the width.
     let fit = |i: usize, most: f64| -> Option<Fitted> {
         let a = around[i].attr;
@@ -556,6 +626,24 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         })
         .collect();
     for (i, f) in hidden {
+        fitted[i] = Some(f);
+    }
+    // Curbs flare too close to a corner to measure the lanes there, so a street
+    // keeps the lanes which it has behind.
+    let corners: Vec<(usize, Fitted)> = (0..around.len())
+        .into_par_iter()
+        .filter(|&i| fitted[i].is_none() && !known[i] && wanted(around[i].attr))
+        .filter_map(|i| {
+            let f = behind(roads, &fitted, i)?;
+            let width: f64 = f.0.iter().map(|l| f64::from(l.width)).sum();
+            // The curb steps out here.
+            let narrow = curbs::sections(&curbs, &around, &index, i)
+                .iter()
+                .any(|(_, s)| s.width() < width - 1.0);
+            (!narrow).then_some((i, f))
+        })
+        .collect();
+    for (i, f) in corners {
         fitted[i] = Some(f);
     }
     let streets: Vec<usize> = (0..around.len())
