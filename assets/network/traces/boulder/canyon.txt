@@ -19,7 +19,9 @@ walk 178.5/178.5
 256 273 curb <drive dash@6.6 <drive solid@3.1 <drive:left curb median curb >drive dash@-4.8 >drive curb
 273 281 curb <drive dash@6.6 <drive none@3.2 <drive:left curb median curb >drive dash@-4.8 >drive curb
 281 312 curb <drive dash@6.4 <drive curb median curb >drive solid@-4.9/-5.8 >drive curb
+yield > 301.7
 walk 315.7/315.7
+yield < 329.8
 318 352 curb <drive solid@5.4/4.9 <drive curb median curb >drive dash@-6.1/-6.6 >drive curb
 352 362 curb <drive dash@4.9 <drive curb median curb >drive dash@-6.6 >drive curb
 362 373 curb <drive dash@4.9 <drive curb median curb >drive:left none@-3.3 >drive dash@-6.8 >drive curb
