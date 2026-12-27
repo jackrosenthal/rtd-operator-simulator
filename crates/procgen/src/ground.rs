@@ -409,7 +409,7 @@ fn mesh(
             normals[i as usize][smooth(t.ground) as usize] += n;
         }
     }
-    let (positions, pieces) = cut(input.tile, sheet, &mut normals, urban, fine);
+    let (positions, pieces) = cut(input.tile, sheet, &b.roads, &mut normals, urban, fine);
     let grid = grid(input);
     let tile = input.tile;
     let shade = Shade::new(tile);
@@ -1550,8 +1550,11 @@ impl Cutter<'_> {
 
     fn between(&mut self, i: u32, j: u32, s: f32) -> u32 {
         *self.made.entry((i, j)).or_insert_with(|| {
-            let n = |i| self.normals[i as usize][Smooth::Top as usize].normalize_or(Vec3::Z);
-            let n = n(i).lerp(n(j), s);
+            let [a, b] = [i, j].map(|i| self.normals[i as usize]);
+            let n = [0, 1, 2].map(|k| {
+                let [a, b] = [a, b].map(|n| n[k].normalize_or(Vec3::Z));
+                a.lerp(b, s)
+            });
             let new = self.positions.len() as u32;
             let p = self.positions[i as usize].lerp(self.positions[j as usize], s);
             let ends = [i, j].map(|i| self.upright.get(i as usize).copied());
@@ -1559,7 +1562,7 @@ impl Cutter<'_> {
                 self.upright.push(a + (b - a) * s);
             }
             self.positions.push(p);
-            self.normals.push([n; 3]);
+            self.normals.push(n);
             new
         })
     }
@@ -1647,12 +1650,14 @@ fn refine(
     }
 }
 
-/// Cuts open land where the survey's cover changes.  Returns the positions,
-/// with the new corners at the end, and the triangles.  Only `fine` outlines
+/// Cuts open land where the survey's cover changes, and freeways between roads
+/// side by side.  Returns the positions, with the new corners at the end, and
+/// the triangles.  Only `fine` outlines
 /// of pavement are ragged, and less so in town, where crews lay and mow edges.
 fn cut(
     tile: &Tile,
     sheet: &Sheet,
+    roads: &RoadGraph,
     normals: &mut Vec<[Vec3; 3]>,
     urban: &Urban,
     fine: bool,
@@ -1680,8 +1685,11 @@ fn cut(
     let paved = |p: Vec2| paved(tile, p) - 0.5;
     // Meters of a side which stays whole.
     let short = |p: Vec2| if built(p) { 6.0 } else { 3.0 };
+    let mut abreast = Abreast::new(roads, &urban.streets, tile.id.origin());
     for t in &sheet.triangles {
-        if !matches!(t.ground, Ground::Land(k) if surveyed(k)) {
+        if fine && abreast.fast(t) {
+            abreast.part(&mut cutter, *t, &mut out);
+        } else if !matches!(t.ground, Ground::Land(k) if surveyed(k)) {
             out.push((*t, Cover::Dry));
         } else if fine {
             refine(&mut cutter, *t, &paved, &short, &mut verge, &mut land);
@@ -1738,6 +1746,88 @@ fn cut(
         }));
     }
     (cutter.positions, out)
+}
+
+/// Freeway roads side by side, e.g., express lanes beside the other lanes.
+struct Abreast<'a> {
+    roads: &'a RoadGraph,
+    streets: &'a Streets,
+    origin: DVec2,
+    lines: HashMap<EdgeIx, Line>,
+    /// The nearest road at each corner, and the direction of that road.
+    nearest: HashMap<u32, Option<(EdgeIx, Vec2)>>,
+}
+
+impl<'a> Abreast<'a> {
+    fn new(roads: &'a RoadGraph, streets: &'a Streets, origin: DVec2) -> Self {
+        Self {
+            roads,
+            streets,
+            origin,
+            lines: HashMap::default(),
+            nearest: HashMap::default(),
+        }
+    }
+
+    fn fast(&self, t: &Triangle) -> bool {
+        let class = |e: EdgeIx| self.roads.edges[e.ix()].class;
+        matches!(t.ground, Ground::Road(_)) && t.edge.map(class) == Some(RoadClass::Motorway)
+    }
+
+    /// Meters to the right or left edge of a road, negative on the road.
+    fn beyond(&mut self, e: EdgeIx, p: Vec2) -> f32 {
+        let road = &self.roads.edges[e.ix()];
+        let line = self.lines.entry(e);
+        let line = line.or_insert_with(|| Line::new(&road.points));
+        let aside = line.follow(self.origin + p.as_dvec2()).y;
+        aside.abs() as f32 - road.width() / 2.0
+    }
+
+    /// Cuts `t` so that each piece shows the lanes of the road beneath.
+    fn part(&mut self, cutter: &mut Cutter, t: Triangle, out: &mut Vec<(Triangle, Cover)>) {
+        // Three roads side by side need two cuts.
+        const CUTS: u32 = 2;
+        const NEARER: f32 = 0.1;
+        let mut left = vec![(t, 0)];
+        let mut pieces = Vec::new();
+        while let Some((t, cuts)) = left.pop() {
+            let mut other = None;
+            if let Some(mine) = t.edge.filter(|_| cuts < CUTS) {
+                let spots = t.v.map(|i| cutter.positions[i as usize].truncate());
+                for (i, p) in t.v.into_iter().zip(spots) {
+                    let at = p + self.origin.as_vec2();
+                    let near = *self.nearest.entry(i).or_insert_with(|| {
+                        let fast = |c| c == RoadClass::Motorway;
+                        let hit = self.streets.nearest(at, 25.0, fast);
+                        hit.map(|h| (h.edge, h.dir))
+                    });
+                    let Some((e, dir)) = near.filter(|n| n.0 != mine) else {
+                        continue;
+                    };
+                    let level = spots.map(|p| self.beyond(mine, p) - self.beyond(e, p));
+                    let along = |e: EdgeIx| {
+                        let p = &self.roads.edges[e.ix()].points;
+                        (xy(p[p.len() - 1]) - xy(p[0]))
+                            .normalize_or_zero()
+                            .as_vec2()
+                    };
+                    if level.iter().any(|&l| l > NEARER) && along(mine).dot(dir) > 0.9 {
+                        other = Some((mine, e, level));
+                        break;
+                    }
+                }
+            }
+            let Some((mine, theirs, level)) = other else {
+                out.push((t, Cover::Dry));
+                continue;
+            };
+            cutter.cut(&t, level, &mut pieces);
+            left.extend(pieces.drain(..).map(|(t, beyond)| {
+                let edge = Some(if beyond { theirs } else { mine });
+                (Triangle { edge, ..t }, cuts + 1)
+            }));
+        }
+    }
 }
 
 /// Whether the survey says more about the ground than the kind of area does.
