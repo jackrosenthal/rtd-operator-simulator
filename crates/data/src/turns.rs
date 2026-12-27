@@ -41,6 +41,10 @@ const SWERVE: f64 = 1.7;
 const CROSSING: f64 = 1000.0;
 /// Heading in radians by which a path turns right at a corner.
 const TURN: f64 = 0.95;
+/// The same where the path runs more than [`OVER`] meters over the curb, e.g.,
+/// where a street goes on farther to the left beyond a crossing.
+const SLIGHT: f64 = 0.55;
+const OVER: f64 = 0.5;
 /// Radians by which headings of a straight road differ.
 const AGREE: f64 = 0.09;
 /// Radians by which another road leads aside.
@@ -369,26 +373,32 @@ pub fn redraw(
     let mut outcomes = Vec::new();
     let mut parts: Vec<Part> = Vec::new();
     let turns = line.right_turns().into_iter();
-    let turns: Vec<Turn> = turns
-        .map(|t| line.without_curve(t, &room))
-        .map(|t| line.in_lane(line.along_street(t, &room), &room))
+    let least = |c: &Curb, places: &[DVec2]| {
+        let gaps = buses.iter().map(|b| least_gap(c, b, places));
+        gaps.fold(f64::INFINITY, f64::min)
+    };
+    let heading = |s: f64| line.heading[(s / STEP) as usize];
+    let turns: Vec<(Turn, Option<Curb>, Option<f64>)> = turns
+        .filter_map(|t| {
+            let t = line.without_curve(t, &room);
+            let t = line.in_lane(line.along_street(t, &room), &room);
+            let reach = 60.0 + (t.apex - t.start).max(t.end - t.apex);
+            let curb = paved(t.apex, reach).map(|p| Curb::new(p, &line, &t));
+            let old = line.places(t.start - 10.0, t.end + 20.0);
+            let before = curb.as_ref().map(|c| least(c, &old));
+            let counts = heading(t.start) - heading(t.end) >= TURN;
+            (counts || before.is_some_and(|b| b < -OVER)).then_some((t, curb, before))
+        })
         .collect();
     let whole = line.cum[line.cum.len() - 1];
-    for (i, turn) in turns.iter().enumerate() {
+    for (i, (turn, curb, before)) in turns.iter().enumerate() {
+        let (curb, before) = (curb.as_ref(), *before);
         let at = line.at(turn.apex).0;
-        let reach = 60.0 + (turn.apex - turn.start).max(turn.end - turn.apex);
-        let curb = paved(turn.apex, reach).map(|p| Curb::new(p, &line, turn));
-        let curb = curb.as_ref();
         let island = island(turn.start - 40.0, turn.end + 40.0);
-        let least = |c: &Curb, places: &[DVec2]| {
-            let gaps = buses.iter().map(|b| least_gap(c, b, places));
-            gaps.fold(f64::INFINITY, f64::min)
-        };
         let old = line.places(turn.start - 10.0, turn.end + 20.0);
-        let before = curb.map(|c| least(c, &old));
         // Two turns in a row share the road between them.
         let from = parts.last().map_or(0.0, |p| p.1);
-        let to = turns.get(i + 1).map_or(whole, |next| {
+        let to = turns.get(i + 1).map_or(whole, |(next, ..)| {
             let gap = next.start - turn.end;
             turn.end + (gap / 2.0).max(gap - 20.0)
         });
@@ -676,7 +686,7 @@ impl<'a> Line<'a> {
                 end = next;
             }
             i = end + 1;
-            if h[start] - h[end + 1] < TURN {
+            if h[start] - h[end + 1] < SLIGHT {
                 continue;
             }
             out.push(self.turn(start, end + 1));
@@ -717,7 +727,7 @@ impl<'a> Line<'a> {
         };
         let corner = (start..end).rfind(|&k| !on_street(k)).map(|k| k + 1);
         match corner {
-            Some(k) if h[k] - h[end] > CURVE && h[start] - h[k] >= TURN => self.turn(start, k),
+            Some(k) if h[k] - h[end] > CURVE && h[start] - h[k] >= SLIGHT => self.turn(start, k),
             _ => turn,
         }
     }
