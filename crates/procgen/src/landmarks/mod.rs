@@ -16,6 +16,7 @@ mod courthouse;
 mod culture;
 mod depot_square;
 mod elitch;
+mod folsom;
 mod forms;
 mod halls;
 mod heritage;
@@ -47,6 +48,7 @@ pub(crate) use depot_square::lobby::{HALL as DEPOT_HALL, screens as depot_screen
 pub(crate) use depot_square::plaza as depot_plaza;
 pub use elitch::program as elitch_program;
 pub use massing::Massing;
+pub(crate) use massing::clip;
 pub use show::{Now, Program, Show, Stand};
 pub use stage::Stage;
 pub use style::{Finish, Glow, Materials};
@@ -414,6 +416,7 @@ fn draw(s: &mut Stage) {
         "paramount" => civic::paramount(s),
         "tivoli" => civic::tivoli(s),
         "boulder-courthouse" => courthouse::build(s),
+        "folsom-field" => folsom::draw(s),
         "macky" => civic::macky(s),
         "old-main" => civic::old_main(s),
         "dushanbe" => civic::dushanbe(s),

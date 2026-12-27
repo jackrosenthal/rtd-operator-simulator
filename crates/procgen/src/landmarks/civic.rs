@@ -2003,11 +2003,10 @@ pub fn paramount(s: &mut Stage) {
 
 /// Pink sandstone hall with two crenelated towers.
 pub fn macky(s: &mut Stage) {
-    let ring = s.footprint(0);
     let stone = Finish {
         pattern: Pattern::Grid,
-        surface: "Stone".into(),
-        color: "c09a82".into(),
+        surface: "Sandstone".into(),
+        color: "ffffff".into(),
         frame: "5b4a40".into(),
         glass: "Dark".into(),
         bay: 4.2,
@@ -2016,14 +2015,35 @@ pub fn macky(s: &mut Stage) {
         roof: Some("8f5440".into()),
         ..Finish::default()
     };
-    s.volume(&stone, &ring, [0.0, 18.0], RoofShape::Hipped, 6.0);
-    let (f, half, _) = s.side(&ring, 180.0);
+    // The hall, with a wing beside each tower.
+    for (x, y, top, rise) in [
+        ([-14.0, 16.0], [-23.0, 31.6], 17.5, 5.0),
+        ([-34.0, -20.0], [-34.0, -12.0], 13.0, 2.8),
+        ([21.0, 35.0], [-34.0, -12.0], 13.0, 2.8),
+        ([-20.0, 21.0], [-15.0, -5.0], 10.5, 0.0),
+    ] {
+        let ring = [(x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1])].map(Vec2::from);
+        let shape = if rise > 0.0 {
+            RoofShape::Gabled
+        } else {
+            RoofShape::Flat
+        };
+        s.volume(&stone, &ring, [0.0, top], shape, rise);
+    }
+    let f = Frame::wall(Vec3::new(-14.0, -23.0, 0.0), Vec3::new(16.0, -23.0, 0.0));
+    let f = f.moved(15.0, 0.0, 0.0);
     let trim = s.tint(Surface::Stone, 0xd9c6ae);
     for side in [-1.0, 1.0] {
-        let m = f.moved(side * half * 0.62, 0.0, -2.5);
-        let tall = if side < 0.0 { 33.0 } else { 27.0 };
-        let r = 3.6;
-        s.block(&solid("Stone", "c09a82"), &m, [-r, r], [0.0, tall], [-r, r]);
+        let m = f.moved(side * 16.5, 0.0, 0.5);
+        let tall = 27.4;
+        let r = 4.6;
+        s.block(
+            &solid("Sandstone", "ffffff"),
+            &m,
+            [-r, r],
+            [0.0, tall],
+            [-r, r],
+        );
         for q in 0..4 {
             let g = m.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, r);
             for u in [-1.3, 1.3] {

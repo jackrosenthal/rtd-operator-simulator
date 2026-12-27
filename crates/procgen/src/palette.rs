@@ -463,6 +463,10 @@ pub struct Palette {
     /// Smooth concrete blocks, tinted per vertex; UVs in
     /// [`crate::paving::BLOCKS`].
     pub blocks: MaterialId,
+    /// Walls of the University of Colorado.
+    pub sandstone: MaterialId,
+    /// Sunlit clay roof tiles, tinted per vertex.
+    pub tile: MaterialId,
     /// Stretched white fabric, which daylight shines through.
     pub fabric: MaterialId,
     /// Pale shingles and roof membrane, tinted per vertex to the color that
@@ -746,6 +750,15 @@ impl Palette {
                 weathered: false,
                 ..Material::image(up.create_compressed_image(crate::paving::blocks(), false))
             }),
+            tile: up.add_material(&Material::tinted(Surface::RoofTile, srgb(0xb9694c))),
+            sandstone: {
+                let [color, normal] = crate::sandstone::courses();
+                up.add_material(&Material {
+                    color_map: Some(up.create_compressed_image(color, false)),
+                    normal_map: Some(up.create_compressed_image(normal, true)),
+                    ..Material::plain([1.0; 3], 0.9)
+                })
+            },
             fabric: up.add_material(&Material {
                 shading: Shading::Foliage {
                     translucency: 0.3,
@@ -885,8 +898,15 @@ impl Palette {
         width
     }
 
-    /// Call on a new builder, so that letters cover their own shadows and edges.
-    pub fn layer_letters(&self, b: &mut Builder) {
+    /// Call on a new builder which draws walls with [`Palette::sandstone`].
+    pub fn tile_images(&self, b: &mut Builder) {
+        b.tile_image(self.sandstone, crate::sandstone::REPEAT);
+    }
+
+    /// Call on a new builder, so that letters cover their own shadows and edges,
+    /// and images on walls have their true size.
+    pub fn prepare(&self, b: &mut Builder) {
+        self.tile_images(b);
         // Later sections cover earlier ones, and the first use of a material
         // sets the place of the section.
         for ink in [Ink::Shadow, Ink::Paint, Ink::Lit] {

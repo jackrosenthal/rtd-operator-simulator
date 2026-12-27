@@ -1,0 +1,97 @@
+# University Hill, along 13th Street and College Avenue.
+#
+# Lines and points are meters east and north of Union Station.  A line runs
+# from left to right as seen from the street.  Heights count from the base of
+# the map's building.
+
+[[building]]
+name = "Fox Theatre"
+address = "1135 13th Street"
+evidence = """A photo of 2006 shows the lower front, the marquee, and the sign.
+The width comes from the map, and the height from the survey.  The top of the
+front and the words on the marquee are a guess."""
+sources = ["reference-images/cu-boulder/foxboulder.jpg"]
+side = "Stucco cfcac0"
+coping = "Paint d8d8d6"
+part = [{ at = [-23615.0, 28387.0], fronts = true, blind = true, parapet = 0.4 }]
+
+[[building.front]]
+lines = [[[-23596.3, 28379.2], [-23596.3, 28394.4]]]
+v = [0.0, 11.2]
+walls = [[4.1, "Stucco 5d6166"], [11.3, "Paint dfe2e4"]]
+rows = [
+  { at = [2.0], v = 0.9, w = 2.6, h = 2.2, glass = "Shop", frame = "d6d6d4", lights = [2, 1], recess = 0.1 },
+  { at = [13.4], v = 1.5, w = 1.0, h = 1.4, glass = "Dark", frame = "2a2b2d", lights = [1, 1], recess = 0.08 },
+]
+recesses = [{ at = [7.6], v = 0.0, w = 6.0, h = 3.0, depth = 2.6, lining = "Paint 4a4d51", soffit = "1e1f21", glass = "Shop", frame = "c9b98e", panes = 4, lamps = [3, 1] }]
+blocks = [
+  { u = [0.5, 14.7], v = [3.9, 5.9], out = [0.0, 1.3], finish = "Paint e9e7e0" },
+  { u = [2.6, 12.6], v = [3.9, 5.9], out = [1.3, 2.0], finish = "Paint e9e7e0" },
+  { u = [0.4, 14.8], v = [5.9, 6.4], out = [0.0, 1.45], finish = "Paint f2f1ec" },
+  { u = [2.5, 12.7], v = [5.9, 6.4], out = [1.45, 2.15], finish = "Paint f2f1ec" },
+]
+signs = [
+  { text = "Fox", at = [6.6], v = 7.5, h = 2.3, out = 0.3, font = "Sans", color = "e8eef0", lit = true, solid = "1d2126" },
+  { text = "LIVE MUSIC TONIGHT", at = [7.6], v = 5.05, h = 0.6, out = 2.03, font = "Poster", color = "9c2a26" },
+  { text = "DOORS AT 8", at = [7.6], v = 4.2, h = 0.45, out = 2.03, font = "Poster", color = "9c2a26" },
+]
+
+[[building]]
+name = "Corner of 13th and College"
+address = "1129 13th Street"
+evidence = """A photo from the corner across the street shows both fronts, the cut
+corner, the awnings, and the windows upstairs.  The photo is some years old, so
+the awnings have no name."""
+sources = ["reference-images/cu-boulder/the-hill-in-boulder-colorado-shot-2.jpg"]
+side = "BrickTan c0a888"
+coping = "Matte a89478"
+part = [
+  { at = [-23570.0, 28326.0], fronts = true, blind = true, parapet = 0.8 },
+  { at = [-23559.0, 28325.0], blind = true, height = 8.6, parapet = 0.6 },
+]
+
+# Along 13th Street.
+[[building.front]]
+lines = [[[-23573.7, 28333.7], [-23573.5, 28320.1]]]
+v = [0.0, 10.2]
+walls = [[10.3, "BrickTan c0a888"]]
+rows = [
+  { at = [2.4, 6.4, 10.2], v = 5.7, w = 1.0, h = 1.7, frame = "e8e4da", lights = [1, 2], sill = "Paint d8ccb6" },
+  { at = [2.6, 6.8, 11.0], v = 0.8, w = 3.0, h = 2.0, glass = "Shop", frame = "2a2421", lights = [3, 1] },
+]
+bands = [{ v = 4.95, steps = [[0.12, 0.05]], finish = "BrickTan b49a78" }]
+awnings = [{ at = [6.8], w = 13.0, v = [3.0, 4.5], out = 1.1, cloth = "d2571f" }]
+
+# The cut corner.
+[[building.front]]
+lines = [[[-23573.5, 28320.1], [-23571.8, 28318.5]]]
+v = [0.0, 10.2]
+walls = [[10.3, "BrickTan c0a888"]]
+rows = [
+  { at = [1.17], v = 5.7, w = 1.0, h = 1.7, frame = "e8e4da", lights = [1, 2], sill = "Paint d8ccb6" },
+  { at = [1.17], v = 0.1, w = 1.2, h = 2.4, glass = "Shop", frame = "e4e2dc", lights = [1, 1] },
+]
+bands = [{ v = 4.95, steps = [[0.12, 0.05]], finish = "BrickTan b49a78" }]
+awnings = [{ at = [1.17], w = 2.3, v = [3.0, 4.5], out = 0.9, cloth = "d2571f" }]
+
+# Along College Avenue.
+[[building.front]]
+lines = [[[-23571.8, 28318.5], [-23566.2, 28318.5]]]
+v = [0.0, 10.2]
+walls = [[10.3, "BrickTan c0a888"]]
+rows = [
+  { at = [1.5, 4.1], v = 5.7, w = 1.0, h = 1.7, frame = "e8e4da", lights = [1, 2], sill = "Paint d8ccb6" },
+  { at = [1.6, 4.1], v = 0.4, w = 2.0, h = 2.4, glass = "Shop", frame = "2a2421", lights = [2, 1] },
+]
+bands = [{ v = 4.95, steps = [[0.12, 0.05]], finish = "BrickTan b49a78" }]
+awnings = [{ at = [2.8], w = 5.4, v = [3.0, 4.5], out = 1.1, cloth = "d2571f" }]
+
+[[building.front]]
+lines = [[[-23561.9, 28318.6], [-23553.6, 28318.5]]]
+v = [0.0, 8.6]
+walls = [[8.7, "BrickTan c0a888"]]
+rows = [
+  { at = [2.6, 5.4], v = 5.4, w = 1.0, h = 1.7, frame = "e8e4da", lights = [1, 2], sill = "Paint d8ccb6" },
+  { at = [2.3, 5.9], v = 0.4, w = 3.0, h = 2.4, glass = "Shop", frame = "3f6fa8", lights = [3, 1] },
+]
+awnings = [{ at = [4.1], w = 8.0, v = [2.9, 4.2], out = 1.5, cloth = "e4e4e0" }]

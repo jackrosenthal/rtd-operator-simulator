@@ -324,6 +324,8 @@ pub struct Builder {
     groups: Vec<(MaterialId, Vec<u32>)>,
     /// Index into `groups`, plus 1, by material.
     slots: Vec<u16>,
+    /// Materials with an image, and the meters per repeat.
+    images: Vec<(MaterialId, f32)>,
     /// Sky visibility for new vertices; see `MeshData::occlusion`.
     pub sky: u8,
 }
@@ -373,6 +375,7 @@ impl Builder {
             occlusion: Vec::new(),
             groups: Vec::new(),
             slots: Vec::new(),
+            images: Vec::new(),
             sky: 255,
         }
     }
@@ -483,7 +486,27 @@ impl Builder {
         v
     }
 
-    pub fn finish(self) -> MeshData {
+    /// Lets walls use a material with an image like a tiling surface, with UVs in
+    /// meters.  Call before the first use of the material.
+    pub fn tile_image(&mut self, mat: MaterialId, meters: f32) {
+        self.indices(mat, &[]);
+        self.images.push((mat, meters));
+    }
+
+    fn scale_images(&mut self) {
+        for &(mat, meters) in &self.images {
+            let group = &self.groups[self.slots[mat.0 as usize] as usize - 1];
+            let mut used = group.1.clone();
+            used.sort_unstable();
+            used.dedup();
+            for i in used {
+                self.uvs[i as usize] /= meters;
+            }
+        }
+    }
+
+    pub fn finish(mut self) -> MeshData {
+        self.scale_images();
         let (indices, sections) = self.sections();
         MeshData {
             positions: self.positions,
@@ -501,6 +524,7 @@ impl Builder {
     /// Like [`Builder::finish`], but keeps the memory for the next mesh.  Much
     /// faster than to grow a new builder for each of many meshes.
     pub fn take(&mut self) -> MeshData {
+        self.scale_images();
         let (indices, sections) = self.sections();
         let mesh = MeshData {
             positions: self.positions.clone(),

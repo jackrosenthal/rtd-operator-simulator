@@ -90,6 +90,9 @@ fn code(c: Color) -> u32 {
     u32::from_be_bytes([0, c[0], c[1], c[2]])
 }
 
+/// Name of the campus's stone in a [`Finish`], whose color darkens the image.
+const SANDSTONE: &str = "Sandstone";
+
 pub fn surface(name: &str) -> Option<Surface> {
     Surface::ALL.iter().copied().find(|s| s.name() == name)
 }
@@ -178,6 +181,8 @@ pub struct Materials {
     /// Brushed titanium shingles.
     pub titanium: MaterialId,
     pub rock: MaterialId,
+    /// See [`Palette::sandstone`].
+    pub sandstone: MaterialId,
     pub water: MaterialId,
     /// The lock covers only the table, since some pictures take a second.
     cache: Mutex<HashMap<Key, Arc<OnceLock<MaterialId>>>>,
@@ -248,6 +253,7 @@ impl Materials {
                 roughness: 0.9,
                 ..Material::tinted(Surface::MetalPanel, srgb(0xa89a8a))
             }),
+            sandstone: palette.sandstone,
             rock: up.add_material(&Material::surface(Surface::Rock).mapped(Mapping::World)),
             water: up.add_material(&Material {
                 shading: Shading::Water,
@@ -333,8 +339,24 @@ impl Materials {
 
 impl Finish {
     pub fn skin(&self, m: &Materials) -> Skin {
+        if self.surface == SANDSTONE {
+            return Skin::new(m.sandstone, hex(&self.color));
+        }
+        let (s, color) = self.plain();
+        m.tint(s, color)
+    }
+
+    /// Surface and average color.
+    fn plain(&self) -> (Surface, Color) {
+        let color = hex(&self.color);
+        if self.surface == SANDSTONE {
+            let [r, g, b, a] = crate::sandstone::AVERAGE;
+            let part = |x: u8, y: u8| (u32::from(x) * u32::from(y) / 255) as u8;
+            let average = [part(r, color[0]), part(g, color[1]), part(b, color[2]), a];
+            return (Surface::Stone, average);
+        }
         let s = surface(&self.surface).unwrap_or(Surface::ConcretePanel);
-        m.tint(s, hex(&self.color))
+        (s, color)
     }
 
     pub fn roof_skin(&self, m: &Materials) -> Skin {
@@ -451,13 +473,13 @@ impl Finish {
         [v0, v1]: [f32; 2],
         floors: u32,
     ) {
-        let s = surface(&self.surface).unwrap_or(Surface::ConcretePanel);
+        let (s, color) = self.plain();
         let curtain = self.pattern == Pattern::Curtain;
         let window = [
             if curtain { self.bay } else { self.window[0] },
             self.window[1].min(self.story - 0.15),
         ];
-        let mat = m.facade(s, hex(&self.color), self.bay, self.story, window);
+        let mat = m.facade(s, color, self.bay, self.story, window);
         let bays = ((u1 - u0) / self.bay).round().max(1.0);
         let uv = [
             glam::Vec2::ZERO,

@@ -1592,10 +1592,7 @@ pub fn suburban_office(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
 /// The University of Colorado: Lyons sandstone under red tile.
 pub fn sandstone(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
-    let wall = Skin::new(
-        Surface::Stone.into(),
-        rng.pick(&[rgb(0xffd9bc), rgb(0xf8cfae), rgb(0xffe2c8)]),
-    );
+    let wall = Skin::from(c.palette.sandstone).shaded(rng.range(0.92, 1.0));
     let stone = Skin::new(Surface::ConcretePanel.into(), LIMESTONE);
     let mut grid = Grid::new(wall, 3.4, 3.7);
     grid.pier = 1.9;
@@ -1660,7 +1657,7 @@ pub fn sandstone(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let z = l.base + eave;
     match cover {
         Some(rects) => {
-            let tile = Skin::new(Surface::RoofTile.into(), rgb(0xffe6da));
+            let tile = Skin::from(c.palette.tile);
             for (i, r) in rects.iter().enumerate() {
                 let s = roofs::Pitched {
                     roof: tile,

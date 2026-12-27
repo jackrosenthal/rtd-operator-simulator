@@ -56,8 +56,10 @@ impl<'a> Stage<'a> {
         detail: Detail,
         ground: &'a dyn Fn(Vec2) -> f32,
     ) -> Self {
+        let mut b = Builder::new();
+        p.tile_images(&mut b);
         Self {
-            b: Builder::new(),
+            b,
             p,
             m,
             entry,

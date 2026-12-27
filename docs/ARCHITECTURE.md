@@ -163,6 +163,8 @@ research:
 
 - `assets/service/`: divisions, route-to-division and route-to-vehicle
   assignments, station layouts, fares, and rail operating limits
+- `assets/campus/buildings.toml`: roofs, doors, and chimneys of the University
+  of Colorado Boulder, measured from lidar
 - `assets/facades/<district>.toml`: street fronts of buildings which people
   recognize, described from photos: rows of windows, bands, piers, awnings, and
   signs.  A front follows a wall of the map's building, and an entry corrects

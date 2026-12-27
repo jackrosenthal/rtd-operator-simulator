@@ -2,6 +2,7 @@
 
 pub(crate) mod airport;
 mod alley;
+mod campus;
 mod commercial;
 pub mod district;
 pub(crate) mod fronts;
@@ -146,7 +147,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         chunks[k.y as usize * CHUNKS + k.x as usize].push(i);
     }
     let mut b = Builder::new();
-    palette.layer_letters(&mut b);
+    palette.prepare(&mut b);
     let meshes = chunks
         .iter()
         .filter(|l| !l.is_empty())
@@ -188,6 +189,7 @@ fn shown(tile: &Tile) -> Vec<Cow<'_, Building>> {
             let ring = crate::kit::ring(&b.footprint.outer);
             !crate::stations::replaces(tile, b)
                 && !crate::props::grounds::stands_for(&ring)
+                && !campus::absorbs(b)
                 && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
         })
         .flat_map(|b| {
@@ -302,7 +304,7 @@ pub fn terrain(tile: &Tile, p: Vec2) -> f32 {
 }
 
 fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
-    if fronts::draw(c, b, l, d) || airport::draw(c, b, l, d) {
+    if fronts::draw(c, b, l, d) || airport::draw(c, b, l, d) || campus::draw(c, b, l, d) {
         return;
     }
     if l.src.min_height > 0.5 {

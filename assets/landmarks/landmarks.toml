@@ -4567,9 +4567,10 @@ rank = 166
 status = "modeled"
 position = [40.009332, -105.266696]
 ground = 1626.7
+level = true
 height = 53.0
 size = [193.3, 214.3]
-materials = "Sandstone and red tile stands stepped into the hill, with a black scoreboard"
+materials = "Bowl in the hill, with classrooms of sandstone and brick under the south rim, a curved scoreboard, and suites of pink stone between sandstone towers along the east side"
 night = "Field lights on game nights"
 seen = [
   { route = "FF1", heading = "NW", side = "right", distance = 581.0 },
@@ -4580,22 +4581,6 @@ seen = [
 replaces = ["r18555106"]
 confidence = "confirmed"
 source = "https://en.wikipedia.org/wiki/Folsom_Field"
-
-[landmark.finish.body]
-pattern = "solid"
-surface = "Stone"
-color = "c29a7c"
-roof = "8f5440"
-
-[landmark.finish.board]
-pattern = "solid"
-surface = "MetalPanel"
-color = "1c1c1e"
-
-[landmark.finish.trim]
-pattern = "solid"
-surface = "Stone"
-color = "c9a98c"
 
 [[landmark]]
 id = "casa-bonita"
@@ -5432,7 +5417,7 @@ source = "https://www.thediscoveriesof.com/denver-murals/ https://rinoartdistric
 id = "balch"
 name = "Balch Fieldhouse"
 rank = 204
-status = "modeled"
+status = "listed"
 position = [40.009436, -105.267932]
 ground = 1639.2
 height = 23.0
@@ -5447,16 +5432,6 @@ seen = [
 replaces = ["w203657374"]
 confidence = "inferred"
 source = "https://en.wikipedia.org/wiki/University_of_Colorado_Boulder"
-
-[landmark.finish.body]
-pattern = "grid"
-surface = "Stone"
-color = "c0957a"
-bay = 4.5
-story = 6.0
-window = [1.5, 2.8]
-glass = "Office"
-roof = "8f5440"
 
 [[landmark]]
 id = "mural-santa-fe"
