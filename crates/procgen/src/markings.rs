@@ -57,6 +57,9 @@ struct End {
     clear: f64,
     /// Near edge of the stop line, for traffic that arrives here.
     stop: Option<f64>,
+    /// The same where that line lies on the piece of road before this one, and
+    /// so below 0.
+    past: Option<f64>,
     signal: bool,
     /// Whether a signal nearby asks for the panels of a bus lane here.
     panels: bool,
@@ -198,11 +201,10 @@ impl Plan {
                     let half = a.clear() + 0.3 - c.at;
                     (c.at - half - base, c.at + half - base)
                 });
-                if let Some(s) = a.stop
-                    && s >= base
-                    && s < base + len
-                {
-                    end.stop = Some(s - base);
+                match a.stop {
+                    Some(s) if s < base => end.past = Some(s - base),
+                    Some(s) if s < base + len => end.stop = Some(s - base),
+                    _ => {}
                 }
                 if a.stop.is_some() {
                     end.solid = end.solid.max(clear + 28.0 - base);
@@ -2013,7 +2015,7 @@ fn edge(
         if !full {
             continue;
         }
-        let reach = |d: f64| d < len - 1.0;
+        let reach = |d: f64| (-1.0..len - 1.0).contains(&d);
         for &i in &arriving {
             let l = &e.lanes[i];
             let first = stop_at(i).unwrap_or(end.clear) + STOP_WIDTH;
@@ -2023,9 +2025,10 @@ fn edge(
             }
             if travel(l.kind)
                 && l.arrows() != 0
-                && end.stop.is_some()
+                && let Some(stop) = stop_at(i).or(end.past)
                 && e.class <= RoadClass::Tertiary
             {
+                let first = stop + STOP_WIDTH;
                 let only = l.turns & TURN_THROUGH == 0;
                 let yields = control == Control::Yield && e.link;
                 if yields && reach(first + 6.0) {
