@@ -247,10 +247,10 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
             // Oil and rubber darken long patches elsewhere.
             (*s).albedo *= 1.0 - 0.07 * smoothstep(0.5, 0.68, long.g * 0.6 + broad.g * 0.4) * (1.0 - scuff) * on;
         } else {
-            (*s).albedo *= 1.0 + path * mix(0.1, 0.18, old);
+            (*s).albedo *= 1.0 + path * mix(0.07, 0.13, old);
             // Engines drip between the paths.
             let oil = exp(-pow(x / 0.13, 2.0)) * on * distinct;
-            (*s).albedo *= 1.0 - oil * (0.12 + 0.36 * streak.b);
+            (*s).albedo *= 1.0 - oil * 0.34 * smoothstep(0.3, 0.75, streak.b);
         }
         (*s).roughness *= 1.0 - 0.16 * path;
         (*s).normal = normalize(mix((*s).normal, (*s).geometric, 0.5 * path));

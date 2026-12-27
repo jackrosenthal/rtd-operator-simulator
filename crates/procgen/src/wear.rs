@@ -642,7 +642,7 @@ fn oil(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
                     0.0
                 };
                 let patchy = 0.55 + 0.9 * value(brush.world(p), 11.0, 41);
-                (0.10 + 0.20 * queue as f32) * traffic * patchy
+                (0.05 + 0.20 * queue as f32) * traffic * patchy
             };
             let (sa, sb) = (strength(s0, a), strength(s1, b));
             // Soft across: clear at the sides, dark in the middle.
