@@ -49,7 +49,10 @@ pub enum Item {
     StopSign {
         all_way: bool,
     },
-    YieldSign,
+    /// Boulder adds a plate where a path crosses a turn lane.
+    YieldSign {
+        path: bool,
+    },
     SpeedLimit(u8),
     OneWay,
     BusShoulder,
@@ -277,7 +280,7 @@ impl Item {
             | Item::ShelterMaroon
             | Item::ShelterOrange => &[0.12, 0.012],
             Item::StopSign { .. }
-            | Item::YieldSign
+            | Item::YieldSign { .. }
             | Item::SpeedLimit(_)
             | Item::OneWay
             | Item::ParkingSign(_)
@@ -692,7 +695,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 p.label_within(b, &front.moved(0.0, 0.026, 0.0), "ALL WAY", &t, 0.38);
             }
         }
-        Item::YieldSign => {
+        Item::YieldSign { path } => {
             post(b, 3.0, fine);
             let f = Frame::facing(Vec3::new(0.045, 0.0, 2.6), 0.0);
             let tri = |r: f32| -> Vec<Vec2> { polygon(3, r, -FRAC_PI_2) };
@@ -701,6 +704,35 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             face(b, p.sheeted(WHITE), &front, &tri(0.29));
             let t = Text::new(Font::Highway, 0.1, rgb(0xb5121b)).align(Align::Center);
             p.label(b, &front.moved(0.0, 0.03, 0.004), "YIELD", &t);
+            if path {
+                let f = f.moved(0.0, -0.72, 0.0);
+                plate(
+                    b,
+                    p,
+                    &f,
+                    &rounded([-0.38, -0.23, 0.38, 0.23], [0.03; 4]),
+                    rgb(0xc3dc1e),
+                );
+                let black = p.sheeted(BLACK);
+                let front = f.moved(0.0, 0.0, 0.004);
+                face(
+                    b,
+                    black,
+                    &front,
+                    &[
+                        Vec2::new(-0.24, -0.015),
+                        Vec2::new(0.24, -0.015),
+                        Vec2::new(0.24, 0.015),
+                        Vec2::new(-0.24, 0.015),
+                    ],
+                );
+                for (x, a) in [(0.26, 0.0), (-0.26, PI)] {
+                    face(b, black, &front.moved(x, 0.0, 0.0), &polygon(3, 0.06, a));
+                }
+                let t = Text::new(Font::Highway, 0.07, BLACK).align(Align::Center);
+                p.label(b, &front.moved(0.0, 0.08, 0.001), "2-WAY", &t);
+                p.label(b, &front.moved(0.0, -0.16, 0.001), "CROSSING", &t);
+            }
         }
         Item::SpeedLimit(mph) => {
             post(b, 2.95, fine);

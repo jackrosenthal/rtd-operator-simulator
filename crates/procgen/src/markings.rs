@@ -513,7 +513,7 @@ const TURN_LANE: f64 = 150.0;
 
 /// Whether a link runs past an island at an intersection.  Of the branches of a
 /// ramp, the leftmost is the ramp itself.
-fn turn_lane(g: &RoadGraph, ix: EdgeIx) -> bool {
+pub fn turn_lane(g: &RoadGraph, ix: EdgeIx) -> bool {
     let link = |e: EdgeIx| {
         let e = &g.edges[e.ix()];
         e.link && street(e.class) && e.lanes.iter().all(|l| l.forward == e.lanes[0].forward)

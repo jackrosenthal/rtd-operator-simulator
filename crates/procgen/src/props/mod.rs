@@ -35,6 +35,7 @@ use crate::bystanders::Bystander;
 use crate::clocks::{Clock, Style};
 use crate::facades::Detail;
 use crate::kit::{Builder, Frame, Rng, contains, ring};
+use crate::markings;
 use crate::palette::Palette;
 use crate::stations::Service;
 use crate::streets::{Streets, Track};
@@ -689,9 +690,19 @@ pub fn build(
             }
             PropKind::SignBridge(g) => gantries::bridge(&mut s, ground, p.heading, g),
             // Surveys also list the masts of the catenary.
-            PropKind::StopSign => {
-                let all_way = s.streets.all_way(at);
-                s.add(Item::StopSign { all_way }, ground, p.heading);
+            PropKind::StopSign | PropKind::YieldSign => {
+                let link = s.streets.nearest(at, 8.0, |c| c <= RoadClass::Residential);
+                let turn = link.is_some_and(|l| markings::turn_lane(input.roads, l.edge));
+                let item = if turn || matches!(p.kind, PropKind::YieldSign) {
+                    let path = |c| c == RoadClass::Cycleway;
+                    let path =
+                        turn && in_boulder(at) && s.streets.nearest(at, 20.0, path).is_some();
+                    Item::YieldSign { path }
+                } else {
+                    let all_way = s.streets.all_way(at);
+                    Item::StopSign { all_way }
+                };
+                s.add(item, ground, p.heading);
             }
             PropKind::PowerPole if !s.streets.tracks(at, 6.0).is_empty() => {}
             PropKind::PowerPole => {
@@ -724,7 +735,6 @@ pub fn build(
 
 fn simple(kind: &PropKind) -> Option<Item> {
     Some(match kind {
-        PropKind::YieldSign => Item::YieldSign,
         PropKind::SpeedLimit { mph } => Item::SpeedLimit(*mph),
         PropKind::OneWaySign => Item::OneWay,
         PropKind::BusShoulderSign => Item::BusShoulder,
