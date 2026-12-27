@@ -287,10 +287,20 @@ fn clear(path: &[Vec3], blocks: impl Fn(Vec3, Vec2) -> bool, runs: &mut Vec<Vec<
 }
 
 pub(super) fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
-    let path: Vec<Vec3> = path
-        .iter()
-        .map(|p| s.local(s.stand(p.to_array())))
-        .collect();
+    let stand = |p: &Vec3| {
+        // The map's heights leave out the slopes around surveyed walls.
+        let hill = |reach| {
+            s.input
+                .surface
+                .at(p.truncate().as_dvec2(), p.z.into(), reach)
+        };
+        let buried = kind == LineKind::Fence && hill(2.5).is_none();
+        match hill(8.0).filter(|h| buried && h.level == Level::Base) {
+            Some(h) => p.truncate().extend(h.z as f32),
+            None => s.stand(p.to_array()),
+        }
+    };
+    let path: Vec<Vec3> = path.iter().map(|p| s.local(stand(p))).collect();
     let mid = path[path.len() / 2].truncate() + s.origin.truncate().as_vec2();
     let mut r = Rng::at(mid.x, mid.y);
     match kind {
