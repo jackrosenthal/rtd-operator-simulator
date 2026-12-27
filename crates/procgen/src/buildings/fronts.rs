@@ -462,6 +462,10 @@ struct Boards {
     board: f32,
     /// Length of a board with the joint.
     bay: f32,
+    /// Whether joints are thin, and every second course starts with half a
+    /// board, like bricks.
+    #[serde(default)]
+    bond: bool,
     gap: Tone,
     colors: Vec<Tone>,
 }
@@ -974,13 +978,22 @@ impl Elevation<'_> {
             _ => 1.0,
         };
         let (h, w) = ((v1 - v0) / rows, (u1 - u0) / bays);
-        for k in 0..(rows * bays) as u32 {
-            let (row, bay) = (k / bays as u32, k % bays as u32);
+        let bond = s.bond && bays > 1.0;
+        let (joint, low, high) = if s.bond {
+            (0.006, 0.02, 0.97)
+        } else {
+            (0.05, 0.06, 0.86)
+        };
+        let across = bays as u32 + u32::from(bond);
+        for k in 0..rows as u32 * across {
+            let (row, bay) = (k / across, k % across);
+            let shift = if bond && row % 2 == 1 { w / 2.0 } else { 0.0 };
             let pick = (row * 7 + bay * 5 + row * row * (bay + 3)) as usize % s.colors.len();
-            let (u, v) = (u0 + w * bay as f32, v0 + h * row as f32);
+            let (u, v) = (u0 + w * bay as f32 - shift, v0 + h * row as f32);
             let skin = self.paint(s.colors[pick]);
-            let (foot, top) = (v + h * 0.06, v + h * 0.86);
-            let (mut from, end) = (u + 0.05, u + w - 0.05);
+            let (foot, top) = (v + h * low, v + h * high);
+            let mut from = u.max(u0) + joint;
+            let end = (u + w).min(u1) - joint;
             for t in taken.iter().filter(|t| t[2] < top && t[3] > foot) {
                 if t[0].min(end) > from + 0.05 {
                     b.rect(skin, &self.f, from, t[0].min(end), foot, top, out);
