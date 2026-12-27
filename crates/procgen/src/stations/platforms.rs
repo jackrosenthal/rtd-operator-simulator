@@ -2229,10 +2229,15 @@ fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, w: f32, north: 
         };
         let u = w / 2.0;
         b.bar(p.painted(color), &g, -u, u, 0.0, 0.3, -0.04, 0.04, 0);
-        let t = Text::new(Font::Sans, 0.14, WHITE).align(Align::Left);
-        let t = t.oblique().track(0.03);
-        for g in [g, g.flipped()] {
-            p.label(b, &g.moved(-u + 0.16, 0.085, 0.041), text, &t);
+        // The word stands at the end near the track, on both faces.
+        for (g, left) in [(g, e > 0.0), (g.flipped(), e < 0.0)] {
+            let (at, align) = if left {
+                (0.16 - u, Align::Left)
+            } else {
+                (u - 0.16, Align::Right)
+            };
+            let t = Text::new(Font::Sans, 0.15, WHITE).align(align);
+            p.label(b, &g.moved(at, 0.08, 0.041), text, &t);
         }
     }
 }
