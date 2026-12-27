@@ -6,3 +6,17 @@ map 38 83 >drive:left >drive:left >drive >drive >parking
 map 83 101 >parking >drive >drive >parking
 map 101 154 >drive >drive >drive:through >parking
 map 154 175 <drive:right <drive <drive <drive median >drive >drive >drive:through >parking
+half 26
+0 22 curb >drive solid@5/4.6 >drive dash@1.7/1 >drive solid@-1.6/-2.3 >shoulder solid@-2.2/-2.9 >bike solid@-3.8/-4.3 >shoulder solid@-4.4/-5 >drive:right curb
+stop > 22.2/23
+walk 25.4/26.2
+46 51 curb >drive:left none@5.7 >drive:left none@2.6 >drive dash@-.5 >drive solid@-3.8/-4 >shoulder solid@-4.7/-4.9 >bike curb
+51 72 curb >drive:left solid@5.6/6.3 >drive:left solid@2.4/2.2/2.8 >drive dash@-.7/-.4 >drive solid@-4.1/-4.3/-3.6 >shoulder solid@-5/-5.1/-4.4 >bike curb
+stop > 72.5/73.8
+walk 93/94.6
+note 97 183.5 the hatching and the bike lane are newer than DRAPP: placed by hand from Esri, November 13, 2025
+98 115 curb >drive dash@2.1/2.4 >drive solid@-1.2/-1 >shoulder solid@=-5 >bike curb
+115 117.5 curb >drive dash@2.4 >drive solid@=-1/-3 >shoulder solid@=-5 >bike curb
+117.5 155 curb@=5.9/5.9/5.2/3.1/-.7/-5.4 >drive dash@=2.45/2.3/1.5/-.65/-4.8/-9.8 >drive none@-1.1/-1.3/-2.1/-4.9/-8.8/-13.5 >parking solid@=-4.3/-4.6/-5.6/-8.4/-13/-17.8 >shoulder solid@=-5.1/-5.4/-6.4/-9.2/-13.8/-18.6 >bike curb@=-6.9/-7.1/-8/-10.6/-15/-20
+155 174 curb@=-5.4/-7.4/-7.9/-7.8 >drive:left dots@=-6.5/-9.1/-10.6/-11.1 >drive dash@=-9.8/-12.8/-14.2/-14.5 >drive none@-13.5/-16.3/-17.8/-18.2 >parking solid@=-17.8/-20.3/-21/-21 >shoulder solid@=-18.6/-21.1/-21.8/-21.8 >bike curb@=-20/-22.6/-23.6/-23.7
+174 183.5 curb >drive:left dots@-11.1/-10.7 >drive dash@-14.5/-14.1 >drive none@-18.2/-17.6 >parking solid@=-21/-20.3 >shoulder solid@=-21.8/-21.1 >bike curb

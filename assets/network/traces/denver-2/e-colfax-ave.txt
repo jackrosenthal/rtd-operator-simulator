@@ -79,3 +79,157 @@ map 2392 2428 <parking <drive:through+right <drive:through <drive:left median >d
 map 2428 2446 <parking <drive <drive median >drive >drive >parking
 map 2446 2495 <parking <drive <drive median >drive:left >drive:through >drive:through+right >parking
 map 2497 2545 <parking <drive:through+right <drive:through <drive:left median >drive >drive >parking
+0 40 curb <parking none@10.2/10.0/9.9/9.9 <drive dash@6.5/6.3/6.2/6.2 <drive curb@=-0.8/-0.6/-0.1/0.8/1.9/2.4/2.4/2.4/2.4/2.4/2.4 median curb@=-1.1/-1.1/-1.1/-1.2/-1.4/-1.6/-1.7/-1.8/-1.6/-1.1/0.1 >drive dash@-5.3/-5.5/-5.6/-5.6 >drive none@-9.0/-9.2/-9.3/-9.3 >parking curb
+note 0 2545 both photos show the street before the works for LYNX, and Esri's is from November 13, 2025
+40 48 curb <parking none@9.9/10.1 <drive dash@6.2/6.4 <drive curb@=2.4 median curb@=0.1/1.4/1.7 >drive:left none@-1.5 >drive dash@-5.6/-5.4 >drive none@-9.3/-9.1 >parking curb
+48 63 curb <parking none@10.1/10.4 <drive dash@6.4/6.7 <drive curb@=2.4 median curb@=1.7/1.8/2.0/2.1/2.2 >drive:left solid@-1.5/-1.2 >drive dash@-5.4/-5.1 >drive none@-9.1/-8.8 >parking curb
+87 100 curb <parking none@10.7 <drive dash@7.0 <drive solid@3.0 <drive:left curb@=-0.1 median curb@=-0.9 >drive dash@-4.9 >drive none@-8.6 >parking curb
+100 113 curb <parking none@10.7/10.5 <drive dash@7.0/6.8 <drive none@3.0 <drive:left curb@=-0.1/-0.1/0.3/1.4 median curb@=-0.9 >drive dash@-5.0 >drive none@-8.7 >parking curb
+113 140 curb <parking none@10.5/10.2/10.0 <drive dash@6.8/6.5/6.3 <drive curb@=1.4/2.2/2.5/2.5/2.5/2.5/2.5/2.5 median curb@=-1.0/-1.1/-1.1/-1.1/-1.2/-1.1/-0.8/-0.1 >drive dash@-5.0/-5.4/-5.6 >drive none@-8.7/-9.1/-9.3 >parking curb
+140 150 curb <parking none@9.9 <drive dash@6.2 <drive curb@=2.5 median curb@=-0.1/0.9/1.5 >drive:left none@-1.7 >drive dash@-5.6 >drive none@-9.3 >parking curb
+150 164 curb <parking none@9.9/10.1 <drive dash@6.2/6.4 <drive curb@=2.5 median curb@=1.5/1.6/1.7/1.7/1.7 >drive:left solid@-1.7/-1.4 >drive dash@-5.6/-5.3 >drive none@-9.3/-9.0 >parking curb
+189 202 curb <parking none@10.2/10.0 <drive dash@6.5/6.3 <drive solid@2.6 <drive:left curb@=-0.9 median curb@=-1.2/-1.4/-1.5/-1.6 >drive dash@-5.2/-5.5 >drive none@-8.9/-9.2 >parking curb
+202 216 curb <parking none@10.0/9.7 <drive dash@6.3/6.0 <drive none@2.6 <drive:left curb@=-0.9/-0.8/-0.5/0.2/1.1 median curb@=-1.6/-1.6/-1.7/-1.7/-1.8 >drive dash@-5.5/-5.8 >drive none@-9.2/-9.5 >parking curb
+216 239 curb <parking none@9.7/9.5/9.2 <drive dash@6.0/5.8/5.5 <drive curb@=1.1/1.6/1.7/1.7/1.7/1.6/1.6 median curb@=-1.8/-1.8/-1.8/-1.9/-1.9/-1.7/-0.8 >drive dash@-5.8/-6.1/-6.2 >drive none@-9.5/-9.8/-9.9 >parking curb
+239 247 curb <parking none@9.1 <drive dash@5.4 <drive curb@=1.6/1.5/1.5 median curb@=-0.8/0.3/0.8 >drive:left none@-2.4 >drive dash@-6.3 >drive none@-10.0 >parking curb
+247 264 curb <parking none@9.1 <drive dash@5.4 <drive curb@=1.5 median curb@=0.8/1.0/1.1/1.1/1.1 >drive:left solid@-2.3 >drive dash@-6.3 >drive none@-10.0 >parking curb
+290 304 curb <parking none@10.0/10.2 <drive dash@6.3/6.5 <drive solid@2.4/2.9 <drive:left curb@=-0.5 median curb@=-1.4 >drive dash@-5.4 >drive none@-9.1 >parking curb
+304 316 curb <parking none@10.2 <drive dash@6.5 <drive none@2.9 <drive:left curb@=-0.4/-0.4/0.0/1.3 median curb@=-1.4/-1.4/-1.3/-1.2 >drive dash@-5.3 >drive none@-9.0 >parking curb
+316 342 curb <parking none@10.2/10.2/10.3 <drive dash@6.5/6.5/6.6 <drive curb@=1.3/2.1/2.5/2.6/2.6/2.6/2.6 median curb@=-1.2/-1.2/-1.2/-1.2/-1.0/-0.2/0.8 >drive dash@-5.2 >drive none@-8.9 >parking curb
+342 348 curb <parking none@10.4 <drive dash@6.7 <drive curb@=2.6 median curb@=0.8/1.3/1.8 >drive:left none@-1.0 >drive dash@-5.1 >drive none@-8.8 >parking curb
+348 365 curb <parking none@10.5/10.8 <drive dash@6.8/7.1 <drive curb@=2.6 median curb@=1.8/2.0/2.2/2.3/2.4 >drive:left solid@-1.0/-0.6 >drive dash@-5.1/-4.8 >drive none@-8.8/-8.4 >parking curb
+390 402 curb@=11.6/11.2/11.2/11.1 <drive dash@7.3/7.2 <drive solid@3.3 <drive:left curb@=-0.0 median curb@=-0.8 >drive dash@-4.7 >drive none@-8.4 >parking curb
+402 416 curb@=11.1/11.1/11.1/11.4/12.5 <drive dash@7.2/6.8 <drive none@3.3 <drive:left curb@=0.0/0.1/0.2/0.6/1.6 median curb@=-0.8/-0.9/-0.9/-1.0/-1.0 >drive dash@-4.7/-5.1 >drive none@-8.4/-8.8 >parking curb
+416 423 curb@=12.5/13.0/12.9 <drive dash@6.8/6.5 <drive curb@=1.6/2.1/2.2 median curb@=-1.0/-1.1/-1.3 >drive dash@-5.1/-5.4 >drive none@-8.8/-9.1 >parking curb
+good 422 424
+423 441 curb <drive dash@6.5/5.9 <drive curb@=2.2/2.2/2.2/2.1/2.0 median curb@=-1.3/-1.5/-1.7/-1.6/-0.6 >drive dash@-5.4/-6.0 >drive solid@-8.4/-9.0 >drive:right curb
+441 452 curb <drive dash@5.9/5.7 <drive curb@=2.0 median curb@=-0.6/0.3/0.4/0.4 >drive:left none@-2.2 >drive dash@-6.0 >drive solid@-9.0 >drive:right curb
+452 467 curb <drive dash@5.7 <drive curb@=2.0 median curb@=0.4/0.5/0.5/0.6/0.7 >drive:left solid@-2.2/-1.9 >drive dash@-6.1/-5.7 >drive solid@-9.1/-8.9 >drive:right curb
+stop > 468.9/470.1
+walk 470.8/473.3
+walk 485.1/486.1
+stop < 488.4/488.6
+491 514 curb <parking none@10.5/10.1/9.3 <drive dash@7.5/7.4/6.9 <drive solid@3.6/3.6/3.1 <drive:left curb@=0.5/0.4/0.3/0.2/0.2/0.1/0.1 median curb@=-0.5/-0.7/-0.8/-0.9/-1.0/-1.1/-1.2 >drive dash@-4.2/-4.3/-4.8 >drive none@-7.8/-7.8/-8.1 >parking curb
+514 526 curb <parking none@9.3/8.9 <drive dash@6.9/6.3 <drive none@3.1 <drive:left curb@=0.1/0.1/0.2/0.4 median curb@=-1.2/-1.2/-1.1/-0.8 >drive dash@-4.8/-5.4 >drive none@-8.1/-8.9 >parking curb
+526 532 curb <parking none@8.9 <drive dash@6.3/6.0 <drive none@3.1 <drive:left curb@=0.4/0.9/1.4 median curb@=-0.8/-0.4/-0.0 >drive:left none@-2.5 >drive dash@-5.4/-5.7 >drive none@-8.9/-9.0 >parking curb
+532 546 curb <parking none@8.8 <drive dash@6.0/5.7 <drive curb@=1.4/1.9/2.0/2.0/2.0 median curb@=-0.0/0.3/0.5/0.6/0.7 >drive:left none@-2.5 >drive dash@-5.7/-6.0 >drive none@-9.0/-9.3 >parking curb
+546 568 curb <parking none@8.7/8.8/8.9 <drive dash@5.7/5.7/5.8 <drive curb@=2.0 median curb@=0.7 >drive:left solid@-2.5/-2.4/-2.2 >drive dash@-6.0/-6.1/-5.9 >drive none@-9.2 >parking curb
+592 616 curb <parking none@9.2/9.4/9.3 <drive dash@6.3/6.5/6.5 <drive solid@2.5/2.6/2.7 <drive:left curb@=-0.6/-0.5/-0.5/-0.5/-0.5/-0.4/-0.4 median curb@=-1.7/-1.6/-1.6/-1.6/-1.6/-1.5/-1.5 >drive dash@-5.5/-5.3/-5.2 >drive none@-8.7/-8.6/-8.8 >parking curb
+616 629 curb <parking none@9.3/9.0 <drive dash@6.5/6.1 <drive none@2.7 <drive:left curb@=-0.4/-0.3/0.0/0.5 median curb@=-1.5/-1.4/-1.2/-0.7 >drive dash@-5.2/-5.6 >drive none@-8.8/-9.1 >parking curb
+629 633 curb <parking none@9.0 <drive dash@6.0 <drive curb@=0.5/1.1 median curb@=-0.7/-0.1 >drive dash@-5.6/-5.8 >drive none@-9.1 >parking curb
+633 639 curb <parking none@9.0 <drive dash@6.0/5.8 <drive curb@=1.1/1.5/1.7 median curb@=-0.1/0.2/0.5 >drive:left none@-2.4 >drive dash@-5.8/-6.0 >drive none@-9.2 >parking curb
+639 668 curb <parking none@9.0 <drive dash@5.8/5.7/5.9 <drive curb@=1.7/1.9/1.9/1.9/2.0/2.0/2.0/2.0 median curb@=0.5/0.9/0.9/0.9/0.9/0.9/0.8/0.8 >drive:left solid@-2.4/-2.5/-2.3 >drive dash@-6.0/-6.1/-6.0 >drive none@-9.3/-9.5/-9.4 >parking curb
+692 713 curb <parking none@9.6/9.4/9.1 <drive dash@6.4/6.5/6.3 <drive solid@2.7/2.8/2.6 <drive:left curb@=-0.3/-0.4/-0.4/-0.4/-0.5/-0.6 median curb@=-1.6/-1.6/-1.6/-1.6/-1.6/-1.8 >drive dash@-5.4/-5.2/-5.4 >drive none@-8.5/-8.6/-8.8 >parking curb
+713 728 curb <parking none@9.1/8.9 <drive dash@6.3/5.8 <drive none@2.6 <drive:left curb@=-0.6/-0.6/-0.6/-0.4/0.1 median curb@=-1.8/-1.9/-1.9/-1.7/-1.3 >drive dash@-5.4/-6.0 >drive none@-8.8/-9.3 >parking curb
+728 734 curb <parking none@8.9 <drive dash@5.8/5.7 <drive none@2.6 <drive:left curb@=0.1/0.5/0.9 median curb@=-1.3/-0.8/-0.3 >drive:left none@-3.0 >drive dash@-6.0/-6.2 >drive none@-9.3/-9.5 >parking curb
+734 743 curb <parking none@8.8 <drive dash@5.7/5.5 <drive curb@=0.9/1.4/1.6 median curb@=-0.3/0.2/0.4 >drive:left none@-3.0 >drive dash@-6.2/-6.4 >drive none@-9.5/-9.8 >parking curb
+743 769 curb <parking none@8.7/8.7/9.0 <drive dash@5.5/5.5/5.7 <drive curb@=1.6/1.6/1.6/1.6/1.6/1.7/1.8 median curb@=0.5 >drive:left solid@-3.0/-2.9/-2.7 >drive dash@-6.4/-6.5/-6.2 >drive none@-9.8/-9.7/-9.5 >parking curb
+794 814 curb <parking none@9.6/9.8/9.9 <drive dash@6.6/6.8/6.8 <drive solid@2.7/2.9/3.0 <drive:left curb@=-0.4/-0.4/-0.4/-0.3/-0.2/-0.2 median curb@=-1.5/-1.4/-1.4/-1.3/-1.3/-1.2 >drive dash@-5.3/-5.0/-4.9 >drive none@-8.5 >parking curb
+814 826 curb <parking none@9.9/9.7 <drive dash@6.8/6.6 <drive none@3.0 <drive:left curb@=-0.2/-0.1/0.0/0.3 median curb@=-1.2/-1.1/-1.0/-0.7 >drive dash@-4.9/-5.1 >drive none@-8.4 >parking curb
+826 833 curb <parking none@9.7/9.5 <drive dash@6.6/6.3 <drive none@3.0 <drive:left curb@=0.3/0.8/1.3 median curb@=-0.7/-0.4/0.0 >drive:left none@-2.4 >drive dash@-5.1/-5.4 >drive none@-8.5/-8.7 >parking curb
+833 845 curb <parking none@9.5/9.1 <drive dash@6.3/5.9 <drive curb@=1.3/1.7/1.8/1.8 median curb@=0.0/0.4/0.6/0.7 >drive:left none@-2.4 >drive dash@-5.4/-5.9 >drive none@-8.7/-9.1 >parking curb
+845 869 curb <parking none@9.1/9.0/8.9 <drive dash@5.9/5.6/5.5 <drive curb@=1.8/1.8/1.7/1.7/1.7/1.7/1.7 median curb@=0.7 >drive:left solid@-2.4/-2.7/-2.6 >drive dash@-5.9/-6.2/-6.2 >drive none@-9.1/-9.4/-9.5 >parking curb
+897 917 curb <parking none@9.4/9.2/9.1 <drive dash@6.4/6.6/6.5 <drive solid@2.8/2.7/2.6 <drive:left curb@=-0.5 median curb@=-1.7 >drive dash@-5.5/-5.3/-5.5 >drive none@-8.8/-8.8/-8.9 >parking curb
+917 931 curb <parking none@9.1/8.8 <drive dash@6.5/5.9 <drive none@2.6 <drive:left curb@=-0.5/-0.5/-0.4/-0.0/0.4 median curb@=-1.7/-1.7/-1.6/-1.4/-1.1 >drive dash@-5.5/-6.0 >drive none@-8.9/-9.5 >parking curb
+931 936 curb <parking none@8.7 <drive dash@5.9/5.7 <drive none@2.6 <drive:left curb@=0.4/0.9 median curb@=-1.1/-0.6 >drive:left none@-2.8 >drive dash@-6.0/-6.2 >drive none@-9.5/-9.6 >parking curb
+936 945 curb <parking none@8.7 <drive dash@5.7/5.5 <drive curb@=0.9/1.3/1.6 median curb@=-0.6/0.1/0.3 >drive:left none@-2.8 >drive dash@-6.2/-6.5 >drive none@-9.7 >parking curb
+945 970 curb <parking none@8.7 <drive dash@5.5/5.4/5.5 <drive curb@=1.5 median curb@=0.3 >drive:left solid@-2.8 >drive dash@-6.5/-6.6/-6.4 >drive none@-9.8 >parking curb
+997 1015 curb <parking none@9.0/8.6 <drive dash@5.9/5.8 <drive solid@2.0/1.8 <drive:left curb@=-1.0/-1.0/-1.1/-1.1/-1.1 median curb@=-2.3 >drive dash@-6.1 >drive none@-9.2/-9.5 >parking curb
+1015 1032 curb <parking none@8.6/8.2 <drive dash@5.8/5.2 <drive none@1.8 <drive:left curb@=-1.1/-1.1/-1.1/-0.8/-0.4 median curb@=-2.3/-2.3/-2.3/-2.1/-1.6 >drive dash@-6.1/-6.7 >drive none@-9.5/-10.0 >parking curb
+1032 1036 curb@11 <parking none@8.2 <drive dash@5.1 <drive none@1.8 <drive:left curb@=-0.4/0.1 median curb@=-1.6/-1.1 >drive:left none@-3.3 >drive dash@-6.8 >drive none@-10.0 >parking curb
+1036 1046 curb <parking none@8.2 <drive dash@5.1/5.0 <drive curb@=0.1/0.7/1.0 median curb@=-1.1/-0.5/-0.2 >drive:left none@-3.3 >drive dash@-6.8/-6.9 >drive none@-10.1/-10.2 >parking curb
+1046 1071 curb <parking none@8.2/8.3/8.5 <drive dash@5.0/5.1/5.5 <drive curb@=1.0/1.1/1.2/1.3/1.4/1.5/1.5 median curb@=-0.2/-0.1/0.0/0.1/0.2/0.3/0.3 >drive:left solid@-3.3/-3.1/-2.8 >drive dash@-6.9/-6.8/-6.4 >drive none@-10.2/-10.1/-9.8 >parking curb
+1095 1118 curb <parking none@9.5/9.7/9.8 <drive dash@6.3/6.5/6.7 <drive solid@2.4/2.6/2.8 <drive:left curb@=-0.7/-0.5/-0.4/-0.3/-0.3/-0.2/-0.0 median curb@=-1.9/-1.8/-1.7/-1.6/-1.5/-1.5/-1.4 >drive dash@-5.8/-5.4/-5.2 >drive none@-8.9/-8.7/-8.6 >parking curb
+1118 1124 curb <parking none@9.8 <drive dash@6.7 <drive none@2.8 <drive:left curb@=-0.0/0.1/0.3 median curb@=-1.4/-1.2/-1.1 >drive dash@-5.2 >drive none@-8.6 >parking curb
+1124 1127 curb@=12.2/10.8 <drive dash@6.7 <drive none@2.8 <drive:left curb@=0.3/0.7 median curb@=-1.1/-0.7 >drive dash@-5.2 >drive none@-8.6 >parking curb
+1127 1131 curb@=10.8 <drive dash@6.6 <drive curb@=0.7/1.2 median curb@=-0.7/-0.1 >drive dash@-5.2 >drive none@-8.7 >parking curb
+1131 1146 curb@=10.8 <drive dash@6.6/6.3 <drive curb@=1.2/1.8/2.2/2.5/2.5 median curb@=-0.1/0.4/0.9/1.2/1.3 >drive:left none@-2.2 >drive dash@-5.3/-5.6 >drive none@-8.7/-9.0 >parking curb
+1146 1171 curb@=10.7 <drive dash@6.2 <drive curb@=2.4 median curb@=1.3 >drive:left solid@-2.3 >drive dash@-5.6/-5.7/-5.7 >drive none@-8.9 >parking curb
+stop > 1173.8/1174
+walk 1176.6/1177
+walk 1190.1/1189.9
+stop < 1193.1/1192.9
+1195 1224 curb@=10.4/10.4/10.4/10.4/10.3/10.2/10.1/10.0 <drive dash@6.6/6.5/6.1 <drive solid@3.1/3.0/2.7 <drive:left curb@=-0.4 median curb@=-1.4/-1.4/-1.5/-1.5/-1.6/-1.7/-1.7/-1.8 >drive dash@-5.2/-5.3/-5.8 >drive curb@=-9.9/-10/-10.2
+1224 1230 curb@=10.0 <drive dash@6.1/5.9 <drive none@2.7 <drive:left curb@=-0.4/-0.2/0.1 median curb@=-1.8/-1.6/-1.4 >drive dash@-5.8/-6.0 >drive curb@-10.2/-12.5
+1230 1235 curb@=9.9/11.7 <drive dash@5.9/5.8 <drive none@2.7 <drive:left curb@=0.1/0.8 median curb@=-1.4/-0.7 >drive:left none@-2.9 >drive dash@-6.0/-6.2 >drive none@-9.3 >parking curb
+good 1234 1236
+1235 1238 curb@=11.6/11.4 <parking none@8.9 <drive dash@5.7 <drive none@2.7 <drive:left curb@=0.8/1.1 median curb@=-0.7/-0.3 >drive:left none@-2.9 >drive dash@-6.2 >drive none@-9.3 >parking curb
+1238 1247 curb <parking none@8.8 <drive dash@5.7/5.6 <drive curb@=1.1/1.4/1.6 median curb@=-0.3/0.2/0.5 >drive:left none@-2.9 >drive dash@-6.3/-6.5 >drive none@-9.4/-9.6 >parking curb
+1247 1271 curb <parking none@8.7/8.8/8.9 <drive dash@5.6/5.7/5.9 <drive curb@=1.6/1.7/1.8/1.9/1.9/1.9/2.0 median curb@=0.5/0.6/0.7/0.7/0.8/0.9/1.0 >drive:left solid@-2.9/-2.7/-2.5 >drive dash@-6.5/-6.4/-6.2 >drive none@-9.6/-9.5/-9.3 >parking curb
+1296 1320 curb <parking none@9.4 <drive dash@6.2/6.4/6.4 <drive solid@2.6/2.8/2.9 <drive:left curb@=-0.8/-0.7/-0.6/-0.6/-0.5/-0.5/-0.4 median curb@=-2.0/-1.8/-1.7/-1.7/-1.6/-1.6/-1.5 >drive dash@-5.7/-5.5/-5.5 >drive none@-8.8 >parking curb
+1320 1330 curb <parking none@9.3 <drive dash@6.4/6.2 <drive none@2.9 <drive:left curb@=-0.4/-0.2/0.1 median curb@=-1.5/-1.3/-1.0 >drive dash@-5.5/-5.7 >drive none@-8.8/-9.0 >parking curb
+1330 1338 curb <parking none@9.3/9.1 <drive dash@6.2/5.9 <drive none@2.9 <drive:left curb@=0.1/0.7/1.2 median curb@=-1.0/-0.5/-0.1 >drive:left none@-2.6 >drive dash@-5.7/-6.0 >drive none@-9.0/-9.2 >parking curb
+1338 1348 curb <parking none@9.1/8.9 <drive dash@5.9/5.6 <drive curb@=1.2/1.7/1.8 median curb@=-0.1/0.3/0.6 >drive:left none@-2.6 >drive dash@-6.0/-6.3 >drive none@-9.2/-9.3 >parking curb
+1348 1373 curb <parking none@8.9/8.8/8.7 <drive dash@5.6 <drive curb@=1.8 median curb@=0.6 >drive:left solid@-2.6 >drive dash@-6.3 >drive none@-9.4 >parking curb
+1401 1422 curb <parking none@9.3/9.5/9.5 <drive dash@6.2/6.4/6.4 <drive solid@2.6/2.7/2.8 <drive:left curb@=-0.8/-0.7/-0.7/-0.6/-0.5/-0.3 median curb@=-2.0/-1.9/-1.8/-1.7/-1.6/-1.4 >drive dash@-5.7/-5.5/-5.5 >drive none@-8.9/-8.8/-8.7 >parking curb
+1422 1432 curb <parking none@9.5/9.2 <drive dash@6.4/6.3 <drive none@2.8 <drive:left curb@=-0.3/-0.0/0.6 median curb@=-1.4/-1.2/-0.8 >drive dash@-5.6 >drive none@-8.8 >parking curb
+1432 1436 curb <parking none@9.2/9.1 <drive dash@6.3 <drive curb@=0.6/1.2 median curb@=-0.8/-0.3 >drive dash@-5.7 >drive none@-8.8 >parking curb
+1436 1451 curb <parking none@9.1/8.9 <drive dash@6.2/5.8 <drive curb@=1.2/1.5/1.8/1.9/1.9 median curb@=-0.3/0.2/0.6/0.7/0.7 >drive:left none@-2.5 >drive dash@-5.7/-6.2 >drive none@-8.9/-9.1 >parking curb
+1451 1474 curb <parking none@8.8 <drive dash@5.8 <drive curb@=1.9 median curb@=0.7 >drive:left solid@-2.5 >drive dash@-6.2/-6.2/-6.1 >drive none@-9.1/-9.3/-9.2 >parking curb
+1501 1521 curb <parking none@9.3/9.4/9.5 <drive dash@6.3/6.4/6.5 <drive solid@2.7/2.9/3.0 <drive:left curb@=-0.7/-0.6/-0.6/-0.6/-0.5/-0.4 median curb@=-1.9/-1.8/-1.8/-1.8/-1.7/-1.6 >drive dash@-5.6/-5.5/-5.5 >drive none@-8.8 >parking curb
+1521 1532 curb <parking none@9.4 <drive dash@6.5/6.3 <drive none@3.0 <drive:left curb@=-0.4/-0.3/-0.1/0.3 median curb@=-1.6/-1.5/-1.3/-0.9 >drive dash@-5.5/-5.7 >drive none@-8.8/-9.0 >parking curb
+1532 1542 curb@=12.2/11.8 <parking none@9.4/9.1 <drive dash@6.3/6.0 <drive none@3.0 <drive:left curb@=0.3/0.7/1.3 median curb@=-0.9/-0.4/0.0 >drive:left none@-2.6 >drive dash@-5.7/-6.0 >drive none@-9.0/-9.2 >parking curb
+1542 1549 curb <parking none@9.1 <drive dash@6.0/5.8 <drive curb@=1.3/1.7/1.9 median curb@=0.0/0.3/0.5 >drive:left none@-2.6 >drive dash@-6.0/-6.2 >drive none@-9.2 >parking curb
+1549 1574 curb <parking none@9.0 <drive dash@5.8/5.7/5.8 <drive curb@=1.9 median curb@=0.5/0.6/0.7/0.8/0.8/0.8/0.9 >drive:left solid@-2.6 >drive dash@-6.2/-6.3/-6.1 >drive none@-9.2/-9.4/-9.4 >parking curb
+1599 1622 curb <parking none@9.5 <drive dash@6.2/6.4/6.4 <drive solid@2.7/2.8/2.9 <drive:left curb@=-0.7/-0.6/-0.6/-0.6/-0.6/-0.5/-0.5 median curb@=-1.9/-1.8/-1.8/-1.8/-1.8/-1.7/-1.7 >drive dash@-5.8/-5.6/-5.5 >drive none@-8.8 >parking curb
+1622 1633 curb <parking none@9.4/9.2 <drive dash@6.4/6.1 <drive none@2.9 <drive:left curb@=-0.5/-0.4/-0.3/0.0 median curb@=-1.7/-1.6/-1.5/-1.2 >drive dash@-5.5/-5.8 >drive none@-8.8/-8.9 >parking curb
+1633 1642 curb <parking none@9.2/8.8 <drive dash@6.1/5.7 <drive none@2.9 <drive:left curb@=0.0/0.6/1.2 median curb@=-1.2/-0.6/-0.0 >drive:left none@-2.8 >drive dash@-5.8/-6.2 >drive none@-8.9/-9.2 >parking curb
+1642 1649 curb <parking none@8.8/8.6 <drive dash@5.7/5.5 <drive curb@=1.2/1.4/1.5 median curb@=-0.0/0.2/0.3 >drive:left none@-2.8 >drive dash@-6.2/-6.4 >drive none@-9.2/-9.4 >parking curb
+1649 1676 curb <parking none@8.5 <drive dash@5.5/5.3/5.4 <drive curb@=1.5/1.6/1.7/1.7/1.7/1.7/1.7/1.7 median curb@=0.3 >drive:left solid@-2.8 >drive dash@-6.4/-6.6/-6.6 >drive none@-9.4/-9.6/-9.5 >parking curb
+stop > 1678.3/1678.1
+walk 1682.2/1681.4
+walk 1697.3/1697.8
+stop < 1700.4/1700.6
+1702 1729 curb <parking none@9.4/9.8/9.5 <drive dash@6.6/6.7/6.5 <drive solid@3.0/3.2/2.9 <drive:left curb@=-0.2 median curb@=-1.5 >drive dash@-5.3/-5.1/-5.3 >drive none@-8.8/-8.6/-8.6 >parking curb
+1729 1734 curb <parking none@9.5/9.2 <drive dash@6.5/6.3 <drive none@2.9 <drive:left curb@=-0.2/0.1 median curb@=-1.5/-1.2 >drive dash@-5.3/-5.5 >drive none@-8.6/-8.8 >parking curb
+1734 1744 curb <parking none@9.2/8.9 <drive dash@6.3/5.9 <drive none@2.9 <drive:left curb@=0.1/0.7/1.3 median curb@=-1.2/-0.6/-0.0 >drive:left none@-2.8 >drive dash@-5.5/-5.9 >drive none@-8.8/-9.2 >parking curb
+1744 1753 curb <parking none@8.9 <drive dash@5.9/5.7 <drive curb@=1.3/1.7/1.7 median curb@=-0.0/0.4/0.4 >drive:left none@-2.8 >drive dash@-5.9/-6.2 >drive none@-9.2 >parking curb
+1753 1776 curb <parking none@8.9 <drive dash@5.7 <drive curb@=1.7 median curb@=0.4/0.5/0.5/0.5/0.5/0.5/0.6 >drive:left solid@-2.8/-2.8/-2.5 >drive dash@-6.2/-6.3/-6.2 >drive none@-9.3 >parking curb
+1806 1830 curb <parking none@9.3 <drive dash@6.2/6.4/6.4 <drive solid@2.7/2.8/2.9 <drive:left curb@=-0.6/-0.5/-0.5/-0.5/-0.4/-0.3/-0.2 median curb@=-1.9/-1.8/-1.8/-1.8/-1.7/-1.6/-1.6 >drive dash@-5.7/-5.5/-5.5 >drive none@-8.7 >parking curb
+1830 1838 curb <parking none@9.2 <drive dash@6.4/6.1 <drive none@2.9 <drive:left curb@=-0.2/-0.1/0.3 median curb@=-1.6/-1.4/-0.9 >drive dash@-5.5/-5.8 >drive none@-8.8/-9.0 >parking curb
+1838 1845 curb@11.8 <parking none@9.2 <drive dash@6.1/5.9 <drive none@2.9 <drive:left curb@=0.3/0.7/1.2 median curb@=-0.9/-0.5/-0.1 >drive:left none@-2.5 >drive dash@-5.8/-6.0 >drive none@-9.0/-9.1 >parking curb
+1845 1855 curb <parking none@9.1/8.9 <drive dash@5.9/5.7 <drive curb@=1.2/1.7/1.8 median curb@=-0.1/0.4/0.6 >drive:left none@-2.5 >drive dash@-6.0/-6.2 >drive none@-9.2 >parking curb
+1855 1876 curb <parking none@8.9/8.8/8.9 <drive dash@5.7/5.7/5.8 <drive curb@=1.8/1.8/1.8/1.8/1.8/2.1 median curb@=0.6/0.6/0.7/0.7/0.7/0.8 >drive:left solid@-2.5 >drive dash@-6.2/-6.2/-6.1 >drive none@-9.2 >parking curb
+1906 1935 curb <parking none@9.9 <drive dash@6.5/6.8/6.7 <drive solid@3.1 <drive:left curb@=-0.2/-0.2/-0.2/-0.2/-0.2/-0.1/-0.0/0.2 median curb@=-1.5/-1.4/-1.4/-1.4/-1.4/-1.3/-1.2/-1.0 >drive dash@-5.4/-5.2/-5.3 >drive none@-8.5/-8.4/-8.7 >parking curb
+1935 1945 curb <parking none@9.8/9.5 <drive dash@6.7/6.4 <drive none@3.1 <drive:left curb@=0.2/0.8/1.4 median curb@=-1.0/-0.5/0.1 >drive:left none@-2.6 >drive dash@-5.3/-5.7 >drive none@-8.7/-9.0 >parking curb
+1945 1958 curb <parking none@9.5/9.1 <drive dash@6.4/5.9 <drive curb@=1.4/1.9/2.0/2.0 median curb@=0.1/0.5/0.7/0.7 >drive:left none@-2.6 >drive dash@-5.7/-6.2 >drive none@-9.0/-9.2 >parking curb
+1958 1978 curb <parking none@9.1 <drive dash@5.8 <drive curb@=1.9 median curb@=0.7 >drive:left solid@-2.6/-2.7/-2.8 >drive dash@-6.2 >drive none@-9.3 >parking curb
+2006 2038 curb <parking none@9.5 <drive dash@6.4/6.5/6.5 <drive solid@2.7/2.9/3.0 <drive:left curb@=-0.7/-0.6/-0.5/-0.5/-0.4/-0.3/-0.3/-0.2/0.1 median curb@=-1.9/-1.8/-1.7/-1.7/-1.6/-1.5/-1.5/-1.4/-1.2 >drive dash@-5.7/-5.5/-5.5 >drive solid@-8.5/-8.4/-8.3 >bus curb
+2038 2042 curb <parking none@9.4 <drive dash@6.5 <drive none@3.0 <drive:left curb@=0.1/0.7 median curb@=-1.2/-0.7 >drive dash@-5.5 >drive solid@-8.3 >bus curb
+2042 2047 curb <parking none@9.4 <drive dash@6.4 <drive none@3.0 <drive:left curb@=0.7/1.4 median curb@=-0.7/0.0 >drive:left none@-2.3 >drive dash@-5.6 >drive solid@-8.4 >bus curb
+good 2046 2048
+2047 2059 curb <drive dash@6.4/6.1 <drive curb@=1.4/1.8/2.1/2.2 median curb@=0.0/0.5/0.9/1.1 >drive:left none@-2.3 >drive dash@-5.6/-5.9 >drive solid@-8.4/-8.6 >bus curb
+2059 2077 curb <drive dash@6.1/6.3 <drive curb@=2.2/2.3/2.4/2.5/2.5 median curb@=1.1/1.2/1.2/1.3/1.4 >drive:left solid@-2.3 >drive dash@-5.9 >drive solid@-8.6/-8.9 >drive:right curb
+stop > 2079.3/2078.4
+walk 2083/2082.2
+note 2094 2113 a fence at the corner of Quebec takes the upper lane in Esri's photo
+walk 2101.3/2100.9
+stop < 2104.5/2104.2
+2105 2130 curb <drive dash@7.0 <drive solid@3.3 <drive:left curb@=0.1 median curb@=-1.1 >drive dash@-5.0 >drive none@-8.6 >parking curb
+2130 2143 curb <drive dash@7.0/6.7 <drive none@3.3 <drive:left curb@=0.1/0.1/0.3/0.9 median curb@=-1.1/-1.0/-0.9/-0.4 >drive dash@-5.0/-5.3 >drive none@-8.7/-8.9 >parking curb
+2143 2147 curb <drive dash@6.7/6.5 <drive none@3.3 <drive:left curb@=0.9/1.6 median curb@=-0.4/0.1 >drive:left none@-2.1 >drive dash@-5.4 >drive none@-9.0 >parking curb
+good 2146 2148
+2147 2158 curb <parking none@10.2/9.8 <drive dash@6.5/6.2 <drive curb@=1.6/2.1/2.4/2.4 median curb@=0.1/0.6/1.0/1.1 >drive:left none@-2.1 >drive dash@-5.4/-5.8 >drive none@-9.0/-9.4 >parking curb
+2158 2186 curb <parking none@9.8/9.6/9.6 <drive dash@6.2/6.0/6.0 <drive curb@=2.4/2.4/2.4/2.4/2.4/2.4/2.3/2.2 median curb@=1.1 >drive:left solid@-2.1/-2.4/-2.3 >drive dash@-5.8/-6.1/-6.1 >drive none@-9.4/-9.7/-9.7 >parking curb
+2204 2225 curb <parking none@9.8 <drive dash@6.2 <drive solid@2.3 <drive:left curb@=-0.8 median curb@=-1.9 >drive dash@-5.9 >drive none@-9.5 >parking curb
+2225 2241 curb <parking none@9.8/9.5 <drive dash@6.2/5.9 <drive none@2.4 <drive:left curb@=-0.8/-0.8/-0.7/-0.4/0.2 median curb@=-1.9/-1.9/-1.8/-1.5/-0.9 >drive dash@-6.0/-6.3 >drive none@-9.6/-9.9 >parking curb
+2241 2245 curb <parking none@9.4 <drive dash@5.8 <drive curb@=0.2/0.8 median curb@=-0.9/-0.4 >drive dash@-6.3 >drive none@-9.9 >parking curb
+2245 2256 curb <parking none@9.4/9.3 <drive dash@5.8/5.7 <drive curb@=0.8/1.2/1.5/1.6 median curb@=-0.4/0.0/0.4/0.5 >drive:left none@-2.6 >drive dash@-6.4/-6.5 >drive none@-10.0/-10.1 >parking curb
+2256 2281 curb <parking none@9.3/9.3/9.4 <drive dash@5.7/5.7/5.8 <drive curb@=1.6/1.7/1.7/1.8/1.9/1.9/2.0 median curb@=0.5/0.6/0.7/0.7/0.7/0.7/0.7 >drive:left solid@-2.6 >drive dash@-6.5/-6.5/-6.2 >drive none@-10.1/-10.1/-9.8 >parking curb
+2306 2321 curb <parking none@9.8/10.0 <drive dash@6.2/6.4 <drive solid@2.5/2.8 <drive:left curb@=-0.5 median curb@=-1.7 >drive dash@-5.8/-5.6 >drive none@-9.4/-9.2 >parking curb
+2321 2345 curb <parking none@10.1 <drive dash@6.5 <drive none@2.8 <drive:left curb@=-0.5/-0.5/-0.4/-0.4/-0.3/-0.2/0.5 median curb@=-1.6/-1.6/-1.6/-1.5/-1.5/-1.4/-0.7 >drive dash@-5.6/-5.5/-5.5 >drive none@-9.2/-9.1/-9.1 >parking curb
+2345 2349 curb <parking none@10.0 <drive dash@6.4 <drive curb@=0.5/1.4 median curb@=-0.7/0.2 >drive dash@-5.5 >drive none@-9.1 >parking curb
+2349 2359 curb <parking none@10.0/9.8 <drive dash@6.4/6.2 <drive curb@=1.4/2.1/2.2 median curb@=0.2/0.9/1.0 >drive:left none@-2.0 >drive dash@-5.5/-5.8 >drive none@-9.1/-9.4 >parking curb
+2359 2379 curb <parking none@9.8/9.6/9.6 <drive dash@6.2/6.0/6.0 <drive curb@=2.2 median curb@=1.0 >drive:left solid@-2.0/-2.2/-2.2 >drive dash@-5.8/-5.9/-5.9 >drive none@-9.4/-9.5/-9.5 >parking curb
+2404 2421 curb <parking none@9.9 <drive dash@6.3 <drive solid@2.7 <drive:left curb@=-0.6/-0.5/-0.5/-0.5/-0.4 median curb@=-1.7 >drive dash@-5.6 >drive none@-9.2 >parking curb
+2421 2433 curb <parking none@9.9 <drive dash@6.3 <drive none@2.7 <drive:left curb@=-0.4/-0.4/-0.1/0.7 median curb@=-1.7/-1.7/-1.6/-0.8 >drive dash@-5.6/-5.7 >drive none@-9.2/-9.3 >parking curb
+2433 2437 curb <parking none@9.8 <drive dash@6.2 <drive curb@=0.7/1.4 median curb@=-0.8/0.1 >drive dash@-5.8 >drive none@-9.4 >parking curb
+2437 2447 curb <parking none@9.8/9.5 <drive dash@6.2/5.9 <drive curb@=1.4/2.0/2.0 median curb@=0.1/0.7/0.7 >drive:left none@-2.1 >drive dash@-5.8/-6.1 >drive none@-9.4/-9.7 >parking curb
+2447 2466 curb <parking none@9.5/9.0 <drive dash@5.9/5.4 <drive curb@=2.0/2.0/1.9/1.8/1.7/1.6 median curb@=0.7/0.7/0.6/0.6/0.6/0.5 >drive:left solid@-2.1/-2.7 >drive dash@-6.1/-6.7 >drive none@-9.7/-10.3 >parking curb
+2466 2483 curb <drive dash@5.3 <drive curb@=1.6 median curb@=0.5/0.5/0.5/0.4/0.4 >drive:left solid@-2.7/-2.9 >drive dash@-6.7 >drive none@-10.3 >parking curb
+stop > 2484.6
+walk 2487.4/2487.9
+walk 2501.7/2504.6
+stop < 2504.9/2506.6
+2507 2542 curb <parking none@9.8/10.1/10.1/9.9 <drive dash@6.2/6.5/6.5/6.3 <drive solid@2.8/2.9/3.0/2.7 <drive:left curb@=-0.3/-0.3/-0.3/-0.3/-0.3/-0.3/-0.4/-0.4/-0.4/-0.5 median curb@=-1.8/-1.7/-1.6/-1.6/-1.6/-1.6/-1.6/-1.6/-1.6/-1.7 >drive dash@-5.6 >drive none@-9.2 >parking curb
+2542 2545 curb <parking none@9.9 <drive dash@6.3 <drive none@2.7 <drive:left curb@=-0.5 median curb@=-1.7 >drive dash@-5.7 >drive none@-9.3 >parking curb

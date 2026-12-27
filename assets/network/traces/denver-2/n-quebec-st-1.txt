@@ -22,3 +22,104 @@ map 1887 1921 <parking <drive >drive:left >drive:through >drive:right
 map 1921 1934 <drive:through <drive:left >drive:left >drive:through
 map 1934 1974 <drive <drive:left >drive
 map 1974 2167 <parking <drive >drive
+0 34 curb <drive dash@7 <drive curb median curb >drive dash@-6.2 >drive solid@-9.9/-9.6 >parking curb
+57 104 curb <drive dash@6.7/6.2 <drive curb median curb >drive dash@-6.1/-6.8 >drive solid@-9.6/-10.2 >parking curb
+104 121 curb <drive dash@6.2 <drive curb median curb >drive:left none@-3.5 >drive dash@-6.9 >drive solid@-10.3 >parking curb
+121 147 curb <drive dash@6.1/6.2 <drive curb median curb >drive:left solid@-3.5 >drive dash@-6.9 >drive solid@-10.2 >parking curb
+147 158 curb@=9.9/10.3 <drive dash@6.3 <drive curb median curb >drive:left solid@-3.4 >drive dash@-6.8 >drive solid@-10.1 >parking curb
+174 190 curb@=10.6/10.5 <drive dash@6.4 <drive curb median curb >drive dash@-6.6 >drive solid@-9.9 >parking curb
+190 213 curb@=10.5/10.4/10.6 <drive dash@6.6 <drive curb median curb >drive dash@-6.5/-6.2 >drive solid@-9.8/-9.5 >parking curb
+213 233 curb <drive dash@6.8 <drive curb median curb >drive:left none@-2.6/-2 >drive dash@-6.1/-5.4 >drive solid@-9.5/-9 >parking curb
+233 245 curb <drive dash@6.8/6.5 <drive curb median curb >drive:left solid@-2/-1.3 >drive dash@-5.4/-4.9 >drive solid@-9/-8.6 >parking curb
+good 240 250
+245 262 curb <drive dash@6.5/5.8 <drive yy@3.1/2.6 <shoulder yy@.8/2.4 >drive:left solid@-1.3/-.5 >drive dash@-4.9/-4.1 >drive solid@-8.6/-7.7 >parking curb
+262 288 curb <drive dash@5.8/6 <drive yy@2.6/3.5 >drive:left solid@-.5/.6 >drive dash@-4.1/-2.9 >drive solid@-7.7/-6.2 >parking curb
+good 280 292
+288 298.5 curb@=9.3/9.2 <drive dash@6.1/6.2 <drive yy@3.5/3.7 >drive:left solid@.6/.9 >drive dash@-2.9/-2.8 >drive solid@-6.1/-5.8 >parking curb
+stop > 299.8
+walk 305.5/303
+walk 320.4/318.3
+stop < 323.5/323.6
+325 344.5 curb <drive dash@6.2 <drive solid@3 <drive:left yy@.2 >drive dash@-3.3 >drive curb@=-6.8
+note 326 361 the curb comes out to the lane at the bus stop
+good 340 360
+344.5 355 curb <drive dash@6.1 <drive none@3 <drive:left yy@.1/.2 >drive dash@-3.4 >drive curb@=-6.8
+355 361 curb <drive dash@6/5.9 <drive yy@.4/1.6 <shoulder yy@.2 >drive dash@-3.3 >drive curb@=-6.8
+361 412 curb <drive dash@5.8/4.4 <drive yy@1.6/2.5/2.2/1.9/1.6/1.1 <shoulder yy@.2/.8 >drive dash@-3.2/-2.4 >drive solid@-6.2/-5.4 >parking curb
+good 410 420
+412 425 curb <drive dash@4.4/4.3 <drive yy@.9 >drive dash@-2.4/-2.2 >drive solid@-5.4/-5.2 >parking curb
+425 448.5 curb@=7.9 <drive dash@4.3/4.1 <drive yy@.9 >drive dash@-2.2/-2.1 >drive solid@-5.2/-5.1 >parking curb
+468 566 curb@=7.8/8 <drive dash@4/4.4 <drive yy@1/1.2 >drive dash@-2/-2.1 >drive solid@-5.1/-4.8 >parking curb
+566 581 curb@=8 <drive dash@4.4 <drive yy@1.2 >drive dash@-2/-2.3 >drive curb
+597 652 curb@=8 <drive dash@4.4/4.3 <drive yy@1.4 <shoulder yy@1.2/.5/-.2 >drive dash@-2.7/-3.6 >drive curb
+652 671 curb@=8 <drive dash@4.4 <drive yy@1.5/1.7 <shoulder yy@-.2/.5/1.4 >drive dash@-3.6/-3.7 >drive curb
+good 668 675
+671 685 curb@=8 <drive dash@4.4 <drive yy@1.7 >drive:left none@-.7 >drive dash@-3.7 >drive curb
+685 710.5 curb@=8/7.6 <drive dash@4.5 <drive yy@1.7 >drive:left solid@-.7/-.9 >drive dash@-3.8 >drive curb
+stop > 711.7/711.2
+walk 715.3/714.3
+walk 732/732.3
+stop < 735.2
+737 780 curb <drive solid@1.9 <drive:left yy@-1.2 >drive dash@-3.9 >drive curb
+780 792 curb <drive none@1.9 <drive:left yy@-1.3/.1 >drive dash@-4 >drive curb
+good 785 795
+792 804 curb <drive yy@.1/1.8 >drive:left none@-1.3 >drive dash@-4 >drive curb
+804 845 curb <drive yy@1.8 >drive:left solid@-1.2 >drive dash@-4 >drive curb
+865 880 curb <drive solid@2.1/2.3 <drive:left yy@-.5/-.4 >drive dash@-3.7 >drive curb
+good 878 882
+880 900 curb <drive yy@=-.1/1/1.6/1.4/.8/.4 <shoulder yy@-.3/.2 >drive dash@-3.6/-3.1 >drive curb
+900 910 curb@=7/5.5 <drive yy@.2 >drive dash@-3.1/-3 >drive curb
+910 957 curb <drive yy@.3/.9 >drive dash@-3/-2.4 >drive curb
+957 976 curb <drive yy@1 >drive:left dots@-2.4 >drive curb
+999 1105 curb <drive yy@1.1/1.5 >drive:left solid@-2.2/-1.7 >drive curb
+stop > 1105.8
+walk 1109
+note 1130 1660 the curbs were rebuilt after 2022: checked in Esri, November 13, 2025, where they lie in the same places
+walk 1132.3
+stop < 1135.4
+1137 1150 curb <drive solid@2 <drive:left yy@-1.3 >drive curb@=-5.4
+1150 1155 curb <drive none@2 <drive:left yy@-1.1 >drive curb@=-5.4
+good 1150 1160
+1155 1182 curb <drive yy@=-.8/.8/1.6/1.3/.8/.3 <shoulder yy@-1/-.8/.1 >drive curb@=-5.4
+1182 1310 curb <drive ydash@.2 >drive curb@=-5.4/-5.2/-5.1
+1326 1361 curb <drive ydash@.1/-.2 >drive curb@=-5.1/-5.4
+1362 1391 curb <drive yy@-.2/1.4 <shoulder yy@-.5/-1.4 >drive curb@=-5.4
+1412 1448 curb <drive solid@1.6/1.4 <drive:left yy@-1.4 >drive curb@=-5.2/-5
+1448 1464 curb@=5.3 <drive none@1.4 <drive:left yy@-1.4/-.3 >drive curb@=-5/-4.9
+good 1460 1468
+1464 1480 curb@=5.3/5.1 <drive yy@-.3/1.3 >drive:left none@-1.5 >drive curb@=-4.9
+1480 1509.5 curb@=5.1/4.9 <drive yy@1.3/1.1 >drive:left solid@-1.6/-1.8 >drive curb@=-4.9/-4.7
+note 1509 1541 the crosswalks and stop lines moved after 2022: read from Esri, November 13, 2025
+photo esri 1509.6 1540.5
+stop > 1511.2
+walk 1514.4/1513.3
+walk 1536.7
+stop < 1539.6
+1541 1570 curb <drive solid@1.6 <drive:left yy@-1.4 >drive curb
+1570 1580 curb <drive none@1.5 <drive:left yy@-1.4 >drive curb
+good 1575 1585
+1580 1590 curb <drive yy@=-1.1/-.3/.4/.6 <shoulder yy@-1.3/-1.1 >drive curb
+1590 1633 curb <drive yy@.7/.6 <shoulder yy@-1.1/.3 >drive curb
+1633 1646 curb <drive yy@.5 >drive curb
+1666 1720 curb <drive ydash@.8 >drive curb
+1734 1776 curb <drive ydash@.7 >drive curb
+1789 1866 curb <drive ydash@.7/.3 >drive curb
+note 1870 1912 the bus stop stands in a widening of the road without paint: its edge is the line of the lane north and south of the junction
+1874.5 1885 curb <bus none@=4.8/5 <drive yy@.1/.9 >drive:left dots@-.4/-.8 >drive curb
+1885 1898.5 curb <bus none@=5/5.3 <drive yy@.9/1.9 >drive:left dots@-.8/-1.2 >drive none@-4.5 >drive:right curb
+1898.5 1909.5 curb <bus none@=5.3/5.5 <drive yy@1.9/2.2 >drive:left solid@-1.2/-1 >drive solid@-4.5/-4.3 >drive:right curb
+stop > 1910.5
+walk 1914
+note 1937 1965 a fence of the work on Colfax takes the lower lane in Esri, November 13, 2025: the lanes are those of 2022
+walk 1942.2
+stop < 1945.5
+1947 1960 curb <drive solid@1.5 <drive:left yy@-1.5/-1.3 >drive curb
+1960 1984 curb <drive dots@1.5/.5 <drive:left yy@-1.3/-.3 >drive curb
+1987 2068 curb <drive ydash@.4/.7 >drive curb
+2068 2079 curb <drive yy@.8 >drive curb
+stop > 2079.7
+walk 2083/2084
+walk 2097
+stop < 2100.3
+2101.5 2116 curb <drive yy@1 >drive curb
+2116 2166.5 curb <drive ydash@1 >drive curb

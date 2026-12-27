@@ -6,3 +6,25 @@ map 32 320 <drive <drive <drive median >drive >drive >drive
 map 320 504 <drive <drive <drive median >drive >drive >drive >parking
 map 504 720 <drive <drive <drive median >drive >drive >drive
 map 720 802 <drive <drive <drive median >drive:left >drive >drive >drive:right
+walk 18.7/17
+20 54 curb <drive:right solid@14/13.3 <drive dash@10.4/10 <drive dash@7.1/6.7 <drive solid@4/3.3 <drive:left yy@.5/-.1 shoulder yy@-2.5/-3.3 >drive dash@-6.5/-6.8 >drive dash@-9.8/-10.2 >drive curb
+54 75 curb <drive:right none@13.2/12.9 <drive dash@10/9.4 <drive dash@6.6/5.9 <drive none@3.2 <drive:left yy@0/.2 shoulder yy@-3.2/-2.6 >drive dash@-6.7/-6.1 >drive dash@-10/-9.5 >drive curb
+75 93 curb <drive dash@9.3/8.5 <drive dash@5.9/5 <drive yy@.2/.5 shoulder yy@-2.6/-1.6 >drive dash@-6.1/-5.2 >drive dash@-9.5/-8.6 >drive curb
+93 112 curb <drive dash@8.4/7.7 <drive dash@4.9/4.2 <drive curb@.5 median curb@-1.5/-1 >drive dash@-5.2/-4.7 >drive dash@-8.6/-8.1 >drive curb
+112 250 curb <shoulder solid@10.6 <drive dash@7.6/7.3 <drive dash@4.1/4 <drive curb@=.5/.3/.2/.2/.3 median curb@=-1 >drive dash@-4.7 >drive dash@-8.2 >drive solid@-11.3 >shoulder curb
+photo esri 250 545
+note 250 545 the bridge leans about 2 m to the side in DRAPP: read from Esri, November 13, 2025
+250 545 curb@11.9 <shoulder solid@10.6 <drive dash@7.3 <drive dash@4.1 <drive curb@.3 median curb@=-1 >drive dash@-4.5 >drive dash@-7.9 >drive solid@-10.9 >shoulder curb@-11.9
+545 580 curb <shoulder solid@10.6 <drive dash@7.5 <drive dash@4.1 <drive curb@.2 median curb@=-1/-.7 >drive dash@-4.7 >drive dash@-8 >drive solid@-11.1 >shoulder curb@-12.1
+580 606 curb <drive dash@7.7 <drive dash@4.4 <drive curb@.5 median curb@-.6 >drive dash@-4.5 >drive dash@-7.7 >drive solid@-10.9 >shoulder curb@-12/-11.2
+606 616 curb <drive dash@7.8 <drive dash@4.6 <drive curb@.8 median curb@-.4 >drive dash@-4.2 >drive dash@-7.5 >drive curb
+616 712 curb <drive dash@7.9 <drive dash@4.7 <drive curb@.9 median curb@-.3 >drive dash@-4.1/-4.6 >drive dots@-7.4/-7.8 >drive:right curb
+712 719.5 curb <drive dash@7.9 <drive dash@4.7 <drive curb@.9 median curb@-.4 >drive dash@-4.7 >drive solid@-7.9 >drive:right curb
+719.5 734 curb <drive dash@7.8 <drive dash@4.7 <drive yy@1.5/1.1 shoulder yy@-.6/-.8/-.5 >drive dash@-4.8/-5.3 >drive solid@-8/-8.7 >drive:right curb
+734 744 curb <drive dash@7.6 <drive dash@4.4 <drive yy@1.1/.9 shoulder yy@-.5/.7 >drive:left none@-2.9 >drive dash@-5.3/-5.6 >drive solid@-8.7/-9 >drive:right curb
+744 759.5 curb <drive dash@7.4 <drive dash@4 <drive yy@.8 >drive:left none@-2.9 >drive dash@-5.6/-6.3 >drive solid@-9/-9.6 >drive:right curb
+759.5 777 curb <drive dash@7.1 <drive dash@3.8 <drive yy@.6/.4 >drive:left solid@-2.9/-3.1 >drive dash@-6.5 >drive solid@-9.8 >drive:right curb
+777 787.5 curb <drive dash@7.2 <drive dash@3.9 <drive yy@.4/.9 >drive:left solid@-3/-2.4 >drive dash@-6.3/-6 >drive solid@-9.8/-9.3 >drive:right curb
+stop > 788/789.5
+walk 789.5/793.5
+good 719 744

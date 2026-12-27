@@ -6,3 +6,19 @@ map 14 143 <drive >drive
 map 143 767 <shoulder <drive >drive >shoulder
 map 767 918 <parking <drive >drive >parking
 map 918 938 <drive >drive
+1 31 curb@7.0/6.0/5.5/5.3/5.2 <drive yy@=1.5/0.6/-0.1/-0.5/-0.1 <shoulder yy@=-0.7/-1.4/-1.9/-1.6/-0.7 >drive solid@-7.1/-7.4/-7.1/-5.8/-4.7 >shoulder edge@=-8.7/-8.8/-8.6/-7.8/-6.1
+33 166 edge@=5.2/4.8/4.8/4.7/4.3/4.0/3.7/3.5/3.2/3.0/2.8 <shoulder solid@4.6/4.5/4.3/4.2/3.9/3.6/3.3/3.0/2.8/2.6/2.4 <drive yy@0.2/0.6/0.8/0.8/0.6/0.3/0.1/-0.1/-0.4/-0.8/-1.1 >drive solid@-4.5/-3.4/-3.0/-3.0/-3.0/-3.3/-3.4/-3.6/-3.9/-4.2/-4.4 >shoulder edge@=-5.8/-4.4/-4.0/-3.8/-3.7/-3.7/-3.9/-4.1/-4.3/-4.6/-4.8
+166 189 edge@=2.8 <shoulder solid@2.4/2.3/2.5 <drive ydash@-1.0 >drive solid@-4.4/-4.5/-4.3 >shoulder edge@=-4.8
+note 166 189 the newer photo has the double line end at 166
+189 338 edge@=2.9/3.1/3.5/3.7/3.8/3.9/4.0/4.3/4.8/5.2/5.6/6.0 <drive ydash@-0.9/-0.5/-0.1/0.1/0.1/0.1/0.0/-0.2/-0.4/-0.8/-1.1/-1.4 >drive edge@=-4.8/-4.6/-4.2/-3.9/-4.0/-4.3/-4.6/-4.9/-5.2/-5.4/-5.5/-5.6
+338 357 curb@5.9 <drive ydash@-1.4/-1.6 >drive edge@=-5.7
+357 455 curb <parking none@3.4 <drive ydash@-1.6/-1.7/-1.8/-1.8/-1.8/-1.6/-1.6/-1.6/-1.5 >drive edge@=-5.8
+455 496 none@=5 <drive ydash@-1.5/-1.3/-1.3/-1.3 >drive edge@=-5.7
+496 606 curb <parking none@3.4 <drive ydash@-1.3 >drive edge@=-5.7/-5.7/-5.7/-5.7/-5.7/-5.6/-5.6/-5.5/-5.5
+606 642 none@=5.6 <drive ydash@-1.3/-1.2/-1.1/-1.1 >drive edge@=-5.5
+644 742 curb <drive yy@-0.9/-0.3/0.3/0.7/1.1/1.5/2.0/2.4/2.9 <shoulder yy@-1.1/-1.1/-1.1/-1.1/-1.1/-1.0/-1.0/-0.5/0.7 >drive curb
+742 766 curb@=7.4/8 <drive yy@2.9/3.4/3.9 <shoulder yy@0.7/1.9/2.7 >drive:left none@-.5 >drive none@-3.8 >drive:right curb@=-7/-7.8
+766 841 curb@=8 <drive yy@3.9/4.1/4.1/4.1/4.1/4.1/4.1 <shoulder yy@2.8 >drive:left solid@-0.6 >drive dash@-3.85 >drive:right curb@=-7.8
+841 911 curb@=8 <drive yy@4.1/4.1/4.1/4.1/4.1/3.5 <shoulder yy@2.8 >drive:left solid@-0.6 >drive solid@-3.8 >drive:right curb@=-7.8
+stop > 913.6
+walk 916.7

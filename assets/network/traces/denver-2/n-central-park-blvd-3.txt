@@ -22,3 +22,84 @@ map 1418 1477 <parking <drive <drive <drive:left <parking median >parking >drive
 map 1477 1586 <parking <drive <drive <parking median >parking >drive >drive >parking
 map 1586 1646 <parking <drive <drive <parking median >drive:left >drive >drive
 map 1647 1724 <parking <drive <drive <drive:left <parking median >parking >drive >drive >parking
+note 0 99 the right turn lane was painted off in 2022, and is open in Esri, November 13, 2025
+0 10 curb <drive dash@10.1 <drive dash@6.6 <drive curb@2.7 median curb@-4.2/-1.5 >drive dash@-8.8/-9 >drive none@-12.4 >drive:right curb
+10 18 curb <drive dash@9.9 <drive dash@6.4 <drive curb@2.6 median curb@-1.5/.4 >drive:left none@-5.4/-6 >drive dash@-9.2 >drive none@-12.5 >drive:right curb
+18 25 curb <drive dash@9.8 <drive dash@6.3 <drive curb@2.5 median curb@.4/1.1 >drive:left none@-2.7 >drive:left none@-6.1 >drive dash@-9.4 >drive none@-12.6 >drive:right curb
+25 33 curb <drive dash@9.7 <drive dash@6.2 <drive curb@2.5 median curb@1.1 >drive:left solid@-2.7 >drive:left solid@-6.2 >drive dash@-9.5 >drive none@-12.7 >drive:right curb
+33 94 curb <drive dash@9.5 <drive dash@6 <drive curb@2.5 median curb@.9 >drive:left solid@-2.8 >drive:left solid@-6.3 >drive dash@-9.7 >drive solid@-12.9 >drive:right curb
+94 99 curb <drive none@9.4 <drive none@5.8 <drive none@2.4 shoulder none@.9 >drive:left solid@-2.8 >drive:left none@-6.3 >drive none@-9.7 >drive none@-12.9 >drive:right none@-16.6
+stop > 94.6/94.8
+walk 100.2
+note 139 144 in Esri, November 13, 2025, only the lower half of this crosswalk remains
+walk 140.8
+stop < 144.4/145
+145.5 156 curb <drive dash@11.4 <drive dash@7.8 <drive wide@4.3 <drive:left curb@1 median curb@-2/-3 >drive dash@-7.8 >drive curb
+156 215 curb <drive dash@11.6 <drive dash@8.1 <drive wide@4.5/4.8 <drive:left curb@1.1 median curb@-3.2/-3.6 >drive dash@-7.7 >drive curb
+215 236 curb <drive none@11.6 <drive dash@8/7.8 <drive wide@4.8/4.4 <drive:left curb@1.1/3.3 median curb@-3.7 >drive dash@-7.6 >drive curb
+236 285 curb <drive dash@7.8/8.2/8.2 <drive curb@3.6/4.2/4.1 median curb@-3.7 >drive dash@-7.5 >drive curb
+285 330 curb <drive dash@8.1/7.4/6.8 <drive curb@4.1/2.9 median curb@-3.6/-2.8 >drive dash@-7.5/-6.8 >drive curb
+330 440 curb <drive dash@6.7/6.4/6.2/5.8/5.2 <drive curb@2.8/1.2 median curb@-2.6/-1.6 >drive dash@-6.5/-5.5 >drive curb
+440 450 curb <drive dash@5.1/4.9 <drive curb@1.4 median curb@-1.4 >drive dash@-5.3/-5.2 >drive curb
+450 545 curb@9/8.3/8 <drive dash@5/4.8/4.2 <drive curb@=1.4/1.3/.7 median curb@-1.3/-.6/-1 >drive dash@-5/-4/-4.4 >drive curb@-8.8/-8.2/-8.5
+photo esri 450 860
+note 450 860 the bridge leans about 2 m to the side in DRAPP: read from Esri, November 13, 2025
+545 575 curb@7.9/8.4 <drive dash@3.8/4.6 <drive curb@.7/1.1 median curb@-1/-.3 >drive dash@-4.3/-3.9 >drive curb@-8.5
+575 685 curb@8.6/8.7 <drive dash@4.7/4.9 <drive curb@1.1/1.3 median curb@-.2/0 >drive dash@-3.9/-3.7 >drive curb@-8.4
+685 740 curb@8.7 <drive dash@4.9 <drive curb@1.3 median curb@-.1 >drive dash@-3.7 >drive curb@-8.5
+740 775 curb@8.7 <drive dash@4.7 <drive curb@1.2 median curb@-.1 >drive dash@-3.7 >drive curb@-8.5
+775 860 curb@8.6/9.1/11.2/12.4/12.6/12.9 <drive dash@4.6/5.3/7.3/8.4/8.6/8.7 <drive curb@=1.2/1.5/2.9/4/4.4/4.9 median curb@-.1/.3/1.9/3.3/3.7/3.8 >drive dash@-3.7/-2.8/-.6/-.1/.1/.2 >drive curb@-8.5/-7.5/-4.9/-3.3/-3.5/-3.9
+860 905 curb@12.6/12.1 <drive dash@8.7/8.3 <drive curb@4.8/4.6 median curb@3.7/3.6 >drive dash@.2/-.4 >drive curb@-3.8/-4.1
+905 955 curb@=12/11.5/10.5/9.3/8.5/8.4 <drive dash@8.2/7.8/7/5.7/4.8/4.3 <drive curb@4.6/4/3/1.4/.9/.7 median curb@3.5/3.1/2.3/1/.1/-.9 >drive dash@-.4/-1/-1.8/-3/-4.2/-5 >drive curb
+955 1030 curb <drive dash@4.3/5.3/6.9/7.3 <drive curb@.7/1.4/2.4/3/3.4 median curb@-1/-2.1/-3/-3.7/-4.1 >drive dash@-5/-6.5/-7.7/-8.2 >drive curb
+1030 1076 curb <drive dash@7.3 <drive curb@3.4 median curb@-4.3 >drive dash@-8.3 >drive curb
+1076 1088 curb <shoulder solid@10.8 <drive dash@7.3 <drive curb@3.4 median curb@-4.3/-3.9/-2.2 >drive dash@-8.4 >drive curb
+1088 1096 curb <shoulder solid@10.6 <drive dash@7.3 <drive curb@3.4 median curb@-2.2/.6 >drive:left none@-5 >drive dash@-8.4 >drive none@-11.5 >drive:right curb
+1096 1106 curb <shoulder solid@10.5 <drive dash@7.4 <drive curb@3.5/3.9 median curb@.6/1.8 >drive:left solid@=-4.75/-3.9/-3.1/-2.5/-1.9/-1.65 >shoulder solid@-5 >drive dash@-8.4 >drive none@-11.4 >drive:right curb
+1106 1114 curb <shoulder solid@10.5 <drive dash@7.6 <drive curb@3.9 median curb@1.8/2.2 >drive:left solid@-1.6/-1.4 >shoulder solid@-4.8 >drive dash@-8.2 >drive none@-11.4 >drive:right curb
+1114 1148 curb <shoulder solid@10.9/12.6 <drive dash@7.9/9.6 <drive curb@4.1/6 median curb@2.3/4 >drive:left solid@-1.4/.1 >shoulder solid@-4.7/-3.3 >drive dash@-8.1/-6.6 >drive solid@-11.3/-9.9 >drive:right curb
+stop > 1148.7
+walk 1152
+note 1180 1724 the bus bays at 1358 and 1428, and the hatching at both ends, are newer than DRAPP: placed by hand from Esri, November 13, 2025
+walk 1181
+stop < 1183.7/1185.2
+1186 1194 curb <bike solid@16 <shoulder solid@12.8 <drive dash@9.1 <drive solid@5.9 <drive:left solid@2.8 <drive:left curb median curb >drive dash@-6.4 >drive solid@-9.5 >shoulder solid@-10.3 >bike curb
+1194 1203 curb <bike solid@15.7 <shoulder solid@15 <parking none@12.2 <drive dash@9.1 <drive solid@5.9 <drive:left solid@2.8 <drive:left curb median curb >drive dash@-6.5 >drive solid@-9.5 >shoulder solid@-10.4 >bike curb
+1203 1212 curb <bike solid@15.7 <shoulder solid@15 <parking none@12.2 <drive dash@9.1 <drive solid@5.9 <drive:left solid@2.8 <drive:left curb median curb >drive dash@-6.5 >drive solid@=-9.65/-9.65/-9.65/-9.65/-9.65/-9.65/-9.65/-9.67/-10.2/-11.9 >shoulder solid@=-10.7/-11/-11.35/-11.7/-12.05/-12.4/-12.7/-12.95/-13.2/-13.3 >bike curb@=-12.4/-12.4/-12.9/-14/-14.7/-15.1/-15.15/-15.15/-15.15/-15.15
+1212 1255 curb <bike solid@15.7/15.5 <shoulder solid@15/14.8 <parking none@12.2 <drive dash@9.1 <drive solid@5.9 <drive:left solid@2.8 <drive:left curb median curb >drive dash@-6.5 >drive none@-9.9 >parking solid@-12.4 >shoulder solid@-13.3 >bike curb
+1255 1273 curb <bike solid@15.4/15.1 <shoulder solid@14.7/14.3 <parking none@12.2/11.9 <drive dash@8.9 <drive solid@5.8 <drive:left none@2.6 <drive:left curb median curb >drive dash@-6.7 >drive none@-10.1 >parking solid@-12.8 >shoulder solid@-13.6 >bike curb
+1273 1290 curb <bike solid@15.1/14.8 <shoulder solid@14.3/14 <parking none@11.9/11.6 <drive dash@8.8/8.5 <drive none@5.4 <drive:left curb median curb >drive dash@-6.8/-7.2 >drive none@-10.2/-10.6 >parking solid@-13/-13.3 >shoulder solid@-13.8/-14.2 >bike curb
+1290 1310 curb <bike solid@14.8/14.4 <shoulder solid@14/13.6 <parking none@11.6/11.1 <drive dash@8.5/7.8 <drive curb median curb >drive dash@-7.2/-7.7 >drive none@-10.6/-11.1 >parking solid@-13.3/-13.7 >shoulder solid@-14.2/-14.7 >bike curb
+1310 1322 curb <bike solid@14.4/14.1 <shoulder solid@13.6/13.3 <parking none@11.1/10.8 <drive dash@7.8/7.4 <drive curb median curb >drive dash@-7.7/-8.1 >drive none@-11.1/-11.4 >parking solid@-13.7/-14.1 >shoulder solid@-14.7/-15 >bike curb
+1322 1334 curb <bike solid@14.1/13.8 <shoulder solid@13.3/13 <parking none@10.8/10.6 <drive dash@7.4/7.1 <drive curb median curb >drive:left none@-5.1 >drive dash@-8.1/-8.4 >drive none@-11.4/-11.6 >parking solid@-14.1/-14.5 >shoulder solid@-15/-15.4 >bike curb
+1334 1351 curb <bike solid@13.8/13.6 <shoulder solid@13/12.7 <parking none@10.5 <drive dash@7.1/6.9 <drive curb median curb >drive:left solid@-5.1 >drive dash@-8.5 >drive none@-11.7 >parking solid@-14.6 >shoulder solid@-15.6 >bike curb
+1351 1358 curb <bike solid@13.5 <shoulder solid@12/10.6 <drive dash@6.9 <drive curb median curb >drive:left solid@-5.1 >drive dash@-8.6 >drive none@-11.8 >parking solid@-14.7 >shoulder solid@-15.6 >bike curb
+1358 1376 curb <bus dots@10.6 <drive dash@6.9 <drive curb median curb >drive:left solid@-4.9/-2.5 >shoulder solid@-5.2/-5 >drive dash@-8.6 >drive none@-11.8 >parking solid@-14.7 >shoulder solid@-15.6 >bike curb
+1376 1386 curb@15.8/14.4/13.7 <bus dots@10.7 <drive dash@7 <drive curb median curb >drive:left solid@-2.4/-1.3 >shoulder solid@-5 >drive dash@-8.4 >drive solid@=-14.5/-13.6/-12.33/-12.2/-12.12/-12.08/-12.05/-12.02/-12/-11.97/-11.95 >shoulder solid@-15.6 >bike curb
+stop > 1386.5/1387.3
+walk 1389.5
+walk 1424.5
+stop < 1427.4
+1428.5 1442 curb <bike solid@14.2/16 <shoulder solid@13 <drive dash@8.9 <drive solid@5.8 <shoulder solid@3.3/5 <drive:left curb median curb >drive dash@-6.6 >drive dots@-10 >bus curb
+1442 1452 curb <bike solid@15.7 <shoulder solid@14.2/15 <parking none@12.2 <drive dash@8.8 <drive solid@5.6 <shoulder solid@5/5.4 <drive:left curb median curb >drive dash@-6.7 >drive dots@-10.1 >bus curb
+1452 1471 curb <bike solid@15.6 <shoulder solid@14.8 <parking none@12.1 <drive dash@8.7 <drive solid@5.5 <drive:left curb median curb >drive dash@-6.8 >drive dots@-10.2 >bus curb
+1471 1477 curb <bike solid@15.5 <shoulder solid@14.7 <parking none@12 <drive dash@8.6 <drive solid@5.4 <drive:left curb median curb >drive dash@-6.9 >drive none@-10.4 >shoulder solid@-13.9 >bike curb
+1477 1490 curb <bike solid@15.4 <shoulder solid@14.6 <parking none@11.9 <drive dash@8.5 <drive none@5.2 <drive:left curb median curb >drive dash@-7 >drive none@-10.4 >parking solid@-13.1 >shoulder solid@-14 >bike curb
+1490 1513 curb <bike solid@15.2 <shoulder solid@14.3 <parking none@11.8 <drive dash@8.3/7.9 <drive curb median curb >drive dash@-7.2/-7.5 >drive none@-10.7 >parking solid@-13.3 >shoulder solid@-14.3 >bike curb
+1513 1532 curb <bike solid@14.8 <shoulder solid@13.9 <parking none@11.6 <drive dash@7.8 <drive curb median curb >drive dash@-7.6 >drive solid@=-13.7/-13.5/-12.1/-11.35/-11.25/-11.25/-11.27/-11.28/-11.3/-11.3/-11.32/-11.33/-11.34/-11.34/-11.35/-11.35/-11.35/-11.4/-12.6/-13.6 >shoulder solid@-14.6 >bike curb
+1532 1580 curb <bike solid@14.6/14.5 <shoulder solid@13.7/13.5 <parking none@11.3 <drive dash@7.7 <drive curb median curb >drive dash@-7.8/-8 >drive none@-11.1 >parking solid@-13.9/-14.1 >shoulder solid@-14.9/-15.1 >bike curb
+1580 1590 curb <bike solid@14.5 <shoulder solid@13.5 <parking none@11.1 <drive dash@7.5 <drive curb median curb >drive dash@-8.1 >drive none@-11.2 >parking solid@-14.2 >shoulder solid@-15.1 >bike curb
+1590 1602 curb <bike solid@14.5 <shoulder solid@13.5 <parking none@11.1 <drive dash@7.5 <drive curb median curb >drive:left none@-4.8 >drive dash@-8.1 >drive none@-11.2 >parking solid@-14.2 >shoulder solid@-15.1 >bike curb
+1602 1607 curb <bike solid@=14.43/14.35/14.26/14.13/14/13.87 <shoulder solid@13.4/11.2 <drive dash@7.5 <drive curb median curb >drive:left none@-4.7 >drive dash@-8 >drive none@-11.2 >parking solid@-14.1 >shoulder solid@-15 >bike curb
+1607 1617 curb <bike solid@=13.87/13.6/13.3/12.95/12.5/12.15 <shoulder solid@11.1 <drive dash@7.7 <drive curb median curb >drive:left solid@-4.6/-3 >shoulder solid@-4.7/-4.5 >drive dash@-7.9 >drive none@-11.2 >parking solid@-14 >shoulder solid@-14.8 >bike curb
+1617 1622 curb <bike solid@12.2 <shoulder solid@11.2 <drive dash@7.9 <drive curb median curb >drive:left solid@-3/-2.2 >shoulder solid@-4.5 >drive dash@-7.8 >drive none@-11.1 >parking solid@-13.9 >shoulder solid@-14.8 >bike curb
+1622 1631 curb <bike solid@12.3 <shoulder solid@11.3 <drive dash@8 <drive curb median curb >drive:left solid@-2.2/-.7 >shoulder solid@-4.4 >drive dash@-7.7 >drive solid@=-13.7/-13.5/-12.65/-11.5/-11.1/-11.03/-11/-10.97/-10.93/-10.9 >shoulder solid@-14.7 >bike curb
+1658 1667 curb <bike solid@13.4/13.6/15.4 <shoulder solid@12.7/12.4/14 <drive dash@8.6 <drive solid@5.4 <shoulder solid@=3.75/4/4.2/4.4/4.6/4.77/4.9/5/5.05/5.1 <drive:left curb median curb >drive dash@-6.9 >drive solid@-10.4 >shoulder solid@-11.2 >bike curb
+1667 1678 curb <bike solid@15.5 <shoulder solid@14.5 <parking none@11.9 <drive dash@8.6 <drive solid@5.3 <drive:left curb median curb >drive dash@-6.9 >drive solid@-10.4 >shoulder solid@-11.2 >bike curb
+1678 1689 curb <bike solid@15.5 <shoulder solid@14.5 <parking none@11.9 <drive dash@8.5 <drive solid@5.2 <drive:left curb median curb >drive dash@-6.9 >drive solid@-10.4/-10.4/-11/-13 >shoulder solid@-11.3/-13.8 >bike curb@=-14.3/-15.7/-15.75/-15.8/-15.85/-15.9
+1689 1719 curb <bike solid@15.4 <shoulder solid@14.4 <parking none@11.9 <drive dash@8.5 <drive solid@5.2 <drive:left curb median curb >drive dash@-7 >drive none@-10.4 >parking solid@-13.1 >shoulder solid@-14 >bike curb
+1719 1723.5 curb <bike solid@15.4 <shoulder solid@14.4 <parking none@11.9 <drive dash@8.4 <drive none@5.1 <drive:left curb median curb >drive dash@-7 >drive none@-10.4 >parking solid@-13.1 >shoulder solid@-14 >bike curb
+good 1203 1386
+good 1428 1452
+good 1513 1631
+good 1658 1689

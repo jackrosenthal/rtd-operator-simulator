@@ -1,0 +1,267 @@
+street North Syracuse Street
+line 39.7474791,-104.8987646 39.7475515,-104.8987656 39.7476156,-104.8987659 39.7476849,-104.8987653 39.7477470,-104.8987639 39.7478721,-104.8987593 39.7481049,-104.8987477 39.7481950,-104.8987438 39.7483033,-104.8987405 39.7484208,-104.8987386 39.7485744,-104.8987378 39.7494781,-104.8987355 39.7501136,-104.8987305 39.7506435,-104.8987285 39.7509326,-104.8987253 39.7511572,-104.8987261 39.7512376,-104.8987249 39.7514165,-104.8987207 39.7514881,-104.8987197 39.7515597,-104.8987201 39.7516223,-104.8987221 39.7516580,-104.8987242 39.7516938,-104.8987272 39.7517295,-104.8987311 39.7517652,-104.8987360 39.7518009,-104.8987419 39.7518366,-104.8987489 39.7518721,-104.8987568 39.7519075,-104.8987657 39.7519426,-104.8987755 39.7519863,-104.8987886 39.7521857,-104.8988542 39.7523609,-104.8989076 39.7525098,-104.8989544 39.7525801,-104.8989746 39.7526155,-104.8989835 39.7526421,-104.8989896 39.7526865,-104.8989984 39.7527312,-104.8990058 39.7527759,-104.8990118 39.7528297,-104.8990177 39.7528835,-104.8990223 39.7529463,-104.8990263 39.7530002,-104.8990285 39.7530632,-104.8990296 39.7531622,-104.8990287 39.7533607,-104.8990232 39.7534690,-104.8990208 39.7537036,-104.8990176 39.7542608,-104.8990132 39.7550737,-104.8990054 39.7558187,-104.8990007 39.7563466,-104.8989955 39.7577138,-104.8989842 39.7580589,-104.8989818 39.7584314,-104.8989775 39.7596965,-104.8989667 39.7598579,-104.8989643 39.7599826,-104.8989611 39.7600987,-104.8989568 39.7603418,-104.8989454 39.7604049,-104.8989435 39.7604773,-104.8989425 39.7607037,-104.8989421 39.7607579,-104.8989426 39.7608121,-104.8989439 39.7608573,-104.8989458 39.7609027,-104.8989484 39.7610577,-104.8989605 39.7611217,-104.8989648 39.7611854,-104.8989675 39.7612395,-104.8989678 39.7612664,-104.8989669 39.7612932,-104.8989652 39.7613197,-104.8989624 39.7613373,-104.8989599 39.7613635,-104.8989551 39.7613808,-104.8989512 39.7613980,-104.8989467 39.7614234,-104.8989388 39.7614400,-104.8989329 39.7614645,-104.8989230 39.7614883,-104.8989121 39.7615110,-104.8989006 39.7615324,-104.8988886 39.7615585,-104.8988729 39.7615811,-104.8988583 39.7616037,-104.8988428
+curb <bike solid <shoulder solid <drive solid <drive:left yy >drive solid >shoulder solid >bike solid
+25.0 8.28 6.06 5.14 1.99 -0.97 -4.16 -4.98 -6.90
+36.0 8.50 6.12 5.16 2.04 -0.95 -4.04 -4.98 -6.85
+curb <bike solid <shoulder solid <drive solid <drive:left yy >drive dots >bike:green dots >drive curb
+37.0 8.53 6.14 5.20 2.06 -0.91 -4.00 -6.87 -10.07
+44.0 8.72 6.21 5.27 2.15 -0.88 -3.92 -6.87 -9.67
+52.0 8.99 6.29 5.38 2.28 -0.75 -3.80 -6.91 -9.40
+curb <bike solid <shoulder solid <drive solid <drive:left yy >drive dots >bike none >drive curb
+52.0 8.99 6.29 5.38 2.28 -0.75 -3.80 -6.91 -9.40
+57.0 9.16 6.37 5.45 2.37 -0.65 -3.74 -7.00 -9.23
+curb <bike solid <shoulder solid <drive dots <drive:left yy >drive dots >bike none >drive curb
+57.0 9.16 6.37 5.45 2.37 -0.65 -3.74 -7.00 -9.23
+65.0 9.45 6.45 5.47 2.43 -0.41 -3.68 -7.00 -9.07
+curb <bike solid <shoulder solid <drive dots <drive:left yy <shoulder yy >drive solid >shoulder solid >bike none >bus curb
+66.0 9.49 6.42 5.46 2.43 -0.43 -0.43 -3.73 -4.65 -7.00 -9.13
+67.0 9.53 6.42 5.46 2.41 -0.37 -0.40 -3.74 -4.66 -7.01 -9.38
+74.0 9.76 6.41 5.45 2.35 0.06 -0.69 -3.77 -4.69 -7.05 -11.12
+curb <shoulder solid <bike solid <shoulder solid <drive dots <drive:left yy <shoulder yy >drive solid >shoulder solid >bike none >bus curb
+74.0 9.76 8.43 6.41 5.45 2.35 0.06 -0.69 -3.77 -4.69 -7.05 -11.12
+85.0 10.04 8.26 6.27 5.38 2.25 0.62 -0.75 -3.88 -4.85 -7.01 -10.77
+curb <shoulder solid <bike solid <shoulder solid <drive dots <drive:left yy <shoulder yy >drive dots >bike:green dots >bus curb
+85.0 10.04 8.26 6.27 5.38 2.25 0.62 -0.75 -3.88 -7.01 -10.77
+93.0 10.19 8.05 6.17 5.24 2.10 0.92 -0.91 -4.03 -7.03 -10.63
+curb <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive dots >bike:green dots >shoulder curb
+93.0 10.19 8.05 6.17 5.24 0.92 -0.91 -4.03 -7.03 -10.63
+101.0 10.29 7.76 5.95 5.10 1.11 -1.11 -4.26 -7.17 -10.55
+curb <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+102.0 10.31 7.73 5.94 5.08 1.14 -1.15 -4.37 -5.28 -6.96 -7.54 -10.53
+116.0 10.38 7.23 5.54 4.72 1.45 -1.55 -4.85 -5.73 -7.24 -7.89 -10.49
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+116.0 10.38 7.92 7.23 5.54 4.72 1.45 -1.55 -4.85 -5.73 -7.24 -7.89 -10.49
+126.0 10.41 7.85 7.27 5.54 4.63 1.45 -1.55 -4.93 -5.79 -7.33 -7.97 -10.47
+136.0 10.40 7.85 7.29 5.58 4.63 1.46 -1.60 -4.92 -5.79 -7.33 -7.98 -10.46
+160.0 10.35 7.84 7.25 5.60 4.64 1.52 -1.55 -4.91 -5.80 -7.34 -7.98 -10.38
+207.0 10.38 7.88 7.30 5.60 4.69 1.51 -1.59 -4.91 -5.81 -7.36 -7.97 -10.52
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive:left none >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+207.0 10.38 7.88 7.30 5.60 4.69 1.51 -1.59 -1.59 -4.91 -5.81 -7.36 -7.97 -10.52
+214.0 10.37 7.88 7.30 5.60 4.69 1.47 -0.66 -1.59 -4.91 -5.80 -7.38 -7.97 -10.52
+222.0 10.37 7.85 7.29 5.60 4.69 1.42 0.70 -1.60 -4.92 -5.80 -7.36 -7.92 -10.50
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy >drive:left none >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+222.0 10.37 7.85 7.29 5.60 4.69 1.42 -1.60 -4.92 -5.80 -7.36 -7.92 -10.50
+226.0 10.39 7.90 7.30 5.60 4.70 1.39 -1.59 -4.91 -5.80 -7.33 -7.94 -10.48
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy >drive:left solid >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+226.0 10.39 7.90 7.30 5.60 4.70 1.39 -1.59 -4.91 -5.80 -7.33 -7.94 -10.48
+236.0 10.38 7.89 7.31 5.65 4.70 1.57 -1.57 -4.84 -5.74 -7.31 -7.90 -10.40
+244.0 10.37 7.96 7.32 5.69 4.70 1.61 -1.53 -4.81 -5.70 -7.25 -7.84 -10.30
+curb <shoulder solid <shoulder solid <bike solid <shoulder solid <drive yy >drive:left solid >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+244.5 10.37 7.96 7.32 5.69 4.70 1.61 -1.53 -4.81 -5.70 -7.25 -7.84 -10.30
+250.0 10.36 8.00 7.41 5.64 4.80 1.60 -1.49 -4.76 -5.66 -7.34 -7.99 -10.30
+curb <shoulder solid <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+270.0 10.54 8.09 7.47 5.79 4.83 1.63 1.40 -4.70 -5.59 -7.41 -8.30 -11.05
+275.5 10.61 8.14 7.46 5.81 4.84 1.69 0.10 -4.69 -5.58 -7.41 -8.31 -11.03
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+275.5 10.61 8.14 7.46 5.81 4.84 1.69 -0.45 -4.69 -5.58 -7.41 -8.31 -11.03
+279.5 10.63 8.13 7.50 5.84 4.86 1.68 -0.82 -4.68 -5.56 -7.41 -8.31 -11.00
+282.5 10.65 8.13 7.52 5.85 4.87 1.67 -1.01 -4.67 -5.54 -7.41 -8.30 -10.99
+290.0 10.71 8.17 7.54 5.87 4.91 1.71 -1.13 -4.68 -5.53 -7.40 -8.29 -10.93
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+290.0 10.71 8.17 7.54 5.87 4.91 1.71 -1.13 -4.68 -5.53 -7.40 -8.29 -10.93
+311.0 10.67 8.20 7.55 5.88 4.94 1.68 -1.18 -4.68 -5.57 -7.39 -8.29 -10.85
+346.0 10.70 8.27 7.69 5.96 5.01 1.83 -1.19 -4.67 -5.52 -7.38 -8.27 -10.86
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive:left none >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+346.0 10.70 8.27 7.69 5.96 5.01 1.83 -1.19 -1.19 -4.67 -5.52 -7.38 -8.27 -10.86
+351.0 10.72 8.28 7.71 5.99 5.04 1.85 -0.53 -1.17 -4.62 -5.51 -7.36 -8.24 -10.84
+358.0 10.77 8.34 7.76 6.04 5.09 1.90 0.59 -1.15 -4.58 -5.49 -7.31 -8.21 -10.80
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy >drive:left none >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+358.0 10.77 8.34 7.76 6.04 5.09 1.90 -1.15 -4.58 -5.49 -7.31 -8.21 -10.80
+363.0 10.80 8.37 7.81 6.08 5.14 1.82 -1.13 -4.54 -5.39 -7.28 -8.16 -10.77
+curb <parking solid <shoulder solid <bike solid <shoulder solid <drive yy >drive:left solid >drive dots >shoulder dots >bike solid >shoulder solid >parking curb
+363.5 10.80 8.37 7.81 6.08 5.14 1.82 -1.13 -4.54 -5.39 -7.28 -8.16 -10.77
+373.5 10.85 8.47 7.89 6.16 5.21 2.04 -1.13 -4.46 -5.34 -7.18 -8.11 -10.71
+curb <shoulder solid <shoulder solid <bike solid <shoulder solid <drive yy >drive:left solid >drive dots >shoulder dots >bike solid >shoulder solid >shoulder curb
+373.5 10.85 8.47 7.89 6.16 5.21 2.04 -1.13 -4.46 -5.34 -7.18 -8.11 -10.71
+380.0 10.89 8.49 7.95 6.18 5.28 2.07 -1.10 -4.40 -5.24 -7.17 -8.18 -10.66
+curb <drive:right solid <shoulder solid <bike solid <shoulder solid <drive solid <drive:left yy >drive solid >shoulder solid >bike solid >shoulder solid >shoulder curb
+406.0 10.74 7.89 7.87 6.09 5.16 1.69 -1.35 -4.84 -5.68 -7.18 -8.14 -10.73
+410.0 10.74 7.87 7.79 6.04 5.12 1.68 -1.39 -4.87 -5.70 -7.18 -8.14 -10.78
+curb <drive:right solid <shoulder solid <bike solid <shoulder solid <drive solid <drive:left yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+410.0 10.74 7.87 7.79 6.04 5.12 1.68 -1.39 -4.87 -5.70 -7.18 -8.14 -10.78
+424.0 10.78 7.89 7.77 6.11 5.29 1.80 -1.31 -4.76 -5.57 -7.08 -8.03 -10.73
+431.0 10.84 8.00 7.53 6.18 5.36 1.88 -1.26 -4.63 -5.48 -7.02 -7.97 -10.70
+curb <drive:right solid <shoulder solid <bike solid <shoulder solid <drive none <drive:left yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+431.0 10.84 8.00 7.53 6.18 5.36 1.88 -1.26 -1.26 -4.63 -5.48 -7.02 -7.97 -10.70
+432.0 10.85 8.02 7.53 6.19 5.37 1.88 -1.07 -1.17 -4.62 -5.47 -7.02 -7.97 -10.70
+442.0 10.93 8.15 7.55 6.25 5.36 1.90 0.97 -1.15 -4.56 -5.38 -7.02 -7.93 -10.64
+curb <drive:right solid <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+442.0 10.93 8.15 7.55 6.25 5.36 0.97 -1.15 -4.56 -5.38 -7.02 -7.93 -10.64
+446.0 10.91 8.16 7.58 6.24 5.41 1.48 -1.15 -4.56 -5.38 -7.05 -7.96 -10.64
+449.0 10.89 8.15 7.60 6.24 5.41 1.75 -1.16 -4.58 -5.38 -7.08 -7.98 -10.66
+452.0 10.86 8.12 7.61 6.24 5.37 1.90 -1.18 -4.62 -5.40 -7.14 -8.01 -10.68
+456.0 10.80 8.06 7.62 6.23 5.29 1.97 -1.24 -4.68 -5.45 -7.22 -8.06 -10.74
+curb <drive:right dots <bike dots <drive yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+457.0 10.76 8.03 5.38 1.90 -1.27 -4.69 -5.48 -7.25 -8.09 -10.78
+468.0 10.63 7.88 5.21 1.79 -1.67 -5.14 -5.94 -7.58 -8.28 -10.92
+475.0 10.56 7.87 5.12 1.75 -1.94 -5.36 -6.23 -7.75 -8.39 -10.96
+478.0 10.53 7.86 5.08 1.73 -1.96 -5.41 -6.34 -7.79 -8.43 -10.99
+483.0 10.48 7.82 5.01 1.69 -1.85 -5.46 -6.47 -7.83 -8.48 -11.05
+curb <shoulder solid <bike solid <shoulder solid <drive yy <shoulder yy >drive:left none >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+484.0 10.46 7.86 5.90 4.96 1.68 -1.60 -2.10 -5.44 -6.48 -7.79 -8.49 -11.07
+492.0 10.40 7.80 5.92 4.94 1.79 0.04 -2.09 -5.50 -6.47 -7.80 -8.56 -11.18
+500.0 10.40 7.77 6.03 5.09 1.79 1.60 -2.07 -5.58 -6.44 -7.87 -8.54 -11.19
+unseen 5 484 500
+curb <shoulder solid <bike solid <shoulder solid <drive yy >drive:left solid >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+500.0 10.40 7.77 6.03 5.09 1.60 -2.07 -5.58 -6.44 -7.87 -8.54 -11.19
+509.0 10.57 8.06 6.33 5.52 2.21 -1.96 -5.60 -6.30 -7.84 -8.52 -11.00
+solid <bike solid <shoulder solid <drive yy <shoulder yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+526.0 9.70 8.20 7.20 3.70 1.30 -4.30 -5.20 -6.50 -7.10 -9.60
+528.0 9.95 8.53 7.53 3.95 0.56 -4.05 -4.95 -6.17 -6.77 -9.19
+529.0 10.12 8.69 7.69 4.12 0.35 -3.93 -4.83 -6.03 -6.63 -9.03
+531.0 10.52 9.02 8.02 4.52 0.21 -3.68 -4.58 -5.78 -6.38 -8.78
+533.0 10.85 9.35 8.35 4.85 0.38 -3.44 -4.25 -5.54 -6.14 -8.54
+536.0 11.57 9.87 8.87 5.46 0.74 -2.95 -3.75 -5.16 -5.76 -8.14
+540.0 12.64 10.86 9.78 6.28 1.23 -2.29 -3.17 -4.59 -5.19 -7.39
+543.0 13.40 11.70 10.60 7.10 1.50 -1.80 -2.80 -4.20 -4.80 -7.00
+yy >drive solid >shoulder solid >bike solid >shoulder solid >parking curb
+543.0 1.50 -1.80 -2.80 -4.20 -4.80 -7.00
+550.0 2.08 -1.22 -2.02 -3.52 -4.22 -6.32
+554.0 2.31 -0.89 -1.57 -3.20 -3.99 -6.10
+557.5 2.50 -0.70 -1.55 -3.10 -3.80 -6.00
+curb >shoulder yy >drive dots >shoulder dots >bike solid >shoulder solid >parking curb
+557.5 6.40 2.50 -0.70 -1.55 -3.10 -3.80 -6.00
+566.0 6.20 2.90 -0.60 -1.50 -3.10 -3.60 -6.00
+curb >shoulder yy >drive dots >shoulder dots >bike curb
+568.0 6.10 3.00 -0.60 -1.50 -3.70
+573.0 6.10 3.00 -0.70 -1.50 -3.70
+curb >shoulder yy >drive solid >shoulder solid >bike solid >parking curb
+596.0 5.40 1.80 -1.70 -2.20 -3.72 -6.30
+604.0 5.00 1.41 -2.10 -2.60 -4.01 -6.70
+solid >drive solid >shoulder solid >bike solid >parking curb
+604.0 1.41 -2.10 -2.60 -4.01 -6.70
+615.0 1.00 -2.19 -2.79 -4.36 -7.16
+621.0 0.86 -2.20 -2.80 -4.48 -7.26
+627.0 0.83 -2.30 -2.90 -4.55 -7.28
+curb >parking none >drive solid >drive solid >shoulder solid >bike solid >parking curb
+633.0 5.95 4.30 0.70 -2.45 -3.08 -4.55 -7.24
+639.0 5.98 4.30 0.73 -2.38 -2.99 -4.48 -7.13
+651.0 6.29 4.30 0.86 -2.23 -2.82 -4.33 -6.92
+curb >parking none >drive dash >drive solid >shoulder solid >bike solid >parking curb
+652.0 6.31 4.30 0.93 -2.23 -2.82 -4.33 -6.91
+671.0 6.53 4.30 1.09 -2.04 -2.61 -4.18 -6.70
+681.0 6.59 4.30 1.03 -2.00 -2.60 -4.12 -6.67
+curb >parking none >drive dash >drive dots >shoulder dots >bike solid >parking curb
+681.0 6.59 4.30 1.03 -2.00 -2.60 -4.12 -6.67
+687.0 6.60 4.30 1.15 -2.00 -2.53 -4.12 -6.66
+curb >drive dash >drive dots >shoulder dots >bike solid >parking curb
+688.0 4.70 1.19 -2.00 -2.53 -4.12 -6.65
+692.0 4.70 1.22 -1.98 -2.56 -4.11 -6.64
+curb >drive dash >drive solid >shoulder solid >bike solid >parking curb
+711.0 4.70 1.23 -1.99 -2.53 -4.03 -6.69
+716.0 4.70 0.96 -2.00 -2.53 -4.03 -6.68
+curb >parking none >drive dash >drive solid >shoulder solid >bike solid >parking curb
+718.0 6.65 4.30 1.09 -2.00 -2.54 -4.03 -6.68
+750.0 6.64 4.30 1.05 -2.01 -2.60 -3.98 -6.80
+780.0 6.57 4.30 0.97 -2.05 -2.58 -3.99 -6.70
+curb >parking none >drive dash >drive dots >shoulder dots >bike solid >parking curb
+780.0 6.57 4.30 0.97 -2.05 -2.58 -3.99 -6.70
+788.0 6.66 4.30 0.75 -2.04 -2.61 -4.02 -6.67
+curb >drive dash >drive dots >shoulder dots >bike curb
+790.0 4.70 0.98 -2.10 -2.60 -4.66
+794.0 4.70 0.96 -2.10 -2.60 -4.48
+curb >drive dash >drive solid >shoulder solid >bike curb
+817.0 4.70 0.90 -2.01 -2.52 -4.28
+823.0 4.70 1.10 -1.98 -2.61 -5.54
+curb >parking none >drive dash >drive solid >shoulder solid >bike solid >parking curb
+825.0 6.61 4.30 0.98 -1.97 -2.60 -4.01 -6.67
+836.0 6.63 4.30 1.05 -1.96 -2.61 -4.03 -6.71
+851.0 6.58 4.30 0.96 -1.91 -2.62 -4.03 -6.74
+867.0 6.55 4.30 1.03 -1.96 -2.62 -4.09 -6.72
+904.0 6.52 4.30 0.96 -2.06 -2.64 -4.11 -6.72
+918.0 6.51 4.30 1.01 -2.11 -2.67 -4.16 -6.73
+unseen 3 900 918
+curb >parking none >drive dash >drive dots >shoulder dots >bike solid >parking curb
+918.0 6.51 4.30 1.01 -2.11 -2.67 -4.16 -6.73
+926.0 6.37 4.30 1.00 -2.10 -2.71 -4.10 -6.47
+curb >drive dash >drive dots >shoulder dots >bike curb
+927.0 4.70 0.64 -2.10 -2.70 -4.63
+933.0 4.70 0.72 -2.10 -2.70 -4.49
+curb >drive dash >drive solid >shoulder solid >bike curb
+956.0 4.70 1.02 -2.01 -2.69 -4.57
+960.0 4.70 0.81 -1.99 -2.68 -5.41
+curb >parking none >drive dash >drive solid >shoulder solid >bike solid >parking curb
+962.0 6.58 4.30 0.96 -2.00 -2.68 -4.17 -6.75
+980.0 6.55 4.30 1.02 -1.96 -2.66 -4.16 -6.78
+1006.0 6.57 4.30 0.79 -1.99 -2.62 -4.15 -6.73
+1016.0 6.58 4.30 0.95 -2.00 -2.62 -4.13 -6.72
+1027.0 6.58 4.30 0.88 -2.01 -2.64 -4.10 -6.71
+1043.0 6.59 4.30 1.01 -2.01 -2.65 -4.12 -6.67
+curb >parking none >drive dash >drive dots >shoulder dots >bike solid >parking curb
+1043.0 6.59 4.30 1.01 -2.01 -2.65 -4.12 -6.67
+1049.0 6.59 4.30 0.87 -2.01 -2.71 -4.11 -6.70
+1058.0 6.59 4.30 0.87 -2.02 -2.67 -4.13 -6.80
+curb >parking none >drive dash >drive solid >shoulder solid >bike solid >parking curb
+1080.0 6.57 4.30 0.85 -2.02 -2.67 -4.15 -6.81
+1100.0 6.57 4.30 0.92 -2.02 -2.68 -4.10 -6.66
+1108.0 6.58 4.30 0.80 -2.04 -2.65 -4.05 -6.66
+curb >parking none >drive dash >drive dots >shoulder dots >bike solid >parking curb
+1108.0 6.58 4.30 0.80 -2.04 -2.65 -4.05 -6.66
+1113.0 6.58 4.30 0.84 -2.06 -2.72 -4.06 -6.67
+1118.0 6.59 4.30 0.87 -2.09 -2.90 -4.07 -6.67
+curb >parking none >drive dash >drive none >bike none >parking curb
+1118.0 6.59 4.30 0.87 -2.09 -4.07 -6.67
+1121.0 6.53 4.30 0.70 -2.10 -4.10 -6.67
+curb >drive dash >drive solid >shoulder solid >bike curb
+1149.0 4.60 1.30 -2.12 -2.93 -4.68
+1164.0 4.63 1.29 -2.09 -2.94 -4.66
+1202.0 4.53 1.21 -2.11 -2.92 -4.66
+curb >drive dash >drive solid >shoulder solid >bike curb
+1226.0 4.70 1.07 -2.06 -2.60 -6.33
+1230.0 4.70 1.00 -2.02 -2.54 -6.81
+curb >parking none >drive dash >drive solid >shoulder solid >bike solid >parking curb
+1233.0 6.59 4.30 0.79 -2.01 -2.60 -4.02 -6.75
+1247.0 6.60 4.30 1.00 -2.00 -2.63 -4.03 -6.76
+1271.0 6.60 4.30 0.89 -2.04 -2.66 -4.15 -6.75
+1282.0 6.62 4.30 0.96 -2.02 -2.67 -4.12 -6.75
+1300.0 6.54 4.30 0.96 -2.06 -2.70 -4.16 -6.64
+1367.0 6.61 4.30 1.01 -2.02 -2.58 -4.02 -6.65
+curb >parking none >drive dash >drive dots >shoulder dots >bike dots >parking curb
+1367.0 6.61 4.30 1.01 -2.02 -2.58 -4.02 -6.65
+1386.0 6.74 4.30 1.20 -1.83 -2.43 -3.99 -6.63
+curb >drive dash >drive solid >bike solid >parking curb
+1435.0 5.73 2.11 -1.26 -2.69 -5.30
+1448.0 5.60 2.18 -1.13 -2.58 -5.19
+1472.0 5.64 2.09 -1.18 -2.71 -5.37
+curb >drive solid >bike solid >parking curb
+1473.0 5.63 -1.21 -2.70 -5.37
+1483.0 5.42 -1.39 -2.94 -5.60
+curb >drive solid >shoulder solid >bike solid >parking curb
+1484.0 5.39 -1.34 -1.72 -2.97 -5.63
+1492.0 5.01 -1.54 -2.01 -3.35 -6.02
+1498.0 4.65 -1.58 -2.29 -3.74 -6.39
+1505.0 4.19 -1.74 -2.77 -4.25 -6.85
+1512.0 3.75 -1.96 -3.36 -4.77 -7.23
+unseen 2 1484 1495
+curb >drive solid >shoulder curb
+1513.0 4.10 -1.98 -7.10
+1516.0 4.01 -2.00 -6.59
+1517.0 3.97 -2.00 -6.33
+1523.0 3.63 -2.01 -4.19
+1527.0 3.40 -1.97 -2.90
+curb >drive curb
+1529.0 3.40 -2.60
+1537.0 3.59 -2.11
+1542.0 3.81 -1.99
+1558.0 4.20 -1.50
+walk 5.5/5.5 8.3 -6.9
+stop < 8.3/8.3 8.3 -1.0
+stop > 380.8/380.8 2.1 -7.2
+walk 385.3/385.3 10.9 -10.7
+walk 401.0/401.0 10.7 -10.7
+stop < 404.2/404.2 10.7 -1.3
+walk 575.8/575.8 6.1 -3.7
+stop > 795.0/795.0 4.7 -4.5
+walk 798.0/798.0 4.7 -4.5
+walk 815.0/815.0 4.7 -4.3
+photo esri 1121.5 1147
+stop > 1123.5/1123.5 4.3 -4.1
+walk 1127.3/1127.3 6.5 -6.7
+walk 1144.8/1144.8 4.6 -4.7
+stop > 1202.1/1202.1 4.5 -4.7
+walk 1205.5/1205.5 4.5 -4.7
+walk 1223.3/1223.3 4.7 -6.3
+stop > 1388.3/1386.9 4.3 -4.0
+walk 1391.0/1391.0 6.7 -6.6
+walk 1432.5/1432.5 5.7 -5.3
+walk 1562.0/1562.0 4.2 -1.5

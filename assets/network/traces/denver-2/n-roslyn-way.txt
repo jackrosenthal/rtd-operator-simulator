@@ -3,3 +3,9 @@ line 39.7616296,-104.8990555 39.7616096,-104.8990557 39.7615918,-104.8990570 39.
 trips 13
 map 0 56 >drive >parking
 map 56 133 >drive >drive >bike >parking
+walk 10.3
+13 43 curb >drive curb@=-0.5/-0.0/0.2/0.0/-0.7/-1.9/-4.1
+48 57 curb >drive solid@-3.2/-3.0 >bike solid@-4.7/-4.4 >parking curb
+57 123 curb >drive dash@0.5/0.8/1.2/1.7/2.1/2.3/2.3/2.3/2.2 >drive solid@-3.0/-2.8/-2.3/-1.9/-1.4/-1.1/-1.0/-1.0/-1.0 >bike solid@-4.4/-4.2/-3.7/-3.3/-2.8/-2.5/-2.4/-2.4/-2.4 >parking curb
+stop > 124.4
+walk 127.6

@@ -5,3 +5,17 @@ map 0 8 <drive >drive
 map 8 21 <drive >drive >parking
 map 21 203 <drive >drive
 map 203 238 <drive >drive >parking
+walk 17.3
+stop < 21.8
+22 30 curb <drive y@-0.1 >drive curb
+30 39 curb <drive ydash@-0.1/-0.3 >drive curb
+41 76 curb@6.8 <parking none@3.9 <drive ydash@-0.3/-0.5/-0.6/-0.7 >drive none@-5.2 >parking curb@-7.7
+78 105 curb <parking none@3.9/3.8/3.7 <drive ydash@-0.7/-0.8/-0.9 >drive curb@-5.3
+107 115 curb <drive ydash@-1.0 >drive curb
+walk 132.4
+134 139 curb@3.1 <drive ydash@-1.3 >drive curb@-6
+142 188 curb <parking none@3.1/2.8/2.6/2.5/2.6 <drive ydash@-1.4/-1.8/-2.1/-2.1/-1.9 >drive none@-6.2/-6.5/-6.7/-6.8/-6.8 >parking curb@-9
+190 206 curb <parking none@2.7/3.3 <drive ydash@-1.8/-1.0 >drive curb
+208 220 curb <drive ydash@-0.9/-0.3/0.5 >drive curb
+220 225 curb <drive y@0.5/1.3 >drive curb
+stop > 226.7/227.4

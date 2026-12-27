@@ -1,0 +1,67 @@
+street North Uinta Street
+line 39.7690383,-104.8924855 39.7680135,-104.8924930 39.7678243,-104.8924924 39.7675196,-104.8924890 39.7673807,-104.8924895
+curb <shoulder dots <bike dots <drive solid <drive:left yy >drive solid >bike solid >shoulder curb
+8.0 7.08 6.25 4.71 1.37 -1.74 -4.98 -6.54 -7.28
+14.0 7.03 6.20 4.77 1.34 -1.69 -4.97 -6.56 -7.27
+20.0 8.49 6.26 4.81 1.32 -1.66 -4.98 -6.52 -8.65
+curb <parking solid <bike solid <drive solid <drive:left yy >drive solid >bike solid >parking curb
+20.0 8.49 6.26 4.81 1.32 -1.66 -4.98 -6.52 -8.65
+30.5 9.10 6.27 4.80 1.25 -1.73 -4.98 -6.52 -8.72
+curb <parking solid <bike solid <drive none <drive:left yy >drive solid >bike solid >parking curb
+30.5 9.10 6.27 4.80 1.25 -1.73 -4.98 -6.52 -8.72
+34.0 9.30 6.22 4.66 1.20 -1.62 -4.89 -6.49 -8.70
+curb <parking solid <bike solid <drive none <drive:left yy <shoulder yy >drive solid >bike solid >parking curb
+34.0 9.30 6.22 4.66 1.20 -1.53 -1.62 -4.89 -6.49 -8.70
+38.0 9.31 5.96 4.39 1.20 -0.78 -1.37 -4.72 -6.24 -8.66
+40.0 9.31 5.82 4.26 1.20 -0.20 -1.20 -4.63 -6.11 -8.64
+curb <shoulder solid <bike solid <drive yy shoulder yy >drive solid >bike solid >parking curb
+40.0 9.31 5.82 4.26 -0.20 -1.20 -4.63 -6.11 -8.64
+42.0 6.70 5.66 4.09 0.23 -1.06 -4.45 -5.94 -8.61
+43.0 6.14 5.57 4.00 0.34 -0.99 -4.36 -5.86 -8.59
+45.0 5.80 5.41 3.84 0.44 -0.84 -4.18 -5.69 -8.57
+47.0 5.68 5.25 3.67 0.40 -0.70 -4.00 -5.52 -8.54
+curb <shoulder solid <bike solid <drive yy shoulder yy >drive solid >bike solid >parking curb
+47.0 5.68 5.25 3.67 0.40 -0.70 -4.00 -5.52 -8.54
+50.0 5.38 5.18 3.48 0.15 -0.53 -3.79 -5.39 -8.48
+51.0 5.33 5.17 3.41 0.07 -0.48 -3.72 -5.35 -8.03
+54.0 5.30 5.12 3.23 -0.14 -0.35 -3.52 -5.25 -5.39
+curb <bike solid <drive yy >drive solid >bike curb
+54.0 5.12 3.23 -0.35 -3.52 -5.25
+64.0 5.30 3.28 -0.16 -3.60 -5.63
+73.0 5.75 3.23 -0.19 -3.59 -5.55
+77.0 5.86 3.19 -0.19 -3.59 -5.55
+85.0 5.70 3.14 -0.19 -3.60 -5.63
+91.0 5.54 3.13 -0.20 -3.58 -5.78
+98.0 5.45 3.14 -0.24 -3.71 -5.98
+curb <shoulder solid <bike solid <drive yy >drive solid >bike solid >shoulder curb
+98.0 5.45 4.84 3.14 -0.24 -3.71 -5.25 -5.48
+106.0 8.74 5.46 3.89 0.09 -4.32 -5.75 -8.88
+curb <parking solid <bike solid <drive yy shoulder yy >drive solid >bike solid >parking curb
+106.0 8.74 5.46 3.89 0.09 -0.03 -4.32 -5.75 -9.45
+112.0 8.88 6.01 4.42 1.14 0.53 -4.73 -6.21 -9.23
+118.0 9.00 6.32 4.85 1.37 1.10 -5.08 -6.62 -9.04
+unseen 3 106 118
+unseen 4 106 118
+curb <parking solid <bike solid <drive yy >drive:left none >drive solid >bike solid >parking curb
+118.0 9.00 6.32 4.85 1.37 -1.70 -5.08 -6.62 -9.04
+121.0 8.99 6.36 4.83 1.27 -1.69 -5.13 -6.65 -9.00
+curb <parking solid <bike solid <drive yy >drive:left solid >drive solid >bike solid >parking curb
+121.0 8.99 6.36 4.83 1.27 -1.69 -5.13 -6.65 -9.59
+133.0 8.76 6.27 4.81 1.14 -1.78 -5.17 -6.81 -9.27
+138.0 8.63 6.22 4.71 1.05 -1.84 -5.25 -6.88 -9.27
+143.0 8.59 6.09 4.68 0.98 -1.97 -5.35 -6.92 -9.37
+151.0 8.81 5.85 4.48 0.88 -2.21 -5.51 -7.08 -9.53
+158.0 9.24 5.72 4.26 0.76 -2.31 -5.67 -7.31 -9.40
+unseen 3 146 158
+unseen 5 141 153
+curb <shoulder solid <bike solid <drive yy >drive:left solid >drive dots >bike dots >shoulder curb
+158.0 8.67 5.72 4.26 0.76 -2.31 -5.67 -7.31 -9.88
+165.0 7.60 5.69 4.22 0.61 -2.39 -5.79 -7.41 -9.08
+171.0 6.72 5.68 4.15 0.50 -2.44 -5.81 -7.50 -8.51
+unseen 3 158 171
+photo esri 0 184
+note 0 184 curb extensions with a crosswalk since 2022: read from Esri, November 13, 2025
+walk 5.6/5.6 7.1 -7.3
+walk 91.5/91.5 5.5 -5.8
+stop > 171.9/171.9 0.5 -7.5
+walk 174.7/174.7 6.7 -8.5

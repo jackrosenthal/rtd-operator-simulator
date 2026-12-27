@@ -10,3 +10,27 @@ map 259 289 <parking <drive >drive >parking
 map 289 336 <drive <drive >drive >drive
 map 336 348 <parking <drive <drive >drive >drive >parking
 map 348 357 <drive <drive >drive >drive
+walk 9
+stop < 12.4
+13 34 curb <drive:right solid@4 <drive solid@.9 <drive:left yy@-2.2 >drive curb
+34 44 curb@7.9/7.5 <drive:right none@4 <drive solid@.9 <drive:left yy@-2.2 >drive curb
+44 80 curb@7.5/6.9/7/7.1 <drive solid@.9/1.3 <drive:left yy@-2.2/-1.7 >drive curb
+80 93 curb <drive none@1.4 <drive:left yy@-1.7/-1.5 >drive curb
+93 103 curb <drive none@1.4 <drive:left yy@-1.4/0 shoulder yy@-1.6/-1.5 >drive curb
+103 114 curb <drive yy@.1/1.3 shoulder yy@-1.5/-.4 >drive curb
+114 123 curb <drive yy@1.4 shoulder yy@-.4/1.3 >drive:left none@-1.5 >drive curb
+123 136.5 curb <drive yy@1.5 >drive:left none@-1.5 >drive curb
+136.5 175 curb <drive yy@1.5 >drive:left solid@-1.5 >drive curb
+203 220 curb <drive solid@1.4/.8 <drive:left yy@-1.8/-2.5 >drive curb
+220 230 curb <drive none@.8 <drive:left yy@-2.5 >drive curb
+230 236 curb <drive none@.7 <drive:left yy@-2.6/-1.2 shoulder yy@-2.7/-3 >drive curb
+236 246 curb <drive yy@-1.2/-.5 shoulder yy@-3/-3.4 >drive curb
+247 270.5 curb <drive curb@-1/-.4 median curb@-2.7/-2 >drive curb
+271 281 curb <drive yy@.3/.8 shoulder yy@-2.7/-.8 >drive curb
+281 290 curb <drive yy@.8/1.3 shoulder yy@-.8/1.1 >drive:left none@-1.4 >drive curb
+290 298.5 curb <drive yy@1.4/1.7 >drive:left none@-1.3 >drive curb
+298.5 307 curb <drive yy@1.8 >drive:left solid@-1.3 >drive none@-4.4 >drive:right curb
+307 335.5 curb <drive yy@2 >drive:left solid@-1/-.8 >drive solid@-4.4/-4.1 >drive:right curb
+stop > 336.4
+walk 339.5
+good 270 271
