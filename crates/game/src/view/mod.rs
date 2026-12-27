@@ -6,7 +6,7 @@ pub mod camera;
 pub mod clocks;
 mod consist;
 mod crowd;
-mod departures;
+pub mod departures;
 mod displays;
 mod fleet;
 pub mod lot;
@@ -559,6 +559,7 @@ impl View {
                 t,
                 away,
                 time: out.time,
+                pulse: out.pulse,
                 due: v.service.as_ref().filter(|s| !s.on_trip).map(|s| {
                     let trip = out.day.vehicle(s.vehicle).trips[s.trip];
                     f64::from(out.schedule.net.trips[trip.ix()].start.0)

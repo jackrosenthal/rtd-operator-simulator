@@ -101,11 +101,12 @@ impl View {
         let props = out.traffic.map_or(&[][..], |t| t.props());
         self.scene.label = "road work";
         self.props
-            .update(&mut self.scene, &self.palette, props, out.time);
+            .update(&mut self.scene, &self.palette, props, out.pulse);
         self.scene.label = "people";
         self.people.thrift = self.renderer.settings().lod_bias;
         self.people
             .invite(self.tiles.bystanders(), out, camera.position);
+        let dt = dt * out.pace as f32;
         self.people
             .stroll(&mut self.scene, out, camera, &drivers, dt, LIMIT);
         self.exchange(set);

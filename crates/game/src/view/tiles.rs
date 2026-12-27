@@ -519,7 +519,7 @@ impl Tiles {
                     && away(*id, eye) < WATCHED
                 {
                     s.signals
-                        .update(scene, &stock.library, traffic, out.time, dt);
+                        .update(scene, &stock.library, traffic, out.pulse, dt);
                 }
             }
         }

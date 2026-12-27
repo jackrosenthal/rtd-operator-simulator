@@ -11,10 +11,11 @@ use rtd_render::{Camera, Target, Ui};
 use rtd_schedule::Day;
 use rtd_world::{Focus, TileEvent, World};
 
+use super::board::Board;
 use super::drone::{Drone, Wish};
 use super::life::{Life, Scene};
 use super::limits;
-use super::places::Place;
+use super::places::{Corner, Place, corners};
 use crate::data::Catalog;
 use crate::view::View;
 use crate::view::outdoors::Outdoors;
@@ -42,6 +43,17 @@ const SCRAPS: u64 = 1 << 20;
 /// Seconds of a service day at which the next one takes over: this one lacks
 /// that morning's first trips.
 const OVER: f64 = 27.0 * 3600.0;
+/// How much faster than normal the clock can run.
+pub const PACES: [f64; 5] = [1.0, 2.0, 5.0, 10.0, 30.0];
+/// Seconds over which the pace is measured.
+const MEASURE: f64 = 1.0;
+/// Meters above the ground between which traffic reaches farther out.
+const LOW: f64 = 20.0;
+const HIGH: f64 = 80.0;
+/// Meters above the ground up to which the departures below show, and seconds
+/// between two looks at the schedule.
+const LEGIBLE: f64 = 150.0;
+const REFRESH: f64 = 0.5;
 /// Repeats the weather of a date.
 const SEED: u64 = 7;
 
@@ -60,6 +72,7 @@ pub struct Plan {
 pub struct Ground {
     pub world: World,
     pub day: Arc<Day>,
+    corners: Vec<Corner>,
 }
 
 impl Ground {
@@ -67,6 +80,7 @@ impl Ground {
         Self {
             world,
             day: Arc::new(catalog.schedule.day(date)),
+            corners: corners(&catalog.schedule.net),
         }
     }
 }
@@ -79,9 +93,32 @@ pub struct Light {
     pub weather: Choice,
 }
 
+/// How the time passes.
+#[derive(Clone, Copy)]
+struct Clock {
+    /// How much faster than normal, as asked for, and as measured.
+    wanted: f64,
+    pace: f64,
+    /// Seconds for lamps which flash.
+    pulse: f64,
+}
+
 struct Still {
     light: Light,
     weather: weather::Day,
+}
+
+impl Clock {
+    /// Notes that `passed` seconds passed on the clock in `dt`.
+    fn run(&mut self, passed: f64, dt: f64, wanted: f64) {
+        self.pulse += dt;
+        if self.wanted != wanted || wanted == 1.0 {
+            (self.wanted, self.pace) = (wanted, wanted);
+        } else if dt > 0.0 {
+            let ease = 1.0 - (-dt / MEASURE).exp();
+            self.pace += (passed / dt - self.pace) * ease;
+        }
+    }
 }
 
 enum Stage {
@@ -109,6 +146,11 @@ pub struct Flight {
     placed: bool,
     /// Meters above the ground.
     height: f64,
+    clock: Clock,
+    corners: Vec<Corner>,
+    board: Option<Board>,
+    /// Seconds until the board is worth a look.
+    stale: f64,
     stage: Stage,
     /// The most that was ever missing, for the progress bar.
     most: usize,
@@ -123,17 +165,23 @@ impl Flight {
         drone: Option<Drone>,
         view: &View,
     ) -> Self {
-        let Ground { world, day } = ground;
+        let Ground {
+            world,
+            day,
+            corners,
+        } = ground;
         let placed = plan.place.is_none();
         let drone = match &plan.place {
             Some(p) => p.drone(&world),
             None => drone.unwrap_or_default(),
         };
+        let height = drone.position.z - limits::ground(&world, drone.position);
         let scene = Scene {
             day,
             world: Arc::new(world.bare()),
             weather: weather::Day::new(plan.weather, plan.date, SEED),
             focus: goal(&world, &drone),
+            span: span(height),
         };
         let mut set = view.new_set();
         set.reach = FLEET;
@@ -151,7 +199,15 @@ impl Flight {
             begun: false,
             drone,
             placed,
-            height: 0.0,
+            height,
+            clock: Clock {
+                wanted: 1.0,
+                pace: 1.0,
+                pulse: 0.0,
+            },
+            corners,
+            board: None,
+            stale: 0.0,
             most: 1,
         }
     }
@@ -164,8 +220,12 @@ impl Flight {
         }
         self.drone.halt();
         self.still = None;
+        (self.board, self.stale) = (None, 0.0);
         self.scene.weather = weather::Day::new(plan.weather, plan.date, SEED);
         self.scene.focus = goal(&self.world, &self.drone);
+        let p = self.drone.position;
+        self.height = p.z - limits::ground(&self.world, p);
+        self.scene.span = span(self.height);
         let old = self.life.release();
         self.life = Life::new(self.scene.clone(), plan.time, old);
         self.plan = plan;
@@ -271,6 +331,15 @@ impl Flight {
         still.map_or(&self.scene.weather, |s| &s.weather)
     }
 
+    /// How much faster than normal the clock runs, as measured.
+    pub fn pace(&self) -> f64 {
+        self.clock.pace
+    }
+
+    pub fn board(&self) -> Option<&Board> {
+        self.board.as_ref()
+    }
+
     pub fn outdoors(&self) -> Outdoors<'_> {
         outdoors(
             &self.catalog,
@@ -278,6 +347,7 @@ impl Flight {
             &self.scene,
             &self.life,
             &self.still,
+            self.clock,
         )
     }
 
@@ -361,8 +431,16 @@ impl Flight {
         .count()
     }
 
-    /// Flies on by `dt` seconds.
-    pub fn fly(&mut self, view: &mut View, wish: &Wish, dt: f64, reach: f64, field_of_view: f32) {
+    /// Flies on by `dt` seconds, while the clock runs [`PACES`] times as fast.
+    pub fn fly(
+        &mut self,
+        view: &mut View,
+        wish: &Wish,
+        dt: f64,
+        pace: f64,
+        reach: f64,
+        field_of_view: f32,
+    ) {
         // Slow frames slow the clock down, too.
         let dt = dt.min(0.1);
         let Stage::Clear(cover) = &mut self.stage else {
@@ -377,17 +455,29 @@ impl Flight {
         let way = goal(&self.world, &self.drone) - self.scene.focus;
         let ease = 1.0 - (-2.0 * dt).exp();
         self.scene.focus += (way * ease).clamp_length_max(CHASE * dt);
+        self.scene.span = span(self.height);
         if self.still.is_none() {
-            self.life.advance(&self.scene, dt);
+            let before = self.life.now();
+            self.life.advance(&self.scene, dt, pace);
+            self.clock.run(self.life.now() - before, dt, pace);
+        }
+        self.stale -= dt;
+        if self.stale <= 0.0 {
+            self.stale = REFRESH;
+            let low = self.height < LEGIBLE;
+            let at = self.scene.focus.truncate();
+            self.board = low
+                .then(|| Board::new(&self.corners, at, &self.outdoors()))
+                .flatten();
         }
         self.stream(view, reach, dt);
         self.enliven(view, field_of_view, dt);
     }
 
     /// Moves the traffic on another thread while the frame is drawn.
-    pub fn hurry(&mut self, dt: f64) {
+    pub fn hurry(&mut self, dt: f64, pace: f64) {
         if !self.loading() && self.still.is_none() {
-            self.life.hurry(&self.scene, dt.min(0.1));
+            self.life.hurry(&self.scene, dt.min(0.1), pace);
         }
     }
 
@@ -404,6 +494,7 @@ impl Flight {
             &self.scene,
             &self.life,
             &self.still,
+            self.clock,
         );
         view.enliven_set(&mut self.set, &out, &camera, dt as f32);
     }
@@ -425,6 +516,7 @@ impl Flight {
             &self.scene,
             &self.life,
             &self.still,
+            self.clock,
         );
         if !self.begun {
             if !view.stocked(&out) {
@@ -469,6 +561,7 @@ fn outdoors<'a>(
     scene: &'a Scene,
     life: &'a Life,
     still: &'a Option<Still>,
+    clock: Clock,
 ) -> Outdoors<'a> {
     let still = still.as_ref();
     Outdoors {
@@ -477,11 +570,20 @@ fn outdoors<'a>(
         date: scene.day.date,
         weather: still.map_or(&scene.weather, |s| &s.weather),
         time: still.map_or(life.now(), |s| s.light.time),
+        pace: clock.pace,
+        pulse: clock.pulse,
         world: Some(world),
         traffic: life.traffic(),
         tick: life.tick(),
         own: None,
     }
+}
+
+/// How far traffic reaches, seen from `height`: from close to the ground,
+/// buildings hide whatever is far.
+fn span(height: f64) -> f64 {
+    let rise = ((height - LOW) / (HIGH - LOW)).clamp(0.0, 1.0);
+    1.0 + (rise * 4.0).round() / 4.0
 }
 
 /// The ground in the middle of the picture, or nearer to the drone.

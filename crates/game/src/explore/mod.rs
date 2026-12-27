@@ -1,6 +1,7 @@
 //! Flying a drone over the living city.
 
 pub mod album;
+pub mod board;
 mod drone;
 mod flight;
 mod life;
@@ -22,7 +23,7 @@ use crate::view::View;
 use crate::weather;
 use drone::Drone;
 pub use drone::{LENS, Wish};
-use flight::{Flight, Ground};
+use flight::{Flight, Ground, PACES};
 pub use flight::{Light, Plan};
 pub use places::Place;
 
@@ -51,6 +52,8 @@ pub struct Explore {
     pub script: Option<Wish>,
     /// Whether the interface stays out of the frame which becomes a picture.
     pub clean: bool,
+    /// How much faster than normal the clock runs, as a position in [`PACES`].
+    pub pace: usize,
 }
 
 impl Explore {
@@ -166,7 +169,11 @@ impl Explore {
         let freeze = input.take(&[Button::Key(Key::KeyP), Button::Pad(gilrs::Button::West)]);
         if let Some(f) = self.flight.as_mut().filter(|_| freeze) {
             f.freeze();
-            sounds.set_paused(f.light().is_some());
+            sounds.set_paused(self.silent());
+        }
+        self.hasten(input, sounds);
+        if input.take(&[Button::Key(Key::KeyT), Button::Pad(gilrs::Button::Select)]) {
+            config.play.drone_departures = !config.play.drone_departures;
         }
         let save = self.still() && input.take(&[Button::Pad(gilrs::Button::South)]);
         let notches = std::mem::take(&mut self.wheel);
@@ -191,16 +198,40 @@ impl Explore {
             return (commands, None);
         };
         let g = &config.graphics;
-        f.fly(view, &wish, dt, g.menu_distance(), g.field_of_view);
+        let pace = PACES[self.pace];
+        f.fly(view, &wish, dt, pace, g.menu_distance(), g.field_of_view);
         let camera = f.camera(g.field_of_view);
         sounds.around(&f.outdoors(), &camera, dt as f32);
-        f.hurry(dt);
+        f.hurry(dt, pace);
         (commands, f.overdue())
     }
 
     /// Whether time stands still for a picture.
     pub fn still(&self) -> bool {
         self.flight.as_ref().is_some_and(|f| f.light().is_some())
+    }
+
+    /// Whether the flight makes no sound: at a high pace, engines would whine.
+    pub fn silent(&self) -> bool {
+        self.still() || PACES[self.pace] > 2.0
+    }
+
+    /// Changes how fast the clock runs.
+    fn hasten(&mut self, input: &mut Input, sounds: &mut Sounds) {
+        use gilrs::Button as Pad;
+        // The pad's cross changes the light of a still picture.
+        let pad = |b| (!self.still()).then_some(Button::Pad(b));
+        let mut pressed = |key, b| {
+            let buttons: Vec<_> = pad(b).into_iter().chain([Button::Key(key)]).collect();
+            usize::from(input.take(&buttons))
+        };
+        let more = pressed(Key::Period, Pad::DPadRight);
+        let less = pressed(Key::Comma, Pad::DPadLeft);
+        let pace = (self.pace + more).saturating_sub(less).min(PACES.len() - 1);
+        if pace != self.pace {
+            self.pace = pace;
+            sounds.set_paused(self.silent());
+        }
     }
 
     /// Changes the light of a still picture with a gamepad.
@@ -239,6 +270,7 @@ impl Explore {
             celsius: sky.temperature(time),
             height: f.height(),
             speed: f.drone.velocity().length(),
+            pace: (self.pace > 0).then(|| f.pace()),
             device,
             menu: name(bindings, Command::Pause, device),
             hide: name(bindings, Command::Hud, Device::Keyboard),

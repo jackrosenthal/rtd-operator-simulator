@@ -544,6 +544,7 @@ impl Player {
             "H does not hide the controls",
         );
         self.press(KeyCode::KeyH);
+        self.station_watch()?;
         self.still_picture()?;
         self.press(KeyCode::Escape);
         self.need("Place, time, and weather")?;
@@ -562,6 +563,28 @@ impl Player {
         self.press(KeyCode::Escape);
         self.click("Main menu")?;
         self.title()
+    }
+
+    /// Lets the clock run faster over the departures.
+    fn station_watch(&mut self) -> Result<()> {
+        let now = |p: &Self| p.game.explore.flight().map_or(0.0, |f| f.now());
+        let passes = |p: &mut Self| {
+            let before = now(p);
+            p.frames(60);
+            now(p) - before
+        };
+        self.press(KeyCode::KeyT);
+        let normal = passes(self);
+        self.press(KeyCode::Period);
+        let faster = passes(self);
+        self.expect(
+            faster > normal * 1.5,
+            &format!("the clock gains {faster:.2} s in place of {normal:.2} s"),
+        );
+        self.picture("a faster clock");
+        self.press(KeyCode::Comma);
+        self.press(KeyCode::KeyT);
+        Ok(())
     }
 
     /// Freezes the moment under the drone, and saves a picture.

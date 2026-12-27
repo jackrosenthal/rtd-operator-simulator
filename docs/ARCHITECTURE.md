@@ -487,6 +487,11 @@ landmark took to build.
 another thread moves between two frames (`life.rs`).  Traffic lives around the
 middle of the picture, so the focus follows the camera.
 
+The clock can run up to 30 times as fast.  Each frame leaves the traffic a share
+of the time, and the clock loses the steps which did not fit, so the clock runs
+slower on a slow computer, but traffic never skips.  Whatever flashes follows
+`Outdoors::pulse` instead of the clock.
+
 For a picture, a flight can stand still.  The `Light` then sets the sun, the
 weather, and the clocks apart from the traffic, which keeps its moment.
 
