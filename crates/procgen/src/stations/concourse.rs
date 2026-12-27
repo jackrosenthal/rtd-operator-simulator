@@ -37,15 +37,13 @@ const ROUND: [f32; 2] = [1.5, 1.2];
 const GLASS: f32 = STREET - FLOOR;
 /// Pavement of the bus lanes.
 const LANE: f32 = (LEVEL.lanes - LEVEL.walk) as f32;
-/// Lines above the curbs, where the ceiling steps up and most ducts and lamps hang.
+/// Lines above the curbs, where most ducts and lamps hang.
 const KERBS: [f32; 2] = [17.4, 39.6];
-/// Ceiling over the walk where buses board, over the ways around the ends of the
-/// hall, and over the lanes.
-const LANES: f32 = 4.75;
-const LOW: f32 = 4.85;
-/// Daylight shows on what stands less than about 0.5 m below a street.
-const ROOF: f32 = 4.9;
-/// Where the street lies high enough above the lanes for the highest ceiling.
+/// Ceiling over the lanes and the walks where buses board.  Daylight shows on what
+/// stands less than about 0.5 m below the ground, and the beds of the commuter rail
+/// tracks lie lower than the streets.
+const ROOF: f32 = 4.5;
+/// Where beams, ducts, and pipes run below the ceiling.
 const SPAN: [f32; 2] = [ENDS[0] + 18.0, ENDS[1] - 3.0];
 /// Lamps which hang over the bus lanes.
 const BOWL: f32 = 3.9;
@@ -762,34 +760,24 @@ fn shell(b: &mut Builder, p: &Palette, plan: &Plan, gaps: &[[Vec2; 2]]) {
         let omit = skip::BACK | skip::ENDS;
         b.bar(foot, &f, 0.0, len, LANE - 0.3, LANE + 0.15, 0.0, 0.3, omit);
     }
+    // Seen from the ramps, above the ends of the ceiling.
+    for ([a, z], _) in walls().filter(|w| w.1) {
+        let f = Frame::wall(plan.at(z.x, z.y, 0.0), plan.at(a.x, a.y, 0.0));
+        b.rect(concrete, &f, 0.0, a.distance(z), ROOF, ROOF + 0.5, 0.0);
+    }
     let over = concrete.shaded(0.9);
     let [s, n] = FAR;
-    for (k, far) in n.into_iter().enumerate() {
-        let across = |a: f32, z: f32| [a.min(z), a.max(z)];
-        let (wall, kerb) = (WALLS[k], KERBS[k]);
-        plan.sheet(b, over, SPAN, across(wall, kerb), LANES, false);
-        plan.sheet(b, over, SPAN, across(kerb, far), ROOF, false);
-        for s in [[ENDS[0], SPAN[0]], [SPAN[1], ENDS[1]]] {
-            plan.sheet(b, over, s, across(wall, far), LOW, false);
-        }
-        let step = plan.wall(0.0, kerb, k == 1);
-        let [u0, u1] = if k == 1 { SPAN } else { [-SPAN[1], -SPAN[0]] };
-        b.rect(over, &step, u0, u1, LANES, ROOF, 0.0);
-        // Steps down to the ceiling around the ends.
-        let middle = (kerb + far) / 2.0;
-        let half = (far - kerb).abs() / 2.0;
-        for (s, faces) in [(SPAN[0], 1.0), (SPAN[1], -1.0)] {
-            let f = plan.across(s, middle, faces);
-            b.rect(over, &f, -half, half, LOW, ROOF, 0.0);
-        }
+    for (wall, far) in WALLS.into_iter().zip(n) {
+        let across = [wall.min(far), wall.max(far)];
+        plan.sheet(b, over, ENDS, across, ROOF, false);
     }
-    plan.sheet(b, over, [s[0], ENDS[0]], n, LOW, false);
+    plan.sheet(b, over, [s[0], ENDS[0]], n, ROOF, false);
     let river = LEVEL
         .hall
         .iter()
         .map(|q| Vec2::new(q[0].max(ENDS[1]), q[1]));
     let river: Vec<Vec2> = river.map(|q| plan.at(q.x, q.y, 0.0).truncate()).collect();
-    b.floor(over, &polygon(&river), plan.z + LOW, false);
+    b.floor(over, &polygon(&river), plan.z + ROOF, false);
 }
 
 /// Holes in the ceiling, as ranges along the hall and across.
@@ -1394,7 +1382,7 @@ fn lanes(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usiz
             &f,
             a,
             z,
-            4.32,
+            4.1,
             ROOF,
             0.0,
             (FAR[1][k] - curb).abs(),
