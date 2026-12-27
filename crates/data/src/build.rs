@@ -44,7 +44,7 @@ const FEED_VERSION: u32 = 2;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 53;
+const GRAPH_VERSION: u32 = 54;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -250,6 +250,23 @@ fn along<'a>(p: DVec2, mut lines: impl Iterator<Item = &'a &'a [(f64, f64)]>) ->
 /// Whether traffic lights, and not gates, stop the street for trains here.
 pub fn ungated(p: DVec2) -> bool {
     along(p, PAVED.iter().chain([&CALIFORNIA]).chain(AURORA))
+}
+
+/// Crossovers between tracks in a street lie in the pavement, too.
+fn pave_crossovers(rails: &mut Rails) {
+    const LONGEST: f64 = 150.0;
+    let mut street = vec![false; rails.nodes.len()];
+    for r in rails.edges.iter().filter(|r| r.attr.in_street) {
+        street[r.attr.from.ix()] = true;
+        street[r.attr.to.ix()] = true;
+    }
+    for r in &mut rails.edges {
+        let a = &r.attr;
+        let between = street[a.from.ix()] && street[a.to.ix()];
+        let short = geom::length(&r.pts) < LONGEST;
+        r.attr.in_street |=
+            a.kind == RailKind::LightRail && between && !a.bridge && !a.tunnel && short;
+    }
 }
 
 fn paved(rail: &rails::Rail) -> bool {
@@ -2140,6 +2157,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         for r in rails.edges.iter_mut().filter(|r| paved(r)) {
             r.attr.in_street = true;
         }
+        pave_crossovers(&mut rails);
         let decks = sidewalks::level(&mut roads);
         info!("{decks} sidewalks on bridges, level with the lanes");
         Ok((roads, rails))
