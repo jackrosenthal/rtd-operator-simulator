@@ -1676,30 +1676,25 @@ fn shape_paths(
             let patterns: Vec<Vec<(DVec2, f64)>> =
                 on_shape[i].iter().map(|&p| stops_of(p)).collect();
             let m = matcher(raw.mode);
-            let mut path = if raw.mode == Mode::Bus {
-                paths::bus_path(m, roads, &drifts, legs, points, dem, &patterns)
-            } else {
-                let z = |e: usize| rails.edges[e].z.clone();
-                paths::rail_path(m, &z, legs, points, dem)
-            };
-            let (mut swings, mut turned) = (Vec::new(), Vec::new());
-            if raw.mode == Mode::Bus {
+            let net = &feed.network;
+            let mut buses: Vec<Bus> = Vec::new();
+            for &p in &on_shape[i] {
+                let route = &net.routes[net.patterns[p].route.ix()];
+                for &b in turns::buses(&route.short_name) {
+                    if !buses.contains(&b) {
+                        buses.push(b);
+                    }
+                }
+            }
+            let draw = |sharp: &[DVec2]| {
+                let mut path =
+                    paths::bus_path(m, roads, &drifts, legs, points, dem, &patterns, sharp);
                 let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
                 let mut stops: Vec<f64> = patterns
                     .iter()
                     .flat_map(|s| paths::locate(&flat, &path.dist, s))
                     .collect();
                 stops.sort_by(f64::total_cmp);
-                let net = &feed.network;
-                let mut buses: Vec<Bus> = Vec::new();
-                for &p in &on_shape[i] {
-                    let route = &net.routes[net.patterns[p].route.ix()];
-                    for &b in turns::buses(&route.short_name) {
-                        if !buses.contains(&b) {
-                            buses.push(b);
-                        }
-                    }
-                }
                 let along = path.legs.clone();
                 let dist = path.dist.clone();
                 let leg = |s: f64| along.partition_point(|l| l.2 <= s).min(along.len() - 1);
@@ -1738,8 +1733,20 @@ fn shape_paths(
                     edge.retain(|(_, p)| streets.gap(*p) < -0.3);
                     edge.into_iter().map(|(_, p)| p).collect()
                 };
-                (swings, turned) = turns::redraw(&mut path, &buses, &stops, room, paved, island);
-            }
+                let left = turns::left_over(&path, &buses, paved);
+                let (swings, turned) =
+                    turns::redraw(&mut path, &buses, &stops, room, paved, island);
+                let right = turned.iter().filter_map(|t| Some((t.at, t.over()?)));
+                let over: Vec<(DVec2, f64)> = left.into_iter().chain(right).collect();
+                ((path, swings, turned), over)
+            };
+            let (path, swings, turned) = if raw.mode == Mode::Bus {
+                best(draw)
+            } else {
+                let z = |e: usize| rails.edges[e].z.clone();
+                let path = paths::rail_path(m, &z, legs, points, dem);
+                (path, Vec::new(), Vec::new())
+            };
             let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
             let mut q = quality(m, legs, points, &flat);
             for (k, a) in path.pts.iter().enumerate() {
@@ -1808,6 +1815,30 @@ fn shape_paths(
     report_turns(data, &feed.network, &turned)?;
     report(data, feed, &quality)?;
     Ok((flats, corners))
+}
+
+/// Draws a path, and draws those turns tighter which run over the curb, where that
+/// helps.  `draw` takes the corners to tighten, and also returns the turns over the
+/// curb, with the meters.
+fn best<T>(draw: impl Fn(&[DVec2]) -> (T, Vec<(DVec2, f64)>)) -> T {
+    /// Meters between the same turn on two paths.
+    const SAME: f64 = 15.0;
+    let (first, over) = draw(&[]);
+    if over.is_empty() {
+        return first;
+    }
+    let all: Vec<DVec2> = over.iter().map(|o| o.0).collect();
+    let (second, left) = draw(&all);
+    let better = |&&(at, by): &&(DVec2, f64)| {
+        let still = left.iter().filter(|o| o.0.distance(at) < SAME);
+        still.map(|o| o.1).fold(0.0, f64::max) < by - 0.2
+    };
+    let some: Vec<DVec2> = over.iter().filter(better).map(|o| o.0).collect();
+    match some.len() {
+        0 => first,
+        k if k == all.len() => second,
+        _ => draw(&some).0,
+    }
 }
 
 /// Lists what became of every right turn of the buses, by shape.

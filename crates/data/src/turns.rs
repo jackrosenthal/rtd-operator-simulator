@@ -310,6 +310,17 @@ pub struct Outcome {
     pub done: Done,
 }
 
+impl Outcome {
+    /// Meters by which a right wheel still runs over the curb.
+    pub fn over(&self) -> Option<f64> {
+        let room = match self.done {
+            Done::Drawn { room, .. } => room,
+            Done::Fits | Done::Left(_) => self.before?,
+        };
+        (room < -OVER).then_some(-room)
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Done {
     /// The turn left enough room already.
@@ -499,6 +510,29 @@ pub fn redraw(
     }
     let swings = splice(path, &parts);
     (swings, outcomes)
+}
+
+/// The left turns of `path` in which a wheel on the left runs more than [`OVER`]
+/// meters past the edge of the pavement, and how far.
+pub fn left_over(
+    path: &Path,
+    buses: &[Bus],
+    paved: impl Fn(f64, f64) -> Option<Paved>,
+) -> Vec<(DVec2, f64)> {
+    /// Meters before and after the turn.
+    const AROUND: f64 = 6.0;
+    let mirror = |p: DVec2| DVec2::new(p.x, -p.y);
+    let flat: Vec<DVec2> = path.pts.iter().map(|p| mirror(p.truncate())).collect();
+    let line = Line::new(&flat, &path.dist);
+    let over = |t: Turn| {
+        let paved = paved(t.apex, AROUND + 20.0 + (t.end - t.start))?;
+        let front = line.places(t.start - AROUND, t.end + AROUND);
+        let wheels = buses.iter().flat_map(|b| right_wheels(b, &front));
+        let past = wheels.flatten().map(|w| -paved.gap(mirror(w)));
+        let most = past.fold(0.0, f64::max);
+        (most > OVER).then(|| (mirror(line.at(t.apex).0), most))
+    };
+    line.right_turns().into_iter().filter_map(over).collect()
 }
 
 /// A path as evenly spaced places.
@@ -1545,6 +1579,23 @@ mod tests {
             };
             assert!(old.end == new.start, "{swings:?}");
         }
+    }
+
+    #[test]
+    fn a_wide_left_turn_runs_over_the_curb() {
+        let over = |r: f64| {
+            let (mut path, mut outlines) = street(r, 5.0, 2.0);
+            path.pts.iter_mut().for_each(|p| p.x = -p.x);
+            outlines.iter_mut().flatten().for_each(|p| p.x = -p.x);
+            left_over(&path, &[FORTY_FOOT], |_, _| Some(paved(&outlines)))
+        };
+        let turns = over(28.0);
+        let [(at, meters)] = turns[..] else {
+            panic!("{turns:?}");
+        };
+        assert!(at.x < 0.0 && at.y < 0.0, "{at}");
+        assert!(meters > 5.0, "{meters}");
+        assert!(over(28.0)[0].1 > over(13.0)[0].1 + 3.0);
     }
 
     #[test]
