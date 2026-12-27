@@ -1,26 +1,88 @@
-//! The list of lessons, the welcome, and the pause menu of the training.
+//! The choice of a vehicle, the list of lessons, the welcome, and the pause menu
+//! of the training.
 
 use egui::{Align, Color32, Layout, Rect, RichText, ScrollArea, Ui, vec2};
 
-use super::lessons::LESSONS;
+use super::lessons::{Craft, LESSONS};
+use crate::ui::pick::card;
 use crate::ui::screens::{Scenic, aside, heading};
 use crate::ui::theme::{self, GREEN};
+use crate::ui::thumbs::{self, Thumbs};
 
-/// Returns whether the player leaves the page, and the lesson chosen.
-pub fn lessons(ui: &mut Ui, finished: &[String], scenic: &Scenic<'_>) -> (bool, Option<usize>) {
+fn done(finished: &[String], lesson: usize) -> bool {
+    finished.iter().any(|f| f == LESSONS[lesson].id)
+}
+
+/// Returns whether the player leaves the page, and the vehicle chosen.
+pub fn vehicles(
+    ui: &mut Ui,
+    finished: &[String],
+    thumbs: &mut Thumbs,
+    scenic: &Scenic<'_>,
+) -> (bool, Option<Craft>) {
+    const GAP: f32 = 14.0;
     let mut pick = None;
-    let done = |i: usize| finished.iter().any(|f| f == LESSONS[i].id);
-    let next = (0..LESSONS.len()).find(|&i| !done(i));
     let back = aside(ui, 860.0, scenic, |ui| {
         let back = heading(ui, "Learn to Drive");
-        ui.label(
-            "Practice in an empty parking lot, where mistakes don't count.  Take the lessons in any \
-             order.",
-        );
+        ui.label("What would you like to drive?  Each starts with the controls, one at a time.");
+        ui.add_space(14.0);
+        let many = Craft::ALL.len() as f32;
+        let wide = (ui.available_width() - GAP * (many - 1.0)) / many;
+        let high = wide * thumbs::SIZE.1 as f32 / thumbs::SIZE.0 as f32 + 44.0;
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = GAP;
+            for craft in Craft::ALL {
+                let all = craft.lessons().count();
+                let learned = craft.lessons().filter(|&i| done(finished, i)).count();
+                let count = match learned {
+                    0 => format!("{all} lessons"),
+                    n if n == all => format!("All {all} lessons done"),
+                    n => format!("{n} of {all} lessons done"),
+                };
+                let (vehicle, livery) = craft.vehicle();
+                let thumb = thumbs.get(ui.ctx(), vehicle, livery);
+                ui.vertical(|ui| {
+                    ui.set_width(wide);
+                    let text = [craft.name(), &count];
+                    if card(ui, vec2(wide, high), thumb, text, false, false).0 {
+                        pick = Some(craft);
+                    }
+                    ui.label(theme::muted(craft.about()).size(15.0));
+                });
+            }
+        });
+        back
+    });
+    (back, pick)
+}
+
+/// Returns whether the player leaves the page, and the lesson chosen.
+pub fn lessons(
+    ui: &mut Ui,
+    craft: Craft,
+    finished: &[String],
+    scenic: &Scenic<'_>,
+) -> (bool, Option<usize>) {
+    let mut pick = None;
+    let done = |i: usize| done(finished, i);
+    let next = craft.lessons().find(|&i| !done(i));
+    let back = aside(ui, 860.0, scenic, |ui| {
+        let back = heading(ui, &format!("Learn to Drive: {}", craft.name()));
+        ui.label(match craft {
+            Craft::Bus => {
+                "Practice in an empty parking lot, where mistakes don't count.  Take the lessons \
+                 in any order."
+            }
+            _ => {
+                "Practice on an empty track, where mistakes don't count.  Take the lessons in any \
+                 order."
+            }
+        });
         ui.add_space(10.0);
         ScrollArea::vertical().show(ui, |ui| {
-            for (i, l) in LESSONS.iter().enumerate() {
-                if l.trip {
+            for (n, i) in craft.lessons().enumerate() {
+                let l = &LESSONS[i];
+                if l.trip() {
                     ui.add_space(4.0);
                     theme::section(ui, "On the road");
                 } else if i > 0 && LESSONS[i - 1].map && !l.map {
@@ -32,7 +94,7 @@ pub fn lessons(ui: &mut Ui, finished: &[String], scenic: &Scenic<'_>) -> (bool, 
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
-                            number(ui, i + 1, done(i));
+                            number(ui, n + 1, done(i));
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 2.0;
                                 ui.set_width(ui.available_width() - 130.0);
@@ -101,7 +163,7 @@ pub fn welcome(ui: &mut Ui, scenic: &Scenic<'_>) -> Option<bool> {
         ui.label(
             RichText::new(
                 "New to driving a bus?  Learn the controls in an empty parking lot first, with no \
-                 traffic, no riders, and no schedule.",
+                 traffic, no riders, and no schedule.  Trains have lessons, too.",
             )
             .size(19.0),
         );
@@ -118,8 +180,8 @@ pub fn welcome(ui: &mut Ui, scenic: &Scenic<'_>) -> Option<bool> {
         ui.add_space(10.0);
         ui.label(
             RichText::new(
-                "The lessons take about 30 minutes.  You can find them later under “Learn to \
-                 Drive”.",
+                "The bus lessons take about 30 minutes.  You can find them later under “Learn to \
+                 Drive”, beside the lessons for light rail and commuter rail.",
             )
             .size(14.0)
             .color(theme::TEXT),
@@ -141,7 +203,7 @@ pub enum Paused {
     Quit,
 }
 
-pub fn pause(ui: &mut Ui, lesson: &str, in_lot: bool) -> Option<Paused> {
+pub fn pause(ui: &mut Ui, lesson: &str, practices: bool) -> Option<Paused> {
     let full = ui.max_rect();
     ui.painter()
         .rect_filled(full, 0.0, Color32::from_rgba_unmultiplied(8, 11, 14, 215));
@@ -163,7 +225,7 @@ pub fn pause(ui: &mut Ui, lesson: &str, in_lot: bool) -> Option<Paused> {
         ("Settings", Paused::Settings),
         ("Quit training", Paused::Quit),
     ] {
-        if (in_lot || c != Paused::Again) && theme::menu_entry(ui, label, true) {
+        if (practices || c != Paused::Again) && theme::menu_entry(ui, label, true) {
             out = Some(c);
         }
     }

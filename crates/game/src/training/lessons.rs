@@ -9,13 +9,97 @@ use rtd_ops::output::Phase;
 use super::Seen;
 use super::cues::{Cue, hold, look, tap};
 use super::lot::{Piece, Pose, cone, posts};
+use super::{commuter_rail, light_rail};
 use crate::input::Command;
 use crate::sim::printer::Record;
 use crate::sim::{PLAYER, Sim};
 use crate::ui::hud::Panel;
 use crate::view::camera::Look;
 
+/// What a lesson teaches to drive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Craft {
+    Bus,
+    LightRail,
+    CommuterRail,
+}
+
+impl Craft {
+    pub const ALL: [Self; 3] = [Self::Bus, Self::LightRail, Self::CommuterRail];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Bus => "Bus",
+            Self::LightRail => "Light Rail",
+            Self::CommuterRail => "Commuter Rail",
+        }
+    }
+
+    /// For the choice between the vehicles.
+    pub fn about(self) -> &'static str {
+        match self {
+            Self::Bus => "Steer 40 feet of bus.  A good place to begin.",
+            Self::LightRail => "Drive along streets and past gates, with a bell.",
+            Self::CommuterRail => "Run at 79 mph, and learn to brake early.",
+        }
+    }
+
+    /// Ids of the vehicle type, and of the livery in the picture.
+    pub fn vehicle(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Bus => ("gillig-lf40-6300", "legacy-bus"),
+            Self::LightRail => ("siemens-sd160", "light-rail"),
+            Self::CommuterRail => ("rotem-silverliner-v", "commuter-rail"),
+        }
+    }
+
+    /// Places in [`LESSONS`], in order.
+    pub fn lessons(self) -> impl Iterator<Item = usize> + Clone {
+        (0..LESSONS.len()).filter(move |&i| LESSONS[i].craft == self)
+    }
+
+    /// The lesson after `lesson`, for the same vehicle.
+    pub fn after(lesson: usize) -> Option<usize> {
+        LESSONS[lesson].craft.lessons().find(|&i| i > lesson)
+    }
+}
+
+/// A stretch of a rail line.
+#[derive(Debug, PartialEq)]
+pub struct Site {
+    pub route: &'static str,
+    /// Part of the trip's headsign.
+    pub headsign: &'static str,
+    /// Part of the name of the station from which the steps count meters.
+    pub station: &'static str,
+    /// Meters beyond the station where the practice track ends.
+    pub until: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Place {
+    Lot,
+    /// On a street, with riders.
+    Street,
+    /// On a line without other trains, and without riders.
+    Track(&'static Site),
+    /// In service, from the station on.
+    Line(&'static Site),
+}
+
+impl Place {
+    /// Whether a lesson at `other` can begin without loading a trip.
+    pub fn joins(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Lot, Self::Lot) => true,
+            (Self::Track(a), Self::Track(b)) => (a.route, a.headsign) == (b.route, b.headsign),
+            _ => false,
+        }
+    }
+}
+
 pub struct Lesson {
+    pub craft: Craft,
     /// Names the lesson in the settings file.
     pub id: &'static str,
     pub title: &'static str,
@@ -26,11 +110,17 @@ pub struct Lesson {
     pub learned: &'static str,
     /// Top speed in m/s.
     pub cap: Option<f64>,
-    /// On a street with riders, instead of in the lot.
-    pub trip: bool,
+    pub place: Place,
     /// Draws the lot from above, with the track of the wheels.
     pub map: bool,
     pub steps: &'static [Step],
+}
+
+impl Lesson {
+    /// Whether riders and a schedule are part of the lesson.
+    pub fn trip(&self) -> bool {
+        matches!(self.place, Place::Street | Place::Line(_))
+    }
 }
 
 /// A line to cross, between two cones.
@@ -43,7 +133,7 @@ pub struct Gate {
     pub half: f64,
 }
 
-const fn gate(u: f64, v: f64, heading: f64, half: f64) -> Gate {
+pub(super) const fn gate(u: f64, v: f64, heading: f64, half: f64) -> Gate {
     Gate {
         at: dvec2(u, v),
         heading,
@@ -66,11 +156,23 @@ pub enum Task {
     Stop(Gate),
     /// Stop beside the practice curb, at the sign.
     Curb,
+    /// Stop a train with the front at a place in meters along the practice
+    /// track, at most the second number off.
+    Halt(f64, f64),
+    /// Drive a train past a place.
+    Pass(f64),
+    /// Sound the horn in long (`true`) and short blasts.
+    Blasts(&'static [bool]),
+    /// Let seconds pass on the clock.
+    Wait(f64),
 }
 
 /// Middle of the front at the practice stop: 3 feet before the sign, and
 /// 6 inches from the curb.
 pub const BERTH: (f64, f64) = (99.1, -18.55);
+
+/// Meters from the middle of a track to a post.
+const BESIDE: f64 = 2.3;
 
 impl Task {
     pub fn pieces(&self) -> Vec<Piece> {
@@ -89,6 +191,7 @@ impl Task {
                 out.push(Piece::Line(g.at - side, g.at + side));
                 out
             }
+            Self::Halt(at, _) => posts(dvec2(*at, 0.0), 0.0, BESIDE).to_vec(),
             _ => Vec::new(),
         }
     }
@@ -100,6 +203,7 @@ impl Task {
             Self::Gates(g) => g.last().map(at),
             Self::Stop(g) => Some(at(g)),
             Self::Curb => Some(Pose(BERTH.0, BERTH.1, 0.0)),
+            Self::Halt(at, _) | Self::Pass(at) => Some(Pose(*at, 0.0, 0.0)),
             _ => None,
         }
     }
@@ -117,6 +221,8 @@ pub struct Step {
     pub missed: &'static str,
     /// A control or a mirror to circle.
     pub spot: Option<&'static str>,
+    /// What to say while the player makes a mistake.
+    pub slip: Option<fn(&Seen<'_>) -> Option<&'static str>>,
     /// Puts the bus here first, rolling or parked.
     pub start: Option<(Pose, bool)>,
     pub begin: Option<fn(&mut Sim)>,
@@ -125,7 +231,7 @@ pub struct Step {
     pub backward: bool,
 }
 
-const STEP: Step = Step {
+pub(super) const STEP: Step = Step {
     text: "",
     cues: &[],
     task: Task::LookAround,
@@ -133,16 +239,17 @@ const STEP: Step = Step {
     hint: "",
     missed: "You went past.  That is fine: start this part again, or go on.",
     spot: None,
+    slip: None,
     start: None,
     begin: None,
     scenery: Vec::new,
     backward: false,
 };
 
-const PARKED: bool = false;
-const ROLLING: bool = true;
+pub(super) const PARKED: bool = false;
+pub(super) const ROLLING: bool = true;
 
-fn stopped(s: &Seen<'_>) -> bool {
+pub(super) fn stopped(s: &Seen<'_>) -> bool {
     s.sim.speed().abs() < 0.1
 }
 
@@ -150,15 +257,15 @@ fn door(s: &Seen<'_>) -> f32 {
     s.sim.player.lead().doors.first().copied().unwrap_or(0.0)
 }
 
-fn parked(s: &Seen<'_>) -> bool {
+pub(super) fn parked(s: &Seen<'_>) -> bool {
     s.sim.controls.parking_brake && stopped(s)
 }
 
-fn unparked(s: &Seen<'_>) -> bool {
+pub(super) fn unparked(s: &Seen<'_>) -> bool {
     !s.sim.controls.parking_brake
 }
 
-fn ready(s: &Seen<'_>) -> bool {
+pub(super) fn ready(s: &Seen<'_>) -> bool {
     unparked(s) && s.sim.controls.gear == Gear::Drive && !s.sim.player.lead().interlock
 }
 
@@ -167,13 +274,14 @@ fn signals(s: &Seen<'_>, side: Blinker) -> bool {
 }
 
 const LOOK: Lesson = Lesson {
+    craft: Craft::Bus,
     id: "look",
     title: "Look around the cab",
     about: "Find the wheel, the pedals, the parking brake, and the mirrors.",
     minutes: 2,
     learned: "You know where everything is.  Next, the bus moves.",
     cap: None,
-    trip: false,
+    place: Place::Lot,
     map: false,
     steps: &[
         Step {
@@ -244,13 +352,14 @@ const LOOK: Lesson = Lesson {
 };
 
 const GO: Lesson = Lesson {
+    craft: Craft::Bus,
     id: "go",
     title: "Go and stop",
     about: "Release the brakes, roll forward, and stop gently.",
     minutes: 3,
     learned: "You can start a bus, and stop one without a jolt.",
     cap: Some(6.0),
-    trip: false,
+    place: Place::Lot,
     map: false,
     steps: &[
         Step {
@@ -387,13 +496,14 @@ pub fn turn(side: f64) -> Vec<(DVec2, f64)> {
 }
 
 const STEER: Lesson = Lesson {
+    craft: Craft::Bus,
     id: "steer",
     title: "Steer",
     about: "Weave through cones, then turn right and left.",
     minutes: 5,
     learned: "You can place all 40 feet of the bus.",
     cap: Some(3.0),
-    trip: false,
+    place: Place::Lot,
     map: true,
     steps: &[
         Step {
@@ -483,13 +593,14 @@ fn lanes() -> Vec<Piece> {
 }
 
 const SIGNAL: Lesson = Lesson {
+    craft: Craft::Bus,
     id: "signal",
     title: "Mirrors, signals, and backing",
     about: "Change lanes safely, and back up a short way.",
     minutes: 5,
     learned: "Signal, look, and then move: that is the habit which keeps people safe.",
     cap: Some(4.5),
-    trip: false,
+    place: Place::Lot,
     map: true,
     steps: &[
         Step {
@@ -633,13 +744,14 @@ fn to_curb() -> Vec<Piece> {
 }
 
 const STOP: Lesson = Lesson {
+    craft: Craft::Bus,
     id: "stop",
     title: "Serve a bus stop",
     about: "Pull up to the curb, kneel, open the door, put out the ramp, and pull away.",
     minutes: 5,
     learned: "You can serve a stop, and everyone can board.",
     cap: Some(4.5),
-    trip: false,
+    place: Place::Lot,
     map: true,
     steps: &[
         Step {
@@ -782,13 +894,14 @@ fn sign_off(sim: &mut Sim) {
 }
 
 const LOG_ON: Lesson = Lesson {
+    craft: Craft::Bus,
     id: "log-on",
     title: "Get ready for service",
     about: "Log on, set the sign and the farebox, print a transfer, and announce a stop.",
     minutes: 3,
     learned: "The bus knows who you are, and riders know where the bus goes.",
     cap: Some(6.0),
-    trip: false,
+    place: Place::Lot,
     map: false,
     steps: &[
         Step {
@@ -876,29 +989,30 @@ const LOG_ON: Lesson = Lesson {
     ],
 };
 
-fn boarding(s: &Seen<'_>) -> bool {
+pub(super) fn boarding(s: &Seen<'_>) -> bool {
     s.sim.riders.unsettled(PLAYER) > 0
 }
 
-fn waits(s: &Seen<'_>) -> bool {
+pub(super) fn waits(s: &Seen<'_>) -> bool {
     matches!(s.sim.ops.phase(), Phase::Layover { trip } if
         f64::from(s.sim.ops.trip_plan(trip).start().0) - s.sim.time > 3.0)
 }
 
 /// Meters to the next stop.
-fn next_stop(s: &Seen<'_>) -> Option<f64> {
+pub(super) fn next_stop(s: &Seen<'_>) -> Option<f64> {
     let t = s.sim.ops.tracker()?;
     Some(t.trip.stops[t.next_stop()?].dist - s.sim.dist)
 }
 
 const TRIP: Lesson = Lesson {
+    craft: Craft::Bus,
     id: "trip",
     title: "Your first trip",
     about: "Drive Route 24 to a stop, with riders and light traffic, and with hints.",
     minutes: 10,
     learned: "That is the whole job.  Pick a route from the menu, and enjoy the drive.",
     cap: None,
-    trip: true,
+    place: Place::Street,
     map: false,
     steps: &[
         Step {
@@ -1001,4 +1115,25 @@ const TRIP: Lesson = Lesson {
     ],
 };
 
-pub const LESSONS: &[Lesson] = &[LOOK, GO, STEER, SIGNAL, STOP, LOG_ON, TRIP];
+pub const LESSONS: &[Lesson] = &[
+    LOOK,
+    GO,
+    STEER,
+    SIGNAL,
+    STOP,
+    LOG_ON,
+    TRIP,
+    light_rail::LOOK,
+    light_rail::GO,
+    light_rail::BELL,
+    light_rail::SPEED,
+    light_rail::STREET,
+    light_rail::STATION,
+    light_rail::TRIP,
+    commuter_rail::LOOK,
+    commuter_rail::GO,
+    commuter_rail::CONTROL,
+    commuter_rail::HORN,
+    commuter_rail::STATION,
+    commuter_rail::TRIP,
+];

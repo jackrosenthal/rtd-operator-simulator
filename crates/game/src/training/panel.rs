@@ -211,7 +211,7 @@ impl Training {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 16.0;
                         let [again, skip, menu] = &s.names;
-                        if self.in_lot() && small_button(ui, again.as_ref(), "Try again") {
+                        if self.practices() && small_button(ui, again.as_ref(), "Try again") {
                             choice = Some(Choice::Again);
                         }
                         if small_button(ui, skip.as_ref(), "Skip this step") {
@@ -268,6 +268,16 @@ impl Training {
                     feet(left)
                 ))
             }
+            // A train needs to brake long before the target.
+            Task::Halt(at, _) => {
+                let left = at - bus.front.x;
+                let far = s.units.distance(left);
+                let near = left.abs() < 100.0;
+                Some(format!(
+                    "{} to go",
+                    if near { feet(left.abs()) } else { far }
+                ))
+            }
             _ => None,
         }
     }
@@ -306,7 +316,7 @@ impl Training {
         if let Some((target, bus)) = self.target().zip(self.bus)
             && s.looking.is_none()
         {
-            let at = lot::world(target).extend(s.sim.player.lead().position.z + 3.2);
+            let at = self.ground.place(s.sim, target).0 + DVec3::Z * 3.2;
             if let Some(q) = project(s.camera, screen, at).filter(|q| screen.contains(*q)) {
                 let far = target.distance(bus.front);
                 if far > 6.0 {
@@ -383,7 +393,7 @@ impl Training {
 
     fn card(&self, ctx: &Context, s: &Scene<'_>) -> Option<Choice> {
         let mut choice = None;
-        let last = self.lesson + 1 == super::LESSONS.len();
+        let after = self.next();
         egui::Area::new(Id::unique("lesson done"))
             .anchor(Align2::CENTER_CENTER, vec2(0.0, -60.0))
             .show(ctx, |ui| {
@@ -401,20 +411,23 @@ impl Training {
                         None => says.to_owned(),
                     };
                     ui.horizontal(|ui| {
-                        if !last {
-                            let title = super::LESSONS[self.lesson + 1].title;
+                        if let Some(i) = after {
+                            let title = super::LESSONS[i].title;
                             if theme::primary(ui, &named(title, next), true) {
                                 choice = Some(Choice::Next);
                             }
                         }
                     });
                     ui.horizontal(|ui| {
-                        if self.in_lot() && theme::secondary(ui, &named("Do it again", again)) {
+                        if self.practices() && theme::secondary(ui, &named("Do it again", again)) {
                             choice = Some(Choice::Again);
                         }
-                        let says = if last { "Keep driving" } else { "All lessons" };
+                        let (says, then) = match after {
+                            Some(_) => ("All lessons", Choice::Lessons),
+                            None => ("Keep driving", Choice::Next),
+                        };
                         if theme::secondary(ui, says) {
-                            choice = Some(if last { Choice::Next } else { Choice::Lessons });
+                            choice = Some(then);
                         }
                     });
                 });

@@ -1,10 +1,12 @@
 //! The training lot: where the lot lies, what stands there, and where the bus
-//! is.  Places count meters along the lot and to the left of the middle.
+//! is.  Places count meters along the lot and to the left of the middle, or the
+//! same for the track of a train.
 
-use glam::{DVec2, dvec2};
+use glam::{DVec2, DVec3, dvec2};
 use rtd_core::vehicle::{VehicleSpec, VehicleState};
 use rtd_world::World;
 
+use crate::sim::Sim;
 use crate::sim::surface::Pad;
 
 pub const LENGTH: f64 = 160.0;
@@ -31,6 +33,36 @@ pub fn local(p: DVec2) -> DVec2 {
 pub fn height(world: &World, at: DVec2) -> Option<f64> {
     let near = world.horizon_height(at)?;
     Some(world.ground_within(at, near, 3.0).map_or(near, |h| h.z))
+}
+
+/// What the places of a lesson lie on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ground {
+    Lot,
+    /// The line of the trip, from this many meters on.
+    Track(f64),
+}
+
+impl Ground {
+    /// The place in the world, and the direction ahead there.
+    pub fn place(self, sim: &Sim, at: DVec2) -> (DVec3, f64) {
+        /// Meters which a platform lies above the rails, at most.
+        const STEP: f64 = 1.6;
+        let streets = sim.world.as_ref();
+        match self {
+            Self::Lot => {
+                let q = world(at);
+                let z = streets.and_then(|w| height(w, q)).unwrap_or(0.0);
+                (q.extend(z), HEADING)
+            }
+            Self::Track(from) => {
+                let (p, h) = sim.leg.line.at(from + at.x);
+                let q = p.truncate() + DVec2::from_angle(h).perp() * at.y;
+                let hit = streets.and_then(|w| w.ground_within(q, p.z, STEP));
+                (q.extend(hit.map_or(p.z, |g| g.z)), h)
+            }
+        }
+    }
 }
 
 /// Where the bus starts: the middle of the front, and the direction in
@@ -113,6 +145,15 @@ impl Footprint {
             half: f64::from(spec.width) / 2.0,
             front_axle: axle(true, spec.length * 0.2),
             rear_axle: axle(false, spec.length * 0.75),
+        }
+    }
+
+    /// A train with the front at `at` meters along the track.
+    pub fn on_track(spec: &VehicleSpec, at: f64) -> Self {
+        Self {
+            front: dvec2(at, 0.0),
+            ahead: DVec2::X,
+            ..Self::new(spec, &VehicleState::default())
         }
     }
 

@@ -307,6 +307,8 @@ pub struct Sim {
     chain_law: bool,
     pub chains: bool,
     pub enforcer: Enforcer,
+    /// A lesson pretends that a customer needs the bridge plate.
+    pub plate_lesson: bool,
     arriving: Option<Arriving>,
     /// The curb of the training lot.
     pub pad: Option<Pad>,
@@ -435,9 +437,10 @@ impl Sim {
         let cabins = cabin::cabins(&spec, &numbers, player.states().len());
         let controls = cab::at_rest(&spec);
         let density = f64::from(realism.traffic);
+        let alone = job.begin == Begin::Lot;
         let street = world
             .as_ref()
-            .map(|w| Street::new(w, day.clone(), job.seed, density));
+            .map(|w| Street::new(w, day.clone(), job.seed, density, alone));
         let printer = Printer::new(job.seed, job.begin != Begin::Report);
         let mut sim = Self {
             ridership: catalog.ridership.clone(),
@@ -505,6 +508,7 @@ impl Sim {
             chain_law: false,
             chains: false,
             enforcer: Enforcer::default(),
+            plate_lesson: false,
             arriving: None,
             pad: None,
             placed: DVec3::ZERO,
@@ -536,8 +540,13 @@ impl Sim {
         matches!(self.job.begin, Begin::Free | Begin::Lot)
     }
 
-    pub fn in_lot(&self) -> bool {
+    /// Whether a lesson runs in the lot, or on the empty line of a train.
+    pub fn practicing(&self) -> bool {
         self.job.begin == Begin::Lot
+    }
+
+    pub fn in_lot(&self) -> bool {
+        self.practicing() && !self.rail()
     }
 
     /// Puts the vehicle anywhere, at rest, with a straight line ahead.
@@ -959,6 +968,7 @@ impl Sim {
 
     fn set_down(&mut self, p: DVec3, heading: f64) {
         self.placed = p;
+        self.enforcer = Enforcer::default();
         self.lift = Lift::default();
         self.feel_road(p.z);
         let floor = floor(
@@ -1273,6 +1283,13 @@ impl Sim {
         self.find_obstacles(front.truncate());
         self.costs.charge(Part::World, &mut mark);
         if self.free() {
+            if self.practicing() && self.rail() {
+                // Nobody rides, but the bridge plate needs to know the ramps.
+                self.step_riders();
+                self.step_foot();
+                self.around.rail = Some(self.rail_scene());
+                self.around.crossing = self.rail_crossing();
+            }
             self.heard.clear();
             self.events.clear();
             self.peak = Motion::default();
@@ -2492,13 +2509,16 @@ impl Sim {
         /// Meters past the first stop at which the trip is under way.
         const LEFT: f64 = 100.0;
         self.end_riding();
+        self.plate_lesson = false;
         let dist = dist.clamp(0.0, self.leg.line.length());
         if let LegKind::Trip(t) = self.leg.kind
+            && !self.practicing()
             && dist > self.ops.trip_plan(t).stops[0].dist + LEFT
         {
             self.ops.resume(dist, self.time);
         }
         self.appear(dist);
+        self.land(false);
     }
 
     /// Goes on along the trip, to shortly before a stop farther ahead, with

@@ -398,7 +398,7 @@ impl Player {
         for (entry, shows) in [
             ("Pick a Route", "Find a route or a street"),
             ("Scenarios", "Colfax at rush hour"),
-            ("Learn to Drive", "Look around the cab"),
+            ("Learn to Drive", "Commuter Rail"),
             ("Extras", "Explore"),
             ("Career", "Finish your first shift to see your record here."),
             ("Settings", "Graphics"),
@@ -1390,6 +1390,9 @@ impl Player {
         self.title()?;
         self.click("Learn to Drive")?;
         self.frames(3);
+        self.picture("learn");
+        self.click("Bus")?;
+        self.frames(3);
         self.click("Start")?;
         self.wait_for_shift()?;
         self.frames(15);
@@ -1407,6 +1410,9 @@ impl Player {
         self.click("Choose a lesson")?;
         self.frames(3);
         self.need("Go and stop")?;
+        self.click("Back")?;
+        self.frames(3);
+        self.need("7 lessons")?;
         self.click("Back")?;
         self.title()
     }

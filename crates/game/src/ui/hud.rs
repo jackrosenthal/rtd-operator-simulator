@@ -195,7 +195,7 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status, train
         bar(ui, brake, RED);
     });
 
-    if sim.in_lot() {
+    if sim.practicing() {
         return;
     }
     let top = if training { 140.0 } else { 16.0 };

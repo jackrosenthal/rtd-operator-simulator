@@ -1,13 +1,13 @@
 //! Good first trips.
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 use jiff::civil::{Date, Weekday};
 use rtd_core::time::ServiceTime;
-use rtd_schedule::SpecIx;
 
 use crate::data::Catalog;
 use crate::headless::WorkArgs;
 use crate::job::{Begin, Job};
+use crate::training::lessons::{Craft, Place, Site};
 use crate::weather::Choice;
 
 pub struct Scenario {
@@ -117,24 +117,64 @@ const TRAINING: Scenario = Scenario {
     day: weekday,
 };
 
-/// Work for a lesson, in the lot or on the road, with a 40-foot bus.
-pub fn training(catalog: &Catalog, today: Date, lot: bool) -> Result<Job> {
-    let specs = &catalog.schedule.curated.specs;
-    let spec = specs.iter().position(|s| s.id == "gillig-lf40-6300");
-    let spec = spec.map(|i| SpecIx(i as u16));
-    let job = TRAINING.job(catalog, today)?;
-    let day = catalog.schedule.day(job.date);
-    let work = spec.zip(day.find(job.block, job.block_date));
-    Ok(Job {
-        begin: if lot { Begin::Lot } else { job.begin },
-        spec,
-        numbers: work.map_or_else(Vec::new, |(s, v)| crate::fleet::numbers(&day, v, s, None)),
-        ..job
-    })
+/// Work for a lesson, in practice or on the road.
+pub fn training(catalog: &Catalog, today: Date, craft: Craft, place: Place) -> Result<Job> {
+    let vehicle = Some(craft.vehicle().0);
+    match place {
+        Place::Lot | Place::Street => {
+            let job = TRAINING.work(catalog, today, vehicle)?;
+            let lot = matches!(place, Place::Lot);
+            Ok(Job {
+                begin: if lot { Begin::Lot } else { job.begin },
+                ..job
+            })
+        }
+        Place::Track(site) => Ok(Job {
+            begin: Begin::Lot,
+            ..on_line(catalog, today, vehicle, site)?
+        }),
+        Place::Line(site) => on_line(catalog, today, vehicle, site),
+    }
+}
+
+/// A trip which begins at the site's station, or passes there.
+fn on_line(catalog: &Catalog, today: Date, vehicle: Option<&str>, site: &Site) -> Result<Job> {
+    /// Seconds between two tries, since some trips cover only a part of the
+    /// line.
+    const EVERY: i32 = 600;
+    let first = Scenario {
+        route: site.route,
+        headsign: Some(site.headsign),
+        ..TRAINING
+    };
+    let net = &catalog.schedule.net;
+    let from = |job: Job| {
+        let day = catalog.schedule.day(job.date);
+        let v = day.vehicle(day.find(job.block, job.block_date)?);
+        let pattern = &net.patterns[net.trips[v.trips[job.trip].ix()].pattern.ix()];
+        let mut names = pattern.stops.iter().map(|s| &net.stops[s.stop.ix()].name);
+        let stop = names.position(|n| n.contains(site.station))?;
+        pattern
+            .headsign
+            .contains(site.headsign)
+            .then_some(Job { stop, ..job })
+    };
+    (0..9)
+        .filter_map(|i| {
+            let time = ServiceTime(first.time.0 + i * EVERY);
+            let work = Scenario { time, ..first }.work(catalog, today, vehicle);
+            from(work.ok()?)
+        })
+        .next()
+        .with_context(|| format!("no trip on the {} Line for the lesson", site.route))
 }
 
 impl Scenario {
     pub fn job(&self, catalog: &Catalog, today: Date) -> Result<Job> {
+        self.work(catalog, today, None)
+    }
+
+    fn work(&self, catalog: &Catalog, today: Date, vehicle: Option<&str>) -> Result<Job> {
         let ends = catalog.schedule.dates();
         let dates = (0..14)
             .filter_map(|i| today.checked_add(jiff::Span::new().days(i)).ok())
@@ -146,7 +186,7 @@ impl Scenario {
             time: self.time,
             trip: None,
             headsign: headsign.map(Into::into),
-            vehicle: None,
+            vehicle: vehicle.map(Into::into),
             livery: None,
             number: Vec::new(),
             weather: self.weather,

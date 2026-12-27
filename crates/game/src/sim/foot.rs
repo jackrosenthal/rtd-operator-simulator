@@ -355,7 +355,7 @@ impl Sim {
     }
 
     fn plate_target(&self) -> Option<Target> {
-        let wanted = self.riders.plate_wanted(PLAYER);
+        let wanted = self.riders.plate_wanted(PLAYER) || self.plate_lesson;
         match (self.controls.ramp, self.player.lead().ramp) {
             (false, r) if r <= 0.0 && !wanted => Some(Target::Seat),
             (false, r) if r <= 0.0 => Some(Target::Plate(true)),

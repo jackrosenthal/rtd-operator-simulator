@@ -10,16 +10,19 @@ use anyhow::{Context, Result, ensure};
 use egui::{Event, PointerButton, Pos2, RawInput, pos2, vec2};
 use glam::{DVec2, Vec2, dvec2};
 use rtd_core::vehicle::Gear;
+use rtd_ops::input::RailAspect;
 use rtd_render::{Capture, Gpu};
 use winit::keyboard::KeyCode;
 
-use super::lessons::{self, LESSONS, Task};
+use super::lessons::{self, Craft, LESSONS, Task};
 use super::lot::Footprint;
 use super::{Training, lot};
 use crate::app::Game;
 use crate::config::Config;
 use crate::input::{Button, Command};
 use crate::sim::autopilot::Autopilot;
+use crate::sim::leg::Line;
+use crate::ui::hud::Panel;
 use crate::view::camera::Mode;
 
 /// Seconds per frame.
@@ -81,7 +84,13 @@ pub fn run(
         pause: 0.0,
         size,
     };
-    for name in ["welcome", "lessons"] {
+    for name in [
+        "welcome",
+        "learn",
+        "lessons",
+        "lessons-light-rail",
+        "lessons-commuter-rail",
+    ] {
         p.game.open(name, "", None)?;
         p.shoot(name)?;
     }
@@ -170,6 +179,12 @@ impl Player {
         let mut last = None;
         let (mut time, mut tries, mut shot) = (0.0, 0, false);
         loop {
+            if self.game.play_mut().is_some_and(|p| !p.sim.settled()) {
+                // The train jumped, and the ground there has yet to load.
+                self.frame(Vec::new());
+                std::thread::sleep(Duration::from_millis(5));
+                continue;
+            }
             let t = self.training().context("the lesson ended early")?;
             let step = t.step;
             if last != Some(step) {
@@ -305,8 +320,12 @@ impl Player {
                 ];
                 self.drive(&path, Some(lessons::BERTH.0), false);
             }
-            // The street to the next stop is beyond this player.
-            Task::Until(_) if LESSONS[lesson].trip && step == 5 => {
+            Task::Halt(at, _) => self.roll(Some(at)),
+            Task::Pass(_) => self.roll(None),
+            Task::Blasts(pattern) => self.blow(pattern),
+            Task::Wait(_) => self.key(Command::Hurry, true),
+            // The way to the next stop is beyond this player.
+            Task::Until(_) if LESSONS[lesson].trip() && travels(lesson, step) => {
                 if let Some(p) = self.game.play_mut()
                     && p.sim.autopilot.is_none()
                 {
@@ -322,13 +341,22 @@ impl Player {
     fn follow(&mut self, lesson: usize, step: usize) -> Result<()> {
         let s = &LESSONS[lesson].steps[step];
         if s.cues.is_empty() {
-            return self.touch(step);
+            let open = |p: &mut crate::play::Play| p.panel == Panel::Terminal;
+            return match self.game.play_mut().is_some_and(open) {
+                true => self.touch(step),
+                false => Ok(()),
+            };
         }
         let commands = s.cues.iter().filter_map(|c| match c.what {
             super::cues::What::Do(d) => Some((d, c.hold)),
             super::cues::What::Look => None,
         });
-        let commands: Vec<_> = commands.collect();
+        let mut commands: Vec<_> = commands.collect();
+        if LESSONS[lesson].craft != Craft::Bus {
+            // The handle of a train goes one way at a time.
+            let first = commands.iter().find(|c| HANDLE.contains(&c.0)).copied();
+            commands.retain(|c| !HANDLE.contains(&c.0) || Some(*c) == first);
+        }
         for &(c, _) in commands.iter().filter(|c| c.1) {
             self.key(c, true);
         }
@@ -424,6 +452,57 @@ impl Player {
         self.frame(vec![Event::PointerMoved(pos2(0.0, self.size.1 as f32))]);
     }
 
+    /// Sounds the horn in long and short blasts.
+    fn blow(&mut self, pattern: &[bool]) {
+        if self.pause > 0.0 {
+            return;
+        }
+        let Some(&long) = pattern.get(self.phase / 2) else {
+            self.phase = 0;
+            return;
+        };
+        let sounds = self.phase.is_multiple_of(2);
+        self.key(Command::Horn, sounds);
+        self.pause = match (sounds, long) {
+            (false, _) => 0.5,
+            (true, true) => 1.2,
+            (true, false) => 0.3,
+        };
+        self.phase += 1;
+    }
+
+    /// Drives a train at the limit, and stops with the front at `stop` meters
+    /// along the practice track.
+    fn roll(&mut self, stop: Option<f64>) {
+        /// Braking in m/s² for a limit, and for a stop.
+        const SLOWS: f64 = 0.7;
+        const STOPS: f64 = 0.35;
+        let Some(p) = self.game.play_mut() else {
+            return;
+        };
+        let sim = &p.sim;
+        let (Line::Rail(track), Some(t)) = (&sim.leg.line, &p.training) else {
+            return;
+        };
+        let mut top = track.speed_ahead(sim.dist, SLOWS) - 0.5;
+        top = top.min(t.cap().unwrap_or(f64::INFINITY) - 0.5);
+        let signal = sim.around.rail.as_ref().and_then(|r| r.signal);
+        let red = signal.filter(|s| s.aspect == RailAspect::Stop);
+        let red = red.map(|s| f64::from(s.distance) - 5.0);
+        let post = stop.zip(t.bus).map(|(s, b)| s - b.front.x);
+        let left = [red, post].into_iter().flatten().reduce(f64::min);
+        if let Some(left) = left {
+            top = top.min(match left {
+                l if l < 0.3 => -1.0,
+                l => (2.0 * STOPS * (l - 0.5).max(0.0)).sqrt().max(0.35),
+            });
+        }
+        let want = ((top - sim.speed()) * 0.9).clamp(-0.9, 1.0) as f32;
+        let off = want - sim.controls.master;
+        self.key(Command::Accelerate, off > 0.08);
+        self.key(Command::Brake, off < -0.08);
+    }
+
     /// Steers toward a point ahead on the path with short presses, and stops
     /// with the front at `stop`.
     fn drive(&mut self, path: &[DVec2], stop: Option<f64>, back: bool) {
@@ -471,6 +550,16 @@ impl Player {
         self.key(Command::Brake, slow);
         self.key(Command::Accelerate, !slow && speed < top);
     }
+}
+
+/// What moves the handle of a train.
+const HANDLE: [Command; 3] = [Command::Accelerate, Command::Coast, Command::Brake];
+
+/// Whether a step of a trip goes from one stop to the next.
+fn travels(lesson: usize, step: usize) -> bool {
+    let cues = LESSONS[lesson].steps[step].cues;
+    let uses = |c| cues.iter().any(|q| q.what == super::cues::What::Do(c));
+    uses(Command::Accelerate) && uses(Command::Brake)
 }
 
 /// The point `reach` meters farther along the path than the point closest to

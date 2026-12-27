@@ -17,7 +17,8 @@ pub enum Begin {
     FirstStop,
     /// At the first stop, without riders, duties, or a schedule to keep.
     Free,
-    /// The same in the training lot, away from the streets.
+    /// The same in the training lot, away from the streets, or for a train on
+    /// an empty line.
     Lot,
 }
 

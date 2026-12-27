@@ -24,7 +24,7 @@ use crate::sim::cab::{self, Switched};
 use crate::sim::{PLAYER, Player, Sim, worth_showing};
 use crate::sound::Sounds;
 use crate::training::panel::{Choice, Scene};
-use crate::training::{Eyes, News, Seen, Training, cues, lessons::LESSONS};
+use crate::training::{Eyes, News, Seen, Training, cues, lessons::Task};
 use crate::ui::hud::{self, Panel, Toast};
 use crate::view::View;
 use crate::view::camera::{Look, Mode};
@@ -224,8 +224,8 @@ impl Play {
         for n in &notices {
             match &n.kind {
                 NoticeKind::Phase(Phase::Complete) => {}
-                // The lot has no schedule.
-                _ if self.sim.in_lot() => {}
+                // Practice has no schedule.
+                _ if self.sim.practicing() => {}
                 NoticeKind::Violation(_) | NoticeKind::Coaching(_) if self.practice => {}
                 _ if self.ride.is_some() => {}
                 k if worth_showing(k) => {
@@ -494,12 +494,19 @@ impl Play {
             c.brake = c.brake.max(0.6);
         }
         if let Some(t) = &mut self.training {
-            if t.holds_brake(c.throttle > 0.02) {
-                c.brake = c.brake.max(0.6);
+            if t.holds_brake(c.throttle > 0.02 || c.master > 0.02) {
+                if rail {
+                    c.master = c.master.min(-0.5);
+                } else {
+                    c.brake = c.brake.max(0.6);
+                }
             }
             if let Some(cap) = t.cap() {
-                let left = cap as f32 - speed.abs();
-                c.throttle *= left.clamp(0.0, 1.0);
+                let left = (cap as f32 - speed.abs()).clamp(0.0, 1.0);
+                c.throttle *= left;
+                if c.master > 0.0 {
+                    c.master *= left;
+                }
             }
         }
         let turning = sim.turning();
@@ -539,7 +546,7 @@ impl Play {
         self.pedals.reset();
         self.owed = 0.0;
         self.status = self.sim.ops.status();
-        if self.sim.in_lot() && self.status.operator.is_none() {
+        if self.sim.practicing() && self.status.operator.is_none() {
             // The terminal asks for the operator again.
             self.devices = Devices::new(&self.sim);
         }
@@ -555,7 +562,7 @@ impl Play {
         let t = self.training.as_ref()?;
         let done = t.finished();
         pressed.iter().find_map(|c| match c {
-            Command::Riders if t.in_lot() => Some(Choice::Again),
+            Command::Riders if t.practices() => Some(Choice::Again),
             Command::Skip if done => Some(Choice::Next),
             Command::Skip => Some(Choice::Skip),
             _ => None,
@@ -623,8 +630,8 @@ impl Play {
         }
     }
 
-    /// Whether a command works now.  The lot has no people, no work, and no
-    /// place to walk.
+    /// Whether a command works now.  Practice has no people and no work, and
+    /// only a train has a place to walk.
     fn allows(&self, c: Command) -> bool {
         if self.ride.is_some() {
             return matches!(
@@ -640,7 +647,8 @@ impl Play {
         if c == Command::Skip {
             return false;
         }
-        !t.in_lot()
+        !t.practices()
+            || c == Command::Walk && self.sim.rail()
             || !matches!(
                 c,
                 Command::Riders
@@ -676,13 +684,13 @@ impl Play {
             }
             Some(Choice::Again) => t.retry(sim),
             Some(Choice::Skip) => t.skip(sim),
-            Some(Choice::Next) if t.lesson + 1 < LESSONS.len() => {
-                asks.push(Ask::Lesson(Some(t.lesson + 1)));
-                Vec::new()
-            }
             Some(Choice::Next) => {
-                self.training = None;
-                return;
+                let Some(next) = t.next() else {
+                    self.training = None;
+                    return;
+                };
+                asks.push(Ask::Lesson(Some(next)));
+                Vec::new()
             }
             Some(Choice::Lessons) => {
                 asks.push(Ask::Lesson(None));
@@ -714,7 +722,7 @@ impl Play {
         news.extend(t.proceed(sim, praise));
         let cues = t.step().map_or(&[][..], |s| s.cues);
         t.caps = cues.iter().map(|c| cues::cap(input, config, c)).collect();
-        view.stage(sim, t.in_lot().then(|| t.stage()));
+        view.stage(sim, t.practices().then(|| (t.stage(), t.ground)));
         let lesson = t.lesson();
         for n in news {
             match n {
@@ -879,7 +887,7 @@ impl Play {
             project(camera, ctx.content_rect(), head)
         };
         let training = self.training.is_some();
-        if sim.free() && !(sim.in_lot() && self.panel == Panel::Terminal) {
+        if sim.free() && !(sim.practicing() && self.panel == Panel::Terminal) {
             self.panel = Panel::None;
         }
         hud::speech(ctx, sim, self.panel, place);
@@ -887,7 +895,7 @@ impl Play {
             hud::thoughts(ctx, sim, place);
         }
         // The first lesson is about the cab, which the panel would cover.
-        let bare = |t: &Training| t.in_lot() && t.lesson().cap.is_none();
+        let bare = |t: &Training| matches!(t.lesson().steps[0].task, Task::LookAround);
         if let Some(r) = &self.ride {
             if config.play.hud || r.end.is_some() {
                 self.clicked = crate::ui::ride::overlay(ctx, sim, r, config);
@@ -900,7 +908,7 @@ impl Play {
                 .then(|| hud::hint(sim, status, &config.bindings))
                 .flatten();
         // The trip of the training has riders who ask.
-        let asked = config.play.hints && training && !sim.in_lot() && self.panel == Panel::None;
+        let asked = config.play.hints && training && !sim.practicing() && self.panel == Panel::None;
         let ticket = hud::ticket(sim, &config.bindings);
         // The terminal's panel says the same.
         let covered = self.panel == Panel::Terminal && ticket.is_some();

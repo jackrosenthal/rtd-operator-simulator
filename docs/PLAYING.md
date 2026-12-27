@@ -68,9 +68,11 @@ Route" offers every trip of any day in the schedule.
 
 ## Training
 
-"Learn to Drive" in the menu teaches the controls in an empty parking lot, one
-at a time.  Take the lessons in any order; the list remembers which ones you
-finished.
+"Learn to Drive" in the menu teaches the controls one at a time.  Pick a bus,
+light rail, or commuter rail, and take the lessons in any order; the list
+remembers which ones you finished.
+
+The bus lessons happen in an empty parking lot:
 
 | Lesson | What you practice |
 | --- | --- |
@@ -82,6 +84,29 @@ finished.
 | Get ready for service | Logging on, the destination sign, the farebox, and announcements |
 | Your first trip | Driving route 24 to a stop, with riders and light traffic |
 
+The light rail lessons happen on empty track of the W Line, and on Welton Street:
+
+| Lesson | What you practice |
+| --- | --- |
+| Look around the cab | The handle, the reverser, the bell, and the door buttons |
+| Go, coast, and stop | Moving the handle, and stopping between two posts |
+| Bell, horn, and crossings | What each signal means, and crossing a street behind gates |
+| Speed limits and signals | Slowing before a lower limit, and speeding up at a higher one |
+| Drive in the street | The bar signals of downtown |
+| Serve a station | The high block, the doors, and the bridge plate |
+| Your first trip | Driving the W Line from Golden to the next station, with riders |
+
+The commuter rail lessons happen on empty track of the A Line:
+
+| Lesson | What you practice |
+| --- | --- |
+| Look around the cab | The handle, the reverser, the cab signal, and the horn |
+| Go, coast, and stop | Reaching 79 mph, and braking half a mile ahead |
+| Train control | Answering a warning, and going on after a penalty stop |
+| Horn and crossings | The horn signal for crossings, and quiet zones |
+| Serve a station | Stopping at the platform, the doors, and leaving on time |
+| Your first trip | Driving the A Line from the airport to the next station, with riders |
+
 Follow the one instruction at the top of the screen.  The keys on the screen
 follow your settings, and change to the names of buttons and sticks when you use
 a controller or a wheel.
@@ -89,7 +114,7 @@ a controller or a wheel.
 - R starts the current part again, and Enter skips a step.
 - Escape leads to the list of lessons, and out of the training.
 - Mistakes have no effect on the career record.  In the lot, the bus stays below
-  15 mph.
+  15 mph.  Most of the light rail lessons keep the train below 30 mph.
 
 ## Graphics
 

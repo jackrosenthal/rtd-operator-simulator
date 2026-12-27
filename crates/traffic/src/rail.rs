@@ -1221,6 +1221,9 @@ impl Traffic {
     }
 
     fn enter_trains(&mut self) {
+        if self.config.empty_tracks {
+            return;
+        }
         let day = self.day.clone();
         let center = self.focus.truncate();
         let farther = self.config.trains;

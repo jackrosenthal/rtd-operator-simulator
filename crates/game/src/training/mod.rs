@@ -1,8 +1,11 @@
-//! Training: lessons in an empty lot, and then a first trip.  Shows one
-//! instruction at a time, and waits until the player has followed it.
+//! Training: lessons in an empty lot or on an empty track, and then a first
+//! trip.  Shows one instruction at a time, and waits until the player has
+//! followed it.
 
+pub mod commuter_rail;
 pub mod cues;
 pub mod lessons;
+pub mod light_rail;
 pub mod lot;
 pub mod menu;
 pub mod panel;
@@ -18,8 +21,8 @@ use crate::sim::Sim;
 use crate::ui::hud::Panel;
 use crate::view::camera::Look;
 use cues::{Cap, Cue, What};
-use lessons::{Gate, LESSONS, Lesson, Step, Task};
-use lot::{Footprint, Piece, Pose};
+use lessons::{Craft, Gate, LESSONS, Lesson, Place, Site, Step, Task};
+use lot::{Footprint, Ground, Piece, Pose};
 
 /// Seconds which a remark stays.
 const REMARK: f64 = 5.0;
@@ -93,6 +96,46 @@ struct Memo {
     braking: f64,
     /// The bus went past the place to stop.
     missed: bool,
+    horn: Horn,
+    /// Time of day when the step began.
+    since: Option<f64>,
+}
+
+/// The blasts of the horn so far.
+#[derive(Clone, Copy, Debug, Default)]
+struct Horn {
+    /// Seconds for which the horn has sounded.
+    on: f64,
+    /// Seconds since the last blast.
+    off: f64,
+    done: usize,
+}
+
+impl Horn {
+    /// Follows a pattern of long (`true`) and short blasts.  Returns whether a
+    /// blast which just ended was right, and starts over after a wrong one.
+    fn step(&mut self, pattern: &[bool], sounds: bool, dt: f64) -> Option<bool> {
+        /// Seconds of a long blast, as the rules judge the horn at a crossing.
+        const LONG: f64 = 0.8;
+        /// Seconds of silence after which the signal starts over.
+        const PAUSE: f64 = 4.0;
+        if sounds {
+            self.on += dt;
+            self.off = 0.0;
+            return None;
+        }
+        self.off += dt;
+        if self.on == 0.0 {
+            if self.off > PAUSE {
+                self.done = 0;
+            }
+            return None;
+        }
+        let long = std::mem::take(&mut self.on) >= LONG;
+        let right = pattern.get(self.done) == Some(&long);
+        self.done = if right { self.done + 1 } else { 0 };
+        Some(right)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -103,6 +146,7 @@ struct Trail {
 
 pub struct Training {
     pub lesson: usize,
+    pub ground: Ground,
     step: usize,
     memo: Memo,
     remark: Option<Remark>,
@@ -131,11 +175,23 @@ fn cross(memo: &mut Memo, gate: &Gate, front: DVec2) -> Option<bool> {
     crossed.then(|| along.perp_dot(to).abs() < gate.half - 0.7)
 }
 
+/// Where a station of the trip lies, in meters along the line.
+fn station(sim: &Sim, site: &Site) -> f64 {
+    let stops = sim.trip_plan().map_or(&[][..], |t| &t.stops);
+    let stop = stops.iter().find(|s| s.name.contains(site.station));
+    stop.map_or(0.0, |s| s.dist)
+}
+
 impl Training {
     /// Begins a lesson, and moves the bus to where the lesson starts.
     pub fn new(lesson: usize, sim: &mut Sim) -> Self {
+        let lesson = lesson.min(LESSONS.len() - 1);
         let mut t = Self {
-            lesson: lesson.min(LESSONS.len() - 1),
+            lesson,
+            ground: match LESSONS[lesson].place {
+                Place::Track(site) => Ground::Track(station(sim, site)),
+                _ => Ground::Lot,
+            },
             step: 0,
             memo: Memo::default(),
             remark: None,
@@ -164,9 +220,15 @@ impl Training {
         self.step().is_none()
     }
 
-    /// Whether the lesson happens in the lot.
-    pub fn in_lot(&self) -> bool {
-        !self.lesson().trip
+    /// The lesson after this one, for the same vehicle.
+    pub fn next(&self) -> Option<usize> {
+        Craft::after(self.lesson)
+    }
+
+    /// Whether the lesson happens in the lot or on a practice track, away from
+    /// riders and the schedule.
+    pub fn practices(&self) -> bool {
+        !self.lesson().trip()
     }
 
     /// The control or mirror which the step is about.
@@ -192,7 +254,7 @@ impl Training {
     /// and after the lesson.
     pub fn holds_brake(&mut self, pedal: bool) -> bool {
         self.waiting &= !pedal;
-        self.waiting || self.in_lot() && self.finished()
+        self.waiting || self.practices() && self.finished()
     }
 
     fn enter(&mut self, sim: &mut Sim) -> bool {
@@ -214,8 +276,13 @@ impl Training {
     }
 
     fn place(&mut self, sim: &mut Sim, Pose(u, v, degrees): Pose, rolling: bool) {
-        let heading = lot::world_heading(degrees.to_radians());
-        sim.put(lot::world(glam::dvec2(u, v)), heading);
+        match self.ground {
+            Ground::Lot => {
+                let heading = lot::world_heading(degrees.to_radians());
+                sim.put(lot::world(glam::dvec2(u, v)), heading);
+            }
+            Ground::Track(from) => sim.jump(from + u),
+        }
         self.rolling = rolling;
         self.waiting = rolling;
         self.bus = None;
@@ -255,7 +322,7 @@ impl Training {
         let Some(s) = self.step() else {
             return news;
         };
-        if let Some(pose) = s.task.end().filter(|_| self.in_lot()) {
+        if let Some(pose) = s.task.end().filter(|_| self.practices()) {
             self.place(sim, pose, true);
             news.push(News::Moved);
         }
@@ -266,7 +333,7 @@ impl Training {
 
     /// Call before the first look at a frame.
     pub fn prepare(&mut self, sim: &mut Sim) {
-        if std::mem::take(&mut self.rolling) {
+        if sim.settled() && std::mem::take(&mut self.rolling) {
             sim.controls.gear = Gear::Drive;
             sim.controls.parking_brake = false;
         }
@@ -282,14 +349,26 @@ impl Training {
             self.say(Tone::Good, praise);
             news.push(News::Praise);
             self.advance(sim, &mut news);
-        } else if self.in_lot() && self.bus.is_some_and(|b| !b.inside_lot()) {
+        } else if self.bus.is_some_and(|b| self.beyond(&b)) {
             news = self.retry(sim);
             self.say(
                 Tone::Gentle,
-                "The bus left the lot, so here is a fresh start.",
+                match self.ground {
+                    Ground::Lot => "The bus left the lot, so here is a fresh start.",
+                    Ground::Track(_) => "The practice track ends here, so here is a fresh start.",
+                },
             );
         }
         news
+    }
+
+    /// Whether the bus left the place of the lesson.
+    fn beyond(&self, bus: &Footprint) -> bool {
+        match self.lesson().place {
+            Place::Lot => !bus.inside_lot(),
+            Place::Track(site) => bus.front.x > site.until,
+            Place::Street | Place::Line(_) => false,
+        }
     }
 
     /// Returns praise once the step is done.
@@ -300,15 +379,27 @@ impl Training {
         self.remark.take_if(|r| r.left <= 0.0);
         let s = self.step()?;
         let sim = seen.sim;
+        if !sim.settled() {
+            return None;
+        }
         self.memo.waited += seen.dt;
+        if let Some(slip) = s.slip.and_then(|f| f(seen)) {
+            self.say(Tone::Gentle, slip);
+        }
         self.memo.braking = self
             .memo
             .braking
             .max(-sim.comfort().longitudinal * sim.speed().signum());
-        if self.in_lot() {
-            let bus = Footprint::new(&sim.spec, sim.player.lead());
-            self.follow(&bus);
-            self.bus = Some(bus);
+        match self.ground {
+            _ if !self.practices() => {}
+            Ground::Lot => {
+                let bus = Footprint::new(&sim.spec, sim.player.lead());
+                self.follow(&bus);
+                self.bus = Some(bus);
+            }
+            Ground::Track(from) => {
+                self.bus = Some(Footprint::on_track(&sim.spec, sim.dist - from));
+            }
         }
         let stopped = sim.speed().abs() < 0.1;
         let done = match s.task {
@@ -333,6 +424,10 @@ impl Training {
             Task::Gates(gates) => return self.gates(gates),
             Task::Stop(gate) => return self.stop(&gate, stopped),
             Task::Curb => return self.curb(stopped),
+            Task::Halt(at, off) => return self.halt(at, off, stopped),
+            Task::Pass(at) => self.bus.is_some_and(|b| b.front.x > at),
+            Task::Blasts(pattern) => return self.blasts(pattern, sim.controls.horn, seen.dt),
+            Task::Wait(seconds) => sim.time - *self.memo.since.get_or_insert(sim.time) >= seconds,
         };
         done.then(|| s.praise.into())
     }
@@ -400,8 +495,6 @@ impl Training {
     fn stop(&mut self, gate: &Gate, stopped: bool) -> Option<String> {
         /// Meters which the front may be before or beyond the line.
         const REACH: f64 = 2.5;
-        /// Deceleration in m/s² which standing riders notice.
-        const FIRM: f64 = 1.9;
         let (bus, s) = (self.bus?, self.step()?);
         let to = gate.at - bus.front;
         let along = DVec2::from_angle(gate.heading.to_radians());
@@ -412,11 +505,35 @@ impl Training {
         if !stopped || ahead.abs() > REACH || self.memo.missed {
             return None;
         }
-        Some(if self.memo.braking > FIRM {
+        Some(self.softly(s))
+    }
+
+    /// Praise for a stop in the right place.
+    fn softly(&self, s: &Step) -> String {
+        /// Deceleration in m/s² which standing riders notice.
+        const FIRM: f64 = 1.9;
+        if self.memo.braking > FIRM {
             "You stopped in the right place.  Next time, brake a little earlier.".into()
         } else {
             s.praise.into()
-        })
+        }
+    }
+
+    fn halt(&mut self, at: f64, off: f64, stopped: bool) -> Option<String> {
+        let (bus, s) = (self.bus?, self.step()?);
+        let ahead = at - bus.front.x;
+        self.memo.missed = ahead < -off;
+        (stopped && ahead.abs() <= off).then(|| self.softly(s))
+    }
+
+    fn blasts(&mut self, pattern: &[bool], sounds: bool, dt: f64) -> Option<String> {
+        let s = self.step()?;
+        let right = self.memo.horn.step(pattern, sounds, dt)?;
+        if !right {
+            self.say(Tone::Gentle, "Not quite.  Begin again, and take your time.");
+            return None;
+        }
+        (self.memo.horn.done == pattern.len()).then(|| s.praise.into())
     }
 
     fn curb(&mut self, stopped: bool) -> Option<String> {
@@ -444,7 +561,7 @@ impl Training {
         }
         let go = |c: &Cue| match c.what {
             What::Do(Command::Accelerate) => true,
-            What::Do(Command::Brake) => !self.in_lot(),
+            What::Do(Command::Brake) => !self.practices(),
             _ => false,
         };
         let drives = s.task.end().is_some() || s.cues.iter().any(go);
@@ -454,11 +571,12 @@ impl Training {
         (self.memo.waited > PATIENCE && !s.hint.is_empty()).then(|| s.hint.into())
     }
 
-    /// Where to go, on the ground of the lot.
+    /// Where to go, on the ground of the lesson.
     fn target(&self) -> Option<DVec2> {
         match self.step()?.task {
             Task::Gates(g) => g.get(self.memo.count).map(|g| g.at),
             Task::Stop(g) => Some(g.at),
+            Task::Halt(at, _) => Some(glam::dvec2(at, 0.0)),
             Task::Curb => Some(glam::dvec2(lessons::BERTH.0, lessons::BERTH.1)),
             _ => None,
         }
@@ -488,5 +606,27 @@ mod tests {
         let mut memo = Memo::default();
         assert_eq!(cross(&mut memo, &gate, dvec2(12.0, 0.0)), None);
         assert_eq!(cross(&mut memo, &gate, dvec2(14.0, 0.0)), None);
+    }
+
+    #[test]
+    fn the_horn_starts_over_after_a_wrong_blast_or_a_long_pause() {
+        let mut horn = Horn::default();
+        let mut blast = |on: f64, off: f64| {
+            let run = |seconds: f64| 0..(seconds / 0.1).round() as usize;
+            for _ in run(on) {
+                horn.step(&[true, true, false, true], true, 0.1);
+            }
+            let mut right = None;
+            for _ in run(off) {
+                right = right.or(horn.step(&[true, true, false, true], false, 0.1));
+            }
+            (right, horn.done)
+        };
+        assert_eq!(blast(1.2, 0.5), (Some(true), 1));
+        assert_eq!(blast(0.3, 0.5), (Some(false), 0));
+        assert_eq!(blast(1.2, 5.0), (Some(true), 0));
+        for (long, done) in [(1.2, 1), (1.0, 2), (0.3, 3), (1.5, 4)] {
+            assert_eq!(blast(long, 0.5), (Some(true), done));
+        }
     }
 }

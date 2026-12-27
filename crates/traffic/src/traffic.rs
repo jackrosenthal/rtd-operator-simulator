@@ -52,6 +52,8 @@ pub struct Config {
     /// leave.
     pub buses: f64,
     pub trains: f64,
+    /// No train runs except for the player's.
+    pub empty_tracks: bool,
 }
 
 impl Default for Config {
@@ -66,6 +68,7 @@ impl Default for Config {
             span: 1.0,
             buses: 0.0,
             trains: 0.0,
+            empty_tracks: false,
         }
     }
 }

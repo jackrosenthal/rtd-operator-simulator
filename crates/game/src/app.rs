@@ -34,7 +34,7 @@ use crate::show::still::Still;
 use crate::show::{Look, Show, Streets};
 use crate::sim::{Realism, Sim};
 use crate::sound::Sounds;
-use crate::training::lessons::LESSONS;
+use crate::training::lessons::{Craft, LESSONS, Lesson};
 use crate::training::menu::{self, Paused};
 use crate::training::panel::Choice;
 use crate::ui::explore::{self, MenuChoice, StartPage, StillChoice};
@@ -43,6 +43,7 @@ use crate::ui::pick::PickScreen;
 use crate::ui::poster::{self, Poster};
 use crate::ui::screens::{self, ExtrasChoice, PauseChoice, Scenic, TitleChoice};
 use crate::ui::settings::SettingsScreen;
+use crate::ui::thumbs::Thumbs;
 use crate::ui::work::{Outcome, WorkScreen};
 use crate::ui::{overlay, ride, theme};
 use crate::view::camera::Mode;
@@ -72,7 +73,9 @@ enum Screen {
     PauseSettings,
     /// Offers the training on the first start.
     Welcome,
-    Lessons,
+    /// Picks what to learn to drive.
+    Learn,
+    Lessons(Craft),
     Debrief(Box<Debrief>),
 }
 
@@ -115,6 +118,8 @@ pub struct Game {
     pick: Option<PickScreen>,
     /// Where the player picks the vehicle.
     garage: Option<Garage>,
+    /// Pictures for the choice of what to learn.
+    thumbs: Thumbs,
     race: Option<BusRace>,
     rides: Option<WorkScreen>,
     settings: SettingsScreen,
@@ -175,6 +180,7 @@ impl Game {
             work: None,
             pick: None,
             garage: None,
+            thumbs: Thumbs::default(),
             race: None,
             rides: None,
             career,
@@ -289,7 +295,10 @@ impl Game {
                 Screen::Ride
             }
             "welcome" => Screen::Welcome,
-            "lessons" => Screen::Lessons,
+            "learn" => Screen::Learn,
+            "lessons" => Screen::Lessons(Craft::Bus),
+            "lessons-light-rail" => Screen::Lessons(Craft::LightRail),
+            "lessons-commuter-rail" => Screen::Lessons(Craft::CommuterRail),
             _ => anyhow::bail!("no screen is named {name}"),
         };
         Ok(())
@@ -403,7 +412,7 @@ impl Game {
             return;
         }
         if p.practice {
-            self.screen = Screen::Lessons;
+            self.screen = Screen::Learn;
             return;
         }
         if p.sim.free() {
@@ -483,7 +492,7 @@ impl Game {
         let play = &self.config.play;
         // A beginner meets few people, and no surprises.
         let calm = |usual: f32, share: f32| match lesson {
-            Some(i) if LESSONS[i].trip => usual.min(1.0) * share,
+            Some(i) if LESSONS[i].trip() => usual.min(1.0) * share,
             Some(_) => 0.0,
             None => usual,
         };
@@ -634,7 +643,7 @@ impl Game {
             Screen::Title | Screen::Welcome | Screen::Extras => true,
             Screen::Race => self.race.as_ref().is_some_and(|r| r.arena.is_none()),
             // The lot stays loaded for the next lesson.
-            Screen::Lessons => self.play.is_none(),
+            Screen::Learn | Screen::Lessons(_) => self.play.is_none(),
             _ => false,
         }
     }
@@ -1055,7 +1064,7 @@ impl Game {
                 Ask::Ride(wish) => self.wish(wish),
                 Ask::Lesson(None) => {
                     self.sounds.set_paused(true);
-                    self.screen = Screen::Lessons;
+                    self.screen = self.lessons();
                 }
             }
         }
@@ -1152,19 +1161,30 @@ impl Game {
                 menu::welcome(ui, &scenery(&self.show, &self.still, poster)).map(|yes| {
                     self.config.play.training_offered = true;
                     self.apply_settings();
-                    if yes { Screen::Lessons } else { Screen::Title }
+                    if yes {
+                        Screen::Lessons(Craft::Bus)
+                    } else {
+                        Screen::Title
+                    }
                 })
             }
-            Screen::Lessons => {
+            Screen::Learn => {
+                self.thumbs.begin();
                 let scenic = scenery(&self.show, &self.still, poster);
                 let done = &self.config.play.lessons;
-                let (back, pick) = menu::lessons(ui, done, &scenic);
+                let (back, pick) = menu::vehicles(ui, done, &mut self.thumbs, &scenic);
+                pick.map(Screen::Lessons).or(back.then_some(Screen::Title))
+            }
+            Screen::Lessons(craft) => {
+                let scenic = scenery(&self.show, &self.still, poster);
+                let done = &self.config.play.lessons;
+                let (back, pick) = menu::lessons(ui, *craft, done, &scenic);
                 match pick {
                     Some(i) => {
                         self.learn(i);
                         None
                     }
-                    None => back.then_some(Screen::Title),
+                    None => back.then_some(Screen::Learn),
                 }
             }
             Screen::Debrief(d) => screens::debrief(ui, d).then(|| {
@@ -1214,7 +1234,7 @@ impl Game {
                 Some(Screen::Work)
             }
             TitleChoice::Suggested => Some(Screen::Suggested),
-            TitleChoice::Tutorial => Some(Screen::Lessons),
+            TitleChoice::Tutorial => Some(Screen::Learn),
             TitleChoice::Extras => Some(Screen::Extras),
             TitleChoice::Career => Some(Screen::Career),
             TitleChoice::Settings => Some(Screen::Settings),
@@ -1277,10 +1297,20 @@ impl Game {
         }
     }
 
-    /// Begins a lesson, at once when the bus is in the lot already.
+    /// The lessons for the vehicle of the current one.
+    fn lessons(&self) -> Screen {
+        let t = self.play.as_ref().and_then(|p| p.training.as_ref());
+        t.map_or(Screen::Learn, |t| Screen::Lessons(t.lesson().craft))
+    }
+
+    /// Begins a lesson, at once when the bus is in the right place already.
     pub fn learn(&mut self, lesson: usize) {
-        let lot = !LESSONS[lesson].trip;
-        if let Some(p) = self.play.as_mut().filter(|p| lot && p.sim.in_lot()) {
+        let Lesson { craft, place, .. } = LESSONS[lesson];
+        let there = |p: &&mut Play| {
+            let now = p.training.as_ref().map(|t| t.lesson());
+            now.is_some_and(|l| l.place.joins(place))
+        };
+        if let Some(p) = self.play.as_mut().filter(there) {
             p.train(lesson);
             self.sounds.set_paused(false);
             self.view.rig.center();
@@ -1291,7 +1321,7 @@ impl Game {
         let Some(catalog) = self.catalog.clone() else {
             return;
         };
-        match scenario::training(&catalog, self.today, lot) {
+        match scenario::training(&catalog, self.today, craft, place) {
             Ok(job) => self.start(job, None, Some(lesson)),
             Err(e) => self.failed(&format!("{e:#}")),
         }
@@ -1302,12 +1332,12 @@ impl Game {
             return Some(Screen::Title);
         };
         if let Some(t) = &p.training {
-            let chosen = menu::pause(ui, t.lesson().title, t.in_lot());
+            let chosen = menu::pause(ui, t.lesson().title, t.practices());
             match chosen.or(resume.then_some(Paused::Continue))? {
                 Paused::Continue => {}
                 Paused::Again => p.choose(Choice::Again),
                 Paused::Skip => p.choose(Choice::Skip),
-                Paused::Lessons => return Some(Screen::Lessons),
+                Paused::Lessons => return Some(self.lessons()),
                 Paused::Settings => return Some(Screen::PauseSettings),
                 Paused::Quit => return Some(Screen::Title),
             }

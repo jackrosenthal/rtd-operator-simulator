@@ -47,7 +47,7 @@ use rustc_hash::FxHashMap;
 
 use crate::devices::Devices;
 use crate::sim::Sim;
-use crate::training::lot::Piece;
+use crate::training::lot::{Ground, Piece};
 use bodies::Body;
 use camera::{Look, Mode, Rig, Subject};
 use crowd::People;
@@ -475,11 +475,9 @@ impl View {
         self.tiles.open_doors(&mut self.scene, &people, dt);
     }
 
-    /// Shows what a lesson needs in the training lot.
-    pub fn stage(&mut self, sim: &Sim, pieces: Option<&[Piece]>) {
-        let world = sim.world.as_ref();
-        self.lot
-            .update(&mut self.scene, &self.palette, world, pieces);
+    /// Shows what a lesson needs.
+    pub fn stage(&mut self, sim: &Sim, stage: Option<(&[Piece], Ground)>) {
+        self.lot.update(&mut self.scene, &self.palette, sim, stage);
     }
 
     /// Shows where the front belongs at the next stop.

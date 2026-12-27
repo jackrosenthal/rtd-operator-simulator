@@ -242,10 +242,12 @@ pub struct Street {
 }
 
 impl Street {
-    pub fn new(world: &World, day: Arc<Day>, seed: u64, density: f64) -> Self {
+    /// `alone` keeps the trains of the schedule off the tracks.
+    pub fn new(world: &World, day: Arc<Day>, seed: u64, density: f64, alone: bool) -> Self {
         let config = Config {
             seed,
             density,
+            empty_tracks: alone,
             ..Config::default()
         };
         Self {

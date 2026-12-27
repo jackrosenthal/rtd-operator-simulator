@@ -1,14 +1,15 @@
-//! What stands in the training lot: cones, posts, paint, and a bus stop.
+//! What stands in the training lot, or beside a practice track: cones, posts,
+//! paint, and a bus stop.
 
 use glam::{DVec2, DVec3, Quat, Vec3};
 use rtd_procgen::kit::{Builder, Frame, Skin, rgb};
 use rtd_procgen::palette::{Align, Font, Lamp, Palette, Text};
 use rtd_render::{Instance, InstanceId, MeshHandle, Scene, Transform};
 use rtd_traffic::PropKind;
-use rtd_world::World;
 
 use super::props;
-use crate::training::lot::{self, Piece};
+use crate::sim::Sim;
+use crate::training::lot::{self, Ground, Piece};
 
 /// Paint lies this far above the ground.
 const PAINT: f64 = 0.025;
@@ -27,7 +28,7 @@ struct Meshes {
 #[derive(Default)]
 pub struct Lot {
     meshes: Option<Meshes>,
-    shown: Vec<Piece>,
+    shown: Option<(Vec<Piece>, Ground)>,
     placed: Vec<InstanceId>,
 }
 
@@ -38,24 +39,27 @@ impl Lot {
         &mut self,
         scene: &mut Scene,
         p: &Palette,
-        world: Option<&World>,
-        stage: Option<&[Piece]>,
+        sim: &Sim,
+        stage: Option<(&[Piece], Ground)>,
     ) {
-        let Some(stage) = stage else {
+        // The height of the ground is unknown while the ground loads.
+        let Some((stage, ground)) = stage.filter(|_| sim.settled()) else {
             self.clear(scene);
             return;
         };
-        if !self.placed.is_empty() && self.shown == stage {
+        let same = |s: &(Vec<Piece>, Ground)| s.0 == stage && s.1 == ground;
+        if self.shown.as_ref().is_some_and(same) {
             return;
         }
         self.clear(scene);
         let label = std::mem::replace(&mut scene.label, "training lot");
         let m = self.meshes.get_or_insert_with(|| meshes(p));
-        let ground = |at: DVec2| -> DVec3 {
-            let q = lot::world(at);
-            q.extend(world.and_then(|w| lot::height(w, q)).unwrap_or(0.0))
+        self.shown = Some((stage.to_vec(), ground));
+        let on_line = matches!(ground, Ground::Track(_));
+        let turn = |at: DVec2, heading: f64| {
+            Quat::from_rotation_z((ground.place(sim, at).1 + heading) as f32)
         };
-        let turn = |heading: f64| Quat::from_rotation_z(lot::world_heading(heading) as f32);
+        let ground = |at: DVec2| ground.place(sim, at).0;
         // Lies on the slope between two points.
         let along = |a: DVec2, b: DVec2| {
             let (a, b) = (ground(a), ground(b));
@@ -67,7 +71,9 @@ impl Lot {
         };
         for piece in stage {
             let (mesh, transform) = match *piece {
-                Piece::Cone { at, fallen: None } => (m.cone, Transform::new(ground(at), turn(0.0))),
+                Piece::Cone { at, fallen: None } => {
+                    (m.cone, Transform::new(ground(at), turn(at, 0.0)))
+                }
                 Piece::Cone {
                     at,
                     fallen: Some(away),
@@ -75,10 +81,10 @@ impl Lot {
                     // Lies on the edge of the foot, a step away from the bus.
                     let out = DVec2::from_angle(away) * 0.5;
                     let tip = Quat::from_rotation_y(1.4);
-                    let at = ground(at + out) + DVec3::Z * 0.18;
-                    (m.cone, Transform::new(at, turn(away) * tip))
+                    let foot = ground(at + out) + DVec3::Z * 0.18;
+                    (m.cone, Transform::new(foot, turn(at, away) * tip))
                 }
-                Piece::Post(at) => (m.post, Transform::new(ground(at), turn(0.0))),
+                Piece::Post(at) => (m.post, Transform::new(ground(at), turn(at, 0.0))),
                 Piece::Arrow(at, heading) => {
                     let half = DVec2::from_angle(heading);
                     let (a, q, _) = along(at - half, at + half);
@@ -99,6 +105,10 @@ impl Lot {
             };
             self.placed.push(scene.add(Instance::new(mesh, transform)));
         }
+        if on_line {
+            scene.label = label;
+            return;
+        }
         let [from, to] = lot::CURB_ENDS;
         let n = ((to - from) / 5.0).round().max(1.0);
         for i in 0..n as usize {
@@ -112,9 +122,10 @@ impl Lot {
             self.placed.push(scene.add(Instance::new(m.curb, t)));
         }
         let foot = ground(lot::SIGN) + DVec3::Z * 0.15;
-        self.placed
-            .push(scene.add(Instance::new(m.sign, Transform::new(foot, turn(0.0)))));
-        self.shown = stage.to_vec();
+        self.placed.push(scene.add(Instance::new(
+            m.sign,
+            Transform::new(foot, turn(lot::SIGN, 0.0)),
+        )));
         scene.label = label;
     }
 
@@ -122,7 +133,7 @@ impl Lot {
         for id in self.placed.drain(..) {
             scene.remove(id);
         }
-        self.shown.clear();
+        self.shown = None;
     }
 }
 

@@ -805,7 +805,7 @@ fn picture(ui: &Ui, rect: Rect, texture: &egui::TextureHandle, tint: Color32) {
 
 /// A picture with two lines of text.  Returns whether the player clicked, and
 /// whether the pointer is over the card.
-fn card(
+pub fn card(
     ui: &mut Ui,
     size: Vec2,
     thumb: Option<egui::TextureHandle>,
