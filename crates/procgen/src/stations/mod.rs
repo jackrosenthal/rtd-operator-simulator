@@ -617,7 +617,7 @@ pub(crate) fn build(s: &mut Site) {
     grates::build(s);
 }
 
-/// Stands a machine on the closest platform, clear of the edge.
+/// Stands a machine on the closest platform, clear of the edge and of ramps.
 fn equipment(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let q = at.truncate();
     let near = s
@@ -636,6 +636,12 @@ fn equipment(s: &mut Site, item: Item, at: Vec3, heading: f32) {
         .dot(axis)
         .clamp(1.5 - half.x, (half.x - 1.5).max(1.5 - half.x));
     let p = center + axis * along;
+    let ramps = platforms::ramps(deck, s.streets, s.service, s.input.surface);
+    let p = ramps
+        .iter()
+        .find_map(|r| r.beside(p))
+        .and_then(|to| to.into_iter().find(|q| contains(&deck.outline, *q)))
+        .unwrap_or(p);
     let z = deck.height(p.as_dvec2()) as f32;
     let h = axis.y.atan2(axis.x);
     s.add(item, p.extend(z), h);

@@ -192,6 +192,21 @@ impl Standing {
         self.corner + (self.to_track * d - self.lead * t).extend(z)
     }
 
+    /// Places past the landing and past the foot of the ramp, for something
+    /// which would stand on either.
+    pub fn beside(&self, p: Vec2) -> Option<[Vec2; 2]> {
+        let wide = if self.block.fold {
+            2.0 * LANE
+        } else {
+            HighBlock::WIDTH
+        };
+        let long = self.block.landing + self.block.ramp;
+        let from = p - self.corner.truncate();
+        let (t, d) = (-from.dot(self.lead), from.dot(self.to_track));
+        let on = (-0.6..long + 1.5).contains(&t) && (-wide - 0.5..0.5).contains(&d);
+        on.then(|| [-1.2, long + 2.5].map(|to| p + self.lead * (t - to)))
+    }
+
     /// The way up, and what stands in the way of others.  A platform on a grade
     /// comes along as `deck`.
     pub fn walk(&self, deck: Option<&Deck>) -> (Vec<DVec3>, Vec<Obstacle>) {

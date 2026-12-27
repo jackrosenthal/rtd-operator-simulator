@@ -277,19 +277,30 @@ fn level(s: &mut Site, shared: &shared::Deck) {
                 && bounding_box(&d.outline).0 == j.center
                 && !boarding(s.streets, &d.outline).is_empty()
         };
-        s.input.surface.decks.iter().find(fits)?;
-        Some((j, deck.island(j)?))
+        let half = s.input.surface.decks.iter().find(fits)?;
+        Some((j, half, deck.island(j)?))
     });
     // One half of an island furnishes both: the longer, or else the one to the
     // east.
-    let other = island.is_some_and(|(j, _)| {
+    let other = island.is_some_and(|(j, ..)| {
         let rank = |c: Vec2, long: f32| [long, c.x, c.y];
         rank(center, half.x) < rank(j.center, j.half.x)
     });
-    let (middle, wide) = island.map_or((0.0, half.y), |i| i.1);
+    let (middle, wide) = island.map_or((0.0, half.y), |i| i.2);
     let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
         .map(|(u, v)| deck.at(u * half.x, middle + v * wide).truncate());
-    let whole = island.map(|_| Deck {
+    let across = |rest: &shared::Deck| {
+        let ways = service
+            .rail(center, half.x + 40.0)
+            .into_iter()
+            .filter_map(|t| {
+                let door = t.pos.truncate() - t.travel()? * 3.0;
+                let way = Way::beyond(t, &deck, spine)?;
+                contains(&rest.outline, door).then_some(Way { edge: wide, ..way })
+            });
+        ways.collect::<Vec<_>>()
+    };
+    let whole = island.map(|(_, rest, _)| Deck {
         outline: &corners,
         center: deck.at(0.0, middle).truncate(),
         half: Vec2::new(half.x, wide),
@@ -299,6 +310,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
                 edge: w.edge - middle * w.side,
                 ..*w
             })
+            .chain(across(rest))
             .collect(),
         ..deck.clone()
     });
@@ -1001,10 +1013,16 @@ impl Deck<'_> {
     fn clear(&self, along: f32, past: bool) -> f32 {
         // Roofs reach past the landing.
         let margin = |w: &Way| if w.ramp.roof { 2.6 } else { 0.4 };
+        // Lamp posts are slim, and timetables reach across the platform.
+        let reach = if past {
+            self.spine() + 0.4
+        } else {
+            self.spine() * BOARD + 0.85
+        };
         let within = |w: &&Way| {
             let [back, front] = w.ramp.span();
             let margin = margin(w);
-            let narrow = w.edge - w.ramp.width() < self.spine() + 0.4;
+            let narrow = w.edge - w.ramp.width() < reach;
             (w.ramp.fold || narrow)
                 && (back - margin..front + margin).contains(&(along * w.end - w.mark))
         };
@@ -1084,6 +1102,14 @@ impl Deck<'_> {
         let [lo, hi] = room;
         let wide = half.y.min((hi - lo) / 2.0).max(0.5);
         (out.min(hi - wide).max(lo + wide), wide)
+    }
+
+    /// Whether a ramp takes the `side` of the platform there.
+    fn ramp(&self, along: f32, side: f32) -> bool {
+        self.ways.iter().any(|w| {
+            let [back, front] = w.ramp.span();
+            w.side == side && (back - 1.0..front + 1.0).contains(&(along * w.end - w.mark))
+        })
     }
 
     /// Distance from the track side where canopy posts and benches line up.
@@ -1208,6 +1234,8 @@ fn bent_railing(near: &mut Builder, far: &mut Builder, pal: &Palette, color: Col
 }
 
 const MODULE: f32 = 9.0;
+/// Where timetables stand, as a share of the way from the middle to the spine.
+const BOARD: f32 = 0.6;
 
 fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
     if let Roof::Flat(color) = style.roof {
@@ -1701,19 +1729,39 @@ fn slab(s: &mut Site, d: &Deck, frame: Color, color: Color, calls: &[Call]) {
     }
 }
 
+fn light_rail(calls: &[Call]) -> bool {
+    let line = |c: &Call| matches!(c.route.as_str(), "C" | "E" | "W" | "L" | "D");
+    calls.iter().any(line)
+}
+
+/// Count of the bays below the roof of a strip.
+fn bays(d: &Deck, light_rail: bool) -> i32 {
+    let margin = if light_rail { 8.0 } else { 14.0 };
+    ((d.half.x - margin) * 2.0 / MODULE).floor() as i32
+}
+
+/// The middle of the bay closest to `along` which has neither a windscreen nor
+/// a ramp.
+fn open_bay(d: &Deck, along: f32) -> f32 {
+    let count = bays(d, true);
+    // The roof's frame may face either way along the axis.
+    let way = d.toward.perp().dot(d.axis).signum();
+    let middle = |i: i32| way * (i as f32 + 0.5 - count as f32 / 2.0) * MODULE;
+    let free = (1..count).step_by(2).map(middle);
+    free.filter(|&a| d.clear(a, false) == a)
+        .min_by(|a, b| (a - along).abs().total_cmp(&(b - along).abs()))
+        .unwrap_or(along)
+}
+
 /// White canopy that runs the whole platform and ends in rings.
 /// Returns half the size of the roof.
 fn strip(s: &mut Site, d: &Deck, calls: &[Call]) -> Option<Vec2> {
-    let light_rail = calls
-        .iter()
-        .any(|c| matches!(c.route.as_str(), "C" | "E" | "W" | "L" | "D"));
+    let light_rail = light_rail(calls);
     let heading = d.toward.y.atan2(d.toward.x);
-    let margin = if light_rail { 8.0 } else { 14.0 };
-    let half = d.half.x - margin;
-    if half < MODULE {
+    let count = bays(d, light_rail);
+    if count < 2 {
         return None;
     }
-    let count = (half * 2.0 / MODULE).floor() as i32;
     let len = count as f32 * MODULE;
     let f = Frame::facing(s.local(d.at(0.0, 0.0)), heading);
     let (h, wide) = (3.7, d.half.y.clamp(1.3, 2.1));
@@ -1748,8 +1796,9 @@ fn strip(s: &mut Site, d: &Deck, calls: &[Call]) -> Option<Vec2> {
             }
         }
         for (k, turn) in [(0.35f32, 0.0), (-0.35, PI)] {
-            if d.both || turn == 0.0 {
-                let p = f.at(u + 2.2, 0.0, k) + s.origin.as_vec3();
+            let p = f.at(u + 2.2, 0.0, k) + s.origin.as_vec3();
+            let along = (p.truncate() - d.center).dot(d.axis);
+            if (d.both || turn == 0.0) && !d.ramp(along, k.signum()) {
                 s.add(Item::Bench, p, heading + turn);
             }
         }
@@ -2634,10 +2683,15 @@ fn furnish(
     }
     for end in [-1.0f32, 1.0] {
         let along = d.clear(end * (d.half.x - 16.0).max(2.0), false);
+        let along = if style.roof == Roof::Strip && light_rail(calls) {
+            open_bay(d, along)
+        } else {
+            along
+        };
         let near = |r: &&Rise| (r.shade.middle.x - along).abs() < r.shade.half.x + 1.5;
         let along = (rises.iter().find(near))
             .map_or(along, |r| r.shade.middle.x - end * (r.shade.half.x + 2.5));
-        let p = d.at(along, spine * 0.6);
+        let p = d.at(along, spine * BOARD);
         if !d.holds(p) {
             continue;
         }
