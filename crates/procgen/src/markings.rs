@@ -696,8 +696,8 @@ pub fn paint(
         }
     }
     for q in plan.squares.iter().filter(|q| b.part(q.road) == part) {
-        let way = ground::Way::new(b, q.road);
-        let uv = |p: Vec2| way.lanes(plan.origin + p.as_dvec2());
+        // One lane without paths of tires, which cross in every direction here.
+        let uv = |_: Vec2| Vec2::new(1.05, 0.0);
         painter.mapped(m.fresh, &q.outline, LIFT_LANE / 2.0, &uv, resurfaced);
         // Tar seals the cuts across the side streets.
         const TAR: f64 = 0.07;
