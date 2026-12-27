@@ -52,7 +52,12 @@ fn lamp_glow(l: Light, dir: vec3f, t0: f32, t1: f32, wide: f32) -> vec3f {
     let gap = nearest - clamp(nearest, t0, t1);
     if dot(miss, miss) + gap * gap >= l.range * l.range { return vec3f(0.0); }
     let half_width = 0.5 * wide * clamp(nearest, t0, t1);
+    if l.pattern >= PATTERN_LAMP { return vec3f(0.0); }
     let beam = l.pattern >= PATTERN_LOW_BEAM;
+    // Headlamps send no light back.
+    let from_lamp = -dot(l.position, l.direction);
+    let pace = dot(dir, l.direction);
+    if beam && from_lamp + pace * t0 <= 0.0 && from_lamp + pace * t1 <= 0.0 { return vec3f(0.0); }
     let reflector = select(0.0, 6.0, beam);
     let h = sqrt(dot(miss, miss) + half_width * half_width + reflector + 1e-4);
     // Steps of equal angle seen from the lamp get equal light.
