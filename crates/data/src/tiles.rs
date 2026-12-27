@@ -14,7 +14,7 @@ use anyhow::Result;
 use glam::{DVec2, FloatExt};
 use rayon::prelude::*;
 use rstar::primitives::{GeomWithData, Rectangle};
-use rstar::{RTree, RTreeObject};
+use rstar::{AABB, RTree, RTreeObject};
 use rtd_core::curbs::measured;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::network::Mode;
@@ -414,12 +414,23 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             .map(|(i, e)| (i as u32, &e.pts[..])),
     );
     let half = |id: u32| input.roads.edges[id as usize].attr.width() as f64 / 2.0;
-    let footprints = buildings::merge(input.osm, input.sources, input.mask, |p, class| {
+    let tracks = geom::index(
+        input
+            .rails
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.attr.tunnel)
+            .map(|(i, e)| (i as u32, &e.pts[..])),
+    );
+    let mut footprints = buildings::merge(input.osm, input.sources, input.mask, |p, class| {
         streets.locate(geom::around(p, 1.0)).any(|s| {
             geom::seg_dist(p, s.a, s.b).0 < half(s.id).min(3.0)
                 && class(input.roads.edges[s.id as usize].attr.class)
         })
     })?;
+    let cut = clear_buildings(input, grader, &tracks, &mut footprints);
+    info!("tracks: {cut} buildings cut back");
     let footprint_ix = RTree::bulk_load(
         footprints
             .iter()
@@ -460,15 +471,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         roofs: Roofs::load(input.sources)?,
         trees: Trees::load(input.sources)?,
         driven,
-        tracks: geom::index(
-            input
-                .rails
-                .edges
-                .iter()
-                .enumerate()
-                .filter(|(_, e)| !e.attr.tunnel)
-                .map(|(i, e)| (i as u32, &e.pts[..])),
-        ),
+        tracks,
     };
     info!("{} areas", env.zones.len());
 
@@ -588,6 +591,53 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
     info!("curbs: {moved:?} trees moved back, and {dropped:?} without room dropped");
     info!("tracks: {aside:?} props moved aside, and {gone:?} without room dropped");
     Ok(())
+}
+
+/// Cuts buildings which reach into the space of trains back, unless the track
+/// runs inside.  Returns how many it cut.
+fn clear_buildings(
+    input: &Inputs,
+    grader: &Grader,
+    tracks: &SegIndex,
+    footprints: &mut [Footprint],
+) -> usize {
+    /// Room for eaves, sills, and gutters beside the train.
+    const GAP: f64 = 0.5;
+    /// Farthest from a track that a train reaches.
+    const REACH: f64 = 3.5;
+    const TRAIN: f64 = 4.2;
+    footprints
+        .par_iter_mut()
+        .filter_map(|f| {
+            let (lo, hi) = geom::bounds(f.outer.iter().copied());
+            let area = AABB::from_corners((lo - REACH).to_array(), (hi + REACH).to_array());
+            tracks.locate(area).next()?;
+            let ring = || f.outer.iter().zip(f.outer.iter().cycle().skip(1));
+            let inside = input.rails.edges.iter().any(|e| {
+                e.pts.windows(2).any(|w| {
+                    let near = w[0].max(w[1]).cmpge(lo).all() && w[0].min(w[1]).cmple(hi).all();
+                    near && (geom::contains(&f.outer, w[0])
+                        || ring().any(|(a, b)| geom::seg_cross(w[0], w[1], *a, *b).is_some()))
+                })
+            });
+            if inside {
+                return None;
+            }
+            let ground = grader.graded(f.center);
+            let roof = ground + f.height.unwrap_or(4.0);
+            let meet = |rail: f64, _| rail + TRAIN > ground && rail < roof;
+            let parts =
+                areas::beside_tracks(input, f.outer.clone(), f.holes.clone(), [GAP, 4.0], meet);
+            let size = |p: &areas::Shape| geom::signed_area(&p.0).abs();
+            let (outer, holes) = parts
+                .into_iter()
+                .max_by(|a, b| size(a).total_cmp(&size(b)))?;
+            let cut = outer != f.outer;
+            f.area = geom::signed_area(&outer).abs();
+            (f.outer, f.holes) = (outer, holes);
+            cut.then_some(())
+        })
+        .count()
 }
 
 fn pack_building(env: &Env, f: &Footprint) -> Building {

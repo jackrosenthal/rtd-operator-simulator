@@ -169,7 +169,10 @@ impl Zones {
                 _ => None,
             };
             let parts = match (kind, base) {
-                (AreaKind::Platform, Some(top)) => beside_tracks(input, outer, holes, top),
+                (AreaKind::Platform, Some(top)) => {
+                    let level = |rail: f64, step: f64| (rail + step - top).abs() < 1.5;
+                    beside_tracks(input, outer, holes, [0.07, 10.0], level)
+                }
                 _ => vec![(outer, holes)],
             };
             list.extend(parts.into_iter().map(|(outer, holes)| Zone {
@@ -586,21 +589,20 @@ fn water_level(grader: &Grader, ring: &[DVec2], t: &Tags) -> Option<f64> {
     (mean - lo < 1.2).then_some(lo - 0.1)
 }
 
-type Shape = (Vec<DVec2>, Vec<Vec<DVec2>>);
+pub(super) type Shape = (Vec<DVec2>, Vec<Vec<DVec2>>);
 
-/// Cuts a platform with its `top` back to the sides of the trains.
-fn beside_tracks(
+/// Cuts a shape back to `gap` meters from the sides of the trains on tracks
+/// which `meet` the shape, given the height of the rails and the step from the
+/// rails up to a platform.  Drops pieces smaller than `least` square meters.
+pub(super) fn beside_tracks(
     input: &Inputs,
     outer: Vec<DVec2>,
     holes: Vec<Vec<DVec2>>,
-    top: f64,
+    [gap, least]: [f64; 2],
+    meet: impl Fn(f64, f64) -> bool,
 ) -> Vec<Shape> {
-    /// Between the train and the platform.
-    const GAP: f64 = 0.07;
     /// Tightest curve with a platform.
     const TIGHTEST: f64 = 1.0 / 60.0;
-    /// Smallest piece to keep, in square meters.
-    const LEAST: f64 = 10.0;
     let (lo, hi) = geom::bounds(outer.iter().copied());
     let near = |p: &DVec2| p.cmpge(lo - 60.0).all() && p.cmple(hi + 60.0).all();
     let ring = |r: &[DVec2]| {
@@ -635,11 +637,10 @@ fn beside_tracks(
             (turn / ((a.length() + b.length()) / 2.0).max(1.0)).min(TIGHTEST)
         };
         for (i, w) in e.pts.windows(2).enumerate() {
-            let level = (e.z[i] + e.z[i + 1]) / 2.0 + step;
-            if (level - top).abs() > 1.5 {
+            if !meet((e.z[i] + e.z[i + 1]) / 2.0, step) {
                 continue;
             }
-            let side = half + GAP + reach * bend(i).max(bend(i + 1));
+            let side = half + gap + reach * bend(i).max(bend(i + 1));
             if w[0].max(w[1]).cmplt(lo - side).any() || w[0].min(w[1]).cmpgt(hi + side).any() {
                 continue;
             }
@@ -666,7 +667,7 @@ fn beside_tracks(
         v
     };
     left.iter()
-        .filter(|p| p.unsigned_area() > LEAST)
+        .filter(|p| p.unsigned_area() > least)
         .map(|p| (back(p.exterior()), p.interiors().iter().map(back).collect()))
         .collect()
 }
