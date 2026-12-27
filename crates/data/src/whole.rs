@@ -26,10 +26,12 @@ use crate::roads::{Edge, Roads, RoadsExt};
 const STEP: f64 = 3.0;
 /// Bends of a street shorter than about this many meters go away.
 const BEND: f64 = 14.0;
-/// Meters either way over which a street's lasting bends show.
+/// Meters either way over which a street's lasting bends show, and over which
+/// the direction there is read.
 const BROAD: f64 = 40.0;
 /// Farthest that a street moves, in meters.
 const MOST: f64 = 5.0;
+const LOOK: f64 = 20.0;
 /// Meters either way which show the direction of a street.
 const NEAR: f64 = 12.0;
 /// Meters from a junction where curbs bend away.
@@ -174,6 +176,57 @@ impl Strip {
             aside: s.iter().map(|&s| shared(&e.attr, &drift, s)).collect(),
             s,
         }
+    }
+
+    /// Follows the pavement where both curbs lead the street away from the line
+    /// which moves it by `by`, and returns whether there is such a place.
+    fn turn_with_curbs(
+        &mut self,
+        roads: &Roads,
+        lines: &[Vec<DVec2>],
+        joints: &[Vec<Joint>],
+        by: &[f64],
+    ) -> bool {
+        /// Meters from the middle of the pavement, and steps in a row.
+        const OFF: f64 = 0.5;
+        const RUN: usize = 4;
+        /// Most by which the pavement is wider or narrower there, in meters.
+        const WIDTH: f64 = 0.7;
+        const STIFF: f64 = 0.1;
+        let whole = |c: &Option<curbs::Section>| c.filter(|c| !c.shared).map(|c| c.width());
+        let mut widths: Vec<f64> = self.curbs.iter().filter_map(whole).collect();
+        widths.sort_by(f64::total_cmp);
+        let Some(&usual) = widths.get(widths.len() / 2) else {
+            return false;
+        };
+        let steps = self.curbs.iter().zip(&self.pull).zip(by);
+        let side = steps.map(|((c, pull), by)| {
+            let off = by - pull.0;
+            let steady = whole(c).is_some_and(|w| (w - usual).abs() < WIDTH);
+            if steady && off.abs() > OFF {
+                off.signum()
+            } else {
+                0.0
+            }
+        });
+        let side: Vec<f64> = side.collect();
+        let street = Street::new(roads, |i| &lines[i], joints, self.edge, BROAD + LOOK);
+        let longer = street.len / self.s[self.s.len() - 1].max(0.1);
+        let (mut k, mut found) = (0, false);
+        for run in side.chunk_by(|a, b| a == b) {
+            let next = k + run.len();
+            if run[0] != 0.0 && run.len() >= RUN {
+                for i in k.saturating_sub(RUN)..(next + RUN).min(self.s.len()) {
+                    if self.stiff[i] > STIFF {
+                        self.stiff[i] = STIFF;
+                        self.bend[i] = street.turn(self.s[i] * longer, 6.0, 4.0);
+                        found = true;
+                    }
+                }
+            }
+            k = next;
+        }
+        found
     }
 
     /// Mean offset of lanes, in meters to the right.
@@ -360,7 +413,6 @@ fn course(
     edge: usize,
     s: &[f64],
 ) -> ((Vec<DVec2>, Vec<f64>), Vec<f64>) {
-    const LOOK: f64 = 20.0;
     /// Turn per meter over the whole look at which a real bend begins, and is
     /// certain.
     const REAL: [f64; 2] = [0.004, 0.01];
@@ -967,8 +1019,20 @@ pub fn lay(
     let mut by: Vec<Vec<f64>> = vec![vec![]; moving.len()];
     let mut stay: HashMap<usize, f64> = HashMap::new();
     let mut again: Vec<&Vec<usize>> = groups.iter().collect();
+    let stays = |_, n: NodeIx| firm[n.ix()].then_some(DVec2::ZERO);
+    let mut bends: Vec<&Vec<usize>> = groups.iter().collect();
+    for _ in 0..2 {
+        let turned: HashSet<usize> = lay_groups(roads, &strips, &joints, &bends, stays)
+            .into_iter()
+            .filter(|(i, by)| {
+                let strip = strips[*i].as_mut();
+                strip.is_some_and(|s| s.turn_with_curbs(roads, &lines, &joints, by))
+            })
+            .map(|(i, _)| i)
+            .collect();
+        bends.retain(|g| g.iter().any(|i| turned.contains(i)));
+    }
     for round in 0..=ROUNDS {
-        let stays = |_, n: NodeIx| firm[n.ix()].then_some(DVec2::ZERO);
         for (i, b) in lay_groups(roads, &strips, &joints, &again, stays) {
             by[i] = b;
         }
