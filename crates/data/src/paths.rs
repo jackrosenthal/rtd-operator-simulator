@@ -19,6 +19,10 @@ use crate::roads::Roads;
 const STEP: f64 = 1.5;
 /// Bus centerline to the curb while stopped.
 const CURB_GAP: f64 = 1.45;
+/// Least from the bus centerline to the curb in a narrow lane, and the most meters
+/// which a bus moves toward the next lane for that.
+const BESIDE: f64 = 1.6;
+const LEAN: f64 = 0.5;
 /// Meters over which a bend in the way through a bay rounds off.
 const BAY: f64 = 1.6;
 
@@ -804,12 +808,36 @@ pub fn bus_path(
             (0..e.lanes.len()).min_by(|&a, &b| off(a).total_cmp(&off(b)))
         })
         .collect();
+    // Whether another lane the same way lies to the left of a lane at the curb.
+    let leans: Vec<bool> = (0..n)
+        .map(|i| {
+            let (Some((e, forward)), Some(lane)) = (attr(i), lanes[i]) else {
+                return false;
+            };
+            let (outer, next) = if forward {
+                (e.lanes.len() - 1, lane.checked_sub(1))
+            } else {
+                (0, Some(lane + 1))
+            };
+            let next = next.and_then(|k| e.lanes.get(k));
+            let same = |l: &Lane| {
+                l.forward == forward && matches!(l.kind, LaneKind::Drive | LaneKind::Bus)
+            };
+            lane == outer && same(&e.lanes[lane]) && next.is_some_and(same)
+        })
+        .collect();
     let aside = |i: usize, s: f64| -> f64 {
         let (Some((e, forward)), Some(lane)) = (g[i].edge, lanes[i]) else {
             return 0.0;
         };
-        let by = drifts[&e].lane(lane, along(i, s));
-        if forward { by } else { -by }
+        let (road, at) = (&roads.edges[e].attr, along(i, s));
+        let by = drifts[&e].lane(lane, at);
+        let by = if forward { by } else { -by };
+        if !leans[i] {
+            return by;
+        }
+        let (left, right) = drifts[&e].sides(road, lane, at);
+        by - (BESIDE - (right - left) / 2.0).clamp(0.0, LEAN)
     };
 
     // Meters from the line of a leg to the edge of the pavement at the right.
