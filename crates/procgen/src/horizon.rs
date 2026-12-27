@@ -7,7 +7,7 @@ use glam::{DVec2, DVec3, Vec2, Vec3, Vec4};
 use rayon::prelude::*;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{Horizon, RoadClass, RoadEdge, RoadGraph};
-use rtd_render::{Image, Lod, Material, MaterialId, MeshData, TextureId, Uploader};
+use rtd_render::{Image, Lod, Material, MaterialId, MeshData, Shading, TextureId, Uploader};
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::ribbon::street;
 use rustc_hash::FxHashSet;
@@ -18,6 +18,7 @@ use crate::landmarks;
 use crate::noise::{unit, value};
 use crate::paint::GroundMaterials;
 use crate::sight::{EARTH, Sight};
+use crate::trees::Species;
 
 /// Snow and grass on the land in the distance.
 #[derive(Clone, Copy, Debug)]
@@ -29,6 +30,8 @@ pub struct SnowLine {
     pub fresh: f32,
     /// 0..1: how far the grass has turned to straw.
     pub straw: f32,
+    /// Day of the year, from 1.
+    pub day: u32,
 }
 
 impl SnowLine {
@@ -65,6 +68,7 @@ impl SnowLine {
             elevation: read(&LINE),
             fresh: 0.0,
             straw: read(&STRAW),
+            day,
         }
     }
 }
@@ -274,8 +278,9 @@ impl Backdrop {
         Vec3::new(-x, -y, 2.0 * h.cell).normalize()
     }
 
-    /// Paints the land for the season and the snow.  Takes a second or more.
-    pub fn dress(self: &Arc<Self>, snow: &SnowLine) -> Dress {
+    /// Paints the land for the season and the snow, and for a camera in the air
+    /// when `high`.  Takes a second or more.
+    pub fn dress(self: &Arc<Self>, snow: &SnowLine, high: bool) -> Dress {
         let mut images = Vec::new();
         let mut paint_sheet = |s: &Sheet, rows: &[Range<usize>]| {
             let n = s.cover.width / s.tiles[0];
@@ -303,7 +308,7 @@ impl Backdrop {
             });
             images.push(image);
         }
-        let colors = city_colors(snow);
+        let colors = city_colors(snow, high);
         images.extend(self.metro.iter().map(|g| {
             paint(self.shrink, [g.width, g.height], |i, j| {
                 let cell = g.values[j * g.width + i];
@@ -322,6 +327,11 @@ impl Backdrop {
                 weathered: false,
                 roughness: 1.0,
                 normal_map,
+                shading: if city && high {
+                    Shading::Rough { share: 0.65 }
+                } else {
+                    Shading::Standard
+                },
                 lit_by_alpha: city,
                 emissive: if city { LAMPLIGHT } else { [0.0; 3] },
                 ..Material::image(c)
@@ -1055,8 +1065,9 @@ const LAMPLIGHT: [f32; 3] = [1.6, 1.2, 0.75];
 /// Variants of each color of the city.
 const GRAINS: usize = 16;
 
-/// Colors of what covers the metro area, in sRGB, as seen from far above.
-fn city_colors(snow: &SnowLine) -> [[[u8; 3]; GRAINS]; metro::KINDS] {
+/// Colors of what covers the metro area, in sRGB, as seen from far above.  From
+/// a camera in the air, trees take the colors of those near by, and walls show.
+fn city_colors(snow: &SnowLine, high: bool) -> [[[u8; 3]; GRAINS]; metro::KINDS] {
     // Lawns fade after the leaves, and turn green again in April.
     let winter = ramp(3300.0, 2900.0, snow.elevation);
     let grass = PRAIRIE[0].lerp(PRAIRIE[1], snow.straw);
@@ -1066,6 +1077,14 @@ fn city_colors(snow: &SnowLine) -> [[[u8; 3]; GRAINS]; metro::KINDS] {
         let (land, hold) = match kind {
             metro::TURF => (turf, 1.0),
             // Yards show between the crowns.
+            metro::TREES if high && k > 0.15 => {
+                let (leaves, share) = Species::leaves((k * 15.0) as usize, snow.day);
+                let [r, g, b, _] = leaves.map(|c| f32::from(c) / 255.0);
+                // Leaves shade each other, and bare twigs hide less of a yard.
+                let leaves = Vec3::new(r, g, b) * 0.8;
+                let twigs = hex(0x5e554b).lerp(turf, 0.2);
+                (twigs.lerp(leaves.lerp(turf, 0.15), share), 0.25)
+            }
             metro::TREES => (crown(k, 1600.0, snow).lerp(turf, 0.25), 0.25),
             metro::SOIL => (hex(0x85775f).lerp(hex(0xa09077), k), 1.0),
             metro::WATER => (hex(0x34434b), 0.0),
@@ -1079,6 +1098,12 @@ fn city_colors(snow: &SnowLine) -> [[[u8; 3]; GRAINS]; metro::KINDS] {
             metro::ROOF => (hex(0x79736b).lerp(hex(0x928b81), k), 0.55),
             metro::PALE_ROOF => (hex(0xb7b3ab).lerp(hex(0xd1cec7), k), 0.55),
             _ => (grass * (1.0 - 0.14 * k), 1.0),
+        };
+        let land = if high && kind >= metro::DARK_ROOF {
+            const WALLS: [u32; 4] = [0x7a4c3c, 0x9c8769, 0x8f8b84, 0x6f6257];
+            land.lerp(hex(WALLS[(k * 15.0) as usize % 4]), 0.5)
+        } else {
+            land
         };
         let fresh = ramp(0.04, 0.42, snow.fresh + 0.25 * (k - 0.5));
         let white = if snow.fresh > 0.0 { fresh * hold } else { 0.0 };

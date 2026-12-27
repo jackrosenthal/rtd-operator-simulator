@@ -1074,6 +1074,19 @@ fn day_illuminance(n: vec3f) -> vec3f {
     return sky + state.sun.rgb * max(dot(n, frame.sun_dir), 0.0) * step(0.0, frame.sun_dir.z) * 0.5;
 }
 
+// Leans a normal so that the light on flat ground is that on ground of which a
+// `share` holds balls, seen from `eye`.
+fn rough_normal(n: vec3f, eye: vec3f, share: f32) -> vec3f {
+    let flat_light = dot(n, frame.key_dir);
+    if flat_light <= 0.0 { return n; }
+    let c = clamp(dot(eye, frame.key_dir), -1.0, 1.0);
+    let phase = acos(c);
+    let ball = 2.0 / 3.0 * ((PI - phase) * c + sin(phase)) / PI;
+    let light = mix(flat_light, ball, share);
+    let up = normalize(n - flat_light * frame.key_dir + vec3f(0.0, 0.0, 1e-5));
+    return light * frame.key_dir + sqrt(1.0 - light * light) * up;
+}
+
 fn evaluate(v: Varyings, front: bool) -> Surf {
     var lanes = vec2f(0.0);
     var paved = f32(materials[v.ids.x].kind == KIND_DECAL);
@@ -1365,6 +1378,9 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         let sine = abs(v.position.z) / max(length(v.position), 1.0);
         s.emissive *= s.alpha / clamp(sine, 0.33, 1.0);
         s.alpha = 1.0;
+        if m.params.x > 0.0 {
+            s.normal = rough_normal(s.normal, normalize(-v.position), m.params.x);
+        }
     }
     if m.maps.w != NONE {
         s.emissive *= sample_image(m.maps.w, uv, uv_dx, uv_dy, true).rgb;

@@ -562,7 +562,7 @@ fn populate(
         ..SnowLine::typical(world.library.day)
     };
     let start = Instant::now();
-    let dress = Arc::new(world.backdrop.dress(&line));
+    let dress = Arc::new(world.backdrop.dress(&line, false));
     let painted = start.elapsed();
     let ground = f64::from(world.backdrop.ground(center));
     let above = (eye.z - ground).max(30.0);

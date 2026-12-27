@@ -128,13 +128,13 @@ struct Joined {
 }
 
 /// What the land in the distance depends on: the camera's tile, the rings of
-/// loaded tiles around, the fresh snow in tenths, and how often the height of
-/// the camera's view doubles, if the camera stays over the tile.
-type Distance = (TileId, i32, u32, Option<u32>);
+/// loaded tiles around, the season, and how often the height of the camera's
+/// view doubles, if the camera stays over the tile.
+type Distance = (TileId, i32, Season, Option<u32>);
 
-/// Streets, day of the year, and tenths of fresh snow that the land in the
-/// distance is painted for.
-type Season = (Key, u32);
+/// Streets, day of the year, tenths of fresh snow, and whether the camera flies,
+/// for which the land in the distance is painted.
+type Season = (Key, u32, bool);
 
 /// The weather that snow was built for, and the finest level, or `None` where
 /// the snow is too far away to show.
@@ -554,7 +554,7 @@ impl Tiles {
         self.refine(eye);
         self.survey(scene, eye);
         self.light(scene, eye);
-        self.shape(eye);
+        self.shape(eye, scene.aloft);
         if let (Some(stock), Some(traffic)) = (&self.stock, out.traffic) {
             if let Some(world) = out.world {
                 self.bars.update(scene, &stock.library, world, traffic, eye);
@@ -584,7 +584,7 @@ impl Tiles {
             self.refine(eye);
             self.survey(scene, eye);
             if self.waiting() == 0 {
-                self.shape(eye);
+                self.shape(eye, scene.aloft);
             }
             if self.waiting() == 0 && self.building_landmarks == 0 && !self.shaping {
                 break;
@@ -753,7 +753,7 @@ impl Tiles {
     }
 
     /// Asks for the land beyond the loaded tiles.
-    fn shape(&mut self, eye: DVec2) {
+    fn shape(&mut self, eye: DVec2, aloft: f32) {
         let (false, Some(stock), Some(key)) = (self.shaping, self.stock.clone(), self.key) else {
             return;
         };
@@ -788,7 +788,8 @@ impl Tiles {
         // The way of a camera on a path may leave the tile.
         let stays = self.path.is_empty() && !rushing;
         let above = stays.then(|| HIGH * f64::from(1 << doubled));
-        let distance = (center, rings, (fresh * 10.0) as u32, above.map(|_| doubled));
+        let season = (key, (fresh * 10.0) as u32, aloft > 1.0);
+        let distance = (center, rings, season, above.map(|_| doubled));
         if self.distance == Some(distance) {
             return;
         }
@@ -805,7 +806,6 @@ impl Tiles {
         self.hole.extend(&hole);
         self.distance = Some(distance);
         self.shaping = true;
-        let season = (key, distance.2);
         let old = self.dress.clone().filter(|d| d.0 == season);
         let budget = Budget::new(1.0 / self.fineness as f32);
         self.order(false, "horizon", move || {
@@ -813,7 +813,8 @@ impl Tiles {
                 fresh,
                 ..SnowLine::typical(key.1)
             };
-            let dress = old.map_or_else(|| Arc::new(stock.backdrop.dress(&line)), |d| d.1);
+            let dress =
+                old.map_or_else(|| Arc::new(stock.backdrop.dress(&line, season.2)), |d| d.1);
             let far = (stock.backdrop).build(center, &hole, above, &dress, budget, &stock.paint);
             let mesh = stock
                 .library

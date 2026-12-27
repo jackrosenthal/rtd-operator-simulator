@@ -301,7 +301,7 @@ fn main() -> Result<()> {
             y: c.y + y,
         });
         let hole = hole.collect();
-        let dress = Arc::new(backdrop.dress(&line));
+        let dress = Arc::new(backdrop.dress(&line, false));
         let far = backdrop.build(c, &hole, None, &dress, Budget::new(1.0), &materials);
         let mesh = up.upload_lods(&far.lods);
         meshes.push(mesh);

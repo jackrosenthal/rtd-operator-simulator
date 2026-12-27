@@ -179,6 +179,12 @@ pub enum GlassRain {
 pub enum Shading {
     #[default]
     Standard,
+    /// Land seen from afar, where trees and houses too small to draw stand on a
+    /// `share` of the ground.  Their sides catch a low sun, and hide each other
+    /// from a high one.
+    Rough {
+        share: f32,
+    },
     /// Clearcoat over a base coat; `flake` in 0..1 adds metallic sparkle.
     CarPaint {
         flake: f32,
@@ -596,6 +602,7 @@ impl Material {
         let surf = |s: Option<Surface>| s.map_or(NO_TEXTURE, |s| s as u32);
         let (kind, params, params2) = match self.shading {
             Shading::Standard => (0, [0.0; 4], [0.0; 4]),
+            Shading::Rough { share } => (0, [share, 0.0, 0.0, 0.0], [0.0; 4]),
             Shading::CarPaint { flake } => (1, [flake, 0.0, 0.0, 0.0], [0.0; 4]),
             Shading::Foliage { translucency, wind } => {
                 (2, [translucency, wind, 0.0, 0.0], [0.0; 4])

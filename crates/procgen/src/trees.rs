@@ -262,6 +262,15 @@ impl Species {
         }
     }
 
+    /// Leaves of a tree in town, picked by `k`, on a day of the year: the color,
+    /// and how much there is, from 0 to 1.
+    pub fn leaves(k: usize, day: u32) -> (Color, f32) {
+        use Species::*;
+        const TOWN: [Species; 5] = [Honeylocust, Ash, Elm, Maple, Cottonwood];
+        let f = TOWN[k % TOWN.len()].foliage(k / TOWN.len(), day);
+        (mix(f.colors[k % 2], f.fall[k % 2], f.turned), f.share)
+    }
+
     fn sprig(self) -> Sprig {
         match self {
             Species::Honeylocust | Species::Ash => Sprig::Compound,
