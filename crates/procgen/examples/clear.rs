@@ -224,8 +224,20 @@ fn main() -> Result<()> {
                     solid.add(&m.0, &m.1, place);
                 }
                 for &i in &props.trees {
-                    let at = props.instances[i].transform.position;
+                    let tree = &props.instances[i];
+                    let (at, scale) = (tree.transform.position, tree.transform.scale);
                     solid.add("tree", &trunk, |v| at + v.as_dvec3());
+                    let mut crown = Builder::new();
+                    for z in HEIGHTS.map(|h| h as f32) {
+                        let width = library.trees.width(tree.mesh, z / scale.z);
+                        let r = width.map_or(0.0, |w| w * scale.x);
+                        // Thicker than a trunk.
+                        if r > 0.5 {
+                            let [a, b] = [z - 0.1, z + 0.1].map(|z| Vec3::Z * z);
+                            crown.tube(Surface::Bark, a, b, r, r, 12, false);
+                        }
+                    }
+                    solid.add("branches", &crown.finish(), |v| at + v.as_dvec3());
                 }
                 let mut car = Builder::new();
                 car.cuboid(

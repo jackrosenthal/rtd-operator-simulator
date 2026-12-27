@@ -894,7 +894,8 @@ fn bed(s: &mut Site, at: Vec3, street: &crate::streets::Hit) {
     }
 }
 
-/// Plants a tree with a crown `spread` times as wide as the species has.
+/// Plants a tree with a crown `spread` times as wide as the species has.  The
+/// branches keep clear of passing buses.
 pub(crate) fn plant(
     s: &mut Site,
     ground: Vec3,
@@ -903,10 +904,25 @@ pub(crate) fn plant(
     species: Species,
     r: &mut Rng,
 ) {
+    /// From the middle of a bus to the sides of the lane, with the mirrors.
+    const LANE: f32 = 2.0;
+    /// Meters above the ground.
+    const TOP: f32 = 4.3;
+    /// Room for the trunk itself.
+    const TRUNK: f32 = 0.5;
     let shape = r.below(crate::trees::SHAPES);
-    let (mesh, natural) = s.lib.trees.mesh(species, shape);
+    let (mut mesh, natural) = s.lib.trees.mesh(species, shape);
     let k = height.clamp(2.5, 32.0) / natural;
-    let wide = k * spread * r.range(0.95, 1.05);
+    let mut wide = k * spread * r.range(0.95, 1.05);
+    // Some twigs reach past the outline.
+    let reach = 1.6 * natural * wide * species.spread() + LANE;
+    let bus = s.service.bus(ground, reach);
+    if bus < reach {
+        let room = (bus - LANE).max(TRUNK);
+        let (clear, fit) = s.lib.trees.beside(species, shape, room / wide, TOP / k);
+        mesh = clear;
+        wide *= fit;
+    }
     let mut t = Transform::heading(
         (ground - Vec3::Z * 0.05).as_dvec3(),
         r.range(0.0, std::f32::consts::TAU),

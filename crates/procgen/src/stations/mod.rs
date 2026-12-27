@@ -18,7 +18,7 @@ pub(crate) mod union;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use geo::{LineString, Simplify};
+use geo::{LineString, SimplifyIdx};
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
 use rtd_core::world::{
@@ -42,7 +42,7 @@ pub struct Service {
     /// Ids of rail stops, by 256 m cell.
     rail: HashMap<(i32, i32), Vec<String>>,
     /// Pieces of the paths of buses, by 256 m cell.
-    buses: HashMap<(i32, i32), Vec<[Vec2; 2]>>,
+    buses: HashMap<(i32, i32), Vec<[Vec3; 2]>>,
     /// Limits to post beside the tracks.
     pub limits: Vec<RailSpeedSign>,
 }
@@ -132,16 +132,28 @@ impl Service {
         // Many routes share streets.
         let mut seen = HashSet::new();
         for i in shapes {
-            /// Meters by which a piece may miss the path.
-            const MISS: f32 = 0.1;
-            let path = net.shapes[i].path.iter().map(|p| (p[0], p[1]));
-            let path = LineString::from_iter(path).simplify(MISS);
-            for w in path.0.windows(2) {
-                let piece = [w[0], w[1]].map(|c| Vec2::new(c.x, c.y));
-                if !seen.insert(piece.map(|p| (p * 10.0).round().as_ivec2())) {
+            /// Meters by which a piece may miss the path, across and in height.
+            const MISS: [f32; 2] = [0.1, 1.0];
+            let path = &net.shapes[i].path;
+            let plan = LineString::from_iter(path.iter().map(|p| (p[0], p[1])));
+            let mut gone = 0.0;
+            let heights = path.iter().enumerate().map(|(i, p)| {
+                let last = Vec3::from(path[i.saturating_sub(1)]);
+                gone += last.distance(Vec3::from(*p));
+                (gone, p[2])
+            });
+            let heights = LineString::from_iter(heights);
+            let kept: BTreeSet<usize> = [plan.simplify_idx(MISS[0]), heights.simplify_idx(MISS[1])]
+                .into_iter()
+                .flatten()
+                .collect();
+            let kept: Vec<Vec3> = kept.into_iter().map(|i| path[i].into()).collect();
+            for w in kept.windows(2) {
+                let piece = [w[0], w[1]];
+                if !seen.insert(piece.map(|p| (p * 10.0).round().as_ivec3())) {
                     continue;
                 }
-                let [a, b] = piece;
+                let [a, b] = piece.map(Vec3::truncate);
                 for c in cells(a.min(b), a.max(b)) {
                     out.buses.entry(c).or_default().push(piece);
                 }
@@ -151,12 +163,18 @@ impl Service {
     }
 
     /// Meters from `p` to the middle of the closest bus which passes, up to
-    /// `reach`.
-    pub(crate) fn bus(&self, p: Vec2, reach: f32) -> f32 {
+    /// `reach`.  Buses on a bridge over `p` or on a street below do not count.
+    pub(crate) fn bus(&self, p: Vec3, reach: f32) -> f32 {
+        /// Meters from one level to the next.
+        const LEVEL: f32 = 4.0;
+        let (p, z) = (p.truncate(), p.z);
         cells(p - reach, p + reach)
             .filter_map(|c| self.buses.get(&c))
             .flatten()
-            .map(|[a, b]| segment(p, *a, *b).0)
+            .filter_map(|[a, b]| {
+                let (far, t) = segment(p, a.truncate(), b.truncate());
+                ((a.lerp(*b, t).z - z).abs() < LEVEL).then_some(far)
+            })
             .fold(reach, f32::min)
     }
 

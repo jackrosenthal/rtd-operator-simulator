@@ -56,6 +56,11 @@ impl Species {
         Self::CONIFERS.contains(&self)
     }
 
+    /// Whether crews raise the crowns over streets.
+    fn raises(self) -> bool {
+        !self.evergreen() && self != Self::Crabapple
+    }
+
     /// Radius of the crown over the height.
     pub fn spread(self) -> f32 {
         self.habit().spread
@@ -82,6 +87,7 @@ impl Species {
         let base = Habit {
             height: 12.0,
             fork: 0.2,
+            droop: 0.75,
             spread: 0.42,
             profile: |t| (PI * t.powf(0.8)).sin().max(0.0).powf(0.55),
             girth: 0.016,
@@ -278,6 +284,8 @@ struct Habit {
     height: f32,
     /// Share of the height below the crown.
     fork: f32,
+    /// How low shoots hang, as a share of the height of the crown's bottom.
+    droop: f32,
     /// Crown radius over height.
     spread: f32,
     /// Relative crown radius from the crown's bottom to the top.
@@ -1048,9 +1056,45 @@ fn deciduous(
     b
 }
 
+/// Shares of the height below the crowns which crews raised over a street.
+const RAISED: [f32; 3] = [0.35, 0.42, 0.5];
+
+struct Model {
+    mesh: MeshHandle,
+    /// Greatest radius below each multiple of `Model::STEP`.
+    widths: Vec<f32>,
+}
+
+impl Model {
+    /// Meters, before each tree is scaled.
+    const STEP: f32 = 0.25;
+
+    fn new(mesh: MeshHandle, finest: &MeshData, height: f32) -> Self {
+        let mut widths = vec![0.0f32; (height * 1.2 / Self::STEP) as usize];
+        for t in finest.indices.as_chunks::<3>().0 {
+            let t = t.map(|i| finest.positions[i as usize]);
+            let low = t.iter().fold(f32::MAX, |l, p| l.min(p.z));
+            let wide = t.iter().fold(0.0f32, |w, p| w.max(p.truncate().length()));
+            let i = ((low / Self::STEP).max(0.0) as usize).min(widths.len() - 1);
+            widths[i] = widths[i].max(wide);
+        }
+        for i in 1..widths.len() {
+            widths[i] = widths[i].max(widths[i - 1]);
+        }
+        Self { mesh, widths }
+    }
+
+    /// Radius which all parts below `height` keep to.
+    fn width(&self, height: f32) -> f32 {
+        let i = (height / Self::STEP).max(0.0) as usize;
+        self.widths[i.min(self.widths.len() - 1)]
+    }
+}
+
 /// Tree meshes for one day of the year.
 pub struct Trees {
-    meshes: HashMap<Species, Vec<MeshHandle>>,
+    /// `SHAPES` of each species, and then those with raised crowns.
+    models: HashMap<Species, Vec<Model>>,
     images: Vec<TextureId>,
     /// Pictures of single conifers and groups, for far forests.
     stand: MaterialId,
@@ -1100,14 +1144,21 @@ impl Trees {
         let twig = sprigs[&Sprig::Bare].1;
         let work: Vec<(Species, u64)> = Species::ALL
             .into_iter()
-            .flat_map(|s| (0..SHAPES as u64).map(move |i| (s, i)))
+            .flat_map(|s| {
+                let raised = if s.raises() { RAISED.len() } else { 0 };
+                (0..(SHAPES + raised) as u64).map(move |i| (s, i))
+            })
             .collect();
         let build = |&(s, i): &(Species, u64)| {
             let skins = Skins {
                 leaf: sprigs[&s.sprig()].1,
                 twig,
             };
-            let h = s.habit();
+            let mut h = s.habit();
+            if let Some(&fork) = RAISED.get((i as usize).wrapping_sub(SHAPES)) {
+                h.fork = fork;
+                h.droop = 1.0;
+            }
             let seed = s as u64 * 101 + i * 7 + 3;
             let r = &mut Rng::new(seed);
             // From the finest, with the smallest size for each.
@@ -1139,10 +1190,11 @@ impl Trees {
                 image: picture,
                 aspect: span.x / span.y,
             };
-            (up.upload_close_lods(&lods, 1), id, baked)
+            let mesh = up.upload_close_lods(&lods, 1);
+            (Model::new(mesh, &lods[0].mesh, h.height), id, baked)
         };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
-        let mut meshes: HashMap<Species, Vec<MeshHandle>> = HashMap::new();
+        let mut models: HashMap<Species, Vec<Model>> = HashMap::new();
         let next = std::sync::atomic::AtomicUsize::new(0);
         let done = std::thread::scope(|scope| {
             let run = || {
@@ -1160,8 +1212,8 @@ impl Trees {
             all
         });
         let mut pictures = Pictures::new();
-        for (i, (mesh, id, baked)) in done {
-            meshes.entry(work[i].0).or_default().push(mesh);
+        for (i, (model, id, baked)) in done {
+            models.entry(work[i].0).or_default().push(model);
             images.push(id);
             pictures.entry(work[i].0).or_default().push(baked);
         }
@@ -1175,7 +1227,7 @@ impl Trees {
             ..Material::plain([1.0; 3], 0.95)
         });
         Self {
-            meshes,
+            models,
             images,
             stand,
             aspects,
@@ -1185,16 +1237,53 @@ impl Trees {
 
     /// Remove instances of the meshes first.
     pub fn free(&self, up: &Uploader) {
-        self.meshes
+        self.models
             .values()
             .flatten()
-            .for_each(|&m| up.free_mesh(m));
+            .for_each(|m| up.free_mesh(m.mesh));
         self.images.iter().for_each(|&i| up.free_image(i));
     }
 
     /// Mesh of a species, and the height that the mesh has.
     pub fn mesh(&self, s: Species, shape: usize) -> (MeshHandle, f32) {
-        (self.meshes[&s][shape % SHAPES], s.habit().height)
+        (self.models[&s][shape % SHAPES].mesh, s.habit().height)
+    }
+
+    /// Radius of a tree below `height`, both before the tree is scaled.
+    pub fn width(&self, mesh: MeshHandle, height: f32) -> Option<f32> {
+        let m = self.models.values().flatten().find(|m| m.mesh == mesh)?;
+        Some(m.width(height))
+    }
+
+    /// Mesh which keeps within `room` of the trunk below `height`, both before
+    /// the tree is scaled, and what the width must be multiplied by to do so.
+    pub(crate) fn beside(
+        &self,
+        s: Species,
+        shape: usize,
+        room: f32,
+        height: f32,
+    ) -> (MeshHandle, f32) {
+        /// Trees get no thinner than this.
+        const THIN: f32 = 0.45;
+        /// What a raised crown must gain to replace the natural one.
+        const GAIN: f32 = 0.1;
+        let (natural, raised) = self.models[&s].split_at(SHAPES);
+        let natural = &natural[shape % SHAPES];
+        let fit = |m: &Model| (room / m.width(height)).clamp(THIN, 1.0);
+        let whole = fit(natural);
+        if whole == 1.0 {
+            return (natural.mesh, whole);
+        }
+        // Crews raise a crown no more than they must.
+        let mut fits = raised.iter().filter(|m| fit(m) == 1.0).take(2);
+        let first = fits.next();
+        let chosen = fits.next().filter(|_| shape % 2 == 1).or(first);
+        let best = || raised.iter().max_by(|a, b| fit(a).total_cmp(&fit(b)));
+        match chosen.or_else(best).filter(|m| fit(m) > whole + GAIN) {
+            Some(m) => (m.mesh, fit(m)),
+            None => (natural.mesh, whole),
+        }
     }
 }
 

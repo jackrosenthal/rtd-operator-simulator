@@ -264,7 +264,8 @@ impl Walks<'_> {
         let safe = || {
             [-long, 0.0, long].iter().all(|v| {
                 let reach = BUS + wide;
-                s.service.bus(spot.at + spot.along * *v, reach) >= reach
+                let at = spot.at + spot.along * *v;
+                s.service.bus(at.extend(spot.z), reach) >= reach
             })
         };
         (walk && open && !median && clear && safe()).then_some(hit.z as f32)

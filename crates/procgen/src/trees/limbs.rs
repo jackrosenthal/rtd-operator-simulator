@@ -137,8 +137,7 @@ pub fn skeleton(h: &Habit, r: &mut Rng) -> Skeleton {
             let crowded = nodes
                 .iter()
                 .any(|m| m.parent == n && m.at.distance(at) < step * 0.4);
-            // Shoots which overshoot must not reach the ground.
-            if !crowded && at.z > bottom * 0.75 {
+            if !crowded && at.z > bottom * h.droop {
                 nodes.push(Node { at, dir, parent: n });
             }
         }
