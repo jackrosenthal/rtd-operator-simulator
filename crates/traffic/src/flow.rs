@@ -1081,16 +1081,23 @@ impl Traffic {
         let center = self.focus.truncate();
         let opening = self.opening();
         let mut count = 0;
-        for (v, d) in self.vehicles.iter().zip(&mut self.drivers) {
-            let Role::Idle { slot, until } = d.role else {
+        for i in 0..self.vehicles.len() {
+            let Role::Idle { slot, until } = self.drivers[i].role else {
                 continue;
             };
             count += 1;
-            let gap = v.front().truncate().distance(center);
-            if until.is_finite() && (gap > 190.0 || self.time > until) {
-                d.leaving = true;
+            if !until.is_finite() || self.drivers[i].leaving {
+                continue;
+            }
+            let gap = self.vehicles[i].front().truncate().distance(center);
+            let far = gap > 190.0;
+            let over = far || self.time > until;
+            if over {
                 self.flow.parked.remove(&slot);
             }
+            let stands = !far && self.vehicles[i].activity == Activity::Standing;
+            let drives = stands && (over || self.blocks_bus(i)) && self.drive_on(i);
+            self.drivers[i].leaving = over && !drives;
         }
         let hour = (self.time / 3600.0).rem_euclid(24.0);
         let work = self.weekday() && (7.0..17.0).contains(&hour);
@@ -1433,7 +1440,24 @@ impl Traffic {
         if !done || v.activity != Activity::Standing || front.distance(self.focus) > 120.0 {
             return;
         }
-        let way = v.heading();
+        if !self.drive_on(i) {
+            self.vehicles[i].activity = Activity::Driving;
+            self.vehicles[i].lights.beacon = false;
+            self.drivers[i].role = Role::Call(Call::Through);
+        }
+    }
+
+    /// Whether a bus stands behind a vehicle, and has no way around.
+    fn blocks_bus(&self, i: usize) -> bool {
+        let behind = Cause::Behind(Owner::Vehicle(i as u32));
+        self.drivers.iter().any(|d| {
+            matches!(d.role, Role::Bus(_)) && d.cause == behind && d.still > 20.0 && d.lead < 14.0
+        })
+    }
+
+    /// Turns a standing vehicle into traffic on the nearest lane, if there is one.
+    fn drive_on(&mut self, i: usize) -> bool {
+        let (front, way) = (self.vehicles[i].front(), self.vehicles[i].heading());
         let found = self
             .streets
             .all()
@@ -1447,16 +1471,16 @@ impl Traffic {
                     .then(|| (s.clone(), l, at, aside))
             })
             .min_by(|a, b| a.3.abs().total_cmp(&b.3.abs()));
+        let Some((street, lane, at, aside)) = found else {
+            return false;
+        };
         let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
         v.activity = Activity::Driving;
-        v.lights.beacon = false;
-        if let Some((street, lane, at, aside)) = found {
-            d.course.switch(d.x, street, lane, at);
-            (d.aside, d.wanted_aside) = (aside, 0.0);
-            d.role = Role::Car;
-        } else {
-            d.role = Role::Call(Call::Through);
-        }
+        (v.lights.beacon, v.lights.hazard) = (false, false);
+        d.course.switch(d.x, street, lane, at);
+        (d.aside, d.wanted_aside) = (aside, 0.0);
+        d.role = Role::Car;
+        true
     }
 
     /// Meters before the end of a lane where ways into the next begin.
