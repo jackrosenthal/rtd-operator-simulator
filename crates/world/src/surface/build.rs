@@ -348,6 +348,69 @@ fn distance(line: &[DVec2], p: DVec2) -> f64 {
         .fold(f64::MAX, f64::min)
 }
 
+/// Meters from `p` along `way` to a line which runs against the traffic, where
+/// `way` points to the left of the traffic.
+fn oncoming(line: &[DVec2], p: DVec2, way: DVec2) -> Option<f64> {
+    line.windows(2)
+        .filter_map(|w| {
+            let d = w[1] - w[0];
+            let turn = way.perp_dot(d);
+            let against = d.dot(way.perp()) > 0.0;
+            let t = (w[0] - p).perp_dot(way) / turn;
+            let far = (w[0] - p).perp_dot(d) / turn;
+            (against && (-0.01..=1.01).contains(&t) && far > 0.0).then_some(far)
+        })
+        .min_by(f64::total_cmp)
+}
+
+/// Pavement between the halves of a traced street, where the rows and the
+/// median have ended before an intersection.
+fn past_medians(g: &RoadGraph, drawn: &[&Ribbon]) -> Vec<Contour> {
+    const WIDE: f64 = 20.0;
+    const LONG: f64 = 30.0;
+    const LAP: f64 = 0.1;
+    let halves: Vec<(&Ribbon, &Traced)> = drawn
+        .iter()
+        .filter_map(|&r| {
+            let e = &g.edges[r.edge as usize];
+            let t = e.traced.as_deref()?;
+            (t.paint[0] == Paint::Curb && r.one_way && e.lanes[0].forward).then_some((r, t))
+        })
+        .collect();
+    let edge = |(r, t): (&Ribbon, &Traced), s: f64| {
+        let (p, n) = r.at(s);
+        (p - n * t.border(0, s), n)
+    };
+    let lines: Vec<Vec<DVec2>> = halves
+        .iter()
+        .map(|&h| h.0.s.iter().map(|&s| edge(h, s).0).collect())
+        .collect();
+    let mut out = Vec::new();
+    for &h in &halves {
+        let len = h.0.len();
+        let (from, to) = h.1.shown(len);
+        for (a, b) in [(0.0, from), (to, len)] {
+            if !(LAP..LONG).contains(&(b - a)) {
+                continue;
+            }
+            let n = (b - a).ceil();
+            let across: Vec<Option<[DVec2; 2]>> = (0..=n as usize)
+                .map(|k| {
+                    let (p, way) = edge(h, a + (b - a) * k as f64 / n);
+                    let far = lines.iter().filter_map(|l| oncoming(l, p, way));
+                    let far = far.min_by(f64::total_cmp).filter(|&d| d < WIDE)?;
+                    Some([p - way * LAP, p + way * (far + LAP)])
+                })
+                .collect();
+            out.extend(across.windows(2).filter_map(|w| {
+                let ([p, q], [r, s]) = (w[0]?, w[1]?);
+                Some(shape([p, r, s, q]))
+            }));
+        }
+    }
+    out
+}
+
 /// Meters beside a track which pavement leaves free, except at crossings.
 const CLEAR: f64 = 2.3;
 /// Streets this far below a track pass under a bridge.
@@ -609,6 +672,7 @@ impl Inputs<'_> {
             closed.minus(&roads).tidy(2.0, 0.008).offset(0.05).contours
         };
         parts.extend(buffers(&|_| true));
+        parts.extend(past_medians(g, &drawn));
         // Close slivers between carriageways, and round median noses.
         let seal = |r: Region| {
             let r = r.tidy(0.2, 0.008).offset(0.4);
