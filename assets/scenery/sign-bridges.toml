@@ -1,4 +1,5 @@
-# Sign bridges and toll gantries over US 36, from Pecos Street to Table Mesa.
+# Sign bridges and toll gantries over US 36, from Pecos Street to Table Mesa, and
+# those over McCaslin Boulevard.
 #
 # `beam` holds the ends of the beam, latitude and longitude, from the westbound
 # side to the eastbound side.  `posts` and `at` count meters from the first end,
@@ -869,4 +870,26 @@ truss = true
 signs = [
   { at = 5.7, width = 3.5, faces = "westbound", kind = "guide", rows = ["Table Mesa Dr", "S Boulder Rd"], arrow = "right", text = "2024-05-10" },
   { at = 9.5, width = 3.5, faces = "westbound", kind = "guide", rows = ["[CO 157] NORTH", "Foothills Pkwy", "CU Stadium", "↑"], text = "2024-05-10" },
+]
+
+# The two over McCaslin Boulevard at US 36.  Their beams run from west to east, and
+# the height is judged from the shadow in DRAPP 2022.
+[[bridge]]
+beam = [[39.956313, -105.165814], [39.956332, -105.165541]]
+posts = [0.0, 23.4]
+height = 7.0
+signs = [
+  { at = 6.3, width = 2.5, faces = "northbound", kind = "guide", rows = ["[US 36] WEST", "Boulder", "↑"], text = "2024-04-12" },
+  { at = 11.8, width = 5.0, faces = "northbound", kind = "guide", rows = ["NORTH", "McCaslin Blvd", "Louisville", "↑ ↑"], text = "2024-04-12" },
+  { at = 18.1, width = 2.5, faces = "northbound", kind = "guide", rows = ["[US 36] EAST", "Denver", "↗"], text = "2024-04-12" },
+]
+
+[[bridge]]
+beam = [[39.959591, -105.165706], [39.959556, -105.165363]]
+posts = [0.0, 29.6]
+height = 7.0
+signs = [
+  { at = 13.4, width = 2.4, faces = "southbound", kind = "guide", rows = ["[US 36] WEST", "Boulder", "↗"], text = "2024-02-16" },
+  { at = 20.2, width = 4.6, faces = "southbound", kind = "guide", rows = ["SOUTH", "McCaslin Blvd", "Superior", "↑ ↑"], text = "2024-02-16" },
+  { at = 25.9, width = 2.4, faces = "southbound", kind = "guide", rows = ["[US 36] EAST", "Denver", "↑"], text = "2024-02-16" },
 ]

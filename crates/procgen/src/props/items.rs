@@ -188,6 +188,9 @@ pub enum Lens {
     RedLeft,
     YellowLeft,
     GreenLeft,
+    RedUp,
+    YellowUp,
+    GreenUp,
 }
 
 pub const GALVANIZED: Color = rgb(0xffffff);
@@ -1510,7 +1513,7 @@ pub(super) fn post(b: &mut Builder, h: f32, fine: bool) {
 }
 
 /// Yellow of warning signs.
-const CAUTION: Color = rgb(0xf5b51e);
+pub(super) const CAUTION: Color = rgb(0xf5b51e);
 
 /// Diamond with an arrow that turns once, or winds, over a plate with a speed.
 fn bend(b: &mut Builder, p: &Palette, [left, winding]: [bool; 2], mph: u8, fine: bool) {
@@ -1984,18 +1987,26 @@ fn head(b: &mut Builder, p: &Palette, glass: &[Color], dark: bool, border: bool,
 }
 
 fn lens(b: &mut Builder, p: &Palette, l: Lens) {
-    let (lamp, arrow) = match l {
-        Lens::Red => (Lamp::SignalRed, false),
-        Lens::Yellow => (Lamp::SignalYellow, false),
-        Lens::Green => (Lamp::SignalGreen, false),
-        Lens::RedLeft => (Lamp::SignalRed, true),
-        Lens::YellowLeft => (Lamp::SignalYellow, true),
-        Lens::GreenLeft => (Lamp::SignalGreen, true),
+    let lamp = match l {
+        Lens::Red | Lens::RedLeft | Lens::RedUp => Lamp::SignalRed,
+        Lens::Yellow | Lens::YellowLeft | Lens::YellowUp => Lamp::SignalYellow,
+        Lens::Green | Lens::GreenLeft | Lens::GreenUp => Lamp::SignalGreen,
     };
     let m = p.lamp(lamp);
     let c = Vec3::X * 0.008;
-    if arrow {
-        let f = Frame::facing(c, 0.0);
+    let f = Frame::facing(c, 0.0);
+    if matches!(l, Lens::RedUp | Lens::YellowUp | Lens::GreenUp) {
+        const WINGS: [[f32; 2]; 6] = [
+            [0.0, 0.125],
+            [-0.125, 0.02],
+            [-0.09, -0.025],
+            [0.0, 0.05],
+            [0.09, -0.025],
+            [0.125, 0.02],
+        ];
+        face(b, m.into(), &f, &WINGS.map(Vec2::from));
+        b.panel(m, &f, [-0.026, -0.125, 0.026, 0.035], 0.0);
+    } else if matches!(l, Lens::RedLeft | Lens::YellowLeft | Lens::GreenLeft) {
         let v = |x: f32, y: f32| Vec2::new(x, y);
         face(
             b,

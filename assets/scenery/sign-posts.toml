@@ -1,0 +1,216 @@
+# Signs on posts, and signals for people on foot, where photos show more than the
+# game guesses.
+#
+# `facing` is the compass direction which `signs` face, listed from the top down;
+# `back` lists those on the other side.  `hung` signs hang on something else, e.g.,
+# the post of a sign bridge.  `walk` lists the compass directions which signals for
+# people face.  The names of signs are those of `Regulatory` in rtd-procgen.
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, west island, south tip"
+at = [39.9567552, -105.1659564]
+facing = 32
+signs = ["one-way-left", "do-not-enter"]
+back = ["do-not-enter"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in Google Street View, April and July 2026, and KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, west side, below the off-ramp"
+at = [39.9565038, -105.1660786]
+facing = 165
+signs = ["one-way-left", "do-not-enter"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, east island, south tip"
+at = [39.9566917, -105.1656625]
+facing = 170
+signs = ["us36-east"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, east island, south tip"
+at = [39.9566953, -105.1656519]
+facing = 170
+signs = ["people-cross"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, center island, south nose"
+at = [39.9570374, -105.1657803]
+facing = 165
+signs = ["keep-left"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, end of the eastbound left turn"
+at = [39.9571596, -105.1659866]
+facing = 245
+signs = ["one-way-left"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, west island, north tip"
+at = [39.9589461, -105.1655790]
+facing = 205
+signs = ["do-not-enter"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, west island, north tip"
+at = [39.9589767, -105.1655884]
+facing = 5
+signs = ["us36-west"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, north median"
+at = [39.9590454, -105.1653966]
+facing = 195
+signs = ["keep-right", "object-marker"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, north median"
+at = [39.9590734, -105.1653838]
+facing = 195
+signs = ["one-way-right", "do-not-enter"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, westbound right turn"
+at = [39.9587836, -105.1652439]
+facing = 168
+signs = ["stop-here-right"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, westbound right turn"
+at = [39.9587927, -105.1651245]
+facing = 168
+signs = ["stop-here-left"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, east island"
+at = [39.9585424, -105.1651145]
+facing = 350
+signs = ["wrong-way"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, end of the westbound left turn"
+at = [39.9583612, -105.1652030]
+facing = 65
+signs = ["one-way-left"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, end of the westbound left turn"
+at = [39.9582884, -105.1651326]
+facing = 65
+signs = ["one-way-left"]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; face in KartaView, 2018 to 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, sign bridge over southbound"
+at = [39.9595561, -105.1653627]
+facing = 8
+signs = ["lanes-wind"]
+hung = true
+confidence = "confirmed"
+source = "KartaView, February 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, sign bridge over southbound"
+at = [39.9595908, -105.1657057]
+facing = 8
+signs = ["lanes-wind"]
+hung = true
+confidence = "confirmed"
+source = "KartaView, February 2024"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9570479, -105.1660109]
+walk = [86.2]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9570608, -105.1657617]
+walk = [266.2, 133.4]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9569242, -105.1655729]
+walk = [313.4]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9568002, -105.1659752]
+walk = [202.8]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9565983, -105.1660847]
+walk = [22.8]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9586768, -105.1656204]
+walk = [137.7]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9585266, -105.1654422]
+walk = [317.7, 78.1]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9585675, -105.1651918]
+walk = [258.1]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9588106, -105.1652662]
+walk = [96.3]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"
+
+[[post]]
+place = "US 36 and McCaslin Boulevard, crosswalk"
+at = [39.9587990, -105.1651292]
+walk = [276.3]
+confidence = "confirmed"
+source = "Post in DRAPP 2022; signal in Google Street View, April and July 2026"

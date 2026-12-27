@@ -2,6 +2,11 @@
 # pole in the way of buses, or finds none.  `pole` is the foot, and `facing` the
 # compass direction in which the heads over the street face.  A pole replaces the
 # guessed ones within `reach` meters, 8 by default, which face the same way.
+#
+# With `heads`, the photos also show what hangs there: each head and sign with
+# meters along the arm, which reaches over the lanes on either side of the pole.
+# `low` lists heads and signs on the pole, by the way they face.  `lamps` counts
+# the street lamps on top.
 
 [[signal]]
 place = "14th Street and Walnut Street, southbound"
@@ -67,3 +72,76 @@ facing = 228.0
 reach = 17.0
 confidence = "inferred"
 source = "Pole and arm in DRAPP 2022; the heads are too small to see"
+
+# The diverging diamond at US 36 and McCaslin Boulevard.  Every lens shows an arrow
+# straight up, also for the right turns.
+
+[[signal]]
+place = "US 36 and McCaslin Boulevard, southbound at the south crossover"
+pole = [39.9568368, -105.1656277]
+facing = 32.3
+reach = 30.0
+heads = [4.6, 9.4, 13.8]
+signs = [[1.6, "no-left"], [3.7, "through-only"], [8.5, "through-only"], [12.9, "through-only"], [14.8, "no-right"]]
+lamps = 2
+confidence = "confirmed"
+source = "Pole and heads in DRAPP 2022; arrows and signs in Google Street View, April and July 2026, and KartaView, 2018 to 2024"
+
+[[signal]]
+place = "US 36 and McCaslin Boulevard, northbound at the south crossover"
+pole = [39.9568021, -105.1659225]
+facing = 159.6
+reach = 30.0
+heads = [4.7, 8.6, 13.5]
+signs = [[2.9, "no-left"], [7.7, "through-only"], [12.6, "through-only"], [14.4, "no-right"]]
+low = [{ facing = 32.3, head = true, signs = ["no-turns"] }]
+lamps = 0
+confidence = "confirmed"
+source = "Pole and heads in DRAPP 2022; arrows and signs in Google Street View, April and July 2026, and KartaView, 2018 to 2024"
+
+[[signal]]
+place = "US 36 and McCaslin Boulevard, eastbound off-ramp, right turn"
+pole = [39.9564952, -105.1658165]
+facing = 347.7
+reach = 30.0
+heads = [5.0, 8.8, 13.2]
+signs = [[4.1, "right-only"], [7.9, "right-only"], [9.9, "never-turn-on-red"], [12.3, "right-only"]]
+low = [{ facing = 20.0, signs = ["keep-right", "object-marker"] }, { facing = 330.0, signs = ["one-way-right"] }]
+lamps = 2
+confidence = "confirmed"
+source = "Pole and heads in DRAPP 2022; arrows and signs in Google Street View, April and July 2026, and KartaView, 2018 to 2024"
+
+[[signal]]
+place = "US 36 and McCaslin Boulevard, northbound at the north crossover"
+pole = [39.9588291, -105.1655295]
+facing = 205.9
+reach = 30.0
+heads = [5.8, 10.4, 15.1]
+signs = [[3.9, "no-left"], [4.9, "through-only"], [9.4, "through-only"], [13.1, "through-only"], [14.2, "no-right"]]
+low = [{ facing = 205.9, signs = ["no-left"] }]
+lamps = 0
+confidence = "confirmed"
+source = "Pole and heads in DRAPP 2022; arrows and signs in Google Street View, April and July 2026, and KartaView, 2018 to 2024"
+
+[[signal]]
+place = "US 36 and McCaslin Boulevard, southbound at the north crossover"
+pole = [39.9588430, -105.1652569]
+facing = 351.4
+reach = 30.0
+heads = [7.5, 12.3, 16.5]
+signs = [[5.3, "no-left"], [6.5, "through-only"], [11.4, "through-only"], [14.8, "through-only"], [15.7, "no-right"]]
+low = [{ facing = 168.0, head = true }, { facing = 195.0, signs = ["one-way-left"] }]
+lamps = 0
+confidence = "confirmed"
+source = "Pole and heads in DRAPP 2022; arrows and signs in Google Street View, April and July 2026, and KartaView, 2018 to 2024"
+
+[[signal]]
+place = "US 36 and McCaslin Boulevard, westbound off-ramp, right turn"
+pole = [39.9589683, -105.1651401]
+facing = 172.3
+reach = 30.0
+heads = [5.8]
+signs = [[3.2, "never-turn-on-red"], [4.2, "right-only"]]
+lamps = 0
+confidence = "confirmed"
+source = "Pole and heads in DRAPP 2022; arrows and signs in Google Street View, April and July 2026, and KartaView, 2018 to 2024"

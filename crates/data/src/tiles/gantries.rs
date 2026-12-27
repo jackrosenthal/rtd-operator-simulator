@@ -1,4 +1,4 @@
-//! Sign bridges measured over US 36.
+//! Sign bridges measured over US 36 and McCaslin Boulevard.
 
 use anyhow::{Context, Result};
 use glam::DVec2;
@@ -30,7 +30,9 @@ pub struct Bridge {
 #[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Bound {
+    #[serde(alias = "northbound")]
     Eastbound,
+    #[serde(alias = "southbound")]
     Westbound,
 }
 

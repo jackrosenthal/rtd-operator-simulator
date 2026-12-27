@@ -755,7 +755,7 @@ fn shield_width(name: &str) -> f32 {
 }
 
 /// Route shield `h` tall about the frame's origin, e.g., `US 36`.
-fn shield(b: &mut Builder, pal: &Palette, f: &Frame, name: &str, h: f32) {
+pub(super) fn shield(b: &mut Builder, pal: &Palette, f: &Frame, name: &str, h: f32) {
     const INTERSTATE: [[f32; 2]; 9] = [
         [0.0, 0.42],
         [0.16, 0.47],

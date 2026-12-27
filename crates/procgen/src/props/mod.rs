@@ -9,6 +9,7 @@ mod items;
 pub(crate) mod lines;
 pub(crate) mod lots;
 pub(crate) mod mountain;
+mod posts;
 pub(crate) mod regulatory;
 mod screen;
 pub(crate) mod signals;
@@ -718,6 +719,7 @@ pub fn build(
     let plan = lots::build(&mut s);
     crate::stations::build(&mut s);
     turns::build(&mut s);
+    posts::build(&mut s);
     crate::tunnels::light(&mut s);
     lines::build(&mut s);
     mountain::build(&mut s);

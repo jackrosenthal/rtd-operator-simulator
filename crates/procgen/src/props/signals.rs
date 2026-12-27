@@ -4,8 +4,11 @@
 use std::sync::LazyLock;
 
 use glam::{Vec2, Vec3};
+use rtd_core::assets;
+use rtd_core::geo::project;
 use rtd_core::signals::{Priority, SignalFacts};
 use rtd_core::world::{Control, EdgeIx, LaneKind, RoadClass, RoadGraph, TURN_LEFT, TURN_THROUGH};
+use serde::Deserialize;
 
 use super::items::{self, BLACK, BRONZE, COLFAX, DARK_GREEN, Item, LENS, Lens};
 use super::regulatory::{self, Regulatory};
@@ -20,6 +23,65 @@ use crate::streets::Streets;
 /// pole to the bars, with room for the sign.
 const BARS: f32 = 1.6;
 const SIGN: f32 = 1.2;
+
+/// What photos show on a pole of `assets/network/signals.toml`, which explains
+/// the fields.
+#[derive(Deserialize)]
+struct Mast {
+    pole: [f64; 2],
+    facing: f32,
+    #[serde(default)]
+    heads: Vec<f32>,
+    #[serde(default)]
+    signs: Vec<(f32, Regulatory)>,
+    #[serde(default)]
+    low: Vec<Low>,
+    lamps: Option<u8>,
+}
+
+/// On the pole, below the arm.
+#[derive(Deserialize)]
+struct Low {
+    facing: f32,
+    #[serde(default)]
+    head: bool,
+    #[serde(default)]
+    signs: Vec<Regulatory>,
+}
+
+/// Unit vector of a compass direction.
+pub(super) fn compass(degrees: f32) -> Vec2 {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    Vec2::new(sin, cos)
+}
+
+impl Mast {
+    fn at(pole: Vec2, facing: Vec2) -> Option<&'static (Vec2, Self)> {
+        #[derive(Deserialize)]
+        struct File {
+            signal: Vec<Mast>,
+        }
+        static MASTS: LazyLock<Vec<(Vec2, Mast)>> = LazyLock::new(|| {
+            let file: File = assets::load("network/signals.toml").expect("shipped poles are valid");
+            let shown = file.signal.into_iter().filter(|m| !m.heads.is_empty());
+            shown
+                .map(|m| (project(m.pole[0], m.pole[1]).as_vec2(), m))
+                .collect()
+        });
+        MASTS.iter().find(|(p, m)| {
+            /// Meters by which a pole may move aside to clear the pavement.
+            const MOVED: f32 = 4.0;
+            p.distance(pole) < MOVED && compass(m.facing).dot(facing) > 0.95
+        })
+    }
+}
+
+/// The arrow which all lenses of a head show.
+#[derive(Clone, Copy, PartialEq)]
+enum Arrow {
+    Left,
+    Up,
+}
 
 /// Traffic that enters a junction on one edge.
 pub struct Approach {
@@ -128,22 +190,30 @@ fn under_bridge(streets: &Streets, at: Vec3, out: Vec2, arm: f32) -> Option<f32>
 /// The junction and the traffic which a pole at `q` serves.
 fn serves(streets: &Streets, q: Vec2, heading: f32) -> Option<(&Signalized, &Approach)> {
     let travel = -Vec2::from_angle(heading);
-    let right = -travel.perp();
     let junction = streets.signalized(q, 45.0)?;
-    let approach = junction
-        .approaches
-        .iter()
-        .filter(|a| a.dir.dot(travel) > 0.8)
-        .min_by(|a, b| {
-            let miss = |a: &Approach| (a.end - q).dot(right).abs() - 20.0 * a.dir.dot(travel);
-            miss(a).total_cmp(&miss(b))
-        })?;
-    Some((junction, approach))
+    Some((junction, toward(junction, q, travel)?))
+}
+
+/// The approach to a pole at `q` for traffic which runs along `travel`.
+fn toward(junction: &Signalized, q: Vec2, travel: Vec2) -> Option<&Approach> {
+    let approaches = junction.approaches.iter();
+    let facing = approaches.filter(|a| a.dir.dot(travel) > 0.8);
+    facing.min_by(|a, b| {
+        let miss = |a: &Approach| (a.end - q).perp_dot(travel).abs() - 20.0 * a.dir.dot(travel);
+        miss(a).total_cmp(&miss(b))
+    })
+}
+
+/// Whether street lights hang on a pole which serves `approach`.
+fn lamps(mast: Option<&Mast>, approach: &Approach) -> bool {
+    let count = mast.and_then(|m| m.lamps);
+    count.map_or(approach.class <= RoadClass::Tertiary, |n| n > 0)
 }
 
 /// Whether a pole at `q` carries a street light.
 pub(super) fn lit(streets: &Streets, q: Vec2, heading: f32) -> bool {
-    serves(streets, q, heading).is_some_and(|(_, a)| a.class <= RoadClass::Tertiary)
+    let mast = Mast::at(q, Vec2::from_angle(heading)).map(|m| &m.1);
+    serves(streets, q, heading).is_some_and(|(_, a)| lamps(mast, a))
 }
 
 pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
@@ -153,6 +223,7 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     let Some((junction, approach)) = serves(s.streets, q, heading) else {
         return;
     };
+    let mast = Mast::at(q, -travel).map(|m| &m.1);
     // Meters from the pole along the arm to a lane.
     let along = |offset: f32| -(approach.end - approach.dir.perp() * offset - q).dot(right);
     let mut through: Vec<f32> = Vec::new();
@@ -173,20 +244,27 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         through.append(&mut left);
     }
     // Two heads for the street, over the outer lanes, and one arrow.
-    let mut heads: Vec<(f32, bool)> = Vec::new();
+    let mut heads: Vec<(f32, Option<Arrow>)> = Vec::new();
     match through[..] {
-        [one] => heads.push((one, false)),
-        [first, .., last] => heads.extend([(first, false), (last, false)]),
+        [one] => heads.push((one, None)),
+        [first, .., last] => heads.extend([(first, None), (last, None)]),
         [] => {}
     }
+    // Some measured poles stand left of the street.
+    let mirrored = mast.is_some() && through.iter().chain(&left).sum::<f32>() < 0.0;
+    let out = if mirrored { right } else { -right }.extend(0.0);
     if !left.is_empty() {
-        heads.push((left.iter().sum::<f32>() / left.len() as f32, true));
+        let middle = left.iter().sum::<f32>() / left.len() as f32;
+        heads.push((middle, Some(Arrow::Left)));
     }
     heads.iter_mut().for_each(|h| h.0 = h.0.clamp(1.2, 21.0));
     heads.dedup_by(|a, b| (a.0 - b.0).abs() < 1.4);
     let special = boulder::arm(q, travel);
     if let Some(a) = special.filter(|a| !a.heads.is_empty()) {
-        heads = a.heads.iter().map(|&d| (d, false)).collect();
+        heads = a.heads.iter().map(|&d| (d, None)).collect();
+    }
+    if let Some(m) = mast {
+        heads = m.heads.iter().map(|&d| (d, Some(Arrow::Up))).collect();
     }
     // The bars hang on the right of the other heads, with the sign beside them.
     let bars = approach.bus_signal.then(|| {
@@ -195,7 +273,13 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         heads.iter_mut().for_each(|h| h.0 += short);
         first + short - BARS
     });
+    let signs = match (mast, special) {
+        (Some(m), _) => &m.signs[..],
+        (None, Some(a)) => a.signs,
+        (None, None) => &[],
+    };
     let arm = heads.iter().fold(2.5f32, |m, h| m.max(h.0)) + 0.6;
+    let arm = signs.iter().fold(arm, |m, s| m.max(s.0 + 0.5));
 
     let place = district(q);
     let downtown = matches!(
@@ -220,14 +304,24 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     } else {
         items::galvanized()
     };
-    let bridge = under_bridge(s.streets, at, -right, arm);
+    let bridge = under_bridge(s.streets, at, out.truncate(), arm);
     let up = bridge.map_or(6.35, |b| (b - 1.2).min(6.35));
     // A low bridge leaves room for the head beside the pole only.
     let low = up < 4.6;
-    let lit = approach.class <= RoadClass::Tertiary && bridge.is_none();
-    let top = if lit { 9.0 } else { up.max(4.1) + 0.45 };
+    let lit = lamps(mast, approach) && bridge.is_none();
+    // A pair of lamps reaches out along the arm, and to the other side.
+    let pair = mast.is_some_and(|m| m.lamps == Some(2));
+    let ways: &[Vec3] = if pair {
+        &[out, -out]
+    } else {
+        &[(-travel).extend(0.0)]
+    };
+    let top = match lit {
+        true if pair => 11.5,
+        true => 9.0,
+        false => up.max(4.1) + 0.45,
+    };
     let o = s.local(at);
-    let out = (-right).extend(0.0);
     let tip = o + out * arm + Vec3::Z * (up + 0.25 + arm * 0.012);
     for (b, sides) in [(&mut s.near, 12), (&mut s.far, 4)] {
         b.tube(pole, o, o + Vec3::Z * 0.05, 0.3, 0.3, 4, true);
@@ -240,22 +334,17 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
             let pal = &s.lib.palette;
             items::slim_arm(b, pal, from, (-travel).extend(0.0), 2.7, sides > 4);
         } else if lit {
-            let end = o + (-travel).extend(0.0) * 2.2 + Vec3::Z * (top + 0.15);
-            b.tube(
-                pole,
-                o + Vec3::Z * (top - 0.5),
-                end,
-                0.045,
-                0.035,
-                sides.min(8),
-                false,
-            );
+            for &way in ways {
+                let from = o + Vec3::Z * (top - 0.5);
+                let end = o + way * 2.2 + Vec3::Z * (top + 0.15);
+                b.tube(pole, from, end, 0.045, 0.035, sides.min(8), false);
+            }
         }
     }
-    if lit {
+    for &way in ways.iter().filter(|_| lit) {
         // The luminaire hangs over the intersection.
-        let lamp = at + (-travel).extend(0.0) * 2.4 + Vec3::Z * (top + 0.12);
-        let f = Frame::facing(s.local(lamp), heading);
+        let lamp = at + way * 2.4 + Vec3::Z * (top + 0.12);
+        let f = Frame::facing(s.local(lamp), way.truncate().to_angle());
         let pal = &s.lib.palette;
         let shell = pal.painted(crate::kit::rgb(0x8d9193));
         for b in [&mut s.near, &mut s.far].into_iter().filter(|_| !colfax) {
@@ -273,10 +362,10 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         ));
     }
 
-    let dark = !boulder;
+    let dark = !boulder && mast.is_none();
     let facing = Vec2::from_angle(heading).extend(0.0);
     for &(d, arrow) in heads.iter().filter(|_| !low) {
-        let n = if arrow { 4.0 } else { 3.0 };
+        let n = if arrow == Some(Arrow::Left) { 4.0 } else { 3.0 };
         let z = up + 0.25 + d * 0.012 - n * LENS / 2.0;
         let p = at + out * d + Vec3::Z * z + facing * 0.32;
         hang(s, p, heading, arrow, dark, approach.edge);
@@ -301,10 +390,27 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         regulatory::draw(&mut s.near, &s.lib.palette, &f, Regulatory::BusPriority);
     }
     // One more beside the pole, low enough to see from the stop line.
-    let p = at + Vec3::Z * 3.6 + facing * 0.34;
-    hang(s, p, heading, false, dark, approach.edge);
+    if mast.is_none() {
+        let p = at + Vec3::Z * 3.6 + facing * 0.34;
+        hang(s, p, heading, None, dark, approach.edge);
+    }
+    for low in mast.map_or(&[][..], |m| &m.low[..]) {
+        let way = compass(low.facing);
+        let turned = way.to_angle();
+        if let Some(a) = toward(junction, q, -way).filter(|_| low.head) {
+            let p = at + Vec3::Z * 3.6 + way.extend(0.0) * 0.34;
+            hang(s, p, turned, Some(Arrow::Up), dark, a.edge);
+        }
+        let mut z = 3.4;
+        for &sign in &low.signs {
+            let c = o + way.extend(0.0) * 0.18 + Vec3::Z * (z - sign.height() / 2.0);
+            let f = Frame::facing(c, turned);
+            regulatory::draw(&mut s.near, &s.lib.palette, &f, sign);
+            z -= sign.height() + 0.05;
+        }
+    }
 
-    for &(d, sign) in special.filter(|_| !low).map_or(&[][..], |a| a.signs) {
+    for &(d, sign) in signs.iter().filter(|_| !low) {
         // A plate hangs below the sign.
         let drop = match sign {
             Regulatory::BikeAndBusExcepted => 0.6,
@@ -323,27 +429,15 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     }
 
     // Walk signals toward both crosswalks.
-    for (dir, edge) in [(-right, approach.edge), (-travel, cross(junction, travel))] {
-        let h = dir.y.atan2(dir.x);
-        let p = at + dir.extend(0.0) * 0.34 + Vec3::Z * 2.45;
-        s.add(Item::WalkHead, p, h);
-        let hand = s.add(Item::Hand, p, h);
-        let person = s.add(Item::Person, p, h);
-        let count = s.add(Item::Countdown(12), p, h);
-        for i in [person, count] {
-            s.out.instances[i].visible = false;
-        }
-        s.out.signals.push(SignalHead {
-            edge,
-            movement: Movement::Walk,
-            facing: h,
-            lamps: vec![hand, person, count],
-        });
+    let crossed = [(-right, approach.edge), (-travel, cross(junction, travel))];
+    for (dir, edge) in crossed.into_iter().filter(|_| mast.is_none()) {
+        walk(s, at, dir, edge);
     }
 
     // The cross street's name, over the lanes.
     let other = cross(junction, travel);
     if !low
+        && mast.is_none()
         && special.is_none_or(|a| a.heads.is_empty())
         && let Some(name) = s.input.roads.edges[other.ix()].name
     {
@@ -397,6 +491,25 @@ fn beside(mut hung: Vec<(f32, f32)>, w: f32, end: f32) -> Option<f32> {
     (end - from >= w).then_some(from + w / 2.0)
 }
 
+/// Signal for people, on the side of a pole which `dir` points to.
+pub(super) fn walk(s: &mut Site, pole: Vec3, dir: Vec2, edge: EdgeIx) {
+    let h = dir.to_angle();
+    let p = pole + dir.extend(0.0) * 0.34 + Vec3::Z * 2.45;
+    s.add(Item::WalkHead, p, h);
+    let hand = s.add(Item::Hand, p, h);
+    let person = s.add(Item::Person, p, h);
+    let count = s.add(Item::Countdown(12), p, h);
+    for i in [person, count] {
+        s.out.instances[i].visible = false;
+    }
+    s.out.signals.push(SignalHead {
+        edge,
+        movement: Movement::Walk,
+        facing: h,
+        lamps: vec![hand, person, count],
+    });
+}
+
 /// An approach that crosses `travel`.
 fn cross(j: &Signalized, travel: Vec2) -> EdgeIx {
     j.approaches
@@ -409,17 +522,18 @@ fn cross(j: &Signalized, travel: Vec2) -> EdgeIx {
 }
 
 /// Head with the bottom at `p`, showing red.
-fn hang(s: &mut Site, p: Vec3, heading: f32, left: bool, dark: bool, edge: EdgeIx) {
+fn hang(s: &mut Site, p: Vec3, heading: f32, arrow: Option<Arrow>, dark: bool, edge: EdgeIx) {
+    let left = arrow == Some(Arrow::Left);
     s.add(Item::Head { left, dark }, p, heading);
-    let lenses: &[Lens] = if left {
-        &[
+    let lenses: &[Lens] = match arrow {
+        Some(Arrow::Left) => &[
             Lens::RedLeft,
             Lens::YellowLeft,
             Lens::GreenLeft,
             Lens::YellowLeft,
-        ]
-    } else {
-        &[Lens::Red, Lens::Yellow, Lens::Green]
+        ],
+        Some(Arrow::Up) => &[Lens::RedUp, Lens::YellowUp, Lens::GreenUp],
+        None => &[Lens::Red, Lens::Yellow, Lens::Green],
     };
     let n = lenses.len();
     let lamps: Vec<usize> = lenses
