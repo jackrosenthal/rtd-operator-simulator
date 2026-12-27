@@ -598,6 +598,61 @@ impl Collar {
     }
 }
 
+/// How far the neck of another head reaches from the neck's joint, by direction
+/// as in [`Rim`], and by height in steps of 5 mm.
+struct Stem([[f32; Stem::N]; Rim::N]);
+
+impl Stem {
+    const N: usize = 64;
+
+    fn step(p: Vec3, neck: Vec3) -> usize {
+        ((p.z - neck.z + 0.16).max(0.0) / 0.005) as usize
+    }
+
+    fn new(l: &Loaded, shift: Vec3, neck: Vec3) -> Self {
+        let m = &l.mesh;
+        let mut out = [[0.0f32; Self::N]; Rim::N];
+        let face = |p: &&pack::Part| p.sheet == Sheet::Head && p.region == Region::Face;
+        for t in m
+            .parts
+            .iter()
+            .filter(face)
+            .flat_map(|p| p.indices.as_chunks::<3>().0)
+        {
+            let [a, b, c] = t.map(|i| Vec3::from(m.positions[i as usize]) + shift);
+            for i in 0..=4 {
+                for j in 0..=4 - i {
+                    let (u, v) = (i as f32 / 4.0, j as f32 / 4.0);
+                    let p = a + (b - a) * u + (c - a) * v;
+                    if p.z > neck.z - 0.16 && Self::step(p, neck) < Self::N {
+                        let r = &mut out[Rim::sector(p, neck)][Self::step(p, neck)];
+                        *r = r.max(p.truncate().distance(neck.truncate()));
+                    }
+                }
+            }
+        }
+        for side in &mut out {
+            let known = *side;
+            for (k, r) in side.iter_mut().enumerate() {
+                let near = (0..Self::N).filter(|&i| known[i] > 0.0);
+                *r = near
+                    .min_by_key(|i| i.abs_diff(k))
+                    .map_or(f32::MAX, |i| known[i]);
+            }
+        }
+        Self(out)
+    }
+
+    /// Moves the top of the body's neck, which ends in a rough edge, inside.
+    fn hide(&self, p: Vec3, neck: Vec3) -> Vec3 {
+        let much = smoothstep(0.035, 0.06, p.z - neck.z);
+        let out = (p - neck).truncate();
+        let most = self.0[Rim::sector(p, neck)][Self::step(p, neck).min(Self::N - 1)] - 0.004;
+        let over = (out.length() - most).max(0.0) * much;
+        p - (out.normalize_or_zero() * over).extend(0.0)
+    }
+}
+
 fn linear(c: [u8; 3]) -> [f32; 3] {
     rtd_render::srgb(u32::from_be_bytes([0, c[0], c[1], c[2]]))
 }
@@ -1093,6 +1148,7 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
             seams.entry(bits(m.positions[i].into())).or_insert(n);
         }
     }
+    let stem = Stem::new(&face, shift, neck);
     let (mut near_body, mut far_body) = (Mesh::default(), Mesh::default());
     copy.add(
         (&mut near_body, &mut far_body),
@@ -1114,6 +1170,11 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         },
         |part, p, n, _| {
             let seam = seams.get(&bits(p));
+            let p = if part.sheet == Sheet::Head {
+                stem.hide(p, neck)
+            } else {
+                p
+            };
             if part.sheet == Sheet::Head && seam.is_none() {
                 p - n * lerp(0.0008, 0.008, smoothstep(neck.z - 0.05, neck.z + 0.05, p.z))
             } else if (part.sheet == Sheet::Head || part.region == Region::Inner) && !turtleneck {

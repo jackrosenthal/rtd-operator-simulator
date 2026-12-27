@@ -54,7 +54,8 @@ pub(crate) fn bag_color(look: &Look, of: Fabric) -> [u8; 3] {
             [66, 92, 118],
         ],
     };
-    list[(look.seed >> 16) as usize % list.len()]
+    let mixed = look.seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40;
+    list[mixed as usize % list.len()]
 }
 
 /// Something carried, worn, pushed, or ridden, or the service animal beside a
