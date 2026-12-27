@@ -141,6 +141,9 @@ struct Curb {
 }
 
 impl Curb {
+    /// Meters from the corner within which the right wheels are held to the curb.
+    const NEAR: f64 = 12.0;
+
     fn new(paved: Paved, line: &Line, turn: &Turn) -> Self {
         const AROUND: f64 = 60.0;
         let (from, before, on) = {
@@ -212,12 +215,11 @@ impl Curb {
 
     /// Room of a wheel at `p` near the corner, less what is enough there.
     fn room(&self, p: DVec2) -> Option<f64> {
-        const NEAR: f64 = 12.0;
         /// Meters into the corner over which [`ROOM`] comes to be demanded.
         const GROW: f64 = 3.0;
         let before = (self.from.0 - p).dot(self.from.1);
         let after = (p - self.to.0).dot(self.to.1);
-        if before.max(after) >= NEAR {
+        if before.max(after) >= Self::NEAR {
             return None;
         }
         let enough = |past: f64, s: f64, on: bool, spare: f64| {
@@ -1382,6 +1384,8 @@ impl Corner<'_> {
         const HANG: f64 = 0.6;
         /// Cost of each meter beyond [`SWERVE`].
         const BRAKING: f64 = 10.0;
+        /// Meters to the right of the old path.
+        const ASTRAY: f64 = 0.6;
         let Self { curb, rooms, .. } = self;
         let ((_, d0), (p1, d1)) = (self.turn.from, self.turn.to);
         let n = rear.len();
@@ -1449,6 +1453,10 @@ impl Corner<'_> {
                 let (k, weight) = if waiting { (2, 10.0) } else { (1, 3.0) };
                 cost[k] = cost[k].max(over + weight * other.max(0.0));
                 far((wheel - p).dot(side) - rooms[1].all + WHEEL);
+                // The old path may run over the curb itself, e.g., at a stop.
+                if past > Curb::NEAR && off < HALF - ASTRAY {
+                    far(-curb.paved.gap(f - left(d) * HALF));
+                }
             }
         }
         // Into the lanes of oncoming traffic only where the corner leaves no
