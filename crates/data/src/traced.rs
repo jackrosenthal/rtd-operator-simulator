@@ -830,6 +830,8 @@ struct Laid {
     /// Stations, and the borders there from left to right along the line.
     s: Vec<f64>,
     at: Vec<Vec<f64>>,
+    /// Where the line of the edge runs at the stations.
+    mid: Vec<f64>,
 }
 
 fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
@@ -907,6 +909,7 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
         lanes,
         paint,
         s,
+        mid: at.iter().map(|r| middle(r)).collect(),
         at,
         piece,
     })
@@ -930,18 +933,20 @@ pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
     // Where two streets both have an edge, the first one keeps it.
     let mut seen = HashSet::new();
     laid.retain(|(_, l)| seen.insert(l.piece.edge));
+    for (i, all) in splits(roads, &laid) {
+        for (_, l) in laid.iter_mut().filter(|(k, l)| *k == i && !l.both) {
+            for (m, &s) in l.mid.iter_mut().zip(&l.s) {
+                *m = lead(*m, s, &all);
+            }
+        }
+    }
     // Whole streets place a node before halves of divided ones, and slip lanes
     // come last.
     let mut wants: HashMap<NodeIx, [Vec<DVec2>; 3]> = HashMap::new();
     for (i, l) in &laid {
         let e = &roads.edges[l.piece.edge as usize].attr;
-        let ends = if l.piece.along {
-            [e.from, e.to]
-        } else {
-            [e.to, e.from]
-        };
-        for (n, k) in ends.into_iter().zip([0, l.s.len() - 1]) {
-            let p = streets[*i].place(l.s[k], middle(&l.at[k]));
+        for ((n, _), k) in ends(roads, &l.piece).into_iter().zip([0, l.s.len() - 1]) {
+            let p = streets[*i].place(l.s[k], l.mid[k]);
             let rank = if e.link { 2 } else { usize::from(!l.both) };
             wants.entry(n).or_default()[rank].push(p);
         }
@@ -979,26 +984,64 @@ fn middle(row: &[f64]) -> f64 {
     f64::midpoint(row[0], row[row.len() - 1])
 }
 
+/// Stations where each street splits into halves, and the middle of the whole
+/// street there.
+fn splits(roads: &Roads, laid: &[(usize, Laid)]) -> BTreeMap<usize, Vec<(f64, f64)>> {
+    let mut whole = HashMap::new();
+    for (i, l) in laid.iter().filter(|(_, l)| l.both) {
+        let [(from, a), (to, b)] = ends(roads, &l.piece);
+        whole.insert((*i, from), (a, l.mid[0]));
+        whole.insert((*i, to), (b, l.mid[l.mid.len() - 1]));
+    }
+    let mut out: BTreeMap<usize, Vec<(f64, f64)>> = BTreeMap::new();
+    for (i, l) in laid.iter().filter(|(_, l)| !l.both) {
+        for (n, _) in ends(roads, &l.piece) {
+            let all = out.entry(*i).or_default();
+            if let Some(&at) = whole.get(&(*i, n))
+                && !all.contains(&at)
+            {
+                all.push(at);
+            }
+        }
+    }
+    out
+}
+
+/// Leads the middle of a half from the middle of the whole street, past the
+/// ends of short edges, since borders cross each other where a line bends
+/// tightly.
+fn lead(mid: f64, s: f64, splits: &[(f64, f64)]) -> f64 {
+    let (mut free, mut sum, mut all) = (1.0, 0.0, 0.0);
+    for &(at, whole) in splits {
+        let far = (s - at).abs();
+        let t = smooth(1.0 - far / LEAVE);
+        let weight = t / far.max(0.01);
+        free *= 1.0 - t;
+        sum += weight * whole;
+        all += weight;
+    }
+    if all > 0.0 {
+        mid + (sum / all - mid) * (1.0 - free)
+    } else {
+        mid
+    }
+}
+
 /// Gives an edge its line and its lanes.
 fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
     let ix = l.piece.edge as usize;
     let along = l.piece.along;
-    let attr = &roads.edges[ix].attr;
-    let ends = if along {
-        [attr.from, attr.to]
-    } else {
-        [attr.to, attr.from]
-    };
+    let ends = ends(roads, &l.piece).map(|e| e.0);
     let last = l.s.len() - 1;
     let off = |k: usize, n: NodeIx| {
         let (p, d) = street.at(l.s[k]);
-        (roads.nodes[n.ix()].p - p).dot(geom::left(d)) - middle(&l.at[k])
+        (roads.nodes[n.ix()].p - p).dot(geom::left(d)) - l.mid[k]
     };
     let aside = [off(0, ends[0]), off(last, ends[1])];
     let center = |k: usize| {
         let t = |d: f64| smooth(1.0 - d / LEAVE.min(l.s[last] - l.s[0]));
         let (a, b) = (l.s[k] - l.s[0], l.s[last] - l.s[k]);
-        middle(&l.at[k]) + aside[0] * t(a) + aside[1] * t(b)
+        l.mid[k] + aside[0] * t(a) + aside[1] * t(b)
     };
     let mut pts: Vec<DVec2> = (0..=last)
         .map(|k| street.place(l.s[k], center(k)))
@@ -1160,6 +1203,17 @@ mod tests {
         assert!((across(&border, DVec2::new(10.0, 0.0), n, 5.0) - 6.25).abs() < 1e-9);
         // Also past the end of the border.
         assert!((across(&border, DVec2::new(1.0, 0.0), n, 5.0) - 6.25).abs() < 1e-9);
+    }
+
+    #[test]
+    fn halves_leave_the_middle_slowly() {
+        let one = |s: f64| lead(6.0, s, &[(100.0, 1.0)]);
+        assert!((one(100.0) - 1.0).abs() < 1e-3);
+        assert!(one(109.0) < 3.0);
+        assert_eq!(one(125.0), 6.0);
+        let two = |s: f64| lead(6.0, s, &[(100.0, 1.0), (110.0, 2.0)]);
+        assert!((two(100.0) - 1.0).abs() < 1e-3 && (two(110.0) - 2.0).abs() < 1e-3);
+        assert!(two(105.0) < 2.0);
     }
 
     #[test]
