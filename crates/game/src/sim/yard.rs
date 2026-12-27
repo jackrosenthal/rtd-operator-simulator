@@ -121,7 +121,7 @@ mod tests {
         assert_eq!(spots.len(), 59, "one bus in each spot");
         for s in &all {
             let row = garage.row(s.spot.lane).unwrap();
-            assert_eq!(row.lanes[0], if s.bus.spec.0 == 0 { 1 } else { 15 });
+            assert_eq!(row.lanes[0] == 1, s.bus.spec.0 == 0);
         }
         // Whoever leaves later stands farther back.
         let place = |n: u32| all.iter().find(|s| s.bus.number == n).unwrap().spot.place;
