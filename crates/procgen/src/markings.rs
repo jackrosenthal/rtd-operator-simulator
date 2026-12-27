@@ -196,6 +196,14 @@ impl Plan {
                     if street(r.class) && if at_from { r.from } else { r.to } == n {
                         let k = ends.entry((e, at_from)).or_default();
                         k.clear = k.clear.max(CROSSWALK_WIDTH / 2.0 + 0.6);
+                        let stop = r
+                            .traced
+                            .as_ref()
+                            .and_then(|t| t.stops[usize::from(!at_from)]);
+                        if let Some(s) = stop.map(f64::from) {
+                            k.stop = Some(s - STOP_WIDTH / 2.0);
+                            k.clear = k.clear.max(s + STOP_WIDTH / 2.0);
+                        }
                     }
                 }
             }
@@ -1792,7 +1800,7 @@ fn edge(
                 }
             }
         } else if let Some(stop) = end.stop
-            && (end.signal || e.class <= RoadClass::Tertiary)
+            && (end.signal || e.traced.is_some() || e.class <= RoadClass::Tertiary)
         {
             let mut bars: Vec<(usize, usize, f64)> = Vec::new();
             for &i in &arriving {

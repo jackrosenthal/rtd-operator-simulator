@@ -2,7 +2,7 @@
 //! `docs/ARCHITECTURE.md` for the files.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::Arc;
@@ -47,12 +47,16 @@ pub fn fingerprint(text: &str) -> String {
 const GAP: f64 = 45.0;
 /// Shortest piece of a street with lanes of another kind, in meters.
 const SHORT: f64 = 6.0;
+/// Meters from a node within which a crosswalk is at the node.
+const NODE: f64 = 3.0;
 /// Meters between points of a street.
 const STEP: f64 = 4.0;
 /// Meters over which a half of a divided street leaves the middle.
 const LEAVE: f64 = 10.0;
 /// Farthest from the junction that a stop bar or a crosswalk lies, in meters.
 const MARK: f64 = 45.0;
+/// Farthest from a junction that people cross there, in meters.
+const CROSS: f64 = 32.0;
 /// Farthest that a line runs aside across a junction, in meters.
 const ASIDE: f64 = 1.7;
 
@@ -110,6 +114,14 @@ struct Street {
     sections: Vec<Section>,
     stops: Vec<Mark>,
     walks: Vec<Mark>,
+}
+
+/// Crosswalks of a street, once the junctions are known.
+#[derive(Default)]
+struct Walks {
+    /// Those on the sides of junctions, before and after along the line.
+    at: HashMap<(JunctionIx, bool), f64>,
+    between: Vec<f64>,
 }
 
 impl Street {
@@ -449,7 +461,7 @@ struct Piece {
 
 /// Finds the edges of the map below a trace, and splits those which run on past
 /// the ends of the trace, or where the lanes change.
-fn pieces(roads: &mut Roads, street: &Street) -> Vec<Piece> {
+fn pieces(roads: &mut Roads, street: &Street) -> (Vec<Piece>, Walks) {
     let names: HashSet<u32> = (0..)
         .zip(&roads.names)
         .filter(|(_, n)| street.names.contains(n))
@@ -545,10 +557,21 @@ fn pieces(roads: &mut Roads, street: &Street) -> Vec<Piece> {
             span,
         });
     }
-    // Where the lanes change.
+    let walks = crossings(roads, street, &out);
     let mut all = Vec::new();
     for mut p in out {
-        for cut in cuts(street, p.span).into_iter().rev() {
+        // Where people cross, and where the lanes change.
+        let (a, b) = p.span;
+        let mut at = walks.between.clone();
+        at.retain(|&w| w > a + NODE && w < b - NODE);
+        let crossed = at.len();
+        for cut in cuts(street, p.span) {
+            if at[..crossed].iter().all(|w| (w - cut).abs() > SHORT) {
+                at.push(cut);
+            }
+        }
+        at.sort_by(f64::total_cmp);
+        for cut in at.into_iter().rev() {
             let e = &roads.edges[p.edge as usize];
             let cum = geom::cumulative(&e.pts);
             let (mut a, mut b) = (0.0, cum[cum.len() - 1]);
@@ -580,7 +603,64 @@ fn pieces(roads: &mut Roads, street: &Street) -> Vec<Piece> {
         }
         all.push(p);
     }
-    all
+    for p in &all {
+        for (n, s) in ends(roads, p) {
+            let node = &mut roads.nodes[n.ix()];
+            if node.junction.is_some() {
+                continue;
+            }
+            node.crosswalk = walks.between.iter().any(|w| (w - s).abs() <= NODE);
+            node.control = match node.control {
+                Control::None if node.crosswalk => Control::Crossing,
+                Control::Crossing if !node.crosswalk => Control::None,
+                c => c,
+            };
+        }
+    }
+    (all, walks)
+}
+
+/// Nodes at both ends of a piece, and their stations.
+fn ends(roads: &Roads, p: &Piece) -> [(NodeIx, f64); 2] {
+    let e = &roads.edges[p.edge as usize].attr;
+    let (from, to) = if p.along {
+        (e.from, e.to)
+    } else {
+        (e.to, e.from)
+    };
+    [(from, p.span.0), (to, p.span.1)]
+}
+
+/// Gives each side of a junction the closest crosswalk.
+fn crossings(roads: &Roads, street: &Street, pieces: &[Piece]) -> Walks {
+    let mut spans: BTreeMap<JunctionIx, (f64, f64)> = BTreeMap::new();
+    for (n, s) in pieces.iter().flat_map(|p| ends(roads, p)) {
+        if let Some(j) = roads.nodes[n.ix()].junction {
+            let x = spans.entry(j).or_insert((s, s));
+            *x = (x.0.min(s), x.1.max(s));
+        }
+    }
+    let mut out = Walks::default();
+    let mut near: Vec<(f64, JunctionIx, bool, f64)> = Vec::new();
+    for w in &street.walks {
+        let sides = spans.iter().map(|(&j, &(a, b))| {
+            let after = w.s > (a + b) / 2.0;
+            (if after { w.s - b } else { a - w.s }, j, after, w.s)
+        });
+        match sides.min_by(|x, y| x.0.total_cmp(&y.0)) {
+            Some(x) if x.0 < CROSS => near.push(x),
+            _ => out.between.push(w.s),
+        }
+    }
+    near.sort_by(|x, y| x.0.total_cmp(&y.0));
+    for (_, j, after, s) in near {
+        if out.at.contains_key(&(j, after)) {
+            out.between.push(s);
+        } else {
+            out.at.insert((j, after), s);
+        }
+    }
+    out
 }
 
 /// Sections with their parts of a stretch.  Those which are short there leave
@@ -713,8 +793,10 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
 pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
     let streets = read(text)?;
     let mut laid: Vec<(usize, Laid)> = Vec::new();
+    let mut walks: Vec<Walks> = Vec::new();
     for (i, street) in streets.iter().enumerate() {
-        let found = pieces(roads, street);
+        let (found, at) = pieces(roads, street);
+        walks.push(at);
         let on = found.len();
         let more = found.into_iter().filter_map(|p| dress(roads, street, p));
         laid.extend(more.map(|l| (i, l)));
@@ -753,7 +835,7 @@ pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
     }
     for (i, l) in laid {
         total += l.piece.span.1 - l.piece.span.0;
-        place(roads, &streets[i], l);
+        place(roads, &streets[i], &walks[i], l);
     }
     Ok(total)
 }
@@ -763,7 +845,7 @@ fn middle(row: &[f64]) -> f64 {
 }
 
 /// Gives an edge its line and its lanes.
-fn place(roads: &mut Roads, street: &Street, l: Laid) {
+fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
     let ix = l.piece.edge as usize;
     let along = l.piece.along;
     let attr = &roads.edges[ix].attr;
@@ -803,30 +885,28 @@ fn place(roads: &mut Roads, street: &Street, l: Laid) {
         rows.reverse();
     }
     let cum = geom::cumulative(&pts);
-    let mark = |marks: &[Mark], ways: Option<bool>| {
-        let mut out = [None; 2];
-        for m in marks {
-            if m.s < l.s[0] || m.s >= l.s[last] {
-                continue;
-            }
-            // Traffic stops at the end of an edge, and a crosswalk lies at the
-            // closer one.
-            let to = match ways {
-                Some(_) => m.along,
-                None => m.s - l.s[0] > l.s[last] - m.s,
-            };
-            let goes = l
-                .lanes
-                .iter()
-                .any(|x| travel(x.kind) && (x.forward == along) == m.along);
-            let d = if to { l.s[last] - m.s } else { m.s - l.s[0] };
-            if d < MARK && (goes || ways.is_none()) {
-                out[usize::from(to == along)] = Some(d as f32);
-            }
+    // Traffic stops at the end of an edge.
+    let mut stops = [None; 2];
+    for m in &street.stops {
+        let goes = |x: &Lane| travel(x.kind) && (x.forward == along) == m.along;
+        let inside = m.s >= l.s[0] && m.s < l.s[last];
+        let d = if m.along {
+            l.s[last] - m.s
+        } else {
+            m.s - l.s[0]
+        };
+        if inside && d < MARK && l.lanes.iter().any(goes) {
+            stops[usize::from(m.along == along)] = Some(d as f32);
         }
-        out
-    };
-    let (stops, crosswalks) = (mark(&street.stops, Some(true)), mark(&street.walks, None));
+    }
+    let mut crosswalks = [None; 2];
+    for (n, after) in ends.into_iter().zip([true, false]) {
+        let j = roads.nodes[n.ix()].junction;
+        let d = j
+            .and_then(|j| walks.at.get(&(j, after)))
+            .map(|s| if after { s - l.s[0] } else { l.s[last] - s });
+        crosswalks[usize::from(after != along)] = d.filter(|&d| d > 0.0).map(|d| d as f32);
+    }
     let e = &mut roads.edges[ix];
     e.pts = pts;
     e.attr.lanes = l.lanes;
