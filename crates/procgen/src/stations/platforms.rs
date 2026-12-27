@@ -209,8 +209,8 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         return;
     }
     let joint = joint(&s.input.tile.areas, outline, &tracks);
-    if let Some(q) = joint {
-        solid(s, &q, foot, top + 0.03);
+    if let Some(j) = &joint {
+        solid(s, &j.floor, foot, top + 0.03);
     }
     let tactile = Skin::new(Surface::TactilePaving.into(), YELLOW);
     for e in &edges {
@@ -243,7 +243,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         style.frame
     };
     guard(s, &deck, &edges, joint.as_ref(), rail);
-    let spine = joint.map_or(0.0, |q| deck.seam(&q));
+    let spine = joint.as_ref().map_or(0.0, |j| deck.seam(j));
     let large: Vec<Large> = (measured.iter())
         .map(|(w, c)| {
             let large = Large::new(w, *c, &name, spine, deck.toward);
@@ -269,8 +269,44 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         style.roof,
         Roof::Crossed | Roof::Grid | Roof::Strip | Roof::Flat(_)
     );
-    if along {
+    let island = joint.as_ref().and_then(|j| {
+        let fits = |d: &&shared::Deck| {
+            let step = d.height(center.as_dvec2()) - shared.height(center.as_dvec2());
+            d.kind == shared.kind
+                && step.abs() < 0.3
+                && bounding_box(&d.outline).0 == j.center
+                && !boarding(s.streets, &d.outline).is_empty()
+        };
+        s.input.surface.decks.iter().find(fits)?;
+        Some((j, deck.island(j)?))
+    });
+    // One half of an island furnishes both: the longer, or else the one to the
+    // east.
+    let other = island.is_some_and(|(j, _)| {
+        let rank = |c: Vec2, long: f32| [long, c.x, c.y];
+        rank(center, half.x) < rank(j.center, j.half.x)
+    });
+    let (middle, wide) = island.map_or((0.0, half.y), |i| i.1);
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+        .map(|(u, v)| deck.at(u * half.x, middle + v * wide).truncate());
+    let whole = island.map(|_| Deck {
+        outline: &corners,
+        center: deck.at(0.0, middle).truncate(),
+        half: Vec2::new(half.x, wide),
+        both: true,
+        ways: (deck.ways.iter())
+            .map(|w| Way {
+                edge: w.edge - middle * w.side,
+                ..*w
+            })
+            .collect(),
+        ..deck.clone()
+    });
+    let whole = whole.as_ref().unwrap_or(&deck);
+    if along && style.roof != Roof::Strip {
         canopies(s, &deck, style, &name, &calls);
+    } else if along && !other {
+        strip(s, whole, &calls);
     }
     Rise::center(&mut rises, spine);
     draw_rises(s, &deck, &rises, &name);
@@ -286,7 +322,15 @@ fn level(s: &mut Site, shared: &shared::Deck) {
             rises.append(&mut others);
         }
     }
-    furnish(s, &deck, &shades, &rises, style, &name, &calls);
+    if !other {
+        for shade in shades
+            .iter_mut()
+            .chain(rises.iter_mut().map(|r| &mut r.shade))
+        {
+            shade.middle.y -= middle;
+        }
+        furnish(s, whole, &shades, &rises, style, &name, &calls);
+    }
     if !commuter {
         blocks(s, &deck, style, &name);
     }
@@ -403,8 +447,8 @@ pub(super) fn solids(
         return Vec::new();
     }
     let tracks = streets.tracks(center, half.x.max(half.y) + 6.0);
-    if let Some(q) = joint(&tile.areas, &shared.outline, &tracks) {
-        Rise::center(&mut rises, deck.seam(&q));
+    if let Some(j) = joint(&tile.areas, &shared.outline, &tracks) {
+        Rise::center(&mut rises, deck.seam(&j));
     }
     let solid = |r: &Rise| {
         // The rails of stairs stand inside the roof.
@@ -574,10 +618,19 @@ fn solid(s: &mut Site, outline: &[Vec2], foot: f32, top: f32) {
     }
 }
 
-/// Deck between two halves of one platform, which the map draws apart when an
-/// elevator or stairs come up between them.  Reaches from the middle of this
-/// half to the middle of the gap.
-fn joint(areas: &[Area], outline: &[Vec2], tracks: &[Track]) -> Option<[Vec2; 4]> {
+/// Where a platform meets the other half of an island, which the map often has as
+/// one platform for each track.
+struct Joint {
+    /// Fills the gap which the map leaves for an elevator or stairs.  Reaches from
+    /// the middle of this half to the middle of the gap.
+    floor: [Vec2; 4],
+    gap: f32,
+    /// Middle of the other half, and half of the size there.
+    center: Vec2,
+    half: Vec2,
+}
+
+fn joint(areas: &[Area], outline: &[Vec2], tracks: &[Track]) -> Option<Joint> {
     let (center, axis, half) = bounding_box(outline);
     let across = axis.perp();
     areas.iter().find_map(|a| {
@@ -603,10 +656,16 @@ fn joint(areas: &[Area], outline: &[Vec2], tracks: &[Track]) -> Option<[Vec2; 4]
         let p = |u: f32, v: f32| center + axis * u + across * v;
         let seam = (half.y + gap / 2.0).copysign(out);
         let (v0, v1) = (seam.min(0.0), seam.max(0.0));
-        Some([p(lo, v0), p(hi, v0), p(hi, v1), p(lo, v1)])
+        Some(Joint {
+            floor: [p(lo, v0), p(hi, v0), p(hi, v1), p(lo, v1)],
+            gap,
+            center: c,
+            half: h,
+        })
     })
 }
 
+#[derive(Clone)]
 struct Deck<'a> {
     shared: &'a shared::Deck,
     outline: &'a [Vec2],
@@ -626,6 +685,7 @@ struct Deck<'a> {
 }
 
 /// Trains one way.
+#[derive(Clone)]
 struct Bound {
     /// Side of the platform: 1 toward the track, or -1.
     side: f32,
@@ -964,10 +1024,21 @@ impl Deck<'_> {
 
     /// Meters toward the track to the seam with the other half, given the
     /// [`joint`].
-    fn seam(&self, joint: &[Vec2; 4]) -> f32 {
+    fn seam(&self, joint: &Joint) -> f32 {
         let out = |p: Vec2| (p - self.center).dot(self.toward);
-        let [a, b] = [out(joint[0]), out(joint[2])];
+        let [a, b] = [out(joint.floor[0]), out(joint.floor[2])];
         if a.abs() > b.abs() { a } else { b }
+    }
+
+    /// Meters toward the track to the middle of the island of which this is a
+    /// half, and half of the island's width.  `None` when the halves lie apart.
+    fn island(&self, joint: &Joint) -> Option<(f32, f32)> {
+        let out = (joint.center - self.center).dot(self.toward);
+        let far = out.abs() + joint.half.y;
+        (joint.gap < 0.5).then_some((
+            out.signum() * (far - self.half.y) / 2.0,
+            (far + self.half.y) / 2.0,
+        ))
     }
 
     fn holds(&self, p: Vec3) -> bool {
@@ -1062,7 +1133,7 @@ fn boarding(streets: &Streets, outline: &[Vec2]) -> Vec<Edge> {
 }
 
 /// Railing along the edges without a train.
-fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], joint: Option<&[Vec2; 4]>, color: Color) {
+fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], joint: Option<&Joint>, color: Color) {
     let pal = &s.lib.palette;
     let n = d.outline.len();
     for i in 0..n {
@@ -1074,7 +1145,7 @@ fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], joint: Option<&[Vec2; 4]>, c
         let dir = (b - a) / len;
         // Riders walk in at the ends and wherever the ground is level.
         let mid = (a + b) / 2.0 - dir.perp() * 1.0;
-        if joint.is_some_and(|q| contains(q, (a + b) / 2.0)) {
+        if joint.is_some_and(|j| contains(&j.floor, (a + b) / 2.0)) {
             continue;
         }
         let top = d.shared.height(mid.as_dvec2()) as f32;
@@ -1136,10 +1207,6 @@ fn bent_railing(near: &mut Builder, far: &mut Builder, pal: &Palette, color: Col
 const MODULE: f32 = 9.0;
 
 fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
-    if style.roof == Roof::Strip {
-        strip(s, d, calls);
-        return;
-    }
     if let Roof::Flat(color) = style.roof {
         slab(s, d, style.frame, color, calls);
         return;
