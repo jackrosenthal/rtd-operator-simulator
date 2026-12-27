@@ -480,12 +480,15 @@ impl<'a> Field<'a> {
             } else {
                 lateral.copysign(side)
             };
+            // Slopes begin at the centerline, wherever the pavement ends.
+            let aside = b.aside[i - 1] + (b.aside[i] - b.aside[i - 1]) * c;
+            let (x, wide) = (x - aside, half + aside.abs());
             let crown = if b.minor {
-                0.5 * CROWN * x.abs().min(half)
+                0.5 * CROWN * x.abs().min(wide)
             } else if b.planar {
-                0.75 * CROWN * (half - x.clamp(-half, half))
+                0.75 * CROWN * (wide - x.clamp(-wide, wide))
             } else {
-                CROWN * x.abs().min(half)
+                CROWN * x.abs().min(wide)
             };
             // Pavement that laps under a deck stays out of sight.
             let crown = match cap {
@@ -495,7 +498,7 @@ impl<'a> Field<'a> {
             let bank = b.bank[i - 1] + (b.bank[i] - b.bank[i - 1]) * c;
             // Banking replaces the crown as the slope grows.
             let flat = (bank.abs() / CROWN).min(1.0);
-            let drop = crown * (1.0 - flat) - bank * x.clamp(-half - 1.5, half + 1.5);
+            let drop = crown * (1.0 - flat) - bank * x.clamp(-wide - 1.5, wide + 1.5);
             if n == out.len() {
                 break;
             }

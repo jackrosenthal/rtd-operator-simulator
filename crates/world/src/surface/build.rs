@@ -396,9 +396,10 @@ impl Inputs<'_> {
             .iter()
             .map(|&(e, _)| {
                 let drift = self.builder.drift(e);
-                Ribbon::new(g, e, self.origin, &drift, |p| {
+                let r = Ribbon::new(g, e, self.origin, &drift, |p| {
                     holes.iter().any(|h| h.contains(p))
-                })
+                });
+                r.paved(&g.edges[e.ix()], &drift)
             })
             .collect();
         for (r, &(e, drawn)) in ribbons.iter_mut().zip(&self.edges) {
@@ -1585,32 +1586,31 @@ impl Inputs<'_> {
         let by_edge: HashMap<u32, &Ribbon> = drawn.iter().map(|r| (r.edge, *r)).collect();
         let mut out = Vec::new();
         for n in nodes {
-            // Outward direction, half width, and length of each edge.
-            let mut ends: Vec<(DVec2, f64, f64)> = Vec::new();
+            // Middle, outward direction, half width, and length of each edge.
+            let mut ends: Vec<(DVec2, DVec2, f64, f64)> = Vec::new();
             for e in &g.nodes[n.ix()].edges {
                 let Some(r) = by_edge.get(&e.0).filter(|r| !r.minor) else {
                     continue;
                 };
                 let k = r.p.len();
                 if g.edges[e.ix()].from == *n {
-                    ends.push(((r.p[1] - r.p[0]).normalize(), r.half[0], r.len()));
+                    ends.push((r.p[0], (r.p[1] - r.p[0]).normalize(), r.half[0], r.len()));
                 } else {
                     let d = (r.p[k - 2] - r.p[k - 1]).normalize();
-                    ends.push((d, r.half[k - 1], r.len()));
+                    ends.push((r.p[k - 1], d, r.half[k - 1], r.len()));
                 }
             }
             if ends.len() < 3 {
                 continue;
             }
-            let at = xy(g.nodes[n.ix()].pos) - self.origin;
-            for &(a, wide, _) in &ends {
-                for &(b, half, len) in &ends {
+            for &(o, a, wide, _) in &ends {
+                for &(at, b, half, len) in &ends {
                     if a.dot(b) > -0.8 || half + 0.3 > wide {
                         continue;
                     }
                     let far = ((wide - half) * 10.0).clamp(8.0, 45.0).min(len);
                     let (p, q) = (b.perp() * wide, b.perp() * half);
-                    out.push(shape([at - p, at + b * far - q, at + b * far + q, at + p]));
+                    out.push(shape([o - p, at + b * far - q, at + b * far + q, o + p]));
                 }
             }
         }
@@ -1650,7 +1650,7 @@ impl Inputs<'_> {
             }
             for i in 0..ends.len() {
                 for j in i + 1..ends.len() {
-                    let ((c, a, ha), (_, b, hb)) = (ends[i], ends[j]);
+                    let ((c, a, ha), (z, b, hb)) = (ends[i], ends[j]);
                     let bend = a.dot(-b);
                     if !(-0.2..0.9998).contains(&bend) {
                         continue;
@@ -1665,11 +1665,12 @@ impl Inputs<'_> {
                     for m in 1..k {
                         let t = m as f64 / k as f64;
                         arc.push(
-                            c + DVec2::from_angle(sweep * t).rotate(na.normalize())
-                                * (ha + (hb - ha) * t),
+                            c.lerp(z, t)
+                                + DVec2::from_angle(sweep * t).rotate(na.normalize())
+                                    * (ha + (hb - ha) * t),
                         );
                     }
-                    arc.push(c + nb);
+                    arc.push(z + nb);
                     out.push(shape(arc));
                 }
             }
@@ -1801,7 +1802,7 @@ impl Inputs<'_> {
                 let (from, to) = (clear(e.from, true), clear(e.to, false));
                 let on = (0..r.p.len()).filter(|&k| r.s[k] > from && r.s[k] < r.len() - to);
                 let side = |past: f64| {
-                    let at = |k: usize| r.p[k] - r.n[k] * (t.border(0, r.s[k]) - past);
+                    let at = |k: usize| r.center(k) - r.n[k] * (t.border(0, r.s[k]) - past);
                     on.clone().map(at).collect::<Vec<_>>()
                 };
                 let (near, far) = (side(0.0), side(WIDTH));
@@ -1835,7 +1836,7 @@ impl Inputs<'_> {
                         let a = side(i.checked_sub(1), 1.0, r.s[k]) + inset;
                         let b = side(Some(i + 1), -1.0, r.s[k]) - inset;
                         (b - a > (2.0 * inset).max(0.3))
-                            .then(|| (r.p[k] - r.n[k] * a, r.p[k] - r.n[k] * b))
+                            .then(|| (r.center(k) - r.n[k] * a, r.center(k) - r.n[k] * b))
                     })
                     .collect();
                 if sides.len() > 1 {

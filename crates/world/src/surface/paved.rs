@@ -43,7 +43,9 @@ impl SurfaceBuilder {
     }
 
     fn outline(&self, e: EdgeIx, at: DVec2) -> Vec<DVec2> {
-        let r = Ribbon::new(&self.roads, e, at, &self.drift(e), |_| false);
+        let drift = self.drift(e);
+        let r = Ribbon::new(&self.roads, e, at, &drift, |_| false)
+            .paved(&self.roads.edges[e.ix()], &drift);
         r.outline(0..=r.p.len() - 1, 0.0, [0.05; 2])
     }
 }

@@ -297,6 +297,7 @@ impl SurfaceBuilder {
             s: vec![],
             n: vec![],
             half: vec![],
+            aside: vec![],
             bank: vec![],
             trench: vec![],
             curbed: false,
@@ -316,6 +317,7 @@ impl SurfaceBuilder {
                 out.p.push(q);
                 out.s.push(r.s[i - 1] + (r.s[i] - r.s[i - 1]) * t);
                 out.half.push(r.half[i - 1]);
+                out.aside.push(0.0);
                 out.bank.push(0.0);
                 out.trench.push(false);
             }

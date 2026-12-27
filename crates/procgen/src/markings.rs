@@ -725,6 +725,7 @@ pub(crate) fn rounded(r: Ribbon, e: &RoadEdge) -> Ribbon {
         s: Vec::new(),
         n: Vec::new(),
         half: Vec::new(),
+        aside: Vec::new(),
         bank: Vec::new(),
         trench: Vec::new(),
         ..r.clone()
@@ -737,6 +738,7 @@ pub(crate) fn rounded(r: Ribbon, e: &RoadEdge) -> Ribbon {
             out.s.push(s);
             out.z.push(r.z[i]);
             out.half.push(r.half[i]);
+            out.aside.push(r.aside[i]);
             out.bank.push(r.bank[i]);
             out.trench.push(r.trench[i]);
         };
@@ -931,8 +933,11 @@ impl Joined<'_> {
             let along = (z - a).normalize_or_zero();
             let s = (p - a).dot(along);
             let len = a.distance(z);
-            let half = self.drift.half(self.e, self.r.s[k - 1] + s.clamp(0.0, len));
-            (-PAST..=len + PAST).contains(&s) && (p - a).perp_dot(along).abs() < half
+            let reach = self
+                .drift
+                .reach(self.e, self.r.s[k - 1] + s.clamp(0.0, len));
+            let right = (p - a).perp_dot(along);
+            (-PAST..=len + PAST).contains(&s) && right.abs() < reach[usize::from(right > 0.0)]
         })
     }
 }

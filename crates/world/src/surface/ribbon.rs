@@ -26,8 +26,10 @@ pub struct Ribbon {
     pub s: Vec<f64>,
     /// Unit left normals.
     pub n: Vec<DVec2>,
-    /// Meters from the centerline to the pavement's edges.
+    /// Meters from `p` to the pavement's edges.
     pub half: Vec<f64>,
+    /// Meters by which `p` lies to the right of the centerline.
+    pub aside: Vec<f64>,
     /// Cross slope in a curve, positive where the left side is higher.
     pub bank: Vec<f64>,
     pub trench: Vec<bool>,
@@ -673,6 +675,32 @@ impl Drift {
         own + strip - self.shut(s) + ends.filter_map(more).sum::<f64>() + self.verge(s)
     }
 
+    /// Meters from the centerline to the edge of the pavement on the left and on
+    /// the right, of which [`Drift::half`] is the greater.
+    pub fn reach(&self, e: &RoadEdge, s: f64) -> [f64; 2] {
+        let half = self.half(e, s);
+        let sides = if let Some(t) = &self.traced {
+            let verge = self.verge(s);
+            [-t.border(0, s), t.border(t.paint.len() - 1, s)].map(|x| x + verge)
+        } else {
+            let strip = self.strip.as_ref().map_or(0.0, |s| s.width / 2.0);
+            let own = e.width() as f64 / 2.0 - strip;
+            let mut out = [own + strip - self.shut(s) + self.verge(s); 2];
+            for (d, end) in [s, self.len - s].into_iter().zip(&self.ends) {
+                let Some(t) = end else { continue };
+                let (Some(first), Some(last)) = (t.shift.first(), t.shift.last()) else {
+                    continue;
+                };
+                let edge = (t.half - own) * t.part(d, t.len.min(t.flare));
+                for (out, by) in out.iter_mut().zip([-first, *last]) {
+                    *out += edge.max(by * t.part(d, t.len));
+                }
+            }
+            out
+        };
+        sides.map(|x| x.clamp(0.0, half.max(0.0)))
+    }
+
     /// Asphalt between the outer lane and the pavement's edge.
     pub fn verge(&self, s: f64) -> f64 {
         let Some([middle, from, to]) = self.verge else {
@@ -1008,9 +1036,9 @@ impl Ribbon {
             if i + 1 == p.len() {
                 break;
             }
-            let h = [s[i], s[i + 1]].map(|s| drift.half(e, s));
-            let mid = drift.half(e, (s[i] + s[i + 1]) / 2.0);
-            let bend = (h[0] - h[1]).abs().max((mid - h[0]).abs());
+            let [a, mid, b] = [s[i], (s[i] + s[i + 1]) / 2.0, s[i + 1]].map(|s| drift.reach(e, s));
+            let bend = [0, 1].map(|k| (a[k] - b[k]).abs().max((mid[k] - a[k]).abs()));
+            let bend = bend[0].max(bend[1]);
             let k = if bend > 0.02 || drift.bends(s[i], s[i + 1]) {
                 ((s[i + 1] - s[i]) / 3.0).ceil()
             } else {
@@ -1051,6 +1079,7 @@ impl Ribbon {
             reach: [f64::INFINITY; 2],
             edge: ix.0,
             half: ss.iter().map(|&s| drift.half(e, s)).collect(),
+            aside: vec![0.0; ss.len()],
             bank: banking(g, ix, &ss, drift),
             trench: pp.iter().map(|&q| trench(q)).collect(),
             p: pp,
@@ -1069,6 +1098,24 @@ impl Ribbon {
 
     pub fn len(&self) -> f64 {
         self.s[self.s.len() - 1]
+    }
+
+    /// Runs along the middle of the pavement, which may reach farther out on one
+    /// side than on the other.
+    pub fn paved(mut self, e: &RoadEdge, drift: &Drift) -> Self {
+        for k in 0..self.p.len() {
+            let [left, right] = drift.reach(e, self.s[k]);
+            let aside = (right - left) / 2.0;
+            self.p[k] -= self.n[k] * aside;
+            self.half[k] = (left + right) / 2.0;
+            self.aside[k] = aside;
+        }
+        self
+    }
+
+    /// A point of the centerline.
+    pub fn center(&self, k: usize) -> DVec2 {
+        self.p[k] + self.n[k] * self.aside[k]
     }
 
     /// Half the width, and the unit left normal, at a point on the centerline.
@@ -1110,6 +1157,7 @@ impl Ribbon {
             s: vec![],
             n: vec![],
             half: vec![],
+            aside: vec![],
             bank: vec![],
             trench: vec![],
             ..self.clone()
@@ -1126,6 +1174,7 @@ impl Ribbon {
             out.z.push(mix(&self.z));
             out.s.push(mix(&self.s));
             out.half.push(mix(&self.half));
+            out.aside.push(mix(&self.aside));
             out.bank.push(mix(&self.bank));
             out.trench.push(self.trench[i]);
         };

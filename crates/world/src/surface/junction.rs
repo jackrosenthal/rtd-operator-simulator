@@ -38,6 +38,8 @@ pub struct Path {
     pub p: Vec<DVec2>,
     pub s: Vec<f64>,
     pub half: Vec<f64>,
+    /// Meters from the line to the middle of the pavement, positive to the right.
+    pub aside: Vec<f64>,
 }
 
 impl Path {
@@ -49,7 +51,8 @@ impl Path {
         self.p.is_empty()
     }
 
-    /// Point, unit tangent, and half width at `s`, extrapolating straight.
+    /// Middle of the pavement, unit tangent, and half width at `s`, extrapolating
+    /// straight.
     pub fn at(&self, s: f64) -> (DVec2, DVec2, f64) {
         let i = self
             .s
@@ -59,17 +62,19 @@ impl Path {
         let len = (self.s[i] - self.s[i - 1]).max(1e-6);
         let t = (s - self.s[i - 1]) / len;
         let h = t.clamp(0.0, 1.0);
+        let mix = |v: &[f64]| v[i - 1] + (v[i] - v[i - 1]) * h;
+        let way = d / len;
         (
-            self.p[i - 1] + d * t,
-            d / len,
-            self.half[i - 1] + (self.half[i] - self.half[i - 1]) * h,
+            self.p[i - 1] + d * t - way.perp() * mix(&self.aside),
+            way,
+            mix(&self.half),
         )
     }
 
     /// The line from the start to `s`.
     fn until(&self, s: f64) -> Vec<DVec2> {
         let before = self.p.iter().zip(&self.s).filter(|p| *p.1 < s);
-        let mut line: Vec<DVec2> = before.map(|p| *p.0).collect();
+        let mut line: Vec<DVec2> = before.map(|p| self.at(*p.1).0).collect();
         line.push(self.at(s).0);
         line
     }
@@ -84,7 +89,8 @@ impl Path {
     fn nearest(&self, p: DVec2) -> (f64, f64) {
         let mut best = (f64::MAX, 0.0);
         for i in 1..self.p.len() {
-            let (a, b) = (self.p[i - 1], self.p[i]);
+            let n = (self.p[i] - self.p[i - 1]).normalize_or_zero().perp();
+            let [a, b] = [i - 1, i].map(|k| self.p[k] - n * self.aside[k]);
             let d = b - a;
             let t = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
             let half = self.half[i - 1] + (self.half[i] - self.half[i - 1]) * t;
@@ -121,6 +127,7 @@ impl Path {
             out.p.push(p);
             out.s.push(s);
             out.half.push(least.unwrap_or(half));
+            out.aside.push(0.0);
         }
         least.map(|_| out)
     }
@@ -254,14 +261,22 @@ impl SurfaceBuilder {
             }
             for (k, (s, p)) in pts.into_iter().enumerate() {
                 let along = if outward { s } else { len - s };
-                if k == 0 && !steps && !path.p.is_empty() {
-                    let i = path.half.len() - 1;
-                    path.half[i] = path.half[i].max(drift.half(r, s));
-                    continue;
+                let [mut left, mut right] = drift.reach(r, s);
+                if !outward {
+                    (left, right) = (right, left);
                 }
-                path.p.push(p);
-                path.s.push(base + along);
-                path.half.push(drift.half(r, s));
+                if k == 0
+                    && !steps
+                    && let (Some(half), Some(aside)) = (path.half.pop(), path.aside.pop())
+                {
+                    left = left.max(half - aside);
+                    right = right.max(half + aside);
+                } else {
+                    path.p.push(p);
+                    path.s.push(base + along);
+                }
+                path.half.push((left + right) / 2.0);
+                path.aside.push((right - left) / 2.0);
             }
             chain.push((e, outward));
             at = if outward { r.to } else { r.from };
@@ -453,6 +468,7 @@ impl SurfaceBuilder {
                     Path {
                         s: ribbon::cumulative(&p),
                         half: vec![e.width() as f64 / 2.0; p.len()],
+                        aside: vec![0.0; p.len()],
                         p,
                     }
                 };
@@ -659,6 +675,7 @@ mod tests {
             p: halves.iter().map(|h| dir * h.0).collect(),
             s: halves.iter().map(|h| h.0).collect(),
             half: halves.iter().map(|h| h.1).collect(),
+            aside: vec![0.0; halves.len()],
         }
     }
 

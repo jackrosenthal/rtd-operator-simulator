@@ -288,7 +288,7 @@ impl SurfaceBuilder {
         }
         let (_, s, side) = best;
         let drift = self.drift(ix);
-        let edge = drift.half(e, s) - side.abs();
+        let edge = drift.reach(e, s)[usize::from(side > 0.0)] - side.abs();
         let track = self.track(e, &drift, s, side);
         Some(OnRoad {
             class: e.class,
