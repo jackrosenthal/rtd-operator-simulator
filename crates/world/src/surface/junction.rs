@@ -64,23 +64,93 @@ impl Path {
         )
     }
 
+    /// The line from the start to `s`.
+    fn until(&self, s: f64) -> Vec<DVec2> {
+        let before = self.p.iter().zip(&self.s).filter(|p| *p.1 < s);
+        let mut line: Vec<DVec2> = before.map(|p| *p.0).collect();
+        line.push(self.at(s).0);
+        line
+    }
+
     /// Meters beyond the pavement edge; negative inside.
     fn outside(&self, p: DVec2) -> f64 {
-        let mut best = f64::MAX;
+        self.nearest(p).0
+    }
+
+    /// [`Path::outside`], and meters along the path to the place whose edge is
+    /// closest.
+    fn nearest(&self, p: DVec2) -> (f64, f64) {
+        let mut best = (f64::MAX, 0.0);
         for i in 1..self.p.len() {
             let (a, b) = (self.p[i - 1], self.p[i]);
             let d = b - a;
             let t = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
             let half = self.half[i - 1] + (self.half[i] - self.half[i - 1]) * t;
-            best = best.min(p.distance(a + d * t) - half);
+            let out = p.distance(a + d * t) - half;
+            if out < best.0 {
+                best = (out, self.s[i - 1] + (self.s[i] - self.s[i - 1]) * t);
+            }
         }
         best
     }
+
+    /// The street near its start as a corner sees the curb on one side: `left`
+    /// is 1 or -1.  A curb extension hides the wider street behind.  `None`
+    /// where the curb stays on the pavement of `other`.
+    fn mouth(&self, other: &Path, left: f64) -> Option<Path> {
+        /// Meters by which the curb may move away in each meter.
+        const SPREAD: f64 = 0.15;
+        let far = self.len().min(ROUND);
+        let n = far.ceil().max(1.0) as usize;
+        let step = far / n as f64;
+        let mut out = Path::default();
+        let mut least: Option<f64> = None;
+        for k in 0..=n {
+            let s = step * k as f64;
+            let (p, t, half) = self.at(s);
+            least = match least {
+                Some(l) => Some(half.min(l + SPREAD * step)),
+                None if other.outside(p + t.perp() * half * left) > 0.0 => {
+                    out.half.fill(half);
+                    Some(half)
+                }
+                None => None,
+            };
+            out.p.push(p);
+            out.s.push(s);
+            out.half.push(least.unwrap_or(half));
+        }
+        least.map(|_| out)
+    }
+}
+
+/// Where a circle of `radius` meters touches the left curb of `a` and the right
+/// curb of `b`: its middle, and meters along each street.
+fn touch(a: &Path, b: &Path, radius: f64, guess: DVec2) -> Option<(DVec2, [f64; 2])> {
+    let mut x = guess;
+    for _ in 0..40 {
+        let ((da, sa), (db, sb)) = (a.nearest(x), b.nearest(x));
+        let ((pa, ta, _), (pb, tb, _)) = (a.at(sa), b.at(sb));
+        let (ea, eb) = (radius - da, radius - db);
+        if ea.abs().max(eb.abs()) < 0.01 {
+            let ends = |s: f64, p: &Path| s > 0.0 && s < p.len();
+            let sides = (x - pa).dot(ta.perp()) > 0.0 && (x - pb).dot(tb.perp()) < 0.0;
+            return (sides && ends(sa, a) && ends(sb, b)).then_some((x, [sa, sb]));
+        }
+        let (ga, gb) = ((x - pa).normalize_or_zero(), (x - pb).normalize_or_zero());
+        let det = ga.perp_dot(gb);
+        if det.abs() < 0.02 {
+            return None;
+        }
+        x += ((ga.perp() * eb - gb.perp() * ea) / det).clamp_length_max(4.0);
+    }
+    None
 }
 
 /// Curved curb between two neighboring arms, or a driveway's flare.
 #[derive(Clone, Debug)]
 pub struct Corner {
+    /// Pavement between the middles of both streets and the curve.
     pub outline: Vec<DVec2>,
     /// The arc alone, moved `walk` meters back from the curb.
     pub center: DVec2,
@@ -141,7 +211,14 @@ const ROUND: f64 = 28.0;
 
 impl SurfaceBuilder {
     /// Follows `edge` away from `node` through nodes without other streets.
+    /// Where the width changes at a node, the wider one counts.
     fn walk(&self, node: NodeIx, edge: EdgeIx) -> (Vec<(EdgeIx, bool)>, Path) {
+        self.follow(node, edge, false)
+    }
+
+    /// [`SurfaceBuilder::walk`], but with `steps`, a node where the width
+    /// changes is there twice, once with each width.
+    fn follow(&self, node: NodeIx, edge: EdgeIx, steps: bool) -> (Vec<(EdgeIx, bool)>, Path) {
         let g = &*self.roads;
         let (mut chain, mut path) = (Vec::new(), Path::default());
         let (mut at, mut e) = (node, edge);
@@ -164,7 +241,7 @@ impl SurfaceBuilder {
             }
             for (k, (s, p)) in pts.into_iter().enumerate() {
                 let along = if outward { s } else { len - s };
-                if k == 0 && !path.p.is_empty() {
+                if k == 0 && !steps && !path.p.is_empty() {
                     let i = path.half.len() - 1;
                     path.half[i] = path.half[i].max(drift.half(r, s));
                     continue;
@@ -354,7 +431,7 @@ impl SurfaceBuilder {
             };
             for &start in ends {
                 let path = if street(e.class) {
-                    self.walk(node, ix).1
+                    self.follow(node, ix, true).1
                 } else {
                     let p = self.drive(ix, start);
                     Path {
@@ -366,7 +443,7 @@ impl SurfaceBuilder {
                 let far = path.len().min(12.0);
                 let (p, t, half) = path.at(far * 0.8);
                 let q = p - origin;
-                arms.push((t.to_angle(), q, t, half, path.len(), (ix, start)));
+                arms.push((t.to_angle(), q, t, half, path, (ix, start)));
             }
         }
         arms.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -393,10 +470,6 @@ impl SurfaceBuilder {
             }
             let u = (lb - la).perp_dot(b.2) / det;
             let c = la + a.2 * u;
-            let here = xy(n.pos) - origin;
-            let room =
-                (a.4.min(ROUND) - (c - here).dot(a.2)).min(b.4.min(ROUND) - (c - here).dot(b.2));
-            let tan = (turn / 2.0).tan();
             let (street, start) = a.5;
             let surveyed = g.corners.get(street.ix()).map(|r| r[usize::from(!start)]);
             let mut radius = surveyed
@@ -406,13 +479,32 @@ impl SurfaceBuilder {
             if part > 0 && !minor(ea.class.max(eb.class)) {
                 radius = radius.max(8.5);
             }
-            let radius = radius.min(room * 0.9 * tan);
-            if radius < 0.4 || c.distance(here) > 40.0 {
+            let (Some(pa), Some(pb)) = (a.4.mouth(&b.4, 1.0), b.4.mouth(&a.4, -1.0)) else {
+                continue;
+            };
+            let bisector = (a.2 + b.2).normalize_or(a.2);
+            // Shorter streets leave less room.
+            let mut fit = None;
+            while radius >= 0.4 && fit.is_none() {
+                let guess = c + origin + bisector * (radius / (turn / 2.0).sin());
+                fit = touch(&pa, &pb, radius, guess).map(|f| (f, radius));
+                radius *= 0.8;
+            }
+            let Some(((center, [sa, sb]), radius)) = fit else {
+                continue;
+            };
+            let foot = |path: &Path, s: f64| {
+                let (p, _, half) = path.at(s);
+                p + (center - p).normalize_or_zero() * half - origin
+            };
+            let (from, to) = (foot(&pa, sa), foot(&pb, sb));
+            let center = center - origin;
+            let sweep = (from - center).angle_to(to - center);
+            if sweep > -0.1 {
                 continue;
             }
-            let (from, to) = (c + a.2 * (radius / tan), c + b.2 * (radius / tan));
-            let bisector = (a.2 + b.2).normalize_or(a.2);
-            let center = c + bisector * (radius / (turn / 2.0).sin());
+            let angle = (std::f64::consts::PI + sweep).max(0.2);
+            let away = (center * 2.0 - from - to).normalize_or(bisector);
             let mut corner = Corner {
                 outline: vec![],
                 center,
@@ -421,14 +513,15 @@ impl SurfaceBuilder {
                 to,
                 minor: minor(ea.class) || minor(eb.class),
                 streets: [a.5, b.5],
-                tip: c,
-                away: bisector,
-                angle: turn,
+                tip: center - away * (radius / (angle / 2.0).sin()),
+                away,
+                angle,
             };
-            let mut outline = vec![c - bisector * 0.8, from - a.2.perp() * 0.04 - a.2 * 0.02];
-            outline.extend(corner.arc(0.0));
-            outline.push(to + b.2.perp() * 0.04 - b.2 * 0.02);
-            corner.outline = outline;
+            corner.outline = pa.until(sa).iter().map(|p| *p - origin).collect();
+            corner.outline.extend(corner.arc(0.0));
+            corner
+                .outline
+                .extend(pb.until(sb).iter().rev().map(|p| *p - origin));
             out.push(corner);
         }
         out
@@ -536,4 +629,31 @@ impl Ramp {
 /// beside its flare.
 pub fn lowered(outside: f64) -> f64 {
     1.0 - smooth(outside / 1.3)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn path(dir: DVec2, halves: &[(f64, f64)]) -> Path {
+        Path {
+            p: halves.iter().map(|h| dir * h.0).collect(),
+            s: halves.iter().map(|h| h.0).collect(),
+            half: halves.iter().map(|h| h.1).collect(),
+        }
+    }
+
+    #[test]
+    fn a_corner_joins_a_curb_extension() {
+        let east = path(
+            DVec2::X,
+            &[(0.0, 4.0), (14.0, 4.0), (14.0, 7.0), (60.0, 7.0)],
+        );
+        let north = path(DVec2::Y, &[(0.0, 3.0), (60.0, 3.0)]);
+        let a = east.mouth(&north, 1.0).unwrap();
+        let b = north.mouth(&east, -1.0).unwrap();
+        let (center, ends) = touch(&a, &b, 4.0, DVec2::splat(12.0)).unwrap();
+        assert!(center.distance(DVec2::new(7.0, 8.0)) < 0.1, "{center}");
+        assert!((ends[0] - 7.0).abs() < 0.1 && (ends[1] - 8.0).abs() < 0.1);
+    }
 }

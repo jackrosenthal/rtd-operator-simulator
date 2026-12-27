@@ -470,7 +470,8 @@ impl Inputs<'_> {
                 corners
                     .iter()
                     .filter(|c| c.minor == minor)
-                    .map(|c| shape(c.outline.iter().copied())),
+                    // A ring which crosses itself would cancel pavement.
+                    .flat_map(|c| Region::union(&[shape(c.outline.iter().copied())]).contours),
             );
             parts
         };
