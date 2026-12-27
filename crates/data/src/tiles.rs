@@ -606,6 +606,8 @@ fn clear_buildings(
     /// Farthest from a track that a train reaches.
     const REACH: f64 = 3.5;
     const TRAIN: f64 = 4.2;
+    /// Least share left of a building whose corner is on the track.
+    const CLIPPED: f64 = 0.9;
     footprints
         .par_iter_mut()
         .filter_map(|f| {
@@ -620,9 +622,6 @@ fn clear_buildings(
                         || ring().any(|(a, b)| geom::seg_cross(w[0], w[1], *a, *b).is_some()))
                 })
             });
-            if inside {
-                return None;
-            }
             let ground = grader.graded(f.center);
             let roof = ground + f.height.unwrap_or(4.0);
             let meet = |rail: f64, _| rail + TRAIN > ground && rail < roof;
@@ -632,8 +631,14 @@ fn clear_buildings(
             let (outer, holes) = parts
                 .into_iter()
                 .max_by(|a, b| size(a).total_cmp(&size(b)))?;
+            let whole = geom::signed_area(&f.outer).abs();
+            let area = geom::signed_area(&outer).abs();
+            // Tracks lead into sheds, but only clip the corners of others.
+            if inside && area < CLIPPED * whole {
+                return None;
+            }
             let cut = outer != f.outer;
-            f.area = geom::signed_area(&outer).abs();
+            f.area = area;
             (f.outer, f.holes) = (outer, holes);
             cut.then_some(())
         })
