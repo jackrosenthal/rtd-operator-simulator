@@ -1118,6 +1118,18 @@ impl Ribbon {
         self.p[k] + self.n[k] * self.aside[k]
     }
 
+    /// The centerline and the unit left normal, `s` meters along.
+    pub fn at(&self, s: f64) -> (DVec2, DVec2) {
+        let k = self.s.partition_point(|&x| x < s);
+        let k = k.clamp(1, self.s.len() - 1);
+        let part = (s - self.s[k - 1]) / (self.s[k] - self.s[k - 1]).max(1e-6);
+        let part = part.clamp(0.0, 1.0);
+        (
+            self.center(k - 1).lerp(self.center(k), part),
+            self.n[k - 1].lerp(self.n[k], part),
+        )
+    }
+
     /// Half the width, and the unit left normal, at a point on the centerline.
     pub fn across(&self, q: DVec2) -> Option<(f64, DVec2)> {
         (1..self.p.len()).find_map(|i| {

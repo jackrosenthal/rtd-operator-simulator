@@ -122,8 +122,14 @@ pub fn gaps(b: &SurfaceBuilder, id: TileId, most: f64) -> Vec<Vec<DVec2>> {
             let e = &b.roads.edges[r.edge as usize];
             let t = e.traced.as_ref()?;
             let median = t.paint[0] == Paint::Curb && r.one_way && e.lanes[0].forward;
-            let at = |k: usize| r.p[k] - r.n[k] * t.border(0, r.s[k]);
-            median.then(|| (0..r.p.len()).map(at).collect())
+            let (from, to) = t.shown(r.len());
+            let inside = r.s.iter().copied().filter(|s| (from..to).contains(s));
+            let all = std::iter::once(from).chain(inside).chain([to]);
+            let at = |s: f64| {
+                let (p, n) = r.at(s);
+                p - n * t.border(0, s)
+            };
+            (median && from < to).then(|| all.map(at).collect())
         })
         .collect();
     let traced = |c: &Contour| {
@@ -638,16 +644,6 @@ impl Inputs<'_> {
         if !base {
             parts.extend(self.necks(&drawn, &nodes));
         }
-        let paved = Region::union(&parts);
-        let (mut islands, slim) = self.islands(&drawn, &nodes);
-        islands.extend(Region::union(&slim).minus(&paved).contours);
-        let mut pavement = seal(fill(paved));
-        pavement.contours.retain(|h| {
-            let raised = Region {
-                contours: vec![h.iter().rev().copied().collect()],
-            };
-            !(-ISLAND..0.0).contains(&area(h)) || !raised.offset(-THIN / 2.0).contours.is_empty()
-        });
         let rail_strip = |half: f64, pick: &dyn Fn(&Track) -> bool| -> Vec<Contour> {
             tracks
                 .iter()
@@ -659,6 +655,18 @@ impl Inputs<'_> {
                 })
                 .collect()
         };
+        let paved = Region::union(&parts);
+        let (mut islands, slim) = self.islands(&drawn, &nodes);
+        // A curb beside the lanes ends where the trains need the room.
+        let trains = Region::union(&rail_strip(TRACKWAY + 0.5, &|t| base && t.in_street));
+        islands.extend(Region::union(&slim).minus(&paved).minus(&trains).contours);
+        let mut pavement = seal(fill(paved));
+        pavement.contours.retain(|h| {
+            let raised = Region {
+                contours: vec![h.iter().rev().copied().collect()],
+            };
+            !(-ISLAND..0.0).contains(&area(h)) || !raised.offset(-THIN / 2.0).contours.is_empty()
+        });
         let mut trackway = rail_strip(TRACKWAY, &|t| t.in_street);
         if base && !trackway.is_empty() {
             // Pave the gap between the tracks and the lanes, too.
@@ -1975,11 +1983,7 @@ impl Inputs<'_> {
             for (a, b) in Stripes::leave(ends, len, t.shown(len), middle) {
                 let inside = r.s.iter().copied().filter(|&s| s > a + 0.1 && s < b - 0.1);
                 let at = |s: f64| {
-                    let k = r.s.partition_point(|&x| x < s).clamp(1, r.s.len() - 1);
-                    let part = (s - r.s[k - 1]) / (r.s[k] - r.s[k - 1]).max(1e-6);
-                    let part = part.clamp(0.0, 1.0);
-                    let p = r.center(k - 1).lerp(r.center(k), part);
-                    let n = r.n[k - 1].lerp(r.n[k], part);
+                    let (p, n) = r.at(s);
                     let (x, y) = sides(s);
                     (y - x > LEAST).then(|| (p - n * x, p - n * y))
                 };
