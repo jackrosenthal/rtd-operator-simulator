@@ -739,6 +739,8 @@ struct Beside {
     /// The outer traffic lanes.
     lanes: (usize, usize),
     e: EdgeIx,
+    /// Lines this many meters inside the edge of a lane end there.
+    inside: f64,
 }
 
 impl Beside {
@@ -752,6 +754,7 @@ impl Beside {
             drift,
             lanes: (first, last),
             e,
+            inside: INSIDE,
         })
     }
 }
@@ -777,6 +780,7 @@ fn beside(b: &SurfaceBuilder, ix: EdgeIx, origin: DVec2) -> Vec<Beside> {
     let mut out: Vec<Beside> = near
         .into_iter()
         .filter_map(|o| Beside::new(b, o, origin))
+        .map(|o| Beside { inside: MEET, ..o })
         .collect();
     if !fast(e) {
         return out;
@@ -905,6 +909,8 @@ impl Joined<'_> {
 const GORE: f64 = 4.0;
 /// Lines this close to the edge of a lane are the edge line.
 const INSIDE: f64 = 0.3;
+/// The same where a ramp leaves a street, whose lines meet in a point.
+const MEET: f64 = 0.1;
 
 impl Beside {
     /// Edges of the traffic lanes which run along `dir` beside `p`, in meters
@@ -937,7 +943,7 @@ impl Beside {
     /// Whether `p` lies on a traffic lane which runs along `dir`.
     fn covers(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> bool {
         self.reach(g, p, dir)
-            .is_some_and(|(left, right)| left <= -INSIDE && right > INSIDE)
+            .is_some_and(|(left, right)| left <= -self.inside && right > self.inside)
     }
 
     /// Whether `p` is within some meters of the traffic lanes which run along
@@ -973,7 +979,12 @@ fn open(
     if others.is_empty() {
         return vec![span];
     }
-    except(r, span, offset, |p, dir| {
+    let step = if others.iter().any(|o| o.inside < INSIDE) {
+        0.5
+    } else {
+        2.0
+    };
+    stretches(r, span, step, offset, |p, dir| {
         others.iter().any(|o| o.covers(g, p, dir))
     })
 }
