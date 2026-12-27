@@ -454,7 +454,14 @@ impl Arena {
                 let ahead = buses[i].forward().as_dvec2().extend(0.0);
                 Camera::look_at(p - ahead * up * 0.15 + DVec3::Z * up, p)
             }
-            None => self.chase.step(pave, &buses[i], body, eyes, dt),
+            None => {
+                let others = buses.iter().zip(&self.track.bodies).enumerate();
+                let others = others
+                    .filter(|o| o.0 != i)
+                    .flat_map(|(_, (bus, body))| bus.spines(body))
+                    .flatten();
+                self.chase.step(pave, &buses[i], body, others, eyes, dt)
+            }
         });
         self.stage = match self.stage {
             Stage::Hidden(n) if n < HIDDEN => Stage::Hidden(n + 1),

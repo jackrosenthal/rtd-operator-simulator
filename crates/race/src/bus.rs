@@ -359,7 +359,7 @@ impl Bus {
 }
 
 /// Closest points of two lines.
-fn closest(a: (Vec2, Vec2), b: (Vec2, Vec2)) -> (Vec2, Vec2) {
+pub fn closest(a: (Vec2, Vec2), b: (Vec2, Vec2)) -> (Vec2, Vec2) {
     let onto = |p: Vec2, l: (Vec2, Vec2)| {
         let d = l.1 - l.0;
         l.0 + d * ((p - l.0).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, 1.0)

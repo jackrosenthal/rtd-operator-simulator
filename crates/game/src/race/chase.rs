@@ -2,7 +2,7 @@
 
 use glam::{Quat, Vec2};
 use rtd_race::body::Body;
-use rtd_race::bus::{Bus, TOP};
+use rtd_race::bus::{Bus, TOP, closest};
 use rtd_race::wrap;
 use rtd_render::Camera;
 
@@ -12,6 +12,8 @@ use super::pavement::Pavement;
 const INSIDE: f32 = 1.8;
 /// Meters above the street.
 const LIFT: f32 = 4.7;
+/// Meters more to look over another bus which is in the way.
+const OVER: f32 = 3.8;
 
 /// What the player wants to see.
 #[derive(Clone, Copy, Debug)]
@@ -29,6 +31,7 @@ pub struct Chase {
     yaw: f32,
     /// Height of the street below the camera.
     ground: f32,
+    over: f32,
     /// Degrees which speed adds to the lens.
     wide: f32,
     /// Radians around the bus.
@@ -42,7 +45,16 @@ impl Chase {
         *self = Self::default();
     }
 
-    pub fn step(&mut self, pave: &Pavement, bus: &Bus, body: &Body, eyes: Eyes, dt: f32) -> Camera {
+    /// `others` are the middle lines of the other buses.
+    pub fn step(
+        &mut self,
+        pave: &Pavement,
+        bus: &Bus,
+        body: &Body,
+        others: impl Iterator<Item = (Vec2, Vec2)>,
+        eyes: Eyes,
+        dt: f32,
+    ) -> Camera {
         let speed = bus.velocity.length();
         let mut goal = bus.heading;
         if speed > 3.0 && bus.speed() > 0.0 {
@@ -83,13 +95,24 @@ impl Chase {
         let offset = offset.clamp(-(s.right - INSIDE).max(0.0), (s.left - INSIDE).max(0.0));
         let ground = pave.height(along, offset);
         self.ground += (ground - self.ground) * quick;
+        let end = if eyes.back { half } else { rear };
+        let sight = (s.at(offset), bus.position - way * end);
+        let gap = others
+            .map(|o| closest(sight, o))
+            .map(|(a, b)| a.distance(b) - body.radius)
+            .fold(f32::INFINITY, f32::min);
+        let over = OVER * (1.5 - gap).clamp(0.0, 1.0);
+        self.over += (over - self.over) * slow;
         self.begun = true;
         let shake = (bus.blow * 0.012).min(0.12);
         let shake = Vec2::new(
             (self.clock * 61.0).sin() * shake,
             (self.clock * 47.0).sin() * shake,
         );
-        let position = pave.world(s.at(offset) + shake, self.ground + LIFT + shake.x);
+        let position = pave.world(
+            s.at(offset) + shake,
+            self.ground + LIFT + self.over + shake.x,
+        );
         let aim = bus.position + way * if eyes.back { -rear * 0.4 } else { half + 3.0 };
         let aim = pave.world(aim, pave.under(bus.position, bus.along) + 1.7);
         let look = (aim - position).as_vec3();
