@@ -15,7 +15,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use anyhow::{Context, Result, ensure};
 use rtd_core::network::{Mode, Network};
 use rtd_core::voice::{
-    self, Part, RiderVoice, VoiceClip, VoiceIndex, announced_stop, next_station, template_parts,
+    self, Part, RiderVoice, VoiceClip, VoiceIndex, announced_stop, next_station, sentences,
+    stop_pieces, template_parts,
 };
 use rtd_core::{assets, pack};
 use serde::Deserialize;
@@ -162,7 +163,9 @@ fn scripts<'a>(
             })
     }
     for a in &announcements.announcements {
-        literals(&a.text).for_each(|t| add(&a.service, t));
+        literals(&a.text)
+            .flat_map(|t| sentences(&a.service, t))
+            .for_each(|t| add(&a.service, t));
     }
     for p in &announcements.operator_phrases {
         literals(&p.text).for_each(|t| add("operator", t));
@@ -198,6 +201,8 @@ fn scripts<'a>(
                 let name = announcements.station_names.get(&name).unwrap_or(&name);
                 add(voice, name);
                 add(voice, next_station(name));
+            } else if route.mode == Mode::Bus {
+                stop_pieces(&name).into_iter().for_each(|p| add(voice, p));
             } else {
                 add(voice, &name);
             }
@@ -386,7 +391,7 @@ impl Speaker {
                 out.push(spoken);
             }
         }
-        while out.last().is_some_and(|w| w == "and") {
+        while out.len() > 1 && out.last().is_some_and(|w| w == "and") {
             out.pop();
         }
         let mut text = out.join(" ");
@@ -682,6 +687,7 @@ mod tests {
                 "U S thirty-six and Broomfield Station via one hundred twentieth Avenue.",
             ),
             ("Next stop,", "Next stop,"),
+            ("and", "and."),
         ] {
             assert_eq!(speaker.expand(text), expect, "{text}");
         }

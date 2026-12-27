@@ -21,15 +21,13 @@ use crate::mixer::{
 use crate::source::Speaker;
 use crate::tones::{self, Tone};
 use crate::vehicle::{self, Rig};
-use crate::voice::Voices;
+use crate::voice::{GAP, Paused, Voices};
 use crate::world::World;
 use crate::*;
 
 /// Vehicles other than the listener's which sound at once.
 const VEHICLES: usize = 7;
 const VEHICLE_RANGE: f64 = 400.0;
-/// Seconds between the clips of one announcement.
-const GAP: f64 = 0.07;
 /// Seconds from the ding to "Stop requested".
 const DING: f64 = 1.1;
 /// Seconds an announcement may wait for its turn.
@@ -74,7 +72,7 @@ enum Channel {
 
 #[derive(Default)]
 struct Queue {
-    lines: VecDeque<(f64, Line, Vec<StaticSoundData>)>,
+    lines: VecDeque<(f64, Line, Vec<Paused<StaticSoundData>>)>,
     playing: Vec<StaticSoundHandle>,
     until: f64,
 }
@@ -148,7 +146,7 @@ impl Mix {
         if let Some(v) = &mut voices {
             let clips = ["3", "8", "24"]
                 .iter()
-                .filter_map(|n| v.find("murmur", n))
+                .filter_map(|n| Some((v.find("murmur", n)?, 0.0)))
                 .collect();
             requests.insert(v.load(clips), Request::Murmurs);
         }
@@ -513,7 +511,7 @@ impl Mix {
         };
         if let Some(clip) = clip {
             self.requests.insert(
-                voices.load(vec![clip]),
+                voices.load(vec![(clip, 0.0)]),
                 Request::Rider { spot, spl, mumble },
             );
         }
@@ -524,7 +522,7 @@ impl Mix {
             match self.requests.remove(&ticket) {
                 Some(Request::Line(line)) => {
                     if let Some(tone) = line.chime {
-                        clips.insert(0, self.tone(tone));
+                        clips.insert(0, (self.tone(tone), GAP));
                     }
                     let queue = self.queues.entry(line.channel).or_default();
                     if line.first.is_some() {
@@ -534,7 +532,7 @@ impl Mix {
                     }
                 }
                 Some(Request::Rider { spot, spl, mumble }) => {
-                    if let Some(clip) = clips.into_iter().next() {
+                    if let Some((clip, _)) = clips.into_iter().next() {
                         let gain = speech_gain(if mumble { spl - 4.0 } else { spl });
                         let blur = mumble.then_some(Speaker::MUFFLED);
                         self.transient(
@@ -547,7 +545,9 @@ impl Mix {
                         );
                     }
                 }
-                Some(Request::Murmurs) => self.murmurs = clips,
+                Some(Request::Murmurs) => {
+                    self.murmurs = clips.into_iter().map(|(clip, _)| clip).collect();
+                }
                 None => {}
             }
         }
@@ -576,13 +576,13 @@ impl Mix {
                     };
                     if let Some((emitter, _)) = emitter {
                         let mut at = line.first.map_or(0.0, |t| (t - clock).max(0.0));
-                        for clip in clips {
+                        for (clip, pause) in clips {
                             let length = clip.duration().as_secs_f64();
                             let clip = clip
                                 .volume(gain(speech_gain(line.spl)))
                                 .start_time(StartTime::Delayed(Duration::from_secs_f64(at)));
                             queue.playing.extend(emitter.play(clip));
-                            at += length + GAP;
+                            at += length + pause;
                         }
                         queue.until = clock + at + 0.35;
                     }

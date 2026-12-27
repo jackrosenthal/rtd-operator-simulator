@@ -77,6 +77,66 @@ pub fn announced_stop(name: &str) -> String {
     words.join(" ")
 }
 
+/// The pieces which the bus joins into a stop's name, each with a clip.  An
+/// intersection loses its street types, except after a number:
+/// `Table Mesa Dr & 40th St` is `Table Mesa`, `and`, `40th`, `St`.
+///
+/// Takes a name from [`announced_stop`].
+pub fn stop_pieces(name: &str) -> Vec<&str> {
+    let streets: Vec<&str> = name.split(" & ").collect();
+    if streets.len() == 1 {
+        return streets;
+    }
+    let mut pieces = Vec::new();
+    for street in streets {
+        if !pieces.is_empty() {
+            pieces.push("and");
+        }
+        let Some((base, kind)) = street
+            .rsplit_once(' ')
+            .map(|(base, kind)| (base, kind.trim_end_matches('.')))
+            .filter(|(_, kind)| {
+                matches!(
+                    *kind,
+                    "Ave"
+                        | "Bl"
+                        | "Blvd"
+                        | "Cir"
+                        | "Ct"
+                        | "Dr"
+                        | "Ln"
+                        | "Pl"
+                        | "Rd"
+                        | "St"
+                        | "Street"
+                )
+            })
+        else {
+            pieces.push(street);
+            continue;
+        };
+        let last = base.rsplit(' ').next().unwrap_or(base);
+        if last.starts_with(|c: char| c.is_ascii_digit()) {
+            pieces.extend([base, kind]);
+        } else if last.len() == 1 {
+            pieces.push(street); // "E St"
+        } else {
+            pieces.push(base);
+        }
+    }
+    pieces
+}
+
+/// The pieces of an announcement's fixed text, each with a clip.  The bus says
+/// each sentence alone.
+pub fn sentences<'a>(voice: &str, text: &'a str) -> Vec<&'a str> {
+    if voice == "bus" {
+        text.split("  ").collect()
+    } else {
+        vec![text]
+    }
+}
+
 /// The name of a station after "Next stop,", e.g., `Alameda`.
 pub fn next_station(name: &str) -> &str {
     match name {
@@ -132,6 +192,18 @@ mod tests {
             ("Nine Mile Station - Staging Area", "Nine Mile Station"),
         ] {
             assert_eq!(announced_stop(name), expect);
+        }
+    }
+
+    #[test]
+    fn stop_names_in_pieces() {
+        for (name, expect) in [
+            ("Table Mesa Dr & 40th St", "Table Mesa|and|40th|St"),
+            ("S St Vrain St & E St", "S St Vrain|and|E St"),
+            ("US 85 & Bridge St PnR", "US 85|and|Bridge St PnR"),
+            ("1000 Block Airport Rd", "1000 Block Airport Rd"),
+        ] {
+            assert_eq!(stop_pieces(name).join("|"), expect);
         }
     }
 

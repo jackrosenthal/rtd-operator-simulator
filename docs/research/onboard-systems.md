@@ -825,6 +825,24 @@ the route, the destination, and two safety messages.
   taste" ([September 30, 2013][nfb]).  Riders in the National Federation of the
   Blind helped RTD tune the pronunciation, cadence, and volume.  **RTD**
   ([meeting 1230, October 2013][m1230])
+- **Stop names**: The owner's clip `204.MOV`, August 12, 2026, holds "Table Mesa
+  and 40th Street", without a chime.  **RTD**  The feed calls the stop "Table
+  Mesa Dr & 40th St".  The clip agrees with the owner's account of separate
+  pieces: the pitch falls to the end of "Table Mesa", and starts over at
+  "Street".
+
+  | Piece | Seconds in the clip | Quiet before | Pitch |
+  |---|---|---|---|
+  | "Table Mesa" | 30.74 to 31.50 | | 209 Hz, falling to about 140 Hz |
+  | "and" | 32.09 to 32.37 | 0.59 s | 181 to 170 Hz |
+  | "40th" | 32.79 to 33.12 | 0.42 s | 176 to 162 Hz |
+  | "Street" | 33.46 to 33.96 | 0.34 s, less the soft end of "40th" | 216 to 199 Hz |
+
+  The game joins an intersection from the same pieces and pauses, with about
+  0.27 s before "Street".  **Assumed**: the bus drops street types except after a
+  number or a letter, from this name and "Prince and Alamo"; other stop names,
+  each destination, and each fixed sentence are one piece; and sentences are
+  about 0.4 s apart.
 - **Voice in the clips**: A synthetic woman's voice, likely Acapela's Heather,
   joined from separate pieces.  **RTD** (the project owner, December 26, 2026)
   Heather is not proven.  Two speaker recognition models compared 39 public demos
@@ -991,7 +1009,8 @@ layouts.
 - A photo of the operator's side of an RTD farebox.  [Commons][gfi] has one of a
   similar GFI farebox in Seattle
 - The name of the bus voice, and how far before the stop the bus speaks
-- Whether the bus reads street types, e.g., "Colfax Avenue" or "Colfax"
+- Whether the bus ever reads street types and directions, e.g., "East Colfax
+  Avenue"
 - Special bus lines for the first or last stop, express segments, detours,
   coaches, or Flatiron Flyers
 - Light rail messages away from the D Line's central stations, commuter rail
