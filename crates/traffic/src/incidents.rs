@@ -256,7 +256,7 @@ impl Traffic {
         let mut gone = Vec::new();
         self.incidents.sites.retain(|s| {
             let gap = s.scene.start.truncate().distance(center);
-            let keep = gap < 1000.0 && (time < s.until || gap < 320.0);
+            let keep = gap < 1000.0 * self.config.span && (time < s.until || gap < 320.0);
             if !keep {
                 gone.push(s.key);
             }
@@ -632,7 +632,7 @@ impl Traffic {
                 let p = s.lanes[0].line.at(s.lanes[0].line.len() / 2.0).0;
                 s.class <= RoadClass::Secondary
                     && !s.link
-                    && (260.0..700.0).contains(&p.distance(center))
+                    && (260.0..700.0 * self.config.span).contains(&p.distance(center))
             })
             .collect();
         for _ in 0..12 {
@@ -645,7 +645,7 @@ impl Traffic {
             // Those who only pass drive by the player, and well beyond.
             let goal = to.unwrap_or_else(|| {
                 let away = (center - from).truncate().normalize_or(t);
-                center + (away * 750.0).extend(0.0)
+                center + (away * 750.0 * self.config.span).extend(0.0)
             });
             if (goal - from).truncate().dot(t) < 0.0 {
                 continue;
@@ -714,6 +714,7 @@ impl Traffic {
     /// What a driver on a call does at the end of the way.
     pub(crate) fn answer(&mut self, i: usize) -> Option<f64> {
         let time = self.time;
+        let span = self.config.span;
         let near = self.vehicles[i].front().distance(self.focus);
         let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
         let Role::Call(call) = &d.role else {
@@ -722,7 +723,7 @@ impl Traffic {
         let left = d.course.end() - d.x;
         match *call {
             Call::Through => {
-                if near > 600.0 && left < 60.0 || near > 950.0 || left < 4.0 {
+                if near > 600.0 * span && left < 60.0 || near > 950.0 * span || left < 4.0 {
                     d.leaving = true;
                 }
                 None
