@@ -24,10 +24,10 @@ pub struct Street {
     pub parks: bool,
     /// Whether the left and the right curb may get parking which the map lacks.
     pub adds: [bool; 2],
-    /// Cost of parking on the map, where the map likely guesses.
-    pub doubt: Option<f64>,
-    /// Extra cost of parking which the map lacks.
-    pub unseen: f64,
+    /// Cost of parking on the map, left and right, where the map likely guesses.
+    pub doubt: [f64; 2],
+    /// Extra cost of parking which the map lacks, left and right.
+    pub unseen: [f64; 2],
     /// Cost of a right-turn lane which the map lacks.
     pub turn_lane: f64,
     /// Whether the left curb is a median's.
@@ -42,8 +42,8 @@ impl Street {
             shared: false,
             parks: !a.link,
             adds: [true; 2],
-            doubt: None,
-            unseen: 0.0,
+            doubt: [0.0; 2],
+            unseen: [0.0; 2],
             turn_lane: 2.0,
             parted: false,
         }
@@ -266,7 +266,7 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
             _ if wide => 0.9,
             kind if paint.seen && travels(kind) => 0.7,
             // Paint may keep traffic away from bikes.
-            LaneKind::Bike if paint.seen => 1.2,
+            LaneKind::Bike if paint.seen => 0.7,
             _ => sd,
         };
         let edge = (k < last).then(|| {
@@ -382,9 +382,9 @@ fn changed(from: &[LaneKind], to: &[LaneKind], street: Street) -> f64 {
             })
             .sum()
     };
-    // Mappers seldom invent a bike lane.
+    // Mappers seldom invent a bike lane, or miss one.
     let lost = extra(from, to, 5.0) * if guessed { 0.3 } else { 1.0 };
-    let won = extra(to, from, 2.2) * if guessed { 0.7 } else { 1.0 };
+    let won = extra(to, from, 4.5) * if guessed { 0.7 } else { 1.0 };
     lost + won
 }
 
@@ -665,13 +665,21 @@ pub fn options(
         !seen && (new(&back.side, left) || new(&ahead.side, right))
     };
     let doubt = |side: &[LaneKind], now: &[LaneKind], left: bool| {
-        if !side.contains(&LaneKind::Parking) {
+        let bikes = side.contains(&LaneKind::Bike) && !now.contains(&LaneKind::Bike);
+        if left && street.parted && bikes {
+            // Nobody rides along the median.
+            6.0
+        } else if !side.contains(&LaneKind::Parking) {
             0.0
         } else if left && street.parted {
             6.0
         } else {
-            let unseen = new(now, side).then_some(street.unseen);
-            unseen.or(street.doubt).unwrap_or(0.0)
+            let cost = if new(now, side) {
+                street.unseen
+            } else {
+                street.doubt
+            };
+            cost[usize::from(!left)]
         }
     };
     // Doubtful parking goes without a charge, and so do shoulders, which the map
@@ -679,7 +687,9 @@ pub fn options(
     let had = |side: &[LaneKind], left: bool| -> Vec<LaneKind> {
         let keep = |k: &&LaneKind| match k {
             LaneKind::Shoulder => !seen,
-            LaneKind::Parking => !(street.doubt.is_some() || left && street.parted),
+            LaneKind::Parking => {
+                street.doubt[usize::from(!left)] == 0.0 && !(left && street.parted)
+            }
             _ => true,
         };
         side.iter().filter(keep).copied().collect()
@@ -814,8 +824,8 @@ mod tests {
             shared: false,
             parks: true,
             adds: [true; 2],
-            doubt: None,
-            unseen: 0.0,
+            doubt: [0.0; 2],
+            unseen: [0.0; 2],
             turn_lane: 2.0,
             parted: false,
         }

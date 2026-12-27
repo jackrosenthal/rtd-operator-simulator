@@ -4,8 +4,9 @@ use std::fmt::Write;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use anyhow::{Context, Result};
+use anyhow::{Result, bail};
 use glam::DVec2;
+use rstar::primitives::GeomWithData;
 use rtd_core::geo;
 use rtd_core::world::*;
 use tracing::{info, warn};
@@ -50,7 +51,9 @@ pub struct Tuning {
     /// Share of the lines between lanes which must show, to trust a reading.
     #[arg(long, default_value_t = 0.6)]
     trust: f64,
-    /// Places where cars park, as `lat<TAB>lon` lines, about 15 m apart.
+    /// Places about 15 m apart, as `lat<TAB>lon<TAB>yes|no` lines, where cars
+    /// park or never do.  Places beside the middle of a street speak for one
+    /// side.
     #[arg(long)]
     parking: Option<std::path::PathBuf>,
     /// Least likeness to an arrow, from 0 to 1.
@@ -200,6 +203,8 @@ struct Row {
     notes: String,
 }
 
+type Spot = GeomWithData<[f64; 2], bool>;
+
 struct Reader<'a> {
     data: &'a Path,
     source: Source,
@@ -208,14 +213,33 @@ struct Reader<'a> {
     ways: Vec<Way<'a>>,
     index: geom::SegIndex,
     curbs: Curbs,
-    /// Places where cars park.
-    parked: rstar::RTree<[f64; 2]>,
+    /// Places where cars park, or do not.
+    parked: rstar::RTree<Spot>,
 }
 
 impl Reader<'_> {
     fn point(&self, (e, s): Place) -> DVec2 {
         let line = &self.survey.lines[e];
         geom::point_at(line, &geom::cumulative(line), s).0
+    }
+
+    /// Whether cars park on the left and on the right, where anyone looked.
+    fn parks(&self, (e, s): Place) -> [Option<bool>; 2] {
+        let line = &self.survey.lines[e];
+        let (p, d) = geom::point_at(line, &geom::cumulative(line), s);
+        let mut out = [None; 2];
+        for q in self
+            .parked
+            .locate_within_distance(p.to_array(), 14.0_f64.powi(2))
+        {
+            let aside = (DVec2::from(*q.geom()) - p).dot(geom::left(d));
+            for (seen, here) in out.iter_mut().zip([aside > -2.0, aside < 2.0]) {
+                if here && *seen != Some(false) {
+                    *seen = Some(q.data);
+                }
+            }
+        }
+        out
     }
 
     /// Whether the other half of a divided street runs left of edge `i`.
@@ -384,17 +408,16 @@ impl Reader<'_> {
         let parted = self.parted(chain[chain.len() / 2]);
         let large =
             parted || e.speed_limit > 17.0 || e.class <= RoadClass::Primary || lanes >= many;
-        // Cars park along the street when they do at most of three places.
+        // What holds at most of three places holds along the street.
         let long: f64 = chain.iter().map(|&i| geom::length(&s.lines[i])).sum();
-        let known = [0.25, 0.5, 0.75].into_iter().filter(|t| {
-            let p = self.point(along(s, chain, long * t));
-            self.parked
-                .nearest_neighbor(p.to_array())
-                .is_some_and(|q| p.distance(DVec2::from(*q)) < 14.0)
-        });
-        let known = known.count() > 1;
-        street.doubt = (large && !known).then_some(self.tuning.doubt);
-        street.unseen = if known { 0.0 } else { self.tuning.doubt };
+        let looks = [0.25, 0.5, 0.75].map(|t| self.parks(along(s, chain, long * t)));
+        for side in 0..2 {
+            let most = |v| looks.iter().filter(|l| l[side] == Some(v)).count() > 1;
+            let cost = self.tuning.doubt;
+            let (yes, no) = (most(true), most(false));
+            street.doubt[side] = if no || large && !yes { cost } else { 0.0 };
+            street.unseen[side] = if yes { 0.0 } else { cost };
+        }
         street.turn_lane = self.tuning.turn_lane;
         street.parted = parted;
         let lay = |lanes: &[Lane], w: &Window, stripes: &[Stripe]| {
@@ -722,9 +745,12 @@ pub fn run(
     let near = cells(used.map(|i| &survey.lines[i][..]));
     let ways = survey.ways();
     let parked = tuning.parking.as_ref().map(|p| -> Result<_> {
-        let place = |l: &str| -> Result<[f64; 2]> {
-            let (lat, lon) = l.split_once('\t').context("a line without a tab")?;
-            Ok(geo::project(lat.parse()?, lon.parse()?).to_array())
+        let place = |l: &str| -> Result<Spot> {
+            let [lat, lon, seen] = l.split('\t').collect::<Vec<_>>()[..] else {
+                bail!("expected three columns in {l:?}");
+            };
+            let p = geo::project(lat.parse()?, lon.parse()?);
+            Ok(GeomWithData::new(p.to_array(), seen == "yes"))
         };
         let text = std::fs::read_to_string(p)?;
         text.lines().map(place).collect::<Result<Vec<_>>>()

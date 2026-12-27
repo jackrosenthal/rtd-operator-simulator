@@ -367,7 +367,8 @@ mod tests {
             shared: false,
             parks: true,
             adds: [true; 2],
-            doubt: None,
+            doubt: [0.0; 2],
+            unseen: [0.0; 2],
             turn_lane: 2.0,
             parted: false,
         };
