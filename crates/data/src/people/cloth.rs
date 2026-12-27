@@ -799,7 +799,7 @@ fn head(
         // Bright strands deep in the hair are not skin.
         let deep = smoothstep(0.9, 1.0, within_line[p]);
         if short {
-            let crown = smoothstep(0.16, 0.13, uv.y) * smoothstep(0.15, 0.18, (uv.x - 0.5).abs());
+            let crown = smoothstep(0.18, 0.15, uv.y) * smoothstep(0.17, 0.20, (uv.x - 0.5).abs());
             *m += (1.0 - *m) * deep * crown;
         } else {
             *m += (smoothstep(0.05, 0.35, *m) - *m) * deep;
@@ -812,7 +812,8 @@ fn head(
     // 0 is skin, and 1 is hair.
     let mut first = vec![1u16; N];
     let mut second = vec![0u16; N];
-    // Scarves and ribbons in the hair are not dyed.
+    // Scarves and ribbons in the hair are not dyed.  Blond hair in the shade
+    // has the color of a ribbon.
     let mut ribbon: Vec<f32> = rgb
         .iter()
         .map(|&c| {
@@ -824,7 +825,7 @@ fn head(
     blur(&mut ribbon, 3);
     for p in 0..N {
         let y = (p / SIZE) as f32 / SIZE as f32;
-        if haired && (y < 0.2 || mix[p] > 0.5) {
+        if haired && !alike && (y < 0.2 || mix[p] > 0.5) {
             mix[p] *= smoothstep(0.7, 0.3, ribbon[p]);
         }
     }
