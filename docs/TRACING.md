@@ -125,6 +125,9 @@ where lines run on past a side street, run the rows on, too.
 `street`, `line`, `trips`, and `map` come with the file.  `line` is the line of
 the street, from which rows measure, so never change it.  `map` lines show the
 lanes which the map had before, for orientation only: they are often wrong.
+Parking often stands on the wrong side there, so look for parked cars yourself.
+`assets/network/stall-marks.toml` lists painted stalls which were counted on the
+photos.
 
 ## Which photo
 
