@@ -399,16 +399,14 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
             strap(b, at(s, side * 0.48, 2.10), 0.28);
         }
     }
-    b.set(Mat::Matte, 0x9a9c9c);
     for i in 0..6 {
-        let s = 4.2 + 1.45 * i as f32;
-        for y in [-0.42, 0.42] {
-            b.block(
-                at(s + 0.40, y - 0.05, TOP - 0.012),
-                at(s - 0.40, y + 0.05, TOP + 0.01),
-                0.004,
-            );
+        for y in [-0.48, 0.48] {
+            CEILING.vent(b, -4.2 - 1.45 * i as f32, y, v2(0.56, 0.06));
         }
+    }
+    // Under the hatches of the roof.
+    for x in [-4.55, -8.45] {
+        CEILING.hatch(b, x);
     }
     let y = -WALL + 0.045;
     let right = &p.skin.right.windows;

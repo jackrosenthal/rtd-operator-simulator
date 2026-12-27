@@ -134,6 +134,9 @@ pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: 
             m.mesh(nodes[k], level, |b| {
                 b.sky = 90;
                 ceilings[k].build(b, k * 3);
+                if level == Level::Cab {
+                    ceilings[k].hatch(b, -[JOINT[0] - 1.4, BACK - 3.0][k]);
+                }
                 r.seating[k].build(b);
                 if k == 0 {
                     front_room(b, p, &r, level);

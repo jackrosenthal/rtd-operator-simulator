@@ -1122,6 +1122,8 @@ pub struct Ceiling {
 }
 
 impl Ceiling {
+    const PANEL: u32 = 0xeeeeea;
+
     fn cove_at(&self, t: f32) -> Vec2 {
         let (a, c) = (self.light, self.cove);
         let bend = v2(a.x - (a.x - c.x) * 0.35, c.y - 0.01);
@@ -1129,12 +1131,17 @@ impl Ceiling {
         a * u * u + bend * 2.0 * t * u + c * t * t
     }
 
+    /// Height of the center at `y`.
+    fn under(&self, y: f32) -> f32 {
+        self.top + (self.cove.y - self.top) * (y.abs() / self.cove.x).min(1.0)
+    }
+
     pub fn build(&self, b: &mut Builder, ads: usize) {
         let eye = v2(0.0, 1.4);
         for side in [1.0f32, -1.0] {
             let f = |p: Vec2| v2(p.x * side, p.y);
             let e = v2(eye.x, eye.y);
-            b.set(Mat::Satin, 0xeeeeea);
+            b.set(Mat::Satin, Self::PANEL);
             let lip = self.wall.lerp(self.light, 0.22);
             extrude(b, &[f(self.wall), f(lip)], self.x, e);
             let cove: Vec<Vec2> = (0..=5).map(|i| f(self.cove_at(i as f32 / 5.0))).collect();
@@ -1143,12 +1150,31 @@ impl Ceiling {
             if b.detail < 0.6 {
                 continue;
             }
+            // Rails which hold the lower and upper edges of the advertisements.
+            b.set(Mat::Satin, 0xb9bbb9);
+            for t in [0.03, 0.97] {
+                let p = self.cove_at(t);
+                let d = (self.cove_at(t + 0.03) - self.cove_at(t - 0.03)).normalize();
+                let drop = v2(-0.3, -0.95) * 0.007;
+                let rail = [
+                    p - d * 0.011,
+                    p - d * 0.007 + drop,
+                    p + d * 0.007 + drop,
+                    p + d * 0.011,
+                ];
+                extrude(b, &rail.map(f), self.x, e);
+            }
             // Seams of the panels, and advertisements in every other panel.
             let count = ((self.x[0] - self.x[1]).abs() / 1.18) as usize;
             for i in 0..count {
                 let x0 = self.x[0] - 0.1 - 1.18 * i as f32;
                 if x0 - 1.05 < self.x[1] {
                     break;
+                }
+                if i > 0 && i % 2 == 0 {
+                    b.set(Mat::Satin, 0x8b8c89);
+                    let seam = [self.cove, v2(0.0, self.top)].map(|p| f(p - Vec2::Y * 0.003));
+                    extrude(b, &seam, [x0 + 0.069, x0 + 0.061], e);
                 }
                 if (i + usize::from(side > 0.0)) % 3 == 2 {
                     continue;
@@ -1157,7 +1183,7 @@ impl Ceiling {
                 bent_sign(b, name, 5, |u, v| {
                     let p = self.cove_at(0.08 + 0.84 * v);
                     let inward = v2(-0.35, -0.94) * 0.003;
-                    let along = if side > 0.0 { 1.0 - u } else { u };
+                    let along = if side > 0.0 { u } else { 1.0 - u };
                     v3(
                         x0 - 1.05 * (1.0 - along),
                         (p.x + inward.x) * side,
@@ -1173,6 +1199,61 @@ impl Ceiling {
                 }
             }
         }
+    }
+
+    /// Air grille around `(x, y)`, and the dust which the air leaves beside it.
+    pub fn vent(&self, b: &mut Builder, x: f32, y: f32, half: Vec2) {
+        let mid = v2(x, y);
+        let base = b.mesh.positions.len() as u32;
+        for (reach, color) in [(0.0, 0xbdbab1), (0.03, 0xd9d7d0), (0.10, Self::PANEL)] {
+            b.set(Mat::Satin, color);
+            for corner in [v2(1.0, 1.0), v2(1.0, -1.0), v2(-1.0, -1.0), v2(-1.0, 1.0)] {
+                let p = mid + corner * (half + Vec2::splat(reach));
+                b.vertex(p.extend(self.under(p.y) - 0.002), Vec3::NEG_Z, p);
+            }
+        }
+        for ring in 0..2 {
+            for k in 0..4 {
+                let (a, c) = (base + ring * 4 + k, base + ring * 4 + (k + 1) % 4);
+                b.faces(&[a, c + 4, c, a, a + 4, c + 4]);
+            }
+        }
+        let z = self.under(y);
+        let mut part = |color: u32, at: Vec2, half: Vec2, drop: f32| {
+            b.set(Mat::Matte, color);
+            let (lo, hi) = (mid + at - half, mid + at + half);
+            b.block(lo.extend(z - drop), hi.extend(z + 0.012), 0.0);
+        };
+        part(0xa9abaa, Vec2::ZERO, half, 0.006);
+        part(0x565858, Vec2::ZERO, half - Vec2::splat(0.012), 0.008);
+        part(0x8f9191, Vec2::ZERO, v2(half.x - 0.012, 0.003), 0.010);
+        let ribs = (half.x / 0.05) as i32;
+        for i in 1..ribs {
+            let at = half.x * (2.0 * i as f32 / ribs as f32 - 1.0);
+            part(0x8f9191, v2(at, 0.0), v2(0.003, half.y - 0.012), 0.010);
+        }
+    }
+
+    /// Roof hatch around `x`, as seen from below.
+    pub fn hatch(&self, b: &mut Builder, x: f32) {
+        let z = self.under(0.33);
+        for (mat, color, half, drop) in [
+            (Mat::Satin, 0xdcdcd6, v2(0.37, 0.33), 0.012),
+            (Mat::Matte, 0x4a4c4c, v2(0.305, 0.27), 0.014),
+            (Mat::Satin, 0xf4f3ec, v2(0.295, 0.26), 0.019),
+        ] {
+            b.set(mat, color);
+            let mid = v2(x, 0.0);
+            let (lo, hi) = (mid - half, mid + half);
+            b.block(lo.extend(z - drop), hi.extend(self.top + 0.01), 0.012);
+        }
+        // Release bar.
+        b.set(Mat::Satin, 0xb8312a);
+        b.block(
+            v3(x + 0.20, -0.13, z - 0.040),
+            v3(x + 0.225, 0.13, z - 0.016),
+            0.006,
+        );
     }
 
     /// Diffusers of the light strips.

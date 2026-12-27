@@ -1242,8 +1242,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         if (m.flags & MAT_OBJECT) != 0u {
             // Hands polish molded parts in some spots, and dust dulls others.
             let worn = tile_noise(place / 0.9 + 0.17, pixel / 0.9);
-            s.roughness *= 0.8 + 0.4 * worn.r;
-            s.albedo *= 0.88 + 0.24 * worn.g;
+            // Blotches this large look like stained plaster on pale panels indoors.
+            let clean = select(0.0, smoothstep(0.1, 0.35, luminance(s.albedo)), v.indoor >= 1.0);
+            s.roughness *= 1.0 + (worn.r - 0.5) * mix(0.4, 0.12, clean);
+            s.albedo *= 1.0 + (worn.g - 0.5) * mix(0.24, 0.03, clean);
         }
         if m.surfaces.x == frame.grass || prairie {
             // Tufts already darken the hollows between them.
@@ -1661,13 +1663,15 @@ fn handled(s: ptr<function, Surf>, n: vec3f, place: vec3f, fine: vec4f, pixel: f
     (*s).albedo += vec3f(0.013, 0.0121, 0.0106) * mix(0.35, 0.75, dusty) * smoothstep(0.3, 0.9, n.z);
     // A film of dust and skin oil dulls some spots, and sleeves shine others.
     let film = smoothstep(0.3, 0.7, rub.g * 0.65 + small.g * 0.35);
-    (*s).albedo = (*s).albedo * mix(mix(0.97, 0.8, pale), 1.02, film) + vec3f(0.0025, 0.0024, 0.0021) * mix(0.35, 0.65, film);
-    (*s).roughness *= mix(mix(0.92, 0.8, pale), 1.04, film);
+    (*s).albedo = (*s).albedo * mix(mix(0.97, 0.965, pale), mix(1.02, 1.0, pale), film) + vec3f(0.0025, 0.0024, 0.0021) * mix(0.35, 0.65, film);
+    (*s).roughness *= mix(mix(0.92, 0.88, pale), 1.04, film);
     let close = 1.0 - smoothstep(0.002, 0.006, pixel);
     if close <= 0.0 { return; }
     // Specks of dust, which settle on what faces up.
     let speck = tile_noise(place * 24.0 + 0.23, pixel * 24.0);
     (*s).albedo += vec3f(0.05, 0.047, 0.042) * smoothstep(0.6, 0.8, speck.g) * dusty * smoothstep(-0.2, 0.7, n.z) * close;
+    // Fine grain of molded panels, which only shows on pale ones.
+    (*s).albedo *= 1.0 + ((speck.r - 0.5) * 0.16 + (small.r - 0.5) * 0.05) * pale * close;
     let grain = tile_noise(place * 5.0 + 0.11, pixel * 5.0).gba - 0.5;
     (*s).normal = normalize((*s).normal + (grain - n * dot(grain, n)) * 0.09 * close);
     // Edges, where normals turn within millimeters, lose their dye first.

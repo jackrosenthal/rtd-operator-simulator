@@ -153,6 +153,12 @@ pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: 
             shell(b, p, &r, &ceiling);
             r.seating.build(b);
             furnish(b, p, &r, level);
+            if level == Level::Cab {
+                // Under the hatches of the roof.
+                for x in [if p.short { -2.6 } else { -3.0 }, 3.6 - spec.length] {
+                    ceiling.hatch(b, x);
+                }
+            }
         });
         m.mesh(lamp, level, |b| {
             b.sky = 60;
