@@ -269,7 +269,10 @@ impl TryFrom<String> for Style {
     fn try_from(s: String) -> Result<Self, String> {
         Ok(Self(match s.as_str() {
             "Acorn" => Item::Acorn,
-            "Banner Column" => Item::Column { pots: false },
+            "Banner Column" => Item::Column {
+                tall: false,
+                pots: false,
+            },
             "Bell Banner" => Item::Bell { banner: true },
             "Bell" => Item::Bell { banner: false },
             "Bench" => Item::Bench,
@@ -279,12 +282,15 @@ impl TryFrom<String> for Style {
             "Box Planter" => Item::BoxPlanter,
             "Dark Urn" => Item::Urn { dark: true },
             "Five Globes" => Item::Globes { banners: false },
-            "Five Globes and Banners" => Item::Globes { banners: true },
+            "Three Globes" => Item::Globes { banners: true },
             "Flagpole" => Item::Flagpole,
             "Globe" => Item::Globe,
             "Green Bin" => Item::Bin { blue: false },
             "Post Top" => Item::PostTop,
-            "Pot Column" => Item::Column { pots: true },
+            "Pot Column" => Item::Column {
+                tall: true,
+                pots: true,
+            },
             "Posters" => Item::Posters,
             "Shoebox" => Item::Shoebox,
             "Slat Chair" => Item::SlatChair,
@@ -295,6 +301,10 @@ impl TryFrom<String> for Style {
             "Stop Sign" => Item::StopSign { all_way: false },
             "Street Clock" => Item::StreetClock,
             "Trash Can" => Item::TrashCan,
+            "Tall Column" => Item::Column {
+                tall: true,
+                pots: false,
+            },
             "Tree Guard" => Item::Guard,
             "Tub" => Item::Tub,
             "Urn" => Item::Urn { dark: false },

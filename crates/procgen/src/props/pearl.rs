@@ -73,10 +73,10 @@ fn banner(b: &mut Builder, p: &Palette, d: Vec3, out: [f32; 2], v: [f32; 2], c: 
     }
 }
 
-/// Post with four globes around a fifth.
+/// Post with globes around the one on top: four, or two with banners below.
 pub(super) fn globes(b: &mut Builder, p: &Palette, banners: bool, fine: bool) {
-    const ARM: f32 = 3.82;
-    const OUT: f32 = 0.52;
+    const ARM: f32 = 4.45;
+    const OUT: f32 = 0.65;
     let s = p.painted(BLACK);
     let n = if fine { 12 } else { 5 };
     let post = [
@@ -85,15 +85,14 @@ pub(super) fn globes(b: &mut Builder, p: &Palette, banners: bool, fine: bool) {
         (0.14, 0.12),
         (0.13, 0.75),
         (0.085, 0.82),
-        (0.07, 2.4),
+        (0.07, 2.9),
         (0.06, ARM),
-        (0.05, 4.4),
+        (0.05, 5.05),
     ];
     b.lathe(s, Vec3::ZERO, &post, n);
-    for i in 0..4 {
-        let a = i as f32 * FRAC_PI_2;
-        let d = Vec3::new(a.cos(), a.sin(), 0.0);
-        let end = d * OUT + Vec3::Z * ARM;
+    let arms = [Vec3::Y, Vec3::NEG_Y, Vec3::X, Vec3::NEG_X];
+    for d in &arms[..if banners { 2 } else { 4 }] {
+        let end = *d * OUT + Vec3::Z * ARM;
         b.tube(s, Vec3::Z * ARM, end, 0.035, 0.03, n.min(8), true);
         b.tube(
             s,
@@ -106,26 +105,26 @@ pub(super) fn globes(b: &mut Builder, p: &Palette, banners: bool, fine: bool) {
         );
         globe(b, p, end + Vec3::Z * 0.36, fine);
     }
-    globe(b, p, Vec3::Z * 4.64, fine);
+    globe(b, p, Vec3::Z * 5.28, fine);
     if banners {
         for (d, c) in [(Vec3::Y, MAGENTA), (Vec3::NEG_Y, GREEN)] {
-            banner(b, p, d, [0.1, 0.52], [2.3, 3.55], c);
+            banner(b, p, d, [0.1, 0.55], [2.75, 4.2], c);
         }
     }
 }
 
-/// Four pipes on a pier of buff stone, with banners and two globes, or
+/// Four pipes on a pier of buff stone, with two globes and banners or
 /// flowerpots.
-pub(super) fn column(b: &mut Builder, p: &Palette, pots: bool, fine: bool) {
-    const TOP: f32 = 5.9;
+pub(super) fn column(b: &mut Builder, p: &Palette, tall: bool, pots: bool, fine: bool) {
+    let (pier, top) = if tall { (1.55, 7.9) } else { (1.15, 5.9) };
     let stone = Skin::new(Surface::Stone.into(), rgb(0xf0dcb8));
     let foot = [
         (0.42, -0.15),
-        (0.42, 1.08),
-        (0.45, 1.08),
-        (0.45, 1.15),
-        (0.18, 1.24),
-        (0.0, 1.24),
+        (0.42, pier - 0.07),
+        (0.45, pier - 0.07),
+        (0.45, pier),
+        (0.18, pier + 0.09),
+        (0.0, pier + 0.09),
     ];
     b.lathe(stone, Vec3::ZERO, &foot, 8);
     let s = p.painted(BLACK);
@@ -133,18 +132,18 @@ pub(super) fn column(b: &mut Builder, p: &Palette, pots: bool, fine: bool) {
     for i in 0..4 {
         let a = (i as f32 + 0.5) * FRAC_PI_2;
         let at = Vec3::new(a.cos(), a.sin(), 0.0) * 0.095;
-        let top = TOP - 0.22 * (i % 2) as f32;
+        let end = top - 0.22 * (i % 2) as f32;
         b.tube(
             s,
-            at + Vec3::Z * 1.2,
-            at + Vec3::Z * top,
+            at + Vec3::Z * pier,
+            at + Vec3::Z * end,
             0.062,
             0.055,
             n,
             true,
         );
     }
-    for z in [2.5, 4.0, 5.3] {
+    for z in [pier + 1.35, pier + 2.85, top - 0.6] {
         b.tube(
             s,
             Vec3::Z * z,
@@ -157,8 +156,8 @@ pub(super) fn column(b: &mut Builder, p: &Palette, pots: bool, fine: bool) {
     }
     b.tube(
         s,
-        Vec3::Z * TOP,
-        Vec3::Z * (TOP + 0.12),
+        Vec3::Z * top,
+        Vec3::Z * (top + 0.12),
         0.05,
         0.05,
         n,
@@ -166,7 +165,7 @@ pub(super) fn column(b: &mut Builder, p: &Palette, pots: bool, fine: bool) {
     );
     b.sphere(
         p.painted(rgb(0xe6e6e2)),
-        Vec3::Z * (TOP + 0.2),
+        Vec3::Z * (top + 0.2),
         0.1,
         n.max(6),
     );
@@ -177,10 +176,10 @@ pub(super) fn column(b: &mut Builder, p: &Palette, pots: bool, fine: bool) {
         (Vec3::NEG_X, GREEN),
     ] {
         if !pots {
-            banner(b, p, d, [0.17, 0.72], [2.62, 5.25], c);
+            banner(b, p, d, [0.17, 0.72], [pier + 1.45, top - 0.65], c);
             continue;
         }
-        let out = Vec3::Z * 2.55;
+        let out = Vec3::Z * 3.3;
         b.tube(s, out, out + d * 0.42, 0.025, 0.025, 4, false);
         let clay = p.painted(rgb(0xb07a4a));
         let bowl = [
@@ -191,16 +190,14 @@ pub(super) fn column(b: &mut Builder, p: &Palette, pots: bool, fine: bool) {
             (0.23, 0.32),
             (0.0, 0.31),
         ];
-        b.lathe(
-            clay,
-            out + d * 0.45 - Vec3::Z * 0.06,
-            &bowl,
-            if fine { 14 } else { 6 },
-        );
+        for side in [-0.24, 0.24] {
+            let at = out + d * 0.45 + Vec3::Z.cross(d) * side - Vec3::Z * 0.06;
+            b.lathe(clay, at, &bowl, if fine { 14 } else { 6 });
+        }
     }
     for d in [Vec3::new(0.7, 0.7, 0.0), Vec3::new(-0.7, -0.7, 0.0)] {
-        let end = d * 0.62 + Vec3::Z * 3.85;
-        b.tube(s, Vec3::Z * 3.85, end, 0.03, 0.03, n.min(6), true);
+        let end = d * 0.62 + Vec3::Z * (pier + 2.7);
+        b.tube(s, Vec3::Z * end.z, end, 0.03, 0.03, n.min(6), true);
         b.tube(s, end, end + Vec3::Z * 0.12, 0.03, 0.05, n.min(6), true);
         globe(b, p, end + Vec3::Z * 0.34, fine);
     }

@@ -45,12 +45,13 @@ pub enum Item {
     Mall,
     /// Downtown Boulder's globes on stone piers.
     Globe,
-    /// Pearl Street's post with five globes.
+    /// Pearl Street's post with five globes, or three and banners.
     Globes {
         banners: bool,
     },
     /// Four pipes on a stone pier, with flowerpots or banners.
     Column {
+        tall: bool,
         pots: bool,
     },
     /// Wood bench, with room for people on both sides without a back.
@@ -467,8 +468,8 @@ impl Item {
             Item::Lantern { .. } => [0.0, 3.75],
             Item::Mall => [0.0, 3.75],
             Item::Globe => [0.0, 4.35],
-            Item::Globes { .. } => [0.0, 4.3],
-            Item::Column { .. } => [0.0, 4.2],
+            Item::Globes { .. } => [0.0, 5.0],
+            Item::Column { .. } => [0.0, 4.3],
             Item::PostTop => [0.0, 3.9],
             Item::Bell { .. } => [0.55, 4.2],
             Item::Platform { .. } => [0.0, 4.6],
@@ -793,7 +794,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             b.lathe(p.lamp(Lamp::Warm), Vec3::Z * 4.26, &globe, sides.max(8));
         }
         Item::Globes { banners } => pearl::globes(b, p, banners, fine),
-        Item::Column { pots } => pearl::column(b, p, pots, fine),
+        Item::Column { tall, pots } => pearl::column(b, p, tall, pots, fine),
         Item::Slats { back } => pearl::slats(b, p, 1.2, back, fine),
         Item::SlatChair => pearl::slats(b, p, 0.45, true, fine),
         Item::Posters => pearl::posters(b, p, fine),
