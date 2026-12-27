@@ -142,6 +142,14 @@ impl Life {
         }
     }
 
+    /// Turns lights on and off for the weather at `time`, until the next step.
+    pub fn relight(&mut self, weather: &weather::Day, time: f64) {
+        self.collect();
+        if let Some(t) = &mut self.here {
+            t.relight(&street::sky(weather, time));
+        }
+    }
+
     /// Whether traffic is there.  Never waits.
     pub fn ready(&mut self) -> bool {
         if self.away

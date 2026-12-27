@@ -71,6 +71,19 @@ impl Ground {
     }
 }
 
+/// The light in a still picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Light {
+    /// Seconds of the service day.
+    pub time: f64,
+    pub weather: Choice,
+}
+
+struct Still {
+    light: Light,
+    weather: weather::Day,
+}
+
 enum Stage {
     /// Since when so much was missing.
     Loading(usize, Instant),
@@ -89,6 +102,8 @@ pub struct Flight {
     /// Whether the set has the tiles which were there before.
     begun: bool,
     life: Life,
+    /// The moment which stands still for a picture.
+    still: Option<Still>,
     pub drone: Drone,
     /// Whether the start knows the height of the ground.
     placed: bool,
@@ -126,6 +141,7 @@ impl Flight {
         set.tiles.hurry();
         Self {
             life: Life::new(scene.clone(), plan.time, None),
+            still: None,
             stage: Stage::Loading(usize::MAX, Instant::now()),
             plan,
             catalog,
@@ -147,6 +163,7 @@ impl Flight {
             self.placed = false;
         }
         self.drone.halt();
+        self.still = None;
         self.scene.weather = weather::Day::new(plan.weather, plan.date, SEED);
         self.scene.focus = goal(&self.world, &self.drone);
         let old = self.life.release();
@@ -211,17 +228,57 @@ impl Flight {
         self.life.now()
     }
 
+    /// Seconds of the service day by the light in the picture.
+    pub fn shown(&self) -> f64 {
+        self.still.as_ref().map_or(self.now(), |s| s.light.time)
+    }
+
+    /// The light, while time stands still.
+    pub fn light(&self) -> Option<Light> {
+        self.still.as_ref().map(|s| s.light)
+    }
+
+    /// Stops the time in this light, or lets the time go on.
+    pub fn set_light(&mut self, light: Option<Light>) {
+        if self.light() == light {
+            return;
+        }
+        self.still = light.map(|light| Still {
+            light,
+            weather: weather::Day::new(light.weather, self.plan.date, SEED),
+        });
+        if let Some(s) = &self.still {
+            self.life.relight(&s.weather, s.light.time);
+        }
+    }
+
+    /// Stops the time as now, or lets the time go on.
+    pub fn freeze(&mut self) {
+        let now = Light {
+            time: self.now(),
+            weather: self.plan.weather,
+        };
+        self.set_light(self.still.is_none().then_some(now));
+    }
+
     /// Meters above the ground.
     pub fn height(&self) -> f64 {
         self.height
     }
 
     pub fn weather(&self) -> &weather::Day {
-        &self.scene.weather
+        let still = self.still.as_ref();
+        still.map_or(&self.scene.weather, |s| &s.weather)
     }
 
     pub fn outdoors(&self) -> Outdoors<'_> {
-        outdoors(&self.catalog, &self.world, &self.scene, &self.life)
+        outdoors(
+            &self.catalog,
+            &self.world,
+            &self.scene,
+            &self.life,
+            &self.still,
+        )
     }
 
     /// Loads for a few milliseconds, with streets up to `reach` meters away.
@@ -320,14 +377,16 @@ impl Flight {
         let way = goal(&self.world, &self.drone) - self.scene.focus;
         let ease = 1.0 - (-2.0 * dt).exp();
         self.scene.focus += (way * ease).clamp_length_max(CHASE * dt);
-        self.life.advance(&self.scene, dt);
+        if self.still.is_none() {
+            self.life.advance(&self.scene, dt);
+        }
         self.stream(view, reach, dt);
         self.enliven(view, field_of_view, dt);
     }
 
     /// Moves the traffic on another thread while the frame is drawn.
     pub fn hurry(&mut self, dt: f64) {
-        if !self.loading() {
+        if !self.loading() && self.still.is_none() {
             self.life.hurry(&self.scene, dt.min(0.1));
         }
     }
@@ -338,7 +397,14 @@ impl Flight {
 
     fn enliven(&mut self, view: &mut View, field_of_view: f32, dt: f64) {
         let camera = self.camera(field_of_view);
-        let out = outdoors(&self.catalog, &self.world, &self.scene, &self.life);
+        let dt = if self.still.is_some() { 0.0 } else { dt };
+        let out = outdoors(
+            &self.catalog,
+            &self.world,
+            &self.scene,
+            &self.life,
+            &self.still,
+        );
         view.enliven_set(&mut self.set, &out, &camera, dt as f32);
     }
 
@@ -353,7 +419,13 @@ impl Flight {
         if !events.is_empty() {
             self.scene.world = Arc::new(self.world.snapshot());
         }
-        let out = outdoors(&self.catalog, &self.world, &self.scene, &self.life);
+        let out = outdoors(
+            &self.catalog,
+            &self.world,
+            &self.scene,
+            &self.life,
+            &self.still,
+        );
         if !self.begun {
             if !view.stocked(&out) {
                 return;
@@ -396,13 +468,15 @@ fn outdoors<'a>(
     world: &'a World,
     scene: &'a Scene,
     life: &'a Life,
+    still: &'a Option<Still>,
 ) -> Outdoors<'a> {
+    let still = still.as_ref();
     Outdoors {
         schedule: &catalog.schedule,
         day: &scene.day,
         date: scene.day.date,
-        weather: &scene.weather,
-        time: life.now(),
+        weather: still.map_or(&scene.weather, |s| &s.weather),
+        time: still.map_or(life.now(), |s| s.light.time),
         world: Some(world),
         traffic: life.traffic(),
         tick: life.tick(),
