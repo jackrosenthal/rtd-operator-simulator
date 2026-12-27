@@ -985,11 +985,10 @@ fn letters(b: &mut Builder, p: &Palette, line: &[Vec2], z: f32, from: f32, text:
             let f = wall(s[0], s[1], z).moved(at - w / 2.0, 0.0, 0.66);
             for d in [0.0, 0.03, 0.06] {
                 let shade = if d < 0.05 { rgb(0xb9bab8) } else { WHITE };
-                let t = Text::new(Font::Black, size, shade).ink(if d < 0.05 {
-                    Ink::Paint
-                } else {
-                    Ink::Lit
-                });
+                let ink = if d < 0.05 { Ink::Paint } else { Ink::Lit };
+                let t = Text::new(Font::Black, size, shade)
+                    .align(Align::Left)
+                    .ink(ink);
                 p.label(b, &f.moved(0.0, 0.0, d), &glyph, &t);
             }
             break;

@@ -417,9 +417,12 @@ impl Page<'_> {
         let t = Text::new(Font::Nova, 0.029, WHITE)
             .align(Align::Left)
             .ink(Ink::ShownRed);
-        self.text([top + 0.018, h - 0.064], title, t, 0.36);
+        let clock = stamp(minute);
+        let (left, right) = (top + 0.018, w - 0.02);
+        let room = right - left - self.p.text_width(Font::Nova, 0.03, &clock) - 0.02;
+        self.text([left, h - 0.064], title, t, room);
         let t = Text::new(Font::Nova, 0.03, INK).align(Align::Right);
-        self.text([w - 0.02, h - 0.065], &stamp(minute), t, f32::MAX);
+        self.text([right, h - 0.065], &clock, t, f32::MAX);
         let c = Columns {
             route: 0.075,
             place: 0.27,
