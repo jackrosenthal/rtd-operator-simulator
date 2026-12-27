@@ -7,3 +7,16 @@ map 52 73 <bike <drive:through+right <drive <drive <drive:left <drive:left media
 map 73 108 <bike <drive:right <drive:through+right <drive <drive <drive:left <drive:left median >drive:through >drive:through >drive:through >bike
 map 108 138 <parking <bike <drive <drive <drive <parking median >drive:through >drive:through >drive:through >bike
 map 138 163 <bike <drive <drive <drive median >drive:through >drive:through >drive:through >bike
+half 26
+note 22 131 Southbound lanes only.  Rows of `redrawn` in realigned-ways.toml hold the northbound ones and the crossover.
+note 57 104 Esri's photo of 2025 shows new lines on both sides of the bike lane.
+22 57 curb@=17 <bike solid@15.4 <drive:through+right dash@12.1 <drive dash@8.6 <drive solid@4.8 <drive:left solid@1.8 <drive:left curb@=-1.5
+57 73 none@=17.4 <bike solid@15.8 <drive:through+right dash@12.1 <drive dash@8.6 <drive solid@4.8 <drive:left solid@1.8 <drive:left curb@=-1.5
+73 88 curb@=21.5 <drive:right solid@=17.4 <bike solid@15.9 <drive:through+right dash@12.1 <drive dash@8.6 <drive solid@4.8 <drive:left solid@1.8 <drive:left curb@=-1.5
+88 98 curb@=21.5/19.6 <drive:right dots@=17.5 <bike dots@=15.9/16.1 <drive solid@12.1 <drive solid@8.5/8.2 <drive dots@4.7/4.5 <drive:left none@=1.7/1.5 <drive:left curb@=-1.5/-1.8
+98 104 curb@=19.6/18.6 <drive:right dots@=17.5 <bike dots@=16.1/16.2 <drive solid@12.1 <drive solid@8.2/8.1 <drive dots@4.5/4.3 <drive:left none@=1.5/1.4 <drive:left curb@=-1.8/-0.7
+104 116 curb@18.5 <bike solid@=16.2/16.9 <drive solid@12.2/12.4 <drive solid@8.1/7.9 <drive dots@4.3/3.9 <shoulder curb@=-0.7/3.3
+116 131 curb@18.6/18.2 <bike solid@16.9/16.3 <drive solid@12.4/11.9 <drive solid@7.9/7.4 <drive y@=3.8/3.3 <shoulder curb@=3.3/2.7
+stop < 21.3/22.9
+gap 0 22 the junction with Marshall Road; the map computes the lanes
+gap 131 163 the crossover; the lanes are in realigned-ways.toml

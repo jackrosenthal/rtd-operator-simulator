@@ -1,0 +1,37 @@
+street McCaslin Boulevard
+line 39.9552702,-105.1657002 39.9553434,-105.1657024 39.9554157,-105.1657056 39.9554851,-105.1657098 39.9555472,-105.1657149 39.9556550,-105.1657259 39.9558458,-105.1657487 39.9559989,-105.1657661 39.9560597,-105.1657740 39.9561196,-105.1657833 39.9561715,-105.1657925 39.9563050,-105.1658177 39.9563765,-105.1658300 39.9564296,-105.1658378 39.9564824,-105.1658440 39.9565175,-105.1658469 39.9565437,-105.1658484 39.9565698,-105.1658494 39.9566040,-105.1658496 39.9566604,-105.1658480 39.9566954,-105.1658457 39.9567287,-105.1658429
+curb <bike solid <drive:through+right dash <drive dash <drive solid <drive:left solid <drive:left curb
+22.0 17.00 15.15 12.15 8.57 4.55 1.76 -1.50
+27.0 17.00 15.30 12.24 8.66 4.70 1.81 -1.50
+35.0 17.00 15.46 12.14 8.80 4.86 1.92 -1.50
+40.0 17.00 15.50 12.13 8.76 4.91 1.96 -1.50
+49.0 17.04 15.67 12.15 8.63 4.89 1.91 -1.50
+57.0 17.20 15.83 12.18 8.72 4.82 1.84 -1.50
+none <bike solid <drive:through+right dash <drive dash <drive solid <drive:left solid <drive:left curb
+57.0 17.20 15.83 12.18 8.72 4.82 1.84 -1.50
+67.0 17.40 15.80 12.16 8.62 4.79 1.84 -1.50
+73.0 17.40 15.67 12.16 8.61 4.79 1.86 -1.50
+curb <drive:right solid <bike solid <drive:through+right dash <drive dash <drive solid <drive:left solid <drive:left curb
+73.0 21.50 17.40 15.67 12.16 8.61 4.79 1.86 -1.50
+80.0 21.50 17.41 15.81 12.23 8.62 4.82 1.84 -1.50
+88.0 21.50 17.45 15.91 12.18 8.61 4.78 1.78 -1.50
+unseen 1 73 88
+curb <drive:right dots <bike dots <drive solid <drive solid <drive dots <drive:left none <drive:left curb
+88.0 21.50 17.45 15.91 12.18 8.61 4.78 1.78 -1.50
+98.0 19.60 17.50 16.10 12.06 8.24 4.63 1.50 -1.80
+curb <drive:right dots <bike dots <drive solid <drive solid <drive dots <drive:left none <drive:left curb
+98.0 19.60 17.50 16.10 12.06 8.24 4.63 1.50 -1.80
+104.0 18.58 17.50 16.20 11.99 7.99 4.28 1.40 -0.70
+curb <bike solid <drive solid <drive solid <drive dots <shoulder curb
+104.0 18.58 16.20 11.99 7.99 4.28 -0.70
+116.0 18.35 16.96 12.38 7.88 3.87 3.30
+unseen 1 104 114
+curb <bike solid <drive solid <drive solid <drive y <shoulder curb
+116.0 18.35 16.96 12.38 7.88 3.87 3.30
+124.0 18.15 16.86 12.29 7.72 3.55 2.98
+131.0 17.90 16.43 11.80 7.26 3.30 2.70
+note 22 131 Southbound lanes only.  Rows of `redrawn` in realigned-ways.toml hold the northbound ones and the crossover.
+note 57 104 Esri's photo of 2025 shows new lines on both sides of the bike lane.
+stop < 21.2/23.2 17.0 -1.5
+gap 0 22 the junction with Marshall Road; the map computes the lanes
+gap 131 163 the crossover; the lanes are in realigned-ways.toml
