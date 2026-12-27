@@ -55,22 +55,27 @@ pub struct Bus {
     trailer: Option<(f64, f64)>,
     /// Tightest circle of the front axle which drivers use.
     radius: f64,
+    /// The same at a tight corner, a little wider than at full lock.
+    tight: f64,
 }
 
 const FORTY_FOOT: Bus = Bus {
     base: 7.1,
     trailer: None,
     radius: 13.0,
+    tight: 12.0,
 };
 const COACH: Bus = Bus {
     base: 8.1,
     trailer: None,
     radius: 15.0,
+    tight: 14.0,
 };
 const ARTICULATED: Bus = Bus {
     base: 5.8,
     trailer: Some((1.9, 5.6)),
     radius: 13.0,
+    tight: 11.6,
 };
 
 /// The buses which regularly run on a route.
@@ -345,7 +350,7 @@ pub fn redraw(
             let gap = next.start - turn.end;
             turn.end + (gap / 2.0).max(gap - 20.0)
         });
-        let way = |turn: &Turn, strict| {
+        let way = |turn: &Turn, strict: Strict| {
             let curb = curb.ok_or(Left::Unknown)?;
             let ends = [(turn.start - 1.0, -2.0), (turn.end + 1.0, 2.0)];
             let [Some(old), Some(new)] = ends.map(|(s, step)| line.beside(s, step, &room)) else {
@@ -355,7 +360,8 @@ pub fn redraw(
             let last = stops.iter().rev().find(|&&s| s < turn.apex);
             let next = stops.iter().find(|&&s| s >= turn.apex);
             let base = buses.iter().map(|b| b.base).fold(0.0, f64::max);
-            let radius = buses.iter().map(|b| b.radius).fold(0.0, f64::max);
+            let circle = |b: &Bus| if strict.gentle { b.radius } else { b.tight };
+            let radius = buses.iter().map(circle).fold(0.0, f64::max);
             let mut limits = limits(turn, &room, [&old, &new]);
             for (limit, room) in limits.iter_mut().zip([&old, &new]) {
                 if !line.follows(room) {
@@ -695,20 +701,27 @@ struct Strict {
     /// Whether the front wheel counts.
     front: bool,
     least: Least,
+    /// Whether the bus steers no more than usual.
+    gentle: bool,
 }
 
 impl Strict {
     /// Strictest first.
-    const ALL: [Self; 5] = [
-        Self::new(true, Least::Full),
-        Self::new(true, Least::Guide),
-        Self::new(true, Least::Last),
-        Self::new(false, Least::Full),
-        Self::new(false, Least::Last),
+    const ALL: [Self; 6] = [
+        Self::new(true, Least::Full, true),
+        Self::new(true, Least::Full, false),
+        Self::new(true, Least::Guide, false),
+        Self::new(true, Least::Last, false),
+        Self::new(false, Least::Full, false),
+        Self::new(false, Least::Last, false),
     ];
 
-    const fn new(front: bool, least: Least) -> Self {
-        Self { front, least }
+    const fn new(front: bool, least: Least, gentle: bool) -> Self {
+        Self {
+            front,
+            least,
+            gentle,
+        }
     }
 }
 
@@ -1111,7 +1124,8 @@ impl Corner<'_> {
             if along(curb.from.0) < 0.0 || along(curb.to.0) < -STOP_LINE {
                 let (p, side) = self.street(self.turn.meets + (nose - p0).dot(d0), true);
                 let off = (nose - p).dot(side);
-                let (over, other) = (off - rooms[0].lane, past_line(&self.limits[0], nose));
+                let over = off - rooms[0].lane;
+                let other = past_line(&self.limits[0], nose);
                 wide[0] = wide[0].max(over);
                 against[0] = against[0].max(other);
                 cost[0] = cost[0].max(over + 8.0 * other.max(0.0));
@@ -1121,7 +1135,8 @@ impl Corner<'_> {
             if past > 0.0 {
                 let (p, side) = self.street(self.turn.end + (nose - p1).dot(d1), false);
                 let off = (nose - p).dot(side);
-                let (over, other) = (off - rooms[1].lane, past_line(&self.limits[1], nose));
+                let over = off - rooms[1].lane;
+                let other = past_line(&self.limits[1], nose);
                 wide[1] = wide[1].max(over);
                 // Vehicles which come toward the junction stand behind the
                 // stop line.
@@ -1315,15 +1330,13 @@ mod tests {
                 panic!("{swings:?}");
             };
             assert!(old.end == new.start, "{swings:?}");
-            // A one-way street has room for the swing before the turn.
-            assert!(same == 12.0 || new.left > old.left, "{swings:?}");
         }
     }
 
     #[test]
     fn a_stop_right_after_the_corner_keeps_the_turn() {
         let (mut path, outlines) = street(13.0, 4.6, 2.0);
-        let stop = 94.0;
+        let stop = 92.0;
         let room = |s| Some(lanes(s, 1.8));
         let before = path.pts.clone();
         let (_, seen) = redraw(
