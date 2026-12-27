@@ -305,6 +305,17 @@ struct SightingRow {
     numbers: Vec<String>,
 }
 
+/// An operator other than RTD.
+#[derive(Deserialize)]
+struct OperatorFile {
+    #[serde(flatten)]
+    garages: DivisionFile,
+    #[serde(flatten)]
+    routes: AssignmentFile,
+    #[serde(flatten)]
+    fleet: RosterFile,
+}
+
 /// Expands entries such as `1501` and `1501-1554`.
 pub(crate) fn fleet_numbers(ranges: &[String]) -> impl Iterator<Item = u32> + '_ {
     ranges.iter().flat_map(|r| {
@@ -335,31 +346,16 @@ impl Curated {
         };
         let mut counts = Vec::new();
         if assets::exists("service/divisions.toml") {
-            let file: DivisionFile = assets::load("service/divisions.toml")?;
-            for d in file.division {
-                let [lat, lon] = d.parking.unwrap_or([d.lat, d.lon]);
-                out.garages.push(Garage {
-                    mode: Mode::Bus,
-                    id: d.id,
-                    name: d.name,
-                    pos: geo::project(lat, lon).extend(0.0),
-                    confidence: d.confidence,
-                });
-                counts.push(d.buses);
-            }
+            out.read_divisions(assets::load("service/divisions.toml")?, &mut counts);
         }
         if assets::exists("service/route_assignments.toml") {
-            let file: AssignmentFile = assets::load("service/route_assignments.toml")?;
-            for r in file.route {
-                let specs = |ids: &[String]| ids.iter().filter_map(|id| out.spec(id)).collect();
-                let assignment = Assignment {
-                    garage: r.division.as_deref().and_then(|id| out.garage(id)),
-                    vehicles: specs(&r.vehicles),
-                    alternates: specs(&r.alternates),
-                    confidence: r.confidence.min(r.vehicle_confidence),
-                };
-                out.routes.insert(r.id, assignment);
-            }
+            out.read_routes(assets::load("service/route_assignments.toml")?);
+        }
+        if assets::exists("service/via.toml") {
+            let file: OperatorFile = assets::load("service/via.toml")?;
+            out.read_divisions(file.garages, &mut counts);
+            out.read_routes(file.routes);
+            out.read_rosters(file.fleet, &counts);
         }
         if assets::exists("service/stations.toml") {
             out.stations = assets::load::<StationFile>("service/stations.toml")?.station;
@@ -398,6 +394,33 @@ impl Curated {
     pub fn spec(&self, id: &str) -> Option<SpecIx> {
         let i = self.specs.iter().position(|s| s.id == id)?;
         Some(SpecIx(i as u16))
+    }
+
+    fn read_divisions(&mut self, file: DivisionFile, counts: &mut Vec<BusCounts>) {
+        for d in file.division {
+            let [lat, lon] = d.parking.unwrap_or([d.lat, d.lon]);
+            self.garages.push(Garage {
+                mode: Mode::Bus,
+                id: d.id,
+                name: d.name,
+                pos: geo::project(lat, lon).extend(0.0),
+                confidence: d.confidence,
+            });
+            counts.push(d.buses);
+        }
+    }
+
+    fn read_routes(&mut self, file: AssignmentFile) {
+        for r in file.route {
+            let specs = |ids: &[String]| ids.iter().filter_map(|id| self.spec(id)).collect();
+            let assignment = Assignment {
+                garage: r.division.as_deref().and_then(|id| self.garage(id)),
+                vehicles: specs(&r.vehicles),
+                alternates: specs(&r.alternates),
+                confidence: r.confidence.min(r.vehicle_confidence),
+            };
+            self.routes.insert(r.id, assignment);
+        }
     }
 
     fn read_rail(&mut self, file: RailFile) {

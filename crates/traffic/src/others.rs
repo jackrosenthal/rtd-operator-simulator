@@ -20,7 +20,7 @@ use crate::fleet::height;
 /// A bus of another operator.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Visitor {
-    /// `hop` or `flex`.
+    /// E.g., `flex`.
     pub operator: String,
     pub route: String,
     pub sign: String,
@@ -67,10 +67,6 @@ struct Operator {
     name: String,
     night: [f64; 2],
     confidence: Confidence,
-    /// First and last month and day of times when the Saturday trips run on
-    /// weekdays.
-    #[serde(default)]
-    breaks: Vec<(String, String)>,
 }
 
 #[derive(Deserialize)]
@@ -103,20 +99,17 @@ enum Days {
 #[derive(Deserialize)]
 struct Trips {
     days: Days,
-    /// Line and start, e.g., `hop-cw 07:00`.
+    /// Line and start, e.g., `flex-south 07:00`.
     trips: Vec<String>,
 }
 
-impl Operator {
-    fn days(&self, date: Date, holiday: bool) -> Days {
-        let today = format!("{:02}-{:02}", date.month(), date.day());
-        let away = self.breaks.iter().any(|(a, b)| (a..=b).contains(&&today));
+impl Days {
+    fn of(date: Date, holiday: bool) -> Self {
         match date.weekday().to_monday_zero_offset() {
-            6 => Days::Sunday,
-            _ if holiday => Days::Sunday,
-            5 => Days::Saturday,
-            _ if away => Days::Saturday,
-            _ => Days::Weekday,
+            6 => Self::Sunday,
+            _ if holiday => Self::Sunday,
+            5 => Self::Saturday,
+            _ => Self::Weekday,
         }
     }
 }
@@ -145,15 +138,13 @@ pub(crate) fn day(world: &World, rtd: &Day) -> Result<Arc<Day>> {
             confidence: o.confidence,
         });
     }
-    let mut known = vec![];
+    let today = Days::of(rtd.date, rtd.holiday);
     for l in &file.line {
         let operator = file
             .operator
             .iter()
             .position(|o| o.id == l.operator)
             .with_context(|| format!("no operator {}", l.operator))?;
-        let today = file.operator[operator].days(rtd.date, rtd.holiday);
-        known.push(today);
         curated.routes.insert(
             l.id.clone(),
             Assignment {
@@ -166,7 +157,8 @@ pub(crate) fn day(world: &World, rtd: &Day) -> Result<Arc<Day>> {
         l.lay(world, rtd, &mut net)
             .with_context(|| format!("no way along {}", l.id))?;
     }
-    for (k, b) in file.block.iter().enumerate() {
+    let running = file.block.iter().filter(|b| b.days == today);
+    for (k, b) in running.enumerate() {
         let block = BlockIx(net.blocks.len() as u32);
         let mut trips = vec![];
         for t in &b.trips {
@@ -175,9 +167,6 @@ pub(crate) fn day(world: &World, rtd: &Day) -> Result<Arc<Day>> {
             let (h, m) = clock.split_once(':').with_context(bad)?;
             let line = file.line.iter().position(|l| l.id == id);
             let line = line.with_context(bad)?;
-            if known[line] != b.days {
-                continue;
-            }
             trips.push(TripIx(net.trips.len() as u32));
             net.trips.push(Trip {
                 id: format!("{k} {t}"),
@@ -188,13 +177,11 @@ pub(crate) fn day(world: &World, rtd: &Day) -> Result<Arc<Day>> {
                 block,
             });
         }
-        if !trips.is_empty() {
-            net.blocks.push(Block {
-                label: format!("{k}"),
-                services: vec![ServiceIx(0)],
-                trips,
-            });
-        }
+        net.blocks.push(Block {
+            label: format!("{k}"),
+            services: vec![ServiceIx(0)],
+            trips,
+        });
     }
     Ok(Arc::new(Schedule::new(net, curated).day(rtd.date)))
 }

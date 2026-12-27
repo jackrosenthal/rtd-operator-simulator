@@ -118,7 +118,7 @@ diagrams = ["downtown-boulder-station", "boulder-ab-gs", "boulder-ff"]
 direction = "one-way"
 circulation = "The inside busway, marked \"Buses only\", runs one way from Walnut St to Canyon Blvd past gates 1 to 4.  The parking ramp beside the busway is for cars only.  14th St is two-way: A to D are on the northbound side, and E to G are on the southbound side."
 fit_m = 7.8
-gate_routes = { 1 = ["FF", "GS"], 2 = ["AB1", "FF", "GS"], 3 = ["BOLT"], 4 = ["GS", "NB"], B = ["205"], F = ["DASH"], G = ["DASH"], H = ["HOP"], J = ["204"], K = ["FLEX", "204", "205"], L = ["FLEX", "205"], M = ["JUMP"], N = ["JUMP"], P = ["208"], R = ["225"], S = ["225"] }
+gate_routes = { 1 = ["FF", "GS"], 2 = ["AB1", "FF", "GS"], 3 = ["BOLT"], 4 = ["GS", "NB"], B = ["205"], F = ["DASH"], G = ["DASH"], H = ["HOP"], J = ["204", "HOP"], K = ["FLEX", "204", "205"], L = ["FLEX", "205"], M = ["JUMP"], N = ["JUMP"], P = ["208"], R = ["225"], S = ["225"] }
 gates_not_in_feed = [
   { gate = "D", lat = 40.016672, lon = -105.276619 },
   { gate = "E", lat = 40.016575, lon = -105.276827 },
@@ -200,7 +200,7 @@ station = "34454"
 diagrams = ["boulder-junction-station"]
 circulation = "Street stops near 30th St and Pearl St.  S-1 is drawn north of Pearl St, and the feed's S1 is south of Pearl St."
 fit_m = 6.3
-gate_routes = { S1 = ["BOND"], S2 = ["BOND"], S3 = ["BOLT", "FLEX"], S4 = ["BOLT", "FLEX"] }
+gate_routes = { S1 = ["BOND"], S2 = ["BOND"], S3 = ["BOLT", "FLEX", "HOP"], S4 = ["BOLT", "FLEX", "HOP"] }
 
 [[place]]
 id = "central-park"

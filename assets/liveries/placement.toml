@@ -6761,8 +6761,8 @@ evidence = "the City of Boulder's sticker; no photo of a bus was found"
 id = "boulder-hop"
 name = "HOP"
 note = "Via runs the HOP in Boulder."
-vehicles = ["gillig-lf29-3000"]
-fleet = ["21-31"]
+vehicles = ["gillig-lf29-hop"]
+default = true
 base = "#EC6A2C"
 evidence = "Via's bus 21, 2022; Via's 30 and 31, 2024, for the rear.  Via operates the HOP, not RTD"
 

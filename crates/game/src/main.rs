@@ -1,6 +1,7 @@
 //! Drive the buses and trains of the Regional Transportation District.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod added;
 mod app;
 mod benchmark;
 mod config;
@@ -10,6 +11,7 @@ mod explore;
 mod files;
 mod fleet;
 mod headless;
+mod hop;
 mod input;
 mod job;
 mod log;

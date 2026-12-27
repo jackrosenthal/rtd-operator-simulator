@@ -890,7 +890,7 @@ impl Operations {
             }
             Phase::HandOver => "At the relief point.".into(),
             Phase::PullIn => "Out of service.  Pull in.".into(),
-            Phase::PostTrip => "Back at the division.".into(),
+            Phase::PostTrip => "Back at the garage.".into(),
             Phase::Break => "Off until the next piece.".into(),
             Phase::Complete => "Signed out.".into(),
         };
@@ -2781,7 +2781,7 @@ impl Operations {
             self.found_articles += found;
             self.commend(
                 "Found a bag in the bays",
-                "Nobody claims the bag.  Call dispatch, and turn the bag in at the division.",
+                "Nobody claims the bag.  Call dispatch, and turn the bag in at the garage.",
             );
             self.follow_up(FollowUpKind::UnclaimedBag, 600.0);
         } else {
@@ -3293,7 +3293,7 @@ impl Operations {
             self.found_articles += n;
             self.commend(
                 "Found lost property",
-                "Tagged the article, to turn in at the division.",
+                "Tagged the article, to turn in at the garage.",
             );
         } else {
             self.note(NoticeKind::Info, "The vehicle is empty.");
@@ -3372,7 +3372,7 @@ impl Operations {
 
     fn sign_out(&mut self) {
         if self.phase != Phase::PostTrip {
-            self.refuse("Sign out at the division, after parking.");
+            self.refuse("Sign out at the garage, after parking.");
             return;
         }
         let at = self.time;

@@ -2,32 +2,23 @@
 //! schedule.  `docs/research/senior-shopper.md` describes the service, and
 //! `assets/service/senior_shopper.toml` lists the trips.
 
-use std::hash::{Hash, Hasher};
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use glam::{DVec2, DVec3, Vec3};
-use jiff::Span;
 use jiff::civil::{Date, Weekday};
 use rayon::prelude::*;
 use rtd_core::network::*;
 use rtd_core::time::ServiceTime;
-use rtd_core::{assets, files, geo, pack};
+use rtd_core::{assets, geo};
 use rtd_passengers::SHOPPER;
 use rtd_schedule::curated::Assignment;
 use rtd_schedule::{Confidence, Curated, DayType, calendar};
-use rtd_world::{Driver, RoadPath, StreamConfig, World};
-use rustc_hash::FxHasher;
-use serde::{Deserialize, Serialize};
+use rtd_world::{Driver, World};
+use serde::Deserialize;
+
+use crate::added::{self, Way};
 
 const TABLE: &str = "service/senior_shopper.toml";
-/// Bump when the same table and roads give other ways.
-const VERSION: u32 = 14;
-/// Meters between the lane's center and a stop: the least leaves the bus clear
-/// of whoever waits, and the most is how far a bus pulls over.
-const ASIDE: (f64, f64) = (1.95, 4.5);
-/// Meters of line before the first stop.
-const RUN_IN: f32 = 20.0;
 
 #[derive(Deserialize)]
 struct Table {
@@ -78,38 +69,6 @@ enum Run {
     Home(Vec<String>),
 }
 
-/// The line of a trip.
-#[derive(Serialize, Deserialize)]
-struct Way {
-    path: Vec<[f32; 3]>,
-    dist: Vec<f32>,
-    legs: Vec<PathLeg>,
-    /// Of each stop, along the path.
-    along: Vec<f32>,
-    /// Beside the curb.
-    stops: Vec<[f32; 3]>,
-}
-
-impl Way {
-    /// Begins the line before the first stop, since a bus takes up the trip on
-    /// the way there.
-    fn run_in(&mut self) {
-        let [from, to] = [self.path[0], self.path[1]].map(Vec3::from);
-        let ahead = (to - from).truncate().normalize_or_zero();
-        let start = from - (ahead * RUN_IN).extend(0.0);
-        self.dist.iter_mut().for_each(|d| *d += RUN_IN);
-        self.along.iter_mut().for_each(|d| *d += RUN_IN);
-        for l in &mut self.legs {
-            (l.start, l.end) = (l.start + RUN_IN, l.end + RUN_IN);
-        }
-        if let Some(l) = self.legs.first_mut() {
-            l.start = 0.0;
-        }
-        self.path.insert(0, start.to_array());
-        self.dist.insert(0, 0.0);
-    }
-}
-
 impl Run {
     fn calls(&self) -> &[String] {
         let (Self::Out(calls) | Self::Home(calls)) = self;
@@ -149,22 +108,7 @@ impl Table {
 pub fn join(dir: &Path, net: &mut Network, curated: &mut Curated) -> Result<()> {
     let text = assets::text(TABLE)?;
     let table: Table = toml::from_str(&text).with_context(|| format!("parsing {TABLE}"))?;
-    let roads = files::stamp(&dir.join("pack/roads.bin")).context("no roads")?;
-    let mut key = FxHasher::default();
-    (VERSION, &text, roads).hash(&mut key);
-    let key = key.finish();
-    let cache = rtd_render::cache_dir().join("shopper.bin");
-    let ways = match pack::load::<(u64, Vec<Vec<Way>>)>(&cache) {
-        Ok((of, ways)) if of == key => ways,
-        _ => {
-            let world = World::load(dir, StreamConfig::default())?;
-            let ways = lay(&table, &world);
-            if let Err(e) = pack::save(&cache, &(key, &ways)) {
-                tracing::warn!("the SeniorShopper ways were not saved: {e:#}");
-            }
-            ways
-        }
-    };
+    let ways = added::cached(dir, "shopper.bin", &text, |world| Ok(lay(&table, world)))?;
     add(&table, ways, net, curated)
 }
 
@@ -188,23 +132,7 @@ fn lay(table: &Table, world: &World) -> Vec<Vec<Way>> {
             calling.push(points.len());
             points.push(faced(place.at));
         }
-        let (path, passed) = world
-            .path_past(&points, Driver::Bus)
-            .with_context(|| format!("no way along {calls:?}"))?;
-        let along: Vec<f64> = calling.iter().map(|&i| passed[i]).collect();
-        let mut way = Way {
-            path: path.points.iter().map(|p| p.as_vec3().to_array()).collect(),
-            dist: path.dist.iter().map(|&d| d as f32).collect(),
-            along: along.iter().map(|&d| d as f32).collect(),
-            stops: along
-                .iter()
-                .zip(&calling)
-                .map(|(&d, &i)| curb(world, &path, d, points[i].0).as_vec3().to_array())
-                .collect(),
-            legs: path.legs,
-        };
-        way.run_in();
-        Ok(way)
+        Way::along(world, &points, &calling).with_context(|| format!("no way along {calls:?}"))
     };
     table
         .work
@@ -217,24 +145,6 @@ fn lay(table: &Table, world: &World) -> Vec<Vec<Way>> {
             })
         })
         .collect()
-}
-
-/// The edge of the street, right of the path, or `place` where the pavement
-/// reaches farther than the lanes, e.g., in front of a store.
-fn curb(world: &World, path: &RoadPath, dist: f64, place: DVec3) -> DVec3 {
-    let (p, heading) = path.at(dist);
-    let right = world
-        .lane_for(p, Some(heading), Driver::Bus)
-        .map_or(3.0, |hit| {
-            let edge = &world.roads.edges[hit.edge.ix()];
-            let half = f64::from(edge.width()) / 2.0;
-            let lane = f64::from(edge.lane_offset(hit.lane));
-            let forward = edge.lanes[hit.lane].forward;
-            half - if forward { lane } else { -lane }
-        });
-    let left = DVec2::from_angle(heading).perp();
-    let aside = (p - place).truncate().dot(left);
-    p - (left * right.max(aside.clamp(ASIDE.0, ASIDE.1))).extend(0.0)
 }
 
 fn add(table: &Table, ways: Vec<Vec<Way>>, net: &mut Network, curated: &mut Curated) -> Result<()> {
@@ -258,7 +168,7 @@ fn add(table: &Table, ways: Vec<Vec<Way>>, net: &mut Network, curated: &mut Cura
         color,
         text_color,
     });
-    let weekdays: Vec<Date> = dates(net)
+    let weekdays: Vec<Date> = added::dates(net)
         .filter(|&d| calendar::day_type(net, d) == Some(DayType::Weekday))
         .collect();
     let mut stops: Vec<Option<StopIx>> = vec![None; table.place.len()];
@@ -365,25 +275,12 @@ fn add(table: &Table, ways: Vec<Vec<Way>>, net: &mut Network, curated: &mut Cura
     Ok(())
 }
 
-/// Every date of the feed.
-fn dates(net: &Network) -> impl Iterator<Item = Date> + use<> {
-    let ends = |pick: fn(&Service) -> u32| {
-        let days = net.services.iter().map(pick);
-        let (a, b) = days.fold((u32::MAX, 0), |(a, b), d| (a.min(d), b.max(d)));
-        (calendar::from_ymd(a), calendar::from_ymd(b))
-    };
-    let (first, last) = (ends(|s| s.start_date).0, ends(|s| s.end_date).1);
-    first.into_iter().flat_map(move |d| {
-        d.series(Span::new().days(1))
-            .take_while(move |d| last.is_some_and(|l| *d <= l))
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use glam::Vec2;
+    use rtd_core::pack;
     use rtd_core::world::{RoadClass, RoadGraph};
     use rtd_schedule::Schedule;
 

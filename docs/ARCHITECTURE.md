@@ -183,8 +183,11 @@ as real.
 
 RTD's timetable feed leaves out SeniorShopper trips.  `crates/game/src/shopper.rs`
 adds the trips of `assets/service/senior_shopper.toml` to the schedule when the
-game loads.  The first launch after a change to the roads or the table computes the
-ways between stops, and keeps them in the cache directory.
+game loads.  `crates/game/src/hop.rs` adds the HOP, which Via Mobility Services
+runs for the City of Boulder, from `assets/service/hop.toml`, and
+`assets/service/via.toml` lists Via's garage and buses.  The first launch after a
+change to the roads or a table computes the ways between stops, and keeps them in
+the cache directory.
 
 `rtd_core::assets` reads the files.  Release builds embed them in the binary,
 and debug builds read them from the source tree.

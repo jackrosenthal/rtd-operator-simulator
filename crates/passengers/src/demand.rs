@@ -148,7 +148,7 @@ pub(crate) fn model(net: &Network, trip: TripIx, headway: f32) -> Vec<StopRiders
 
 /// Distributes `total` boardings over `n` stops by `(boarding, alighting)`
 /// weights, such that every rider travels toward the end of the trip.
-fn spread(total: f32, n: usize, weights: impl Fn(usize) -> (f32, f32)) -> Vec<StopRidership> {
+pub fn spread(total: f32, n: usize, weights: impl Fn(usize) -> (f32, f32)) -> Vec<StopRidership> {
     let mut out = vec![StopRidership::default(); n];
     let on: Vec<f32> = (0..n)
         .map(|i| weights(i).0 * (1.0 - i as f32 / n as f32))

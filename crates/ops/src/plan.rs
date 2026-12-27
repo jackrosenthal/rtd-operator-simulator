@@ -281,7 +281,7 @@ impl<'a> Planner<'a> {
         );
         car.cars = numbers.len().clamp(1, 255) as u8;
         let division = work.garage.map_or_else(
-            || "the division".into(),
+            || "the garage".into(),
             |g| curated.garages[g.0 as usize].name.clone(),
         );
         let trips: Vec<TripPlan> = piece.trips.clone().map(|i| self.trip(vehicle, i)).collect();
