@@ -1850,7 +1850,10 @@ impl Inputs<'_> {
         let faces = cdt.num_inner_faces() + 1;
         let mut patch = vec![u32::MAX; faces];
         let mut kinds: Vec<Option<(Ground, bool)>> = Vec::new();
+        // What grows beside the planted medians in the same patch.
+        let mut beside: Vec<Option<Ground>> = Vec::new();
         let mut stack = Vec::new();
+        let mut parts: Vec<(f64, DVec2)> = Vec::new();
         for f in cdt.inner_faces() {
             if patch[f.fix().index()] != u32::MAX {
                 continue;
@@ -1859,13 +1862,15 @@ impl Inputs<'_> {
             patch[f.fix().index()] = id;
             stack.push(f.fix());
             let mut best = (0.0, DVec2::ZERO);
+            parts.clear();
             while let Some(f) = stack.pop() {
                 let f = cdt.face(f);
                 let c = f.center();
-                let a = f.area();
-                if a > best.0 {
-                    best = (a, DVec2::new(c.x, c.y));
+                let part = (f.area(), DVec2::new(c.x, c.y));
+                if part.0 > best.0 {
+                    best = part;
                 }
+                parts.push(part);
                 for e in f.adjacent_edges() {
                     if cdt.is_constraint_edge(e.as_undirected().fix()) {
                         continue;
@@ -1878,7 +1883,21 @@ impl Inputs<'_> {
                     }
                 }
             }
-            kinds.push(self.label(field, labels, best.1));
+            let mut kind = self.label(field, labels, best.1);
+            let mut other = None;
+            if let Some((ground @ Ground::Median { planted: true }, _)) = &mut kind {
+                let whole: f64 = parts.iter().map(|p| p.0).sum();
+                let bed = parts.iter().filter(|p| planted(&field.sample(p.1)));
+                let share = bed.map(|p| p.0).sum::<f64>() / whole;
+                let land = Ground::Land(labels.area(best.1));
+                if share < 0.15 {
+                    *ground = land;
+                } else if share < 0.85 {
+                    other = Some(land);
+                }
+            }
+            kinds.push(kind);
+            beside.push(other);
         }
 
         let count = cdt.num_vertices();
@@ -1898,6 +1917,11 @@ impl Inputs<'_> {
             let v = f.vertices().map(|v| v.fix().index() as u32);
             let c = f.center();
             let c = DVec2::new(c.x, c.y);
+            if let Some(land) = beside[patch[f.fix().index()] as usize]
+                && !planted(&field.sample(c))
+            {
+                ground = land;
+            }
             // Rings around the pavement change along their length.
             if matches!(
                 ground,
@@ -2000,20 +2024,13 @@ impl Inputs<'_> {
         }
         let full = l.full;
         let mall = self.mall(&s);
-        let land = |s: &Sample| {
-            let mut kind = None;
-            for (lo, hi, r, k, _) in &l.areas {
-                if p.cmpge(*lo).all() && p.cmple(*hi).all() && r.contains(p) {
-                    kind = Some(*k);
-                }
-            }
-            match s.median {
-                _ if mall => Ground::Paving,
-                // Platforms and islands between the lanes of one roadway.
-                _ if s.street < -0.25 => Ground::Median { planted: false },
-                Some(gap) if s.curb > 0.5 && gap < 9.0 => Ground::Median { planted: gap > 2.6 },
-                _ => Ground::Land(kind),
-            }
+        let land = |s: &Sample| match s.median {
+            _ if mall => Ground::Paving,
+            // Platforms and islands between the lanes of one roadway.
+            _ if s.street < -0.25 => Ground::Median { planted: false },
+            _ if planted(s) => Ground::Median { planted: true },
+            Some(gap) if s.curb > 0.5 && gap <= 2.6 => Ground::Median { planted: false },
+            _ => Ground::Land(l.area(p)),
         };
         if l.street.contains(p) {
             if l.slab.contains(p) || l.panel.contains(p) {
@@ -2105,6 +2122,12 @@ impl Inputs<'_> {
         }
         Some((land(&s), false))
     }
+}
+
+/// Whether a bed of plants fills the ground between the two directions of a
+/// street.
+fn planted(s: &Sample) -> bool {
+    s.curb > 0.5 && s.street >= -0.25 && s.median.is_some_and(|gap| gap > 2.6 && gap < 9.0)
 }
 
 /// Kind of a triangle in the gutter, on the curb's face, or on top of the curb,
@@ -2202,6 +2225,14 @@ impl Labels {
             .iter()
             .find(|s| s.1.contains(p))
             .map_or(Surface::Asphalt, |s| s.0)
+    }
+
+    fn area(&self, p: DVec2) -> Option<AreaKind> {
+        let inside = |(lo, hi, r): (&DVec2, &DVec2, &Lookup)| {
+            p.cmpge(*lo).all() && p.cmple(*hi).all() && r.contains(p)
+        };
+        let mut areas = self.areas.iter().rev();
+        areas.find(|a| inside((&a.0, &a.1, &a.2))).map(|a| a.3)
     }
 
     fn water(&self, p: DVec2) -> Option<f32> {
