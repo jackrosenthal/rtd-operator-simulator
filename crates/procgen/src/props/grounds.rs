@@ -22,8 +22,16 @@ use crate::stations::freeride::paving::{street, walk};
 use crate::trees::Species;
 use crate::trees::undergrowth::Growth;
 
-static KNOWN: LazyLock<Vec<Place>> =
-    LazyLock::new(|| rtd_core::assets::load_all("grounds/").expect("bundled grounds parse"));
+static KNOWN: LazyLock<Vec<Place>> = LazyLock::new(|| {
+    let files: Vec<File> = rtd_core::assets::load_all("grounds/").expect("bundled grounds parse");
+    files.into_iter().flat_map(|f| f.place).collect()
+});
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    place: Vec<Place>,
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -476,5 +484,13 @@ fn fill(b: &mut Builder, skin: Skin, ring: &[Vec2], tops: &[f32]) {
             b.vertex(p.extend(top), Vec3::Z, Vec4::X + Vec4::W, p, skin.color)
         });
         b.indices(skin.mat, &i);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn bundled_places_parse() {
+        assert!(!super::KNOWN.is_empty());
     }
 }
