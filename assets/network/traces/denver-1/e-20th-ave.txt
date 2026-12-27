@@ -2,3 +2,7 @@ street East 20th Avenue
 line 39.7474821,-104.9770256 39.7474831,-104.9772039 39.7474845,-104.9773260 39.7474867,-104.9774190 39.7474900,-104.9775043
 trips 21
 map 0 35 <parking <drive >drive >shoulder
+3 22 curb <parking none@4.1 <drive yy@=-.6 >drive none@-4.4 >shoulder curb
+22 25 curb <parking none@4.1 <drive yy@=-.6 >drive none@=-4.4/-4.2 >shoulder curb@=-7.6/-6.6
+25 30 curb@=6.8/5.8/3.9 <shoulder none@=4.1/3.5 <drive yy@=-.6 >drive none@=-4.2/-3.8 >shoulder curb@=-6.6/-5/-4.1
+30 34 curb@=3.8/3.4 <drive yy@=-.6 >drive curb@=-4.1/-4.3

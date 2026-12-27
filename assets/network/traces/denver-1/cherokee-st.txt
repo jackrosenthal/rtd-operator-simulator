@@ -3,3 +3,19 @@ line 39.7368981,-104.9916486 39.7370180,-104.9916519 39.7371321,-104.9916544 39.
 trips 38
 map 0 183 <drive >drive >drive
 map 183 341 <parking <drive >drive >drive >parking
+walk 4.6/5.8
+stop < 8
+9 31 curb <drive yy@1.4/1.2 >drive dash@-1.6/-1.9 >drive curb
+31 38 curb@=5.2 <drive yy@1.2 >drive dash@-1.9 >drive curb
+38 157 curb <drive yy@1.1 >drive dash@-2 >drive curb
+stop > 158
+walk 161.1
+walk 182.7
+stop < 185.8
+187 195 curb <drive yy@1.4 >drive dash@-1.7 >drive curb@=-5/-6.9
+195 214 curb <drive yy@1.4 >drive dash@-1.7 >drive none@-4.9 >shoulder curb
+214 230 curb <parking none@4.6 <drive yy@1.4 >drive dash@-1.6 >drive none@-4.9 >shoulder curb
+230 323 curb <parking none@4.6 <drive yy@1.4 >drive dash@-1.6 >drive none@-4.9 >parking curb
+323 333 curb <shoulder none@4.6 <drive yy@1.3 >drive solid@-1.8 >drive none@-4.9 >parking curb
+stop > 333.8
+walk 337.2

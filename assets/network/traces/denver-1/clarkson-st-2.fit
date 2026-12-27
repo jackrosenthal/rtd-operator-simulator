@@ -1,0 +1,35 @@
+street Clarkson Street
+line 39.7494395,-104.9769587 39.7486271,-104.9769590 39.7479437,-104.9769606 39.7478176,-104.9769615 39.7477190,-104.9769629 39.7476244,-104.9769652 39.7475258,-104.9769685
+curb <shoulder none <drive ydash >drive none >shoulder curb
+8.0 6.74 4.50 0.11 -4.40 -6.62
+18.0 6.76 4.50 -0.02 -4.40 -6.64
+curb <parking none <drive ydash >drive none >parking curb
+18.0 6.76 4.50 -0.02 -4.40 -6.64
+59.0 6.76 4.50 -0.02 -4.40 -6.76
+90.0 6.75 4.50 -0.01 -4.40 -6.71
+unseen 2 72 90
+curb <parking none <drive ydash >drive none >shoulder curb
+90.0 6.75 4.50 -0.01 -4.40 -6.71
+106.0 6.76 4.50 0.03 -4.40 -6.69
+curb <parking none <drive ydash >drive none >shoulder curb
+106.0 6.76 4.50 0.03 -4.40 -6.69
+131.0 6.79 4.50 0.00 -4.40 -6.70
+curb <parking none <drive ydash >drive none >parking curb
+131.0 6.79 4.50 0.00 -4.40 -6.70
+140.0 6.80 4.50 0.03 -4.40 -6.72
+curb <shoulder none <drive ydash >drive none >parking curb
+140.0 6.80 4.50 0.03 -4.40 -6.72
+154.0 6.79 4.50 0.00 -4.40 -6.76
+curb <parking none <drive ydash >drive none >parking curb
+154.0 6.79 4.50 0.00 -4.40 -6.76
+176.0 6.76 4.50 0.03 -4.40 -6.75
+188.0 6.82 4.50 0.14 -4.40 -6.66
+curb <parking none <drive yy >drive none >parking curb
+188.0 6.82 4.50 0.14 -4.40 -6.66
+194.0 6.87 4.50 0.19 -4.40 -6.57
+curb <shoulder none <drive yy >drive none >shoulder curb
+194.0 6.87 4.50 0.19 -4.40 -6.57
+202.8 6.98 4.50 0.40 -4.40 -6.35
+stop > 203.4/203.4 0.4 -4.4
+walk 205.0/208.2 7.0 -6.3
+note 0 212 photo of 2025 shows new pavement without visible lines; lines are those of 2022

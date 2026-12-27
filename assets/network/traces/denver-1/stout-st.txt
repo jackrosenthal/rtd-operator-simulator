@@ -8,3 +8,61 @@ map 579 695 >drive >drive
 map 695 726 >drive >drive >drive:right
 map 726 1161 >parking >drive >drive >parking
 map 1161 1239 >parking >drive >drive >drive:right >parking
+note 0 706 light rail runs in the shoulder at the upper curb
+36 110 curb >shoulder solid@1.3/1.7 >drive dash@-2/-1.7 >drive curb@=-7.3/-6.9
+110 126 curb >shoulder solid@1.8/2.2 >drive dash@-1.6 >drive curb@=-6.8
+stop > 127
+walk 131/131
+walk 151/151
+156 262 curb >shoulder solid@2.2/2.6 >drive dash@-1.4/-1 >drive none@-4.8 >parking curb@=-7/-6.9
+262 272.5 curb >shoulder solid@2.6 >drive dash@-1 >drive none@-4.6 >shoulder curb@=-6.9/-6.8
+stop > 273.5
+walk 278/278
+walk 297/297
+302 408 curb@=6.5/6.6 >shoulder solid@2.7/2.9 >drive dash@-.9/-.7 >drive none@-4.1 >parking curb@=-6.8/-6.4
+408 419 curb >shoulder solid@2.9 >drive dash@-.8 >drive solid@-3.7 >drive curb@=-6.4
+stop > 420.2
+walk 424/424
+walk 443.5/443.5
+447 525 curb >shoulder solid@3.4/3.7 >drive dash@-.2/0 >drive none@-3.7 >parking curb@=-6.3/-5.9
+525 566 curb >shoulder solid@3.7 >drive dash@0/.2 >drive none@-3.4 >shoulder curb@=-5.8/-5.6
+stop > 567.2
+walk 570.8/570.8
+walk 589.8/589.8
+602 660 curb@=9.2 >shoulder solid@5/5.3 >drive dash@1.3/1.6 >drive none@-2 >drive curb@=-6/-5.9
+660 694 curb@=9.2 >shoulder solid@5.3/5.4 >drive dash@1.6 >drive none@-2 >bus curb@=-5.9/-5.8
+694 703 curb@=9.2 >shoulder solid@5.4 >drive dash@1.7 >drive solid@-2.1 >drive curb@=-5.8
+stop > 704.3/706.7
+walk 716.7/716
+walk 735.5/733.5
+742 760 curb >parking none@4.8 >drive dash@.8/.9 >drive dash@-3.3/-3 >bus curb@=-7.7/-7.6
+762 810 curb >parking none@4.8 >drive dash@.9/1.4 >drive none@-2.8 >parking solid@-5.3/-4.9 >shoulder solid@-5.9/-5.5 >bike curb
+810 822 curb >parking none@4.9 >drive dash@1.4/1.6 >drive solid@-2.4 >shoulder solid@-5.5 >bike curb
+822 843 curb@=6.8/5.7/5.6 >drive dash@1.6/1.8 >drive none@-2 >drive dots@-5.4 >bike:green curb@=-7
+843 858 curb@=5.6/5.4 >drive dash@1.8 >drive none@-2 >drive solid@-4.7 >shoulder solid@-5.2 >bike curb
+stop > 859.2/858.4
+walk 862.2/862.2
+walk 884.6/884.6
+887 892 curb >drive dash@1.4 >drive solid@-3.2 >shoulder solid@-5.7 >bike curb
+892 903 curb >drive dash@1.3 >drive dots@-5.8 >bike:green curb
+903 908 curb >parking none@4.2 >drive dash@1.2 >drive solid@-3.6 >shoulder solid@-5.9 >bike curb
+908 919 curb >parking none@4.2 >drive dash@1.1 >drive dots@-5.9 >bike:green curb
+919 934 curb >parking none@4.2 >drive dash@1/.9 >drive solid@-3.1 >shoulder solid@-6.1 >bike curb
+934 940 curb >parking none@4.2 >drive dash@.8 >drive solid@-3.1 >shoulder solid@=-6/-3.3 >bike curb@=-7.9/-6
+940 945 curb >drive dash@.8 >drive solid@-3.1 >bike curb@=-5.7
+stop > 962.7/944.4
+walk 965.4/949
+walk 998.4/985
+999 1003 curb >drive dash@1 >drive none@-3 >parking solid@-5.8 >bike curb
+1003 1008 curb >drive dash@1 >drive solid@-3 >shoulder solid@-5.6 >bike curb
+1026 1036 curb >drive dash@1.1 >drive none@-2.9 >bus curb
+1036 1050 curb >parking none@4.9 >drive dash@1 >drive none@-2.8 >bus curb
+1051 1136 curb >parking none@4.8 >drive dash@.9/.7 >drive none@-2.8 >parking solid@-5.2 >shoulder solid@-5.8 >bike curb
+1136 1147 curb >parking none@4.8 >drive dash@.7 >drive solid@=-5/-2.8/-2.4 >bike solid@=-7.2/-5.8/-4.7 >shoulder curb
+1147 1152 curb >drive dash@.7 >drive solid@-2.4 >bike solid@-4.6 >shoulder curb
+stop > 1153/1152.4
+walk 1156.2/1156.2
+walk 1175.8/1175.8
+1180 1190 curb >drive dash@1.2 >drive solid@-2.6 >shoulder solid@-5.6 >bike curb
+1190 1228 curb >parking none@4.8 >drive dash@1.2/.9 >drive none@-2.7 >parking solid@-5.2 >shoulder solid@-5.7 >bike curb
+1228 1238.5 curb >parking none@4.8 >drive dash@.9 >drive solid@=-5/-3/-2.4/-2.4 >shoulder solid@=-5.7/-5.7/-4.6/-2.8 >bike curb

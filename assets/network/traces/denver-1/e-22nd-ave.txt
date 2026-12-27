@@ -2,3 +2,29 @@ street East 22nd Avenue
 line 39.7494786,-104.9734157 39.7494816,-104.9749897 39.7494818,-104.9755412 39.7494833,-104.9761762 39.7494840,-104.9771324 39.7494863,-104.9777362 39.7494859,-104.9778396 39.7494845,-104.9779287 39.7494821,-104.9780093 39.7494787,-104.9780848
 trips 37
 map 0 400 <parking <bike <drive >drive >bike >parking
+walk 6.2
+stop < 9.6
+10.5 15.5 curb <parking solid@4.9 <bike dots@3.4 <drive yy@0 >drive solid@-3.2 >bike none@-4.7 >shoulder curb
+15.5 28 curb <parking solid@4.9 <bike solid@3.4 <drive yy@0 >drive solid@-3.2 >bike none@-4.7 >shoulder curb
+28 46 curb <parking solid@5 <bike solid@3.5 <drive yy@0 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+46 50 curb@=7.3 <shoulder solid@5 <bike solid@3.5 <drive yy@0 >drive solid@-3.2 >bike solid@-4.7 >shoulder curb@=-7.4
+50 89 curb <parking solid@5 <bike solid@3.5 <drive yy@0 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+109.5 147 curb <parking solid@5.2 <bike solid@3.6 <drive yy@.2 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+147 153 curb@=7.3 <shoulder solid@5.2 <bike solid@3.6 <drive yy@.2 >drive solid@-3.1 >bike solid@-4.6 >shoulder curb@=-7.2
+153 172 curb <parking solid@5.2 <bike solid@3.6 <drive yy@.2 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+172 190 curb <parking solid@5.2 <bike solid@3.6 <drive yy@.2 >drive solid@-3.1 >bike solid@-4.6 >shoulder curb
+stop > 190.4
+stop < 211.9
+213 250 curb <parking solid@5 <bike solid@=3.5 <drive yy@.1 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+250 256 curb@=7.3 <shoulder solid@5 <bike solid@=3.5 <drive yy@.1 >drive solid@-3.2 >bike solid@-4.7 >shoulder curb@=-7
+256 287 curb <parking solid@5 <bike solid@3.5 <drive yy@.1 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+287 293 curb <parking solid@5 <bike solid@3.5 <drive yy@.1 >drive dots@-3.2 >bike solid@-4.7 >parking curb
+313 321 curb <shoulder solid@5 <bike dots@3.4 <drive yy@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+321 340 curb <shoulder solid@5 <bike solid@3.5 <drive yy@.1 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+340 352 curb <parking solid@5.1 <bike solid@3.6 <drive yy@.2 >drive solid@-3.1 >bike solid@-4.7 >parking curb
+352 358 curb <parking solid@5.1 <bike solid@3.6 <drive yy@.2 >drive solid@-3.1 >bike solid@-4.7 >shoulder curb@=-6.9
+358 384 curb <parking solid@5.1 <bike solid@3.5 <drive yy@.1 >drive solid@-3.1 >bike solid@-4.7 >parking curb
+384 390 curb <shoulder solid@4.9 <bike solid@3.4 <drive yy@0 >drive dots@-3.3 >bike solid@-4.8 >shoulder curb
+stop > 391
+note 0 400 photo of 2025 shows new pavement without visible lines; lines are those of 2022
+good 384 390

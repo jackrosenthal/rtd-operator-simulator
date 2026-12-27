@@ -13,3 +13,49 @@ map 369 378 >drive >drive >parking
 map 378 469 >parking >drive >drive >parking
 map 469 479 >drive >drive >parking
 map 479 583 >parking >drive >drive >parking
+0 6 curb >drive dash@4.4 >drive dash@.7 >drive solid@-2.6 >shoulder solid@-4.2 >bike solid@-6.3 >shoulder curb
+6 9.5 curb >drive solid@4.4 >drive solid@.7 >drive solid@-2.6 >shoulder solid@-4.2 >bike solid@-6.3 >shoulder curb
+9.5 17 curb >drive solid@4.4/4.5 >drive solid@.7/.8 >drive none@-2.6 >shoulder dots@-4.2/-3.9 >bike:green dots@-6.3/-6.1 >shoulder curb
+17 35.5 curb >drive solid@4.5/4.7 >drive solid@.8/1 >drive none@-2.6/-2.3 >shoulder dots@-3.9/-3.5 >bike:green dots@-6.1/-5.6 >drive:right curb
+35.5 57 curb >drive solid@4.7/5 >drive solid@1/1.4 >drive solid@-2.3/-1.9 >shoulder solid@-3.5/-3.1 >bike solid@-5.5/-5.2 >drive:right curb
+stop > 55.1/63.6
+walk 58.3/66.5
+walk 82.4/89.9
+90 122 curb >drive:left solid@1.9/1.5/1.6/2 >drive dash@-1.5/-1.9/-1.8/-1.5 >drive none@=-5.6/-5.7/-5.4 >bike curb@=-8.1/-8/-7.7
+note 90 122 The bike lane is colored concrete, and a dark joint divides it from the lanes
+stop > 119.8/129.4
+walk 123.2/132.7
+walk 146.2/152.6
+153 166 curb@=4.4/4.4 >drive dash@.8 >drive solid@-2.4 >shoulder solid@-4 >bike curb
+stop > 166.7/166.7
+walk 183.6/183.6
+186 198.5 curb >drive dash@1.5 >drive none@-1.7 >shoulder none@-4.3 >bike curb
+note 186 198.5 A trench hides the lines of the buffer in 2022, and a shadow in 2025
+198.5 215.2 curb >drive dash@1.6/1.8 >drive solid@-1.6 >shoulder solid@-4.3 >bike curb
+215.2 225 curb >drive dash@1.8 >drive none@-1.5 >shoulder dots@-4.4 >bike curb@=-6.1
+225 228 curb >drive dash@1.8 >drive none@-1.5 >shoulder solid@-4.5 >bike curb
+228 252 curb >drive dash@1.9 >drive none@-1.5 >parking solid@-3.9 >shoulder solid@-4.5 >bike curb
+252 265 curb >drive dash@1.8 >drive solid@-1.5 >shoulder solid@=-4.6/-4.3/-3.2/-2.9 >bike curb@=-6.2/-6.3/-6.2/-5.4
+walk 267.8/267.8
+walk 284.8/284.8
+286.5 292.5 curb >drive dash@1.7 >drive solid@=-1.5 >shoulder solid@=-2.7/-4.4 >bike curb@=-4.8/-5.3/-6
+292.5 304 curb >drive dash@1.8 >drive none@-1.5 >parking solid@-3.9 >shoulder solid@-4.5 >bike curb
+304 315.7 curb >drive dash@1.9 >drive solid@-1.4 >shoulder solid@-4.5 >bike curb
+315.7 329 curb >drive dash@1.9 >drive none@-1.4 >shoulder dots@-4.4 >bike:green curb@=-6/-5.6
+329 335 curb >drive dash@1.8 >drive none@-1.4 >shoulder solid@-4.4 >bike curb
+335 353.5 curb >drive dash@1.8/1.7 >drive none@-1.5 >parking solid@-3.9/-4.1 >shoulder solid@-4.5/-4.6 >bike curb
+353.5 364.5 curb >drive dash@1.7 >drive solid@-1.7 >shoulder solid@=-4.7/-4.4/-3.4/-2.7 >bike curb
+stop > 365.3/365.6
+walk 369.9/368.6
+walk 387.1/386.1
+388.5 392.5 curb >drive dash@1.7 >drive solid@=-1.7 >shoulder solid@=-2.6/-4.7 >bike curb@=-4.9/-5.8
+392.5 453.5 curb >drive dash@1.7/1.95/1.8 >drive none@-1.6 >parking solid@-4 >shoulder solid@-4.6/-4.4 >bike curb
+453.5 463 curb >drive dash@1.7 >drive solid@-1.6 >shoulder solid@=-4.5/-4.5/-3.5/-3 >bike curb@=-6/-6/-5.6
+stop > 463.7/463.7
+walk 469/469
+walk 487.2/487.2
+489 499.5 curb >drive dash@1.7/1.8 >drive solid@-1.3 >shoulder solid@=-2.6/-2.7/-3.6/-4.5 >bike curb@=-4.6/-5/-6.1/-6.3
+499.5 555.5 curb >drive dash@1.9/2.1 >drive none@-1.3 >parking solid@-3.7/-3.4 >shoulder solid@-4.6/-4.3 >bike curb
+555.5 572.5 curb >drive dash@2.1/1.9 >drive solid@-1.2 >shoulder solid@=-4.3/-3.1/-2.5/-2.5 >bike curb@=-6/-6/-5.5/-5.1
+stop > 573.2/573.2
+walk 578.6/578.6

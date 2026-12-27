@@ -3,3 +3,10 @@ line 39.7436938,-104.9861144 39.7438678,-104.9861169 39.7439926,-104.9861178 39.
 trips 71
 map 0 87 >drive >drive >drive >bus >parking
 map 87 126 >drive:left >drive:left+through >drive >drive >bus
+0 43 curb >parking none@5.9 >drive dash@2.3 >drive dash@-1.1 >drive solid@-4.4 >bus curb
+note 43 50 a skybridge covers the street, and the lanes run straight on below
+43 62 curb >parking none@6 >drive dash@2.2 >drive dash@-1.2 >drive solid@-4.5 >bus curb
+62 87 curb >drive dash@2.2/1.4 >drive dash@-1.2/-2 >drive solid@-4.5/-5.6 >bus curb
+87 116 curb >drive:left solid@4.6/4/4.3 >drive:left+through solid@1.2/.6/.9 >drive dash@-2.2/-2.7/-2.5 >drive solid@-5.6/-6/-5.6 >bus curb
+stop > 116.7/118.5
+walk 120/122

@@ -2,3 +2,10 @@ street Park Avenue
 line 39.7469986,-104.9775863 39.7473066,-104.9779842 39.7473877,-104.9780912 39.7474918,-104.9782305
 trips 21
 map 0 78 <drive <drive >drive >drive
+walk 0/14.8
+stop < 4.2/9.3
+10 21 curb <drive dash@4.6 <drive yy@1.6 >drive:left solid@-1.2 >drive dash@-4.4 >drive curb@=-7.4
+21 54 curb <drive dash@4.6 <drive yy@1.65 >drive:left solid@-1.2 >drive dash@-4.4 >drive curb
+note 10 54 The left lane has no arrow, but a solid line and a double yellow line close the lane off, and the solid line leads through the crossing
+stop > 57.5/52.9
+walk 72.7/56.2

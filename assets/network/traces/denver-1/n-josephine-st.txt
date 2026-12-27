@@ -14,3 +14,71 @@ map 1117 1212 >parking >drive >drive >parking
 map 1212 1316 >drive >drive >drive:right >parking
 map 1316 1385 >parking >drive >drive >parking
 map 1385 1466 >drive:left >drive:left >drive:through >drive:through
+0 42 curb >drive dash@2/1.7 >drive none@-1.8 >parking curb@=-3.8/-4.2
+45 54 curb >drive dash@1.7/1.6 >drive curb@=-2.6/-2.3/-2.6
+56 70 curb >drive dash@1.6/1.4 >drive none@-2.2/-2.6 >shoulder curb@=-4.8/-5.4
+70 100 curb >drive dash@1.4/.8 >drive none@-2.6/-3.6 >parking curb@=-5.4/-6.3
+100 153 curb >drive dash@.7/.5 >drive none@-3.7 >parking curb
+156 190 curb >drive dash@.6/.7 >drive none@-2.6 >shoulder curb
+209 221 curb >drive dash@.6/.7 >drive none@-2.6 >shoulder curb
+236 246 curb >drive dash@.7 >drive none@-2.4 >shoulder curb
+246 340 curb >drive dash@.7/.9 >drive none@-2.4 >parking curb
+340 356 curb >drive:left+through dash@.9 >drive:through+right none@-2.4 >parking curb
+356 361.5 curb >drive:left+through dash@.9 >drive:through+right none@-2.4 >shoulder curb
+stop > 362.6/371.7
+walk 366.5/377
+walk 388/398
+400 415 curb >drive dash@.9 >drive none@-2.3 >shoulder curb
+415 556 curb >drive dash@.9/.8 >drive none@-2.4 >parking curb
+556 561 curb >drive dash@.8 >drive none@-2.4 >shoulder curb
+stop > 562.2
+walk 565.6
+walk 580.8
+583 602 curb >drive dash@1 >drive none@-2.3 >shoulder curb
+602 705 curb >drive dash@1/.9 >drive none@-2.3 >parking curb
+705 718 curb >drive dash@.8/.6 >drive none@-2.6/-3 >parking curb
+718 732.5 curb >drive dash@.6/.8 >drive solid@=-6/-2.3 >shoulder curb@=-6.4/-8.1
+stop > 735.2/733
+walk 738.5/735.8
+walk 759.8/756.3
+764 786 curb >shoulder solid@5.6/5.2 >drive dash@1.9/1.6 >drive none@-3 >shoulder curb
+786 798 curb >shoulder dots@5.1/4.9 >drive dash@1.6/1 >drive none@-3 >shoulder curb
+800 851 curb >drive dash@.8/.2/.8 >drive none@-2.9 >parking curb
+851 920 curb >drive dash@.9/.3 >drive none@-2.7 >parking curb
+920 924 curb >drive dash@.3 >drive none@-2.7 >shoulder curb
+stop > 925.2
+walk 927.5/929.5
+walk 954.3/956.8
+960 988 curb >drive dash@.8/.7 >drive curb@=-3.7
+988 997 curb >drive dash@.7 >drive none@-3.3 >shoulder curb@=-3.8/-5/-7.1
+997 1027 curb >drive dash@.8/2.2 >drive none@-4.4/-3.2 >parking curb
+1027 1040 curb >drive dash@2.2/2.6 >drive none@-3.2/-2.7 >parking curb
+1040 1057 curb >drive dash@2.6 >drive none@-2.7 >shoulder curb
+1057 1088 curb >drive dash@2.6/2 >drive none@-2.8/-3.5 >parking curb
+1088 1098 curb >drive dash@1.9/1.7 >drive solid@=-6.2/-3.4/-2.1 >shoulder curb
+stop > 1099.2
+walk 1102.4
+walk 1122.3
+1125 1133 curb >drive dash@1.8 >drive solid@=-1.9/-2.6/-4.9 >shoulder curb
+1133 1190 curb >drive dash@1.9/1.5 >drive dash@-1.8/-2 >drive curb
+1190 1212 curb >drive dash@1.5/1.1/1.2 >drive dash@-2/-2.5 >drive curb
+1212 1252 curb >drive dash@1.2/1.9 >drive solid@-2.5/-2 >drive:right curb
+1252 1270 curb >drive dash@1.8 >drive solid@-2 >drive:right solid@=-5.6/-5.2 >shoulder curb
+1270 1298 curb >drive dash@1.8/2.6 >drive solid@-2/-1.1 >drive:right solid@=-5.2/-4.7 >shoulder curb
+stop > 1300.3/1305.5
+walk 1303.5/1308.7
+1330 1344 curb >drive dash@=2.2/1.4/.4 >drive solid@=-2/-2.9 >bus curb
+1344 1355 curb >drive dash@=.4/-1.1 >drive none@-4.5 >bus curb
+1355 1370 curb >drive dash@=-1.1/-2.8 >drive curb
+1370 1384 curb >drive none@=4/3.7 >drive none@=.6/.1 >drive dash@=-2.8/-3 >drive curb@=-8/-7.3
+1384 1431 curb >drive:left solid@3.8/4.6/2.9 >drive:left solid@.2/1.1/-.4 >drive dash@-3.3/-2.5/-3.6 >drive curb@=-7.2/-6.2/-7.6
+stop > 1439.6/1430.6
+note 718 798 painted corners of 2025 (Esri)
+note 900 930 corner under construction for the Colfax bus lanes in 2025; lanes are those of 2022
+note 1088 1133 painted corners of 2025 (Esri)
+note 1252 1384 right lane and bus lane of 2025 (Esri)
+good 717 719
+good 996 998
+good 1087 1089
+good 1132 1134
+good 1343 1345

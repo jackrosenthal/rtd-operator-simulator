@@ -13,3 +13,87 @@ map 1057 1115 <parking <drive >drive:left >drive
 map 1115 1216 <parking <drive:through <drive:left >drive >parking
 map 1219 1241 <shoulder <drive median >drive:through+right >drive:right
 map 1250 1351 <drive <drive >drive:left
+0 24 curb <parking none@3.3 <drive yy@0 >drive none@-3.4 >parking curb
+36 60 curb <parking none@3.3 <drive yy@0 >drive none@-3.4 >parking curb
+104 124 curb <drive yy@=.5/.6 <shoulder yy@=-1.3/-1.7/-2/-1.5/-.5/.4 >drive curb
+124 133 curb <drive yy@.6 >drive curb
+133 139 curb <drive yy@.6 >drive:left solid@-1.9 >drive curb
+stop > 142.7/139.2
+walk 148/144.5
+walk 178/173.7
+stop < 181.8
+182.5 192 curb <drive solid@1.3 <drive:left yy@-1.2 >drive curb
+192 212 curb <drive yy@=-1.1/-.3/.45/.5/.25/0 <shoulder yy@=-1.2/-1.1/-.9/-.6/-.35/-.1 >drive curb
+212 293 curb <parking none@3.3 <drive yy@0/-.1 >drive none@-3.3 >parking curb
+stop > 293.7
+walk 296.5/296.5
+walk 318.3/318.3
+stop < 321.8
+322.5 432 curb <parking none@3.3 <drive yy@-.1 >drive none@-3.3 >parking curb
+stop > 433.3
+walk 436.3/436.3
+walk 457/457
+stop < 460.7
+461.5 548 curb <parking none@3.3 <drive yy@0 >drive none@-3.3 >parking curb
+548 559 curb <drive yy@0/1.1 >drive curb
+559 572 curb <drive yy@1.2 >drive:left solid@-1.4 >drive curb
+stop > 572.7
+walk 575.7/575.7
+walk 596.7/596.7
+stop < 599.8
+600.5 613 curb <drive solid@1.2 <drive:left yy@-1.2 >drive curb
+613 634 curb <drive yy@=-1.1/-.5/.3/.5/.4/.2/0 <shoulder yy@=-1.2/-1.1/-.9/-.65/-.45/-.2/-.05 >drive curb
+634 693 curb <parking none@3.3 <drive yy@-.1 >drive none@-3.3 >parking curb
+693 710 curb <drive yy@-.1 >drive none@-3.3 >parking curb
+stop > 711.2
+walk 714.5/714.5
+walk 735.8/735.8
+stop < 739
+739.5 756 curb <parking none@3.3 <drive yy@-.1 >drive curb
+756 835 curb <parking none@3.3 <drive yy@-.1 >drive none@-3.3 >parking curb
+835 861.5 curb <drive yy@.1/1.2/1.3/1.2 <shoulder yy@-.1/-.2/-.4/-.5 >drive none@-3.7 >parking curb
+stop > 862.2
+walk 865.5/865.5
+walk 886.7/886.7
+stop < 890.3
+891 906 curb <drive:right solid@3.1 <drive yy@-1 <shoulder yy@-1.6/-2.6 >drive curb
+906 933 curb@=6.6/5.4/5.4/6.1 <drive yy@-.6/-.2/-1.6 <shoulder yy@-2.5/-1.8 >drive curb
+961 973 curb <drive solid@2.1 <drive:left yy@-1.5 >drive curb
+973 983 curb <drive yy@-1.2/1.7 >drive curb
+note 983 1019 stop bars and crosswalks come from Esri's photo of 2025-09-06
+983 990 curb <drive yy@1.8 >drive:left solid@-1.9 >drive curb
+stop > 990.7
+walk 993.3/993.3
+walk 1015.5/1015.5
+stop < 1018.7
+1019.5 1052 curb <drive yy@1.7 <shoulder yy@-1.4/-1.9/-1.9 >drive curb
+1052 1074 curb <drive yy@1.7 <shoulder yy@=-1.9/-1.5/-.7/.4/1.5 >drive curb
+1074 1097 curb <drive yy@1.7 >drive:left solid@-2 >drive curb
+stop > 1099.7/1097.7
+walk 1104.5/1101
+walk 1131.5/1128.7
+stop < 1134.2/1132.7
+1135 1154 curb <drive solid@1.9 <drive:left yy@-1.5 >drive curb
+1154 1184 curb <drive yy@=-1.5/-1.4/-.7/.3/1.2/1.7 >drive curb
+1184 1198 curb <drive yy@1.8 >drive curb
+1198 1210 curb <drive yy@1.8 >drive:left solid@-1.6 >drive:through+right solid@-4.4 >drive:right curb
+1210 1215 curb <drive yy@1.8 >shoulder solid@-1.6/1.4 <shoulder yy@-1.7 >drive:through+right solid@-4.4 >drive:right curb
+1215 1221 curb <drive yy@1.7 <shoulder yy@-1.8 >drive:through+right solid@-4.5/-4.6 >drive:right curb
+1221 1226 curb <drive curb@=1 median curb@=-1.4 >drive:through+right solid@-4.6/-4.7 >drive:right curb
+note 1221 1229 island with a yellow line on both sides
+stop > 1226.6
+walk 1229.7/1229.7
+walk 1250/1250
+stop < 1253.2
+1254 1258 curb <drive solid@.5 <drive yy@-2.3 >drive curb
+1258 1286 curb <parking none@3.1 <drive solid@.4/.2/.3 <drive yy@-2.4/-2.2 >drive curb
+1286 1330 curb <drive solid@.4/1.4 <drive yy@-2.2/-1 >drive curb
+stop > 1330.8
+walk 1342/1334
+good 191 193
+good 612 614
+good 834 836
+good 1073 1075
+good 1220 1222
+good 1257 1259
+good 1285 1287

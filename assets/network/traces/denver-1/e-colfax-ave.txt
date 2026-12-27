@@ -50,3 +50,4 @@ map 2068 2077 <drive:through+right <bus median >bus >drive
 map 2080 2093 <drive <bus median >bus >drive:through+right
 map 2093 2137 <drive:through+right <bus median >bus >drive:through+right
 map 2137 2182 <drive:through+right <bus median >drive:left >drive >drive >bus
+gap 0 2182 LYNX center bus lanes and stations are under construction in Esri's photo of 2025-09-06, and the 2022 photo shows the street before them

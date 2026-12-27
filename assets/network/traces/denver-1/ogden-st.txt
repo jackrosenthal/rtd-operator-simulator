@@ -6,3 +6,20 @@ map 17 453 >parking >drive >parking
 map 453 471 >shoulder >drive >shoulder
 map 471 497 >parking >drive:left >drive >parking
 map 497 526 >drive:left >drive:left >drive:right >parking
+shift 0 526 -0.2
+walk 20.2/11.1
+24 153 curb >parking none@2.2 >drive none@-2.6 >parking curb
+stop > 154.6
+walk 157.9
+walk 185.6
+189 333.5 curb >parking none@2.3 >drive none@-2.6 >parking curb
+stop > 334.9
+walk 338.1
+walk 358.6
+362 438 curb >parking none@2.3 >drive none@-2.6 >parking curb
+438 479 curb >shoulder none@2.4/2.7/3.1 >drive none@-2.7/-3.4/-3.8 >parking curb@=-5/-6.4/-6.6/-6.2/-6.1
+479 502 curb >drive solid@3.4/3.2 >drive none@-3.8/-4 >parking curb
+502 516 curb >drive solid@3.1 >drive solid@.1 >drive none@-4.2 >parking curb
+stop > 517.3
+walk 520.7
+good 437 440

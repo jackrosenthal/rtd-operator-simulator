@@ -5,3 +5,18 @@ map 0 11 <parking <bike <drive <drive >drive >bike >parking
 map 11 39 <bike <drive <drive >drive >bike
 map 39 64 <bike <drive <drive >drive >drive:right >bike
 map 69 211 <parking <bike <drive >drive >bike >parking
+walk 14.6/4.6
+stop < 19/14.3
+18 23 curb <bike solid@=3.5/4 <drive yy@.3/.7 >drive none@-3.2 >bike:green none@-4.8 >shoulder curb
+23 28.5 curb <parking solid@5.5 <bike solid@4.1 <drive yy@.8/1 >drive dots@-2.7/-2.5 >bike:green dots@-4.2/-4 >shoulder curb
+28.5 54 curb <parking solid@5.8/6 <bike solid@4.4/4.6 <drive yy@1/1.1 >drive solid@-2.3 >bike solid@-3.9 >shoulder curb
+stop > 54.9
+walk 59.7
+walk 78.7
+stop < 83.5
+85 128 curb <parking solid@5 <bike solid@3.4 <drive yy@0 >drive solid@-3.1 >bike solid@-4.7 >parking curb
+128 148 curb <parking solid@5 <bike solid@3.4 <drive yy@.1 >drive solid@-3.1 >bike solid@-4.6 >shoulder curb
+148 201 curb <parking solid@5 <bike solid@3.4 <drive yy@.1 >drive solid@-3.1 >bike solid@-4.7 >parking curb
+stop > 201.9
+walk 204.8
+good 22 24

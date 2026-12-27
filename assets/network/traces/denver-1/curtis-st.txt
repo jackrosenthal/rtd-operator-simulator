@@ -10,3 +10,38 @@ map 442 581 >parking >drive >drive >drive >parking
 map 588 874 >parking >drive >drive >drive >parking
 map 874 1020 >parking >drive:left >drive:through >drive:through+right >parking
 map 1020 1035 >drive:left >drive:through >drive
+shift 0 1035 -0.3
+walk 6
+10 126 curb >parking none@3.2 >drive dash@-.5 >drive none@-3.9 >parking curb
+stop > 127
+walk 131.2
+walk 150.3/150.3
+155 196 curb >parking none@5.4 >drive dash@2.2/1.7 >drive dash@-.9/-1.4 >drive none@-5.4 >shoulder curb
+196 271 curb >parking none@5.4 >drive dash@1.6/1 >drive dash@-1.4/-2.1 >drive none@-6 >parking curb
+stop > 272.7
+walk 276.7/276.7
+walk 297.5/297.5
+301 384 curb >parking none@5.5 >drive dash@1.1/1.4/1.4 >drive dash@-1.9/-1.6/-1.7 >drive none@-6.1 >parking curb
+384 416.5 curb >parking none@5.5 >drive dash@1.4/1.2 >drive dash@-1.7/-1.8 >drive none@-6 >shoulder curb
+stop > 417.8
+walk 421.7/421.7
+walk 445.4/445.4
+note 503 526 a tower leans over the street in the photo, and the lanes run straight on below
+449 563.5 curb >parking none@5.4 >drive dash@1.5 >drive dash@-1.7 >drive none@-5.8 >parking curb
+stop > 564.8
+walk 568.8/568.8
+walk 592/592
+597 711.5 curb >parking none@5.6 >drive dash@1.4/1.2 >drive dash@-2/-2.1 >drive none@-6 >parking curb
+stop > 712.5
+walk 715.6/715.6
+walk 737.6/735.8
+743 752 curb >parking none@4.7 >drive dash@1.7 >drive dash@-1.5 >drive none@-5.2 >parking curb
+752 765 curb >parking none@4.7 >drive dash@1.8 >drive dash@-1.4 >drive none@-5.2 >shoulder curb
+765 838 curb >parking none@4.8 >drive dash@1.8/1.9 >drive dash@-1.4/-1.2 >drive none@-5.3 >parking curb
+838 865 curb >drive dash@1.9 >drive dash@-1.2 >drive curb
+887 938 curb >parking none@4.6 >drive dots@1.9/1.7 >drive dash@-1.3/-1.6 >drive none@-5.2 >parking curb
+938 964 curb >parking none@4.6 >drive:left solid@1.6 >drive dash@-1.7/-1.8 >drive none@-5.2 >parking curb
+964 981 curb >drive:left solid@1.5 >drive dash@-1.8/-1.9 >drive none@-5.2 >parking curb
+981 1003.5 curb >drive:left solid@1.4 >drive:through dash@-1.9 >drive none@-5.2 >parking curb
+stop > 1004.7
+walk 1007.7/1007.7

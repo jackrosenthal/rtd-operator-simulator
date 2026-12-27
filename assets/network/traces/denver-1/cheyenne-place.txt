@@ -2,3 +2,12 @@ street Cheyenne Place
 line 39.7406994,-104.9874593 39.7406904,-104.9874827 39.7406818,-104.9875033 39.7406715,-104.9875259 39.7406596,-104.9875501 39.7406463,-104.9875753 39.7406317,-104.9876012 39.7406161,-104.9876273 39.7405997,-104.9876536 39.7405711,-104.9876972 39.7405356,-104.9877492 39.7403809,-104.9879697 39.7403192,-104.9880586
 trips 111
 map 0 67 >drive
+walk 9/6
+12 16 curb@=1.4/2 >drive curb@=-5/-5.2
+16 20 curb@=2/5.6 >drive none@-2.8 >parking curb@=-5.6
+note 20 46 no vehicle stands in the bay at the left curb in either photo, so its use is uncertain
+20 45 curb@=5.6/6.1 >parking none@2.5 >drive none@-2.6 >parking curb@=-5.6/-5
+45 48 curb@=6/4.4 >drive curb@=-4.8/-2.2
+48 57 curb@=4.4 >drive curb@=-2.1
+stop > 58
+walk 61.5/61.5

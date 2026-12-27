@@ -13,3 +13,90 @@ map 1366 1381 >parking >drive >drive >bike >parking
 map 1388 1456 >drive >drive >drive
 map 1458 1497 >drive:left >drive:left+through >drive >drive
 map 1497 1506 >drive:left >drive >drive >drive
+22 34 curb >drive dash@2.9/2.7 >drive solid@-.4/-.7 >shoulder solid@-1.5/-1.7 >bike solid@-3.7 >parking curb
+34 40 curb >parking none@5.7 >drive dash@2.6 >drive solid@-.7/-.8 >shoulder solid@-1.7 >bike solid@-3.8 >parking curb
+40 50.5 curb >parking none@5.7 >drive dash@2.7 >drive solid@-.7/-.5 >shoulder dots@-1.7/-1.4 >bike dots@-3.8/-3.5 >parking curb
+65 124 curb >parking none@5.7/5.2 >drive dash@3/2 >drive solid@-.1/-1.2 >shoulder solid@-1.1/-2.1 >bike dots@-3.1/-4.1 >bus curb
+124 128 curb >parking none@5.1 >drive dash@2 >drive dots@-1.2 >bike none@-4.1 >bus curb
+128 158.5 curb >parking none@5.1 >drive dash@2 >drive dots@-1.2 >bike solid@-4.1 >drive:right curb
+158.5 187.5 curb >parking none@5.1 >drive dash@2.1/2.4 >drive solid@-1.1/-.9 >shoulder solid@-2/-1.8 >bike solid@-4/-3.7 >drive:right curb
+stop > 188.6
+walk 192.2
+walk 212/214
+218 314 curb@=4.1/4.1/4.5/5/5.1 >drive dash@.7/1.2/1.7 >drive solid@-3.6/-3/-2.4 >shoulder solid@-4.8/-4.2/-3.7 >bike curb
+314 332.5 curb@=5.1/5.3 >drive dash@1.8/2.1 >drive dots@-2.3/-1.9 >shoulder dots@-3.5/-3.4 >bike curb
+stop > 333.6
+walk 337.8
+walk 360
+363 374.5 curb >parking none@5.5 >drive dash@2.3 >drive none@-1.4 >shoulder none@-2.6 >bike none@-4 >parking curb
+374.5 444 curb >parking none@5.4 >drive dash@2.3/1.3 >drive solid@-1.4/-2.1 >shoulder solid@-2.6/-3.4 >bike solid@-4.1/-4.9 >parking curb
+444 463 curb >parking none@5.3 >drive dash@1.3/2.1 >drive dots@-2.1/-1.2 >shoulder dots@-3.4/-2.5 >bike dots@-4.9/-4 >shoulder curb
+463 480.5 curb >parking none@5.4 >drive dash@2.2/2.6 >drive solid@-1.2/-.9 >shoulder solid@-2.4/-2.1 >bike solid@-3.9/-3.6 >shoulder curb
+stop > 481.7
+walk 485.3
+walk 505.8
+509 522.5 curb >parking none@5.2 >drive dash@2.2 >drive solid@-1.6/-1.5 >shoulder solid@-2.9/-2.8 >bike solid@-4.4/-4.3 >shoulder curb
+522.5 561 curb >parking none@5.4 >drive dash@2.1/2.4 >drive dots@-1.5/-1.2 >bike solid@-4.2/-4 >shoulder curb
+561 568.5 curb >parking none@5.6 >drive dash@2.4 >drive solid@-1.1 >shoulder solid@-2.4 >bike solid@-4 >shoulder curb
+568.5 578 curb >parking none@5.7 >drive dash@2.4 >drive solid@-1.1 >bike none@-4 >shoulder curb
+578 627.5 curb@=8.1/8.1/7.5 >parking none@5.7 >drive dash@2.4 >drive solid@-1.1/-1 >shoulder solid@-2.4/-2.3 >bike solid@-4/-3.8 >parking curb
+stop > 628.4
+walk 632.7
+walk 652
+655 692.5 curb >parking none@5 >drive dash@1.9/1.5 >drive solid@-1.8/-2 >shoulder solid@-2.9/-3.4 >bike solid@-4.5/-4.8 >parking curb
+692.5 740.5 curb >parking none@4.9 >drive dash@1.5/1.6 >drive dots@-2/-1.9 >shoulder dots@-3.4/-3.1 >bike dots@=-4.8/-4.9/-4.8/-4.7 >parking curb
+740.5 746 curb >parking none@4.8 >drive dash@1.7 >drive dots@-1.9 >shoulder solid@-3.2 >bike none@-4.7 >parking curb
+746 757.5 curb >parking none@4.8 >drive dash@1.7 >drive none@-1.8 >shoulder none@-3.1 >bike none@-4.7 >shoulder curb
+757.5 774 curb >parking none@4.9 >drive dash@1.7/1.8 >drive dots@-1.8/-1.7 >shoulder solid@-3.1/-3 >bike none@-4.8 >parking curb
+stop > 775.1
+walk 780.4
+walk 798.4
+804 816 curb >parking none@5 >drive dash@1.8 >drive solid@-1.6 >shoulder solid@-2.9 >bike solid@-4.4 >parking curb
+816 842 curb@=5.1 >drive dash@1.8 >drive solid@-1.7 >shoulder solid@-2.9 >bike solid@-4.4 >parking curb
+842 881.5 curb >parking none@5.2 >drive dash@1.8 >drive solid@-1.7 >shoulder solid@-2.9 >bike solid@-4.5 >parking curb
+881.5 898 curb >parking none@5.2 >drive dash@1.8 >drive dots@-1.7 >bike none@-4.5 >shoulder curb
+note 898 920 new concrete hides the lines in 2022; the right line of the bike lane is as in Esri's photo of September 6, 2025
+898 920 curb >parking none@5.2 >drive dash@1.7 >drive solid@-1.7/-1.9 >shoulder solid@-2.9 >bike solid@=-4.5 >drive curb
+stop > 921.2
+walk 925
+walk 946
+949.5 960 curb >parking none@5 >drive none@1.7 >drive solid@-1.8 >shoulder solid@-3.2 >bike solid@-4.6 >shoulder curb
+960 972 curb >parking none@5 >drive none@1.7 >drive dots@-1.9 >bike dots@-4.8 >shoulder curb
+972 993.5 curb >parking none@4.9 >drive none@1.7 >drive dots@-1.9/-2 >bike dots@-4.8/-4.9 >parking curb
+993.5 1059 curb >parking none@4.9 >drive dash@1.7 >drive solid@-2/-2 >shoulder solid@-3.5/-3.4 >bike solid@-4.9 >parking curb
+1059 1067.5 curb >drive none@1.7 >drive solid@-2/-1.9 >shoulder solid@-3.4/-3.2 >bike curb@=-7/-5.6/-4.6
+stop > 1069.1
+walk 1071.7
+walk 1090.6
+1094 1103 curb >drive dash@2.7 >drive solid@-1 >shoulder none@-2.1 >bike curb@=-4.3/-4.6/-6
+1103 1153 curb >drive dash@2.8/2.6 >drive solid@-.9/-1 >shoulder solid@-2.1/-2.3 >bike solid@-3.7/-3.8 >parking curb
+1153 1158 curb >drive dash@2.6 >drive solid@-1 >shoulder solid@-2.3 >bike curb@=-6/-3.7
+1158 1184 curb >drive dash@2.6/2.2 >drive dots@-1 >shoulder dots@-2.3/-2.4 >bike curb@=-3.7
+1184 1198.5 curb >drive dash@2.2 >drive solid@-1/-.9 >shoulder solid@-2.4/-2.2 >bike solid@-4/-3.8 >shoulder curb@=-4.2/-6.1/-6.1
+1198.5 1215.5 curb >drive dash@2.2/2.3 >drive dots@-.9/-.6 >bike dots@-3.7/-3.4 >shoulder curb@=-6.1/-5.5/-5
+stop > 1216.2
+walk 1219.4
+walk 1241.6
+note 1244 1368 a building site closed the left side in 2022, and the 2025 photo shows only shadow, so the lanes are those painted beside the barrier
+1244 1262 curb >shoulder none@=5.4/4.7/3.9/3.3/3.1 >drive solid@=2/1.3/.55/-.35/-.7 >drive solid@=-1.55/-2.4/-3.15/-3.75/-4.1 >bike curb
+1262 1340 curb >shoulder none@3.1/3/2.7/2.4 >drive solid@-.8/-1/-.9/-.9 >drive solid@-4.1 >bike curb
+1340 1368 curb >shoulder none@2.4/1.9/1.3 >drive solid@-1/-1.5/-2.1 >drive solid@-4.2/-4.7/-5.5 >bike curb
+1368 1373 curb >drive dash@1.2 >drive solid@-2.1/-2.2 >drive curb
+1373 1392 curb >drive dash@1.2/.7 >drive dots@-2.2/-2.3 >drive curb
+1392 1405 curb >drive dash@.7/.3 >drive dash@-2.4/-2.8 >drive curb@=-8.4/-9
+1405 1414 curb@=5.9 >drive dash@.3/.1 >drive dash@-2.9/-3.1 >drive solid@=-6/-6.4/-7.5 >drive:right curb@=-9/-9.9/-12
+1414 1429 curb >drive dash@0 >drive dash@-3.2/-3.3 >drive curb@=-7.2/-7.3/-8.2
+stop > 1433.6/1427.9
+walk 1437.2/1431.3
+walk 1459/1453
+1462 1493.5 curb >drive solid@3.6/3.7/4.3 >drive dash@0 >drive dash@-3.5 >drive curb
+stop > 1496.6/1494.4
+walk 1499.5/1497.5
+shift 505 632 0.5
+good 30 40
+good 814 844
+good 1050 1062
+good 1182 1188
+good 1366 1370
+good 1412 1418
+good 577 579

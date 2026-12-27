@@ -25,3 +25,87 @@ map 869 883 >drive >drive >drive >bus
 map 883 980 >parking >drive >drive >drive >drive >bus >parking
 map 980 1055 >drive:left >drive >drive >drive >drive >bus
 map 1060 1674 >parking >drive >drive >drive >drive >bus >parking
+0 14 curb >parking none@8 >drive dash@4.9 >drive dash@1.9 >drive dash@-1.2 >drive none@-4.6 >drive none@-8.3 >parking curb
+14 28 curb >drive dash@4.9 >drive dash@1.9 >drive dash@-1.2 >drive none@-4.6 >drive none@-8.3 >parking curb
+28 38 curb >drive dash@4.9 >drive dash@1.8 >drive dash@-1.3 >drive solid@-4.6 >bus curb
+stop > 35/47.5
+walk 39/50
+walk 66.5/79.5
+note 77 93 corner built out to the bus lane's line in Esri's photo of 2025-09-06
+81 93 curb >drive dash@4.3 >drive dash@1.1 >drive dash@-2 >drive curb@-5.2
+108 155 curb >drive dash@4.2/3.4 >drive dash@1/.2 >drive dash@-2.1/-3.1 >drive solid@-5.1/-6.2 >bus curb
+155 163 curb >drive none@6.2 >drive dash@3.1 >drive dash@0 >drive dash@-3.4 >drive solid@-6.4 >bus curb
+163 181 curb >drive solid@6.1 >drive dash@2.9 >drive dash@-.4 >drive dash@-3.7 >drive dots@-6.6 >bus:right curb
+stop > 180.8/188
+walk 184.7/191.5
+walk 208/216
+218 237 curb >drive dash@4 >drive dash@.8 >drive dash@-2.4 >drive solid@-5.4 >bus curb@-8.7
+note 236 256 bay at the right curb of 2022 is filled in Esri's photo of 2025-09-06
+237 272 curb >parking none@8 >drive dash@4.1 >drive dash@1 >drive dash@-2.2 >drive solid@-5.2 >bus curb@-8.6
+272 277.5 curb >drive dash@4.2 >drive dash@1.2 >drive dash@-2 >drive solid@-5 >bus curb@-8.6
+stop > 278.8/278
+walk 281.5/281.5
+322 330 curb@7.4 >drive dash@3.5 >drive dash@.3 >drive dash@-2.8 >drive solid@-6 >bus curb
+walk 351.3/351.3
+362 383 curb >parking none@6.2 >drive dash@=3.45/3.1/3 >drive dash@0 >drive dash@-3.2 >drive curb
+383 448 curb >parking none@6.2 >drive dash@2.9 >drive dash@-.2 >drive dash@-3.4 >drive none@-6.6 >parking curb
+448 463 curb >drive none@6 >drive dash@3 >drive dash@-.2 >drive dash@-3.4 >drive none@-6.6 >parking curb
+463 473 curb >drive none@6 >drive dash@2.7 >drive dash@-.5 >drive dash@-3.6 >drive curb
+473 485 curb >drive:left solid@5.9 >drive dash@2.5 >drive dash@-.7 >drive dash@-3.8 >drive curb
+stop > 493.7/481.5
+walk 497/486.5
+walk 530.5/526
+535 543 curb >drive dash@2.9 >drive dash@-.3 >drive dash@-3.2 >drive solid@-6.3 >bus curb@=-9.8
+543 609 curb >parking none@6.6 >drive dash@3.2/4.1 >drive dash@0/.9 >drive dash@-3/-2.2 >drive solid@-6.1/-5.4 >bus curb
+609 616 curb >parking none@6.8 >drive dash@4.1 >drive dash@.9 >drive dash@-2.2 >drive none@-5.4 >bus curb
+616 637 curb >parking none@6.9 >drive dash@4 >drive dash@.8 >drive dash@-2.2 >drive dots@-5.4 >bus:right curb@=-9/-9.2
+stop > 645/637.5
+walk 648/641
+656 681.5 curb >parking none@6.7 >drive dash@3.6 >drive dash@.3 >drive dash@-2.6 >drive solid@-5.7 >bus curb
+stop > 682.3
+walk 687/687
+walk 704/704
+walk 718.5/705
+walk 737/721.5
+740 783 curb >parking none@6.4 >drive dash@3.2 >drive dash@.1 >drive dash@-2.9 >drive dots@-6.1 >bus:right curb
+stop > 783.5/785
+walk 787/787
+790 830 curb >drive dash@3.5 >drive dash@.5 >drive dash@-2.6 >drive solid@-6 >bus curb
+830 856 curb >shoulder solid@6.6/6.2 >drive dash@3.4 >drive dash@.3 >drive dash@-2.7 >drive solid@-5.8 >bus curb
+stop > 856.7/856.2
+walk 860/860
+walk 892/892
+896 981 curb >parking none@7.7/8.5 >drive dash@4.2/5.4 >drive dash@.3/2 >drive dash@-2.8/-1.1 >drive solid@-5.9/-4.4 >bus none@-8.3/-7.8 >parking curb
+981 1012 curb >drive solid@8.6/8.4 >drive dash@5.4 >drive dash@2 >drive dash@-1.2 >drive solid@-4.4 >bus none@-7.8 >parking curb
+1012 1041 curb >drive solid@8.4/7.7 >drive dash@5/4.6 >drive dash@1.7 >drive dash@-1.5 >drive solid@-4.7 >bus none@-8 >shoulder curb
+stop > 1041.7
+walk 1044.6/1044.6
+walk 1066.6/1066.6
+1070 1083 curb >parking none@8.1 >drive dash@5 >drive dash@1.9 >drive dash@-1.3 >drive solid@-4.3 >bus curb
+1083 1196 curb >parking none@8 >drive dash@4.8 >drive dash@1.7 >drive dash@-1.5 >drive solid@-4.5 >bus none@-8.3 >parking curb
+1196 1211 curb >parking none@8 >drive dash@4.9 >drive dash@1.9 >drive dash@-1.2 >drive solid@-4.2 >bus curb
+1211 1219 curb@=8.6 >drive dash@4.9 >drive dash@1.9 >drive dash@-1.2 >drive solid@-4.2 >bus curb
+stop > 1219.3/1219.8
+walk 1222.3/1222.3
+walk 1244/1244
+1248 1320 curb >parking none@8.2 >drive dash@4.9/5.6 >drive dash@1.8/2.5 >drive dash@-1.2/-.6 >drive solid@-4.1/-3.5 >bus none@-7.4/-7 >parking curb
+1320 1386 curb >drive dash@6 >drive dash@2.9 >drive dash@-.1 >drive solid@-3.2 >bus none@-7 >parking curb
+1386 1395.5 curb >drive dash@5.4 >drive dash@2.4 >drive dash@-.6 >drive solid@-3.8 >bus curb
+stop > 1396
+walk 1399.3/1399.3
+walk 1418/1418
+1421 1440 curb >parking none@8.2 >drive dash@4.8 >drive dash@1.7 >drive dash@-1.4 >drive solid@-4.3 >bus curb
+1440 1540 curb >parking none@8.2 >drive dash@4.7 >drive dash@1.6 >drive dash@-1.5 >drive solid@-4.5 >bus none@-8.2 >parking curb
+1540 1552 curb >parking none@8.2 >drive dash@4.6 >drive dash@1.5 >drive dash@-1.6 >drive solid@-4.6 >bus curb
+stop > 1552.7
+walk 1555.7/1555.7
+walk 1576.8/1576.8
+1580 1621 curb >parking none@8.2 >drive dash@4.6 >drive dash@1.5 >drive dash@-1.6 >drive solid@-4.7 >bus none@-8.2 >shoulder curb
+1621 1674 curb >parking none@8.2 >drive dash@4.6 >drive dash@1.5 >drive dash@-1.6 >drive solid@-4.7 >bus none@-8.2 >parking curb
+good 27 29
+good 271 273
+good 382 384
+good 462 464
+good 1210 1212
+good 1319 1321
+good 1385 1387

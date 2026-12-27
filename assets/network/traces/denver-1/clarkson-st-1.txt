@@ -3,3 +3,18 @@ line 39.7462164,-104.9775595 39.7463749,-104.9775523 39.7465180,-104.9775483 39.
 trips 34
 map 0 83 <shoulder <bus >drive:left >drive:through+right
 map 83 137 <bike <drive:right <drive:left >drive >bike
+walk 5.5
+stop < 8.7
+10 34 curb <bus yy@.9/1.4 >drive:left solid@-2.2/-1.7 >drive:through+right solid@-5.2/-4.7 >bike curb
+34 50.5 curb <bike dots@4.4 <bus yy@1.4/1.5 >drive:left solid@-1.7 >drive:through+right solid@-4.7 >bike curb
+50.5 57 curb <bike solid@4.5 <bus yy@1.5 >drive:left solid@-1.6 >drive:through+right solid@-4.5 >bike curb
+stop > 62.9/54.7
+walk 70/57
+walk 108.3/95
+stop < 111.5/107
+110 121 curb <bike solid@4.4/4.2 <drive yy@1.4/1.2 <shoulder yy@.5/.8 >drive solid@-2.8/-2.5 >bike solid@-4.5/-4.2 >shoulder curb@=-6.3
+121 125 curb <bike solid@4.1 <drive yy@1 >drive solid@-2.4 >bike solid@-4.1 >shoulder curb@=-6.3/-4.9
+125 127 curb <bike solid@4 <drive yy@1 >drive solid@-2.3 >bike curb@=-5/-4.6
+stop > 127.4
+walk 130.8
+note 10 34 the bus lane is shared with bikes
