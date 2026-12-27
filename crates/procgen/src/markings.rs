@@ -1175,7 +1175,14 @@ fn edge(
             Style::Lane => {
                 let forward = e.lanes[i].forward;
                 let arrive = if forward { ends[1] } else { ends[0] };
-                let solid = arrive.solid;
+                // Lines between two lanes which go straight on stay broken up to
+                // the stop line, as at 20 signals seen in aerials of 2022.
+                let only = |l: &Lane| l.turns != 0 && l.turns & TURN_THROUGH == 0;
+                let solid = if only(&e.lanes[i]) != only(&e.lanes[i + 1]) {
+                    arrive.solid
+                } else {
+                    0.0
+                };
                 let split = if forward {
                     (len - solid).clamp(span.0, span.1)
                 } else {
