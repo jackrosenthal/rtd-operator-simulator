@@ -192,7 +192,10 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
         .enumerate()
         .map(|(i, l)| {
             let curb = i == 0 || i == last;
-            let usual = widths(l.kind, curb, class);
+            let mut usual = widths(l.kind, curb, class);
+            if paint.seen && curb && travels(l.kind) {
+                usual.3 += 1.0;
+            }
             match l.kind {
                 // Cities make room for the barrier by narrowing the lanes.
                 k if barrier && travels(k) => {

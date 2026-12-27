@@ -4,7 +4,7 @@ use std::fmt::Write;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use glam::DVec2;
 use rtd_core::geo;
 use rtd_core::world::*;
@@ -27,7 +27,7 @@ const SPOTS: f64 = 30.0;
 const CYCLE: f64 = 12.2;
 
 /// How to weigh paint against the map.
-#[derive(clap::Args, Clone, Copy)]
+#[derive(clap::Args, Clone)]
 pub struct Tuning {
     /// Cost of lanes which change along a street.
     #[arg(long, default_value_t = 2.5)]
@@ -44,6 +44,9 @@ pub struct Tuning {
     /// Share of the lines between lanes which must show, to trust a reading.
     #[arg(long, default_value_t = 0.6)]
     trust: f64,
+    /// Places where cars park, as `lat<TAB>lon` lines, about 15 m apart.
+    #[arg(long)]
+    parking: Option<std::path::PathBuf>,
     /// Least likeness to an arrow, from 0 to 1.
     #[arg(long, default_value_t = 0.62)]
     arrow: f32,
@@ -193,6 +196,8 @@ struct Reader<'a> {
     ways: Vec<Way<'a>>,
     index: geom::SegIndex,
     curbs: Curbs,
+    /// Places where cars park.
+    parked: rstar::RTree<[f64; 2]>,
 }
 
 impl Reader<'_> {
@@ -337,10 +342,21 @@ impl Reader<'_> {
         } else {
             4
         };
-        let large = e.speed_limit > 17.0 || e.class <= RoadClass::Primary || lanes >= many;
-        street.doubt = large.then_some(self.tuning.doubt);
+        let parted = self.parted(chain[chain.len() / 2]);
+        let large =
+            parted || e.speed_limit > 17.0 || e.class <= RoadClass::Primary || lanes >= many;
+        // Cars park along the street when they do at most of three places.
+        let long: f64 = chain.iter().map(|&i| geom::length(&s.lines[i])).sum();
+        let known = [0.25, 0.5, 0.75].into_iter().filter(|t| {
+            let p = self.point(along(s, chain, long * t));
+            self.parked
+                .nearest_neighbor(p.to_array())
+                .is_some_and(|q| p.distance(DVec2::from(*q)) < 14.0)
+        });
+        let known = known.count() > 1;
+        street.doubt = (large && !known).then_some(self.tuning.doubt);
         street.turn_lane = self.tuning.turn_lane;
-        street.parted = self.parted(chain[chain.len() / 2]);
+        street.parted = parted;
         let lay = |lanes: &[Lane], w: &Window| {
             let stripes = w.stripes();
             let marks = w.marks(&stripes);
@@ -444,18 +460,7 @@ impl Reader<'_> {
             }
         }
         let total: f64 = chain.iter().map(|&i| geom::length(&s.lines[i])).sum();
-        let place = |x: f64| -> Place {
-            let mut at = x;
-            for &i in chain {
-                let l = geom::length(&s.lines[i]);
-                if at <= l {
-                    return (i, at);
-                }
-                at -= l;
-            }
-            let last = chain[chain.len() - 1];
-            (last, geom::length(&s.lines[last]))
-        };
+        let place = |x: f64| along(s, chain, x);
         // Room which opens on the way into another lane is no parking.
         let parks = |k: usize, left: bool| {
             let l = &tries[way[runs[k].0]].lanes;
@@ -590,6 +595,20 @@ impl Reader<'_> {
     }
 }
 
+/// The place `x` meters along a chain.
+fn along(s: &Survey, chain: &[usize], x: f64) -> Place {
+    let mut at = x;
+    for &i in chain {
+        let l = geom::length(&s.lines[i]);
+        if at <= l {
+            return (i, at);
+        }
+        at -= l;
+    }
+    let last = chain[chain.len() - 1];
+    (last, geom::length(&s.lines[last]))
+}
+
 /// Gives lanes the turns of the arrows painted in them.
 fn turn(lanes: &mut [Lane], arrows: &[Arrow]) {
     let mut left = 0.0;
@@ -672,7 +691,16 @@ pub fn run(
     let used = (0..take.len()).filter(|&i| take[i]);
     let near = cells(used.map(|i| &survey.lines[i][..]));
     let ways = survey.ways();
+    let parked = tuning.parking.as_ref().map(|p| -> Result<_> {
+        let place = |l: &str| -> Result<[f64; 2]> {
+            let (lat, lon) = l.split_once('\t').context("a line without a tab")?;
+            Ok(geo::project(lat.parse()?, lon.parse()?).to_array())
+        };
+        let text = std::fs::read_to_string(p)?;
+        text.lines().map(place).collect::<Result<Vec<_>>>()
+    });
     let reader = Reader {
+        parked: rstar::RTree::bulk_load(parked.transpose()?.unwrap_or_default()),
         data,
         source,
         tuning,
