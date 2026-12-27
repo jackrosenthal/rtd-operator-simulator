@@ -424,38 +424,71 @@ pub fn race(ui: &mut Ui, race: &mut BusRace, device: Device) {
     }
 }
 
-/// Text which stays readable over any street.
-fn shadowed(p: &egui::Painter, at: Pos2, align: Align2, text: &str, size: f32, color: Color32) {
+/// Text which stays readable over any street.  Returns where the text is.
+fn shadowed(
+    p: &egui::Painter,
+    at: Pos2,
+    align: Align2,
+    text: &str,
+    size: f32,
+    color: Color32,
+) -> Rect {
     let font = theme::condensed(size);
     let dark = Color32::from_black_alpha(190).gamma_multiply(f32::from(color.a()) / 255.0);
     let off = (size * 0.05).max(1.5);
     p.text(at + vec2(off, off), align, text, font.clone(), dark);
-    p.text(at, align, text, font, color);
+    p.text(at, align, text, font, color)
 }
 
 fn plate(p: &egui::Painter, rect: Rect) {
     p.rect_filled(rect, 4.0, Color32::from_rgba_unmultiplied(10, 14, 18, 150));
 }
 
+/// Names above the other buses.  A name in the way of a closer bus's name moves
+/// up.
 fn names(p: &egui::Painter, full: Rect, run: &Run, camera: &rtd_render::Camera) {
+    const SIZE: f32 = 18.0;
+    const ROWS: usize = 4;
     let origin = run.track.course.origin;
-    for (i, entry) in run.load.grid.iter().enumerate() {
-        if run.me == Some(i) {
-            continue;
-        }
-        let bus = run.shown(i);
-        let at = (origin + bus.position.as_dvec2()).extend(camera.position.z - 0.2);
-        let far = camera.position.distance(at);
-        if far > NEAR {
-            continue;
-        }
-        let Some(at) = project(camera, full, at) else {
+    let others = (0..run.load.grid.len()).filter(|&i| run.me != Some(i));
+    let mut near: Vec<(f64, usize, Pos2)> = others
+        .filter_map(|i| {
+            let bus = run.shown(i);
+            let at = (origin + bus.position.as_dvec2()).extend(camera.position.z - 0.2);
+            let far = camera.position.distance(at);
+            Some((far, i, project(camera, full, at).filter(|_| far <= NEAR)?))
+        })
+        .collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut taken: Vec<Rect> = Vec::new();
+    for (far, i, at) in near {
+        let entry = &run.load.grid[i];
+        let font = theme::condensed(SIZE);
+        let size = p.layout_no_wrap(entry.name.clone(), font, TEXT).size();
+        let room = |row: usize| {
+            let at = at - vec2(0.0, size.y * row as f32);
+            Align2::CENTER_BOTTOM.anchor_size(at, size)
+        };
+        let free = |r: &Rect| {
+            !taken
+                .iter()
+                .any(|t| t.expand2(vec2(6.0, 0.0)).intersects(r.shrink(1.0)))
+        };
+        let Some(rect) = (0..ROWS).map(room).find(free) else {
             continue;
         };
+        taken.push(rect);
         let clear = (1.0 - far / NEAR).clamp(0.0, 1.0) as f32;
         let color = if entry.seat.is_some() { AMBER } else { TEXT };
         let color = color.gamma_multiply((clear * 3.0).min(1.0));
-        shadowed(p, at, Align2::CENTER_BOTTOM, &entry.name, 18.0, color);
+        shadowed(
+            p,
+            rect.center_bottom(),
+            Align2::CENTER_BOTTOM,
+            &entry.name,
+            SIZE,
+            color,
+        );
     }
 }
 
@@ -580,8 +613,8 @@ fn dash(p: &egui::Painter, full: Rect, run: &Run, me: usize) {
     let bus = &racer.bus;
     let base = full.left_bottom() + vec2(28.0, -28.0);
     let speed = format!("{:.0}", (bus.speed().abs() * MPH).round());
-    shadowed(p, base, Align2::LEFT_BOTTOM, &speed, 64.0, Color32::WHITE);
-    let at = base + vec2(82.0, -10.0);
+    let speed = shadowed(p, base, Align2::LEFT_BOTTOM, &speed, 64.0, Color32::WHITE);
+    let at = pos2(speed.right() + 10.0, base.y - 10.0);
     shadowed(p, at, Align2::LEFT_BOTTOM, "mph", 22.0, TEXT);
     if let Some(pickup) = racer.pickup {
         let rect = Rect::from_min_size(base + vec2(0.0, -146.0), vec2(230.0, 62.0));
