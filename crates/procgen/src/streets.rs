@@ -1,8 +1,10 @@
 //! Finds the street that a building or a prop stands on.
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{Control, EdgeIx, RailEdgeIx, RailGraph, RailKind, RoadClass, RoadGraph};
+use rtd_core::geo::{TILE_SIZE, TileId};
+use rtd_core::world::{
+    Control, EdgeIx, NodeIx, RailEdgeIx, RailGraph, RailKind, RoadClass, RoadGraph,
+};
 use rtd_world::surface::SurfaceBuilder;
 use rustc_hash::FxHashMap as HashMap;
 
@@ -25,6 +27,92 @@ pub struct Streets {
     rails: HashMap<(i32, i32), Vec<Rail>>,
     /// Freeways and ramps where all traffic runs forward, on the ground.
     pub freeways: Vec<EdgeIx>,
+    /// Alleys by the tile of their middle.
+    alleys: HashMap<TileId, Vec<Alley>>,
+}
+
+/// An alley from street to street, toward the east or north, however many
+/// pieces the map has.
+#[derive(Clone, Debug)]
+pub(crate) struct Alley {
+    points: Vec<Vec3>,
+    /// Half of the width.
+    pub half: f32,
+}
+
+impl Alley {
+    pub fn length(&self) -> f32 {
+        self.points.windows(2).map(|w| w[0].distance(w[1])).sum()
+    }
+
+    /// Point and direction `d` meters from the start.
+    pub fn at(&self, mut d: f32) -> Option<(Vec3, Vec2)> {
+        for w in self.points.windows(2) {
+            let len = w[0].distance(w[1]);
+            if d <= len {
+                let dir = (w[1] - w[0]).truncate().normalize_or(Vec2::X);
+                return Some((w[0].lerp(w[1], d / len.max(0.01)), dir));
+            }
+            d -= len;
+        }
+        None
+    }
+
+    fn middle(&self) -> Vec2 {
+        let middle = self.at(self.length() / 2.0);
+        middle.map_or(self.points[0], |m| m.0).truncate()
+    }
+}
+
+fn alleys(roads: &RoadGraph) -> Vec<Alley> {
+    let pieces = roads
+        .edges
+        .iter()
+        .filter(|e| e.class == RoadClass::Alley && e.points.len() > 1 && !e.bridge && !e.tunnel);
+    let pieces: Vec<([NodeIx; 2], Alley)> = pieces
+        .map(|e| {
+            let mut ends = [e.from, e.to];
+            let mut points: Vec<Vec3> = e.points.iter().map(|&p| Vec3::from(p)).collect();
+            let run = points[points.len() - 1] - points[0];
+            if run.x + run.y < 0.0 {
+                points.reverse();
+                ends.reverse();
+            }
+            let half = e.width() / 2.0;
+            (ends, Alley { points, half })
+        })
+        .collect();
+    let mut starts: HashMap<NodeIx, Vec<usize>> = HashMap::default();
+    for (i, (ends, _)) in pieces.iter().enumerate() {
+        starts.entry(ends[0]).or_default().push(i);
+    }
+    let way = |a: Vec3, b: Vec3| (b - a).truncate().normalize_or_zero();
+    let mut next = vec![None; pieces.len()];
+    let mut first = vec![true; pieces.len()];
+    for (i, (ends, a)) in pieces.iter().enumerate() {
+        let n = a.points.len();
+        let out = way(a.points[n - 2], a.points[n - 1]);
+        let ahead = |k: usize| out.dot(way(pieces[k].1.points[0], pieces[k].1.points[1]));
+        let on = starts.get(&ends[1]).into_iter().flatten().copied();
+        next[i] = on
+            .filter(|&k| first[k] && k != i && ahead(k) > 0.9)
+            .max_by(|&a, &b| ahead(a).total_cmp(&ahead(b)));
+        if let Some(k) = next[i] {
+            first[k] = false;
+        }
+    }
+    (0..pieces.len())
+        .filter(|&i| first[i])
+        .map(|i| {
+            let mut out = pieces[i].1.clone();
+            let mut on = next[i];
+            while let Some(k) = on {
+                out.points.extend(&pieces[k].1.points[1..]);
+                on = next[k];
+            }
+            out
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy)]
@@ -110,6 +198,10 @@ impl Streets {
             fast && !e.bridge && !e.tunnel && e.lanes.iter().all(|l| l.forward)
         });
         out.freeways = freeways.collect();
+        for a in alleys(roads) {
+            let tile = TileId::containing(a.middle().as_dvec2());
+            out.alleys.entry(tile).or_default().push(a);
+        }
         out.junctions = signalized(roads);
         for (i, j) in out.junctions.iter().enumerate() {
             out.corners
@@ -126,7 +218,12 @@ impl Streets {
         out
     }
 
-    /// Only the streets and tracks at the tile at `origin`, without junctions.
+    pub(crate) fn alleys(&self, tile: TileId) -> &[Alley] {
+        self.alleys.get(&tile).map_or(&[][..], Vec::as_slice)
+    }
+
+    /// Only the streets and tracks at the tile at `origin`, without junctions
+    /// and alleys.
     pub fn around(b: &SurfaceBuilder, origin: DVec2) -> Self {
         let (lo, hi) = (origin - MARGIN, origin + TILE_SIZE + MARGIN);
         let mut out = Self::default();
@@ -428,5 +525,57 @@ impl Streets {
         // Further than from the middle of the widest street to its curb.
         const REACH: f32 = 30.0;
         self.nearest(p, REACH, |_| true).map_or(REACH, |h| h.curb())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rtd_core::world::{Lane, LaneKind, RoadEdge, Surface};
+
+    use super::*;
+
+    fn piece(from: u32, to: u32, points: [[f32; 2]; 2]) -> RoadEdge {
+        let lane = Lane {
+            kind: LaneKind::Drive,
+            forward: true,
+            width: 4.0,
+            turns: 0,
+        };
+        RoadEdge {
+            from: NodeIx(from),
+            to: NodeIx(to),
+            points: points.map(|[x, y]| [x, y, 0.0]).to_vec(),
+            control_from: Control::None,
+            control_to: Control::None,
+            class: RoadClass::Alley,
+            link: false,
+            name: None,
+            ref_: None,
+            speed_limit: 5.0,
+            lanes: vec![lane],
+            sidewalk_left: false,
+            sidewalk_right: false,
+            curb: None,
+            bridge: false,
+            tunnel: false,
+            layer: 0,
+            surface: Surface::Asphalt,
+            lit: false,
+        }
+    }
+
+    #[test]
+    fn alleys_join_straight_ahead() {
+        let roads = RoadGraph {
+            edges: vec![
+                piece(1, 2, [[0.0, 30.0], [0.0, 80.0]]),
+                piece(1, 0, [[0.0, 30.0], [0.0, 0.0]]),
+                piece(1, 3, [[0.0, 30.0], [40.0, 30.0]]),
+            ],
+            ..Default::default()
+        };
+        let mut lengths: Vec<f32> = alleys(&roads).iter().map(Alley::length).collect();
+        lengths.sort_by(f32::total_cmp);
+        assert_eq!(lengths, [40.0, 80.0]);
     }
 }
