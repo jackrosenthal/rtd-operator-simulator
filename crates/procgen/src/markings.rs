@@ -2,6 +2,7 @@
 
 use std::cell::LazyCell;
 use std::collections::HashMap;
+use std::f64::consts::SQRT_2;
 use std::sync::LazyLock;
 
 use ::geo::{ConvexHull, MultiPoint};
@@ -37,6 +38,9 @@ const DOT_GAP: f64 = 1.3;
 /// Green bars of a bike lane which cars cross.
 const BAR: f64 = 0.6;
 const BAR_GAP: f64 = 1.8;
+/// Meters between the bars in a painted buffer beside a bike lane, measured on
+/// Baseline Road in Boulder.
+const BUFFER_BARS: f64 = 12.0;
 /// Colored lanes lie below the lines.
 const LIFT_LANE: f32 = 0.003;
 const LIFT_LINE: f32 = 0.006;
@@ -555,6 +559,17 @@ fn beside_bikes(e: &RoadEdge, i: usize) -> bool {
         e.lanes[k].kind == LaneKind::Median
             && near.into_iter().flatten().any(|l| l.kind == LaneKind::Bike)
     })
+}
+
+/// Whether photos show that lane `i` is a painted buffer between traffic and a
+/// bike lane.
+fn bike_buffer(e: &RoadEdge, i: usize) -> bool {
+    let next = |j: usize| e.lanes.get(j).filter(|l| l.forward == e.lanes[i].forward);
+    let kinds = [i.wrapping_sub(1), i + 1].map(|j| next(j).map(|l| l.kind));
+    e.traced.is_some()
+        && e.lanes[i].kind == LaneKind::Shoulder
+        && kinds.contains(&Some(LaneKind::Bike))
+        && kinds.into_iter().flatten().any(travel)
 }
 
 /// Paint on a traced border.
@@ -1478,6 +1493,31 @@ fn edge(
                 }
             }
             _ => {}
+        }
+    }
+
+    for i in (0..e.lanes.len()).filter(|&i| full && bike_buffer(e, i)) {
+        let bars = ((span.1 - span.0) / BUFFER_BARS).round();
+        for k in 0..bars as u32 {
+            let middle = span.0 + (f64::from(k) + 0.5) * (span.1 - span.0) / bars;
+            let (left, right) = sides(i, middle);
+            if right - left < 0.9 {
+                continue;
+            }
+            let half_bar = WIDE * SQRT_2 / 2.0;
+            let half = (right - left) / 2.0 - half_bar;
+            // Slants from the bike lane forward to the traffic.
+            let bikes_right = e.lanes[i + 1].kind == LaneKind::Bike;
+            let slope = if bikes_right == e.lanes[i].forward {
+                -1.0
+            } else {
+                1.0
+            };
+            let across = |s: f64| {
+                let x = (left + right) / 2.0 + (s - middle) * slope;
+                (x - half_bar, x + half_bar)
+            };
+            painter.band(white, r, (middle - half, middle + half), across, LIFT_LINE);
         }
     }
 
