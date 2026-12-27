@@ -59,6 +59,8 @@ pub struct GroundMaterials {
     pub cliff: MaterialId,
     pub water: MaterialId,
     pub wall: MaterialId,
+    /// Formed concrete which rain does not reach.
+    pub lining: MaterialId,
     /// Smooth cast concrete of highway barriers and parapets.
     pub barrier: MaterialId,
     /// Yellow reflectors on barriers, and white markers on top.
@@ -270,6 +272,7 @@ impl GroundMaterials {
                 ..Material::plain(srgb(0x26352f), 0.05)
             }),
             wall: world(Surface::ConcreteWall, None),
+            lining: up.add_material(&crate::palette::lining()),
             barrier: up.add_material(&Material {
                 grime: 0.3,
                 ..Material::tinted(Surface::Plaster, srgb(0x9f9f98)).mapped(Mapping::World)

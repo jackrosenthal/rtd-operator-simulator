@@ -148,7 +148,7 @@ fn fixture(out: &mut Builder, at: Vec3, dir: Vec2, half: Vec2, m: &GroundMateria
 pub(crate) fn light(s: &mut Site) {
     let color = kelvin(4000.0);
     // A station lights the hall itself.
-    let hall = |p: DVec3| crate::stations::opens(p.truncate().as_vec2());
+    let hall = |p: DVec3| crate::stations::lamps(p.truncate().as_vec2());
     let mut lights = Vec::new();
     for &e in &s.input.tile.roads {
         let e = &s.input.roads.edges[e.ix()];

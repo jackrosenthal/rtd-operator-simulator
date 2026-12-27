@@ -86,6 +86,17 @@ pub(super) fn inside(p: Vec2) -> bool {
     (ENDS[0] - 8.0..ENDS[1] + 8.0).contains(&q.x) && (6.0..51.0).contains(&q.y)
 }
 
+/// Near the bus lanes, with the passages to the ramps.
+pub(super) fn around(p: Vec2) -> bool {
+    let q = along(p);
+    (ENDS[0] - 35.0..ENDS[1] + 45.0).contains(&q.x) && (0.0..90.0).contains(&q.y)
+}
+
+/// Whether the concourse's lamps hang over the lane there.
+pub(super) fn lamps(p: Vec2) -> bool {
+    inside(p) && (ENDS[0]..ENDS[1]).contains(&along(p).x)
+}
+
 /// On the floor of the bus concourse or of the bus lanes, below the street.
 pub(super) fn below(at: Vec3) -> bool {
     inside(at.truncate()) && at.z < FLOOR + 3.0

@@ -182,8 +182,9 @@ pub fn build(
         };
         let mut brush = Brush { out, drape, origin };
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
+        let slab = crate::stations::poured(e);
         match e.surface {
-            Surface::Concrete => {
+            s if slab || s == Surface::Concrete => {
                 let slabs = ground::slabs_from(&b.roads, ix);
                 joints(&mut brush, &road, slabs, yards, m);
             }
