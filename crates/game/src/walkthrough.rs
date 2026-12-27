@@ -1441,7 +1441,8 @@ impl Player {
         })?;
         self.frames(3);
         self.picture("rides");
-        self.click("Get on")?;
+        // The field for the stop has the same name as the button below.
+        self.click_top("Get on")?;
         self.wait_for_shift()?;
         self.frames(30);
         self.need("Get off")?;
