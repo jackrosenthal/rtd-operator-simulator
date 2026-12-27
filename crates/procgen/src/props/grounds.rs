@@ -3,6 +3,8 @@
 //! Outlines and places are meters east and north of Union Station, sizes are
 //! meters, and headings are compass degrees.
 
+mod edges;
+
 use std::sync::LazyLock;
 
 use glam::{DVec2, Vec2, Vec3, Vec4};
@@ -68,6 +70,10 @@ struct Place {
     /// Points in the map's buildings which pieces replace.
     #[serde(default)]
     gone: Vec<[f32; 2]>,
+    #[serde(default)]
+    wall: Vec<edges::Wall>,
+    #[serde(default)]
+    rail: Vec<edges::Rail>,
 }
 
 /// Counterclockwise ring, whichever way the file goes around.
@@ -306,10 +312,12 @@ impl TryFrom<String> for Style {
             },
             "Bell Banner" => Item::Bell { banner: true },
             "Bell" => Item::Bell { banner: false },
+            "Banner Pole" => Item::BannerPole,
             "Bench" => Item::Bench,
             "Bike Hoop" => Item::BikeHoop,
             "Bike Rack" => Item::BikeRack,
             "Bins" => Item::Bins,
+            "Bison" => Item::Bison,
             "Bollard" => Item::Bollard,
             "Box Planter" => Item::BoxPlanter,
             "Dark Urn" => Item::Urn { dark: true },
@@ -486,6 +494,12 @@ pub(super) fn build(s: &mut Site) {
                     s.out.lamps.push(i);
                 }
             }
+        }
+        for w in k.wall.iter().filter(|w| here(w.start())) {
+            w.draw(s);
+        }
+        for r in k.rail.iter().filter(|r| here(r.start())) {
+            r.draw(s);
         }
         for p in &k.piece {
             if p.style.0 == Item::Garland && !holidays {

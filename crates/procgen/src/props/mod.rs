@@ -1,6 +1,7 @@
 //! Street furniture: shared meshes, and where each tile puts them.
 
 pub(crate) mod billboards;
+mod campus;
 pub(crate) mod canyon;
 mod crossings;
 mod gantries;
@@ -333,14 +334,19 @@ impl<'a> Site<'a> {
         service: &'a Service,
         input: &'a TileInput<'a>,
     ) -> Self {
+        let walls = || {
+            let mut b = Builder::new();
+            lib.palette.tile_images(&mut b);
+            b
+        };
         Self {
             origin: crate::buildings::origin(input.tile),
             lib,
             input,
             streets,
             service,
-            near: Builder::new(),
-            far: Builder::new(),
+            near: walls(),
+            far: walls(),
             out: Furniture::default(),
             fine: true,
             distant: false,

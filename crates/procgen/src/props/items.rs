@@ -153,6 +153,10 @@ pub enum Item {
         green: bool,
     },
     Flagpole,
+    /// Before Folsom Field.
+    BannerPole,
+    /// Bronze statue before Folsom Field.
+    Bison,
     ParkingMeter,
     NewsBox(u8),
     Planter,
@@ -451,6 +455,7 @@ impl Item {
             | Item::ShelterLong(_)
             | Item::ShelterMaroon
             | Item::ShelterOrange => &[0.12, 0.012],
+            Item::BannerPole | Item::Bison => &[0.08, 0.008],
             Item::StopSign { .. }
             | Item::YieldSign
             | Item::SpeedLimit(_)
@@ -1198,6 +1203,8 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             b.sphere(p.gold, Vec3::Z * 10.08, 0.09, sides.max(6));
             flag(b, p, fine);
         }
+        Item::BannerPole => super::campus::banner_pole(b, p, sides),
+        Item::Bison => super::campus::bison(b, p, fine),
         Item::ParkingMeter => {
             let s = p.painted(rgb(0x55585a));
             b.tube(

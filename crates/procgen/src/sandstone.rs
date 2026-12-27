@@ -4,13 +4,13 @@
 use glam::{Vec2, Vec3};
 use rtd_render::Image;
 
-use crate::kit::{Color, Rng, rgb};
+use crate::kit::{Rng, rgb};
 use crate::texels::{Texel, paint, rough, smooth};
 
 /// Meters per repeat of the image.
 pub const REPEAT: f32 = 4.0;
 /// Average color.
-pub const AVERAGE: Color = rgb(0x97705c);
+pub const AVERAGE: u32 = 0x97705c;
 const COLUMNS: usize = 128;
 const COLUMN: f32 = REPEAT / COLUMNS as f32;
 

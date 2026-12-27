@@ -1,0 +1,72 @@
+# Walls, railings, and racks around the University of Colorado Boulder.
+#
+# Points are meters east and north of Union Station.
+
+[[place]]
+name = "Colorado Avenue at Folsom Field"
+evidence = """The aerial of 2022 (3 in per pixel) gives every line.  Heights
+come from the lidar of 2020, and the bars of the railings from photos of other
+railings on the campus."""
+sources = ["aerial/DRAPP 2022", "reference-images/cu-boulder/colorado-ave-boulder-co.jpg"]
+rail = [
+  { line = [[-22835.6, 28415.6], [-22804.8, 28415.6]] },
+  { line = [[-22793.8, 28415.6], [-22752.8, 28415.6]] },
+  { line = [[-22746.2, 28420.5], [-22740.3, 28424.1], [-22735.2, 28425.2], [-22730.0, 28424.1], [-22725.6, 28422.7], [-22686.0, 28422.7]] },
+]
+# Beside the ramp before the towers of physics.
+wall = [
+  { line = [[-22949.1, 28397.8], [-22923.0, 28397.8], [-22908.3, 28397.4]], height = 0.95, finish = "Sandstone 97705c", cap = "Plaster d8cdb8" },
+]
+piece = [
+  { style = "Bike Rack", at = [[-23019.8, 28288.0, 90.0], [-23019.8, 28293.5, 90.0], [-23019.8, 28299.0, 90.0]] },
+]
+
+[[place]]
+name = "Folsom Field Plaza"
+evidence = """The aerial of 2022 gives the places, and the lidar of 2020 the
+heights.  A photo shows the statue and the lamps.  Only the shadows show the
+tall poles, so the banners are assumed."""
+sources = [
+  "aerial/DRAPP 2022",
+  "reference-images/cu-boulder/mcd-biology-building-and-duane-physical-laboratories-complex-ralphie-the-buffalo-folsom-field-university-of-colorado-boulder-colorado.jpg",
+]
+paving = [
+  { outline = [[[-22856.2, 28434.3], [-22856.4, 28435.2], [-22856.9, 28436.1], [-22857.8, 28436.9], [-22858.8, 28437.5], [-22860.1, 28437.8], [-22861.4, 28438.0], [-22862.7, 28437.8], [-22864.0, 28437.5], [-22865.0, 28436.9], [-22865.9, 28436.1], [-22866.4, 28435.2], [-22866.6, 28434.3], [-22866.4, 28433.4], [-22865.9, 28432.5], [-22865.0, 28431.7], [-22864.0, 28431.1], [-22862.7, 28430.8], [-22861.4, 28430.6], [-22860.1, 28430.8], [-22858.8, 28431.1], [-22857.8, 28431.7], [-22856.9, 28432.5], [-22856.4, 28433.4]]], finish = "Smooth cfc8ba" },
+  { outline = [[[-22856.5, 28434.3], [-22856.7, 28435.2], [-22857.2, 28436.0], [-22857.9, 28436.7], [-22859.0, 28437.2], [-22860.1, 28437.6], [-22861.4, 28437.7], [-22862.7, 28437.6], [-22863.9, 28437.2], [-22864.9, 28436.7], [-22865.6, 28436.0], [-22866.1, 28435.2], [-22866.3, 28434.3], [-22866.1, 28433.4], [-22865.6, 28432.6], [-22864.9, 28431.9], [-22863.9, 28431.4], [-22862.7, 28431.0], [-22861.4, 28430.9], [-22860.1, 28431.0], [-22859.0, 28431.4], [-22857.9, 28431.9], [-22857.2, 28432.6], [-22856.7, 28433.4]]], finish = "Smooth 7f878b" },
+]
+piece = [
+  { style = "Bison", at = [[-22861.4, 28434.3, 90.0]] },
+  { style = "Banner Pole", at = [[-22874.3, 28423.3, 0.0], [-22866.1, 28423.2, 0.0], [-22856.8, 28423.3, 0.0], [-22848.6, 28423.3, 0.0]] },
+]
+
+[[place]]
+name = "Euclid Avenue at the University Memorial Center"
+evidence = """The aerial of 2022 gives every line, and the lidar of 2020 the
+heights.  The stone of the planters comes from a photo of the center's sign."""
+sources = ["aerial/DRAPP 2022", "reference-images/cu-boulder/umc-colorado.jpg"]
+wall = [
+  # Seats around the lawn.
+  { line = [[-23169.1, 28172.0], [-23163.1, 28167.3], [-23160.1, 28160.7], [-23160.8, 28154.7]], height = 0.45, thick = 0.5, finish = "Plaster d2c7b2" },
+  { line = [[-23176.0, 28140.7], [-23170.4, 28143.3], [-23166.1, 28147.1]], height = 0.5, thick = 0.5, finish = "Plaster d2c7b2" },
+  { line = [[-23182.7, 28136.9], [-23177.1, 28137.3], [-23171.7, 28139.3]], height = 0.9, thick = 0.5, finish = "Plaster d2c7b2" },
+  # Planters before the terrace.
+  { line = [[-23230.7, 28187.3], [-23225.1, 28186.7], [-23219.7, 28188.7], [-23213.7, 28187.3], [-23209.1, 28192.0]], height = 0.4, finish = "Sandstone 97705c", cap = "Sandstone 8c6250" },
+  { line = [[-23171.6, 28179.3], [-23184.8, 28181.6], [-23187.9, 28183.7], [-23186.2, 28192.5]], height = 0.4, finish = "Sandstone 97705c", cap = "Sandstone 8c6250" },
+]
+piece = [
+  { style = "Bike Rack", at = [[-23163.8, 28175.8, 45.0], [-23160.8, 28173.2, 45.0], [-23158.1, 28170.2, 45.0]] },
+  { style = "Post Top", at = [[-23172.6, 28173.9, 0.0], [-23148.2, 28163.0, 0.0]] },
+]
+
+[[place]]
+name = "Broadway at College Avenue"
+evidence = """The aerial of 2022 gives the curves, the lidar of 2020 the
+heights, and a photo from the ramp the stone, the coping, and the railing."""
+sources = [
+  "aerial/DRAPP 2022",
+  "reference-images/cu-boulder/the-hill-in-boulder-colorado-shot-no-1.jpg",
+]
+wall = [
+  { line = [[-23489.8, 28308.2], [-23482.8, 28305.7], [-23476.8, 28306.7], [-23472.8, 28310.7], [-23472.0, 28315.7], [-23474.8, 28321.2], [-23479.8, 28327.2]], height = 0.9, finish = "Sandstone 97705c", cap = "Plaster d8cdb8", rail = 0.4 },
+  { line = [[-23454.3, 28325.2], [-23446.3, 28313.7], [-23440.3, 28307.7]], height = 0.9, finish = "Sandstone 97705c", cap = "Plaster d8cdb8" },
+]

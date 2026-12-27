@@ -100,9 +100,10 @@ fn parapet() -> f32 {
 
 /// Materials of the palette which finishes name, and the average color of each.
 type Named = (&'static str, fn(&Palette) -> MaterialId, u32);
-const NAMED: [Named; 2] = [
+const NAMED: [Named; 3] = [
     ("Paint", |p| p.paint, 0xffffff),
     ("Matte", |p| p.matte, 0xffffff),
+    ("Sandstone", |p| p.sandstone, crate::sandstone::AVERAGE),
 ];
 
 /// A surface and the color which the wall should have, e.g.,
@@ -167,7 +168,7 @@ impl Finish {
 /// sRGB as six hexadecimal digits.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(try_from = "String")]
-struct Tone(Color);
+pub(crate) struct Tone(pub(crate) Color);
 
 impl TryFrom<String> for Tone {
     type Error = String;

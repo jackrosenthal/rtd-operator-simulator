@@ -350,7 +350,7 @@ impl Finish {
     fn plain(&self) -> (Surface, Color) {
         let color = hex(&self.color);
         if self.surface == SANDSTONE {
-            let [r, g, b, a] = crate::sandstone::AVERAGE;
+            let [r, g, b, a] = rgb(crate::sandstone::AVERAGE);
             let part = |x: u8, y: u8| (u32::from(x) * u32::from(y) / 255) as u8;
             let average = [part(r, color[0]), part(g, color[1]), part(b, color[2]), a];
             return (Surface::Stone, average);
