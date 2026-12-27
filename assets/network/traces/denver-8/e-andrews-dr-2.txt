@@ -3,3 +3,9 @@ line 39.7774855,-104.8239371 39.7779200,-104.8241803 39.7780280,-104.8242415 39.
 trips 111
 map 0 94 <parking <drive >drive >parking
 map 101 147 <shoulder <drive <shoulder median >shoulder >drive >shoulder
+8 52 curb <parking none@3.8 <drive yy@.1 >drive none@-3.7 >parking curb
+52 59 curb <shoulder none@3.8 <drive yy@.1 >drive none@-3.7 >shoulder curb
+78 86 curb <shoulder none@3.6 <drive yy@.1/-.1 >drive none@-3.9 >shoulder curb
+86 110 curb <parking none@3.5/4 <drive yy@-.1/-.5 >drive none@-3.9/-4.6 >parking curb
+110 130 curb <parking none@4.6/7.4 <drive yy@.1/2.2 >shoulder yy@-.7/-1.3 >drive none@-4.6/-4.8 >parking curb
+130 140 curb <shoulder none@7.4/8.8 <drive yy@2.2/3.3 >shoulder yy@-1.3/-1.6 >drive none@-4.8 >shoulder curb

@@ -1,0 +1,267 @@
+street East 46th Avenue
+line 39.7788676,-104.8245810 39.7788898,-104.8245156 39.7789084,-104.8244583 39.7789249,-104.8244052 39.7789415,-104.8243490 39.7789543,-104.8243027 39.7789665,-104.8242554 39.7789778,-104.8242074 39.7789881,-104.8241588 39.7789972,-104.8241097 39.7790033,-104.8240726 39.7790102,-104.8240230 39.7790160,-104.8239733 39.7790205,-104.8239237 39.7790239,-104.8238743 39.7790264,-104.8238253 39.7790284,-104.8237644 39.7790296,-104.8236921 39.7790300,-104.8236086 39.7790279,-104.8232807 39.7790273,-104.8231177 39.7790258,-104.8215180 39.7790240,-104.8206779 39.7790241,-104.8201886 39.7790233,-104.8200119 39.7790223,-104.8199285 39.7790206,-104.8198564 39.7790184,-104.8197959 39.7790151,-104.8197352 39.7790104,-104.8196743 39.7790056,-104.8196255 39.7789999,-104.8195768 39.7789914,-104.8195162 39.7789836,-104.8194679 39.7789727,-104.8194080 39.7789607,-104.8193487 39.7789478,-104.8192901 39.7789341,-104.8192322 39.7789167,-104.8191636 39.7788988,-104.8190958 39.7788773,-104.8190177 39.7787393,-104.8185349 39.7785467,-104.8178546 39.7781822,-104.8165729 39.7779303,-104.8156784 39.7777182,-104.8149344 39.7770187,-104.8124658 39.7768660,-104.8119289 39.7768354,-104.8118199 39.7768117,-104.8117329 39.7767916,-104.8116568 39.7767726,-104.8115809 39.7767552,-104.8115057 39.7767417,-104.8114417 39.7767299,-104.8113778 39.7767196,-104.8113137 39.7767109,-104.8112490 39.7767036,-104.8111836 39.7766976,-104.8111176 39.7766921,-104.8110399 39.7766897,-104.8109953 39.7766873,-104.8109392 39.7766847,-104.8108376 39.7766837,-104.8107465 39.7766831,-104.8105028 39.7766818,-104.8103387 39.7766789,-104.8101411 39.7766748,-104.8099571
+curb <shoulder none <drive solid <drive curb median curb >drive dash >drive none >shoulder curb
+16.0 14.97 12.00 8.42 5.64 -6.07 -9.16 -12.40 -15.14
+23.0 14.88 12.43 8.76 5.84 -5.76 -8.77 -12.08 -14.68
+29.0 14.98 12.80 9.17 6.20 -5.32 -8.40 -11.80 -14.25
+32.0 15.06 12.75 9.41 6.43 -5.03 -8.21 -11.66 -14.03
+36.0 15.04 12.65 9.73 6.71 -4.65 -7.94 -11.40 -13.69
+42.0 14.96 12.50 10.15 6.94 -4.28 -7.58 -11.00 -13.24
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+42.0 14.96 12.50 10.15 6.94 -4.28 -7.58 -11.00 -13.24
+47.0 14.71 12.31 10.27 6.90 -4.28 -7.62 -11.07 -13.32
+50.0 14.57 12.20 10.26 6.79 -4.34 -7.68 -11.11 -13.38
+54.0 14.42 12.07 10.04 6.55 -4.52 -7.86 -11.20 -13.51
+60.0 14.26 11.90 9.56 6.11 -4.99 -8.18 -11.40 -13.84
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+60.0 14.26 11.90 9.56 6.65 -4.99 -8.18 -11.40 -13.84
+68.0 14.17 11.90 9.02 6.06 -5.52 -8.63 -11.80 -14.25
+76.0 14.21 11.90 8.61 5.66 -5.80 -9.01 -12.20 -14.66
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+76.0 14.21 11.90 8.61 5.19 -5.80 -9.01 -12.20 -14.66
+86.0 14.07 11.90 8.53 5.02 -5.85 -9.14 -12.20 -14.95
+101.0 14.10 11.90 8.58 5.19 -5.76 -9.12 -12.20 -14.86
+116.0 14.19 11.90 8.66 5.37 -5.73 -8.99 -12.20 -14.79
+128.0 14.22 11.90 8.66 5.38 -5.74 -8.91 -12.20 -14.79
+151.0 14.22 11.90 8.67 5.33 -5.79 -8.97 -12.20 -14.79
+171.0 14.44 11.90 8.65 5.28 -5.76 -8.96 -12.20 -14.77
+180.0 14.38 11.90 8.60 5.26 -5.72 -8.97 -12.20 -14.76
+199.0 14.10 11.90 8.60 5.24 -5.68 -8.99 -12.20 -14.79
+219.0 14.09 11.90 8.61 5.30 -5.69 -8.90 -12.20 -14.81
+229.0 14.04 11.90 8.60 5.32 -5.75 -8.98 -12.20 -14.80
+239.0 14.12 11.90 8.59 5.29 -5.75 -9.02 -12.20 -14.77
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+239.0 14.12 11.90 8.59 5.29 -5.75 -9.02 -12.20 -14.77
+247.0 14.65 11.90 8.63 5.28 -5.69 -9.01 -12.20 -14.81
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+247.0 14.65 11.90 8.63 5.28 -5.69 -9.01 -12.20 -14.81
+251.5 14.61 11.90 8.62 5.30 -5.71 -9.02 -12.20 -14.82
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+265.0 14.50 11.90 8.60 5.37 -5.76 -9.04 -12.20 -14.86
+270.0 14.46 11.90 8.59 5.39 -5.78 -9.05 -12.20 -14.87
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+270.0 14.46 11.90 8.59 5.39 -5.78 -9.05 -12.20 -14.87
+278.0 14.32 11.90 8.62 5.37 -5.70 -9.06 -12.20 -14.86
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+278.0 14.32 11.90 8.62 5.37 -5.70 -9.06 -12.20 -14.86
+311.0 14.50 11.90 8.60 5.23 -5.72 -9.02 -12.20 -14.77
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+311.0 14.50 11.90 8.60 5.23 -5.72 -9.02 -12.20 -14.77
+319.0 14.72 11.90 8.63 5.17 -5.64 -9.00 -12.20 -14.87
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+319.0 14.72 11.90 8.63 5.17 -5.64 -9.00 -12.20 -14.87
+324.0 14.66 11.90 8.63 5.19 -5.65 -9.07 -12.20 -14.87
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+340.0 14.48 11.90 8.62 5.27 -5.69 -8.93 -12.20 -14.85
+347.0 14.40 11.90 8.62 5.30 -5.71 -9.04 -12.20 -14.85
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+347.0 14.40 11.90 8.62 5.30 -5.71 -9.04 -12.20 -14.85
+355.0 14.40 11.90 8.66 5.27 -5.70 -9.02 -12.20 -14.87
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+355.0 14.40 11.90 8.66 5.27 -5.70 -9.02 -12.20 -14.87
+380.0 14.34 11.90 8.53 5.21 -5.78 -9.05 -12.20 -14.85
+394.0 14.30 11.90 8.59 5.28 -5.75 -9.06 -12.20 -14.81
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+394.0 14.30 11.90 8.59 5.28 -5.75 -9.06 -12.20 -14.81
+402.0 14.97 11.90 8.71 5.41 -5.70 -8.98 -12.20 -14.71
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+402.0 14.97 11.90 8.71 5.41 -5.70 -8.98 -12.20 -14.71
+411.0 15.13 11.90 8.93 5.66 -5.46 -8.83 -12.20 -14.42
+420.0 15.29 11.90 9.04 5.88 -5.30 -8.64 -12.20 -14.27
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+420.0 15.29 11.90 9.04 5.88 -5.30 -8.64 -12.20 -14.27
+428.0 14.96 11.90 8.98 5.90 -5.23 -8.72 -12.20 -14.22
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+428.0 14.96 11.90 8.98 5.90 -5.23 -8.72 -12.20 -14.22
+436.0 14.94 11.90 9.12 5.92 -5.16 -8.59 -12.20 -14.20
+444.0 15.05 11.90 9.11 5.80 -5.25 -8.56 -12.20 -14.17
+449.0 15.02 11.90 9.07 5.75 -5.26 -8.60 -12.20 -14.21
+460.0 14.70 11.90 8.83 5.49 -5.59 -8.77 -12.20 -14.61
+469.0 14.48 11.90 8.69 5.37 -5.72 -9.02 -12.20 -14.90
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+469.0 14.48 11.90 8.69 5.37 -5.72 -9.02 -12.20 -14.90
+477.0 14.99 11.90 8.56 5.19 -5.90 -8.95 -12.20 -14.99
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+477.0 14.99 11.90 8.56 5.19 -5.90 -8.95 -12.20 -14.99
+487.0 14.87 11.90 8.49 5.15 -5.94 -9.13 -12.20 -14.98
+495.0 14.78 11.90 8.48 5.17 -5.87 -9.14 -12.20 -14.95
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+495.0 14.78 11.90 8.48 5.17 -5.87 -9.14 -12.20 -14.95
+503.0 14.11 11.90 8.58 5.22 -5.79 -9.03 -12.20 -14.92
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+503.0 14.11 11.90 8.58 5.22 -5.79 -9.03 -12.20 -14.92
+513.0 14.35 11.90 8.57 5.27 -5.83 -9.07 -12.20 -14.87
+524.0 14.41 11.90 8.59 5.33 -5.88 -9.06 -12.20 -14.81
+545.0 14.53 11.90 8.54 5.33 -5.73 -9.11 -12.20 -14.82
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+545.0 14.53 11.90 8.54 5.33 -5.73 -9.11 -12.20 -14.82
+553.0 14.68 11.90 8.56 5.30 -5.75 -8.97 -12.20 -14.82
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+553.0 14.68 11.90 8.56 5.30 -5.75 -8.97 -12.20 -14.82
+572.0 14.78 11.90 8.52 5.29 -5.77 -9.04 -12.20 -14.85
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+572.0 14.78 11.90 8.52 5.29 -5.77 -9.04 -12.20 -14.85
+580.0 14.08 11.90 8.52 5.28 -5.77 -9.06 -12.20 -14.87
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+580.0 14.08 11.90 8.52 5.28 -5.77 -9.06 -12.20 -14.87
+590.0 14.34 11.90 8.53 5.27 -5.74 -9.03 -12.20 -14.82
+603.0 14.36 11.90 8.56 5.27 -5.67 -9.02 -12.20 -14.77
+613.0 14.28 11.90 8.54 5.31 -5.62 -9.04 -12.20 -14.79
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+613.0 14.28 11.90 8.54 5.31 -5.62 -9.04 -12.20 -14.79
+621.0 14.27 11.90 8.57 5.39 -5.47 -9.02 -12.20 -14.83
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+621.0 14.27 11.90 8.57 5.39 -5.47 -9.02 -12.20 -14.83
+626.0 14.27 11.90 8.59 5.35 -5.51 -9.01 -12.20 -14.84
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+641.5 14.26 11.90 8.66 5.24 -5.64 -8.97 -12.20 -14.89
+648.0 14.26 11.90 8.65 5.19 -5.69 -8.95 -12.20 -14.91
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+648.0 14.26 11.90 8.65 5.19 -5.69 -8.95 -12.20 -14.91
+656.0 14.33 11.90 8.69 5.25 -5.67 -9.00 -12.20 -14.74
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+656.0 14.33 11.90 8.69 5.25 -5.67 -9.00 -12.20 -14.74
+665.0 14.39 11.90 8.66 5.28 -5.75 -8.98 -12.20 -14.73
+682.0 14.30 11.90 8.65 5.31 -5.73 -8.93 -12.20 -14.81
+692.0 14.24 11.90 8.61 5.32 -5.66 -8.93 -12.20 -14.66
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+692.0 14.24 11.90 8.61 5.32 -5.66 -8.93 -12.20 -14.66
+700.0 14.61 11.90 8.73 5.33 -5.59 -8.95 -12.20 -15.57
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+700.0 14.61 11.90 8.73 5.33 -5.59 -8.95 -12.20 -15.57
+710.0 14.53 11.90 8.74 5.33 -5.56 -8.87 -12.20 -15.25
+722.0 14.44 11.90 8.72 5.33 -5.59 -8.90 -12.20 -14.86
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+722.0 14.44 11.90 8.72 5.33 -5.59 -8.90 -12.20 -14.86
+730.0 14.31 11.90 8.70 5.37 -5.64 -8.96 -12.20 -14.83
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+730.0 14.31 11.90 8.70 5.37 -5.64 -8.96 -12.20 -14.83
+739.0 14.26 11.90 8.65 5.36 -5.72 -8.95 -12.20 -14.88
+751.0 14.32 11.90 8.62 5.32 -5.75 -8.97 -12.20 -14.90
+757.0 14.35 11.90 8.63 5.29 -5.75 -8.98 -12.20 -14.83
+767.0 14.44 11.90 8.63 5.30 -5.75 -9.00 -12.20 -14.56
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+767.0 14.44 11.90 8.63 5.30 -5.75 -9.00 -12.20 -14.56
+775.0 14.67 11.90 8.60 5.19 -5.83 -8.90 -12.20 -15.24
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+775.0 14.67 11.90 8.60 5.19 -5.83 -8.90 -12.20 -15.24
+778.0 14.63 11.90 8.60 5.21 -5.81 -8.91 -12.20 -15.20
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+794.0 14.40 11.90 8.61 5.33 -5.70 -9.01 -12.20 -14.97
+800.0 14.32 11.90 8.61 5.38 -5.66 -9.03 -12.20 -14.89
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+800.0 14.32 11.90 8.61 5.38 -5.66 -9.03 -12.20 -14.89
+808.0 14.20 11.90 8.62 5.21 -5.63 -9.03 -12.20 -14.82
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+808.0 14.20 11.90 8.62 5.21 -5.63 -9.03 -12.20 -14.82
+818.0 14.24 11.90 8.62 5.35 -5.68 -8.99 -12.20 -14.85
+834.0 14.28 11.90 8.65 5.33 -5.73 -8.97 -12.20 -14.85
+847.0 14.27 11.90 8.65 5.35 -5.67 -8.94 -12.20 -14.67
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+847.0 14.27 11.90 8.65 5.35 -5.67 -8.94 -12.20 -14.67
+855.0 16.27 11.90 8.67 5.32 -5.63 -8.90 -12.20 -16.15
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+855.0 16.27 11.90 8.67 5.32 -5.63 -8.90 -12.20 -16.15
+872.0 14.54 11.90 8.67 5.24 -5.62 -8.99 -12.20 -15.22
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+872.0 14.54 11.90 8.67 5.24 -5.62 -8.99 -12.20 -15.22
+880.0 14.31 11.90 8.69 5.25 -5.65 -8.96 -12.20 -14.58
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+880.0 14.31 11.90 8.69 5.25 -5.65 -8.96 -12.20 -14.58
+890.0 14.32 11.90 8.65 5.24 -5.71 -8.96 -12.20 -14.79
+920.0 14.29 11.90 8.66 5.31 -5.73 -8.96 -12.20 -14.79
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+920.0 14.29 11.90 8.66 5.31 -5.73 -8.96 -12.20 -14.79
+928.0 14.66 11.90 8.67 5.32 -5.69 -9.01 -12.20 -14.92
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+928.0 14.66 11.90 8.67 5.32 -5.69 -9.01 -12.20 -14.92
+947.0 14.88 11.90 8.71 5.30 -5.67 -8.90 -12.20 -15.43
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+947.0 14.88 11.90 8.71 5.30 -5.67 -8.90 -12.20 -15.43
+955.0 14.28 11.90 8.61 5.29 -5.67 -8.95 -12.20 -14.68
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+955.0 14.28 11.90 8.61 5.29 -5.67 -8.95 -12.20 -14.68
+985.0 14.38 11.90 8.64 5.26 -5.74 -8.97 -12.20 -14.80
+995.0 14.39 11.90 8.57 5.30 -5.78 -8.98 -12.20 -14.80
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+995.0 14.39 11.90 8.57 5.30 -5.78 -8.98 -12.20 -14.80
+1003.0 14.43 11.90 8.64 5.34 -5.62 -8.98 -12.20 -14.89
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+1003.0 14.43 11.90 8.64 5.34 -5.62 -8.98 -12.20 -14.89
+1007.0 14.41 11.90 8.63 5.33 -5.67 -8.98 -12.20 -14.87
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+1022.0 14.36 11.90 8.62 5.27 -5.84 -8.98 -12.20 -14.78
+1026.0 14.34 11.90 8.61 5.26 -5.89 -8.98 -12.20 -14.76
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+1026.0 14.34 11.90 8.61 5.26 -5.89 -8.98 -12.20 -14.76
+1034.0 14.33 11.90 8.64 5.25 -5.82 -9.00 -12.20 -14.75
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+1034.0 14.33 11.90 8.64 5.25 -5.82 -9.00 -12.20 -14.75
+1044.0 14.41 11.90 8.60 5.20 -5.78 -9.00 -12.20 -14.83
+1063.0 14.34 11.90 8.59 5.28 -5.72 -8.99 -12.20 -14.84
+1074.0 14.35 11.90 8.69 5.27 -5.73 -8.97 -12.20 -14.74
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+1074.0 14.35 11.90 8.69 5.27 -5.73 -8.97 -12.20 -14.74
+1082.0 14.74 11.90 8.65 5.25 -5.74 -9.00 -12.20 -15.33
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+1082.0 14.74 11.90 8.65 5.25 -5.74 -9.00 -12.20 -15.33
+1092.0 14.63 11.90 8.68 5.29 -5.79 -8.95 -12.20 -15.14
+1102.0 14.52 11.90 8.51 5.33 -5.85 -8.96 -12.20 -14.96
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+1102.0 14.52 11.90 8.51 5.33 -5.85 -8.96 -12.20 -14.96
+1110.0 14.47 11.90 8.66 5.30 -5.84 -9.05 -12.20 -14.84
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+1110.0 14.47 11.90 8.66 5.30 -5.84 -9.05 -12.20 -14.84
+1126.0 14.52 11.90 8.67 5.25 -5.80 -8.98 -12.20 -14.78
+1136.0 14.53 11.90 8.62 5.22 -5.81 -9.07 -12.20 -14.79
+1152.0 14.35 11.90 8.49 5.00 -5.98 -9.20 -12.20 -14.95
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+1152.0 14.35 11.90 8.49 5.00 -5.98 -9.20 -12.20 -14.95
+1160.0 14.06 11.75 8.34 4.87 -6.19 -9.37 -12.30 -15.86
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none
+1160.0 14.06 11.75 8.34 4.87 -6.19 -9.37 -12.30
+1169.0 13.89 11.62 8.22 4.82 -6.31 -9.34 -12.39
+1180.0 13.82 11.75 8.25 4.80 -5.98 -9.22 -12.30
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+1180.0 13.82 11.75 8.25 4.80 -5.98 -9.22 -12.30 -15.32
+1188.0 13.72 11.90 8.27 4.94 -6.11 -9.25 -12.20 -15.22
+curb <parking none <drive dash <drive curb median curb >drive dash >drive none >parking curb
+1188.0 13.72 11.90 8.27 4.94 -6.11 -9.25 -12.20 -15.22
+1197.0 13.80 11.90 8.23 5.02 -6.18 -9.27 -12.20 -15.14
+1209.0 14.02 11.90 8.45 5.16 -5.99 -9.15 -12.20 -14.94
+1216.0 14.11 11.90 8.55 5.30 -5.94 -9.16 -12.20 -14.70
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+1216.0 14.11 11.90 8.55 5.30 -5.94 -9.16 -12.20 -14.70
+1224.0 14.73 11.90 8.84 5.40 -5.49 -8.96 -12.20 -14.61
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+1224.0 14.73 11.90 8.84 5.40 -5.49 -8.96 -12.20 -14.61
+1227.5 14.69 11.92 8.85 5.40 -5.50 -9.02 -12.22 -14.63
+none <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder none
+1243.0 14.53 11.99 8.89 5.39 -5.54 -9.31 -12.29 -14.72
+1246.0 14.50 12.00 8.90 5.39 -5.55 -9.36 -12.30 -14.74
+curb <shoulder none <drive dash <drive curb median curb >drive dash >drive none >shoulder curb
+1246.0 14.50 12.00 8.90 5.39 -5.55 -9.36 -12.30 -14.74
+1254.0 14.37 12.00 8.90 5.39 -5.69 -9.47 -12.30 -14.75
+1261.5 14.35 12.00 8.93 5.37 -5.69 -9.50 -12.30 -14.75
+curb <parking none <drive dash <drive curb median curb >drive solid >drive none >shoulder curb
+1261.5 14.35 12.00 8.93 5.37 -5.69 -9.50 -12.30 -14.75
+1276.0 14.41 12.10 9.14 5.38 -5.61 -9.51 -12.30 -14.70
+curb <shoulder none <drive dash <drive curb median curb >drive solid >drive none >shoulder curb
+1276.0 14.41 12.10 9.14 5.38 -5.61 -9.51 -12.30 -14.70
+1284.0 14.47 12.18 9.31 5.39 -5.58 -9.50 -12.30 -14.67
+1291.0 14.56 12.20 9.44 5.44 -5.37 -9.46 -12.30 -14.60
+note 319 347 crosswalks and stop bars newer than DRAPP, from Esri's photo of September 26, 2025
+stop > 318.4/318.6 -5.6 -12.2
+walk 322.5/323.5 14.7 -14.9
+walk 340.5/341.5 14.5 -14.9
+stop < 346.1/346.1 11.9 5.3
+note 621 648 crosswalks and stop bars newer than DRAPP, from Esri's photo of September 26, 2025; a tree hides most of the bar at 621
+stop > 621.2/621.2 -5.5 -12.2
+walk 624.5/624.5 14.3 -14.8
+walk 643.5/643.0 14.3 -14.9
+stop < 648.4/648.4 11.9 5.2
+stop > 1292.6/1292.2 -5.4 -12.3
+walk 1296.0/1295.0 14.6 -14.6
+note 775 1007 crosswalks over the upper half, newer than DRAPP, from Esri's photo of September 26, 2025
+walk < 776.7/776.7 14.6 5.2
+walk < 1004.8/1004.8 14.4 5.3

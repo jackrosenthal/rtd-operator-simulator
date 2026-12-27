@@ -6,3 +6,17 @@ map 71 120 >drive:left >drive:left >drive >drive
 map 120 152 >drive >drive >parking
 map 152 201 >parking >drive >drive >bike
 map 201 235 <bike <drive <drive median >parking >drive >drive >bike
+half 28
+1 52 curb@8.8/8.8/8.9/8.9 >drive solid@5.1/5/5/5.2 >drive solid@1.8/1.7/1.6/1.7 >drive dash@-1.7/-1.8/-1.9/-1.7 >drive solid@-5/-5.1/-5.2/-5 >drive:right curb@-9.1/-9.1/-9.1/-9
+stop > 53.5/54
+walk 56.6/56.8
+85.5 105 curb@8.4/8.1 >drive:left solid@4.4/4.2 >drive:left solid@1.1/0.7 >drive dash@-2.3/-2.5 >drive curb@-6.4/-6.6
+stop > 106.1/106.6
+walk 133.5/134.5
+137 145 curb@4.7/4.9 >drive dash@0.4/0.9 >drive curb@-5.2/-4.2/-4
+148 150 curb@5 >drive dash@1/1.1 >drive none@-2.4 >shoulder curb@-5.4/-6.3
+150 157 curb@5/5.2 >drive dash@1.1/1.2 >drive none@-2.4 >bike none@-3.9 >shoulder curb@-6.4/-6.5
+157 172 curb@5.2/5.3/5.3/5.2/5.1 >drive dash@1.2/1.2/1.2/1.1/1 >drive solid@-2.4/-2.3/-2.2/-2.2/-2.2 >bike solid@-3.9/-3.8/-3.8/-3.8/-3.8 >shoulder curb@-6.5/-6.5/-6.6/-6.6/-6.6
+172 180 curb@=5.1/4.8/4.6 >drive dash@=1/0.9/0.4 >drive solid@=-2.2/-2.5/-3.1 >bike solid@=-3.8/-4.1/-4.6 >shoulder curb@=-6.6/-7/-7.5
+180 204 curb@=4.6/3.8/2.6/1/-0.8/-3/-5.2 >drive dash@=0.4/-0.6/-1.8/-3.8/-5.9/-8.3/-10.6 >drive solid@=-3.1/-4.2/-5.7/-7.6/-10/-12.6/-14.8 >bike solid@=-4.6/-5.6/-7.2/-9.3/-11.8/-14.4/-16.8 >shoulder curb@=-7.5/-8.5/-10.1/-12.1/-14.4/-17/-19.2
+204 233 curb@=-5.2/-7.1/-8.8/-10/-10.9/-11.3/-11.2/-11 >drive dash@=-10.6/-12.8/-13.9/-14.9/-15.4/-15.6/-15.7/-15.6 >drive solid@=-14.8/-16.7/-17.9/-18.6/-19/-19.2/-19/-18.9 >bike solid@=-16.8/-18.7/-19.8/-20.4/-20.7/-20.8/-20.8/-20.5 >shoulder curb@=-19.2/-21.1/-22.3/-22.9/-23.3/-23.4/-23.4/-23.3

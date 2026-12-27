@@ -8,3 +8,32 @@ map 281 298 <shoulder <drive <drive <shoulder median >drive >drive
 map 298 439 <drive <drive median >drive >drive
 map 439 450 <drive <drive median >drive >drive >parking
 map 450 597 <drive <drive median >drive >drive
+photo esri 0 65 aligned
+photo esri 170 265 aligned
+note 0 65 rebuilt with a signal after DRAPP; Esri's photo of September 26, 2025
+note 170 265 left lane and painted island newer than DRAPP, from Esri's photo of September 26, 2025
+walk 10
+stop < 12.9
+15 50 curb@15.3/15.2/15.2 <drive dash@11.4/11.2/11.1 <drive solid@8/7.9/7.8 <drive:left curb@4.3/4.7/5.3 median curb@-5.6/-5.9/-6.3 >drive dash@-9.6/-9.6/-9.7 >drive curb@-14/-14.1/-14.3
+50 80 curb@15.2/15/14.7 <drive dash@11.1/10.8/10.5 <drive dots@7.8/7.5/7.1 <drive:left curb@5.3/6/6.8 median curb@-6.3/-6.4/-6.6 >drive dash@-9.7/-10/-10.3 >drive curb@-14.3/-14.6/-15
+80 187 curb@14.7/14.6/14.6/14.5/14.3/14.1 <drive dash@10.5/10.2/10.3/10.4/10.2/9.8 <drive curb@6.8/6.7/6.7/6.6/6.5/6.3 median curb@-6.6/-6.7/-6.8/-6.8/-6.8/-5.7 >drive dash@-10.3/-10.5/-10.5/-10.5/-10.7/-10.9 >drive curb@-15/-15/-15/-15/-15/-15.1
+187 202 curb@14.1/14 <drive dash@9.8/9.6 <drive curb@6.3/6 median curb@-5.7/-4.4 >drive:left none@-7.9/-8.2 >drive dash@-10.9/-11.2 >drive curb@=-15.1/-15.4
+202 222 curb@14/13.6 <drive dash@9.6/9.2 <drive curb@6/5.6 median curb@-4.4/-2.5 >drive:left solid@-7.3/-5.5 >shoulder solid@-8.2 >drive dash@-11.2/-11.4 >drive curb@-15.4/-15.6
+222 255 curb@13.6/13.4/13.4 <drive dash@9.2/9.4/9.8 <drive curb@5.6/5.7/6 median curb@-2.5/-1.6/-1 >drive:left solid@-5.5/-5.2/-5 >shoulder solid@-8.2/-7.9/-7.6 >drive dash@-11.4/-11.2/-10.7 >drive curb@-15.6/-15.4/-15.1
+255 262 none@=13.89 <drive dash@9.8 <drive curb@=6.04 median curb@=-0.56 >drive:left solid@-4.88 >shoulder solid@-7.56 >drive dash@-10.6 >drive none@=-14.59
+300 303 none@=15.55 <drive dash@11.86 <drive solid@8.42 <shoulder solid@5.67 <drive:left curb@=2.12 median curb@=-4.01 >drive dash@-8.68 >drive none@=-13.44
+stop > 262.5
+walk 264.3/265.7
+walk 297/297.3
+stop < 300.6/299.5
+303 328 curb@15.6/15.3 <drive dash@11.8/11.5 <drive solid@8.4/8.2 <shoulder solid@5.4/8.2 <drive:left curb@2/4.4 median curb@-4.1/-5 >drive dash@-8.8/-9.1 >drive curb@-13.4/-13.5
+328 376 curb@15.3/14.8/14.6 <drive dash@11.5/10.9/10.5 <drive dots@8.2/7.7/7.1 <drive:left curb@4.4/5.6/6.6 median curb@-5/-5.7/-6.3 >drive dash@-9.1/-9.6/-10 >drive curb@-13.5/-14.1/-14.6
+376 431 curb@14.6 <drive dash@10.5/10.4/10.4/10.4 <drive curb@6.6/6.8/6.8/6.8 median curb@-6.3/-6.4/-6.4/-6.4 >drive dash@-10/-10.1/-10.1/-10.1 >drive curb@-14.6/-14.7/-14.7/-14.7
+431 453 curb@14.6/14.3 <drive dash@10.4 <drive curb@6.8/6.5 median curb@-6.4/-6.6 >drive dash@-10.1 >drive curb@=-14.7/-14.9
+453 491 curb@14.3 <drive dash@10.4/10.2/10.2 <drive curb@6.5 median curb@-6.6/-6.7/-6.6 >drive dash@-10.1/-10.2/-10.2 >drive curb@-14.9
+491 549 curb@14.3 <drive dash@10.2/10.2/10.2/10.3 <drive curb@6.5/6.5/6.5/6.6 median curb@-6.6/-5.5/-4.2/-3 >drive:left dots@-7/-6.9/-6.9/-6.8 >drive dash@-10.2/-10.2/-10.2/-10 >drive curb@-14.9/-14.9/-14.9/-14.6
+549 581 curb@14.3/14.5/14.6 <drive dash@10.3/10.5/10.8 <drive curb@6.6/6.8/6.9 median curb@-3/-0.7/1.1 >drive:left solid@-6.6/-4.9/-2.7 >shoulder solid@-6.8/-6.4/-5.9 >drive dash@-10/-9.8/-9.4 >drive curb@-14.6/-14.2/-13.9
+stop > 586.2
+note 580 592 stop bars and crosswalk from Esri's photo of September 26, 2025; the left lane's bar is at 582.8
+walk 589
+good 255 262

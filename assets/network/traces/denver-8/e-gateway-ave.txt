@@ -4,3 +4,51 @@ trips 89
 map 0 9 <shoulder <drive <drive <drive <shoulder median >shoulder >drive >drive >shoulder
 map 11 44 <bike <drive <drive <drive median >drive >drive >bike
 map 44 780 <bike <drive <drive median >drive >drive >bike
+note 0 780 restriped after DRAPP; Esri's photo of September 26, 2025
+photo esri 0 780 aligned
+walk 8.3/8
+stop < 11.7
+13 38 curb@15.6 <bike solid@=14 <shoulder solid@=13.3 <drive dash@10.3 <drive solid@7.4 <shoulder solid@2.4/7.3 <drive:left curb@=-1.5/3.4 median curb@=-5.5/-5.4 >drive dash@-9.6/-9.4 >drive solid@=-14/-13.7 >shoulder solid@=-14.7/-14.4 >bike curb@-16.3/-16.1
+38 70 curb@=15.6/15.8/16.7 <bike solid@=14/14.2/15 <shoulder solid@=13.3/13.5/14.3 <drive dash@10.3/10.6/11.5 <drive none@7.1/7.4/8.3 <drive:left curb@=3.4/5.1/6 median curb@=-5.4/-5.2/-5.1 >drive dash@-9.4/-9.3/-9 >drive solid@=-13.7/-13.5/-12.9 >shoulder solid@=-14.4/-14.2/-13.6 >bike curb@-16.1/-15.9/-15.5
+70 113 curb@16.7/18.1/19 <bike solid@=15/16.8/17.3 <shoulder solid@=14.3/16.1/16.6 <drive dash@11.5/13.4/13.7 <drive curb@=6/8.4/9.6 median curb@=-5.1/-6.5/-8.9 >drive dash@-9/-10.6/-13 >drive solid@=-12.9/-13.5/-16 >shoulder solid@=-13.6/-14.2/-16.7 >bike curb@-15.5/-15.8/-18.1
+note 113 149 no bike lane markings between the trees
+113 149 curb@19/19.1/19.1 <shoulder none@=16.6/16.6/16.7 <drive dash@13.7/13.4/13.4 <drive curb@9.6/9.7/9.7 median curb@-8.9/-9.4/-9.4 >drive dash@-13/-13.4/-13.4 >drive solid@=-16/-16.3/-16.3 >shoulder solid@=-16.7/-17/-17 >bike curb@-18.1/-18.6/-18.6
+149 156 none@=18.85 <shoulder none@=16.7 <drive dash@13.52 <drive curb@=9.91 median curb@=-9.13 >drive dash@-13.15 >drive solid@-16.3 >shoulder solid@-17 >bike none@=-19
+159 171 none@=18.98 <bike none@=17.4 <shoulder none@=16.7 <drive none@=13.62 <drive none@=9.7 shoulder none@=-9.4 >drive none@=-13.1 >drive none@=-16.3 >shoulder dots@-17 >bike:green none@=-18.6
+174 177 none@=18.98 <bike solid@17.4 <shoulder solid@16.7 <drive dash@13.62 <drive curb@=9.7 median curb@=-9.4 >drive dash@-13.1 >drive solid@-16.3 >shoulder solid@-17 >bike none@=-18.6
+177 186 curb@19 <bike solid@=17.4 <shoulder solid@=16.7 <drive dash@13.6 <drive curb@=9.7 median curb@=-9.4 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@=-18.6
+186 219 curb@19 <bike solid@=17.4 <shoulder solid@=16.7 <drive dash@13.6 <drive curb@9.7 median curb@-9.4 >drive dash@-13.4 >drive dots@=-16.3 >shoulder dots@=-17 >bike curb@-18.6/-18.6/-18.5
+219 224 curb@19 <bike solid@=17.4 <shoulder solid@=16.7 <drive dash@13.6 <drive curb@9.7 median curb@-9.4 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@-18.5
+224 239 curb@19 <bike solid@=17.4 <shoulder solid@=16.7 <drive dash@13.6 <drive curb@9.7 median curb@-9.4 >drive dash@-13.4 >drive dots@=-17 >bike:green curb@=-18.5
+239 309 curb@19 <bike solid@=17.4 <shoulder solid@=16.7 <drive dash@13.6 <drive curb@9.7 median curb@-9.4 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@-18.5/-18.5/-18.5/-18.4/-18.4
+309 315 none@=18.79/18.72 <bike none@=17.4 <shoulder none@=16.7 <drive dash@13.61 <drive curb@=9.97/9.92 median curb@=-9.64/-9.6 >drive dash@-13.38/-13.39 >drive none@=-16.3 >shoulder none@=-17 >bike none@=-18.08/-18.23
+318 331 none@=18.68/18.52 <bike none@=17.4 <shoulder none@=16.7 <drive none@=13.61/13.62 <drive none@=9.9/9.79 shoulder none@=-9.57/-9.48 >drive none@=-13.39/-13.41 >drive none@=-16.3 >shoulder dots@-17 >bike:green none@=-18.3/-18.63
+336 342 none@=18.46/18.39 <bike solid@17.4 <shoulder solid@16.7 <drive dash@13.62 <drive curb@=9.75/9.7 median curb@=-9.44/-9.4 >drive dash@-13.41/-13.42 >drive solid@-16.3 >shoulder solid@-17 >bike none@=-18.75/-18.9
+stop > 309.3
+walk 314.5
+walk 335
+stop < 339.7
+342 394 curb@19 <bike solid@=17.4 <shoulder solid@=16.7 <drive dash@13.6 <drive curb@=9.7 median curb@=-9.4 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@-18.4
+394 412 curb@=19 <bike solid@=17.4 <shoulder solid@=16.7 <drive dash@13.6 <drive curb@9.7 median curb@-9.4 >drive dash@-13.4 >drive dots@=-17 >bike:green curb@=-18.4
+412 417 curb@=19 <bike solid@=17.4 <shoulder solid@=16.7 <drive dash@13.6 <drive curb@9.7 median curb@-9.4 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@=-18.4
+417 455 curb@19 <bike dots@=17.4/17.4/17.3 <shoulder dots@=16.7/16.7/16.6 <drive dash@13.6 <drive curb@9.7 median curb@-9.4 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@-18.4
+455 463 curb@19 <bike solid@=17.3 <shoulder solid@=16.6 <drive dash@13.6 <drive curb@9.7 median curb@-9.4/-9.3 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@-18.4
+463 470 none@=18.45/18.67 <bike none@=17.3 <shoulder none@=16.6 <drive dash@13.75/13.72 <drive curb@=9.98 median curb@=-8.95/-8.98 >drive dash@-13.28/-13.3 >drive none@=-16.3 >shoulder none@=-17 >bike none@=-18.43/-18.38
+470 487 none@=18.67/19.21 <bike:green dots@17.3 <shoulder none@=16.6 <drive none@=13.72/13.65 <drive none@=9.98/9.97 shoulder none@=-8.98/-9.07 >drive none@=-13.3/-13.34 >drive none@=-16.3 >shoulder dots@-17 >bike:green none@=-18.38/-18.25
+487 493 none@=19.21/19.4 <bike dots@17.3 <shoulder none@=16.6 <drive dash@13.65/13.63 <drive curb@=9.97 median curb@=-9.07/-9.1 >drive dash@-13.34/-13.35 >drive none@=-16.3 >shoulder none@=-17 >bike none@=-18.25/-18.21
+493 516 curb@19/18.9 <bike solid@=17.3 <shoulder solid@=16.6 <drive dash@13.6 <drive curb@9.7 median curb@-9.3 >drive dash@-13.4 >drive dots@=-16.3 >shoulder dots@=-17 >bike curb@-18.4
+516 542 curb@18.9 <bike solid@=17.3 <shoulder solid@=16.6 <drive dash@13.6 <drive curb@9.7 median curb@-9.3 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@-18.4
+542 547 curb@=18.9 <bike:green dots@=17.3 <drive dash@13.6 <drive curb@=9.7 median curb@=-9.3 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@-18.4
+547 568 curb@=18.9 <bike:green dots@=17.3 <drive dash@13.6 <drive curb@9.7 median curb@-9.3 >drive dash@-13.4 >drive dots@=-17 >bike:green curb@=-18.4/-18.1
+568 585 curb@=18.9 <bike solid@=17.3 <shoulder solid@=16.6 <drive dash@13.6/13.5 <drive curb@=9.7 median curb@=-9.3 >drive dash@-13.4 >drive solid@=-16.3 >shoulder solid@=-17 >bike curb@-18.1
+585 619 curb@=18.9/18.9/18.6 <bike solid@=17.3/17.3/17.1 <shoulder solid@=16.6/16.6/16.4 <drive dash@13.5/13.5/13.3 <drive curb@=9.7/9.7/9.6 median curb@=-9.3/-9.3/-9.2 >drive dash@-13.4/-13.4/-13.2 >drive dots@=-16.3/-16.3/-16.2 >shoulder dots@=-17/-17/-16.9 >bike curb@-18.1/-18/-18
+619 624 curb@18.6/18.5 <bike solid@=17.1 <shoulder solid@=16.4 <drive dash@13.3/13.2 <drive curb@=9.6/9.5 median curb@=-9.2/-9.1 >drive dash@-13.2 >drive solid@=-16.2/-16.1 >shoulder solid@=-16.9/-16.8 >bike curb@-18
+624 642 curb@18.5/18.1 <bike solid@=17.1/17 <shoulder solid@=16.4/16.3 <drive dash@13.2/12.6 <drive curb@=9.5/8.9 median curb@=-9.1/-8.8 >drive dash@-13.2/-12.7 >drive dots@=-16.8/-16.4 >bike:green curb@=-18/-17.6
+642 697 curb@18.1/17.4/16.9/16.3 <bike solid@=17/16.4/15.6/14.8 <shoulder solid@=16.3/15.7/14.9/14.1 <drive dash@12.6/12.1/11.5/11 <drive curb@=8.9/8.2/7.6/6.9 median curb@=-8.8/-8.2/-7.5/-6.9 >drive dash@-12.7/-12.1/-11.5/-10.9 >drive solid@=-15.7/-15.2/-14.5/-14 >shoulder solid@=-16.4/-15.9/-15.2/-14.7 >bike curb@-17.6/-17/-16.4/-16
+697 721 curb@=16.3/15.4 <bike:green dots@=14.8/13.9 <drive dash@11/10.1 <drive curb@6.9/6.2 median curb@-6.9/-6.2 >drive dash@-10.9/-10.1 >drive solid@=-14/-13.1 >shoulder solid@=-14.7/-13.8 >bike curb@-16/-15.2
+721 771 curb@15.4/14.6/13.8 <bike solid@=13.9/13.2/12.4 <shoulder solid@=13.2/12.5/11.7 <drive dash@10.1/9.4/8.6 <drive curb@6.2/5.5/4.7 median curb@-6.2/-5.4/-4.5 >drive dash@-10.1/-9/-8.2 >drive solid@=-13.1/-12.3/-11.4 >shoulder solid@=-13.8/-13/-12.1 >bike curb@-15.2/-14.1/-13.2
+stop > 773/772.6
+walk 777/778
+note 159 487 the photo shows the bars of the bike crossings, but their green only faintly
+good 174 177
+good 336 342

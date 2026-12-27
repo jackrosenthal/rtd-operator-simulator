@@ -7,3 +7,36 @@ map 778 1018 <drive <drive center:left >drive >drive
 map 1018 1119 <parking <drive <drive >drive >drive
 map 1119 1226 <drive <drive >drive:left >drive >drive:right
 map 1226 1242 <parking <drive <drive >drive >drive >parking
+walk 3.6
+8 27 curb@8.4 <drive solid@4.5 <drive solid@1.4 <drive:left y@-1.8 >drive dash@-4.9 >drive curb@-8.5
+27 45 curb@8.4 <drive dash@4.5/4.6 <drive none@1.5 <drive:left yturn@-1.8/-1.7 >drive dash@-4.9/-4.6 >drive curb@-8.5
+45 69 curb@8.4/8.3 <drive dash@4.6/4.8 <drive yturn@1.6 center yturn@-1.7/-1.5 >drive dash@-4.6/-4.4 >drive curb@-8.5
+69 85 curb@=8.3 <drive dash@4.8 <drive yturn@1.6 center yturn@-1.5/-1.4 >drive dash@-4.4 >drive curb@=-8.5
+85 199 curb@8.3/8.3/8.2/8.2/8.2/8.6/9 <drive dash@4.8/4.8/4.8/4.8/4.8/5.1/5.4 <drive yturn@1.6/1.6/1.6/1.5/1.5/2.1/2.4 center yturn@-1.4/-1.4/-1.5/-1.5/-1.5/-1.1/-0.7 >drive dash@-4.4/-4.4/-4.4/-4.4/-4.4/-4.2/-4.1 >drive curb@-8.5/-8.5/-8.5/-8.5/-8.4/-7.7/-7.5
+199 215 curb@=9 <drive dash@5.4/5.7 <drive yturn@2.4/2.5 center yturn@-0.7/-0.6 >drive dash@-4.1/-3.8 >drive curb@=-7.5
+215 437 curb@9/8.7/8.3/8.3/8.2/7.7/7.4/7.4/7.6/8.3/8.4/8.4 <drive dash@5.7/5.5/4.8/4.6/4.6/4.3/3.7/3.7/4.1/4.9/4.9/4.9 <drive yturn@2.5/2.2/1.5/1.5/1.6/1.2/0.5/0.5/0.8/1.7/1.7/1.7 center yturn@-0.6/-0.8/-1.6/-1.7/-1.6/-1.9/-2.6/-2.7/-2.4/-1.4/-1.5/-1.5 >drive dash@-3.8/-3.8/-4.7/-4.8/-4.5/-5/-5.5/-5.6/-5.4/-4.5/-4.4/-4.4 >drive curb@-7.5/-7.5/-8.2/-8.5/-8.5/-9/-9.4/-9.4/-9.1/-8.4/-8.2/-8.4
+437 452 curb@=8.4 <drive dash@4.9 <drive yturn@1.7 center yturn@-1.5 >drive dash@-4.4 >drive curb@-8.4
+452 571 curb@8.4 <drive dash@4.9 <drive yturn@1.7 center yturn@-1.5 >drive dash@-4.4/-4.4/-4.4/-4.5/-4.5/-4.5/-4.5 >drive curb@-8.4
+571 592 curb@=8.4 <drive dash@4.9/4.8 <drive yturn@1.7 center yturn@-1.5 >drive dash@-4.5 >drive curb@-8.4
+592 731 curb@8.4 <drive dash@4.8 <drive yturn@1.7 center yturn@-1.5 >drive dash@-4.5/-4.5/-4.5/-4.5/-4.6/-4.6/-4.6/-4.6 >drive curb@-8.4
+photo esri 735 1242
+note 734 1242 built after DRAPP; Esri's photo of September 26, 2025, not moved onto DRAPP's, which shows bare soil
+758 762 curb@8.1/8 <drive dash@5 <drive y@1.7 shoulder y@=0.6/-0.7 >drive dash@-4.8 >drive curb@-8
+762 772 curb@8/7.9 <drive dash@5/4.9 <drive y@1.7 shoulder y@=-0.7/-1.5 >drive dash@-4.8 >drive curb@-8
+good 1109 1109
+772 840 curb@7.9 <drive dash@4.9/4.9/4.8/4.8 <drive yturn@1.7/1.7/1.6/1.5 center yturn@-1.5/-1.6/-1.6/-1.6 >drive dash@-4.8/-4.8/-4.8/-4.7 >drive curb@-8
+840 858 curb@=7.9 <drive dash@4.8/4.7 <drive yturn@1.5 center yturn@-1.6 >drive dash@-4.7 >drive curb@-8
+858 989 curb@7.9 <drive dash@4.7/4.7/4.7/4.7/4.7/4.7/4.6/4.6 <drive yturn@1.5/1.5/1.5/1.5/1.5/1.6/1.6/1.6 center yturn@-1.6 >drive dash@-4.7/-4.7/-4.7/-4.7/-4.7/-4.7/-4.7/-4.6 >drive curb@=-8
+989 1007 curb@=7.9 <drive dash@4.6 <drive yturn@1.6 center yturn@-1.6 >drive dash@-4.6 >drive curb@=-8
+1007 1075 curb@7.9/7.9/7.9/7.8 <drive dash@4.6 <drive y@1.6/1.6/1.6/1.7 shoulder y@-1.6/-1.6/-1.6/-1.4 >drive dash@-4.6/-4.6/-4.6/-4.3 >drive curb@=-8/-8/-8/-7.9
+stop > 1024.9
+walk 1044.8
+stop < 1064.7
+1075 1092 curb@=7.8/8.2 <drive dash@4.6/5.1 <drive y@1.7/2.1 shoulder y@-1.4/0.5 >drive dash@-4.3/-4.2 >drive curb@=-7.9/-7.3
+1092 1109 curb@8.2/8.9 <drive dash@5.1/5.6 <drive y@2.1/2.6 shoulder y@0.5/2.3 >drive dash@-4.2/-3.5 >drive curb@=-7.3/-6.6
+1109 1118 curb@8.9 <drive dash@5.6/5.7 <drive y@2.6 >drive:left none@-0.3/-0.4 >drive dots@-3.5 >drive:right curb@=-6.6/-6.7
+1118 1150 curb@8.9/8.3/8 <drive dash@5.7/5.3/4.9 <drive y@2.6/2.4/1.9 >drive:left solid@-0.4/-0.8/-1.2 >drive dots@-3.5/-3.7/-4.2 >drive:right curb@=-6.7/-7.2/-7.8
+1150 1165 curb@=8/7.8 <drive dash@4.9/4.7 <drive y@1.9/1.6 >drive:left solid@-1.2/-1.5 >drive solid@-4.2/-4.6 >drive:right curb@=-7.8/-8.1
+1165 1212 curb@7.8/7.9/8.2 <drive dash@4.7/4.6/4.8 <drive y@1.6/1.6/1.8 >drive:left solid@-1.5/-1.5/-1 >drive solid@-4.6/-4.5/-4 >drive:right curb@=-8.1/-8.1/-8
+stop > 1213.3
+walk 1215.8

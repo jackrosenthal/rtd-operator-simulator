@@ -5,3 +5,21 @@ map 0 90 <bike <drive <drive <drive:left <parking median >parking >drive >drive 
 map 90 275 <bike <drive <drive <parking median >parking >drive >drive >bike
 map 275 298 <bike <drive <drive <parking median >drive >drive >bike >parking
 map 298 452 <bike <drive <drive <parking median >parking >drive:left >drive >drive >bike
+note 5 60 the bus zone at 14-51, where the buffer is dotted, is from Esri's photo of November 8, 2025; it was shorter in 2022
+6 14 curb@14.1/14 <bike solid@11.4 <shoulder solid@9.8 <drive dash@6.3 <drive solid@2.8/3 <drive:left curb@0 median curb@-2.5 >drive dash@-5.9 >drive solid@-9.3 >shoulder solid@-10.7 >bike curb@-13.6
+14 49 curb@14/13.9/13.9 <bike solid@11.4 <shoulder solid@9.8 <drive dash@6.3/6.4/6.4 <drive solid@3/3.1/3.2 <drive:left curb@0/0.1/0.1 median curb@-2.5 >drive dash@-5.9/-5.9/-6 >drive dots@-9.3/-9.3/-9.4 >shoulder dots@-10.7/-10.7/-10.8 >bike curb@-13.6
+49 51 curb@13.9 <bike solid@11.4 <shoulder solid@9.8 <drive dash@6.4 <drive none@3.2 <drive:left curb@0.1 median curb@-2.5 >drive dash@-6 >drive dots@-9.4 >shoulder dots@-10.8 >bike curb@-13.6
+51 72 curb@13.9/14 <bike solid@11.4/11.6 <shoulder solid@9.8/10 <drive dash@6.4/6.5 <drive none@3.2 <drive:left curb@0.1/1 median curb@-2.5/-2.3 >drive dash@-6/-5.8 >drive solid@-9.4/-9.3 >shoulder solid@-10.8/-10.7 >bike curb@-13.6/-13.5
+72 266 curb@14/14.2/14.1/13.9/13.6/13.6/13.6/13.8/14.1/14.3/13.9 <bike solid@11.6/11.8/11.8/11.3/11.3/11.3/11.3/11.4/11.6/11.9/11.5 <shoulder solid@10/10.1/10.1/9.9/9.9/9.8/9.8/9.9/10/10.3/10 <drive dash@6.5/6.9/6.9/6.6/6.4/6.4/6.4/6.4/6.6/6.9/6.6 <drive curb@1/3.1/3.3/3/2.8/2.7/2.7/2.7/3/3.2/2.9 median curb@-2.3/-2.2/-2.3/-2.7/-2.9/-3/-2.9/-2.8/-2.4/-2.2/-2.5 >drive dash@-5.8/-5.6/-5.8/-6.3/-6.4/-6.4/-6.4/-6.4/-6.1/-5.8/-6 >drive solid@-9.3/-9.1/-9.3/-9.7/-9.9/-10/-9.9/-9.7/-9.4/-9.1/-9.4 >shoulder solid@-10.7/-10.6/-10.8/-11.2/-11.3/-11.4/-11.3/-11.2/-10.9/-10.6/-11 >bike curb@-13.5/-13.3/-13.4/-13.8/-14/-14/-13.9/-13.8/-13.5/-13.2/-13.6
+note 188 203 crosswalk and yield lines newer than DRAPP, from Esri's photo of November 8, 2025
+yield > 188.6
+walk 196.2/194.7
+yield < 202.2
+266 287 curb@13.9/12.8 <bike solid@11.5/10.4 <shoulder solid@10/8.9 <drive dash@6.6/5.6 <drive curb@2.9/2.1 median curb@-2.5/-3 >drive dash@-6/-7 >drive dots@=-11/-12.2 >bike:green curb@=-13.6/-14.7
+287 303 curb@12.8/12.5 <bike solid@10.4/9.9 <shoulder solid@8.9/8.5 <drive dash@5.6/5.1 <drive curb@2.1/1.5 median curb@-3/-1.8 >drive dash@-7/-7.4 >drive solid@-10.6/-11.1 >shoulder solid@-12.2/-12.6 >bike curb@-14.7/-14.9
+note 338 441 the dotted bus zones are from Esri's photo of November 8, 2025; they were shorter in 2022
+303 338 curb@12.5/12.5/12.7 <bike solid@9.9/10.2/10.4 <shoulder solid@8.5/8.7/8.8 <drive dash@5.1/5.2/5.4 <drive curb@1.5/1.5/1.6 median curb@-1.8/-0.9/-0.8 >drive:left none@-4.4/-4.3/-4.2 >drive dash@-7.4/-7.3/-7.3 >drive solid@-11.1/-10.9/-10.7 >shoulder solid@-12.6/-12.5/-12.3 >bike curb@-14.9
+338 346 curb@12.7/12.8 <bike solid@10.4 <shoulder solid@8.8 <drive dash@5.4 <drive curb@1.6/1.7 median curb@-0.8 >drive:left none@-4.2/-4.1 >drive dash@-7.3 >drive dots@-10.7/-10.8 >shoulder dots@-12.3 >bike curb@-14.9
+346 390 curb@12.8/12.9/12.8 <bike solid@10.4 <shoulder solid@8.8/8.9/8.9 <drive dash@5.4/5.4/5.5 <drive curb@1.7/1.7/1.8 median curb@-0.8/-0.7/-0.7 >drive:left solid@-4.1/-4.1/-4 >drive dash@-7.3 >drive dots@-10.8/-10.8/-10.7 >shoulder dots@-12.3/-12.2/-12.2 >bike curb@-14.9/-14.8/-14.8
+390 395 curb@12.8 <bike dots@10.4 <shoulder dots@8.9 <drive dash@5.5 <drive curb@1.8 median curb@-0.7/-0.6 >drive:left solid@-4 >drive dash@-7.3 >drive dots@-10.7 >shoulder dots@-12.2 >bike curb@-14.8
+395 441 curb@12.8/12.9/13.2 <bike dots@10.4/10.6/11 <shoulder dots@8.9/9/9.4 <drive dash@5.5/5.6/5.9 <drive curb@1.8/2/2 median curb@-0.6/-0.5/-0.2 >drive:left solid@-4/-3.8/-3.5 >drive dash@-7.3/-7.1/-6.9 >drive solid@-10.7/-10.5/-10.1 >shoulder solid@-12.2/-12/-11.6 >bike curb@-14.8/-14.6/-14.1

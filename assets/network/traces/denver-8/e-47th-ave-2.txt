@@ -4,3 +4,12 @@ trips 87
 map 0 82 <parking <drive <parking median >parking >drive >parking
 map 84 103 <shoulder <drive >drive >shoulder
 map 103 274 <parking <drive >drive >parking
+24 61 curb@10.1/9.9/9.5 <shoulder none@5 <drive curb@.4 median curb@-2.7 >drive none@-7 >shoulder curb@-9/-8.9/-9.4
+67 97 curb@9.2/8.1/7 <shoulder none@6.7/5.6/4.5 <drive none@-1/-0.8/-0.6 >drive none@-7.2/-7.3/-6.7 >shoulder curb@=-9.7/-9.8/-9.2
+97 125 curb@=7/6.4 <shoulder none@4.5/3.9 <drive none@-0.6/-0.2 >drive none@-6.7/-4.2 >shoulder curb@=-9.2/-6.7
+125 183 curb@6.4 <parking none@4 <drive none@-0.2/-0.1/-0.1/0 >drive none@-4.3/-4.2/-4.1/-4 >parking curb@-6.7/-6.6/-6.5/-6.4
+183 215 curb@=6.4/6.5/6.6 <shoulder none@3.9/4/4.1 <drive none@0/0/0.1 >drive none@-3.9 >shoulder curb@=-6.4
+215 255 curb@6.6/6.7/6.9 <parking none@4.2/4.3/4.5 <drive none@0.1/0.1/0.2 >drive none@-4/-3.9/-3.9 >parking curb@-6.4/-6.3/-6.3
+255 263 curb@6.9/7 <shoulder none@4.4/4.5 <drive none@0.2 >drive none@-3.8 >shoulder curb@-6.3
+stop > 264.2
+walk 269/267.3

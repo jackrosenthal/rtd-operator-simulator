@@ -4,3 +4,25 @@ trips 86
 map 0 16 <bike <drive >drive >bike
 map 16 544 <bike <drive >drive >bike >parking
 map 544 559 <parking <bike <drive >drive >bike >parking
+note 0 559 restriped after DRAPP; Esri's photo of November 13, 2025, which moving onto DRAPP's puts off
+photo esri 1 559
+walk 23/25
+stop < 28.9
+30 38 curb@6.3 <bike wide@4.4/4.3 <drive yy@1.3/1.2 >drive wide@-1.9 >bike solid@-4.1 >shoulder curb@-6.3
+38 72 curb@6.3 <bike wide@4.3/4.2/4.2 <drive yy@1.2/1.2/1.1 >drive wide@-1.9/-1.9/-2 >bike solid@-4.1 >parking curb@=-6.3
+72 84 curb@6.3 <bike dots@4.2 <drive yy@1.1 >drive wide@-2 >bike solid@-4.1 >parking curb@-6.3
+84 107 curb@6.3 <bike dots@4.2/4.1 <drive yy@1.1 >drive dots@-2 >bike none@-4.1 >shoulder curb@-6.3
+107 186 curb@6.3/6.3/6.4/6.4/6.4 <bike wide@4.1 <drive yy@1.1 >drive wide@-2/-2/-2.1/-2.1/-2.1 >bike solid@-4.1/-4.1/-4.1/-4.2/-4.2 >parking curb@-6.3
+186 200 curb@=6.4 <bike wide@4.1 <drive yy@1.1 >drive wide@-2.1 >bike solid@-4.2 >parking curb@-6.3
+200 229 curb@6.4 <bike wide@4.1 <drive yy@1.1 >drive wide@-2.1 >bike solid@-4.2 >parking curb@-6.3
+229 257 curb@6.4 <bike dots@4.1 <drive yy@1.1 >drive wide@-2.1 >bike solid@-4.2 >parking curb@-6.3
+257 265 curb@6.4 <bike wide@4.1 <drive yy@1.1 >drive wide@-2.1/-2 >bike solid@-4.2 >shoulder curb@-6.3
+stop > 266.7
+walk 271.5/271
+walk 287.2
+stop < 291.6
+294 305 curb@6.4 <bike wide@4.2 <drive yy@1.1 >drive wide@-2 >bike solid@-4.2 >shoulder curb@-6.3
+305 520 curb@6.4/6.4/6.4/6.4/6.4/6.3/6.3/6.3/6.3/6.3/6.3/6.3 <bike wide@4.2/4.2/4.3/4.3/4.3/4.3/4.3/4.3/4.3/4.2/4.2/4.1 <drive yy@1.1/1.1/1.1/1.1/1.1/1.1/1.1/1.1/1.1/1.1/1.1/1 >drive wide@-2/-2/-2/-2/-2/-2/-2/-2/-2/-1.9/-1.9/-2.2 >bike solid@-4.2/-4.2/-4.2/-4.2/-4.2/-4.2/-4.3/-4.3/-4.3/-4.3/-4.3/-4.3 >parking curb@-6.3
+520 527 curb@6.3 <bike wide@4.1/4 <drive yy@1/0.9 >drive wide@-2.2 >bike solid@-4.3 >shoulder curb@=-6.3
+stop > 528.8
+walk 536.9/537.2

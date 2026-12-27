@@ -4,3 +4,26 @@ trips 90
 map 0 873 <parking <drive >drive >parking
 map 873 894 <shoulder <drive >drive >shoulder
 map 898 963 <parking <drive <parking median >parking >drive >parking
+note 0 963 DRAPP shows the street milled, without paint; paint is from Esri's photo of November 8, 2025
+photo esri 0 963 aligned
+stop < 8.7
+13 26 curb@6.5/6.6 <shoulder none@4/4.1 <drive yy@0.1 >drive none@-3.9 >shoulder curb@-6.4
+26 284 curb@6.6/6.6/6.6/6.7/6.7/6.7/6.7/6.7/6.6/6.5/6.5/6.5/6.5/6.5 <parking none@4.1/4.1/4.1/4.2/4.2/4.2/4.2/4.2/4.1/4/4/4/4/4 <drive none@0.1/0.1/0.1/0.1/0.1/0.1/0.1/0.1/0.1/0.1/0.1/0.1/0.2/0.2 >drive none@-3.9/-3.9/-3.9/-3.9/-3.9/-3.9/-3.9/-3.9/-3.9/-3.9/-3.9/-4/-4.1/-4.2 >parking curb@-6.4/-6.4/-6.4/-6.4/-6.4/-6.4/-6.4/-6.4/-6.4/-6.4/-6.4/-6.5/-6.6/-6.7
+284 316 curb@6.5 <parking none@4 <drive none@0.2 >drive none@-4.2/-4.1/-4 >shoulder curb@=-6.7/-6.6/-6.5
+316 494 curb@6.5/6.5/6.5/6.6/6.6/6.6/6.7/6.8/6.8/6.9 <parking none@4/4/4/4.1/4.1/4.1/4.2/4.3/4.3/4.4 <drive none@0.2 >drive none@-4/-3.9/-3.9/-3.9/-3.9/-3.9/-3.9/-3.6/-3.6/-3.6 >parking curb@-6.5/-6.4/-6.4/-6.4/-6.4/-6.4/-6.4/-6.1/-6.1/-6.1
+494 509 curb@6.9/7 <shoulder none@4.4/4.5 <drive none@0.2 >drive none@-3.6 >shoulder curb@=-6.1
+walk 509.7/510.4
+509 600 curb@7/7/7/6.9/6.9/6.9 <parking none@4.5/4.5/4.5/4.4/4.4/4.4 <drive none@0.2 >drive none@-3.6 >parking curb@-6.1
+600 640 curb@=6.9 <shoulder none@4.4 <drive none@0.2/0.3/0.3 >drive none@-3.6 >shoulder curb@-6.1
+stop > 612.2
+walk 617.4/618.8
+stop < 637
+640 778 curb@6.9/6.8/6.8/6.8/6.9/6.9/7/7 <parking none@4.4/4.3/4.3/4.3/4.4/4.4/4.5/4.5 <drive none@0.3/0.3/0.3/0.3/0.3/0.2/0.2/0.2 >drive none@-3.6/-3.7/-3.7/-3.7/-3.7/-3.8/-3.8/-3.9 >parking curb@-6.1/-6.2/-6.2/-6.2/-6.2/-6.3/-6.3/-6.4
+778 806 curb@=7/7.1 <shoulder none@4.5/4.6 <drive none@0.2 >drive none@-3.9/-4.2 >shoulder curb@=-6.4/-6.7
+806 852 curb@7.1/7.1/7.2 <parking none@4.6/4.6/4.7 <drive none@0.2/0.1/0.1 >drive none@-4.2/-4.5/-5.2 >parking curb@-6.7/-7/-7.7
+852 882 curb@7.2/7.6/8.1 <parking none@4.7/5.1/5.6 <drive none@0.1/-0.1/-0.1 >drive none@-5.2/-6.4/-7.7 >shoulder curb@=-7.7/-8.9/-10.2
+882 915 curb@8.1/8.6/9.1 <drive none@-0.1/0.3/0.8 >drive curb@-10.2/-10.2/-10.3
+919 928 curb@9.2/9.4 <drive curb@3/3.1 median curb@0/0.1 >drive none@-4/-3.9 >drive:right curb@-10.2/-10
+928 951 curb@9.4/9.8 <drive curb@=3.1/3.4 median curb@0.1/0.6 >drive solid@-3.9/-3.1 >drive:right curb@-10/-9.2
+stop > 955.2
+walk 960.2

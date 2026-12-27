@@ -2,3 +2,85 @@ street East 46th Avenue
 line 39.7788676,-104.8245810 39.7788898,-104.8245156 39.7789084,-104.8244583 39.7789249,-104.8244052 39.7789415,-104.8243490 39.7789543,-104.8243027 39.7789665,-104.8242554 39.7789778,-104.8242074 39.7789881,-104.8241588 39.7789972,-104.8241097 39.7790033,-104.8240726 39.7790102,-104.8240230 39.7790160,-104.8239733 39.7790205,-104.8239237 39.7790239,-104.8238743 39.7790264,-104.8238253 39.7790284,-104.8237644 39.7790296,-104.8236921 39.7790300,-104.8236086 39.7790279,-104.8232807 39.7790273,-104.8231177 39.7790258,-104.8215180 39.7790240,-104.8206779 39.7790241,-104.8201886 39.7790233,-104.8200119 39.7790223,-104.8199285 39.7790206,-104.8198564 39.7790184,-104.8197959 39.7790151,-104.8197352 39.7790104,-104.8196743 39.7790056,-104.8196255 39.7789999,-104.8195768 39.7789914,-104.8195162 39.7789836,-104.8194679 39.7789727,-104.8194080 39.7789607,-104.8193487 39.7789478,-104.8192901 39.7789341,-104.8192322 39.7789167,-104.8191636 39.7788988,-104.8190958 39.7788773,-104.8190177 39.7787393,-104.8185349 39.7785467,-104.8178546 39.7781822,-104.8165729 39.7779303,-104.8156784 39.7777182,-104.8149344 39.7770187,-104.8124658 39.7768660,-104.8119289 39.7768354,-104.8118199 39.7768117,-104.8117329 39.7767916,-104.8116568 39.7767726,-104.8115809 39.7767552,-104.8115057 39.7767417,-104.8114417 39.7767299,-104.8113778 39.7767196,-104.8113137 39.7767109,-104.8112490 39.7767036,-104.8111836 39.7766976,-104.8111176 39.7766921,-104.8110399 39.7766897,-104.8109953 39.7766873,-104.8109392 39.7766847,-104.8108376 39.7766837,-104.8107465 39.7766831,-104.8105028 39.7766818,-104.8103387 39.7766789,-104.8101411 39.7766748,-104.8099571
 trips 113
 map 4 1300 <parking <drive <drive median >drive >drive >parking
+16 42 curb@14.6/15.3/14.8 <shoulder none@12/12.8/12.6 <drive solid@8.5/10.2 <drive curb@5.5/7 median curb@-6/-4.7 >drive dash@-9.2/-8.4/-7.8 >drive none@-12.4/-11.2 >shoulder curb@-15/-13.4
+42 60 curb@14.8/14.2 <parking none@12.4/11.9 <drive dash@10.2/10.2/9.5 <drive curb@7/6.6 median curb@-4.6/-4.7 >drive dash@-7.7/-8.2 >drive none@-10.8/-11.4 >parking curb@-13.2/-13.8
+60 76 curb@14.2 <parking none@11.9 <drive dash@9.5/8.6 <drive curb@6.6/5.6 median curb@-4.7/-6 >drive dash@-8.2/-9 >drive none@-11.4/-12.2 >parking curb@-13.8/-14.5
+76 239 curb@14.2 <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+239 247 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+247 251.5 none@=14.65/14.61 <shoulder none@=11.9 <drive dash@8.63/8.62 <drive curb@=5.28/5.3 median curb@=-5.69/-5.71 >drive dash@-9.01/-9.02 >drive none@=-12.2 >shoulder none@=-14.81/-14.82
+265 270 none@=14.5/14.46 <shoulder none@=11.9 <drive dash@8.6/8.59 <drive curb@=5.37/5.39 median curb@=-5.76/-5.78 >drive dash@-9.04/-9.05 >drive none@=-12.2 >shoulder none@=-14.86/-14.87
+270 278 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+278 311 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+311 319 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+319 324 none@=14.72/14.66 <shoulder none@=11.9 <drive dash@8.63 <drive curb@=5.17/5.19 median curb@=-5.64/-5.65 >drive dash@-9.01 >drive none@=-12.2 >shoulder none@=-14.87
+340 347 none@=14.48/14.4 <shoulder none@=11.9 <drive dash@8.62 <drive curb@=5.27/5.3 median curb@=-5.69/-5.71 >drive dash@-9.02/-9.03 >drive none@=-12.2 >shoulder none@=-14.85
+note 319 347 crosswalks and stop bars newer than DRAPP, from Esri's photo of September 26, 2025
+stop > 319/319.5
+walk 322.5/323.5
+walk 340.5/341.5
+stop < 346.5
+347 355 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+355 394 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+394 402 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+402 420 none@=14.97/15.29 <shoulder none@=11.9 <drive dash@8.71/9.02 <drive curb@5.4/5.88 median curb@-5.7/-5.3 >drive dash@-8.97/-8.65 >drive none@=-12.2 >shoulder curb@-14.72/-14.27
+420 428 curb <shoulder none@11.9 <drive dash@8.8 <drive curb median curb >drive dash@-8.8 >drive none@-12.2 >shoulder curb
+428 469 curb <parking none@11.9 <drive dash@8.8 <drive curb median curb >drive dash@-8.8 >drive none@-12.2 >parking curb
+469 477 curb <shoulder none@11.9 <drive dash@8.8 <drive curb median curb >drive dash@-8.8 >drive none@-12.2 >shoulder curb
+477 495 none@=14.99/14.78 <shoulder none@=11.9 <drive dash@8.56/8.48 <drive curb@5.19/5.17 median curb@-5.9/-5.87 >drive dash@-8.85/-9.13 >drive none@=-12.2 >shoulder curb@-14.99/-14.95
+495 503 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+503 545 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+545 553 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+553 572 none@=14.68/14.78 <shoulder none@=11.9 <drive dash@8.62/8.54 <drive curb@5.3/5.29 median curb@-5.75/-5.77 >drive dash@-8.97/-8.98 >drive none@=-12.2 >shoulder curb@-14.82/-14.85
+572 580 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+580 613 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+613 621 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+621 626 none@=14.27 <shoulder none@=11.9 <drive dash@8.57/8.59 <drive curb@=5.39/5.35 median curb@=-5.47/-5.51 >drive dash@-9.02/-9.01 >drive none@=-12.2 >shoulder none@=-14.83/-14.84
+641.5 648 none@=14.26 <shoulder none@=11.9 <drive dash@8.64/8.66 <drive curb@=5.24/5.19 median curb@=-5.64/-5.69 >drive dash@-8.97/-8.96 >drive none@=-12.2 >shoulder none@=-14.89/-14.91
+note 621 648 crosswalks and stop bars newer than DRAPP, from Esri's photo of September 26, 2025; a tree hides most of the bar at 621
+stop > 621
+walk 624.5
+walk 643.5/643
+stop < 647.4
+648 656 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+656 692 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+692 700 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+700 722 none@=14.61/14.44 <shoulder none@=11.9 <drive dash@8.73 <drive curb@5.33 median curb@-5.59 >drive dash@-8.96/-8.91 >drive none@=-12.2 >shoulder none@=-15.57/-14.86
+722 730 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+730 767 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+767 775 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+775 778 none@=14.67/14.63 <shoulder none@=11.9 <drive dash@8.6 <drive curb@=5.19/5.21 median curb@=-5.83/-5.81 >drive dash@-8.9/-8.91 >drive none@=-12.2 >shoulder none@=-15.24/-15.2
+794 800 none@=14.4/14.32 <shoulder none@=11.9 <drive dash@8.61 <drive curb@=5.33/5.38 median curb@=-5.7/-5.66 >drive dash@-8.99/-9.02 >drive none@=-12.2 >shoulder none@=-14.97/-14.89
+800 808 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+808 847 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+847 855 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+855 872 none@=16.27/14.54 <shoulder none@=11.9 <drive dash@8.65/8.62 <drive curb@5.32/5.25 median curb@-5.63/-5.62 >drive dash@-8.91/-8.97 >drive none@=-12.2 >shoulder none@=-16.15/-15.22
+872 880 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+880 920 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+920 928 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+928 947 none@=14.66/14.88 <shoulder none@=11.9 <drive dash@8.66/8.71 <drive curb@5.32/5.3 median curb@-5.69/-5.66 >drive dash@-9.03/-8.89 >drive none@=-12.2 >shoulder none@=-14.92/-15.43
+947 955 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+955 995 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+995 1003 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+1003 1007 none@=14.43/14.41 <shoulder none@=11.9 <drive dash@8.64/8.63 <drive curb@=5.34/5.33 median curb@=-5.62/-5.67 >drive dash@-8.98 >drive none@=-12.2 >shoulder none@=-14.89/-14.87
+1022 1026 none@=14.36/14.34 <shoulder none@=11.9 <drive dash@8.62/8.61 <drive curb@=5.27/5.26 median curb@=-5.84/-5.89 >drive dash@-8.98 >drive none@=-12.2 >shoulder none@=-14.78/-14.76
+1026 1034 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+1034 1074 curb <parking none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >parking curb
+1074 1082 curb <shoulder none@11.9 <drive dash@8.6 <drive curb median curb >drive dash@-9 >drive none@-12.2 >shoulder curb
+1082 1102 none@=14.74/14.52 <shoulder none@=11.9 <drive dash@8.65/8.44 <drive curb@5.25/5.34 median curb@-5.74/-5.85 >drive dash@-9.01/-8.96 >drive none@=-12.2 >shoulder none@=-15.33/-14.96
+1102 1110 curb <shoulder none@11.9 <drive dash@8.4 <drive curb median curb >drive dash@-9.1 >drive none@-12.2 >shoulder curb
+1110 1152 curb <parking none@11.9 <drive dash@8.4 <drive curb median curb >drive dash@-9.1 >drive none@-12.2 >parking curb
+1152 1160 curb <shoulder none@11.9 <drive dash@8.4 <drive curb median curb >drive dash@-9.1 >drive none@-12.2 >shoulder curb
+1160 1180 curb <parking none@11.6 <drive dash@8.3 <drive curb median curb >drive dash@-9.3 >drive none@-12.4
+1180 1188 curb <shoulder none@11.9 <drive dash@8.4 <drive curb median curb >drive dash@-9.2 >drive none@-12.2 >shoulder curb
+1188 1216 curb <parking none@11.9 <drive dash@8.4 <drive curb median curb >drive dash@-9.2 >drive none@-12.2 >parking curb
+1216 1224 curb <shoulder none@11.9 <drive dash@8.4 <drive curb median curb >drive dash@-9.2 >drive none@-12.2 >shoulder curb
+1224 1227.5 none@=14.73/14.69 <shoulder none@=11.9/11.92 <drive dash@8.84/8.85 <drive curb@=5.4 median curb@=-5.49/-5.5 >drive dash@-8.96/-9.02 >drive none@=-12.2/-12.22 >shoulder none@=-14.61/-14.63
+1243 1246 none@=14.53/14.5 <shoulder none@=11.99/12 <drive dash@8.89/8.9 <drive curb@=5.39 median curb@=-5.54/-5.55 >drive dash@-9.31/-9.36 >drive none@=-12.29/-12.3 >shoulder none@=-14.72/-14.74
+1246 1261.5 curb <shoulder none@12 <drive dash@8.9 <drive curb median curb >drive dash@-9.4 >drive none@-12.3 >shoulder curb
+1261.5 1276 curb <parking none@12 <drive dash@9.1 <drive curb median curb >drive solid@-9.4 >drive none@-12.3 >shoulder curb
+1276 1291 curb <shoulder none@12.2 <drive dash@9.3 <drive curb median curb >drive solid@-9.4 >drive none@-12.3 >shoulder curb
+stop > 1292.3/1292
+walk 1296/1295
+note 775 1007 crosswalks over the upper half, newer than DRAPP, from Esri's photo of September 26, 2025
+walk < 776.7
+walk < 1004.8
