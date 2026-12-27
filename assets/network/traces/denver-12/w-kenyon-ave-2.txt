@@ -2,3 +2,16 @@ street West Kenyon Avenue
 line 39.6494367,-105.0004892 39.6494342,-104.9999507 39.6494275,-104.9990222 39.6494233,-104.9982024 39.6494202,-104.9974801 39.6494194,-104.9970250 39.6494212,-104.9959694
 trips 66
 map 0 388 <parking <drive >drive >parking
+4 50 curb <parking none@4.4 <drive yy@-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2 >drive none@-4.5 >parking curb
+50 81 curb <shoulder none@4.4 <drive yy@-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2 >drive none@-4.5 >parking curb
+81 102 none@5.8 <drive none@-.2 >drive none@-4.5
+102 109 curb <shoulder none@4.4 <drive none@-.2 >drive none@-4.5
+109 150 curb <shoulder none@4.4 <drive yy@-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.2/-.3/-.3/-.3/-.3/-.3/-.3 >drive none@-4.5 >parking curb
+150 184.5 curb <parking none@4.4 <drive yy@-.3/-.3/-.3/-.3/-.4/-.4/-.4/-.4/-.4/-.4/-.4/-.4/-.4 >drive none@-4.5 >parking curb
+184.5 198 curb <parking none@4.4 <drive none@-.3 >drive none@-4.5
+198 287 curb <parking none@4.4 <drive none@-.3 >drive none@-4.5 >parking curb
+287 300.5 none@4.4 <drive none@-.3 >drive none@-4.5
+walk 301.8
+note 300.5 316 curb extensions painted with a rough surface, both sides
+303.5 316 curb <shoulder none@4.4 <drive none@-.2 >drive none@-4.6 >shoulder curb
+316 384 curb <shoulder none@4.4 <drive none@-.2 >drive none@-4.6 >parking curb

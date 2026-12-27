@@ -2,3 +2,6 @@ street South Galapago Street
 line 39.6518766,-104.9958801 39.6514235,-104.9958869 39.6504443,-104.9958998 39.6494642,-104.9959135
 trips 66
 map 0 268 <parking <drive >drive >parking
+4 129 curb <shoulder none@4.5 <drive none@.1 >drive none@-4.4 >shoulder curb
+129 144 none@4.5 <drive none@.1 >drive none@-4.4
+144 264 curb <parking none@4.5 <drive none@.1 >drive none@-4.4 >parking curb

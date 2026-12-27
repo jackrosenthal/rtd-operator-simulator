@@ -2,3 +2,10 @@ street South Kalamath Street
 line 39.6493940,-105.0005451 39.6491491,-105.0005468 39.6488974,-105.0005496 39.6483489,-105.0005572 39.6476295,-105.0005660 39.6466515,-105.0005798 39.6458709,-105.0005891 39.6444732,-105.0006077 39.6425308,-105.0006306 39.6423700,-105.0006329 39.6422298,-105.0006357
 trips 58
 map 0 795 <parking <drive >drive >parking
+4 190 curb <parking none@4.5 <drive none@.3 >drive none@-4.1 >parking curb
+190 205 none@4.5 <drive none@.3 >drive none@-4.1
+205 391 curb <parking none@4.5 <drive none@.3 >drive none@-4.1 >parking curb
+391 406 none@4.5 <drive none@.3 >drive none@-4.1
+406 593 curb <parking none@4.5 <drive none@.3 >drive none@-4.1 >parking curb
+593 607 curb <parking none@4.5 <drive none@.3 >drive none@-4.1
+607 788 curb <parking none@4.5 <drive none@.3 >drive none@-4.1 >parking curb

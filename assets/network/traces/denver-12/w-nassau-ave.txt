@@ -2,3 +2,10 @@ street West Nassau Avenue
 line 39.6439955,-105.0006692 39.6439985,-105.0012210 39.6440011,-105.0018384 39.6440046,-105.0028785 39.6440079,-105.0037324 39.6440083,-105.0040514
 trips 66
 map 0 290 <parking <drive >drive >parking
+3 87 curb <parking none@4.5 <drive none@.1 >drive none@-4.2 >parking curb
+87 102 curb <parking none@4.5 <drive none@.1 >drive none@-4.2
+102 118 curb <parking none@4.5 <drive none@.1 >drive none@-4.2 >parking curb
+118 146 curb <shoulder none@4.5 <drive none@.1 >drive none@-4.2 >parking curb
+146 187 curb <parking none@4.5 <drive none@.1 >drive none@-4.2 >parking curb
+187 202 curb <parking none@4.5 <drive none@.1 >drive none@-4.2
+202 284 curb <parking none@4.5 <drive none@.1 >drive none@-4.2 >parking curb

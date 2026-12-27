@@ -2,3 +2,10 @@ street West Iliff Avenue
 line 39.6750147,-105.0204371 39.6750132,-105.0218857 39.6750143,-105.0227710 39.6750133,-105.0239625 39.6750122,-105.0246755 39.6750122,-105.0250711
 trips 95
 map 0 398 <parking <drive >drive >parking
+5 189 curb <parking none@3.1 <drive none@0 >drive none@-3.1 >parking curb
+189 206 none@3.1 <drive none@0 >drive none@-3.1
+206 366 curb <parking none@3.1 <drive none@0 >drive none@-3.1 >parking curb
+366 372 curb <drive none@0 >drive curb
+372 379.5 curb <drive yy@.1 >drive curb
+stop > 379.8 0/-4.6
+walk 383

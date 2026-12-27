@@ -6,3 +6,67 @@ map 578 926 <bike <drive >drive >bike
 map 930 1015 <bike <drive >drive >bike
 map 1019 1341 <parking <drive >drive >parking
 map 1341 1418 <drive >drive:left >drive:left >drive:right
+photo esri 0 1004 aligned
+note 10 1003 buffered bike lanes painted after the 2022 photo, dashed at bus stops
+walk 6.4
+stop < 8.8 4.5/-.3
+9.5 15 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@-.4 >drive none@-3.6 >bike curb
+15 55 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@-.4 >drive dots@-3.6 >bike curb
+55 77.5 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@-.4 >drive solid@=-3.4 >shoulder solid@=-4.2 >bike curb
+77.5 96 none@4.5 <drive none@-.4 >drive none@-5.2
+96 118 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@-.4 >drive solid@=-3.4 >shoulder solid@=-4.2 >bike curb
+118 149 curb <bike dots@2.9 <drive yy@-.4 >drive solid@=-3.4 >shoulder solid@=-4.2 >bike curb
+149 163.5 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@-.4 >drive solid@=-3.4 >shoulder solid@=-4.2 >bike curb
+163.5 182 none@4.5 <drive none@-.4 >drive solid@=-3.4 >shoulder solid@=-4.2 >bike curb
+182 187 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@-.4 >drive solid@=-3.4 >shoulder solid@=-4.2 >bike curb
+187 224 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@-.4 >drive dots@-3.5 >bike curb
+224 248 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@-.4 >drive solid@=-3.4 >shoulder solid@=-4.2 >bike curb
+248 267 none@4.5 <drive none@-.4 >drive none@-5.2
+267 328 curb <bike solid@=3.3 <shoulder solid@=2.7 <drive yy@-.4/-.2 >drive solid@=-3.3 >shoulder solid@=-4 >bike curb
+328 346 none@4.6 <drive none@-.1 >drive none@-5
+346 361 curb <bike solid@=3.6 <shoulder solid@=2.9 <drive yy@0/.1 >drive solid@=-3 >shoulder solid@=-3.8 >bike curb
+361 392 curb <bike dots@3.2 <drive yy@0/.1 >drive solid@=-3 >shoulder solid@=-3.8 >bike curb
+392 406.5 curb <bike solid@=3.6 <shoulder solid@=2.9 <drive yy@0/.1 >drive solid@=-3 >shoulder solid@=-3.8 >bike curb
+406.5 425 none@4.9 <drive none@.1 >drive none@-4.9
+425 432.5 curb <bike solid@=3.6 <shoulder solid@=2.9 <drive yy@.2 >drive solid@=-3.1 >shoulder solid@=-3.9 >bike curb
+432.5 467 curb <bike solid@=3.6 <shoulder solid@=2.9 <drive yy@.2 >drive dots@-3.1 >bike curb
+467 485 curb <bike solid@=3.6 <shoulder solid@=2.9 <drive yy@.2 >drive solid@=-3.1 >shoulder solid@=-3.9 >bike curb
+485 506 none@4.9 <drive none@.2 >drive none@-4.9
+506 522.5 curb <bike solid@=3.6 <shoulder solid@=2.9 <drive yy@.2 >drive solid@=-3.1 >shoulder solid@=-3.9 >bike curb
+522.5 563.8 curb <bike dots@3.3 <drive yy@.2 >drive solid@=-3.1 >shoulder solid@=-3.9 >bike curb
+stop > 564.3 .1/-4.8
+walk 567.3
+walk 588
+stop < 591.3 5/.3
+591.8 621 curb <bike solid@=3.6 <shoulder solid@=2.9 <drive yy@.1 >drive dots@-3.3 >bike curb
+621 640 curb <bike dots@3.1 <drive yy@.1 >drive dots@-3.3 >bike curb
+640 665 curb <bike solid@=3.6 <shoulder solid@=2.9 <drive yy@.1 >drive solid@=-3 >shoulder solid@=-3.8 >bike curb
+665 684 none@4.9 <drive none@.1 >drive none@-5
+684 748 curb <bike solid@=3.8 <shoulder solid@=3.1 <drive yy@.1 >drive solid@=-3 >shoulder solid@=-3.7 >bike curb
+748 769 none@4.9 <drive none@.1 >drive none@-5
+769 800 curb <bike solid@=3.7 <shoulder solid@=2.9 <drive yy@.1 >drive solid@=-2.8 >shoulder solid@=-3.6 >bike curb
+800 831 curb <bike dots@3.2 <drive yy@.1 >drive dots@-3 >bike curb
+831 854 none@5 <drive none@.1 >drive none@-5
+854 916 curb <bike solid@=3.4 <shoulder solid@=2.7 <drive yy@0/.1 >drive solid@=-2.7 >shoulder solid@=-3.5 >bike curb
+916 936.5 none@4.7 <drive none@0 >drive none@-5.3
+936.5 1003 curb <bike solid@=3.2 <shoulder solid@=2.5 <drive yy@0/-.1 >drive solid@=-2.9 >shoulder solid@=-3.6 >bike curb
+stop > 874.4 0/-4.6
+walk 886.9/884
+stop < 897.8 4.8/.1
+stop > 1003.4 -.2/-4.8
+walk 1006.9
+walk 1022.7
+stop < 1025.9 3.8/-.1
+1026.4 1089.5 curb <drive yy@-.1/-.2 >drive curb
+1089.5 1109.5 none@4.5 <drive none@-.2 >drive curb
+1109.5 1168 curb <drive yy@-.3/-.4 >drive curb
+1168 1187 none@4.5 <drive none@-.4 >drive none@-5.3
+1187 1246 curb <drive ydash@-.3/-.3 >drive curb
+1246 1253 none@4.6 <drive ydash@-.3/-.3 >drive curb
+1253 1268 none@4.6 <drive ydash@-.3/-.3 >drive none@-5
+1268 1327 curb <drive ydash@-.3/-.2/-.2/-.1/0/.1/.2/.3/.5/.6/.8/1/1.1/1.3/1.5/1.6/1.7/1.8/2/2.1/2.2 >drive curb
+1327 1351 none@7.4 <drive none@2.2/2.3 >drive none@=-3.2/-3.8/-4.4/-5/-5.4/-5.8/-6.2/-6.5/-6.9
+1351 1369.5 curb <drive yy@2.3 >drive:left none@-1 >drive:left none@-4.2 >drive curb
+1369.5 1407 curb <drive yy@2.3/2 >drive:left solid@-1 >drive:left solid@-4.2 >drive curb
+stop > 1407.6/1407.1 2.1/-7
+walk 1411.5/1410.3
