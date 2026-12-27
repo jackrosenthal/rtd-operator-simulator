@@ -62,7 +62,7 @@ impl Shop {
                 let product = bench.build(&to, &o);
                 product
                     .uploaded
-                    .prepare(&product.model, &to, &o.who, o.snow_cover);
+                    .prepare(&product.model, &o.who, o.snow_cover);
                 if out.send((o.key, (product, to.mark()))).is_err() {
                     return;
                 }

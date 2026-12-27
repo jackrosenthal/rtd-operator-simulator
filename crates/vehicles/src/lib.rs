@@ -28,6 +28,7 @@ pub mod region;
 pub mod road;
 mod shield;
 pub mod skin;
+mod stock;
 pub mod tiles;
 
 pub use animate::{

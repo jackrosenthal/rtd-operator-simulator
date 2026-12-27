@@ -82,6 +82,8 @@ struct Bus {
     model: VehicleModel,
     home: Transform,
     placed: Placed,
+    /// Keeps the meshes.
+    _uploaded: Uploaded,
     validator: Vec3,
     farebox: Vec3,
 }
@@ -141,6 +143,7 @@ impl Bus {
             model,
             home,
             placed,
+            _uploaded: uploaded,
         })
     }
 

@@ -13,6 +13,7 @@ use crate::animate::Pose;
 use crate::grime::{self, Film};
 use crate::livery::{Identity, Scheme};
 use crate::model::{Body, Level, Node, VehicleModel, upload_levels};
+use crate::stock::Stock;
 use crate::{palette, tiles};
 
 /// Luminance of a white pixel, in nits.
@@ -22,18 +23,21 @@ const LED: f32 = 2600.0;
 /// Meters drawn in a mirror.
 const MIRROR_RANGE: f32 = 180.0;
 
-/// GPU copies of a vehicle type, for any number of vehicles.
+/// GPU copies of a vehicle type, for any number of vehicles.  Dropping the last
+/// one frees the copies, so remove the vehicles first.
 pub struct Uploaded {
     pub model: Model,
     pub materials: Vec<MaterialId>,
     livery: Option<Livery>,
     grime: Arc<Grime>,
+    /// Of the type, and of the livery.
+    stock: Vec<Arc<Stock>>,
 }
 
 /// Film over the paint, shared by every livery of a vehicle type.
-#[derive(Default)]
 struct Grime {
     nodes: Vec<usize>,
+    stock: Stock,
     /// By [`Film`], made when first needed.
     films: [OnceLock<Option<MaterialId>>; Film::ALL.len()],
 }
@@ -49,12 +53,17 @@ struct Livery {
 
 impl Uploaded {
     pub fn new(model: &VehicleModel, up: &Uploader) -> Self {
-        let materials = model.materials(up);
-        let mut out = model.upload(up, &materials);
-        let mut grime = Grime::default();
+        let stock = Stock::new(up);
+        let materials = model.materials(&stock);
+        let mut out = model.upload(&stock, &materials);
+        let mut grime = Grime {
+            nodes: Vec::new(),
+            stock: Stock::new(up),
+            films: Default::default(),
+        };
         // Clear until `Placed` picks the film.  The base material picks the
         // pass.
-        let clear = up.add_material(&Material {
+        let clear = grime.stock.material(&Material {
             shading: Shading::Decal { wear: 1.0 },
             ..Material::default()
         });
@@ -69,7 +78,7 @@ impl Uploaded {
             if near.is_empty() {
                 continue;
             }
-            let mesh = upload_levels(&near, radius, up, |_, m| grime::lift(m, clear));
+            let mesh = upload_levels(&near, radius, &grime.stock, |_, m| grime::lift(m, clear));
             let name = format!("grime.{}", grime.nodes.len());
             grime
                 .nodes
@@ -80,6 +89,7 @@ impl Uploaded {
             materials,
             livery: None,
             grime: Arc::new(grime),
+            stock: vec![Arc::new(stock)],
         }
     }
 
@@ -98,8 +108,10 @@ impl Uploaded {
                 materials: self.materials.clone(),
                 livery: None,
                 grime: self.grime.clone(),
+                stock: self.stock.clone(),
             };
         };
+        let stock = Stock::new(up);
         let cab = model.nodes.iter().flat_map(|n| &n.meshes);
         let pages = match width {
             _ if cab.into_iter().all(|(l, _)| *l != Level::Cab) => 0,
@@ -112,7 +124,7 @@ impl Uploaded {
         // The whole image, and then each page.
         let coats: Vec<Coat> = std::iter::once(&image)
             .chain(sharp.iter().flat_map(|t| &t.pages))
-            .map(|i| Coat::new(up, &scheme, i, rail))
+            .map(|i| Coat::new(&stock, &scheme, i, rail))
             .collect();
         let paints: Vec<_> = coats.iter().map(|c| c.paint).collect();
         let films: Vec<_> = coats.iter().map(|c| c.film).collect();
@@ -131,13 +143,14 @@ impl Uploaded {
         if sharp.is_some() {
             for &node in &model.painted {
                 let levels = &model.nodes[node].meshes;
-                out.nodes[node].mesh =
-                    Some(upload_levels(levels, radius, up, |l, m| cut(l, m, &paints)));
+                out.nodes[node].mesh = Some(upload_levels(levels, radius, &stock, |l, m| {
+                    cut(l, m, &paints)
+                }));
             }
         }
         for (i, p) in scheme.film(model).into_iter().enumerate() {
             let levels = [Level::Cab, Level::Near, Level::Far].map(|l| (l, p.mesh.clone()));
-            let mesh = upload_levels(&levels, radius, up, |level, m| {
+            let mesh = upload_levels(&levels, radius, &stock, |level, m| {
                 let mut mesh = cut(level, m, &films);
                 if level != Level::Far {
                     // Behind the film, but in front of the glass.
@@ -157,7 +170,7 @@ impl Uploaded {
             );
         }
         // The base material picks the pass, whatever `Placed` covers it with.
-        let decal = up.add_material(&Material {
+        let decal = stock.material(&Material {
             shading: Shading::Decal { wear: 0.0 },
             ..Material::default()
         });
@@ -169,10 +182,11 @@ impl Uploaded {
                 for s in &mut p.mesh.sections {
                     s.material = decal;
                 }
-                let mesh = up.upload_lods(&[Lod {
+                let lod = Lod {
                     mesh: p.mesh,
                     screen_size: 0.15,
-                }]);
+                };
+                let mesh = stock.mesh(&[lod], 0);
                 out.node(
                     format!("mark.{i}"),
                     Some(p.node),
@@ -190,24 +204,31 @@ impl Uploaded {
                 marks,
             }),
             grime: self.grime.clone(),
+            stock: self
+                .stock
+                .iter()
+                .cloned()
+                .chain([Arc::new(stock)])
+                .collect(),
         }
     }
 
     /// Draws the dirt which [`Placed::new`] puts on `who`.  Takes up to a
     /// second, so call from a worker.
-    pub fn prepare(&self, model: &VehicleModel, up: &Uploader, who: &Identity, snow_cover: f32) {
-        self.film(model, up, Film::worn(model, who, snow_cover));
+    pub fn prepare(&self, model: &VehicleModel, who: &Identity, snow_cover: f32) {
+        self.film(model, Film::worn(model, who, snow_cover));
     }
 
-    fn film(&self, model: &VehicleModel, up: &Uploader, film: Film) -> Option<MaterialId> {
+    fn film(&self, model: &VehicleModel, film: Film) -> Option<MaterialId> {
+        let stock = &self.grime.stock;
         *self.grime.films[film as usize].get_or_init(|| {
             let image = grime::image(model, film)?;
-            Some(up.add_material(&Material {
+            Some(stock.material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
                 roughness: 0.9,
                 // Above the numbers.
                 order: 1,
-                ..Material::image(up.share_image(&image, true))
+                ..Material::image(stock.share(&image, true))
             }))
         })
     }
@@ -223,12 +244,12 @@ struct Coat {
 }
 
 impl Coat {
-    fn new(up: &Uploader, scheme: &Scheme, image: &Image, rail: bool) -> Self {
+    fn new(stock: &Stock, scheme: &Scheme, image: &Image, rail: bool) -> Self {
         let metal = scheme.metal(image);
         // Kinds which differ inside, e.g., a bus with a cab and one in
         // traffic, wear the same paint.
-        let metal = metal.map(|m| up.share_image(&m, false));
-        let map = Some(up.share_image(image, true));
+        let metal = metal.map(|m| stock.share(&m, false));
+        let map = Some(stock.share(image, true));
         let mut coat = match metal {
             Some(_) => Material {
                 orm_map: metal,
@@ -241,16 +262,16 @@ impl Coat {
             coat.grime = 0.10;
         }
         Self {
-            paint: up.add_material(&Material {
+            paint: stock.material(&Material {
                 color_map: map,
                 ..coat
             }),
-            film: up.add_material(&Material {
+            film: stock.material(&Material {
                 color_map: map,
                 alpha_test: true,
                 ..Material::plain([1.0; 3], 0.5)
             }),
-            back: up.add_material(&Material {
+            back: stock.material(&Material {
                 color_map: map,
                 ..Material::glass([0.01; 3], 0.27)
             }),
@@ -265,6 +286,8 @@ pub struct Placed {
     pub displays: HashMap<String, TextureId>,
     /// Image of the numbers and plates.
     marks: Option<TextureId>,
+    /// Materials of this vehicle alone.
+    covers: Vec<MaterialId>,
     /// Image pixels across one LED: `LED_PIXELS`, or fewer in traffic.
     led_pixels: u32,
     /// Nodes of each display, and the nits of a white pixel at emissive 1.
@@ -358,9 +381,12 @@ impl Placed {
         who: &Identity,
     ) -> Self {
         let id = scene.add_model(&uploaded.model, transform);
-        let cover = |scene: &mut Scene, node: usize, m: &Material| {
+        let mut covers = Vec::new();
+        let mut cover = |scene: &mut Scene, node: usize, m: &Material| {
             if let Some(i) = scene.node_instance(id, node) {
-                scene.instance_mut(i).material = Some(up.add_material(m));
+                let m = up.add_material(m);
+                scene.instance_mut(i).material = Some(m);
+                covers.push(m);
             }
         };
         let mut marks = None;
@@ -393,7 +419,7 @@ impl Placed {
                 i.cast_shadows = !node.name.starts_with("lamp.");
             }
         }
-        if let Some(film) = uploaded.film(model, up, film) {
+        if let Some(film) = uploaded.film(model, film) {
             for &node in &uploaded.grime.nodes {
                 if let Some(i) = scene.node_instance(id, node) {
                     let i = scene.instance_mut(i);
@@ -463,6 +489,7 @@ impl Placed {
             leaves,
             displays,
             marks,
+            covers,
             led_pixels,
             glass,
             lights,
@@ -532,6 +559,9 @@ impl Placed {
             scene.remove_pose(l.pose);
         }
         scene.remove_model(self.id);
+        for m in self.covers {
+            up.free_material(m);
+        }
         for image in self.displays.into_values().chain(self.marks) {
             up.free_image(image);
         }
