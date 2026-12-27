@@ -947,8 +947,12 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
         (District::BoulderCore, _) if !name.starts_with("Canyon") => Item::Globe,
         (_, RoadClass::Pedestrian | RoadClass::Footway | RoadClass::Cycleway) => Item::PostTop,
         (_, RoadClass::Service | RoadClass::ParkingAisle) => Item::Shoebox,
+        (District::Campus, RoadClass::Secondary | RoadClass::Tertiary | RoadClass::Residential) => {
+            Item::Shoebox
+        }
         (_, RoadClass::Residential | RoadClass::Alley) => Item::Cobra { tall: false },
         _ if road.is_some_and(|r| on_colfax(s, r.edge, q)) => Item::Slim,
+        _ if in_boulder(q) => Item::Swept,
         _ => Item::Cobra { tall: true },
     };
     lamp_post(s, item, at, heading);
@@ -1006,7 +1010,7 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let (candela, range) = match item {
         Item::HighwayLight { .. } => (5200.0, 64.0),
         Item::HighMast => (11_000.0, 80.0),
-        Item::Cobra { tall: true } | Item::Slim | Item::Stub => (3400.0, 50.0),
+        Item::Cobra { tall: true } | Item::Slim | Item::Stub | Item::Swept => (3400.0, 50.0),
         Item::Cobra { tall: false } => (1200.0, 38.0),
         Item::Pendant => (2200.0, 40.0),
         Item::Shoebox => (2000.0, 40.0),
