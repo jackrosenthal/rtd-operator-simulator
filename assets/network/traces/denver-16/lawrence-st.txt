@@ -19,4 +19,12 @@ map 788 865 >parking >drive >drive >drive >parking
 map 865 874 >drive >drive >drive
 map 874 1093 >parking >drive >drive >drive >parking
 map 1093 1155 >parking >drive:left >drive:through >drive:through >parking
-note 0 100 raised boarding islands at 16th, 18th, and 20th Streets lie between the right traffic lane and the bike lane: write median
+note 44 70 painted box without parking, about 3.2 m wide, between the right traffic lane and the bike lane: write shoulder
+note 92 117 raised boarding island of stop 17752 at 16th Street, 3 to 3.4 m wide, between the right traffic lane and the bike lane: write median
+note 340 395 painted box without parking, about 3.2 m wide, between the right traffic lane and the bike lane: write shoulder
+note 461 481 raised boarding island of stop 17753 at 18th Street, 3 to 3.4 m wide, between the right traffic lane and the bike lane: write median
+note 483 528 painted box without parking, about 3.2 m wide, between the right traffic lane and the bike lane: write shoulder
+note 632 670 painted box without parking, about 3.2 m wide, between the right traffic lane and the bike lane: write shoulder
+note 740 772 painted box without parking, about 3.2 m wide, between the right traffic lane and the bike lane: write shoulder
+note 773 795 raised boarding island of stop 23222 at 20th Street, 3 to 3.4 m wide, between the right traffic lane and the bike lane: write median
+note 885 945 painted box without parking, about 3.2 m wide, between the right traffic lane and the bike lane: write shoulder
