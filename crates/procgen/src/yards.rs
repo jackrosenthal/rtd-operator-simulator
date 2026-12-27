@@ -169,7 +169,7 @@ impl Yards {
             }
         }
         for line in &lanes {
-            self.tires(&mut brush, line, m);
+            brush.tires(line, self.origin, m, |p| self.within(p));
         }
         for p in &tile.props {
             if matches!(p.kind, PropKind::BusStopSign { .. }) {
@@ -235,47 +235,6 @@ impl Yards {
         }
     }
 
-    /// Film of rubber and oil along a lane, darker where tires scrub in turns.
-    fn tires(&self, brush: &mut Brush, line: &[DVec2], m: &GroundMaterials) {
-        let mut points: Vec<DVec2> = Vec::new();
-        for w in line.windows(2) {
-            let n = (w[0].distance(w[1]) / 5.0).ceil().max(1.0);
-            points.extend((0..n as usize).map(|k| w[0].lerp(w[1], k as f64 / n)));
-        }
-        points.extend(line.last());
-        let n = points.len();
-        let rows: Vec<(DVec2, DVec2, f32)> = (0..n)
-            .map(|k| {
-                let (a, b) = (points[k.max(1) - 1], points[(k + 1).min(n - 1)]);
-                let d = (b - a).normalize_or(DVec2::X);
-                let turn = (points[k] - a).angle_to(b - points[k]).abs();
-                let turn = if turn.is_finite() { turn } else { 0.0 };
-                let bend = turn / (a.distance(b) / 2.0).max(1.0);
-                let world = self.origin + points[k];
-                let patchy = 0.55 + 0.9 * value(world, 13.0, 62);
-                let dark = 0.27 + 0.15 * (bend / 0.07).min(1.0) as f32;
-                (points[k], d.perp(), dark * patchy)
-            })
-            .collect();
-        for w in rows.windows(2) {
-            if !self.within(w[0].0) && !self.within(w[1].0) {
-                continue;
-            }
-            for (o, k) in [
-                ([-2.1, -1.2], [0.0, 1.0]),
-                ([-1.2, 0.0], [1.0, 0.75]),
-                ([0.0, 1.2], [0.75, 1.0]),
-                ([1.2, 2.1], [1.0, 0.0]),
-            ] {
-                let c = |r: &(DVec2, DVec2, f32), i: usize| (r.0 + r.1 * o[i], r.2 * k[i]);
-                brush.film(
-                    m.stain,
-                    &[c(&w[0], 0), c(&w[1], 0), c(&w[1], 1), c(&w[0], 1)],
-                );
-            }
-        }
-    }
-
     /// Oil under the engines of buses at the gate whose sign is at `sign`.
     fn drips(&self, brush: &mut Brush, sign: DVec2, lanes: &[Vec<DVec2>], m: &GroundMaterials) {
         /// From the front of a bus to the middle of the engine.
@@ -301,35 +260,7 @@ impl Yards {
         let world = (self.origin + sign).round().as_i64vec2();
         let mut dice = Dice::new(hash(world.x, world.y, 63));
         let engine = curb + toward * 1.7 - d * ENGINE;
-        let mut blob = |along: f64, across: f64, size: [f64; 2], dark: f32, dice: &mut Dice| {
-            const N: usize = 9;
-            let c = engine + d * along + d.perp() * across;
-            let rim: Vec<DVec2> = (0..N)
-                .map(|k| {
-                    let a = DVec2::from_angle(k as f64 / N as f64 * TAU);
-                    let r = dice.range(0.7, 1.25) as f64;
-                    c + (d * a.x * size[0] + d.perp() * a.y * size[1]) * r
-                })
-                .collect();
-            for k in 0..N {
-                brush.film(
-                    m.stain,
-                    &[(c, dark), (rim[k], 0.0), (rim[(k + 1) % N], 0.0)],
-                );
-            }
-        };
-        for _ in 0..3 {
-            let (x, y) = (dice.range(-1.6, 1.2) as f64, dice.range(-0.35, 0.35) as f64);
-            let size = [dice.range(0.8, 1.9) as f64, dice.range(0.35, 0.7) as f64];
-            let dark = dice.range(0.35, 0.7);
-            blob(x, y, size, dark, &mut dice);
-        }
-        for _ in 0..5 {
-            let (x, y) = (dice.range(-3.0, 6.0) as f64, dice.range(-0.9, 0.9) as f64);
-            let r = dice.range(0.08, 0.26) as f64;
-            let dark = dice.range(0.4, 0.75);
-            blob(x, y, [r * 1.3, r], dark, &mut dice);
-        }
+        brush.oil(engine, d, &mut dice, m);
     }
 
     /// Paints crosswalks where walkways cross the pavement between islands.
@@ -449,9 +380,9 @@ impl Yards {
     }
 }
 
-struct Brush<'a> {
-    out: &'a mut MeshData,
-    drape: &'a Drape<'a>,
+pub(crate) struct Brush<'a> {
+    pub out: &'a mut MeshData,
+    pub drape: &'a Drape<'a>,
 }
 
 fn concrete(t: &Triangle) -> bool {
@@ -465,6 +396,87 @@ fn poured(drape: &Drape, p: DVec2) -> bool {
 }
 
 impl Brush<'_> {
+    /// Film of rubber and oil along a lane, darker where tires scrub in turns.
+    /// `origin` is that of the tile.
+    pub(crate) fn tires(
+        &mut self,
+        line: &[DVec2],
+        origin: DVec2,
+        m: &GroundMaterials,
+        within: impl Fn(DVec2) -> bool,
+    ) {
+        let mut points: Vec<DVec2> = Vec::new();
+        for w in line.windows(2) {
+            let n = (w[0].distance(w[1]) / 5.0).ceil().max(1.0);
+            points.extend((0..n as usize).map(|k| w[0].lerp(w[1], k as f64 / n)));
+        }
+        points.extend(line.last());
+        let n = points.len();
+        let rows: Vec<(DVec2, DVec2, f32)> = (0..n)
+            .map(|k| {
+                let (a, b) = (points[k.max(1) - 1], points[(k + 1).min(n - 1)]);
+                let d = (b - a).normalize_or(DVec2::X);
+                let turn = (points[k] - a).angle_to(b - points[k]).abs();
+                let turn = if turn.is_finite() { turn } else { 0.0 };
+                let bend = turn / (a.distance(b) / 2.0).max(1.0);
+                let world = origin + points[k];
+                let patchy = 0.55 + 0.9 * value(world, 13.0, 62);
+                let dark = 0.27 + 0.15 * (bend / 0.07).min(1.0) as f32;
+                (points[k], d.perp(), dark * patchy)
+            })
+            .collect();
+        for w in rows.windows(2) {
+            if !within(w[0].0) && !within(w[1].0) {
+                continue;
+            }
+            for (o, k) in [
+                ([-2.1, -1.2], [0.0, 1.0]),
+                ([-1.2, 0.0], [1.0, 0.75]),
+                ([0.0, 1.2], [0.75, 1.0]),
+                ([1.2, 2.1], [1.0, 0.0]),
+            ] {
+                let c = |r: &(DVec2, DVec2, f32), i: usize| (r.0 + r.1 * o[i], r.2 * k[i]);
+                self.film(
+                    m.stain,
+                    &[c(&w[0], 0), c(&w[1], 0), c(&w[1], 1), c(&w[0], 1)],
+                );
+            }
+        }
+    }
+
+    /// Oil which dripped from an engine at `engine`, on a bus which faces `d`.
+    pub(crate) fn oil(&mut self, engine: DVec2, d: DVec2, dice: &mut Dice, m: &GroundMaterials) {
+        let mut blob = |along: f64, across: f64, size: [f64; 2], dark: f32, dice: &mut Dice| {
+            const N: usize = 9;
+            let c = engine + d * along + d.perp() * across;
+            let rim: Vec<DVec2> = (0..N)
+                .map(|k| {
+                    let a = DVec2::from_angle(k as f64 / N as f64 * TAU);
+                    let r = dice.range(0.7, 1.25) as f64;
+                    c + (d * a.x * size[0] + d.perp() * a.y * size[1]) * r
+                })
+                .collect();
+            for k in 0..N {
+                self.film(
+                    m.stain,
+                    &[(c, dark), (rim[k], 0.0), (rim[(k + 1) % N], 0.0)],
+                );
+            }
+        };
+        for _ in 0..3 {
+            let (x, y) = (dice.range(-1.6, 1.2) as f64, dice.range(-0.35, 0.35) as f64);
+            let size = [dice.range(0.8, 1.9) as f64, dice.range(0.35, 0.7) as f64];
+            let dark = dice.range(0.35, 0.7);
+            blob(x, y, size, dark, dice);
+        }
+        for _ in 0..5 {
+            let (x, y) = (dice.range(-3.0, 6.0) as f64, dice.range(-0.9, 0.9) as f64);
+            let r = dice.range(0.08, 0.26) as f64;
+            let dark = dice.range(0.4, 0.75);
+            blob(x, y, [r * 1.3, r], dark, dice);
+        }
+    }
+
     fn corners(&mut self, m: MaterialId, c: &mut [Corner]) {
         let area: f32 = (0..c.len())
             .map(|i| c[i].p.perp_dot(c[(i + 1) % c.len()].p))
@@ -475,7 +487,8 @@ impl Brush<'_> {
         self.drape.polygon(self.out, m, c, LIFT, concrete);
     }
 
-    fn polygon(&mut self, m: MaterialId, p: &[DVec2], color: [f32; 4]) {
+    /// Convex, in tile coordinates.
+    pub(crate) fn polygon(&mut self, m: MaterialId, p: &[DVec2], color: [f32; 4]) {
         let q = p.iter().map(|p| p.as_vec2());
         let mut c: Vec<Corner> = q.map(|p| Corner::new(p, p, color)).collect();
         self.corners(m, &mut c);

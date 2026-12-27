@@ -2,6 +2,7 @@
 
 mod boulder;
 mod east_metro;
+mod floor;
 mod hall;
 mod platte;
 
@@ -14,6 +15,8 @@ use rtd_core::world::Building;
 use rtd_world::Obstacle;
 
 use crate::props::Site;
+
+pub(crate) use floor::lay;
 
 pub(super) fn solids(tile: TileId) -> Vec<Obstacle> {
     let mut out = boulder::solids(tile);

@@ -329,6 +329,9 @@ pub(super) fn build(site: &mut Site) {
         h.draw(b, p, origin, fine);
         b.shaded(SKY, |b| {
             structure(b, h, origin, &place);
+            if fine {
+                pipes(b, p, h, origin, &place);
+            }
             rooms(b, p, &place);
             shop(b, p, &place);
             h.lanes(b, p, origin, plan(), [rgb(0x26241f), rgb(0xf0ede2)]);
@@ -362,6 +365,39 @@ fn structure(b: &mut Builder, h: &Hall, origin: Vec3, place: &Place) {
     }
     let west = [[0.4, 259.9], [0.4, 0.5]].map(world);
     h.tees(b, origin, west, SIZE[0] - 0.8);
+}
+
+/// Sprinklers between the girders, a duct across the lanes, and pipes over the
+/// wash and the repair bays.
+fn pipes(b: &mut Builder, p: &Palette, h: &Hall, origin: Vec3, place: &Place) {
+    let gray = p.painted(rgb(0x9a958a));
+    let white = p.painted(rgb(0xd2cec2));
+    for i in 0..COUNT[0] {
+        let x = FIRST[0] + PITCH[0] * (i as f32 + 0.5);
+        h.pipe(
+            b,
+            gray,
+            origin,
+            [[x, 0.6], [x, 156.0]].map(world),
+            0.96,
+            0.04,
+        );
+    }
+    let duct = Skin::new(Surface::MetalPanel.into(), rgb(0x807769));
+    place.cuboid(
+        b,
+        duct,
+        [1.0, 146.6, 115.6, 147.7],
+        [CEILING - 1.5, CEILING - 0.92],
+    );
+    for (y, skin, r) in [
+        (12.0, gray, 0.08),
+        (150.0, gray, 0.08),
+        (180.2, white, 0.18),
+        (207.2, white, 0.18),
+    ] {
+        h.pipe(b, skin, origin, [[1.0, y], [115.6, y]].map(world), 1.05, r);
+    }
 }
 
 fn rooms(b: &mut Builder, p: &Palette, place: &Place) {

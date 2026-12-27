@@ -378,8 +378,15 @@ impl Hall {
         }
     }
 
-    /// Lines beside the lanes in the hall, and a sign with the number at both ends
-    /// of each.
+    /// Pipe or round duct along a line, the middle `drop` meters below the
+    /// ceiling.
+    pub fn pipe(&self, b: &mut Builder, s: Skin, origin: Vec3, line: [Vec2; 2], drop: f32, r: f32) {
+        let z = self.floor + self.ceiling(line[0].midpoint(line[1])) - drop;
+        let [a, e] = line.map(|q| q.extend(z) - origin);
+        b.tube(s, a, e, r, r, if r > 0.09 { 10 } else { 5 }, false);
+    }
+
+    /// Signs with the number at both ends of each lane in the hall.
     pub fn lanes(
         &self,
         b: &mut Builder,
@@ -388,12 +395,10 @@ impl Hall {
         plan: &Garage,
         sign: [Color; 2],
     ) {
-        let yellow = p.painted(rgb(0xc9ab35));
         let plate = p.painted(sign[0]);
         let text = Text::new(Font::Sans, 0.3, sign[1]);
         let base = self.floor - origin.z;
         for row in &plan.rows {
-            let half = row.width() as f32 / 2.0;
             let along = row.along.as_vec2();
             for lane in row.lanes[0]..=row.lanes[1] {
                 let ends = [row.spot(lane, 0), row.spot(lane, row.spots - 1)];
@@ -405,11 +410,6 @@ impl Hall {
                 }
                 let front = first.front.as_vec2() - origin.truncate();
                 let rear = last.front.as_vec2() - along * row.length as f32 - origin.truncate();
-                let f = Frame::ground(rear.extend(base + 0.012), along.to_angle());
-                let long = rear.distance(front);
-                for side in [-half, half] {
-                    b.rect(yellow, &f, -0.4, long + 0.4, side - 0.05, side + 0.05, 0.0);
-                }
                 for (q, way) in [(front, along), (rear, -along)] {
                     let q = (q + way * 0.4).extend(base + 4.3);
                     let f = Frame::facing(q, way.to_angle());

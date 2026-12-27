@@ -28,7 +28,7 @@ use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::{GroundMaterials, VERGE_SHADE};
 use crate::props::grounds;
-use crate::stations::{self, freeride, junction, mccaslin, mccaslin_lots, plaza, union};
+use crate::stations::{self, freeride, garages, junction, mccaslin, mccaslin_lots, plaza, union};
 use crate::streets::Streets;
 use crate::yards::Yards;
 use crate::{
@@ -2384,6 +2384,7 @@ pub fn build(
             if s.part == 0 {
                 freeride::paving::lay(&drape, out, builder, origin, full, m);
                 grounds::lay(&drape, out, origin, m, false);
+                garages::lay(&drape, out, origin, full, m);
             }
             if full {
                 seams::build(out, s, input.tile, m);

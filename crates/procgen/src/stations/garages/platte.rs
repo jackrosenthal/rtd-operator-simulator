@@ -298,6 +298,9 @@ pub(super) fn build(site: &mut Site) {
         h.draw(b, p, origin, fine);
         b.shaded(SKY, |b| {
             parking(b, h, origin, p, &place);
+            if fine {
+                pipes(b, p, h, origin);
+            }
             shop(b, p, &place);
             h.lanes(b, p, origin, plan(), [rgb(0xe9e6da), rgb(0x26241f)]);
         });
@@ -348,6 +351,32 @@ fn parking(b: &mut Builder, h: &Hall, origin: Vec3, p: &Palette, place: &Place) 
     for i in 0..18 {
         let q = at([96.0 + 1.1 * i as f32, 99.8]);
         b.tube(tire, place.at(q, 0.0), place.at(q, 0.9), 0.5, 0.5, 12, true);
+    }
+}
+
+/// Sprinklers between the girders, and silver ducts over the repair bays.
+fn pipes(b: &mut Builder, p: &Palette, h: &Hall, origin: Vec3) {
+    let gray = p.painted(rgb(0x9a958a));
+    for x in steps(CURBS) {
+        for o in [-5.4, 5.4] {
+            let line = [[x + o, 0.8], [x + o, 100.0]].map(world);
+            h.pipe(b, gray, origin, line, 0.86, 0.04);
+        }
+    }
+    let silver = Skin::from(p.steel);
+    for [from, to] in [[1.2, 48.8], [49.2, 73.1]] {
+        let line = [[-81.5, from], [-81.5, to]].map(world);
+        h.pipe(b, silver, origin, line, 0.75, 0.35);
+    }
+    for y in [18.3, 42.8, 61.2] {
+        h.pipe(
+            b,
+            silver,
+            origin,
+            [[-81.5, y], [-74.0, y]].map(world),
+            0.75,
+            0.18,
+        );
     }
 }
 

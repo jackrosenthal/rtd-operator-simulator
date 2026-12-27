@@ -342,6 +342,7 @@ pub(super) fn build(site: &mut Site) {
             h.tees(b, origin, south, 99.0);
             if fine {
                 m.drains(b);
+                m.pipes(b, &h);
             }
         });
         m.roof(b);
@@ -571,6 +572,34 @@ impl Model<'_> {
                 self.place.line(b, joint, [from, to], 0.03, 0.006);
             }
         }
+    }
+
+    /// White mains along both aisles, sprinklers over the lanes, and a duct over
+    /// the middle columns.
+    fn pipes(&self, b: &mut Builder, h: &Hall) {
+        let white = self.palette.painted(rgb(0xdcd8ce));
+        let rust = self.palette.painted(rgb(0x7a5a48));
+        let [west, east] = [-21258.4, -21148.2];
+        for (y, into) in [(29374.0, 1.0), (29319.2, -1.0)] {
+            let mut run = |s: Skin, o: f32, drop: f32, r: f32| {
+                let line = [west, east].map(|x| Vec2::new(x, y + o * into));
+                h.pipe(b, s, self.origin, line, drop, r);
+            };
+            run(white, 0.0, 0.74, 0.16);
+            run(white, 0.36, 0.7, 0.11);
+            run(rust, 0.9, 1.0, 0.07);
+        }
+        for i in 0..LINES {
+            let x = FIRST_LINE + PITCH * (i as f32 + 0.5);
+            if x < east {
+                let line = [29295.8, 29395.0].map(|y| Vec2::new(x, y));
+                h.pipe(b, white, self.origin, line, 0.94, 0.04);
+            }
+        }
+        let duct = Skin::new(Surface::MetalPanel.into(), rgb(0xb9b5aa));
+        let top = h.blocks[0].ceiling;
+        let r = [-21238.4, 29343.4, east, 29344.3];
+        self.place.cuboid(b, duct, r, [top - 1.0, top - 0.52]);
     }
 
     fn roof(&self, b: &mut Builder) {
