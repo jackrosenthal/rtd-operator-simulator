@@ -946,10 +946,22 @@ pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
             wants.entry(n).or_default()[rank].push(p);
         }
     }
+    // A slip lane must not pull a street which has no trace out of place.
+    let street_ends = |n: NodeIx| {
+        let mut edges = roads.nodes[n.ix()].edges.iter();
+        edges.any(|j| {
+            let e = &roads.edges[*j as usize].attr;
+            is_street(e.class) && !e.link && !seen.contains(j)
+        })
+    };
     let mut total = 0.0;
     let mut places: Vec<(NodeIx, DVec2)> = wants
         .into_iter()
-        .filter_map(|(n, by_rank)| Some((n, by_rank.into_iter().find(|v| !v.is_empty())?)))
+        .filter_map(|(n, by_rank)| {
+            let rank = by_rank.iter().position(|v| !v.is_empty())?;
+            let held = rank == 2 && street_ends(n);
+            (!held).then(|| (n, by_rank[rank].clone()))
+        })
         .map(|(n, all)| (n, all.iter().sum::<DVec2>() / all.len() as f64))
         .collect();
     places.sort_by_key(|p| p.0);
