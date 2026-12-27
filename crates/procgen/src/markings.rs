@@ -2057,7 +2057,7 @@ fn edge(
             continue;
         }
         let reach = |d: f64| {
-            let shown = e.traced.is_none() || (span.0..span.1).contains(&at(d));
+            let shown = e.traced.is_none() || (span.0..=span.1).contains(&at(d).clamp(0.0, len));
             (-1.0..len - 1.0).contains(&d) && shown
         };
         for &i in &arriving {
