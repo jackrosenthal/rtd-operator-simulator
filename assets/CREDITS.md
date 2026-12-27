@@ -100,6 +100,7 @@ Mono (SIL Open Font License), and TeX Gyre Heros (GUST Font License).
 | `hop/` | Drawn by us from photos |
 | `rtd/current-*.svg`, `../icon.svg` | RTD's logo, from the files on RTD's [brand page](https://www.rtd-denver.com/about-rtd/media-resources/brand-elements), in the brand book's red; the letters of `current-badge-vehicle.svg` enlarged by us to match a photo |
 | `rtd/older-*.svg` | The older form of RTD's logo, drawn by us from photos |
+| `rtd/lynx.svg` | The cat and the word on signs at LYNX stations, drawn by us from photos |
 | `decals/`, `plate/`, `lettering/` | Drawn by us from photos |
 | `ads/` | Invented by us; the businesses are fictional |
 

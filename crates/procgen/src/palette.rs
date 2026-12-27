@@ -432,7 +432,7 @@ pub struct Palette {
     ink: [MaterialId; 9],
     /// Old paint on each of [`BRICKS`].
     old: [MaterialId; 4],
-    logos: [MaterialId; 5],
+    logos: [MaterialId; 6],
     windows: [MaterialId; 7],
     lamps: [MaterialId; Lamp::ALL.len()],
     /// Every color of a screen, 4 bits per channel; see [`Palette::shown`].
@@ -481,6 +481,8 @@ pub struct Palette {
     pub film: MaterialId,
     /// Two-sided frosted glass or polycarbonate.
     pub frosted: MaterialId,
+    /// Colored glass, which glows when daylight falls on the far side.
+    pub stained: MaterialId,
     /// Unlit depth behind openings, e.g., a parking deck.
     pub void: MaterialId,
     /// Two-sided and thin: chain-link mesh with holes.
@@ -498,6 +500,8 @@ pub enum Logo {
     /// With a gap between the R and the T, as on most signs in the field.
     OlderRed,
     OlderWhite,
+    /// The cat above the word on signs of the bus line on Colfax.
+    Lynx,
 }
 
 impl Logo {
@@ -507,6 +511,7 @@ impl Logo {
             Logo::Red | Logo::White => 440.09 / 199.43,
             Logo::Square => 1.0,
             Logo::OlderRed | Logo::OlderWhite => 43.8 / 20.2,
+            Logo::Lynx => 532.0 / 612.0,
         }
     }
 
@@ -522,6 +527,7 @@ impl Logo {
             Logo::Square => include_str!("../../../assets/liveries/rtd/current-badge.svg"),
             Logo::OlderRed => include_str!("../../../assets/liveries/rtd/older-red.svg"),
             Logo::OlderWhite => include_str!("../../../assets/liveries/rtd/older-white.svg"),
+            Logo::Lynx => include_str!("../../../assets/liveries/rtd/lynx.svg"),
         }
     }
 }
@@ -711,12 +717,14 @@ impl Palette {
                 Logo::Square,
                 Logo::OlderRed,
                 Logo::OlderWhite,
+                Logo::Lynx,
             ]
             .map(|l| {
+                let width = if l == Logo::Lynx { 512 } else { 256 };
                 up.add_material(&Material {
                     shading: Shading::Decal { wear: 0.0 },
                     roughness: 0.4,
-                    ..Material::image(up.create_image(rasterize(l.svg(), 256)))
+                    ..Material::image(up.create_image(rasterize(l.svg(), width)))
                 })
             }),
             paint: plain(0.4),
@@ -768,6 +776,14 @@ impl Palette {
             clear: glass(0xe8f0ee, 0.12, 0.02),
             film: glass(0x0d0f11, 0.85, 0.03),
             frosted: glass(0xe4ebea, 0.55, 0.35),
+            stained: up.add_material(&Material {
+                shading: Shading::Foliage {
+                    translucency: 1.0,
+                    wind: 0.0,
+                },
+                double_sided: true,
+                ..Material::plain([1.0; 3], 0.2)
+            }),
             void: up.add_material(&Material {
                 weathered: false,
                 ..Material::plain(srgb(0x1b1c1e), 0.9)
@@ -894,8 +910,13 @@ impl Palette {
 
     /// RTD's logo `height` meters tall, centered on the frame's origin.
     pub fn logo(&self, b: &mut Builder, f: &Frame, logo: Logo, height: f32) {
+        self.logo_in(b, f, logo, height, WHITE);
+    }
+
+    /// The same, with white turned into `c`.
+    pub fn logo_in(&self, b: &mut Builder, f: &Frame, logo: Logo, height: f32, c: Color) {
         let (u, v) = (height * logo.aspect() / 2.0, height / 2.0);
-        let skin = Skin::new(self.logos[logo as usize], WHITE);
+        let skin = Skin::new(self.logos[logo as usize], c);
         b.picture(skin, f, [-u, u, -v, v], 0.006, [0.0, 0.0, 1.0, 1.0]);
     }
 

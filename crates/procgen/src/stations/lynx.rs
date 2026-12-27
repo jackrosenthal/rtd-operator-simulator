@@ -236,7 +236,7 @@ fn station(s: &mut Site, stop: &Stop, span: Span) {
     }
     let lib = s.lib;
     let p = &lib.palette;
-    let name = stop.name.trim_end_matches(" Station").to_owned();
+    let name = stop.name.trim_end_matches(" Station").replace('-', "/");
     let rails = rails(&place);
     let (far, near) = (
         (place.ahead - 2.6 - 0.16 * place.span.ramp as f32).min(place.end - 0.7),
@@ -246,7 +246,7 @@ fn station(s: &mut Site, stop: &Stop, span: Span) {
         let b = if fine { &mut s.near } else { &mut s.far };
         platform(b, p, &place);
         barrier(b, p, &place, &rails, fine);
-        arch(b, p, &place, fine);
+        arch(b, p, &place, &name, fine);
         let poles = rails.iter().map(|r| r.1 + 0.16);
         for x in poles.chain([near, far]) {
             pole(b, p, &place, x);
@@ -759,7 +759,7 @@ fn barrier(b: &mut Builder, p: &Palette, f: &Place, rails: &[(f32, f32)], fine: 
     }
 }
 
-fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
+fn arch(b: &mut Builder, p: &Palette, f: &Place, name: &str, fine: bool) {
     let white = p.painted(rgb(0xeff0ee));
     let sides = if fine { 16 } else { 6 };
     let n = if fine { 40 } else { 12 };
@@ -787,9 +787,25 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
             front.1 + (back.1 - front.1) * k + lift,
         )
     };
-    let edge = if fine { 8 } else { 4 };
-    for k in [0.0, 1.0] {
-        b.pipe(white, &[along(r0, k, 0.0), along(r1, k, 0.0)], 0.09, edge);
+    let corner = along(r0, 0.0, 0.0);
+    let (length, depth) = (
+        corner.distance(along(r1, 0.0, 0.0)),
+        corner.distance(along(r0, 1.0, 0.0)),
+    );
+    let r = (along(r1, 0.0, 0.0) - corner) / length;
+    let n = (corner - along(r0, 1.0, 0.0)) / depth;
+    let deck = Frame {
+        o: corner,
+        r,
+        up: n.cross(r),
+        n,
+    };
+    b.bar(white, &deck, 0.0, length, 0.03, 0.06, -depth, 0.0, 0);
+    for d in [-0.06, -depth] {
+        b.bar(white, &deck, 0.0, length, -0.1, 0.12, d, d + 0.06, 0);
+    }
+    for u in [0.0, length - 0.06] {
+        b.bar(white, &deck, u, u + 0.06, -0.1, 0.12, -depth, 0.0, 0);
     }
     b.tube(
         white,
@@ -803,27 +819,57 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     let bays = 9;
     let step = (r1 - r0) / bays as f32;
     let mut rng = Rng::new(f.o.x.to_bits() as u64);
-    let glass = [0xe0862a, 0xd8742a, 0xf0a63c, 0xe99a3a, 0xc8562c, 0xd9d6c8];
-    for i in 0..=bays {
-        let x = r0 + step * i as f32;
-        b.pipe(
-            white,
-            &[along(x, 0.0, 0.0), along(x, 1.0, -0.05)],
-            0.055,
-            edge.min(6),
-        );
-        if i == bays {
-            break;
-        }
-        b.pipe(
-            white,
-            &[
-                along(x, (i % 2) as f32, -0.02),
-                along(x + step, ((i + 1) % 2) as f32, -0.02),
+    let lit = |c| Skin::new(p.stained, rgb(c));
+    let smoky = |c| Skin::new(p.clear, rgb(c));
+    // Panes in the row beside the bus, and those behind.
+    let (first, others) = if name.contains("Fillmore") {
+        (
+            [0xe8902a, 0xe08424, 0xf0a034, 0xe8902a].map(lit),
+            [lit(0xe8902a), lit(0xc8562c), lit(0xa9c4a4), smoky(0xb0b8b4)],
+        )
+    } else if name.contains("Josephine") || name.contains("Madison") {
+        (
+            [
+                smoky(0x70787c),
+                smoky(0x8c9890),
+                smoky(0xd8dcda),
+                lit(0x8a4a34),
             ],
-            0.04,
-            4,
-        );
+            [lit(0xa85c38), lit(0x8a4a34), lit(0x7e8c80), smoky(0x8c9890)],
+        )
+    } else {
+        let mix = [lit(0x6f9490), lit(0x8a9290), lit(0xc8683c), smoky(0x70787c)];
+        (mix, mix)
+    };
+    for i in 0..bays {
+        let x = r0 + step * i as f32;
+        if fine {
+            for u in [0.25, 0.75] {
+                let u = -step * (i as f32 + u);
+                b.bar(
+                    white,
+                    &deck,
+                    u - 0.14,
+                    u + 0.14,
+                    -0.04,
+                    0.03,
+                    -depth + 0.06,
+                    -0.06,
+                    skip::TOP,
+                );
+                b.bar(
+                    p.painted(DARK),
+                    &deck,
+                    u - 0.02,
+                    u + 0.02,
+                    0.12,
+                    0.34,
+                    -0.05,
+                    -0.02,
+                    skip::CAPS,
+                );
+            }
+        }
         let (m, k) = if fine { (4, 5) } else { (1, 1) };
         for j in 0..m {
             for l in 0..k {
@@ -832,31 +878,20 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
                     x + step * (j + 1) as f32 / m as f32,
                 );
                 let (ka, kb) = (l as f32 / k as f32, (l + 1) as f32 / k as f32);
-                let tint = rgb(if fine { rng.pick(&glass) } else { 0xc4683f });
+                let pane = rng.pick(if fine && l > 0 { &others } else { &first });
                 // Panes stand clear of the deck, and past its edge.
                 let wide = |k: f32| k * 1.12 - 0.1;
-                let q = [
-                    along(xb, wide(ka), 0.34),
-                    along(xa, wide(ka), 0.34),
-                    along(xa, wide(kb), 0.34),
-                    along(xb, wide(kb), 0.34),
-                ];
-                let [q0, q1, q2, q3] = q;
-                b.quad(Skin::new(p.frosted, tint), [q1, q0, q3, q2]);
-                b.quad(Skin::new(p.frosted, tint), q);
+                b.quad(
+                    pane,
+                    [
+                        along(xa, wide(ka), 0.34),
+                        along(xb, wide(ka), 0.34),
+                        along(xb, wide(kb), 0.34),
+                        along(xa, wide(kb), 0.34),
+                    ],
+                );
             }
         }
-        let deck = |z| {
-            [
-                along(x + step, 0.0, z),
-                along(x, 0.0, z),
-                along(x, 1.0, z),
-                along(x + step, 1.0, z),
-            ]
-        };
-        b.quad(white, deck(0.06));
-        let [d0, d1, d2, d3] = deck(0.03);
-        b.quad(white, [d1, d0, d3, d2]);
         let lamp = p.lamp(Lamp::Ceiling);
         let c = |dx: f32, k: f32| along(x + step / 2.0 + dx, k, -0.06);
         b.quad(
@@ -881,11 +916,19 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     }
     if fine {
         // Cables hang the roof from the arch.
-        for i in 1..bays * 2 {
-            let x = r0 + step * i as f32 / 2.0;
+        for i in 0..8 {
+            let x = r0 - 1.3 - 1.75 * i as f32;
             let (x0, x1) = ARCH;
             let t = ((2.0 * x - x0 - x1) / (x0 - x1)).clamp(-1.0, 1.0).acos() / PI;
-            b.tube(p.steel, on(t), along(x, 0.5, 0.1), 0.012, 0.012, 4, false);
+            b.tube(
+                p.steel,
+                on(t),
+                along(x - 2.1, 0.5, 0.1),
+                0.014,
+                0.014,
+                4,
+                false,
+            );
         }
     }
 }
@@ -936,115 +979,87 @@ fn pole(b: &mut Builder, p: &Palette, f: &Place, x: f32) {
     );
 }
 
-/// Tilted panel with the station's name, on a pole.
+/// Panel with the station's name, beside a pole and taller there.
 fn blade(b: &mut Builder, p: &Palette, f: &Place, x: f32, name: &str, fine: bool) {
-    let y = f.wall(x);
-    let g = f.oncoming(x, y, 0.0);
-    let (u0, u1) = (-0.98, -0.1);
-    let v0 = 3.05;
-    for g in [
-        g,
-        Frame {
-            r: -g.r,
-            n: -g.n,
+    const WIDTH: f32 = 0.94;
+    /// Share of the width before the dark edge beside the pole.
+    const FACE: f32 = 0.955;
+    const HEIGHT: f32 = 1.9;
+    let g = f.oncoming(x, f.wall(x), 3.05);
+    // `w` runs from the free edge at 0 to the pole at 1.
+    let across = |w: f32| -0.1 - WIDTH * (1.0 - w);
+    let foot = |w: f32| 0.25 * (1.0 - w);
+    let head = |w: f32| HEIGHT - 0.11 * (1.0 - w);
+    let gray = p.painted(PANEL);
+    b.bar(
+        p.painted(NAVY),
+        &g,
+        across(FACE),
+        across(1.0),
+        0.0,
+        HEIGHT,
+        -0.035,
+        0.035,
+        0,
+    );
+    if fine {
+        let edge = Frame {
+            o: g.at(across(0.0), 0.0, 0.0),
+            r: g.n,
+            n: -g.r,
             ..g
-        },
-    ] {
-        let sign = if g.n == f.oncoming(x, y, 0.0).n {
-            1.0
-        } else {
-            -1.0
         };
-        let (u0, u1) = if sign > 0.0 { (u0, u1) } else { (-u1, -u0) };
-        let slant: f32 = 0.16 * sign;
-        // The bottom and the top slope.
+        b.rect(gray, &edge, -0.05, 0.05, foot(0.0), head(0.0), 0.0);
+        b.rect(
+            p.painted(ORANGE),
+            &edge,
+            -0.018,
+            0.018,
+            foot(0.0),
+            head(0.0),
+            0.004,
+        );
+        let ring = |v: &dyn Fn(f32) -> f32| {
+            [(0.0, -0.05), (0.0, 0.05), (FACE, 0.05), (FACE, -0.05)]
+                .map(|(w, d)| g.at(across(w), v(w), d))
+        };
+        b.quad(gray, ring(&head));
+        let [q0, q1, q2, q3] = ring(&foot);
+        b.quad(gray, [q3, q2, q1, q0]);
+    }
+    for (g, side) in [(g, 1.0), (g.flipped(), -1.0)] {
+        let at = |w: f32| side * across(w);
+        let (l, r) = if side > 0.0 { (0.0, FACE) } else { (FACE, 0.0) };
         b.quad(
-            p.painted(PANEL),
+            gray,
             [
-                g.at(u0, v0 + slant.max(0.0), 0.05),
-                g.at(u1, v0 + (-slant).max(0.0), 0.05),
-                g.at(u1, v0 + 1.95 + (-slant).max(0.0), 0.05),
-                g.at(u0, v0 + 1.95 + slant.max(0.0), 0.05),
+                g.at(at(l), foot(l), 0.05),
+                g.at(at(r), foot(r), 0.05),
+                g.at(at(r), head(r), 0.05),
+                g.at(at(l), head(l), 0.05),
             ],
         );
+        let h = g.moved(at(FACE / 2.0), 0.0, 0.053);
+        p.logo(b, &h.moved(0.0, 1.318, 0.0), Logo::Lynx, 0.936);
         if !fine {
             continue;
         }
-        let h = g.moved((u0 + u1) / 2.0, v0, 0.053);
-        lynx(b, p, &h.moved(0.0, 1.22, 0.0), 0.66);
-        let t = Text::new(Font::Black, 0.2, NAVY)
-            .align(Align::Left)
-            .oblique();
-        let w = p.label_within(b, &h.moved(-0.37, 0.92, 0.0), "LYN", &t, 0.5);
-        let t = Text { color: ORANGE, ..t };
-        p.label_within(b, &h.moved(-0.37 + w, 0.92, 0.0), "X", &t, 0.2);
-        b.rect(p.sheeted(ORANGE), &h, -0.2, 0.39, 0.815, 0.83, 0.0);
-        b.rect(p.sheeted(rgb(0x2f8f9a)), &h, -0.34, 0.36, 0.765, 0.78, 0.0);
-        let t = Text::new(Font::Sans, 0.095, NAVY).align(Align::Center);
-        let cross = name.trim_start_matches("Colfax & ");
-        p.label(b, &h.moved(0.0, 0.62, 0.0), "Colfax &", &t);
-        p.label_within(b, &h.moved(0.0, 0.48, 0.0), cross, &t, 0.76);
-        p.logo(b, &h.moved(0.22, 0.27, 0.0), Logo::White, 0.07);
-    }
-}
-
-/// Leaping cat, `w` meters wide, centered on the frame's origin.
-fn lynx(b: &mut Builder, p: &Palette, f: &Frame, w: f32) {
-    let ink = p.sheeted(NAVY);
-    // Head with tufted ears, chest, back, haunch, tail, and legs.
-    let shapes: [&[(f32, f32)]; 7] = [
-        &[
-            (0.04, 0.24),
-            (0.2, 0.2),
-            (0.33, 0.27),
-            (0.3, 0.42),
-            (0.17, 0.46),
-            (0.05, 0.4),
-        ],
-        &[(0.06, 0.38), (0.14, 0.44), (0.05, 0.62)],
-        &[(0.2, 0.44), (0.29, 0.41), (0.29, 0.6)],
-        &[
-            (-0.36, 0.1),
-            (-0.18, 0.02),
-            (0.1, 0.12),
-            (0.2, 0.22),
-            (0.08, 0.36),
-            (-0.12, 0.3),
-            (-0.32, 0.26),
-        ],
-        &[(-0.36, 0.1), (-0.32, 0.26), (-0.43, 0.32), (-0.5, 0.24)],
-        &[
-            (0.02, 0.1),
-            (0.18, 0.2),
-            (0.4, 0.1),
-            (0.46, 0.03),
-            (0.36, 0.02),
-        ],
-        &[
-            (-0.36, 0.12),
-            (-0.16, 0.04),
-            (-0.2, -0.08),
-            (-0.44, -0.14),
-            (-0.5, -0.09),
-            (-0.3, -0.02),
-        ],
-    ];
-    for s in shapes {
-        for i in 1..s.len() - 1 {
-            let q = [s[0], s[i], s[i + 1]].map(|(x, y)| f.at(x * w, y * w, 0.0));
-            b.tri(ink, q);
+        let h0 = g.moved(0.0, 0.0, 0.053);
+        for (c, w, v0, v1) in [
+            (ORANGE, 0.21, 0.745, 0.771),
+            (rgb(0x3a9aa2), 0.07, 0.693, 0.709),
+        ] {
+            let (a, z) = (at(w), at(FACE));
+            b.rect(p.sheeted(c), &h0, a.min(z), a.max(z), v0, v1, 0.0);
         }
-    }
-    for x in [0.13, 0.25] {
-        b.rect(
-            p.sheeted(PANEL),
-            f,
-            x * w - 0.012,
-            x * w + 0.012,
-            0.33 * w,
-            0.35 * w,
-            0.002,
-        );
+        let t = Text::new(Font::Sans, 0.083, NAVY).align(Align::Center);
+        let cross = name.trim_start_matches("Colfax & ");
+        p.label(b, &h.moved(0.0, 0.532, 0.0), "Colfax &", &t);
+        p.label_within(b, &h.moved(0.0, 0.408, 0.0), cross, &t, 0.76);
+        if side > 0.0 {
+            let mark = h0.moved(at(0.72), 0.236, 0.0);
+            p.logo_in(b, &mark, Logo::White, 0.115, rgb(0x8b918d));
+        }
     }
 }
 
@@ -1272,7 +1287,7 @@ fn rules(b: &mut Builder, p: &Palette, f: &Place, x: f32, fine: bool) {
 /// Steel cabinets for the station's equipment, beside the way out.
 fn cabinets(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     // Bare aluminum, too dull to mirror the street.
-    let steel = Skin::new(Surface::MetalPainted.into(), rgb(0xe8ebec));
+    let steel = Skin::new(Surface::MetalPainted.into(), rgb(0x9c9a96));
     let base = Skin::new(p.station, WHITE);
     let dark = p.flat(rgb(0x4a4d4f));
     let x = f.nose() + GAP.1 + 1.6;
