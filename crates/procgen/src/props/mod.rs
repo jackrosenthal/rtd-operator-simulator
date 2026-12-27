@@ -1089,6 +1089,7 @@ pub(crate) fn tone(at: Vec2, item: Item) -> [f32; 3] {
         Item::Acorn
             | Item::Bell { .. }
             | Item::Cone
+            | Item::Tulip
             | Item::Lantern { .. }
             | Item::Mall
             | Item::Globe

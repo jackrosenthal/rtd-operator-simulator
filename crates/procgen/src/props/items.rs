@@ -97,6 +97,8 @@ pub enum Item {
     PostTop,
     /// The University of Colorado's: a wide cone on the arm of a black post.
     Cone,
+    /// University Hill's: a glass cup on a black post.
+    Tulip,
     /// Twenty Ninth Street's: a bell on the arm of a rust-brown post, with a
     /// banner on the other side.
     Bell {
@@ -236,6 +238,8 @@ pub enum Item {
     ShelterBlue,
     /// The University of Colorado's.
     ShelterHip,
+    /// Steep pyramid on four posts, turned so that a corner points along +x.
+    Pyramid,
     /// Downtown's; the number picks the poster.
     ShelterGlass(u8),
     /// West Colfax's.
@@ -419,6 +423,7 @@ impl Item {
             Item::SlatChair => (0.05, &[(0.0, 0.35)], None),
             Item::ShelterVault(_) => (-0.43, &[(-0.35, 1.15)], Some(1.85)),
             Item::ShelterBlue => (-0.4, &[(-0.4, 1.0)], Some(2.0)),
+            Item::Pyramid => (0.07, &[(0.0, 0.9)], None),
             Item::ShelterHip => (
                 -0.58,
                 &[(0.0, 1.2)],
@@ -480,6 +485,7 @@ impl Item {
             Item::Acorn
             | Item::Bell { .. }
             | Item::Cone
+            | Item::Tulip
             | Item::Mall
             | Item::Globe
             | Item::Globes { .. }
@@ -492,6 +498,7 @@ impl Item {
             Item::ShelterVault(_)
             | Item::ShelterBlue
             | Item::ShelterHip
+            | Item::Pyramid
             | Item::ShelterGlass(_)
             | Item::ShelterLong(_)
             | Item::ShelterMaroon
@@ -560,6 +567,7 @@ impl Item {
             Item::PostTop => [0.0, 3.9],
             Item::Bell { .. } => [0.55, 4.2],
             Item::Cone => [0.8, 4.5],
+            Item::Tulip => [0.0, 3.9],
             Item::Platform { .. } => [0.0, 4.6],
             _ => return None,
         })
@@ -929,6 +937,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         }
         Item::Bell { banner } => bell(b, p, banner, fine),
         Item::Cone => super::campus::cone(b, p, item.lamp().unwrap(), fine),
+        Item::Tulip => super::campus::tulip(b, p, sides),
         Item::SlatBin => slat_bin(b, p, fine),
         Item::StopSign { all_way } => {
             post(b, 3.0, fine);
@@ -1089,6 +1098,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::ShelterVault(ad) => transit::vault(b, p, ad, fine),
         Item::ShelterBlue => transit::blue(b, p, fine),
         Item::ShelterHip => super::campus::shelter(b, p, fine),
+        Item::Pyramid => super::campus::pyramid(b, p, fine),
         Item::ShelterGlass(ad) => transit::glass(b, p, ad, fine),
         Item::ShelterOrange => transit::orange(b, p, fine),
         Item::ShelterLong(ad) => transit::long(b, p, ad, fine),
@@ -2804,6 +2814,7 @@ mod tests {
             Item::ShelterVault(None),
             Item::ShelterBlue,
             Item::ShelterHip,
+            Item::Pyramid,
             Item::ShelterGlass(0),
             Item::ShelterOrange,
             Item::ShelterLong(0),

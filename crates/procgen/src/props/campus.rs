@@ -1,6 +1,6 @@
 //! Furniture of the University of Colorado Boulder.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use glam::{Vec2, Vec3};
 use rtd_render::Surface;
@@ -292,4 +292,77 @@ pub(super) fn cone(b: &mut Builder, p: &Palette, [out, up]: [f32; 2], fine: bool
         0.36,
         sides,
     );
+}
+
+/// Canopy like a pyramid with standing seams, whose diagonals run along the
+/// axes, over a bench.
+pub(super) fn pyramid(b: &mut Builder, p: &Palette, fine: bool) {
+    /// From the middle to a corner of the eaves.
+    const HALF: f32 = 2.2;
+    const EAVE: f32 = 2.5;
+    const PEAK: f32 = 3.7;
+    let roof = p.painted(rgb(0x3d464a));
+    let black = p.painted(rgb(0x1f2022));
+    let corner = |i: usize, r: f32, z: f32| {
+        let (sin, cos) = (i as f32 * FRAC_PI_2).sin_cos();
+        Vec3::new(r * cos, r * sin, z)
+    };
+    let top = Vec3::Z * PEAK;
+    for i in 0..4 {
+        let (a, z) = (corner(i, HALF, EAVE), corner(i + 1, HALF, EAVE));
+        let drop = Vec3::Z * 0.14;
+        b.tri(roof, [a, z, top]);
+        b.tri(p.painted(rgb(0x6d625c)), [z - drop, a - drop, top - drop]);
+        b.quad(black, [a - drop, z - drop, z, a]);
+        let post = corner(i, HALF - 0.3, 0.0);
+        let sides = if fine { 10 } else { 4 };
+        b.tube(
+            black,
+            post,
+            post + Vec3::Z * (EAVE + 0.1),
+            0.06,
+            0.06,
+            sides,
+            false,
+        );
+        if fine {
+            // Seams run up the slope and end at the hips.
+            let along = (z - a) / 2.0;
+            let up = top - (a + along);
+            for k in -4..=4 {
+                let t = k as f32 / 5.0;
+                let foot = a + along * (1.0 + t);
+                b.tube(
+                    roof,
+                    foot,
+                    foot + up * (1.0 - t.abs()),
+                    0.02,
+                    0.02,
+                    3,
+                    false,
+                );
+            }
+        }
+    }
+    let f = Frame::facing(Vec3::X * -0.2, 0.0);
+    super::transit::seat(b, black, &f, 0.9, true);
+}
+
+/// Black post with a glass cup which widens toward a flat lid.
+pub(super) fn tulip(b: &mut Builder, p: &Palette, sides: u32) {
+    let black = p.painted(rgb(0x1f2022));
+    let foot = [
+        (0.2, 0.0),
+        (0.2, 0.08),
+        (0.11, 0.2),
+        (0.1, 0.8),
+        (0.055, 0.9),
+        (0.05, 3.55),
+        (0.1, 3.68),
+    ];
+    b.lathe(black, Vec3::ZERO, &foot, sides);
+    let glass = [(0.1, 0.0), (0.14, 0.12), (0.22, 0.42)];
+    b.lathe(p.lamp(Lamp::Warm), Vec3::Z * 3.68, &glass, sides);
+    let lid = [(0.22, 0.0), (0.25, 0.02), (0.23, 0.06), (0.0, 0.08)];
+    b.lathe(black, Vec3::Z * 4.1, &lid, sides);
 }

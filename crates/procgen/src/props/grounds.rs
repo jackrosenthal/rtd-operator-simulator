@@ -292,6 +292,7 @@ impl TryFrom<String> for Style {
             "Beaver" => Item::Animal(Animal::Beaver),
             "Frog" => Item::Animal(Animal::Frog),
             "Pylon" => Item::Pylon,
+            "Pyramid" => Item::Pyramid,
             "Rabbit" => Item::Animal(Animal::Rabbit),
             "Snail" => Item::Animal(Animal::Snail),
             "Elk" => Item::Elk,
@@ -320,6 +321,7 @@ impl TryFrom<String> for Style {
             "Bison" => Item::Bison,
             "Bollard" => Item::Bollard,
             "Box Planter" => Item::BoxPlanter,
+            "Campus Shelter" => Item::ShelterHip,
             "Cone Lamp" => Item::Cone,
             "Dark Urn" => Item::Urn { dark: true },
             "Five Globes" => Item::Globes { banners: false },
@@ -354,6 +356,7 @@ impl TryFrom<String> for Style {
             "Tree Guard" => Item::Guard,
             "Tub" => Item::Tub,
             "Urn" => Item::Urn { dark: false },
+            "Tulip Lamp" => Item::Tulip,
             "Wheel Stop" => Item::WheelStop,
             _ => return Err(format!("no style {s}")),
         }))
