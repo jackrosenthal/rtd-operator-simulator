@@ -184,6 +184,8 @@ pub struct Autopilot {
     /// Seconds behind a vehicle which stands.
     queued: f64,
     around: Option<Bay>,
+    /// Meters along the leg and to the left of the path at the last decision.
+    place: (f64, f64),
     /// The vehicle ahead, for the log.
     leader: u32,
     /// Told the control center about the accident.
@@ -254,6 +256,7 @@ impl Default for Autopilot {
             yielded: 0.0,
             queued: 0.0,
             around: None,
+            place: (0.0, 0.0),
             leader: 0,
             reported: false,
             hurt: false,
@@ -371,6 +374,7 @@ impl Autopilot {
 
     /// Decisions, ten times a second.
     pub fn decide(&mut self, sim: &mut Sim) {
+        let (dist, aside) = std::mem::replace(&mut self.place, (sim.dist, sim.aside));
         if self.leg != Some(sim.leg.kind) {
             self.leg = Some(sim.leg.kind);
             self.task = Task::Drive;
@@ -379,7 +383,12 @@ impl Autopilot {
             self.bays.clear();
             self.along = None;
             self.obeyed = f64::NEG_INFINITY;
-            self.around = None;
+            // The next trip may begin beside the vehicle which the bus passes.
+            let stays = (sim.aside - aside).abs() < 0.5;
+            self.around = self.around.filter(|_| stays).map(|b| Bay {
+                dist: b.dist + sim.dist - dist,
+                ..b
+            });
             self.bypass = None;
         }
         self.watch(sim);
@@ -766,10 +775,13 @@ impl Autopilot {
                 sim.controls.blinker = signal;
                 self.follow_lead(sim, needed.then_some(mark));
                 sim.engine_on = true;
-                let behind = sim
-                    .ahead
-                    .is_some_and(|a| a.stands && a.lead.gap < 9.0 && f64::from(a.lead.gap) < left);
-                if needed && behind && speed < 0.12 && (0.0..SECOND).contains(&left) {
+                let behind = sim.ahead.is_some_and(|a| {
+                    let gap = f64::from(a.lead.gap);
+                    // No room for the bus between the other one and the sign.
+                    let reach = SECOND.max(gap + a.length + f64::from(sim.spec.length));
+                    a.stands && gap < 9.0 && (gap..reach).contains(&left)
+                });
+                if needed && behind && speed < 0.12 {
                     self.arrive(sim, next, left);
                 }
             }
