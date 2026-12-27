@@ -1065,6 +1065,6 @@ mod tests {
         let ordinary = numbers("gillig-lf40-6000", "legacy-bus");
         assert!(ordinary.contains(&6216) && !ordinary.contains(&6217));
         // Another operator's numbers.
-        assert_eq!(numbers("gillig-lf29-3000", "boulder-hop")[0], 21);
+        assert_eq!(numbers("gillig-lf29-hop", "boulder-hop")[0], 16);
     }
 }
