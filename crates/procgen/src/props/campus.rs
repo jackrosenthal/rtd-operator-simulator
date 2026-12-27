@@ -1,6 +1,6 @@
 //! Furniture of the University of Colorado Boulder.
 
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 use glam::{Vec2, Vec3};
 use rtd_render::Surface;
@@ -90,5 +90,33 @@ pub(super) fn banner_pole(b: &mut Builder, p: &Palette, sides: u32) {
         let end = Vec3::new(0.85, 0.0, up);
         let start = Vec3::new(-0.85, 0.0, up);
         b.tube(s, start, end, 0.018, 0.018, 4, true);
+    }
+}
+
+/// Milky barrel vault between black ribs, along +x, above a low wall.
+pub(super) fn stair_vault(b: &mut Builder, p: &Palette, fine: bool) {
+    const HALF: Vec2 = Vec2::new(5.2, 1.5);
+    const FOOT: f32 = 0.6;
+    const RISE: f32 = 0.95;
+    const RIBS: u32 = 9;
+    let milk = p.painted(rgb(0xc3cbcb));
+    let black = p.painted(rgb(0x1f2022));
+    let sides = if fine { 10 } else { 5 };
+    let at = |x: f32, k: u32| {
+        let (sin, cos) = (k as f32 / sides as f32 * PI).sin_cos();
+        Vec3::new(x, HALF.y * cos, FOOT + RISE * sin)
+    };
+    let (a, z) = (-HALF.x, HALF.x);
+    for k in 0..sides {
+        b.quad(milk, [at(a, k), at(a, k + 1), at(z, k + 1), at(z, k)]);
+        if k > 0 {
+            b.tri(milk, [at(z, 0), at(z, k), at(z, k + 1)]);
+            b.tri(milk, [at(a, 0), at(a, k + 1), at(a, k)]);
+        }
+    }
+    for i in 0..RIBS {
+        let x = a + (z - a) * i as f32 / (RIBS - 1) as f32;
+        let path: Vec<Vec3> = (0..=sides).map(|k| at(x, k)).collect();
+        b.pipe(black, &path, 0.035, if fine { 6 } else { 3 });
     }
 }

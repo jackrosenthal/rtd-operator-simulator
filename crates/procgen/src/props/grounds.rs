@@ -341,6 +341,7 @@ impl TryFrom<String> for Style {
             "Slat Bench" => Item::Slats { back: true },
             "Slat Bin" => Item::SlatBin,
             "Slat Seat" => Item::Slats { back: false },
+            "Stair Vault" => Item::StairVault,
             "Stop Sign All Way" => Item::StopSign { all_way: true },
             "Stop Sign" => Item::StopSign { all_way: false },
             "Street Clock" => Item::StreetClock,
