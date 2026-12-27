@@ -74,6 +74,56 @@ const SLOPE: f32 = 4.0;
 const WALL: f32 = 0.9;
 const CURB: f32 = 0.15;
 
+/// Concrete barriers along the westbound off-ramp, each with the road on the
+/// left.
+const RAMP_WALLS: [&[[f32; 2]]; 2] = [
+    &[[81.1, 30.2], [100.4, 12.9], [115.1, -0.6], [120.2, -4.2]],
+    &[
+        [129.6, 3.6],
+        [123.7, 9.2],
+        [108.8, 22.6],
+        [94.0, 36.2],
+        [86.7, 43.0],
+        [78.8, 49.7],
+        [71.1, 56.1],
+        [63.1, 62.2],
+        [58.8, 64.8],
+        [52.9, 67.9],
+        [48.6, 70.0],
+        [43.8, 72.7],
+        [39.3, 75.3],
+        [35.1, 77.8],
+        [27.6, 83.3],
+        [21.5, 90.1],
+        [18.5, 95.2],
+        [16.7, 98.6],
+        [15.5, 101.3],
+        [13.9, 104.3],
+    ],
+];
+/// Elevation of that ramp, within about a meter.
+const RAMP: f64 = 1676.0;
+
+/// Half cross sections of the walls beside the island and beside the ramp:
+/// distances from the middle and heights, from the foot to the top.
+const GROOVED: [[f32; 2]; 13] = [
+    [0.25, -0.2],
+    [0.25, 0.14],
+    [0.2, 0.18],
+    [0.18, 0.58],
+    [0.16, 0.59],
+    [0.16, 0.61],
+    [0.18, 0.62],
+    [0.18, 0.7],
+    [0.16, 0.71],
+    [0.16, 0.73],
+    [0.18, 0.74],
+    [0.18, 0.87],
+    [0.15, 0.9],
+];
+const GROOVED_FAR: [[f32; 2]; 3] = [[0.25, -0.2], [0.19, 0.2], [0.17, 0.9]];
+const PLAIN: [[f32; 2]; 4] = [[0.3, -0.2], [0.3, 0.08], [0.18, 0.33], [0.1, 0.9]];
+
 /// Elevation of the roadways, for places which the tile does not reach.
 const ROAD: [[f32; 2]; 9] = [
     [-87.0, 1677.2],
@@ -480,8 +530,8 @@ fn roads(surface: &TileSurface, y: f32) -> [f32; 2] {
 /// A cross section of a wall.
 struct Post {
     p: Vec2,
-    /// Toward the road.
-    out: Vec2,
+    /// To the right of the wall's direction.
+    right: Vec2,
     /// Elevation of the road.
     z: f32,
     /// Share of the full height.
@@ -499,7 +549,7 @@ fn wall(surface: &TileSurface, side: usize) -> Vec<Post> {
         let way = Vec2::new(line(y + 1.0) - line(y - 1.0), 2.0).normalize();
         Post {
             p: world(p),
-            out: if side == 0 { way.perp() } else { -way.perp() },
+            right: -way.perp(),
             z: roads(surface, y)[side],
             tall: ((y - from).min(to - y) / SLOPE).clamp(0.02, 1.0),
         }
@@ -507,13 +557,54 @@ fn wall(surface: &TileSurface, side: usize) -> Vec<Post> {
     (0..=n).map(post).collect()
 }
 
+/// A barrier beside the ramp, with the road on the left.
+fn ramp_wall(surface: &TileSurface, line: &[[f32; 2]]) -> Vec<Post> {
+    const END: f32 = 1.0;
+    let line: Vec<Vec2> = line.iter().map(|&p| world(p)).collect();
+    let mut far = vec![0.0];
+    for w in line.windows(2) {
+        far.push(far[far.len() - 1] + w[0].distance(w[1]));
+    }
+    let len = far[far.len() - 1];
+    let at = |s: f32| {
+        let k = far.partition_point(|&d| d < s).clamp(1, line.len() - 1);
+        line[k - 1].lerp(line[k], (s - far[k - 1]) / (far[k] - far[k - 1]))
+    };
+    let n = (len / 2.0).round() as usize;
+    let post = |i: usize| {
+        let s = len * i as f32 / n as f32;
+        let p = at(s);
+        let left = (at((s + 1.0).min(len)) - at((s - 1.0).max(0.0)))
+            .normalize()
+            .perp();
+        let z = (1..10).find_map(|k| {
+            let hit = surface.at((p + left * 0.3 * k as f32).as_dvec2(), RAMP, 2.0)?;
+            let near = (hit.z - RAMP).abs() < 2.0;
+            (near && matches!(hit.ground, Ground::Road(_) | Ground::Gutter)).then_some(hit.z as f32)
+        })?;
+        Some(Post {
+            p,
+            right: -left,
+            z,
+            tall: (s.min(len - s) / END).clamp(0.02, 1.0),
+        })
+    };
+    (0..=n).filter_map(post).collect()
+}
+
+/// Two walls beside the island, and two beside the ramp.
+fn walls(surface: &TileSurface) -> [Vec<Post>; 4] {
+    let [left, right] = RAMP_WALLS.map(|line| ramp_wall(surface, line));
+    [wall(surface, 0), wall(surface, 1), left, right]
+}
+
 pub(super) fn solids(tile: TileId, surface: &TileSurface) -> Vec<Obstacle> {
     if !near(tile) {
         return Vec::new();
     }
     let mut out = Vec::new();
-    for side in [0, 1] {
-        for w in wall(surface, side).windows(2) {
+    for posts in walls(surface) {
+        for w in posts.windows(2) {
             let [a, b] = w else { continue };
             if a.tall.min(b.tall) > 0.3 && stands_in(tile, a.p.midpoint(b.p)) {
                 let z = [a.z.min(b.z) - 0.3, a.z.max(b.z) + WALL];
@@ -535,10 +626,13 @@ pub(super) fn build(site: &mut Site) {
         return;
     }
     pave(site);
-    for side in [0, 1] {
-        for fine in [true, false] {
-            barrier(site, side, fine);
-        }
+    for (i, posts) in walls(site.input.surface).into_iter().enumerate() {
+        let [near, far]: [&[[f32; 2]]; 2] = match i {
+            0 | 1 => [&GROOVED, &GROOVED_FAR],
+            _ => [&PLAIN, &PLAIN],
+        };
+        barrier(site, &posts, near, true);
+        barrier(site, &posts, far, false);
     }
     if stands_in(tile, FEET[0].midpoint(FEET[1]) + ORIGIN) {
         for fine in [true, false] {
@@ -639,28 +733,9 @@ fn pave(site: &mut Site) {
     }
 }
 
-/// Concrete wall with two grooves below the top on each side.
-fn barrier(site: &mut Site, side: usize, fine: bool) {
-    /// Distances from the middle and heights, from the foot to the top.
-    const FINE: [[f32; 2]; 13] = [
-        [0.25, -0.2],
-        [0.25, 0.14],
-        [0.2, 0.18],
-        [0.18, 0.58],
-        [0.16, 0.59],
-        [0.16, 0.61],
-        [0.18, 0.62],
-        [0.18, 0.7],
-        [0.16, 0.71],
-        [0.16, 0.73],
-        [0.18, 0.74],
-        [0.18, 0.87],
-        [0.15, 0.9],
-    ];
-    const COARSE: [[f32; 2]; 3] = [[0.25, -0.2], [0.19, 0.2], [0.17, 0.9]];
+/// Concrete wall with the same half cross section, from the foot up, on each side.
+fn barrier(site: &mut Site, posts: &[Post], half: &[[f32; 2]], fine: bool) {
     let tile = site.input.tile.id;
-    let posts = wall(site.input.surface, side);
-    let half: &[[f32; 2]] = if fine { &FINE } else { &COARSE };
     let back = half.iter().rev().map(|&[d, v]| [-d, v]);
     let profile: Vec<[f32; 2]> = half.iter().copied().chain(back).collect();
     let skin = Skin::new(Surface::ConcreteWall.into(), rgb(0xf6eee0));
@@ -671,14 +746,13 @@ fn barrier(site: &mut Site, side: usize, fine: bool) {
         if !stands_in(tile, s.p.midpoint(n.p)) {
             continue;
         }
-        let [l, r] = if side == 1 { [s, n] } else { [n, s] };
         let at = |post: &Post, [d, v]: [f32; 2]| {
             let v = if v > 0.0 { v * post.tall } else { v };
-            let p = (post.p + post.out * d).extend(post.z + v);
+            let p = (post.p + post.right * d).extend(post.z + v);
             (p.as_dvec3() - origin).as_vec3()
         };
         for e in profile.windows(2) {
-            b.quad(skin, [at(l, e[0]), at(r, e[0]), at(r, e[1]), at(l, e[1])]);
+            b.quad(skin, [at(s, e[0]), at(n, e[0]), at(n, e[1]), at(s, e[1])]);
         }
     }
 }
