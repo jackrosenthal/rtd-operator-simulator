@@ -14,7 +14,7 @@ use rtd_world::surface::ribbon::{Drift, continuation, length, street, xy};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use crate::buildings::district::{District, district};
+use crate::buildings::district::{District, district, in_boulder};
 use crate::chunks::{self, Chunks};
 use crate::cliffs::{self, Cliffs, Corner, Stones};
 use crate::drape::Drape;
@@ -505,6 +505,10 @@ fn mesh(
             if crate::stations::yellow_curb(p) {
                 material = m.yellow_curb;
             }
+        }
+        let paved = ground == Ground::Median { planted: false };
+        if paved && in_boulder((origin + center.as_dvec2()).as_vec2()) {
+            material = m.island;
         }
         let fast = |e: EdgeIx| b.roads.edges[e.ix()].class == RoadClass::Motorway;
         if t.edge.is_some_and(fast) || ground != t.ground {

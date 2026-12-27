@@ -21,6 +21,8 @@ pub struct GroundMaterials {
     /// Concrete of yards.
     pub slabs: MaterialId,
     pub pavers: MaterialId,
+    /// Red brick of the medians and islands in Boulder.
+    pub island: MaterialId,
     /// Granite of 16th Street; see [`crate::paving::uv`].
     pub mall: MaterialId,
     /// Granite around Union Station; see [`crate::stations::plaza::paved`].
@@ -212,6 +214,9 @@ impl GroundMaterials {
             yard: lot(false),
             slabs: up.add_material(&Material::surface(Surface::ConcreteRoad)),
             pavers: world(Surface::GranitePavers, None),
+            island: up.add_material(
+                &Material::tinted(Surface::Pavers, srgb(0x8a5b50)).mapped(Mapping::World),
+            ),
             mall: up.add_material(&Material {
                 roughness: 0.72,
                 ..Material::image(up.create_image(paving::granite()))
