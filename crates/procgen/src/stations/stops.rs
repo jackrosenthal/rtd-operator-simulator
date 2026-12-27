@@ -252,7 +252,7 @@ fn the_ride(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
         [u - 0.019, 0.142, u + 0.019, 0.305],
         0.002,
     );
-    let t = Text::new(Font::Sans, 0.027, BLACK).track(0.12);
+    let t = Text::new(Font::Black, 0.028, BLACK).track(0.04);
     p.label_within(b, &downward(&print, u - 0.0135, 0.2235), &stop.id, &t, 0.14);
     bolts(b, p, f, side, BOLTS);
 }

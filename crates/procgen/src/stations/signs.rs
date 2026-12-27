@@ -787,8 +787,8 @@ pub(super) fn gate(
     if let Some(id) = id {
         let r = [-w / 2.0 + 0.015, 0.008, -w / 2.0 + 0.145, 0.044];
         b.panel(p.sheeted(WHITE), &g, r, 0.003);
-        let t = Text::new(Font::Sans, 0.024, BLACK);
-        let at = g.moved((r[0] + r[2]) / 2.0, 0.0145, 0.003);
+        let t = Text::new(Font::Black, 0.028, BLACK);
+        let at = g.moved((r[0] + r[2]) / 2.0, 0.0125, 0.003);
         p.label_within(b, &at, id, &t, 0.12);
     }
 }
