@@ -81,8 +81,8 @@ fn clock(t: ServiceTime) -> String {
 
 pub fn mode_name(class: VehicleClass) -> &'static str {
     match class {
-        VehicleClass::TransitBus => "40-foot bus",
-        VehicleClass::ArticulatedBus => "60-foot articulated bus",
+        VehicleClass::TransitBus => "Bus",
+        VehicleClass::ArticulatedBus => "Articulated bus",
         VehicleClass::Coach => "Intercity coach",
         VehicleClass::ShuttleBus => "Shuttle bus",
         VehicleClass::Cutaway => "Cutaway",

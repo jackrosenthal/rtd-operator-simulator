@@ -256,11 +256,14 @@ impl Livery {
         let entries = BOOK.placement.livery.iter();
         let mut worn: Vec<_> = entries.filter(|e| e.wears(vehicle)).collect();
         worn.sort_by_key(|e| e.retired);
-        let livery = |e: &'static Entry| Self {
-            id: &e.id,
-            name: &e.name,
-            note: e.note.as_deref(),
-            label: e.label.as_deref().or(e.retired.then_some("Retired")),
+        let livery = |e: &'static Entry| {
+            let label = e.label.as_deref().or(e.retired.then_some("Retired"));
+            Self {
+                id: &e.id,
+                name: &e.name,
+                note: e.note.as_deref(),
+                label: label.filter(|l| *l != e.name),
+            }
         };
         worn.into_iter().map(livery).collect()
     }
