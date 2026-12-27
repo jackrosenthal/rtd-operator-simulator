@@ -19,7 +19,7 @@ use crate::gi::{self, Gi, Grids};
 use crate::governor::Governor;
 use crate::gpu::Gpu;
 use crate::images::Images;
-use crate::lamps::LampMap;
+use crate::lamps::{LampMap, lamp_reach};
 use crate::lights::{self, Kept, LightSet, SHADOWS};
 use crate::material::{Bucket, Surface};
 use crate::mips::MipGenerator;
@@ -969,7 +969,11 @@ impl Renderer {
             key_is_moon: key_is_moon as u32 as f32,
             dormant: env.dormant(),
             grass: Surface::Grass as u32,
-            lamps: scene.lights.iter().flatten().any(|l| l.fixed.is_some()) as u32,
+            lamps: if scene.lights.iter().flatten().any(|l| l.fixed.is_some()) {
+                lamp_reach(scene.aloft) as u32
+            } else {
+                0
+            },
             glint_count: (lights.lights.len() - lights.in_grid) as u32,
             spray_count: scene.spray.len().min(SPRAYS) as u32,
             resized: self.resized,

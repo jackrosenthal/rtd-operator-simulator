@@ -1,6 +1,7 @@
-//! Light of street lamps and shop fronts on the ground, in two square maps
+//! Light of street lamps and shop fronts on the ground, in three square maps
 //! seen from above and centered on the camera.  The maps wrap around, so that
-//! moving on only redraws the blocks that come into range.
+//! moving on only redraws the blocks that come into range.  Only a flying camera
+//! sees the widest.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3, IVec2, Vec3};
@@ -19,7 +20,10 @@ const SIZE: u32 = 512;
 const BLOCK: u32 = 64;
 const BLOCKS: i32 = (SIZE / BLOCK) as i32;
 /// Meters per texel.  Matches `lighting.wgsl`.
-const TEXEL: [f64; 2] = [1.0, 4.0];
+const TEXEL: [f64; 3] = [1.0, 4.0, 16.0];
+const LAYERS: u32 = 2 * TEXEL.len() as u32;
+/// Meters to the end of the light at a street, and at any height.
+const REACH: [f32; 2] = [760.0, 3400.0];
 /// Meters above the sea that heights in the maps count from, so that half
 /// floats hold them well.  Matches `lighting.wgsl`.
 const DATUM: f64 = 1600.0;
@@ -46,20 +50,26 @@ struct Lamp {
 pub(crate) struct LampMap {
     /// Two layers per map.
     pub view: wgpu::TextureView,
-    layers: [wgpu::TextureView; 4],
+    layers: [wgpu::TextureView; LAYERS as usize],
     clear: wgpu::RenderPipeline,
     splat: wgpu::RenderPipeline,
     buffer: wgpu::Buffer,
     /// World coordinates of what each block shows, or `None` when stale.
-    blocks: [Vec<Option<IVec2>>; 2],
+    blocks: [Vec<Option<IVec2>>; TEXEL.len()],
     /// Set to redraw everything in the next frame.
     pub hurry: bool,
+}
+
+/// Meters within which lamps light the ground below a camera `aloft` meters over
+/// a street.
+pub fn lamp_reach(aloft: f32) -> f32 {
+    (REACH[0] + 40.0 * (aloft - 10.0).max(0.0)).min(REACH[1])
 }
 
 impl LampMap {
     pub fn new(gpu: &Gpu) -> Self {
         let mut spec = TextureSpec::new(SIZE, SIZE, HDR, TextureUsages::RENDER_ATTACHMENT);
-        spec.size.2 = 4;
+        spec.size.2 = LAYERS;
         let texture = spec.create(gpu, "lamp map");
         let shader = module(gpu, &["frame", "lamps"]);
         let layout = pipeline_layout(gpu, &[]);
@@ -113,8 +123,10 @@ impl LampMap {
             alpha: sum,
         };
         Self {
-            view: view_of(&texture, Dim::D2Array, 0..1, 0..4),
-            layers: [0, 1, 2, 3].map(|i| view_of(&texture, Dim::D2, 0..1, i..i + 1)),
+            view: view_of(&texture, Dim::D2Array, 0..1, 0..LAYERS),
+            layers: std::array::from_fn(|i| {
+                view_of(&texture, Dim::D2, 0..1, i as u32..i as u32 + 1)
+            }),
             clear: pipeline("vs_clear", &[], "fs_clear", None),
             splat: pipeline("vs", &buffers, "fs", Some(add)),
             buffer: gpu.buffer("lamp splats", 65536, wgpu::BufferUsages::VERTEX),
@@ -142,8 +154,9 @@ impl LampMap {
                 }
             }
         }
+        let maps = 2 + (lamp_reach(scene.aloft) > REACH[0]) as usize;
         let mut stale = Vec::new();
-        for (map, (blocks, texel)) in self.blocks.iter().zip(TEXEL).enumerate() {
+        for (map, (blocks, texel)) in self.blocks.iter().zip(TEXEL).enumerate().take(maps) {
             let size = texel * f64::from(BLOCK);
             let first = (eye / size).round().as_ivec2() - BLOCKS / 2;
             for i in 0..BLOCKS * BLOCKS {
@@ -179,7 +192,9 @@ impl LampMap {
                 let mut s = l.splat;
                 s.place = [c.x as f32, c.y as f32, l.range, texel as f32];
                 splats.push(s);
-                let across = (2.0 * l.range / texel as f32).min(BLOCK as f32);
+                // The shader takes a sample every 4 meters in the widest map.
+                let step = texel.min(4.0);
+                let across = (2.0 * l.range / step as f32).min((size / step) as f32);
                 spent += (across * across) as u64;
             }
             jobs.push((map, at, from..splats.len() as u32));

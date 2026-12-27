@@ -45,7 +45,7 @@ const PATTERN_DAYLIGHT = 5u;
 @group(3) @binding(15) var gb_depth: texture_depth_2d;
 @group(3) @binding(16) var behind_map: texture_2d<f32>;
 @group(3) @binding(17) var windshield_map: texture_2d<f32>;
-// Two layers for each of two maps; see `lamps.rs`.
+// Two layers for each of three maps; see `lamps.rs`.
 @group(3) @binding(18) var lamp_map: texture_2d_array<f32>;
 @group(3) @binding(19) var glow_r: texture_3d<f32>;
 @group(3) @binding(20) var glow_g: texture_3d<f32>;
@@ -267,7 +267,7 @@ struct Lamps {
 }
 
 fn lamp_level(world: vec2f, level: i32) -> array<vec4f, 2> {
-    let uv = world / select(2048.0, 512.0, level == 0);
+    let uv = world / f32(512i << (2u * u32(level)));
     return array(
         textureSampleLevel(lamp_map, repeat_sampler, uv, level * 2, 0.0),
         textureSampleLevel(lamp_map, repeat_sampler, uv, level * 2 + 1, 0.0),
@@ -278,15 +278,22 @@ fn lamp_level(world: vec2f, level: i32) -> array<vec4f, 2> {
 fn street_lamps(p: vec3f) -> Lamps {
     var out = Lamps(vec3f(0.0), vec3f(0.0), 0.0);
     let away = max(abs(p.x), abs(p.y));
-    if frame.lamps == 0u || away > 760.0 { return out; }
-    // Both maps repeat after a multiple of the cell.
-    let world = vec2f(frame.cell.xy & vec2i(7)) * 256.0 + frame.offset.xy + p.xy;
+    let reach = f32(frame.lamps);
+    if frame.lamps == 0u || away > reach { return out; }
+    // The maps repeat after a multiple of the cell.
+    let world = vec2f(frame.cell.xy & vec2i(31)) * 256.0 + frame.offset.xy + p.xy;
     let near = smoothstep(188.0, 176.0, away);
     var m: array<vec4f, 2>;
-    if near < 1.0 { m = lamp_level(world, 1); }
+    let far = smoothstep(700.0, 760.0, away) * f32(reach > 760.0);
+    if near < 1.0 && far < 1.0 { m = lamp_level(world, 1); }
     if near > 0.0 {
         let n = lamp_level(world, 0);
         m = array(mix(m[0], n[0], near), mix(m[1], n[1], near));
+    }
+    if far > 0.0 {
+        let f = lamp_level(world, 2);
+        let end = smoothstep(1.0, 0.85, away / reach);
+        m = array(mix(m[0], f[0], far) * end, mix(m[1], f[1], far) * end);
     }
     if m[1].w < 1e-4 { return out; }
     // Lamps throw no light up, and little on a street far below.

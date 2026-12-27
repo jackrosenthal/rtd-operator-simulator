@@ -55,6 +55,7 @@ mod view;
 pub use camera::{Camera, mirror_camera};
 pub use environment::{Celestial, Environment, Weather, utc};
 pub use gpu::{Backend, Gpu, GpuArgs, NoAdapter};
+pub use lamps::lamp_reach;
 pub use light::{Fixed, Light, LightId, LightKind, Pattern, kelvin};
 pub use material::{
     GlassRain, Image, Mapping, Material, MaterialId, Room, Shading, Surface, TextureId, srgb,

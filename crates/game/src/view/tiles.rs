@@ -53,8 +53,8 @@ const JOINED: f64 = 3000.0;
 const AREA: f64 = 5000.0;
 /// Head start for joining, so that a landmark does not join and leave by turns.
 const APART: f64 = 1.15;
-/// Lamps farther away glow, but cast no light.
-const LIT: f64 = 1000.0;
+/// Landmarks farther away glow, but cast no light.
+const LIT: f64 = 2000.0;
 /// Radius of the blocks that small detail on the ground comes in.
 const BLOCK: f64 = 90.0;
 /// Head start for finer meshes.
@@ -1269,6 +1269,8 @@ impl Tiles {
             }
         }
         let day = props::daylight(sun);
+        // Lamps farther away glow, but cast no light.
+        let lit = f64::from(rtd_render::lamp_reach(scene.aloft)) + 240.0;
         for (id, e) in &mut self.entries {
             let Some(s) = &mut e.scenery else { continue };
             let (panes, shown) = &mut s.daylight;
@@ -1290,7 +1292,7 @@ impl Tiles {
                 scene,
                 &s.lights,
                 &mut s.shining,
-                dark && away(*id, eye) < LIT,
+                dark && away(*id, eye) < lit,
             );
             s.clocks.update(scene, &self.palette, &self.next.1);
         }
@@ -1300,9 +1302,9 @@ impl Tiles {
                 scene,
                 &l.lights,
                 &mut l.shining,
-                sun < -0.02 && away < LIT * 2.0,
+                sun < -0.02 && away < lit.max(LIT),
             );
-            shine(scene, &l.always, &mut l.burning, away < LIT * 2.0);
+            shine(scene, &l.always, &mut l.burning, away < lit.max(LIT));
             l.clocks.update(scene, &self.palette, &[]);
             // Rides in the distance stand still.
             let seconds = if away < WATCHED * 3.0 {

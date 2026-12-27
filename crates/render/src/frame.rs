@@ -78,7 +78,7 @@ pub(crate) struct FrameUniform {
     pub key_is_moon: f32,
     pub dormant: f32,
     pub grass: u32,
-    /// Whether the lamp map holds any light.
+    /// Meters to the end of the lamp map's light, or 0 without any.
     pub lamps: u32,
     pub probe_turns: u32,
     pub probe_rays: u32,
