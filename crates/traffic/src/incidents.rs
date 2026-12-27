@@ -907,7 +907,9 @@ impl Traffic {
             let (p, t) = curb.at(curbs::stall(k));
             let (at, side) = line.project(p.truncate(), 0.0..line.len());
             let ahead = at - here;
-            let empty = |k| self.parks(self.slot(street.road, k), full).is_none();
+            let empty = |k: usize| {
+                stalls[k].is_some_and(|r| self.parks(self.slot(street.road, k), full, r).is_none())
+            };
             let stops = &self.day.schedule.net.stops;
             let near = |s: &rtd_core::network::Stop| {
                 DVec2::new(s.pos[0].into(), s.pos[1].into()).distance(p.truncate()) < curbs::STOP
@@ -918,8 +920,6 @@ impl Traffic {
                 half: DVec2::new(length, 1.0),
             };
             ((12.0..REACH).contains(&ahead)
-                && stalls[k]
-                && stalls[k - 1]
                 && empty(k)
                 && empty(k - 1)
                 && !self.space.blocked(&space, p.z, 0.2, Some(me))

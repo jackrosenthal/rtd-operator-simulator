@@ -88,7 +88,7 @@ pub struct Flow {
     pub(crate) parked: FxHashMap<u64, VehicleId>,
     rides: Rides,
     /// Curb spaces by road, and whether scheduled buses leave room there.
-    stalls: FxHashMap<(Road, usize), Arc<[bool]>>,
+    stalls: FxHashMap<(Road, usize), Arc<[Option<f64>]>>,
     /// Meters before the stop line where drivers stop, by road and lane.
     setbacks: FxHashMap<(Road, u8), f64>,
     /// How much of each road slow traffic fills, from 0 to 1.
@@ -1028,8 +1028,8 @@ impl Traffic {
         out
     }
 
-    /// Where cars may park along a road; `first` tells the curbs apart.
-    pub(crate) fn stalls(&mut self, road: Road, first: usize, curb: &Line) -> Arc<[bool]> {
+    /// Room of the spaces along a road; `first` tells the curbs apart.
+    pub(crate) fn stalls(&mut self, road: Road, first: usize, curb: &Line) -> Arc<[Option<f64>]> {
         let (rides, net) = (&self.flow.rides, &self.day.schedule.net);
         let known = self.flow.stalls.entry((road, first));
         known
@@ -1127,7 +1127,8 @@ impl Traffic {
             }
             for (first, curb, full) in curbs(&s) {
                 let stalls = self.stalls(s.road, first, curb);
-                for k in (0..stalls.len()).filter(|&k| stalls[k]) {
+                for (k, room) in stalls.iter().enumerate() {
+                    let Some(room) = *room else { continue };
                     let slot = self.slot(s.road, first + k);
                     if count >= PARKED || self.flow.parked.contains_key(&slot) {
                         continue;
@@ -1141,7 +1142,7 @@ impl Traffic {
                     {
                         continue;
                     }
-                    let Some(o) = self.parks(slot, full) else {
+                    let Some(o) = self.parks(slot, full, room) else {
                         continue;
                     };
                     let mut rng = self.rng((slot, "temper"));

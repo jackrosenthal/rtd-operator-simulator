@@ -424,6 +424,8 @@ fn main_roads_have_parked_cars_only_where_people_park() {
     // The shoulder of SH 42 north of Baseline Road, and Colfax at Dayton Street.
     assert_eq!(parked(40.0095, -105.1311, DVec2::Y), 0);
     assert!(parked(39.7401, -104.8700, DVec2::X) > 0);
+    // East 12th Avenue, where buses barely pass the parked cars.
+    assert!(parked(39.7351, -104.9768, DVec2::X) > 0);
 }
 
 #[test]
