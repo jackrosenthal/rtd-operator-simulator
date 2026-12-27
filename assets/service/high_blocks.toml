@@ -721,6 +721,13 @@ turns = true
 confidence = "inferred"
 
 [[block]]
+stop = "25434" # Union Station Track 12, southbound, in the photos of 2020
+front = [39.755052, -105.003364]
+heading = 212
+ramp = 12.0
+roof = false
+
+[[block]]
 stop = "25981" # University of Denver, southbound
 front = [39.685119, -104.964420]
 heading = 116

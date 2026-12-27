@@ -2839,7 +2839,8 @@ pub(super) fn ramps(
 fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
     /// Meters from the front of a train back to the middle of the door.
     const DOOR: f32 = 2.6;
-    let known = !matches!(style.roof, Roof::Crossed | Roof::Grid | Roof::Strip);
+    let strip = style.roof == Roof::Strip && d.ways.is_empty();
+    let known = !strip && !matches!(style.roof, Roof::Crossed | Roof::Grid);
     if !known && (d.half.y < 1.4 || d.half.x < 25.0) {
         return Vec::new();
     }
@@ -2871,7 +2872,7 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
         )
     };
     type End = (f32, (f32, Vec2), f32, f32, HighBlock);
-    let ends: Vec<End> = if style.roof == Roof::Strip {
+    let ends: Vec<End> = if strip {
         // Trains keep right of the island, so the leading end is on the left of
         // a rider who faces the track.
         let sides: &[f32] = if d.both { &[1.0, -1.0] } else { &[1.0] };

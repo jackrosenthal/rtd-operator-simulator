@@ -87,19 +87,12 @@ id = "23051" # 30th & Downing
 lat = 39.759231
 lon = -104.973456
 
-# The canopies hide the high blocks in the photos.  These points assume the ends
-# of the platform.
+# The front of a train beside the high block across the track, in aerial photos
+# of 2018 and 2020.
 [[stop]]
 id = "25430" # Union Station, arrivals
-lat = 39.755848
-lon = -105.002676
-confidence = "inferred"
-
-[[stop]]
-id = "25434" # Union Station, departures
-lat = 39.754936
-lon = -105.003465
-confidence = "inferred"
+lat = 39.755770
+lon = -105.002740
 
 # Trains from the Elati yard leave to the north.
 [[stop]]
