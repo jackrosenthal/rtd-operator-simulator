@@ -1,6 +1,7 @@
 street Lehigh Street
 line 39.9650744,-105.2541599 39.9651316,-105.2542238 39.9651629,-105.2542574 39.9651967,-105.2542925 39.9652461,-105.2543424 39.9653539,-105.2544486 39.9654040,-105.2544986 39.9654536,-105.2545493 39.9655098,-105.2546082 39.9656769,-105.2547859 39.9657456,-105.2548600 39.9658063,-105.2549276 39.9658658,-105.2549970 39.9659242,-105.2550687 39.9659816,-105.2551425 39.9660376,-105.2552182 39.9660680,-105.2552609 39.9660918,-105.2552955 39.9661385,-105.2553658 39.9661613,-105.2554015 39.9661893,-105.2554467 39.9662329,-105.2555201 39.9662594,-105.2555667 39.9662801,-105.2556043 39.9663055,-105.2556517 39.9663254,-105.2556899 39.9663495,-105.2557380 39.9663683,-105.2557769 39.9664046,-105.2558558 39.9664266,-105.2559060 39.9664482,-105.2559568 39.9664781,-105.2560287 39.9665118,-105.2561116 39.9665407,-105.2561843 39.9665650,-105.2562468 39.9665928,-105.2563200 39.9666200,-105.2563934 39.9666468,-105.2564673 39.9666693,-105.2565311 39.9667022,-105.2566273 39.9667303,-105.2567131 39.9667571,-105.2567987 39.9667791,-105.2568737 39.9667940,-105.2569275 39.9668112,-105.2569927 39.9668704,-105.2572266 39.9668966,-105.2573279 39.9669240,-105.2574288 39.9669497,-105.2575181 39.9669735,-105.2575956 39.9669950,-105.2576612 39.9670175,-105.2577259 39.9670449,-105.2578000 39.9670896,-105.2579145 39.9671401,-105.2580384 39.9671833,-105.2581413 39.9672832,-105.2583763 39.9673684,-105.2585805 39.9674123,-105.2586824 39.9674844,-105.2588437 39.9675200,-105.2589249 39.9675592,-105.2590173 39.9676666,-105.2592754 39.9676974,-105.2593470 39.9677245,-105.2594079 39.9677572,-105.2594781 39.9677864,-105.2595374 39.9678169,-105.2595955 39.9678328,-105.2596240 39.9678491,-105.2596520 39.9678774,-105.2596974 39.9679071,-105.2597411 39.9679258,-105.2597663 39.9679386,-105.2597826 39.9679649,-105.2598142 39.9679785,-105.2598294 39.9679994,-105.2598514 39.9680136,-105.2598655 39.9680354,-105.2598859 39.9680502,-105.2598990 39.9680729,-105.2599179 39.9680882,-105.2599299 39.9681116,-105.2599472 39.9681515,-105.2599740 39.9681924,-105.2599982 39.9682173,-105.2600116 39.9682425,-105.2600240 39.9682851,-105.2600426 39.9683109,-105.2600526 39.9683370,-105.2600615 39.9683808,-105.2600742 39.9684250,-105.2600840 39.9684517,-105.2600886 39.9684784,-105.2600922 39.9685053,-105.2600950 39.9685322,-105.2600971 39.9685860,-105.2600997 39.9686668,-105.2601015 39.9688013,-105.2601030 39.9689452,-105.2601034 39.9692972,-105.2601024 39.9696847,-105.2601021 39.9705094,-105.2601026 39.9709711,-105.2601001 39.9710981,-105.2601000 39.9711889,-105.2601009 39.9712793,-105.2601028 39.9713779,-105.2601058 39.9716568,-105.2601158 39.9717379,-105.2601177 39.9718007,-105.2601183 39.9718812,-105.2601174 39.9720413,-105.2601120 39.9721120,-105.2601108 39.9721916,-105.2601115 39.9723516,-105.2601157 39.9724322,-105.2601173 39.9725223,-105.2601182 39.9726126,-105.2601183 39.9727118,-105.2601175 39.9728015,-105.2601158 39.9730338,-105.2601079 39.9731059,-105.2601064 39.9732971,-105.2601065 39.9735430,-105.2601044 39.9738208,-105.2601066 39.9740301,-105.2601040 39.9740940,-105.2601046 39.9742306,-105.2601075 39.9743124,-105.2601082 39.9746354,-105.2601080 39.9756701,-105.2601103 39.9762466,-105.2601100 39.9769947,-105.2601129 39.9775149,-105.2601123 39.9783089,-105.2601160 39.9786012,-105.2601137 39.9787079,-105.2601152 39.9788762,-105.2601210 39.9789473,-105.2601226 39.9793279,-105.2601235 39.9794625,-105.2601248 39.9796359,-105.2601274
 trips 104
+photo esri 0 1891 aligned
 map 0 47 <drive:through <drive:left median >drive >shoulder
 map 47 107 <shoulder <drive median >drive >shoulder
 map 109 227 <drive median >drive
@@ -20,3 +21,86 @@ map 1261 1271 <bike <drive center:left >drive >bike >parking
 map 1271 1766 <bike <drive center:left >drive >bike
 map 1766 1795 <bike <drive center:left >drive >bike >parking
 map 1795 1892 <bike <drive center:left >drive >bike
+note 0 1891 rebuilt while DRAPP 2022 was flown; traced on Esri's photo from October 22, 2025
+note 1041 1857 the line between the eastbound bike lane and the parking lane has cross ticks every 7.5 m, which look like those of the buffers; too coarse to tell from a narrow second buffer
+8 30 curb <drive solid@3.2/4.1/4.4 <drive:left curb@.6/1.3 median curb@-1.5 >drive curb
+30 39 curb <drive solid@4.4 <drive:left curb@1.3 median curb@-1.4 >drive none@-5.2 >parking curb
+39 48 curb <drive none@4.4 <drive:left curb@1.2/1.5 median curb@-1.4/-1.6 >drive none@-5.2 >parking curb
+48 60 curb <drive curb@1.5/2.8 median curb@-1.6/-1.8 >drive none@-5.2 >parking curb
+60 98 curb <drive curb@2.9/3.1/1.7 median curb@-2/-2.6 >drive curb
+118 158 curb <drive solid@2.8/2.9 <drive:left curb@-.1 median curb@-2.3 >drive curb
+158 180 curb <drive none@2.9 <drive:left curb@-.1/.1 median curb@-2.3 >drive curb
+180 200 curb <drive curb@.1/1.9 median curb@-2.3/-2.5 >drive curb
+200 225 curb <drive curb@1.9/1.6 median curb@-2.4/-2.4/-.9 >drive curb
+225 235 curb <drive curb@1.6 median curb@-.9/-.5 >drive:left none@-3.6 >drive curb
+235 262 curb <drive curb@1.6/1.4 median curb@-.5/-.3 >drive:left solid@-3.7/-3.6 >drive curb
+294 308 curb <drive solid@3.2 <drive:left curb@.5 median curb@-1.7 >drive curb
+308 318 curb <drive none@3.2 <drive:left curb@.5 median curb@-1.7 >drive curb
+318 331 curb <drive curb@.5/2 median curb@-1.7/-.4 >drive curb
+331 340 curb <drive curb@2.1 median curb@-.3/-.1 >drive:left none@-3.2 >drive curb
+340 360 curb <drive curb@2.1 median curb@-.1 >drive:left solid@-3.2/-3.4 >drive curb
+381 392 curb <drive curb@1.9/2.9 median curb@-1.2/-2 >drive curb
+392 459 curb <drive curb@2.8/2.4 median curb@-2.1/-2.6 >drive curb
+461 474 curb <drive yy@2.2/-.9 <shoulder yy@-2.5/-1.1 >drive curb
+476 484 curb <parking none@4.4 <bike dots@2.9 <drive yy@-1 >drive curb
+484 497 curb <parking none@4.4 <bike dots@2.9/2.8 <drive yy@-1/-.8 >drive solid@-4.2 >parking curb
+497 501 curb <parking solid@4.4 <bike solid@2.7 <drive yy@-.8 >drive solid@-4.2 >parking curb
+walk 504.2 4.6/-4
+506 520 curb <parking solid@4.4 <bike solid@2.8/2.5 <drive none@-.8 >drive curb@=-6/-6.2
+526 570 curb <parking solid@4.3/4.6/5 <bike solid@2.4/2.9/3.6 <drive yy@-.7/-.2/.3 >drive solid@-4.2/-3.8/-3.3 >parking curb
+570 642 curb <parking solid@5/4.6/4.2 <bike solid@3.6/3.2/2.6 <drive yy@.3/0/-.5 >drive solid@-3.3/-3.6/-3.9 >parking curb
+642 653 curb@=6.3/6.3 <parking none@4.2 <bike none@2.6 <drive yy@-.5/-.6 >drive solid@-3.9/-4.1 >parking curb
+673 687 curb <bike dots@3.8/4 <drive yy@.4/.7 >drive none@-3/-2.7 >shoulder solid@-4.1/-4 >bike curb
+687 745 curb <bike solid@5/5.4 <shoulder solid@4.1/4.4 <drive yy@.7/1.3/1.5 >drive solid@-2.7/-2.1/-2 >shoulder solid@-4/-3.5/-3.5 >bike curb
+745 757 curb <bike solid@5.4 <shoulder solid@4.4 <drive yy@1.5 >drive solid@-2 >shoulder solid@-3.5 >bike curb
+757 784 curb <bike solid@5.4/5.2 <shoulder solid@4.4 <drive none@1.5 >drive none@-1.9/-2.2 >shoulder none@-3.4 >bike curb
+790 850 curb <bike solid@5.2/5.4 <shoulder solid@4.4/4.6 <drive yy@1.6/1.5 >drive solid@-2.2/-2 >shoulder solid@-3.4/-3.2/-3.4 >bike curb
+850 918 curb <bike solid@5.4/5.4/4.9 <shoulder solid@4.6/4.5/4 <drive yy@1.5/1.5/1.2 >drive solid@-2/-2.2/-2.5 >shoulder solid@-3.4/-3.7/-3.9 >bike curb
+918 931 curb <bike solid@4.9/4.6 <shoulder solid@4/3.7 <drive yy@1.2/.9 >drive dots@-2.2 >bike curb@=-6.3/-6.3
+931 948 curb <bike solid@4.6/4.3 <shoulder solid@3.7/3.4 <drive none@.9/.6 >drive none@-2.3/-2.6 >bike curb@=-6.3/-6.5
+953 983 curb <bike solid@4.3/3.7 <shoulder solid@3.4/2.8 <drive yy@.5/-.1 >drive solid@-2.8/-3.6 >shoulder solid@-4.7/-5.1 >bike curb
+989 1005 curb <parking solid@5 <bike solid@3.5/3.4 <shoulder solid@2.6/2.5 <drive yy@-.2/-.4 >drive solid@-3.8/-4.1 >shoulder solid@-5.3/-5.8 >bike curb
+1005 1013 curb <parking solid@5 <bike solid@3.4 <shoulder solid@2.5 <drive yy@-.4/-.5 >drive dots@-3.7 >bike curb
+stop > 1014/1014 -.6/-8.1
+1014 1021 curb <parking solid@5 <bike solid@3.4 <shoulder solid@2.5 <drive none@-.4 >drive none@-3.8 >bike none@-7
+1026 1036 curb <bike solid@3.4 <shoulder solid@2.5 <drive none@-.3 >drive none@-3.8 >bike none@-7
+walk 1038 3.3/-6.6
+stop < 1040.9/1040.9 5.2/-.2
+1042 1051 curb <bike solid@4.1 <shoulder solid@3 <drive yy@-.1 >drive solid@-3 >shoulder solid@-4.3 >bike solid@-5.4 >parking curb
+1056 1100 curb <parking solid@6.4/6 <bike solid@4.2/3.9 <shoulder solid@3/2.7 <drive yy@0/-.1 >drive solid@-3/-3.1 >shoulder solid@-4.3/-4.4 >bike solid@-5.4/-5.3 >parking curb
+1100 1140 curb <parking solid@6/6.4 <bike solid@3.9/4.4 <shoulder solid@2.7/3.2 <drive yy@-.1/.3 >drive solid@-3.1/-2.5 >shoulder solid@-4.4/-3.8 >bike solid@-5.3/-4.9 >parking curb
+1140 1151 curb@=7/7.2 <bike solid@4.4/4.7 <shoulder solid@3.2/3.5 <drive yy@.3/.5 >drive solid@-2.5/-2.3 >shoulder solid@-3.8/-3.6 >bike solid@-4.9/-4.6 >parking curb
+1151 1165 curb <parking solid@6.6/6.9 <bike solid@4.7/5.2 <shoulder solid@3.5/4 <drive yy@.5/.9 >drive solid@-2.3/-1.9 >shoulder solid@-3.6/-3.2 >bike solid@-4.6/-4.2 >parking curb
+1172 1210 curb <bike solid@5.3/5.4 <shoulder solid@4.1/4.3 <drive yy@1/1.2 >drive solid@-1.9 >shoulder solid@-3.1 >bike solid@-4.2 >parking curb
+1210 1249 curb <bike solid@5.4/4.9 <shoulder solid@4.3/3.9 <drive yy@1.2/.8 >drive solid@-1.9/-2.1 >shoulder solid@-3.1/-3.4 >bike solid@-4.2/-4.8 >parking curb
+1249 1256 curb@=6.4/6.4 <bike none@4.9 <shoulder none@3.9 <drive yy@.8 >drive solid@-2.1 >shoulder solid@-3.4 >bike solid@-4.8 >parking curb
+1256 1276 curb@=6.4/6.4 <bike none@4.9 <shoulder none@3.9 <drive none@.8/.9 >drive solid@-2.1/-2.2 >shoulder solid@-3.4 >bike solid@-4.8/-4.9 >parking curb
+walk 1279 4.2/-5.2
+1281 1294 curb <bike dots@4.1 <drive yy@.8 >drive solid@-2.2 >shoulder solid@-3.3 >bike solid@-4.9 >parking curb
+1294 1340 curb <bike solid@5/4.7 <shoulder solid@3.9/3.6 <drive yy@.8/.7 >drive solid@-2.3 >shoulder solid@-3.3 >bike solid@-4.9/-4.6 >parking curb
+1340 1368 curb <bike solid@4.7/4.6 <shoulder solid@3.6 <drive yy@.7 >drive solid@-2.3/-2.4 >shoulder solid@-3.3/-3.5 >bike solid@-4.6 >parking curb
+1368 1380 curb <bike solid@4.6 <shoulder solid@3.6 <drive yy@.7 >drive dots@-2.4 >bike none@-4.6 >parking curb
+walk 1396.2 3.9/-4.5
+1402 1440 curb <bike solid@4.6/4.7 <shoulder solid@3.6 <drive yy@.6/.5/.7 >drive solid@-2.4/-2.3 >shoulder solid@-3.6 >bike solid@-4.7 >parking curb
+1440 1505 curb <bike solid@4.7/4.6 <shoulder solid@3.7/3.5 <drive yy@.7 >drive solid@-2.3/-2.6 >shoulder solid@-3.6/-3.8 >bike solid@-4.7/-5 >parking curb
+1505 1513 curb@=6.3/6.3 <bike none@4.6 <shoulder none@3.5 <drive yy@.7 >drive solid@-2.6 >shoulder solid@-3.8 >bike solid@-5 >parking curb
+1513 1528 curb@=6.3/6.3 <bike none@4.4 <shoulder none@3.6 <drive none@.7 >drive solid@-2.6 >shoulder solid@-3.8 >bike solid@-5 >parking curb
+1528 1540 curb <bike dots@4 <drive yy@.7 >drive solid@-2.6/-2.5 >shoulder solid@-3.8/-3.6 >bike solid@-5 >parking curb
+1541 1594 curb <bike solid@4.6/4.5 <shoulder solid@3.5 <drive yy@.7 >drive solid@-2.5/-2.4 >shoulder solid@-3.6/-3.5 >bike solid@-5 >parking curb
+1594 1601 curb@=6.2/6.2 <bike none@4.5 <shoulder none@3.5 <drive yy@.7 >drive solid@-2.4 >shoulder solid@-3.5 >bike solid@-5 >parking curb
+1601 1616 curb@=6.2/6.2 <bike none@4.3 <shoulder none@3.6 <drive none@.7/.8 >drive solid@-2.4 >shoulder solid@-3.5 >bike solid@-5 >parking curb
+1616 1627 curb <bike dots@4 <drive yy@.8 >drive solid@-2.4 >shoulder solid@-3.5 >bike solid@-5 >parking curb
+1628 1703 curb <bike solid@4.8/4.7 <shoulder solid@3.8 <drive yy@.8/.9/.8 >drive solid@-2.4/-2.3 >shoulder solid@-3.5 >bike solid@-5/-4.8 >parking curb
+1703 1711 curb@=6.3/6.3 <bike none@4.7 <shoulder none@3.8 <drive yy@.8 >drive solid@-2.3 >shoulder solid@-3.5 >bike solid@-4.8 >parking curb
+1711 1728 curb@=6.3/6.3 <bike none@4.5 <shoulder none@3.8 <drive none@.8 >drive solid@-2.3/-2.4 >shoulder solid@-3.5/-3.6 >bike solid@-4.8/-4.9 >parking curb
+1728 1739 curb <bike dots@3.9 <drive yy@.8 >drive solid@-2.4 >shoulder solid@-3.6 >bike solid@-4.9 >parking curb
+1740 1770 curb <bike solid@4.7/4.8 <shoulder solid@3.8/3.9 <drive yy@.8/1.1 >drive solid@-2.4 >shoulder solid@-3.7 >bike solid@-4.8/-4.6 >parking curb
+1770 1789 curb <bike solid@4.8 <shoulder solid@3.9 <drive yy@1.1 >drive dots@-2.3 >bike none@-4.8/-5.2 >parking curb
+1789 1802 curb <bike solid@4.7 <shoulder solid@3.8 <drive yy@1.2/1.6 <shoulder yy@.9/-1.8 >drive dots@-2.4/-4.8 >bike curb@=-7.6/-7
+walk 1806.8 4.6/-5.3
+1804 1810 curb <bike none@4.7 <shoulder none@3.8 <drive curb@=1.6/1.6 median curb@=-1.9/-1.9 >drive none@-4.9 >bike curb
+1812 1825 curb <bike solid@4.8/4.6 <shoulder solid@3.9/3.7 <drive yy@1.2/.4 <shoulder yy@-1.8/.2 >drive none@-4.6/-3.4 >bike curb
+1826 1857 curb <bike solid@4.6/3.9 <shoulder solid@3.7/3 <drive yy@.4/.5/.1 >drive solid@-3/-2.9 >shoulder solid@-3.8/-3.7 >bike solid@-5.1/-5.4 >parking curb
+1857 1868 curb <bike solid@3.9/3.6 <shoulder solid@3/2.6 <drive yy@.1/-.4 >drive dots@-3/-3.5 >bike curb
+1868 1890 curb <bike solid@3.6/3 <shoulder solid@2.6/2.2 <drive yy@-.4/-1.4 >drive none@-5
+gap 1868 1890 the south side lies in the shade of trees
