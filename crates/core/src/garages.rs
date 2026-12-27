@@ -74,7 +74,7 @@ impl Row {
 
     pub fn spots(&self) -> impl Iterator<Item = Spot> + '_ {
         let lanes = self.lanes[0]..=self.lanes[1];
-        lanes.flat_map(|l| (0..self.spots).filter_map(move |place| self.spot(l, place)))
+        lanes.flat_map(move |l| (0..self.spots).filter_map(move |place| self.spot(l, place)))
     }
 
     pub fn spot(&self, lane: u8, place: u8) -> Option<Spot> {
