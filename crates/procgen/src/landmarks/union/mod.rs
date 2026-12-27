@@ -32,6 +32,7 @@ use crate::facades::Detail;
 use crate::kit::{Builder, Frame, Skin, rgb};
 use crate::palette::Palette;
 use crate::stations::plaza::AXIS;
+pub(crate) use plaza::solids;
 use skins::Skins;
 pub(crate) use skins::{PLAZA as PAVING, plaza as paving};
 
