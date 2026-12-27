@@ -1,0 +1,508 @@
+# Rows of T marks between parking stalls, from the first mark to the last, seen in
+# aerial photos of spring 2022 (DRAPP).  Few streets have such marks: most metered
+# curbs in downtown Denver have none.
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799693, -105.077330]
+to = [39.799646, -105.077663]
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799753, -105.077303]
+to = [39.799708, -105.077618]
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799637, -105.077730]
+to = [39.799582, -105.078109]
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799691, -105.077755]
+to = [39.799642, -105.078094]
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799538, -105.078418]
+to = [39.799504, -105.078677]
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799587, -105.078482]
+to = [39.799559, -105.078700]
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799499, -105.078715]
+to = [39.799477, -105.078888]
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799556, -105.078722]
+to = [39.799547, -105.078791]
+
+[[row]]
+street = "Grandview Avenue"
+from = [39.799470, -105.079334]
+to = [39.799394, -105.079868]
+
+[[row]]
+street = "Upham Street"
+from = [39.801624, -105.078321]
+to = [39.801754, -105.078321]
+
+[[row]]
+street = "Upham Street"
+from = [39.801597, -105.078236]
+to = [39.801772, -105.078236]
+
+[[row]]
+street = "Upham Street"
+from = [39.799786, -105.078240]
+to = [39.799930, -105.078239]
+
+[[row]]
+street = "Webster Street"
+from = [39.801414, -105.080139]
+to = [39.801527, -105.080139]
+
+[[row]]
+street = "Webster Street"
+from = [39.801401, -105.080050]
+to = [39.801770, -105.080049]
+
+[[row]]
+street = "11th Street"
+from = [39.745554, -105.003854]
+to = [39.745931, -105.004138]
+
+[[row]]
+street = "11th Street"
+from = [39.745934, -105.004140]
+to = [39.746086, -105.004254]
+
+[[row]]
+street = "11th Street"
+from = [39.746107, -105.004270]
+to = [39.746403, -105.004493]
+
+[[row]]
+street = "11th Street"
+from = [39.746274, -105.004303]
+to = [39.746434, -105.004423]
+
+[[row]]
+street = "16th Street"
+from = [40.017112, -105.274145]
+to = [40.017425, -105.274252]
+
+[[row]]
+street = "16th Street"
+from = [40.017554, -105.274300]
+to = [40.017802, -105.274387]
+
+[[row]]
+street = "Egbert Street"
+from = [39.983725, -104.822088]
+to = [39.983723, -104.821943]
+
+[[row]]
+street = "13th Street"
+from = [39.754387, -105.220854]
+to = [39.754258, -105.221093]
+
+[[row]]
+street = "13th Street"
+from = [39.754474, -105.220879]
+to = [39.754377, -105.221059]
+
+[[row]]
+street = "Euclid Avenue"
+from = [40.005773, -105.271311]
+to = [40.005842, -105.271256]
+
+[[row]]
+street = "Euclid Avenue"
+from = [40.005842, -105.271256]
+to = [40.005917, -105.271163]
+
+[[row]]
+street = "Pleasant Street"
+from = [40.009439, -105.275760]
+to = [40.009439, -105.275923]
+
+[[row]]
+street = "North Public Road"
+from = [39.999036, -105.090421]
+to = [39.998910, -105.090422]
+
+[[row]]
+street = "North Public Road"
+from = [39.998492, -105.090421]
+to = [39.998389, -105.090420]
+
+[[row]]
+street = "South Public Road"
+from = [39.998053, -105.090419]
+to = [39.997909, -105.090418]
+
+[[row]]
+street = "South Public Road"
+from = [39.997906, -105.090418]
+to = [39.997856, -105.090417]
+
+[[row]]
+street = "South Public Road"
+from = [39.997686, -105.090414]
+to = [39.997412, -105.090408]
+
+[[row]]
+street = "South Public Road"
+from = [39.997636, -105.090501]
+to = [39.997429, -105.090497]
+
+[[row]]
+street = "South Public Road"
+from = [39.997111, -105.090401]
+to = [39.996882, -105.090402]
+
+[[row]]
+street = "South Public Road"
+from = [39.997048, -105.090487]
+to = [39.996797, -105.090488]
+
+[[row]]
+street = "South Public Road"
+from = [39.996692, -105.090402]
+to = [39.996408, -105.090403]
+
+[[row]]
+street = "South Public Road"
+from = [39.996706, -105.090490]
+to = [39.996401, -105.090491]
+
+[[row]]
+street = "South Public Road"
+from = [39.996032, -105.090401]
+to = [39.995946, -105.090402]
+
+[[row]]
+street = "South Public Road"
+from = [39.996019, -105.090489]
+to = [39.995776, -105.090491]
+
+[[row]]
+street = "South Public Road"
+from = [39.995704, -105.090403]
+to = [39.995457, -105.090401]
+
+[[row]]
+street = "South Public Road"
+from = [39.995717, -105.090491]
+to = [39.995483, -105.090489]
+
+[[row]]
+street = "South Public Road"
+from = [39.995130, -105.090416]
+to = [39.994941, -105.090414]
+
+[[row]]
+street = "19th Street"
+from = [39.752239, -104.994033]
+to = [39.752167, -104.993937]
+
+[[row]]
+street = "19th Street"
+from = [39.751874, -104.993556]
+to = [39.751713, -104.993356]
+
+[[row]]
+street = "19th Street"
+from = [39.751702, -104.993331]
+to = [39.751531, -104.993114]
+
+[[row]]
+street = "19th Street"
+from = [39.749907, -104.991008]
+to = [39.749615, -104.990627]
+
+[[row]]
+street = "Arapahoe Street"
+from = [39.751490, -104.991022]
+to = [39.751252, -104.991326]
+
+[[row]]
+street = "Arapahoe Street"
+from = [39.750990, -104.991663]
+to = [39.750828, -104.991867]
+
+[[row]]
+street = "Arapahoe Street"
+from = [39.750567, -104.992221]
+to = [39.750273, -104.992616]
+
+[[row]]
+street = "Arapahoe Street"
+from = [39.750148, -104.992779]
+to = [39.749906, -104.993077]
+
+[[row]]
+street = "Lawrence Street"
+from = [39.751449, -104.992727]
+to = [39.751656, -104.992460]
+
+[[row]]
+street = "Lawrence Street"
+from = [39.751903, -104.992138]
+to = [39.752060, -104.991937]
+
+[[row]]
+street = "Lawrence Street"
+from = [39.752715, -104.991090]
+to = [39.753027, -104.990687]
+
+[[row]]
+street = "Lawrence Street"
+from = [39.753668, -104.989856]
+to = [39.753894, -104.989563]
+
+[[row]]
+street = "Lawrence Street"
+from = [39.753902, -104.989557]
+to = [39.753978, -104.989458]
+
+[[row]]
+street = "South Court Place"
+from = [39.614059, -105.012930]
+to = [39.613819, -105.013065]
+
+[[row]]
+street = "West Main Street"
+from = [39.613737, -105.015225]
+to = [39.613739, -105.015552]
+
+[[row]]
+street = "West Main Street"
+from = [39.613758, -105.015688]
+to = [39.613756, -105.016003]
+
+[[row]]
+street = "West Main Street"
+from = [39.613667, -105.015662]
+to = [39.613665, -105.016016]
+
+[[row]]
+street = "West Main Street"
+from = [39.613743, -105.016503]
+to = [39.613746, -105.016835]
+
+[[row]]
+street = "West Main Street"
+from = [39.613666, -105.016367]
+to = [39.613670, -105.016836]
+
+[[row]]
+street = "West Main Street"
+from = [39.613664, -105.015102]
+to = [39.613674, -105.015651]
+
+[[row]]
+street = "Main Street"
+from = [39.977206, -105.132174]
+to = [39.977391, -105.132173]
+
+[[row]]
+street = "Main Street"
+from = [39.976974, -105.132085]
+to = [39.977390, -105.132083]
+
+[[row]]
+street = "Main Street"
+from = [39.977475, -105.132172]
+to = [39.977585, -105.132172]
+
+[[row]]
+street = "Main Street"
+from = [39.977398, -105.132083]
+to = [39.977588, -105.132082]
+
+[[row]]
+street = "Main Street"
+from = [39.978021, -105.132173]
+to = [39.978093, -105.132173]
+
+[[row]]
+street = "Main Street"
+from = [39.978377, -105.132174]
+to = [39.978449, -105.132175]
+
+[[row]]
+street = "Main Street"
+from = [39.977976, -105.132085]
+to = [39.978030, -105.132085]
+
+[[row]]
+street = "Main Street"
+from = [39.978461, -105.132178]
+to = [39.978529, -105.132179]
+
+[[row]]
+street = "Main Street"
+from = [39.978878, -105.132180]
+to = [39.979477, -105.132176]
+
+[[row]]
+street = "Main Street"
+from = [39.978887, -105.132088]
+to = [39.979477, -105.132083]
+
+[[row]]
+street = "Pine Street"
+from = [39.976856, -105.133197]
+to = [39.976857, -105.133045]
+
+[[row]]
+street = "Pine Street"
+from = [39.976791, -105.133202]
+to = [39.976792, -105.133044]
+
+[[row]]
+street = "Pine Street"
+from = [39.976861, -105.132705]
+to = [39.976865, -105.132321]
+
+[[row]]
+street = "Pine Street"
+from = [39.976798, -105.132736]
+to = [39.976802, -105.132320]
+
+[[row]]
+street = "Pine Street"
+from = [39.976804, -105.131555]
+to = [39.976802, -105.131938]
+
+[[row]]
+street = "Pine Street"
+from = [39.976872, -105.131539]
+to = [39.976870, -105.131913]
+
+[[row]]
+street = "West Oxford Avenue"
+from = [39.642223, -105.032835]
+to = [39.642213, -105.032214]
+
+[[row]]
+street = "East Mainstreet"
+from = [39.518408, -104.762160]
+to = [39.518478, -104.762664]
+
+[[row]]
+street = "East Mainstreet"
+from = [39.518471, -104.762127]
+to = [39.518508, -104.762391]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520231, -104.761893]
+to = [39.520232, -104.762091]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520148, -104.761999]
+to = [39.520148, -104.762092]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520148, -104.762103]
+to = [39.520140, -104.762344]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520232, -104.762125]
+to = [39.520232, -104.762275]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520232, -104.762275]
+to = [39.520214, -104.762409]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520116, -104.762445]
+to = [39.520060, -104.762558]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520060, -104.762558]
+to = [39.519979, -104.762650]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520185, -104.762508]
+to = [39.520123, -104.762629]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.520123, -104.762629]
+to = [39.520029, -104.762737]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.519857, -104.762711]
+to = [39.519572, -104.762722]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.519869, -104.762818]
+to = [39.519601, -104.762830]
+
+[[row]]
+street = "Victorian Drive"
+from = [39.518914, -104.762685]
+to = [39.518676, -104.762729]
+
+[[row]]
+street = "West 14th Avenue"
+from = [39.738446, -104.995842]
+to = [39.738447, -104.995568]
+
+[[row]]
+street = "West 14th Avenue"
+from = [39.738446, -104.995112]
+to = [39.738445, -104.994961]
+
+[[row]]
+street = "West 14th Avenue"
+from = [39.738445, -104.994619]
+to = [39.738445, -104.994420]
+
+[[row]]
+street = "West 14th Avenue"
+from = [39.738446, -104.993891]
+to = [39.738444, -104.993611]
+
+[[row]]
+street = "West 14th Avenue"
+from = [39.738443, -104.993604]
+to = [39.738443, -104.993213]
+
+[[row]]
+street = "West 14th Avenue"
+from = [39.738441, -104.992699]
+to = [39.738439, -104.992308]
+
+[[row]]
+street = "West 14th Avenue"
+from = [39.738439, -104.992298]
+to = [39.738439, -104.992023]
+
+[[row]]
+street = "East Wesley Avenue"
+from = [39.673138, -104.824321]
+to = [39.673139, -104.824955]
+
+[[row]]
+street = "East Wesley Avenue"
+from = [39.673209, -104.824321]
+to = [39.673210, -104.824886]

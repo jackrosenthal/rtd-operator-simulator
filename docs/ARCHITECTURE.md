@@ -293,6 +293,9 @@ and `assets/traffic/parking.toml` the change through the day.
 [The counts](research/curb-parking.md) come from aerial photos, whatever lanes
 the map has: a parking lane where nobody parks stays empty.
 
+`assets/network/stall-marks.toml` lists the rows of T marks between parking stalls.
+Parking lanes elsewhere have no marks.
+
 `assets/network/freeway-surfaces.tsv` corrects concrete and asphalt on freeways
 and highways.  To measure the surfaces again, run `rtd-data inspect surfaces`.
 

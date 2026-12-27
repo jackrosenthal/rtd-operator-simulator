@@ -41,6 +41,15 @@ the count weighs.  Tested on areas left out of the fit, the model is right on
 average, e.g., 16% where the estimate is 10 to 20%, but explains only 28% of the
 differences between blocks.
 
+## Stall marks
+
+Painted T marks between stalls are rare.  A person looked at 793 places where a
+program found possible marks in the photos of 2022, and at 572 whole blocks
+around 16 town centers.  `assets/network/stall-marks.toml` has the 101 rows
+found, 2.6 km in all, e.g., Main Street in Louisville, Grandview Avenue in Olde
+Town Arvada, and West 14th Avenue in Denver.  Most metered curbs in downtown
+Denver have no marks.  Rows of angled stalls are not listed.
+
 ## Hours
 
 Residents' cars follow the National Household Travel Survey, and visitors' cars
