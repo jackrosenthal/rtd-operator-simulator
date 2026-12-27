@@ -66,7 +66,7 @@ const CORNER: f64 = 9.0;
 
 /// Finds the crosswalk of every arm.  Mapped ones stay in place, and both halves
 /// of a divided street share one line.  `guess` adds crosswalks where the map shows
-/// none.
+/// none.  A traced arm has a crosswalk only where the trace shows one.
 pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Vec<Option<Walk>> {
     let mapped: Vec<Option<f64>> = legs.iter().map(|l| mapped(g, l)).collect();
     // A survey which found crosswalks here found all, and people do not cross
@@ -101,11 +101,7 @@ pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Ve
             true => l,
             false => l.past_lanes(legs, &halves),
         });
-        // Halves which a trace covers keep what the trace shows.
-        for &i in halves
-            .iter()
-            .filter(|&&i| mapped[i].is_some() || !drawn(g, &legs[i]))
-        {
+        for &i in halves.iter().filter(|&&i| exact(i) || !drawn(g, &legs[i])) {
             let place = |s: f64| match exact(i) {
                 true => s,
                 false => past_lanes(legs, i, s),
@@ -414,7 +410,9 @@ impl SurfaceBuilder {
             let r = &g.edges[e.ix()];
             street(r.class) && r.points.len() > 1
         };
-        if n.edges.iter().filter(on).any(|&e| self.claimed(node, e)) {
+        // Traces tell the crosswalks at intersections from those between.
+        let mut roads = n.edges.iter().filter(on);
+        if roads.any(|&e| g.edges[e.ix()].traced.is_none() && self.claimed(node, e)) {
             return None;
         }
         let &edge = n.edges.iter().find(on)?;
@@ -446,13 +444,12 @@ impl SurfaceBuilder {
             s += ribbon::length(r);
             at = if r.from == at { r.to } else { r.from };
             if let Some(j) = g.nodes[at.ix()].junction {
-                let mut arms = self.arms(j).iter();
-                return arms.any(|a| {
-                    let close = a.crosswalk.is_some_and(|w| (w.at - s).abs() < APART);
-                    // A trace shows every crosswalk at an intersection.
-                    let whole = r.traced.is_some() && s < a.trim + NEAR;
-                    a.node == at && a.chain[0].0 == e && (close || whole)
-                });
+                return self
+                    .arms(j)
+                    .iter()
+                    .filter(|a| a.node == at && a.chain[0].0 == e)
+                    .filter_map(|a| a.crosswalk)
+                    .any(|w| (w.at - s).abs() < APART);
             }
             match continuation(g, e, at) {
                 Some(next) if s < 60.0 && next != edge => e = next,
