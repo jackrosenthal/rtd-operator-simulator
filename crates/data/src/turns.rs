@@ -32,6 +32,9 @@ const APPROACH: f64 = 24.0;
 const STOP_LINE: f64 = 4.2;
 /// Meters into the lanes of oncoming traffic which do not count.
 const AGAINST: f64 = 0.1;
+/// Meters into the next lane of the old street, beyond which vehicles there
+/// have to brake for the bus.
+const SWERVE: f64 = 1.7;
 /// Cost of a way through the lanes of oncoming traffic.
 const CROSSING: f64 = 1000.0;
 /// Heading in radians by which a path turns right at a corner.
@@ -402,13 +405,15 @@ pub fn redraw(
             if let (Err(_), Some(next)) = (&now, &next) {
                 now = way(next, strict).or(now);
             }
-            let across = |p: &Result<Part, Left>| p.as_ref().map_or(f64::INFINITY, crossed);
-            if found.is_err() || across(&now) < across(&found) {
+            let cost = |p: &Result<Part, Left>| p.as_ref().map_or(f64::INFINITY, |p| p.3.cost);
+            if found.is_err() || cost(&now) < cost(&found) {
                 found = now;
             }
             if let Ok(p) = &found {
-                fits = stays && crossed(p) > TOO_FAR;
-                if fits || crossed(p) < AGAINST {
+                let swerves = strict.gentle && p.3.wide[0] > SWERVE;
+                let again = swerves || crossed(p) >= AGAINST;
+                fits = stays && !strict.gentle && crossed(p) > TOO_FAR;
+                if fits || !again {
                     break;
                 }
             }
@@ -1103,9 +1108,7 @@ impl Corner<'_> {
         const WHEEL: f64 = 0.15;
         /// Meters which the body may hang over the far curb.
         const HANG: f64 = 0.6;
-        /// Meters into the next lane of the old street, beyond which vehicles
-        /// there have to brake for the bus, and the cost of each meter more.
-        const SWERVE: f64 = 1.7;
+        /// Cost of each meter beyond [`SWERVE`].
         const BRAKING: f64 = 10.0;
         let Self { curb, rooms, .. } = self;
         let ((p0, d0), (p1, d1)) = (self.turn.from, self.turn.to);
