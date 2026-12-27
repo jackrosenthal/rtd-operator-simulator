@@ -107,6 +107,12 @@ impl Skin {
 const CLAD: u8 = 100;
 /// Alpha of curbs, whose joints the shader draws like those of a wall.
 pub const CURB: u8 = CLAD + 6;
+/// Alpha of worn concrete at the edge of a platform.  UVs are in meters, along
+/// the edge, and up from the top, so negative on the face.
+pub const EDGE: u8 = CLAD + 7;
+/// Alpha of gutters.  UVs are in meters, along the street, and from the foot of
+/// the curb, negative toward the street.
+pub const GUTTER: u8 = CLAD + 14;
 /// Meters per step of a base course's height.
 const FOOT_STEP: f32 = 0.35;
 

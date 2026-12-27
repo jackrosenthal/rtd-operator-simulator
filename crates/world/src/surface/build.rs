@@ -21,7 +21,8 @@ use super::relief::{self, Nearness, Relief};
 use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
 use super::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
 
-const GUTTER: f64 = 0.45;
+/// Width of the gutter between a street and the curb.
+pub const GUTTER: f64 = 0.45;
 /// Largest hole, in square meters, which a bus's turn may leave.
 const SLIVER: f64 = 25.0;
 const WALK: f64 = 1.7;

@@ -345,6 +345,43 @@ fn joints(s: ptr<function, Surf>, c: vec4f, uv: vec2f, t: vec3f, b: vec3f, pixel
     }
 }
 
+// Wear of a curb, of the edge of a platform, or of a gutter, whose `uv.y` is 0
+// at the foot of the curb, and at the top of the edge.
+fn curbs(s: ptr<function, Surf>, kind: u32, uv: vec2f, place: vec3f, blot: vec4f, pixel: f32) {
+    let near = 1.0 - smoothstep(0.03, 0.12, pixel);
+    let spots = tile_noise(place / 2.0 + 0.31, pixel / 2.0);
+    // The round edge belongs to the face, too.
+    let face = 1.0 - smoothstep(0.75, 1.0, (*s).geometric.z);
+    // Water leaves dirt at the joints.
+    let off = abs(uv.x - round(uv.x / 3.0) * 3.0);
+    var grime = 0.75 * near * (1.0 - smoothstep(0.02, 0.06 + 0.3 * spots.g, off));
+    if kind == 114u {
+        let far = -uv.y / 0.45;
+        let silt = 1.0 - smoothstep(0.1, 0.75, far + (spots.r - 0.45) * 1.3 + (blot.g - 0.45) * 0.9);
+        (*s).albedo = mix((*s).albedo, (*s).albedo * 0.42 + vec3f(0.03, 0.022, 0.013), 0.75 * silt);
+        (*s).roughness = mix((*s).roughness, 1.0, silt);
+    } else if kind == 107u {
+        let down = saturate(-uv.y / 0.3);
+        let run = tile_noise(vec3f(uv.x / 1.3, uv.y / 4.0, 0.37), pixel / 1.3);
+        let blotch = smoothstep(0.36, 0.62, 0.55 * run.r + 0.3 * spots.g + 0.3 * blot.b);
+        grime = max(grime, saturate(0.12 + 0.55 * blotch + 0.45 * down * down));
+        // Broken stone is rough, and catches light on the lower rim.
+        let bite = 0.045 * smoothstep(0.52, 0.7, spots.a) + 0.012 * spots.b;
+        let chip = near * (1.0 - smoothstep(bite * 0.7, bite + 0.004, -uv.y)) * step(0.02, bite);
+        (*s).albedo *= 1.0 - 0.45 * chip;
+        (*s).normal = normalize((*s).normal + vec3f(0.0, 0.0, 0.5) * chip);
+    } else {
+        // Tires rub along the face and the round edge.
+        let rub = tile_noise(vec3f(uv.x / 2.6, place.z / 0.35, 0.61), pixel / 0.7);
+        let scuff = smoothstep(0.46, 0.62, rub.g) * smoothstep(0.35, 0.5, blot.a) * smoothstep(0.0, 0.3, face);
+        grime = max(grime, 0.7 * near * scuff);
+        // The face stays dirtier than the top, which feet and rain clean.
+        grime = max(grime, (0.15 + 0.5 * smoothstep(0.35, 0.6, spots.r)) * mix(0.25, 1.0, face));
+    }
+    (*s).albedo *= 1.0 - vec3f(0.62, 0.64, 0.68) * grime;
+    (*s).roughness = mix((*s).roughness, 1.0, grime);
+}
+
 // Dirt which rain splashes up from the ground, and paint of nearly the same
 // color which was rolled over graffiti.
 fn splashes(s: ptr<function, Surf>, c: vec4f, uv: vec2f, place: vec3f, fine: vec4f, blot: vec4f, pixel: f32) {
@@ -1076,13 +1113,15 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         var layer = m.surfaces.x;
         var scale = m.scales.x;
         let upright = abs(n.z) < 0.3;
-        // `CURB` in `kit.rs`.
-        let is_curb = layer == 6u && abs(v.color.a * 255.0 - 106.0) < 0.5;
+        // `CURB`, `EDGE`, and `GUTTER` in `kit.rs`.
+        let curb = u32(v.color.a * 255.0 + 0.5);
+        let is_curb = layer == 6u && (curb == 106u || curb == 107u || curb == 114u);
         let is_clad = m.kind == KIND_STANDARD && m.surfaces.y == NONE && (m.flags & (MAT_WORLD | MAT_OBJECT)) == 0u
             && layer >= 6u && layer <= 22u && v.color.a > 0.39 && v.color.a < 0.95 && (upright || is_curb);
         var clad = vec4f(0.0);
         if is_clad {
             clad = cladding(v.color.a);
+            if is_curb { clad.z = 0.0; }
             if uv.y < clad.z {
                 if clad.w > 0.5 {
                     s.albedo *= 0.42;
@@ -1220,6 +1259,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
             }
             if is_clad { joints(&s, clad, uv, t, b, pixel); }
+            if is_curb { curbs(&s, curb, uv, place, blot, pixel); }
             if is_clad && !is_curb {
                 splashes(&s, clad, uv, place, fine, blot, pixel);
                 // The left end of the wall tells buildings apart.

@@ -29,6 +29,7 @@ use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{AreaKind, EdgeIx, Horizon, RailEdgeIx, RailGraph, RoadGraph, Surface, Tile};
 use rustc_hash::FxHashMap;
 
+pub use build::GUTTER;
 pub use creek::{Creek, DEPTH as CREEK_DEPTH, creeks};
 pub use field::{BALLAST, CROWN, CURB};
 

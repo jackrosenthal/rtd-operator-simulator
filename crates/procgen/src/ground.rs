@@ -11,7 +11,7 @@ use rtd_core::world::{
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::halls::lincoln_walk;
 use rtd_world::surface::ribbon::{Drift, continuation, length, street, xy};
-use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
+use rtd_world::surface::{GUTTER, Ground, Level, Sheet, SurfaceBuilder, Triangle};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::buildings::district::{District, district};
@@ -19,7 +19,7 @@ use crate::chunks::{self, Chunks};
 use crate::cliffs::{self, Cliffs, Corner, Stones};
 use crate::drape::Drape;
 use crate::facades::Detail;
-use crate::kit::{CURB, contains, ring};
+use crate::kit::{self, contains, ring};
 use crate::landmarks::depot_plaza;
 use crate::markings::{self, Painter};
 use crate::noise::value;
@@ -617,6 +617,8 @@ fn mesh(
             }
         }
     }
+    let faces = pieces.iter().filter(|p| p.0.ground == Ground::CurbFace);
+    let below: HashSet<u32> = faces.flat_map(|p| p.0.v.map(place)).collect();
     let mut made = Made::new(positions.len());
     let mut stones = Stones::default();
     let dress = |k: usize, t: &Triangle| {
@@ -751,6 +753,7 @@ fn mesh(
         let class = smooth(t.ground);
         let key = (material, look, street);
         let poured = matches!(t.ground, Ground::Road(_)) && material == m.concrete_road;
+        let gutter = t.ground == Ground::Gutter && material == m.curb;
         let v = t.v.map(|i| {
             if let Some(k) = made.get(i, key) {
                 return k;
@@ -770,7 +773,7 @@ fn mesh(
                 if poured {
                     Vec2::new(slabs, w.lanes(at).y * LANE)
                 } else if material == m.curb {
-                    // On across the gutter, and up the face.
+                    // On up the face.
                     Vec2::new(q.x, q.y.abs() + p.z)
                 } else {
                     q
@@ -788,6 +791,12 @@ fn mesh(
                 union::uv(at)
             } else {
                 p.truncate()
+            };
+            let uv = if gutter {
+                let foot = below.contains(&place(i));
+                Vec2::new(uv.x, if foot { 0.0 } else { -GUTTER as f32 })
+            } else {
+                uv
             };
             let k = out.vertex(p, n, uv);
             made.add(i, key, k);
@@ -832,7 +841,7 @@ fn mesh(
                 }
                 _ if material == m.curb => {
                     let [r, g, b, _] = tint(look, at);
-                    [r, g, b, CURB]
+                    [r, g, b, if gutter { kit::GUTTER } else { kit::CURB }]
                 }
                 _ if poured => {
                     let lanes = way.map_or(0.0, |w| w.lanes(at).x);
