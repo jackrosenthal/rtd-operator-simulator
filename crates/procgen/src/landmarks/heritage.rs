@@ -2215,7 +2215,7 @@ pub fn us6_arch(s: &mut Stage) {
     let concrete = s.tint(Surface::ConcretePanel, 0xaaa394);
     for u in [-half, half] {
         let q = plan.corners([u - 1.2, u + 1.2], [-6.6, 6.6]);
-        s.b.slab(concrete, &polygon(&q), -9.5, -2.0);
+        s.b.slab(concrete, &polygon(&q), -9.5, -2.4);
     }
 }
 

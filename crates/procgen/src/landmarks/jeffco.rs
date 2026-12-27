@@ -731,7 +731,7 @@ const BRONZE: u32 = 0x3a322b;
 const GARAGE: [[f32; 2]; 5] = [
     [-3.7, 66.0],
     [-62.2, -30.7],
-    [-34.5, -43.2],
+    [-34.8, -44.2],
     [3.0, -66.3],
     [61.5, 27.5],
 ];
@@ -1438,7 +1438,7 @@ fn tunnel(s: &mut Stage, g: &Garage, [front, back]: [Vec2; 2], concrete: Skin) {
         s.b.rect(concrete, &q, 0.0, w[0].distance(w[1]), FOOT, TUNNEL, 0.0);
     }
     for (a, z) in [(bend, w), (south, bend)] {
-        let q = upright(a, z).moved(0.0, 0.0, 0.4);
+        let q = upright(a, z).moved(0.0, 0.0, 0.05);
         s.b.rect(concrete, &q, 0.0, a.distance(z), FOOT, TUNNEL, 0.0);
     }
     let n = (len / 9.0) as usize;
