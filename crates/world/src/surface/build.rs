@@ -367,7 +367,7 @@ fn oncoming(line: &[DVec2], p: DVec2, way: DVec2) -> Option<f64> {
 /// median have ended before an intersection.
 fn past_medians(g: &RoadGraph, drawn: &[&Ribbon]) -> Vec<Contour> {
     const WIDE: f64 = 20.0;
-    const LONG: f64 = 30.0;
+    const LONG: f64 = 80.0;
     const LAP: f64 = 0.1;
     let halves: Vec<(&Ribbon, &Traced)> = drawn
         .iter()

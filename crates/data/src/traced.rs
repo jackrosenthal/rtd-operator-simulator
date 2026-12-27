@@ -43,7 +43,10 @@ pub fn fingerprint(text: &str) -> String {
 
 /// Longest place between two sections which the lanes cross, e.g., a junction,
 /// in meters.
-const GAP: f64 = 45.0;
+const GAP: f64 = 80.0;
+/// Longest edge without a name inside a junction, and least distance of a bus bay
+/// from the ends of a trace and from the next bay, in meters.
+const NEAR: f64 = 45.0;
 /// Shortest piece of a street with lanes of another kind, in meters.
 const SHORT: f64 = 6.0;
 /// Shortest raised island, and shortest opening in a median, in meters.
@@ -303,11 +306,11 @@ impl Street {
 
     /// Offsets of the left and the right side of the lanes which lead one way.
     fn reach(&self, s: f64, along: bool) -> Result<[f64; 2]> {
-        const NEAR: f64 = 12.0;
+        const AWAY: f64 = 12.0;
         let away = |x: &Section| (x.from() - s).max(s - x.to()).max(0.0);
         let near = self.sections.iter().filter(|x| x.s.len() > 1);
         let near = near.min_by(|a, b| away(a).total_cmp(&away(b)));
-        let sec = near.filter(|x| away(x) < NEAR).context("no lanes there")?;
+        let sec = near.filter(|x| away(x) < AWAY).context("no lanes there")?;
         let goes = |l: &TracedLane| travel(l.kind) && l.along == Some(along);
         let first = sec.lanes.iter().position(goes);
         let last = sec.lanes.iter().rposition(goes);
@@ -551,7 +554,7 @@ impl Street {
                 .filter(|&i| !self.sections[i].s.is_empty() && is(&self.sections[i], way))
                 .collect();
             let close =
-                |a: &usize, b: &usize| self.sections[*b].from() - self.sections[*a].to() < GAP;
+                |a: &usize, b: &usize| self.sections[*b].from() - self.sections[*a].to() < NEAR;
             let runs: Vec<Vec<usize>> = all.chunk_by(close).map(<[_]>::to_vec).collect();
             for run in runs {
                 let from = self.sections[run[0]].from();
@@ -559,7 +562,7 @@ impl Street {
                 let bus = |l: &&TracedLane| l.kind == LaneKind::Bus && l.along == Some(way);
                 let mut lanes = run.iter().flat_map(|&i| &self.sections[i].lanes);
                 let marked = lanes.any(|l| bus(&l) && l.turns != 0);
-                if marked || to - from > BUS_LANE || from < GAP || len - to < GAP {
+                if marked || to - from > BUS_LANE || from < NEAR || len - to < NEAR {
                     continue;
                 }
                 for i in run {
@@ -638,7 +641,7 @@ fn pieces(roads: &mut Roads, street: &Street) -> (Vec<Piece>, Walks) {
         }
         let cum = geom::cumulative(&e.pts);
         let len = cum[cum.len() - 1];
-        if !chosen && named(e).is_none() && len > GAP {
+        if !chosen && named(e).is_none() && len > NEAR {
             continue;
         }
         let n = (len / 2.0).ceil().max(2.0) as usize;
