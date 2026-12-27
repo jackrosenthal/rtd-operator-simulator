@@ -148,14 +148,18 @@ impl Modeled {
             self.passing = (self.passing - dt).max(0.0);
         }
         let count = self.trailers.len() + 1;
-        Car { index: 0, count }.equip(&sim.spec, &mut self.signals);
+        let car = Car { index: 0, count };
+        car.equip(&sim.spec, &mut self.signals);
+        let poses = sim.poses(f);
+        let (p, q) = poses[0];
+        let place = Transform::new(p, q.as_quat());
+        if let Some(world) = &sim.world {
+            car.collect(&sim.spec, &mut self.signals, &place, &world.overhead);
+        }
         self.pose =
             self.animator
                 .update(model, sim.player.lead(), &sim.controls, &self.signals, dt);
-        let poses = sim.poses(f);
-        let (p, q) = poses[0];
-        self.placed
-            .update(scene, Transform::new(p, q.as_quat()), &self.pose);
+        self.placed.update(scene, place, &self.pose);
         scene.windshield = rtd_render::Windshield {
             size: model.windshield,
             wipers: self.pose.wipers,
@@ -168,12 +172,17 @@ impl Modeled {
                 continue;
             };
             t.car.equip(&sim.spec, &mut t.signals);
+            let place = t.car.place(&sim.spec, p, q);
+            if let Some(world) = &sim.world {
+                t.car
+                    .collect(&sim.spec, &mut t.signals, &place, &world.overhead);
+            }
             t.signals.stop_requested = self.signals.stop_requested;
             let state = t.car.state(&sim.spec, state);
             let pose = t
                 .animator
                 .update(&t.product.model, &state, &sim.controls, &t.signals, dt);
-            t.placed.update(scene, t.car.place(&sim.spec, p, q), &pose);
+            t.placed.update(scene, place, &pose);
             t.shown.update(scene, devices, &t.placed, up);
         }
     }

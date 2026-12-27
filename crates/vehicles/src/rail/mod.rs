@@ -51,6 +51,14 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
     m
 }
 
+/// Meters from the front of a car's model back to the hinge of the pantograph.
+pub fn collector(class: VehicleClass) -> f32 {
+    match class {
+        VehicleClass::CommuterRail => emu::PANTOGRAPH_AT,
+        _ => -lrv::PANTOGRAPH.base.x,
+    }
+}
+
 /// Cars of a type with equal variants have equal models.
 pub fn variant(spec: &VehicleSpec, number: u32) -> u32 {
     match spec.class {

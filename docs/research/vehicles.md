@@ -590,6 +590,7 @@ roster above.
 | Door opening | 1.24 x 2.01 m | **C** [criteria][lrt] |
 | Coupler center above rail | 0.605 m | **C** [criteria][lrt] |
 | Pantograph | Over the center truck, 1.98 m wide, reaches 4.2-7.0 m | **C** [criteria][lrt] |
+| Contact wire | 19 ft above the rail, at least 15 ft 6 in below structures.  Commuter rail: 21 ft to 23 ft 10 in, at least 16 ft 3 in below structures | **C** [criteria][lrt], [commuter rail criteria][crt-wire] |
 | Aisle, double seat width | 0.66 m, 0.89 m | **C** [criteria][lrt] |
 | Minimum curve radius | 25 m | **C** [data sheet][sd160] |
 
@@ -1165,6 +1166,7 @@ signs, screens, and fare equipment.
 [dax]: https://lrt.daxack.ca/Cities/Denver/index.html
 [lrv-access]: https://rtd-denver.com/how-to-ride/accessibility/accessible-light-rail-vehicles
 [lrt]: https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf
+[crt-wire]: https://cdn.rtd-denver.com/image/upload/v1694642686/RTD%20Web/Doing%20Business/Construction%20Engineering/RTD-Commuter-Rail-Design-Criteria-Revised-040109_vduzxh.pdf
 [sim]: https://www.rtd-denver.com/community/news/2024/more-than-a-game-light-rail-simulator-provides-opportunities-for-operators-to-hone-skills
 [cbs]: https://cbsnews.com/colorado/news/rtd-says-operator-error-to-blame-for-light-rail-train-crash
 [crv]: https://rtd-denver.com/reports-and-policies/facts-figures/commuter-rail-vehicle

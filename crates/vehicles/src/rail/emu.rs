@@ -66,7 +66,7 @@ pub const PANTOGRAPH: Pantograph = Pantograph {
     width: 1.95,
 };
 /// `s` of the pantograph's hinge.
-const PANTOGRAPH_AT: f32 = 22.9;
+pub const PANTOGRAPH_AT: f32 = 22.9;
 
 pub fn hull() -> Hull {
     Hull {

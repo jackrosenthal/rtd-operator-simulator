@@ -625,6 +625,7 @@ impl View {
                 }),
                 dt,
                 ambient,
+                overhead: out.world.map(|w| &*w.overhead),
             };
             drivers.extend(drawn.driver(v, at));
             drawn.update(&mut self.scene, v, sign, up, at);

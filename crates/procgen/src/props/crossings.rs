@@ -3,13 +3,16 @@
 use glam::{Quat, Vec2, Vec3};
 use rtd_core::world::{PropKind, RailKind};
 use rtd_render::Transform;
+use rtd_world::Overhead;
 
-use super::items::{CONTACT, Item, REACH};
+use super::items::{CONTACT, Item, REACH, galvanized};
 use super::{CrossingGate, Site, rail_limits};
 use crate::buildings::skyway::decks;
-use crate::kit::{Builder, Skin, rgb};
+use crate::kit::{Builder, Color, Skin, rgb};
 use crate::stations::{self, freeride};
 use crate::structures::BEAM;
+
+const COPPER: Color = rgb(0x3b3531);
 
 pub(super) fn gate(s: &mut Site, at: Vec3, heading: f32) {
     let q = at.truncate();
@@ -78,9 +81,10 @@ pub(super) fn catenary(s: &mut Site) -> Vec<Vec3> {
     }
     let decks = decks(s.input.roads, s.origin, 512.0);
     let rails = s.input.rails;
+    let overhead = Overhead::new(rails);
     for &r in &s.input.tile.rails {
         let e = &rails.edges[r.ix()];
-        if !e.electrified || e.tunnel || e.points.len() < 2 {
+        if !e.electrified || e.tunnel && !overhead.through(r) || e.points.len() < 2 {
             continue;
         }
         let points: Vec<Vec3> = e.points.iter().map(|&p| Vec3::from(p)).collect();
@@ -97,6 +101,10 @@ pub(super) fn catenary(s: &mut Site) -> Vec<Vec3> {
             let dir = (points[i] - points[i - 1]).normalize_or(Vec3::X);
             (points[i - 1].lerp(points[i], t.clamp(0.0, 1.0)), dir)
         };
+        if e.tunnel {
+            hung(s, &overhead, e.kind, total, at);
+            continue;
+        }
         // Add poles where none are mapped.
         let n = (total / SPAN).round() as usize;
         for k in 0..n {
@@ -139,14 +147,7 @@ pub(super) fn catenary(s: &mut Site) -> Vec<Vec3> {
             let z = s.ground(q, p.z);
             poles.push((q.extend(z), e.kind == RailKind::CommuterRail));
         }
-        wires(
-            s,
-            &decks,
-            total,
-            at,
-            &poles,
-            e.kind == RailKind::CommuterRail,
-        );
+        wires(s, &decks, &overhead, e.kind, total, at, &poles);
     }
     let mut stood = Vec::new();
     for (p, commuter) in poles {
@@ -171,7 +172,8 @@ pub(super) fn catenary(s: &mut Site) -> Vec<Vec3> {
                 continue;
             }
             arms.push(d.normalize());
-            let mut turn = Transform::heading(p.with_z(t.point.z).as_dvec3(), d.y.atan2(d.x));
+            let z = t.point.z + overhead.height(t.point, t.kind) - CONTACT;
+            let mut turn = Transform::heading(p.with_z(z).as_dvec3(), d.y.atan2(d.x));
             turn.scale.x = len / REACH;
             let i = s.add(Item::CatenaryArm, p, 0.0);
             s.out.instances[i].transform = turn;
@@ -185,13 +187,14 @@ pub(super) fn catenary(s: &mut Site) -> Vec<Vec3> {
 fn wires(
     s: &mut Site,
     decks: &[[Vec3; 2]],
+    overhead: &Overhead,
+    kind: RailKind,
     total: f32,
     at: impl Fn(f32) -> (Vec3, Vec3),
     poles: &[(Vec3, bool)],
-    commuter: bool,
 ) {
     let steps = (total / 6.0).ceil().max(1.0) as usize;
-    let copper = |r: f32| s.lib.palette.wire(rgb(0x3b3531), r);
+    let copper = |r: f32| s.lib.palette.wire(COPPER, r);
     let (cable, dropper) = (copper(0.011), copper(0.005));
     let mut path = Vec::with_capacity(steps + 1);
     for i in 0..=steps {
@@ -204,10 +207,10 @@ fn wires(
         // A parabola between supports, about 21 m from each at the middle.
         let x = (near / 21.0).min(1.0);
         let sag = 0.75 * (1.0 - (1.0 - x) * (1.0 - x));
-        path.push((s.local(p), sag));
+        // The messenger ends at the head wall of a tunnel.
+        let high = (1.42 - sag) * (1.0 - 0.6 * overhead.lowered(p));
+        path.push((s.local(p), overhead.height(p, kind), high));
     }
-    let lift = if commuter { 0.9 } else { 0.0 };
-    let low = CONTACT + lift;
     // Room above the rail, near enough that a span between two points clears
     // the whole deck.
     let room = |p: Vec3| {
@@ -220,10 +223,10 @@ fn wires(
     };
     let (contact, messenger): (Vec<Vec3>, Vec<Vec3>) = path
         .iter()
-        .map(|&(p, sag)| {
+        .map(|&(p, low, high)| {
             let room = room(p);
             let up = |z: f32| p + Vec3::Z * z;
-            (up(low.min(room - 0.05)), up((low + 1.42 - sag).min(room)))
+            (up(low.min(room - 0.05)), up((low + high).min(room)))
         })
         .unzip();
     for (b, sides) in [(&mut s.near, 4), (&mut s.far, 3)] {
@@ -233,6 +236,57 @@ fn wires(
     for i in (1..steps).step_by(2) {
         s.near
             .tube(dropper, contact[i], messenger[i], 0.005, 0.005, 3, false);
+    }
+}
+
+/// Contact wire on short supports below the ceiling of a tunnel.
+fn hung(
+    s: &mut Site,
+    overhead: &Overhead,
+    kind: RailKind,
+    total: f32,
+    at: impl Fn(f32) -> (Vec3, Vec3),
+) {
+    /// Meters above the rail, inside the ceiling of most tunnels.
+    const TOP: f32 = 5.7;
+    /// The same below ground which lies close above.
+    const LOW: f32 = 4.7;
+    let steps = (total / 6.0).ceil().max(1.0) as usize;
+    let mut wire = Vec::with_capacity(steps + 1);
+    for i in 0..=steps {
+        let (p, _) = at(total * i as f32 / steps as f32);
+        let low = overhead.height(p, kind);
+        let foot = s.local(p);
+        wire.push(foot + Vec3::Z * low);
+        if i % 2 == 0 {
+            continue;
+        }
+        let above = s
+            .input
+            .surface
+            .at(p.truncate().as_dvec2(), f64::from(p.z) + 20.0, 0.0)
+            .map(|h| h.z as f32 - p.z)
+            .filter(|h| *h > 3.0);
+        let top = above.map_or(LOW, |h| (h - 0.3).min(TOP)).max(low + 0.2);
+        let up = |z: f32| foot + Vec3::Z * z;
+        let brown = s.lib.palette.painted(rgb(0x7a4a3a));
+        for (b, sides) in [(&mut s.near, 8), (&mut s.far, 3)] {
+            b.tube(galvanized(), up(low), up(top), 0.02, 0.02, sides, false);
+            b.tube(
+                brown,
+                up(low + 0.12),
+                up(low + 0.3),
+                0.05,
+                0.05,
+                sides,
+                true,
+            );
+        }
+    }
+    // Skins from `wire` take no shadow and no lamps.
+    let copper = s.lib.palette.painted(COPPER);
+    for (b, sides) in [(&mut s.near, 4), (&mut s.far, 3)] {
+        b.pipe(copper, &wire, 0.011, sides);
     }
 }
 

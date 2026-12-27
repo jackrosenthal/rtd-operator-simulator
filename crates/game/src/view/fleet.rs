@@ -10,6 +10,7 @@ use rtd_people::{Prop, Stage, Task, Wheel};
 use rtd_render::{Instance, InstanceId, MeshHandle, Scene, Transform, Uploader};
 use rtd_traffic::{Activity, Turning, Vehicle};
 use rtd_vehicles::{Animator, Identity, Placed, Signals, road};
+use rtd_world::Overhead;
 
 use super::consist::Car;
 use super::displays::{Lapse, Signs};
@@ -297,6 +298,7 @@ impl Unit {
             away,
             dt,
             ambient,
+            overhead,
             ..
         } = at;
         let Some(section) = v.sections.get(self.car.index) else {
@@ -309,6 +311,10 @@ impl Unit {
             return;
         }
         self.load(v, at);
+        if let Some(overhead) = overhead {
+            self.car
+                .collect(&self.spec, &mut self.signals, &transform, overhead);
+        }
         let s = &mut self.state;
         s.doors.fill(v.doors as f32);
         let turned = v.odometer / f64::from(self.radius);
@@ -349,7 +355,7 @@ fn blinker(v: &Vehicle) -> Blinker {
 
 /// When, and from where, a vehicle is seen.
 #[derive(Clone, Copy)]
-pub struct Moment {
+pub struct Moment<'a> {
     /// Fraction of the way from the last step of traffic to the next.
     pub t: f64,
     /// Meters from the camera.
@@ -364,6 +370,7 @@ pub struct Moment {
     pub dt: f32,
     /// Daylight from 0 to 1.
     pub ambient: f32,
+    pub overhead: Option<&'a Overhead>,
 }
 
 impl Drawn {

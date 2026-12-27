@@ -1,12 +1,11 @@
 //! Cars in a train: which way each faces, and what follows from that.
 
-use glam::{DQuat, DVec3};
-use rtd_core::vehicle::{VehicleSpec, VehicleState};
+use glam::{DQuat, DVec3, Vec3};
+use rtd_core::vehicle::{VehicleClass, VehicleSpec, VehicleState};
+use rtd_core::world::RailKind;
 use rtd_render::Transform;
 use rtd_vehicles::{Signals, rail};
-
-/// Contact wire above the rail in meters, as `rtd-procgen` strings the wires.
-const WIRE: f32 = 5.6;
+use rtd_world::Overhead;
 
 /// Place of a car in a train.
 #[derive(Clone, Copy, Debug)]
@@ -57,6 +56,23 @@ impl Car {
             return;
         }
         rail::end_lamps(signals, spec.class, self.index, self.count);
-        signals.readings.insert("pantograph".into(), WIRE);
+    }
+
+    /// Lifts the pantograph of a car whose model stands at `at` to the wire.
+    pub fn collect(
+        self,
+        spec: &VehicleSpec,
+        signals: &mut Signals,
+        at: &Transform,
+        overhead: &Overhead,
+    ) {
+        let kind = match spec.class {
+            VehicleClass::LightRail => RailKind::LightRail,
+            VehicleClass::CommuterRail => RailKind::CommuterRail,
+            _ => return,
+        };
+        let back = at.rotation * Vec3::X * rail::collector(spec.class);
+        let wire = overhead.height(at.position.as_vec3() - back, kind);
+        signals.readings.insert("pantograph".into(), wire);
     }
 }

@@ -21,6 +21,7 @@ mod cover;
 mod grid;
 mod lanes;
 mod obstacles;
+mod overhead;
 mod path;
 mod rail;
 mod route;
@@ -41,6 +42,7 @@ pub use choice::{Stretch, choose_lanes};
 pub use cover::correct;
 pub use lanes::LaneHit;
 pub use obstacles::{Obstacle, ObstacleKind, Obstacles, prop_size};
+pub use overhead::Overhead;
 pub use path::{ControlPoint, RoadPath, Turn};
 pub use rail::{RailPath, Switch, SwitchKind, TrackPoint};
 pub use route::{Driver, Route};
@@ -55,6 +57,7 @@ const STEP: f64 = 0.6;
 pub struct World {
     pub roads: Arc<RoadGraph>,
     pub rails: Arc<RailGraph>,
+    pub overhead: Arc<Overhead>,
     pub horizon: Arc<Horizon>,
     /// Roads which vehicles use.
     pub(crate) lanes: Arc<lanes::LaneIndex>,
@@ -119,6 +122,7 @@ impl World {
             stream: stream::Streamer::new(data_dir.to_owned(), builder, config)?,
             horizon,
             roads,
+            overhead: Arc::new(Overhead::new(&rails)),
             rails,
         })
     }
@@ -134,6 +138,7 @@ impl World {
             horizon: self.horizon.clone(),
             roads: self.roads.clone(),
             rails: self.rails.clone(),
+            overhead: self.overhead.clone(),
         }
     }
 
