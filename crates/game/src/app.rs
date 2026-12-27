@@ -1,6 +1,7 @@
 //! Screens, and the way from the menu to a shift and back.  Knows no window:
 //! the caller brings input and a target to draw on.
 
+mod race;
 mod yard;
 
 use std::path::{Path, PathBuf};
@@ -23,6 +24,7 @@ use crate::headless::today;
 use crate::input::{Command, Input};
 use crate::job::Job;
 use crate::play::{Ask, Play};
+use crate::race::BusRace;
 use crate::save::{Saved, merge};
 use crate::scenario;
 use crate::show::garage::Garage;
@@ -57,6 +59,7 @@ enum Screen {
     /// In the air, or on the way there.
     Flight,
     FlightMenu,
+    Race,
     Career,
     Settings,
     Loading(Loading),
@@ -106,6 +109,7 @@ pub struct Game {
     pick: Option<PickScreen>,
     /// Where the player picks the vehicle.
     garage: Option<Garage>,
+    race: Option<BusRace>,
     settings: SettingsScreen,
     career: Career,
     saved: Option<Saved>,
@@ -164,6 +168,7 @@ impl Game {
             work: None,
             pick: None,
             garage: None,
+            race: None,
             career,
             saved,
             play: None,
@@ -245,6 +250,7 @@ impl Game {
                 }
                 Screen::Explore
             }
+            "race" => self.offer_race().unwrap_or(Screen::Title),
             "career" => Screen::Career,
             "settings" => Screen::Settings,
             "controls" => {
@@ -294,6 +300,7 @@ impl Game {
         let smooth = !matches!(self.config.graphics.preset, Preset::Low | Preset::Medium);
         match self.screen {
             Screen::Play | Screen::Loading(_) | Screen::Flight => limit,
+            Screen::Race if self.race.as_ref().is_some_and(|r| r.arena.is_some()) => limit,
             _ if smooth && self.scenic() && self.show.as_ref().is_some_and(|s| !s.resting()) => {
                 if limit == 0 {
                     60
@@ -350,6 +357,10 @@ impl Game {
         } else if self.flying() {
             self.sounds.set_paused(true);
             self.screen = Screen::FlightMenu;
+        }
+        // Others would not wait.
+        if let Some(r) = self.race.as_mut().filter(|r| r.alone()) {
+            r.pause(true);
         }
     }
 
@@ -547,6 +558,7 @@ impl Game {
             || matches!(self.screen, Screen::Loading(_))
             || matches!(self.screen, Screen::Flight) && self.explore.loading()
             || self.scenic() && self.show.as_ref().is_some_and(Show::pending)
+            || self.paving()
     }
 
     /// Whether the menu waits for the city, so that the frame rate matters.
@@ -562,6 +574,7 @@ impl Game {
     fn scenic(&self) -> bool {
         match self.screen {
             Screen::Title | Screen::Welcome | Screen::Extras => true,
+            Screen::Race => self.race.as_ref().is_some_and(|r| r.arena.is_none()),
             // The lot stays loaded for the next lesson.
             Screen::Lessons => self.play.is_none(),
             _ => false,
@@ -576,6 +589,7 @@ impl Game {
         }
         self.poll();
         self.stage(dt, width, height);
+        self.tend_race(dt);
         // Frees the memory of finished uploads.
         let gpu = self.view.renderer.gpu();
         gpu.queue.submit([]);
@@ -666,6 +680,7 @@ impl Game {
         };
         self.stage(dt, target.width, target.height);
         self.tend_yard(dt);
+        self.tend_race(dt);
         self.rest(dt, &target);
         let drawn = match &self.screen {
             Screen::Play | Screen::Pause => true,
@@ -696,6 +711,8 @@ impl Game {
         let flight = self.explore.flight_mut().filter(|f| air && f.drawn());
         let picking = matches!(self.screen, Screen::Pick) && self.draw_world;
         let yard = self.garage.as_mut().filter(|g| picking && g.ready());
+        let race = self.race.as_mut().and_then(|r| r.arena.as_mut());
+        let race = race.filter(|a| a.drawn() && self.draw_world);
         if let Some(camera) = camera.as_ref().filter(|_| self.draw_world) {
             self.view.render(camera, dt as f32, target, |ui| {
                 painter.paint(&ctx, ui, output, false);
@@ -703,6 +720,10 @@ impl Game {
         } else if let Some(f) = flight {
             let lens = self.config.graphics.field_of_view;
             f.render(&mut self.view, lens, dt as f32, target, |ui| {
+                painter.paint(&ctx, ui, output, false);
+            });
+        } else if let Some(arena) = race {
+            arena.render(&mut self.view, dt as f32, target, |ui| {
                 painter.paint(&ctx, ui, output, false);
             });
         } else if let Some(show) = show {
@@ -1010,6 +1031,7 @@ impl Game {
                 let (back, pick) = screens::extras(ui, &scenic);
                 match pick {
                     Some(ExtrasChoice::Explore) => Some(Screen::Explore),
+                    Some(ExtrasChoice::Race) => self.offer_race(),
                     None => back.then_some(Screen::Title),
                 }
             }
@@ -1028,6 +1050,7 @@ impl Game {
             }
             Screen::Flight => self.flight(ui, resume),
             Screen::FlightMenu => self.flight_menu(ui, resume),
+            Screen::Race => self.race(ui, resume, poster),
             Screen::Career => screens::career(ui, &self.career).then_some(Screen::Title),
             Screen::Settings | Screen::PauseSettings => {
                 let back = self.settings.show(ui, &mut self.config, &mut self.input);

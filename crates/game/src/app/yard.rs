@@ -115,7 +115,7 @@ impl Game {
     }
 
     /// Takes down whatever scene uses the streets, and brings the streets.
-    fn vacate(&mut self) -> Streets {
+    pub(super) fn vacate(&mut self) -> Streets {
         if let Some(g) = self.garage.take() {
             return g.close(&mut self.view);
         }

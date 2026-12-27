@@ -89,8 +89,8 @@ pub struct Parked {
     turn: usize,
     /// Whether cars wait for their models.
     pub absent: bool,
-    /// The center and the radius of a circle in which no car parks.
-    pub cleared: Option<(DVec2, f64)>,
+    /// Centers and radii of circles in which no car parks.
+    pub cleared: Vec<(DVec2, f64)>,
 }
 
 struct Tile {
@@ -118,7 +118,7 @@ struct Moment<'a> {
     weekday: bool,
     hour: f32,
     grime: f32,
-    cleared: Option<(DVec2, f64)>,
+    cleared: &'a [(DVec2, f64)],
 }
 
 impl Parked {
@@ -147,7 +147,7 @@ impl Parked {
             weekday: date.weekday().to_monday_one_offset() < 6,
             hour: (out.time.rem_euclid(DAY) / 3600.0) as f32,
             grime: super::road_film(out.weather, out.time),
-            cleared: self.cleared,
+            cleared: &self.cleared,
         };
         let mut left = std::mem::take(&mut self.tiles);
         let count = left.len().max(1);
@@ -273,9 +273,8 @@ fn in_lot(scene: &mut Scene, now: &Moment<'_>, stall: &Stall) -> Option<Car> {
     if (-5.0..lot::LENGTH + 5.0).contains(&q.x) && q.y.abs() < lot::WIDTH / 2.0 + 5.0 {
         return None;
     }
-    if let Some((center, radius)) = now.cleared
-        && center.distance(middle.truncate()) < radius
-    {
+    let inside = |&(center, radius): &(DVec2, f64)| center.distance(middle.truncate()) < radius;
+    if now.cleared.iter().any(inside) {
         return None;
     }
     let variant = pick_parked(None, stall.seed);

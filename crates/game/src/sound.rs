@@ -11,13 +11,18 @@ use rtd_core::voice::announced_stop;
 use rtd_ops::output::{Notice, NoticeKind};
 use rtd_passengers::{self as people, EventKind, Gender};
 use rtd_physics::RoadCondition;
+use rtd_race::RATE;
+use rtd_race::client::Run;
+use rtd_race::race::{GO, Pickup};
 use rtd_render::Camera;
 use rtd_traffic::Traffic;
 
 use crate::config;
+use crate::race::arena::Arena;
 use crate::sim::{PLAYER, Player, Sim};
 use crate::view::camera::Mode;
 use crate::view::outdoors::Outdoors;
+use crate::view::racers::Heard;
 
 const TERMINAL: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.8, 0.3, 1.4));
 const FAREBOX: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.6, 0.2, 1.4));
@@ -37,6 +42,19 @@ pub struct Sounds {
     doors_open: bool,
     /// The operator's barrier was off its latch.
     unlatched: bool,
+    race: Ear,
+}
+
+/// What a race sounded like in the last frame.
+#[derive(Default)]
+struct Ear {
+    seed: u64,
+    step: u32,
+    /// Of each bus, in meters per second.
+    blows: Vec<f32>,
+    laps: usize,
+    pickup: Option<Pickup>,
+    boost: f32,
 }
 
 pub fn volumes(s: &config::Sound) -> Volumes {
@@ -145,6 +163,7 @@ impl Sounds {
             called: None,
             doors_open: false,
             unlatched: false,
+            race: Ear::default(),
         }
     }
 
@@ -267,6 +286,113 @@ impl Sounds {
             cars: &cars,
             fixtures: &fixtures,
         });
+    }
+
+    pub fn race(&mut self, arena: &Arena, run: &Run, dt: f32) {
+        let Some(camera) = &arena.camera else { return };
+        let (date, weather, time) = arena.sky();
+        let sky = weather.sky(time);
+        let heard: Vec<Heard> = arena.heard().collect();
+        let vehicles: Vec<VehicleInput> = heard
+            .iter()
+            .enumerate()
+            .map(|(i, h)| VehicleInput {
+                id: car(i),
+                spec: h.spec,
+                state: h.state,
+                controls: Some(h.controls),
+                details: Details::default(),
+            })
+            .collect();
+        self.engine.update(&Scene {
+            dt,
+            listener: Listener {
+                position: camera.position,
+                orientation: camera.rotation.as_dquat(),
+                place: Place::Exterior,
+            },
+            weather: Weather {
+                rain: sky.rain,
+                snow_cover: sky.snow_cover,
+                wind: sky.wind.length(),
+                celsius: weather.temperature(time),
+                wetness: if sky.rain > 0.0 { 0.7 } else { 0.0 },
+            },
+            ambience: Ambience {
+                hour: (time / 3600.0) as f32,
+                day_of_year: date.day_of_year() as u16,
+                traffic: 0.1,
+                urban: 0.5,
+                greenery: 0.3,
+                enclosure: Enclosure::Open,
+            },
+            vehicles: &vehicles,
+            cars: &[],
+            fixtures: &[],
+        });
+        let spots: Vec<DVec3> = heard.iter().map(|h| h.state.position).collect();
+        let near = camera.position + camera.forward().as_dvec3();
+        self.race_events(run, &spots, near);
+    }
+
+    /// Plays what happened in the race since the last frame.  `near` is a spot
+    /// in front of the player's ears.
+    fn race_events(&mut self, run: &Run, spots: &[DVec3], near: DVec3) {
+        /// Meters per second of a blow worth a sound.
+        const BLOW: f32 = 1.5;
+        let now = &run.now;
+        if self.race.seed != run.load.seed || self.race.blows.len() != now.racers.len() {
+            self.race = Ear {
+                seed: run.load.seed,
+                step: now.step,
+                blows: vec![0.0; now.racers.len()],
+                ..Ear::default()
+            };
+        }
+        let ear = &mut self.race;
+        let mut tones = Vec::new();
+        for (left, tone) in [
+            (3, Tone::Attention),
+            (2, Tone::Attention),
+            (1, Tone::Attention),
+            (0, Tone::StopRequested),
+        ] {
+            let at = GO - left * RATE;
+            if ear.step < at && now.step >= at {
+                tones.push(tone);
+            }
+        }
+        ear.step = now.step;
+        for ((r, was), &spot) in now.racers.iter().zip(&mut ear.blows).zip(spots) {
+            if r.bus.blow > *was + BLOW {
+                self.engine.play(Event::Impact {
+                    spot: Spot::World(spot + DVec3::Z),
+                    strength: (r.bus.blow / 14.0).min(1.0),
+                    metal: true,
+                });
+            }
+            *was = r.bus.blow;
+        }
+        if let Some(r) = run.me.map(|me| &now.racers[me]) {
+            if r.laps.len() > ear.laps {
+                tones.push(Tone::StopRequested);
+            }
+            match (ear.pickup, r.pickup) {
+                (None, Some(_)) => tones.push(Tone::ValidatorAccepted),
+                (Some(Pickup::Transfer), None) => tones.push(Tone::TicketPrinter),
+                _ => {}
+            }
+            if r.bus.boost > ear.boost + 0.3 {
+                tones.push(Tone::FareboxAccepted);
+            }
+            (ear.laps, ear.pickup, ear.boost) = (r.laps.len(), r.pickup, r.bus.boost);
+        }
+        for tone in tones {
+            self.engine.play(Event::Tone {
+                spot: Spot::World(near),
+                tone,
+            });
+        }
     }
 
     /// Plays what happened since the last frame.

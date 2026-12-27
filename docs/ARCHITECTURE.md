@@ -22,6 +22,7 @@ simulates service, and renders.
 | `rtd-ops` | Operator duties: sign-on, adherence, fares, announcements, dispatch, rail signals, evaluation |
 | `rtd-cabui` | Cab displays drawn to RGBA images: INIT operator terminal, Justride validator, farebox, destination signs, train cab screens |
 | `rtd-audio` | Engine, road, door, bell, horn, and announcement sound |
+| `rtd-race` | Bus Race: courses, handling, computer drivers, rules, and the local network |
 | `rtd-game` | The `rtd-sim` binary: window, input, menus, game loop, headless capture |
 
 Dependencies point down the table's layers, never up: `core` <- `world`,
@@ -547,6 +548,44 @@ rtd-sim --vehicle-pictures assets/menu/vehicles --only newflyer-xd60-9300-colfax
 ```
 
 `--film 480` films the menu instead.
+
+## Bus Race
+
+`rtd-race` holds the whole race without a renderer, and shares no code with the
+simulation: `bus.rs` is an arcade model of a bus, `race.rs` the rules, and
+`driver.rs` the computer drivers.  A race goes 60 steps per second and depends
+only on the state and on each racer's `Controls`.  Changes to handling, rules,
+or messages need the same version of the game on every machine, which the host
+checks when somebody joins.
+
+- **Host.**  `host.rs` runs on a thread in the host's game and decides
+  everything.  Even a player alone talks to a host, through a channel instead of
+  a socket, so that both ways share their code.
+- **Player.**  `client.rs` sends controls, and guesses ahead of the host with the
+  same rules.  Each snapshot replaces the guess: the client repeats the steps
+  since then, and what the picture was off by fades within a moment.
+- **Network.**  `net.rs` speaks UDP port 39752 through renet, and only with
+  private, link-local, and loopback addresses.  `find.rs` tells the local network
+  about a race by multicast DNS, only while a race is open or the list of races is
+  on the screen.  `wire.rs` checks everything which arrives, since other machines
+  send that: sizes, finite numbers, ranges, and names.
+- **Courses.**  `assets/race/*.toml` hold the middle and the edges of each course
+  in world coordinates.  `rtd-sim --race-check` lists what the map has in the way.
+  Run that after a change to the streets there.
+- **Picture.**  `crates/game/src/race/arena.rs` loads the streets around a course
+  without traffic or riders, and `view/circuit.rs` adds the walls and the start.
+
+Check changes with
+
+```sh
+cargo test -p rtd-race -- --nocapture
+cargo run --release -p rtd-race --example mob -- --players 8 --delay 20 --jitter 10 --loss 1
+rtd-sim --race-pictures out --race-scene lodo,night,snow
+rtd-sim --race-host 2 & rtd-sim --race-join 127.0.0.1
+```
+
+`mob` races one process per player over the loopback address, and reports how far
+the players' guesses were off.  The last line does the same with the whole game.
 
 ## Frame time
 

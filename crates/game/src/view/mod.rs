@@ -3,6 +3,7 @@
 mod bars;
 pub mod bodies;
 pub mod camera;
+pub mod circuit;
 pub mod clocks;
 mod consist;
 mod crowd;
@@ -16,6 +17,7 @@ pub mod outdoors;
 pub mod own;
 mod parked;
 mod props;
+pub mod racers;
 pub mod set;
 mod shop;
 mod signals;

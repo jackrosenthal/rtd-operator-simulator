@@ -14,6 +14,7 @@ mod input;
 mod job;
 mod log;
 mod play;
+mod race;
 mod save;
 mod scenario;
 mod shopper;
@@ -134,8 +135,9 @@ struct Cli {
     quality: Option<config::Preset>,
     /// With --screenshot, draw a screen of the game instead of the bare scene:
     /// title, welcome, lessons, work, pick, suggested, extras, explore, flight,
-    /// career, settings, controls, missing, play, pause, terminal, riders, duties, walk, bags, debrief, or a rider's ticket:
-    /// ticket-request, -screen, -printer, -reach, -aisle, -front, -taken, or -unhappy.
+    /// race, career, settings, controls, missing, play, pause, terminal, riders,
+    /// duties, walk, bags, debrief, or a rider's ticket: ticket-request, -screen, -printer,
+    /// -reach, -aisle, -front, -taken, or -unhappy.
     #[arg(long)]
     screen: Option<String>,
     /// Trips to drive on autopilot.
@@ -155,6 +157,8 @@ struct Cli {
     /// does.
     #[arg(long, value_name = "FILE", help_heading = "Development")]
     benchmark_part: Option<PathBuf>,
+    #[command(flatten)]
+    race: race::film::FilmArgs,
     #[command(flatten)]
     work: WorkArgs,
     /// Try every menu and key without a window, and save pictures to a folder.
@@ -227,6 +231,9 @@ fn main() -> Result<()> {
         && cli.rehearse.is_none()
         && cli.menu_shots.is_none()
         && cli.vehicle_pictures.is_none()
+        && cli.race.race_pictures.is_none()
+        && !cli.race.race_check
+        && !cli.race.takes_part()
         && cli.poster.is_none()
         && cli.places.is_none()
         && !cli.autopilot
@@ -288,6 +295,15 @@ fn main() -> Result<()> {
             Some(n) => portraits::film(config, &dir, &cli.work, folder, n, cli.size),
             None => portraits::draw(&config, &dir, &cli.work, folder, &cli.only),
         };
+    }
+    if cli.race.race_check {
+        return race::film::check(&dir);
+    }
+    if cli.race.takes_part() {
+        return race::film::take_part(config, dir, &cli.race, cli.size);
+    }
+    if let Some(folder) = &cli.race.race_pictures {
+        return race::film::run(config, dir, folder, &cli.race, cli.film, cli.size);
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);

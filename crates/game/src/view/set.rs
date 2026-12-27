@@ -47,7 +47,7 @@ impl Set {
 
     /// Keeps parked cars out of a circle.
     pub fn clear_lot(&mut self, center: DVec2, radius: f64) {
-        self.parked.cleared = Some((center, radius));
+        self.parked.cleared.push((center, radius));
     }
 
     /// Lets the next picture's exposure start afresh.

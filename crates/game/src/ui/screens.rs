@@ -75,14 +75,22 @@ pub enum TitleChoice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExtrasChoice {
     Explore,
+    Race,
 }
 
 /// The entries of the extras, each with a line about what the player does there.
-const EXTRAS: &[(&str, &str, ExtrasChoice)] = &[(
-    "Explore",
-    "Fly a drone over the city, on any day and in any weather.",
-    ExtrasChoice::Explore,
-)];
+const EXTRAS: &[(&str, &str, ExtrasChoice)] = &[
+    (
+        "Explore",
+        "Fly a drone over the city, on any day and in any weather.",
+        ExtrasChoice::Explore,
+    ),
+    (
+        "Bus Race",
+        "Race buses through the city, alone or on your local network.",
+        ExtrasChoice::Race,
+    ),
+];
 
 /// The picture behind the title, the welcome, the lessons, and the extras.
 pub struct Scenic<'a> {

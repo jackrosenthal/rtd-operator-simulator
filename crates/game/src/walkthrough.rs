@@ -94,6 +94,7 @@ pub fn run(
     p.part("the title and its pages", Player::menus);
     if !quick {
         p.part("settings", Player::settings);
+        p.part("a bus race", Player::race);
     }
     p.part("flying the drone", Player::explore);
     p.part("choosing work", Player::choose_work);
@@ -420,6 +421,40 @@ impl Player {
             }
         }
         Ok(())
+    }
+
+    fn race(&mut self) -> Result<()> {
+        self.title()?;
+        self.click("Extras")?;
+        self.click("Bus Race")?;
+        self.click("Join a Race")?;
+        self.frames(3);
+        self.need("Looking for races on your local network")?;
+        self.picture("races on the network");
+        self.press(KeyCode::Escape);
+        self.click("Race Alone")?;
+        ensure!(
+            self.wait(20, |p| p.sees("Start")),
+            "the lobby does not open"
+        );
+        self.picture("the lobby");
+        self.click("Start")?;
+        let begun = self.wait(300, |p| p.sees("Lap 1 of") && !p.game.busy());
+        ensure!(begun, "the race does not begin");
+        self.key(KeyCode::ArrowUp, true);
+        let moves = self.wait(30, |p| p.game.race_speed().is_some_and(|v| v > 8.0));
+        self.expect(moves, "the bus does not drive");
+        self.picture("racing");
+        self.key(KeyCode::ArrowUp, false);
+        self.press(KeyCode::Escape);
+        self.need("Paused")?;
+        self.click("Leave")?;
+        self.frames(3);
+        self.need("Host a Race")?;
+        self.press(KeyCode::Escape);
+        self.need("Explore")?;
+        self.press(KeyCode::Escape);
+        self.title()
     }
 
     fn settings(&mut self) -> Result<()> {
