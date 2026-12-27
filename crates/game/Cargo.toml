@@ -28,6 +28,7 @@ rtd-passengers.workspace = true
 rtd-people.workspace = true
 rtd-physics.workspace = true
 rtd-procgen.workspace = true
+rtd-race.workspace = true
 rtd-render.workspace = true
 rtd-schedule.workspace = true
 rtd-traffic.workspace = true

@@ -22,6 +22,7 @@ rtd-cabui = { path = "crates/cabui" }
 rtd-audio = { path = "crates/audio" }
 rtd-passengers = { path = "crates/passengers" }
 rtd-people = { path = "crates/people" }
+rtd-race = { path = "crates/race" }
 
 ab_glyph = "0.2.33"
 anyhow = "1"
