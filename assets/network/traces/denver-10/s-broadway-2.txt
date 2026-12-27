@@ -12,3 +12,106 @@ map 1060 1405 >parking >drive >drive >drive >bus >parking
 map 1405 1463 >drive >drive >drive >drive >bus >parking
 map 1463 1499 >drive >drive >drive >drive:right >drive:right >parking
 map 1499 1526 >drive >drive >drive >drive:right >drive:right
+note 0 1190 the bikeway for both ways along the left curb is newer than the photo from 2022: its lines, the parking beside it, and the lanes from 5 to 183 and from 611 to 985 come from Esri's photo of September 6, 2025
+gap 1190 1526 laid out from Denver's plans, as rebuilt with the I-25 interchange
+5 13 curb <bike ydash@=10.1/9.89 >bike curb@=8.8/8.7 median curb@=5.2/4.99 >drive none@=2.6/2.1 >drive none@=-.6/-1.05 >drive solid@=-3.3/-4.02 >bus:red curb
+13 19 curb <bike ydash@=9.89/9.73 >bike curb@=8.7/8.46 median curb@=7.95/7.73 >shoulder none@=4.99/4.83 >drive dash@=2.1/1.82 >drive dash@=-1.05/-1.27 >drive solid@=-4.02/-4.56 >bus:red curb
+19 55 curb <bike ydash@=9.73/9.05 >bike curb@=8.46/7.81/7.55 median curb@=7.73/7.13/6.91 >parking none@=4.83/4.47 >drive dash@=1.82/1.34/1.09/0.99 >drive dash@=-1.27/-1.65/-1.86/-2.02 >drive solid@=-4.56/-5.13/-5.35 >bus none@=-8.1/-8.22 >parking curb
+55 74 curb <bike ydash@=9.05/8.86 >bike curb@=7.55/7.44 median curb@=6.91/6.83 >parking none@=4.47/4.42 >drive dash@=0.98 >drive dash@=-2.02/-2.13 >drive solid@=-5.35 >bus:right+red none@=-8.22/-8.28 >parking curb
+74 77 curb <bike ydash@=8.85 >bike curb@=7.43 median curb@=4.41 >drive dash@=0.97 >drive dash@=-2.14 >drive solid@=-5.35 >bus:right+red none@=-8.29 >parking curb
+77 82 curb@=10.38 <bike ydash@=8.82 >bike curb@=7.41 median curb@=4.4 >drive dash@=0.97 >drive dash@=-2.14 >drive solid@=-5.33 >bus:right+red curb
+82 106 curb@=10.37/10.22 <bike ydash@=8.81 >bike curb@=7.4 median curb@=4.39/4.3 >drive none@=0.99 >drive none@=-2.14/-2 >drive none@=-5.32/-4.9 >bus none@-8.6
+106 110 curb@=10.21 <bike ydash@=8.83 >bike curb@=7.41 median curb@=4.29 >drive dash@=1 >drive dash@=-2 >drive solid@=-4.9 >bus none@-8.7 >shoulder curb
+110 141 curb <bike ydash@=8.84 >bike curb@=7.42/7.6 median curb@=6.77/6.95 >parking none@=4.29/4.21 >drive dash@=0.99 >drive dash@=-2.03 >drive solid@=-4.91 >bus solid@-8.75 >parking curb
+141 153 curb <bike ydash@=8.87 >bike curb@=7.6/7.54 median curb@=6.93 >shoulder none@=6.8/4.2 >drive:left none@=4.19 >drive dash@=0.97 >drive dash@=-2.05 >drive solid@=-4.93 >bus solid@-8.75 >parking curb
+153 160 curb <bike ydash@=8.87 >bike curb@=7.52 median curb@=6.89 >drive:left solid@=4.17 >drive dash@=0.97 >drive dash@=-2.07 >drive solid@=-4.93 >bus solid@-8.75 >parking curb
+160 178 curb <bike ydash@=8.89 >bike curb@=7.51/7.42 median curb@=6.88/6.82 >drive:left solid@=4.14 >drive dash@=0.96 >drive dash@=-2.08 >drive solid@=-4.94 >bus:right+red solid@-8.7 >parking curb
+178 182.5 curb <bike ydash@=8.9 >bike curb@=7.41 median curb@=6.81 >drive:left solid@=4.11 >drive dash@=0.95 >drive dash@=-2.1 >drive solid@=-4.95 >bus:right+red curb
+stop > 82.8
+walk 86
+walk 103
+stop > 183.6
+walk 186.7
+walk 203
+205 215 curb <bike ydash@=8.19 >bike curb@=6.75 median curb@=3.79 >drive dash@.65 >drive dash@-2.4 >drive solid@-5.5 >bus curb
+215 275 curb <bike ydash@=8.19/8.12 >bike curb@=6.73 median curb@=6.03 >parking none@=3.79/3.72 >drive dash@.65 >drive dash@-2.4 >drive solid@-5.5 >bus curb
+275 283 curb <bike ydash@=8.12 >bike curb@=6.72 median curb@=6.02 >shoulder solid@=3.72 >drive dash@.65 >drive dash@-2.4 >drive solid@-5.5 >bus:right+red curb
+283 302 none@9.2 <bike:green ydash@=8.1 >bike:green dots@=6.71 >shoulder none@=3.7 >drive dash@.6 >drive dash@-2.5 >drive none@-5.55 >bus none@-9.2
+302 321 curb <bike ydash@=8.08 >bike curb@=6.71 median curb@=6.01 >shoulder solid@=3.68 >drive dash@.6 >drive dash@-2.5 >drive solid@-5.6 >bus curb
+321 334 curb <bike:green ydash@=8.06 >bike:green dots@=6.7 >shoulder none@=3.66 >drive dash@.6 >drive dash@-2.5 >drive solid@-5.6 >bus curb
+334 339 curb <bike ydash@=8.05 >bike curb@=6.69 median curb@=6 >shoulder solid@=3.65 >drive dash@.6 >drive dash@-2.5 >drive solid@-5.6 >bus curb
+339 345 curb <bike ydash@=8.04 >bike curb@=6.69 median curb@=6 >shoulder none@=3.64 >drive dash@.6 >drive dash@-2.5 >drive solid@-5.6 >bus curb
+345 359 curb <bike ydash@=8.03 >bike curb@=6.68 median curb@=6 >shoulder none@=5.9/3.7 >drive:left none@=3.63 >drive dash@.6 >drive dash@-2.5 >drive solid@-5.65 >bus curb
+359 379.5 curb <bike ydash@=8.01 >bike curb@=6.66 median curb@=6 >drive:left solid@3.65 >drive dash@.6 >drive dash@-2.5 >drive solid@-5.65 >bus:right+red curb
+stop > 381.6/379.4
+walk 385/383.2
+walk 402.5/400.5
+404 411 curb <bike ydash@=8.01 >bike curb@=6.8 median curb@=3.75 >drive dash@.7 >drive dash@-2.4 >drive solid@-5.55 >bus curb
+411 461 curb <bike ydash@=8.03 >bike curb@=6.8 median curb@=6.1 >parking none@=3.74 >drive dash@.7 >drive dash@-2.4 >drive solid@-5.5 >bus curb
+461 478 curb <bike ydash@=8.04 >bike curb@=6.8 median curb@=6.1 >parking none@=3.73 >drive dash@.6 >drive dash@-2.4 >drive solid@-5.5 >bus:right+red curb
+478 481 curb <bike ydash@=8.05 >bike curb@=6.8 median curb@=6.1 >shoulder solid@=3.73 >drive dash@.6 >drive dash@-2.4 >drive solid@-5.5 >bus:right+red curb
+481 496 curb <bike ydash@=8.05 >bike curb@=6.81 median curb@=6.11 >shoulder solid@=3.73 >drive dash@.6 >drive dash@-2.4 >drive none@-5.5 >bus none@-9
+496 503 curb <bike:green ydash@=8.06 >bike:green dots@=6.82 >shoulder none@=3.72 >drive dash@.6 >drive dash@-2.4 >drive solid@-5.55 >bus curb
+503 510 curb <bike ydash@=8.06 >bike curb@=6.83 median curb@=6.13 >shoulder none@=3.72 >drive dash@.6 >drive dash@-2.45 >drive solid@-5.6 >bus curb
+510 523 curb <bike ydash@=8.07 >bike curb@=6.84 median curb@=6.14 >shoulder none@=6.1/3.8 >drive:left none@=3.72 >drive dash@.6 >drive dash@-2.5 >drive solid@-5.6 >bus curb
+523 545 curb <bike ydash@=8.08 >bike curb@=6.85 median curb@=6.15 >drive:left solid@3.7 >drive dash@.6 >drive dash@-2.5 >drive solid@-5.65 >bus curb
+545 555 curb <bike:green ydash@=8.09 >bike:green dots@=6.87 >drive:left solid@3.7 >drive dash@.6 >drive dash@-2.4 >drive solid@=-5.6/-5.54 >bus curb
+555 578 curb <bike ydash@=8.09 >bike curb@=6.89 median curb@=6.19 >drive:left solid@3.75 >drive dash@.65 >drive dash@-2.4 >drive solid@=-5.54/-5.41 >bus:right+red curb
+stop > 580/579.2
+walk 583/582.2
+walk 612.5/614.5
+614 625 curb <bike ydash@=8.7 >bike curb@=7.48/7.43 median curb@=4 >drive dash@=0.79 >drive dash@=-2.13/-2.06 >drive solid@=-5.17 >bus curb@=-8.88
+625 634 curb <bike:green ydash@=8.7 >bike:green dots@=7.4 >shoulder none@=4 >drive dash@=0.83 >drive dash@=-2.06/-2.01 >drive solid@=-5.14 >bus curb@=-8.86
+634 639 curb <bike ydash@=8.7 >bike curb@=7.37 median curb@=6.67 >shoulder solid@=4 >drive dash@=0.85/0.9 >drive dash@=-1.98 >drive solid@=-5.11 >bus curb@=-8.84
+639 655 curb <bike ydash@=8.7/8.79 >bike curb@=7.37 median curb@=6.68 >parking none@=4/4.12 >drive dash@=0.9/1.09 >drive dash@=-1.96/-1.8 >drive solid@=-5.1/-5.01 >bus curb@=-8.82
+655 689 curb <bike ydash@=8.79/8.99 >bike curb@=7.39/7.47 median curb@=6.7/6.81 >parking none@=4.12/4.39 >drive dash@=1.09/1.3 >drive dash@=-1.8/-1.65 >drive solid@=-5.01/-4.75 >bus:right+red solid@=-7.8/-7.7 >parking curb
+689 708 curb <bike ydash@=8.99/9.1 >bike curb@=7.47/7.57 median curb@=6.81/6.93 >parking none@=4.39/4.47 >drive dash@=1.31 >drive dash@=-1.64 >drive none@=-4.75/-4.6 >bus none@=-7.7/-7.6
+708 714 curb <bike ydash@=9.11 >bike curb@=7.57/7.62 median curb@=6.93/6.99 >shoulder solid@=4.48 >drive dash@=1.33 >drive dash@=-1.62 >drive solid@=-4.59 >bus solid@=-7.61 >shoulder curb
+714 743 curb <bike:green ydash@=9.13/9.29 >bike:green dots@=7.62/7.88 >shoulder none@=4.49/4.6 >drive dash@=1.33 >drive dash@=-1.62 >drive solid@=-4.59/-4.53 >bus solid@=-7.62/-7.73 >shoulder curb
+743 750 curb <bike ydash@=9.3 >bike curb@=7.88 median curb@=7.28 >shoulder solid@=4.59 >drive dash@=1.33 >drive dash@=-1.62 >drive solid@=-4.53 >bus solid@=-7.75 >shoulder curb
+750 764 curb <bike ydash@=9.32 >bike curb@=7.86 median curb@=7.28/7.21 >parking none@=4.57/4.51 >drive dash@=1.3 >drive dash@=-1.65 >drive solid@=-4.53 >bus solid@=-7.76/-7.84 >shoulder curb
+764 779 curb <bike ydash@=9.33 >bike curb@=7.83/7.78 median curb@=7.21/7.14 >parking none@=4.51/4.45 >drive dash@=1.28/1.19 >drive dash@=-1.68/-1.79 >drive solid@=-4.54/-4.68 >bus:right+red solid@=-7.84/-7.97 >shoulder curb
+779 787 curb <bike ydash@=9.35 >bike curb@=7.76 median curb@=7.12 >shoulder solid@=4.43 >drive dash@=1.17 >drive dash@=-1.79/-1.85 >drive solid@=-4.68/-4.75 >bus:right curb
+787 807 none@10 <bike:green ydash@=9.37 >bike:green dots@=7.75/7.97 >shoulder none@=4.41/4.57 >drive dash@=1.13 >drive dash@=-1.85/-1.94 >drive none@=-4.75/-4.92 >bus none@-8.4
+807 813 curb <bike ydash@=9.38 >bike curb@=7.98 median curb@=7.29 >shoulder solid@=4.59 >drive dash@=1.12 >drive dash@=-1.93 >drive solid@=-4.92 >bus curb
+813 819 curb <bike:green ydash@=9.39 >bike:green dots@=8 >shoulder none@=4.62 >drive dash@=1.14/1.21 >drive dash@=-1.92/-1.86 >drive solid@=-4.92/-4.84 >bus none@=-7.97 >shoulder curb
+819 828 curb <bike:green ydash@=9.4 >bike:green dots@=8 >shoulder none@=4.65 >drive dash@=1.21/1.32 >drive dash@=-1.86/-1.77 >drive solid@=-4.84/-4.73 >bus solid@=-7.94 >parking curb
+828 832 curb <bike ydash@=9.41 >bike curb@=8 median curb@=7.34 >shoulder solid@=4.68 >drive dash@=1.34 >drive dash@=-1.75 >drive solid@=-4.71 >bus solid@=-7.9 >parking curb
+832 864 curb <bike ydash@=9.43 >bike curb@=8.01 median curb@=7.34/7.42 >parking none@=4.69/4.82 >drive dash@=1.36/1.42 >drive dash@=-1.73/-1.64 >drive solid@=-4.7/-4.64 >bus solid@=-7.89/-7.76 >parking curb
+864 871 curb <bike ydash@=9.45 >bike curb@=8.05 median curb@=7.44 >shoulder solid@=4.84 >drive dash@=1.43 >drive dash@=-1.64 >drive solid@=-4.63 >bus:right+red solid@=-7.75 >parking curb
+871 884 curb <bike:green ydash@=9.47 >bike:green dots@=8.07/8.15 >shoulder none@=4.85/4.92 >drive dash@=1.44/1.5 >drive dash@=-1.62 >drive solid@=-4.62 >bus:right+red solid@=-7.72 >parking curb
+884 889 curb <bike ydash@=9.48 >bike none@=8.17 >shoulder solid@=4.93 >drive dash@=1.5/1.56 >drive dash@=-1.6/-1.53 >drive none@=-4.6/-4.54 >bus:right none@=-7.69 >shoulder none@-10.8
+889 897 curb <bike:green ydash@=9.48 >bike:green dots@=8.18/8.24 >shoulder none@=4.96 >drive dash@=1.56/1.67 >drive dash@=-1.53/-1.38 >drive none@=-4.54/-4.36 >bus none@=-7.67/-7.6
+897 902 curb <bike ydash@=9.49 >bike none@=8.25 >shoulder solid@=5 >drive dash@=1.67/1.74 >drive dash@=-1.38/-1.29 >drive none@=-4.36/-4.26 >bus none@=-7.57
+902 911 curb <bike:green ydash@=9.5 >bike:green dots@=8.27/8.32 >shoulder none@=5.02 >drive dash@=1.74/1.85 >drive dash@=-1.29/-1.15 >drive solid@=-4.26/-4.16 >bus solid@=-7.54 >shoulder curb
+911 918 curb <bike ydash@=9.51 >bike curb@=8.33 median curb@=7.68 >shoulder solid@=5.04 >drive dash@=1.85 >drive dash@=-1.16 >drive solid@=-4.16 >bus solid@=-7.55 >parking curb
+918 952 curb <bike ydash@=9.54 >bike curb@=8.33/8.16 median curb@=7.69/7.54 >parking none@=5.04/5.09/5.02 >drive dash@=1.87 >drive dash@=-1.17/-1.22 >drive solid@=-4.17/-4.24 >bus solid@=-7.57/-7.75 >parking curb
+952 960 curb <bike ydash@=9.56 >bike curb@=8.14 median curb@=7.52 >shoulder none@=7.4/5 >drive:left none@=5.02/4.97 >drive dash@=1.88 >drive dash@=-1.22 >drive solid@=-4.24 >bus solid@=-7.77 >parking curb
+960 978 curb <bike ydash@=9.58 >bike curb@=8.12/8.04 median curb@=7.51/7.43 >drive:left solid@=4.97/4.85 >drive dash@=1.89 >drive dash@=-1.23 >drive solid@=-4.27 >bus:right+red solid@=-7.79/-7.87 >parking curb
+978 984 curb <bike ydash@=9.59 >bike curb@=8.02 median curb@=7.42 >drive:left solid@=4.83 >drive dash@=1.9 >drive dash@=-1.25 >drive solid@=-4.29 >bus:right+red curb
+stop > 985
+walk 988.3
+walk 1006.8
+1009 1020 curb <bike ydash@=9.04/9.2 >bike curb@=7.86/8.1 median curb@=4.43/4.56 >drive dash@1.29/1.63 >drive dash@-1.71/-1.37 >drive solid@-4.9/-4.52 >bus curb@=-8.17/-7.85
+1020 1043 curb <bike ydash@=9.2/9.61 >bike curb@=8.1/8.83 median curb@=7.4/8.13 >parking none@=4.56/4.69/4.97/5.26/5.45 >drive dash@1.63/2.36 >drive dash@-1.37/-.66 >drive solid@-4.52/-3.78 >bus curb@=-7.85/-7.1
+1043 1049 curb <bike ydash@=9.61 >bike curb@=8.83/8.89 median curb@=8.13/8.19 >parking none@=5.45/5.54 >drive dash@2.36/2.55 >drive dash@-.66/-.48 >drive solid@-3.78/-3.61 >bus none@=-7.1/-6.9 >shoulder curb@=-8.2/-10
+1049 1092 curb <bike ydash@=9.62/9.68/9.63 >bike curb@=8.89/8.97/8.82/8.62 median curb@=8.19/8.27/8.12/7.92 >parking none@=5.54/5.7/5.54/5.38/5.22 >drive dash@2.55/2.89/2.73/2.56/2.37 >drive dash@-.48/-.16/-.36/-.57/-.76 >drive solid@-3.61/-3.31/-3.47/-3.64/-3.8 >bus solid@=-6.6/-6.7/-7.2 >shoulder curb
+1092 1133 curb <bike ydash@=9.63/9.36 >bike curb@=8.62/8.24 median curb@=7.92/7.54 >parking none@=5.22/5.05/4.98 >drive dash@2.37/2.03/1.91 >drive dash@-.76/-1.06/-1.14 >drive solid@-3.8/-4.07/-4.19 >bus none@=-7.2/-7.6 >shoulder curb
+1133 1143 curb <bike ydash@=9.36/9.23 >bike curb@=8.24 median curb@=7.52 >shoulder solid@=4.98/4.92 >drive dash@1.91/1.84 >drive dash@-1.16 >drive solid@-4.19/-4.26 >bus none@=-7.6/-7.7 >shoulder curb
+1143 1158 curb <bike:green ydash@=9.23/9.04 >bike:green dots@=8.22 >shoulder none@=4.92/4.79 >drive dash@1.84/1.72 >drive dash@-1.17/-1.29 >drive solid@-4.26/-4.39 >bus none@=-7.7/-7.9 >shoulder curb
+1158 1178 curb <bike ydash@=9.04/8.78 >bike curb@=8.2/7.6 median curb@=7.46/6.96 >drive:left solid@=4.79/4.6 >drive dash@1.72/1.51 >drive dash@-1.29/-1.53 >drive solid@-4.39/-4.63 >bus:right+red none@=-7.9/-8.2 >shoulder curb
+1178 1182 curb <bike ydash@=8.78/8.73 >bike curb@=7.6/7.47 median curb@=6.96/6.85 >drive:left solid@=4.59 >drive dash@1.49 >drive dash@-1.55 >drive solid@-4.65 >bus:right curb
+stop > 1186/1181.8
+walk 1188.8/1184.5
+good 12 14
+good 73 75
+good 109 111
+good 177 179
+good 214 216
+good 410 412
+good 654 656
+good 778 780
+good 812 814
+good 977 979
+good 1019 1021
+good 1042 1050

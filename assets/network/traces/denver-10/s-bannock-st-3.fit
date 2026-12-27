@@ -1,0 +1,97 @@
+street South Bannock Street
+line 39.7075991,-104.9900178 39.7085299,-104.9900108 39.7093810,-104.9900066 39.7102336,-104.9900037 39.7111140,-104.9899983
+curb <drive solid <drive:left yy >drive curb
+10.0 5.30 2.01 -1.30 -5.40
+29.0 5.30 1.90 -1.42 -5.40
+38.0 5.30 1.76 -1.48 -5.40
+unseen 2 10 34
+curb <drive none <drive:left yy >drive curb
+38.0 5.30 1.76 -1.48 -5.40
+41.0 5.30 1.43 -1.50 -5.40
+45.0 5.30 1.00 -1.10 -5.40
+curb <drive yy >drive curb
+45.0 5.30 -1.10 -5.40
+48.0 5.30 -0.25 -5.42
+51.0 5.30 1.16 -5.44
+52.0 5.30 1.50 -5.45
+curb <drive yy >drive:left none >drive curb
+52.0 5.30 1.50 -1.90 -5.45
+57.0 5.30 1.79 -1.90 -5.47
+73.0 5.30 1.80 -1.90 -5.55
+unseen 1 52 73
+curb <drive yy >drive:left solid >drive curb
+73.0 5.30 1.80 -1.90 -5.55
+88.0 5.30 1.80 -1.90 -5.60
+unseen 1 73 88
+curb <drive solid <drive:left yy >drive curb
+107.5 5.20 1.68 -1.90 -5.70
+119.5 5.20 1.70 -1.90 -5.70
+133.0 5.20 1.60 -1.90 -5.70
+unseen 2 108 133
+curb <drive none <drive:left yy >drive curb
+133.0 5.20 1.60 -1.90 -5.70
+142.0 5.15 0.70 -1.85 -5.75
+unseen 2 133 142
+curb <drive yy >shoulder yy >drive curb
+142.0 5.15 -1.20 -1.85 -5.75
+145.0 5.13 0.36 -1.71 -5.76
+146.0 5.13 0.81 -1.66 -5.77
+147.0 5.12 0.90 -1.61 -5.78
+150.0 5.11 0.84 -1.47 -5.79
+153.0 5.10 0.33 -1.30 -5.80
+163.0 5.10 -0.30 -0.35 -5.80
+unseen 1 142 155
+unseen 2 142 160
+curb <drive yy >drive curb
+163.0 5.10 -0.35 -5.80
+170.0 5.05 -0.37 -5.80
+curb <drive yy >drive curb
+170.0 5.05 -0.37 -5.80
+173.0 4.85 -0.40 -5.45
+176.0 4.66 -0.43 -4.72
+178.0 4.37 -0.45 -4.21
+183.3 3.40 -0.50 -4.20
+curb <drive yy >drive curb
+206.5 5.60 1.20 -3.30
+212.5 5.60 1.24 -3.35
+213.5 5.60 1.25 -3.42
+214.5 5.60 1.26 -3.67
+215.5 5.82 1.26 -4.03
+216.5 6.27 1.27 -4.63
+217.5 6.87 1.28 -5.28
+218.5 7.31 1.29 -5.81
+219.0 7.43 1.29 -5.97
+curb <parking none <drive yy >drive curb
+219.0 7.43 5.70 1.29 -5.97
+221.0 7.86 5.70 1.41 -6.00
+222.0 7.90 5.70 1.47 -6.01
+232.0 7.95 5.70 2.07 -6.10
+curb <parking none <drive yy >drive:left none >drive curb
+232.0 7.95 5.70 2.07 -0.40 -6.10
+243.0 7.95 5.70 2.40 -0.40 -6.10
+283.0 7.95 5.70 2.22 -0.40 -6.15
+curb <parking none <drive yy >drive:left none >drive dots >drive:through+right curb
+283.0 7.95 5.70 2.22 -0.40 -0.99 -6.15
+300.0 7.95 5.70 2.31 -0.40 -2.00 -6.20
+318.0 7.94 5.70 2.54 -0.40 -3.01 -6.25
+curb <parking none <drive yy >drive:left none >drive solid >drive:through+right curb
+318.0 7.94 5.70 2.54 -0.40 -3.01 -6.25
+339.0 7.91 5.70 2.88 -0.08 -3.15 -6.35
+unseen 2 321 339
+curb <parking none <drive yy >drive:left solid >drive solid >drive:through+right curb
+339.0 7.91 5.70 2.88 -0.08 -3.15 -6.35
+345.0 7.90 5.70 3.00 -0.03 -3.15 -6.45
+curb <drive yy >drive:left solid >drive solid >drive:through+right curb
+345.0 7.90 3.00 -0.03 -3.15 -6.45
+375.0 7.50 3.00 -0.18 -3.26 -6.50
+note 0 183 repaved since 2022 with the same lanes: the stop lines, and the white line at 73, are from Esri's photo of 2025.
+note 207 375 the upper side was a construction site in 2022, so its curb and its parked cars are from Esri's photo of 2025.
+note 225 339 posts, and no line, part the left lane from the through lane
+stop < 10.0/10.0 5.3 -1.3
+stop > 87.0/87.0 1.8 -5.6
+walk 103.0/103.0 5.2 -5.7
+stop < 108.6/108.6 5.2 -1.9
+stop > 183.0/183.0 -0.5 -4.2
+stop < 207.3/207.3 5.6 1.2
+stop > 375.1/375.1 3.0 -6.5
+walk 377.4/377.4 7.5 -6.5

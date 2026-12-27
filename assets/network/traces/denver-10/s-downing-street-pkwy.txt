@@ -3,3 +3,13 @@ line 39.7147675,-104.9733527 39.7148386,-104.9733362 39.7149014,-104.9733231 39.
 trips 76
 map 0 128 <shoulder <drive <shoulder median >drive >drive
 map 128 191 <parking <drive <drive <parking median >drive >drive
+walk 0.7/5.2
+stop < 3.2/6.2
+6.5 9.5 curb@=10.47/10.87 <drive solid@5.79/6.31 <shoulder solid@5.08/5.52 <drive:left curb@=1.26/1.59 median curb@=-2.7/-3.3/-3.58 >drive solid@-7.95/-8.22 >drive curb@-12.8/-12.51
+9.5 30 curb@=10.87/12.09/13.16 <drive solid@6.31/6.99/7.62/7.96 <shoulder solid@5.52/6.28/7.01/7.41 <drive:left curb@=1.59/2.29/2.83/3.23 median curb@=-3.58/-4.44/-4.77/-5.09/-5.25 >drive dash@-8.22/-9.03 >drive curb@-12.51/-12.8
+30 71 curb@=13.16/14.07/14.81/15.09/15.2 <parking none@=11.03/11.55/12.22/12.56/12.79 <drive solid@7.96/8.54/8.93/9.11 <shoulder solid@7.41/8.13/8.36/8.46 <drive:left curb@=3.23/3.52/3.62/3.69/3.58/3.47/3.36 median curb@=-5.25/-5.66/-5.74/-5.79 >drive dash@-9.03/-9.5/-9.58/-9.56 >drive curb@-12.8/-13.3/-13.4
+71 88 curb@=15.2/15.46/15.72/15.8 <shoulder none@=12.79/13.03 <drive solid@9.11/9.28 <shoulder solid@8.46/8.5/8.74 <drive:left curb@=3.36/3.23 median curb@=-5.79 >drive dash@-9.56/-9.51 >drive curb@-13.39
+88 107 curb@=15.8 <parking none@=13.03/13.21 <drive solid@9.28/9.47 <shoulder solid@8.74/9.22 <drive:left curb@=3.23/3.12 median curb@=-5.8 >drive dash@-9.5 >drive curb@-13.38
+107 117.5 curb@=15.8/15.9 <shoulder none@=13.21 <drive wide@9.5 <drive:left curb@=3.11 median curb@=-5.8 >drive dash@-9.5 >drive curb@-13.36
+117.5 180 curb@=15.9 <parking none@=13.22/13.29 <drive dots@9.5 <drive:left curb@=3.11/3.19 median curb@=-5.8 >drive dash@-9.5 >drive curb@-13.36/-13.3
+180 187 curb@=15.9 <shoulder none@=13.29 <drive dots@9.5 <drive:left curb@=3.19/3.2/3.2/3 median curb@=-5.8/-5.6 >drive dash@-9.5 >drive curb@-13.3

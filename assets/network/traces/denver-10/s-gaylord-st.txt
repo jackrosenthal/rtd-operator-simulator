@@ -2,3 +2,12 @@ street South Gaylord Street
 line 39.6965420,-104.9617407 39.6964200,-104.9617364 39.6963150,-104.9617337 39.6961982,-104.9617320 39.6960813,-104.9617313 39.6954966,-104.9617340 39.6950198,-104.9617353 39.6944973,-104.9617381 39.6934781,-104.9617412 39.6933518,-104.9617411 39.6932438,-104.9617403 39.6931381,-104.9617388 39.6930080,-104.9617362
 trips 66
 map 0 392 <parking <drive >drive >parking
+note 0 392 no painted lines in either photo
+5 12 curb@5.9 <shoulder none@=3.5 <drive none@=.2 >drive none@=-3 >shoulder curb@-5.2
+12 20 curb@5.7 <parking none@=3.4 <drive none@=.1 >drive none@=-3 >shoulder curb@-5.2
+20 177 curb@5.4 <parking none@=3.2 <drive none@=0/-.1 >drive none@=-3.2/-3.4 >parking curb@-5.6
+177 188.5 curb@5.3 <shoulder none@=3.1 <drive none@=-.1 >drive none@=-3.4 >shoulder curb@-5.6
+205 217 curb@5.4 <shoulder none@=3.1 <drive none@=-.1 >drive none@=-3.3 >shoulder curb@-5.4
+217 235 curb@5.3 <shoulder none@=3.1 <drive none@=-.1 >drive none@=-3.3 >parking curb@-5.6
+235 379 curb@5.3 <parking none@=3.1 <drive none@=-.1 >drive none@=-3.4 >parking curb@-5.7
+379 385 curb@5.2 <shoulder none@=3.1 <drive none@=-.1 >drive none@=-3.4 >shoulder curb@-5.7

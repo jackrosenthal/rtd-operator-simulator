@@ -8,3 +8,50 @@ map 94 205 >drive >drive >drive >parking
 map 205 929 >drive >drive >bus >parking
 map 929 1012 >parking >drive >drive >bus >parking
 map 1012 1609 >drive >drive >bus >parking
+gap 0 76 rebuilt with the I-25 interchange, and laid out from Denver's plans
+note 100 1609 the right lane is a bus lane in the peak, and cars park there otherwise
+note 1025 1609 cars park in the left lane
+stop > 192.8
+walk 196
+walk 213.5
+stop > 399
+walk 402
+walk 416
+stop > 601.5/599.7
+walk 604.5/602
+walk 618.3/616.8
+stop > 997/999.3
+walk 999.3/1002.5
+walk 1022.5/1023.2
+stop > 1205.2
+walk 1208.2
+walk 1221.5
+stop > 1404.5
+walk 1407.5
+walk 1420.3
+stop > 1604
+walk 1607
+76 97 curb@=8.5/6.9/6/5.6 >drive dots@5.3/3.5/2.3 >drive dash@.9/-.4/-1.2 >drive solid@-5.9/-5.4/-4.8 >bus curb
+97 140 curb@=5.6/5.85/6.2/6.5 >drive solid@2.1/2.25/2.8 >drive dash@-1.3/-1/-.5 >drive solid@-4.7/-3.9/-3.4 >bus curb
+140 192 curb >drive solid@2.9/3.2 >drive dash@-.5/-.1 >drive solid@-3.4/-3.1 >bus curb
+215.5 398 curb >drive solid@3.2 >drive dash@-.1 >drive solid@-3.2 >bus curb
+418 560 curb >drive solid@3.2 >drive dash@-.1 >drive solid@-3.2 >bus curb
+560 599.5 curb >drive solid@3.4/2.6/2.3 >drive dash@0/-.8/-1.1 >drive solid@-3/-3.7/-4.1 >bus curb
+619.5 660 curb >drive solid@3.6/3.9/3.6/3 >drive dash@.3/.6/.4/-.2 >drive solid@-2.8/-2.5/-2.9/-3.3 >bus curb
+660 801 curb >drive solid@3 >drive dash@-.4 >drive solid@-3.4 >bus curb
+801 823 none@6.3 >drive none@3 >drive dash@-.35 >drive none@-3.4 >bus none@-6.5
+823 880 curb >drive solid@3 >drive dash@-.05 >drive solid@-3.4 >bus curb
+880 918 curb >drive solid@3/2.2 >drive dash@-.1/-.9 >drive solid@-3.4/-4.3 >bus curb
+918 926 curb >drive:left dots@2.2/1.9 >drive dash@-.9/-1.2 >drive solid@-4.3/-4.6 >bus curb
+926 938 none@6.6/8.4 >drive:left dots@1.9/1.7 >drive dash@-1.2/-1.4 >drive solid@-4.6/-4.7 >bus curb
+938 951 curb >drive:left none@=7.4/4.3 >drive:left dots@1.7/1.6 >drive dash@-1.4 >drive solid@-4.7/-4.8 >bus curb
+951 955 curb >drive:left solid@4.25 >drive:left dots@1.6 >drive dash@-1.45 >drive solid@-4.8 >bus curb
+955 989 curb >drive:left solid@4.2 >drive:left solid@1.5 >drive dash@-1.5 >drive solid@-4.85 >bus curb
+989 996 curb >drive:left solid@4.3 >drive:left solid@1.6 >drive dash@-1.5 >drive none@-4.85 >bus curb
+1027 1063 curb >parking solid@2.8/3.1 >drive dash@-.1 >drive none@-3.2 >bus curb
+1063 1204 curb >parking solid@3.15 >drive dash@.1 >drive solid@-3.2 >bus curb
+1223.5 1304.5 curb >parking solid@3 >drive dash@-.1 >drive solid@-3.4 >bus curb
+1304.5 1327 none@6.3 >parking none@3.05 >drive dash@0 >drive none@-3.35 >bus none@-6.4
+1327 1403.5 curb >parking solid@3.2 >drive dash@.1 >drive solid@-3.2 >bus curb
+1424 1575 curb >parking solid@3.2 >drive dash@.1 >drive solid@-3.2 >bus curb
+1575 1603 curb >parking solid@3.3/4 >drive dash@.2/.8 >drive solid@-3/-2.4 >bus curb

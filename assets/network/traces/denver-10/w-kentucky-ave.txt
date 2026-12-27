@@ -4,3 +4,4 @@ trips 239
 map 0 52 <parking <drive:left <drive:left >drive >drive >parking
 map 52 111 <parking <drive:right <drive <drive >drive:through >drive:through >parking
 map 111 171 <parking <drive >drive >parking
+gap 0 171 laid out from Denver's plans, as rebuilt with the I-25 interchange

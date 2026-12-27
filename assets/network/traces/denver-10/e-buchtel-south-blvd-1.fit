@@ -1,0 +1,53 @@
+street East Buchtel South Boulevard
+line 39.6847491,-104.9649792 39.6847253,-104.9649429 39.6847041,-104.9649092 39.6846806,-104.9648706 39.6846556,-104.9648283 39.6846194,-104.9647656 39.6845827,-104.9647007 39.6845513,-104.9646442 39.6845202,-104.9645871 39.6844798,-104.9645099 39.6844011,-104.9643536 39.6843610,-104.9642762 39.6843200,-104.9641998 39.6841956,-104.9639729 39.6841499,-104.9638873 39.6840997,-104.9637918 39.6840451,-104.9636864 39.6839967,-104.9635915 39.6839523,-104.9635028 39.6839129,-104.9634228
+curb <bike solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+14.0 13.60 11.50 8.18 4.90 0.90 -1.80 -5.70 -8.70 -9.55 -11.92
+27.0 13.66 11.55 8.17 4.90 0.99 -2.24 -5.62 -8.78 -9.63 -11.93
+unseen 1 14 27
+unseen 7 14 27
+unseen 8 14 27
+curb <bike solid <drive dash <drive none <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+27.0 13.66 11.55 8.17 4.90 0.99 -2.24 -5.62 -8.78 -9.63 -11.93
+40.0 13.60 11.59 8.12 4.77 0.91 -2.53 -5.80 -8.96 -9.81 -11.97
+47.0 13.46 11.32 8.10 4.70 1.18 -2.69 -5.89 -9.05 -9.90 -11.99
+unseen 1 27 47
+unseen 7 27 47
+unseen 8 27 47
+curb <bike solid <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+47.0 13.46 11.32 8.10 1.18 -2.69 -5.89 -9.05 -9.90 -11.99
+60.0 13.13 10.80 7.51 1.80 -3.07 -6.43 -9.48 -10.33 -12.32
+73.0 12.79 10.37 7.12 2.38 -3.44 -6.98 -9.95 -10.80 -12.63
+82.0 12.56 10.11 6.92 2.78 -3.56 -7.07 -10.12 -10.97 -12.84
+85.0 12.48 10.07 6.86 2.83 -3.59 -7.10 -10.18 -11.03 -12.88
+92.0 12.31 10.00 6.73 2.93 -3.25 -7.16 -10.25 -11.10 -12.94
+100.0 12.10 9.91 6.59 3.05 -1.93 -7.23 -10.32 -11.17 -13.02
+unseen 1 47 100
+unseen 6 47 87
+unseen 7 47 76
+unseen 7 77 100
+curb <bike solid <drive dash <drive curb median curb >drive:left none >drive dash >drive solid >shoulder solid >bike curb
+100.0 12.10 9.91 6.59 3.05 -1.93 -3.80 -7.23 -10.32 -11.17 -13.02
+106.0 12.10 9.87 6.55 3.07 -0.84 -3.80 -7.25 -10.35 -11.20 -13.06
+111.0 12.10 9.84 6.51 3.08 -0.12 -3.76 -7.27 -10.37 -11.22 -13.09
+117.0 12.10 9.80 6.46 3.10 0.42 -3.70 -7.29 -10.40 -11.25 -13.13
+unseen 1 100 117
+unseen 7 102 117
+curb <bike solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive solid >shoulder solid >bike curb
+117.0 12.10 9.80 6.46 3.10 0.42 -3.70 -7.29 -10.40 -11.25 -13.13
+124.0 12.10 9.80 6.46 3.10 0.84 -3.59 -7.28 -10.40 -11.25 -13.14
+131.0 12.10 9.80 6.44 3.10 0.95 -3.45 -7.28 -10.40 -11.25 -13.16
+unseen 1 117 131
+unseen 7 117 127
+unseen 8 117 126
+curb <bike solid <drive dash <drive curb median curb >drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+131.0 12.10 9.80 6.44 3.10 0.95 -2.50 -3.45 -7.28 -10.40 -11.25 -13.16
+141.0 12.10 9.80 6.42 3.10 1.04 -2.50 -3.30 -7.23 -10.40 -11.25 -13.18
+148.0 12.10 9.80 6.42 3.10 1.10 -2.50 -3.30 -7.20 -10.40 -11.25 -13.18
+unseen 1 131 148
+unseen 7 131 148
+unseen 8 131 144
+unseen 9 131 145
+note 0 163 repaved and painted again since 2022: lines, bike lanes, and the crosswalk are from Esri's photo of 2025, which lies about 0.55 m to the right of DRAPP's here, so 0.55 m was added.
+note 14 148 the photo does not show whether the strip between the bike lane and traffic on the lower side is paint or a low curb
+stop < 13.4/10.6 13.6 0.9
+walk 10.7/5.6 13.6 -11.9

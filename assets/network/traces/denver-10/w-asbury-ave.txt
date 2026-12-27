@@ -2,3 +2,11 @@ street West Asbury Avenue
 line 39.6803257,-104.9900169 39.6803232,-104.9908809 39.6803233,-104.9910425 39.6803242,-104.9913418 39.6803230,-104.9915752 39.6803214,-104.9916670 39.6803198,-104.9917111 39.6803182,-104.9917428 39.6803162,-104.9917728 39.6803131,-104.9918093 39.6803097,-104.9918407 39.6803064,-104.9918664
 trips 66
 map 0 159 <parking <drive >drive >parking
+6 10 curb@=6.3 <shoulder none@=4.2 <drive none@=0 >drive none@=-4.5 >parking curb@=-6.7
+10 45 curb@=6.3 <parking none@=4.2 <drive none@=0 >drive none@=-4.5 >parking curb@=-6.7
+45 79 curb@=6.3 <parking none@=4.2 <drive none@=0 >drive none@=-4.5 >shoulder curb@=-6.7
+105 107 curb@=6.9 <shoulder none@=4.4 <drive none@=0.29 >drive none@=-4.5 >shoulder curb@=-7.1
+107 126 curb@=6.9 <parking none@=4.4 <drive none@=0.29/0.2 >drive none@=-4.5 >shoulder curb@=-7.1
+126 137 curb@=6.9 <parking none@=4.4 <drive yy@0.2/0.04 >drive none@=-4.5 >shoulder curb@=-7.1
+137 150 none@=6.6 <shoulder none@=4.3 <drive yy@0.04/-.18/-.54 >drive none@=-4.6 >shoulder curb@=-7.1/-7.1/-7.3
+150 157 curb@=6/5.8 <shoulder none@=3.7 <drive yy@-.54/-.79/-.9 >drive none@=-5 >shoulder curb@=-7.3/-7.7

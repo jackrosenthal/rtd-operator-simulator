@@ -4,3 +4,30 @@ trips 76
 map 0 188 <parking <drive >drive >parking
 map 188 196 <drive >drive
 map 196 592 <parking <drive >drive >parking
+note 556 592 Esri's photo of 2025 shows a concrete patch and a strip of new asphalt here, without lines yet, so the lines follow the 2022 photo.
+walk 1.6
+stop < 6.3
+stop > 183.6
+walk 187.5/188.7
+walk 202.6
+stop < 207.3
+stop > 380.3
+walk 383.5
+walk 402.2
+stop < 405.3
+stop > 584.1
+walk 588.4/587.5
+6 11.5 curb@5.3 <shoulder none@=3.2 <drive yy@.05 >drive none@=-3.2 >shoulder curb@-5.4
+11.5 13 curb@5.4 <parking none@=3.2 <drive ydash@0.05 >drive none@=-3.2 >shoulder curb@-5.4
+13 167.5 curb@5.5 <parking none@=3.2 <drive ydash@0.05/-.1 >drive none@=-3.2/-3.4 >parking curb@-5.5/-5.7
+167.5 176 curb@5.2 <shoulder none@=3 <drive yy@-.5 >drive none@=-3.4 >parking curb@-5.8
+176 184 curb@5 <shoulder none@=2.9 <drive yy@-.6 >drive none@=-3.5 >shoulder curb@-5.8
+206.8 217.5 curb@5.6 <shoulder none@=3.4 <drive yy@.45 >drive none@=-2.9 >parking curb@-5.2
+217.5 226 curb@5.6 <shoulder none@=3.4 <drive ydash@.2 >drive none@=-3 >parking curb@-5.2
+226 377.5 curb@5.6 <parking none@=3.4 <drive ydash@0.05 >drive none@=-3.1 >parking curb@-5.4
+377.5 381 curb@5.5 <shoulder none@=3.3 <drive ydash@0 >drive none@=-3.2 >shoulder curb@-5.5
+405 407 curb@5.6 <shoulder none@=3.4 <drive ydash@0 >drive none@=-3.1 >shoulder curb@-5.4
+407 556 curb@5.6 <parking none@=3.4 <drive ydash@0 >drive none@=-3.1 >parking curb@-5.4
+556 568 curb@5.5 <shoulder none@=3.4 <drive ydash@0 >drive none@=-3.1 >parking curb@-5.5
+568 578 curb@5.5 <shoulder none@=3.4 <drive yy@0 >drive none@=-3.1 >parking curb@-5.5
+578 586.5 curb@5.5 <shoulder none@=3.4 <drive yy@0 >drive none@=-3.1 >shoulder curb@-5.4

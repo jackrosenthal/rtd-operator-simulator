@@ -2,3 +2,31 @@ street South Bannock Street
 line 39.7075991,-104.9900178 39.7085299,-104.9900108 39.7093810,-104.9900066 39.7102336,-104.9900037 39.7111140,-104.9899983
 trips 154
 map 0 390 <parking <drive >drive >parking
+note 0 183 repaved since 2022 with the same lanes: the stop lines, and the white line at 73, are from Esri's photo of 2025.
+note 207 375 the upper side was a construction site in 2022, so its curb and its parked cars are from Esri's photo of 2025.
+note 225 339 posts, and no line, part the left lane from the through lane
+stop < =10/10
+stop > =87
+walk 103
+stop < =108.6
+stop > 182.8
+stop < 207.3
+stop > 374.6
+walk 377.4
+10 38 curb@5.3 <drive solid@1.9 <drive:left yy@=-1.3/-1.48 >drive curb@-5.4
+38 45 curb@5.3 <drive none@=1.7/1 <drive:left yy@=-1.48/-1.5/-1.1 >drive curb@-5.4
+45 52 curb@5.3 <drive yy@=-1.1/-.73/-.35/0.32/1.03/1.5 >drive curb@-5.4
+52 73 curb@5.3 <drive yy@=1.5/1.8/1.8/1.8/1.8 >drive:left none@=-1.9 >drive curb@-5.5
+73 88 curb@5.3 <drive yy@1.8 >drive:left solid@=-1.9 >drive curb@-5.6
+107.5 133 curb@5.2 <drive solid@1.7 <drive:left yy@=-1.9 >drive curb@-5.7
+133 142 curb@5.2 <drive none@=1.6/.7 <drive:left yy@=-1.9 >drive curb@-5.7
+142 163 curb@5.1 <drive yy@=-1.2/-.46/0.27/0.9/0.9/0.9/0.82/0.54/0.29/0.21/0.13/0.05/-.03/-.11/-.21/-.3 >shoulder yy@=-1.8/-1.35/-.4 >drive curb@-5.8
+163 170 curb@5.1 <drive yy@=-.3/-.37 >drive curb@-5.8
+170 183.3 curb@=5/4.6/3.4 <drive yy@=-.37/-.5 >drive curb@=-5.8/-5.53/-4.9/-4.21/-4.2/-4.2
+206.5 219 curb@=5.6/5.6/5.6/5.6/5.6/5.6/5.6/5.6/5.6/5.95/6.48/7.17/7.43 <drive yy@=1.2/1.29 >drive curb@=-3.3/-3.3/-3.3/-3.3/-3.3/-3.3/-3.3/-3.3/-3.3/-3.45/-3.7/-4.01/-4.53/-5.06/-5.59/-5.84
+219 232 curb@=7.43/7.9/7.91/7.92/7.92/7.93/7.94 <parking none@=5.7 <drive yy@=1.29/2.07 >drive curb@-6.1
+232 283 curb@=7.95 <parking none@=5.7 <drive yy@=2.07/2.4/2.38/2.32/2.25/2.22 >drive:left none@=-.4 >drive curb@-6.1
+283 318 curb@=7.95 <parking none@=5.7 <drive yy@=2.22/2.31/2.54 >drive:left none@=-.4 >drive dots@-1/-3 >drive:through+right curb@-6.2
+318 339 curb@=7.92 <parking none@=5.7 <drive yy@=2.54/2.88 >drive:left none@=-.4/-.1 >drive solid@-3.1 >drive:through+right curb@-6.3
+339 345 curb@=7.9 <parking none@=5.7 <drive yy@=2.88/3 >drive:left solid@-.1 >drive solid@-3.1 >drive:through+right curb@-6.4
+345 375 curb@=7.9/7.5 <drive yy@=3 >drive:left solid@-.1 >drive solid@-3.1 >drive:through+right curb@-6.5

@@ -5,3 +5,14 @@ map 0 31 >drive:left >drive:left >drive >drive
 map 31 95 >drive >drive:through >parking
 map 95 106 >shoulder >drive >shoulder
 map 106 188 >parking >drive >parking
+note 58 88 a car stands at the left curb in 2022
+note 88 125 no line parts the lanes: the left lane leaves by the branch at 126, and the right lane keeps to the edge line
+stop > 21.2/17.8
+walk 24.7/21
+walk 40.5/37.5
+0 21 curb@=5.5/5.63/5.76/6.1 >drive:left solid@2.6/2.74/2.88/3.4 >drive:left solid@-.5/-.36/-.22/0.2 >drive dash@-4.65/-4.29/-3.8 >drive curb@=-8.1/-8.02/-7.94/-7.86/-7.78/-7.7/-7.2/-7
+42 58 curb@=2.8/2.92/3.04/3.26/3.58/3.9/4.65/5.32/5.48/5.64/5.8 >drive dash@-.8 >drive curb@=-5.3/-5.03/-5/-5
+58 76 curb@=5.8/6/6/6/6/6/6 >parking none@=3.6 >drive dash@-.8 >drive curb@=-5/-5/-4.82
+76 86 curb@=6/6.03/6.18 >parking none@=3.6 >drive none@=-.8/-.61/-.16 >drive curb@=-4.82/-4.78/-4.73/-4.71/-4.77/-4.83/-4.88/-5.17
+86 124 curb@=6.18/6.34/6.64/7.03/7.7/8.65/9.87/11.36/13.04 >drive none@=-.16/0.82/1.9/3.61/5.23 >drive solid@-4.2/-3.75/-2.8/-1.85/-.98 >shoulder curb@=-5.17/-5.91/-6.93/-7.3/-7.29/-7.07/-6.85/-6.61/-6.32/-6.02/-5.74/-5.46/-5.18/-4.89/-4.6/-4.31
+127 170 curb@=5.6/5.55/5.51/5.32/5.11/4.62/4.18/3.96 >shoulder solid@5/4.27/3.53/3.01/2.83/2.66/2.4/2.1/1.95/1.95/2.16 >drive solid@-.81/-.59/-.46/-.57/-.95/-1.54/-2.43/-3.44/-4.58 >shoulder curb@=-4.1/-3.74/-3.52/-3.73/-4.17/-4.88/-5.6

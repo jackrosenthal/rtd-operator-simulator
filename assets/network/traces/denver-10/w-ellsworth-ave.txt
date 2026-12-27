@@ -4,3 +4,20 @@ trips 68
 map 0 252 <drive >drive >parking
 map 252 304 <drive >drive
 map 304 349 <drive >drive >parking
+note 162 340 no painted center line in either photo
+walk 2.3
+stop < 6.6
+stop > 139.9
+walk 143.6
+walk 160
+stop < 163
+6.4 10 curb@4.6 <shoulder none@=2.3 <drive yy@-.8 >drive curb@-4.2
+10 16 curb@4.6 <parking none@=2.3 <drive yy@-.8 >drive curb@-4.2
+16 132 curb@4.6 <parking none@=2.3 <drive ydash@-.6 >drive curb@-4.2
+132 141 curb@4.6 <shoulder none@=2.3 <drive yy@-.7 >drive curb@-4.2
+162.6 167 curb@4.6 <shoulder none@=2.5 <drive none@=.2 >drive none@=-2.1 >shoulder curb@-4.1
+167 232 curb@4.6 <parking none@=2.5 <drive none@=.2 >drive none@=-2.1 >parking curb@-4.1
+232 245 curb@4.6 <shoulder none@=2.5 <drive none@=.2 >drive none@=-2.1 >shoulder curb@-4.1
+262 303 edge@=4.3 <drive none@=.2 >drive edge@=-3.9
+303 326 edge@=4.5 <drive none@=.2 >drive edge@=-4.1
+326 340 edge@=4.4 <drive none@=.2 >drive curb@-4.1

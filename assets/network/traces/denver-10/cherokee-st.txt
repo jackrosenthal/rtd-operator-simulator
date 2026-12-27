@@ -2,3 +2,23 @@ street Cherokee Street
 line 39.7183477,-104.9921591 39.7181400,-104.9921651 39.7180505,-104.9921667 39.7179603,-104.9921675 39.7172095,-104.9921680 39.7166435,-104.9921690
 trips 62
 map 0 189 <parking <drive >drive >parking
+photo esri 0 189 aligned
+note 0 189 repaved since 2022, with new corner curbs and without a center line, as Esri's photo of 2025 shows.  The photo of 2022 still shows the yellow line.
+note 70 85 trees hide where the upper corner curb begins
+walk 3.5
+stop < =8.6
+walk 85.2
+walk 104.3/102
+stop > =182.9
+walk 187.4/185.6
+8.3 14 curb@=5.5 <shoulder none@=3 <drive none@=0 >drive none@=-3 >shoulder curb@=-5.5
+14 55 curb@=5.5 <parking none@=3 <drive none@=0 >drive none@=-3 >parking curb@=-5.5
+55 76 curb@=5.5 <shoulder none@=3 <drive none@=0 >drive none@=-3 >parking curb@=-5.5
+76 83 curb@=5.5 <shoulder none@=3 <drive none@=0.1 >drive curb@=-5.5/-5.24/-4.95/-4.22/-3.57/-3.33/-3.1/-2.94/-2.85/-2.75
+83 87 curb@=3.3 <drive none@=.2 >drive curb@=-2.75
+101.5 112 curb@=3.75/3.48/3.4/3.32/3.31/3.33/3.35/3.37/3.39/3.46/3.65/3.84/4.25/4.82/5.5 <drive none@=.1 >drive curb@=-2.8/-2.8/-2.8/-2.87/-3.06/-3.25/-3.54/-4.11/-4.72/-5.5/-5.5/-5.5
+112 155 curb@=5.5 <parking none@=3 <drive none@=0 >drive none@=-3 >shoulder curb@=-5.5
+155 171 curb@=5.5 <parking none@=3 <drive none@=0 >drive none@=-3 >parking curb@=-5.5
+171 176 curb@=5.5 <parking none@=3 <drive none@=0 >drive none@=-3 >shoulder curb@=-5.5
+176 180 curb@=5.5 <parking none@=3 <drive none@=.1 >drive curb@=-5.5/-4.26/-3.3
+180 184 curb@=5.5 <shoulder none@=3 <drive none@=.2 >drive curb@=-3.3/-3.03/-2.77/-2.7

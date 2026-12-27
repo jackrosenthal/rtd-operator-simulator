@@ -1,0 +1,60 @@
+street Cherokee Street
+line 39.7183477,-104.9921591 39.7181400,-104.9921651 39.7180505,-104.9921667 39.7179603,-104.9921675 39.7172095,-104.9921680 39.7166435,-104.9921690
+curb <shoulder none <drive none >drive none >shoulder curb
+8.3 5.50 3.00 0.00 -3.00 -5.50
+14.0 5.50 3.00 0.00 -3.00 -5.50
+curb <parking none <drive none >drive none >parking curb
+14.0 5.50 3.00 0.00 -3.00 -5.50
+55.0 5.50 3.00 0.00 -3.00 -5.50
+curb <shoulder none <drive none >drive none >parking curb
+55.0 5.50 3.00 0.00 -3.00 -5.50
+76.0 5.50 3.00 0.05 -3.00 -5.50
+curb <shoulder none <drive none >drive curb
+76.0 5.50 3.00 0.05 -5.50
+77.0 5.50 3.02 0.06 -5.16
+78.0 5.50 3.04 0.08 -4.53
+79.0 5.50 3.06 0.09 -3.66
+80.0 5.50 3.09 0.11 -3.30
+81.0 5.50 3.11 0.12 -3.03
+83.0 5.50 3.15 0.15 -2.75
+curb <drive none >drive curb
+83.0 3.15 0.15 -2.75
+87.0 3.30 0.20 -2.75
+curb <drive none >drive curb
+101.5 3.75 0.10 -2.80
+102.5 3.45 0.10 -2.80
+103.5 3.35 0.09 -2.81
+104.5 3.31 0.09 -2.90
+105.5 3.34 0.08 -3.10
+106.5 3.36 0.08 -3.32
+107.5 3.39 0.07 -3.70
+108.5 3.52 0.07 -4.31
+109.5 3.78 0.06 -5.02
+110.5 4.25 0.06 -5.50
+112.0 5.50 0.05 -5.50
+curb <parking none <drive none >drive none >shoulder curb
+112.0 5.50 3.00 0.05 -3.00 -5.50
+155.0 5.50 3.00 0.00 -3.00 -5.50
+curb <parking none <drive none >drive none >parking curb
+155.0 5.50 3.00 0.00 -3.00 -5.50
+171.0 5.50 3.00 0.00 -3.00 -5.50
+curb <parking none <drive none >drive none >shoulder curb
+171.0 5.50 3.00 0.00 -3.00 -5.50
+176.0 5.50 3.00 0.05 -3.00 -5.50
+curb <parking none <drive none >drive curb
+176.0 5.50 3.00 0.05 -5.50
+178.0 5.50 3.00 0.10 -4.26
+180.0 5.50 3.00 0.15 -3.30
+curb <shoulder none <drive none >drive curb
+180.0 5.50 3.00 0.15 -3.30
+182.0 5.50 3.00 0.18 -2.90
+184.0 5.50 3.00 0.20 -2.70
+photo esri 0 189 aligned
+note 0 189 repaved since 2022, with new corner curbs and without a center line, as Esri's photo of 2025 shows.  The photo of 2022 still shows the yellow line.
+note 70 85 trees hide where the upper corner curb begins
+walk 3.5/3.5 5.5 -5.5
+stop < 8.6/8.6 3.0 0.0
+walk 85.2/85.2 3.2 -2.8
+walk 104.3/102.0 3.3 -2.8
+stop > 182.9/182.9 0.2 -2.8
+walk 187.4/185.6 5.5 -2.7

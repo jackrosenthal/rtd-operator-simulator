@@ -7,3 +7,24 @@ map 123 204 <parking <drive <drive median >parking >drive:left >drive >drive >pa
 map 212 264 <bike <drive <drive median >drive >drive >bike
 map 264 349 <bike <drive <drive median >shoulder >drive >drive >bike
 map 349 361 <bike <drive <drive median >parking >drive >drive >bike
+note 20 193 painted again since 2022 on the same places: the lengths of the solid lines are from Esri's photo of 2025.
+note 216 349 the bike lanes and the lines beside them are from Esri's photo of 2025.  The photo does not show whether the strip between is paint or a low curb.
+note 247 302 dots or posts part the bike lane from traffic at the bus stop
+stop < 14.6/19.2
+walk 12/19.5
+22 43.5 curb@=13.65/13.94/14.45 <drive dash@9.8/10.1/10.13/10.16 <drive solid@6.37/6.72/6.8 <drive:left solid@3.07/3.42/3.5 <drive:left curb@=-.1/-.03 median curb@=-2.2/-2.26 >drive dash@-5.3/-5.68 >drive solid@-8.43/-8.55/-8.67/-8.8/-9.24/-9.7 >shoulder curb@=-9.9
+43.5 57 curb@=14.45/14.8/14.7 <drive dash@10.17 <drive solid@6.79 <drive:left solid@3.49 <drive:left curb@=-.02 median curb@=-2.27 >drive dash@-5.68/-5.96 >drive none@=-9.9/-10.9
+57 86 curb@=14.7/14.38/13.86 <drive dash@10.18/9.8 <drive solid@6.78/6.42 <drive:left solid@3.48/3.12 <drive:left curb@=0 median curb@=-2.29/-3.01 >drive dash@-5.96/-6.71 >drive curb@=-10.9/-10.03/-9.89/-9.78/-9.74/-9.91/-10.07
+86 100 curb@=13.86/13.3 <drive dash@9.8/9.65/9.3 <drive none@=6.42/6.2 <drive:left none@=3.12/3 <drive:left curb@=0/0.09/0.3 median curb@=-3.01/-3.2 >drive dash@-6.71/-6.96/-7.31 >drive curb@=-10.07/-10.25/-10.63/-11
+100 110 curb@=13.3/12.7 <drive dash@9.3/9/8.51 <drive curb@=0.3/1 median curb@=-3.2/-2.87/-2.27/-1.6 >drive dash@-7.31/-8 >drive curb@=-11/-12
+110 135 curb@=12.7/12.2/11.98 <drive dash@8.51/7.78/7.19/6.92 <drive curb@=1/1.57/2.02/2.4/2.5/2.6 median curb@=-1.6/-.79/-.04/0.6/0.75/0.9 >drive:left none@=-4.3 >drive dash@-8/-8.35/-8.7/-8.73/-8.77/-8.8 >drive curb@=-12/-12.75/-13.25
+135 150 curb@=11.98/11.8 <drive dash@6.92/6.6 <drive curb@=2.6 median curb@=0.89 >drive:left solid@=-4.3/-3.73 >shoulder solid@=-4.4/-4.52 >drive dash@-8.8/-8.4 >drive curb@=-13.25/-13.73
+150 190 curb@=11.8 <drive dash@6.6/6.2 <drive curb@=2.6/2.6/2.6/2.6/2.6/2.6/2.6/2.6/2 median curb@=0.87/0.86/0.84/0.83/0.82/0.8/1 >drive:left solid@=-3.73/-3.07/-2.65 >shoulder solid@=-4.52/-4.6 >drive dash@-8.4/-8.04/-7.94/-7.84 >drive none@=-11.6 >parking curb@=-13.73/-14/-14/-14
+216 219 curb@=12.4/12.5 <bike solid@=10.9 <shoulder solid@=10.1 <drive none@=6.58 <drive curb@=3.2/3.35 median curb@=-2.6/-3.1 >drive none@=-7.27/-7.2 >drive none@=-10 >bike curb@=-13.2/-13.09
+219 247 curb@=12.5/12.7/12.7/12.7/12.7 <bike solid@=10.9 <shoulder solid@=10.1 <drive dash@6.6/6.8/6.8 <drive curb@=3.35 median curb@=-3.1 >drive dash@-7.2/-6.86/-6.79/-6.79 >drive solid@=-9.9 >shoulder solid@=-10.8 >bike curb@=-13.09/-12.76/-12.68/-12.65
+247 277 curb@=12.7 <bike dots@=10.2 <drive dash@6.8 <drive curb@=3.35/3.24 median curb@=-3.1/-3.1/-3.1/-3.1/-3.1/-3.1/-3.1/-3/-2.81/-2.62/-2.27/-1.91/-1.55/-.75 >drive dash@-6.77 >drive solid@=-9.9 >shoulder solid@=-10.8 >bike curb@=-12.65/-12.57
+277 288 curb@=12.7 <bike dots@=10.2 <drive dash@6.8 <drive curb@=3.24/3 median curb@=-.75/-.06/0.42/0.88/1.08/1.18/1.29 >drive:left none@=-3.3 >drive dash@-6.76 >drive solid@=-9.9 >shoulder solid@=-10.8 >bike curb@=-12.55
+288 302 curb@=12.7 <bike dots@=10.2 <drive dash@6.8 <drive curb@=3 median curb@=1.29/1.71 >drive:left solid@-3.3 >drive dash@-6.75 >drive solid@=-9.9 >shoulder solid@=-10.8 >bike curb@=-12.51
+302 318 curb@=12.7 <bike solid@=10.9 <shoulder solid@=10.2 <drive dash@6.8 <drive curb@=3 median curb@=1.71/1.82 >drive:left solid@-3.3 >drive dash@-6.73 >drive solid@=-9.9 >shoulder solid@=-10.8 >bike curb@=-12.49/-12.43
+318 341 curb@=12.7 <bike solid@=10.9 <shoulder solid@=10.2 <drive dash@6.8/6.8/7 <drive curb@=3/3/3.47 median curb@=1.82/2.05 >drive:left curb@=-2.4 median curb@=-3.2 >drive dash@-6.72 >drive solid@=-10 >shoulder solid@=-10.8 >bike curb@=-12.43/-12.34
+341 348 curb@=12.7 <bike solid@=10.9 <shoulder solid@=10.2 <drive dash@7 <drive curb@=3.47/3.67/3.7 median curb@=2.05/2.1 >drive:left curb@=-2.4 median curb@=-3.2 >drive dash@-6.7 >drive none@=-10.8 >bike curb@=-12.32

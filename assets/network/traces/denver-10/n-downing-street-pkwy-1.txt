@@ -5,3 +5,18 @@ map 0 25 >drive >drive
 map 41 61 <drive:through+right <drive <drive median >parking >drive >drive >parking
 map 61 80 <parking <drive <drive median >parking >drive >drive >parking
 map 80 211 <drive <drive median >parking >drive >drive >parking
+note 0 47 the lanes of East Speer Boulevard, from which the lanes of this street part.  The right lane curves around the island at 32.  The crosswalk meets the right lane at about 19 to 30, before the island, and is drawn straight here.
+stop > =31/37.5 13.8/5.2
+walk > 34
+stop < 50.5/47.5
+walk < 48/45
+0 13 curb@=9.1/10.35/11.51 >drive dash@=4.8/6.1/7.3 >drive dash@=1.5/2.18/2.86/3.54/4.05 >drive solid@=-1.8/-.31/0.6 >drive curb@=-5.4/-4.86/-4.32/-3.87/-3.72/-3.85/-4.03
+13 26 curb@=11.51/12.24/13.2 >drive dash@=7.3/9.27 >drive dash@=4.05/4.45/4.85/5.25/5.8 >drive solid@=0.6/0.95/1.09/1.45 >shoulder solid@=0.5/-.4/-1.69/-2.9 >drive curb@=-4.03/-4.25/-4.85/-5.46/-6.15/-6.86/-7.57
+26 30 curb@=13.2/13.8 >drive dash@=9.27/9.9 >drive dash@=5.8/6.6 >drive solid@=1.45/1.8 >shoulder none@=-2.9/-3.2 >drive curb@=-7.57/-8.95
+38 46 curb@=-1/-2.07 >shoulder solid@=-5.75/-6.42/-7.03/-7.22 >drive curb@=-11.71/-12.4/-12.78/-13.15/-13.53
+46 58.5 curb@=17/16.98/16.57/16.15 <drive solid@=13.9/13.8/13.2 <drive solid@=10.8/10.65/10.36/10.08/9.79/9.66/9.61 <drive curb@=6.7/6.57/6.33/6.09 median curb@=-2.07/-2.6/-2.72/-2.83 >shoulder solid@=-7.22/-7.54/-7.85/-7.97 >drive curb@=-13.53/-14.01/-14.32/-14.61/-14.7
+58.5 90 curb@=16.15/15.52/14.37/13.56/12.9/12.91 <drive solid@=9.61/9.24/9 <drive curb@=6.09/5.71/5.55 median curb@=-2.83/-3.12/-3.4/-3.4 >shoulder solid@=-7.97/-7.7/-7.29/-6.8 >drive curb@=-14.7/-14.92/-15.25/-15.58/-15.75
+90 104 curb@=12.91 <drive none@=9/9.09 <drive curb@=5.53 median curb@=-3.4 >shoulder solid@=-6.8/-5.87 >drive curb@=-15.75/-15.8
+104 120 curb@=12.92 <drive dash@=9.11 <drive curb@=5.5 median curb@=-3.4/-3.5 >shoulder solid@=-5.87/-5.47/-4.93/-4.52 >drive none@=-13.2 >parking curb@=-15.8
+120 130 curb@=12.93 <drive dash@=9.14 <drive curb@=5.5 median curb@=-3.5/-3.6 >shoulder solid@=-4.52/-3.9 >drive dash@=-9.7 >drive none@=-13.2 >parking curb@=-15.8
+130 205 curb@=12.94/13 <drive dash@=9.15/9.3 <drive curb@=5.5 median curb@=-3.6 >drive dash@=-9.7 >drive none@=-13.2 >parking curb@=-15.8/-15.8/-15.8/-15.6/-15.3/-15.4

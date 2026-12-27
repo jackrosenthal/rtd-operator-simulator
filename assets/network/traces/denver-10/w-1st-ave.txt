@@ -2,3 +2,12 @@ street West 1st Avenue
 line 39.7183828,-104.9908837 39.7183851,-104.9914850 39.7183894,-104.9921021
 trips 62
 map 0 104 <parking <drive >drive >parking
+walk 6.4
+stop < 9.6
+stop > 97.5
+walk 103/101.5
+9.3 27 curb@6.3 <shoulder none@=4 <drive yy@.4 >drive none@=-3.6 >shoulder curb@-5.7
+27 33 curb@6.3 <parking none@=4 <drive ydash@.4 >drive none@=-3.6 >shoulder curb@-5.7
+33 83 curb@6.3 <parking none@=4 <drive ydash@.4 >drive none@=-3.6 >parking curb@-5.7
+83 91 curb@6.3 <shoulder none@=4 <drive ydash@.4 >drive none@=-3.6 >parking curb@-5.7
+91 98 curb@6.4 <shoulder none@=4 <drive yy@.3 >drive none@=-3.6 >shoulder curb@-5.7

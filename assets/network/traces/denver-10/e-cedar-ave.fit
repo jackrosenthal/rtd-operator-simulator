@@ -1,0 +1,20 @@
+street East Cedar Avenue
+line 39.7129721,-104.9863662 39.7129741,-104.9865685 39.7129777,-104.9870399 39.7129792,-104.9873360 39.7129803,-104.9874175 39.7129821,-104.9874951
+curb <shoulder none <drive yy >drive curb
+12.2 4.80 2.40 -0.69 -4.30
+16.5 4.80 2.40 -0.69 -4.30
+curb <shoulder none <drive none >drive curb
+16.5 4.80 2.40 -0.69 -4.30
+21.0 4.80 2.40 -0.85 -4.30
+curb <parking none <drive none >drive curb
+21.0 4.80 2.40 -0.85 -4.30
+45.0 4.80 2.40 -0.90 -4.31
+curb <parking none <drive none >drive curb
+51.0 4.72 2.20 -0.90 -4.27
+82.0 4.70 2.20 -0.90 -4.30
+curb <shoulder none <drive none >drive curb
+82.0 4.70 2.20 -0.90 -4.30
+85.0 4.72 2.20 -0.90 -4.28
+walk 5.4/3.6 4.8 -4.3
+stop < 12.5/12.5 2.4 -0.7
+walk 88.3/88.3 4.7 -4.3

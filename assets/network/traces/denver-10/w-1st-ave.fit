@@ -1,0 +1,21 @@
+street West 1st Avenue
+line 39.7183828,-104.9908837 39.7183851,-104.9914850 39.7183894,-104.9921021
+curb <shoulder none <drive yy >drive none >shoulder curb
+9.3 6.48 4.00 0.44 -3.60 -5.70
+27.0 6.48 4.00 0.42 -3.60 -5.70
+curb <parking none <drive ydash >drive none >shoulder curb
+27.0 6.48 4.00 0.42 -3.60 -5.70
+33.0 6.45 4.00 0.38 -3.60 -5.69
+curb <parking none <drive ydash >drive none >parking curb
+33.0 6.45 4.00 0.38 -3.60 -5.69
+83.0 6.42 4.00 0.38 -3.60 -5.69
+curb <shoulder none <drive ydash >drive none >parking curb
+83.0 6.42 4.00 0.38 -3.60 -5.69
+91.0 6.44 4.00 0.44 -3.60 -5.70
+curb <shoulder none <drive yy >drive none >shoulder curb
+91.0 6.44 4.00 0.44 -3.60 -5.70
+98.0 6.48 4.00 0.45 -3.60 -5.70
+walk 6.4/6.4 6.5 -5.7
+stop < 9.6/9.6 4.0 0.4
+stop > 97.3/97.3 0.4 -3.6
+walk 103.0/101.5 6.5 -5.7

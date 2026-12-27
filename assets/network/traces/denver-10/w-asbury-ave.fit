@@ -1,0 +1,27 @@
+street West Asbury Avenue
+line 39.6803257,-104.9900169 39.6803232,-104.9908809 39.6803233,-104.9910425 39.6803242,-104.9913418 39.6803230,-104.9915752 39.6803214,-104.9916670 39.6803198,-104.9917111 39.6803182,-104.9917428 39.6803162,-104.9917728 39.6803131,-104.9918093 39.6803097,-104.9918407 39.6803064,-104.9918664
+curb <shoulder none <drive none >drive none >parking curb
+6.0 6.30 4.20 0.00 -4.50 -6.70
+10.0 6.30 4.20 0.00 -4.50 -6.70
+curb <parking none <drive none >drive none >parking curb
+10.0 6.30 4.20 0.00 -4.50 -6.70
+45.0 6.30 4.20 0.00 -4.50 -6.70
+curb <parking none <drive none >drive none >shoulder curb
+45.0 6.30 4.20 0.00 -4.50 -6.70
+79.0 6.30 4.20 0.00 -4.50 -6.70
+curb <shoulder none <drive none >drive none >shoulder curb
+105.0 6.90 4.40 0.29 -4.50 -7.10
+107.0 6.90 4.40 0.29 -4.50 -7.10
+curb <parking none <drive none >drive none >shoulder curb
+107.0 6.90 4.40 0.29 -4.50 -7.10
+126.0 6.90 4.40 0.20 -4.50 -7.10
+curb <parking none <drive yy >drive none >shoulder curb
+126.0 6.90 4.40 0.20 -4.50 -7.10
+137.0 6.75 4.35 0.05 -4.55 -7.10
+none <shoulder none <drive yy >drive none >shoulder curb
+137.0 6.75 4.35 0.05 -4.55 -7.10
+144.0 6.64 4.31 -0.22 -4.67 -7.12
+150.0 6.60 4.30 -0.56 -4.80 -7.30
+curb <shoulder none <drive yy >drive none >shoulder curb
+150.0 6.00 3.70 -0.56 -4.80 -7.30
+157.0 5.80 3.70 -0.92 -5.00 -7.70

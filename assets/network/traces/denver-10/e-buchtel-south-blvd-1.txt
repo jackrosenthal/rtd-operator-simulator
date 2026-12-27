@@ -4,3 +4,13 @@ trips 52
 map 8 48 <bike <drive <drive <drive:left median >drive >drive >bike
 map 48 69 <parking <bike <drive <drive median >drive >drive >bike
 map 69 163 <bike <drive <drive median >drive >drive >bike
+note 0 163 repaved and painted again since 2022: lines, bike lanes, and the crosswalk are from Esri's photo of 2025, which lies about 0.55 m to the right of DRAPP's here, so 0.55 m was added.
+note 14 148 the photo does not show whether the strip between the bike lane and traffic on the lower side is paint or a low curb
+stop < =13.4/10.6
+walk 10.7/5.6
+14 27 curb@=13.6/13.66 <bike solid@=11.5/11.55 <drive dash@=8.18 <drive solid@=4.9 <drive:left curb@=0.9/0.99 median curb@=-1.8/-2.24 >drive dash@=-5.7/-5.62 >drive solid@=-8.7/-8.78 >shoulder solid@=-9.55/-9.63 >bike curb@=-11.92
+27 47 curb@=13.66/13.66/13.46 <bike solid@=11.55/11.58/11.59/11.32 <drive dash@=8.16/8.1 <drive none@=4.9/4.7 <drive:left curb@=0.99/0.94/0.91/1.18 median curb@=-2.24/-2.69 >drive dash@=-5.62/-5.89 >drive solid@=-8.78/-9.05 >shoulder solid@=-9.63/-9.9 >bike curb@=-11.94/-11.99
+47 100 curb@=13.46/12.1 <bike solid@=11.32/10.62/10.1/9.91 <drive dash@=8.1/7.5/7.11/6.82/6.59 <drive curb@=1.18/2.02/2.79/3.05 median curb@=-2.69/-2.89/-3.14/-3.39/-3.5/-3.6/-3.23/-1.93 >drive dash@=-5.89/-7/-7.23 >drive solid@=-9.05/-9.49/-9.97/-10.21/-10.32 >shoulder solid@=-9.9/-10.34/-10.82/-11.06/-11.17 >bike curb@=-11.99/-12.44/-12.85/-13.02
+100 117 curb@=12.1 <bike solid@=9.91/9.8 <drive dash@=6.59/6.47 <drive curb@=3.05/3.1 median curb@=-1.93/-.89/-.07/0.42 >drive:left none@=-3.8 >drive dash@=-7.23/-7.3 >drive solid@=-10.32/-10.4 >shoulder solid@=-11.17/-11.25 >bike curb@=-13.02/-13.12
+117 131 curb@=12.1 <bike solid@=9.8 <drive dash@=6.46 <drive curb@=3.1 median curb@=0.42/0.84/0.95 >drive:left solid@=-3.6 >drive dash@=-7.28 >drive solid@=-10.4 >shoulder solid@=-11.25 >bike curb@=-13.14
+131 148 curb@=12.1 <bike solid@=9.8 <drive dash@=6.42 <drive curb@=3.1 median curb@=0.95/1.1 >drive:left curb@=-2.5 median curb@=-3.3 >drive dash@=-7.27/-7.2 >drive solid@=-10.4 >shoulder solid@=-11.25 >bike curb@=-13.18

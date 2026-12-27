@@ -1,0 +1,27 @@
+street West Virginia Avenue
+line 39.7075684,-104.9918193 39.7075662,-104.9917134 39.7075641,-104.9915705 39.7075617,-104.9913607 39.7075601,-104.9911735 39.7075589,-104.9909157 39.7075578,-104.9903425 39.7075563,-104.9900733
+none <drive none >drive none
+3.0 4.90 0.30 -4.40
+22.0 4.90 0.35 -4.40
+none <drive none >drive none
+22.0 4.90 0.35 -3.90
+40.0 4.95 0.45 -3.90
+curb <drive none >drive none
+40.0 4.95 0.45 -3.90
+49.0 5.20 0.65 -3.90
+none <drive none >drive none
+49.0 5.20 0.65 -3.90
+63.0 5.55 0.85 -3.90
+curb <drive none >drive none
+63.0 5.55 0.85 -3.90
+73.0 5.70 0.90 -3.90
+123.0 5.70 0.90 -3.95
+none <drive none >drive curb
+123.0 5.70 0.90 -3.95
+137.0 5.70 0.90 -4.00
+none <drive none >drive curb
+137.0 6.40 0.90 -4.00
+146.0 6.40 0.90 -4.00
+note 0 150 no lines, between marked stalls of parking lots on both sides
+note 144 147 stop line from Esri's photo of 2025
+stop > 145.2/145.2 0.9 -4.0
