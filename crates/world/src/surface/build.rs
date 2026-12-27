@@ -420,6 +420,11 @@ impl Inputs<'_> {
                     in_street: e.in_street,
                     panels: vec![],
                     clear: vec![],
+                    mouths: [e.from, e.to].map(|n| {
+                        let rails = &self.builder.rails;
+                        let on = &rails.nodes[n.ix()].edges;
+                        !e.tunnel && on.iter().any(|o| rails.edges[o.ix()].tunnel)
+                    }),
                 }
             })
             .collect();
@@ -1032,28 +1037,55 @@ impl Inputs<'_> {
     /// Stretches of tunnels between the mouth and the point where the hill
     /// covers the ceiling.
     fn bores(&self) -> Region {
+        /// Meters past the mouth of a tunnel for trains which stay open.
+        const FACE: f64 = 2.5;
         let (lo, hi) = (self.origin - 9.0, self.origin + TILE_SIZE + 9.0);
         let (b, graph, tracks) = (self.builder, &self.builder.roads, &self.builder.rails);
         let roads = b.edges_within(lo, hi).into_iter().map(|e| {
             let r = &graph.edges[e.ix()];
             let half = r.width() as f64 / 2.0 + 1.4;
             let part = drivable(r.class).then(|| b.part(e));
-            (r.tunnel, &r.points, half, part)
+            (r.tunnel, &r.points, half, part, [false; 2])
         });
         let rails = b.rails_within(lo, hi).into_iter().map(|e| {
             let r = &tracks.edges[e.ix()];
-            (r.tunnel, &r.points, 2.9, Some(b.rail_part(e)))
+            let mouths = [r.from, r.to].map(|n| {
+                let on = &tracks.nodes[n.ix()].edges;
+                on.iter().any(|o| !tracks.edges[o.ix()].tunnel)
+            });
+            (r.tunnel, &r.points, 2.9, Some(b.rail_part(e)), mouths)
         });
+        // Streets on the lid of a tunnel lie higher than the graded land beside.
+        let streets = b.edges_within(lo, hi).into_iter();
+        let streets: Vec<&RoadEdge> = streets
+            .map(|e| &graph.edges[e.ix()])
+            .filter(|r| drivable(r.class) && !r.tunnel && !r.bridge)
+            .collect();
+        let street = |q: DVec2| {
+            let q = q + self.origin;
+            let over = streets.iter().filter_map(|r| {
+                let half = r.width() as f64 / 2.0 + WALK;
+                r.points.windows(2).find_map(|w| {
+                    let (a, z) = (xy(w[0]), xy(w[1]));
+                    let t = (q - a).dot(z - a) / a.distance_squared(z).max(1e-9);
+                    let t = t.clamp(0.0, 1.0);
+                    let near = q.distance_squared(a.lerp(z, t)) < half * half;
+                    near.then_some(w[0][2] as f64 + (w[1][2] - w[0][2]) as f64 * t)
+                })
+            });
+            over.fold(f64::MIN, f64::max)
+        };
         let mut deepest: HashMap<u32, f64> = HashMap::new();
         let mut covers = Vec::new();
         // The station closes the ground above its lanes.
         let station = |points: &[[f32; 3]]| points.iter().any(|&q| BOULDER_JUNCTION.covers(xy(q)));
         let tunnels = roads.chain(rails).filter(|r| r.0 && !station(r.1));
-        for (_, points, half, part) in tunnels {
+        for (_, points, half, part, mouths) in tunnels {
             let line: Vec<DVec2> = points.iter().map(|&q| xy(q) - self.origin).collect();
-            // Meters along the line, and the land's lowest and highest points
-            // above the floor.
-            let (mut cover, mut walked) = (Vec::new(), 0.0);
+            // Meters along the line, the lowest and highest points above the
+            // floor, and whether the mouth is close.
+            let (mut cover, mut walked, mut hill) = (Vec::new(), 0.0, f64::MIN);
+            let whole: f64 = line.windows(2).map(|w| w[0].distance(w[1])).sum();
             for (w, z) in line.windows(2).zip(points.windows(2)) {
                 let d = w[0].distance(w[1]);
                 let k = d.ceil().max(1.0);
@@ -1066,11 +1098,20 @@ impl Inputs<'_> {
                     }
                     let floor = z[0][2] as f64 + (z[1][2] - z[0][2]) as f64 * t;
                     // A hillside may cover one side alone.
-                    let over = [-0.8, 0.0, 0.8]
-                        .map(|o| elevation(&self.tile.terrain, q + across * o) - floor);
+                    let beside = [-0.8, 0.0, 0.8].map(|o| q + across * o);
+                    let land = beside.map(|q| elevation(&self.tile.terrain, q) - floor);
+                    let mut over = land;
+                    for (z, q) in over.iter_mut().zip(beside) {
+                        // Streets at the height of the floor do not cover it.
+                        let street = street(q) - floor;
+                        *z = if street > 3.0 { z.max(street) } else { *z };
+                    }
                     let [low, high] =
                         [f64::min, f64::max].map(|f| over.into_iter().fold(over[1], f));
-                    cover.push((walked + d * t, low, high));
+                    hill = hill.max(land.into_iter().fold(land[1], f64::min));
+                    let s = walked + d * t;
+                    let face = mouths[0] && s < FACE || mouths[1] && whole - s < FACE;
+                    cover.push((s, low, high, face));
                 }
                 walked += d;
             }
@@ -1079,11 +1120,11 @@ impl Inputs<'_> {
                 let d = deepest.entry(part).or_insert(deep);
                 *d = d.max(deep);
             }
-            covers.push((line, cover, half, part, deep));
+            covers.push((line, cover, half, part, hill));
         }
         let mut out = Vec::new();
-        for (line, cover, half, part, deep) in covers {
-            let ceiling = if deep >= CEILING {
+        for (line, cover, half, part, hill) in covers {
+            let ceiling = if hill >= CEILING {
                 CEILING
             } else if part.is_some_and(|p| deepest[&p] >= LOW_CEILING) {
                 LOW_CEILING
@@ -1091,7 +1132,7 @@ impl Inputs<'_> {
                 // A passage through a building has no hill above.
                 continue;
             };
-            let runs = cover.split(|&(_, low, high)| high <= -1.0 || low >= ceiling);
+            let runs = cover.split(|&(_, low, high, face)| high <= -1.0 || low >= ceiling && !face);
             for r in runs.filter(|r| r.len() > 1) {
                 out.push(shape(along(
                     &line,

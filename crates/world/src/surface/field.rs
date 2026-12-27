@@ -65,7 +65,13 @@ pub struct Track {
     pub panels: Vec<(f64, f64)>,
     /// Stretches where pavement beside the track ends at the ballast.
     pub clear: Vec<(f64, f64)>,
+    /// Ends where the track goes on into a tunnel.
+    pub mouths: [bool; 2],
 }
+
+/// Meters past the mouth of a tunnel over which the hill takes over from the
+/// bed.
+const HILL: f64 = 1.5;
 
 /// Meters from the ballast to the top of the wall which holds the pavement
 /// beside the track.
@@ -103,6 +109,8 @@ pub struct Rail {
     pub panel: f64,
     /// Up to 1 where pavement beside the track ends at the ballast.
     pub clear: f64,
+    /// 1 beside the bed, falling to 0 past the mouth of a tunnel.
+    pub bed: f64,
 }
 
 /// Where a point lies relative to the nearest roads and tracks.
@@ -495,12 +503,12 @@ impl<'a> Field<'a> {
     /// Blends the heights of parallel tracks.
     fn rail(&self, p: DVec2) -> Option<Rail> {
         let list = &self.rail_cells[index(p)];
-        let (mut near, mut sum, mut total) = ((f64::MAX, false, 0.0, 0.0), 0.0, 0.0);
+        let (mut near, mut sum, mut total) = ((f64::MAX, false, 0.0, 0.0, 1.0), 0.0, 0.0);
         let mut k = 0;
         while k < list.len() {
             let r = list[k].0;
             let b = &self.tracks[r as usize];
-            let mut best = (f64::MAX, 0.0, 0, 0.0);
+            let mut best = (f64::MAX, 0.0, 0, 0.0, 0.0);
             while k < list.len() && list[k].0 == r {
                 let i = list[k].1 as usize;
                 let d = b.p[i] - b.p[i - 1];
@@ -508,7 +516,13 @@ impl<'a> Field<'a> {
                 let c = t.clamp(0.0, 1.0);
                 let dist = p.distance(b.p[i - 1] + d * c);
                 if dist < best.0 {
-                    best = (dist, b.z[i - 1] + (b.z[i] - b.z[i - 1]) * c, i, c);
+                    let past = match (t < 0.0 && i == 1, t > 1.0 && i + 1 == b.p.len()) {
+                        (true, _) if b.mouths[0] => -t * d.length(),
+                        (_, true) if b.mouths[1] => (t - 1.0) * d.length(),
+                        _ => 0.0,
+                    };
+                    let z = b.z[i - 1] + (b.z[i] - b.z[i - 1]) * c;
+                    best = (dist, z, i, c, past);
                 }
                 k += 1;
             }
@@ -518,7 +532,8 @@ impl<'a> Field<'a> {
                 total += w;
                 if best.0 < near.0 {
                     let on = |s: &[(f64, f64)]| b.on(s, best.2, best.3);
-                    near = (best.0, b.in_street, on(&b.panels), on(&b.clear));
+                    let bed = smooth(1.0 - best.4 / HILL);
+                    near = (best.0, b.in_street, on(&b.panels), on(&b.clear), bed);
                 }
             }
         }
@@ -528,6 +543,7 @@ impl<'a> Field<'a> {
             in_street: near.1,
             panel: near.2,
             clear: near.3,
+            bed: near.4,
         })
     }
 
@@ -825,6 +841,7 @@ impl<'a> Field<'a> {
             } else {
                 r.clear * smooth(1.0 - (d - BALLAST_HALF) / WALL)
             };
+            let w = w * r.bed;
             z = if z.is_nan() { bed } else { z + (bed - z) * w };
         }
         z
