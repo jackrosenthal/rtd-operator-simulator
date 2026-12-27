@@ -297,30 +297,16 @@ impl<'a> Way<'a> {
         let calm = |end: End, near: f64| {
             let joint = if end.same { 1.0 } else { near / 9.0 };
             // Tires cross in every direction where streets meet.
-            let crossed = end.crossing.map_or(1.0, |c| (near + c.0 - 7.0) / 9.0);
+            let crossed = |(gone, past): (f64, f64)| {
+                // Half faded where the crossing begins, however wide.
+                (near + gone - (past - 4.5).max(7.0)) / 9.0
+            };
+            let crossed = end.crossing.map_or(1.0, crossed);
             joint.min(crossed).clamp(0.0, 1.0)
         };
         let [from, to] = self.ends;
         let distinct = calm(from, q.x).min(calm(to, self.line.length - q.x));
         Vec2::new((count + 0.05 + 0.9 * distinct) as f32, across as f32)
-    }
-
-    /// The same for asphalt, where places beside the lanes gather grit.  Turns
-    /// sweep those places as far as the crosswalk.
-    fn swept(&self, at: DVec2) -> Vec2 {
-        let v = self.lanes(at);
-        let along = self.line.follow(at).x;
-        let near = [along, self.line.length - along];
-        let swept = self
-            .ends
-            .iter()
-            .zip(near)
-            .any(|(end, near)| end.crossing.is_some_and(|(gone, past)| near + gone < past));
-        if swept && v.x > 0.0 {
-            Vec2::new(v.x, v.y.clamp(-0.52, v.x.floor() - 0.48))
-        } else {
-            v
-        }
     }
 }
 
@@ -847,7 +833,7 @@ fn mesh(
             };
             let at = origin + p.truncate().as_dvec2();
             let uv = if paved {
-                way.map_or(Vec2::ZERO, |w| w.swept(at))
+                way.map_or(Vec2::ZERO, |w| w.lanes(at))
             } else if let Some(w) = way {
                 let q = w.line.follow(at);
                 let slabs = (w.slabs + q.x) as f32;

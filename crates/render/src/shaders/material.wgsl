@@ -209,7 +209,7 @@ fn unevenness(s: ptr<function, Surf>, layer: u32, flags: u32, uv: vec2f, blot: v
 // the road, where whole numbers are the middles of lanes.  `stones` is the
 // height above the texture's mean.  `slope` tells how the place
 // across the road changes along `dx` and `dy`.
-fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f, slope: vec2f) {
+fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, fast: bool, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f, slope: vec2f) {
     // Averages over larger pixels vary less, but the eye still sees the grain.
     // Fresh binder covers the stones, so that new asphalt soon looks smooth.
     let worn_grain = mix(4.5, 7.0, smoothstep(0.004, 0.03, pixel)) * saturate(1.5 - pixel * 14.0) * 0.85;
@@ -285,9 +285,11 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
         // Beyond the lanes, grit collects, and parked cars drip.
         let beyond = max(-0.5 - lanes.y, lanes.y - count + 0.5) * meter;
         // In a crossing, that place is the other street.
-        let calm = smoothstep(0.08, 0.8, beyond) * smoothstep(0.0, 0.6, distinct);
+        let calm = smoothstep(0.08, 0.8, beyond) * smoothstep(0.55, 0.95, distinct);
         let grit = calm * smoothstep(0.3, 0.62, streak.b * 0.6 + fine.r * 0.4);
-        (*s).albedo = mix((*s).albedo, vec3f(0.2, 0.18, 0.15) * (0.75 + 0.5 * height), select(0.6, 0.15, old < 0.0) * grit);
+        // Sweepers and fast traffic keep the shoulders of freeways cleaner.
+        let dust = select(vec3f(0.2, 0.18, 0.15), vec3f(0.18, 0.176, 0.168), fast);
+        (*s).albedo = mix((*s).albedo, dust * (0.75 + 0.5 * height), select(select(0.6, 0.2, fast), 0.15, old < 0.0) * grit);
         (*s).roughness = mix((*s).roughness, 1.0, grit);
         let drip = calm * smoothstep(0.6, 0.72, fine.g * 0.7 + blot.a * 0.35);
         (*s).albedo *= 1.0 - 0.28 * drip;
@@ -1256,7 +1258,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 // Below 0 for asphalt from this year.
                 let known = m.surfaces.y != NONE || v.color.a < 0.995;
                 let old = select(select(0.7, 1.0 - v.color.a, known), -1.0, fresh);
-                traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
+                traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, !known, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
             }
             if is_clad { joints(&s, clad, uv, t, b, pixel); }
             if is_curb { curbs(&s, curb, uv, place, blot, pixel); }
