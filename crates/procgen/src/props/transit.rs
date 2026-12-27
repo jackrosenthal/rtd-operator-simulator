@@ -835,6 +835,99 @@ pub(super) fn long(b: &mut Builder, p: &Palette, ad: u8, fine: bool) {
     }
 }
 
+/// Red frame under a frosted barrel roof, with glass behind and at one end.
+pub(super) fn red(b: &mut Builder, p: &Palette, fine: bool) {
+    let f = Frame::facing(Vec3::new(-0.75, 0.0, 0.0), 0.0);
+    let paint = p.painted(rgb(0x96252c));
+    let (half, deep) = (1.95f32, 1.5f32);
+    let post = |b: &mut Builder, u: f32, d: f32| {
+        let ([u0, u1], [d0, d1]) = ([u - 0.045, u + 0.045], [d - 0.045, d + 0.045]);
+        b.bar(paint, &f, u0, u1, 0.0, 2.45, d0, d1, skip::CAPS);
+        if fine {
+            let [u0, u1, d0, d1] = [u0 - 0.06, u1 + 0.06, d0 - 0.06, d1 + 0.06];
+            b.bar(paint, &f, u0, u1, 0.0, 0.05, d0, d1, skip::BOTTOM);
+        }
+    };
+    for u in [-half, half] {
+        for d in [0.0, deep] {
+            post(b, u, d);
+        }
+    }
+    post(b, 0.0, 0.0);
+
+    // The roof reaches past the posts, and curves from front to back.
+    let (lo, hi, end) = (-0.25, deep + 0.45, half + 0.3);
+    let n = if fine { 10 } else { 4 };
+    let at = |u: f32, i: usize, lift: f32| {
+        let t = i as f32 / n as f32;
+        let rise = 0.34 * (1.0 - (2.0 * t - 1.0).powi(2));
+        f.at(u, 2.45 + rise + lift, hi + (lo - hi) * t)
+    };
+    let roof = Skin::new(p.frosted, rgb(0xdfe6e4));
+    let ribs = [-end, -half, 0.0, half, end - 0.06];
+    for i in 0..n {
+        let j = i + 1;
+        b.quad(
+            roof,
+            [
+                at(-end, i, 0.07),
+                at(end, i, 0.07),
+                at(end, j, 0.07),
+                at(-end, j, 0.07),
+            ],
+        );
+        for u in ribs {
+            let v = u + 0.06;
+            b.quad(
+                paint,
+                [
+                    at(u, i, 0.08),
+                    at(v, i, 0.08),
+                    at(v, j, 0.08),
+                    at(u, j, 0.08),
+                ],
+            );
+            b.quad(
+                paint,
+                [at(v, i, 0.0), at(u, i, 0.0), at(u, j, 0.0), at(v, j, 0.0)],
+            );
+            b.quad(
+                paint,
+                [at(u, i, 0.0), at(u, i, 0.08), at(u, j, 0.08), at(u, j, 0.0)],
+            );
+            b.quad(
+                paint,
+                [at(v, i, 0.08), at(v, i, 0.0), at(v, j, 0.0), at(v, j, 0.08)],
+            );
+        }
+    }
+    for d in [lo, hi - 0.06] {
+        b.bar(paint, &f, -end, end, 2.43, 2.54, d, d + 0.06, 0);
+    }
+
+    let end = Frame {
+        o: f.at(half, 0.0, deep / 2.0),
+        r: -f.n,
+        up: f.up,
+        n: f.r,
+    };
+    for (g, w) in [(f, half), (end, deep / 2.0)] {
+        b.rect(p.clear, &g, -w, w, 0.38, 2.2, 0.0);
+        for v in [0.35, 2.2] {
+            b.bar(paint, &g, -w, w, v - 0.03, v + 0.03, -0.025, 0.025, 0);
+        }
+    }
+    seat(b, paint, &f.moved(0.0, 0.0, 0.12), 1.2, false);
+    if fine {
+        for u in [-0.6, 0.0, 0.6] {
+            b.bar(paint, &f, u - 0.02, u + 0.02, 0.46, 0.62, 0.14, 0.5, 0);
+        }
+        for u in [-1.0, 1.0] {
+            b.bar(paint, &f, u - 0.03, u + 0.03, 0.0, 0.43, 0.28, 0.34, 0);
+        }
+    }
+}
+
 /// Canopy of the US 36 stations: maroon fins that hold a cantilevered roof.
 /// The front of the roof is over the origin.
 pub(super) fn maroon(b: &mut Builder, p: &Palette, fine: bool) {

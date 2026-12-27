@@ -92,7 +92,10 @@ fn plot(ground: Ground, cover: Option<f32>, wild: bool, bank: bool) -> Option<Pl
 /// Open land at a spot, unless the ground is steeper than `steep`, the height of
 /// the normal, or a creek flows there.
 fn look(s: &Site, land: Land, at: Vec2, near: f32, steep: f32) -> Option<(Hit, Plot)> {
-    if crate::landmarks::planned(at.as_dvec2()) || crate::stations::table_mesa::bare(at) {
+    if crate::landmarks::planned(at.as_dvec2())
+        || crate::stations::table_mesa::bare(at)
+        || crate::stations::mccaslin::covers(at)
+    {
         return None;
     }
     let hit = s.input.surface.at(at.as_dvec2(), near.into(), 6.0)?;

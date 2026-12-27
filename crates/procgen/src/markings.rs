@@ -17,7 +17,7 @@ use serde::Deserialize;
 use crate::buildings::district::{District, district, in_boulder};
 use crate::drape::{Corner, Drape};
 use crate::paint::GroundMaterials;
-use crate::stations::boulder;
+use crate::stations::{boulder, mccaslin};
 use crate::{glyphs, ground};
 
 const LINE: f64 = 0.12;
@@ -830,10 +830,18 @@ pub fn paint(
                     &[a - side, a + side, b + side, b - side],
                     LIFT_LANE,
                 );
+            } else if mccaslin::brick(c.middle()) {
+                brick_crosswalk(painter, c, plan.origin, [m.brick, m.white]);
             } else if plan.bricks.iter().any(|b| b.distance(p) < BRICK_REACH) {
-                brick_crosswalk(painter, c, plan.origin, m);
+                brick_crosswalk(painter, c, plan.origin, [m.brick, m.pad]);
             } else {
                 crosswalk(painter, b, c, plan.origin, full, m);
+            }
+        }
+        for q in mccaslin::concrete() {
+            let q = q.map(|c| c - plan.origin);
+            if q.iter().any(|c| c.abs().max_element() < 1000.0) {
+                painter.polygon(m.pad, &q, LIFT_LANE / 2.0);
             }
         }
         for (paint, q) in boulder::paint() {
@@ -949,8 +957,13 @@ fn crosswalk(
     }
 }
 
-/// Brick between two bands of concrete.
-fn brick_crosswalk(painter: &mut Painter, c: &Crosswalk, origin: DVec2, m: &GroundMaterials) {
+/// Brick between two bands of another material.
+fn brick_crosswalk(
+    painter: &mut Painter,
+    c: &Crosswalk,
+    origin: DVec2,
+    [brick, band]: [MaterialId; 2],
+) {
     const BAND: f64 = 0.4;
     let ends = c.ends.map(|p| p - origin);
     let h = CROSSWALK_WIDTH / 2.0;
@@ -959,9 +972,9 @@ fn brick_crosswalk(painter: &mut Painter, c: &Crosswalk, origin: DVec2, m: &Grou
         let q = [ends[0] + a, ends[0] + b, ends[1] + b, ends[1] + a];
         painter.polygon(m, &q, LIFT_LANE);
     };
-    strip(m.brick, BAND - h, h - BAND);
-    strip(m.pad, -h, BAND - h);
-    strip(m.pad, h - BAND, h);
+    strip(brick, BAND - h, h - BAND);
+    strip(band, -h, BAND - h);
+    strip(band, h - BAND, h);
 }
 
 /// Centers of the red "BUS" and "ONLY" panels along a bus lane in the middle:
@@ -1417,7 +1430,13 @@ fn edge(
     let last = e.lanes.len() - 1;
     if !r.curbed && e.class < RoadClass::Residential {
         for (i, side) in [(0, -1.0), (last, 1.0)] {
-            if e.lanes[i].kind == LaneKind::Shoulder {
+            let walled = || {
+                let middle = r.p[r.p.len() / 2] - r.n[r.p.len() / 2] * center(i, len / 2.0);
+                mccaslin::walled((middle + plan.origin).as_vec2())
+            };
+            if e.lanes[i].kind == LaneKind::Shoulder
+                || e.lanes[i].kind == LaneKind::Bike && walled()
+            {
                 continue;
             }
             let left = (side < 0.0) == e.lanes[i].forward;
@@ -1593,8 +1612,9 @@ fn edge(
                 let count = ((len - first) / 60.0).floor() as i32;
                 for k in 0..=count {
                     let d = len - 9.0 - k as f64 * 60.0;
-                    if d > first + 4.0 {
-                        let (p, f) = place(i, d);
+                    let (p, f) = place(i, d);
+                    let walled = mccaslin::walled((p + plan.origin).as_vec2());
+                    if d > first + 4.0 && !walled {
                         painter.stamp(white, &glyphs::bicycle(), p, f);
                         let head = glyphs::arrow(TURN_THROUGH);
                         painter.stamp(white, &head, p + f * 2.6, f);

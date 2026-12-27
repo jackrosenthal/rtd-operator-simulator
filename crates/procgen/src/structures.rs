@@ -338,8 +338,16 @@ impl<'a> Works<'a> {
             let flush = others.any(|d| level(side, &d.1));
             self.in_lane(side, flush)
         };
+        let walled = |side: &Side| {
+            let mid = side.a.midpoint(side.b).truncate();
+            crate::stations::mccaslin::walled(mid + self.origin.as_vec2())
+        };
         let sides = rim.into_iter();
-        whole(sides.filter(|q| !joined(q) && !in_lane(q)).collect())
+        whole(
+            sides
+                .filter(|q| !joined(q) && !in_lane(q) && !walled(q))
+                .collect(),
+        )
     }
 
     /// Whether a side stands in the lanes of a road, and runs across them unless

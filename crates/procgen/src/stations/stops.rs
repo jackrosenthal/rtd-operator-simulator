@@ -550,6 +550,7 @@ pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
         .filter_map(|id| s.service.stop(id))
         .any(|stop| stop.name.starts_with("US 36"));
     let item = match district(q) {
+        _ if super::mccaslin::covers(q) => Item::ShelterRed,
         _ if highway => {
             // One canopy serves the gates beside one another.
             let near = |p: &Vec3| p.truncate().distance(q) < 21.0;

@@ -176,3 +176,19 @@ name = "Colfax Station, westbound"
 bench = true
 confidence = "inferred"
 source = "DRAPP 2022; Esri, November 13, 2025.  OpenStreetMap, for the bench, and for a shelter which may be the train bridge"
+
+[[shelter]]
+stop_id = "25046"
+name = "US 36 & McCaslin Station Gate G"
+at = [39.9584032, -105.1654712]
+faces = 278
+confidence = "confirmed"
+source = "DRAPP 2022, KartaView 2024"
+
+[[shelter]]
+stop_id = "25052"
+name = "US 36 & McCaslin Station Gate F"
+at = [39.9572140, -105.1657433]
+faces = 99
+confidence = "confirmed"
+source = "DRAPP 2022, Street View 2026"

@@ -13,6 +13,7 @@ mod high_block;
 pub(crate) mod junction;
 mod landing_roof;
 mod lynx;
+pub(crate) mod mccaslin;
 mod platforms;
 pub(crate) mod plaza;
 mod shell;
@@ -438,6 +439,7 @@ pub(crate) fn solids(
     out.extend(grates::solids(tile.id, surface));
     let decks = surface.decks.iter();
     out.extend(decks.flat_map(|d| platforms::solids(tile, d, streets, service)));
+    out.extend(mccaslin::solids(tile.id, surface));
     let on_deck = |d| {
         let ramps = platforms::ramps(d, streets, service, surface);
         ramps.into_iter().map(move |r| r.walk(Some(d)))
@@ -478,7 +480,10 @@ pub(crate) fn build(s: &mut Site) {
             PropKind::BusStopSign { .. } | PropKind::BusShelter
                 if civic::inside(p) || airport::inside(p) => {}
             PropKind::BusStopSign { stop } => {
-                let at = s.clear(p.pos, 0.0);
+                let at = match mccaslin::flag(stop) {
+                    Some(q) => s.stand([q.x, q.y, p.pos[2]]),
+                    None => s.clear(p.pos, 0.0),
+                };
                 stops::sign(s, at, p.heading, stop);
             }
             // Union Station's hall has seats of another kind.
@@ -519,6 +524,7 @@ pub(crate) fn build(s: &mut Site) {
     airport::build(s);
     boulder::build(s);
     table_mesa::build(s);
+    mccaslin::build(s);
     grates::build(s);
 }
 
