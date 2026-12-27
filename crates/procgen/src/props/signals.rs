@@ -362,9 +362,13 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     }
     // One cabinet serves the intersection.
     if Rng::at(q.x, q.y).chance(0.25) {
-        let p = q + right * 1.6 + travel * 1.2;
-        if s.streets.clearance(p) > 0.8 {
-            let g = p.extend(s.ground(p, at.z));
+        let places = [(1.6, 1.2), (2.4, 1.6), (3.2, 0.0), (3.2, 2.4), (0.0, 3.2)];
+        let place = places
+            .map(|(r, t)| q + right * r + travel * t)
+            .into_iter()
+            .filter(|p| s.streets.clearance(*p) > 0.8)
+            .find_map(|p| s.footing(p, at.z, 0.8));
+        if let Some(g) = place {
             s.add(Item::CabinetTall, g, heading + std::f32::consts::PI);
         }
     }

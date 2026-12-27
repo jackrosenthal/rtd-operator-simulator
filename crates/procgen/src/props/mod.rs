@@ -427,6 +427,54 @@ impl<'a> Site<'a> {
         std::iter::once(c).chain(rings).find_map(clear)
     }
 
+    /// Place for the pole of a signal, clear of curbs, ramps, and tracks.
+    /// `right` leads away from the lanes which the pole serves.
+    fn corner(&self, p: [f32; 3], right: Vec2) -> Vec3 {
+        const STEP: f32 = 0.5;
+        let c = Vec2::new(p[0], p[1]);
+        let find = |room: f32, reach: f32| {
+            let rings = (1..=(reach / STEP) as usize).flat_map(|r| {
+                (0..16).map(move |k| {
+                    let a = k as f32 * std::f32::consts::TAU / 16.0;
+                    c + Vec2::from_angle(a) * (r as f32 * STEP)
+                })
+            });
+            rings
+                .filter(|q| (q - c).dot(right) > -1.0)
+                .find_map(|q| self.footing(q, p[2], room))
+        };
+        self.footing(c, p[2], 0.5)
+            .or_else(|| find(1.0, 8.0))
+            .or_else(|| find(0.5, 8.0))
+            .unwrap_or_else(|| self.clear(p, 0.0))
+    }
+
+    /// The ground at `q`, where people or lawns have `room` meters on every
+    /// side.
+    fn footing(&self, q: Vec2, near: f32, room: f32) -> Option<Vec3> {
+        let z = |q: Vec2| {
+            let hit = self.input.surface.at(q.as_dvec2(), near.into(), 2.5)?;
+            let free = !hit.ground.street()
+                && !matches!(
+                    hit.ground,
+                    Ground::CurbRamp
+                        | Ground::Tactile
+                        | Ground::BusPad
+                        | Ground::TrackSlab
+                        | Ground::Ballast
+                        | Ground::Wall
+                );
+            free.then_some(hit.z as f32)
+        };
+        let around = (0..8).map(|k| Vec2::from_angle(k as f32 * std::f32::consts::FRAC_PI_4));
+        around
+            .map(|d| z(q + d * room))
+            .all(|z| z.is_some())
+            .then(|| z(q))
+            .flatten()
+            .map(|z| q.extend(z))
+    }
+
     /// Like `beside`, but searches farther, or keeps the place itself where
     /// pavement lies all around.
     pub fn clear(&self, p: [f32; 3], room: f32) -> Vec3 {
@@ -593,7 +641,7 @@ pub fn build(
             | PropKind::SignBridge(_)
             | PropKind::CrossingGate
             | PropKind::CatenaryPole => s.stand(p.pos),
-            PropKind::TrafficSignal => s.clear(p.pos, 0.0),
+            PropKind::TrafficSignal => s.corner(p.pos, Vec2::from_angle(p.heading).perp()),
             _ if s.street(at, p.pos[2]).is_none_or(|h| h.1) => {
                 let Some(q) = s.beside(p.pos, 0.0) else {
                     continue;
