@@ -205,7 +205,7 @@ fn front_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     );
     let black = [(Mat::Satin, 0x1f2022); 2];
     p.skins[0].lining(b, 0.060, [0.41, 1.60], FLOOR, SPLIT, 2.55, black);
-    windshield_trim(b, &p.skins[0].shell, GLASS);
+    windshield_trim(b, &p.skins[0].shell, GLASS, -0.325);
     floor(b, &flat(0.30, JOINT[0], 1.265), FLOOR, GRAY);
     arch(b, JOINT[0], -1.0);
     let cab = level == Level::Cab;

@@ -14,7 +14,7 @@ use crate::palette::Mat;
 use crate::parts::*;
 use crate::patch::{Flat, Patch, Shell};
 use crate::region::{Region, rounded_rect};
-use crate::skin::Chart;
+use crate::skin::{Chart, Skin};
 
 /// Node of everything behind an articulation joint.
 pub const REAR: &str = "section.rear";
@@ -757,8 +757,105 @@ pub fn cabin_lights(
     }
 }
 
-/// Black trim inside the body, around the windshield and over its pillars.
-pub fn windshield_trim(b: &mut Builder, shell: &Shell, [lo, hi]: [Vec2; 2]) {
+/// Black panels between the windows of a side, over the ranges `runs` of `s`.
+pub fn window_band(b: &mut Builder, skin: &Skin, right: bool, z: [f32; 2], runs: &[[f32; 2]]) {
+    let mut r = Region::default();
+    for &[a, c] in runs {
+        let q = Region::rounded(v2(a, z[0]), v2(c, z[1]), 0.02, 2);
+        r.shapes.extend(q.shapes);
+    }
+    let mut holes = Region::default();
+    for w in &skin.layout(right).windows {
+        holes.shapes.extend(w.opening(b.segs(6, 1)).shapes);
+    }
+    b.set(Mat::Gloss, 0x0b0c0d);
+    let side = skin.shell.side_patch(right);
+    b.sheet(&side, &r.minus(&holes), 0.002, rim(0.0, 0.0));
+}
+
+/// Trough in the roof, between raised sides, which holds batteries and the
+/// climate unit.
+#[derive(Clone, Copy, Debug)]
+pub struct Trough {
+    /// Front and rear end, in `s`.
+    pub s: [f32; 2],
+    pub half: f32,
+    pub floor: f32,
+    /// Whether the trough runs out through the rear face.
+    pub open: bool,
+}
+
+impl Trough {
+    /// Opening in the roof, for `Skin::roof_cuts`.
+    pub fn opening(&self) -> Region {
+        let rear = if self.open { 9.0 } else { 0.0 };
+        Region::rect(v2(-self.s[1] - rear, -self.half), v2(-self.s[0], self.half))
+    }
+
+    /// Opening in the rear face, for `Skin::rear_cuts`.
+    pub fn notch(&self) -> Region {
+        Region::rect(v2(-self.half, self.floor), v2(self.half, 9.0))
+    }
+
+    pub fn build(&self, b: &mut Builder, shell: &Shell) {
+        let [s0, s1] = self.s;
+        let steps = b.segs(24, 6);
+        let rear = shell.rear_patch();
+        let edge = |y: f32| -> Vec<Vec3> {
+            let end = if self.open {
+                -rear.at(v2(y, shell.rim())).x
+            } else {
+                s1
+            };
+            let mut top: Vec<Vec3> = (0..=steps)
+                .map(|i| -(s0 + (end - s0) * i as f32 / steps as f32))
+                .map(|x| v3(x, y, shell.roof_height(v2(x, y))))
+                .collect();
+            if self.open {
+                let n = b.segs(8, 3);
+                top.extend((1..=n).map(|i| {
+                    let t = i as f32 / n as f32;
+                    rear.at(v2(y, shell.rim() + (self.floor - shell.rim()) * t))
+                }));
+            }
+            top
+        };
+        let sides = [edge(self.half), edge(-self.half)];
+        b.set(Mat::Satin, 0xd4d2cb);
+        let down = |p: Vec3| p.with_z(self.floor);
+        for (k, top) in sides.iter().enumerate() {
+            for w in top.windows(2) {
+                let (fore, aft) = (w[0], w[1]);
+                let (p, q) = if k == 0 { (aft, fore) } else { (fore, aft) };
+                b.quad([down(p), down(q), q, p]);
+            }
+        }
+        let across = |b: &mut Builder, s: f32, turn: f32| {
+            for i in 0..4 {
+                let y = |i: i32| turn * self.half * (i as f32 * 0.5 - 1.0);
+                let [p, q] = [i, i + 1].map(|i| v3(-s, y(i), shell.roof_height(v2(-s, y(i)))));
+                b.quad([down(p), down(q), q, p]);
+            }
+        };
+        across(b, s0, -1.0);
+        if !self.open {
+            across(b, s1, 1.0);
+        }
+        b.set(Mat::Satin, 0xe6e5df);
+        let end = sides[0].last().expect("points").x;
+        let corner = |x: f32, y: f32| v3(x, y, self.floor);
+        b.quad([
+            corner(end, -self.half),
+            corner(-s0, -self.half),
+            corner(-s0, self.half),
+            corner(end, self.half),
+        ]);
+    }
+}
+
+/// Black trim inside the body, around the windshield and over its pillars,
+/// which begin at `x`.
+pub fn windshield_trim(b: &mut Builder, shell: &Shell, [lo, hi]: [Vec2; 2], x: f32) {
     b.set(Mat::Satin, 0x1c1d1f);
     let gap = Vec2::splat(0.03);
     let hole = rounded_rect(lo + gap, hi - gap, [0.15, 0.15, 0.08, 0.08], b.segs(6, 2));
@@ -768,8 +865,8 @@ pub fn windshield_trim(b: &mut Builder, shell: &Shell, [lo, hi]: [Vec2; 2]) {
     for side in [-1.0f32, 1.0] {
         let (y0, y1) = (side * 1.19, side * 1.272);
         b.block(
-            v3(-0.42, y0.min(y1), lo.y - 0.12),
-            v3(-0.325, y0.max(y1), hi.y + 0.05),
+            v3(x - 0.095, y0.min(y1), lo.y - 0.12),
+            v3(x, y0.max(y1), hi.y + 0.05),
             0.01,
         );
     }

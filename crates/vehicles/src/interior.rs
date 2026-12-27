@@ -59,14 +59,27 @@ impl Patch for Pad {
 pub enum SeatStyle {
     /// Upholstered insert in a gray molded shell, on the 6000s and 6300s.
     Molded,
+    /// Plain blue cloth in the same shell, on the HOP's diesel buses.
+    Blue,
     /// Insert in a stainless shell and tube frame.
     Stainless,
     /// Reclining high-back coach seat.
     Coach,
     /// Flat vinyl pad on a van's bench.
     Van,
-    /// Hard plastic shell with a small insert.
+    /// Hard plastic shell with a navy pad.
     Plastic,
+}
+
+impl SeatStyle {
+    fn cloth(self) -> (Mat, u32) {
+        match self {
+            Self::Blue => (Mat::Satin, 0x2b3f86),
+            Self::Plastic => (Mat::Satin, 0x232f58),
+            Self::Van => (Mat::Satin, 0x2c4f4c),
+            _ => (Mat::Fabric, 0xffffff),
+        }
+    }
 }
 
 /// One seat to place.  `Interior` gets the matching [`Seat`].
@@ -222,10 +235,8 @@ fn seat_block(b: &mut Builder, p: &Place) {
     } else {
         0.92
     };
-    match p.style {
-        SeatStyle::Van => b.set(Mat::Satin, 0x2c4f4c),
-        _ => b.set(Mat::Fabric, 0xffffff),
-    };
+    let (mat, color) = p.style.cloth();
+    b.set(mat, color);
     b.block(v3(-0.20, -h, 0.36), v3(0.22, h, 0.45), 0.0);
     b.block(v3(-0.27, -h, 0.42), v3(-0.19, h, top), 0.0);
 }
@@ -235,9 +246,10 @@ fn hopper_seat(b: &mut Builder, seed: usize, p: &Place) {
     let h = w * 0.5;
     let (shell_mat, shell) = match p.style {
         SeatStyle::Stainless => (Mat::Steel, 0xd2d0ca),
-        SeatStyle::Plastic => (Mat::Satin, 0x2c4f86),
+        SeatStyle::Plastic => (Mat::Satin, 0x2a3866),
         _ => (Mat::Satin, 0x85898c),
     };
+    let (cloth, color) = p.style.cloth();
     let segs = b.segs(5, 2);
     // Cushion: local x is the seat's left, and local y the front.
     let tilt = Quat::from_rotation_y(-0.07);
@@ -258,10 +270,12 @@ fn hopper_seat(b: &mut Builder, seed: usize, p: &Place) {
         b.sheet(&under, &mirror_x(&pan), 0.0, rim(0.0, 0.0));
         let e = d - Vec2::splat(0.018);
         let pad = Region::polygon(rounded_rect(-e, e, [0.04, 0.04, 0.115, 0.115], segs));
-        b.set(Mat::Fabric, 0xffffff);
+        b.set(cloth, color);
         let start = b.mesh.uvs.len();
         b.sheet(&top, &pad, 0.016, rim(0.008, 0.016));
-        vary(b, start, seed);
+        if cloth == Mat::Fabric {
+            vary(b, start, seed);
+        }
     });
     // Back: narrower at the shoulders.
     let lean =
@@ -313,10 +327,12 @@ fn hopper_seat(b: &mut Builder, seed: usize, p: &Place) {
                 bulge: 0.014,
                 ..front
             };
-            b.set(Mat::Fabric, 0xffffff);
+            b.set(cloth, color);
             let start = b.mesh.uvs.len();
             b.sheet(&pad, &drop(shape(0.018)), 0.018, rim(0.008, 0.016));
-            vary(b, start, seed + 31);
+            if cloth == Mat::Fabric {
+                vary(b, start, seed + 31);
+            }
         });
         if p.loop_grip {
             b.set(Mat::Steel, STAINLESS);
@@ -552,6 +568,15 @@ pub fn seat_foot(b: &mut Builder, at: Vec3, height: f32) {
 /// Vertical or bent grab pole.
 pub fn pole(b: &mut Builder, points: &[Vec3], bend: f32) {
     b.set(Mat::Steel, STAINLESS);
+    grab(b, points, bend);
+}
+
+pub fn yellow_pole(b: &mut Builder, points: &[Vec3], bend: f32) {
+    b.set(Mat::Satin, YELLOW);
+    grab(b, points, bend);
+}
+
+fn grab(b: &mut Builder, points: &[Vec3], bend: f32) {
     let path = if points.len() > 2 {
         fillet(points, bend, 5)
     } else {

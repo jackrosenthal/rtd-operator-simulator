@@ -330,7 +330,11 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool, id: &str) {
         detail,
     };
     // Where the pillar meets the top of the windshield.
-    let head = if flyer { -0.36 } else { -0.295 };
+    let head = if flyer || id.starts_with("proterra") {
+        -0.36
+    } else {
+        -0.295
+    };
     let (list, art) = if flyer {
         (flyer_panels(), &FLYER_ART)
     } else {

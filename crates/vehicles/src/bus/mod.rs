@@ -1,4 +1,4 @@
-//! RTD's buses.
+//! RTD's buses, and the HOP's.
 
 pub mod byd;
 mod byd_cab;
@@ -7,12 +7,15 @@ pub mod common;
 pub mod cutaway;
 mod cutaway_cab;
 mod cutaway_cabin;
+pub mod enc;
 pub mod gillig;
 mod gillig_cab;
 mod gillig_cabin;
+mod lamps;
 pub mod mci;
 mod mci_cab;
 mod mci_cabin;
+pub mod proterra;
 pub mod xcelsior;
 mod xcelsior_cabin;
 
@@ -52,6 +55,10 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         byd::build(spec, detail)
     } else if spec.id.starts_with("ford") {
         cutaway::build(spec, detail)
+    } else if spec.id.starts_with("proterra") {
+        proterra::build(spec, detail)
+    } else if spec.id.starts_with("enc") {
+        enc::build(spec, detail)
     } else {
         gillig::build(spec, detail)
     };

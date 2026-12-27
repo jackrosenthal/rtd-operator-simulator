@@ -1,9 +1,9 @@
-//! Gillig Low Floor, 40-foot and 29-foot.
+//! Gillig Low Floor: 40-foot, 29-foot, and the 35-foot battery-electric bus.
 
 use std::f32::consts::PI;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use rtd_core::vehicle::VehicleSpec;
+use rtd_core::vehicle::{Powertrain, VehicleSpec};
 
 use super::Detail;
 use super::common::*;
@@ -43,6 +43,35 @@ pub fn shell(length: f32) -> Shell {
     }
 }
 
+/// The electric bus carries its batteries between raised sides, which slope
+/// down to the front.
+fn electric_shell(length: f32) -> Shell {
+    Shell {
+        top: 3.40,
+        side: Curve::new(&[
+            (0.3, 0.012),
+            (1.2, 0.0),
+            (2.55, 0.035),
+            (2.75, 0.045),
+            (2.80, 0.075),
+            (3.15, 0.115),
+        ]),
+        edge: Vec2::new(0.22, 0.20),
+        crown: 0.02,
+        sag: Some((2.80, Curve::new(&[(0.55, 0.54), (1.0, 0.30), (1.7, 0.0)]))),
+        ..shell(length)
+    }
+}
+
+fn trough(length: f32) -> Trough {
+    Trough {
+        s: [1.45, length],
+        half: 0.80,
+        floor: 2.83,
+        open: true,
+    }
+}
+
 /// Heights shared by the exterior, interior, and cab.
 pub const FLOOR: f32 = 0.38;
 pub(super) const SILL: f32 = 1.46;
@@ -67,14 +96,18 @@ const GLAZING: Glazing = Glazing {
 };
 const SIGN: [Vec2; 2] = [Vec2::new(-0.95, 2.475), Vec2::new(0.95, 2.785)];
 
+/// What the cabin follows, in every low-floor bus with this cab.
 pub(super) struct Plan {
     pub skin: Skin,
+    pub glass: [Vec2; 2],
     pub short: bool,
+    pub electric: bool,
 }
 
 fn plan(spec: &VehicleSpec) -> Plan {
     let l = spec.length;
-    let short = l < 11.0;
+    let short = l < 10.0;
+    let electric = matches!(spec.powertrain, Powertrain::BatteryElectric { .. });
     let front_axle = spec.axles[0].offset;
     let rear_axle = spec.axles[1].offset;
     let door = |i: usize| {
@@ -85,7 +118,8 @@ fn plan(spec: &VehicleSpec) -> Plan {
     let [r0, r1] = door(1);
     let win = |a: f32, b: f32| Window::new([a, b], [SILL, HEAD], Pane::Vent(VENT));
     // Windows measured from side photos of 6320 and 6221, and of 3001 and
-    // 3007 for the short bus.
+    // 3007 for the short bus, and from a photo of HOP 34 for the electric
+    // one, whose street side is assumed.
     let tail = l - 1.04;
     let (right, left) = if short {
         (
@@ -101,6 +135,25 @@ fn plan(spec: &VehicleSpec) -> Plan {
                 win(4.46, 5.66),
                 win(5.75, 6.95),
                 win(7.04, 8.30),
+            ],
+        )
+    } else if electric {
+        (
+            vec![
+                win(d1 + 0.09, 2.88),
+                win(2.94, 3.97),
+                win(4.03, r0 - 0.06),
+                win(r1 + 0.06, 7.25),
+                win(7.31, 8.51),
+                win(8.57, 9.88),
+            ],
+            vec![
+                win(2.58, 3.80),
+                win(3.86, 5.05),
+                win(5.11, 6.30),
+                win(6.36, 7.55),
+                win(7.61, 8.72),
+                win(8.78, 9.88),
             ],
         )
     } else {
@@ -167,7 +220,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         windows: right,
         doors: vec![opening(d0, d1), opening(r0, r1)],
         arches: arches.clone(),
-        cuts: vec![vent, curb],
+        cuts: if electric { vec![] } else { vec![vent, curb] },
         panes: vec![],
         seams: vec![
             across(d1, r0, BELT),
@@ -183,7 +236,11 @@ fn plan(spec: &VehicleSpec) -> Plan {
         windows: left,
         doors: vec![],
         arches,
-        cuts: vec![radiator, lower],
+        cuts: if electric {
+            vec![]
+        } else {
+            vec![radiator, lower]
+        },
         panes: vec![],
         seams: vec![
             across(0.37, back, BELT),
@@ -198,7 +255,11 @@ fn plan(spec: &VehicleSpec) -> Plan {
     let r = |a: Vec2, b: Vec2, radii: [f32; 4]| Region::polygon(rounded_rect(a, b, radii, 6));
     Plan {
         skin: Skin {
-            shell: shell(l),
+            shell: if electric {
+                electric_shell(l)
+            } else {
+                shell(l)
+            },
             offset: 0.0,
             skirt: vec![
                 (0.3, 0.33),
@@ -215,7 +276,11 @@ fn plan(spec: &VehicleSpec) -> Plan {
             ],
             front_seams: vec![[v2(-1.6, 1.215), v2(1.6, 1.215)]],
             front_bottom: 0.60,
-            rear_cuts: rear_openings(),
+            rear_cuts: if electric {
+                vec![trough(l).notch()]
+            } else {
+                rear_openings()
+            },
             rear_seams: vec![
                 [v2(-1.6, 1.42), v2(1.6, 1.42)],
                 [v2(-1.08, 1.42), v2(-1.08, 2.68)],
@@ -226,9 +291,15 @@ fn plan(spec: &VehicleSpec) -> Plan {
             ],
             rear_bottom: 0.60,
             open: [false; 2],
-            roof_cuts: vec![],
+            roof_cuts: if electric {
+                vec![trough(l).opening()]
+            } else {
+                vec![]
+            },
         },
+        glass: GLASS,
         short,
+        electric,
     }
 }
 
@@ -274,7 +345,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
             border: if i == 0 { 0.085 } else { 0.135 },
             // Newer buses have windows only in the upper half of the rear door.
             kick: if i == 0 || !newer { 0.14 } else { 1.02 },
-            midrail: None,
+            midrail: (i == 1 && spec.id == "gillig-lf29-hop").then_some(0.95),
             panel: false,
         };
         door_pair(&mut m, detail, body, 0.0, shell, i, d, leaf, FLOOR - 0.02);
@@ -329,7 +400,11 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
         rim(0.0, 0.0),
     );
     bumpers(b, shell);
-    rear(b, shell);
+    if p.electric {
+        pods(b, shell);
+    } else {
+        rear(b, shell, spec.id != "gillig-lf29-hop");
+    }
     // Post between the windshield and the front door, and the door's header.
     let right = shell.side_patch(true);
     b.set(Mat::Satin, BLACK);
@@ -365,12 +440,23 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     // Side grilles.
     let mesh = (Mat::Paint, 0xffffff);
     let left = shell.side_patch(false);
-    let cuts = &p.skin.left.cuts;
-    grille(b, &left, &cuts[0], mesh);
-    grille(b, &left, &cuts[1], mesh);
-    let cuts = &p.skin.right.cuts;
-    grille(b, &right, &cuts[0], (Mat::Satin, 0x3a3b3d));
-    grille(b, &right, &cuts[1], mesh);
+    for r in &p.skin.left.cuts {
+        grille(b, &left, r, mesh);
+    }
+    for (r, bar) in p.skin.right.cuts.iter().zip([(Mat::Satin, 0x3a3b3d), mesh]) {
+        grille(b, &right, r, bar);
+    }
+    if p.electric && b.detail > 0.2 {
+        let z = [SILL - 0.03, HEAD + 0.02];
+        window_band(
+            b,
+            &p.skin,
+            true,
+            z,
+            &[[d1 + 0.05, r0 - 0.04], [r1 + 0.04, 9.92]],
+        );
+        window_band(b, &p.skin, false, z, &[[2.54, 9.92]]);
+    }
     if b.detail > 0.35 {
         // Fuel, coolant, and service doors with latches.
         for (p, s, z, w, h) in [
@@ -431,7 +517,12 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     let wells: Vec<(f32, f32)> = spec.axles.iter().map(|a| (a.offset, 0.585)).collect();
     underbody(b, 1.25, [0.34, l - 0.36], [0.24, 0.34], &wells);
     axles(b, &spec.axles);
-    roof(b, shell, spec, p.short);
+    if p.electric {
+        trough(l).build(b, shell);
+        batteries(b, l);
+    } else {
+        roof(b, shell, spec, p.short);
+    }
 }
 
 fn round(b: &mut Builder, p: &dyn Patch, at: Vec2, r: f32) {
@@ -439,7 +530,7 @@ fn round(b: &mut Builder, p: &dyn Patch, at: Vec2, r: f32) {
     b.sheet(p, &Region::circle(at, r, segs), 0.003, rim(0.002, 0.003));
 }
 
-fn bumpers(b: &mut Builder, shell: &Shell) {
+pub(super) fn bumpers(b: &mut Builder, shell: &Shell) {
     let front = shell.front_patch();
     let x = front.from_side(0.37);
     // Front: a deep rounded rubber section that wraps the corners.
@@ -498,13 +589,9 @@ fn bumpers(b: &mut Builder, shell: &Shell) {
     }
 }
 
-fn rear(b: &mut Builder, shell: &Shell) {
+/// Pods that hold the tail lamps.
+fn pods(b: &mut Builder, shell: &Shell) {
     let p = shell.rear_patch();
-    let mesh = (Mat::Paint, 0xffffff);
-    for r in rear_openings() {
-        grille(b, &p, &r, mesh);
-    }
-    // White pods that hold the tail lamps.
     b.set(Mat::Paint, 0xffffff);
     for y in [-1.0, 1.0] {
         let r = Region::rounded(
@@ -515,16 +602,54 @@ fn rear(b: &mut Builder, shell: &Shell) {
         );
         b.sheet(&p, &r, 0.03, rim(0.02, 0.05));
     }
+}
+
+/// Packs in the trough of the electric bus.
+fn batteries(b: &mut Builder, l: f32) {
+    if b.detail < 0.2 {
+        return;
+    }
+    for (s0, s1, half, top) in [
+        (1.9, 4.3, 0.66, 3.22),
+        (4.5, 6.9, 0.72, 3.16),
+        (7.1, l - 0.5, 0.72, 3.16),
+    ] {
+        b.set(Mat::Satin, 0xe2e1db);
+        b.block(v3(-s1, -half, 2.82), v3(-s0, half, top), 0.03);
+        if b.detail < 0.35 {
+            continue;
+        }
+        b.set(Mat::Satin, 0xc9c8c2);
+        for k in 1..4 {
+            let x = -s0 - (s1 - s0) * k as f32 / 4.0;
+            b.block(
+                v3(x - 0.012, -half + 0.05, top - 0.01),
+                v3(x + 0.012, half - 0.05, top + 0.010),
+                0.004,
+            );
+        }
+    }
+}
+
+fn rear(b: &mut Builder, shell: &Shell, ads: bool) {
+    let p = shell.rear_patch();
+    let mesh = (Mat::Paint, 0xffffff);
+    for r in rear_openings() {
+        grille(b, &p, &r, mesh);
+    }
+    pods(b, shell);
     if b.detail < 0.35 {
         return;
     }
-    // Advertising frame.
-    b.set(Mat::Satin, BLACK);
-    let outer = Region::rounded(v2(-0.93, 0.68), v2(0.93, 1.19), 0.03, 3);
-    let inner = Region::rect(v2(-0.885, 0.72), v2(0.885, 1.15));
-    b.sheet(&p, &outer.minus(&inner), 0.014, rim(0.003, 0.014));
-    b.set(Mat::Paint, 0xffffff);
-    b.sheet(&p, &inner, 0.004, rim(0.0, 0.0));
+    if ads {
+        // Advertising frame.
+        b.set(Mat::Satin, BLACK);
+        let outer = Region::rounded(v2(-0.93, 0.68), v2(0.93, 1.19), 0.03, 3);
+        let inner = Region::rect(v2(-0.885, 0.72), v2(0.885, 1.15));
+        b.sheet(&p, &outer.minus(&inner), 0.014, rim(0.003, 0.014));
+        b.set(Mat::Paint, 0xffffff);
+        b.sheet(&p, &inner, 0.004, rim(0.0, 0.0));
+    }
     // Route sign housing.
     b.set(Mat::Satin, BLACK);
     let sign = Region::rounded(v2(-0.935, 1.69), v2(-0.315, 2.03), 0.05, 4);
@@ -773,7 +898,9 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
         for side in [-1.0f32, 1.0] {
             tail_lens(b, &rear, tail(side, 2), 0.034, 0.069);
         }
-        for x in [-0.065, 0.115] {
+        // The electric bus has no lamps in the middle.
+        let middle: &[f32] = if p.electric { &[] } else { &[-0.065, 0.115] };
+        for &x in middle {
             let q = v2(x, 1.86);
             round_lamp(
                 b,
@@ -859,6 +986,11 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
     });
     lamp(m, detail, "lamp.yield", Mat::LampRed, 0x8a1014, |b| {
         let q = v2(0.93, 2.10);
+        if p.electric {
+            let sign = Region::points(&[(0.93, 1.97), (1.07, 2.21), (0.79, 2.21)]);
+            b.sheet(&rear, &sign, 0.004, rim(0.0, 0.004));
+            return;
+        }
         round_lamp(
             b,
             rear.at(q),
@@ -875,12 +1007,12 @@ fn tail(side: f32, slot: u32) -> Vec2 {
     v2(side * 1.17, 0.765 + 0.175 * slot as f32)
 }
 
-fn signs(m: &mut VehicleModel, p: &Plan, detail: Detail) {
+/// Signs on the front, and in the first window on the curb side.
+pub(super) fn destination(m: &mut VehicleModel, p: &Plan, detail: Detail, z: f32, size: Vec2) {
     let shell = &p.skin.shell;
     let front = shell.front_patch();
-    let size = v2(1.72, 0.19);
-    let c = front.above(v2(0.0, (SIGN[0].y + SIGN[1].y) * 0.5), -0.06);
-    let n = front.normal(v2(0.0, 2.63));
+    let q = v2(0.0, z);
+    let (c, n) = (front.above(q, -0.06), front.normal(q));
     screen(m, detail, "sign.front", c, n, size, [160, 16], true);
     let side = shell.side_patch(true);
     let w = &p.skin.right.windows[0];
@@ -895,18 +1027,30 @@ fn signs(m: &mut VehicleModel, p: &Plan, detail: Detail) {
         [96, 8],
         true,
     );
-    let rear = shell.rear_patch();
-    let q = v2(-0.625, 1.86);
-    screen(
-        m,
-        detail,
-        "sign.rear",
-        rear.above(q, 0.063),
-        rear.normal(q),
-        v2(0.44, 0.19),
-        [48, 16],
-        true,
-    );
+}
+
+fn signs(m: &mut VehicleModel, p: &Plan, detail: Detail) {
+    let shell = &p.skin.shell;
+    let front = shell.front_patch();
+    let z = (SIGN[0].y + SIGN[1].y) * 0.5;
+    destination(m, p, detail, z, v2(1.72, 0.19));
+    if !p.electric {
+        let rear = shell.rear_patch();
+        let q = v2(-0.625, 1.86);
+        screen(
+            m,
+            detail,
+            "sign.rear",
+            rear.above(q, 0.063),
+            rear.normal(q),
+            v2(0.44, 0.19),
+            [48, 16],
+            true,
+        );
+    }
+    if m.id.ends_with("hop") {
+        return;
+    }
     let q = v2(-1.0, 1.52);
     screen(
         m,
