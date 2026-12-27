@@ -1,0 +1,122 @@
+[[place]]
+name = "Underpass below Baseline Road, Boulder"
+evidence = """The aerial of 2022 gives the plan, and the lidar survey of 2020 gives
+the elevations of floors and terraces.  Two photos of 2017 show the north portal:
+the stone, the arch, the letters, the lamps, the railing, and the terraces.  The
+heights of walls come from the same photos.  The arch, the colors, and the
+heights of walls at the south end are assumed, since no photo shows them from the
+ground."""
+sources = ["aerial/DRAPP 2022", "USGS lidar, DRCOG 2020", "reference-images/boulder-baseline-underpass"]
+wall = [
+  # Terraces beside the north portal, from the opening up, west and east.
+  { line = [[-22397.20, 27535.90], [-22395.40, 27532.30]], top = [1638.55, 1638.60], foot = 1637.4, finish = "Sandstone a87462", cap = "Plaster b98575" },
+  { line = [[-22403.40, 27537.70], [-22400.50, 27536.20], [-22398.10, 27534.20], [-22397.90, 27532.05]], top = [1639.65, 1639.62, 1639.62, 1639.62], foot = 1637.8, finish = "Sandstone a87462", cap = "Plaster b98575" },
+  { line = [[-22409.20, 27536.20], [-22405.00, 27536.10], [-22402.00, 27535.00], [-22399.30, 27533.40], [-22399.20, 27531.90]], top = [1640.65, 1640.65, 1640.65, 1640.65, 1640.65], foot = 1639.0, finish = "Sandstone a87462", cap = "Plaster b98575" },
+  { line = [[-22381.50, 27539.80], [-22384.00, 27538.80], [-22385.70, 27537.50], [-22386.10, 27536.20], [-22386.90, 27534.80], [-22387.10, 27533.20]], top = [1638.40, 1638.35, 1638.32, 1638.30, 1638.30, 1638.30], foot = 1637.4, finish = "Sandstone a87462", cap = "Plaster b98575" },
+  { line = [[-22375.60, 27539.30], [-22379.00, 27538.40], [-22382.30, 27537.10], [-22384.10, 27535.70], [-22384.20, 27533.50]], top = [1639.35, 1639.30, 1639.28, 1639.25, 1639.25], foot = 1637.8, finish = "Sandstone a87462", cap = "Plaster b98575" },
+  { line = [[-22373.60, 27535.70], [-22379.20, 27535.80], [-22381.20, 27535.10], [-22381.60, 27533.75]], top = [1640.42, 1640.40, 1640.40, 1640.40], foot = 1638.8, finish = "Sandstone a87462", cap = "Plaster b98575" },
+  # Around the south end: along the platform, west of the stairs, and to the south.
+  { line = [[-22365.60, 27510.20], [-22357.00, 27508.75], [-22342.80, 27508.50]], top = [1640.90, 1640.55, 1640.20], foot = 1636.8, finish = "Plaster d2c4a4", cap = "Plaster ddd2b8", rail = 0.42, fret = true },
+  { line = [[-22373.00, 27506.30], [-22372.40, 27503.40], [-22373.00, 27500.00], [-22373.00, 27498.80]], top = [1641.00, 1640.95, 1640.85, 1640.80], foot = 1636.8, finish = "Plaster d2c4a4", cap = "Plaster ddd2b8", rail = 0.42, fret = true },
+  { line = [[-22370.00, 27498.70], [-22348.00, 27498.40], [-22339.90, 27499.10]], top = [1640.60, 1639.95, 1639.65], foot = 1636.8, finish = "Plaster d2c4a4", cap = "Plaster ddd2b8", rail = 0.42, fret = true },
+  { line = [[-22369.70, 27504.30], [-22369.70, 27498.90]], top = [1638.10, 1640.50], foot = 1636.8, finish = "Plaster d2c4a4", cap = "Plaster ddd2b8", thick = 0.3, rail = 0.42 },
+  # Below the railing between the platform and the way down.
+  { line = [[-22346.90, 27505.90], [-22340.00, 27506.00], [-22334.00, 27506.90], [-22328.80, 27507.40]], top = [1639.65, 1639.65, 1639.40, 1639.20], foot = 1637.9, finish = "Plaster d2c4a4", cap = "Plaster ddd2b8", thick = 0.3, rail = 0.95 },
+]
+
+# Red strips beside the paths.
+[[place.paving]]
+outline = [[[-22368.20, 27508.00], [-22365.70, 27509.60], [-22363.00, 27508.80], [-22363.00, 27507.00], [-22360.40, 27505.80], [-22349.00, 27505.75], [-22349.00, 27505.30], [-22360.50, 27505.30], [-22364.60, 27506.60]]]
+finish = "Smooth b07f70"
+
+[[place.paving]]
+line = [[[-22347.00, 27505.45], [-22340.00, 27505.50], [-22334.00, 27506.30], [-22331.00, 27506.60]]]
+wide = 0.4
+finish = "Smooth b07f70"
+
+[[place.paving]]
+outline = [[[-22397.00, 27536.10], [-22395.60, 27533.40], [-22394.30, 27533.40], [-22394.90, 27535.90], [-22396.00, 27536.90]]]
+finish = "Smooth b07f70"
+
+[[place.paving]]
+line = [[[-22415.00, 27540.60], [-22411.00, 27540.10], [-22406.00, 27540.55], [-22402.00, 27539.80], [-22399.00, 27538.30], [-22396.60, 27536.50]]]
+wide = 0.45
+finish = "Smooth b07f70"
+
+[[place.bed]]
+outline = [[-22395.68, 27532.45], [-22397.74, 27532.25], [-22397.93, 27534.29], [-22400.40, 27536.35], [-22403.22, 27537.81], [-22403.22, 27538.97], [-22400.28, 27538.24], [-22397.34, 27535.79]]
+plants = [{ kind = "Brush", every = 1.7, size = 0.8 }, { kind = "Prairie", every = 1.3, size = 0.7 }]
+
+[[place.bed]]
+outline = [[-22398.10, 27532.21], [-22399.03, 27532.10], [-22399.13, 27533.51], [-22401.92, 27535.16], [-22404.97, 27536.28], [-22409.04, 27536.38], [-22409.10, 27536.86], [-22405.98, 27537.62], [-22403.45, 27537.52], [-22400.60, 27536.05], [-22398.27, 27534.11]]
+plants = [{ kind = "Brush", every = 1.7, size = 0.8 }, { kind = "Prairie", every = 1.3, size = 0.7 }]
+
+[[place.bed]]
+outline = [[-22399.39, 27532.07], [-22403.28, 27531.78], [-22408.86, 27533.15], [-22409.31, 27534.61], [-22409.05, 27536.02], [-22405.03, 27535.92], [-22402.08, 27534.84], [-22399.47, 27533.29]]
+plants = [{ kind = "Brush", every = 1.7, size = 0.8 }, { kind = "Prairie", every = 1.3, size = 0.7 }]
+
+[[place.bed]]
+outline = [[-22386.89, 27533.40], [-22386.73, 27534.74], [-22385.93, 27536.13], [-22385.54, 27537.39], [-22383.91, 27538.64], [-22381.45, 27539.63], [-22377.97, 27540.22], [-22375.78, 27540.68], [-22375.78, 27539.44], [-22379.06, 27538.57], [-22382.39, 27537.26], [-22384.28, 27535.79], [-22384.37, 27533.66]]
+plants = [{ kind = "Brush", every = 1.7, size = 0.8 }, { kind = "Prairie", every = 1.3, size = 0.7 }]
+
+[[place.bed]]
+outline = [[-22384.01, 27533.70], [-22383.92, 27535.61], [-22382.21, 27536.94], [-22378.94, 27538.23], [-22375.66, 27539.10], [-22374.66, 27537.91], [-22373.87, 27535.88], [-22379.23, 27535.98], [-22381.35, 27535.24], [-22381.74, 27533.92]]
+plants = [{ kind = "Brush", every = 1.7, size = 0.8 }, { kind = "Prairie", every = 1.3, size = 0.7 }]
+
+[[place.bed]]
+outline = [[-22381.35, 27533.96], [-22381.05, 27534.96], [-22379.17, 27535.62], [-22373.78, 27535.52], [-22373.78, 27535.05], [-22378.62, 27534.23]]
+plants = [{ kind = "Brush", every = 1.7, size = 0.8 }, { kind = "Prairie", every = 1.3, size = 0.7 }]
+
+[[place.bed]]
+outline = [[-22362.80, 27508.70], [-22357.00, 27507.90], [-22349.10, 27507.80], [-22349.10, 27505.90], [-22360.30, 27505.90], [-22362.80, 27507.20]]
+plants = [{ kind = "Brush", every = 1.9, size = 0.8 }, { kind = "Prairie", every = 1.2, size = 0.7 }]
+
+[[place.bed]]
+outline = [[-22358.40, 27500.90], [-22341.50, 27500.90], [-22340.00, 27499.40], [-22348.00, 27498.80], [-22358.40, 27499.00]]
+plants = [{ kind = "Brush", every = 1.6, size = 0.9 }, { kind = "Prairie", every = 1.2, size = 0.8 }]
+
+[[place.underpass]]
+line = [[-22391.2, 27533.5], [-22369.6, 27508.7]]
+wide = 6.1
+floor = [1637.6, 1637.1]
+rise = 2.7
+lining = "Plaster d9cdb2"
+ceiling = "Plaster cfc6b0"
+relief = "Lines"
+strip = ["Plaster b07f70", 0.45]
+lamps = { every = 4.7, inset = 0.4, size = 0.32, walls = true }
+
+[[place.underpass.portal]]
+face = [[-22378.8, 27534.86], [-22403.3, 27532.25]]
+top = [1641.3, 1641.95]
+thick = 0.7
+arch = [2.3, 2.65]
+band = ["Plaster cdbd97", 0.2]
+finish = "Sandstone a87462"
+cap = "Plaster ddd2b8"
+rail = 0.42
+words = { text = "BASELINE ROAD", high = 0.28, wide = 2.6, up = 1640.75, color = "2c211d", plaque = "Plaster 8c5c4e" }
+
+[[place.underpass.portal]]
+face = [[-22373.35, 27506.7], [-22365.75, 27510.3]]
+top = [1641.0, 1640.9]
+thick = 0.5
+arch = [2.3, 2.65]
+band = ["Plaster cdbd97", 0.2]
+finish = "Plaster d2c4a4"
+cap = "Plaster ddd2b8"
+rail = 0.42
+
+# Above the letters.
+[[place.sconce]]
+at = [[-22391.0, 27533.65, 1641.3]]
+heading = 354
+
+# At both ends of the wall beside the stairs.
+[[place.pier]]
+at = [[-22373.0, 27506.4, 1641.2], [-22373.0, 27498.8, 1641.05]]
+foot = 1636.8
+wide = 0.75
+heading = 0
+finish = "Plaster d2c4a4"
+cap = "Plaster ddd2b8"
