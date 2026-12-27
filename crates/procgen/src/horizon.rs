@@ -1278,7 +1278,8 @@ fn color(p: DVec2, z: f32, n: Vec3, kind: Option<u8>, snow: &SnowLine) -> Vec3 {
         Some(FOREST) => 0.92,
         Some(ROCK) => 0.0,
         Some(BUILT) => 0.35,
-        Some(_) => 0.45 * (1.0 - ramp(3250.0, 3450.0, z)),
+        // Shrubs dot the dry foothills, and groves the meadows higher up.
+        Some(_) => (0.1 + 0.35 * ramp(2250.0, 2700.0, z)) * (1.0 - ramp(3250.0, 3450.0, z)),
         // Ponderosa starts at the foothills, thicker on slopes that face north.
         None => {
             ramp(1780.0, 2150.0, z + 500.0 * north + 260.0 * (patchy - 0.5))
