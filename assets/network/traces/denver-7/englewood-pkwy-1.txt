@@ -5,3 +5,16 @@ map 0 34 <shoulder <drive >drive >shoulder
 map 34 125 <parking <drive >drive >parking
 map 129 146 <shoulder <drive median >drive >shoulder
 map 147 179 <drive median >drive
+walk 5
+7 14 solid@6.4 <drive solid@2.7 <drive:left yy@-.7 >drive curb@-8/-7.2
+14 25 curb@11.4/7.4 <drive:right none@6.4 <drive solid@2.7 <drive:left yy@-.7 >drive curb@-7.2/-6.7
+25 49 curb@7.3/6.4 <drive solid@2.7/2.1 <drive:left yy@-.7/-1.1 >drive curb@-6.7/-6.3
+49 54 curb@6.4/6.2 <drive none@2.1/1 <drive:left yy@-1.1/-.7 >drive curb@-6.3
+54 65 curb@6.2/6.1 <drive yy@-.7/0/.8/1.35 >drive:left none@-.8/-1.8 >drive curb@-6.3
+65 86 curb@6.1/5.8 <drive yy@1.4/1.2 >drive:left solid@-1.7/-2.1 >drive curb@-6.3
+106.5 138.7 curb@5.8/5.7 <drive yturn@1.1/.7 center yy@-1.9/-1.6 >drive curb@-6.4/-6.2
+138.7 147.7 curb@5.8 <drive curb@.7 median curb@-.3 >shoulder y@-1.6 >drive curb@-6.2
+walk 149.4
+151.4 160 curb@5.9/6.1 <drive curb@.8/1.1 median curb@-.1/.1 >shoulder y@-1.5/-1.2 >drive curb@-6.1/-5.9
+160 172 curb@=6.1/6.6/7.8/10.9 <drive curb@1.1/1.5/2.2/3.4 median curb@.1/.4/.8/1.4 >shoulder y@-1.2/-.8/-.1/.6 >drive curb@-5.9/-5.5/-5/-4.3
+good 53 55

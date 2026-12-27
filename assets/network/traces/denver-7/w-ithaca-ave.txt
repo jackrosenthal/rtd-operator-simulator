@@ -2,3 +2,8 @@ street West Ithaca Avenue
 line 39.6519146,-104.9935991 39.6519152,-104.9941579 39.6519171,-104.9948184 39.6519191,-104.9958235
 trips 66
 map 0 191 <parking <drive >drive >parking
+note 0 191 no paint in 2022 or in 2025; cars stand only at the upper curb east of 150
+4 87 curb <shoulder none@3.8 <drive none@0 >drive none@-3.8 >shoulder curb
+106 145 curb <shoulder none@3.8 <drive none@0 >drive none@-3.8 >shoulder curb
+145 180 curb <parking none@3.8 <drive none@0 >drive none@-3.8 >shoulder curb
+180 186 curb <shoulder none@3.8 <drive none@0 >drive none@-3.8 >shoulder curb

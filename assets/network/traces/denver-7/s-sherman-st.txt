@@ -2,3 +2,6 @@ street South Sherman Street
 line 39.6549266,-104.9852465 39.6531994,-104.9852512
 trips 70
 map 0 192 <parking <drive >drive >parking
+8 14 curb <shoulder none@4 <drive none@0 >drive none@-3.7 >shoulder curb
+14 180 curb <parking none@4 <drive none@0 >drive none@-3.7 >parking curb
+180 186 curb <shoulder none@4 <drive none@0 >drive none@-3.7 >shoulder curb

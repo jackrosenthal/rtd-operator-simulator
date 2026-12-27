@@ -4,3 +4,17 @@ trips 60
 map 0 45 <drive <drive <drive <drive:left median >drive >drive >drive
 map 45 406 <drive <drive <drive median >drive >drive >drive
 map 406 419 >drive >drive >drive
+half 24
+stop < 6.5/7.3
+8.5 44.5 curb <drive dash@9.3/8.81 <drive dash@6/5.61 <drive solid@2.7/2.5/2.2 <drive:left curb@-1.04 median curb@-1.8/-2.29 >drive dash@-5.59/-5.42/-5.71 >drive dash@-9/-8.93/-9.29 >drive curb
+44.5 56 curb@=13.1/12.8 <drive dash@8.79 <drive dash@5.58 <drive none@2.2 <drive:left curb@-1.11/-1.26/-1.14 median curb@-2.4 >drive dash@-5.8 >drive dash@-9.4 >drive curb
+56 69 curb <drive dash@8.76 <drive dash@5.52 <drive none@2.2/1.9 <drive:left curb@-1.14/-0.5/0.42/1.26 median curb@-2.3/-1.29/-0.01 >drive:left none@-2.6 >drive dash@-6 >drive dash@-9.55 >drive curb
+69 76 curb <drive dash@8.74 <drive dash@5.48 <drive curb@1.26/1.61 median curb@-0.01/0.51 >drive:left none@-2.7 >drive dash@-6.16 >drive dash@-9.67 >drive curb
+76 88 curb <drive dash@8.72 <drive dash@5.44 <drive curb@1.65 median curb@0.55 >drive:left solid@-2.9 >drive dash@-6.26 >drive dash@-9.7 >drive curb
+88 100.2 curb <drive dash@8.72/8.82 <drive dash@5.44/5.54 <drive none@1.65 >shoulder none@0.55 >drive:left none@-2.9 >drive dash@-6.26/-6.42 >drive dash@-9.7/-9.77 >drive curb
+100.2 112.5 none@12.7/12.8 <drive dash@8.82/8.93 <drive dash@5.54/5.63 <drive none@1.96 >shoulder none@-3 >drive dash@-6.42/-6.59 >drive dash@-9.77/-9.83 >drive curb@-13.3
+112.5 160 curb <drive dash@8.93 <drive dash@5.63 <drive curb@1.96 median curb@-3 >drive dash@-6.59 >drive dash@-9.83 >drive curb@=-13.3
+160 213 curb <drive dash@8.97/9.37 <drive dash@5.67/5.97 <drive curb@2.05/2.3 median curb@-3/-2.62 >drive dash@-6.55/-6.27 >drive dash@-9.86/-9.6 >drive curb@=-13.3/-13.1
+213 382 curb <drive dash@9.37/9.43/9.55/9.59 <drive dash@5.97/6.09/6.25/6.3 <drive curb@2.4 median curb@-2.62/-2.23/-1.76/-1.6 >drive dash@-6.27/-5.95/-5.28/-5.29 >drive dash@-9.6/-9.16/-8.74/-8.59 >drive curb
+382 397 none@13.28/13.65/14.28/15.27 <drive dash@9.68/10.05/10.68/11.67 <drive dash@6.3/6.56/7.21/8.08 <drive curb@2.59/3.08/4.08 median curb@-1.42/-0.74/0.77 >drive dash@-5.25/-5.08/-4.47/-3.86 >drive dash@-8.54/-8.28/-7.71/-7.15 >drive curb
+397 416 curb <drive dash@11.67/13.74/15.69 <drive dash@8.08/10.3/12.2 <drive curb@4.08/7.89 median curb@0.77/2.47/4.67/6.36 >drive dash@-3.86/-2.67/-1.08/0.47 >drive dash@-7.15/-6.1/-4.46/-2.9 >drive curb

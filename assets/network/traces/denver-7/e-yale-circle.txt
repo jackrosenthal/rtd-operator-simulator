@@ -3,3 +3,19 @@ line 39.6675115,-104.9274536 39.6676341,-104.9274495 39.6677666,-104.9274477 39.
 trips 45
 map 0 262 <parking <drive >drive >parking
 map 262 305 <drive >drive:left >drive:right
+note 192 250 Esri's photo of November 13, 2025: a new center line where 2022 shows only bare pavement; its places are read from there, 0.7 m farther left than that photo shows them
+note 14 295 buildings lean over the lower curb from 14 to 50 and from 237 to 295
+6.5 27 curb <drive:right yy@1.6/1.2/.6/.2/0 >drive curb
+27 90 curb <drive yy@-.1/.1/-.1/-.9 >drive curb
+90 106 curb@=4.7/3.26/1.5 <drive yy@-1/-1.57/-2.79/-4.16 >drive curb@=-5.9/-7.25/-9.14
+106 122 curb@=1.5/1.2/1.75/3.5 <drive yy@-4.16/-4.84/-4.26/-2.38 >drive curb@=-9.14/-9.65/-9.2/-8
+122 138 curb@=3.5/5/5.4 <parking none@1.3/2.8/3.2 <drive yy@-2.38/-1.03/-0.4/0 >drive curb@=-8/-6.63/-5.9/-5.5
+138 150 curb <drive yy@0 >drive curb
+150 171 curb <drive yy@-.2/-.5/-1 >drive curb
+171 192 curb <drive yy@-1/-.5/-.2 >drive none@-3.7 >parking curb
+192 213 curb <drive none@-.3/-1.1/-1.6 >drive none@-3.8/-4.8 >parking curb
+213 222 curb <drive yy@=-1.6/-0.77 >drive none@-4.7/-4.2 >parking curb
+222 250 curb <parking none@1.8/3/3.6/3.7 <drive yy@=-0.77/0.32/0.65/0.9 >drive none@-3.8/-2.7/-2.3 >parking curb
+250 294 curb <drive yy@.9/1.1/1.1 >drive curb
+stop > 295.5/295.5
+walk 298/299.3

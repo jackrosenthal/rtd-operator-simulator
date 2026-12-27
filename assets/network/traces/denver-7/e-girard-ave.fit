@@ -1,0 +1,38 @@
+street East Girard Avenue
+line 39.6549700,-104.9853021 39.6549715,-104.9857113 39.6549758,-104.9862795 39.6549763,-104.9866745 39.6549787,-104.9869677 39.6549784,-104.9870844 39.6549748,-104.9875309
+curb <shoulder none <drive none >drive none >parking curb
+3.0 6.38 3.50 0.00 -3.50 -6.33
+60.0 6.53 3.50 0.00 -3.50 -6.08
+curb <shoulder none <drive none >drive none >parking curb
+60.0 6.53 3.50 0.00 -3.50 -6.08
+72.0 6.59 3.50 0.00 -3.50 -6.13
+curb <shoulder none <drive none >drive curb
+72.0 6.59 3.50 0.00 -5.60
+76.0 6.47 3.50 0.00 -4.86
+80.0 6.35 3.50 0.00 -3.78
+81.0 6.32 3.50 0.00 -3.59
+85.0 6.20 3.50 0.00 -3.50
+curb <shoulder none <drive none >drive none >shoulder curb
+103.0 6.76 4.00 0.40 -3.40 -6.13
+108.0 6.71 4.00 0.40 -3.40 -6.13
+curb <parking none <drive none >drive none >parking curb
+108.0 6.71 4.00 0.40 -3.40 -6.13
+119.0 6.63 4.00 0.43 -3.40 -6.13
+140.0 6.76 4.00 0.50 -3.40 -5.95
+curb <shoulder none <drive yy >drive curb
+145.5 6.85 4.30 0.92 -5.80
+157.0 6.74 4.30 0.79 -6.10
+curb <shoulder none <drive yy >drive:left none >drive curb
+157.0 6.74 4.30 0.98 0.79 -6.10
+167.0 6.62 4.30 0.86 -2.60 -6.25
+curb <shoulder none <drive yy >drive:left none >drive curb
+167.0 6.62 4.30 0.86 -2.60 -6.25
+176.0 6.47 4.30 0.68 -2.55 -6.39
+curb <shoulder none <drive yy >drive:left solid >drive curb
+176.0 6.47 4.30 0.68 -2.55 -6.39
+184.5 6.27 4.30 0.70 -2.70 -6.51
+photo esri 60 191 aligned
+note 60 191 Esri's photo of September 6, 2025: new paving, crosswalks, and a corner built out into the street at 74 to 88
+walk 86.6/86.1 6.2 -3.5
+walk 101.0/99.0 6.8 -6.1
+walk 186.4/186.4 6.3 -6.5

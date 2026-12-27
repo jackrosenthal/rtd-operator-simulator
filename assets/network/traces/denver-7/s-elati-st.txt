@@ -13,3 +13,40 @@ map 345 376 <drive >drive:left >drive >parking
 map 376 391 <drive >drive:left >drive
 map 397 433 <parking <drive:right <drive >drive >parking
 map 433 525 <parking <drive >drive >parking
+photo esri 0 56 aligned
+note 0 56 Esri's photo of September 6, 2025: a curb and a hatched strip closed the right-turn lane
+walk 5/3.3
+stop < 8.5
+8.7 18 curb@=5.3/5 <shoulder solid@=4.2/3.7 <drive yy@=1.4/.4 >drive curb@-4.8/-5.1
+18 42 curb@=4.9/4.6/4.3 <shoulder solid@=3.7/3.1/2.7 <drive yy@=.3/-.2/-.5/-.6 >drive curb@-5.1/-6.1
+42 44.5 curb@=4.3 <drive yy@=-.6 >drive curb@-6.1
+44.5 92 curb@6.6/6.2/6.1/6.2 <drive yy@-.7/-.8/-.7/0 >drive curb@-6.1/-6.4/-6.3
+92 106 curb@=6.4/7.9/9.5 <bus none@6 <drive yy@0/.7/1.7 >drive curb@-6.3
+106 122 curb@9.6 <bus none@6 <drive yy@1.7/2.1 >drive curb@-6.3
+122 146 curb@9.6/9.3 <bus none@6/6.2 <drive yy@2.1/2.6 >drive:left solid@-1.6/-1.3 >drive curb@-6.2
+146 163 curb@=9.3/8.3/7.2 <bus none@6.2/6.7 <drive yy@2.6/3 >drive:left solid@-1.3/-1.1 >drive curb@-6.1/-5.8
+163 169.5 curb@=7.2/7.4 <drive yy@3 >drive:left solid@-1.1 >drive curb@-5.7
+169.5 179.5 curb@=7.4/9.1/12.3 <drive:right none@6.5/6 <drive yy@3/2.9 >drive:left solid@-1.1 >drive curb@-5.7
+179.5 186.3 none@6 <drive yy@2.9/2.7 >drive:left solid@-1.1 >drive curb@-5.7
+stop > 186.5
+walk 189/191.9
+walk 207.7/206
+stop < 210.6
+211 230 curb@7.2/6.7 <drive solid@2.4/2.3 <drive:left yy@-1.3/-1.4 >drive curb@-6.6/-6.4
+230 246 curb@6.6 <drive none@2.3/1.7 <drive:left yy@-1.3/0/1.3/1.7 <shoulder yy@-1.4/-1.8 >drive curb@-6.4
+246 253.5 curb@6.6 <drive yy@1.7/1.1/-1.6 <shoulder yy@-1.8 >drive curb@-6.4
+263.5 276 curb@6.6 <drive solid@2 <drive:left yy@-1.4 >drive curb@-6.4
+276 284 curb@6.5 <drive none@2/-.8 <drive:left yy@-1.4/-1 >drive curb@-6.4
+284 295 curb@6.4 <drive yy@-1/.4/1.6 >drive:left none@-1.1/-1.5 >drive curb@-6.4
+295 304.5 curb@6.5 <drive yy@1.6/1.8 >drive:left solid@-1.5 >drive curb@-6.4
+304.5 310 none@6.3 <drive none@1.8 >drive:left solid@-1.5 >drive curb@-6.4
+329.5 364.5 curb@6.4/6.9 <drive yy@1.4/.6 >drive:left solid@-1.9/-2.4 >drive curb@-6.6
+walk 366.3
+walk 397.8
+399.5 424.5 curb@6.5 <drive solid@2.6 <drive:left yy@-1.1 >drive curb@-6.5
+424.5 429 curb@6.5 <drive none@2.6/-.9 <drive:left yy@-1 >drive curb@-6.5
+429 445 curb@6.5 <drive yy@-1 >drive none@-4.2 >parking curb@-6.5
+445 515 curb@6.8 <drive none@-1/-.6 >drive none@-4.2 >parking curb@-6.5/-7
+note 445 515 without a center line; cars park only at the lower curb in 2022
+good 44 45
+good 428 430

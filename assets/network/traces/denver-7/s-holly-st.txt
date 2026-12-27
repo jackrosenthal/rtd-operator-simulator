@@ -5,3 +5,20 @@ map 0 8 <drive >drive
 map 8 40 <drive:through+right <drive:left >drive
 map 40 331 <drive >drive
 map 331 607 <parking <drive >drive >parking
+stop < 20.2
+walk 17.3
+stop > 321.3
+walk 324.3
+walk 338.7
+stop < 341.9
+stop > 602.5
+walk 605.3
+20.5 38 curb <drive:through+right solid@4 <drive:left yy@.9/.8 >drive curb@=-5.6/-5.7
+38 42 curb <shoulder none@4/3.7 <drive yy@.8/.7 >drive none@-3/-3.3 >shoulder curb
+42 86 curb <shoulder none@3.7/3.4/3.1/2.8 <drive ydash@.7/0/-.6/-.8 >drive none@-3.3/-3.6/-4 >shoulder curb
+86 125 curb <parking none@2.8/3/3.3 <drive ydash@-.8/-.4/-.1 >drive none@-4/-3.7/-3.5 >parking curb
+125 312 curb <parking none@3.4 <drive ydash@-.1 >drive none@-3.6 >parking curb
+312 321 curb <shoulder none@3.4 <drive ydash@-.2 >drive none@-3.6 >shoulder curb
+342 352 curb <shoulder none@3.4 <drive ydash@-.1 >drive none@-3.6 >shoulder curb
+352 513 curb <parking none@3.4 <drive ydash@-.1 >drive none@-3.6 >parking curb
+530 602 curb@=6/5.6/5.3/5.5/6.4/7.5 <shoulder none@3.3/2.7/2.4/2.6/3.6/4.8 <drive yy@-.1/-.8/-1/-.6/.3/1.4 >drive none@-3.5/-4.2/-4.4/-4/-3.2/-2.1 >shoulder curb

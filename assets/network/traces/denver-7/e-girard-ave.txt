@@ -3,3 +3,17 @@ line 39.6549700,-104.9853021 39.6549715,-104.9857113 39.6549758,-104.9862795 39.
 trips 106
 map 0 144 <parking <drive >drive >parking
 map 144 191 <parking <drive >drive >drive:right >parking
+photo esri 60 191 aligned
+note 60 191 Esri's photo of September 6, 2025: new paving, crosswalks, and a corner built out into the street at 74 to 88
+3 60 curb <shoulder none@3.5 <drive none@0 >drive none@-3.5 >parking curb
+60 72 curb <shoulder none@3.5 <drive none@0 >drive none@-3.5 >parking curb
+72 85 curb@=6.6/6.4/6.2 <shoulder none@3.5 <drive none@0 >drive curb@=-5.6/-4.8/-3.6/-3.5
+walk 86.6/86.1
+walk 101/99
+103 108 curb <shoulder none@4 <drive none@.4 >drive none@-3.4 >shoulder curb
+108 140 curb <parking none@4 <drive none@.4/.5 >drive none@-3.4 >parking curb
+145.5 157 curb <shoulder none@4.3 <drive yy@.9 >drive curb
+157 167 curb <shoulder none@4.3 <drive yy@.9 >drive:left none@.6/-2.6 >drive curb
+167 176 curb <shoulder none@4.3 <drive yy@.8 >drive:left none@-2.6 >drive curb
+176 184.5 curb <shoulder none@4.3 <drive yy@.7 >drive:left solid@-2.7 >drive curb
+walk 186.4/186.4
