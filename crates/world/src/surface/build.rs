@@ -694,14 +694,18 @@ impl Inputs<'_> {
                 let d = (c.ends[1] - c.ends[0]).normalize_or_zero();
                 [(0, -d), (1, d)].map(|(k, d)| (c.ends[k] - self.origin, d, c.along, c.past[k]))
             })
-            .filter(|c| near(c.0, 20.0) && c.3 > 0.0)
+            .filter(|c| near(c.0, 20.0))
             .filter_map(|(p, d, t, past)| {
+                let past = past?;
+                // Pavement may go on to the nominal edge where people stop
+                // before that.
+                let (p, reach) = (p + d * past.min(0.0), past.abs() + 1.0);
                 // Where a side street opens at the end, people walk to the
                 // closest corner.
                 let beside = [0.0, 1.5, -1.5, 3.0, -3.0, 5.0, -5.0, 7.0, -7.0];
                 beside
                     .iter()
-                    .find_map(|s| curb_hit(&pavement, p + t * *s, d, past + 1.0))
+                    .find_map(|s| curb_hit(&pavement, p + t * *s, d, reach))
             })
             .filter(|r| {
                 tracks

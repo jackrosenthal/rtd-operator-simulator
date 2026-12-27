@@ -7,7 +7,7 @@ use glam::DVec2;
 use rtd_core::world::*;
 
 use super::SurfaceBuilder;
-use super::crosswalk::{Leg, Outward, Walk, crosswalks, traced_stop};
+use super::crosswalk::{Leg, Outward, Walk, crosswalks, traced_stop, way};
 use super::ribbon::{self, continuation, minor, smooth, street, xy};
 use super::ways::{Side, crossed};
 
@@ -75,7 +75,7 @@ impl Path {
     }
 
     /// Meters beyond the pavement edge; negative inside.
-    fn outside(&self, p: DVec2) -> f64 {
+    pub(super) fn outside(&self, p: DVec2) -> f64 {
         self.nearest(p).0
     }
 
@@ -187,6 +187,17 @@ impl Outward for Path {
 }
 
 impl Arm {
+    /// Way outward past the corner.  Both halves of a street may leave from one
+    /// node, and spread before they run side by side.
+    pub(super) fn head(&self, g: &RoadGraph) -> DVec2 {
+        let turns = g.edges[self.chain[0].0.ix()].link;
+        if turns {
+            self.path.at(8.0).1
+        } else {
+            way(&self.path, 16.0)
+        }
+    }
+
     /// Meters outward to the end of the crosswalk, or else of the shared
     /// pavement.
     pub fn clear(&self) -> f64 {
@@ -391,11 +402,10 @@ impl SurfaceBuilder {
         }
         let legs: Vec<Leg<Path>> = arms
             .iter()
-            .zip(&heads)
-            .map(|(a, &head)| Leg {
+            .map(|a| Leg {
                 line: &a.path,
                 chain: a.chain.clone(),
-                head,
+                head: a.head(g),
                 trim: a.trim,
             })
             .collect();

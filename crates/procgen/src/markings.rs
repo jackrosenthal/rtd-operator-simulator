@@ -1233,7 +1233,7 @@ fn crosswalk(
         let first = if way > 0.0 { 0 } else { 1 };
         for k in first.. {
             let d = k as f64 * pitch;
-            if d > half + c.past[usize::from(way > 0.0)] {
+            if d > half + c.past[usize::from(way > 0.0)].unwrap_or(0.0) {
                 break;
             }
             let p = middle + across * (way * d);
@@ -1282,7 +1282,7 @@ fn brick_crosswalk(
     [brick, band]: [MaterialId; 2],
 ) {
     const BAND: f64 = 0.4;
-    let ends = c.ends.map(|p| p - origin);
+    let ends = c.reached().map(|p| p - origin);
     let h = CROSSWALK_WIDTH / 2.0;
     let mut strip = |m: MaterialId, from: f64, to: f64| {
         let [a, b] = [from, to].map(|d| c.along * d);

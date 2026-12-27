@@ -5,6 +5,7 @@ use glam::DVec2;
 use rtd_core::world::*;
 
 use super::SurfaceBuilder;
+use super::junction::Arm;
 use super::ribbon::{self, continuation, street, xy};
 
 pub const CROSSWALK_WIDTH: f64 = 3.0;
@@ -63,6 +64,8 @@ const MEDIAN: f64 = 14.0;
 const SLANT: f64 = 0.42;
 /// Most that a rounded corner widens the pavement.
 const CORNER: f64 = 9.0;
+/// Most that people stop before the nominal edge of the pavement.
+const SHORT: f64 = 3.0;
 
 /// Finds the crosswalk of every arm.  Mapped ones stay in place, and both halves
 /// of a divided street share one line.  `guess` adds crosswalks where the map shows
@@ -268,7 +271,7 @@ fn drawn<T>(g: &RoadGraph, l: &Leg<T>) -> bool {
 
 /// Way outward around `s`, where the centerline itself may bend toward the
 /// middle of the intersection.
-fn way(line: &impl Outward, s: f64) -> DVec2 {
+pub(super) fn way(line: &impl Outward, s: f64) -> DVec2 {
     const SPAN: f64 = 8.0;
     let far = (s + SPAN).min(line.long());
     let near = (far - SPAN).max(0.0);
@@ -370,13 +373,24 @@ pub struct Crosswalk {
     pub along: DVec2,
     /// The road of each half.
     pub edges: Vec<EdgeIx>,
-    /// Meters past each end within which the curb may lie, and 0 at a median.
-    pub past: [f64; 2],
+    /// Meters past each end to the last stripe at most, negative where people
+    /// stop before the nominal edge.  `None` at a median.
+    pub past: [Option<f64>; 2],
 }
 
 impl Crosswalk {
     pub fn middle(&self) -> DVec2 {
         (self.ends[0] + self.ends[1]) / 2.0
+    }
+
+    /// The ends, moved in where people stop before the nominal edge.
+    pub fn reached(&self) -> [DVec2; 2] {
+        let across = (self.ends[1] - self.ends[0]).normalize_or_zero();
+        let short = self.past.map(|d| d.unwrap_or(0.0).min(0.0));
+        [
+            self.ends[0] - across * short[0],
+            self.ends[1] + across * short[1],
+        ]
     }
 }
 
@@ -384,14 +398,14 @@ impl SurfaceBuilder {
     /// Crosswalks of an intersection, one for each street which leads away.
     pub fn crosswalks(&self, junction: JunctionIx) -> Vec<Crosswalk> {
         let mut out: Vec<(usize, Crosswalk)> = Vec::new();
-        let mut arms: Vec<_> = self
-            .arms(junction)
+        let all = self.arms(junction);
+        let mut arms: Vec<_> = all
             .iter()
             .filter_map(|a| a.crosswalk.map(|w| (a, w)))
             .collect();
         // Right to left.
         arms.sort_by(|(a, v), (b, w)| {
-            let left = |a: &super::junction::Arm, w: &Walk| a.path.at(w.at).0.dot(v.across);
+            let left = |a: &Arm, w: &Walk| a.path.at(w.at).0.dot(v.across);
             (v.street.cmp(&w.street)).then(left(a, v).total_cmp(&left(b, w)))
         });
         for (arm, walk) in arms {
@@ -399,7 +413,10 @@ impl SurfaceBuilder {
             let side = walk.across * walk.reach(half, t);
             let edge = arm.edge_at(self, walk.at);
             let node = self.crossing(arm, walk.at);
-            let past = |side: DVec2| self.past(node, p + side, side);
+            let past = |side: DVec2| {
+                let path = self.past(node, edge, p, side);
+                Some(path.min(self.corner(all, arm, p, side)))
+            };
             let last = out.last_mut().filter(|(street, c)| {
                 let step = (p - c.ends[1]).dot(walk.across.perp()).abs();
                 *street == walk.street && step < 1.0
@@ -418,8 +435,8 @@ impl SurfaceBuilder {
                 past: [past(-side), past(side)],
             };
             if let Some((_, c)) = right {
-                c.past[1] = 0.0;
-                new.past[0] = 0.0;
+                c.past[1] = None;
+                new.past[0] = None;
             }
             out.push((walk.street, new));
         }
@@ -427,7 +444,7 @@ impl SurfaceBuilder {
     }
 
     /// The mapped node of the crosswalk `at` meters along an arm.
-    fn crossing(&self, arm: &super::junction::Arm, at: f64) -> Option<NodeIx> {
+    fn crossing(&self, arm: &Arm, at: f64) -> Option<NodeIx> {
         let g = &*self.roads;
         let mut s = 0.0;
         let nodes = arm.chain.iter().map(|&(e, outward)| {
@@ -441,22 +458,56 @@ impl SurfaceBuilder {
             .map(|(_, n)| n)
     }
 
-    /// Meters past the end of a crosswalk to the curb at most.  Mapped paths
-    /// end there, also where the pavement goes on into a turn lane.
-    fn past(&self, node: Option<NodeIx>, end: DVec2, out: DVec2) -> f64 {
+    /// Meters past the nominal edge, which lies at `side` from the middle `p`, to
+    /// the end of the mapped path.  Pavement may go on there into a turn lane,
+    /// and may be narrower than the nominal width.
+    fn past(&self, node: Option<NodeIx>, edge: EdgeIx, p: DVec2, side: DVec2) -> f64 {
         const ERROR: f64 = 0.7;
         let g = &*self.roads;
-        let out = out.normalize_or_zero();
+        let (out, half) = (side.normalize_or_zero(), side.length());
+        let traced = g.edges[edge.ix()].traced.is_some();
         let edges = node.into_iter().flat_map(|n| {
             let edges = g.nodes[n.ix()].edges.iter();
             edges.map(move |e| (n, &g.edges[e.ix()]))
         });
         edges
             .filter(|(_, r)| matches!(r.class, RoadClass::Footway | RoadClass::Cycleway))
-            .map(|(n, r)| if r.from == n { r.to } else { r.from })
-            .map(|n| (xy(g.nodes[n.ix()].pos) - end).dot(out) + ERROR)
-            .filter(|d| *d > 0.0)
+            .filter_map(|(n, r)| {
+                let far = if r.from == n { r.to } else { r.from };
+                let n = &g.nodes[far.ix()];
+                let to = xy(n.pos) - p;
+                let on_street = n.edges.iter().any(|e| street(g.edges[e.ix()].class));
+                let d = to.dot(out) + ERROR - half;
+                let ends = d > 0.0 || !traced && !on_street && d > -SHORT;
+                (ends && to.normalize_or_zero().dot(out) > 0.7).then_some(d)
+            })
             .fold(CORNER, f64::min)
+    }
+
+    /// Meters past the nominal edge to the lanes of the next street around the
+    /// corner.
+    fn corner(&self, arms: &[Arm], arm: &Arm, p: DVec2, side: DVec2) -> f64 {
+        const DEPTH: f64 = 1.0;
+        const STEP: f64 = 0.25;
+        let g = &*self.roads;
+        let (out, half) = (side.normalize_or_zero(), side.length());
+        let link = |a: &Arm| g.edges[a.chain[0].0.ix()].link;
+        let next: Vec<&Arm> = arms
+            .iter()
+            .filter(|a| !link(a) && a.head(g).dot(arm.head(g)).abs() < 0.9)
+            .collect();
+        let inside = |d: f64| {
+            let q = p + out * (half + d);
+            let depth = |a: &&Arm| (-a.path.outside(q), -a.path.outside(p));
+            next.iter()
+                .map(depth)
+                .any(|(q, p)| q > DEPTH && q > p + DEPTH)
+        };
+        let mut d = -SHORT.min(half);
+        while d < CORNER && !inside(d) {
+            d += STEP;
+        }
+        d
     }
 
     /// The crosswalk at a mapped node between intersections.
@@ -490,7 +541,7 @@ impl SurfaceBuilder {
             ends: [p - side, p + side],
             along,
             edges: vec![edge],
-            past: [-side, side].map(|s| self.past(Some(node), p + s, s)),
+            past: [-side, side].map(|s| Some(self.past(Some(node), edge, p, s))),
         })
     }
 
