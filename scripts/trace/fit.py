@@ -586,6 +586,10 @@ def fit(street):
     path.write_bytes(pickle.dumps({state: used}))
     if not rows:
         raise ValueError(f"{street.key} has no rows")
+    rows.sort(key=lambda r: r.a)
+    for r, n in zip(rows, rows[1:]):
+        if r.b > n.a + 0.5:
+            raise ValueError(f"{street.key}: rows {r.a:g} {r.b:g} and {n.a:g} {n.b:g} overlap")
     _join(rows)
 
     bright = flat.image.min(2).astype(np.float32)

@@ -117,13 +117,13 @@ def _edges(image):
     return np.minimum(g / max(np.percentile(g, 90), 1e-3), 1.5).astype(np.float32)
 
 
-def _alignment(street, a, b, step=45.0, pixel=0.15, most=20):
+def _alignment(street, a, b, step=45.0, pixel=0.15, most=20, spread=2.0):
     """Meters along and to the left by which things in Esri's photo lie off their
     place in DRAPP's, every `step` meters."""
     line = street.line[int(a) : int(b) + 2]
     usual = photos.esri_shift(line.mean(0))
     path = CACHE / f"{street.key}.{a:.0f}-{b:.0f}.shift"
-    state = hashlib.md5(line.tobytes() + usual.tobytes()).hexdigest()
+    state = hashlib.md5(line.tobytes() + usual.tobytes() + repr(spread).encode()).hexdigest()
     try:
         kept = pickle.loads(path.read_bytes())
         if kept[0] == state:
@@ -133,12 +133,15 @@ def _alignment(street, a, b, step=45.0, pixel=0.15, most=20):
     photos.fetch(line[::15], 30)
     offsets = np.arange(26, -26, -pixel)
     at = np.linspace(a, b, max(2, round((b - a) / step) + 1))
+    # Prefers small moves, since dashes painted again match far from their place.
+    away = np.arange(-most, most + 1) * pixel
+    small = np.exp(-(away[None] ** 2 + away[:, None] ** 2) / (2 * spread**2))
     moves = []
     for c in at:
         grid = street.grid(np.arange(c - 45, c + 45, pixel).clip(0, street.len), offsets)
         old, new = _edges(photos.drapp(grid)), _edges(photos.esri(grid, usual))
         match = cv2.matchTemplate(old, new[most:-most, most:-most], cv2.TM_CCOEFF_NORMED)
-        i, j = cv2.minMaxLoc(match)[3]
+        i, j = cv2.minMaxLoc(match * small)[3]
         moves.append(((most - i) * pixel, (j - most) * pixel))
     # A bridge or a rebuilt block misleads single places.
     moves = np.pad(np.array(moves), ((2, 2), (0, 0)), mode="edge")
