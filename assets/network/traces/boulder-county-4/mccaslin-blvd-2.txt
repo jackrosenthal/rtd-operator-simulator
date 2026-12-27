@@ -1,7 +1,6 @@
 street McCaslin Boulevard
 line 39.9552702,-105.1657002 39.9553434,-105.1657024 39.9554157,-105.1657056 39.9554851,-105.1657098 39.9555472,-105.1657149 39.9556550,-105.1657259 39.9558458,-105.1657487 39.9559989,-105.1657661 39.9560597,-105.1657740 39.9561196,-105.1657833 39.9561715,-105.1657925 39.9563050,-105.1658177 39.9563765,-105.1658300 39.9564296,-105.1658378 39.9564824,-105.1658440 39.9565175,-105.1658469 39.9565437,-105.1658484 39.9565698,-105.1658494 39.9566040,-105.1658496 39.9566604,-105.1658480 39.9566954,-105.1658457 39.9567287,-105.1658429
 trips 21
-# 40-130: check the median beside the southbound lanes.  The map may widen the street 3 m into the median before the extra left lane opens.
 map 2 10 <bike <drive <drive <drive <drive:left <drive:left median >drive:left >drive:left >drive >drive >bike
 map 13 52 <bike <drive:through+right <drive <drive <drive:left <drive:left median >parking >drive:through >drive:through >drive:through >bike
 map 52 73 <bike <drive:through+right <drive <drive <drive:left <drive:left median >drive:through >drive:through >drive:through >bike
