@@ -237,7 +237,8 @@ right.  `--bare` adds the photo without the map.  `--align` measures how far
 the sources lie from DRCOG's pavement outlines and from each other.  DRAPP and
 NAIP agree with the map within 0.5 m.  Esri lies about 0.9 m west and 1.2 m
 north, more between towers and at the airport, so the tool measures the offset
-every 300 m, and corrects for the offset.
+every 300 m, and corrects for the offset.  In Boulder Canyon, Esri stays 10 to
+20 m off, so use NAIP in the mountains.
 
 In code, `imagery::source::Source::read` returns a `Photo` which covers a box
 in world meters, and `Photo::sample` gives red, green, blue, and infrared.

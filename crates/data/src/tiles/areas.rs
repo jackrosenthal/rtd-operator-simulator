@@ -17,6 +17,7 @@ use tracing::info;
 mod roadways;
 
 use super::{BoxIx, Grader, Inputs, f2, grade};
+use crate::bends::in_mountains;
 use crate::buildings::{Footprint, Source};
 use crate::geom::{self, SegIndex};
 use crate::osm::Tags;
@@ -25,6 +26,8 @@ use rtd_world::surface::platform;
 
 /// Lowest ground in the foothills, in meters.
 const MOUNTAINS: f64 = 1900.0;
+/// The same at Boulder, above the last paved lots of the city.
+const CANYON: f64 = 1685.0;
 
 struct Zone {
     outer: Vec<DVec2>,
@@ -175,8 +178,9 @@ impl Zones {
                 ) => true,
                 Some(_) => false,
                 None => {
-                    grader.graded(geom::centroid(p)) > MOUNTAINS
-                        && !aisles.iter().any(|a| geom::contains(p, *a))
+                    let c = geom::centroid(p);
+                    let low = if in_mountains(c) { CANYON } else { MOUNTAINS };
+                    grader.graded(c) > low && !aisles.iter().any(|a| geom::contains(p, *a))
                 }
             };
             if loose { AreaKind::GravelLot } else { k }
