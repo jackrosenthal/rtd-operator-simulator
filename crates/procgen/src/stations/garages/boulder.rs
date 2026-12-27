@@ -671,8 +671,7 @@ impl Model<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::area;
-    use crate::kit::segment;
+    use crate::kit::{area, segment};
 
     /// Meters from the middle of a bus to the side, with the mirrors.
     const HALF: f32 = 1.5;
