@@ -4,6 +4,7 @@ pub(crate) mod billboards;
 pub(crate) mod canyon;
 mod crossings;
 mod gantries;
+pub(crate) mod grounds;
 mod growth;
 mod items;
 pub(crate) mod lines;
@@ -556,6 +557,7 @@ pub fn build(
             || crate::stations::junction::replaces(p)
             || crate::stations::roofed(p)
             || crate::buildings::fells(p)
+            || grounds::replaces(p)
         {
             continue;
         }
@@ -639,6 +641,7 @@ pub fn build(
     crossings::catenary(&mut s);
     delineators(&mut s);
     billboards::build(&mut s);
+    grounds::build(&mut s);
     growth::build(&mut s);
     s.finish()
 }

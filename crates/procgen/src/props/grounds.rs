@@ -1,0 +1,466 @@
+//! Paving, beds, trees, and furniture of known places, from `assets/grounds`.
+//!
+//! Outlines and places are meters east and north of Union Station, sizes are
+//! meters, and headings are compass degrees.
+
+use std::sync::LazyLock;
+
+use glam::{DVec2, Vec2, Vec3};
+use rtd_core::geo::{TILE_SIZE, TileId};
+use rtd_core::world::{Prop, PropKind};
+use rtd_render::{MaterialId, MeshData, Surface};
+use rtd_world::surface::Triangle;
+use serde::Deserialize;
+
+use super::growth::sprout;
+use super::{Item, Site, lamp_post, plant};
+use crate::buildings::fronts::{Finish, split, tint};
+use crate::drape::{Corner, Drape};
+use crate::kit::{Builder, Color, Rng, Skin, area, contains, inset, polygon, triangulate};
+use crate::paint::GroundMaterials;
+use crate::stations::freeride::paving::{street, walk};
+use crate::trees::Species;
+use crate::trees::undergrowth::Growth;
+
+static KNOWN: LazyLock<Vec<Place>> =
+    LazyLock::new(|| rtd_core::assets::load_all("grounds/").expect("bundled grounds parse"));
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+struct Place {
+    name: String,
+    /// What the shapes and colors come from.
+    evidence: String,
+    sources: Vec<String>,
+    /// Where the map's trees and furniture give way.
+    #[serde(default)]
+    clear: Vec<Outline>,
+    /// Later entries cover earlier ones.
+    #[serde(default)]
+    paving: Vec<Paving>,
+    #[serde(default)]
+    bed: Vec<Bed>,
+    #[serde(default)]
+    tree: Vec<Trees>,
+    #[serde(default)]
+    piece: Vec<Pieces>,
+}
+
+/// Counterclockwise ring, whichever way the file goes around.
+#[derive(Debug, Deserialize)]
+#[serde(from = "Vec<[f32; 2]>")]
+struct Outline {
+    ring: Vec<Vec2>,
+    low: Vec2,
+    high: Vec2,
+}
+
+impl From<Vec<[f32; 2]>> for Outline {
+    fn from(points: Vec<[f32; 2]>) -> Self {
+        let mut ring: Vec<Vec2> = points.into_iter().map(Vec2::from).collect();
+        let base = ring.first().copied().unwrap_or_default();
+        let near: Vec<Vec2> = ring.iter().map(|p| *p - base).collect();
+        if area(&near) < 0.0 {
+            ring.reverse();
+        }
+        Self {
+            low: ring.iter().copied().fold(Vec2::MAX, Vec2::min),
+            high: ring.iter().copied().fold(Vec2::MIN, Vec2::max),
+            ring,
+        }
+    }
+}
+
+impl Outline {
+    fn contains(&self, p: Vec2) -> bool {
+        p.cmpge(self.low).all() && p.cmple(self.high).all() && contains(&self.ring, p)
+    }
+}
+
+/// Paves `outline`, or a strip `wide` meters wide along `line`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Paving {
+    #[serde(default)]
+    outline: Vec<Outline>,
+    #[serde(default)]
+    line: Vec<Vec<[f32; 2]>>,
+    #[serde(default)]
+    wide: f32,
+    finish: Pattern,
+    /// Direction of the long sides of the pavers.
+    #[serde(default)]
+    heading: f32,
+    /// Whether to pave streets as well as walks.
+    #[serde(default)]
+    street: bool,
+}
+
+/// Paving and the color which the ground should have, e.g.,
+/// `"Running 9a5a48"`.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(try_from = "String")]
+struct Pattern {
+    material: fn(&GroundMaterials) -> MaterialId,
+    /// Of the same ground inside a wall.
+    surface: Surface,
+    /// Meters per repeat of an image; other materials ignore this.
+    repeat: f64,
+    tint: Color,
+}
+
+impl TryFrom<String> for Pattern {
+    type Error = String;
+
+    fn try_from(s: String) -> Result<Self, String> {
+        type Of = fn(&GroundMaterials) -> MaterialId;
+        let (name, color) = split(&s)?;
+        // A pattern covers those above, whatever the order in the file.
+        let (material, surface, repeat): (Of, _, _) = match name {
+            "Slabs" => (|m| m.pad, Surface::ConcreteRoad, 1.0),
+            "Running" => (|m| m.unit, Surface::Pavers, 2.4),
+            "Smooth" => (|m| m.smooth, Surface::Sidewalk, 1.0),
+            "Turf" => (|m| m.turf, Surface::Grass, 1.0),
+            "Mulch" => (|m| m.soil, Surface::Mulch, 1.0),
+            _ => return Err(format!("no paving {name}")),
+        };
+        let average = match name {
+            "Running" => 0xd6d6d6,
+            _ => surface.average(),
+        };
+        Ok(Self {
+            material,
+            surface,
+            repeat,
+            tint: tint(color, average),
+        })
+    }
+}
+
+/// Planting inside a wall, or level with the ground without a height.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Bed {
+    outline: Outline,
+    #[serde(default)]
+    height: f32,
+    #[serde(default = "thick")]
+    thick: f32,
+    wall: Option<Finish>,
+    /// The wall's finish covers the top otherwise.
+    cap: Option<Finish>,
+    #[serde(default = "soil")]
+    soil: Pattern,
+    #[serde(default)]
+    plants: Vec<Plants>,
+}
+
+fn thick() -> f32 {
+    0.3
+}
+
+fn soil() -> Pattern {
+    "Mulch 5a4636".to_owned().try_into().unwrap()
+}
+
+/// Plants about `every` meters apart.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Plants {
+    kind: Plant,
+    every: f32,
+    #[serde(default = "one")]
+    size: f32,
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(try_from = "String")]
+struct Plant(Growth);
+
+impl TryFrom<String> for Plant {
+    type Error = String;
+
+    fn try_from(s: String) -> Result<Self, String> {
+        Ok(Self(match s.as_str() {
+            "Brush" => Growth::Brush,
+            "Juniper" => Growth::Juniper,
+            "Reed" => Growth::Reed,
+            "Prairie" => Growth::Prairie,
+            "Privet" => Growth::Privet,
+            _ => return Err(format!("no plant {s}")),
+        }))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Trees {
+    species: Kind,
+    /// East, north, and height of the tree.
+    at: Vec<[f32; 3]>,
+    /// Width of the crown, compared with the species.
+    #[serde(default = "one")]
+    spread: f32,
+    /// Height of the soil over the ground.
+    #[serde(default)]
+    up: f32,
+    /// Whether the walk opens around the trunk.
+    #[serde(default)]
+    well: bool,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(try_from = "String")]
+struct Kind(Species);
+
+impl TryFrom<String> for Kind {
+    type Error = String;
+
+    fn try_from(s: String) -> Result<Self, String> {
+        let kind = Species::ALL.into_iter().find(|k| format!("{k:?}") == s);
+        kind.map(Self).ok_or(format!("no species {s}"))
+    }
+}
+
+/// Lamps, benches, bins, racks, and other models.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pieces {
+    style: Style,
+    /// East, north, and the heading of the front.
+    at: Vec<[f32; 3]>,
+    #[serde(default)]
+    up: f32,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(try_from = "String")]
+struct Style(Item);
+
+impl TryFrom<String> for Style {
+    type Error = String;
+
+    fn try_from(s: String) -> Result<Self, String> {
+        Ok(Self(match s.as_str() {
+            "Acorn" => Item::Acorn,
+            "Bench" => Item::Bench,
+            "Bike Rack" => Item::BikeRack,
+            "Bollard" => Item::Bollard,
+            "Box Planter" => Item::BoxPlanter,
+            "Flagpole" => Item::Flagpole,
+            "Globe" => Item::Globe,
+            "Green Bin" => Item::Bin { blue: false },
+            "Post Top" => Item::PostTop,
+            "Shoebox" => Item::Shoebox,
+            "Trash Can" => Item::TrashCan,
+            "Tub" => Item::Tub,
+            "Wheel Stop" => Item::WheelStop,
+            _ => return Err(format!("no style {s}")),
+        }))
+    }
+}
+
+/// Whether a place's list stands for a tree or a piece of furniture on the map.
+pub(super) fn replaces(p: &Prop) -> bool {
+    let furniture = matches!(
+        p.kind,
+        PropKind::Tree { .. }
+            | PropKind::StreetLight
+            | PropKind::Bench
+            | PropKind::TrashCan
+            | PropKind::PowerPole
+            | PropKind::Bollard
+            | PropKind::Flagpole
+            | PropKind::BikeRack
+    );
+    let at = Vec2::new(p.pos[0], p.pos[1]);
+    furniture && KNOWN.iter().flat_map(|k| &k.clear).any(|o| o.contains(at))
+}
+
+/// Whether paving or a bed covers a place, so that no grass grows there.
+pub(crate) fn covers(at: DVec2) -> bool {
+    let at = at.as_vec2();
+    KNOWN.iter().any(|k| {
+        let paving = k.paving.iter().flat_map(|p| &p.outline);
+        let mut beds = k.bed.iter().map(|b| &b.outline).chain(paving);
+        beds.any(|o| o.contains(at))
+    })
+}
+
+struct Layer<'a> {
+    drape: &'a Drape<'a>,
+    out: &'a mut MeshData,
+    origin: DVec2,
+    m: &'a GroundMaterials,
+}
+
+impl Layer<'_> {
+    fn lay(&mut self, ring: &[Vec2], p: Pattern, heading: f32, on: impl Fn(&Triangle) -> bool) {
+        const LIFT: f32 = 0.0015;
+        // Turns the heading to the image's u.
+        let turn = DVec2::from_angle(f64::from(heading - 90.0).to_radians());
+        let uv = |at: DVec2| turn.rotate(at) / p.repeat;
+        let base = uv(self.origin).floor();
+        let near: Vec<Vec2> = ring
+            .iter()
+            .map(|q| (q.as_dvec2() - self.origin).as_vec2())
+            .collect();
+        let size = Vec2::splat(TILE_SIZE as f32);
+        let low = near.iter().copied().fold(Vec2::MAX, Vec2::min);
+        let high = near.iter().copied().fold(Vec2::MIN, Vec2::max);
+        if high.cmple(Vec2::ZERO).any() || low.cmpge(size).any() {
+            return;
+        }
+        let color = p.tint.map(|c| f32::from(c) / 255.0);
+        let material = (p.material)(self.m);
+        let (points, corners) = triangulate(&polygon(&near));
+        for t in corners.as_chunks::<3>().0 {
+            let c = t.map(|i| {
+                let q = points[i as usize];
+                let at = uv(self.origin + q.as_dvec2()) - base;
+                Corner::new(q, at.as_vec2(), color)
+            });
+            self.drape.polygon(self.out, material, &c, LIFT, &on);
+        }
+    }
+}
+
+/// Paves the base sheet of the tile at `origin`.
+pub(crate) fn lay(drape: &Drape, out: &mut MeshData, origin: DVec2, m: &GroundMaterials) {
+    let mut l = Layer {
+        drape,
+        out,
+        origin,
+        m,
+    };
+    for k in KNOWN.iter() {
+        for p in &k.paving {
+            let on = |t: &Triangle| walk(t) || p.street && street(t);
+            for o in &p.outline {
+                l.lay(&o.ring, p.finish, p.heading, on);
+            }
+            for w in p.line.iter().flat_map(|l| l.windows(2)) {
+                let [a, b] = [w[0], w[1]].map(Vec2::from);
+                let o = (b - a).normalize_or_zero().perp() * p.wide / 2.0;
+                l.lay(&[a - o, b - o, b + o, a + o], p.finish, p.heading, on);
+            }
+        }
+        for b in k.bed.iter().filter(|b| b.height == 0.0) {
+            l.lay(&b.outline.ring, b.soil, 0.0, walk);
+        }
+    }
+}
+
+/// Builds what stands on the ground of the tile.
+pub(super) fn build(s: &mut Site) {
+    let tile = s.input.tile.id;
+    let here = |p: Vec2| TileId::containing(p.as_dvec2()) == tile;
+    for k in KNOWN.iter() {
+        for b in &k.bed {
+            if here(b.outline.low.midpoint(b.outline.high)) {
+                bed(s, b);
+            }
+        }
+        for t in &k.tree {
+            for &[x, y, height] in t.at.iter().filter(|p| here(Vec2::new(p[0], p[1]))) {
+                let foot = foot(s, Vec2::new(x, y));
+                if t.well {
+                    s.beds.push(foot.truncate());
+                    s.add(Item::TreeBed { long: false }, foot, 0.0);
+                }
+                let mut r = Rng::at(x, y);
+                let up = foot + Vec3::Z * t.up;
+                plant(s, up, height, t.spread, t.species.0, &mut r);
+            }
+        }
+        for p in &k.piece {
+            for &[x, y, heading] in p.at.iter().filter(|p| here(Vec2::new(p[0], p[1]))) {
+                let at = foot(s, Vec2::new(x, y)) + Vec3::Z * p.up;
+                let heading = (90.0 - heading).to_radians();
+                if p.style.0.lamp().is_some() {
+                    lamp_post(s, p.style.0, at, heading);
+                } else {
+                    s.add(p.style.0, at, heading);
+                }
+            }
+        }
+    }
+}
+
+fn foot(s: &Site, p: Vec2) -> Vec3 {
+    let near = crate::buildings::terrain(s.input.tile, p);
+    let hit = s.input.surface.at(p.as_dvec2(), near.into(), 6.0);
+    p.extend(hit.map_or(near, |h| h.z as f32))
+}
+
+fn bed(s: &mut Site, b: &Bed) {
+    /// Meters between corners, so that long walls follow the ground.
+    const STEP: f32 = 2.5;
+    /// From the top of the wall to the soil.
+    const SUNK: f32 = 0.08;
+    let ring = &b.outline.ring;
+    if let Some(wall) = b.wall.filter(|_| b.height > 0.0) {
+        let outer: Vec<Vec2> = (0..ring.len())
+            .flat_map(|i| {
+                let (a, z) = (ring[i], ring[(i + 1) % ring.len()]);
+                let n = (a.distance(z) / STEP).ceil().max(1.0) as usize;
+                (0..n).map(move |k| a.lerp(z, k as f32 / n as f32))
+            })
+            .collect();
+        let feet: Vec<Vec3> = outer.iter().map(|p| s.local(foot(s, *p))).collect();
+        let flat: Vec<Vec2> = feet.iter().map(|p| p.truncate()).collect();
+        let inner = inset(&flat, b.thick);
+        let p = &*s.lib.palette;
+        let cap = b.cap.unwrap_or(wall).skin(p);
+        let (wall, up) = (wall.skin(p), Vec3::Z * b.height);
+        let soil = Skin::new(b.soil.surface.into(), b.soil.tint);
+        let tops: Vec<f32> = feet.iter().map(|p| p.z + b.height - SUNK).collect();
+        for out in [&mut s.near, &mut s.far] {
+            for (i, a) in feet.iter().enumerate() {
+                let j = (i + 1) % feet.len();
+                let z = feet[j];
+                let down = Vec3::Z * 0.2;
+                out.quad(wall, [a - down, z - down, z + up, a + up]);
+                let [c, d] = [inner[j].extend(z.z), inner[i].extend(a.z)].map(|p| p + up);
+                out.quad(cap, [a + up, z + up, c, d]);
+                let deep = Vec3::Z * SUNK;
+                out.quad(cap, [c - deep, d - deep, d, c]);
+            }
+            fill(out, soil, &inner, &tops);
+        }
+    }
+    if !s.fine || s.lib.undergrowth <= 0.0 {
+        return;
+    }
+    // Leaves reach past the root.
+    let room = if b.height > 0.0 { b.thick } else { 0.0 };
+    let up = (b.height - SUNK).max(0.0);
+    for (i, p) in b.plants.iter().enumerate() {
+        let mut r = Rng::new(i as u64 ^ u64::from(ring[0].x.to_bits()) << 8);
+        let open = inset(ring, room + 0.3 * p.size);
+        let every = p.every / s.lib.undergrowth.clamp(0.25, 1.0).sqrt();
+        let n = ((b.outline.high - b.outline.low) / every).ceil().as_uvec2();
+        for k in 0..n.x * n.y {
+            let jitter = Vec2::new(r.range(-0.3, 0.3), r.range(-0.3, 0.3));
+            let cell = Vec2::new((k % n.x) as f32, (k / n.x) as f32) + 0.5;
+            let at = b.outline.low + (cell + jitter) * every;
+            if contains(&open, at) {
+                let at = foot(s, at) + Vec3::Z * up;
+                sprout(s, p.kind.0, at, p.size);
+            }
+        }
+    }
+}
+
+/// Fills a ring with soil at a height for each corner.
+fn fill(b: &mut Builder, skin: Skin, ring: &[Vec2], tops: &[f32]) {
+    let (points, corners) = triangulate(&polygon(ring));
+    for t in corners.as_chunks::<3>().0 {
+        b.tri(skin, t.map(|i| points[i as usize].extend(tops[i as usize])));
+    }
+}

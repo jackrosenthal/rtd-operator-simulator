@@ -24,6 +24,7 @@ use crate::landmarks::depot_plaza;
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::{GroundMaterials, VERGE_SHADE};
+use crate::props::grounds;
 use crate::stations::{freeride, junction, plaza, union};
 use crate::streets::Streets;
 use crate::yards::Yards;
@@ -2038,6 +2039,7 @@ pub fn build(
             let drape = Drape::new(s);
             if s.part == 0 {
                 freeride::paving::lay(&drape, out, builder, origin, full, m);
+                grounds::lay(&drape, out, origin, m);
             }
             if full {
                 seams::build(out, s, input.tile, m);

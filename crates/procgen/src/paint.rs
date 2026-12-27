@@ -100,6 +100,10 @@ pub struct GroundMaterials {
     pub pad: MaterialId,
     /// Pavers laid in fields, in the vertex color.
     pub unit: MaterialId,
+    /// Turf, soil, and concrete of `assets/grounds`.
+    pub turf: MaterialId,
+    pub soil: MaterialId,
+    pub smooth: MaterialId,
     /// Tiles which warn riders of a platform's edge.
     pub warning: MaterialId,
 
@@ -119,7 +123,7 @@ const TIE_WOOD: u32 = 0x4f4338;
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 23] {
+    pub fn decals(&self) -> [MaterialId; 26] {
         [
             self.ties,
             self.wood_ties,
@@ -127,6 +131,9 @@ impl GroundMaterials {
             self.patch,
             self.pad,
             self.unit,
+            self.smooth,
+            self.turf,
+            self.soil,
             self.warning,
             self.red_lane,
             self.green_lane,
@@ -183,6 +190,12 @@ impl GroundMaterials {
                 retroreflection: retro,
                 roughness: if s == Surface::RoadPaint { BEADS } else { 1.0 },
                 ..Material::tinted(s, srgb(hex)).mapped(Mapping::World)
+            })
+        };
+        let flat = |s: Surface| {
+            up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                ..Material::surface(s).mapped(Mapping::World)
             })
         };
         let ties = |image| {
@@ -363,10 +376,10 @@ impl GroundMaterials {
                 weathered: false,
                 ..Material::surface(Surface::Snow).mapped(Mapping::World)
             }),
-            pad: up.add_material(&Material {
-                shading: Shading::Decal { wear: 0.0 },
-                ..Material::surface(Surface::ConcreteRoad).mapped(Mapping::World)
-            }),
+            smooth: flat(Surface::Sidewalk),
+            turf: flat(Surface::Grass),
+            soil: flat(Surface::Mulch),
+            pad: flat(Surface::ConcreteRoad),
             unit: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
                 roughness: 0.85,

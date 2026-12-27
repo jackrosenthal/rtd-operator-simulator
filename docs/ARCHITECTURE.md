@@ -168,6 +168,9 @@ research:
   signs.  A front follows a wall of the map's building, and an entry corrects
   that building's height and roof.  Debug builds read the files when the game
   starts, so a change or a new file needs no build.
+- `assets/grounds/<place>.toml`: paving, beds, trees, and furniture of a place
+  which people recognize, and outlines where the map's trees and furniture give
+  way.  Debug builds read these files too.
 - `assets/vehicles/<id>.toml`: one `VehicleSpec` per vehicle type
 
 Mark each entry's `confidence` as `confirmed` (an authoritative source states

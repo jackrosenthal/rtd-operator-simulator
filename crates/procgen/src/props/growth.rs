@@ -92,7 +92,8 @@ fn plot(ground: Ground, cover: Option<f32>, wild: bool, bank: bool) -> Option<Pl
 /// Open land at a spot, unless the ground is steeper than `steep`, the height of
 /// the normal, or a creek flows there.
 fn look(s: &Site, land: Land, at: Vec2, near: f32, steep: f32) -> Option<(Hit, Plot)> {
-    if crate::landmarks::planned(at.as_dvec2()) || crate::stations::table_mesa::bare(at) {
+    let planned = crate::landmarks::planned(at.as_dvec2()) || super::grounds::covers(at.as_dvec2());
+    if planned || crate::stations::table_mesa::bare(at) {
         return None;
     }
     let hit = s.input.surface.at(at.as_dvec2(), near.into(), 6.0)?;
@@ -374,6 +375,15 @@ fn place(s: &mut Site, kind: Growth, at: Vec3, turn: Quat, scale: Vec3, tint: [f
             | Growth::Privet
     );
     s.out.instances.push(i);
+}
+
+/// Sets a plant of a bed.
+pub(super) fn sprout(s: &mut Site, kind: Growth, at: Vec3, size: f32) {
+    let mut r = Rng::at(at.x, at.y);
+    let turn = Quat::from_rotation_z(r.range(0.0, std::f32::consts::TAU));
+    let scale = Vec3::splat(size) * r.range(0.85, 1.1);
+    let tint = [r.range(0.88, 1.06); 3];
+    place(s, kind, at - Vec3::Z * 0.04, turn, scale, tint);
 }
 
 fn shrub(s: &mut Site, kind: Growth, at: Vec2, near: f32, size: f32) {

@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 
 use glam::{Vec2, Vec3};
 use rtd_core::world::{Building, Prop, PropKind, Roof};
-use rtd_render::Surface;
+use rtd_render::{MaterialId, Surface};
 use serde::Deserialize;
 
 mod recess;
@@ -84,48 +84,67 @@ fn parapet() -> f32 {
     0.9
 }
 
+/// Materials of the palette which finishes name, and the average color of each.
+type Named = (&'static str, fn(&Palette) -> MaterialId, u32);
+const NAMED: [Named; 2] = [
+    ("Paint", |p| p.paint, 0xffffff),
+    ("Matte", |p| p.matte, 0xffffff),
+];
+
 /// A surface and the color which the wall should have, e.g.,
 /// `"BrickTan a84a34"`.  `Paint` and `Matte` have no texture.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(try_from = "String")]
-struct Finish {
-    surface: Option<Surface>,
-    gloss: bool,
+pub(crate) struct Finish {
+    coat: Coat,
     tint: Color,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Coat {
+    Surface(Surface),
+    Named(fn(&Palette) -> MaterialId),
 }
 
 impl TryFrom<String> for Finish {
     type Error = String;
 
     fn try_from(s: String) -> Result<Self, String> {
-        let (name, color) = s.split_once(' ').ok_or("expected a surface and a color")?;
-        let Tone(color) = color.to_owned().try_into()?;
-        if matches!(name, "Paint" | "Matte") {
-            return Ok(Self {
-                surface: None,
-                gloss: name == "Paint",
-                tint: color,
-            });
-        }
-        let surface = Surface::ALL.iter().copied().find(|s| s.name() == name);
-        let surface = surface.ok_or(format!("no surface {name}"))?;
-        // Tints only darken a texture.
-        let base = rgb(surface.average());
-        let tint = |i: usize| (u32::from(color[i]) * 255 / u32::from(base[i])).min(255) as u8;
+        let (name, color) = split(&s)?;
+        let named = NAMED.iter().find(|n| n.0 == name);
+        let named = named.map(|n| (Coat::Named(n.1), n.2));
+        let surface = || Surface::ALL.iter().copied().find(|s| s.name() == name);
+        let (coat, average) = named
+            .or_else(|| surface().map(|s| (Coat::Surface(s), s.average())))
+            .ok_or(format!("no surface {name}"))?;
         Ok(Self {
-            surface: Some(surface),
-            gloss: false,
-            tint: [tint(0), tint(1), tint(2), 255],
+            coat,
+            tint: tint(color, average),
         })
     }
 }
 
+/// Name and color of a finish.
+pub(crate) fn split(finish: &str) -> Result<(&str, Color), String> {
+    let (name, color) = finish
+        .split_once(' ')
+        .ok_or("expected a surface and a color")?;
+    let Tone(color) = color.to_owned().try_into()?;
+    Ok((name, color))
+}
+
+/// Tint which gives a texture the color.  Tints only darken.
+pub(crate) fn tint(color: Color, average: u32) -> Color {
+    let base = rgb(average);
+    let tint = |i: usize| (u32::from(color[i]) * 255 / u32::from(base[i])).min(255) as u8;
+    [tint(0), tint(1), tint(2), 255]
+}
+
 impl Finish {
-    fn skin(self, p: &Palette) -> Skin {
-        let mat = match self.surface {
-            Some(s) => s.into(),
-            None if self.gloss => p.paint,
-            None => p.matte,
+    pub(crate) fn skin(self, p: &Palette) -> Skin {
+        let mat = match self.coat {
+            Coat::Surface(s) => s.into(),
+            Coat::Named(of) => of(p),
         };
         Skin::new(mat, self.tint)
     }

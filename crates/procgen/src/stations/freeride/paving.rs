@@ -242,11 +242,11 @@ impl Layer<'_> {
     }
 }
 
-fn street(t: &Triangle) -> bool {
+pub(crate) fn street(t: &Triangle) -> bool {
     matches!(t.ground, Ground::Road(_) | Ground::Gutter)
 }
 
-fn walk(t: &Triangle) -> bool {
+pub(crate) fn walk(t: &Triangle) -> bool {
     !street(t)
         && !matches!(
             t.ground,

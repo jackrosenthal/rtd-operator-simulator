@@ -4,7 +4,7 @@ pub(crate) mod airport;
 mod alley;
 mod commercial;
 pub mod district;
-mod fronts;
+pub(crate) mod fronts;
 mod homes;
 mod industrial;
 mod lot;
