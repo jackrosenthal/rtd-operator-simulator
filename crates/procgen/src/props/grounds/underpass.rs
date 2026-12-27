@@ -199,7 +199,7 @@ impl Underpass {
             (bed.skin(&palette), ends)
         });
         // Pieces which follow the crown.
-        let n = if self.crown > 0.0 { 10 } else { 1 };
+        let n = if self.crown == 0.0 { 1 } else { 10 };
         let steps = || (0..n).map(move |i| [i, i + 1].map(|k| k as f32 / n as f32));
         let up = Vec3::Z * self.rise;
         // Seen from inside, the left wall runs forward, and the right one back.
