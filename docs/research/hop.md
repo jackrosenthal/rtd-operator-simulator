@@ -77,6 +77,10 @@ Bus 16 has a plain white engine door, bus 29 a bare metal one, and bus 30 white 
 between the rear wheel and the lettering, where new panels replaced painted ones.  Bus 16
 carries a hiring sticker on the rear.
 
+Bus 16 had a short dark exhaust pipe in 2025, which the game uses for all four Gillig
+diesels.  Bus 21 had a taller steel one with a flat outlet in 2022.  The ENC's front door
+has white frames (photo), and the game gives the rear door the same (A).
+
 **Before 2018**, buses were white, with teal and purple diamonds and a red "hop" in
 script.  Only a photo of the lower rear was found, so the game does not have this livery.  A
 photo of each side, or of one front corner and the opposite rear corner, would settle the

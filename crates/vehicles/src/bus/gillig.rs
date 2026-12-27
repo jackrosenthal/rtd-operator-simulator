@@ -353,7 +353,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
             border: if i == 0 { 0.085 } else { 0.135 },
             // Newer buses have windows only in the upper half of the rear door.
             kick: if i == 0 || !newer { 0.14 } else { 1.02 },
-            midrail: (i == 1 && spec.id == "gillig-lf29-hop").then_some(0.95),
+            midrail: None,
             panel: false,
         };
         door_pair(&mut m, detail, body, 0.0, shell, i, d, leaf, FLOOR - 0.02);
@@ -727,7 +727,26 @@ fn roof(b: &mut Builder, shell: &Shell, spec: &VehicleSpec, short: bool) {
         &Region::rect(v2(-0.25, -0.77), v2(0.25, 0.77)),
         (Mat::Satin, 0xa9aaa6),
     );
-    exhaust(b, top(-l + 0.38, 0.93));
+    if plain_rear(spec) {
+        short_exhaust(b, top(-l + 0.38, 0.36));
+    } else {
+        exhaust(b, top(-l + 0.38, 0.93));
+    }
+}
+
+/// Short dark pipe which leans toward the street side, where it opens.
+fn short_exhaust(b: &mut Builder, base: Vec3) {
+    let end = base + v3(0.0, 0.17, 0.085);
+    let path = [base - v3(0.0, 0.0, 0.05), base + v3(0.0, 0.09, 0.075), end];
+    b.set(Mat::Satin, 0x35332f);
+    b.tube(&fillet(&path, 0.08, 6), 0.06, 18);
+    b.set(Mat::Matte, 0x050505);
+    b.lathe(
+        end + v3(0.0, 0.002, 0.0),
+        Vec3::Y,
+        &[(0.055, 0.0), (0.0, 0.0)],
+        18,
+    );
 }
 
 /// Low elbow at the street side's rear corner, with a flared outlet which

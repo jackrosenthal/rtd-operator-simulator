@@ -6819,7 +6819,7 @@ evidence = "Via's bus 21, 2022"
 [[livery.graphic]]
 view = "street"
 file = "hop/phone.svg"
-anchor = [7.95, 2.645]
+anchor = [7.95, 2.655]
 size = [1.26, 0.229]
 layer = 20
 uncertainty = 0.03
@@ -6895,8 +6895,8 @@ evidence = "Via's bus 29, 2025"
 [[livery.graphic]]
 view = "curb"
 file = "hop/phone.svg"
-anchor = [8.185, 2.62]
-size = [1.27, 0.2]
+anchor = [8.185, 2.662]
+size = [1.29, 0.21]
 layer = 20
 uncertainty = 0.05
 confidence = "confirmed"
@@ -6905,7 +6905,7 @@ evidence = "Via's bus 29, 2025"
 [[livery.graphic]]
 view = "curb"
 file = "hop/hop-to-it-boulder.svg"
-anchor = [1.87, 2.675]
+anchor = [1.92, 2.675]
 size = [1.8, 0.11]
 layer = 20
 uncertainty = 0.05
@@ -7480,8 +7480,8 @@ evidence = "Via's bus 30, 2024 and 2025"
 [[livery.graphic]]
 view = "street"
 file = "hop/roof-electric.svg"
-anchor = [3.25, 2.89]
-size = [2.5, 0.26]
+anchor = [3.345, 2.915]
+size = [2.69, 0.31]
 layer = 20
 wraps = ["roof-edge"]
 uncertainty = 0.05
