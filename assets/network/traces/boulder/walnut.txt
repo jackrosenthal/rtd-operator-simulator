@@ -1,2 +1,67 @@
 street Walnut Street
 line 40.0162161,-105.2828839 40.0163100,-105.2824316 40.0163541,-105.2822166 40.0163905,-105.2820353 40.0164691,-105.2816383 40.0164989,-105.2814910 40.0165271,-105.2813554 40.0165756,-105.2811298 40.0165945,-105.2810394 40.0166080,-105.2809714 40.0166342,-105.2808350 40.0166478,-105.2807670 40.0166670,-105.2806767 40.0167190,-105.2804402 40.0167472,-105.2803045 40.0167647,-105.2802137 40.0167789,-105.2801338 40.0167938,-105.2800421 40.0168143,-105.2799041 40.0168233,-105.2798467 40.0168352,-105.2797782 40.0168464,-105.2797215 40.0168661,-105.2796313 40.0169377,-105.2793169 40.0169908,-105.2790808 40.0170520,-105.2788113 40.0170689,-105.2787323 40.0170827,-105.2786644 40.0171194,-105.2784711 40.0171331,-105.2784031 40.0171480,-105.2783356 40.0171825,-105.2781900 40.0171972,-105.2781224 40.0172085,-105.2780657 40.0172322,-105.2779406 40.0172456,-105.2778726 40.0172596,-105.2778047 40.0173005,-105.2776128 40.0173233,-105.2774995 40.0173440,-105.2773856 40.0173745,-105.2772024 40.0173844,-105.2771453 40.0173948,-105.2770883 40.0174083,-105.2770202 40.0174250,-105.2769412 40.0174455,-105.2768514 40.0175026,-105.2766169 40.0175237,-105.2765273 40.0175437,-105.2764373 40.0175628,-105.2763470 40.0175879,-105.2762223 40.0176049,-105.2761313 40.0176183,-105.2760512 40.0176414,-105.2759019 40.0176494,-105.2758562 40.0176582,-105.2758108 40.0176655,-105.2757770 40.0176760,-105.2757322 40.0177174,-105.2755650 40.0177412,-105.2754642 40.0177738,-105.2753180 40.0178073,-105.2751599 40.0178397,-105.2750014 40.0179308,-105.2745482 40.0179999,-105.2742085 40.0180218,-105.2740949 40.0180612,-105.2738783 40.0180790,-105.2737875 40.0180957,-105.2737085 40.0181329,-105.2735396 40.0181499,-105.2734606 40.0181662,-105.2733814 40.0181956,-105.2732341 40.0182098,-105.2731663 40.0182250,-105.2730988 40.0182623,-105.2729422 40.0182798,-105.2728634 40.0183416,-105.2725576 40.0184324,-105.2721285 40.0184714,-105.2719360 40.0185423,-105.2715727 40.0185830,-105.2713686 40.0186200,-105.2711875 40.0187510,-105.2705541 40.0188889,-105.2698747
+0 37 curb@7.6 <parking none@3 <drive yy@0 >drive none@-3.7 >parking curb@-7.8
+38 43 curb@7.6 <parking none@3 <drive yy@0 >drive curb@-4
+43 62 curb@7.5 <parking none@3 <drive none@0 >drive none@-4
+62 67.5 curb@3.4 <drive none@0 >drive curb@-3.9
+walk 69.7/69.7
+71.5 74 curb@3.3 <drive yy@-.2 >drive curb@-3.9
+74 145 curb@7.6 <parking none@3 <drive yy@-.2/0 >drive none@-3.5 >parking curb@-7.8
+145 153 curb@7.6 <parking none@3 <drive yy@-.1/-.4 >drive curb@-7.1
+153 158 curb@7.6 <parking none@3 <drive yy@-.7 >drive curb@-7.2
+stop > 157.4
+walk 160.7/160.7
+walk 183/183
+note 43 260 patios stand in the parking stalls in 2022
+186 196 curb@7.6/7.4 >bike solid@4.6/3.5 >drive solid@.8/-1.1 >drive solid@-4.3 >drive:right curb@-7.8
+196 202 curb@7.6/7.4 >parking none@3.4 >drive solid@-1.2 >drive solid@-4.4 >drive:right curb@-7.8
+202 245 curb@7.6/7.4 >parking none@3.4 >drive dash@-1.5/-1 >drive dots@-4.6/-4.4 >drive:right curb@-7.7
+245 261 curb@7.3/7 >parking none@3.3 >drive dash@-.9/0 >drive solid@-4.3/-3.4 >drive:right curb@-7.5/-6.8
+261 271 curb@6.9/6.6 >parking none@3.6 >drive dash@.2/.5 >drive dots@-3.3/-2.7 >drive:right curb@-6.6
+stop > 271.5
+walk 274.8/274.8
+walk 297/297
+300 311 curb@4 >drive dash@.1/-.1 >drive none@-4.2
+311 322 curb@7.3 >parking none@3.5 >drive dash@-.2/-.5 >drive curb@-4.5
+322 386 curb@7.8/7.4 >parking none@3.4 >drive dash@-.6/-1.5 >drive none@-4 >parking curb@-7.3
+stop > 390.3
+walk 393.7/393.7
+walk 413.7/413.7
+416 422 curb@2.7 >drive dash@-1.8 >drive curb@-5.7
+422 434 curb >parking none@2.8 >drive dash@-1.7 >drive curb@-5.8
+434 489 curb >parking none@2.8 >drive dash@-1.5/-.9 >drive none@-4.2 >parking curb@-7.6
+489 503 curb >parking none@3 >drive dash@-.6/.2 >drive curb@-6.5/-4.5
+stop > 505.2/502.5
+walk 508/506.5
+walk 529.7/529.7
+535 565 curb@7.3 >parking solid@5.7/4.7 >drive dash@2.5/1.4 >drive dash@.4/-1.7 >drive none@-5.2 >bus curb@-8
+565 577 curb >parking none@4.7 >drive dash@1.3 >drive dash@-1.8/-2.1 >drive none@-5.2 >parking curb@-8
+577 609 curb >parking none@5 >drive:left solid@1.2/1.9 >drive:left solid@-2.1/-1.4 >drive none@-5.2 >parking curb@-7.9
+609 621 curb >drive:left solid@1.9/3.3 >drive:left solid@-1.4/-.6 >drive curb@-7.6/-6.5
+stop > 621.4
+walk 624.3/624.3
+walk 646/646
+stop < 649
+650 659 curb@8 <bike dots@3.4 <drive yy@-.1 >drive curb@-7.7
+659 724 curb <parking solid@5 <bike solid@3.2 <drive yy@-.2 >drive solid@-3.7 >bike solid@-5.5 >parking curb@-7.7
+724 738 curb <shoulder none@5 <bike solid@3.2 <drive yy@-.1 >drive dots@-3.6 >bike dots@-5.4 >shoulder curb@-7.6
+walk 739.7/739.7
+766 849 curb <parking solid@5.3/5.5 <bike solid@3.2/3.6 <drive yy@.1/.4 >drive solid@-3.5/-3 >bike solid@-5.3/-4.7 >parking curb
+stop > 853.2
+walk 856.3/856.3
+walk 877.2/877.2
+stop < 880.2
+886 945 curb <parking solid@4.5/5.3 <bike solid@3.1/3.8 <drive yy@-.3/-.5 >drive solid@-3.8/-4.1 >bike solid@-5.6 >parking curb@-7.8
+945 957 curb <parking solid@5.3/5.7 <bike solid@3.8/4.1 <drive yy@-.4/.6 >drive solid@-4.1/-4.9 >bike solid@-5.6/-6.4 >parking curb@-7.8
+957 971 curb <shoulder none@5.7 <bike none@4.2 <drive yy@.6/1 >drive:left solid@-2.5 >drive dots@-5/-6.3 >bike curb@-7.8
+stop > 972.2
+walk 975.2/975.2
+walk 994.3/994.3
+stop < 997.6
+998 1008 curb@5.6/4.6 <bike dots@4.6/3.6 <drive curb@1/.2 median curb@-1.9/-1.1 >drive solid@-5.5/-4.7 >bike curb@-7/-6.4
+1008 1017 curb@4.6/4.3 <bike none@3.5/3.1 <drive yy@.5/0 >shoulder yy@-.9/-.3 >drive solid@-4.7/-3.8 >bike curb@-6.2/-4.9
+1017 1027 curb@4.3/6.3 <bike solid@3.1 <drive yy@-.1 >drive solid@-3.7/-3.3 >bike curb@-4.8/-6.5
+1027 1088 curb@6.9 <parking solid@4.3 <bike solid@2.9 <drive yy@-.1 >drive solid@-3.3 >bike solid@-4.8 >parking curb@-7.2
+walk 1091.5/1091.5
+walk 1110.5/1110.5
+1112 1149 curb@6.6 <parking none@4.5 <bike solid@3.2 <drive yy@-.1 >drive solid@-3.5/-3.7 >bike solid@-5.2 >parking curb@-7.3

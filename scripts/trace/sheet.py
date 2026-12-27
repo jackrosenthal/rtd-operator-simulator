@@ -25,6 +25,15 @@ BORDERS = {
 WIDE, LEFT, TOP = 1540, 44, 20
 
 
+def lighten(im):
+    """Brings out what lies in shadows."""
+    im = im.astype(np.float32)
+    level = cv2.GaussianBlur(im, (0, 0), 9)
+    gain = np.clip(120 / np.maximum(level, 1), 1, 12)
+    dark = np.clip(gain.min(2, keepdims=True) - 1, 0, 1)
+    return np.clip(im * gain + dark * (im - level) * gain, 0, 255).astype(np.uint8)
+
+
 class Strip:
     """A stretch of the street in one row of the sheet."""
 
@@ -122,12 +131,15 @@ def strips(flat, a, b, each):
         a += each
 
 
-def sheet(flat, a, b, each, photos_=("used",), rows=None, marks=()):
+def sheet(flat, a, b, each, photos_=("used",), rows=None, marks=(), light=False):
     """One picture under the other: the photos named, and the fit."""
     out = []
     for strip in strips(flat, a, b, each):
         for name in photos_:
-            out.append(strip.frame(strip.photo(name == "esri")))
+            photo = strip.photo(name == "esri")
+            out.append(strip.frame(lighten(photo) if light else photo))
         if rows is not None:
-            out.append(strip.frame(strip.draw(strip.photo(False), rows, marks)))
+            photo = strip.photo(False)
+            photo = lighten(photo) if light else photo
+            out.append(strip.frame(strip.draw(photo, rows, marks)))
     return np.vstack(out)

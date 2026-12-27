@@ -60,14 +60,25 @@ def _outline_shift(flat, step=40.0, window=90.0, reach=0.75):
                 if a - b >= 2.0 and abs(o) <= flat.half - 1.6:
                     score[i] += edges[flat.rows(o + tries), col]
                     count[i] += 1
-    at, best = [], []
-    for c in np.arange(0, flat.len + step, step):
+    at = np.arange(0, flat.len + step, step)
+    total = np.zeros((len(at), len(tries)))
+    for k, c in enumerate(at):
         m = np.abs(s - c) < window / 2
-        total = score[m].sum(0) / max(count[m].sum(), 1) - np.abs(tries) * 4
-        at.append(c)
-        best.append(tries[int(total.argmax())])
-    calm = [np.median(best[max(0, i - 2) : i + 3]) for i in range(len(best))]
-    return at, np.convolve(np.pad(calm, 1, "edge"), [0.25, 0.5, 0.25], "valid")
+        total[k] = score[m].sum(0) / max(count[m].sum(), 1) - np.abs(tries) * 4
+    # The outlines drift slowly.  Gutters and sidewalks look like curbs in places.
+    stay = 200 * np.abs(tries[:, None] - tries[None])
+    back = np.zeros(total.shape, int)
+    for k in range(1, len(at)):
+        ways = total[k - 1][:, None] - stay
+        back[k] = ways.argmax(0)
+        total[k] += ways.max(0)
+    pick = [int(total[-1].argmax())]
+    for k in range(len(at) - 1, 0, -1):
+        pick.append(int(back[k][pick[-1]]))
+    best = tries[pick[::-1]]
+    for a, b, by_hand in flat.street.shifts:
+        best = np.where((at >= a - step / 2) & (at <= b + step / 2), by_hand, best)
+    return at, best
 
 
 def _dynamic_width(kind, left, right, by_hand):
@@ -178,6 +189,12 @@ class Fitter:
                 y = np.interp(np.arange(n), at, o)
                 cost = 2 * (1 - len(near) / n) + 0.3 * _far(y, goal)
                 out.append((y, cost, "curb", set(at)))
+                # The shape of the outline, at the place set by hand.
+                t = np.linspace(-1, 1, n)
+                ends = np.polyfit(t, goal - y, 1) if n > 5 else [0, (goal - y).mean()]
+                out.append(
+                    (y + np.polyval(ends, t), cost - 0.3 * _far(y, goal) + 0.35, "curb", set(at))
+                )
         return out
 
     def _paint_choices(self, s, goal, border):
@@ -511,6 +528,7 @@ def fit(street):
         kept = pickle.loads(path.read_bytes())
     except FileNotFoundError:
         kept = {}
+    state += repr(street.shifts)
     kept, used, fitter = kept.get(state, {}), {}, None
     rows, other, fine = [], [], []
     for text in street.rows:

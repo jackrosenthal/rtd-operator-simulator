@@ -50,7 +50,7 @@ class Street:
         self.key = key
         self.path = TRACES / f"{key}.txt"
         self.head, self.rows, self.map, self.names = [], [], [], []
-        self.half, self.newer = 20.0, []
+        self.half, self.newer, self.shifts = 20.0, [], []
         for text in self.path.read_text().splitlines():
             text = text.split("#")[0].strip()
             word, _, rest = text.partition(" ")
@@ -66,6 +66,9 @@ class Street:
             elif word == "map":
                 a, b, lanes = rest.split(maxsplit=2)
                 self.map.append((float(a), float(b), lanes.split()))
+            elif word == "shift":
+                *ends, by = (float(v) for v in rest.split())
+                self.shifts.append((*(ends or (0, np.inf)), by))
             elif word and word != "trips":
                 self.rows.append(text)
                 if text.startswith("photo esri"):
@@ -139,8 +142,8 @@ def flat(street):
             e = min(k + 1500, j)
             image[:, k:e] = photos.esri(street.grid(s[k:e], offsets))
     cv2.imwrite(f"{base}.png", image[:, :, ::-1])
-    strokes = paint.find(image, PIXEL, street.half, street.newer)
     pavement = _pavement(street)
+    strokes = paint.find(image, PIXEL, street.half, street.newer, pavement)
     Path(f"{base}.pkl").write_bytes(
         pickle.dumps({"state": state, "strokes": strokes, "pavement": pavement})
     )

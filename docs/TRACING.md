@@ -41,7 +41,7 @@ uv run scripts/trace/trace.py sheet denver-1/15th-st-1 0 440 /tmp/a.jpg --fit
 A sheet lays the street flat, and the street runs from left to right.  Numbers
 on top are meters along the street.  Numbers on the side are meters from the
 line of the street, positive to the left, i.e., up.  Use `--each 55` for a
-closer look.
+closer look, and `--light` to see into the shadows of buildings.
 
 `rtd-data build --traces assets/network/traces` lays changed traces without
 compiling the program again.
@@ -79,8 +79,9 @@ Turns follow the lane as the arrows show them: `>drive:left`,
 
 The program places each line by itself.  Where the result is wrong, add the
 distance from the line of the street: `dash@-3.4`.  Several numbers spread
-evenly over the row: `curb@-9.2/-11` for a curb which leaves the street.  The
-program still snaps to paint or to a curb nearby.
+evenly over the row: `curb@-9.2/-11` for a curb which leaves the street.  Lines
+still snap to paint nearby.  Curbs keep the shape which the survey gives them,
+within about 0.25 m of your number.
 
 ### Junctions
 
@@ -95,6 +96,7 @@ the other side.  The lanes cross a break of up to 45 m by themselves.
 | `walk 239/234.5` | Middle of a crosswalk at the upper and the lower curb |
 | `island 439,-10 452,-9.9 454.5,-11.5` | Corners of an island beside the lanes, as meters along and to the left |
 | `photo esri 676 1628` | Uses the newer photo there |
+| `shift -0.35`, `shift 0 800 -0.35` | How far the curbs of the survey lie from those in the photo, to the left, where the program finds a wrong value |
 | `half 26` | Meters to look at on each side, 20 unless given |
 | `gap 700 745 bridge work` | The photo does not show the lanes, and why |
 | `note 302 338 text` | Anything the next reader should know |

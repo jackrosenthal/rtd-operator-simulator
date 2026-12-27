@@ -145,7 +145,8 @@ def propose(street):
 
     def real(q):
         newer = any(a <= q["s"].mean() <= b for a, b in street.newer)
-        least = 11 if newer else 18 if q["yellow"] else 24
+        long = q["painted"] > 12 and q["duty"] > 0.6
+        least = 11 if newer else (10 if long else 16) if q["yellow"] else 24
         return q["painted"] >= 8 and q["strength"] >= least and q["duty"] >= 0.17
 
     lines = [q for q in flat.strokes if real(q)]

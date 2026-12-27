@@ -1,2 +1,42 @@
 street 15th Street
 line 40.0146296,-105.2746600 40.0148567,-105.2747335 40.0150834,-105.2748094 40.0157624,-105.2750416 40.0161713,-105.2751827 40.0162499,-105.2752081 40.0163989,-105.2752536 40.0164687,-105.2752765 40.0165208,-105.2752949 40.0165727,-105.2753145 40.0166243,-105.2753350 40.0167188,-105.2753736 40.0167619,-105.2753905 40.0168052,-105.2754066 40.0168573,-105.2754247 40.0171539,-105.2755232 40.0174237,-105.2756154 40.0174935,-105.2756388 40.0175722,-105.2756637 40.0177039,-105.2757024 40.0177563,-105.2757191 40.0177824,-105.2757284 40.0178169,-105.2757416 40.0179283,-105.2757881 40.0179800,-105.2758085 40.0180233,-105.2758245 40.0181622,-105.2758739 40.0183007,-105.2759256 40.0183527,-105.2759444 40.0184049,-105.2759623 40.0184486,-105.2759762 40.0185891,-105.2760176 40.0186504,-105.2760367 40.0187199,-105.2760610 40.0188410,-105.2761066 40.0189016,-105.2761287 40.0189625,-105.2761501 40.0190495,-105.2761797 40.0191542,-105.2762146 40.0192502,-105.2762458 40.0193464,-105.2762763 40.0195216,-105.2763305 40.0196088,-105.2763592 40.0196523,-105.2763746 40.0197041,-105.2763941 40.0199453,-105.2764895 40.0200230,-105.2765192 40.0201009,-105.2765479 40.0202225,-105.2765910 40.0205359,-105.2766985 40.0207793,-105.2767835
+walk 6.3/2.8
+stop < 9.7
+11 27 curb@5.6 <drive solid@2.6 <drive:left yy@-.7 >drive none@-3.8 >parking curb@-6
+30 82 curb@5.6 <parking none@3.4 <drive yy@-.5 >drive none@-3.9 >parking curb@-6.1
+walk 97/95
+104 172 curb@5.6 <parking none@3.4 <drive yy@-.1 >drive none@-3.8 >parking curb@-6
+176 187 curb@5.6 <drive yy@.1/1.2 >shoulder yy@-.4/-.7 >drive curb@-6
+187 198 curb@5.6 <drive yy@1.2/2.1 >shoulder yy@-.7/1.8 >drive:left none@-1.1 >drive curb@-6
+198 219 curb@5.6 <drive yy@2.1 >drive:left solid@-1.2 >drive curb@-5.9
+stop > 219.7
+walk 222.8/222.8
+walk 249.7/249.7
+stop < 252.7
+254 277 curb@5.8 <drive solid@.6 <drive:left yy@-2.5 >drive curb@-6.8
+277 284 curb@5.7 <drive none@.6 <drive:left yy@-2.3/-1.2 >shoulder yy@-2.5/-2 >drive curb@-6.8
+284 300 curb@5.6 <drive yy@-1.2/-.7 >shoulder yy@-2/-.9 >drive curb@-6.8
+300 311 curb@5.6 <drive yy@-.8 >drive curb@-6.8
+311 319 curb@5.6 <drive yy@-.8 >drive none@-3.6 >drive:right curb@-6.8
+319 336 curb@5.6 <drive yy@-.7 >drive:through solid@-3.6 >drive:right curb@-6.8
+stop > 337.7
+walk 340.7/340.7
+walk 362.3/362.3
+366 373 curb@6.4 >drive solid@3.4/1.8 >drive solid@-.6/-1.7 >drive:right curb
+373 418 curb@6.9 >parking none@4.6 >drive dash@1.4/.9 >drive dots@-1.9/-2.7 >drive:right curb
+418 438 curb@6.8 >parking none@4.4 >drive dash@.8 >drive solid@-2.8 >drive:right curb@-5.6
+438 451 curb@4.4 >drive dash@.8/1.1 >drive solid@-2.7/-2.3 >drive:right curb@-5.6
+stop > 452
+walk 455.5/455.5
+walk 479/479
+484 488 curb@4.3 >drive solid@1 >drive curb@-4.5
+489 498 curb@4.4 >drive dash@1.1 >drive none@-2.6 >parking curb@-7.7
+499 528 curb@7 >parking none@4.3 >drive dash@1.2/1.5 >drive none@-2.5 >parking curb@-7.7
+529 539 curb@4.6 >drive dash@1.5 >drive none@-2.4 >parking curb@-7.5
+541 557 curb@7 >parking none@4.5 >drive dash@1.7/2 >drive none@-2 >parking curb@-7.3
+560 569 curb@4.8/6 >drive solid@2.2/2.7 >drive curb@-4.8/-5.8
+walk 572.7/572.7
+walk 594.6/594.6
+stop < 598
+600 614 curb@5.7 <parking none@3.5 <drive yy@-.3 >drive none@-4 >parking curb@-6.2
+614 681 curb@5.7 <parking none@3.5 <drive none@-.3 >drive none@-4 >parking curb@-6.2

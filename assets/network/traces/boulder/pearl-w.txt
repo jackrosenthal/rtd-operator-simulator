@@ -1,2 +1,17 @@
 street Pearl Street
 line 40.0168820,-105.2848195 40.0169142,-105.2846730 40.0169813,-105.2843810 40.0170034,-105.2842795 40.0170195,-105.2842002 40.0170500,-105.2840409 40.0170637,-105.2839729 40.0170782,-105.2839051 40.0171186,-105.2837251 40.0171427,-105.2836121 40.0172752,-105.2829666 40.0173394,-105.2826492 40.0173584,-105.2825587 40.0174023,-105.2823556 40.0174261,-105.2822425 40.0174821,-105.2819708 40.0175645,-105.2815626 40.0175861,-105.2814609 40.0176039,-105.2813822
+0 55 curb@7.8 <parking none@3.2 <drive yy@.1/-.9 >drive none@-4.1 >parking curb@-6.2/-7
+55 62 curb@7.7 <parking none@3.2 <drive yy@-1 >drive none@-4.1 >drive:right curb@-7.1
+62 72 curb@7.6 <parking none@3.2 <drive yy@-1 >drive solid@-4.1 >drive:right curb@-7.2
+stop > 73.8/71.2
+walk 78.8/75.3
+walk 102.5/99.8
+stop < 105/102.8
+note 104 299 closed to cars in the photo of 2022, and open again in Esri's of October 22, 2025, with the same lines and stalls
+106 163 curb@7.3 <parking none@2.6 <drive yy@-1.5 >drive none@-5 >parking curb@-7.4
+166 183 curb@3 <drive yy@-1.4 >drive curb@-7/-5.5
+walk 186.3/186.3
+walk 206/206
+209 214 curb@3.1 <drive yy@-1.4 >drive curb@-5
+214 285 curb@7 <parking none@3 <drive yy@-1.6 >drive none@-4.4 >parking curb@-6.5
+286 299 curb@3 <drive yy@-1.5 >drive curb@-6

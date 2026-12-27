@@ -5,8 +5,14 @@
 """Traces the lanes of streets from aerial photos.  See docs/TRACING.md."""
 
 import argparse
+import os
 import sys
 import time
+
+# Several of these run at once, beside other work.
+for name in ("OMP", "OPENBLAS", "MKL"):
+    os.environ[f"{name}_NUM_THREADS"] = "1"
+os.nice(10)
 
 import cv2
 
@@ -15,6 +21,9 @@ import photos
 import propose
 import sheet
 import street as streets
+
+
+cv2.setNumThreads(1)
 
 
 def show(path, image):
@@ -60,7 +69,7 @@ def run_sheet(args):
     rows, marks = fit.read(s) if args.fit else (None, ())
     wanted = args.photo or ([] if args.fit else ["used"])
     end = min(args.to, s.len)
-    show(args.out, sheet.sheet(flat, args.start, end, args.each, wanted, rows, marks))
+    show(args.out, sheet.sheet(flat, args.start, end, args.each, wanted, rows, marks, args.light))
     if "esri" in wanted:
         print("Esri's photo was taken on", photos.esri_date(s.at([(args.start + end) / 2])[0][0]))
 
@@ -105,6 +114,7 @@ def main():
         choices=("used", "esri"),
         help="add a photo without lanes: the one which the rows use, or Esri's newest",
     )
+    q.add_argument("--light", action="store_true", help="brighten what lies in shadows")
     q.add_argument("--each", type=float, default=110.0, help="meters in each line of the sheet")
     q.set_defaults(run=run_sheet)
 

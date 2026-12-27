@@ -97,9 +97,11 @@ def _without_twins(strokes):
         a, b = q["s"][0], q["s"][-1]
         for r in yellow[bisect.bisect_left(starts, a - longest) : bisect.bisect_right(starts, b)]:
             lo, hi = max(a, r["s"][0]), min(b, r["s"][-1])
+            if hi - lo <= 0.4 * (b - a):
+                continue
             mid = (lo + hi) / 2
             apart = np.interp(mid, q["s"], q["o"]) - np.interp(mid, r["s"], r["o"])
-            if hi - lo > 0.4 * (b - a) and abs(apart) < 0.13:
+            if abs(apart) < 0.13:
                 return True
         return False
 
@@ -152,10 +154,23 @@ def _link(strokes, gap=11.0):
     return out
 
 
-def find(image, pixel, half, newer=()):
+def _off_road(shape, pixel, half, pavement):
+    """Pixels more than 2 m from the pavement."""
+    high, low = np.full(shape[1], np.inf), np.full(shape[1], -np.inf)
+    for s, row in zip(*pavement):
+        if row:
+            i = slice(int(s / pixel), int((s + 1) / pixel) + 1)
+            high[i], low[i] = max(r[0] for r in row) + 2, min(r[1] for r in row) - 2
+    offset = half - np.arange(shape[0]) * pixel
+    return (offset[:, None] > high) | (offset[:, None] < low)
+
+
+def find(image, pixel, half, newer=(), pavement=((), ())):
     """Lines of paint: stations, offsets to the left, color, how much of the
     length is painted, and how strong the paint is."""
     w, y = contrast(image, pixel, newer)
+    off = _off_road(w.shape, pixel, half, pavement)
+    w[off] = y[off] = 0
     strokes = _strokes(((w, 11, False), (y, 9, True)), pixel, half)
     lines = _link([q for q in strokes if q["clear"]])
     lines += _link([q for q in strokes if not q["clear"]])

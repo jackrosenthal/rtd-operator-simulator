@@ -1,2 +1,44 @@
 street Pearl Street
 line 40.0189037,-105.2750837 40.0189581,-105.2748238 40.0189907,-105.2746654 40.0190880,-105.2741780 40.0191364,-105.2739402 40.0192909,-105.2731937 40.0195727,-105.2718247 40.0197648,-105.2708974 40.0200580,-105.2694596 40.0201047,-105.2692333 40.0201569,-105.2689848
+0 14 curb <parking none@4.8 <drive yy@1.1 >drive:left solid@-1.6 >drive none@-5 >parking curb@-7.6
+14 18 curb@6.2/5.6 <drive yy@1.1 >drive:left solid@-1.7 >drive curb@-6/-5.7
+walk 19.7/19.7
+walk 40.2/40.2
+note 45 80 patios stand in the parking stalls in 2022
+42 49 curb@5.4 <drive solid@1.1 <drive:left yy@-1.8 >drive curb@-5.5
+50 67 curb <parking none@4.6 <drive solid@1.1 <drive:left yy@-1.8 >drive none@-5.2 >parking curb@-7.6
+67 73 curb <parking none@4.6 <drive none@1.2 <drive:left yy@-1.7/-1.3 >drive none@-5.2 >parking curb@-7.6
+73 88 curb <parking none@4.7 <drive yy@-1.3/.4 >drive none@-5.2 >parking curb@-7.6
+88 96 curb <parking none@4.8 <drive yy@.4/1.3 >drive:left none@-1.5 >drive none@-5.2 >parking curb@-7.6
+96 127 curb <parking none@4.8 <drive yy@1.5 >drive:left solid@-1.5 >drive none@-5.2 >parking curb@-7.6
+127 132 curb@6/4.8 <drive yy@1.5 >drive:left solid@-1.5 >drive curb@-7/-5.7
+stop > 132.4
+stop < 160
+161 165 curb@4.9/5.6 <drive solid@1.2 <drive:left yy@-1.8 >drive curb@-5.6
+165 188 curb <parking none@4.8 <drive solid@1.2 <drive:left yy@-1.8 >drive none@-5.2 >parking curb@-7.6
+188 197 curb <parking none@4.8 <drive none@1.2 <drive:left yy@-1.7/-1.1 >drive none@-5.2 >parking curb@-7.6
+197 212 curb <parking none@4.8 <drive yy@-1.1/.8 >drive none@-5.2 >parking curb@-7.6
+212 220 curb <parking none@4.8 <drive yy@.8/1.1 >drive:left none@-1.9 >drive none@-5.2 >parking curb@-7.6
+220 243 curb <parking none@4.8 <drive yy@1.2 >drive:left solid@-1.9 >drive none@-5.2 >parking curb@-7.6
+244 250 curb@6/5.2 <drive yy@1.2 >drive:left solid@-1.8 >drive curb@-6.5/-5.7
+walk 252/252
+275 281 curb@5.1/5.6 <drive solid@1.4 <drive:left yy@-1.9 >drive curb@-5.7
+282 289 curb <parking none@4.9 <drive solid@1.4 <drive:left yy@-2 >drive none@-5.2 >parking curb@-7.8
+289 299 curb <parking none@4.9 <drive none@1.4 <drive:left yy@-2 >drive none@-5.2 >parking curb@-7.8
+299 335 curb <parking none@4.9 <drive yy@1.4 >shoulder yy@-2.1 >drive none@-5.2 >parking curb@-7.8
+335 351 curb <parking none@4.9 <drive yy@1.4 >drive:left none@-2.1 >drive none@-5.2 >parking curb@-7.8
+351 366 curb <parking none@4.9 <drive yy@1.4 >drive:left solid@-2.1 >drive none@-5.2 >parking curb@-7.8
+walk 367.8/367.8
+walk 389.8/389.8
+392 404 curb <parking none@4.9 <drive solid@1.5 <drive:left yy@-2.1 >drive none@-5.2 >parking curb@-7.8
+404 416 curb <parking none@4.9 <drive none@1.5 <drive:left yy@-2.1 >drive none@-5.2 >parking curb@-7.8
+416 443 curb <parking none@4.9 <drive yy@1.5 >shoulder yy@-2.1 >drive none@-5.2 >parking curb@-7.8
+443 449 curb <parking none@4.9 <drive yy@1.6 >drive:left none@-2 >drive none@-5.2 >parking curb@-7.8
+449 465 curb <parking none@4.9 <drive yy@1.6 >drive:left solid@-1.9 >drive none@-5.2 >parking curb@-7.7
+stop > 465.7
+walk 468.7/468.7
+walk 490/490
+stop < 493.8/492.8
+494 509 curb <parking none@4.9 <drive solid@1.6 <drive:left yy@-1.8 >drive none@-5.2 >parking curb@-7.5
+509 515 curb <parking none@4.9 <drive none@1.6 <drive:left yy@-1.8 >drive none@-5.2 >parking curb@-7.5
+515 538 curb <parking none@4.9 <drive yy@1.4 >shoulder yy@-1.8 >drive none@-5.2 >parking curb@-7.5
