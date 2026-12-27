@@ -5,7 +5,7 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use glam::{DVec3, Vec2, Vec3};
 use rtd_render::{MaterialId, Surface};
 
-use super::{Rest, RestKind, transit};
+use super::{Rest, RestKind, pearl, transit};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
 
@@ -45,6 +45,28 @@ pub enum Item {
     Mall,
     /// Downtown Boulder's globes on stone piers.
     Globe,
+    /// Pearl Street's post with five globes.
+    Globes {
+        banners: bool,
+    },
+    /// Four pipes on a stone pier, with flowerpots or banners.
+    Column {
+        pots: bool,
+    },
+    /// Wood bench, with room for people on both sides without a back.
+    Slats {
+        back: bool,
+    },
+    /// Column of posters.
+    Posters,
+    /// Bars around the trunk of a young tree.
+    Guard,
+    Urn {
+        dark: bool,
+    },
+    /// Trash and recycling in one case.
+    Bins,
+    StreetClock,
     PostTop,
     /// Twenty Ninth Street's: a bell on the arm of a rust-brown post, with a
     /// banner on the other side.
@@ -324,6 +346,7 @@ impl Item {
         let (ahead, benches, walls): (f64, &[(f64, f64)], Option<f64>) = match self {
             Item::Bench => (0.07, &[(0.0, 0.9)], None),
             Item::Settee { .. } => (0.07, &[(0.0, SETTEE)], None),
+            Item::Slats { .. } => (0.05, &[(0.0, 1.0)], None),
             Item::ShelterVault(_) => (-0.43, &[(-0.35, 1.15)], Some(1.85)),
             Item::ShelterBlue => (-0.4, &[(-0.4, 1.0)], Some(2.0)),
             Item::ShelterGlass(_) => (-0.4, &[(-0.5, 1.0)], Some(2.1)),
@@ -379,6 +402,8 @@ impl Item {
             | Item::Bell { .. }
             | Item::Mall
             | Item::Globe
+            | Item::Globes { .. }
+            | Item::Column { .. }
             | Item::PostTop
             | Item::Platform { .. } => &[0.1, 0.01],
             Item::Lantern { .. } => &[0.14, 0.02],
@@ -440,6 +465,8 @@ impl Item {
             Item::Lantern { .. } => [0.0, 3.75],
             Item::Mall => [0.0, 3.75],
             Item::Globe => [0.0, 4.35],
+            Item::Globes { .. } => [0.0, 4.3],
+            Item::Column { .. } => [0.0, 4.2],
             Item::PostTop => [0.0, 3.9],
             Item::Bell { .. } => [0.55, 4.2],
             Item::Platform { .. } => [0.0, 4.6],
@@ -763,6 +790,14 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 .collect();
             b.lathe(p.lamp(Lamp::Warm), Vec3::Z * 4.26, &globe, sides.max(8));
         }
+        Item::Globes { banners } => pearl::globes(b, p, banners, fine),
+        Item::Column { pots } => pearl::column(b, p, pots, fine),
+        Item::Slats { back } => pearl::slats(b, p, back, fine),
+        Item::Posters => pearl::posters(b, p, fine),
+        Item::Guard => pearl::guard(b, p),
+        Item::Urn { dark } => pearl::urn(b, p, dark, fine),
+        Item::Bins => pearl::bins(b, p, fine),
+        Item::StreetClock => pearl::clock(b, p, fine),
         Item::PostTop => {
             let s = p.painted(BLACK);
             b.tube(s, Vec3::ZERO, Vec3::Z * 0.12, 0.15, 0.13, sides, true);
@@ -2522,6 +2557,8 @@ mod tests {
             Item::Bench,
             Item::Settee { back: true },
             Item::Settee { back: false },
+            Item::Slats { back: true },
+            Item::Slats { back: false },
             Item::ShelterVault(None),
             Item::ShelterBlue,
             Item::ShelterGlass(0),

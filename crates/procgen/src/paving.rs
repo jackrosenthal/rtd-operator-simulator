@@ -81,6 +81,45 @@ pub fn running() -> Image {
     }
 }
 
+/// Pavers of 0.2 m by 0.1 m in a herringbone, nearly white.
+pub fn herringbone() -> Image {
+    /// Paver widths across the image.
+    const WIDTHS: i64 = 16;
+    let wide = SIZE as i64 / WIDTHS;
+    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    for y in 0..SIZE as i64 {
+        for x in 0..SIZE as i64 {
+            let (i, j) = (x / wide, y / wide);
+            let (u, v) = (x % wide, y % wide);
+            // Each step up moves the pattern of two flat and two upright halves
+            // over by one.
+            let k = (i - j).rem_euclid(4);
+            let (flat, half) = (k < 2, [0, 1, 1, 0][k as usize]);
+            let (at, first) = if flat {
+                ([u + half * wide, v], [i - half, j])
+            } else {
+                ([v + half * wide, u], [i, j - half])
+            };
+            let edge = at[0]
+                .min(2 * wide - 1 - at[0])
+                .min(at[1])
+                .min(wide - 1 - at[1]);
+            let joint = [0.7, 0.95, 1.0][edge.min(2) as usize];
+            let [a, b] = first.map(|c| c.rem_euclid(WIDTHS));
+            let tone = 0.88 + 0.16 * unit(a, b, 86);
+            let warm = 0.05 * (unit(a, b, 87) - 0.5);
+            let k = joint * tone * (0.93 + 0.14 * unit(x, y, 88)) * 225.0;
+            rgba.extend([1.0 + warm, 1.0, 1.0 - warm].map(|c| (k * c).min(255.0) as u8));
+            rgba.push(255);
+        }
+    }
+    Image {
+        width: SIZE,
+        height: SIZE,
+        rgba,
+    }
+}
+
 /// Meters per repeat of [`bands`].
 pub const BANDS: f32 = 8.0;
 

@@ -100,6 +100,7 @@ pub struct GroundMaterials {
     pub pad: MaterialId,
     /// Pavers laid in fields, in the vertex color.
     pub unit: MaterialId,
+    pub herringbone: MaterialId,
     /// Turf, soil, and concrete of `assets/grounds`.
     pub turf: MaterialId,
     pub soil: MaterialId,
@@ -123,7 +124,7 @@ const TIE_WOOD: u32 = 0x4f4338;
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 26] {
+    pub fn decals(&self) -> [MaterialId; 27] {
         [
             self.ties,
             self.wood_ties,
@@ -131,6 +132,7 @@ impl GroundMaterials {
             self.patch,
             self.pad,
             self.unit,
+            self.herringbone,
             self.smooth,
             self.turf,
             self.soil,
@@ -384,6 +386,11 @@ impl GroundMaterials {
                 shading: Shading::Decal { wear: 0.0 },
                 roughness: 0.85,
                 ..Material::image(up.create_image(paving::running()))
+            }),
+            herringbone: up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                roughness: 0.85,
+                ..Material::image(up.create_image(paving::herringbone()))
             }),
             warning: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },

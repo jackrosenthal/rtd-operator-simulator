@@ -486,6 +486,7 @@ pub struct Palette {
     /// Two-sided and thin: chain-link mesh with holes.
     pub chain_link: MaterialId,
     pickets: MaterialId,
+    hoops: MaterialId,
 }
 
 /// RTD's logo, shared with the vehicles' liveries.
@@ -774,6 +775,7 @@ impl Palette {
             }),
             chain_link: chain_link(up),
             pickets: pickets(up),
+            hoops: hoops(up),
             letters,
             atlas,
             uploader: up.clone(),
@@ -916,6 +918,17 @@ impl Palette {
         let q = [a, z, z + up, a + up];
         let uv = [0.0, 1.0, 1.0, 0.0].map(|u| Vec2::new(u * count / PICKETS as f32, 0.0));
         let skin = Skin::new(self.pickets, c);
+        b.quad_uv(skin, q, uv);
+        b.quad_uv(skin, [q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
+    }
+
+    /// Fence of overlapping hoops above the line from `a` to `z`.
+    pub fn hoops(&self, b: &mut Builder, c: Color, [a, z]: [Vec3; 2]) {
+        let up = Vec3::Z * HOOP[1];
+        let count = (a.distance(z) / HOOP[0]).round().max(1.0) / PICKETS as f32;
+        let q = [a, z, z + up, a + up];
+        let uv = [[0.0, 1.0], [count, 1.0], [count, 0.0], [0.0, 0.0]].map(Vec2::from);
+        let skin = Skin::new(self.hoops, c);
         b.quad_uv(skin, q, uv);
         b.quad_uv(skin, [q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
     }
@@ -1064,6 +1077,46 @@ fn pickets(up: &Uploader) -> MaterialId {
         alpha_test: true,
         wires: true,
         ..Material::plain([1.0; 3], 0.8)
+    })
+}
+
+/// Meters between hoops, and up to their tops.  Each reaches from the hoop
+/// before to the hoop after.
+const HOOP: [f32; 2] = [0.11, 0.36];
+
+fn hoops(up: &Uploader) -> MaterialId {
+    const WIRE: f32 = 0.007;
+    let size = [256u32, 128];
+    let pixel = [
+        HOOP[0] * PICKETS as f32 / size[0] as f32,
+        HOOP[1] / size[1] as f32,
+    ];
+    let r = HOOP[0] - WIRE;
+    let top = HOOP[1] - HOOP[0];
+    let mut rgba = Vec::with_capacity((size[0] * size[1] * 4) as usize);
+    for y in 0..size[1] {
+        for x in 0..size[0] {
+            let u = (x as f32 + 0.5) * pixel[0] % HOOP[0];
+            let v = HOOP[1] - (y as f32 + 0.5) * pixel[1];
+            let near = [-1.0, 0.0, 1.0, 2.0].map(|k| {
+                let d = u - k * HOOP[0];
+                let to = if v > top { d.hypot(v - top) } else { d.abs() };
+                (to - r).abs()
+            });
+            let d = near.into_iter().fold(f32::MAX, f32::min);
+            let a = ((WIRE - d) / pixel[0] + 0.5).clamp(0.0, 1.0);
+            rgba.extend([255, 255, 255, (a * 255.0) as u8]);
+        }
+    }
+    let image = Image {
+        width: size[0],
+        height: size[1],
+        rgba,
+    };
+    up.add_material(&Material {
+        color_map: Some(up.create_image(image)),
+        alpha_test: true,
+        ..Material::plain([1.0; 3], 0.6)
     })
 }
 

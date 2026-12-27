@@ -10,6 +10,7 @@ mod items;
 pub(crate) mod lines;
 pub(crate) mod lots;
 pub(crate) mod mountain;
+mod pearl;
 pub(crate) mod regulatory;
 mod screen;
 pub(crate) mod signals;
@@ -1044,6 +1045,8 @@ pub(crate) fn tone(at: Vec2, item: Item) -> [f32; 3] {
             | Item::Lantern { .. }
             | Item::Mall
             | Item::Globe
+            | Item::Globes { .. }
+            | Item::Column { .. }
             | Item::PostTop
     ) {
         return kelvin(3000.0);

@@ -13,10 +13,10 @@ use rtd_world::surface::Triangle;
 use serde::Deserialize;
 
 use super::growth::sprout;
-use super::{Item, Site, lamp_post, plant};
+use super::{Item, Site, lamp_post, pearl, plant};
 use crate::buildings::fronts::{Finish, split, tint};
 use crate::drape::{Corner, Drape};
-use crate::kit::{Builder, Color, Rng, Skin, area, contains, inset, polygon, triangulate};
+use crate::kit::{Builder, Color, Rng, Skin, area, contains, inset, polygon, rgb, triangulate};
 use crate::paint::GroundMaterials;
 use crate::stations::freeride::paving::{street, walk};
 use crate::trees::Species;
@@ -132,6 +132,7 @@ impl TryFrom<String> for Pattern {
         let (material, surface, repeat): (Of, _, _) = match name {
             "Slabs" => (|m| m.pad, Surface::ConcreteRoad, 1.0),
             "Running" => (|m| m.unit, Surface::Pavers, 2.4),
+            "Herringbone" => (|m| m.herringbone, Surface::Pavers, 1.6),
             "Smooth" => (|m| m.smooth, Surface::Sidewalk, 1.0),
             "Turf" => (|m| m.turf, Surface::Grass, 1.0),
             "Mulch" => (|m| m.soil, Surface::Mulch, 1.0),
@@ -139,7 +140,7 @@ impl TryFrom<String> for Pattern {
             _ => return Err(format!("no paving {name}")),
         };
         let average = match name {
-            "Running" => 0xd6d6d6,
+            "Running" | "Herringbone" => 0xd6d6d6,
             _ => surface.average(),
         };
         Ok(Self {
@@ -171,6 +172,9 @@ struct Bed {
     flush: bool,
     #[serde(default)]
     plants: Vec<Plants>,
+    /// Whether low hoops stand around the plants.
+    #[serde(default)]
+    hoops: bool,
 }
 
 fn thick() -> f32 {
@@ -265,22 +269,34 @@ impl TryFrom<String> for Style {
     fn try_from(s: String) -> Result<Self, String> {
         Ok(Self(match s.as_str() {
             "Acorn" => Item::Acorn,
-            "Bell" => Item::Bell { banner: false },
+            "Banner Column" => Item::Column { pots: false },
             "Bell Banner" => Item::Bell { banner: true },
+            "Bell" => Item::Bell { banner: false },
             "Bench" => Item::Bench,
             "Bike Rack" => Item::BikeRack,
+            "Bins" => Item::Bins,
             "Bollard" => Item::Bollard,
             "Box Planter" => Item::BoxPlanter,
+            "Dark Urn" => Item::Urn { dark: true },
+            "Five Globes" => Item::Globes { banners: false },
+            "Five Globes and Banners" => Item::Globes { banners: true },
             "Flagpole" => Item::Flagpole,
             "Globe" => Item::Globe,
             "Green Bin" => Item::Bin { blue: false },
             "Post Top" => Item::PostTop,
+            "Pot Column" => Item::Column { pots: true },
+            "Posters" => Item::Posters,
             "Shoebox" => Item::Shoebox,
+            "Slat Bench" => Item::Slats { back: true },
             "Slat Bin" => Item::SlatBin,
-            "Stop Sign" => Item::StopSign { all_way: false },
+            "Slat Seat" => Item::Slats { back: false },
             "Stop Sign All Way" => Item::StopSign { all_way: true },
+            "Stop Sign" => Item::StopSign { all_way: false },
+            "Street Clock" => Item::StreetClock,
             "Trash Can" => Item::TrashCan,
+            "Tree Guard" => Item::Guard,
             "Tub" => Item::Tub,
+            "Urn" => Item::Urn { dark: false },
             "Wheel Stop" => Item::WheelStop,
             _ => return Err(format!("no style {s}")),
         }))
@@ -418,6 +434,9 @@ pub(super) fn build(s: &mut Site) {
                 } else {
                     s.add(p.style.0, at, heading);
                 }
+                if p.style.0 == Item::StreetClock {
+                    pearl::wind(s, at, heading);
+                }
             }
         }
     }
@@ -464,6 +483,13 @@ fn bed(s: &mut Site, b: &Bed) {
                 out.quad(cap, [c - deep, d - deep, d, c]);
             }
             fill(out, soil, &inner, &tops);
+            if b.hoops {
+                for (i, a) in inner.iter().enumerate() {
+                    let j = (i + 1) % inner.len();
+                    let ends = [a.extend(tops[i]), inner[j].extend(tops[j])];
+                    p.hoops(out, rgb(0x1b1c1d), ends);
+                }
+            }
         }
     }
     if !s.fine || s.lib.undergrowth <= 0.0 {

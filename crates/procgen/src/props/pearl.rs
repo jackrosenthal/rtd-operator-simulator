@@ -1,0 +1,465 @@
+//! Furniture of Pearl Street in Boulder.
+
+use std::f32::consts::{FRAC_PI_2, TAU};
+
+use glam::{Vec2, Vec3};
+use rtd_render::Surface;
+
+use super::Site;
+use super::items::BLACK;
+use crate::clocks::{Shape, Style};
+use crate::kit::{Builder, Color, Frame, Skin, rgb};
+use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
+
+/// Green of the domes on the poster columns.
+const DOME: Color = rgb(0x1f7a68);
+const MAGENTA: Color = rgb(0xb0307a);
+const GREEN: Color = rgb(0x7fa83a);
+const BLUE: Color = rgb(0x2b66ad);
+const ORANGE: Color = rgb(0xcf6a2a);
+/// Old photographs on the upper halves of the banners.
+const SEPIA: Color = rgb(0xa88a66);
+
+fn globe(b: &mut Builder, p: &Palette, at: Vec3, fine: bool) {
+    const R: f32 = 0.21;
+    let n = if fine { 14 } else { 6 };
+    let s = p.painted(BLACK);
+    b.tube(
+        s,
+        at - Vec3::Z * 0.26,
+        at - Vec3::Z * 0.17,
+        0.05,
+        0.11,
+        n,
+        true,
+    );
+    let core = at - Vec3::Z * 0.17;
+    b.tube(
+        p.lamp(Lamp::Warm),
+        core,
+        core + Vec3::Z * 0.2,
+        0.08,
+        0.08,
+        n,
+        true,
+    );
+    b.sphere(p.clear, at, R, n);
+}
+
+/// Cloth from `a` to `z`, seen from both sides.
+fn cloth(b: &mut Builder, s: Skin, [a, z]: [Vec3; 2], height: f32) {
+    let up = Vec3::Z * height;
+    b.quad(s, [a, z, z + up, a + up]);
+    b.quad(s, [z, a, a + up, z + up]);
+}
+
+/// Banner beside a post, with a photograph over a color, between two rods.
+fn banner(b: &mut Builder, p: &Palette, d: Vec3, out: [f32; 2], v: [f32; 2], c: Color) {
+    let at = |r: f32, z: f32| d * r + Vec3::Z * z;
+    let mid = v[0] + (v[1] - v[0]) * 0.55;
+    let ends = |z: f32| out.map(|r| at(r, z));
+    cloth(b, p.painted(c), ends(v[0]), mid - v[0]);
+    cloth(b, p.painted(SEPIA), ends(mid), v[1] - mid);
+    for z in [v[0] - 0.03, v[1] + 0.02] {
+        b.tube(
+            p.painted(BLACK),
+            at(0.03, z),
+            at(out[1], z),
+            0.014,
+            0.014,
+            4,
+            false,
+        );
+    }
+}
+
+/// Post with four globes around a fifth.
+pub(super) fn globes(b: &mut Builder, p: &Palette, banners: bool, fine: bool) {
+    const ARM: f32 = 3.82;
+    const OUT: f32 = 0.52;
+    let s = p.painted(BLACK);
+    let n = if fine { 12 } else { 5 };
+    let post = [
+        (0.2, 0.0),
+        (0.2, 0.06),
+        (0.14, 0.12),
+        (0.13, 0.75),
+        (0.085, 0.82),
+        (0.07, 2.4),
+        (0.06, ARM),
+        (0.05, 4.4),
+    ];
+    b.lathe(s, Vec3::ZERO, &post, n);
+    for i in 0..4 {
+        let a = i as f32 * FRAC_PI_2;
+        let d = Vec3::new(a.cos(), a.sin(), 0.0);
+        let end = d * OUT + Vec3::Z * ARM;
+        b.tube(s, Vec3::Z * ARM, end, 0.035, 0.03, n.min(8), true);
+        b.tube(
+            s,
+            end - Vec3::Z * 0.06,
+            end + Vec3::Z * 0.12,
+            0.03,
+            0.04,
+            n.min(8),
+            true,
+        );
+        globe(b, p, end + Vec3::Z * 0.36, fine);
+    }
+    globe(b, p, Vec3::Z * 4.64, fine);
+    if banners {
+        for (d, c) in [(Vec3::Y, MAGENTA), (Vec3::NEG_Y, GREEN)] {
+            banner(b, p, d, [0.1, 0.52], [2.3, 3.55], c);
+        }
+    }
+}
+
+/// Four pipes on a pier of buff stone, with banners and two globes, or
+/// flowerpots.
+pub(super) fn column(b: &mut Builder, p: &Palette, pots: bool, fine: bool) {
+    const TOP: f32 = 5.9;
+    let stone = Skin::new(Surface::Stone.into(), rgb(0xf0dcb8));
+    let foot = [
+        (0.42, -0.15),
+        (0.42, 1.08),
+        (0.45, 1.08),
+        (0.45, 1.15),
+        (0.18, 1.24),
+        (0.0, 1.24),
+    ];
+    b.lathe(stone, Vec3::ZERO, &foot, 8);
+    let s = p.painted(BLACK);
+    let n = if fine { 10 } else { 4 };
+    for i in 0..4 {
+        let a = (i as f32 + 0.5) * FRAC_PI_2;
+        let at = Vec3::new(a.cos(), a.sin(), 0.0) * 0.095;
+        let top = TOP - 0.22 * (i % 2) as f32;
+        b.tube(
+            s,
+            at + Vec3::Z * 1.2,
+            at + Vec3::Z * top,
+            0.062,
+            0.055,
+            n,
+            true,
+        );
+    }
+    for z in [2.5, 4.0, 5.3] {
+        b.tube(
+            s,
+            Vec3::Z * z,
+            Vec3::Z * (z + 0.07),
+            0.17,
+            0.17,
+            n.max(8),
+            true,
+        );
+    }
+    b.tube(
+        s,
+        Vec3::Z * TOP,
+        Vec3::Z * (TOP + 0.12),
+        0.05,
+        0.05,
+        n,
+        false,
+    );
+    b.sphere(
+        p.painted(rgb(0xe6e6e2)),
+        Vec3::Z * (TOP + 0.2),
+        0.1,
+        n.max(6),
+    );
+    for (d, c) in [
+        (Vec3::Y, BLUE),
+        (Vec3::NEG_Y, MAGENTA),
+        (Vec3::X, ORANGE),
+        (Vec3::NEG_X, GREEN),
+    ] {
+        if !pots {
+            banner(b, p, d, [0.17, 0.72], [2.62, 5.25], c);
+            continue;
+        }
+        let out = Vec3::Z * 2.55;
+        b.tube(s, out, out + d * 0.42, 0.025, 0.025, 4, false);
+        let clay = p.painted(rgb(0xb07a4a));
+        let bowl = [
+            (0.0, 0.0),
+            (0.12, 0.0),
+            (0.2, 0.26),
+            (0.23, 0.26),
+            (0.23, 0.32),
+            (0.0, 0.31),
+        ];
+        b.lathe(
+            clay,
+            out + d * 0.45 - Vec3::Z * 0.06,
+            &bowl,
+            if fine { 14 } else { 6 },
+        );
+    }
+    for d in [Vec3::new(0.7, 0.7, 0.0), Vec3::new(-0.7, -0.7, 0.0)] {
+        let end = d * 0.62 + Vec3::Z * 3.85;
+        b.tube(s, Vec3::Z * 3.85, end, 0.03, 0.03, n.min(6), true);
+        b.tube(s, end, end + Vec3::Z * 0.12, 0.03, 0.05, n.min(6), true);
+        globe(b, p, end + Vec3::Z * 0.34, fine);
+    }
+}
+
+/// Wood slats across black legs, 2.4 m long.
+pub(super) fn slats(b: &mut Builder, p: &Palette, back: bool, fine: bool) {
+    const HALF: f32 = 1.2;
+    let wood = Skin::new(Surface::WoodPlanks.into(), rgb(0xffdca0));
+    let s = p.painted(BLACK);
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    // Depth and height of the front edge, and the lean.
+    let slat = |b: &mut Builder, d: f32, v: f32, lean: f32| {
+        let (sin, cos) = lean.sin_cos();
+        let g = Frame {
+            o: f.at(0.0, v, d),
+            up: f.up * sin - f.n * cos,
+            n: f.up * cos + f.n * sin,
+            ..f
+        };
+        b.bar(wood, &g, -HALF, HALF, 0.0, 0.085, 0.0, 0.035, 0);
+    };
+    let seat = if back { 5 } else { 6 };
+    if fine {
+        for i in 0..seat {
+            slat(b, 0.24 - 0.1 * i as f32, 0.41, 0.0);
+        }
+        for i in 0..if back { 4 } else { 0 } {
+            let t = i as f32 * 0.105;
+            slat(b, -0.26 - t * 0.22, 0.53 + t * 0.976, 1.35);
+        }
+    } else {
+        let depth = 0.1 * seat as f32;
+        b.bar(
+            wood,
+            &f.shelf(0.0, 0.41, 0.0),
+            -HALF,
+            HALF,
+            -0.24,
+            depth - 0.24,
+            0.0,
+            0.035,
+            0,
+        );
+        if back {
+            let q = [
+                f.at(-HALF, 0.53, -0.26),
+                f.at(HALF, 0.53, -0.26),
+                f.at(HALF, 0.94, -0.37),
+                f.at(-HALF, 0.94, -0.37),
+            ];
+            b.quad(wood, q);
+            b.quad(wood, [q[1], q[0], q[3], q[2]]);
+        }
+    }
+    for u in [-0.85, 0.85] {
+        let g = f.moved(u, 0.0, 0.0);
+        b.bar(s, &g, -0.035, 0.035, 0.0, 0.41, -0.05, 0.03, 0);
+        b.bar(s, &g, -0.035, 0.035, 0.36, 0.41, -0.26, 0.24, 0);
+        if back {
+            b.pipe(
+                s,
+                &[g.at(0.0, 0.38, -0.27), g.at(0.0, 0.96, -0.41)],
+                0.03,
+                4,
+            );
+        }
+    }
+}
+
+/// Column of posters under a sign band and a green dome.
+pub(super) fn posters(b: &mut Builder, p: &Palette, fine: bool) {
+    let n = if fine { 24 } else { 8 };
+    let black = p.painted(BLACK);
+    b.lathe(
+        black,
+        Vec3::ZERO,
+        &[(0.62, 0.0), (0.62, 0.22), (0.55, 0.28)],
+        n,
+    );
+    let paper = [
+        rgb(0xe8e4da),
+        rgb(0xb8402f),
+        rgb(0xd8b84a),
+        rgb(0x3f6a8c),
+        rgb(0xd9d2c0),
+        rgb(0x46505a),
+    ];
+    for i in 0..n {
+        let [a, z] = [i, i + 1].map(|k| k as f32 / n as f32 * TAU);
+        let at = |t: f32, v: f32| Vec3::new(t.cos() * 0.55, t.sin() * 0.55, v);
+        for (k, v) in [(0, [0.28, 0.92]), (1, [0.92, 1.5]), (2, [1.5, 2.2])] {
+            let c = paper[(i as usize / 2 * 5 + k * 2 + i as usize / 6) % paper.len()];
+            b.quad(
+                p.painted(c),
+                [at(a, v[0]), at(z, v[0]), at(z, v[1]), at(a, v[1])],
+            );
+        }
+    }
+    b.lathe(black, Vec3::Z * 2.2, &[(0.55, 0.0), (0.55, 0.16)], n);
+    let band = Vec3::Z * 2.36;
+    b.lathe(black, band, &[(0.0, 0.0), (0.92, 0.0), (0.95, 0.03)], n);
+    b.lathe(
+        p.painted(rgb(0xd6d8d2)),
+        band,
+        &[(0.95, 0.03), (0.95, 0.33)],
+        n,
+    );
+    b.lathe(black, band, &[(0.95, 0.33), (0.92, 0.36), (0.0, 0.38)], n);
+    let dome = [
+        (0.6, 0.0),
+        (0.6, 0.08),
+        (0.5, 0.12),
+        (0.57, 0.24),
+        (0.55, 0.36),
+        (0.4, 0.5),
+        (0.18, 0.57),
+        (0.05, 0.6),
+        (0.0, 0.7),
+    ];
+    b.lathe(p.painted(DOME), band + Vec3::Z * 0.36, &dome, n);
+}
+
+/// Bars around the trunk of a young tree, wider at the top.
+pub(super) fn guard(b: &mut Builder, p: &Palette) {
+    let at = |i: u32, r: f32, z: f32| {
+        let a = i as f32 / 8.0 * TAU;
+        Vec3::new(a.cos() * r, a.sin() * r, z)
+    };
+    for i in 0..8 {
+        p.pickets(
+            b,
+            BLACK,
+            [at(i, 0.26, 0.05), at(i + 1, 0.26, 0.05)],
+            1.5,
+            0.1,
+        );
+    }
+    for (r, z) in [(0.27, 0.1), (0.27, 0.85), (0.27, 1.5)] {
+        let ring = [(r, -0.02), (r + 0.015, -0.02), (r + 0.015, 0.02), (r, 0.02)];
+        b.lathe(p.painted(BLACK), Vec3::Z * z, &ring, 8);
+    }
+}
+
+/// Wide smooth planter, taller than a seat.
+pub(super) fn urn(b: &mut Builder, p: &Palette, dark: bool, fine: bool) {
+    let s = p.painted(if dark { rgb(0x4b4a49) } else { rgb(0xb49a80) });
+    let side = [
+        (0.4, 0.0),
+        (0.5, 0.35),
+        (0.58, 0.75),
+        (0.62, 1.05),
+        (0.57, 1.07),
+        (0.55, 0.96),
+    ];
+    b.lathe(s, Vec3::ZERO, &side, if fine { 24 } else { 8 });
+    b.disc(Surface::Mulch, Vec3::Z * 0.96, Vec3::Z, 0.55, 12);
+}
+
+/// Trash and recycling side by side in a black case.
+pub(super) fn bins(b: &mut Builder, p: &Palette, fine: bool) {
+    let s = p.painted(BLACK);
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    b.bar(s, &f, -0.62, 0.62, 0.0, 1.15, -0.3, 0.3, 0);
+    let g = f.moved(0.0, 0.0, 0.302);
+    for (u, c) in [(-0.31, rgb(0x2f8a6a)), (0.31, rgb(0x2f7fa8))] {
+        let label = Frame {
+            o: f.at(u, 1.15, -0.05),
+            ..f
+        };
+        b.bar(p.painted(c), &label, -0.24, 0.24, 0.0, 0.3, 0.0, 0.03, 0);
+        if fine {
+            b.rect(p.void, &g, u - 0.2, u + 0.2, 0.86, 1.02, 0.0);
+            b.rect(
+                p.painted(rgb(0x8d8a82)),
+                &g,
+                u - 0.26,
+                u + 0.26,
+                0.12,
+                0.76,
+                0.0,
+            );
+        }
+    }
+}
+
+const DIAL: f32 = 2.78;
+
+/// The National State Bank's clock, with dials to both sides.
+pub(super) fn clock(b: &mut Builder, p: &Palette, fine: bool) {
+    let s = p.painted(BLACK);
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    let mut step = |w: f32, v: [f32; 2]| b.bar(s, &f, -w, w, v[0], v[1], -w, w, 0);
+    step(0.27, [0.0, 0.14]);
+    step(0.21, [0.14, 1.12]);
+    step(0.25, [1.12, 1.2]);
+    step(0.2, [2.15, 2.25]);
+    step(0.33, [2.25, 2.34]);
+    b.tube(s, Vec3::Z * 1.2, Vec3::Z * 2.2, 0.12, 0.1, 12, false);
+    b.bar(s, &f, -0.4, 0.4, 2.34, 3.72, -0.24, 0.24, 0);
+    let roof = [
+        (0.62, 0.0),
+        (0.62, 0.06),
+        (0.4, 0.16),
+        (0.16, 0.36),
+        (0.07, 0.42),
+        (0.07, 0.5),
+    ];
+    b.lathe(s, Vec3::Z * 3.72, &roof, if fine { 16 } else { 6 });
+    b.sphere(s, Vec3::Z * 4.32, 0.13, if fine { 12 } else { 6 });
+    for g in [f, f.flipped()] {
+        let g = g.moved(0.0, 0.0, 0.244);
+        b.rect(p.lamp(Lamp::Warm), &g, -0.31, 0.31, 3.14, 3.62, 0.0);
+        b.rect(p.painted(rgb(0xcf8a52)), &g, -0.33, 0.33, 2.45, 3.08, 0.0);
+        let dial = g.at(0.0, DIAL, 0.004);
+        b.disc(
+            p.painted(rgb(0xf4efdf)),
+            dial,
+            g.n,
+            0.29,
+            if fine { 28 } else { 10 },
+        );
+        if !fine {
+            continue;
+        }
+        for i in 0..12 {
+            let a = i as f32 / 12.0 * TAU;
+            let at = |r: f32| Vec2::from_angle(a) * r;
+            let (m, side) = (at(0.235), at(1.0).perp() * 0.012);
+            let q = [
+                m - at(0.03) - side,
+                m + at(0.03) - side,
+                m + at(0.03) + side,
+                m - at(0.03) + side,
+            ];
+            b.quad(s, q.map(|q| g.at(q.x, DIAL + q.y, 0.007)));
+        }
+        let style = Text {
+            font: Font::Poster,
+            height: 0.105,
+            color: BLACK,
+            align: Align::Center,
+            ink: Ink::Paint,
+            over: None,
+        };
+        for (v, word) in [(3.48, "NATIONAL"), (3.335, "STATE"), (3.19, "BANK")] {
+            p.write_within(b, &g, style, [0.0, v, 0.004], 0.54, word);
+        }
+    }
+}
+
+/// Hands of the clock which stands at `at`.
+pub(super) fn wind(s: &mut Site, at: Vec3, heading: f32) {
+    let f = Frame::facing(s.local(at), heading);
+    let hands = Style::Hands {
+        reach: 0.22,
+        shape: Shape::Bar,
+        skin: s.lib.palette.painted(rgb(0x17181a)),
+    };
+    let faces = [f, f.flipped()].map(|f| f.moved(0.0, DIAL, 0.256));
+    s.clock(faces.into(), hands);
+}
