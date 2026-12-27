@@ -1703,13 +1703,17 @@ fn shape_paths(
                 };
                 let old = beside(&path);
                 let paved = |s: f64, reach: f64| old.paved(s, reach);
-                if !turns::left_over(&path, &buses, paved).is_empty() {
+                let mut left = turns::left_over(&path, &buses, paved);
+                let mut now = beside(&path);
+                if !left.is_empty() {
+                    let places: Vec<DVec2> = left.iter().map(|o| o.0).collect();
                     let stops = old.stops(&patterns);
-                    turns::redraw_left(&mut path, &buses, &stops, |s| old.room(s, true), paved);
+                    let room = |s| old.room(s, true);
+                    turns::redraw_left(&mut path, &places, &buses, &stops, room, paved);
+                    now = beside(&path);
+                    left = turns::left_over(&path, &buses, |s, reach| now.paved(s, reach));
                 }
-                let now = beside(&path);
                 let paved = |s: f64, reach: f64| now.paved(s, reach);
-                let left = turns::left_over(&path, &buses, paved);
                 let (swings, turned) = turns::redraw(
                     &mut path,
                     &buses,

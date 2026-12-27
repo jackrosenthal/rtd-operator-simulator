@@ -401,13 +401,14 @@ pub fn redraw(
     paved: impl Fn(f64, f64) -> Option<Paved>,
     island: impl Fn(f64, f64) -> Vec<DVec2>,
 ) -> (Vec<Swing>, Vec<Outcome>) {
-    around_corners(path, buses, stops, room, paved, island, false)
+    around_corners(path, buses, stops, room, paved, island, None)
 }
 
-/// Redraws the left turns of `path` in which a wheel runs over the curb.  `room`
+/// Redraws the left turns of `path` which [`left_over`] found at `places`.  `room`
 /// takes the mirror image of the path, and the rest is as in [`redraw`].
 pub fn redraw_left(
     path: &mut Path,
+    places: &[DVec2],
     buses: &[Bus],
     stops: &[f64],
     room: impl Fn(f64) -> Option<Room>,
@@ -416,7 +417,9 @@ pub fn redraw_left(
     let flip = |path: &mut Path| path.pts.iter_mut().for_each(|p| p.y = -p.y);
     flip(path);
     let paved = |s: f64, reach: f64| Some(paved(s, reach)?.mirrored());
-    around_corners(path, buses, stops, room, paved, |_, _| vec![], true);
+    let places: Vec<DVec2> = places.iter().map(|&p| mirror(p)).collect();
+    let none = |_, _| vec![];
+    around_corners(path, buses, stops, room, paved, none, Some(&places));
     flip(path);
 }
 
@@ -425,8 +428,8 @@ pub fn mirror(p: DVec2) -> DVec2 {
     DVec2::new(p.x, -p.y)
 }
 
-/// Does the work of [`redraw`].  With `mirrored`, the lanes to the right of the
-/// path belong to oncoming traffic, and turns which clear the curb stay.
+/// Does the work of [`redraw`].  With `places`, the path is a mirror image, where
+/// the lanes to the right belong to oncoming traffic, and only turns there count.
 fn around_corners(
     path: &mut Path,
     buses: &[Bus],
@@ -434,7 +437,7 @@ fn around_corners(
     room: impl Fn(f64) -> Option<Room>,
     paved: impl Fn(f64, f64) -> Option<Paved>,
     island: impl Fn(f64, f64) -> Vec<DVec2>,
-    mirrored: bool,
+    places: Option<&[DVec2]>,
 ) -> (Vec<Swing>, Vec<Outcome>) {
     let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
     let line = Line::new(&flat, &path.dist);
@@ -447,6 +450,10 @@ fn around_corners(
     };
     let heading = |s: f64| line.heading[(s / STEP) as usize];
     let turns: Vec<(Turn, Option<Curb>, Option<f64>)> = turns
+        .filter(|t| {
+            let at = line.at(t.apex).0;
+            places.is_none_or(|p| p.iter().any(|p| p.distance(at) < 1.0))
+        })
         .filter_map(|t| {
             let t = line.without_curve(t, &room);
             let t = line.in_lane(line.along_street(t, &room), &room);
@@ -454,7 +461,7 @@ fn around_corners(
             let curb = paved(t.apex, reach).map(|p| Curb::new(p, &line, &t));
             let old = line.places(t.start - 10.0, t.end + 20.0);
             let before = curb.as_ref().map(|c| least(c, &old));
-            let counts = !mirrored && heading(t.start) - heading(t.end) >= TURN;
+            let counts = places.is_none() && heading(t.start) - heading(t.end) >= TURN;
             (counts || before.is_some_and(|b| b < -OVER)).then_some((t, curb, before))
         })
         .collect();
@@ -503,7 +510,7 @@ fn around_corners(
                 most: before.map_or(0.0, |b| -b).min(FAR),
                 base,
                 tightest: (radius * radius - base * base).sqrt(),
-                mirrored,
+                mirrored: places.is_some(),
             };
             corner.around(strict)
         };
@@ -1675,8 +1682,9 @@ mod tests {
             Some(Room { edge, ..r })
         };
         let bus = [FORTY_FOOT];
-        assert!(!left_over(&path, &bus, paved).is_empty());
-        redraw_left(&mut path, &bus, &[], room, paved);
+        let places: Vec<DVec2> = left_over(&path, &bus, paved).iter().map(|o| o.0).collect();
+        assert_eq!(places.len(), 1);
+        redraw_left(&mut path, &places, &bus, &[], room, paved);
         assert!(left_over(&path, &bus, paved).is_empty());
     }
 
