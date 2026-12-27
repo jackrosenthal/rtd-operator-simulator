@@ -177,6 +177,25 @@ fn islands(e: &RoadEdge) -> impl Fn(f64, f64) -> bool + use<> {
     move |from, to| seam(from, to) || to - from < ISLAND && (known || from > -inner && to < inner)
 }
 
+/// The raised median under a road at `s` meters: right and left edge, in meters
+/// left of the centerline.
+pub fn median(curbs: &Curbs, way: &Way, s: f64) -> Option<(f64, f64)> {
+    let (p, d) = geom::point_at(way.pts, &geom::cumulative(way.pts), s);
+    let island = islands(way.attr);
+    let gaps = std::cell::RefCell::new(Vec::new());
+    let span = curbs.across(p, d, |from, to| {
+        let inside = island(from, to);
+        if inside && to - from > 0.6 {
+            gaps.borrow_mut().push((from, to));
+        }
+        inside
+    })?;
+    gaps.into_inner()
+        .into_iter()
+        .filter(|g| g.0 > span.0 && g.1 < span.1)
+        .max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)))
+}
+
 /// Cross sections along a road, as `(meters, section)`.
 pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<(f64, Section)> {
     let way = &ways[i];

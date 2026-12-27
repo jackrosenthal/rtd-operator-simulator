@@ -21,6 +21,8 @@ use crate::{busways, lanes, pavement};
 /// Longest and shortest stretch to read at once, in meters.
 const LONGEST: f64 = 220.0;
 const SHORTEST: f64 = 16.0;
+/// Least length of a stretch with parking on one side, in meters.
+const SPOTS: f64 = 30.0;
 /// Length of a window, in meters: a dash and the gap after.
 const CYCLE: f64 = 12.2;
 
@@ -122,6 +124,8 @@ struct Window {
     to: f64,
     width: f64,
     shared: bool,
+    /// Left and right edge of a raised median, from the left curb.
+    median: Option<(f64, f64)>,
     paint: Profile,
     arrows: Vec<Arrow>,
 }
@@ -138,9 +142,22 @@ impl Window {
             to: last.to,
             width: median(all.iter().map(|w| w.width)),
             shared: all.iter().filter(|w| w.shared).count() * 2 > all.len(),
+            median: {
+                let found = || all.iter().filter_map(|w| w.median);
+                (found().count() * 2 > all.len())
+                    .then(|| (median(found().map(|m| m.0)), median(found().map(|m| m.1))))
+            },
             paint,
             arrows: all.iter().flat_map(|w| w.arrows.clone()).collect(),
         })
+    }
+
+    fn marks<'a>(&'a self, stripes: &'a [Stripe]) -> Marks<'a> {
+        Marks {
+            stripes,
+            arrows: &self.arrows,
+            median: self.median,
+        }
     }
 
     /// Lines from the left curb.
@@ -273,7 +290,21 @@ impl Reader<'_> {
                 let shared = r
                     .iter()
                     .min_by(|x, y| (x.0 - mid).abs().total_cmp(&(y.0 - mid).abs()));
+                // Meters left of the centerline, seen at most of three places.
+                let raised: Vec<(f64, f64)> = [0.2, 0.5, 0.8]
+                    .into_iter()
+                    .filter_map(|t| {
+                        let s = a + (b - a) * t;
+                        let m = curbs::median(&self.curbs, &self.ways[i], s)?;
+                        let left = drift(s) + width(s) / 2.0;
+                        Some((left - m.1, left - m.0))
+                    })
+                    .collect();
                 out.push(Window {
+                    median: (raised.len() > 1).then(|| {
+                        let side = |f: &dyn Fn(&(f64, f64)) -> f64| median(raised.iter().map(f));
+                        (side(&|m| m.0), side(&|m| m.1))
+                    }),
                     from: begin + a,
                     to: begin + b,
                     width: width(mid),
@@ -300,16 +331,19 @@ impl Reader<'_> {
         let e = &s.graph.edges[chain[0]];
         let mut street = Street::of(e);
         // Cars seldom park on arterials here, but the map guesses that they do.
-        let large = e.speed_limit > 17.0 || e.class <= RoadClass::Primary;
+        let lanes = e.lanes.iter().filter(|l| l.kind == LaneKind::Drive).count();
+        let many = if e.lanes.iter().all(|l| l.forward) {
+            3
+        } else {
+            4
+        };
+        let large = e.speed_limit > 17.0 || e.class <= RoadClass::Primary || lanes >= many;
         street.doubt = large.then_some(self.tuning.doubt);
         street.turn_lane = self.tuning.turn_lane;
         street.parted = self.parted(chain[chain.len() / 2]);
         let lay = |lanes: &[Lane], w: &Window| {
             let stripes = w.stripes();
-            let marks = Marks {
-                stripes: &stripes,
-                arrows: &w.arrows,
-            };
+            let marks = w.marks(&stripes);
             let street = Street {
                 shared: w.shared,
                 ..street
@@ -344,10 +378,7 @@ impl Reader<'_> {
                 continue;
             };
             let stripes = w.stripes();
-            let marks = Marks {
-                stripes: &stripes,
-                arrows: &w.arrows,
-            };
+            let marks = w.marks(&stripes);
             let street = Street {
                 shared: w.shared,
                 ..street
@@ -399,7 +430,8 @@ impl Reader<'_> {
         for i in 1..=all.len() {
             let moved = i < all.len() && {
                 let m = median(all[first..i].iter().rev().take(4).map(|w| w.width));
-                let far = |w: &Window| (w.width - m).abs() > 0.8;
+                let raised = all[first].median.is_some();
+                let far = |w: &Window| (w.width - m).abs() > 0.8 || w.median.is_some() != raised;
                 far(&all[i]) && all.get(i + 1).is_none_or(far)
             };
             if i == all.len() || way[i] != way[i - 1] || moved {
@@ -424,11 +456,36 @@ impl Reader<'_> {
             let last = chain[chain.len() - 1];
             (last, geom::length(&s.lines[last]))
         };
+        // Room which opens on the way into another lane is no parking.
+        let parks = |k: usize, left: bool| {
+            let l = &tries[way[runs[k].0]].lanes;
+            let side = if left { l.first() } else { l.last() };
+            side.is_some_and(|l| l.kind == LaneKind::Parking)
+        };
         let mut out = Vec::new();
         for (n, &(a, b)) in runs.iter().enumerate() {
             let Some(w) = Window::joined(&all[a..b]) else {
                 continue;
             };
+            let mut kinds = tries[way[a]].lanes.clone();
+            if w.to - w.from < SPOTS {
+                let lone = |left: bool| {
+                    let beside = [n.checked_sub(1), (n + 1 < runs.len()).then_some(n + 1)];
+                    let beside: Vec<usize> = beside.into_iter().flatten().collect();
+                    parks(n, left) && !beside.is_empty() && beside.iter().all(|&k| !parks(k, left))
+                };
+                let (left, right) = (lone(true), lone(false));
+                let mut less = kinds.clone();
+                if right {
+                    less.pop();
+                }
+                if left {
+                    less.remove(0);
+                }
+                if lay(&less, &w).is_some() {
+                    kinds = less;
+                }
+            }
             // Inset, so that the ends lie on this road and not on the next.
             let from = if a == 0 {
                 (total / 3.0).min(5.0)
@@ -444,15 +501,17 @@ impl Reader<'_> {
                 continue;
             }
             let t = &tries[way[a]];
-            let Some(best) = lay(&t.lanes, &w) else {
+            let Some(best) = lay(&kinds, &w) else {
                 continue;
             };
             let mut lanes = best.lanes;
             let stripes = w.stripes();
-            let (found, needed) = layout::support(&lanes, e.class, &stripes);
-            let covered = w.paint.meters() > (w.to - w.from) * 0.5;
+            let (found, needed) = layout::support(&lanes, e.class, &stripes, w.median.is_some());
+            let covered = w.paint.meters() > (w.to - w.from) * 0.25;
             let read = covered && found as f64 >= needed as f64 * self.tuning.trust;
-            lanes.iter_mut().for_each(layout::painted);
+            if w.median.is_none() {
+                lanes.iter_mut().for_each(layout::painted);
+            }
             turn(&mut lanes, &w.arrows);
             // A lane added on the way into a signal is a turn pocket.
             let signal = |n: NodeIx| s.graph.nodes[n.ix()].control == Control::Signal;
@@ -478,7 +537,7 @@ impl Reader<'_> {
                 },
             );
             let bare = lay(
-                &t.lanes,
+                &kinds,
                 &Window {
                     arrows: vec![],
                     ..w.clone()
@@ -541,7 +600,7 @@ fn turn(lanes: &mut [Lane], arrows: &[Arrow]) {
             .filter(|a| a.at > left && a.at <= right && a.forward == l.forward && a.weight > 0.6);
         let seen = mine.fold(0, |t, a| t | a.turns);
         let travels = matches!(l.kind, LaneKind::Drive | LaneKind::Bus);
-        if travels && seen != 0 && l.turns & seen != seen {
+        if travels && seen != 0 {
             l.turns = seen;
         }
         left = right;
@@ -596,7 +655,9 @@ pub fn run(
         .map(|(e, t)| {
             let n: u32 = t.values().sum();
             let name = e.name.map_or("", |n| &g.names[n as usize]);
+            let junction = |n: NodeIx| g.nodes[n.ix()].junction;
             n > 0
+                && (junction(e.from).is_none() || junction(e.from) != junction(e.to))
                 && e.class > RoadClass::Motorway
                 && e.class <= RoadClass::Residential
                 && !e.tunnel

@@ -190,10 +190,15 @@ pub fn find(
         let p = p + side * drift(s) + shift;
         let a = photo.pixel(p + side * half);
         let step = (photo.pixel(p - side * half) - a) / (cols - 1) as f64;
-        bright.extend((0..cols).map(|c| {
+        for c in 0..cols {
             let v = photo.sample(a + step * c as f64);
-            v.map_or(100.0, |v| v[0].min(v[1]).min(v[2]))
-        }));
+            // Repeat the row before where no photo is stored.
+            let before = r.checked_sub(1).map_or(100.0, |r| bright[r * cols + c]);
+            bright.push(match v {
+                Some(v) if v[0] + v[1] + v[2] >= 6.0 => v[0].min(v[1]).min(v[2]),
+                _ => before,
+            });
+        }
     }
     let grid = Grid::new(bright, rows, cols);
     let mut found: Vec<(f32, usize, usize, bool, bool)> = Vec::new();

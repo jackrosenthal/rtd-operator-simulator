@@ -64,6 +64,8 @@ pub struct Layout {
 pub struct Marks<'a> {
     pub stripes: &'a [Stripe],
     pub arrows: &'a [Arrow],
+    /// Left and right edge of a raised median.
+    pub median: Option<(f64, f64)>,
 }
 
 /// What a street offers besides lanes for traffic, from the traffic outward.
@@ -154,6 +156,7 @@ fn border(a: &Lane, b: &Lane, one_way: bool, class: RoadClass) -> Border {
 struct Paint<'a> {
     stripes: &'a [Stripe],
     arrows: &'a [Arrow],
+    median: Option<(f64, f64)>,
     /// Whether anyone looked for paint.
     seen: bool,
 }
@@ -200,6 +203,9 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
             }
         })
         .collect();
+    if paint.median.is_some() && !lanes.iter().any(|l| l.kind == LaneKind::Median) {
+        return None;
+    }
     let (least, most) = spec.iter().fold((0.0, 0.0), |s, w| (s.0 + w.2, s.1 + w.3));
     if width < least - 0.3 || width > most + 0.3 {
         return None;
@@ -244,11 +250,22 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
         // A lane may take up much room at the curb, where the paint shows no
         // parking.
         let wide = paint.seen && (k == 0 || k == last) && travels(lanes[k].kind);
-        let above = if wide { 0.9 } else { sd };
+        let above = match lanes[k].kind {
+            _ if wide => 0.9,
+            kind if paint.seen && travels(kind) => 0.7,
+            _ => sd,
+        };
         let edge = (k < last).then(|| {
             let b = border(&lanes[k], &lanes[k + 1], one_way, class);
-            (gain(&b), b.bare)
+            let raised = [k, k + 1]
+                .into_iter()
+                .any(|k| lanes[k].kind == LaneKind::Median && paint.median.is_some());
+            (gain(&b), if raised { 0.0 } else { b.bare })
         });
+        let raised = paint
+            .median
+            .filter(|_| lanes[k].kind == LaneKind::Median)
+            .map(|m| (m.0 / GRID, m.1 / GRID));
         for end in lo..=n {
             if k == last && end != n {
                 continue;
@@ -260,7 +277,9 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
                     let z = off / if off > 0.0 { above } else { sd };
                     // Far misses count in proportion.
                     let c = start
-                        + if z.abs() < 2.0 {
+                        + if let Some((a, b)) = raised {
+                            ((end - w) as f64 - a).abs() + (end as f64 - b).abs()
+                        } else if z.abs() < 2.0 {
                             z * z / 2.0
                         } else {
                             2.0 * z.abs() - 2.0
@@ -343,6 +362,7 @@ enum Step {
     Keep,
     /// One more, beside the median, where pockets open.
     Add,
+    Double,
     /// One plain lane fewer.
     Drop,
     /// Before a turn pocket opens.
@@ -354,6 +374,7 @@ impl Step {
         match self {
             Self::Keep => 0.0,
             Self::Close => 1.0,
+            Self::Double => 3.5,
             _ => 2.0,
         }
     }
@@ -369,6 +390,7 @@ fn resized(travel: &[Lane], by: Step) -> Option<Vec<Lane>> {
             let i = if l.forward { 0 } else { v.len() };
             v.insert(i, l);
         }
+        Step::Double => return resized(&resized(travel, Step::Add)?, Step::Add),
         Step::Close => {
             let pocket = |l: &Lane| l.kind == LaneKind::Drive && l.turns & 7 == TURN_LEFT;
             let right = |l: &Lane| l.kind == LaneKind::Drive && l.turns & 7 == TURN_RIGHT;
@@ -454,6 +476,7 @@ pub fn lay(lanes: &[Lane], width: f64, street: Street, marks: Marks) -> Option<L
     let paint = Paint {
         stripes: &stripes,
         arrows: marks.arrows,
+        median: marks.median,
         seen: true,
     };
     let (w, cost) = place(lanes, width, street.class, &paint)?;
@@ -473,15 +496,21 @@ fn sized(lanes: &[Lane], widths: &[f64]) -> Vec<Lane> {
 }
 
 /// How many of the lines which these lanes need show in the paint, and how many
-/// they need.
-pub fn support(lanes: &[Lane], class: RoadClass, stripes: &[Stripe]) -> (usize, usize) {
+/// they need.  A `raised` median needs none.
+pub fn support(
+    lanes: &[Lane],
+    class: RoadClass,
+    stripes: &[Stripe],
+    raised: bool,
+) -> (usize, usize) {
     let one_way = lanes.iter().all(|l| l.forward);
     let mut at = 0.0;
     let (mut found, mut needed) = (0, 0);
     for l in lanes.windows(2) {
         at += f64::from(l[0].width);
         let b = border(&l[0], &l[1], one_way, class);
-        if b.bare >= 0.6 {
+        let curb = raised && l.iter().any(|l| l.kind == LaneKind::Median);
+        if b.bare >= 0.6 && !curb {
             needed += 1;
             let near = |s: &Stripe| (s.at - at).abs() < 0.4 && s.duty > 0.12;
             found += usize::from(stripes.iter().any(near));
@@ -533,6 +562,7 @@ pub fn options(
     let paint = Paint {
         stripes: &stripes,
         arrows: marks.map_or(&[], |m| m.arrows),
+        median: marks.and_then(|m| m.median),
         seen,
     };
     let Some(first) = lanes.iter().position(|l| travels(l.kind)) else {
@@ -573,7 +603,7 @@ pub fn options(
         v
     };
     let steps: &[Step] = if seen {
-        &[Step::Keep, Step::Close, Step::Add, Step::Drop]
+        &[Step::Keep, Step::Close, Step::Add, Step::Double, Step::Drop]
     } else {
         &[Step::Keep]
     };
@@ -598,10 +628,13 @@ pub fn options(
             street.doubt.filter(|_| !new(now, side)).unwrap_or(0.0)
         }
     };
-    // Doubtful parking goes without a charge.
+    // Doubtful parking goes without a charge, and so do shoulders, which the map
+    // guesses.
     let had = |side: &[LaneKind], left: bool| -> Vec<LaneKind> {
-        let keep = |k: &&LaneKind| {
-            **k != LaneKind::Parking || !(street.doubt.is_some() || left && street.parted)
+        let keep = |k: &&LaneKind| match k {
+            LaneKind::Shoulder => !seen,
+            LaneKind::Parking => !(street.doubt.is_some() || left && street.parted),
+            _ => true,
         };
         side.iter().filter(keep).copied().collect()
     };
@@ -724,6 +757,7 @@ mod tests {
         Marks {
             stripes,
             arrows: &[],
+            median: None,
         }
     }
 
