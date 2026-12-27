@@ -1,33 +1,22 @@
 //! RTD's bus divisions: Platte, East Metro, and Boulder.
 
-use glam::Vec2;
+mod boulder;
+mod hall;
+
+use glam::{Vec2, Vec3};
+use rtd_core::geo::TileId;
 use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::Obstacle;
 
 use super::shell::{Shell, high, outline, pave, shell};
 use crate::facades::Detail;
-use crate::kit::{
-    Color, Frame, Rng, Skin, WHITE, bounding_box, contains, edge_distance, rgb, ring, skip,
-};
+use crate::kit::{Color, Frame, Rng, Skin, bounding_box, contains, edge_distance, rgb, ring, skip};
 use crate::palette::{Align, Font, Lamp, Logo, Text};
 use crate::props::Site;
 use crate::roofs;
 
-/// Place for a parked bus.
-#[derive(Clone, Copy, Debug)]
-pub struct Stall {
-    /// Id in `assets/service/divisions.toml`.
-    pub division: &'static str,
-    /// Counts from the lane that RTD calls 1.
-    pub lane: u8,
-    /// Middle of a 12 m bus, in world meters.
-    pub at: Vec2,
-    /// Radians counterclockwise from east, toward the exit.
-    pub heading: f32,
-}
-
 struct Garage {
-    id: &'static str,
     title: &'static str,
     /// Name of the building in the tiles that the hall replaces.
     building: Option<&'static str>,
@@ -50,9 +39,8 @@ struct Garage {
 const PLATTE: Vec2 = Vec2::new(-0.7252, 0.6885);
 const EAST: Vec2 = Vec2::new(-0.9977, 0.0675);
 
-const GARAGES: [Garage; 3] = [
+const GARAGES: [Garage; 2] = [
     Garage {
-        id: "platte",
         title: "PLATTE DIVISION",
         building: Some("RTD Maintenance"),
         outline: &[
@@ -88,7 +76,6 @@ const GARAGES: [Garage; 3] = [
         arched: true,
     },
     Garage {
-        id: "east-metro",
         title: "EAST METRO DIVISION",
         building: None,
         outline: &[
@@ -111,36 +98,6 @@ const GARAGES: [Garage; 3] = [
         tint: rgb(0xe3d9c4),
         arched: false,
     },
-    Garage {
-        id: "boulder",
-        title: "BOULDER DIVISION",
-        building: Some("RTD Boulder Bus Facility"),
-        outline: &[
-            [-21318.5, 29372.0],
-            [-21318.9, 29333.5],
-            [-21289.5, 29333.1],
-            [-21289.3, 29319.3],
-            [-21291.8, 29313.3],
-            [-21270.0, 29304.2],
-            [-21270.1, 29295.2],
-            [-21154.2, 29295.4],
-            [-21147.3, 29301.7],
-            [-21147.5, 29387.0],
-            [-21156.9, 29395.9],
-            [-21269.8, 29395.1],
-            [-21272.8, 29387.9],
-            [-21281.2, 29372.3],
-        ],
-        drive: Vec2::new(0.0, 1.0),
-        first: Vec2::new(-21252.0, 29345.0),
-        step: Vec2::new(4.5, 0.0),
-        lanes: 22,
-        service: 0,
-        height: 7.8,
-        wall: Surface::BrickTan,
-        tint: WHITE,
-        arched: false,
-    },
 ];
 
 impl Garage {
@@ -154,33 +111,18 @@ impl Garage {
     }
 }
 
-/// Every place for a parked bus in RTD's three garages.
-pub fn stalls() -> Vec<Stall> {
-    let mut out = Vec::new();
-    for g in &GARAGES {
-        let ring = g.ring();
-        for i in 0..g.lanes {
-            for k in -8..=8 {
-                let at = g.lane(i, k as f32 * 13.0);
-                let ends = [6.5, -6.5].map(|d| at + g.drive * d);
-                if ends
-                    .iter()
-                    .all(|q| contains(&ring, *q) && edge_distance(&ring, *q) > 0.8)
-                {
-                    out.push(Stall {
-                        division: g.id,
-                        lane: i + 1,
-                        at,
-                        heading: g.drive.y.atan2(g.drive.x),
-                    });
-                }
-            }
-        }
-    }
-    out
+pub(super) fn solids(tile: TileId) -> Vec<Obstacle> {
+    boulder::solids(tile)
+}
+
+pub(super) fn sky(p: Vec3) -> Option<u8> {
+    boulder::sky(p)
 }
 
 pub(super) fn replaces(b: &Building) -> bool {
+    if boulder::covers(b) {
+        return true;
+    }
     if let Some(name) = &b.name {
         return GARAGES.iter().any(|g| g.building == Some(name));
     }
@@ -191,11 +133,12 @@ pub(super) fn replaces(b: &Building) -> bool {
 }
 
 pub(super) fn build(site: &mut Site) {
+    boulder::build(site);
     let id = site.input.tile.id;
     for g in &GARAGES {
         let world = g.ring();
         let (center, _, _) = bounding_box(&world);
-        if rtd_core::geo::TileId::containing(center.as_dvec2()) == id {
+        if TileId::containing(center.as_dvec2()) == id {
             garage(site, g, &world, center);
         }
     }

@@ -11,6 +11,7 @@ mod field;
 pub mod freeride;
 pub mod halls;
 pub mod junction;
+mod lay;
 mod plan;
 pub mod platform;
 mod query;
@@ -18,6 +19,7 @@ mod relief;
 pub mod ribbon;
 mod stored;
 pub mod ways;
+mod yards;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -227,7 +229,7 @@ impl SurfaceBuilder {
             let (sheets, coarse) = build::sheets(self, tile, None);
             TileSurface::new(tile.id, sheets, coarse)
         });
-        let surface = self.regrade(surface);
+        let surface = yards::level_halls(self.lay_walk(surface));
         TileSurface {
             decks: self.decks(tile),
             raised: self.raised(tile),

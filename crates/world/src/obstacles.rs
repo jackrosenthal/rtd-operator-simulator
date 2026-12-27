@@ -1,5 +1,6 @@
 use glam::{DVec2, DVec3};
-use rtd_core::world::{LineKind, Polygon, PropKind, Tile};
+use rtd_core::garages::garages;
+use rtd_core::world::{Building, LineKind, Polygon, PropKind, Tile};
 
 use crate::grid::Grid;
 
@@ -72,7 +73,18 @@ pub struct Obstacles {
 impl Obstacles {
     /// The tile's buildings and props, and what else stands there.
     pub fn new(tile: &Tile, mut all: Vec<Obstacle>) -> Self {
-        for b in &tile.buildings {
+        // Other solids stand for the walls of a hall with lanes.
+        let hall = |b: &Building| {
+            let corners = b
+                .footprint
+                .outer
+                .iter()
+                .map(|p| DVec2::new(p[0].into(), p[1].into()));
+            let count = b.footprint.outer.len().max(1) as f64;
+            let middle = corners.sum::<DVec2>() / count;
+            garages().iter().any(|g| g.indoors(middle))
+        };
+        for b in tile.buildings.iter().filter(|b| !hall(b)) {
             let z = (
                 (b.base + b.min_height) as f64,
                 (b.base + b.height.max(b.min_height)) as f64,

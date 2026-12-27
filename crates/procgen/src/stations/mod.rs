@@ -32,7 +32,6 @@ use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring, segmen
 use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
 pub(crate) use concourse::door_leaf;
-pub use garages::{Stall, stalls};
 pub(crate) use stops::title;
 
 /// What riders and signs need to know of every stop.
@@ -318,7 +317,8 @@ pub(crate) fn raised(b: &Building) -> bool {
 
 /// Share of the sky which the ground at `p` sees, when a hall stands above.
 pub(crate) fn sky(p: Vec3) -> Option<u8> {
-    airport::sky(p).or_else(|| civic::sky(p))
+    let halls = [airport::sky, civic::sky, garages::sky];
+    halls.iter().find_map(|sky| sky(p))
 }
 
 /// Whether the curb at `p` has yellow paint.
@@ -377,6 +377,7 @@ pub(crate) fn solids(tile: &Tile) -> Vec<Obstacle> {
     out.extend(civic::solids(tile.id));
     out.extend(boulder::solids(tile.id));
     out.extend(airport::solids(tile.id));
+    out.extend(garages::solids(tile.id));
     out
 }
 

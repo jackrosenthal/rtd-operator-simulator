@@ -1,0 +1,88 @@
+# Halls and yards of RTD's garages, for the start and the end of a shift.
+#
+# Places are meters east and north of Union Station.  `hall` lists the corners of
+# the walls, counterclockwise, and `floor` is the elevation of the level floor.
+#
+# A `row` is a group of lanes beside each other.  `front` is the middle of the
+# front bumper of the first bus in the first of the `lanes`, `step` leads to the
+# next lane, and `heading` is the compass direction which the buses face.  Each
+# lane takes `spots` buses of `length` meters, `gap` apart.  The first of the
+# `holds` classes parks there first.
+#
+# A way is a list of corners `[east, north, radius]`.  The first two corners of the
+# way `out` lie on the aisle in front of the lanes, and the last two of the way
+# `home` on the aisle behind.  Where a lane meets the aisle, the radius of the
+# outer end applies.
+#
+# A door is `[east, north, east, north]`, with the hall at the left.
+
+[[garage]]
+id = "boulder"
+hall = [
+  [-21271.1, 29295.2],
+  [-21154.2, 29295.2],
+  [-21147.3, 29301.7],
+  [-21147.3, 29387.0],
+  [-21156.6, 29395.6],
+  [-21271.1, 29395.6],
+  [-21271.1, 29388.0],
+  [-21272.6, 29387.4],
+  [-21280.6, 29373.5],
+  [-21299.2, 29373.5],
+  [-21299.2, 29372.4],
+  [-21317.0, 29372.4],
+  [-21318.6, 29371.0],
+  [-21318.6, 29334.8],
+  [-21317.0, 29333.4],
+  [-21289.2, 29333.4],
+  [-21289.2, 29317.9],
+  [-21291.6, 29312.3],
+  [-21271.1, 29303.8],
+]
+floor = 1603.35
+doors = [
+  [-21271.1, 29395.0, -21271.1, 29388.2],
+  [-21271.1, 29303.4, -21271.1, 29295.8],
+]
+confidence = "confirmed"
+source = "Trailblazer website, test copy, Boulder Garage; DRAPP 2022"
+note = "The columns stand 11.4 m apart, with room for three lanes between two of them, which gives the 22 lanes of the blueprint.  Assumed: the elevation of the floor, four buses in each lane, and the gaps between buses."
+
+[[garage.row]]
+lanes = [1, 14]
+holds = ["coach"]
+front = [-21229.1, 29374.0]
+step = [3.8, 0.0]
+heading = 0.0
+length = 13.84
+gap = 0.6
+spots = 4
+
+[[garage.row]]
+lanes = [15, 22]
+holds = ["transit-bus"]
+front = [-21175.9, 29374.0]
+step = [3.8, 0.0]
+heading = 0.0
+length = 12.4
+gap = 0.6
+spots = 4
+
+# The north aisle, the exit door, and the yard to the driveway on 33rd Street.
+[garage.ways]
+out = [
+  [-21150.0, 29391.3, 12.8],
+  [-21276.0, 29391.3, 30.0],
+  [-21311.5, 29383.6, 16.0],
+  [-21323.5, 29369.7, 14.0],
+  [-21337.0, 29369.7, 0.0],
+]
+# From Arnold Drive through the entrance door to the south aisle.
+home = [
+  [-21319.0, 29284.0, 0.0],
+  [-21292.5, 29284.0, 15.0],
+  [-21277.0, 29299.5, 15.0],
+  [-21262.0, 29299.5, 40.0],
+  [-21255.0, 29298.0, 40.0],
+  [-21150.0, 29298.0, 12.8],
+]

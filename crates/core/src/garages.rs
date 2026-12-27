@@ -1,0 +1,339 @@
+//! Lanes of RTD's garages, and the ways which buses take through the yards,
+//! from `assets/network/garages.toml`.
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use anyhow::Result;
+use glam::DVec2;
+use serde::Deserialize;
+
+use crate::vehicle::VehicleClass;
+
+#[derive(Clone, Debug)]
+pub struct Garage {
+    /// As in `assets/service/divisions.toml`.
+    pub id: String,
+    /// Corners of the walls, counterclockwise.
+    pub hall: Vec<DVec2>,
+    /// Elevation.
+    pub floor: f64,
+    /// Openings in the walls, with the hall at the left.
+    pub doors: Vec<[DVec2; 2]>,
+    pub rows: Vec<Row>,
+    /// Corners, each with the radius of the turn.
+    out: Vec<(DVec2, f64)>,
+    home: Vec<(DVec2, f64)>,
+}
+
+/// Lanes beside each other for one kind of bus.
+#[derive(Clone, Debug)]
+pub struct Row {
+    /// First and last number.
+    pub lanes: [u8; 2],
+    pub holds: Vec<VehicleClass>,
+    /// The way the buses face.
+    pub along: DVec2,
+    /// Of the longest bus which fits a spot, in meters.
+    pub length: f64,
+    pub spots: u8,
+    /// Middle of the front bumper of the first bus in the first lane.
+    front: DVec2,
+    step: DVec2,
+    gap: f64,
+}
+
+/// A place for one bus.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    pub lane: u8,
+    /// Counts from the front of the lane.
+    pub place: u8,
+    /// Middle of the front bumper.
+    pub front: DVec2,
+    pub along: DVec2,
+}
+
+impl Row {
+    fn front(&self, lane: u8) -> DVec2 {
+        self.front + self.step * f64::from(lane - self.lanes[0])
+    }
+
+    pub fn spots(&self) -> impl Iterator<Item = Spot> + '_ {
+        let lanes = self.lanes[0]..=self.lanes[1];
+        lanes.flat_map(|l| (0..self.spots).filter_map(move |place| self.spot(l, place)))
+    }
+
+    pub fn spot(&self, lane: u8, place: u8) -> Option<Spot> {
+        let known = (self.lanes[0]..=self.lanes[1]).contains(&lane) && place < self.spots;
+        let back = (self.length + self.gap) * f64::from(place);
+        known.then(|| Spot {
+            lane,
+            place,
+            front: self.front(lane) - self.along * back,
+            along: self.along,
+        })
+    }
+
+    /// Whether `p` lies in a lane.
+    fn covers(&self, p: DVec2) -> bool {
+        let deep = (self.length + self.gap) * f64::from(self.spots);
+        let across = self.along.perp();
+        let pitch = self.step.dot(across);
+        let d = p - self.front;
+        let lane = d.dot(across) / pitch;
+        let last = f64::from(self.lanes[1] - self.lanes[0]);
+        // Lanes may start one behind the other.
+        let ahead = (d - self.step * lane).dot(self.along);
+        (-0.5..=last + 0.5).contains(&lane) && (-deep..=2.0).contains(&ahead)
+    }
+}
+
+impl Garage {
+    pub fn row(&self, lane: u8) -> Option<&Row> {
+        let mut rows = self.rows.iter();
+        rows.find(|r| (r.lanes[0]..=r.lanes[1]).contains(&lane))
+    }
+
+    /// Lanes for a kind of bus, best first.
+    pub fn lanes(&self, class: VehicleClass, length: f64) -> Vec<u8> {
+        let mut rows: Vec<(usize, &Row)> = self
+            .rows
+            .iter()
+            .filter(|r| length < r.length + r.gap)
+            .filter_map(|r| Some((r.holds.iter().position(|c| *c == class)?, r)))
+            .collect();
+        rows.sort_by_key(|r| r.0);
+        let lanes = rows.into_iter().flat_map(|(_, r)| r.lanes[0]..=r.lanes[1]);
+        lanes.collect()
+    }
+
+    /// Whether `p` lies in one of the lanes.
+    pub fn parks(&self, p: DVec2) -> bool {
+        self.rows.iter().any(|r| r.covers(p))
+    }
+
+    /// Whether `p` lies between the walls.
+    pub fn indoors(&self, p: DVec2) -> bool {
+        contains(&self.hall, p)
+    }
+
+    /// From `behind` meters behind the front of a lane to the gate.
+    pub fn way_out(&self, lane: u8, behind: f64) -> Option<Vec<DVec2>> {
+        let row = self.row(lane)?;
+        let front = row.front(lane);
+        let [(a, turn), (b, _), ..] = self.out[..] else {
+            return None;
+        };
+        let corner = meet(front, row.along, a, b)?;
+        let mut way = vec![(front - row.along * behind, 0.0), (corner, turn)];
+        way.extend(&self.out[1..]);
+        Some(bend(&way))
+    }
+
+    /// From the gate to the front of a lane.
+    pub fn way_home(&self, lane: u8) -> Option<Vec<DVec2>> {
+        let row = self.row(lane)?;
+        let front = row.front(lane);
+        let [.., (a, _), (b, turn)] = self.home[..] else {
+            return None;
+        };
+        let corner = meet(front, row.along, a, b)?;
+        let mut way = self.home[..self.home.len() - 1].to_vec();
+        way.extend([(corner, turn), (front, 0.0)]);
+        Some(bend(&way))
+    }
+}
+
+fn contains(ring: &[DVec2], p: DVec2) -> bool {
+    let mut inside = false;
+    for (i, a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+/// Where the line from `p` along `d` meets the line through `a` and `b`.
+fn meet(p: DVec2, d: DVec2, a: DVec2, b: DVec2) -> Option<DVec2> {
+    let e = b - a;
+    let det = d.perp_dot(e);
+    (det.abs() > 1e-6).then(|| p + d * ((a - p).perp_dot(e) / det))
+}
+
+/// Rounds the corners of a line.  Shorter legs get tighter turns.
+fn bend(corners: &[(DVec2, f64)]) -> Vec<DVec2> {
+    /// Meters between points of an arc.
+    const STEP: f64 = 0.8;
+    let mut out = vec![corners[0].0];
+    for w in corners.windows(3) {
+        let [(a, _), (b, radius), (c, _)] = [w[0], w[1], w[2]];
+        let (u, v) = ((b - a).normalize_or_zero(), (c - b).normalize_or_zero());
+        let turn = u.angle_to(v);
+        if turn.abs() < 1e-3 {
+            continue;
+        }
+        let half = (turn.abs() / 2.0).tan();
+        let short = b.distance(out[out.len() - 1]).min(b.distance(c));
+        let radius = radius.min(short / half);
+        let from = b - u * radius * half;
+        let side = u.perp() * turn.signum() * radius;
+        let center = from + side;
+        let n = (radius * turn.abs() / STEP).ceil().max(1.0) as usize;
+        let arc = |i: usize| {
+            let angle = DVec2::from_angle(turn * i as f64 / n as f64);
+            center - angle.rotate(side)
+        };
+        out.extend((0..=n).map(arc));
+    }
+    out.push(corners[corners.len() - 1].0);
+    out
+}
+
+#[derive(Deserialize)]
+struct File {
+    garage: Vec<RawGarage>,
+}
+
+#[derive(Deserialize)]
+struct RawGarage {
+    id: String,
+    hall: Vec<DVec2>,
+    floor: f64,
+    doors: Vec<[f64; 4]>,
+    row: Vec<RawRow>,
+    ways: HashMap<String, Vec<[f64; 3]>>,
+}
+
+#[derive(Deserialize)]
+struct RawRow {
+    lanes: [u8; 2],
+    holds: Vec<VehicleClass>,
+    front: DVec2,
+    step: DVec2,
+    heading: f64,
+    length: f64,
+    gap: f64,
+    spots: u8,
+}
+
+fn load() -> Result<Vec<Garage>> {
+    let file: File = crate::assets::load("network/garages.toml")?;
+    let garage = |mut g: RawGarage| {
+        let mut way = |name: &str| -> Vec<(DVec2, f64)> {
+            let corners = g.ways.remove(name).unwrap_or_default();
+            let corner = |[x, y, radius]: [f64; 3]| (DVec2::new(x, y), radius);
+            corners.into_iter().map(corner).collect()
+        };
+        Garage {
+            out: way("out"),
+            home: way("home"),
+            id: g.id,
+            hall: g.hall,
+            floor: g.floor,
+            doors: g
+                .doors
+                .into_iter()
+                .map(|[a, b, c, d]| [DVec2::new(a, b), DVec2::new(c, d)])
+                .collect(),
+            rows: g
+                .row
+                .into_iter()
+                .map(|r| {
+                    let h = r.heading.to_radians();
+                    Row {
+                        lanes: r.lanes,
+                        holds: r.holds,
+                        along: DVec2::new(h.sin(), h.cos()),
+                        length: r.length,
+                        spots: r.spots,
+                        front: r.front,
+                        step: r.step,
+                        gap: r.gap,
+                    }
+                })
+                .collect(),
+        }
+    };
+    Ok(file.garage.into_iter().map(garage).collect())
+}
+
+/// The garages with known lanes.
+pub fn garages() -> &'static [Garage] {
+    static GARAGES: LazyLock<Vec<Garage>> =
+        LazyLock::new(|| load().expect("assets/network/garages.toml is in the program"));
+    &GARAGES
+}
+
+pub fn garage(id: &str) -> Option<&'static Garage> {
+    garages().iter().find(|g| g.id == id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Middle of the rear axle of the longest bus while the front follows `way`.
+    fn trail(way: &[DVec2]) -> Vec<DVec2> {
+        const BASE: f64 = 10.0;
+        let mut rear = way[0] - (way[1] - way[0]).normalize() * BASE;
+        let mut out = Vec::new();
+        for w in way.windows(2) {
+            let n = (w[0].distance(w[1]) / 0.25).ceil().max(1.0) as usize;
+            for i in 1..=n {
+                let front = w[0].lerp(w[1], i as f64 / n as f64);
+                rear = front - (front - rear).normalize() * BASE;
+                out.push(rear);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn every_lane_leads_to_the_gate_and_back_clear_of_the_walls() {
+        /// Half of a bus, with room for the mirrors.
+        const HALF: f64 = 1.6;
+        for g in garages() {
+            for spot in g.rows.iter().flat_map(Row::spots).filter(|s| s.place == 0) {
+                let out = g.way_out(spot.lane, 15.0).unwrap();
+                let home = g.way_home(spot.lane).unwrap();
+                assert!(home.last().unwrap().distance(spot.front) < 1e-6);
+                assert!(g.parks(spot.front) && g.indoors(spot.front));
+                for way in [out, home] {
+                    for p in trail(&way).into_iter().chain(way) {
+                        for (i, &a) in g.hall.iter().enumerate() {
+                            let b = g.hall[(i + 1) % g.hall.len()];
+                            let open = g.doors.iter().any(|d| {
+                                // The door's jambs are walls again.
+                                let on =
+                                    |q: DVec2| (q - a).perp_dot(b - a).abs() < 0.1 * a.distance(b);
+                                on(d[0]) && on(d[1])
+                            });
+                            let d = b - a;
+                            let t = ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0);
+                            let gap = (a + d * t).distance(p);
+                            assert!(open || gap > HALF, "{} lane {}: {p}", g.id, spot.lane);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn corners_turn_with_the_given_radius() {
+        let corner = |x, y, r| (DVec2::new(x, y), r);
+        let way = bend(&[
+            corner(0.0, 0.0, 0.0),
+            corner(20.0, 0.0, 10.0),
+            corner(20.0, 20.0, 0.0),
+        ]);
+        let center = DVec2::new(10.0, 10.0);
+        let arc = &way[1..way.len() - 1];
+        assert!(arc.iter().all(|p| (p.distance(center) - 10.0).abs() < 1e-6));
+        assert!(arc[0].distance(DVec2::new(10.0, 0.0)) < 1e-6);
+        assert!(arc[arc.len() - 1].distance(DVec2::new(20.0, 10.0)) < 1e-6);
+    }
+}

@@ -32,7 +32,7 @@ No drawing gives a speed limit, a bus length, or a rule on passing.
 | Union Station gates B1, B12, B20, and B21 | Yes: all four are separate marked gates in the ring's sequence.  The drawing gives their places, and no routes or bus lengths. |
 | Civic Center's name on signs | No.  The drawing says "Civic Center Station" and "CCS", and shows no signs.  See [visual-places.md](visual-places.md) for the renaming. |
 | Airport bus circulation | Yes: in at Terminal West, east on T-1 Road past gates 6 to 10, right, and out at Terminal East.  Buses recover in the Commercial Vehicle Holding Area. |
-| Boulder garage interior | Mostly: doors, direction of travel, and work areas.  Lanes have no numbers. |
+| Boulder garage interior | Mostly: doors, direction of travel, columns, and work areas.  The drawing has no lanes: the Blueprint's site plan numbers 22, and three fit between two columns. |
 | Downtown Boulder interior | In plan: a one-way busway from Walnut St to Canyon Blvd, and the break room.  No finishes or heights. |
 | Boulder Junction interior | In plan: six gates around an island, clockwise, and a two-way ramp from Junction Pl. |
 | Garage yard layouts | Three of seven.  East Metro and Boulder show the way buses move.  Platte shows the layout without arrows.  The four Transdev garages are not among the 26. |
@@ -59,7 +59,7 @@ No drawing gives a speed limit, a bus length, or a rule on passing.
 | Auraria Layover Area | Layover on 11th St for 6 and 43 |
 | Platte Garage | Six driveways, outdoor row, and the two relief lots |
 | East Metro Garage | One-way path around the lanes, and layover at Row 38 |
-| Boulder Garage | One-way path, and entrance and exit doors |
+| Boulder Garage | One-way path, entrance and exit doors, wash, pits, repair bays, administration, and lots; built in [garages.toml](../../assets/network/garages.toml) |
 | HOV Lanes | Hours by direction |
 | Downtown Denver: North I-25 Bus/HOV Lane | Old bus entrances and exits near 58th Ave and 70th Ave |
 
