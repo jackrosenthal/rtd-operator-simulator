@@ -137,15 +137,13 @@ pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Ve
         let places: Vec<(usize, f64)> = from.iter().filter_map(|&i| Some((i, at(i)?))).collect();
         let line = Line::through(legs, &places, !known.is_empty());
         // Traced crosswalks stay in place.
-        let exact = |i: usize| traced_walk(g, &legs[i].chain).filter(|_| drawn(g, &legs[i]));
+        let exact = |i: usize| traced_walk(g, &legs[i]).filter(|_| drawn(g, &legs[i]));
         let line = line.map(|l| match halves.iter().any(|&i| exact(i).is_some()) {
             true => l,
             false => l.past_lanes(legs, &halves),
         });
         for &i in &halves {
-            if let Some((at, slope)) = exact(i) {
-                let out_way = way(legs[i].line, at);
-                let across = (out_way.perp() + out_way * slope).normalize();
+            if let Some((at, across)) = exact(i) {
                 out[i] = Some(Walk { at, across, street });
                 continue;
             }
@@ -269,20 +267,20 @@ fn streets<T: Outward>(legs: &[Leg<T>]) -> Vec<Vec<usize>> {
 }
 
 /// First mark which was traced along an arm, with the meters outward to that
-/// edge, and whether the edge runs outward.
+/// edge, the edge, and whether the edge runs outward.
 fn first<M>(
     g: &RoadGraph,
     chain: &[(EdgeIx, bool)],
     marks: impl Fn(&Traced) -> [Option<M>; 2],
-) -> Option<(f64, bool, M)> {
+) -> Option<(f64, (EdgeIx, bool), M)> {
     const FAR: f64 = 45.0;
     let mut before = 0.0;
-    for &(e, outward) in chain {
-        let e = &g.edges[e.ix()];
+    for &(ix, outward) in chain {
+        let e = &g.edges[ix.ix()];
         let marks = e.traced.as_ref().map(|t| marks(t));
         let near = marks.and_then(|[from, to]| if outward { from } else { to });
         if near.is_some() || before > FAR {
-            return near.map(|m| (before, outward, m));
+            return near.map(|m| (before, (ix, outward), m));
         }
         before += ribbon::length(e);
     }
@@ -294,12 +292,33 @@ pub fn traced_stop(g: &RoadGraph, chain: &[(EdgeIx, bool)]) -> Option<f64> {
     first(g, chain, Traced::stop).map(|(before, _, s)| before + s)
 }
 
-/// Meters outward to the crosswalk traced on an arm, and how much farther out
-/// people get with each meter to the left.
-fn traced_walk(g: &RoadGraph, chain: &[(EdgeIx, bool)]) -> Option<(f64, f64)> {
-    let (before, outward, bar) = first(g, chain, |t| t.crosswalks)?;
-    let slope = if outward { -bar.slope() } else { bar.slope() };
-    Some((before + bar.at(0.0), slope))
+/// Meters outward to the crosswalk traced on an arm, and the unit way of the
+/// people, to the left as seen outward.
+fn traced_walk<T: Outward>(g: &RoadGraph, leg: &Leg<T>) -> Option<(f64, DVec2)> {
+    let (before, (e, outward), bar) = first(g, &leg.chain, |t| t.crosswalks)?;
+    let mut line: Vec<DVec2> = g.edges[e.ix()].points.iter().map(|&p| xy(p)).collect();
+    if !outward {
+        line.reverse();
+    }
+    let side = if outward { 1.0 } else { -1.0 };
+    let [p, q] = [0, 1].map(|i| beside(&line, bar.s[i].into(), side * f64::from(bar.x[i])));
+    let across = ((p - q) * side).normalize_or(way(leg.line, before + bar.at(0.0)).perp());
+    let at = Line { p, across }.meets(leg.line);
+    Some((at.unwrap_or(before + bar.at(0.0)), across))
+}
+
+/// The place `s` meters along a line, and `x` meters to the right.
+fn beside(line: &[DVec2], mut s: f64, x: f64) -> DVec2 {
+    let mut sides = line.windows(2).peekable();
+    while let Some(w) = sides.next() {
+        let len = w[0].distance(w[1]);
+        if s <= len || sides.peek().is_none() {
+            let way = (w[1] - w[0]).normalize_or(DVec2::X);
+            return w[0] + way * s - way.perp() * x;
+        }
+        s -= len;
+    }
+    line[0]
 }
 
 /// Whether a trace, rather than the map, shows where an arm is crossed.
@@ -317,9 +336,9 @@ pub(super) fn way(line: &impl Outward, s: f64) -> DVec2 {
 }
 
 /// Meters outward to the crosswalk which a survey found.
-fn mapped<T>(g: &RoadGraph, leg: &Leg<T>) -> Option<f64> {
+fn mapped<T: Outward>(g: &RoadGraph, leg: &Leg<T>) -> Option<f64> {
     if drawn(g, leg) {
-        return traced_walk(g, &leg.chain).map(|w| w.0);
+        return traced_walk(g, leg).map(|w| w.0);
     }
     let ends: Vec<(f64, NodeIx)> = leg
         .chain
@@ -465,9 +484,16 @@ impl SurfaceBuilder {
                 continue;
             }
             let right = out.last_mut().filter(|(street, _)| *street == walk.street);
+            // Traced lines bend toward the middle of the intersection.
+            let traced = self.roads.edges[edge.ix()].traced.is_some();
+            let along = if traced {
+                arm.head(&self.roads)
+            } else {
+                way(&arm.path, walk.at)
+            };
             let mut new = Crosswalk {
                 ends: [p - side, p + side],
-                along: way(&arm.path, walk.at),
+                along,
                 edges: vec![edge],
                 past: [past(-side), past(side)],
             };
@@ -658,5 +684,14 @@ mod tests {
         let line = Line::through(&legs, &[(0, 8.0), (1, 20.0)], false).unwrap();
         assert!((line.meets(&halves[0]).unwrap() - 20.0).abs() < 1e-6);
         assert_eq!(streets(&legs), vec![vec![0, 1]]);
+    }
+
+    #[test]
+    fn a_place_beside_a_bent_line_follows_the_bend() {
+        let line = [DVec2::ZERO, DVec2::X * 10.0, DVec2::new(10.0, 10.0)];
+        let p = beside(&line, 14.0, 3.0);
+        assert!(p.distance(DVec2::new(13.0, 4.0)) < 1e-9);
+        let p = beside(&line, 22.0, -3.0);
+        assert!(p.distance(DVec2::new(7.0, 12.0)) < 1e-9);
     }
 }
