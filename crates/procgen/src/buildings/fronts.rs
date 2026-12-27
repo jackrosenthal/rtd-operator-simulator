@@ -14,10 +14,12 @@ use rtd_render::{MaterialId, Surface};
 use serde::Deserialize;
 
 mod recess;
+mod shape;
 mod shed;
 mod steel;
 
 use self::recess::{Access, Inlay, Recess};
+use self::shape::Shape;
 use self::shed::{Lantern, Shed};
 use self::steel::{Block, Canopy, Flag, Fold, Gable, Grille, Hip, Rail, Ribbon, Rod};
 use super::Ctx;
@@ -80,6 +82,8 @@ pub struct Part {
     #[serde(default)]
     fronts: bool,
     side: Option<Finish>,
+    /// Covers the roof without a parapet, e.g., for a canopy or a deck.
+    top: Option<Finish>,
     /// Whether walls away from the street have no windows.
     #[serde(default)]
     blind: bool,
@@ -308,6 +312,8 @@ struct Front {
     hips: Vec<Hip>,
     #[serde(default)]
     gables: Vec<Gable>,
+    #[serde(default)]
+    shapes: Vec<Shape>,
     #[serde(default)]
     sheds: Vec<Shed>,
     #[serde(default)]
@@ -553,7 +559,13 @@ fn parts(b: &Building) -> impl Iterator<Item = (&'static Known, &'static Part)> 
 }
 
 fn find(b: &Building) -> Option<(&'static Known, &'static Part)> {
-    parts(b).next()
+    // One part of a building which the list splits lies inside another, e.g.,
+    // a post below a canopy.
+    let same = |p: &Part| {
+        let first = p.outline.as_ref().and_then(|o| o.first());
+        first == b.footprint.outer.first() && p.from == b.min_height
+    };
+    parts(b).find(|(_, p)| same(p)).or_else(|| parts(b).next())
 }
 
 pub fn covers(b: &Building) -> bool {
@@ -622,7 +634,10 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) -> bool {
         b.floor(side, &l.poly, l.base + l.src.min_height, false);
     }
     let coping = known.coping.skin(c.palette);
-    commercial::roof(c, b, l, [side, coping], part.parapet, part.bare, d);
+    match part.top {
+        Some(top) => b.floor(top.skin(c.palette), &l.poly, l.base + l.height, true),
+        None => commercial::roof(c, b, l, [side, coping], part.parapet, part.bare, d),
+    }
     if part.fronts {
         for f in &known.front {
             for line in &f.lines {
@@ -808,6 +823,9 @@ impl Elevation<'_> {
         }
         if self.d == Detail::Far {
             return;
+        }
+        for s in &self.s.shapes {
+            self.shape(b, s);
         }
         for s in &self.s.signs {
             self.sign(b, s);
