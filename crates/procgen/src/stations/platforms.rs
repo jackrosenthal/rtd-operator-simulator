@@ -476,6 +476,9 @@ struct Way {
     side: f32,
     /// Meters from the middle to the edge on that side.
     edge: f32,
+    /// The same at the landing's end, and the way of the edge beside the ramp,
+    /// since platforms bend.
+    seat: (f32, Vec2),
     north: bool,
     /// Where the front of a train stops, from the center toward the end.
     mark: f32,
@@ -547,28 +550,44 @@ impl Way {
             1.0
         };
         let along = |p: Vec2| (p - center).dot(axis);
-        let edge = edges.iter().find_map(|e| {
-            let (a, b) = (along(e.a), along(e.b));
-            let t = (along(door) - a) / (b - a);
-            let out = (e.a.lerp(e.b, t) - center).dot(toward) * side;
-            ((0.0..=1.0).contains(&t) && out > 0.0).then_some(out)
-        });
+        let edge_at = |place: f32| {
+            edges.iter().find_map(|e| {
+                let (a, b) = (along(e.a), along(e.b));
+                let t = (place - a) / (b - a);
+                let out = (e.a.lerp(e.b, t) - center).dot(toward) * side;
+                ((0.0..=1.0).contains(&t) && out > 0.0).then_some(out)
+            })
+        };
+        let edge = edge_at(along(door)).unwrap_or(half.y);
         let end = travel.dot(axis).signum();
+        let mark = along(s.pos.truncate()) * end;
+        let ramp = Approach {
+            ahead: !block.behind,
+            from: if block.behind { PAST } else { LANDING + PAST },
+            landing: LANDING,
+            ramp: block.ramp,
+            fold: block.turns,
+            roof: block.roof,
+        };
+        let near = end * (mark - ramp.from);
+        let away = if ramp.ahead { end } else { -end };
+        let far = near + away * (ramp.landing + ramp.ramp);
+        let seat = match (edge_at(near), edge_at(far)) {
+            (Some(a), Some(b)) => {
+                let run = axis * (far - near) + toward * side * (b - a);
+                (a, run.normalize_or(axis) * (far - near).signum())
+            }
+            _ => (edge, axis),
+        };
         Some(Self {
             end,
             side,
-            edge: edge.unwrap_or(half.y),
+            edge,
+            seat,
             north: travel.y > 0.0,
-            mark: along(s.pos.truncate()) * end,
+            mark,
             roofs: [None; 2],
-            ramp: Approach {
-                ahead: !block.behind,
-                from: if block.behind { PAST } else { LANDING + PAST },
-                landing: LANDING,
-                ramp: block.ramp,
-                fold: block.turns,
-                roof: block.roof,
-            },
+            ramp,
         })
     }
 
@@ -635,6 +654,7 @@ impl Way {
                 north,
                 mark: (s.pos.truncate() - center).dot(axis) * end,
                 edge: half.y,
+                seat: (half.y, axis),
                 roofs,
                 ramp: if on("16th") || on("18th") || on("Downing") {
                     folded(6.3)
@@ -2433,8 +2453,8 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
         green: brick || style.roof == Roof::Crossed,
         ..Default::default()
     };
-    // The side, the meters to the edge, which way the ramp leads up along the
-    // platform, and where the landing ends.
+    // The side, the edge there, which way the ramp leads up along the platform,
+    // and where the landing ends.
     let at = |w: &Way| {
         let r = w.ramp;
         let block = HighBlock {
@@ -2448,35 +2468,45 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
         let sign = if r.ahead { -1.0 } else { 1.0 };
         (
             w.side,
-            w.edge,
+            w.seat,
             sign * w.end,
             w.end * (w.mark - r.from),
             block,
         )
     };
-    let ends: Vec<(f32, f32, f32, f32, HighBlock)> = if style.roof == Roof::Strip {
+    type End = (f32, (f32, Vec2), f32, f32, HighBlock);
+    let ends: Vec<End> = if style.roof == Roof::Strip {
         // Trains keep right of the island, so the leading end is on the left of
         // a rider who faces the track.
         let sides: &[f32] = if d.both { &[1.0, -1.0] } else { &[1.0] };
         let end = |&side: &f32| {
             let sign = (d.toward * side).perp().dot(d.axis).signum();
-            (side, d.half.y, sign, sign * (d.half.x - 3.0), block)
+            (
+                side,
+                (d.half.y, d.axis),
+                sign,
+                sign * (d.half.x - 3.0),
+                block,
+            )
         };
         sides.iter().map(end).collect()
     } else {
         d.ways.iter().map(at).collect()
     };
-    let place = |(side, edge, sign, start, block): (f32, f32, f32, f32, HighBlock)| {
-        let out = d.toward * side;
+    let place = |(side, (edge, axis), sign, start, block): End| {
+        let across = axis.perp();
+        let out = across * across.dot(d.toward).signum() * side;
         // Track 11's stands across the track, under the FreeRide's canopy.
         if matches!(style.roof, Roof::Strip) && out.x > 0.0 {
             return None;
         }
         let edge = edge - 0.12;
-        let foot = d.at(
-            start - sign * (block.landing + block.ramp),
-            side * (edge - HighBlock::WIDTH / 2.0),
-        );
+        let corner = d.at(start, side * edge);
+        let lead = axis * sign;
+        let foot = corner.truncate()
+            - lead * (block.landing + block.ramp)
+            - out * (HighBlock::WIDTH / 2.0);
+        let foot = foot.extend(d.top);
         let at = foot.truncate().as_dvec2();
         let level = d.shared.height(at);
         let low = match surface.below_decks(at, level, 2.5) {
@@ -2484,8 +2514,8 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
             _ => 0.0,
         };
         Some(Standing {
-            corner: d.at(start, side * edge),
-            lead: d.axis * sign,
+            corner,
+            lead,
             to_track: out,
             block: HighBlock { low, ..block },
         })
