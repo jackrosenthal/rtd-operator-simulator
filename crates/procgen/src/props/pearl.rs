@@ -181,6 +181,27 @@ pub(super) fn hoop(b: &mut Builder, p: &Palette, fine: bool) {
     b.pipe(p.painted(BLACK), &path, 0.028, if fine { 8 } else { 4 });
 }
 
+/// Flexible post on a black foot.
+pub(super) fn median_post(b: &mut Builder, p: &Palette, fine: bool) {
+    let n = if fine { 12 } else { 4 };
+    b.lathe(
+        p.painted(BLACK),
+        Vec3::ZERO,
+        &[(0.11, 0.0), (0.1, 0.05), (0.0, 0.06)],
+        n,
+    );
+    let yellow = p.sheeted(rgb(0xe8d21c));
+    b.tube(
+        yellow,
+        Vec3::Z * 0.05,
+        Vec3::Z * 1.25,
+        0.045,
+        0.045,
+        n,
+        true,
+    );
+}
+
 /// Fluted post with one globe, on the courthouse lawn.
 pub(super) fn single(b: &mut Builder, p: &Palette, fine: bool) {
     let post = [

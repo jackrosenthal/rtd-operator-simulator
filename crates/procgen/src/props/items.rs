@@ -142,6 +142,8 @@ pub enum Item {
     BikeRack,
     /// Black arch for two bikes.
     BikeHoop,
+    /// Yellow post at the end of a median.
+    MedianPost,
     /// Points along +x.  White; tint the instance.
     Bike,
     /// Thin post with rules for the curb.
@@ -429,7 +431,7 @@ impl Item {
             | Item::Shoebox
             | Item::Pendant => &[0.16, 0.012],
             Item::Bandshell | Item::Kiosk(_) | Item::Fountain | Item::Pole { .. } => &[0.12, 0.008],
-            Item::Delineator | Item::EdgePost => &[0.03, 0.01],
+            Item::Delineator | Item::EdgePost | Item::MedianPost => &[0.03, 0.01],
             Item::TreeLights => &[0.14, 0.006],
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
             Item::Acorn
@@ -851,6 +853,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::Bandshell => plaza::bandshell(b, p, fine),
         Item::Plank => plaza::plank(b, p),
         Item::BikeHoop => pearl::hoop(b, p, fine),
+        Item::MedianPost => pearl::median_post(b, p, fine),
         Item::Garland => pearl::garland(b, p, fine),
         Item::TreeLights => pearl::lights(b, p, fine),
         Item::Pole { nation } => plaza::pole(b, p, nation, fine),

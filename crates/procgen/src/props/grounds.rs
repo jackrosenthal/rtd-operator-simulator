@@ -317,6 +317,7 @@ impl TryFrom<String> for Style {
             "Three Globes" => Item::Globes { banners: true },
             "Flagpole" => Item::Flagpole,
             "Garland" => Item::Garland,
+            "Yellow Post" => Item::MedianPost,
             "Globe" => Item::Globe,
             "Green Bin" => Item::Bin { blue: false },
             "Plank" => Item::Plank,
