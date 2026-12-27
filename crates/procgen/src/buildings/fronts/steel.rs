@@ -84,7 +84,7 @@ fn single() -> [u32; 2] {
     [1, 1]
 }
 
-/// Railing with wire mesh, e.g., on a balcony.
+/// Railing with wire mesh or glass, e.g., on a balcony.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rail {
@@ -94,6 +94,8 @@ pub struct Rail {
     #[serde(default)]
     out: f32,
     bar: Tone,
+    #[serde(default)]
+    glass: bool,
 }
 
 /// Flag of the United States on a pole.
@@ -301,7 +303,9 @@ impl Elevation<'_> {
                 continue;
             }
             b.bar(bar, &f, a, z, 0.08, 0.12, 0.0, 0.05, 0);
-            b.rect(self.c.palette.chain_link, &f, a, z, 0.12, 1.0, 0.025);
+            let p = self.c.palette;
+            let fill = if s.glass { p.clear } else { p.chain_link };
+            b.rect(fill, &f, a, z, 0.12, 1.0, 0.025);
             let n = (s.w / 1.1).ceil();
             for i in 0..=n as u32 {
                 let u = a + (s.w - 0.04) * i as f32 / n;

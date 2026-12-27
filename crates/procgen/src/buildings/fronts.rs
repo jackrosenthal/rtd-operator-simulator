@@ -448,7 +448,8 @@ struct Panel {
     holes: [u32; 2],
 }
 
-/// Rain screen of level boards in mixed colors, with dark gaps between.
+/// Rain screen of level boards, or courses of long bricks, in mixed colors with
+/// gaps between.  Around openings and piers, the wall shows in the gaps.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Boards {
@@ -952,7 +953,10 @@ impl Elevation<'_> {
 
     fn boards(&self, b: &mut Builder, s: &Boards) {
         let ([u0, u1], [v0, v1]) = (s.u.on(self.len), s.v);
-        b.rect(self.paint(s.gap), &self.f, u0, u1, v0, v1, 0.03);
+        let taken = self.taken([u0, u1, v0, v1]);
+        if taken.is_empty() {
+            b.rect(self.paint(s.gap), &self.f, u0, u1, v0, v1, 0.03);
+        }
         // Boards far away blend into broad stripes.
         let (merged, out) = match self.d {
             Detail::Near => (1.0, 0.06),
@@ -970,9 +974,35 @@ impl Elevation<'_> {
             let pick = (row * 7 + bay * 5 + row * row * (bay + 3)) as usize % s.colors.len();
             let (u, v) = (u0 + w * bay as f32, v0 + h * row as f32);
             let skin = self.paint(s.colors[pick]);
-            let (top, end) = (v + h * 0.86, u + w - 0.05);
-            b.rect(skin, &self.f, u + 0.05, end, v + h * 0.06, top, out);
+            let (foot, top) = (v + h * 0.06, v + h * 0.86);
+            let (mut from, end) = (u + 0.05, u + w - 0.05);
+            for t in taken.iter().filter(|t| t[2] < top && t[3] > foot) {
+                if t[0].min(end) > from + 0.05 {
+                    b.rect(skin, &self.f, from, t[0].min(end), foot, top, out);
+                }
+                from = from.max(t[1]);
+            }
+            if end > from + 0.05 {
+                b.rect(skin, &self.f, from, end, foot, top, out);
+            }
         }
+    }
+
+    /// Openings and piers within a field, from left to right.
+    fn taken(&self, [u0, u1, v0, v1]: [f32; 4]) -> Vec<[f32; 4]> {
+        let rows = self.s.rows.iter().map(|r| (&r.at, r.w, [r.v, r.v + r.h]));
+        let piers = self.s.piers.iter().map(|p| (&p.at, p.w, p.v));
+        let mut all: Vec<[f32; 4]> = rows
+            .chain(piers)
+            .flat_map(|(at, w, [a, z])| {
+                let half = w / 2.0;
+                let near = at.centers(self.len).into_iter();
+                near.map(move |u| [u - half, u + half, a, z])
+            })
+            .filter(|t| t[0] < u1 && t[1] > u0 && t[2] < v1 && t[3] > v0)
+            .collect();
+        all.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        all
     }
 
     fn crest(&self, b: &mut Builder) {
