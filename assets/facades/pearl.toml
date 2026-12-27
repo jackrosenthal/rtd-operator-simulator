@@ -1291,6 +1291,568 @@ bands = [
 ]
 
 [[building]]
+name = "Brick garage"
+address = "1400 block of Walnut Street"
+evidence = """Photos of October 2025 show the corner tower, the side on Canyon Boulevard,
+and the south end of the side on 14th Street.  The survey gives 13.7 m.  The
+fronts on Walnut Street and the alley repeat the south side, which is an estimate."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "BrickRed a5523a"
+coping = "Stucco c9a57c"
+part = [
+  { at = [-23606.55, 29386.56], fronts = true, parapet = 0.05, bare = true, blind = true },
+]
+
+[[building.front]]
+lines = [[[-23612.9, 29344.45], [-23578.17, 29353.93]]]
+v = [0.0, 13.7]
+walls = [[13.8, "BrickRed a5523a"]]
+rows = [
+  { at = [9.05, 16.75, 24.45, 32.15], v = 0.0, w = 6.4, h = 3.0, glass = "Dark", frame = "2b2724", kind = "void", recess = 2.0 },
+  { at = [6.65, 9.05, 11.45, 14.35, 16.75, 19.15, 22.05, 24.45, 26.85, 29.75, 32.15, 34.55], v = 6.3, w = 2.0, h = 1.1, glass = "Dark", frame = "2b2724", kind = "void", recess = 1.2 },
+  { at = [6.65, 9.05, 11.45, 14.35, 16.75, 19.15, 22.05, 24.45, 26.85, 29.75, 32.15, 34.55], v = 9.9, w = 2.0, h = 1.3, glass = "Dark", frame = "2b2724", kind = "void", recess = 1.2 },
+  { at = [2.6], v = 4.6, w = 1.5, h = 1.9, glass = "Office", frame = "3c8f8b", lights = [2, 3] },
+  { at = [2.6], v = 8.0, w = 1.5, h = 1.9, glass = "Office", frame = "3c8f8b", lights = [2, 3] },
+  { at = [2.6], v = 11.0, w = 1.5, h = 1.9, glass = "Office", frame = "3c8f8b", lights = [2, 3] },
+]
+bands = [
+  { v = 3.75, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [5.25, 35.95] },
+  { v = 6.1, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [5.25, 35.95] },
+  { v = 7.4, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [5.25, 35.95] },
+  { v = 9.68, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [5.25, 35.95] },
+  { v = 11.2, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [5.25, 35.95] },
+]
+piers = [
+  { at = [12.9, 20.6, 28.3], w = 0.7, v = [4.2, 12.2], out = 0.06, finish = "Stucco c9a57c" },
+]
+rails = [
+  { at = [6.65, 9.05, 11.45, 14.35, 16.75, 19.15, 22.05, 24.45, 26.85, 29.75, 32.15, 34.55], w = 2.0, v = 6.3, out = -0.1, bar = "3c8f8b" },
+  { at = [6.65, 9.05, 11.45, 14.35, 16.75, 19.15, 22.05, 24.45, 26.85, 29.75, 32.15, 34.55], w = 2.0, v = 9.9, out = -0.1, bar = "3c8f8b" },
+  { at = [20.6], w = 30.5, v = 13.7, out = -0.2, bar = "3c8f8b" },
+]
+panels = [
+  { u = [5.85, 12.25], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [13.55, 19.95], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [21.25, 27.65], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [28.95, 35.35], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+]
+blocks = [
+  { u = [0.01, 5.2], v = [13.7, 16.0], out = [-5.0, 0.0], finish = "BrickRed a5523a" },
+  { u = [0.9, 4.3], v = [16.0, 16.7], out = [-4.2, -0.02], finish = "BrickRed a5523a" },
+  { u = [0.85, 4.35], v = [16.7, 16.85], out = [-4.25, 0.03], finish = "Stucco c9a57c" },
+  { u = [0.01, 5.25], v = [15.95, 16.05], out = [-5.05, 0.04], finish = "Stucco c9a57c" },
+]
+
+[[building.front]]
+lines = [[[-23633.44, 29418.66], [-23612.9, 29344.45]]]
+v = [0.0, 13.7]
+walls = [[13.8, "BrickRed a5523a"]]
+rows = [
+  { at = [3.99, 11.97, 19.94, 27.92, 35.9, 43.88, 51.86, 59.83, 67.81], v = 0.0, w = 6.68, h = 3.0, glass = "Dark", frame = "2b2724", kind = "void", recess = 2.0 },
+  { at = [1.59, 3.99, 6.39, 9.57, 11.97, 14.37, 17.54, 19.94, 22.34, 25.52, 27.92, 30.32, 33.5, 35.9, 38.3, 41.48, 43.88, 46.28, 49.46, 51.86, 54.26, 57.43, 59.83, 62.23, 65.41, 67.81, 70.21], v = 6.3, w = 2.0, h = 1.1, glass = "Dark", frame = "2b2724", kind = "void", recess = 1.2 },
+  { at = [1.59, 3.99, 6.39, 9.57, 11.97, 14.37, 17.54, 19.94, 22.34, 25.52, 27.92, 30.32, 33.5, 35.9, 38.3, 41.48, 43.88, 46.28, 49.46, 51.86, 54.26, 57.43, 59.83, 62.23, 65.41, 67.81, 70.21], v = 9.9, w = 2.0, h = 1.3, glass = "Dark", frame = "2b2724", kind = "void", recess = 1.2 },
+  { at = [74.4], v = 4.6, w = 1.5, h = 1.9, glass = "Office", frame = "3c8f8b", lights = [2, 3] },
+  { at = [74.4], v = 8.0, w = 1.5, h = 1.9, glass = "Office", frame = "3c8f8b", lights = [2, 3] },
+  { at = [74.4], v = 11.0, w = 1.5, h = 1.9, glass = "Office", frame = "3c8f8b", lights = [2, 3] },
+]
+bands = [
+  { v = 3.75, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 71.75] },
+  { v = 6.1, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 71.75] },
+  { v = 7.4, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 71.75] },
+  { v = 9.68, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 71.75] },
+  { v = 11.2, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 71.75] },
+]
+piers = [
+  { at = [7.98, 15.96, 23.93, 31.91, 39.89, 47.87, 55.85, 63.82], w = 0.7, v = [4.2, 12.2], out = 0.06, finish = "Stucco c9a57c" },
+]
+rails = [
+  { at = [1.59, 3.99, 6.39, 9.57, 11.97, 14.37, 17.54, 19.94, 22.34, 25.52, 27.92, 30.32, 33.5, 35.9, 38.3, 41.48, 43.88, 46.28, 49.46, 51.86, 54.26, 57.43, 59.83, 62.23, 65.41, 67.81, 70.21], w = 2.0, v = 6.3, out = -0.1, bar = "3c8f8b" },
+  { at = [1.59, 3.99, 6.39, 9.57, 11.97, 14.37, 17.54, 19.94, 22.34, 25.52, 27.92, 30.32, 33.5, 35.9, 38.3, 41.48, 43.88, 46.28, 49.46, 51.86, 54.26, 57.43, 59.83, 62.23, 65.41, 67.81, 70.21], w = 2.0, v = 9.9, out = -0.1, bar = "3c8f8b" },
+  { at = [35.9], w = 71.5, v = 13.7, out = -0.2, bar = "3c8f8b" },
+]
+panels = [
+  { u = [0.65, 7.33], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [8.63, 15.31], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [16.6, 23.28], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [24.58, 31.26], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [32.56, 39.24], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [40.54, 47.22], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [48.52, 55.2], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [56.49, 63.17], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [64.47, 71.15], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+]
+
+[[building.front]]
+lines = [[[-23578.2, 29354.02], [-23598.64, 29428.26]]]
+v = [0.0, 13.7]
+walls = [[13.8, "BrickRed a5523a"]]
+rows = [
+  { at = [4.28, 12.83, 21.39, 29.94, 38.5, 47.06, 55.61, 64.17, 72.72], v = 0.0, w = 7.26, h = 3.0, glass = "Dark", frame = "2b2724", kind = "void", recess = 2.0 },
+  { at = [1.88, 4.28, 6.68, 10.43, 12.83, 15.23, 18.99, 21.39, 23.79, 27.54, 29.94, 32.34, 36.1, 38.5, 40.9, 44.66, 47.06, 49.46, 53.21, 55.61, 58.01, 61.77, 64.17, 66.57, 70.32, 72.72, 75.12], v = 6.3, w = 2.0, h = 1.1, glass = "Dark", frame = "2b2724", kind = "void", recess = 1.2 },
+  { at = [1.88, 4.28, 6.68, 10.43, 12.83, 15.23, 18.99, 21.39, 23.79, 27.54, 29.94, 32.34, 36.1, 38.5, 40.9, 44.66, 47.06, 49.46, 53.21, 55.61, 58.01, 61.77, 64.17, 66.57, 70.32, 72.72, 75.12], v = 9.9, w = 2.0, h = 1.3, glass = "Dark", frame = "2b2724", kind = "void", recess = 1.2 },
+]
+bands = [
+  { v = 3.75, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 76.95] },
+  { v = 6.1, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 76.95] },
+  { v = 7.4, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 76.95] },
+  { v = 9.68, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 76.95] },
+  { v = 11.2, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 76.95] },
+]
+piers = [
+  { at = [8.56, 17.11, 25.67, 34.22, 42.78, 51.33, 59.89, 68.45], w = 0.7, v = [4.2, 12.2], out = 0.06, finish = "Stucco c9a57c" },
+]
+rails = [
+  { at = [1.88, 4.28, 6.68, 10.43, 12.83, 15.23, 18.99, 21.39, 23.79, 27.54, 29.94, 32.34, 36.1, 38.5, 40.9, 44.66, 47.06, 49.46, 53.21, 55.61, 58.01, 61.77, 64.17, 66.57, 70.32, 72.72, 75.12], w = 2.0, v = 6.3, out = -0.1, bar = "3c8f8b" },
+  { at = [1.88, 4.28, 6.68, 10.43, 12.83, 15.23, 18.99, 21.39, 23.79, 27.54, 29.94, 32.34, 36.1, 38.5, 40.9, 44.66, 47.06, 49.46, 53.21, 55.61, 58.01, 61.77, 64.17, 66.57, 70.32, 72.72, 75.12], w = 2.0, v = 9.9, out = -0.1, bar = "3c8f8b" },
+  { at = [38.5], w = 76.7, v = 13.7, out = -0.2, bar = "3c8f8b" },
+]
+panels = [
+  { u = [0.65, 7.91], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [9.2, 16.46], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [17.76, 25.02], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [26.31, 33.57], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [34.87, 42.13], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [43.43, 50.69], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [51.98, 59.24], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [60.54, 67.8], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [69.09, 76.35], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+]
+
+[[building.front]]
+lines = [[[-23598.64, 29428.26], [-23633.44, 29418.66]]]
+v = [0.0, 13.7]
+walls = [[13.8, "BrickRed a5523a"]]
+rows = [
+  { at = [4.51, 13.54, 22.56, 31.59], v = 0.0, w = 7.73, h = 3.0, glass = "Dark", frame = "2b2724", kind = "void", recess = 2.0 },
+  { at = [2.11, 4.51, 6.91, 11.14, 13.54, 15.94, 20.16, 22.56, 24.96, 29.19, 31.59, 33.99], v = 6.3, w = 2.0, h = 1.1, glass = "Dark", frame = "2b2724", kind = "void", recess = 1.2 },
+  { at = [2.11, 4.51, 6.91, 11.14, 13.54, 15.94, 20.16, 22.56, 24.96, 29.19, 31.59, 33.99], v = 9.9, w = 2.0, h = 1.3, glass = "Dark", frame = "2b2724", kind = "void", recess = 1.2 },
+]
+bands = [
+  { v = 3.75, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 36.05] },
+  { v = 6.1, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 36.05] },
+  { v = 7.4, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 36.05] },
+  { v = 9.68, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 36.05] },
+  { v = 11.2, steps = [[0.18, 0.06]], finish = "Stucco c9a57c", u = [0.05, 36.05] },
+]
+piers = [
+  { at = [9.03, 18.05, 27.08], w = 0.7, v = [4.2, 12.2], out = 0.06, finish = "Stucco c9a57c" },
+]
+rails = [
+  { at = [2.11, 4.51, 6.91, 11.14, 13.54, 15.94, 20.16, 22.56, 24.96, 29.19, 31.59, 33.99], w = 2.0, v = 6.3, out = -0.1, bar = "3c8f8b" },
+  { at = [2.11, 4.51, 6.91, 11.14, 13.54, 15.94, 20.16, 22.56, 24.96, 29.19, 31.59, 33.99], w = 2.0, v = 9.9, out = -0.1, bar = "3c8f8b" },
+  { at = [18.05], w = 35.8, v = 13.7, out = -0.2, bar = "3c8f8b" },
+]
+panels = [
+  { u = [0.65, 8.37], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [9.68, 17.4], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [18.7, 26.42], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+  { u = [27.73, 35.45], v = [3.02, 3.6], out = 0.04, finish = "Paint 4a7f7a" },
+]
+
+[[building]]
+name = "Restaurant hall under a hipped roof"
+address = "1777 13th Street"
+evidence = """Photos of October 2025 show the roof, the stone posts, and the glass below
+the deep eaves.  Eaves of 3.4 m are scaled from people, and the ridge is the survey's."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "Paint 3a332f"
+coping = "Paint 5b4b47"
+part = [
+  { at = [-23693.91, 29257.34], fronts = true, height = 3.7, parapet = 0.02, bare = true, blind = true, outline = [[-23704.18, 29240.9], [-23676.66, 29248.32], [-23683.2, 29272.56], [-23710.72, 29265.13]] },
+]
+
+[[building.front]]
+lines = [[[-23683.2, 29272.56], [-23710.72, 29265.13]]]
+v = [0.0, 3.7]
+walls = [[3.8, "Paint 3a332f"]]
+rows = [
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 0.45, w = 4.12, h = 2.5, glass = "Shop", frame = "2a2522", lights = [4, 1] },
+]
+
+[[building.front]]
+lines = [[[-23710.72, 29265.13], [-23704.18, 29240.9]]]
+v = [0.0, 3.7]
+walls = [[3.8, "Paint 3a332f"]]
+rows = [
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 0.45, w = 3.55, h = 2.5, glass = "Shop", frame = "2a2522", lights = [4, 1] },
+]
+
+[[building.front]]
+lines = [[[-23704.18, 29240.9], [-23676.66, 29248.32]]]
+v = [0.0, 3.7]
+walls = [[3.8, "Paint 3a332f"]]
+rows = [
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 0.45, w = 4.12, h = 2.5, glass = "Shop", frame = "2a2522", lights = [4, 1] },
+]
+
+[[building.front]]
+lines = [[[-23676.66, 29248.32], [-23683.2, 29272.56]]]
+v = [0.0, 3.7]
+walls = [[3.8, "Paint 3a332f"]]
+rows = [
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 0.45, w = 3.55, h = 2.5, glass = "Shop", frame = "2a2522", lights = [4, 1] },
+]
+
+[[building.front]]
+lines = [[[-23680.95, 29276.48], [-23714.64, 29267.39]]]
+v = [3.3, 3.7]
+walls = [[3.8, "Paint 4a3d39"]]
+blocks = [
+  { u = [0.02, -0.02], v = [3.3, 3.4], out = [-3.3, -0.02], finish = "Paint 6a5648" },
+  { u = [0.5, 1.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [6.0, 6.9], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [11.5, 12.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [17.0, 17.9], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [22.5, 23.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [28.0, 28.9], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [33.5, 34.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+]
+hips = [
+  { v = [3.65, 9.6], out = [-31.5, 0.0], finish = "Paint 5b4b47", dormers = [] },
+  { u = [14.4, -14.4], v = [8.5, 10.4], out = [-18.8, -12.7], finish = "Paint 57748a", dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23714.64, 29267.39], [-23706.43, 29236.97]]]
+v = [3.3, 3.7]
+walls = [[3.8, "Paint 4a3d39"]]
+blocks = [
+  { u = [0.02, -0.02], v = [3.3, 3.4], out = [-3.3, -0.02], finish = "Paint 6a5648" },
+  { u = [0.5, 1.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [5.43, 6.33], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [10.37, 11.27], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [15.3, 16.2], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [20.23, 21.13], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [25.17, 26.07], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [30.1, 31.0], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+]
+
+[[building.front]]
+lines = [[[-23706.43, 29236.97], [-23672.74, 29246.07]]]
+v = [3.3, 3.7]
+walls = [[3.8, "Paint 4a3d39"]]
+blocks = [
+  { u = [0.02, -0.02], v = [3.3, 3.4], out = [-3.3, -0.02], finish = "Paint 6a5648" },
+  { u = [0.5, 1.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [6.0, 6.9], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [11.5, 12.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [17.0, 17.9], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [22.5, 23.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [28.0, 28.9], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [33.5, 34.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+]
+
+[[building.front]]
+lines = [[[-23672.74, 29246.07], [-23680.95, 29276.48]]]
+v = [3.3, 3.7]
+walls = [[3.8, "Paint 4a3d39"]]
+blocks = [
+  { u = [0.02, -0.02], v = [3.3, 3.4], out = [-3.3, -0.02], finish = "Paint 6a5648" },
+  { u = [0.5, 1.4], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [5.43, 6.33], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [10.37, 11.27], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [15.3, 16.2], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [20.23, 21.13], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [25.17, 26.07], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+  { u = [30.1, 31.0], v = [0.0, 3.3], out = [-1.35, -0.45], finish = "Stucco a08c70" },
+]
+
+[[building]]
+name = "Brick offices at the northwest corner of 15th and Canyon"
+address = "1495 Canyon Boulevard"
+evidence = """Photos of October 2025 show the front behind the trees.  The survey gives 7.9 m."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "BrickRed 99503c"
+coping = "Paint 4b4d52"
+part = [
+  { at = [-23545.35, 29382.36], fronts = true, parapet = 0.3 },
+]
+
+[[building.front]]
+lines = [[[-23546.08, 29361.65], [-23532.34, 29365.26]]]
+v = [0.0, 7.9]
+walls = [[6.5, "BrickRed 99503c"], [8.0, "Paint 4b4d52"]]
+rows = [
+  { at = { n = 4, inset = [0.3, 0.3] }, v = 0.9, w = 1.7, h = 2.0, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+  { at = { n = 4, inset = [0.3, 0.3] }, v = 4.1, w = 1.7, h = 1.8, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+]
+bands = [
+  { v = 6.4, steps = [[0.18, 0.25]], finish = "Paint cfc6b4" },
+]
+
+[[building.front]]
+lines = [[[-23529.8, 29369.67], [-23532.06, 29378.8]]]
+v = [0.0, 7.9]
+walls = [[6.5, "BrickRed 99503c"], [8.0, "Paint 4b4d52"]]
+rows = [
+  { at = { n = 3, inset = [0.3, 0.3] }, v = 0.9, w = 1.7, h = 2.0, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+  { at = { n = 3, inset = [0.3, 0.3] }, v = 4.1, w = 1.7, h = 1.8, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+]
+bands = [
+  { v = 6.4, steps = [[0.18, 0.25]], finish = "Paint cfc6b4" },
+]
+
+[[building.front]]
+lines = [[[-23533.8, 29386.41], [-23537.03, 29399.52]]]
+v = [0.0, 7.9]
+walls = [[6.5, "BrickRed 99503c"], [8.0, "Paint 4b4d52"]]
+rows = [
+  { at = { n = 4, inset = [0.3, 0.3] }, v = 0.9, w = 1.7, h = 2.0, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+  { at = { n = 4, inset = [0.3, 0.3] }, v = 4.1, w = 1.7, h = 1.8, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+]
+bands = [
+  { v = 6.4, steps = [[0.18, 0.25]], finish = "Paint cfc6b4" },
+]
+
+[[building.front]]
+lines = [[[-23558.77, 29384.12], [-23557.09, 29377.53]]]
+v = [0.0, 7.9]
+walls = [[6.5, "BrickRed 99503c"], [8.0, "Paint 4b4d52"]]
+rows = [
+  { at = { n = 2, inset = [0.3, 0.3] }, v = 0.9, w = 1.7, h = 2.0, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+  { at = { n = 2, inset = [0.3, 0.3] }, v = 4.1, w = 1.7, h = 1.8, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+]
+bands = [
+  { v = 6.4, steps = [[0.18, 0.25]], finish = "Paint cfc6b4" },
+]
+
+[[building.front]]
+lines = [[[-23554.2, 29378.31], [-23549.96, 29364.54]]]
+v = [0.0, 7.9]
+walls = [[6.5, "BrickRed 99503c"], [8.0, "Paint 4b4d52"]]
+rows = [
+  { at = { n = 4, inset = [0.3, 0.3] }, v = 0.9, w = 1.7, h = 2.0, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+  { at = { n = 4, inset = [0.3, 0.3] }, v = 4.1, w = 1.7, h = 1.8, glass = "Office", frame = "2b2724", lights = [2, 1], sill = "Stucco c3b59b" },
+]
+bands = [
+  { v = 6.4, steps = [[0.18, 0.25]], finish = "Paint cfc6b4" },
+]
+
+[[building]]
+name = "Brick building with rows of gables"
+address = "1500 Canyon Boulevard"
+evidence = """Photos of October 2025 show the gables on Canyon Boulevard and the plain
+walls at 16th Street.  The number and places of the gables come from the aerial
+image, and their height of 8.5 m from the survey.  The fronts on 15th and 16th
+Streets are estimates."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "BrickRed a5583f"
+coping = "Paint 6e5f50"
+part = [
+  { at = [-23462.32, 29404.76], fronts = true, height = 8.3, parapet = 0.1, side = "Paint 6e5f50", outline = [[-23503.24, 29377.56], [-23417.7, 29400.64], [-23423.62, 29422.97], [-23427.32, 29422.08], [-23427.6, 29423.14], [-23422.1, 29424.62], [-23423.99, 29430.85], [-23432.41, 29428.68], [-23432.85, 29429.91], [-23487.98, 29415.44], [-23483.75, 29398.98], [-23507.29, 29392.94]] },
+  { at = [-23492.38, 29378.01], height = 4.6, parapet = 0.02, bare = true, blind = true, outline = [[-23502.0, 29372.2], [-23442.64, 29387.9], [-23444.16, 29393.5], [-23503.24, 29377.56]] },
+  { at = [-23430.59, 29394.68], height = 6.2, parapet = 0.1, bare = true, blind = true, outline = [[-23442.64, 29387.9], [-23416.26, 29394.92], [-23417.7, 29400.64], [-23444.16, 29393.5]] },
+]
+
+[[building.front]]
+lines = [[[-23502.0, 29372.2], [-23442.64, 29387.9]]]
+v = [0.0, 4.6]
+walls = [[9.0, "BrickRed a5583f"]]
+rows = [
+  { at = [17.4, 25.8, 34.2, 42.6, 51.0, 7.0], v = 0.9, w = 3.4, h = 2.4, glass = "Shop", frame = "2a2a2c", lights = [3, 1] },
+]
+crest = [[0.0, 4.6], [13.7, 4.6], [17.4, 8.2], [21.1, 4.6], [22.1, 4.6], [25.8, 8.2], [29.5, 4.6], [30.5, 4.6], [34.2, 8.2], [37.9, 4.6], [38.9, 4.6], [42.6, 8.2], [46.3, 4.6], [47.3, 4.6], [51.0, 8.2], [54.7, 4.6], [61.4, 4.6]]
+coping = "Paint 6b2f2b"
+panels = [
+  { u = [16.85, 17.95], v = [4.75, 6.15], out = 0.03, finish = "Paint 23282e" },
+  { u = [25.25, 26.35], v = [4.75, 6.15], out = 0.03, finish = "Paint 23282e" },
+  { u = [33.65, 34.75], v = [4.75, 6.15], out = 0.03, finish = "Paint 23282e" },
+  { u = [42.05, 43.15], v = [4.75, 6.15], out = 0.03, finish = "Paint 23282e" },
+  { u = [50.45, 51.55], v = [4.75, 6.15], out = 0.03, finish = "Paint 23282e" },
+]
+sheds = [
+  { at = { n = 1, inset = [0.0, 0.0] }, w = 61.2, wall = [8.35, -5.5], street = [4.62, -0.05], roof = "Paint 6e5f50", soffit = "Paint 6e5f50", timber = "Paint 6e5f50", joists = 0 },
+]
+hips = [
+  { u = [2.0, 12.0], v = [4.7, 9.4], out = [-11.0, -1.0], finish = "Paint 6e5f50", dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23481.57, 29377.45], [-23483.12, 29383.2]]]
+v = [4.55, 4.62]
+walls = [[4.7, "BrickRed a5583f"]]
+hips = [
+  { v = [4.62, 8.15], out = [-7.4, 0.0], finish = "Paint 6e5f50", gabled = true, dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23473.46, 29379.64], [-23475.01, 29385.39]]]
+v = [4.55, 4.62]
+walls = [[4.7, "BrickRed a5583f"]]
+hips = [
+  { v = [4.62, 8.15], out = [-7.4, 0.0], finish = "Paint 6e5f50", gabled = true, dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23465.35, 29381.83], [-23466.9, 29387.58]]]
+v = [4.55, 4.62]
+walls = [[4.7, "BrickRed a5583f"]]
+hips = [
+  { v = [4.62, 8.15], out = [-7.4, 0.0], finish = "Paint 6e5f50", gabled = true, dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23457.24, 29384.02], [-23458.79, 29389.76]]]
+v = [4.55, 4.62]
+walls = [[4.7, "BrickRed a5583f"]]
+hips = [
+  { v = [4.62, 8.15], out = [-7.4, 0.0], finish = "Paint 6e5f50", gabled = true, dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23449.13, 29386.21], [-23450.68, 29391.95]]]
+v = [4.55, 4.62]
+walls = [[4.7, "BrickRed a5583f"]]
+hips = [
+  { v = [4.62, 8.15], out = [-7.4, 0.0], finish = "Paint 6e5f50", gabled = true, dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23442.64, 29387.9], [-23416.26, 29394.92]]]
+v = [0.0, 6.2]
+walls = [[4.6, "BrickRed a5583f"], [6.3, "Paint 9a8468"]]
+rows = [
+  { at = [16.4, 24.4], v = 2.3, w = 0.8, h = 1.5, glass = "Office", frame = "2b2724" },
+]
+hips = [
+  { u = [8.0, 24.0], v = [6.1, 13.6], out = [-19.0, -1.0], finish = "Paint 3f4348", dormers = [] },
+]
+bands = [
+  { v = 4.55, steps = [[0.14, 0.12]], finish = "Paint 9a8468" },
+]
+
+[[building.front]]
+lines = [[[-23416.26, 29394.92], [-23423.62, 29422.97]]]
+v = [0.0, 4.6]
+walls = [[4.7, "BrickRed a5583f"]]
+rows = [
+  { at = { n = 5, inset = [1.0, 1.0] }, v = 1.4, w = 1.6, h = 1.8, glass = "Office", frame = "2b2724", lights = [2, 1] },
+]
+
+[[building.front]]
+lines = [[[-23507.29, 29392.94], [-23502.0, 29372.2]]]
+v = [0.0, 4.6]
+walls = [[4.7, "BrickRed a5583f"]]
+rows = [
+  { at = { n = 4, inset = [1.0, 1.0] }, v = 1.0, w = 2.0, h = 2.1, glass = "Office", frame = "2b2724", lights = [2, 1] },
+]
+
+[[building]]
+name = "Black and tan apartments"
+address = "1501 Canyon Boulevard"
+evidence = """Photos of October 2025 show the front on Canyon Boulevard: tan ends, and a row
+of black bays with balconies between.  The survey gives 9.8 to 11.9 m.  The number
+of bays is counted in a photo, and the sides on 15th and 16th Streets are estimates."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "Paint 2f3439"
+coping = "Paint 2f3439"
+part = [
+  { at = [-23438.87, 29317.87], fronts = true, height = 11.9, parapet = 0.3, outline = [[-23473.95, 29307.37], [-23464.29, 29269.68], [-23461.01, 29262.49], [-23443.74, 29266.84], [-23444.07, 29271.51], [-23392.07, 29307.19], [-23393.29, 29314.01], [-23394.0, 29322.41], [-23403.17, 29336.41], [-23400.92, 29346.13], [-23403.17, 29354.85], [-23414.85, 29351.69], [-23417.28, 29349.17], [-23417.75, 29350.91], [-23421.61, 29349.87], [-23421.14, 29348.13], [-23424.04, 29347.35], [-23424.51, 29349.09], [-23428.37, 29348.05], [-23427.9, 29346.31], [-23430.8, 29345.53], [-23431.26, 29347.27], [-23435.13, 29346.22], [-23434.66, 29344.49], [-23437.55, 29343.7], [-23438.02, 29345.44], [-23441.89, 29344.4], [-23441.42, 29342.66], [-23444.31, 29341.88], [-23444.78, 29343.62], [-23448.64, 29342.58], [-23448.17, 29340.84], [-23451.07, 29340.06], [-23451.54, 29341.79], [-23455.4, 29340.75], [-23454.93, 29339.02], [-23457.83, 29338.23], [-23458.3, 29339.97], [-23462.16, 29338.93], [-23461.69, 29337.19], [-23464.59, 29336.41], [-23465.06, 29338.15], [-23468.92, 29337.11], [-23468.92, 29337.11], [-23488.81, 29331.74], [-23485.24, 29318.51], [-23476.19, 29315.67]] },
+]
+
+[[building.front]]
+lines = [[[-23468.92, 29337.11], [-23488.81, 29331.74]]]
+v = [0.0, 11.9]
+walls = [[3.7, "Paint 2f3439"], [12.2, "ConcretePanel b0925d"]]
+rows = [
+  { at = { n = 5, inset = [0.4, 0.4] }, v = 0.5, w = 3.26, h = 2.8, glass = "Shop", frame = "202428", lights = [2, 1] },
+  { at = { n = 5, inset = [0.4, 0.4] }, v = 4.6, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1], recess = 0.2 },
+  { at = { n = 5, inset = [0.4, 0.4] }, v = 8.2, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1], recess = 0.2 },
+]
+bands = [
+  { v = 3.6, steps = [[0.22, 0.06]], finish = "ConcretePanel b0925d" },
+]
+
+[[building.front]]
+lines = [[[-23403.17, 29354.85], [-23414.85, 29351.69]]]
+v = [0.0, 11.9]
+walls = [[3.7, "Paint 2f3439"], [12.2, "ConcretePanel b0925d"]]
+rows = [
+  { at = { n = 3, inset = [0.4, 0.4] }, v = 0.5, w = 3.07, h = 2.8, glass = "Shop", frame = "202428", lights = [2, 1] },
+  { at = { n = 3, inset = [0.4, 0.4] }, v = 4.6, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1], recess = 0.2 },
+  { at = { n = 3, inset = [0.4, 0.4] }, v = 8.2, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1], recess = 0.2 },
+]
+bands = [
+  { v = 3.6, steps = [[0.22, 0.06]], finish = "ConcretePanel b0925d" },
+]
+
+[[building.front]]
+lines = [[[-23488.81, 29331.74], [-23485.24, 29318.51]]]
+v = [0.0, 11.9]
+walls = [[3.7, "Paint 2f3439"], [12.2, "ConcretePanel b0925d"]]
+rows = [
+  { at = { n = 3, inset = [0.4, 0.4] }, v = 0.5, w = 3.6, h = 2.8, glass = "Shop", frame = "202428", lights = [2, 1] },
+  { at = { n = 3, inset = [0.4, 0.4] }, v = 4.6, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1], recess = 0.2 },
+  { at = { n = 3, inset = [0.4, 0.4] }, v = 8.2, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1], recess = 0.2 },
+]
+bands = [
+  { v = 3.6, steps = [[0.22, 0.06]], finish = "ConcretePanel b0925d" },
+]
+
+[[building.front]]
+lines = [[[-23400.92, 29346.13], [-23403.17, 29354.85]]]
+v = [0.0, 11.9]
+walls = [[3.7, "Paint 2f3439"], [12.2, "ConcretePanel b0925d"]]
+rows = [
+  { at = { n = 2, inset = [0.4, 0.4] }, v = 0.5, w = 3.4, h = 2.8, glass = "Shop", frame = "202428", lights = [2, 1] },
+  { at = { n = 2, inset = [0.4, 0.4] }, v = 4.6, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1], recess = 0.2 },
+  { at = { n = 2, inset = [0.4, 0.4] }, v = 8.2, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1], recess = 0.2 },
+]
+bands = [
+  { v = 3.6, steps = [[0.22, 0.06]], finish = "ConcretePanel b0925d" },
+]
+
+[[building.front]]
+lines = [[[-23465.06, 29338.15], [-23468.92, 29337.11]], [[-23458.3, 29339.97], [-23462.16, 29338.93]], [[-23451.54, 29341.79], [-23455.4, 29340.75]], [[-23444.78, 29343.62], [-23448.64, 29342.58]], [[-23438.02, 29345.44], [-23441.89, 29344.4]], [[-23431.26, 29347.27], [-23435.13, 29346.22]], [[-23424.51, 29349.09], [-23428.37, 29348.05]], [[-23417.75, 29350.91], [-23421.61, 29349.87]]]
+v = [0.0, 11.9]
+walls = [[12.2, "Paint 2f3439"]]
+rows = [
+  { at = [2.0], v = 0.5, w = 3.3, h = 2.8, glass = "Shop", frame = "202428", lights = [3, 1] },
+  { at = [1.35], v = 4.5, w = 1.7, h = 2.5, glass = "Office", frame = "202428", lights = [2, 1] },
+  { at = [1.35], v = 8.0, w = 1.7, h = 2.5, glass = "Office", frame = "202428", lights = [2, 1] },
+]
+panels = [
+  { u = [2.75, 3.55], v = [4.2, 11.2], out = 0.03, finish = "Paint b7b6ae" },
+]
+bands = [
+  { v = 3.75, steps = [[0.16, 0.1]], finish = "Paint 2f3439" },
+  { v = 11.55, steps = [[0.35, 0.08]], finish = "Paint 23272b" },
+]
+
+[[building.front]]
+lines = [[[-23461.69, 29337.19], [-23464.59, 29336.41]], [[-23454.93, 29339.02], [-23457.83, 29338.23]], [[-23448.17, 29340.84], [-23451.07, 29340.06]], [[-23441.42, 29342.66], [-23444.31, 29341.88]], [[-23434.66, 29344.49], [-23437.55, 29343.7]], [[-23427.9, 29346.31], [-23430.8, 29345.53]], [[-23421.14, 29348.13], [-23424.04, 29347.35]], [[-23414.38, 29349.96], [-23417.28, 29349.17]]]
+v = [0.0, 11.9]
+walls = [[3.6, "BrickBrown 5f3630"], [12.2, "Paint 3b4046"]]
+rows = [
+  { at = [1.5], v = 0.1, w = 1.6, h = 2.6, kind = "door", glass = "Shop", frame = "202428" },
+  { at = [1.5], v = 4.3, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1] },
+  { at = [1.5], v = 7.8, w = 2.2, h = 2.3, glass = "Office", frame = "202428", lights = [2, 1] },
+]
+blocks = [
+  { u = [0.02, -0.02], v = [3.88, 4.1], out = [0.0, 1.6], finish = "Paint 6a3029" },
+  { u = [0.02, -0.02], v = [7.38, 7.6], out = [0.0, 1.6], finish = "Paint 6a3029" },
+]
+rails = [
+  { at = [1.5], w = 2.9, v = 4.1, out = 1.55, bar = "4a3a36" },
+  { at = [1.5], w = 2.9, v = 7.6, out = 1.55, bar = "4a3a36" },
+]
+
+[[building]]
 name = "White shops at the northeast corner of 17th and Pearl"
 address = "1701 to 1709 Pearl Street"
 evidence = """Photos of October 2025 show the corner and the side on 17th Street.  The

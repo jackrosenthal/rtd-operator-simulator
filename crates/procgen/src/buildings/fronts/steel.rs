@@ -106,7 +106,7 @@ pub struct Flag {
     out: f32,
 }
 
-/// Hipped roof behind a parapet.
+/// Hipped or gabled roof.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Hip {
@@ -116,6 +116,9 @@ pub struct Hip {
     v: [f32; 2],
     out: [f32; 2],
     finish: Finish,
+    /// Whether the ends stand upright, for walls with gables.
+    #[serde(default)]
+    gabled: bool,
     /// Round dormers on the front.
     dormers: Along,
 }
@@ -350,7 +353,8 @@ impl Elevation<'_> {
         let run = (d1 - d0) / 2.0;
         let ridge = (d0 + d1) / 2.0;
         let at = |u: f32, v: f32, d: f32| self.f.at(u, v, d);
-        let (a, z) = (at(u0 + run, top, ridge), at(u1 - run, top, ridge));
+        let end = if s.gabled { 0.0 } else { run };
+        let (a, z) = (at(u0 + end, top, ridge), at(u1 - end, top, ridge));
         let [sw, se] = [u0, u1].map(|u| at(u, low, d1));
         let [nw, ne] = [u0, u1].map(|u| at(u, low, d0));
         b.quad(skin, [sw, se, z, a]);
