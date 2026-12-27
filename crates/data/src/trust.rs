@@ -32,6 +32,48 @@ fn central(lanes: &[Lane], i: usize) -> bool {
     }
 }
 
+/// Whether one clear yellow line, and no other, marks the left edge.
+fn parted(stripes: &[Stripe]) -> bool {
+    let yellow = || stripes.iter().filter(|s| s.yellow);
+    let stray = |x: f64| x > 0.7 || (-2.4..-0.7).contains(&x);
+    yellow().any(|s| s.at.abs() < NEAR && s.duty >= 0.6)
+        && !yellow().any(|s| s.duty >= 0.15 && stray(s.at))
+}
+
+/// Tells a center turn lane, whose inner lines are dashed, from ground between
+/// solid lines, which nobody may use.  A `beat` or more is a dashed line.
+pub fn center(lanes: &mut [Lane], stripes: &[Stripe], width: f64, beat: f64) {
+    let scale = width / lanes.iter().map(|l| f64::from(l.width)).sum::<f64>();
+    let mut right = 0.0;
+    for i in 0..lanes.len() {
+        let left = right;
+        right += f64::from(lanes[i].width) * scale;
+        if !central(lanes, i) {
+            continue;
+        }
+        let line = |x: f64| {
+            let near = stripes
+                .iter()
+                .filter(|s| s.yellow && (s.at - x).abs() < NEAR);
+            near.max_by(|a, b| a.duty.total_cmp(&b.duty))
+        };
+        let (Some(a), Some(b)) = (line(left), line(right)) else {
+            continue;
+        };
+        let solid = |s: &Stripe| s.duty > 0.6 && s.beat < beat;
+        let l = &mut lanes[i];
+        if l.kind == LaneKind::CenterTurn && solid(a) && solid(b) {
+            (l.kind, l.turns) = (LaneKind::Shoulder, 0);
+        } else if l.kind == LaneKind::Shoulder
+            && (2.7..=5.0).contains(&l.width)
+            && a.beat.min(b.beat) >= 0.6 * beat
+            && a.beat.max(b.beat) >= beat
+        {
+            (l.kind, l.turns) = (LaneKind::CenterTurn, TURN_LEFT);
+        }
+    }
+}
+
 /// Whether paint proves the lanes: every line between them shows, every strong
 /// line has a reason, and the curbs lie where the map has them.  The left edge
 /// may lie `moved` meters farther left, where the halves of a street part.
@@ -42,7 +84,7 @@ pub fn proven(lanes: &[Lane], map: &[Lane], stripes: &[Stripe], width: f64, move
         LaneKind::Bike => l.width <= WIDEST_BIKE,
         _ => !travels(l) || l.width >= 2.7,
     });
-    if !known || !usual {
+    if !known || !usual || moved.abs() >= 0.3 && !parted(stripes) {
         return false;
     }
     let scale = width / total(lanes);
@@ -114,8 +156,10 @@ pub fn shifted(map: &[Lane], seen: &[Lane]) -> bool {
 pub fn changes(map: &[Lane], seen: &[Lane]) -> BTreeSet<String> {
     let count = |v: &[Lane]| {
         let mut n: BTreeMap<(&str, bool), i32> = BTreeMap::new();
-        for l in v {
+        for (i, l) in v.iter().enumerate() {
+            let between = central(v, i);
             let kind = match (l.kind, l.turns & 7) {
+                (LaneKind::Shoulder | LaneKind::Median, _) if between => "gore",
                 (LaneKind::Drive | LaneKind::Express, TURN_LEFT) => "left",
                 (LaneKind::Drive | LaneKind::Express, TURN_RIGHT) => "right",
                 (LaneKind::Drive | LaneKind::Express, _) => "through",
@@ -126,7 +170,7 @@ pub fn changes(map: &[Lane], seen: &[Lane]) -> BTreeSet<String> {
                 (LaneKind::CenterTurn, _) => "center",
                 (LaneKind::Median, _) => "median",
             };
-            let way = l.forward || matches!(l.kind, LaneKind::CenterTurn | LaneKind::Median);
+            let way = l.forward || between;
             *n.entry((kind, way)).or_default() += 1;
         }
         n
@@ -158,7 +202,31 @@ mod tests {
     }
 
     fn stripe(at: f64, yellow: bool, duty: f64) -> Stripe {
-        Stripe { at, duty, yellow }
+        Stripe {
+            at,
+            duty,
+            yellow,
+            beat: 0.0,
+        }
+    }
+
+    #[test]
+    fn dashes_let_drivers_turn_from_the_center() {
+        let read = |beat| {
+            let mut lanes = [
+                lane(LaneKind::Drive, false, 3.6),
+                lane(LaneKind::CenterTurn, true, 3.6),
+                lane(LaneKind::Drive, true, 3.6),
+            ];
+            let line = |at| Stripe {
+                beat,
+                ..stripe(at, true, 0.9)
+            };
+            center(&mut lanes, &[line(3.6), line(7.2)], 10.8, 0.22);
+            lanes[1].kind
+        };
+        assert_eq!(read(0.5), LaneKind::CenterTurn);
+        assert_eq!(read(0.05), LaneKind::Shoulder);
     }
 
     #[test]

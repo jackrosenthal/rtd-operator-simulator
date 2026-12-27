@@ -59,14 +59,18 @@ pub struct Tuning {
     /// Least likeness to an arrow, from 0 to 1.
     #[arg(long, default_value_t = 0.62)]
     arrow: f32,
+    /// How much a yellow line must swell with every dash to count as dashed.
+    #[arg(long, default_value_t = 0.22)]
+    beat: f64,
     /// Kinds of changes to trust, when only rows which beat the map are written:
-    /// `+` or `-` and a kind of lane, `width` for lines which lie elsewhere, and
-    /// `moved` for the line between the halves of a street.
+    /// `+` or `-` and a kind of lane, e.g., `gore` for painted ground between the
+    /// directions, `width` for lines which lie elsewhere, and `moved` for the
+    /// line between the halves of a street.
     #[arg(
         long,
         value_delimiter = ',',
         allow_hyphen_values = true,
-        default_value = "+center,-parking,-shoulder"
+        default_value = "+center,-center,+gore,+parking,-parking,-shoulder,width,moved"
     )]
     kinds: Vec<String>,
 }
@@ -224,6 +228,8 @@ struct Reader<'a> {
     survey: &'a Survey,
     ways: Vec<Way<'a>>,
     index: geom::SegIndex,
+    /// Bike paths, by edge.
+    cycleways: geom::SegIndex,
     curbs: Curbs,
     /// Places where cars park, or do not.
     parked: rstar::RTree<Spot>,
@@ -249,6 +255,28 @@ impl Reader<'_> {
                 if here && *seen != Some(false) {
                     *seen = Some(q.data);
                 }
+            }
+        }
+        out
+    }
+
+    /// Whether a bike path of its own runs in the pavement, left and right.
+    fn guarded(&self, (e, s): Place) -> [bool; 2] {
+        let g = &self.survey.graph;
+        let line = &self.survey.lines[e];
+        let (p, d) = geom::point_at(line, &geom::cumulative(line), s);
+        let width: f32 = g.edges[e].lanes.iter().map(|l| l.width).sum();
+        let half = f64::from(width) / 2.0 + 0.5;
+        let mut out = [false; 2];
+        for o in self.cycleways.locate(geom::around(p, half)) {
+            let along = (o.b - o.a).normalize_or_zero();
+            if along.dot(d).abs() < 0.97 {
+                continue;
+            }
+            let t = (p - o.a).dot(along);
+            let aside = (o.a - p).dot(geom::left(d));
+            if (-1.0..=(o.b - o.a).length() + 1.0).contains(&t) && aside.abs() < half {
+                out[usize::from(aside < 0.0)] |= aside.abs() > 1.5;
             }
         }
         out
@@ -422,11 +450,14 @@ impl Reader<'_> {
             parted || e.speed_limit > 17.0 || e.class <= RoadClass::Primary || lanes >= many;
         // What holds at most of three places holds along the street.
         let long: f64 = chain.iter().map(|&i| geom::length(&s.lines[i])).sum();
-        let looks = [0.25, 0.5, 0.75].map(|t| self.parks(along(s, chain, long * t)));
+        let places = [0.25, 0.5, 0.75].map(|t| along(s, chain, long * t));
+        let looks = places.map(|p| self.parks(p));
+        let paths = places.map(|p| self.guarded(p));
         for side in 0..2 {
             let most = |v| looks.iter().filter(|l| l[side] == Some(v)).count() > 1;
             let cost = self.tuning.doubt;
             let (yes, no) = (most(true), most(false));
+            street.guarded[side] = paths.iter().filter(|p| p[side]).count() > 1;
             street.doubt[side] = if no || large && !yes { cost } else { 0.0 };
             street.unseen[side] = if yes { 0.0 } else { cost };
         }
@@ -623,6 +654,11 @@ impl Reader<'_> {
                     format!("{:.1}{hue}{:.0}", x.at, x.duty * 100.0)
                 })
                 .collect();
+            let beats: Vec<String> = stripes
+                .iter()
+                .filter(|x| x.yellow)
+                .map(|x| format!("{:.1}~{:.0}", x.at, x.beat * 100.0))
+                .collect();
             let painted: Vec<String> = w
                 .arrows
                 .iter()
@@ -631,6 +667,7 @@ impl Reader<'_> {
                     format!("{:.1}{way}{}", x.at, x.turns)
                 })
                 .collect();
+            trust::center(&mut lanes, &stripes, w.width, self.tuning.beat);
             let mut changes = trust::changes(&e.lanes, &lanes);
             let same = changes.is_empty();
             if w.moved.abs() >= 0.3 {
@@ -656,7 +693,7 @@ impl Reader<'_> {
                 captured: date.clone(),
                 stripes: seen.join(" "),
                 notes: format!(
-                    "{:.0}\t{trips}\t{:?}\t{:.1}\t{}\t{}\t{:.1}\t{found}/{needed}{}\t{}\t{:.1}\t{}\t{changes}",
+                    "{:.0}\t{trips}\t{:?}\t{:.1}\t{}\t{}\t{:.1}\t{found}/{needed}{}\t{}\t{:.1}\t{}\t{changes}\t{}",
                     to - from,
                     e.class,
                     w.width,
@@ -667,6 +704,7 @@ impl Reader<'_> {
                     painted.join(" "),
                     w.moved,
                     u8::from(proven),
+                    beats.join(" "),
                 ),
             });
         }
@@ -811,6 +849,12 @@ pub fn run(
         tuning,
         survey: &survey,
         index: curbs::index(&ways),
+        cycleways: geom::index(
+            (0u32..)
+                .zip(&survey.lines)
+                .filter(|(i, _)| g.edges[*i as usize].class == RoadClass::Cycleway)
+                .map(|(i, l)| (i, &l[..])),
+        ),
         ways,
         curbs: Curbs::new(&pavement::load(data)?, &near),
     };
@@ -857,7 +901,7 @@ pub fn run(
     let mut text =
         String::from("street\tfrom_lat\tfrom_lon\tto_lat\tto_lon\tlanes\tcaptured\tstripes");
     text += if gain.is_none() {
-        "\tgain\tmeters\ttrips\tclass\twidth\tshared\tmap\tcost\tlines\tarrows\tmoved\tproven\tchanges\n"
+        "\tgain\tmeters\ttrips\tclass\twidth\tshared\tmap\tcost\tlines\tarrows\tmoved\tproven\tchanges\tbeats\n"
     } else {
         "\n"
     };

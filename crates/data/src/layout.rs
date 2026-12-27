@@ -32,6 +32,8 @@ pub struct Street {
     pub turn_lane: f64,
     /// Whether the left curb is a median's.
     pub parted: bool,
+    /// Whether a bike path runs along the curb, left and right.
+    pub guarded: [bool; 2],
 }
 
 impl Street {
@@ -46,6 +48,7 @@ impl Street {
             unseen: [0.0; 2],
             turn_lane: 2.0,
             parted: false,
+            guarded: [false; 2],
         }
     }
 
@@ -75,7 +78,7 @@ pub struct Marks<'a> {
 
 /// What a street offers besides lanes for traffic, from the traffic outward.
 /// A drive lane there is a right-turn lane, which only paint can show.
-const SIDES: [&[LaneKind]; 7] = [
+const SIDES: [&[LaneKind]; 9] = [
     &[],
     &[LaneKind::Parking],
     &[LaneKind::Bike],
@@ -83,6 +86,9 @@ const SIDES: [&[LaneKind]; 7] = [
     &[LaneKind::Bike, LaneKind::Parking],
     &[LaneKind::Drive],
     &[LaneKind::Bike, LaneKind::Drive],
+    // Bikes behind a buffer, or behind parked cars.
+    &[LaneKind::Shoulder, LaneKind::Bike],
+    &[LaneKind::Parking, LaneKind::Shoulder, LaneKind::Bike],
 ];
 
 /// Typical width, tolerance, and limits.
@@ -190,9 +196,21 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
     let n = (width / GRID).round() as usize;
     let one_way = lanes.iter().all(|l| l.forward) || lanes.iter().all(|l| !l.forward);
     let last = lanes.len() - 1;
-    let barrier = lanes.windows(2).any(|l| {
-        let [inner, outer] = if l[0].forward { [0, 1] } else { [1, 0] };
-        l[inner].kind == LaneKind::Shoulder && l[outer].kind == LaneKind::Bike
+    let next = |i: usize, outward: bool| {
+        let k = if lanes[i].forward == outward {
+            i + 1
+        } else {
+            i.wrapping_sub(1)
+        };
+        lanes.get(k).map(|l| l.kind)
+    };
+    let buffer = |i: usize| {
+        lanes[i].kind == LaneKind::Shoulder
+            && next(i, true) == Some(LaneKind::Bike)
+            && next(i, false) == Some(LaneKind::Parking)
+    };
+    let barrier = (0..lanes.len()).any(|i| {
+        lanes[i].kind == LaneKind::Shoulder && next(i, true) == Some(LaneKind::Bike) && !buffer(i)
     });
     let spec: Vec<_> = lanes
         .iter()
@@ -208,6 +226,7 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
                 k if barrier && travels(k) => {
                     (if curb { 3.3 } else { 3.1 }, 0.15, usual.2, usual.3)
                 }
+                LaneKind::Shoulder if buffer(i) => (0.9, 0.3, 0.4, 1.8),
                 LaneKind::Shoulder if barrier => (2.5, 0.5, usual.2, usual.3),
                 _ => usual,
             }
@@ -643,7 +662,11 @@ pub fn options(
         if !seen {
             // Width alone cannot tell a bike lane.
             let bikes = |s: &[LaneKind]| s.iter().filter(|k| **k == LaneKind::Bike).count();
-            v.retain(|s| bikes(s) == bikes(now) && (adds || parked(now) || !parked(s)));
+            v.retain(|s| {
+                bikes(s) == bikes(now)
+                    && (s.len() < 3 || s == now)
+                    && (adds || parked(now) || !parked(s))
+            });
         }
         v
     };
@@ -664,6 +687,7 @@ pub fn options(
     let parks = |left: &[LaneKind], right: &[LaneKind]| {
         !seen && (new(&back.side, left) || new(&ahead.side, right))
     };
+    let behind = |s: &[LaneKind]| s.ends_with(&[LaneKind::Shoulder, LaneKind::Bike]);
     let doubt = |side: &[LaneKind], now: &[LaneKind], left: bool| {
         let bikes = side.contains(&LaneKind::Bike) && !now.contains(&LaneKind::Bike);
         if left && street.parted && bikes {
@@ -673,6 +697,8 @@ pub fn options(
             0.0
         } else if left && street.parted {
             6.0
+        } else if street.guarded[usize::from(!left)] && behind(side) {
+            0.0
         } else {
             let cost = if new(now, side) {
                 street.unseen
@@ -695,6 +721,14 @@ pub fn options(
         side.iter().filter(keep).copied().collect()
     };
     let (had_left, had_right) = (had(&back.side, true), had(&ahead.side, false));
+    let moved = |now: &[LaneKind], had: &[LaneKind], side: &[LaneKind], left: bool| {
+        let guarded = street.guarded[usize::from(!left)];
+        if behind(side) && !behind(now) {
+            return if guarded { 0.5 } else { 5.5 };
+        }
+        let missed = guarded && side.last() != Some(&LaneKind::Bike);
+        changed(had, side, street) + if missed { 3.0 } else { 0.0 }
+    };
     let centers: &[Option<LaneKind>] = match (one_way, seen) {
         (true, _) => &[None],
         (_, true) => &[None, Some(LaneKind::CenterTurn), Some(LaneKind::Median)],
@@ -734,8 +768,8 @@ pub fn options(
                         let edits = a.cost()
                             + b.cost()
                             + if center == middle { 0.0 } else { 1.0 }
-                            + changed(&had_left, &left, street)
-                            + changed(&had_right, &right, street)
+                            + moved(&back.side, &had_left, &left, true)
+                            + moved(&ahead.side, &had_right, &right, false)
                             + doubt(&left, &back.side, true)
                             + doubt(&right, &ahead.side, false)
                             + if even && left != right { 1.5 } else { 0.0 }
@@ -806,7 +840,12 @@ mod tests {
     }
 
     fn stripe(at: f64, duty: f64, yellow: bool) -> Stripe {
-        Stripe { at, duty, yellow }
+        Stripe {
+            at,
+            duty,
+            yellow,
+            beat: 0.0,
+        }
     }
 
     fn marks(stripes: &[Stripe]) -> Marks<'_> {
@@ -828,6 +867,7 @@ mod tests {
             unseen: [0.0; 2],
             turn_lane: 2.0,
             parted: false,
+            guarded: [false; 2],
         }
     }
 
@@ -928,6 +968,28 @@ mod tests {
         let (best, _) = choose(&list, 11.3, street, None).unwrap();
         assert_eq!(kinds(&best), [Drive, Drive, Shoulder, Bike]);
         assert!(best.lanes[0].width + best.lanes[1].width < 6.6);
+    }
+
+    #[test]
+    fn bikes_ride_behind_parked_cars() {
+        // Stout Street at 20th Street, as seen in DRAPP.
+        use LaneKind::*;
+        let list = [Parking, Drive, Drive, Parking].map(|k| lane(k, true));
+        let paint = [
+            stripe(2.3, 0.22, false),
+            stripe(6.0, 0.62, false),
+            stripe(9.5, 0.27, false),
+            stripe(13.1, 0.87, false),
+        ];
+        let street = Street {
+            guarded: [false, true],
+            ..street(RoadClass::Secondary)
+        };
+        let (best, _) = choose(&list, 14.7, street, Some(marks(&paint))).unwrap();
+        assert_eq!(
+            kinds(&best),
+            [Parking, Drive, Drive, Parking, Shoulder, Bike]
+        );
     }
 
     #[test]

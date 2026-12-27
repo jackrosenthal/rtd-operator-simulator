@@ -8,6 +8,8 @@ use crate::geom;
 /// Meters between samples across and along a street.
 const ACROSS: f64 = 0.075;
 const ALONG: f64 = 0.3;
+/// Meters from one dash to the next.
+const DASHES: f64 = 12.19;
 
 /// A painted line which runs along a street.
 #[derive(Clone, Copy, Debug)]
@@ -18,6 +20,10 @@ pub struct Stripe {
     /// and more for a solid one.
     pub duty: f64,
     pub yellow: bool,
+    /// How much a yellow line, with any other line close beside, swells and
+    /// fades with every dash: about 0 for solid lines, and 0.3 or more where one
+    /// of two is dashed.
+    pub beat: f64,
 }
 
 /// Paint seen across a street, added up along the street.
@@ -28,6 +34,9 @@ pub struct Profile {
     left: f64,
     white: Vec<f32>,
     yellow: Vec<f32>,
+    /// Strength of yellow, and how much of the strength comes and goes.
+    glow: Vec<f32>,
+    wave: Vec<f32>,
     rows: f32,
 }
 
@@ -39,6 +48,8 @@ impl Profile {
             left,
             white: vec![0.0; n],
             yellow: vec![0.0; n],
+            glow: vec![0.0; n],
+            wave: vec![0.0; n],
             rows: 0.0,
         }
     }
@@ -59,6 +70,8 @@ impl Profile {
         let rows = ((to - from) / ALONG).max(1.0) as usize;
         let near = (0.3 / ACROSS) as usize;
         let far = (0.75 / ACROSS) as usize;
+        // Strength, and the same turned with the dashes.
+        let mut sums = vec![[0.0f32; 3]; n];
         for k in 0..rows {
             let s = from + (k as f64 + 0.5) * ALONG;
             let (p, d) = geom::point_at(line, &cum, s);
@@ -84,13 +97,32 @@ impl Profile {
                 };
                 v[i] - mean(i - far..i - near) > by && v[i] - mean(i + near + 1..i + far + 1) > by
             };
+            let (sin, cos) = (std::f64::consts::TAU * s / DASHES).sin_cos();
             for i in far..n - far {
+                let mean = |r: std::ops::Range<usize>| {
+                    let m = r.len() as f32;
+                    warm[r].iter().sum::<f32>() / m
+                };
+                let sides = mean(i - far..i - near).max(mean(i + near + 1..i + far + 1));
+                let by = (warm[i] - sides).max(0.0);
+                for (sum, turn) in sums[i].iter_mut().zip([1.0, cos as f32, sin as f32]) {
+                    *sum += by * turn;
+                }
                 if stands_out(&warm, i, 14.0) {
                     self.yellow[i] += 1.0;
                 } else if stands_out(&bright, i, 16.0) {
                     self.white[i] += 1.0;
                 }
             }
+        }
+        let band = (0.3 / ACROSS) as usize;
+        for i in band..n - band {
+            let mut all = [0.0f32; 3];
+            for sum in &sums[i - band..=i + band] {
+                all.iter_mut().zip(sum).for_each(|(a, b)| *a += b);
+            }
+            self.glow[i] += all[0];
+            self.wave[i] += 2.0 * all[1].hypot(all[2]);
         }
     }
 
@@ -99,6 +131,8 @@ impl Profile {
         for (a, b) in [
             (&mut self.white, &other.white),
             (&mut self.yellow, &other.yellow),
+            (&mut self.glow, &other.glow),
+            (&mut self.wave, &other.wave),
         ] {
             a.iter_mut().zip(b).for_each(|(a, b)| *a += b);
         }
@@ -132,6 +166,7 @@ impl Profile {
                         at: self.right + i as f64 * ACROSS,
                         duty: sum[i].min(1.0),
                         yellow,
+                        beat: f64::from(self.wave[i] / self.glow[i].max(1.0)),
                     });
                 }
             }
