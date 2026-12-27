@@ -217,6 +217,8 @@ pub struct Renderer {
     mirror: Option<Surfaces>,
     /// Sun cascades and the view from above, kept until their turn.
     cascades: Vec<Cascade>,
+    /// See [`shadows::growth`].
+    growth: i32,
     above: Option<Cascade>,
     lamps: [Option<Kept>; SHADOWS],
     lamp_map: LampMap,
@@ -303,6 +305,7 @@ impl Renderer {
             pretended: None,
             mirror: None,
             cascades: Vec::new(),
+            growth: 0,
             above: None,
             lamps: [None; SHADOWS],
             lamp_map: LampMap::new(&gpu),
@@ -609,12 +612,15 @@ impl Renderer {
         if scene.environment.weather.wetness > 0.1 && sky.sun.z < 0.08 {
             lights::add_glints(&mut lights, scene, camera.position, s.glints as usize);
         }
+        let kept = self.growth;
+        self.growth = shadows::growth(kept, scene.aloft);
         let now = if w.closed() {
             Vec::new()
         } else {
-            shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution)
+            let (far, size) = (s.shadow_distance, s.shadow_resolution);
+            shadows::cascades(camera, (scene.aloft, self.growth), key_dir, far, size)
         };
-        let new = self.cascades.len() != now.len();
+        let new = self.cascades.len() != now.len() || self.growth != kept;
         // Still things take turns in the wide maps.  Moving things join them
         // every frame, or a vehicle would stand in the shade of the place
         // where the vehicle was before.

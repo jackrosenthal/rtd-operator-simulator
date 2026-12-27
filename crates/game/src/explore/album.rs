@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, ensure};
 use rtd_render::{Capture, Gpu};
 
-use super::places::{Entry, list};
+use super::flight::PACES;
+use super::places::{Entry, Leg, list};
 use super::{Place, Plan, Wish};
 use crate::app::Game;
 use crate::config::Config;
@@ -85,7 +86,7 @@ pub fn draw(mut config: Config, dir: PathBuf, order: &Order) -> Result<()> {
         capture.save_png(&gpu, &path)?;
         println!("{}", path.display());
         if order.costs {
-            costs(&mut game, &capture)?;
+            costs(&mut game, &capture, e.script.first())?;
         }
     }
     Ok(())
@@ -113,6 +114,7 @@ fn film(game: &mut Game, gpu: &Gpu, capture: &Capture, e: &Entry, folder: &Path)
     let mut n = 0;
     for leg in &e.script {
         game.explore.script = Some(leg.wish());
+        game.explore.pace = leg.pace.min(PACES.len() - 1);
         for _ in 0..(leg.seconds * RATE).round() as u32 {
             // The game draws twice as often.
             for _ in 0..2 {
@@ -122,19 +124,28 @@ fn film(game: &mut Game, gpu: &Gpu, capture: &Capture, e: &Entry, folder: &Path)
             n += 1;
         }
     }
+    game.explore.pace = 0;
     println!("{}: {n} frames, {RATE} per second", e.id);
     Ok(())
 }
 
-fn costs(game: &mut Game, capture: &Capture) -> Result<()> {
-    const COUNTED: u32 = 8;
+/// Counts what the drone's view costs, at rest or during a leg.
+fn costs(game: &mut Game, capture: &Capture, leg: Option<&Leg>) -> Result<()> {
+    // Some maps are only drawn anew now and then in motion.
+    let counted = if leg.is_some() { 48 } else { 8 };
+    if let Some(leg) = leg {
+        game.explore.script = Some(leg.wish());
+        for _ in 0..(leg.seconds * RATE) as u32 {
+            frame(game, capture, 1.0 / RATE);
+        }
+    }
     game.view_mut().renderer.set_counting(true);
     let mut all = Vec::new();
-    for _ in 0..COUNTED {
+    for _ in 0..counted {
         frame(game, capture, 0.016);
         all.extend(game.with_flight(|v| v.renderer.costs(&v.scene)));
     }
     game.view_mut().renderer.set_counting(false);
-    print_costs(&all.concat(), COUNTED);
+    print_costs(&all.concat(), counted);
     game.with_flight(|v| print_memory(v)).context("no flight")
 }

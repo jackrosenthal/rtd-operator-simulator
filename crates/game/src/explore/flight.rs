@@ -371,7 +371,7 @@ impl Flight {
             Stage::Clear(_) => return,
         };
         self.stream(view, reach, 0.0);
-        self.place();
+        self.place(reach);
         let alive = self.life.ready();
         if alive && self.begun {
             // Paint for buses, and clothes for people, take a while.
@@ -405,7 +405,7 @@ impl Flight {
     }
 
     /// Puts the drone at the start once the ground there has loaded.
-    fn place(&mut self) {
+    fn place(&mut self, reach: f64) {
         let Some(p) = self.plan.place.as_ref().filter(|_| !self.placed) else {
             return;
         };
@@ -413,7 +413,8 @@ impl Flight {
             let id = TileId::containing(p.truncate());
             !self.world.covers(id) || self.world.tile(id).is_some()
         };
-        if there(p.from) && there(p.look) {
+        let far = p.from.truncate().distance(p.look.truncate()) > reach;
+        if there(p.from) && (far || there(p.look)) {
             self.drone = p.drone(&self.world);
             self.placed = true;
         }
@@ -534,6 +535,7 @@ impl Flight {
             self.begun = true;
         }
         self.set.tiles.height = eye.z;
+        self.set.rise(self.height as f32, dt as f32);
         view.build_set(&mut self.set, &out, eye.truncate(), dt as f32, events);
     }
 

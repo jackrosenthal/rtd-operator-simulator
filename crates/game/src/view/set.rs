@@ -60,6 +60,12 @@ impl Set {
         !self.parked.absent
     }
 
+    /// Tells the shadows how many meters over the ground the camera flies.
+    pub fn rise(&mut self, height: f32, dt: f32) {
+        // The ground below jumps at the edge of a bridge.
+        self.scene.aloft += (height - self.scene.aloft) * (1.0 - (-3.0 * dt).exp());
+    }
+
     /// Waits until everybody has a body.
     pub fn dress(&mut self) {
         self.people.finish(&mut self.scene);

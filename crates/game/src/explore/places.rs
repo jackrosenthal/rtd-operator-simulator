@@ -64,6 +64,8 @@ pub struct Leg {
     turn: [f64; 2],
     fast: bool,
     slow: bool,
+    /// See [`super::Explore::pace`].
+    pub pace: usize,
 }
 
 impl Leg {

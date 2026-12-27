@@ -544,9 +544,11 @@ picture in `assets/menu/places`.  To draw the pictures again, run:
 rtd-sim --places pictures --size 960x540 --quality high
 ```
 
-`--only` picks places, `--costs` adds the draws, triangles, and memory, and
+`--only` picks places, `--costs` adds the draws, triangles, and memory (for a
+place with a script, while the drone flies on after the first leg), and
 `--flights` replaces the list.  With `--fly`, the drone follows the `script` of
-each place, and the game writes 30 pictures for every second.
+each place, and the game writes 30 pictures for every second.  A leg's `pace`
+is a position in `PACES`, e.g., 3 for a clock 10 times as fast.
 
 ## Picking a vehicle
 

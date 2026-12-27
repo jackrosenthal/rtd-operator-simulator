@@ -10,6 +10,8 @@ use super::drone::Limit;
 /// Meters above the ground or a roof at which the drone stops, at the height of
 /// someone's eyes.
 pub const EYES: f64 = 1.6;
+/// Meters which machines and stairs stand over the edge of a roof.
+const MACHINES: f64 = 3.0;
 /// Meters above the ground.
 const HIGHEST: f64 = 400.0;
 /// Meters from a wall.
@@ -66,9 +68,11 @@ pub fn around(world: &World, p: DVec3, ground: f64) -> Vec<Limit> {
     const BELOW: f64 = 2.0;
     let middle = p.truncate();
     let roof = roof(world, middle).filter(|r| p.z > r - BELOW);
-    let floor = roof.map_or(ground, |r| r.max(ground));
+    let floor = roof.map_or(ground, |r| (r + MACHINES).max(ground));
     // The coarse land is smooth, so the ceiling is, too.
     let land = world.horizon_height(middle).unwrap_or(ground);
+    // A flight can start over a tower.  Beside the tower, the drone sinks slowly.
+    let ceiling = (land + HIGHEST).max(floor + 10.0);
     let mut out = vec![
         Limit {
             away: DVec3::Z,
@@ -76,11 +80,12 @@ pub fn around(world: &World, p: DVec3, ground: f64) -> Vec<Limit> {
         },
         Limit {
             away: DVec3::NEG_Z,
-            gap: land + HIGHEST - p.z,
+            gap: (ceiling - p.z).max(-5.0),
         },
     ];
     world.obstacles_near(middle, WALLS, |o| {
-        if o.kind != ObstacleKind::Building || p.z < o.z.0 - APART || p.z > o.z.1 + APART {
+        if o.kind != ObstacleKind::Building || p.z < o.z.0 - APART || p.z > o.z.1 + MACHINES + APART
+        {
             return;
         }
         let way = o.b - o.a;
