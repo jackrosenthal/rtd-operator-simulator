@@ -1,5 +1,6 @@
 //! Dirt along the lines where two kinds of ground meet: grime at the foot of
-//! a curb, soil which spills over a walk, and the joint beside a slab.
+//! a curb, soil which spills over a walk, the joint beside a slab, and the
+//! reeds of a shore.
 
 use glam::Vec3;
 use rtd_core::world::{AreaKind, Tile};
@@ -22,6 +23,7 @@ enum Kind {
     Soil,
     /// Sandy soil and weeds beside pavement without a curb.
     Verge,
+    Water,
 }
 
 fn kind(g: Ground) -> Option<Kind> {
@@ -48,6 +50,7 @@ fn kind(g: Ground) -> Option<Kind> {
             Kind::Soil
         }
         Ground::Shoulder => Kind::Verge,
+        Ground::Land(Some(Water)) => Kind::Water,
         _ => return None,
     })
 }
@@ -60,6 +63,9 @@ const SAND: [f32; 3] = [0.64, 0.57, 0.48];
 /// The open joint between asphalt and concrete.
 const JOINT: [f32; 3] = [0.09, 0.085, 0.08];
 
+/// Dead reeds and mud.  Aerial photos show them around almost every pond.
+const REEDS: [f32; 3] = [0.43, 0.33, 0.22];
+
 /// Color, width in meters, and strength.
 type Dirt = ([f32; 3], f32, f32);
 
@@ -71,6 +77,8 @@ fn dirt(on: Kind, beside: Kind) -> Option<Dirt> {
         (Asphalt, Slab) => (JOINT, 0.07, 1.0),
         (Slab | Asphalt | Walk, Soil | Verge) => (SOIL, 0.38, 0.9),
         (Verge, Slab | Asphalt) => (SAND, 0.7, 1.0),
+        (Water, Soil) => (REEDS, 1.6, 1.6),
+        (Soil, Water) => (REEDS, 2.8, 1.1),
         _ => return None,
     })
 }
@@ -129,10 +137,11 @@ fn borders<'a>(sheet: &'a Sheet) -> Vec<Border<'a>> {
 /// Fades from the edge into the triangle, whose third corner may be nearer
 /// than the dirt reaches.
 fn strip(out: &mut MeshData, indices: &mut Vec<u32>, sheet: &Sheet, tile: &Tile, border: Border) {
-    /// Meters between changes along the strip.
-    const STEP: f32 = 3.0;
     let origin = tile.id.origin();
     let (t, (color, width, strength)) = (border.on, border.dirt);
+    let shore = [t.ground, border.beside].contains(&Ground::Land(Some(AreaKind::Water)));
+    // Meters between changes along the strip.
+    let step = if shore { 1.2 } else { 3.0 };
     let [a, b] = border.edge.map(|i| sheet.positions[i as usize]);
     let [p, q, r] = t.v.map(|i| sheet.positions[i as usize]);
     let n = (q - p).cross(r - p).normalize_or(Vec3::Z);
@@ -152,7 +161,7 @@ fn strip(out: &mut MeshData, indices: &mut Vec<u32>, sheet: &Sheet, tile: &Tile,
         i
     };
     // Rain and brooms leave patches, not an even band.
-    let count = (along.length() / STEP).round().max(1.0);
+    let count = (along.length() / step).round().max(1.0);
     let mut last: Option<[u32; 2]> = None;
     for k in 0..=count as u32 {
         let at = a + along * (k as f32 / count);
