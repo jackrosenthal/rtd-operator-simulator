@@ -277,7 +277,8 @@ fn main() -> Result<()> {
             .map(|e| &roads.edges[e.ix()])
             .any(|e| e.surface != Surface::Asphalt && e.class as u8 <= RoadClass::Busway as u8)
     };
-    let found: Vec<(Vec<Patch>, Vec<(u32, f64)>)> = tiles
+    type Found = (Vec<Patch>, Vec<(u32, f64)>);
+    let found: Vec<Found> = tiles
         .par_iter()
         .filter(|(id, _)| mixed(id))
         .map(|(id, paths)| {

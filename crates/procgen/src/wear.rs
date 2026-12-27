@@ -4,9 +4,9 @@
 use std::f64::consts::TAU;
 
 use glam::{DVec2, Vec2};
-use rtd_core::world::{LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
+use rtd_core::world::{EdgeIx, LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
-use rtd_world::surface::ribbon::{Drift, Ribbon, street};
+use rtd_world::surface::ribbon::{Drift, Ribbon, street, xy};
 use rtd_world::surface::{Ground, SurfaceBuilder};
 
 use crate::buildings::district::{District, district};
