@@ -100,6 +100,8 @@ const MEDIAN: f64 = 14.0;
 const SLANT: [f64; 2] = [0.42, 0.6];
 /// Most that a rounded corner widens the pavement.
 const CORNER: f64 = 9.0;
+/// Most that surveys of two halves of one crosswalk miss each other, in meters.
+const STRAY: f64 = 2.5;
 /// Most that people stop before the nominal edge of the pavement.
 const SHORT: f64 = 3.0;
 
@@ -454,7 +456,7 @@ impl SurfaceBuilder {
             };
             let last = out.last_mut().filter(|(street, c)| {
                 let step = (p - c.ends[1]).dot(walk.across.perp()).abs();
-                *street == walk.street && step < 1.0
+                *street == walk.street && step < STRAY
             });
             if let Some((_, c)) = last {
                 c.ends[1] = p + side;
