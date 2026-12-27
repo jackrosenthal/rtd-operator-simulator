@@ -248,7 +248,10 @@ pub fn build(
         }
         oil(&mut brush, &road, yards, m);
         if e.class == RoadClass::Motorway {
+            // Ramps begin and end on the lanes of a street.
+            brush.only = (!ground::freeway(&b.roads, ix)).then_some(ix);
             shoulders(&mut brush, &road, m);
+            brush.only = None;
         }
         if e.surface == Surface::Asphalt && e.class <= RoadClass::Tertiary && !markings::rebuilt(e)
         {

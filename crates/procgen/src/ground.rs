@@ -2045,7 +2045,7 @@ fn cut(
 
 /// Whether a road has the pavement of a freeway.  Ramps have the pavement of
 /// the street where they begin or end.
-fn freeway(roads: &RoadGraph, e: EdgeIx) -> bool {
+pub fn freeway(roads: &RoadGraph, e: EdgeIx) -> bool {
     let road = &roads.edges[e.ix()];
     let street = |o: &EdgeIx| {
         let class = roads.edges[o.ix()].class;
