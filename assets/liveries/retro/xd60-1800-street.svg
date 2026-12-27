@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1584.72 58" width="1584.72" height="58">
-<polygon fill="#F2B51C" points="0,29.5 140.875,29.5 126,38 0,38"/>
-<polygon fill="#EE6A1E" points="0,38 126,38 108.5,48 0,48"/>
-<polygon fill="#CF2327" points="0,48 134,48 116.5,58 0,58"/>
-<polygon fill="#F2B51C" points="211,4 228,4 168.5,38 151.5,38"/>
-<polygon fill="#EE6A1E" points="180,12 197,12 134,48 117,48"/>
-<polygon fill="#CF2327" points="149,20 166,20 99.5,58 82.5,58"/>
-<polygon fill="#F2B51C" points="218,0 929,0 929,8 204,8"/>
-<polygon fill="#EE6A1E" points="187,8 929,8 929,16 173,16"/>
-<polygon fill="#CF2327" points="156,16 929,16 929,24 142,24"/>
-<polygon fill="#F2B51C" points="1043,0 1584.72,0 1580.48,8 1043,8"/>
-<polygon fill="#EE6A1E" points="1043,8 1580.48,8 1576.24,16 1043,16"/>
-<polygon fill="#CF2327" points="1043,16 1576.24,16 1572,24 1043,24"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1583.13 61" width="1583.13" height="61">
+<polygon fill="#F2B51C" points="0,32.5 102.375,32.5 87.5,41 0,41"/>
+<polygon fill="#EE6A1E" points="0,41 87.5,41 70,51 0,51"/>
+<polygon fill="#CF2327" points="0,51 95.5,51 78,61 0,61"/>
+<polygon fill="#F2B51C" points="178.625,3.5 195.625,3.5 130,41 113,41"/>
+<polygon fill="#EE6A1E" points="149.375,10.5 166.375,10.5 95.5,51 78.5,51"/>
+<polygon fill="#CF2327" points="120.125,17.5 137.125,17.5 61,61 44,61"/>
+<polygon fill="#F2B51C" points="184.75,0 929,0 929,7 172.5,7"/>
+<polygon fill="#EE6A1E" points="155.5,7 929,7 929,14 143.25,14"/>
+<polygon fill="#CF2327" points="126.25,14 929,14 929,21 114,21"/>
+<polygon fill="#F2B51C" points="1043,0 1583.13,0 1579.42,7 1043,7"/>
+<polygon fill="#EE6A1E" points="1043,7 1579.42,7 1575.71,14 1043,14"/>
+<polygon fill="#CF2327" points="1043,14 1575.71,14 1572,21 1043,21"/>
 </svg>
