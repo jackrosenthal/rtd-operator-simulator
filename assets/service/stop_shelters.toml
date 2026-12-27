@@ -1,7 +1,8 @@
-# Shelters whose place was measured.  Others stand behind the sign, or where
+# Shelters which photos show.  Others stand behind the sign, or where
 # OpenStreetMap has them.  `at` is the middle of the roof, and `faces` the
-# compass heading of the open front.  A stop with several shelters has an entry
-# for each.
+# compass heading of the open front.  A stop with several shelters, or with one
+# long roof, has several entries.  `[[removed]]` lists stops where
+# OpenStreetMap has a shelter and photos show none.
 
 [[shelter]]
 stop_id = "24591"
@@ -58,3 +59,120 @@ at = [39.9860516, -105.2501122]
 faces = 236
 confidence = "confirmed"
 source = "DRAPP 2022, Esri"
+
+[[shelter]]
+stop_id = "33963"
+name = "Oak Station Gate C"
+at = [39.7374800, -105.1203855]
+faces = 0
+confidence = "inferred"
+source = "DRAPP 2022; Esri, November 16, 2025"
+
+[[shelter]]
+stop_id = "21592"
+name = "Smoky Hill Road and South Tower Road"
+at = [39.6190698, -104.7734675]
+faces = 210
+confidence = "inferred"
+source = "DRAPP 2022; Esri, June 1, 2025"
+
+[[shelter]]
+stop_id = "18292"
+name = "Smoky Hill Road and South Buckley Road"
+at = [39.6256637, -104.7908563]
+faces = 30
+confidence = "inferred"
+source = "DRAPP 2022; Esri, June 1, 2025"
+
+[[shelter]]
+stop_id = "12882"
+name = "East Colfax Avenue and Glencoe Street"
+at = [39.7402847, -104.9261053]
+faces = 180
+confidence = "confirmed"
+source = "DRAPP 2022; Esri, November 13, 2025"
+
+[[shelter]]
+stop_id = "12921"
+name = "East Colfax Avenue and Krameria Street"
+at = [39.7400208, -104.9157757]
+faces = 0
+confidence = "confirmed"
+source = "DRAPP 2022; Esri, November 13, 2025.  One long roof"
+
+[[shelter]]
+stop_id = "12921"
+name = "East Colfax Avenue and Krameria Street"
+at = [39.7400208, -104.9157150]
+faces = 0
+confidence = "confirmed"
+source = "DRAPP 2022; Esri, November 13, 2025.  One long roof"
+
+[[shelter]]
+stop_id = "12963"
+name = "East Colfax Avenue and Quebec Street"
+at = [39.7400521, -104.9030775]
+faces = 0
+confidence = "confirmed"
+source = "DRAPP 2022; Esri, November 13, 2025"
+
+[[shelter]]
+stop_id = "35370"
+name = "East Colfax Avenue and Uinta Street, westbound"
+at = [39.7402606, -104.8932773]
+faces = 180
+confidence = "inferred"
+source = "DRAPP 2022; Esri, November 13, 2025, where only the frame and the shade show"
+
+[[shelter]]
+stop_id = "35369"
+name = "East Colfax Avenue and Uinta Street, eastbound"
+at = [39.7400445, -104.8924095]
+faces = 0
+confidence = "confirmed"
+source = "DRAPP 2022; Esri, November 13, 2025"
+
+[[shelter]]
+stop_id = "13020"
+name = "East Colfax Avenue and Yosemite Street"
+at = [39.7400432, -104.8838302]
+faces = 0
+confidence = "confirmed"
+source = "DRAPP 2022; Esri, November 13, 2025"
+
+[[shelter]]
+stop_id = "12868"
+name = "East Colfax Avenue and Dayton Street"
+at = [39.7402620, -104.8756416]
+faces = 180
+confidence = "inferred"
+source = "DRAPP 2022; Esri, November 13, 2025, where only the frame and the benches show.  One long roof"
+
+[[shelter]]
+stop_id = "12868"
+name = "East Colfax Avenue and Dayton Street"
+at = [39.7402620, -104.8755809]
+faces = 180
+confidence = "inferred"
+source = "DRAPP 2022; Esri, November 13, 2025, where only the frame and the benches show.  One long roof"
+
+[[shelter]]
+stop_id = "12994"
+name = "East Colfax Avenue and Ursula Street"
+at = [39.7400193, -104.8363150]
+faces = 0
+confidence = "confirmed"
+source = "DRAPP 2022; Esri, November 13, 2025"
+
+[[removed]]
+stop_id = "12922"
+name = "East Colfax Avenue and Krameria Street, westbound"
+confidence = "confirmed"
+source = "Esri, November 13, 2025; stood in DRAPP 2022"
+
+[[removed]]
+stop_id = "35014"
+name = "Colfax Station, westbound"
+bench = true
+confidence = "inferred"
+source = "DRAPP 2022; Esri, November 13, 2025.  OpenStreetMap, for the bench, and for a shelter which may be the train bridge"

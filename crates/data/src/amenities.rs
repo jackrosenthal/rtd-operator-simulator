@@ -40,6 +40,14 @@ struct Row {
 #[derive(Deserialize)]
 struct Measured {
     shelter: Vec<Place>,
+    removed: Vec<Removed>,
+}
+
+#[derive(Deserialize)]
+struct Removed {
+    stop_id: String,
+    #[serde(default)]
+    bench: bool,
 }
 
 #[derive(Deserialize)]
@@ -50,7 +58,7 @@ struct Place {
 }
 
 /// Amenities by stop ID.  Stops newer than the inventory are missing, unless
-/// their shelter was measured.
+/// photos tell of their shelter.
 pub fn load() -> Result<HashMap<String, Amenities>> {
     let mut out = HashMap::new();
     for row in csv::Reader::from_reader(INVENTORY.as_bytes()).deserialize() {
@@ -76,11 +84,20 @@ pub fn load() -> Result<HashMap<String, Amenities>> {
             trash: true,
             ..Default::default()
         });
+        // Photos show shelters which the inventory leaves out.
+        if a.shelter == Shelter::Missing {
+            a.shelter = Shelter::Removable;
+        }
         let faces = m.faces.to_radians();
         a.places.push((
             project(m.at[0], m.at[1]),
             DVec2::new(faces.sin(), faces.cos()),
         ));
+    }
+    for r in measured.removed {
+        let a = out.entry(r.stop_id).or_default();
+        a.shelter = Shelter::Missing;
+        a.bench |= r.bench;
     }
     Ok(out)
 }
