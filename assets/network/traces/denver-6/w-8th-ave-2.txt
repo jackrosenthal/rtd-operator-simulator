@@ -3,3 +3,22 @@ line 39.7289142,-105.0002295 39.7289129,-105.0003676 39.7289122,-105.0005139 39.
 trips 13
 map 0 79 <drive center:left >drive >drive:through
 map 79 219 <parking <drive center:left >drive >parking
+half 12
+shift .05
+note 11 219 Restriped between 2022 and 2025: merge arrows at 14 and 39 end the right lane, and painted boxes with openings at the driveways close that lane from 57.  Those lines come from Esri's photo, less the 0.6 m by which that photo lies above DRAPP's.
+walk 7.5 7/-5.3
+stop < 10.5 7.2/2.5
+11.5 32 curb <drive yturn@2.3 center yturn@-.5 >drive dash@=-3.6 >drive curb
+32 57 curb <parking none@5 <drive yturn@2.2 center yturn@-.6 >drive dash@=-3.7 >drive curb
+57 106 curb <parking none@5 <drive yturn@2 center yturn@-.75 >drive solid@=-6.7/-6.2/-5.8/-5.5/-5/-4.4/-4/-3.8 >shoulder curb
+127 136 curb <parking none@5 <drive yturn@2.35 center yturn@-.5 >drive none@=-4 >shoulder curb
+136 150.5 curb <parking none@5 <drive yturn@2.3 center yturn@-.5 >drive solid@=-4 >shoulder curb
+150.5 155 curb <parking none@5 <drive yturn@2.25 center yturn@-.5 >drive none@=-4 >shoulder curb
+155 164 curb <parking none@5 <drive yturn@2.2 center yturn@-.5 >drive solid@=-6.8/-4.2 >shoulder curb
+164 171 curb@=7.4 <drive yy@2.2/2.3 >drive:left solid@=-0.3/-0.3 >drive none@=-4 >shoulder curb
+171 177 curb <drive yy@2.3/2.4 >drive:left solid@=-0.3/-0.3 >drive solid@=-3.9/-3.9/-5.8 >shoulder curb
+177 188 curb <drive yy@2.4/2.6/2.9 >drive:left solid@=-0.3/-0.3/-0.3 >drive none@=-3.9 >shoulder curb
+188 199 curb <drive yy@2.9/3.1/3.5 >drive:left solid@=-0.3/-0.2/-0.1 >drive solid@=-4.4/-3.7/-3.7/-3.8/-5.3 >shoulder curb
+199 204 curb <drive yy@3.5/3.8 >drive:left solid@=-0.1/0 >drive none@=-3.7 >shoulder curb
+204 210 curb <drive yy@3.8/4.2 >drive:left solid@=0/0.2 >drive solid@=-4.6/-3.4/-3.3/-5 >shoulder curb
+210 214 curb <drive yy@4.2/4.5 >drive:left solid@=0.2/0.3 >drive none@=-3.3 >shoulder curb

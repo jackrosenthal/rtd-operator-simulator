@@ -22,3 +22,115 @@ map 1252 1280 >drive >drive >drive >parking
 map 1280 1325 >drive >drive >drive >drive
 map 1325 1392 >drive:left >drive >drive >drive >drive
 map 1392 1441 >drive:left >drive >drive >drive
+half 20
+shift -.15
+walk 2 3/-3.8
+stop > 168.8 4.5/-4.8
+walk 172.3 4.5/-5
+walk 180.5 4.2/-5.3
+stop > 512.8 3.3/-3.7
+walk 516 1.7/-3.6
+walk 534.3 1.7/-3.5
+stop > 691.6 4.8/-6.8
+walk 695 3.6/-6.8
+walk 709.7 3.3/-5
+stop > 868.7 4.8/-4.7
+walk 872 4.4/-4.8
+walk 886.8 4.4/-4.8
+stop > 1043.8 4.5/-4.7
+walk 1046.7 3.2/-3.5
+walk 1063.7 3/-5.3
+note 537 603 The lower curb lane was closed for construction in 2022.  Esri's photo of 2025 shows the lane open with parked cars, partly in shade, so its lines continue those of the neighboring blocks.
+4 17 curb >shoulder solid@=1.7/1.7/2 >drive dash@-1.6/-1.4/-1.1 >drive curb
+17 26 curb >shoulder solid@=2/4.9 >drive dash@-1.1/-0.7 >drive solid@=-4.5/-4.5 >shoulder curb
+26 46 curb >shoulder solid@4.9/5.6/5.7/5.7 >parking none@3.4 >drive dash@-0.7/-0.4/-0.2/0 >drive solid@=-4.5/-4.2/-3.7/-3.5 >shoulder curb
+46 61 curb >shoulder solid@=5.7/3.4/3.5 >drive dash@0/0/0 >drive solid@=-3.5/-3.5/-3.5 >shoulder curb
+61 65 curb >shoulder none@3.6 >drive dash@0/0 >drive solid@=-3.5/-5.8 >shoulder curb
+65 70 curb >shoulder none@3.6 >drive dash@0/0 >drive none@-3.7 >parking solid@-5.8/-5.8 >shoulder curb
+70 86 curb >shoulder solid@=3.6/3.6/3.6 >drive dash@0/0/0 >drive none@-3.7 >parking solid@-5.8/-5.8/-5.8 >shoulder curb
+86 90 curb >shoulder solid@=3.6/5.5 >drive dash@0/0 >drive solid@=-5.8/-3.5 >shoulder curb
+90 98 curb >shoulder solid@5.5/5.5 >parking none@3.4 >drive dash@0/-0.1 >drive solid@=-3.5/-5.8 >shoulder curb
+98 103 curb >shoulder solid@5.5/5.5 >parking none@3.4 >drive dash@-0.1/-0.2 >drive none@-3.7 >parking solid@-5.8/-5.8 >shoulder curb
+103 113 curb >shoulder solid@=5.5/3.5 >drive dash@-0.2/-0.8 >drive none@-3.7 >parking solid@-5.8/-5.8 >shoulder curb
+113 128 curb >shoulder solid@=3.5/3.9/4.4 >drive dash@-0.8/-1.2/-1.6 >drive solid@=-5.8/-4.6/-4.7 >shoulder curb
+128 150 curb >shoulder solid@=4.4/4.9/4.9/4.9 >drive:left solid@1.6 >drive dash@-1.6/-1.7/-1.7/-1.7 >drive solid@=-4.7/-4.9/-5/-5 >shoulder curb
+150 168 curb >drive:left solid@1.6 >drive dash@-1.7/-1.7/-1.7/-1.7 >drive curb
+183 205 curb >shoulder solid@=1.9/1.8/1.7/1.7 >drive dash@-1.7/-1.7/-1.7/-1.4 >drive curb
+205 213 curb >shoulder solid@=1.7/5.4 >drive dash@-1.4/-1.1 >drive solid@=-5/-4.5 >shoulder curb
+213 231 curb >shoulder solid@5.4/5.4/5.5/5.5 >parking none@3.4 >drive dash@-1.1/-0.8/-0.6/-0.3 >drive solid@=-4.5/-4.2/-3.9/-5.9 >shoulder curb
+231 239 curb >shoulder solid@5.5/5.6 >parking none@3.4 >drive dash@-0.3/-0.1 >drive none@-3.7 >parking solid@-5.9/-5.9 >shoulder curb
+239 251 curb >shoulder solid@=5.6/3.4/5.5 >drive dash@-0.1/0/0 >drive none@-3.7 >parking solid@-5.9/-5.9/-5.9 >shoulder curb
+251 256 curb >shoulder solid@5.5/5.5 >parking none@3.4 >drive dash@0/0 >drive none@-3.7 >parking solid@-5.9/-5.9 >shoulder curb
+256 270 curb >shoulder solid@5.5/5.5/5.5 >parking none@3.4 >drive dash@0/0/0 >drive solid@=-5.9/-3.7/-6 >shoulder curb
+270 293 curb >shoulder solid@5.5/5.5/5.5/5.5 >parking none@3.4 >drive dash@0/0/0/0 >drive none@-3.7 >parking solid@-6/-6/-6/-6 >shoulder curb
+293 306 curb >shoulder solid@=5.5/3.4/3.4 >drive dash@0/0/0 >drive solid@=-6/-3.6/-6 >shoulder curb
+306 312 curb >shoulder solid@=3.4/5.5 >drive dash@0/0 >drive none@-3.7 >parking solid@-6/-5.7 >shoulder curb
+312 321 curb >shoulder solid@5.5/5.6 >parking none@3.4 >drive dash@0/0 >drive none@-3.7 >parking solid@-5.7/-5.4 >shoulder curb
+321 325 curb >shoulder solid@=5.6/3.4 >drive dash@0/0 >drive none@-3.7 >parking solid@-5.4/-5.2 >shoulder curb
+325 341 curb >shoulder solid@=3.4/3.3/3.3 >drive dash@0/0/0 >drive solid@=-5.2/-3.5/-3.5 >shoulder curb
+360 380 curb >shoulder solid@=3.3/3.3/3.3/3.2 >drive dash@0/0/0/0 >drive curb
+380 389 curb >shoulder solid@=3.2/3.2 >drive dash@0/0 >drive solid@=-3.4/-5.9 >shoulder curb
+389 407 curb >shoulder solid@=3.2/3.2/3.2/5.7 >drive dash@0/0/0/0 >drive none@-3.7 >parking solid@-5.9/-5.9/-5.9/-5.9 >shoulder curb
+407 420 curb >shoulder solid@5.7/5.7/5.7 >parking none@3.4 >drive dash@0/0/0 >drive none@-3.7 >parking solid@-5.9/-5.9/-5.9 >shoulder curb
+420 444 curb >shoulder solid@=5.7/3.3/3.3/3.3 >drive dash@0/0/0/0 >drive none@-3.7 >parking solid@-5.9/-5.9/-5.9/-5.9 >shoulder curb
+444 458 curb >shoulder none@3.6 >drive dash@0/0/0 >drive none@-3.7 >parking solid@-5.9/-5.9/-5.9 >shoulder curb
+458 476 curb >shoulder solid@=3.3/3.3/3.3/5.4 >drive dash@0/0/0/0 >drive none@-3.7 >parking solid@-5.9/-5.9/-5.9/-5.9 >shoulder curb
+476 487 curb >shoulder solid@5.4/5.5/5.6 >parking none@3.4 >drive dash@0/0/0 >drive none@-3.7 >parking solid@-5.9/-5.9/-5.9 >shoulder curb
+487 512 curb >shoulder solid@=5.6/3.5/3.4/3.4/3.3 >drive dash@0/0/0/0/0 >drive solid@=-5.9/-3.6/-3.6/-3.6/-3.6 >shoulder curb
+537 546 curb@=4.9/4.9/4.9/4.9/5.4/6.9/7.2 >shoulder solid@=3.25/3.25/3.25/3.3/3.5/4.6/5.6 >drive dash@-0.2/-0.2 >drive solid@=-3.5/-5.3 >shoulder curb
+546 603 curb >shoulder solid@5.6/5.6/5.6/5.6/5.6/5.7/5.7/5.7/5.7 >parking none@3.4 >drive dash@-0.2/-0.2/-0.2/-0.2/-0.2/-0.2/-0.2/-0.2/-0.2 >drive none@-3.7 >parking none@-5.9 >shoulder curb
+603 614 curb >shoulder solid@5.7/5.7/5.7 >parking none@3.4 >drive dash@-0.2/-0.2/-0.2 >drive none@-3.7 >shoulder curb
+614 635 curb >shoulder solid@5.7/5.7/5.7/5.7 >parking none@3.4 >drive dash@-0.2/-0.2/-0.2/-0.1 >drive none@-3.7 >parking solid@-6/-6/-6/-6 >shoulder curb
+635 641 curb >shoulder solid@5.7/5.8 >parking none@3.4 >drive dash@-0.1/-0.1 >drive solid@=-6/-3.7 >shoulder curb
+641 667 curb >shoulder solid@5.8/5.8/5.8/5.8/5.8 >parking none@3.4 >drive dash@-0.1/-0.1/0/0/0 >drive none@-5.2 >parking curb
+667 691 curb >shoulder solid@=5.8/3.4/3.5/3.5 >drive dash@0/0/0/0 >drive solid@-3.2 >drive:right curb
+712 735 curb >shoulder solid@=3.4/3.4/3.4/3.4 >drive dash@0.1/0.1/0.1/0.1 >drive curb
+735 741 curb >shoulder none@3.6 >drive dash@0.1/0.1 >drive solid@=-3.1/-5.6 >shoulder curb
+741 750 curb >shoulder none@3.6 >drive dash@0.1/0 >drive none@-3.7 >parking solid@-5.6/-5.6 >shoulder curb
+750 754 curb >shoulder solid@=3.4/5.4 >drive dash@0/-0.1 >drive none@-3.7 >parking solid@-5.6/-5.6 >shoulder curb
+754 771 curb >shoulder solid@5.4/5.4/5.4 >parking none@3.4 >drive dash@-0.1/-0.2/-0.2 >drive none@-3.7 >parking solid@-5.6/-5.6/-5.6 >shoulder curb
+771 780 curb >shoulder solid@5.4/5.4 >parking none@3.4 >drive dash@-0.2/-0.2 >drive solid@=-5.6/-3.6 >shoulder curb
+780 787 curb >shoulder solid@5.4/5.4 >parking none@3.4 >drive dash@-0.2/-0.2 >drive none@-3.7 >shoulder curb
+787 815 curb >shoulder solid@5.4/5.4/5.4/5.4/5.4 >parking none@3.4 >drive dash@-0.2/-0.2/-0.2/-0.1/0 >drive solid@=-3.7/-3.6/-3.6/-3.5/-5.6 >shoulder curb
+815 833 curb >shoulder solid@=5.4/3.6/3.7/5.7 >drive dash@0/0/0/0 >drive none@-3.7 >parking solid@-5.6/-5.6/-5.6/-5.6 >shoulder curb
+833 840 curb >shoulder solid@5.7/5.7 >parking none@3.4 >drive dash@0/0 >drive none@-3.7 >parking solid@-5.6/-5.6 >shoulder curb
+840 846 curb >shoulder solid@5.7/5.7 >parking none@3.4 >drive dash@0/0 >drive solid@=-5.6/-3.4 >shoulder curb
+846 868 curb >shoulder solid@=5.7/3.5/3.5/3.5 >drive dash@0/0/0/0 >drive solid@=-3.4/-3.4/-3.4/-3.4 >shoulder curb
+889 912 curb@=5.4/4.95/4.85/4.85/4.85/4.85/4.8/4.7/4.8/5.3/6/6.7/6.9/6.9 >shoulder solid@=3.1/3.1/3.1/3.1/3.1/3.1/3.1/3.1/3.1/3.1/3.1/3.3/4.1/5.5 >drive dash@0/0/0/0 >drive solid@=-3.6/-3.6/-3.6/-5.4 >shoulder curb
+912 927 curb >shoulder solid@5.5/5.5/5.5 >parking none@3.4 >drive dash@0/0/0 >drive none@-3.7 >parking solid@-5.4/-5.4/-5.4 >shoulder curb
+927 932 curb >shoulder solid@5.5/5.5 >parking none@3.4 >drive dash@0/0 >drive solid@=-5.4/-3.5 >shoulder curb
+932 940 curb >shoulder solid@5.5/5.5 >parking none@3.4 >drive dash@0/0 >drive none@-3.7 >shoulder curb
+940 944 curb >shoulder solid@5.5/5.5 >parking none@3.4 >drive dash@0/0 >drive solid@=-3.5/-3.5 >shoulder curb
+944 951 curb >shoulder solid@=5.5/3.2 >drive dash@0/0 >drive solid@=-3.5/-3.5 >shoulder curb
+951 959 curb >shoulder none@3.6 >drive dash@0/0 >drive solid@=-3.5/-3.8 >shoulder curb
+959 963 curb >shoulder solid@=3.5/5.4 >drive dash@0/0 >drive solid@=-3.8/-5.2 >shoulder curb
+963 989 curb >shoulder solid@5.4/5.4/5.4/5.4/5.4 >parking none@3.4 >drive dash@0/0/0/0/-0.1 >drive none@-3.7 >parking solid@-5.2/-5.5/-5.5/-5.5/-5.5 >shoulder curb
+989 1007 curb >shoulder solid@=5.4/3.2/3.7/4.3 >drive dash@-0.1/-0.4/-0.8/-1.1 >drive solid@=-5.5/-3.9/-3.9/-3.9 >shoulder curb
+1007 1013 curb >shoulder solid@=4.3/4.8 >drive dash@-1.1/-1.4 >drive none@-3.7 >shoulder curb
+1013 1018 curb >shoulder solid@=4.8/5.2 >drive dash@-1.4/-1.5 >drive solid@=-5.3/-5.3 >shoulder curb
+1018 1035 curb >shoulder solid@=5.2/5.4/5.4 >drive:left+through solid@1.7 >drive dash@-1.5/-1.5/-1.5 >drive solid@=-5.3/-5.3/-5.3 >shoulder curb
+1035 1043 curb >drive:left+through solid@1.7 >drive dash@-1.5/-1.5 >drive curb
+1067 1074 curb@=4.5 >drive dash@1.4/1.5 >drive dash@-1.9/-1.9 >drive curb@=-5.3
+1074 1085 curb >shoulder solid@4.8 >drive dash@1.5/1.5/1.6 >drive dash@-1.9/-1.9/-1.9 >drive solid@-5.3 >shoulder curb
+1085 1160 curb >drive dash@1.6/1.6/1.8/1.9/1.9/1.9/1.9/1.8/1.6/1.7/1.9/2.1 >drive dash@-1.9/-1.9/-1.7/-1.5/-1.5/-1.5/-1.5/-1.6/-1.8/-1.6/-1.5/-1.2 >drive curb
+1160 1186 curb >drive dash@2.1/2.1/1.9/1.6/1 >drive dash@-1.2/-1.2/-1.4/-1.8/-2.4 >drive solid@-4.6/-4.8/-5.1/-5.4/-5.7 >drive:right curb
+1186 1194 curb >drive dash@1/0.2 >drive dash@-2.4/-3.2 >drive none@=-6/-6.9
+1194 1204 curb >shoulder solid@4.6/2.8 >drive dash@0.2/-0.5 >drive dash@-3.2/-3.7 >drive none@=-6.9/-8
+1204 1216 curb >shoulder solid@2.8/2.8/3.5 >drive dash@-0.5/-0.5/-0.4 >drive dash@-3.7/-3.8/-3.6 >drive curb@=-8/-7.7/-7.5
+1216 1222 curb >shoulder none@3.6 >drive dash@-0.4/-0.1 >drive dash@-3.6/-3.4 >drive curb@=-7.5/-7.1
+1222 1228 curb >shoulder solid@3.4 >drive dash@-0.1/0.3 >drive dash@-3.4/-2.9 >drive curb@=-7.1/-6.3
+1228 1233 curb@=6/6.5 >drive dash@0.3/0.9 >drive dash@-2.9/-2.5 >drive curb@=-6.3/-5.7
+stop > 1239 6/-5.4
+walk 1243 6/-5
+walk 1266 9.3/-1
+1271 1296 curb >drive dash@4.2/4.2/4.2/4.1/3.9 >drive dash@0.9/0.9/0.9/0.7/0.5 >drive curb
+1296 1329 curb@=8.2/7.9/8.8 >drive dash@3.9/3.7/3.4/2.9/2.5/2.2 >drive dash@0.5/0.3/0.1/-0.4/-0.8/-1.1 >drive dash@-2.2/-2.6/-3/-3.5/-4/-4.4 >drive curb
+1329 1340 curb@=9/9.6 >shoulder none@5.9 >drive dash@2.2/2.1/2 >drive dash@-1.1/-1.2/-1.3 >drive dash@-4.4/-4.7/-4.8 >drive curb
+1340 1363 curb@=9.6/9.4 >shoulder solid@5.8/5.6/5.4/5.3 >drive dash@2/1.8/1.6/1.5 >drive dash@-1.3/-1.5/-1.8/-1.9 >drive dash@-4.8/-5/-5.2/-5.4 >drive curb
+1363 1378 none@=5.3/4.7 >drive dash@1.5/1.4/1.3 >drive dash@-1.9/-2/-2.1 >drive none@-5.4/-5.5/-5.6 >drive curb
+1378 1411 yy@7.7/7.3 >drive:left solid@4.6/4.5/4.3/4.2/4/3.9 >drive dash@1.3/1.2/1.1/1/0.8/0.7 >drive dash@-2.1/-2.1/-2.2/-2.3/-2.5/-2.5 >drive solid@-5.6/-5.6/-5.7/-5.7/-5.8/-5.8 >drive:right curb
+1411 1425 curb@=7.3 >drive:left solid@3.9/3.9/3.9 >drive dash@0.7/0.6/0.6 >drive dash@-2.5/-2.5/-2.6 >drive solid@-5.8/-5.9/-6 >shoulder solid@=-6.1/-7.3/-9.6 >drive:right curb@=-9.9/-11.1/-13
+1425 1430 curb@=7.3 >drive:left solid@3.9/3.9 >drive dash@0.6/0.6 >drive dash@-2.6/-2.6 >drive solid@-6/-6
+stop > 1430.9 7.3/-6
+walk 1434 8.6/-5.6
+island 1427,-7.6 1428,-6.7 1435.8,-6.4 1437,-7.5 1437.3,-16 1436.9,-16.9 1436.1,-16.7 1433,-12.8

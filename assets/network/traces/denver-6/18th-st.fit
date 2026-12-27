@@ -1,0 +1,25 @@
+street 18th Street
+line 39.7550914,-105.0002853 39.7551584,-105.0003596 39.7552276,-105.0004392 39.7552928,-105.0005173 39.7553635,-105.0006053 39.7554391,-105.0007026 39.7555199,-105.0008095 39.7556120,-105.0009337 39.7557204,-105.0010821
+curb <parking none <drive solid <drive:left yy >drive none >parking curb
+18.0 6.22 4.90 2.34 -0.87 -4.80 -7.36
+23.0 6.41 4.90 2.61 -0.70 -4.80 -7.44
+28.0 6.58 4.90 2.81 -0.50 -4.80 -7.31
+35.0 6.75 4.90 2.93 -0.28 -4.80 -7.10
+44.0 6.92 4.90 3.00 0.09 -4.80 -6.97
+curb <shoulder none <drive yy >drive none >parking curb
+44.0 6.92 4.90 0.09 -4.80 -6.97
+52.0 7.12 4.90 1.30 -4.80 -6.95
+59.0 7.15 4.90 2.22 -4.80 -7.01
+curb <shoulder none <drive yy >drive:left solid >drive none >parking curb
+59.0 7.15 4.90 2.22 -1.07 -4.80 -7.01
+73.0 6.95 4.90 2.08 -1.23 -4.80 -7.11
+80.0 6.82 4.90 2.04 -1.33 -4.80 -6.98
+unseen 2 71 80
+curb <shoulder none <drive yy >drive:left solid >drive curb
+80.0 6.82 4.90 2.04 -1.33 -5.62
+88.0 6.59 4.90 1.80 -1.50 -5.52
+walk 9.2/9.0 6.2 -7.4
+stop < 12.0/17.3 4.9 -0.9
+stop > 89.5/89.2 1.8 -5.5
+walk 92.8/92.6 6.6 -5.5
+note 48 88 deep shade hides the upper curb lane, where neither photo shows whether cars park

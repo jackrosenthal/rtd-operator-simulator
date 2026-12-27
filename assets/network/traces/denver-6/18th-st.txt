@@ -2,3 +2,13 @@ street 18th Street
 line 39.7550914,-105.0002853 39.7551584,-105.0003596 39.7552276,-105.0004392 39.7552928,-105.0005173 39.7553635,-105.0006053 39.7554391,-105.0007026 39.7555199,-105.0008095 39.7556120,-105.0009337 39.7557204,-105.0010821
 trips 126
 map 0 98 <parking <drive >drive >parking
+walk 9.2/9
+stop < 12.7/16.7
+18 44 curb <parking none@4.9 <drive solid@2.2/2.7/3 <drive:left yy@-.8/-.7/-.1 >drive none@-4.8 >parking curb
+44 59 curb <shoulder none@4.9 <drive yy@-.1/.8/1.6/2 >drive none@-4.8 >parking curb
+59 80 curb <shoulder none@4.9 <drive yy@2.1 >drive:left solid@-1.2/-1.4 >drive none@-4.8 >parking curb
+80 88 curb <shoulder none@4.9 <drive yy@2/1.8 >drive:left solid@-1.4/-1.5 >drive curb
+stop > 89.3/89.2
+walk 92.8/92.6
+note 48 88 deep shade hides the upper curb lane, where neither photo shows whether cars park
+shift 0.05

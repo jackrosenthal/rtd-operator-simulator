@@ -3,3 +3,13 @@ line 39.7538803,-105.0034186 39.7538361,-105.0033675 39.7537955,-105.0033197 39.
 trips 45
 map 0 44 <drive:right <drive:left >drive:through
 map 44 92 <drive:through >drive:left >drive:right
+half 20
+shift -.07
+note 0 99 An ordinary street with bus lanes: the mall busway ends before Wewatta Street.  Stop bars as in Esri's photo of 2025.
+stop < 8.6 10.4/-1.5
+10 35 curb <bus solid@6.8/7.3 <shoulder solid@6.5/7 <drive:right solid@2.7/3.4 <drive:left yy@-1.2/-1.1/-1/-0.8/-0.3 >drive solid@-5.2/-4.8 >shoulder solid@-5.5/-5.1 >bus curb
+35 47 curb <bus solid@7.4 <shoulder solid@7.1 <drive none@=3.4/1.5 <shoulder yy@-0.3/0.3/0.9 >drive solid@-4.7 >shoulder solid@-5 >bus curb
+47 61 curb <bus solid@7.5/7.4 <shoulder solid@7.1 <drive yy@0.9/2.3/2.8 >shoulder none@=.8/-.6 >drive solid@-4.7 >shoulder solid@-5 >bus curb
+61 81.5 curb <bus solid@7.4/6.9 <shoulder solid@7/6.6 <drive yy@2.8/2.6/2.4/2.2 >drive:left solid@-.6/-1.1 >drive:right solid@-4.7/-5.2 >shoulder solid@-5/-5.5 >bus curb
+stop > 82.6 2/-9.4
+walk 86.3 10/-9.4

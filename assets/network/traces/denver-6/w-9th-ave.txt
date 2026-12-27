@@ -2,3 +2,27 @@ street West 9th Avenue
 line 39.7305093,-105.0027831 39.7305078,-105.0020458 39.7305063,-105.0015805 39.7305060,-105.0008260 39.7305023,-104.9992052 39.7305023,-104.9989261 39.7305035,-104.9986870
 trips 14
 map 0 351 <parking <drive >drive >parking
+half 11
+shift -.3
+photo esri 205 245
+note 7 211 No line is painted between the two directions.
+7 27 curb <drive none@-.2 >drive curb
+27 35 curb <parking none@3 <drive none@-.2 >drive curb
+35 81 curb <parking none@3 <drive none@-.2 >drive none@-3.4 >parking curb
+81 92 curb@=5.1/3.7/3.1 <drive none@-.3 >drive curb@=-5.6/-4.5/-3.9
+114 126 curb@=3.1/3.5/4.7/5.1 <drive none@-.3 >drive curb@=-3.9/-4.2/-5/-5.7
+126 159 curb <parking none@3 <drive none@-.2 >drive none@-3.4 >parking curb
+159 166 curb <drive none@-.2 >drive none@-3.4 >parking curb
+166 204 curb <parking none@3 <drive none@-.2 >drive none@-3.4 >parking curb
+204 209.5 curb <drive none@-.2 >drive curb
+stop > 210.4 -.1/-5.6
+stop < 238.8 4.5/-.2
+239.5 244.5 curb <drive yy@=-.4 >drive curb
+244.5 252.5 curb <parking none@3 <drive yy@-.45 >drive curb
+252.5 281 curb <parking none@3 <drive ydash@-.4 >drive none@-3.4 >parking curb
+281 291 curb <drive ydash@-.4 >drive curb
+291 333 curb <parking none@3 <drive ydash@-.4 >drive none@-3.4 >parking curb
+333 339 curb <parking none@3 <drive yy@-.5 >drive none@-3.4 >parking curb
+339 345.5 curb <shoulder solid@=4.6/3.4 <drive yy@-.6 >drive solid@=-4.9/-4.1 >shoulder curb
+stop > 346.4 -1/-4.1
+walk 349 4/-5.5

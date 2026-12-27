@@ -1,0 +1,63 @@
+street West 9th Avenue
+line 39.7305093,-105.0027831 39.7305078,-105.0020458 39.7305063,-105.0015805 39.7305060,-105.0008260 39.7305023,-104.9992052 39.7305023,-104.9989261 39.7305035,-104.9986870
+curb <drive none >drive curb
+7.0 5.05 -0.20 -5.67
+19.0 5.17 -0.20 -5.70
+27.0 5.17 -0.20 -5.70
+curb <parking none <drive none >drive curb
+27.0 5.17 3.00 -0.20 -5.70
+35.0 5.14 3.00 -0.20 -5.70
+curb <parking none <drive none >drive none >parking curb
+35.0 5.14 3.00 -0.20 -3.40 -5.70
+71.0 5.02 3.00 -0.20 -3.40 -5.70
+81.0 4.98 3.00 -0.25 -3.40 -5.61
+curb <drive none >drive curb
+81.0 4.98 -0.25 -5.61
+86.0 3.77 -0.28 -4.60
+87.0 3.60 -0.28 -4.45
+92.0 3.10 -0.30 -3.90
+curb <drive none >drive curb
+114.0 3.10 -0.30 -3.90
+118.0 3.50 -0.29 -4.20
+122.0 4.71 -0.27 -5.00
+126.0 5.11 -0.25 -5.69
+curb <parking none <drive none >drive none >parking curb
+126.0 5.11 3.00 -0.25 -3.40 -5.69
+159.0 5.21 3.00 -0.20 -3.40 -5.74
+curb <drive none >drive none >parking curb
+159.0 5.80 -0.20 -3.40 -5.74
+166.0 5.23 -0.20 -3.40 -5.76
+curb <parking none <drive none >drive none >parking curb
+166.0 5.23 3.00 -0.20 -3.40 -5.76
+204.0 5.18 3.00 -0.20 -3.40 -5.75
+curb <drive none >drive curb
+204.0 5.18 -0.20 -5.75
+209.5 5.14 -0.20 -5.74
+curb <drive yy >drive curb
+239.5 5.11 -0.40 -5.69
+244.5 5.14 -0.39 -5.70
+curb <parking none <drive yy >drive curb
+244.5 5.14 3.00 -0.39 -5.70
+252.5 5.19 3.00 -0.32 -5.73
+curb <parking none <drive ydash >drive none >parking curb
+252.5 5.19 3.00 -0.32 -3.40 -5.73
+281.0 5.23 3.00 -0.40 -3.40 -5.78
+curb <drive ydash >drive curb
+281.0 5.23 -0.40 -5.78
+291.0 5.23 -0.34 -5.75
+curb <parking none <drive ydash >drive none >parking curb
+291.0 5.23 3.00 -0.34 -3.40 -5.75
+333.0 5.03 3.00 -0.37 -3.40 -5.81
+unseen 2 297 319
+curb <parking none <drive yy >drive none >parking curb
+333.0 5.03 3.00 -0.37 -3.40 -5.81
+339.0 4.96 3.00 -0.46 -3.40 -5.85
+curb <shoulder solid <drive yy >drive solid >shoulder curb
+339.0 4.96 4.60 -0.46 -4.90 -5.85
+345.5 4.88 3.40 -0.52 -4.10 -5.90
+photo esri 205 245
+note 7 211 No line is painted between the two directions.
+stop > 210.2/210.2 -0.1 -5.6
+stop < 239.0/239.0 4.5 -0.2
+stop > 346.2/346.2 -1.0 -4.1
+walk 349.0/349.0 4.9 -5.9

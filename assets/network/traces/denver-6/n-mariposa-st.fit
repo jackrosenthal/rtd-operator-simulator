@@ -1,0 +1,21 @@
+street North Mariposa Street
+line 39.7289719,-105.0028443 39.7293808,-105.0028418 39.7300298,-105.0028407 39.7304666,-105.0028393
+curb <drive ydash >drive solid >bike solid >shoulder curb
+10.0 7.44 -0.10 -3.86 -5.25 -7.73
+15.0 7.46 -0.11 -3.90 -5.24 -7.72
+curb <shoulder none <bike dots <drive ydash >drive solid >bike solid >shoulder curb
+15.0 7.46 5.00 3.41 -0.11 -3.90 -5.24 -7.72
+23.0 7.47 5.00 3.52 -0.12 -3.89 -5.20 -7.70
+35.0 7.50 5.08 3.53 -0.11 -3.84 -5.26 -7.68
+curb <shoulder solid <bike solid <drive ydash >drive solid >bike solid >parking curb
+35.0 7.50 5.08 3.53 -0.11 -3.84 -5.26 -7.68
+50.0 7.53 5.11 3.61 -0.14 -3.78 -5.18 -7.66
+curb <parking solid <bike solid <drive ydash >drive solid >bike solid >parking curb
+50.0 7.53 5.11 3.61 -0.14 -3.78 -5.18 -7.66
+90.0 7.50 5.03 3.65 -0.12 -3.83 -5.23 -7.61
+116.0 7.48 5.06 3.59 -0.14 -3.83 -5.19 -7.56
+142.0 7.49 5.00 3.60 -0.11 -3.85 -5.12 -7.54
+152.0 7.50 4.96 3.60 -0.14 -3.85 -5.17 -7.56
+curb <parking solid <bike solid <drive ydash >drive dots >bike none >parking curb
+152.0 7.50 4.96 3.60 -0.14 -3.85 -5.17 -7.56
+157.5 7.50 4.98 3.60 -0.18 -3.85 -5.20 -7.57

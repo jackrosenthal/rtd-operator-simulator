@@ -7,3 +7,32 @@ map 99 154 <bike <drive:through+right <drive:left >drive >bike >parking
 map 154 201 <bike <drive >drive:left >drive:through >bike >parking
 map 201 218 <bike <drive >drive:left >drive:through >bike
 map 218 451 <bike <drive >drive >bike
+half 20
+shift -.6
+note 112 190 The lane beyond the bike lane reads ONLY, crosses the bike lane at both ends, and has a concrete pad: taken as a bus lane.  Trees and shade hide the word before ONLY.
+9 23 curb@=5.3 <bike solid@3.9/4.1 <shoulder solid@3.3 <drive yy@.3/.1 >drive solid@-3 >shoulder solid@-3.6 >bike curb
+23 30 none@5.4 <bike solid@=4.2/4.7/5 <shoulder solid@=3.5/3.6/3.6 <drive yy@.1/0 >drive solid@-3/-3.2 >shoulder solid@-3.6/-3.7 >bike curb@=-5.4/-5.6
+30 33 none@3.6 <drive yy@0 >drive solid@-3.2 >shoulder solid@-3.7 >bike curb@=-5.7/-5.9
+33 37 none@3.7 <drive yy@0 >drive dots@=-3.6 >bike:green dots@=-5.7 >shoulder none@-7
+37 54 curb <bike solid@6.1/5.3 <shoulder solid@3.6 <drive yy@0/-.3 >drive dots@=-3.6/-4 >bike:green dots@=-5.7/-6.4 >shoulder curb@=-10/-9
+55 81 curb <bike solid@5.2/4.8 <shoulder solid@3.4 <drive yy@-.3/-.5/-.4 >drive solid@-3.4/-3.7/-3.6 >shoulder solid@-4.7/-5.1/-5 >bike solid@-6.6/-7.2/-7 >shoulder curb
+81 87 curb <bike solid@4.7 <shoulder solid@3.4 <drive yy@-.3 >drive solid@-3.5 >shoulder solid@-4.9 >bike curb
+89 110 dots@=6.65/7.05/7.35 <bike:green dots@=4.75/5.1/5.45 <drive none@=-.2/.3/.7 >drive dots@=-4.9/-4.6/-4.3 >bike:green dots@=-6.9/-6.6/-6.3
+110 113 none@7.3 <bike none@5.6 <drive yy@.75 >drive none@=-4.3 >bike none@=-6.2
+113 119 curb <bike solid@5.6 <shoulder solid@4.4 <drive yy@.8 >drive solid@=-3.9/-2.8 >shoulder solid@-4.2 >bike dash@-6.1 >bus curb
+119 136 curb <bike solid@5.7 <shoulder solid@4.7/5.1 <drive yy@.9/1 >drive dash@-2.8/-3 >shoulder solid@-4.2 >bike dash@-6.1 >bus curb
+136 151 curb <bike solid@5.8 <shoulder solid@5.2 <drive yy@1.1/1.6/2.1 >shoulder none@=.8/-.9 >drive dots@-4.2 >bike:green dots@-6.1 >bus curb
+151 161 curb <bike dash@5.1 <drive yy@2.1 >drive:left solid@-.9 >drive dots@-4.2 >bike:green dots@-6.1 >bus curb
+161 170 curb <bike dash@5.1 <drive yy@2.1 >drive:left solid@-.9 >drive solid@-4 >shoulder solid@-4.3 >bike solid@-6.1 >bus curb
+170 183 curb <bike dash@5 <drive yy@2.1 >drive:left solid@-.9 >drive dots@-4.3 >bike:green dots@-6.3 >bus curb
+183 190 curb <bike dash@5 <drive yy@2.1 >drive:left solid@-.9 >drive dots@-4.3 >bike:green dots@-6.3 >shoulder curb@=-8.4/-6.9
+190 198 curb <bike solid@5.6 <shoulder solid@5 <drive yy@2.1 >drive:left solid@-1 >drive solid@-4 >shoulder solid@-4.4 >bike curb@=-6.9/-5.9
+204 234 dots@=7/6.65/6.2/5.75/5.35/4.8 <bike:green dots@=5.05/4.7/4.3/3.85/3.4/2.85 <drive none@=1.9/.6/-.6 >drive solid@-3.9 >shoulder solid@-4.4 >bike curb@=-5.9/-6.1/-6.1
+stop > 199.2 1.8/-5.5
+walk 203 5.8/-5
+walk 236 3.1/-4.6
+stop < 239.2 4/-.5
+241 391 curb <bike solid@3 <shoulder solid@2.4 <drive yy@-.6 >drive solid@-3.6 >shoulder solid@-4.2 >bike curb
+391 403 curb <bike solid@3.2 <shoulder solid@2.5 <drive yy@-.6 >drive dash@-3.6 >bike curb
+403 416 curb <bike dash@2.5 <drive yy@-.6 >drive solid@-3.6 >shoulder solid@-4.2 >bike curb
+416 451 curb <bike solid@3.2 <shoulder solid@2.5 <drive yy@-.6 >drive solid@-3.6 >shoulder solid@-4.2 >bike curb

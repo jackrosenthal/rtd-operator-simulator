@@ -1,0 +1,45 @@
+street Larimer Street
+line 39.7463836,-105.0014898 39.7463003,-105.0016629 39.7462678,-105.0017319 39.7462354,-105.0018024 39.7461989,-105.0018836 39.7460907,-105.0021281 39.7459086,-105.0025346 39.7458552,-105.0026557 39.7457939,-105.0027966 39.7454561,-105.0035798
+curb <drive solid <bike y <shoulder yy >drive curb
+12.5 7.40 3.49 1.67 -0.41 -4.10
+21.5 7.29 3.29 1.44 -0.58 -4.10
+28.5 7.20 3.26 1.26 -0.60 -4.10
+unseen 2 16 28
+curb <drive none <shoulder yy >drive curb
+28.5 7.20 1.26 -0.60 -4.10
+49.0 6.00 1.30 -0.09 -4.10
+curb <drive yy >drive curb
+58.0 5.30 0.56 -4.20
+62.0 4.95 0.48 -4.90
+curb <drive yy >drive none >parking curb
+62.0 4.95 0.48 -4.30 -7.00
+73.0 4.69 0.18 -4.30 -7.00
+93.0 4.50 0.13 -4.35 -7.00
+curb <drive yy >drive curb
+93.0 4.50 0.13 -4.35
+98.0 4.50 0.18 -4.40
+curb <drive yy >drive curb
+121.0 4.60 0.45 -3.40
+139.0 4.90 0.64 -3.45
+curb <drive yy >drive none >parking curb
+139.0 4.90 0.64 -3.45 -5.90
+152.0 5.21 0.91 -3.50 -5.90
+171.0 5.51 1.18 -3.50 -5.90
+177.0 5.60 1.35 -3.50 -5.90
+curb <drive yy >drive curb
+177.0 5.60 1.35 -3.50
+189.0 5.72 1.46 -3.38
+197.0 5.80 1.63 -3.30
+photo esri 0 50 aligned
+note 0 50 restriped after 2022; read from Esri's photo of September 6, 2025, which shows a lane, a bike lane, and a painted median toward Speer; where the bike lane begins does not show
+walk 8.3/8.7 7.4 -4.1
+stop < 11.2/11.2 7.4 1.7
+stop > 50.4/50.4 -0.1 -4.1
+walk 53.7/53.7 5.3 -4.2
+stop < 56.5/56.9 5.3 0.6
+stop > 98.9/98.9 0.2 -4.4
+walk 101.3/101.3 4.5 -4.4
+walk 115.8/118.0 4.6 -3.4
+stop < 119.9/119.7 4.6 0.5
+stop > 198.6/198.6 1.6 -3.3
+walk 202.0/202.3 5.8 -3.3

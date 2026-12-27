@@ -4,3 +4,27 @@ trips 14
 map 9 52 <bike median <drive >drive >bike >parking
 map 52 262 <bike median <parking <drive >drive >bike >parking
 map 262 282 <parking <drive >drive >bike >parking
+half 13
+shift 0
+note 105 274 Outdoor seating stood in the curb lane on the lower side in 2022, at 108-113, 173-186, 200-221, and 238-274.  Shade hides that side in Esri's photo of 2025.
+stop < 8.7 6.6/0
+10.5 37 curb <bike curb@=6 median curb@=2.75 <drive yy@-0.5/-0.5/-0.5/-0.5/-0.5 >drive solid@-3.8/-3.8/-3.8/-3.8/-3.8 >bike:green solid@=-5.5/-5.5/-5.5/-5.4/-5.4 >parking curb
+37 48.5 curb <bike curb@=6 median curb@=2.75 <drive yy@-0.5/-0.5/-0.5 >drive dots@-3.8/-3.8/-3.8 >bike:green dots@=-5.4/-5.4/-5.4 >parking curb
+48.5 52.5 curb <bike curb@=6 median curb@=2.8/4.1 <drive yy@-0.5/-0.4 >drive solid@-3.8/-3.8 >bike:green solid@=-5.4/-5.3 >parking curb
+52.5 101 curb <bike curb@=6.1 median curb@=5.4 <parking dots@2.75/2.8/3 <drive yy@-0.4/-0.4/-0.3/-0.3/-0.2/-0.2/-0.2/-0.1 >drive solid@-3.8/-3.8/-3.7/-3.6/-3.6/-3.5/-3.4/-3.2 >bike:green solid@=-5.3/-5.3/-5.3/-5.3/-5.2/-5.2/-5.2/-5.1 >parking curb
+101 113 curb <bike solid@=6.4/6.3/6.2 <shoulder solid@=3.2/3.5/3.7 <drive yy@-0.1/0.1/0.3 >drive solid@-3.2/-2.9/-2.7 >bike:green solid@-5.1/-4.8/-4.4 >parking curb
+113 127.5 curb <bike curb@=6.2/5.8/5.8 median curb@=3.7/4/4.3 <drive yy@0.3/0.7/1 >drive solid@-2.7/-2.4/-2.1 >bike:green solid@-4.4/-4/-3.7 >shoulder curb@=-4.6/-4.2/-3.8
+134.5 148.5 curb@=7.2/7 <bike curb@=5.9/5.6 median curb@=4.3 <drive none@=.9 >drive dots@=-1.9 >bike:green dots@=-3.2
+stop > 128.4 1/-3.6
+walk 132.5 7/-4
+walk 150.5 6.6/-3.3
+stop < 154 6.5/.9
+155.5 172 curb <bike curb@=5.3/5.3/6.4 median curb@=4.2/3.8/5.1 <drive yy@0.8/0.5/0.2 >drive solid@-2.3/-2.6/-2.9 >bike:green solid@-3.5/-3.9/-4.2 >parking curb
+172 186 curb <bike curb@=6.4/6.2/6 median curb@=5.1/5.4/5.3 <parking dots@3.2/3/2.8 <drive yy@0.2/0/-0.2 >drive solid@-2.9/-3.2/-3.4 >bike:green solid@-4.2/-4.4/-4.6 >shoulder curb
+186 200 curb <bike curb@=6/5.7/5.5 median curb@=5.3/5.1/5 <parking dots@2.8/2.7/2.6 <drive yy@-0.2/-0.4/-0.7 >drive solid@-3.4/-3.6/-3.8 >bike:green solid@-4.6/-4.8/-5 >parking curb
+200 221 curb <bike curb@=5.5/5.5/5.5/5.4 median curb@=5/4.9/4.7/4.7 <parking dots@2.6/2.5/2.5/2.4 <drive yy@-0.7/-0.7/-0.8/-0.8 >drive solid@-3.8/-3.9/-4/-4 >bike:green solid@-5/-5.2/-5.3/-5.4 >shoulder curb
+221 238 curb <bike curb@=5.4/5.4/5.4 median curb@=4.7/4.7/4.7 <parking dots@2.4/2.3/2.2 <drive yy@-0.8/-0.9/-0.9 >drive solid@-4/-4.1/-4.1 >bike:green solid@-5.4/-5.4/-5.5 >parking curb
+238 263 curb <bike curb@=5.4/5.4/5.4/5.4/5.1 median curb@=4.7/4.6/4.6/4.6/4.1 <parking dots@2.2/2.2/2.2/2.3/2.5 <drive yy@-0.9/-0.9/-0.9/-0.8/-0.6 >drive solid@-4.1/-4.1/-4/-3.9/-3.8 >bike:green solid@-5.5/-5.4/-5.3/-5.2/-5.1 >shoulder curb
+263 273 curb <bike curb@=5.1/4 median curb@=4.1/2.8 <drive yy@-0.6/-0.4 >drive solid@-3.8/-3.5 >bike:green solid@-5.1/-4.7 >shoulder curb
+stop > 274.2 -.4/-5.2
+walk 277.5 4.4/-4.9

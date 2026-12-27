@@ -1,0 +1,116 @@
+street Galapago Street
+line 39.7272776,-104.9963874 39.7261870,-104.9963750 39.7259506,-104.9963732 39.7257952,-104.9963732 39.7253583,-104.9963748 39.7246757,-104.9963743 39.7241816,-104.9963749 39.7239017,-104.9963747 39.7228370,-104.9963720 39.7226322,-104.9963708 39.7222308,-104.9963675 39.7220143,-104.9963664 39.7188892,-104.9963592 39.7181777,-104.9963564 39.7166314,-104.9963541
+curb <shoulder none <drive yy >drive solid >shoulder curb
+9.5 6.22 3.00 0.00 -3.50 -6.04
+14.5 6.26 3.00 0.00 -5.90 -6.08
+curb <parking none <drive none >drive none >parking curb
+14.5 6.26 3.90 0.00 -3.90 -6.08
+24.5 6.30 3.90 0.00 -3.90 -6.13
+52.5 6.13 3.90 0.00 -3.90 -6.18
+105.5 6.14 3.90 0.00 -3.90 -6.18
+157.0 6.20 3.90 0.05 -3.90 -5.96
+curb <shoulder none <drive yy >drive solid >shoulder curb
+157.0 6.20 3.90 0.05 -4.40 -5.96
+162.0 6.23 3.90 0.10 -3.00 -5.95
+curb <shoulder solid <drive yy >drive none >shoulder curb
+191.5 6.39 3.20 0.10 -3.90 -6.70
+197.0 6.40 5.60 0.05 -3.90 -6.54
+curb <parking none <drive none >drive none >parking curb
+197.0 6.40 4.00 0.05 -3.90 -6.54
+231.0 6.47 4.00 0.00 -3.90 -6.44
+244.0 6.41 4.00 0.00 -3.90 -6.40
+260.0 6.46 4.00 0.00 -3.90 -6.47
+293.0 6.42 4.00 0.00 -3.90 -6.42
+319.0 6.50 4.00 0.00 -3.90 -6.41
+332.7 6.44 4.00 0.05 -3.90 -6.40
+curb <shoulder none <drive yy >drive solid >shoulder curb
+332.7 6.44 4.00 0.05 -4.80 -6.40
+337.6 6.56 4.00 0.10 -2.80 -6.40
+curb <shoulder solid <drive yy >drive solid >shoulder curb
+362.8 6.48 3.20 0.10 -3.10 -6.55
+365.7 6.43 3.80 0.10 -5.40 -6.52
+curb <shoulder solid <drive yy >drive none >parking curb
+365.7 6.43 3.80 0.10 -3.90 -6.52
+368.6 6.38 4.90 0.05 -3.95 -6.50
+curb <parking none <drive none >drive none >parking curb
+368.6 6.38 4.00 0.05 -3.95 -6.50
+382.6 6.49 4.00 0.00 -4.00 -6.39
+389.6 6.47 4.00 0.00 -4.00 -6.37
+405.6 6.39 4.00 0.00 -4.00 -6.54
+441.6 6.36 4.00 0.00 -4.00 -6.39
+457.6 6.45 4.00 0.00 -4.00 -6.45
+468.6 6.36 4.00 0.00 -4.00 -6.45
+484.6 6.44 4.00 0.00 -4.00 -6.44
+505.8 6.50 4.00 0.00 -4.00 -6.57
+curb <shoulder none <drive yy >drive solid >shoulder curb
+505.8 6.50 4.00 0.00 -5.70 -6.57
+510.3 6.52 4.00 0.00 -3.80 -6.58
+curb <shoulder solid <drive yy >drive solid >shoulder curb
+510.3 6.52 5.10 0.00 -3.80 -6.58
+514.4 6.40 3.00 0.00 -3.00 -6.55
+curb <shoulder solid <drive yy >drive solid >shoulder curb
+541.5 6.44 3.00 0.10 -3.20 -6.32
+544.5 6.39 3.30 0.10 -4.70 -6.27
+curb <shoulder solid <drive yy >drive none >shoulder curb
+544.5 6.39 3.30 0.10 -3.90 -6.27
+549.5 6.38 5.50 0.05 -3.90 -6.22
+curb <parking none <drive none >drive none >parking curb
+549.5 6.38 4.00 0.05 -3.90 -6.22
+641.5 6.26 4.00 0.00 -3.90 -6.36
+685.0 6.28 4.00 0.00 -3.90 -6.29
+curb <shoulder solid <drive yy >drive solid >shoulder curb
+685.0 6.28 5.80 0.00 -5.50 -6.29
+690.7 6.28 3.20 0.00 -3.00 -6.30
+curb <shoulder solid <drive yy >drive solid >shoulder curb
+717.5 6.29 3.10 0.00 -3.10 -6.30
+722.7 6.29 5.20 0.00 -4.40 -6.31
+curb <parking none <drive none >drive none >parking curb
+722.7 6.29 4.00 0.00 -3.90 -6.31
+740.0 6.27 4.00 0.01 -3.90 -6.32
+curb <parking none <drive ydash >drive none >parking curb
+740.0 6.27 4.00 0.01 -3.90 -6.32
+758.0 6.28 4.00 0.05 -3.90 -6.30
+829.0 6.26 4.00 -0.01 -3.90 -6.26
+873.0 6.29 4.00 0.08 -3.90 -6.31
+curb <parking none <drive ydash >drive none >parking curb
+892.0 6.33 4.00 0.13 -3.90 -6.32
+959.0 6.21 4.00 0.05 -3.90 -6.34
+curb <shoulder none <drive yy >drive none >shoulder curb
+959.0 6.21 4.00 0.05 -3.90 -6.34
+971.5 6.20 4.00 0.02 -3.90 -6.40
+curb <shoulder none <drive yy >drive none >parking curb
+997.5 6.22 3.90 -0.03 -3.90 -6.13
+1003.0 6.21 3.90 -0.11 -3.85 -6.19
+curb <parking none <drive ydash >drive none >parking curb
+1003.0 6.21 3.90 -0.11 -3.85 -6.19
+1016.0 6.20 3.90 -0.06 -3.80 -6.31
+1039.0 6.13 3.90 -0.08 -3.80 -6.24
+1052.0 6.20 3.90 -0.05 -3.80 -6.18
+1130.0 6.23 3.90 0.10 -3.80 -6.35
+1146.0 6.36 3.90 0.10 -3.80 -6.31
+1162.0 6.30 3.90 0.12 -3.80 -6.32
+1177.0 6.39 3.90 0.08 -3.80 -6.45
+note 0 735 Restriped after 2022 with painted corners and no center line between the corners: lines come from Esri's photo of 2025, moved -0.1 to +0.6 m sideways onto the 2022 photo.
+note 9 15 A tree hides the painted corner on the upper side.
+walk 6.2/6.2 6.2 -6.0
+stop < 8.8/8.8 2.5 0.1
+stop > 162.2/162.2 0.1 -2.9
+walk 165.6/165.6 6.2 -5.9
+walk 187.5/187.5 6.4 -6.7
+stop < 191.2/191.2 3.1 0.0
+stop > 336.3/336.3 0.2 -2.7
+walk 341.0/341.0 6.6 -6.4
+walk 361.0/361.0 6.5 -6.5
+stop < 364.1/364.1 2.9 0.1
+stop > 514.5/514.5 0.0 -3.0
+walk 517.8/517.8 6.4 -6.5
+walk 538.3/538.3 6.4 -6.3
+stop < 541.4/541.4 2.9 0.1
+stop > 691.9/691.9 0.0 -2.8
+walk 695.5/695.5 6.3 -6.3
+walk 713.9/713.9 6.3 -6.3
+stop < 716.6/716.6 2.9 0.1
+stop > 972.5/972.5 0.0 -3.9
+walk 975.3/975.3 6.2 -6.4
+walk 993.0/993.0 6.2 -6.1
+stop < 996.6/996.6 3.9 -0.0

@@ -1,0 +1,64 @@
+street West 8th Avenue
+line 39.7289142,-105.0002295 39.7289129,-105.0003676 39.7289122,-105.0005139 39.7289124,-105.0008760 39.7289097,-105.0011108 39.7289094,-105.0012166 39.7289125,-105.0015296 39.7289137,-105.0017016 39.7289142,-105.0019091 39.7289142,-105.0022591 39.7289149,-105.0023990 39.7289162,-105.0024918 39.7289182,-105.0025835 39.7289211,-105.0026807 39.7289250,-105.0027877
+curb <drive yturn center yturn >drive dash >drive curb
+11.5 7.66 2.42 -0.27 -3.60 -7.36
+18.5 7.60 2.40 -0.38 -3.60 -7.44
+32.0 7.53 2.34 -0.41 -3.65 -7.54
+curb <parking none <drive yturn center yturn >drive dash >drive curb
+32.0 7.53 5.00 2.34 -0.41 -3.65 -7.54
+51.0 7.51 5.00 2.35 -0.49 -3.70 -7.61
+57.0 7.50 5.00 2.27 -0.47 -3.70 -7.65
+curb <parking none <drive yturn center yturn >drive solid >shoulder curb
+57.0 7.50 5.00 2.27 -0.47 -6.70 -7.65
+64.0 7.39 5.00 2.22 -0.64 -6.20 -7.72
+78.0 7.22 5.00 2.04 -0.75 -5.50 -7.93
+82.0 7.21 5.00 2.03 -0.80 -5.21 -7.94
+92.0 7.32 5.00 2.09 -0.76 -4.40 -7.87
+99.0 7.43 5.00 2.17 -0.70 -4.00 -7.80
+106.0 7.59 5.00 2.15 -0.60 -3.80 -7.74
+unseen 4 57 76
+unseen 4 76 96
+curb <parking none <drive yturn center yturn >drive none >shoulder curb
+127.0 7.69 5.00 2.32 -0.42 -4.00 -7.44
+136.0 7.60 5.00 2.47 -0.47 -4.00 -7.48
+curb <parking none <drive yturn center yturn >drive solid >shoulder curb
+136.0 7.60 5.00 2.47 -0.47 -4.00 -7.48
+150.5 7.59 5.00 2.37 -0.49 -4.00 -7.56
+unseen 4 136 150
+curb <parking none <drive yturn center yturn >drive none >shoulder curb
+150.5 7.59 5.00 2.37 -0.49 -4.00 -7.56
+155.0 7.58 5.00 2.38 -0.61 -4.00 -7.57
+curb <parking none <drive yturn center yturn >drive solid >shoulder curb
+155.0 7.58 5.00 2.38 -0.61 -6.80 -7.57
+164.0 7.48 5.00 2.31 -0.41 -4.10 -7.60
+curb <drive yy >drive:left solid >drive none >shoulder curb
+164.0 7.48 2.31 -0.41 -4.10 -11.95
+171.0 7.45 2.33 -0.30 -3.95 -11.95
+curb <drive yy >drive:left solid >drive solid >shoulder curb
+171.0 7.45 2.33 -0.30 -3.95 -7.71
+174.0 7.49 2.37 -0.30 -3.92 -7.64
+177.0 7.52 2.42 -0.30 -5.80 -7.59
+curb <drive yy >drive:left solid >drive none >shoulder curb
+177.0 7.52 2.42 -0.30 -3.90 -7.59
+188.0 7.60 2.91 -0.30 -3.90 -7.52
+curb <drive yy >drive:left solid >drive solid >shoulder curb
+188.0 7.60 2.91 -0.30 -4.40 -7.52
+191.0 7.66 3.07 -0.25 -3.70 -7.48
+196.0 7.77 3.36 -0.15 -3.79 -7.40
+197.0 7.79 3.42 -0.14 -4.21 -7.38
+199.0 7.84 3.55 -0.10 -5.30 -7.35
+unseen 3 188 197
+curb <drive yy >drive:left solid >drive none >shoulder curb
+199.0 7.84 3.55 -0.10 -3.70 -7.35
+204.0 8.01 3.86 0.00 -3.70 -7.23
+curb <drive yy >drive:left solid >drive solid >shoulder curb
+204.0 8.01 3.86 0.00 -4.60 -7.23
+206.0 8.08 4.01 0.07 -3.40 -7.15
+208.0 8.16 4.16 0.13 -3.30 -7.07
+210.0 8.23 4.32 0.20 -5.00 -6.99
+curb <drive yy >drive:left solid >drive none >shoulder curb
+210.0 8.23 4.32 0.20 -3.30 -6.99
+214.0 8.53 4.66 0.30 -3.30 -6.92
+note 11 219 Restriped between 2022 and 2025: merge arrows at 14 and 39 end the right lane, and painted boxes with openings at the driveways close that lane from 57.  Those lines come from Esri's photo, less the 0.6 m by which that photo lies above DRAPP's.
+walk 7.5/7.5 7.7 -7.4
+stop < 10.5/10.5 7.2 2.5

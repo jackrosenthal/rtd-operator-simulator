@@ -2,3 +2,14 @@ street Central Street
 line 39.7582957,-105.0093334 39.7581687,-105.0094912 39.7580782,-105.0096049 39.7579877,-105.0097200 39.7578787,-105.0098604 39.7577199,-105.0100666 39.7576128,-105.0102070 39.7575207,-105.0103298 39.7574260,-105.0104583
 trips 37
 map 0 136 <parking <drive >drive >parking
+half 20
+shift .15
+walk 4.5 4.5/-2.9
+stop < 7.5 5.7/2.8
+9 17 curb@=6.6/6.4 <drive yy@2.6/2.3 >drive curb@=-4.7/-4.9
+17 62 curb <drive yy@2.3/1.7 >drive none@-3.1 >parking curb
+62 78 curb <drive yy@1.7 >drive curb
+78 101 curb <drive yy@1.7/1.8 >drive none@-3.2 >parking curb
+101 125.5 curb@=5.8/6.1/5.7 <drive yy@1.9/1.7/0.7/-0.6/-1 >drive curb
+stop > 126.8 -1/-3.9
+walk 129.5 4.5/-2.6

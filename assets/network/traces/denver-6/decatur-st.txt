@@ -11,3 +11,78 @@ map 498 587 <parking <drive >drive >parking
 map 587 597 <drive >drive >parking
 map 597 629 <parking <drive >drive
 map 629 999 <parking <drive >drive >parking
+photo esri 105 650 aligned
+note 105 650 the bulbs of the curbs, the concrete at the bus stops, and the stop bars are from Esri's photo of 2025-09-06
+note 640 770 Esri's photo shows the dashes at the stations of 2022 but 0.6 m farther east; the lines are from 2022
+note 61 78 the two white bars across the left lane frame a railroad marking, and are no stop bars
+13 19.5 curb <drive yy@.2/2 <shoulder yy@0/-.4 >drive curb
+19.5 28.5 curb <drive none@2/1 <shoulder none@-.4/-.5 >drive curb
+28.5 46.5 curb <drive curb@.9/.7 median curb@-.6/-1 >drive curb
+46.5 61 curb <drive yy@1.4/1.3 <shoulder yy@-1.5/-1.2 >drive curb
+61 70 curb <drive yy@1.3/.1 <shoulder yy@-1.2/-.1 >drive curb
+70 105 curb <drive yy@0 >drive curb
+105 115 curb <drive yy@.05/.1 >drive curb
+115 141 curb <drive yy@.1/.3 >drive none@-3.4 >parking curb
+141 150 curb <drive ydash@.3 >drive none@-3.4 >parking curb
+150 183 curb <parking none@4.2/3.9 <drive ydash@.3 >drive none@-3.4 >parking curb@=-5.7/-5.2
+183 186 curb <shoulder none@3.9 <drive none@.7 >drive none@-3.4 >shoulder curb@=-5.2/-5
+186 191 curb@=6.4/5.2 <drive none@.7 >drive curb@=-5/-3.1
+191 195.5 curb@=5.2/4.8 <drive none@.7 >drive curb@=-3.1/-3
+stop > 196.3/196.3
+walk 199.5/199.5
+walk 217.3/217.3
+stop < 220.8/220.7
+221.5 230 curb@=4.6/4.4 <drive none@.6/.5 >drive curb@=-3.6
+230 234 curb@=4.4/6 <drive none@.5 >drive curb@=-3.6
+234 246 curb <parking none@3.6 <drive none@.4 >drive curb@=-3.6
+246 252 curb <parking none@3.6 <drive none@.4 >drive curb@=-3.6/-5.6
+252 269 curb <parking none@3.6 <drive none@.4/.3 >drive none@-3.2 >parking curb@=-5.6
+269 281 curb <parking none@3.5 <drive yy@.2 >drive none@-3.2 >parking curb@=-5.6/-5.4
+281 285.5 curb@=6/3.8 <drive yy@.2 >drive curb@=-5.4/-3.3
+285.5 288 curb@=3.8/3.6 <drive yy@.2 >drive curb@=-3.3
+stop > 288.1/288.1
+walk 293.3/293.3
+walk 318.3/318.3
+stop < 323/323
+323.5 326.5 curb@=3.4 <drive yy@.2 >drive curb@=-3
+326.5 330.5 curb@=3.4/6.1 <drive yy@.2 >drive curb@=-3/-5.4
+330.5 340 curb <parking none@3.7 <drive yy@.2 >drive none@-3.2 >parking curb
+340 353 curb <parking none@3.7 <drive none@.2/.1 >drive curb
+353 371 curb <drive none@.1 >drive curb
+371 380.5 curb <drive yy@.1/1.1 <shoulder yy@0/-1.2 >drive curb
+380.5 394 curb <drive curb@1.2/1.8 median curb@-1.3/-2.3 >drive curb
+yield > 386.3/386.3
+walk 395.6/395.6
+397 411 curb <drive curb@1.8/1 median curb@-2.4/-1.4 >drive curb
+yield < 404.9/404.9
+411 424 curb <drive yy@1/.1 <shoulder yy@-1.7/0 >drive curb
+424 427 curb <drive yy@.1 >drive curb
+427 437 none@5.6 <drive yy@.1 >drive curb
+437 444 curb <shoulder none@3.6 <drive yy@.1 >drive curb
+444 479 curb <shoulder none@3.6 <drive yy@-.1/0 >drive none@-3.2 >parking curb
+479 482.3 curb@=5.8/5.2 <drive yy@0 >drive curb@=-5.9/-5.1
+stop > 482.8/482.8
+walk 486/486
+walk 506.9/506.9
+stop < 510.2/510.2
+511 516 curb@=5.3 <drive yy@.05 >drive curb@=-3.3
+516 520 curb@=5.3 <drive yy@0 >drive curb@=-3.3/-5.6
+520 574 curb@=5.2/5 <parking none@3/2.8 <drive yy@-.05/-.25 >drive none@-3.7 >parking curb
+574 580 curb@=5/4.6 <drive yy@-.25 >drive curb@=-6/-3.8
+580 584 curb@=4.6/3.3 <drive yy@-.3 >drive curb@=-3.8/-3.4
+stop > 584.6/584.6
+walk 587.7/587.7
+walk 606.6/606.6
+stop < 609.7/609.7
+610.5 626 curb@=3.5/3.9 <drive yy@-.3/0 >drive curb@=-4/-3.6
+626 631 curb@=3.9/5.8 <drive yy@0/.1 >drive curb@=-3.6
+631 634 curb@=5.9 <parking none@3.6 <drive yy@.1 >drive curb@=-3.6/-4
+634 639 curb@=5.9 <parking none@3.6 <drive yy@.15 >drive curb@=-4/-6
+639 650 curb@=5.9/5.6 <parking none@3.6/3.1 <drive yy@.15/-.3 >drive none@-3.7 >parking curb
+650 770 curb@=5.6 <parking none@3.1 <drive ydash@-.45 >drive none@-3.7 >parking curb
+770 786 curb@=5.6 <drive ydash@-.4 >drive curb
+804 880 curb <shoulder none@3.6 <drive ydash@-.3 >drive none@-3.9 >shoulder curb
+880 978 curb <parking none@3.6 <drive ydash@-.3 >drive none@-3.9 >parking curb
+978 987 curb <drive yy@-.2/0 >drive curb
+stop > 990.3/990.3
+walk 993.5/993.5

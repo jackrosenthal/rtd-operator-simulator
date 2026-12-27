@@ -3,3 +3,8 @@ line 39.7409461,-105.0236200 39.7408866,-105.0236173 39.7408319,-105.0236139 39.
 trips 79
 map 0 43 <parking <drive >drive >parking
 map 43 52 <drive >drive
+0 10 curb <drive ydash@2 >drive curb
+10 17.5 curb <drive none@1.9/-1.7 >drive curb@=-5.7/-6.9
+stop > 19.3/18.2
+walk 24.4/21
+note 10 18 no line is painted between the lanes here; the seam of the concrete and the stop bar show the middle

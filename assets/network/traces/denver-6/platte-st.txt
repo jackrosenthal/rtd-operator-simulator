@@ -3,3 +3,22 @@ line 39.7564261,-105.0093229 39.7562134,-105.0095996 39.7560933,-105.0097570 39.
 trips 64
 map 0 359 <parking <drive >drive >parking
 map 359 396 <bike <drive >drive >bike
+half 20
+shift .2
+note 268 318 Interstate 25 covers the underpass: lanes curve on between the lines and curbs seen at both ends.
+walk 7.5 7/-5.2
+stop < 11.2 7/.5
+13 26 curb <parking none@4.9 <drive yy@.4 >drive none@-4.8 >parking curb
+26 57 curb <drive yy@.4/.5 >drive none@-4.8 >parking curb
+57 67 curb <drive yy@.6/.8 >drive curb
+67 86 curb@=8/8.1 <shoulder none@=5 <drive yy@.9/1.4 >drive none@-4.2 >parking curb
+86 97 curb@=7.8/5.4/5.7 <drive yy@1.4/1.7 >drive curb@=-5.8/-3.5/-3/-3.6/-5.8
+walk 91 4.8/-2
+97 114 curb@=5.7/5.7/5.2 <drive yy@1.7/1.3 >drive none@-3.7 >parking curb
+114 183.5 curb@=5.2/4.4/4.1/4.1/4.3/4.7/5/5.1/5.1/5/4.8 <drive yy@1.3/.3/-.8/-1.3/-1.1/-.3/0/-.4 >drive curb
+195 268 curb <drive yy@-.8/-.3/.3/3.1 >drive curb
+268 318 curb@=8.1/8.8/9.5/9.7/9.7/9.3/8.7/8.2 <drive yy@=3.1/4/4.6/4.8/4.8/4.4/3.8/3 >drive curb@=-2.8/-1.5/-0.8/-0.5/-0.5/-1/-1.7/-2.8
+318 361 curb@=8.2/7.3/6.5/5.9/5.5/5.4/5.3 <drive yy@3/1/.3/.2 >drive curb
+361 373 curb <bike solid@3.9 <shoulder solid@3.4 <drive yy@.2 >drive solid@-2.8 >shoulder solid@-3.4 >bike curb
+373 384 curb <bike dash@3.4 <drive yy@.3 >drive dash@-2.7 >bike curb
+384 395.5 curb <bike solid@4 <shoulder solid@3.4 <drive yy@.4 >drive solid@-2.7 >shoulder solid@-3.2 >bike curb

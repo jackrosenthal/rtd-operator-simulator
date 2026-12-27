@@ -1,0 +1,37 @@
+street Chestnut Place
+line 39.7567265,-104.9998677 39.7568926,-104.9996524 39.7572438,-104.9992018 39.7574424,-104.9989460 39.7575953,-104.9987472 39.7577235,-104.9985776
+curb <drive solid <drive:left yy >drive curb
+12.0 5.60 1.91 -1.20 -6.20
+15.0 6.37 1.91 -1.21 -6.28
+16.0 6.63 1.90 -1.21 -6.48
+19.0 7.40 1.88 -1.21 -7.60
+curb <parking none <drive solid <drive:left yy >drive none >parking curb
+19.0 8.05 5.70 1.88 -1.21 -5.70 -7.60
+48.0 7.97 5.70 1.86 -1.19 -5.70 -7.48
+58.0 7.95 5.70 1.88 -1.10 -5.70 -7.48
+unseen 3 43 56
+curb <parking none <drive yy >drive none >parking curb
+58.0 7.95 5.70 -1.10 -5.70 -7.48
+65.0 7.93 5.70 -0.01 -5.70 -7.48
+75.0 7.91 5.70 1.76 -5.70 -7.49
+curb <drive yy >shoulder none >drive none >parking curb
+75.0 7.91 1.76 1.00 -5.70 -7.49
+86.0 7.90 2.24 -0.88 -5.70 -7.48
+unseen 1 75 86
+curb <drive yy >drive:left solid >drive none >parking curb
+86.0 7.90 2.24 -0.88 -5.70 -7.48
+100.0 7.93 2.41 -0.92 -5.70 -7.46
+114.0 7.98 2.48 -0.92 -5.70 -7.51
+unseen 1 86 100
+unseen 1 102 112
+curb <drive yy >drive:left solid >drive none >shoulder curb
+114.0 7.98 2.48 -0.92 -3.90 -7.51
+117.5 8.00 2.51 -0.88 -3.93 -7.52
+curb <drive yy >drive:left solid >drive solid >drive:right curb
+117.5 8.00 2.51 -0.88 -3.93 -7.52
+128.5 8.09 2.56 -0.84 -3.85 -7.56
+135.5 8.13 2.58 -0.83 -3.80 -7.74
+walk 7.5/7.5 5.6 -6.2
+stop < 10.2/10.2 3.6 -1.2
+stop > 136.2/136.2 2.6 -7.6
+walk 139.0/139.0 8.1 -7.7

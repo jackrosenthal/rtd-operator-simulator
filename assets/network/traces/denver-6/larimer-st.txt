@@ -3,3 +3,24 @@ line 39.7463836,-105.0014898 39.7463003,-105.0016629 39.7462678,-105.0017319 39.
 trips 99
 map 0 29 <parking <bike <drive >drive >parking
 map 29 207 <parking <drive >drive >parking
+photo esri 0 50 aligned
+note 0 50 restriped after 2022; read from Esri's photo of September 6, 2025, which shows a lane, a bike lane, and a painted median toward Speer; where the bike lane begins does not show
+walk 8.3/8.7
+stop < 11.2/11.2
+12.5 28.5 curb@=7.4/7.2 <drive solid@3.5 <bike y@1.3 <shoulder yy@-.4 >drive curb@=-4.1
+28.5 49 curb@=7.2/6.6/6 <drive none@1.3 <shoulder yy@-.4 >drive curb@=-4.1
+stop > 50.7/50.7
+walk 53.7/53.7
+stop < 56.9/56.9
+58 62 curb@=5.3/5 <drive yy@.5 >drive curb@=-4.2/-4.9
+62 93 curb@=4.9/4.7/4.6/4.5 <drive yy@.4/.2/.1 >drive none@-4.3 >parking curb@=-7
+93 98 curb@=4.5 <drive yy@.1 >drive curb@=-4.4
+stop > 98.9/98.9
+walk 101.3/101.3
+walk 115.8/118
+stop < 119.7/119.7
+121 139 curb@=4.6/4.9 <drive yy@.4/.7 >drive curb@=-3.4
+139 177 curb@=4.9/5.2/5.4/5.6 <drive yy@.7/1/1.4 >drive none@-3.5 >parking curb@=-5.9
+177 197 curb@=5.6/5.8 <drive yy@1.4/1.6 >drive curb@=-3.5/-3.3
+stop > 198.4/198.4
+walk 202/202.3

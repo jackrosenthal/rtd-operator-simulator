@@ -4,3 +4,26 @@ trips 134
 map 3 140 <parking <drive >drive >parking
 map 140 219 <drive >drive
 map 219 269 <parking <drive >drive >parking
+walk 10.3/10
+stop < 13.7/13.7 4.6/2.1
+15 30 curb <drive yy@1.6/1.5/1.4 >bus dots@-2.4/-2.6/-2.9 >drive curb
+30 49 curb <parking none@4.9 <drive yy@1.4/1.3/1.2 >bus dots@-2.9/-3/-3.1 >drive curb
+49 70 curb <shoulder none@4.9 <drive yy@1.2/1.1/1 >bus dots@-3.1/-3.2/-3.2 >drive curb
+70 107 curb <parking none@4.9 <drive yy@1/1.1/1.1/1.2/1.2 >bus dots@-3.2/-3.1/-3/-2.9/-2.8 >drive curb
+107 113 curb <drive yy@1.2/1.3 >bus solid@-2.8/-2.7 >drive curb
+stop > 114.4/114.4
+walk 117.7/117.7
+walk 139.2/139.2
+stop < 143.8/143.8
+145 169 curb <drive solid@1.4 <drive:left yy@-1.9 >drive curb
+170 179 curb <drive y@-1.6/1.2 <shoulder yy@-1.9 >drive curb
+179 214 curb <parking none@4.8 <drive yy@1.3 <shoulder yy@-1.9 >drive none@-5.4 >parking curb
+214 232 curb <parking none@4.8 <drive yy@1.3/1.2 <shoulder yy@-1.9 >drive none@-5.4 >parking curb
+232 242 curb <parking none@4.8 <drive yy@1.2 >shoulder y@-1.8/1 >drive none@-5.4 >shoulder curb
+242 256 curb <parking none@4.8 <drive yy@1.1 >drive:left solid@-1.9 >drive none@-5.4 >shoulder curb
+258 266 curb <drive yy@1.1 >drive:left solid@-1.9 >drive curb
+stop > 267.2/267.2
+walk 270.7/270.7
+note 180 256 deep shade hides the lower curb; parked cars show the lane beside them until 230
+shift -0.2
+note 13 15 the stop bar toward 0 lies at 13.7, at the edge of a deep shade

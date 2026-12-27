@@ -4,3 +4,13 @@ trips 34
 map 7 44 >drive:left >drive:left >drive:through >drive:through >parking
 map 44 54 >drive:left >drive:left >drive:through >drive:through
 map 54 452 >drive >drive
+half 14
+shift -.2
+gap 113.5 452 Stout Street runs below the Colorado Convention Center here, so the roof hides the lanes in every aerial photo.
+walk 7.3 6.4/-6
+9 15 curb >drive none@4.2 >drive none@-.5 >drive dash@-4.4 >drive curb
+15 41 curb >drive:left solid@4.2/3.9 >drive:left solid@-.4/.9 >shoulder solid@-.7/-1.3 >drive:through dash@-4.5/-5 >drive:through curb
+stop > 42.5 7.8/-8
+walk 45.5 7.6/-6.9
+walk 67.5 1.4/-6.3
+70 113.5 curb@=2.1/2.6/2.8/2.85/2.8/2.7/2.6 >drive dash@-2/-1.4/-0.8/-0.7/-0.6/-0.7/-0.8 >drive curb@=-7.3/-5.8/-4.8/-4.5/-4.5/-4.6/-4.7

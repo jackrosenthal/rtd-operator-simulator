@@ -1,0 +1,11 @@
+street North Eliot Street
+line 39.7409461,-105.0236200 39.7408866,-105.0236173 39.7408319,-105.0236139 39.7407722,-105.0236091 39.7407198,-105.0236040 39.7406676,-105.0235979 39.7406083,-105.0235899 39.7405459,-105.0235804 39.7404812,-105.0235697
+curb <drive ydash >drive curb
+0.0 6.29 2.00 -5.99
+10.0 6.27 1.95 -5.85
+curb <drive none >drive curb
+10.0 6.27 1.95 -5.85
+17.5 6.00 -1.70 -6.90
+stop > 19.3/18.1 -1.7 -6.9
+walk 24.4/21.0 6.0 -6.9
+note 10 18 no line is painted between the lanes here; the seam of the concrete and the stop bar show the middle

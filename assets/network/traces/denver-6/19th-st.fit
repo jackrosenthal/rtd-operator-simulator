@@ -1,0 +1,41 @@
+street 19th Street
+line 39.7566657,-104.9998649 39.7564455,-104.9995774 39.7561927,-104.9992427 39.7560785,-104.9990933 39.7560079,-104.9990028 39.7559436,-104.9989219 39.7558823,-104.9988466 39.7558214,-104.9987734
+curb <drive solid <drive:left yy >drive curb
+11.0 6.46 2.60 -0.90 -5.60
+19.0 6.42 2.60 -1.10 -6.20
+27.0 6.38 2.60 -1.30 -7.38
+unseen 2 11 27
+curb <drive none <shoulder yy >drive curb
+27.0 6.38 2.60 -1.30 -7.38
+37.0 6.31 1.80 -1.40 -7.37
+unseen 2 27 37
+curb <drive yturn center yturn >drive curb
+37.0 6.31 1.80 -1.40 -7.37
+48.0 6.17 1.80 -1.49 -7.43
+unseen 1 37 48
+unseen 2 37 48
+curb <parking none <drive yturn center yturn >drive none >parking curb
+48.0 7.67 5.40 1.80 -1.49 -5.20 -7.43
+69.0 7.58 5.40 1.80 -1.69 -5.20 -7.56
+81.0 7.57 5.40 1.73 -1.70 -5.20 -7.62
+unseen 2 48 81
+curb <drive yturn center yturn >drive none >parking curb
+81.0 7.57 1.73 -1.70 -5.20 -7.62
+94.0 7.54 1.67 -1.77 -5.20 -7.72
+curb <parking none <drive yy >shoulder none >drive none >parking curb
+94.0 7.54 5.50 1.67 -1.77 -5.20 -7.72
+103.0 7.25 5.50 1.75 -1.62 -5.20 -7.60
+unseen 2 94 103
+curb <parking none <drive yy >drive:left solid >drive:right curb
+103.0 7.25 5.50 1.75 -1.62 -7.60
+113.0 7.22 5.50 1.80 -1.47 -6.80
+unseen 2 103 113
+curb <drive yy >drive:left solid >drive:right curb
+113.0 7.22 1.80 -1.47 -6.80
+117.0 6.71 1.90 -1.47 -6.10
+121.0 6.50 2.00 -1.47 -5.40
+note 10 44 The stop bar and center line come from Esri's photo of 2025: worn away or in shade in 2022.
+walk 6.0/6.0 6.5 -5.6
+stop < 9.9/9.9 5.6 -0.9
+stop > 122.0/122.0 2.0 -4.9
+walk 125.2/125.2 6.5 -5.4

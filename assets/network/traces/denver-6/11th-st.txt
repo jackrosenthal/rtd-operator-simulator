@@ -2,3 +2,25 @@ street 11th Street
 line 39.7454548,-105.0036735 39.7454629,-105.0036879 39.7454731,-105.0037043 39.7454854,-105.0037222 39.7454948,-105.0037348 39.7455105,-105.0037543 39.7455220,-105.0037675 39.7455342,-105.0037808 39.7455536,-105.0038007 39.7455885,-105.0038333 39.7456253,-105.0038650 39.7456708,-105.0039023 39.7457400,-105.0039573 39.7458407,-105.0040359 39.7459264,-105.0041013 39.7460048,-105.0041595 39.7462245,-105.0043207 39.7464587,-105.0044954 39.7466544,-105.0046430 39.7474478,-105.0052434
 trips 195
 map 0 260 <parking <drive >drive >parking
+walk 9/6.5
+stop < 10.8/10.3
+10.8 13 curb@=4.6/5.9 <drive yy@1.2/0.8 >drive curb@=-4.2/-3.8
+13 17 curb@=5.9/5.7 <parking none@3.3/3.2 <drive yy@0.8/0.4 >drive curb@=-3.8/-3
+17 45 curb@=5.7/4.8 <parking none@3.2/2.5 <drive yy >drive curb@=-3/-3.9
+45 80 curb@=4.8/4.4 <parking none@2.5/2.3 <drive yy >drive curb@=-3.9/-3.7
+80 104 curb@=4.4/4.6 <parking none@2.4 <drive yy >drive curb@=-3.7/-3.2
+104 107.5 curb@=4.6 <parking none@2.5 <drive yy >drive curb@=-3.3/-6.2
+107.5 133 curb@=4.6 <parking none@2.6 <drive yy@-.7/-.5 >drive none@-4 >parking curb@=-6.2/-6.3
+133 135 curb@=4.6/3.4 <drive yy >drive curb@=-6.3/-4.8
+stop > 135.6/135.6
+walk 138.3/138.3
+walk 154.8/154.8
+stop < 159/159
+159.5 162 curb@=2.7/4.8 <drive yy >drive curb@=-4.2/-5.6
+162 164 curb@=4.8/5 <parking none@2.8 <drive yy >drive none@-3.7 >shoulder curb@=-5.6/-6.8
+164 172 curb@=5/4.8 <parking none@2.8 <drive yy >drive none@-3.7 >shoulder curb@=-6.8/-6.9
+172 224 curb@=4.8/4.7 <parking none@2.7 <drive yy >drive none@-3.7 >shoulder none@-7 >bus curb@=-9.9/-10
+224 230 curb@=4.7 <parking none@2.7 <drive yy >drive none@-3.7 >shoulder curb@=-10/-7.8
+230 246 curb@=4.7 <shoulder solid@2.9 <drive yy@-.4 >drive:left+through solid@-3.7 >drive:right curb@=-7.8
+stop > 246.6/246.6
+walk 249.6/249.6

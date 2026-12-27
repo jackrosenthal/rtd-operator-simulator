@@ -1,0 +1,64 @@
+street Chestnut Place
+line 39.7539448,-105.0034194 39.7540352,-105.0033153 39.7541324,-105.0031996 39.7542303,-105.0030795 39.7543453,-105.0029347 39.7544276,-105.0028293 39.7545040,-105.0027302 39.7547833,-105.0023612 39.7548592,-105.0022619 39.7549418,-105.0021549 39.7550830,-105.0019738 39.7554747,-105.0014735 39.7557202,-105.0011625
+curb <drive yy >bus dots >drive curb
+15.0 5.93 1.87 -2.33 -6.43
+30.0 5.37 1.42 -2.81 -6.71
+curb <parking none <drive yy >bus dots >drive curb
+30.0 6.21 4.90 1.42 -2.81 -6.71
+40.0 6.69 4.90 1.26 -2.98 -6.87
+49.0 6.81 4.90 1.10 -3.09 -6.94
+unseen 3 34 49
+curb <shoulder none <drive yy >bus dots >drive curb
+49.0 6.81 4.90 1.10 -3.09 -6.94
+63.0 6.66 4.90 1.07 -3.33 -6.94
+70.0 6.65 4.90 1.01 -3.32 -6.93
+unseen 3 49 64
+curb <parking none <drive yy >bus dots >drive curb
+70.0 6.65 4.90 1.01 -3.32 -6.93
+85.0 6.70 4.90 1.16 -3.06 -6.83
+98.0 6.93 4.90 1.31 -2.85 -6.67
+107.0 6.79 4.90 1.39 -2.57 -6.52
+curb <drive yy >bus solid >drive curb
+107.0 6.09 1.39 -2.57 -6.52
+113.0 5.37 1.40 -2.72 -6.49
+curb <drive solid <drive:left yy >drive curb
+145.0 5.20 1.32 -1.83 -5.66
+157.0 5.30 1.36 -1.79 -5.67
+169.0 5.19 1.38 -1.75 -5.56
+curb <drive y <shoulder yy >drive curb
+170.0 7.14 -1.71 -1.71 -5.68
+171.0 7.12 -1.38 -1.68 -5.89
+179.0 6.97 1.25 -1.86 -7.46
+curb <parking none <drive yy <shoulder yy >drive none >parking curb
+179.0 6.97 4.80 1.25 -1.86 -5.40 -7.46
+193.0 7.01 4.80 1.34 -1.64 -5.40 -7.39
+203.0 7.13 4.80 1.42 -1.74 -5.40 -7.44
+214.0 7.07 4.80 1.42 -1.73 -5.40 -7.41
+unseen 2 179 195
+unseen 3 179 189
+curb <parking none <drive yy <shoulder yy >drive none >parking curb
+214.0 7.07 4.80 1.42 -1.73 -5.40 -7.41
+225.0 7.04 4.80 1.33 -1.71 -5.40 -7.40
+232.0 7.03 4.80 1.21 -1.82 -5.40 -7.38
+curb <parking none <drive yy >shoulder y >drive none >shoulder curb
+232.0 7.03 4.80 1.21 -1.82 -5.40 -7.38
+241.0 6.90 4.80 1.15 0.91 -5.40 -7.41
+242.0 6.87 4.80 1.14 1.14 -5.40 -7.41
+unseen 2 232 241
+unseen 3 232 241
+curb <parking none <drive yy >drive:left solid >drive none >shoulder curb
+242.0 6.87 4.80 1.14 -1.82 -5.40 -7.41
+256.0 6.92 4.80 1.20 -1.89 -5.40 -7.59
+curb <drive yy >drive:left solid >drive curb
+258.0 4.97 1.24 -1.91 -5.77
+266.0 5.09 1.18 -1.90 -5.73
+walk 10.3/10.0 5.9 -6.4
+stop < 14.5/14.7 4.6 2.1
+stop > 114.2/114.4 1.4 -6.5
+walk 117.7/117.7 5.4 -6.5
+walk 139.2/139.2 5.2 -5.7
+stop < 144.0/144.0 5.2 -1.8
+stop > 267.2/267.1 1.2 -5.7
+walk 270.7/270.7 5.1 -5.7
+note 180 256 deep shade hides the lower curb; parked cars show the lane beside them until 230
+note 13 15 the stop bar toward 0 lies at 13.7, at the edge of a deep shade

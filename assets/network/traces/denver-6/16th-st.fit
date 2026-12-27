@@ -1,0 +1,25 @@
+street 16th Street
+line 39.7538803,-105.0034186 39.7538361,-105.0033675 39.7537955,-105.0033197 39.7537512,-105.0032663 39.7537057,-105.0032102 39.7536601,-105.0031531 39.7536084,-105.0030871 39.7535066,-105.0029544 39.7534195,-105.0028374 39.7533832,-105.0027872 39.7533538,-105.0027456 39.7533259,-105.0027047 39.7533004,-105.0026658 39.7532782,-105.0026306 39.7532544,-105.0025914
+curb <bus solid <shoulder solid <drive:right solid <drive:left yy >drive solid >shoulder solid >bus curb
+10.0 10.51 6.64 6.60 2.76 -1.20 -5.32 -5.35 -9.90
+22.0 10.89 6.99 6.94 3.16 -1.01 -5.10 -5.12 -9.48
+28.0 11.11 7.16 7.13 3.31 -0.82 -5.00 -5.05 -9.29
+35.0 11.34 7.26 7.23 3.42 -0.30 -4.84 -4.90 -9.10
+unseen 4 10 35
+curb <bus solid <shoulder solid <drive none <shoulder yy >drive solid >shoulder solid >bus curb
+35.0 11.34 7.29 7.26 3.42 -0.30 -4.81 -4.84 -9.10
+47.0 11.53 7.37 7.34 1.50 0.90 -4.77 -4.81 -8.81
+unseen 4 35 47
+curb <bus solid <shoulder solid <drive yy >shoulder none >drive solid >shoulder solid >bus curb
+47.0 11.53 7.37 7.34 0.90 0.80 -4.77 -4.81 -8.81
+54.0 11.59 7.36 7.32 2.31 0.11 -4.80 -4.82 -9.02
+61.0 11.60 7.30 7.24 2.82 -0.57 -4.85 -4.87 -9.12
+unseen 3 47 61
+curb <bus solid <shoulder solid <drive yy >drive:left solid >drive:right solid >shoulder solid >bus curb
+61.0 11.60 7.37 7.30 2.82 -0.57 -4.87 -4.90 -9.12
+71.0 11.55 7.19 7.16 2.61 -0.66 -5.03 -5.05 -9.32
+81.5 11.29 6.79 6.77 2.30 -0.99 -5.35 -5.38 -9.72
+note 0 99 An ordinary street with bus lanes: the mall busway ends before Wewatta Street.  Stop bars as in Esri's photo of 2025.
+stop < 8.3/8.3 10.4 -1.5
+stop > 82.4/82.4 2.0 -9.4
+walk 86.3/86.3 11.3 -9.7

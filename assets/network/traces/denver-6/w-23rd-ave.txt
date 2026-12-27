@@ -2,3 +2,12 @@ street West 23rd Avenue
 line 39.7514869,-105.0158554 39.7514650,-105.0159171 39.7514436,-105.0159811 39.7514245,-105.0160425 39.7514061,-105.0161069 39.7513919,-105.0161618 39.7513763,-105.0162285 39.7513647,-105.0162844 39.7513521,-105.0163521 39.7513373,-105.0164430 39.7513227,-105.0165460 39.7512567,-105.0170624 39.7512489,-105.0171295 39.7512424,-105.0171932 39.7512379,-105.0172500 39.7512344,-105.0173084
 trips 31
 map 0 128 <bike <drive >drive >bike
+half 20
+shift 0
+2.5 21.5 curb <bike solid@4.1/5.1/5.6 <shoulder solid@3.5/4.4/5 <drive yy@.4/1.3/1.8 >drive solid@-2.5/-1.8/-1.4 >shoulder solid@-3.1/-2.3/-1.9 >bike curb
+21.5 23 none@7 <bike solid@5.6 <shoulder solid@4.9 <drive none@1.9 >drive solid@-1.4 >shoulder solid@-1.9 >bike curb@=-3.5
+23 33 dots@=7.2/7 <bike:green dots@=5.2/5 <drive none@=1.9/1.8 >drive solid@-1.3/-1.4 >shoulder solid@-1.8/-1.9 >bike curb@=-3.5/-3.7
+33 34.5 none@7 <bike none@5.1 <drive yy@1.6 >drive solid@-1.4 >shoulder solid@-1.9 >bike curb@=-3.7
+34.5 60 curb <bike solid@5.2/4 <shoulder solid@4.7/3.4 <drive yy@1.6/.4 >drive solid@-1.5/-2.8 >shoulder solid@-2/-3.3 >bike curb
+60 116 curb <bike solid@4/3.4/3.1 <shoulder solid@3.3/2.8/2.5 <drive yy@.3/-.2/-.6 >drive solid@-2.8/-3.4/-3.7 >shoulder solid@-3.3/-4/-4.3 >bike curb
+stop > 116.8 -.8/-5.6

@@ -2,3 +2,25 @@ street West 7th Avenue
 line 39.7273193,-105.0001413 39.7273191,-104.9995818 39.7273179,-104.9990427 39.7273161,-104.9988070 39.7273107,-104.9983838 39.7273097,-104.9981603 39.7273103,-104.9979593 39.7273167,-104.9970109 39.7273199,-104.9964443
 trips 54
 map 0 317 <parking <drive >drive >parking
+half 20
+shift -.4
+note 302 317 Painted corners added after 2022: from Esri's photo of 2025, moved 0.5 m up onto the 2022 photo.
+walk 9 4.6/-5.3
+stop < 12.2 4.7/-1.7
+13 42 curb <drive solid@1.2 <drive:left yy@-1.8 >drive curb
+42 63 curb <drive yy@-1.8/-1.5/-0.9/-0.4 >drive none@-3.3 >parking curb
+63 114 curb <parking none@3.3 <drive yy@-0.4/-0.3/-0.3/-0.3/-0.3/-0.3/-0.3/-0.2 >drive none@-3.1 >parking curb
+114 119.5 curb <shoulder solid@=5/3.8 <drive yy@-0.2/0 >drive curb
+stop > 120.6 -.2/-5.2
+walk 125 3.8/-3.9
+walk 141 4.3/-5.1
+stop < 143.8 4.2/.6
+145 148 curb <drive yy@.4 >drive none@-4 >shoulder curb
+148 166 curb <drive yy@.3/-.3 >drive none@-3.4 >parking curb
+166 185 curb <parking none@3.3 <drive yy@-.3/-.5 >drive none@-3.4 >parking curb
+185 212 curb <parking none@3.3 <drive ydash@-.4 >drive none@-3.2 >parking curb
+229 292 curb@=5.1 <parking none@3.3 <drive ydash@=-.4 >drive none@-3.4 >parking curb@=-5.8
+292 305 curb <parking none@3.3 <drive yy@-.4 >drive none@-3.3 >parking curb
+305 309.8 curb <shoulder solid@=5/3.8 <drive yy@-.4 >drive solid@=-5.3/-3.5 >shoulder curb
+stop > 310.4 -.6/-3.5
+walk 313.3 3/-3.8

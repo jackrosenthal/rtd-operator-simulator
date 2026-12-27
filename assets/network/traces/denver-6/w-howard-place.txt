@@ -6,3 +6,36 @@ map 12 153 <shoulder <drive center:left >drive >shoulder
 map 153 197 <drive >drive
 map 197 225 <shoulder <drive center:left >drive >shoulder
 map 225 292 <parking <drive >drive >parking
+photo esri 0 146 aligned
+note 0 146 Esri's photo of 2025-09-06 has one left-turn lane and hatched buffers, where 2022 had two left-turn lanes
+walk 22.8/22.8
+stop < 26.4/26.8
+27 30 solid@8.1/8.2 <drive solid@4.7/4.8 <shoulder solid@1.6/1.8 <drive:left yy@-1.6/-1.4 <shoulder yy@-1.8/-2.3 >drive curb@=-9.1/-8.9
+30 36 curb@=15/12.6 <drive:right solid@10/8.7 <shoulder solid@8.2/8.5 <drive solid@4.8/5.1 <shoulder solid@1.8/2.2 <drive:left yy@-1.4/-1 <shoulder yy@-2.3/-3.4 >drive curb@=-8.9/-8.6
+36 55 curb@=12.6/12.3 <drive:right solid@8.7/9.2 <drive solid@5.1/6.1 <shoulder solid@2.2/3 <drive:left yy@-1/-.1 <shoulder yy@-3.4/-3.7 >drive curb@=-8.6/-8.1/-8.3
+55 64 curb@=12.3/12.8 <drive:right solid@9.2/9.4 <drive solid@6.1/6.4 <shoulder solid@3/3.2 <drive:left yy@-.1/.2 <shoulder yy@-3.7/-3.5 >drive none@-7.2/-6.8 >shoulder curb@=-8.3/-9.6
+64 82 curb@=12.8/13.3 <drive:right solid@9.4/9.8 <drive solid@6.4/6.9 <shoulder solid@3.2/3.6 <drive:left yy@.2/.7 <shoulder yy@-3.5/-2.9 >drive none@-6.8/-6.3 >bus curb@=-9.6/-12.2
+82 87 curb@=13.3 <drive:right solid@9.8/9.9 <drive solid@6.9/7 <shoulder solid@3.6/3.8 <drive:left yy@.7/.9 <shoulder yy@-2.9/-2.8 >drive none@-6.3/-6.1 >bus curb@=-12.2/-9.8
+87 92 curb@=13.3 <drive:right solid@9.9/10 <drive solid@7 <shoulder solid@3.8/4 <drive:left yy@.9/1.2 <shoulder yy@-2.8/-2.6 >drive none@-6.1/-5.9 >shoulder curb@=-9.8/-7.4
+92 99 curb@=13.3 <drive:right solid@10 <drive solid@7 <shoulder solid@4/4.3 <drive:left yy@1.2/1.4 <shoulder yy@-2.6/-2.4 >drive none@-5.9/-5.6 >shoulder curb@=-7.4/-7.8
+99 105 curb@=13.3 <drive:right dots@10 <drive solid@7/6.9 <shoulder solid@4.3/4.6 <drive:left yy@1.4/1.7 <shoulder yy@-2.4/-2 >drive none@-5.6/-5.4 >shoulder curb@=-7.8/-8.4
+105 124 curb@=13.3/12.9 <drive:right dots@10/9.7 <drive solid@6.9/6.4 <shoulder solid@4.6/5.4 <drive:left yy@1.7/2.2 <shoulder yy@-2/-1.1 >drive none@-5.4/-4.9 >bus curb@=-8.4/-10.2
+124 129 curb@=12.9/12.6 <drive dots@9.7/9.5 <drive wide@6/5.8 <drive yy@2.2/2.1 <shoulder yy@-1.1/-.5 >drive none@-4.9 >bus curb@=-10.2/-8.3
+129 135 curb@=12.6/12.2 <drive dots@9.5/9.1 <drive wide@5.8/5.6 <drive yy@2.1 <shoulder yy@-.5/.5 >drive none@-4.9 >shoulder curb@=-8.3/-5.6
+135 144 curb@=12.2/11.6 <drive dots@9.1/8.5 <drive wide@5.6/5.4 <drive yy@2.1/2 <shoulder yy@.5/1.7 >drive none@-4.9/-5 >shoulder curb@=-5.6/-6.9
+144 147 curb <drive dots@8.5/8.3 <drive yy@2 >drive none@-5 >shoulder curb@=-6.9/-7.4
+147 151 curb <drive dots@8.3/8 <drive yy@2/2.3 <shoulder yy@1.9/1.7 >drive:left solid@-1.5/-1.7 >drive none@-5/-5.1 >shoulder curb@=-7.4/-8
+151 167 curb <drive dash@8/6.7 <drive yy@2.3/3.7 <shoulder yy@1.7/1.2 >drive:left solid@-1.7/-2.2 >drive none@-5.1/-5.4 >bus curb@=-8/-10.8
+167 175 curb <drive dash@6.7/6.3 <drive yy@3.7/3.4 <shoulder yy@1.2/1 >drive:left solid@-2.2/-2.4 >drive none@-5.4/-5.6 >bus curb@=-10.8/-12.1
+175 182 curb <drive dash@6.3/6 <drive yy@3.4/3.1 <shoulder yy@1 >drive:left solid@-2.4 >drive none@-5.6/-5.8 >bus curb@=-12.1/-9.2
+182 188 curb <drive dash@6/5.6 <drive yy@3.1/2.8 <shoulder yy@1 >drive:left solid@-2.4 >drive none@-5.8 >shoulder curb@=-9.2/-6.8
+188 199 curb <drive dash@5.6/5.3 <drive yy@2.8/2.3 <shoulder yy@1 >drive:left solid@-2.4/-2.2 >drive none@-5.8 >shoulder curb@=-6.8/-8.2
+199 215 curb <drive dash@5.3/5.1 <drive yy@2.3/1.4 <shoulder yy@1/1.2 >drive:left solid@-2.2/-1.9 >drive none@-5.8/-5.7 >bus curb@=-8.2/-11.2
+215 224 none@8.2/7.9 <drive dash@5.1/4.9 <drive none@1.4/1.3 >drive:left solid@-1.9/-1.6/-.8/.8 >drive none@-5.7/-5.6 >bus curb@=-11.2/-11.8/-10.4
+224 229 none@7.9 <drive dash@4.9/4.8 <drive none@1.3 >drive none@-5.6 >shoulder curb@=-10.4/-8
+229 236 none@7.9/7.8 <drive dash@4.8/4.6 <drive none@1.3 >drive none@-5.6 >shoulder curb@=-8/-6
+236 239.6 curb <drive dash@4.6/4.5 <drive yy@1.3/1.2 >drive solid@-2/-2.1 >drive:right curb
+walk 241.8/241.8
+244 273.3 curb <drive dash@4.3/3.4 <drive yy@1.1/.1 >drive solid@-2.3/-3.1 >drive:right curb
+stop > 274.1/274.1
+walk 280.2/280.2

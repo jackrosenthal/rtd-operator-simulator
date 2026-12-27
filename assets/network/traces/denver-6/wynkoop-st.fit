@@ -1,0 +1,71 @@
+street Wynkoop Street
+line 39.7519254,-105.0008742 39.7523774,-105.0002880 39.7526640,-104.9999137 39.7527539,-104.9997979 39.7528061,-104.9997323 39.7528591,-104.9996673 39.7530593,-104.9994278 39.7531581,-104.9993074 39.7532753,-104.9991610 39.7534430,-104.9989475 39.7535071,-104.9988649 39.7535576,-104.9987985 39.7536006,-104.9987402 39.7536852,-104.9986231 39.7537309,-104.9985624
+curb <bike curb median curb <drive yy >drive solid >bike:green solid >parking curb
+10.5 7.64 6.00 2.75 -0.46 -3.85 -5.50 -8.06
+15.5 7.78 6.00 2.75 -0.44 -3.86 -5.50 -7.96
+19.5 7.79 6.00 2.75 -0.43 -3.86 -5.50 -7.88
+37.0 7.42 6.00 2.75 -0.36 -3.81 -5.40 -7.50
+curb <bike curb median curb <drive yy >drive dots >bike:green dots >parking curb
+37.0 7.42 6.00 2.75 -0.36 -3.81 -5.40 -7.50
+48.5 7.29 6.00 2.77 -0.37 -3.54 -5.40 -7.41
+curb <bike curb median curb <drive yy >drive solid >bike:green solid >parking curb
+48.5 7.29 6.00 2.77 -0.37 -3.54 -5.40 -7.41
+52.5 7.23 6.05 4.10 -0.29 -3.74 -5.30 -7.45
+curb <bike curb median curb <parking dots <drive yy >drive solid >bike:green solid >parking curb
+52.5 7.23 6.05 5.40 2.75 -0.29 -3.74 -5.30 -7.45
+61.5 7.38 6.09 5.40 2.77 -0.28 -3.72 -5.30 -7.51
+73.5 7.75 6.10 5.40 2.79 -0.20 -3.66 -5.30 -7.57
+81.5 7.98 6.10 5.40 2.84 -0.16 -3.63 -5.20 -7.60
+91.5 8.07 6.11 5.40 2.93 -0.11 -3.52 -5.20 -7.63
+101.0 8.10 6.25 5.40 3.10 -0.04 -3.36 -5.19 -7.66
+unseen 3 52 101
+unseen 6 60 72
+curb <bike solid <shoulder solid <drive yy >drive solid >bike:green solid >parking curb
+101.0 8.10 6.25 3.10 -0.04 -3.36 -5.19 -7.66
+108.0 7.99 6.24 3.50 0.20 -2.99 -4.78 -7.68
+113.0 7.92 6.20 3.70 0.44 -2.73 -4.37 -7.70
+curb <bike curb median curb <drive yy >drive solid >bike:green solid >shoulder curb
+113.0 7.92 6.20 3.70 0.44 -2.73 -4.37 -4.60
+120.0 7.79 5.81 3.99 0.78 -2.38 -4.00 -4.21
+127.5 7.68 5.80 4.30 1.13 -2.02 -3.62 -3.80
+curb <bike curb median curb <drive none >drive dots >bike:green dots
+134.5 7.20 5.90 4.30 0.90 -1.90 -3.20
+148.5 7.00 5.60 4.30 0.90 -1.90 -3.20
+curb <bike curb median curb <drive yy >drive solid >bike:green solid >parking curb
+155.5 7.05 5.30 4.20 0.92 -2.24 -3.54 -5.78
+163.5 6.78 5.30 3.81 0.61 -2.53 -3.89 -6.08
+172.0 6.53 6.40 5.10 0.24 -2.88 -4.10 -6.36
+curb <bike curb median curb <parking dots <drive yy >drive solid >bike:green solid >shoulder curb
+172.0 8.01 6.53 5.10 3.20 0.24 -2.88 -4.10 -6.36
+179.0 7.95 6.24 5.40 3.03 -0.02 -3.14 -4.21 -6.65
+186.0 7.84 6.00 5.30 2.80 -0.26 -3.35 -4.41 -6.86
+curb <bike curb median curb <parking dots <drive yy >drive solid >bike:green solid >parking curb
+186.0 7.84 6.00 5.30 2.80 -0.26 -3.35 -4.93 -6.86
+192.0 7.75 5.74 5.13 2.70 -0.40 -3.52 -4.91 -6.96
+200.0 7.62 5.50 5.00 2.65 -0.57 -3.72 -5.15 -7.11
+curb <bike curb median curb <parking dots <drive yy >drive solid >bike:green solid >shoulder curb
+200.0 7.62 5.50 5.00 2.65 -0.57 -3.72 -5.15 -7.11
+210.0 7.43 5.50 4.81 2.50 -0.69 -3.89 -5.53 -7.35
+214.0 7.36 5.50 4.70 2.47 -0.73 -3.92 -5.55 -7.43
+221.0 7.31 5.40 4.70 2.38 -0.79 -3.96 -5.47 -7.56
+curb <bike curb median curb <parking dots <drive yy >drive solid >bike:green solid >parking curb
+221.0 7.31 5.40 4.70 2.38 -0.79 -3.96 -5.47 -7.56
+229.0 7.40 5.40 4.70 2.29 -0.83 -4.03 -5.34 -7.63
+238.0 7.26 5.40 4.70 2.19 -0.88 -4.08 -5.34 -7.55
+curb <bike curb median curb <parking dots <drive yy >drive solid >bike:green solid >shoulder curb
+238.0 7.26 5.40 4.70 2.19 -0.88 -4.08 -5.34 -7.55
+246.0 7.29 5.40 4.60 2.14 -0.88 -4.08 -5.67 -7.44
+250.0 7.35 5.40 4.60 2.17 -0.86 -4.04 -5.75 -7.36
+257.0 7.56 5.39 4.58 2.32 -0.75 -3.93 -5.62 -7.14
+263.0 7.71 5.10 4.10 2.49 -0.60 -3.78 -5.39 -6.86
+curb <bike curb median curb <drive yy >drive solid >bike:green solid >shoulder curb
+263.0 5.88 5.10 4.10 -0.60 -3.78 -5.39 -6.86
+273.0 5.93 4.00 2.80 -0.28 -3.43 -5.00 -6.61
+note 105 274 Outdoor seating stood in the curb lane on the lower side in 2022, at 108-113, 173-186, 200-221, and 238-274.  Shade hides that side in Esri's photo of 2025.
+stop < 8.7/8.7 6.6 0.0
+stop > 128.8/128.8 1.0 -3.6
+walk 132.5/132.5 7.2 -3.2
+walk 150.5/150.5 7.0 -3.2
+stop < 154.0/154.0 6.5 0.9
+stop > 274.2/274.2 -0.4 -5.2
+walk 277.5/277.5 5.9 -6.6

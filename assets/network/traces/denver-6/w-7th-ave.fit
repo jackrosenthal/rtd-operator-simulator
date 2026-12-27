@@ -1,0 +1,50 @@
+street West 7th Avenue
+line 39.7273193,-105.0001413 39.7273191,-104.9995818 39.7273179,-104.9990427 39.7273161,-104.9988070 39.7273107,-104.9983838 39.7273097,-104.9981603 39.7273103,-104.9979593 39.7273167,-104.9970109 39.7273199,-104.9964443
+curb <drive solid <drive:left yy >drive curb
+13.0 5.13 1.20 -1.83 -5.81
+42.0 5.08 1.16 -1.90 -5.89
+curb <drive yy >drive none >parking curb
+42.0 5.08 -1.90 -3.30 -5.89
+53.0 5.06 -1.09 -3.30 -5.90
+63.0 5.04 -0.35 -3.20 -5.86
+curb <parking none <drive yy >drive none >parking curb
+63.0 5.04 3.30 -0.35 -3.20 -5.86
+73.0 5.03 3.30 -0.34 -3.10 -5.82
+96.0 5.06 3.30 -0.38 -3.10 -5.87
+104.0 5.17 3.30 -0.31 -3.10 -5.81
+114.0 5.15 3.30 -0.25 -3.10 -5.68
+curb <shoulder solid <drive yy >drive curb
+114.0 5.30 5.15 -0.25 -5.68
+119.5 5.41 3.80 -0.07 -5.62
+curb <drive yy >drive none >shoulder curb
+145.0 4.59 0.53 -4.00 -6.31
+148.0 4.71 0.43 -4.00 -6.25
+curb <drive yy >drive none >parking curb
+148.0 4.71 0.43 -3.40 -6.25
+158.0 4.89 0.03 -3.40 -6.05
+166.0 4.93 -0.18 -3.40 -5.88
+curb <parking none <drive yy >drive none >parking curb
+166.0 4.93 3.30 -0.18 -3.40 -5.88
+185.0 5.04 3.30 -0.41 -3.30 -5.86
+curb <parking none <drive ydash >drive none >parking curb
+185.0 5.04 3.30 -0.41 -3.30 -5.86
+195.0 5.08 3.30 -0.36 -3.20 -5.85
+212.0 5.16 3.30 -0.40 -3.20 -5.79
+curb <parking none <drive ydash >drive none >parking curb
+229.0 5.10 3.30 -0.40 -3.40 -5.80
+292.0 5.09 3.30 -0.41 -3.35 -5.79
+curb <parking none <drive yy >drive none >parking curb
+292.0 5.09 3.30 -0.41 -3.35 -5.79
+305.0 5.07 3.30 -0.42 -3.30 -5.72
+curb <shoulder solid <drive yy >drive solid >shoulder curb
+305.0 5.07 5.00 -0.42 -5.30 -5.72
+309.8 5.06 3.80 -0.47 -3.50 -5.70
+note 302 317 Painted corners added after 2022: from Esri's photo of 2025, moved 0.5 m up onto the 2022 photo.
+walk 9.0/9.0 5.1 -5.8
+stop < 12.0/12.0 4.7 -1.7
+stop > 120.6/120.6 -0.2 -5.2
+walk 125.0/125.0 5.4 -5.6
+walk 141.0/141.0 4.6 -6.3
+stop < 143.8/143.8 4.2 0.6
+stop > 310.0/310.0 -0.6 -3.5
+walk 313.3/313.3 5.1 -5.7

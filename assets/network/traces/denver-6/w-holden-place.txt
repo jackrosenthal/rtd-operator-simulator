@@ -4,3 +4,20 @@ trips 251
 map 8 137 <parking <drive >drive >parking
 map 137 181 <drive >drive >parking
 map 181 281 <parking <drive >drive >parking
+photo esri 0 40 aligned
+note 0 40 the crosswalk, the stop bar, the yellow line, and the bulb of the curb are from Esri's photo of 2025-09-06
+walk 6.6/6.6
+stop < 13.5/13.5
+14 17.5 curb <drive yy@-.6/-.2 >drive curb@=-4/-3.6
+17.5 21 curb <drive yy@-.2/.1 >drive curb@=-3.6/-5.3
+21 28 curb <parking none@3.2/3.4 <drive yy@.1 >drive curb@=-5.4/-5.2
+28 125 curb <parking none@3.4/3 <drive ydash@.5/-.2 >drive none@-3.5/-3.7 >parking curb
+125 148 curb <drive ydash@-.2/-.3 >drive none@-3.2 >parking curb
+148 173 curb <drive ydash@-.3/-.2 >drive none@-3 >parking curb
+173 229 curb <drive ydash@-.2/1.1 >drive curb
+229 239 curb <drive ydash@1.1/1.6 >drive curb
+239 244 curb <drive yy@1.6 >drive none@-1.2 >drive curb
+244 271 curb <drive yy@1.6/1.3 >drive solid@-1.2/-1.7 >drive curb
+stop > 271.5/272
+walk 275/276
+note 275 276 the crosswalk is red concrete between white lines

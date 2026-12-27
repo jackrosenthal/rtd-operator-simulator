@@ -4,3 +4,16 @@ trips 63
 map 7 65 <parking <drive >drive >parking
 map 65 148 <parking <drive >drive:left >drive >parking
 map 148 156 <drive >drive:left >drive
+half 20
+shift .22
+walk 7.5 5.4/-5.4
+stop < 10.3 3.6/-1.2
+12 19 curb@=5.6/6.5/7.4 <drive solid@1.9 <drive:left yy@-1.2 >drive curb@=-6.2/-6.3/-7.6
+19 58 curb <parking none@5.7 <drive solid@1.9 <drive:left yy@-1.2 >drive none@-5.7 >parking curb
+58 75 curb <parking none@5.7 <drive yy@-1/1.6 >drive none@-5.7 >parking curb
+75 86 curb <drive yy@1.8/2.2 >shoulder none@=1/-.9 >drive none@-5.7 >parking curb
+86 114 curb <drive yy@2.3/2.4 >drive:left solid@-.9 >drive none@-5.7 >parking curb
+114 117.5 curb <drive yy@2.4 >drive:left solid@-.9 >drive none@=-3.9 >shoulder curb
+117.5 135.5 curb <drive yy@2.5 >drive:left solid@-.8 >drive solid@-3.9 >drive:right curb
+stop > 136.2 2.6/-7.6
+walk 139 8.5/-7
