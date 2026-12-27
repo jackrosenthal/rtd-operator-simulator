@@ -1349,6 +1349,7 @@ mod tests {
                     layer: 0,
                     surface: Surface::Asphalt,
                     lit: false,
+                    traced: None,
                 },
                 pts,
                 z: vec![0.0; ((at[k + 1] - at[k]) / 3.0) as usize + 1],

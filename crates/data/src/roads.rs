@@ -753,6 +753,7 @@ pub fn build(osm: &Osm, mask: &Mask, near: &Mask, signals: &[DVec2]) -> Roads {
             layer: lv.layer,
             surface: surface(t, class),
             lit: t.is("lit", "yes") || (class.street() && !t.is("lit", "no")),
+            traced: None,
         };
         let untagged = |side| sidewalk(side).is_none();
         let guess = [untagged("left"), untagged("right")];

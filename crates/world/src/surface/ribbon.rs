@@ -2,6 +2,7 @@
 //! edge continues as another.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use glam::DVec2;
 use rtd_core::geo::TILE_SIZE;
@@ -285,7 +286,7 @@ fn parting(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<(EdgeIx, f64)> {
     let flip = turned(e, whole, node);
     let by = same
         .iter()
-        .map(|&(i, j)| seen(whole, j, flip) - e.lane_offset(i) as f64);
+        .map(|&(i, j)| seen(whole, j, node, flip) - e.lane_offset(i) as f64);
     let aside = by.sum::<f64>() / same.len().max(1) as f64;
     Some((at, aside.abs()))
 }
@@ -393,7 +394,7 @@ fn branch(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<Vec<f64>> {
     let by: Vec<f64> = mine
         .iter()
         .zip(&all[first..])
-        .map(|(&i, &j)| (whole.lane_offset(j) - e.lane_offset(i)) as f64)
+        .map(|(&i, &j)| seen(whole, j, node, false) - e.lane_offset(i) as f64)
         .collect();
     let nearest = |i: usize| (0..mine.len()).min_by_key(|&k| mine[k].abs_diff(i));
     let shift = (0..e.lanes.len()).map(|i| nearest(i).map_or(0.0, |k| by[k]));
@@ -443,7 +444,8 @@ pub fn platform(e: &RoadEdge) -> Option<f64> {
 pub fn spread(e: &RoadEdge) -> Option<f64> {
     match &e.lanes[..] {
         [bus, p, _, ..]
-            if bus.kind == LaneKind::Bus
+            if e.traced.is_none()
+                && bus.kind == LaneKind::Bus
                 && matches!(p.kind, LaneKind::Median | LaneKind::Shoulder) =>
         {
             Some(p.width as f64)
@@ -507,6 +509,10 @@ pub struct Drift {
     level: [bool; 2],
     /// Asphalt beyond the lanes, in the middle and at both ends.
     verge: Option<[f64; 3]>,
+    /// Traced lanes, which follow the photos alone.
+    traced: Option<Arc<Traced>>,
+    /// `RoadEdge::lane_offset` of each lane, where traced.
+    flat: Vec<f64>,
 }
 
 /// Roads that end at the outer lanes, but for a strip of asphalt.
@@ -543,6 +549,15 @@ impl Drift {
     pub fn new(g: &RoadGraph, ix: EdgeIx) -> Self {
         let e = &g.edges[ix.ix()];
         let len = length(e);
+        if let Some(traced) = &e.traced {
+            let flat = |i| e.lane_offset(i) as f64;
+            return Self {
+                len,
+                traced: Some(traced.clone()),
+                flat: (0..e.lanes.len()).map(flat).collect(),
+                ..Self::default()
+            };
+        }
 
         // The strip beside a platform opens on top of the rest.
         let own = closed(e);
@@ -569,12 +584,14 @@ impl Drift {
             let slip = next.and_then(|n| slip(g, [ix, n], node));
             let first = next.is_some_and(|n| ix.0 < n.0);
             let next = closed(&g.edges[next?.ix()]);
-            let (wa, wb) = (own.width() as f64, next.width() as f64);
+            let (wa, wb) = (own.width() as f64, broad(&next, node));
             // The road beyond a left-turn lane which ends here meets the lanes
             // beside, and otherwise the narrower road meets the wider one.
             let moves = match (holds(&own, &next, node), holds(&next, &own, node)) {
-                (true, false) => false,
+                (true, false) => next.traced.is_some(),
                 (false, true) => true,
+                // Traced lanes stay.
+                _ if next.traced.is_some() => true,
                 _ => wb > wa + 0.02 || (wb - wa).abs() <= 0.02 && first,
             };
             if !moves {
@@ -629,6 +646,10 @@ impl Drift {
 
     /// Greatest half width at the ends, when the lanes taper at all.
     pub fn widest(&self) -> Option<f64> {
+        if let Some(t) = &self.traced {
+            let all = t.borders.iter().map(|b| f64::from(b.abs()));
+            return all.reduce(f64::max);
+        }
         let strip = self.strip.as_ref().map(|s| s.width / 2.0);
         let ends = self.ends.iter().flatten().map(|e| e.half);
         let ends = ends.reduce(f64::max);
@@ -636,6 +657,10 @@ impl Drift {
     }
 
     pub fn half(&self, e: &RoadEdge, s: f64) -> f64 {
+        if let Some(t) = &self.traced {
+            let out = t.border(t.paint.len() - 1, s).max(-t.border(0, s));
+            return out + self.verge(s);
+        }
         let strip = self.strip.as_ref().map_or(0.0, |s| s.width / 2.0);
         let own = e.width() as f64 / 2.0 - strip;
         let more = |(d, e): (f64, &Option<Taper>)| {
@@ -659,12 +684,32 @@ impl Drift {
 
     /// Meters to add to `RoadEdge::lane_offset(lane)` at `s` along the edge.
     pub fn lane(&self, lane: usize, s: f64) -> f64 {
+        if let Some(t) = &self.traced {
+            return (t.border(lane, s) + t.border(lane + 1, s)) / 2.0 - self.flat[lane];
+        }
         let shut = match lane {
             0 => self.shut(s),
             1 if self.strip.is_some() => 0.0,
             _ => -self.shut(s),
         };
         shut + self.parts(s).map(|(t, e)| e.shift[lane] * t).sum::<f64>()
+    }
+
+    /// Meters from the centerline to a lane's left and right borders, positive to
+    /// the right.
+    pub fn sides(&self, e: &RoadEdge, lane: usize, s: f64) -> (f64, f64) {
+        if let Some(t) = &self.traced {
+            return (t.border(lane, s), t.border(lane + 1, s));
+        }
+        let center = e.lane_offset(lane) as f64 + self.lane(lane, s);
+        let half = e.lanes[lane].width as f64 / 2.0;
+        (center - half, center + half)
+    }
+
+    /// Whether traced borders may bend between two places along the edge.
+    fn bends(&self, a: f64, b: f64) -> bool {
+        let inside = |t: &Arc<Traced>| t.s.iter().any(|&s| (a..b).contains(&f64::from(s)));
+        self.traced.as_ref().is_some_and(inside)
     }
 
     fn parts(&self, s: f64) -> impl Iterator<Item = (f64, &Taper)> {
@@ -680,10 +725,26 @@ pub fn turned(a: &RoadEdge, b: &RoadEdge, node: NodeIx) -> bool {
     (a.to == node) == (b.to == node)
 }
 
-/// A lane's offset, seen along an edge which runs the other way if `flip`.
-fn seen(e: &RoadEdge, lane: usize, flip: bool) -> f64 {
-    let o = e.lane_offset(lane) as f64;
+/// Where a lane meets `node`, seen along an edge which runs the other way if
+/// `flip`.
+fn seen(e: &RoadEdge, lane: usize, node: NodeIx, flip: bool) -> f64 {
+    let o = match &e.traced {
+        Some(t) => {
+            let s = if e.from == node { 0.0 } else { f64::INFINITY };
+            (t.border(lane, s) + t.border(lane + 1, s)) / 2.0
+        }
+        None => e.lane_offset(lane) as f64,
+    };
     if flip { -o } else { o }
+}
+
+/// Width of the pavement where an edge meets `node`.
+fn broad(e: &RoadEdge, node: NodeIx) -> f64 {
+    let Some(t) = &e.traced else {
+        return e.width() as f64;
+    };
+    let s = if e.from == node { 0.0 } else { f64::INFINITY };
+    2.0 * t.border(t.paint.len() - 1, s).max(-t.border(0, s))
 }
 
 /// Whether one direction of a street has a bus lane on the left.
@@ -816,7 +877,7 @@ pub fn pairs(
             (!p.is_empty() && !q.is_empty()).then(|| starts.map(lay).collect())
         })
         .collect();
-    let aside = |&(i, j): &(usize, usize)| seen(b, j, flip) - a.lane_offset(i) as f64;
+    let aside = |&(i, j): &(usize, usize)| seen(b, j, node, flip) - a.lane_offset(i) as f64;
     let cost = |by: f64, p: &Pairs| {
         let each = p.iter().map(|x| {
             // Express lanes and turn pockets open beside the others.
@@ -865,7 +926,7 @@ fn matched(a: &RoadEdge, b: &RoadEdge, node: NodeIx, slip: Option<Side>) -> Vec<
     /// Farthest that a lane moves, in meters.
     const MOST: f64 = 4.5;
     let flip = turned(a, b, node);
-    let aside = |i: usize, j: usize| seen(b, j, flip) - a.lane_offset(i) as f64;
+    let aside = |i: usize, j: usize| seen(b, j, node, flip) - a.lane_offset(i) as f64;
     let mut shift = vec![f64::NAN; a.lanes.len()];
     for (i, j) in pairs(a, b, node, false, slip) {
         shift[i] = aside(i, j).clamp(-MOST, MOST);
@@ -903,7 +964,7 @@ fn matched(a: &RoadEdge, b: &RoadEdge, node: NodeIx, slip: Option<Side>) -> Vec<
         *by = near.map_or(0.0, |j| met[j]);
     }
     // Lanes beside those for traffic stay on the pavement.
-    let half = f64::from(a.width().max(b.width())) / 2.0;
+    let half = f64::from(a.width()).max(broad(b, node)) / 2.0;
     for (i, l) in a.lanes.iter().enumerate().filter(|(_, l)| !travel(l.kind)) {
         let (at, w) = (f64::from(a.lane_offset(i)), f64::from(l.width));
         let least = (w / 2.0 - half - at).min(0.0);
@@ -950,7 +1011,7 @@ impl Ribbon {
             let h = [s[i], s[i + 1]].map(|s| drift.half(e, s));
             let mid = drift.half(e, (s[i] + s[i + 1]) / 2.0);
             let bend = (h[0] - h[1]).abs().max((mid - h[0]).abs());
-            let k = if bend > 0.02 {
+            let k = if bend > 0.02 || drift.bends(s[i], s[i + 1]) {
                 ((s[i + 1] - s[i]) / 3.0).ceil()
             } else {
                 1.0
@@ -1270,6 +1331,7 @@ mod tests {
             layer: 0,
             surface: Surface::Asphalt,
             lit: false,
+            traced: None,
         }
     }
 

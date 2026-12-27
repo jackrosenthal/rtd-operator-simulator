@@ -81,6 +81,7 @@ pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Ve
             let l = &legs[i];
             let r = &g.edges[l.chain[0].0.ix()];
             let urban = r.class > RoadClass::Trunk && !r.link && r.speed_limit < 20.5;
+            let urban = urban && !drawn(g, l);
             mapped[i].or((guess && urban).then_some(l.trim + CROSSWALK_WIDTH / 2.0 + 0.3))
         };
         // Mapped places settle the line for the halves without one.
@@ -188,7 +189,35 @@ fn streets<T: Outward>(legs: &[Leg<T>]) -> Vec<Vec<usize>> {
     out
 }
 
+/// Meters outward along an arm to the first mark which was traced there.
+pub fn traced(
+    g: &RoadGraph,
+    chain: &[(EdgeIx, bool)],
+    mark: impl Fn(&Traced) -> [Option<f32>; 2],
+) -> Option<f64> {
+    const FAR: f64 = 45.0;
+    let mut before = 0.0;
+    for &(e, outward) in chain {
+        let e = &g.edges[e.ix()];
+        let marks = e.traced.as_ref().map(|t| mark(t));
+        let near = marks.and_then(|m| m[usize::from(!outward)]);
+        if near.is_some() || before > FAR {
+            return near.map(|s| before + f64::from(s));
+        }
+        before += ribbon::length(e);
+    }
+    None
+}
+
+/// Whether a trace, rather than the map, shows where an arm is crossed.
+fn drawn<T>(g: &RoadGraph, l: &Leg<T>) -> bool {
+    g.edges[l.chain[0].0.ix()].traced.is_some()
+}
+
 fn mapped<T: Outward>(g: &RoadGraph, legs: &[Leg<T>], i: usize) -> Option<f64> {
+    if drawn(g, &legs[i]) {
+        return traced(g, &legs[i].chain, |t| t.crosswalks);
+    }
     let mut s = 0.0;
     for &(e, outward) in &legs[i].chain {
         let r = &g.edges[e.ix()];

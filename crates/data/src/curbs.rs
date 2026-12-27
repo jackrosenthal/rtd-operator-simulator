@@ -777,6 +777,7 @@ mod tests {
             layer: 0,
             surface: Surface::Asphalt,
             lit: false,
+            traced: None,
         };
         (attr, [DVec2::new(0.0, y), DVec2::new(50.0, y)])
     }

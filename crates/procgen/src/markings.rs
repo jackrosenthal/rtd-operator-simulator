@@ -414,6 +414,7 @@ enum Style {
     BrokenSolid,
     /// T marks between parked cars, where [`painted`] has them.
     Stalls,
+    Dots,
 }
 
 /// A row of T marks, from the first to the last, in latitude and longitude.
@@ -510,9 +511,34 @@ fn beside_bikes(e: &RoadEdge, i: usize) -> bool {
     })
 }
 
+/// Paint on a traced border.
+fn traced(e: &RoadEdge, t: &Traced, border: usize) -> (Style, bool) {
+    match t.paint[border] {
+        Paint::None | Paint::Curb => (Style::None, false),
+        Paint::Dash => (Style::Broken, false),
+        Paint::Dots => (Style::Dots, false),
+        Paint::Solid => (Style::Solid, false),
+        Paint::Wide => (Style::Wide, false),
+        Paint::Yellow => (Style::Solid, true),
+        Paint::YellowDash => (Style::Broken, true),
+        Paint::YellowTurn
+            if e.lanes
+                .get(border)
+                .is_some_and(|l| l.kind == LaneKind::CenterTurn) =>
+        {
+            (Style::SolidBroken, true)
+        }
+        Paint::YellowTurn => (Style::BrokenSolid, true),
+        Paint::DoubleYellow => (Style::DoubleSolid, true),
+    }
+}
+
 /// Line between two neighboring lanes, and whether the line is yellow.
 fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
     use LaneKind::*;
+    if let Some(t) = &e.traced {
+        return traced(e, t, i + 1);
+    }
     let (l, r) = (&e.lanes[i], &e.lanes[i + 1]);
     let quiet = e.class >= RoadClass::Residential;
     match (l.kind, r.kind) {
@@ -1263,13 +1289,9 @@ fn edge(
         }
     }
     let center = |i: usize, s: f64| e.lane_offset(i) as f64 + drift.lane(i, s);
+    let sides = |i: usize, s: f64| drift.sides(e, i, s);
     // Right edge of lane `i` and left edge of the next, averaged.
-    let line = |i: usize, s: f64| {
-        let (a, b) = (&e.lanes[i], &e.lanes[i + 1]);
-        let l = center(i, s) + a.width as f64 / 2.0;
-        let r = center(i + 1, s) - b.width as f64 / 2.0;
-        (l, r)
-    };
+    let line = |i: usize, s: f64| (sides(i, s).1, sides(i + 1, s).0);
     let denver = xy(e.points[0]).length() < 13_000.0;
 
     let tile = (plan.origin + 256.0).as_vec2();
@@ -1324,7 +1346,6 @@ fn edge(
     }
     // Colored lanes first, below the lines.
     for (i, l) in e.lanes.iter().enumerate() {
-        let w = l.width as f64 / 2.0;
         match l.kind {
             LaneKind::Bus if middle_bus(e, i) => {
                 // Panels only at junctions, under the words.
@@ -1333,7 +1354,7 @@ fn edge(
                         m.red_lane,
                         r,
                         (s - PANEL / 2.0, s + PANEL / 2.0),
-                        |s| (center(i, s) - w + 0.12, center(i, s) + w - 0.12),
+                        |s| (sides(i, s).0 + 0.12, sides(i, s).1 - 0.12),
                         LIFT_LANE,
                         &uv,
                         paved,
@@ -1341,18 +1362,10 @@ fn edge(
                 }
             }
             LaneKind::Bus if painted(e) && denver => {
-                painter.mapped_band(
-                    m.red_lane,
-                    r,
-                    span,
-                    |s| (center(i, s) - w, center(i, s) + w),
-                    LIFT_LANE,
-                    &uv,
-                    paved,
-                );
+                painter.mapped_band(m.red_lane, r, span, |s| sides(i, s), LIFT_LANE, &uv, paved);
             }
             LaneKind::Bike if l.turns & GREEN != 0 => {
-                let half = |s| (center(i, s) - w, center(i, s) + w);
+                let half = |s| sides(i, s);
                 painter.band(m.green_lane, r, span, half, LIFT_LANE);
                 // Dashes lead through an intersection.
                 for (n, from, to) in [(e.from, 0.0, span.0), (e.to, span.1, len)] {
@@ -1375,13 +1388,7 @@ fn edge(
                     } else {
                         (span.0, (span.0 + 15.0).min(span.1))
                     };
-                    painter.band(
-                        m.green_lane,
-                        r,
-                        s,
-                        |s| (center(i, s) - w, center(i, s) + w),
-                        LIFT_LANE,
-                    );
+                    painter.band(m.green_lane, r, s, |s| sides(i, s), LIFT_LANE);
                 }
             }
             _ => {}
@@ -1501,6 +1508,7 @@ fn edge(
         }
         match style {
             Style::None => {}
+            Style::Solid if e.traced.is_some() => draw(painter, span, 0.0, width),
             Style::Solid
                 if e.lanes[i..i + 2]
                     .iter()
@@ -1629,6 +1637,37 @@ fn edge(
                 }
             }
             Style::Stalls => {}
+            Style::Dots => {
+                let mut a = span.0;
+                while a + DOT < span.1 {
+                    draw(painter, (a, a + DOT), 0.0, width);
+                    a += DOT + DOT_GAP;
+                }
+            }
+        }
+    }
+    // Paint along the outer borders of a traced street.
+    for (border, lane) in e
+        .traced
+        .iter()
+        .flat_map(|t| [(0, 0), (t.paint.len() - 1, t.paint.len() - 2)])
+    {
+        let t = e.traced.as_ref().expect("filtered");
+        let (style, yellow) = traced(e, t, border);
+        let paint = if yellow { yellow_paint } else { white };
+        let at = |s: f64| {
+            let (a, b) = sides(lane, s);
+            if border == 0 { a } else { b }
+        };
+        let offsets: &[f64] = match style {
+            Style::None => &[],
+            Style::DoubleSolid => &[-LINE, LINE],
+            _ => &[0.0],
+        };
+        let w = if style == Style::Wide { WIDE } else { width };
+        for o in offsets {
+            let line = |s: f64| (at(s) + o - w / 2.0, at(s) + o + w / 2.0);
+            painter.band(paint, r, span, line, LIFT_LINE);
         }
     }
 
@@ -1655,7 +1694,7 @@ fn edge(
 
     // Edge lines on roads without curbs.
     let last = e.lanes.len() - 1;
-    if !r.curbed && e.class < RoadClass::Residential {
+    if !r.curbed && e.traced.is_none() && e.class < RoadClass::Residential {
         for (i, side) in [(0, -1.0), (last, 1.0)] {
             let walled = || {
                 let middle = r.p[r.p.len() / 2] - r.n[r.p.len() / 2] * center(i, len / 2.0);
@@ -1769,12 +1808,7 @@ fn edge(
                     white,
                     r,
                     (s0.min(s1), s0.max(s1)),
-                    |s| {
-                        (
-                            center(a, s) - e.lanes[a].width as f64 / 2.0 + 0.1,
-                            center(b, s) + e.lanes[b].width as f64 / 2.0 - 0.1,
-                        )
-                    },
+                    |s| (sides(a, s).0 + 0.1, sides(b, s).1 - 0.1),
                     LIFT_LINE,
                 );
             }
@@ -1864,7 +1898,6 @@ fn edge(
             if !travel(l.kind) || l.forward != forward {
                 continue;
             }
-            let w = l.width as f64 / 2.0;
             let d = 4.6;
             if len > d + 1.0 {
                 let s = if forward {
@@ -1876,7 +1909,7 @@ fn edge(
                     white,
                     r,
                     s,
-                    |s| (center(i, s) - w + 0.05, center(i, s) + w - 0.05),
+                    |s| (sides(i, s).0 + 0.05, sides(i, s).1 - 0.05),
                     LIFT_LINE,
                 );
             }

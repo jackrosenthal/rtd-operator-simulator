@@ -37,7 +37,7 @@ use crate::vertical::{self, Line};
 use crate::{
     abutments, apart, bends, boarding, busways, corners, curbing, ends, folds, geom, glide, ground,
     halls, hop, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
-    strands, tiles, underpass, whole,
+    strands, tiles, traced, underpass, whole,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -1480,7 +1480,8 @@ fn f3(p: DVec3) -> [f32; 3] {
 fn make_room(roads: &mut Roads, ridden: &HashSet<usize>) {
     for &e in ridden {
         let attr = &mut roads.edges[e].attr;
-        if matches!(attr.class, RoadClass::Service | RoadClass::Busway) {
+        let narrow = matches!(attr.class, RoadClass::Service | RoadClass::Busway);
+        if narrow && attr.traced.is_none() {
             let travel = |k| matches!(k, LaneKind::Drive | LaneKind::Bus);
             let lanes = || attr.lanes.iter().filter(|l| travel(l.kind));
             // The bus ramp at Union Station measures 7.9 m in DRAPP's photo.
@@ -2193,6 +2194,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         measured.restore(&mut roads);
         let graph = pack_roads(&roads);
         whole::lay(&mut roads, &graph, &outlines, &osm, &placed()?);
+        info!("{:.1} km of traced streets", traced::lay(&mut roads)? / 1e3);
         let platforms = busways::build(&mut roads, &stations(&feed));
         info!("{platforms} platforms beside center-running bus lanes");
         info!(

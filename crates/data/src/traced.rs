@@ -1,0 +1,828 @@
+//! Lays streets as traced from aerial photos.  See "Traces" in
+//! `docs/ARCHITECTURE.md` for the files.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use anyhow::{Context, Result, bail, ensure};
+use glam::DVec2;
+use rtd_core::geo::project;
+use rtd_core::world::*;
+use rtd_world::surface::ribbon::{smooth, street as is_street, travel};
+use tracing::warn;
+
+use crate::busways;
+use crate::geom;
+use crate::measured::move_node;
+use crate::roads::{Edge, Roads};
+
+pub const FITS: &str = include_str!(concat!(env!("OUT_DIR"), "/traces.txt"));
+
+/// Longest place between two sections which the lanes cross, e.g., a junction,
+/// in meters.
+const GAP: f64 = 45.0;
+/// Shortest piece of a street with lanes of another kind, in meters.
+const SHORT: f64 = 6.0;
+/// Meters between points of a street.
+const STEP: f64 = 4.0;
+/// Meters over which a half of a divided street leaves the middle.
+const LEAVE: f64 = 10.0;
+/// Farthest from the junction that a stop bar or a crosswalk lies, in meters.
+const MARK: f64 = 45.0;
+/// Farthest that a line runs aside across a junction, in meters.
+const ASIDE: f64 = 1.7;
+
+struct TracedLane {
+    kind: LaneKind,
+    /// Along the line of the trace; `None` serves both ways, or stands between.
+    along: Option<bool>,
+    turns: u8,
+}
+
+/// A stretch with the same lanes.  Offsets are positive to the left.
+struct Section {
+    lanes: Vec<TracedLane>,
+    paint: Vec<Paint>,
+    curbs: bool,
+    s: Vec<f64>,
+    at: Vec<Vec<f64>>,
+}
+
+impl Section {
+    fn from(&self) -> f64 {
+        self.s[0]
+    }
+
+    fn to(&self) -> f64 {
+        self.s[self.s.len() - 1]
+    }
+
+    fn row(&self, s: f64) -> Vec<f64> {
+        let k = self
+            .s
+            .partition_point(|&x| x < s)
+            .clamp(1, self.s.len() - 1);
+        let t = ((s - self.s[k - 1]) / (self.s[k] - self.s[k - 1]).max(1e-6)).clamp(0.0, 1.0);
+        let both = self.at[k - 1].iter().zip(&self.at[k]);
+        both.map(|(a, b)| a + (b - a) * t).collect()
+    }
+}
+
+struct Mark {
+    /// Whether the marked lanes lead along the line, for stop bars.
+    along: bool,
+    s: f64,
+}
+
+struct Street {
+    file: String,
+    names: Vec<String>,
+    /// Points a meter apart, meters along, and directions.
+    pts: Vec<DVec2>,
+    cum: Vec<f64>,
+    dir: Vec<DVec2>,
+    sections: Vec<Section>,
+    stops: Vec<Mark>,
+    walks: Vec<Mark>,
+}
+
+impl Street {
+    fn new(file: &str) -> Self {
+        Self {
+            file: file.into(),
+            names: vec![],
+            pts: vec![],
+            cum: vec![],
+            dir: vec![],
+            sections: vec![],
+            stops: vec![],
+            walks: vec![],
+        }
+    }
+
+    fn set_line(&mut self, line: &[DVec2]) {
+        let cum = geom::cumulative(line);
+        let len = cum[cum.len() - 1];
+        let n = (len.round() as usize).max(1);
+        let at = |k: usize| geom::point_at(line, &cum, len * k as f64 / n as f64).0;
+        self.pts = (0..=n).map(at).collect();
+        self.cum = geom::cumulative(&self.pts);
+        self.dir = (0..=n)
+            .map(|i| (self.pts[(i + 1).min(n)] - self.pts[i.max(1) - 1]).normalize_or(DVec2::X))
+            .collect();
+    }
+
+    fn len(&self) -> f64 {
+        self.cum[self.cum.len() - 1]
+    }
+
+    /// Point of the line, and the direction.
+    fn at(&self, s: f64) -> (DVec2, DVec2) {
+        let k = self
+            .cum
+            .partition_point(|&x| x < s)
+            .clamp(1, self.cum.len() - 1);
+        let t = (s - self.cum[k - 1]) / (self.cum[k] - self.cum[k - 1]).max(1e-6);
+        let t = t.clamp(0.0, 1.0);
+        let d = self.dir[k - 1].lerp(self.dir[k], t).normalize_or(DVec2::X);
+        (self.pts[k - 1].lerp(self.pts[k], t), d)
+    }
+
+    fn place(&self, s: f64, offset: f64) -> DVec2 {
+        let (p, d) = self.at(s);
+        p + geom::left(d) * offset
+    }
+
+    /// Meters along the line, and to the left.
+    fn project(&self, p: DVec2) -> (f64, f64) {
+        let near = (0..self.pts.len())
+            .min_by(|&a, &b| {
+                let d = |i: usize| self.pts[i].distance_squared(p);
+                d(a).total_cmp(&d(b))
+            })
+            .unwrap_or(0);
+        let mut s = self.cum[near];
+        for _ in 0..3 {
+            let (q, d) = self.at(s);
+            s = (s + (p - q).dot(d)).clamp(0.0, self.len());
+        }
+        let (q, d) = self.at(s);
+        (s, (p - q).dot(geom::left(d)))
+    }
+
+    /// Where the borders of section `i` lie, also past the ends of the section.
+    fn borders(&self, i: usize, s: f64) -> Vec<f64> {
+        let me = &self.sections[i];
+        let (mut k, mut row) = (i, me.row(s));
+        // Follow the lines through the sections between.
+        while s > self.sections[k].to() && k + 1 < self.sections.len() {
+            let (a, b) = (&self.sections[k], &self.sections[k + 1]);
+            if b.from() - a.to() > GAP {
+                break;
+            }
+            let start = follow(&row, &b.row(b.from()));
+            if s < b.from() {
+                let t = (s - a.to()) / (b.from() - a.to());
+                return mix(&row, &start, t);
+            }
+            row = follow(&row, &b.row(s));
+            k += 1;
+        }
+        while s < self.sections[k].from() && k > 0 {
+            let (a, b) = (&self.sections[k], &self.sections[k - 1]);
+            if a.from() - b.to() > GAP {
+                break;
+            }
+            let start = follow(&row, &b.row(b.to()));
+            if s > b.to() {
+                let t = (a.from() - s) / (a.from() - b.to());
+                return mix(&row, &start, t);
+            }
+            row = follow(&row, &b.row(s));
+            k -= 1;
+        }
+        row
+    }
+
+    /// Whether the lanes at `s` are traced, or cross a junction.
+    fn covers(&self, s: f64) -> bool {
+        let k = self.sections.partition_point(|x| x.to() < s);
+        let Some(next) = self.sections.get(k) else {
+            return false;
+        };
+        next.from() <= s || k > 0 && next.from() - self.sections[k - 1].to() <= GAP
+    }
+}
+
+fn mix(a: &[f64], b: &[f64], t: f64) -> Vec<f64> {
+    a.iter().zip(b).map(|(a, b)| a + (b - a) * t).collect()
+}
+
+/// Lays borders along those of another section.  Borders which the other
+/// section lacks move with their neighbors, and end between them.
+fn follow(mine: &[f64], other: &[f64]) -> Vec<f64> {
+    let (n, m) = (mine.len(), other.len());
+    let mut to: Vec<Option<f64>> = vec![None; n];
+    to[0] = Some(other[0]);
+    to[n - 1] = Some(other[m - 1]);
+    // The most pairs in order, and then the closest.
+    let mut best = vec![vec![(0i32, 0.0f64, None::<(usize, usize)>); m]; n];
+    let worth = |c: &(i32, f64, Option<(usize, usize)>)| f64::from(c.0) * ASIDE - c.1;
+    for i in 1..n.saturating_sub(1) {
+        for j in 1..m.saturating_sub(1) {
+            let mut b = best[i - 1][j];
+            if worth(&best[i][j - 1]) > worth(&b) {
+                b = best[i][j - 1];
+            }
+            let off = (mine[i] - other[j]).abs();
+            let p = best[i - 1][j - 1];
+            let with = (p.0 + 1, p.1 + off, Some((i, j)));
+            if off < ASIDE && worth(&with) > worth(&b) {
+                b = with;
+            }
+            best[i][j] = b;
+        }
+    }
+    if n > 2 && m > 2 {
+        let mut cell = best[n - 2][m - 2].2;
+        while let Some((i, j)) = cell {
+            to[i] = Some(other[j]);
+            cell = best[i - 1][j - 1].2;
+        }
+    }
+    let known: Vec<(usize, f64)> = (0..n).filter_map(|i| Some((i, to[i]?))).collect();
+    let mut out = vec![0.0; n];
+    for w in known.windows(2) {
+        let ((a, left), (b, right)) = (w[0], w[1]);
+        out[a] = left;
+        out[b] = right;
+        for i in a + 1..b {
+            // A lane which ends leaves its border to the one beside it.
+            let same = [left, right]
+                .into_iter()
+                .find(|x| (x - mine[i]).abs() < ASIDE);
+            let by = if mine[a] - mine[i] < mine[i] - mine[b] {
+                left - mine[a]
+            } else {
+                right - mine[b]
+            };
+            out[i] = same.unwrap_or((mine[i] + by).clamp(right.min(left), left.max(right)));
+        }
+    }
+    out
+}
+
+fn paint(word: &str) -> Result<Paint> {
+    Ok(match word {
+        "curb" => Paint::Curb,
+        "edge" | "none" => Paint::None,
+        "dash" => Paint::Dash,
+        "dots" => Paint::Dots,
+        "solid" => Paint::Solid,
+        "wide" => Paint::Wide,
+        "y" => Paint::Yellow,
+        "ydash" => Paint::YellowDash,
+        "yturn" => Paint::YellowTurn,
+        "yy" => Paint::DoubleYellow,
+        _ => bail!("no line is named {word:?}"),
+    })
+}
+
+fn lane(word: &str) -> Result<TracedLane> {
+    let along = match word.chars().next() {
+        Some('>') => Some(true),
+        Some('<') => Some(false),
+        _ => None,
+    };
+    let rest = word.trim_start_matches(['<', '>']);
+    let (kind, turns) = rest.split_once(':').unwrap_or((rest, ""));
+    let kind = match kind {
+        "drive" => LaneKind::Drive,
+        "bus" => LaneKind::Bus,
+        "bike" => LaneKind::Bike,
+        "parking" => LaneKind::Parking,
+        "center" => LaneKind::CenterTurn,
+        "express" => LaneKind::Express,
+        "shoulder" => LaneKind::Shoulder,
+        "median" => LaneKind::Median,
+        _ => bail!("no lane is named {word:?}"),
+    };
+    let mut bits = 0;
+    for turn in turns.split('+').filter(|t| !t.is_empty()) {
+        bits |= match turn {
+            "left" => TURN_LEFT,
+            "through" => TURN_THROUGH,
+            "right" => TURN_RIGHT,
+            "uturn" => TURN_UTURN,
+            "green" => GREEN,
+            _ => bail!("no turn is named {turn:?}"),
+        };
+    }
+    Ok(TracedLane {
+        kind,
+        along,
+        turns: bits,
+    })
+}
+
+fn number(word: &str) -> Result<f64> {
+    word.parse()
+        .with_context(|| format!("{word:?} is no number"))
+}
+
+/// Mean of numbers such as `12.5/14`.
+fn mean(word: &str) -> Result<f64> {
+    let all = word.split('/').map(number).collect::<Result<Vec<_>>>()?;
+    Ok(all.iter().sum::<f64>() / all.len() as f64)
+}
+
+impl Street {
+    fn read(&mut self, text: &str) -> Result<()> {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        match words[0] {
+            "street" => self.names.push(text["street".len()..].trim().into()),
+            "line" => {
+                let points = words[1..].iter().map(|w| {
+                    let (lat, lon) = w.split_once(',').context("a point is LAT,LON")?;
+                    Ok(project(number(lat)?, number(lon)?))
+                });
+                let points = points.collect::<Result<Vec<_>>>()?;
+                ensure!(points.len() > 1, "a line needs two points");
+                self.set_line(&points);
+            }
+            "stop" => self.stops.push(Mark {
+                along: words.get(1) == Some(&">"),
+                s: mean(words.get(2).context("where?")?)?,
+            }),
+            "walk" => self.walks.push(Mark {
+                along: true,
+                s: mean(words.get(1).context("where?")?)?,
+            }),
+            w if paint(w).is_ok() => {
+                ensure!(
+                    words.len() % 2 == 1 && words.len() > 2,
+                    "lines and lanes alternate"
+                );
+                let lines = words.iter().step_by(2);
+                self.sections.push(Section {
+                    paint: lines.map(|w| paint(w)).collect::<Result<_>>()?,
+                    lanes: words[1..]
+                        .iter()
+                        .step_by(2)
+                        .map(|w| lane(w))
+                        .collect::<Result<_>>()?,
+                    curbs: words[0] == "curb" || words[words.len() - 1] == "curb",
+                    s: vec![],
+                    at: vec![],
+                });
+            }
+            w if number(w).is_ok() => {
+                let v = words
+                    .iter()
+                    .map(|w| number(w))
+                    .collect::<Result<Vec<_>>>()?;
+                let sec = self.sections.last_mut().context("a row before its lanes")?;
+                ensure!(v.len() == sec.paint.len() + 1, "one number for each line");
+                ensure!(sec.s.last().is_none_or(|&s| v[0] > s), "rows go forward");
+                ensure!(v[1..].is_sorted_by(|a, b| a + 0.05 >= *b), "lines cross");
+                sec.s.push(v[0]);
+                sec.at.push(v[1..].to_vec());
+            }
+            // For readers.
+            "photo" | "unseen" | "open" | "note" | "gap" | "yield" | "island" => {}
+            w => bail!("no line begins with {w:?}"),
+        }
+        Ok(())
+    }
+}
+
+fn read(text: &str) -> Result<Vec<Street>> {
+    let mut out: Vec<Street> = Vec::new();
+    for (i, l) in text.lines().enumerate() {
+        let l = l.split('#').next().unwrap_or("").trim();
+        if let Some(f) = l.strip_prefix("file ") {
+            out.push(Street::new(f));
+        } else if !l.is_empty() {
+            let street = out.last_mut().context("no file")?;
+            let file = street.file.clone();
+            street
+                .read(l)
+                .with_context(|| format!("{file}: {l:?}, line {i} of all traces"))?;
+        }
+    }
+    for s in &mut out {
+        ensure!(
+            !s.names.is_empty() && !s.pts.is_empty(),
+            "{}: a street and a line",
+            s.file
+        );
+        s.sections.retain(|x| x.s.len() > 1);
+        ensure!(
+            s.sections.is_sorted_by(|a, b| a.to() <= b.from() + 0.5),
+            "{}: sections overlap",
+            s.file
+        );
+    }
+    Ok(out)
+}
+
+/// An edge of the map which lies on a traced street.
+struct Piece {
+    edge: u32,
+    /// Runs along the street's line.
+    along: bool,
+    /// Stations at both ends, the smaller one first.
+    span: (f64, f64),
+}
+
+/// Finds the edges of the map below a trace, and splits those which run on past
+/// the ends of the trace, or where the lanes change.
+fn pieces(roads: &mut Roads, street: &Street) -> Vec<Piece> {
+    let names: HashSet<u32> = (0..)
+        .zip(&roads.names)
+        .filter(|(_, n)| street.names.contains(n))
+        .map(|(i, _)| i)
+        .collect();
+    let named = |e: &Edge| e.attr.name.map(|n| names.contains(&n));
+    let (low, high) = geom::bounds(street.pts.iter().copied());
+    let mut out = Vec::new();
+    for i in 0..roads.edges.len() {
+        let e = &roads.edges[i];
+        if !is_street(e.attr.class) || e.attr.link || named(e) == Some(false) {
+            continue;
+        }
+        let near = |p: DVec2| (p.cmpge(low - 40.0) & p.cmple(high + 40.0)).all();
+        if !e.pts.iter().any(|&p| near(p)) {
+            continue;
+        }
+        let cum = geom::cumulative(&e.pts);
+        let len = cum[cum.len() - 1];
+        if named(e).is_none() && len > GAP {
+            continue;
+        }
+        let n = (len / 2.0).ceil().max(2.0) as usize;
+        let steps: Vec<(f64, f64, f64, bool)> = (0..=n)
+            .map(|k| {
+                let d = len * k as f64 / n as f64;
+                let (p, way) = geom::point_at(&e.pts, &cum, d);
+                let (s, off) = street.project(p);
+                let on = p.distance(street.place(s, off)) < 1.0 && s >= 0.0;
+                let turn = street.at(s).1.dot(way);
+                let fits = street.covers(s) && {
+                    let k = street.sections.partition_point(|x| x.to() < s);
+                    let row = street.borders(k.min(street.sections.len() - 1), s);
+                    off < row[0] + 5.0 && off > row[row.len() - 1] - 5.0
+                };
+                (d, s, turn, on && fits && turn.abs() > 0.8)
+            })
+            .collect();
+        // The longest part which lies on the trace.
+        let mut best: Option<(usize, usize)> = None;
+        let mut start = None;
+        for k in 0..=n + 1 {
+            let on = steps.get(k).is_some_and(|s| s.3);
+            match (on, start) {
+                (true, None) => start = Some(k),
+                (false, Some(a)) => {
+                    if best.is_none_or(|(b, c)| k - 1 - a > c - b) {
+                        best = Some((a, k - 1));
+                    }
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+        let Some((a, b)) = best else { continue };
+        let covered = steps[b].0 - steps[a].0;
+        // Near a crossing, halves of a street may bend toward each other.
+        let whole = covered > len - 14.0 && covered > 0.5 * len;
+        if !whole && covered < 12.0 || (a == b) {
+            continue;
+        }
+        let (mut lo, mut hi) = (steps[a].0, steps[b].0);
+        if lo < 7.0 || whole && lo < 14.0 {
+            lo = 0.0;
+        }
+        if len - hi < 7.0 || whole && len - hi < 14.0 {
+            hi = len;
+        }
+        let along = steps[(a + b) / 2].2 > 0.0;
+        let mut i = i as u32;
+        if hi < len {
+            busways::split(roads, i, hi);
+        }
+        if lo > 0.0 {
+            i = busways::split(roads, i, lo);
+        }
+        let ends = [0, roads.edges[i as usize].pts.len() - 1]
+            .map(|k| street.project(roads.edges[i as usize].pts[k]).0);
+        let span = if along {
+            (ends[0], ends[1])
+        } else {
+            (ends[1], ends[0])
+        };
+        if span.1 - span.0 < 1.0 {
+            continue;
+        }
+        out.push(Piece {
+            edge: i,
+            along,
+            span,
+        });
+    }
+    // Where the lanes change.
+    let mut all = Vec::new();
+    for mut p in out {
+        for cut in cuts(street, p.span).into_iter().rev() {
+            let e = &roads.edges[p.edge as usize];
+            let cum = geom::cumulative(&e.pts);
+            let (mut a, mut b) = (0.0, cum[cum.len() - 1]);
+            for _ in 0..20 {
+                let mid = (a + b) / 2.0;
+                let s = street.project(geom::point_at(&e.pts, &cum, mid).0).0;
+                if (s < cut) == p.along {
+                    a = mid;
+                } else {
+                    b = mid;
+                }
+            }
+            if a < 1.0 || a > cum[cum.len() - 1] - 1.0 {
+                continue;
+            }
+            let later = busways::split(roads, p.edge, a);
+            let (near, far) = if p.along {
+                (p.edge, later)
+            } else {
+                (later, p.edge)
+            };
+            all.push(Piece {
+                edge: far,
+                along: p.along,
+                span: (cut, p.span.1),
+            });
+            p.edge = near;
+            p.span.1 = cut;
+        }
+        all.push(p);
+    }
+    all
+}
+
+/// Sections with their parts of a stretch.  Those which are short there leave
+/// their place to a neighbor.
+fn shares(street: &Street, span: (f64, f64)) -> Vec<(usize, f64, f64)> {
+    let mut out: Vec<(usize, f64, f64)> = street
+        .sections
+        .iter()
+        .enumerate()
+        .map(|(i, x)| (i, x.from().max(span.0), x.to().min(span.1)))
+        .filter(|x| x.2 > x.1)
+        .collect();
+    let lanes = |i: usize| street.sections[i].lanes.len();
+    while out.len() > 1 {
+        let Some(k) = (0..out.len())
+            .filter(|&k| out[k].2 - out[k].1 < SHORT)
+            .min_by(|&a, &b| (out[a].2 - out[a].1).total_cmp(&(out[b].2 - out[b].1)))
+        else {
+            break;
+        };
+        let beside = [k.checked_sub(1), Some(k + 1)];
+        let near = beside.into_iter().flatten().filter(|&j| j < out.len());
+        let Some(j) = near.max_by_key(|&j| lanes(out[j].0)) else {
+            break;
+        };
+        out[j].1 = out[j].1.min(out[k].1);
+        out[j].2 = out[j].2.max(out[k].2);
+        out.remove(k);
+    }
+    out
+}
+
+fn cuts(street: &Street, span: (f64, f64)) -> Vec<f64> {
+    let parts = shares(street, span);
+    parts.windows(2).map(|w| (w[0].2 + w[1].1) / 2.0).collect()
+}
+
+/// A piece with lanes, before the ends are placed.
+struct Laid {
+    piece: Piece,
+    lanes: Vec<Lane>,
+    paint: Vec<Paint>,
+    curbs: bool,
+    /// Carries both directions.
+    both: bool,
+    /// Stations, and the borders there from left to right along the line.
+    s: Vec<f64>,
+    at: Vec<Vec<f64>>,
+}
+
+fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
+    let parts = shares(street, piece.span);
+    let longest = parts
+        .iter()
+        .max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)));
+    let mid = f64::midpoint(piece.span.0, piece.span.1);
+    let k = match longest {
+        Some(x) => x.0,
+        None => {
+            // Inside a junction, the turn lanes have ended.
+            let k = street.sections.partition_point(|x| x.to() < mid);
+            let sides = [k.checked_sub(1), Some(k)];
+            let sides = sides
+                .into_iter()
+                .flatten()
+                .filter(|&k| k < street.sections.len());
+            sides.min_by_key(|&k| street.sections[k].lanes.len())?
+        }
+    };
+    let sec = &street.sections[k];
+    let e = &roads.edges[piece.edge as usize].attr;
+    let ways = |f: bool| e.lanes.iter().any(|l| travel(l.kind) && l.forward == f);
+    let traced = |f: bool| {
+        sec.lanes
+            .iter()
+            .any(|l| travel(l.kind) && l.along == Some(f))
+    };
+    let both = ways(true) && ways(false);
+    // One half of a divided street.
+    let half = !both && traced(true) && traced(false);
+    let along = ways(true) == piece.along;
+    let mine = |l: &TracedLane| !half || l.along == Some(along);
+    let first = sec.lanes.iter().position(mine)?;
+    let last = sec.lanes.iter().rposition(mine)?;
+    if !sec.lanes[first..=last].iter().any(|l| travel(l.kind)) {
+        return None;
+    }
+    let (from, to) = piece.span;
+    let n = ((to - from) / STEP).ceil().max(1.0) as usize;
+    let mut s: Vec<f64> = (0..=n)
+        .map(|k| from + (to - from) * k as f64 / n as f64)
+        .collect();
+    let rows = street.sections.iter().flat_map(|x| &x.s);
+    s.extend(rows.filter(|&&x| x > from + 0.5 && x < to - 0.5));
+    s.sort_by(f64::total_cmp);
+    s.dedup_by(|b, a| *b - *a < 0.5 && *b != to);
+    let at: Vec<Vec<f64>> = s
+        .iter()
+        .map(|&s| street.borders(k, s)[first..=last + 1].to_vec())
+        .collect();
+    let width = |i: usize| {
+        let sum: f64 = at.iter().map(|r| (r[i] - r[i + 1]).max(0.0)).sum();
+        (sum / at.len() as f64).max(0.2) as f32
+    };
+    let mut lanes: Vec<Lane> = (first..=last)
+        .map(|i| Lane {
+            kind: sec.lanes[i].kind,
+            forward: sec.lanes[i].along.unwrap_or(true) == piece.along,
+            width: width(i - first),
+            turns: sec.lanes[i].turns,
+        })
+        .collect();
+    let mut paint = sec.paint[first..=last + 1].to_vec();
+    if !piece.along {
+        lanes.reverse();
+        paint.reverse();
+    }
+    Some(Laid {
+        curbs: sec.curbs,
+        both,
+        lanes,
+        paint,
+        s,
+        at,
+        piece,
+    })
+}
+
+/// Lays the traced streets, and returns their length in meters.
+pub fn lay(roads: &mut Roads) -> Result<f64> {
+    lay_all(roads, &read(FITS)?)
+}
+
+fn lay_all(roads: &mut Roads, streets: &[Street]) -> Result<f64> {
+    let mut laid: Vec<(usize, Laid)> = Vec::new();
+    for (i, street) in streets.iter().enumerate() {
+        let found = pieces(roads, street);
+        let on = found.len();
+        let more = found.into_iter().filter_map(|p| dress(roads, street, p));
+        laid.extend(more.map(|l| (i, l)));
+        if on == 0 {
+            warn!("{}: no street of the map lies there", street.file);
+        }
+    }
+    // Where two streets both have an edge, the first one keeps it.
+    let mut seen = HashSet::new();
+    laid.retain(|(_, l)| seen.insert(l.piece.edge));
+    // Whole streets place a node before halves of divided ones.
+    let mut wants: HashMap<NodeIx, [Vec<DVec2>; 2]> = HashMap::new();
+    for (i, l) in &laid {
+        let e = &roads.edges[l.piece.edge as usize].attr;
+        let ends = if l.piece.along {
+            [e.from, e.to]
+        } else {
+            [e.to, e.from]
+        };
+        for (n, k) in ends.into_iter().zip([0, l.s.len() - 1]) {
+            let p = streets[*i].place(l.s[k], middle(&l.at[k]));
+            wants.entry(n).or_default()[usize::from(!l.both)].push(p);
+        }
+    }
+    let mut total = 0.0;
+    let mut places: Vec<(NodeIx, DVec2)> = wants
+        .into_iter()
+        .map(|(n, [whole, half])| {
+            let all = if whole.is_empty() { half } else { whole };
+            (n, all.iter().sum::<DVec2>() / all.len() as f64)
+        })
+        .collect();
+    places.sort_by_key(|p| p.0);
+    for (n, p) in places {
+        move_node(roads, n, p);
+    }
+    for (i, l) in laid {
+        total += l.piece.span.1 - l.piece.span.0;
+        place(roads, &streets[i], l);
+    }
+    Ok(total)
+}
+
+fn middle(row: &[f64]) -> f64 {
+    f64::midpoint(row[0], row[row.len() - 1])
+}
+
+/// Gives an edge its line and its lanes.
+fn place(roads: &mut Roads, street: &Street, l: Laid) {
+    let ix = l.piece.edge as usize;
+    let along = l.piece.along;
+    let attr = &roads.edges[ix].attr;
+    let ends = if along {
+        [attr.from, attr.to]
+    } else {
+        [attr.to, attr.from]
+    };
+    let last = l.s.len() - 1;
+    let off = |k: usize, n: NodeIx| {
+        let (p, d) = street.at(l.s[k]);
+        (roads.nodes[n.ix()].p - p).dot(geom::left(d)) - middle(&l.at[k])
+    };
+    let aside = [off(0, ends[0]), off(last, ends[1])];
+    let center = |k: usize| {
+        let t = |d: f64| smooth(1.0 - d / LEAVE);
+        let (a, b) = (l.s[k] - l.s[0], l.s[last] - l.s[k]);
+        middle(&l.at[k]) + aside[0] * t(a) + aside[1] * t(b)
+    };
+    let mut pts: Vec<DVec2> = (0..=last)
+        .map(|k| street.place(l.s[k], center(k)))
+        .collect();
+    pts[0] = roads.nodes[ends[0].ix()].p;
+    pts[last] = roads.nodes[ends[1].ix()].p;
+    let right = |k: usize| -> Vec<f32> {
+        let c = center(k);
+        let row = l.at[k].iter().map(|o| (c - o) as f32);
+        if along {
+            row.collect()
+        } else {
+            row.rev().map(|o| -o).collect()
+        }
+    };
+    let mut rows: Vec<Vec<f32>> = (0..=last).map(right).collect();
+    if !along {
+        pts.reverse();
+        rows.reverse();
+    }
+    let cum = geom::cumulative(&pts);
+    let mark = |marks: &[Mark], ways: Option<bool>| {
+        let mut out = [None; 2];
+        for m in marks {
+            if m.s < l.s[0] || m.s >= l.s[last] {
+                continue;
+            }
+            // Traffic stops at the end of an edge, and a crosswalk lies at the
+            // closer one.
+            let to = match ways {
+                Some(_) => m.along,
+                None => m.s - l.s[0] > l.s[last] - m.s,
+            };
+            let goes = l
+                .lanes
+                .iter()
+                .any(|x| travel(x.kind) && (x.forward == along) == m.along);
+            let d = if to { l.s[last] - m.s } else { m.s - l.s[0] };
+            if d < MARK && (goes || ways.is_none()) {
+                out[usize::from(to == along)] = Some(d as f32);
+            }
+        }
+        out
+    };
+    let (stops, crosswalks) = (mark(&street.stops, Some(true)), mark(&street.walks, None));
+    let e = &mut roads.edges[ix];
+    e.pts = pts;
+    e.attr.lanes = l.lanes;
+    e.attr.curb = Some(l.curbs);
+    e.attr.traced = Some(Arc::new(Traced {
+        paint: l.paint,
+        s: cum.iter().map(|&s| s as f32).collect(),
+        borders: rows.concat(),
+        stops,
+        crosswalks,
+    }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pocket_opens_from_the_lane_beside_it() {
+        // Two lanes go on, and a turn lane begins at the curb.
+        let with_pocket = [3.0, 0.0, -3.0, -6.0];
+        let before = [3.1, 0.2, -3.1];
+        let row = follow(&with_pocket, &before);
+        assert_eq!(row, vec![3.1, 0.2, -3.1, -3.1]);
+    }
+
+    #[test]
+    fn traces_read() {
+        read(FITS).unwrap();
+    }
+}

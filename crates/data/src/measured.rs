@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use glam::DVec2;
-use rtd_core::world::Lane;
+use rtd_core::world::{Lane, NodeIx};
 
 use crate::geom;
 use crate::roads::Roads;
@@ -32,21 +32,26 @@ impl Measured {
             let ends = [(edge.attr.from, pts[0]), (edge.attr.to, pts[pts.len() - 1])];
             edge.pts = pts;
             for (n, p) in ends {
-                let node = &mut roads.nodes[n.ix()];
-                let by = p - node.p;
-                node.p = p;
-                for &j in &node.edges {
-                    let e = &mut roads.edges[j as usize];
-                    if e.attr.from == n && e.pts[0] != p {
-                        bend(&mut e.pts, by);
-                    }
-                    if e.attr.to == n && e.pts[e.pts.len() - 1] != p {
-                        e.pts.reverse();
-                        bend(&mut e.pts, by);
-                        e.pts.reverse();
-                    }
-                }
+                move_node(roads, n, p);
             }
+        }
+    }
+}
+
+/// Moves a node, together with the ends of the roads there which end elsewhere.
+pub fn move_node(roads: &mut Roads, n: NodeIx, p: DVec2) {
+    let node = &mut roads.nodes[n.ix()];
+    let by = p - node.p;
+    node.p = p;
+    for &j in &node.edges {
+        let e = &mut roads.edges[j as usize];
+        if e.attr.from == n && e.pts[0] != p {
+            bend(&mut e.pts, by);
+        }
+        if e.attr.to == n && e.pts[e.pts.len() - 1] != p {
+            e.pts.reverse();
+            bend(&mut e.pts, by);
+            e.pts.reverse();
         }
     }
 }

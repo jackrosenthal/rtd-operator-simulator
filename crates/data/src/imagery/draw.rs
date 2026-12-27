@@ -251,14 +251,14 @@ impl Sheet {
         };
         let last = e.lanes.len() - 1;
         self.line(
-            &beside(&|s| drift.lane(0, s) - half),
+            &beside(&|s| drift.sides(e, 0, s).0),
             1.6,
             0xFFFFFF,
             alpha,
             false,
         );
         self.line(
-            &beside(&|s| drift.lane(last, s) + half),
+            &beside(&|s| drift.sides(e, last, s).1),
             1.6,
             0xFFFFFF,
             alpha,
@@ -269,7 +269,7 @@ impl Sheet {
             if k > 0 {
                 let same = e.lanes[k - 1].forward == l.forward;
                 let rgb = if same { 0xFFFFFF } else { 0xFFE000 };
-                let q = beside(&|s| middle + drift.lane(k, s) - f64::from(l.width) / 2.0);
+                let q = beside(&|s| drift.sides(e, k, s).0);
                 self.line(&q, 1.0, rgb, alpha / 5 * 4, false);
             }
             let rgb = match l.kind {

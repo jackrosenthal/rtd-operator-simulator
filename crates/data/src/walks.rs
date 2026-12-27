@@ -162,6 +162,7 @@ pub fn draw(roads: &mut Roads, walks: &[(usize, f64, Walk)]) -> usize {
             sidewalk_right: false,
             curb: None,
             surface: Surface::Concrete,
+            traced: None,
             ..e.attr.clone()
         };
         let (way, last) = (e.way, pts.len() - 1);

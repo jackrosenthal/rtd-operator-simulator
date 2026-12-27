@@ -1769,23 +1769,26 @@ impl Inputs<'_> {
                 }
                 // Meters of pavement left on each side; a slim island only
                 // parts a bike lane from the street.
-                let inset = if l.width < 1.2 { 0.1 } else { 0.3 };
+                let inset = match () {
+                    _ if e.traced.is_some() => 0.0,
+                    _ if l.width < 1.2 => 0.1,
+                    _ => 0.3,
+                };
                 // The lanes on both sides leave the room.
                 let side = |j: Option<usize>, sign: f64, s: f64| {
                     let (j, sign) = match j.filter(|&j| j < e.lanes.len()) {
                         Some(j) => (j, sign),
                         None => (i, -sign),
                     };
-                    e.lane_offset(j) as f64
-                        + drift.lane(j, s)
-                        + sign * e.lanes[j].width as f64 / 2.0
+                    let (left, right) = drift.sides(e, j, s);
+                    if sign < 0.0 { left } else { right }
                 };
                 let sides: Vec<(DVec2, DVec2)> = (0..r.p.len())
                     .filter(|&k| r.s[k] > from && r.s[k] < r.len() - to)
                     .filter_map(|k| {
                         let a = side(i.checked_sub(1), 1.0, r.s[k]) + inset;
                         let b = side(Some(i + 1), -1.0, r.s[k]) - inset;
-                        (b - a > (2.0 * inset).max(0.4))
+                        (b - a > (2.0 * inset).max(0.3))
                             .then(|| (r.p[k] - r.n[k] * a, r.p[k] - r.n[k] * b))
                     })
                     .collect();

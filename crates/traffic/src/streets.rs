@@ -6,7 +6,7 @@ use std::sync::Arc;
 use glam::{DVec2, DVec3};
 use rtd_core::world::*;
 use rtd_world::Turn;
-use rtd_world::surface::crosswalk::{Leg, Outward, Walk, crosswalks};
+use rtd_world::surface::crosswalk::{Leg, Outward, Walk, crosswalks, traced};
 use rtd_world::surface::junction::STOP_WIDTH;
 pub use rtd_world::surface::ribbon::travel;
 use rtd_world::surface::ribbon::{Drift, continuation, crossover, minor, street};
@@ -579,7 +579,9 @@ impl Streets {
                 let (_, t, half) = o.place(w.at);
                 w.clear(half, t)
             });
-            let stop = (!merge && control != Control::None).then_some(clear + 1.2 + STOP_WIDTH);
+            let painted = traced(&g, &legs[i].chain, |t| t.stops).map(|s| s + STOP_WIDTH / 2.0);
+            let stop = painted.unwrap_or(clear + 1.2 + STOP_WIDTH);
+            let stop = (!merge && control != Control::None).then_some(stop);
             // Between close intersections, both share the road.
             let between = self.to_junction(*n, *e);
             // Meters outward to a cut on one road of the chain.

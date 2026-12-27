@@ -144,14 +144,17 @@ impl LaneIndex {
             let mut before = -edge.width() as f64 / 2.0;
             let drift = self.drifts.get(&s.edge);
             for (n, lane) in edge.lanes.iter().enumerate() {
-                let shift = drift.map_or(0.0, |d| d.lane(n, s.start as f64 + on));
-                let center = before + lane.width as f64 / 2.0 + shift;
+                let (left, right_side) = drift.map_or_else(
+                    || (before, before + lane.width as f64),
+                    |d| d.sides(edge, n, s.start as f64 + on),
+                );
                 before += lane.width as f64;
+                let (center, half) = ((left + right_side) / 2.0, (right_side - left) / 2.0);
                 if !keep(EdgeIx(s.edge), lane.kind) {
                     continue;
                 }
                 let side = right - center;
-                let outside = ((side.abs() - lane.width as f64 / 2.0).max(0.0)).hypot(beyond);
+                let outside = ((side.abs() - half).max(0.0)).hypot(beyond);
                 if outside > reach {
                     continue;
                 }

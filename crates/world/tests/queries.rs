@@ -88,6 +88,7 @@ impl Town {
             layer: 0,
             surface: Surface::Asphalt,
             lit: false,
+            traced: None,
         });
         for n in [a, b] {
             self.0.nodes[n.ix()].edges.push(e);

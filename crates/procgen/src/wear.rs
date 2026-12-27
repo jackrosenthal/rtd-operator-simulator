@@ -325,13 +325,12 @@ fn joints(brush: &mut Brush, road: &Road, slabs: f64, yards: &Yards, m: &GroundM
         s += SLAB;
     }
     for i in 0..road.e.lanes.len().saturating_sub(1) {
-        let o = road.e.lane_offset(i) as f64 + road.e.lanes[i].width as f64 / 2.0;
         along(
             brush,
             road,
             0.0,
             len,
-            |s| o + road.drift.lane(i, s) + 0.12,
+            |s| road.drift.sides(road.e, i, s).1 + 0.12,
             |b, p| {
                 if !yards.poured(b.drape, p[0]) && !boulder::jointed(b.world(p[0])) {
                     b.stroke(m.sealant, p, 2.0 * wide, [1.0, 1.0, 1.0, alpha]);
@@ -430,7 +429,7 @@ fn across(
     while s < len - 2.0 {
         // Many end at the joint between two lanes.
         let i = dice.pick(road.e.lanes.len());
-        let joint = road.e.lane_offset(i) as f64 + road.e.lanes[i].width as f64 / 2.0;
+        let joint = road.drift.sides(road.e, i, s).1;
         let (from, to) = match dice.pick(5) {
             0 => (-half, joint),
             1 if joint < half - 1.0 => (joint, half),
@@ -480,7 +479,6 @@ fn between(
         if dice.roll() as f64 > 0.2 + 0.8 * age {
             continue;
         }
-        let o = road.e.lane_offset(i) as f64 + road.e.lanes[i].width as f64 / 2.0;
         let mut s = dice.range(0.0, 25.0) as f64;
         while s < len - 4.0 {
             let end = (s + dice.range(12.0, 60.0) as f64).min(len);
@@ -490,7 +488,7 @@ fn between(
                 .map(|k| {
                     wander = (wander + dice.range(-0.06, 0.06) as f64).clamp(0.08, 0.45);
                     let at = s + (end - s) * k as f64 / n as f64;
-                    road.at(at, o + road.drift.lane(i, at) + wander).0
+                    road.at(at, road.drift.sides(road.e, i, at).1 + wander).0
                 })
                 .collect();
             brush.crack(m.sealant, &line, 0.07, sealed, dice);

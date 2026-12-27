@@ -215,6 +215,7 @@ fn serving(roads: &Roads, (p, dir): (DVec2, DVec2)) -> Option<(u32, f64, f64)> {
         .edges
         .iter()
         .enumerate()
+        .filter(|(_, e)| e.attr.traced.is_none())
         .filter(|(_, e)| center_running(&e.attr) && e.pts[0].distance(p) < 400.0)
         .filter_map(|(i, e)| {
             let cum = geom::cumulative(&e.pts);

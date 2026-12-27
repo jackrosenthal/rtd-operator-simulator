@@ -493,6 +493,7 @@ mod tests {
             layer: 0,
             surface: Surface::Asphalt,
             lit: false,
+            traced: None,
         };
         let node = |i: usize| RoadNode {
             pos: point(i),

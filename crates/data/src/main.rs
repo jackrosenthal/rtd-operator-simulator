@@ -60,6 +60,7 @@ mod strands;
 mod survey;
 mod textures;
 mod tiles;
+mod traced;
 mod tracks;
 mod trees;
 mod trust;

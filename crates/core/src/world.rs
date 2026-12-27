@@ -1,6 +1,8 @@
 //! Geographic data, compiled from OpenStreetMap, USGS 3DEP, and local open
 //! data.  Positions are world meters (see [`crate::geo`]) unless noted.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::geo::TileId;
@@ -162,6 +164,52 @@ pub struct RoadEdge {
     pub layer: i8,
     pub surface: Surface,
     pub lit: bool,
+    pub traced: Option<Arc<Traced>>,
+}
+
+/// What lies along the border of a lane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Paint {
+    None,
+    Curb,
+    Dash,
+    Dots,
+    Solid,
+    Wide,
+    Yellow,
+    YellowDash,
+    /// Solid outside, and broken toward a two-way left-turn lane.
+    YellowTurn,
+    DoubleYellow,
+}
+
+/// Borders of an edge's lanes, traced from aerial photos.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Traced {
+    /// Of each border, left to right: one more than there are lanes.
+    pub paint: Vec<Paint>,
+    /// Meters along the edge's `points`.
+    pub s: Vec<f32>,
+    /// For each `s`, meters from the centerline to each border, positive to the
+    /// right.
+    pub borders: Vec<f32>,
+    /// Meters from `from` and from `to` to the middle of the stop bar there, and
+    /// of the crosswalk.
+    pub stops: [Option<f32>; 2],
+    pub crosswalks: [Option<f32>; 2],
+}
+
+impl Traced {
+    pub fn border(&self, i: usize, s: f64) -> f64 {
+        let k = self.s.partition_point(|&x| f64::from(x) < s);
+        let at = |k: usize| f64::from(self.borders[k * self.paint.len() + i]);
+        if k == 0 || k == self.s.len() {
+            return at(k.min(self.s.len() - 1));
+        }
+        let (a, b) = (f64::from(self.s[k - 1]), f64::from(self.s[k]));
+        let t = (s - a) / (b - a).max(1e-6);
+        at(k - 1) + (at(k) - at(k - 1)) * t
+    }
 }
 
 impl RoadEdge {
