@@ -204,7 +204,7 @@ impl SurfaceBuilder {
     }
 
     /// Stretches of `r` with the pavement `s`, in meters along the edge.
-    pub(super) fn paved(&self, r: &Ribbon, s: Surface) -> Vec<(f64, f64)> {
+    pub(super) fn paved_as(&self, r: &Ribbon, s: Surface) -> Vec<(f64, f64)> {
         let len = r.len();
         let [from, to] = self.poured(EdgeIx(r.edge));
         let own = self.roads.edges[r.edge as usize].surface == s;

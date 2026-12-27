@@ -590,7 +590,7 @@ impl Inputs<'_> {
                 .filter(|r| !r.minor)
                 .flat_map(|r| {
                     let r = *r;
-                    let parts = self.builder.paved(r, s).into_iter();
+                    let parts = self.builder.paved_as(r, s).into_iter();
                     parts.map(move |(a, b)| r.cut(a, b))
                 })
                 .flat_map(|r| {
