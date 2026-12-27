@@ -30,7 +30,7 @@ use crate::sound::Sounds;
 use crate::training::lessons::LESSONS;
 use crate::training::menu::{self, Paused};
 use crate::training::panel::Choice;
-use crate::ui::explore::{self, MenuChoice, StartPage};
+use crate::ui::explore::{self, MenuChoice, StartPage, StillChoice};
 use crate::ui::paint::Painter;
 use crate::ui::poster::{self, Poster};
 use crate::ui::screens::{self, ExtrasChoice, PauseChoice, Scenic, TitleChoice};
@@ -715,7 +715,10 @@ impl Game {
         // Another scale would lay the text out anew.
         let root = raw.viewports.entry(raw.viewport_id).or_default();
         root.native_pixels_per_point = self.ctx.native_pixels_per_point();
+        // A still picture shows the city alone.
+        self.explore.clean = self.explore.still();
         self.frame(0.0, raw, glam::Vec2::ZERO, capture.target());
+        self.explore.clean = false;
         let name = jiff::Timestamp::now().strftime("%Y-%m-%d-%H%M%S");
         let folder = self.config.flags.folder.join("screenshots");
         let path = folder.join(format!("{name}.png"));
@@ -824,10 +827,27 @@ impl Game {
             }
             return None;
         }
+        if self.explore.clean {
+            return None;
+        }
         let r = (self.explore).readout(self.input.device(), &self.config.bindings)?;
         let cover = self.explore.flight().map_or(0.0, |f| f.cover());
         let p = &self.config.play;
         explore::display(ui.ctx(), &r, p.units, p.hud, p.drone_controls, cover);
+        if p.hud
+            && let Some(f) = self.explore.flight_mut()
+            && let Some(mut light) = f.light()
+        {
+            let mut zoom = f.drone.zoom();
+            let choice = explore::still(ui.ctx(), &mut light, &mut zoom);
+            f.drone.set_zoom(zoom);
+            f.set_light((choice != Some(StillChoice::Continue)).then_some(light));
+            match choice {
+                Some(StillChoice::Save) => self.want_screenshot = true,
+                Some(StillChoice::Continue) => self.sounds.set_paused(false),
+                None => {}
+            }
+        }
         None
     }
 
@@ -835,7 +855,7 @@ impl Game {
         let chosen = explore::menu(ui);
         Some(match chosen.or(resume.then_some(MenuChoice::Continue))? {
             MenuChoice::Continue => {
-                self.sounds.set_paused(false);
+                self.sounds.set_paused(self.explore.still());
                 Screen::Flight
             }
             MenuChoice::Change => {

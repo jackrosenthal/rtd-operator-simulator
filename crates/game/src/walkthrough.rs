@@ -544,6 +544,7 @@ impl Player {
             "H does not hide the controls",
         );
         self.press(KeyCode::KeyH);
+        self.still_picture()?;
         self.press(KeyCode::Escape);
         self.need("Place, time, and weather")?;
         self.click("Place, time, and weather")?;
@@ -561,6 +562,29 @@ impl Player {
         self.press(KeyCode::Escape);
         self.click("Main menu")?;
         self.title()
+    }
+
+    /// Freezes the moment under the drone, and saves a picture.
+    fn still_picture(&mut self) -> Result<()> {
+        let now = |p: &Self| p.game.explore.flight().map(|f| f.now());
+        self.press(KeyCode::KeyP);
+        self.need("Save the picture")?;
+        let before = now(self);
+        self.frames(20);
+        self.expect(now(self) == before, "time goes on in a still picture");
+        self.picture("a still picture");
+        self.click("Save the picture")?;
+        let wanted = std::mem::take(&mut self.game.want_screenshot);
+        self.expect(wanted, "the button saves no picture");
+        let target = self.capture.target();
+        let (format, width, height) = (target.format, target.width, target.height);
+        let saved = self.game.screenshot(format, width, height)?;
+        println!("  screenshot {}", saved.display());
+        self.frames(3);
+        self.click("Continue")?;
+        self.frames(20);
+        self.expect(now(self) > before, "time stays still after a picture");
+        Ok(())
     }
 
     fn choose_work(&mut self) -> Result<()> {

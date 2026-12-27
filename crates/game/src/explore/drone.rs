@@ -26,7 +26,7 @@ const TILT: (f64, f64) = (-1.5, 0.7);
 /// Speed at which the drone may approach a limit, per meter of the gap.
 const YIELD: f64 = 1.6;
 /// Strongest lens.
-const LENS: f64 = 4.0;
+pub const LENS: f64 = 4.0;
 
 /// What the player asks for.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -80,6 +80,15 @@ impl Drone {
 
     pub fn velocity(&self) -> DVec3 {
         self.velocity
+    }
+
+    /// Magnification which the lens turns to.
+    pub fn zoom(&self) -> f64 {
+        self.lens.1.exp()
+    }
+
+    pub fn set_zoom(&mut self, zoom: f64) {
+        self.lens.1 = zoom.clamp(1.0, LENS).ln();
     }
 
     /// Stops at once.

@@ -487,6 +487,9 @@ landmark took to build.
 another thread moves between two frames (`life.rs`).  Traffic lives around the
 middle of the picture, so the focus follows the camera.
 
+For a picture, a flight can stand still.  The `Light` then sets the sun, the
+weather, and the clocks apart from the traffic, which keeps its moment.
+
 `assets/menu/places.toml` lists the places where a flight can start, each with a
 picture in `assets/menu/places`.  To draw the pictures again, run:
 
