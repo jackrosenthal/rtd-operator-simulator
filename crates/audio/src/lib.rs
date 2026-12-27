@@ -346,6 +346,12 @@ pub enum Event<'a> {
         id: &'a str,
         variables: Variables<'a>,
     },
+    /// Queues several announcements which no other line may split.
+    Announcements {
+        vehicle: VehicleId,
+        ids: &'a [&'a str],
+        variables: Variables<'a>,
+    },
     /// The operator speaks over the PA, which cuts off the automatic voice.
     Operator {
         vehicle: VehicleId,

@@ -1,5 +1,7 @@
 //! Feeds the audio engine from the simulation.
 
+use std::collections::HashSet;
+
 use glam::{DQuat, DVec3, Vec3};
 use rtd_audio::{
     Ambience, AudioEngine, CarInput, CarKind, Details, Enclosure, Event, Fixture, FixtureKind,
@@ -16,6 +18,7 @@ use rtd_race::client::Run;
 use rtd_race::race::{GO, Pickup};
 use rtd_render::Camera;
 use rtd_traffic::Traffic;
+use serde::Deserialize;
 
 use crate::config;
 use crate::race::arena::Arena;
@@ -37,6 +40,8 @@ const MALL: &str = "FreeRide";
 
 pub struct Sounds {
     engine: AudioEngine,
+    /// Stops where riders cross a bike lane to the sidewalk.
+    islands: HashSet<String>,
     /// The stop announced last, by trip.
     called: Option<(usize, usize)>,
     doors_open: bool,
@@ -165,9 +170,22 @@ fn cars_near(traffic: &Traffic, ear: DVec3, pavement: Pavement) -> impl Iterator
     near.filter_map(move |v| car_input(v, pavement))
 }
 
+#[derive(Deserialize)]
+struct Islands {
+    stops: Vec<Island>,
+}
+
+#[derive(Deserialize)]
+struct Island {
+    id: String,
+}
+
 impl Sounds {
     pub fn new(dir: &std::path::Path, sound: &config::Sound) -> Self {
+        let islands: Islands = rtd_core::assets::load("service/island_stops.toml")
+            .expect("shipped island stops are valid");
         Self {
+            islands: islands.stops.into_iter().map(|s| s.id).collect(),
             engine: AudioEngine::new(dir, volumes(sound)),
             called: None,
             doors_open: false,
@@ -593,6 +611,13 @@ impl Sounds {
                 VehicleClass::CommuterRail => {
                     self.announce(sim, "crt-next-station", &[("station", &name)]);
                 }
+                _ if self.islands.contains(&stops[next].id) => {
+                    self.engine.play(Event::Announcements {
+                        vehicle: car(0),
+                        ids: &["bus-stop", "bus-cross-bike-lane"],
+                        variables: &[("stop", &name)],
+                    });
+                }
                 _ => self.announce(sim, "bus-stop", &[("stop", &name)]),
             }
         }
@@ -613,14 +638,12 @@ impl Sounds {
                 (VehicleClass::CommuterRail, false) => {
                     self.announce(sim, "crt-doors-closing", &[]);
                 }
-                (_, true) => {
-                    self.announce(
-                        sim,
-                        "bus-door-open",
-                        &[("route", &route), ("destination", &sign)],
-                    );
-                    self.announce(sim, "bus-strollers", &[]);
-                }
+                (_, true) if route == MALL => self.announce(sim, "mall-door-open", &[]),
+                (_, true) => self.announce(
+                    sim,
+                    "bus-door-open",
+                    &[("route", &route), ("destination", &sign)],
+                ),
                 (_, false) if route == MALL => self.announce(sim, "mall-doors-closing", &[]),
                 (_, false) => {}
             }

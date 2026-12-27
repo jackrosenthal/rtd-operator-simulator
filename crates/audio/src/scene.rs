@@ -282,7 +282,12 @@ impl Mix {
                 vehicle,
                 id,
                 variables,
-            } => self.announce(vehicle, id, variables),
+            } => self.announce(vehicle, &[id], variables),
+            Event::Announcements {
+                vehicle,
+                ids,
+                variables,
+            } => self.announce(vehicle, ids, variables),
             Event::Operator {
                 vehicle,
                 text,
@@ -306,7 +311,7 @@ impl Mix {
                     chime: None,
                     first: None,
                 };
-                self.say("operator", text, variables, line);
+                self.say("operator", &[text], variables, line);
             }
             Event::Radio {
                 from,
@@ -324,7 +329,7 @@ impl Mix {
                     chime: None,
                     first: None,
                 };
-                self.say(voice, text, variables, line);
+                self.say(voice, &[text], variables, line);
             }
             Event::Speak {
                 spot,
@@ -401,16 +406,24 @@ impl Mix {
             .clone()
     }
 
-    fn announce(&mut self, vehicle: VehicleId, id: &str, variables: Variables) {
-        let Some(a) = self.script.announcements.iter().find(|a| a.id == id) else {
-            warn!("no announcement {id:?}");
+    fn announce(&mut self, vehicle: VehicleId, ids: &[&str], variables: Variables) {
+        let mut entries = Vec::new();
+        for id in ids {
+            match self.script.announcements.iter().find(|a| a.id == *id) {
+                Some(a) => entries.push(a),
+                None => warn!("no announcement {id:?}"),
+            }
+        }
+        let Some(a) = entries.first() else {
             return;
         };
         let is_here = |(k, v): &(&str, &str)| *k == "station" && a.stations.iter().any(|s| s == v);
         if !a.stations.is_empty() && !variables.iter().any(is_here) {
             return;
         }
-        let (service, text, chime) = (a.service.clone(), a.text.clone(), a.chime.clone());
+        let (service, chime) = (a.service.clone(), a.chime.clone());
+        let texts: Vec<String> = entries.iter().map(|a| a.text.clone()).collect();
+        let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
         let variables: Vec<(&str, String)> = variables
             .iter()
             .map(|&(k, v)| {
@@ -465,10 +478,10 @@ impl Mix {
             }
             _ => {}
         }
-        self.say(&service, &text, &variables, line);
+        self.say(&service, &texts, &variables, line);
     }
 
-    fn say(&mut self, voice: &str, template: &str, variables: Variables, line: Line) {
+    fn say(&mut self, voice: &str, templates: &[&str], variables: Variables, line: Line) {
         let audible = match line.channel {
             Channel::Interior(id) => self.own == Some(id),
             Channel::Exterior(id) => self.rigs.iter().any(|r| r.id == id),
@@ -478,7 +491,10 @@ impl Mix {
             return;
         };
         let variables = variables.iter().map(|(k, v)| (*k, v.to_string())).collect();
-        let clips = voices.compose(voice, template, &variables);
+        let clips: Vec<_> = templates
+            .iter()
+            .flat_map(|t| voices.compose(voice, t, &variables))
+            .collect();
         if !clips.is_empty() {
             self.requests
                 .insert(voices.load(clips), Request::Line(line));
