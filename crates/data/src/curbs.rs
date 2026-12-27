@@ -132,6 +132,9 @@ pub struct Section {
     pub left: f64,
     /// Paint alone parts the road from another one beside it.
     pub shared: bool,
+    /// The left edge is a guess, halfway to the other half of the street, and
+    /// the right edge is a curb.
+    pub split: bool,
     /// Lanes which run the same way as those of the road lie on the same ground.
     pub crowded: bool,
     /// Where only a slip lane crowds the road on one side, the right and left
@@ -210,7 +213,7 @@ pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<
             let side = geom::left(d);
             let (a, b) = (p + side * from, p + side * to);
             let (mut right, mut left) = (from, to);
-            let (mut shared, mut crowded) = (false, false);
+            let (mut shared, mut crowded, mut split) = (false, false, false);
             let (mut slips, mut others) = ([false; 2], false);
             let (lo, hi) = (a.min(b), a.max(b));
             for o in index.locate(AABB::from_corners(lo.to_array(), hi.to_array())) {
@@ -241,7 +244,10 @@ pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<
                     }
                 }
                 if at > 0.0 {
-                    left = left.min((half + at - theirs) / 2.0);
+                    let edge = (half + at - theirs) / 2.0;
+                    if edge < left {
+                        (left, split) = (edge, halves);
+                    }
                 } else {
                     right = right.max((at + theirs - half) / 2.0);
                 }
@@ -258,6 +264,7 @@ pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<
                     right,
                     left,
                     shared,
+                    split: split && right == from,
                     crowded,
                     clear: clear.filter(paved),
                 },
@@ -277,6 +284,7 @@ pub fn typical(all: &[(f64, Section)]) -> Option<Section> {
         right: median(&|s| s.right)?,
         left: median(&|s| s.left)?,
         shared: all.iter().filter(|s| s.1.shared).count() * 2 > all.len(),
+        split: all.iter().filter(|s| s.1.split).count() * 2 > all.len(),
         crowded: all.iter().all(|s| s.1.crowded),
         clear: None,
     })

@@ -1350,6 +1350,7 @@ mod tests {
             right: -half,
             left: half,
             shared: false,
+            split: false,
             crowded: false,
             clear: None,
         };

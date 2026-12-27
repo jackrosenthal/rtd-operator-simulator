@@ -82,30 +82,6 @@ place = "17th Street to 18th Street, with angled parking on the northwest side"
 
 [[lanes]]
 street = "17th Street"
-from = [39.751277, -104.997684]
-to = [39.750906, -104.997207]
-lanes = ">parking 2.3 >drive 3.3 >drive 3.4 >drive 3.4 >parking 2.4"
-source = "DRAPP"
-place = "Blake Street to Market Street, before the bus lanes"
-
-[[lanes]]
-street = "17th Street"
-from = [39.750746, -104.997002]
-to = [39.748223, -104.993707]
-lanes = ">parking 2.6 >drive 3.8 >drive 3.2 >drive 3.2 >bus 2.8 >bus:through+right 2.8"
-source = "DRAPP"
-place = "Market Street to Curtis Street, with two bus lanes"
-
-[[lanes]]
-street = "17th Street"
-from = [39.748070, -104.993509]
-to = [39.744158, -104.988425]
-lanes = ">drive 3.3 >drive 3.0 >drive 3.0 >bus 2.7 >bus:through+right 2.6"
-source = "DRAPP"
-place = "Curtis Street to Glenarm Place, with two bus lanes"
-
-[[lanes]]
-street = "17th Street"
 from = [39.744050, -104.988285]
 to = [39.743596, -104.987701]
 lanes = ">drive 3.0 >drive 3.1 >drive 3.0 >drive 3.0 >bus 3.1"
@@ -343,14 +319,6 @@ to = [39.716400, -104.987512]
 lanes = "<bus 3.2 <drive 3.0 <drive 3.0 <drive 3.0 <drive:left 3.0 median 0.9 <bike 3.0"
 source = "Esri; the bikeway came after DRAPP"
 place = "Turn pocket at Alameda Avenue"
-
-[[lanes]]
-street = "15th Street"
-from = [39.741700, -104.990080]
-to = [39.747350, -104.997420]
-lanes = ">bike 2.2 >shoulder 0.8 >drive 3.3 >drive 3.3 >bus 3.4 >parking 2.8"
-source = "DRAPP, NAIP; posts guard the bike lane"
-place = "Cleveland Place to Arapahoe Street"
 
 [[lanes]]
 street = "19th Street"
@@ -1015,3 +983,779 @@ to = [39.696030, -104.922178]
 lanes = "<drive:right 5.4 <drive 4.6 >drive 4.6 >drive:right 5.4"
 source = "DRAPP"
 place = "Bridge at Cherry Creek South Drive"
+
+[[lanes]]
+street = "Blake Street"
+from = [39.754181, -104.994476]
+to = [39.753414, -104.995462]
+lanes = ">bike 2.1 >drive 3.3 >drive 3.3 >parking 2.8"
+source = "Esri, 2025-09-06"
+place = "bike lane at the left curb, post row beside"
+
+[[lanes]]
+street = "Blake Street"
+from = [39.753063, -104.995916]
+to = [39.752490, -104.996658]
+lanes = ">bike 2.0 >shoulder 1.3 >drive 3.3 >drive 3.3 >parking 2.7"
+source = "Esri, 2025-09-06"
+place = "no bus lane yet"
+
+[[lanes]]
+street = "Blake Street"
+from = [39.752394, -104.996781]
+to = [39.751373, -104.998099]
+lanes = ">bike 1.8 >parking 2.4 >drive 3.1 >drive 3.1 >bus 3.8"
+source = "Esri, 2025-09-06"
+place = "red panels at the right curb"
+
+[[lanes]]
+street = "Blake Street"
+from = [39.751342, -104.998141]
+to = [39.750161, -104.999664]
+lanes = ">bike 1.8 >parking 2.4 >drive 3.1 >drive 3.1 >bus 3.8"
+source = "Esri, 2025-09-06"
+place = "line and red panel"
+
+[[lanes]]
+street = "Blake Street"
+from = [39.749499, -105.000538]
+to = [39.748846, -105.001343]
+lanes = ">bike 1.8 >parking 2.4 >drive 3.1 >drive 3.1 >bus 3.6"
+source = "Esri, 2025-09-06"
+place = "two solid lines toward Speer"
+
+[[lanes]]
+street = "Market Street"
+from = [39.748192, -105.000468]
+to = [39.748737, -104.999771]
+lanes = ">parking 2.4 >drive 3.5 >drive 3.5 >bus 3.2 >shoulder 0.9 >bike 1.9"
+source = "Esri, 2025-09-06"
+place = "red panels, line at both sides of the bus lane"
+
+[[lanes]]
+street = "Market Street"
+from = [39.748988, -104.999436]
+to = [39.749463, -104.998814]
+lanes = ">parking 2.4 >drive 3.4 >drive 3.4 >bus 3.2 >shoulder 0.6 >bike 1.8"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "Market Street"
+from = [39.752784, -104.994537]
+to = [39.753581, -104.993506]
+lanes = ">parking 2.4 >drive 3.2 >drive 3.1 >shoulder 1.2 >bike 1.8"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "Market Street"
+from = [39.753709, -104.993342]
+to = [39.755051, -104.991616]
+lanes = ">parking 2.4 >drive 3.1 >drive 3.1 >parking 2.4 >shoulder 1.0 >bike 1.8"
+source = "Esri, 2025-09-06"
+place = "parked cars between lane and buffer"
+
+[[lanes]]
+street = "17th Street"
+from = [39.751375, -104.997821]
+to = [39.750676, -104.996912]
+lanes = ">bike 2.0 >shoulder 0.6 >parking 2.3 >drive 3.2 >drive 3.3 >bus 3.9"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "17th Street"
+from = [39.750611, -104.996831]
+to = [39.750482, -104.996668]
+lanes = ">bike 2.2 >shoulder 1.1 >parking 2.5 >drive 3.0 >drive 3.1 >bus 4.4"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "17th Street"
+from = [39.750470, -104.996651]
+to = [39.749917, -104.995915]
+lanes = ">bike 2.2 >shoulder 1.1 >parking 2.5 >drive 3.0 >drive 3.1 >bus 2.8 >drive:right 3.7"
+source = "Esri, 2025-09-06"
+place = "right-turn lane beside the red bus lane"
+
+[[lanes]]
+street = "17th Street"
+from = [39.749820, -104.995793]
+to = [39.749135, -104.994899]
+lanes = ">bike 1.7 >shoulder 1.1 >parking 2.7 >drive 3.0 >drive 3.1 >bus 2.7 >bus:through+right 2.7"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "17th Street"
+from = [39.749122, -104.994882]
+to = [39.748868, -104.994552]
+lanes = ">bike 1.7 >shoulder 1.1 >parking 2.7 >drive 3.0 >drive 3.1 >bus 2.7 >drive:right 3.1"
+source = "Esri, 2025-09-06"
+place = "right-turn lane"
+
+[[lanes]]
+street = "17th Street"
+from = [39.748855, -104.994535]
+to = [39.748198, -104.993687]
+lanes = ">bike 1.7 >shoulder 1.1 >parking 2.7 >drive 3.0 >drive 3.1 >bus 2.7 >bus:through+right 2.7"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "17th Street"
+from = [39.748038, -104.993482]
+to = [39.747860, -104.993250]
+lanes = ">bike 1.9 >shoulder 0.9 >drive 3.0 >drive 3.0 >bus 2.7 >bus:through+right 2.6"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "17th Street"
+from = [39.747847, -104.993233]
+to = [39.747530, -104.992819]
+lanes = ">bike 1.9 >shoulder 0.9 >drive 3.0 >drive 3.0 >bus 2.7 >drive:right 2.6"
+source = "Esri, 2025-09-06"
+place = "right-turn arrows"
+
+[[lanes]]
+street = "17th Street"
+from = [39.747518, -104.992802]
+to = [39.746496, -104.991469]
+lanes = ">bike 1.9 >shoulder 0.9 >drive 3.0 >drive 3.0 >bus 2.7 >bus:through+right 2.6"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "17th Street"
+from = [39.746484, -104.991452]
+to = [39.746199, -104.991079]
+lanes = ">bike 1.9 >shoulder 0.9 >drive 3.0 >drive 3.0 >bus 2.7 >drive:right 2.6"
+source = "Esri, 2025-09-06"
+place = "right-turn arrows"
+
+[[lanes]]
+street = "17th Street"
+from = [39.746186, -104.991062]
+to = [39.745163, -104.989732]
+lanes = ">bike 1.9 >shoulder 0.9 >drive 3.0 >drive 3.0 >bus 2.7 >bus:through+right 2.6"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "17th Street"
+from = [39.745150, -104.989715]
+to = [39.744864, -104.989343]
+lanes = ">bike 1.9 >shoulder 0.9 >drive 3.0 >drive 3.0 >bus 2.7 >drive:right 2.6"
+source = "Esri, 2025-09-06"
+place = "right-turn arrows"
+
+[[lanes]]
+street = "17th Street"
+from = [39.744851, -104.989327]
+to = [39.744460, -104.988826]
+lanes = ">bike 1.9 >shoulder 0.9 >drive 3.0 >drive 3.0 >bus 2.7 >bus:through+right 2.6"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "17th Street"
+from = [39.744448, -104.988809]
+to = [39.744259, -104.988559]
+lanes = ">bike 1.9 >shoulder 0.9 >drive 3.0 >drive 3.0 >bus 2.7 >drive:right 2.6"
+source = "Esri, 2025-09-06"
+place = "right-turn arrows"
+
+[[lanes]]
+street = "Larimer Street"
+from = [39.754692, -104.990341]
+to = [39.753034, -104.992483]
+lanes = ">parking 2.4 >drive 3.2 >drive 3.2 >parking 2.6 >shoulder 0.9 >bike 2.2"
+source = "Esri, 2025-09-06"
+place = "parked cars between lane and buffer"
+
+[[lanes]]
+street = "Larimer Street"
+from = [39.752907, -104.992649]
+to = [39.750194, -104.996148]
+lanes = ">parking 2.5 >drive 3.2 >drive 3.2 >drive 3.2 >parking 2.7 >shoulder 1.1 >bike 2.2"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "15th Street"
+from = [39.742349, -104.990916]
+to = [39.742615, -104.991264]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >bus 2.8"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.742628, -104.991280]
+to = [39.742845, -104.991561]
+lanes = ">bike 2.1 >shoulder 0.8 >drive:left+through 3.2 >drive 3.2 >bus 3.2 >drive:right 2.8"
+source = "DRAPP"
+place = "right-turn arrows at the curb"
+
+[[lanes]]
+street = "15th Street"
+from = [39.742997, -104.991759]
+to = [39.743226, -104.992057]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >bus 2.8"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.743239, -104.992073]
+to = [39.743494, -104.992402]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >drive:right 2.8"
+source = "DRAPP"
+place = "right-turn arrows at the curb"
+
+[[lanes]]
+street = "15th Street"
+from = [39.743672, -104.992633]
+to = [39.744165, -104.993282]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >bus 2.8"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.744306, -104.993463]
+to = [39.744588, -104.993824]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >bus 2.8"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.744600, -104.993840]
+to = [39.744835, -104.994147]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >drive:right 2.8"
+source = "DRAPP"
+place = "right-turn arrows at the curb"
+
+[[lanes]]
+street = "15th Street"
+from = [39.745006, -104.994371]
+to = [39.745419, -104.994909]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >bus 2.8"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.745431, -104.994925]
+to = [39.745527, -104.995049]
+lanes = ">bike 2.1 >shoulder 0.8 >drive:left+through 3.2 >drive 3.2 >bus 3.2 >bus 2.8"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.745667, -104.995230]
+to = [39.745884, -104.995511]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >bus 2.8"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.745896, -104.995527]
+to = [39.746185, -104.995896]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >drive:right 2.8"
+source = "DRAPP"
+place = "right-turn arrows at the curb"
+
+[[lanes]]
+street = "15th Street"
+from = [39.746344, -104.996103]
+to = [39.746743, -104.996626]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >bus 4.0"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.746756, -104.996642]
+to = [39.746834, -104.996739]
+lanes = ">bike 2.1 >shoulder 0.8 >drive:left+through 3.2 >drive 3.2 >bus 3.2 >bus 4.0"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.747045, -104.997009]
+to = [39.747287, -104.997322]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >bus 4.0"
+source = "DRAPP"
+place = "BUS ONLY across both right lanes"
+
+[[lanes]]
+street = "15th Street"
+from = [39.747300, -104.997339]
+to = [39.747540, -104.997655]
+lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >drive:right 4.0"
+source = "DRAPP"
+place = "right-turn arrows at the curb"
+
+[[lanes]]
+street = "North Broadway"
+from = [39.727120, -104.987442]
+to = [39.725706, -104.987458]
+lanes = ">bike 2.4 median 0.6 >drive:left 3.0 >drive:left+through 2.9 >drive 3.1 >drive 3.1 >drive 3.1 >bus 3.7"
+source = "Esri, 2025-09-06"
+place = "Speer to 5th"
+
+[[lanes]]
+street = "30th Street"
+from = [40.008602, -105.253500]
+to = [40.011351, -105.253501]
+lanes = "<drive 2.8 <drive 3.0 >drive 3.0 >drive 2.9"
+source = "Esri, 2025-10-22"
+place = "narrowed; bikes ride behind the curb"
+
+[[lanes]]
+street = "15th Street"
+from = [39.741714, -104.990089]
+to = [39.742298, -104.990850]
+lanes = ">bike 2.2 >shoulder 0.8 >drive 3.3 >drive 3.3 >bus 3.4 >parking 2.8"
+source = "DRAPP"
+place = "parked cars at the curb by the convention center"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000159, -105.226525]
+to = [40.000100, -105.227650]
+lanes = ">drive 3.3 >shoulder 2.8 >bike 2.4"
+source = "Esri, 2025-10-22"
+place = "one lane west of 55th Street, with a wide buffer"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000100, -105.227674]
+to = [40.000099, -105.228002]
+lanes = ">drive:left 3.4 >drive 3.4 >shoulder 2.8 >bike 2.4"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000100, -105.228060]
+to = [40.000103, -105.228728]
+lanes = ">drive 3.3 >shoulder 2.8 >bike 2.4"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000103, -105.228786]
+to = [40.000101, -105.228985]
+lanes = ">drive:left 3.3 >drive 3.3 >shoulder 2.8 >bike 2.4"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000102, -105.229032]
+to = [40.000107, -105.229290]
+lanes = ">drive:left 3.3 >drive 3.2 >shoulder 0.6 >bike 2.0 >drive:right 3.4"
+source = "Esri, 2025-10-22"
+place = "bike lane left of the right-turn lane"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000108, -105.229313]
+to = [40.000110, -105.229407]
+lanes = ">drive:left 3.3 >drive 2.7 >shoulder 1.5 >bike 2.0 >drive:right 3.4"
+source = "Esri, 2025-10-22"
+place = "bike lane left of the right-turn lane"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000114, -105.229688]
+to = [40.000120, -105.230601]
+lanes = ">drive 3.2 >shoulder 2.8 >bike 2.5"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000132, -105.231128]
+to = [40.000150, -105.231538]
+lanes = ">drive 3.1 >drive 3.1 >shoulder 0.8 >bike 2.0"
+source = "Esri, 2025-10-22"
+place = "the second lane begins"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000132, -105.234173]
+to = [40.000144, -105.234606]
+lanes = ">drive:left 3.1 >drive:left 3.1 >drive 3.2 >drive 3.4 >shoulder 2.6 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000164, -105.234992]
+to = [40.000162, -105.235449]
+lanes = ">drive 3.5 >drive 3.3 >shoulder 2.6 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000162, -105.235484]
+to = [40.000161, -105.236245]
+lanes = ">drive:left 3.1 >drive 3.0 >drive 3.4 >shoulder 2.5 >bike 2.3"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000174, -105.236632]
+to = [40.000156, -105.239431]
+lanes = ">drive 3.1 >drive 3.4 >shoulder 2.5 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000156, -105.239466]
+to = [40.000159, -105.239969]
+lanes = ">drive:left 2.9 >drive 3.0 >drive 3.3 >shoulder 2.5 >bike 2.3"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000168, -105.240227]
+to = [40.000154, -105.242921]
+lanes = ">drive 3.0 >drive 3.2 >shoulder 2.7 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000154, -105.242956]
+to = [40.000167, -105.243389]
+lanes = ">drive:left 3.1 >drive 3.2 >drive 3.2 >shoulder 2.6 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000177, -105.243600]
+to = [40.000141, -105.245907]
+lanes = ">drive 3.2 >drive 3.3 >shoulder 2.4 >bike 2.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000139, -105.245942]
+to = [40.000117, -105.246317]
+lanes = ">drive:left 3.1 >drive 3.2 >drive 3.2 >shoulder 2.4 >bike 2.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000100, -105.246587]
+to = [40.000072, -105.247617]
+lanes = ">drive 3.2 >drive 3.3 >shoulder 2.4 >bike 2.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000072, -105.247652]
+to = [40.000074, -105.248191]
+lanes = ">drive:left 3.1 >drive 3.2 >drive 3.2 >shoulder 2.4 >bike 2.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000076, -105.248578]
+to = [40.000077, -105.251857]
+lanes = ">drive 3.2 >drive 3.3 >shoulder 2.4 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000077, -105.252325]
+to = [40.000064, -105.252618]
+lanes = ">drive:left 3.0 >shoulder 0.9 >drive 3.1 >drive 3.1 >shoulder 0.6 >bike 1.7 >drive:right 4.3"
+source = "Esri, 2025-10-22"
+place = "toward 30th Street"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000062, -105.252653]
+to = [40.000058, -105.252946]
+lanes = ">drive:left 2.9 >shoulder 2.2 >drive 3.1 >drive 2.9 >shoulder 0.6 >bike 2.0"
+source = "Esri, 2025-10-22"
+place = "at 30th Street"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000061, -105.253321]
+to = [40.000074, -105.254433]
+lanes = ">drive 3.1 >drive 3.2 >shoulder 1.6 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000095, -105.255077]
+to = [40.000107, -105.255381]
+lanes = ">drive:left 3.0 >drive 3.1 >drive 3.1 >shoulder 1.0 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999996, -105.255259]
+to = [39.999945, -105.254440]
+lanes = ">drive 3.3 >drive 3.5 >shoulder 0.9 >bike 1.6"
+source = "Esri, 2025-10-22"
+place = "posts beside the bike lane"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999945, -105.254417]
+to = [39.999951, -105.254089]
+lanes = ">drive 3.8 >drive 3.8 >bike 2.0"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999954, -105.253831]
+to = [39.999940, -105.253257]
+lanes = ">drive:left 2.9 >drive:left 3.0 >drive 3.1 >drive 3.3 >bike 1.8"
+source = "Esri, 2025-10-22"
+place = "toward 30th Street"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999925, -105.252859]
+to = [39.999935, -105.252473]
+lanes = ">drive 3.5 >drive 3.5 >shoulder 1.3 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999935, -105.252449]
+to = [39.999942, -105.251840]
+lanes = ">drive 3.2 >drive 3.2 >shoulder 2.5 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999943, -105.251805]
+to = [39.999953, -105.251395]
+lanes = ">drive:left 2.9 >drive 3.1 >drive 3.2 >shoulder 2.5 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999954, -105.251102]
+to = [39.999954, -105.249381]
+lanes = ">drive 3.1 >drive 3.3 >shoulder 2.5 >bike 2.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999954, -105.249346]
+to = [39.999954, -105.248561]
+lanes = ">drive:left 2.9 >drive 3.1 >drive 3.2 >shoulder 2.5 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999954, -105.248233]
+to = [39.999962, -105.247062]
+lanes = ">drive 3.1 >drive 3.3 >shoulder 2.5 >bike 2.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999963, -105.247027]
+to = [39.999976, -105.246711]
+lanes = ">drive:left 2.9 >drive 3.1 >drive 3.2 >shoulder 2.5 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999988, -105.246476]
+to = [40.000040, -105.240890]
+lanes = ">drive 3.1 >drive 3.3 >shoulder 2.5 >bike 2.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000039, -105.240855]
+to = [40.000036, -105.240351]
+lanes = ">drive:left 2.9 >drive 3.1 >drive 3.2 >shoulder 2.5 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000028, -105.240035]
+to = [40.000040, -105.237517]
+lanes = ">drive 3.1 >drive 3.3 >shoulder 2.5 >bike 2.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000043, -105.237225]
+to = [40.000053, -105.236616]
+lanes = ">drive:left 2.8 >drive 3.0 >drive 3.2 >shoulder 2.7 >bike 2.0"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000027, -105.235995]
+to = [40.000014, -105.235410]
+lanes = ">drive 3.0 >drive 3.3 >shoulder 2.7 >bike 1.9"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000016, -105.235129]
+to = [40.000013, -105.234953]
+lanes = ">drive:left 2.8 >drive 3.2 >drive 3.1 >shoulder 3.3 >bike 2.0"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000036, -105.233536]
+to = [40.000040, -105.233009]
+lanes = ">drive:left 2.8 >drive:left 3.1 >drive 3.1 >drive 3.2 >shoulder 2.1 >bike 2.2"
+source = "Esri, 2025-10-22"
+place = "toward Foothills Parkway"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000016, -105.231721]
+to = [40.000008, -105.231077]
+lanes = ">drive 3.0 >drive 2.9 >shoulder 1.7 >bike 2.0"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000007, -105.230901]
+to = [40.000004, -105.230374]
+lanes = ">drive:left 2.9 >drive 2.8 >shoulder 2.1 >bike 2.0"
+source = "Esri, 2025-10-22"
+place = "the left lane becomes the left-turn lane"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000001, -105.229964]
+to = [39.999997, -105.229707]
+lanes = ">drive:left 2.9 >drive 2.9 >shoulder 1.4 >bike 2.0 >drive:right 3.2"
+source = "Esri, 2025-10-22"
+place = "partly in shade"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999987, -105.229320]
+to = [40.000002, -105.227095]
+lanes = ">drive 3.6 >shoulder 2.8 >bike 2.4"
+source = "Esri, 2025-10-22"
+place = "one lane"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000005, -105.227060]
+to = [40.000028, -105.226779]
+lanes = ">drive:left 3.4 >drive 3.6 >shoulder 2.8 >bike 2.2"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000038, -105.226627]
+to = [40.000040, -105.226275]
+lanes = ">drive:left 3.1 >drive 3.6 >shoulder 2.8 >bike 2.4"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "30th Street"
+from = [40.012506, -105.253726]
+to = [40.012822, -105.253731]
+lanes = ">drive:left 3.6 >drive 3.2 >drive 3.0"
+source = "Esri, 2025-10-22"
+place = "bikes ride behind the curb"
+
+[[lanes]]
+street = "30th Street"
+from = [40.013083, -105.253731]
+to = [40.013920, -105.253761]
+lanes = ">drive 3.1 >drive 3.1"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "30th Street"
+from = [40.013965, -105.253757]
+to = [40.014416, -105.253721]
+lanes = ">drive:left 2.8 >drive:left 3.2 >drive 3.0 >drive 3.2"
+source = "Esri, 2025-10-22"
+place = "toward Arapahoe Avenue"
+
+[[lanes]]
+street = "30th Street"
+from = [40.014039, -105.253900]
+to = [40.013273, -105.253860]
+lanes = ">drive 3.1 >drive 3.3"
+source = "Esri, 2025-10-22"
+place = "bikes ride behind the curb"
+
+[[lanes]]
+street = "30th Street"
+from = [40.013246, -105.253860]
+to = [40.012957, -105.253856]
+lanes = ">drive:left 3.2 >drive 3.0 >drive 3.0"
+source = "Esri, 2025-10-22"
+
+[[lanes]]
+street = "29th Street"
+from = [40.016893, -105.256093]
+to = [40.017103, -105.256015]
+lanes = "<drive 5.2 >drive 5.2"
+source = "DRAPP, Esri"
+place = "Boulder, Twenty Ninth Street: Canyon Boulevard to the bend"
+
+[[lanes]]
+street = "29th Street"
+from = [40.017103, -105.256015]
+to = [40.017523, -105.255912]
+lanes = "<drive 5.2 >drive 5.2"
+source = "DRAPP, Esri"
+place = "Boulder, Twenty Ninth Street: bend to the first raised crossing"
+
+[[lanes]]
+street = "29th Street"
+from = [40.017523, -105.255912]
+to = [40.017736, -105.255897]
+lanes = "<drive 5.2 >drive 5.2"
+source = "DRAPP, Esri"
+place = "Boulder, Twenty Ninth Street: raised crossing to the angled stalls"
+
+[[lanes]]
+street = "29th Street"
+from = [40.017736, -105.255897]
+to = [40.018133, -105.255891]
+lanes = "<shoulder 5.9 <drive 5.2 >drive 5.2 >shoulder 5.9"
+source = "DRAPP, Esri"
+place = "Boulder, Twenty Ninth Street: angled stalls"
+
+[[lanes]]
+street = "29th Street"
+from = [40.018133, -105.255891]
+to = [40.018295, -105.255890]
+lanes = "<drive 5.2 >drive 5.2"
+source = "DRAPP, Esri"
+place = "Boulder, Twenty Ninth Street: raised crossing"
+
+[[lanes]]
+street = "29th Street"
+from = [40.018295, -105.255890]
+to = [40.018745, -105.255893]
+lanes = "<shoulder 5.9 <drive 5.2 >drive 5.2 >shoulder 5.9"
+source = "DRAPP, Esri"
+place = "Boulder, Twenty Ninth Street: angled stalls"
+
+[[lanes]]
+street = "29th Street"
+from = [40.018745, -105.255893]
+to = [40.018983, -105.255972]
+lanes = "<drive 5.2 >drive 5.2"
+source = "DRAPP, Esri"
+place = "Boulder, Twenty Ninth Street: stalls to the bend"
+
+[[lanes]]
+street = "29th Street"
+from = [40.018983, -105.255972]
+to = [40.019520, -105.256285]
+lanes = "<drive 5.2 >drive 5.2"
+source = "DRAPP, Esri"
+place = "Boulder, Twenty Ninth Street: bend to the last raised crossing"
