@@ -712,7 +712,10 @@ fn conifer(
     let foliage = s.foliage(shape, day);
     let girth = height * h.girth;
     let sides = if coarse { 4 } else { 8 };
-    let c = Character::new(s, h, shape, r);
+    // Crews saw off low boughs, and leave the others as they grew.
+    let grown = s.habit();
+    let raised = h.fork != grown.fork;
+    let c = Character::new(s, &grown, shape, r);
     let trunk = |z: f32| (c.lean * z + c.bow * (PI * z / height).sin()).extend(z);
     let cuts: &[f32] = if coarse {
         &[0.0, 0.5, 0.99]
@@ -740,8 +743,8 @@ fn conifer(
     stem(&mut b, bark, tones, girth, &path, &radii, sides);
     let (whorls, arms) = if spruce { (34, 7) } else { (18, 6) };
     let bottom = height * c.fork;
-    let whorls = (whorls as f32 * (1.0 - c.fork) / (1.0 - h.fork)).round() as usize;
-    if !coarse && c.fork > 0.12 {
+    let whorls = (whorls as f32 * (1.0 - c.fork) / (1.0 - grown.fork)).round() as usize;
+    if !coarse && c.fork > 0.12 && !raised && h.open.is_none() {
         let r = &mut r.clone();
         let dead = if c.old { 12 } else { 6 };
         for k in 0..dead {
@@ -798,6 +801,13 @@ fn conifer(
             // plates.
             let root = trunk((z + r.range(-0.55, 0.55) * gap).min(height * 0.985));
             let tip = root + out * len + Vec3::Z * len * (h.rise + 0.45 * t * t);
+            let hang = len * if spruce { 0.22 } else { 0.42 };
+            // The lowest boughs left end at different heights.
+            let low = (root.z.min(tip.z) - hang) / height - 0.025 * (1.0 + lump);
+            let street = root.x + out.x * len + out.y.abs() * len * 0.42 > height * 0.05;
+            if raised && low < h.fork || street && h.open.is_some_and(|up| low < up) {
+                continue;
+            }
             if spruce {
                 let dir = (tip - root).normalize();
                 let side = Vec3::Z.cross(out);
@@ -1080,6 +1090,9 @@ const RAISED: [f32; 3] = [0.35, 0.42, 0.5];
 /// For crowns cut on the side of the street alone: how many shapes, and the
 /// shares of the height below the crown and below the end of the cut.
 const CUT: (usize, [f32; 2]) = (2, [0.3, 0.7]);
+/// Conifers get one shape without boughs below this share of the height, and
+/// one without boughs toward the street up to the second share.
+const LIMBED: [f32; 2] = [0.25, 0.5];
 
 struct Model {
     mesh: MeshHandle,
@@ -1184,7 +1197,13 @@ impl Trees {
         let work: Vec<(Species, u64)> = Species::ALL
             .into_iter()
             .flat_map(|s| {
-                let more = if s.raises() { RAISED.len() + CUT.0 } else { 0 };
+                let more = if s.evergreen() {
+                    LIMBED.len()
+                } else if s.raises() {
+                    RAISED.len() + CUT.0
+                } else {
+                    0
+                };
                 (0..(SHAPES + more) as u64).map(move |i| (s, i))
             })
             .collect();
@@ -1194,7 +1213,14 @@ impl Trees {
                 twig,
             };
             let mut h = s.habit();
-            if let Some(trimmed) = (i as usize).checked_sub(SHAPES) {
+            let trimmed = (i as usize).checked_sub(SHAPES);
+            if s.evergreen() {
+                match trimmed {
+                    Some(0) => h.fork = LIMBED[0],
+                    Some(_) => h.open = Some(LIMBED[1]),
+                    None => {}
+                }
+            } else if let Some(trimmed) = trimmed {
                 h.fork = RAISED.get(trimmed).copied().unwrap_or(CUT.1[0]);
                 h.droop = 1.0;
                 h.open = (trimmed >= RAISED.len()).then_some(CUT.1[1]);
@@ -1203,9 +1229,10 @@ impl Trees {
             let r = &mut Rng::new(seed);
             // From the finest, with the smallest size for each.
             let crowns: Vec<(Builder, f32)> = if s.evergreen() {
+                let shape = if trimmed.is_some() { 0 } else { i as usize };
                 let level = |(level, size)| {
                     let r = &mut Rng::new(seed);
-                    let b = conifer(s, &h, i as usize, r, level, day, skins.leaf);
+                    let b = conifer(s, &h, shape, r, level, day, skins.leaf);
                     (b, size)
                 };
                 [(0, 0.3), (1, 0.075), (2, 0.03)].map(level).into()
@@ -1261,7 +1288,8 @@ impl Trees {
             images.push(id);
             pictures.entry(work[i].0).or_default().push(baked);
         }
-        let mean = |b: &Vec<Baked>| b.iter().map(|b| b.aspect).sum::<f32>() / b.len() as f32;
+        let mean =
+            |b: &Vec<Baked>| b[..SHAPES].iter().map(|b| b.aspect).sum::<f32>() / SHAPES as f32;
         let aspects = pictures.iter().map(|(&s, b)| (s, mean(b))).collect();
         let [picture, lean] = mass::paint(&pictures);
         let picture = up.create_image(picture);
