@@ -31,6 +31,7 @@ quiet_a = { title = "CBS Colorado, A Line quiet zones", url = "https://www.cbsne
 quiet_g = { title = "CBS Colorado, G Line quiet zones", url = "https://www.cbsnews.com/colorado/news/rtd-g-line-quiet-zones-wheat-ridge-arvada-commuter-rail" }
 longer_a = { title = "Streetsblog Denver, longer airport trains (February 28, 2019)", url = "https://denver.streetsblog.org/2019/02/28/longer-airport-trains-rolling-after-ridership-increased-6-percent/" }
 osm = { title = "OpenStreetMap", url = "https://www.openstreetmap.org/copyright" }
+station_photos = { title = "Station photos by Jeffrey Beall on Wikimedia Commons, 2008 and 2013, listed in docs/research/rail-operations.md", url = "" }
 crossing_photo = { title = "Google Street View, East 124th Avenue in Thornton, July 2026", url = "" }
 geometry = { title = "Estimate from OpenStreetMap curves and the 2009 commuter rail superelevation formula", url = "" }
 game = { title = "Game assumption", url = "" }
@@ -1880,6 +1881,64 @@ confidence = "inferred"
 limits = [
   { mph = 45, mi = [13.39, 13.68], start = [39.919569, -104.960232], end = [39.923514, -104.962382] },
 ]
+
+# ------------------------------------------- Surveyed speed limit signs ----
+# Photos show these signs, and `lat` and `lon` come from the poles, posts, and
+# shadows on DRAPP's aerial photos of 2022.  The closest change of the limit
+# within 200 m moves to the sign.  `mph` is what the photo shows, where that is
+# legible and agrees with the limits above.
+[[speed_sign]]
+near = "Garrison"
+travel = "west"
+mph = 35
+lat = 39.736557
+lon = -105.100445
+source = "station_photos"
+confidence = "confirmed"
+
+[[speed_sign]]
+near = "Perry"
+travel = "east"
+lat = 39.734727
+lon = -105.038665
+source = "station_photos"
+confidence = "confirmed"
+
+[[speed_sign]]
+near = "Knox"
+travel = "east"
+lat = 39.735676
+lon = -105.031249
+source = "station_photos"
+confidence = "confirmed"
+
+[[speed_sign]]
+near = "County Line"
+travel = "north"
+mph = 55
+lat = 39.562326
+lon = -104.872235
+source = "station_photos"
+confidence = "confirmed"
+
+# One for each track.
+[[speed_sign]]
+near = "Eastlake / 124th"
+travel = "south"
+mph = 45
+lat = 39.920975
+lon = -104.961048
+source = "crossing_photo"
+confidence = "confirmed"
+
+[[speed_sign]]
+near = "Eastlake / 124th"
+travel = "south"
+mph = 45
+lat = 39.921014
+lon = -104.960931
+source = "crossing_photo"
+confidence = "confirmed"
 
 # ------------------------------------------------------- Single track ----
 # Extents come from OpenStreetMap.  RTD confirms long single track segments on

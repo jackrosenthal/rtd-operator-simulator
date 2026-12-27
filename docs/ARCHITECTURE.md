@@ -356,8 +356,9 @@ arm.
 `assets/service/rail.toml` lists limits by zone.  `Schedule::posted` maps the
 zones onto the tracks, and derives the signs.  The display, the cab, train
 control, scoring, other trains, and the signs all read `Schedule::limits`, so
-change limits only in rail.toml.  `cargo run -p rtd-procgen --example
-rail_limits` lists the signs, and those without a place to stand.
+change limits only in rail.toml.  Rows of `speed_sign` there give the places of
+real signs, which override the computed ones.  `cargo run -p rtd-procgen
+--example rail_limits` lists the signs, and those without a place to stand.
 
 ## Luggage
 

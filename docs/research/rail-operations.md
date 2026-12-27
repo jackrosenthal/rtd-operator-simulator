@@ -181,14 +181,17 @@ RTD posts light rail speeds.  **C**
 Photos show the signs on the poles of the wires between the tracks, i.e., left of
 the train, a few steps past the platform:
 
-| Station | Limit | Date |
-|---|---|---|
-| [County Line][county] | 55 | November 28, 2008 |
-| [Garrison][garrison] | 35 | August 10, 2013 |
-| [Perry][perry] | 35 | May 21, 2013 |
-| [Knox][knox] | Probably 25 | May 21, 2013 |
+| Station | Direction | Limit | Date |
+|---|---|---|---|
+| [County Line][county] | North | 55 | November 28, 2008 |
+| [Garrison][garrison] | West | 35 | August 10, 2013 |
+| [Perry][perry] | East | Looks like 35 | May 21, 2013 |
+| [Knox][knox] | East | Not legible | May 21, 2013 |
 
-**C** for the places, and the limits match the guide.  The plates are slightly
+**C** for the places, and for the limits at County Line and Garrison, which
+match the guide.  East of Perry the guide of 2025 says 25 mph, and the game
+follows the guide.  The guide changes limits at stations, so the game starts the
+limits east of Perry and Knox at these signs.  **I**  The plates are slightly
 wider than the poles, about 18 by 24 inches, with the middle about 7 feet above
 the rail.  **I**  Each hangs toward the track which the sign governs, and one
 pole can hold a sign for each direction.  The limit does not change at Garrison,
@@ -202,16 +205,19 @@ Avenue in Thornton, July 2026, looks south along the N Line and shows a pair:
 - **Place.**  Each track has a sign on a thin separate post, on the side away from
   the other track, where double track starts to narrow to one.  **C**
 - **Size.**  About 18 inches square, with numerals about 10 inches tall.  The
-  middle is about 8 feet above the rail, and the post stands 9 to 10 feet from
-  the middle of the track, measured against the 4 ft 8.5 in gauge.  **I**
+  middle is about 8 feet above the rail, measured against the 4 ft 8.5 in gauge.
+  The posts stand 10 feet from the middle of each track, just south of the walk.
+  Their shadows, each with a square plate, show on DRAPP's photo of 2022.  **I**
 
 The A, B, and G Lines use the same sign in the game.  **A**  So does the pair of
 plates with arrows before a switch with two limits on commuter rail.  **A**
 
-The game derives each sign's place from the limits, and moves a change off a
-platform.  Light rail signs stand on a pole of the wires within 20 feet, or else
-on a separate post.  **A**  On commuter rail, a higher limit starts one train length
-after the slow zone, where train control allows more speed.  **A**
+Where a photo shows a sign, the game puts the sign there (`speed_sign` in
+rail.toml), with the position from DRAPP's photo of 2022.  Other places come
+from the limits, and a change moves off a platform.  Light rail signs stand on a
+pole of the wires within 20 feet, or else on a separate post.  **A**  On
+commuter rail, a higher limit starts one train length after the slow zone, where
+train control allows more speed.  **A**
 
 Other signs which operators rely on, and which the game does not have yet:
 

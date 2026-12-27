@@ -112,7 +112,7 @@ fn place(s: &Site, poles: &[Vec3], sign: &RailSpeedSign) -> Option<(Vec3, Mount)
         } else if walk {
             &[2.4, 2.8, 3.2, 3.6, 4.0, 4.6, 5.2, 6.0, 7.0]
         } else if sign.commuter {
-            &[2.9, 3.2, 2.6, 3.6, 4.0, 4.4]
+            &[3.0, 3.2, 2.8, 2.6, 3.6, 4.0, 4.4]
         } else {
             &[2.3, 2.1, 2.6, 2.9, 3.3, 3.8, 4.4]
         };

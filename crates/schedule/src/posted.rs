@@ -4,10 +4,13 @@
 use std::f64::consts::PI;
 
 use glam::{DVec2, DVec3};
+use rtd_core::geo;
 use rtd_core::network::*;
 use rtd_core::world::{RailGraph, RailSpeedSign, Side};
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use crate::curated::SurveyedSign;
+use crate::rail::nearest;
 use crate::{Schedule, along};
 
 /// Meters between places where a limit may change.
@@ -19,6 +22,8 @@ const HOLD: f64 = 8.0;
 const CAR: f64 = 26.0;
 /// Meters after a facing switch within which no sign clears both tracks.
 const FORK: f64 = 40.0;
+/// Meters by which a surveyed sign moves a change of the limit.
+const MOVE: f64 = 200.0;
 /// Where trains without a limit run at the line's top speed, in mph.
 const TOP: (u8, u8) = (55, 79);
 
@@ -174,8 +179,34 @@ impl Run<'_> {
             .map(|(i, w)| (w[0].way, w[1].way, i + 1))
     }
 
+    /// Meters along the shape, and whether the trip runs the way of the sign,
+    /// where the trip passes one.
+    fn pass(&self, sign: &SurveyedSign) -> Option<(f64, bool)> {
+        let p = geo::project(sign.lat, sign.lon);
+        let d = nearest(self.shape, p)?;
+        let ahead = (self.point(d + 6.0) - self.point(d - 6.0)).truncate();
+        let near = self.point(d).truncate().distance(p) < 5.5;
+        near.then(|| (d, ahead.dot(sign.travel.direction()) > 0.0))
+    }
+
+    fn cell(&self, dist: f64) -> usize {
+        let i = self.cells.partition_point(|c| c.dist < dist);
+        i.min(self.cells.len() - 1)
+    }
+
     fn point(&self, dist: f64) -> DVec3 {
         along(self.shape, dist).0
+    }
+
+    fn sign(&self, dist: f64, mph: u8, branch: Option<(Side, u8)>) -> RailSpeedSign {
+        let ahead = self.point(dist + 6.0) - self.point(dist - 6.0);
+        RailSpeedSign {
+            pos: self.point(dist).as_vec3().to_array(),
+            heading: ahead.y.atan2(ahead.x) as f32,
+            mph,
+            branch,
+            commuter: self.train.is_some(),
+        }
     }
 }
 
@@ -317,8 +348,7 @@ impl Posted {
             .map(|r| {
                 let stops = net.patterns[r.pattern.ix()].stops.iter().map(|s| {
                     let d = f64::from(s.dist);
-                    let at = r.cells.partition_point(|c| c.dist < d);
-                    let way = r.cells[at.min(r.cells.len() - 1)].way;
+                    let way = r.cells[r.cell(d)].way;
                     // In the street, the stop is the front of the platform, and
                     // elsewhere the middle.
                     if rails.edges[(way / 2) as usize].in_street {
@@ -344,10 +374,37 @@ impl Posted {
             }
             smooth(limits);
         });
-        Self {
-            signs: signs(net, rails, &runs, &cab, &next),
-            ways: cab,
+        let surveyed: Vec<Vec<usize>> = runs
+            .iter()
+            .map(|r| {
+                let known = schedule.curated.speed_signs.iter();
+                known
+                    .filter_map(|s| r.pass(s).filter(|p| p.1))
+                    .map(|(d, _)| r.cell(d))
+                    .collect()
+            })
+            .collect();
+        for (r, places) in runs.iter().zip(&surveyed) {
+            for &at in places {
+                let mut limits = r.read(&cab);
+                shift(&mut limits, at);
+                for (c, v) in r.cells.iter().zip(limits) {
+                    cab.get_mut(&c.way).expect("every way is listed")[c.at] = v;
+                }
+            }
         }
+        let mut signs = signs(net, rails, &runs, &surveyed, &cab, &next);
+        signs.extend(schedule.curated.speed_signs.iter().filter_map(|s| {
+            let passes = || runs.iter().filter_map(move |r| Some((r, r.pass(s)?)));
+            if passes().any(|(_, (_, along))| along) {
+                return None;
+            }
+            let (r, (d, _)) = passes().next()?;
+            let mut sign = r.sign(d, s.mph?, None);
+            sign.heading += PI as f32;
+            Some(sign)
+        }));
+        Self { signs, ways: cab }
     }
 }
 
@@ -373,26 +430,35 @@ fn settle(runs: &[Run], ways: &mut Ways, change: impl Fn(usize, &mut [u8])) {
     }
 }
 
+/// Moves the closest change of the limit to `at`, if one is near.
+fn shift(limits: &mut [u8], at: usize) {
+    let near = (1..limits.len()).filter(|&i| limits[i] != limits[i - 1]);
+    let Some(i) = near.min_by_key(|i| i.abs_diff(at)) else {
+        return;
+    };
+    if i.abs_diff(at) as f64 * CELL > MOVE {
+        return;
+    }
+    if i < at {
+        let before = limits[i - 1];
+        limits[i..at].fill(before);
+    } else {
+        let after = limits[i];
+        limits[at..i].fill(after);
+    }
+}
+
 fn signs(
     net: &Network,
     rails: &RailGraph,
     runs: &[Run],
+    surveyed: &[Vec<usize>],
     ways: &Ways,
     next: &FxHashMap<u32, Vec<Fork>>,
 ) -> Vec<RailSpeedSign> {
     let mut out = Vec::new();
     let mut posted: FxHashSet<(u32, usize)> = FxHashSet::default();
-    let sign = |r: &Run, i: usize, mph, branch| {
-        let d = r.cells[i].dist;
-        let ahead = r.point(d + 6.0) - r.point(d - 6.0);
-        RailSpeedSign {
-            pos: r.point(d).as_vec3().to_array(),
-            heading: ahead.y.atan2(ahead.x) as f32,
-            mph,
-            branch,
-            commuter: r.train.is_some(),
-        }
-    };
+    let sign = |r: &Run, i: usize, mph, branch| r.sign(r.cells[i].dist, mph, branch);
     for r in runs {
         let limits = r.read(ways);
         for i in 1..r.cells.len() {
@@ -424,10 +490,19 @@ fn signs(
             out.push(sign(r, i, mph, branch));
         }
     }
+    for (r, places) in runs.iter().zip(surveyed) {
+        let limits = r.read(ways);
+        for &i in places {
+            if posted.insert((r.cells[i].way, r.cells[i].at)) {
+                out.push(sign(r, i, limits[i], None));
+            }
+        }
+    }
     // Signs past platforms repeat the limit.
-    for r in runs {
+    for (r, places) in runs.iter().zip(surveyed) {
         const PAST: f64 = 66.0;
         const AHEAD: f64 = 150.0;
+        const SURVEYED: f64 = 400.0;
         let stops = &net.patterns[r.pattern.ix()].stops;
         let limits = r.read(ways);
         for (k, stop) in stops[..stops.len() - 1].iter().enumerate() {
@@ -436,6 +511,13 @@ fn signs(
             let Some(cell) = r.cells.get(i) else {
                 continue;
             };
+            let known = |&k: &usize| {
+                let past = r.cells[k].dist - f64::from(stop.dist);
+                (0.0..SURVEYED).contains(&past)
+            };
+            if places.iter().any(known) {
+                continue;
+            }
             let street = rails.edges[(cell.way / 2) as usize].in_street;
             let mut near = r.cells[..i]
                 .iter()
@@ -478,6 +560,16 @@ mod tests {
         let mut limits = [vec![20; 100], vec![55; 60], vec![25; 100]].concat();
         smooth(&mut limits);
         assert_eq!(limits, [vec![20; 100], vec![25; 160]].concat());
+    }
+
+    #[test]
+    fn a_change_moves_to_a_surveyed_sign() {
+        let limits = [vec![35; 100], vec![25; 100]].concat();
+        for at in [60, 140] {
+            let mut moved = limits.clone();
+            shift(&mut moved, at);
+            assert_eq!(moved, [vec![35; at], vec![25; 200 - at]].concat());
+        }
     }
 
     #[test]

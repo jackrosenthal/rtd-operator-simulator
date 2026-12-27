@@ -97,6 +97,19 @@ pub struct SpeedLimit {
     pub confidence: Confidence,
 }
 
+/// Where a sign with a speed limit stands, as seen on photos.
+#[derive(Clone, Debug, Deserialize)]
+pub struct SurveyedSign {
+    pub lat: f64,
+    pub lon: f64,
+    pub travel: Travel,
+    /// Read from the photo.  A sign shows the limit of the trips which pass, so
+    /// this counts only on a track which no trip takes that way.
+    pub mph: Option<u8>,
+    #[serde(default)]
+    pub confidence: Confidence,
+}
+
 #[derive(Clone, Debug)]
 pub struct Line {
     /// Usual cars per train, least first.
@@ -163,6 +176,7 @@ pub struct Curated {
     /// A platform where trains turn around has one entry for each way.
     pub rail_platforms: FxHashMap<String, Vec<RailPlatform>>,
     pub rail_speeds: Vec<SpeedLimit>,
+    pub speed_signs: Vec<SurveyedSign>,
     /// Fleet numbers kept at a garage.
     pub(crate) rosters: FxHashMap<(GarageIx, SpecIx), Vec<u32>>,
     /// Rail cars which never enter service.
@@ -231,6 +245,7 @@ struct RailFile {
     station: Vec<RailStationRow>,
     segment: Vec<SpeedRow>,
     estimate: Vec<SpeedRow>,
+    speed_sign: Vec<SurveyedSign>,
     yard: Vec<YardRow>,
 }
 
@@ -438,6 +453,7 @@ impl Curated {
             self.rail_platforms.entry(id).or_default().push(p);
         }
         let point = |[lat, lon]: [f64; 2]| geo::project(lat, lon);
+        self.speed_signs = file.speed_sign;
         let modes = [
             (Mode::LightRail, file.segment),
             (Mode::CommuterRail, file.estimate),
