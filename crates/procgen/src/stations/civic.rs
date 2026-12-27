@@ -279,11 +279,14 @@ fn deck(site: &mut Site) {
             b.bar(p.steel, &f, 0.0, len, 1.02, 1.07, -0.18, -0.12, 0);
         }
         // White capitals stand along the front, large under small.
-        for (text, size, up, from) in [
-            ("WADE BLANK", 0.62, 4.28, 9.4f32),
-            ("CIVIC CENTER STATION", 0.95, 3.2, 6.6),
+        for (text, size, stretch, up, middle) in [
+            ("WADE BLANK", 0.49, 1.4, 4.43, 15.2),
+            ("CIVIC CENTER STATION", 0.95, 1.0, 3.2, 16.7),
         ] {
-            letters(b, p, front, z(PLAZA) + up, from, text, size);
+            let style = Text::new(Font::Black, size, WHITE)
+                .align(Align::Left)
+                .stretch(stretch);
+            letters(b, p, front, z(PLAZA) + up, middle, text, style);
         }
     }
 }
@@ -968,14 +971,35 @@ fn fascia(b: &mut Builder, p: &Palette, f: &Frame, len: f32, fine: bool) {
     }
 }
 
-/// Raised letters that follow a line of walls, starting `from` meters along.
-fn letters(b: &mut Builder, p: &Palette, line: &[Vec2], z: f32, from: f32, text: &str, size: f32) {
-    let mut pen = from;
-    for c in text.chars() {
+/// Raised letters that follow a line of walls, centered `middle` meters along.
+fn letters(
+    b: &mut Builder,
+    p: &Palette,
+    line: &[Vec2],
+    z: f32,
+    middle: f32,
+    text: &str,
+    style: Text,
+) {
+    // Letters whose sides lean the same way stand closer.
+    let closer = |a: char, b: char| match (a, b) {
+        ('T', 'A') | ('A', 'T') => 0.115 * style.height * style.stretch,
+        ('W', 'A') => 0.075 * style.height * style.stretch,
+        _ => 0.0,
+    };
+    let next = text.chars().skip(1).chain([' ']);
+    let pairs: Vec<(char, f32)> = text
+        .chars()
+        .zip(next)
+        .map(|(a, b)| (a, closer(a, b)))
+        .collect();
+    let width = p.measure(&style, text) - pairs.iter().map(|x| x.1).sum::<f32>();
+    let mut pen = middle - width / 2.0;
+    for (c, less) in pairs {
         let glyph = c.to_string();
-        let w = p.text_width(Font::Black, size, &glyph);
+        let w = p.measure(&style, &glyph);
         let mut at = pen + w / 2.0;
-        pen += w + 0.2 * size;
+        pen += w - less;
         for s in line.windows(2) {
             let len = s[0].distance(s[1]);
             if at > len {
@@ -983,12 +1007,15 @@ fn letters(b: &mut Builder, p: &Palette, line: &[Vec2], z: f32, from: f32, text:
                 continue;
             }
             let f = wall(s[0], s[1], z).moved(at - w / 2.0, 0.0, 0.66);
-            for d in [0.0, 0.03, 0.06] {
-                let shade = if d < 0.05 { rgb(0xb9bab8) } else { WHITE };
-                let ink = if d < 0.05 { Ink::Paint } else { Ink::Lit };
-                let t = Text::new(Font::Black, size, shade)
-                    .align(Align::Left)
-                    .ink(ink);
+            let side = Text {
+                color: rgb(0xb9bab8),
+                ..style
+            };
+            for (d, t) in [
+                (0.0, side.ink(Ink::Paint)),
+                (0.03, side.ink(Ink::Paint)),
+                (0.06, style.ink(Ink::Lit)),
+            ] {
                 p.label(b, &f.moved(0.0, 0.0, d), &glyph, &t);
             }
             break;
