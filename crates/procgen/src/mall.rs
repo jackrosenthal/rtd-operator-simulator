@@ -488,6 +488,10 @@ fn tone(design: Design, u: f64, v: f64) -> Tone {
 /// pavers end, the slot which drains the busway, and where the small ones
 /// begin.
 const EDGE: [f64; 3] = [10.4, 11.7, 12.9];
+/// Rows of rough cobbles outside the stones, which a cane finds, and feet
+/// across and along each cobble.
+const ROWS: f64 = 4.0;
+const COBBLE: [f64; 2] = [0.45, 1.0 / 3.0];
 /// Pavers of the busway along 16 feet of a diagonal pattern line.
 const COUNT: i64 = 17;
 
@@ -541,9 +545,18 @@ impl Field {
         let v = v.abs();
         let [inner, slot, outer] = EDGE;
         let (color, joint, gap) = if (inner..outer).contains(&v) {
-            let color: [f32; 3] = std::array::from_fn(|i| 0.42 * base[i] + 0.58 * PALE[i]);
+            let color: [f32; 3] = std::array::from_fn(|i| 0.55 * base[i] + 0.45 * PALE[i]);
             let k = 1.0 + 0.4 * coarse * grain;
             (color.map(|c| c * k), line(off(u, 2.0, STONE), 0.005), 0.3)
+        } else if (outer..outer + ROWS * COBBLE[0]).contains(&v) {
+            let row = (v - outer) / COBBLE[0];
+            let piece = u / COBBLE[1] + 0.5 * (row.floor() % 2.0);
+            let away = |x: f64| x.fract().min(1.0 - x.fract());
+            let d = (away(row) * COBBLE[0]).min(away(piece) * COBBLE[1]);
+            let around = (self.repeat / COBBLE[1]).round() as i64;
+            let k = unit((piece.floor() as i64).rem_euclid(around), row as i64, 74);
+            let k = (0.86 + 0.2 * k) * (1.0 + 1.8 * coarse * grain);
+            (base.map(|c| c * k), line(d, 0.013), 0.6)
         } else {
             // Courses run on the diagonal.
             let side = 16.0 / std::f64::consts::SQRT_2 / COUNT as f64;
@@ -583,9 +596,13 @@ mod tests {
     fn images_repeat_along_the_street() {
         for f in FIELDS {
             for i in 0..4000 {
-                let u = f64::from(i) * 0.0137;
-                let v = f64::from(i % 97) * 0.33 + 0.011;
-                let v = if f.zone == Zone::Southwest { -v } else { v };
+                let u = f64::from(i) * 0.0137 + 0.003;
+                let across = f64::from(i % 97) * 0.33 + 0.011;
+                let v = match f.zone {
+                    Zone::Busway => across - ACROSS / 2.0,
+                    Zone::Southwest => -WALK - across,
+                    Zone::Northeast => WALK + across,
+                };
                 let [a, b] = [u, u + f.repeat].map(|u| f.color(u, v, 0.0, 1.0 / 64.0));
                 let same = a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-3);
                 assert!(same, "{:?} {:?} at {u}, {v}", f.design, f.zone);

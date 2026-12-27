@@ -515,11 +515,13 @@ finishes, which match nearby street lamps:
     have half pavers in running bond, with thin joints.
   - Along the edge lie two rows of long, smooth, paler stones, about 0.75 m wide
     together, with a dark drain slot between.
+  - Outside of the stones follow about 0.55 m of small, rough cobbles in rows along
+    the edge, as [photos of May 2026][st16-2026] show.
   - The pattern changes at the edge.  From Arapahoe to Tremont, the busway has the
     large diamonds.  Elsewhere the northeast walk has them.
 - The edge is flush, except for about 40 ft of low curb at each stop.  People who
   are blind tested the first pavers, and [asked for an edge][st16-pavers] which a
-  cane finds more easily.
+  cane finds more easily.  The cobbles are the answer.
 - White tiles with domes cross the ends of the walks at each cross street, and
   return about 5 m along the busway.
 - Cross streets are plain asphalt or concrete with white crosswalks.
@@ -681,6 +683,7 @@ Sources: [seasons-light, snow-winter] and project photos 207, 2026-02-21; 221,
 [fedbrt]: https://www.codot.gov/projects/studies/denvermetrobrt/federalbrt
 [freeride]: https://www.rtd-denver.com/community/news/rtd-freeride-to-resume-full-service-today-on-16th-street-from-union-station-to-civic-center
 [st16-city]: https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/16th-Street-Mall
+[st16-2026]: https://commons.wikimedia.org/wiki/File:16th_Street_FreeRide_(55243099453).jpg
 [st16-enr]: https://www.enr.com/articles/59304-denver-reimagines-its-renowned-16th-street-mall
 [st16-pavers]: https://www.rtd-denver.com/community/news/2023/public-feedback-inspires-improved-paver-design-the-16th-street-mall-transitway-and
 [canyon]: https://www.codot.gov/news/2020/november-2020/paving-complete-in-boulder-canyon
