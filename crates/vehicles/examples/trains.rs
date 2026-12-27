@@ -25,6 +25,9 @@ struct Args {
     /// Car number, which selects the order.
     #[arg(long, default_value_t = 269)]
     number: u32,
+    /// Id of a livery, retired or not, in place of the car number's.
+    #[arg(long)]
+    livery: Option<String>,
     #[arg(long, default_value = ".")]
     out: PathBuf,
     /// Subset of the views; all by default.
@@ -218,7 +221,14 @@ fn main() -> Result<()> {
         ..Default::default()
     };
     let mut uploaded = Uploaded::new(&model, &up);
-    if let Some(scheme) = Scheme::of(&spec.id, &who) {
+    let scheme = match &args.livery {
+        Some(id) => Some(
+            Scheme::named(&spec.id, id, &who)
+                .with_context(|| format!("no livery {id} for {}", spec.id))?,
+        ),
+        None => Scheme::of(&spec.id, &who),
+    };
+    if let Some(scheme) = scheme {
         uploaded = uploaded.dress(&model, &up, scheme, 4096);
     }
     let open = if args.open { 1.0 } else { 0.0 };
