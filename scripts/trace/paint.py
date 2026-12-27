@@ -62,6 +62,25 @@ def _clear(strength, least, pixel):
     return on[0].astype(bool)
 
 
+def _without_rungs(ridge, pixel):
+    """Cuts lines apart which meet, or which the hatch marks of a buffer join."""
+    _, label, stats, _ = cv2.connectedComponentsWithStats(ridge, connectivity=8)
+    level = cv2.morphologyEx(ridge, cv2.MORPH_OPEN, np.ones((1, int(0.75 / pixel) | 1), np.uint8))
+    for i in np.nonzero(stats[:, 3] > 0.6 / pixel)[0]:
+        if i == 0:
+            continue
+        x, y, w, h = stats[i][:4]
+        box = slice(y, y + h), slice(x, x + w)
+        on = label[box] == i
+        tall = h - on.argmax(0) - on[::-1].argmax(0) > 0.6 / pixel
+        if tall.any():
+            fork = np.r_[False, tall[1:] != tall[:-1]]
+            # A joint which stays spoils 5 m at most.
+            fork |= tall & (np.arange(x, x + w) % int(5 / pixel) == 0)
+            ridge[box][on & (fork | tall & (level[box] == 0))] = 0
+    return ridge
+
+
 def _strokes(images, pixel, half, least=1.1):
     out = []
     for img, threshold, yellow in images:
@@ -69,6 +88,7 @@ def _strokes(images, pixel, half, least=1.1):
         up, down = np.roll(best, 1, 0), np.roll(best, -1, 0)
         ridge = ((best > threshold * 0.75) & (best >= up) & (best > down)).astype(np.uint8)
         ridge = cv2.dilate(ridge, np.ones((3, 3), np.uint8))
+        ridge = _without_rungs(ridge, pixel)
         _, label, stats, _ = cv2.connectedComponentsWithStats(ridge, connectivity=8)
         for i in np.nonzero(stats[:, 2] >= least / pixel)[0]:
             if i == 0:

@@ -105,8 +105,9 @@ the other side.  The lanes cross a break of up to 45 m by themselves.
 | --- | --- |
 | `stop > 49.8` | Stop bar of the `>` lanes at 49.8 m; `231.7/228.8` gives both ends of a slanted bar, upper end first |
 | `walk 239/234.5` | Middle of a crosswalk at the upper and the lower curb |
+| `yield > 2070` | Row of white triangles before a crosswalk |
 | `island 439,-10 452,-9.9 454.5,-11.5` | Corners of an island beside the lanes, as meters along and to the left |
-| `photo esri 676 1628` | Uses the newer photo there |
+| `photo esri 676 1628 aligned` | Uses the newer photo there.  `aligned` moves that photo onto DRAPP's, from which it lies up to 0.9 m off |
 | `shift -0.35`, `shift 0 800 -0.35` | How far the curbs of the survey lie from those in the photo, to the left, where the program finds a wrong value |
 | `half 26` | Meters to look at on each side, 20 unless given |
 | `gap 700 745 bridge work` | The photo does not show the lanes, and why |
@@ -123,7 +124,9 @@ Use DRAPP's photo from 2022 wherever the street looks the same in both photos.
 A pixel covers 7.6 cm, and paint shows clearly.
 
 Use `photo esri` where the street changed, e.g., new bike lanes, islands, or
-turn lanes.  Paint is fainter there, so give each border a place by hand.  Read
+turn lanes.  Paint is fainter there, so give each border a place by hand.  Write
+the `photo` line with `aligned` first, and then read places from the sheet.  Compare
+the two photos along the whole street, since many streets were restriped.  Read
 the date which `sheet --photo esri` prints, and add a `note` with the date.
 
 Where the newer photo shows construction, trace what is finished, and write a

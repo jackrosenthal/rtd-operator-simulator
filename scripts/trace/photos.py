@@ -197,7 +197,7 @@ def _mercator(p):
     return np.stack([(q[..., 1] + 180) / 360 * n, y * n], -1)
 
 
-def _esri_shift(p):
+def esri_shift(p):
     """How far Esri lies off here, as `rtd-data` measured nearby."""
     usual = np.array([-1.2, 1.4])
     cell = [("-0" if v < 0 and round(v) == 0 else str(round(v))) for v in p / 300]
@@ -219,9 +219,11 @@ def _esri_tile(x, y):
     return cv2.imread(path)[:, :, ::-1]
 
 
-def esri(grid):
+def esri(grid, shift=None):
     """The same from Esri's newest photo."""
-    q = dense(_mercator, grid + _esri_shift(grid.reshape(-1, 2).mean(0))) - 0.5
+    if shift is None:
+        shift = esri_shift(grid.reshape(-1, 2).mean(0))
+    q = dense(_mercator, grid + shift) - 0.5
     lo = np.floor(q.reshape(-1, 2).min(0) / 256).astype(int)
     hi = np.floor(q.reshape(-1, 2).max(0) / 256).astype(int)
     rows = [

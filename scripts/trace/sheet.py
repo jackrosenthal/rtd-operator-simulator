@@ -52,7 +52,7 @@ class Strip:
         if newer:
             s = np.linspace(self.a, self.b, w)
             offsets = self.high - np.arange(h) / self.scale
-            return photos.esri(self.flat.street.grid(s, offsets))
+            return self.flat.street.esri(s, offsets)
         k = [int(v / PIXEL) for v in (self.flat.half - self.high, self.flat.half - self.low)]
         c = [int(v / PIXEL) for v in (self.a, self.b)]
         return cv2.resize(

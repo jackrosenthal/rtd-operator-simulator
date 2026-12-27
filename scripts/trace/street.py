@@ -50,7 +50,7 @@ class Street:
         self.key = key
         self.path = TRACES / f"{key}.txt"
         self.head, self.rows, self.map, self.names = [], [], [], []
-        self.half, self.newer, self.shifts = 20.0, [], []
+        self.half, self.newer, self.shifts, self.aligned = 20.0, [], [], []
         for text in self.path.read_text().splitlines():
             text = text.split("#")[0].strip()
             word, _, rest = text.partition(" ")
@@ -73,6 +73,8 @@ class Street:
                 self.rows.append(text)
                 if text.startswith("photo esri"):
                     self.newer.append(tuple(float(v) for v in text.split()[2:4]))
+                    if text.endswith("aligned"):
+                        self.aligned.append(self.newer[-1])
 
     def _set_line(self, line):
         """Points a meter apart, as the map takes them."""
@@ -96,6 +98,54 @@ class Street:
     def grid(self, s, offsets):
         c, left = self.at(s)
         return c[None] + left[None] * np.asarray(offsets)[:, None, None]
+
+    def esri(self, s, offsets):
+        """Esri's photo, moved onto DRAPP's where a `photo` line says `aligned`."""
+        for a, b in self.aligned:
+            if a <= np.mean(s) <= b:
+                usual, at, moves = _alignment(self, a, b)
+                along, across = (np.interp(s, at, moves[:, k]) for k in (0, 1))
+                c, left = self.at(np.clip(s + along, 0, self.len))
+                out = np.asarray(offsets)[:, None] + across
+                return photos.esri(c[None] + left[None] * out[..., None], usual)
+        return photos.esri(self.grid(s, offsets))
+
+
+def _edges(image):
+    g = cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_RGB2GRAY).astype(np.float32), (0, 0), 2)
+    g = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1))
+    return np.minimum(g / max(np.percentile(g, 90), 1e-3), 1.5).astype(np.float32)
+
+
+def _alignment(street, a, b, step=45.0, pixel=0.15, most=20):
+    """Meters along and to the left by which things in Esri's photo lie off their
+    place in DRAPP's, every `step` meters."""
+    line = street.line[int(a) : int(b) + 2]
+    usual = photos.esri_shift(line.mean(0))
+    path = CACHE / f"{street.key}.{a:.0f}-{b:.0f}.shift"
+    state = hashlib.md5(line.tobytes() + usual.tobytes()).hexdigest()
+    try:
+        kept = pickle.loads(path.read_bytes())
+        if kept[0] == state:
+            return kept[1:]
+    except FileNotFoundError:
+        pass
+    photos.fetch(line[::15], 30)
+    offsets = np.arange(26, -26, -pixel)
+    at = np.linspace(a, b, max(2, round((b - a) / step) + 1))
+    moves = []
+    for c in at:
+        grid = street.grid(np.arange(c - 45, c + 45, pixel).clip(0, street.len), offsets)
+        old, new = _edges(photos.drapp(grid)), _edges(photos.esri(grid, usual))
+        match = cv2.matchTemplate(old, new[most:-most, most:-most], cv2.TM_CCOEFF_NORMED)
+        i, j = cv2.minMaxLoc(match)[3]
+        moves.append(((most - i) * pixel, (j - most) * pixel))
+    # A bridge or a rebuilt block misleads single places.
+    moves = np.pad(np.array(moves), ((2, 2), (0, 0)), mode="edge")
+    moves = np.median(np.stack([moves[k : len(moves) - 4 + k] for k in range(5)]), 0)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(pickle.dumps((state, usual, at, moves)))
+    return usual, at, moves
 
 
 class Flat:
@@ -140,7 +190,7 @@ def flat(street):
         i, j = int(a / PIXEL), min(int(b / PIXEL), len(s))
         for k in range(i, j, 1500):
             e = min(k + 1500, j)
-            image[:, k:e] = photos.esri(street.grid(s[k:e], offsets))
+            image[:, k:e] = street.esri(s[k:e], offsets)
     cv2.imwrite(f"{base}.png", image[:, :, ::-1])
     pavement = _pavement(street)
     strokes = paint.find(image, PIXEL, street.half, street.newer, pavement)
