@@ -44,7 +44,7 @@ wall = [
   { line = [[-23176.0, 28140.7], [-23170.4, 28143.3], [-23166.1, 28147.1]], height = 0.5, thick = 0.5, finish = "Plaster d2c7b2" },
   { line = [[-23182.7, 28136.9], [-23177.1, 28137.3], [-23171.7, 28139.3]], height = 0.9, thick = 0.5, finish = "Plaster d2c7b2" },
   # Planters before the terrace.
-  { line = [[-23230.7, 28187.3], [-23225.1, 28186.7], [-23219.7, 28188.7], [-23213.7, 28187.3], [-23209.1, 28192.0]], height = 0.4, finish = "Sandstone ae937e", cap = "Sandstone 8c6250" },
+  { line = [[-23228.8, 28185.9], [-23225.7, 28186.0], [-23223.9, 28187.3], [-23219.6, 28188.3], [-23215.9, 28187.1], [-23214.0, 28186.0], [-23212.1, 28186.1], [-23208.7, 28189.9]], height = 0.4, finish = "Sandstone ae937e", cap = "Sandstone 8c6250" },
   { line = [[-23171.6, 28179.3], [-23184.8, 28181.6], [-23187.9, 28183.7], [-23186.2, 28192.5]], height = 0.4, finish = "Sandstone ae937e", cap = "Sandstone 8c6250" },
 ]
 piece = [
@@ -103,19 +103,8 @@ paving = [
   { outline = [[[-23486.4, 28293.7], [-23485.3, 28290.8], [-23479, 28290.2], [-23476.8, 28292.7]]], finish = "Running 77594f", street = true },
 ]
 wall = [
-  # Along the way down to the underpass at Euclid Avenue.
-  { line = [[-23254.8, 28175.9], [-23245.4, 28167.5], [-23234.6, 28158.5], [-23229.7, 28156.3]], height = 0.9, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
-  { line = [[-23259.8, 28195], [-23249.9, 28187.3], [-23240, 28178.3]], height = 0.5, thick = 0.4, finish = "Sandstone ae937e", cap = "Plaster d8cdb8", rail = 0.55 },
-  { line = [[-23258.9, 28143.9], [-23254, 28138.8], [-23234.6, 28121.2]], height = 0.65, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
-  { line = [[-23259.3, 28143.9], [-23261.4, 28141], [-23262.1, 28132], [-23262.3, 28115.8]], height = 0.7, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
-  { line = [[-23234.6, 28120.3], [-23221.1, 28110.4]], height = 0.6, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
   # Around the lawn at 16th Street.
   { line = [[-23291.5, 28165.0], [-23289.8, 28166.4], [-23286.3, 28163.8], [-23283.8, 28158.8], [-23282.3, 28155.0], [-23282.3, 28147.5], [-23287.5, 28148.0], [-23302.0, 28149.5], [-23310.0, 28149.8]], height = 1.1, thick = 0.4, finish = "BrickRed 7c463c", cap = "Plaster c9b79c", rail = 0.45 },
-  # Piers at the ends of the stairs and the bridge.
-  { line = [[-23249.2, 28178.6], [-23248.8, 28178.0]], height = 1.2, thick = 0.7, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
-  { line = [[-23254.9, 28175.6], [-23254.5, 28175.0]], height = 1.2, thick = 0.7, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
-  { line = [[-23225.3, 28159.8], [-23224.9, 28159.2]], height = 1.2, thick = 0.7, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
-  { line = [[-23229.3, 28156.2], [-23228.9, 28155.6]], height = 1.2, thick = 0.7, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
   # Between the shelters.
   { line = [[-23295.1, 28208.1], [-23303.7, 28213.9]], height = 0.75, thick = 0.45, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
   # Under the vault.

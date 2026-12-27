@@ -102,9 +102,10 @@ pub struct GroundMaterials {
     /// Pavers laid in fields, in the vertex color.
     pub unit: MaterialId,
     pub herringbone: MaterialId,
-    /// Turf, soil, and concrete of `assets/grounds`.
+    /// Turf, soil, pebbles, and concrete of `assets/grounds`.
     pub turf: MaterialId,
     pub soil: MaterialId,
+    pub pebbles: MaterialId,
     pub smooth: MaterialId,
     /// Tiles which warn riders of a platform's edge.
     pub warning: MaterialId,
@@ -137,6 +138,7 @@ impl GroundMaterials {
             self.smooth,
             self.turf,
             self.soil,
+            self.pebbles,
             self.warning,
             self.mall.domes,
             self.red_lane,
@@ -383,6 +385,7 @@ impl GroundMaterials {
             smooth: flat(Surface::Sidewalk),
             turf: flat(Surface::Grass),
             soil: flat(Surface::Mulch),
+            pebbles: flat(Surface::Gravel),
             pad: flat(Surface::ConcreteRoad),
             unit: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },

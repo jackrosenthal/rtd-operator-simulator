@@ -469,7 +469,9 @@ impl<'a> Works<'a> {
 
 /// Sheets of bridges and tunnels, without those which have a model.
 fn parts(sheets: &[Sheet], origin: DVec2) -> impl Iterator<Item = &Sheet> {
-    let modeled = move |s: &Sheet| crate::stations::plaza::footbridge(s, origin);
+    let modeled = move |s: &Sheet| {
+        crate::stations::plaza::footbridge(s, origin) || crate::props::grounds::models(s, origin)
+    };
     sheets.iter().filter(move |s| s.part > 0 && !modeled(s))
 }
 

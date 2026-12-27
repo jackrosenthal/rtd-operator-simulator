@@ -3,7 +3,11 @@
 //! Outlines and places are meters east and north of Union Station, sizes are
 //! meters, and headings are compass degrees.
 
+mod canopy;
 mod edges;
+mod steps;
+mod stones;
+mod underpass;
 
 use std::sync::LazyLock;
 
@@ -11,7 +15,8 @@ use glam::{DVec2, Vec2, Vec3, Vec4};
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{Prop, PropKind};
 use rtd_render::{MaterialId, MeshData, Surface};
-use rtd_world::surface::Triangle;
+use rtd_world::surface::{Level, Sheet, Triangle};
+use rtd_world::{Obstacle, ObstacleKind};
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
@@ -75,6 +80,22 @@ struct Place {
     wall: Vec<edges::Wall>,
     #[serde(default)]
     rail: Vec<edges::Rail>,
+    #[serde(default)]
+    underpass: Vec<underpass::Underpass>,
+    #[serde(default)]
+    span: Vec<steps::Span>,
+    #[serde(default)]
+    stair: Vec<steps::Stair>,
+    #[serde(default)]
+    pier: Vec<steps::Piers>,
+    #[serde(default)]
+    sconce: Vec<steps::Sconces>,
+    #[serde(default)]
+    canopy: Vec<canopy::Canopy>,
+    #[serde(default)]
+    fence: Vec<edges::Fence>,
+    #[serde(default)]
+    boulder: Vec<stones::Boulders>,
 }
 
 /// Counterclockwise ring, whichever way the file goes around.
@@ -159,6 +180,7 @@ impl TryFrom<String> for Pattern {
             "Smooth" => (|m| m.smooth, Surface::Sidewalk, 1.0),
             "Turf" => (|m| m.turf, Surface::Grass, 1.0),
             "Mulch" => (|m| m.soil, Surface::Mulch, 1.0),
+            "Pebbles" => (|m| m.pebbles, Surface::Gravel, 1.0),
             "Paint" => (|m| m.white, Surface::RoadPaint, 1.0),
             _ => return Err(format!("no paving {name}")),
         };
@@ -363,6 +385,7 @@ impl TryFrom<String> for Style {
             "Tree Guard" => Item::Guard,
             "Tub" => Item::Tub,
             "Urn" => Item::Urn { dark: false },
+            "Swept Lamp" => Item::Swept { pair: false },
             "Tulip Lamp" => Item::Tulip,
             "Wheel Stop" => Item::WheelStop,
             _ => return Err(format!("no style {s}")),
@@ -436,6 +459,37 @@ pub(crate) fn stalls(tile: TileId) -> impl Iterator<Item = (Vec2, f32)> {
     let all = KNOWN.iter().flat_map(|k| &k.stalls);
     all.map(|&[x, y, heading]| (Vec2::new(x, y), (90.0 - heading).to_radians()))
         .filter(move |(at, _)| TileId::containing(at.as_dvec2()) == tile)
+}
+
+/// Whether a model stands for a whole tunnel or bridge of the map.
+pub(crate) fn models(s: &Sheet, origin: DVec2) -> bool {
+    let all = |holds: &dyn Fn(DVec2) -> bool| {
+        let mut points = s.positions.iter().map(|p| origin + p.truncate().as_dvec2());
+        points.all(holds)
+    };
+    KNOWN.iter().any(|k| match s.level {
+        Level::Tunnel => k.underpass.iter().any(|u| all(&|p| u.holds(p))),
+        Level::Bridge => k.span.iter().any(|b| all(&|p| b.holds(p))),
+        Level::Base => false,
+    })
+}
+
+/// Walls and piers with surveyed heights in the tile.
+pub(crate) fn solids(tile: TileId) -> impl Iterator<Item = Obstacle> {
+    let all = KNOWN.iter().flat_map(|k| {
+        let walls = k.wall.iter().flat_map(edges::Wall::solids);
+        let piers = k.pier.iter().flat_map(steps::Piers::solids);
+        let boxes = k.underpass.iter().flat_map(underpass::Underpass::solids);
+        walls.chain(piers).chain(boxes)
+    });
+    all.map(|([a, b], z)| Obstacle {
+        a: a.as_dvec2(),
+        b: b.as_dvec2(),
+        radius: 0.2,
+        z: (z[0].into(), z[1].into()),
+        kind: ObstacleKind::Barrier,
+    })
+    .filter(move |o| TileId::containing(o.a.midpoint(o.b)) == tile)
 }
 
 struct Layer<'a> {
@@ -546,6 +600,30 @@ pub(super) fn build(s: &mut Site) {
         }
         for r in k.rail.iter().filter(|r| here(r.start())) {
             r.draw(s);
+        }
+        for u in k.underpass.iter().filter(|u| here(u.middle())) {
+            u.draw(s);
+        }
+        for b in k.span.iter().filter(|b| here(b.start())) {
+            b.draw(s);
+        }
+        for c in k.canopy.iter().filter(|c| here(c.start())) {
+            c.draw(s);
+        }
+        for f in k.fence.iter().filter(|f| here(f.start())) {
+            f.draw(s);
+        }
+        for t in k.stair.iter().filter(|t| here(t.start())) {
+            t.draw(s);
+        }
+        for p in &k.pier {
+            p.draw(s, here);
+        }
+        for l in &k.sconce {
+            l.draw(s, here);
+        }
+        for b in &k.boulder {
+            b.draw(s, here);
         }
         for p in &k.piece {
             if p.style.0 == Item::Garland && !holidays {
