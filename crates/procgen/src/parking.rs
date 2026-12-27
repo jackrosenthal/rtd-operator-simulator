@@ -326,7 +326,7 @@ pub fn stalls(
         let ground = |p: Vec2| {
             let z = crate::buildings::terrain(input.tile, o + p);
             let hit = input.surface.at((o + p).as_dvec2(), z.into(), 1.0)?;
-            (hit.ground == Ground::Land(Some(AreaKind::Parking))).then_some(hit)
+            matches!(hit.ground, Ground::Land(Some(k)) if k.lot()).then_some(hit)
         };
         let hits = [-2.2, 0.0, 2.2].map(|s| ground(middle + d * s));
         let [Some(_), Some(hit), Some(_)] = hits else {

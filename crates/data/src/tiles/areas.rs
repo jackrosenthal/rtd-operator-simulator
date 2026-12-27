@@ -23,6 +23,9 @@ use crate::osm::Tags;
 use crate::{drcog, layers};
 use rtd_world::surface::platform;
 
+/// Lowest ground in the foothills, in meters.
+const MOUNTAINS: f64 = 1900.0;
+
 struct Zone {
     outer: Vec<DVec2>,
     holes: Vec<Vec<DVec2>>,
@@ -154,12 +157,36 @@ impl Zones {
                 .next()
                 .is_some()
         };
+        let aisles: Vec<DVec2> = (input.roads.edges.iter())
+            .filter(|e| e.attr.class == RoadClass::ParkingAisle)
+            .filter(|e| matches!(e.attr.surface, Surface::Asphalt | Surface::Concrete))
+            .map(|e| e.pts[e.pts.len() / 2])
+            .collect();
+        // Aerials show that most lots without a tag are gravel in the mountains,
+        // and paved elsewhere.
+        let lot = |k: AreaKind, t: &Tags, p: &[DVec2]| {
+            if k != AreaKind::Parking {
+                return k;
+            }
+            let loose = match t.get("surface") {
+                Some(
+                    "unpaved" | "gravel" | "fine_gravel" | "compacted" | "dirt" | "ground"
+                    | "earth" | "sand" | "grass" | "pebblestone",
+                ) => true,
+                Some(_) => false,
+                None => {
+                    grader.graded(geom::centroid(p)) > MOUNTAINS
+                        && !aisles.iter().any(|a| geom::contains(p, *a))
+                }
+            };
+            if loose { AreaKind::GravelLot } else { k }
+        };
         let mut push = |outer: Vec<DVec2>, holes: Vec<Vec<DVec2>>, kind: AreaKind, t: &Tags| {
             let size = geom::signed_area(&outer).abs();
             if outer.len() < 3
                 || size < 6.0
                 || !touches(input, &outer)
-                || kind == AreaKind::Parking && retraced(&outer)
+                || kind.lot() && retraced(&outer)
             {
                 return;
             }
@@ -200,6 +227,7 @@ impl Zones {
                 !w.tags.has("aeroway") || w.tags.is("area", "yes") || k == AreaKind::Airfield;
             if w.closed() && (area || w.tags.is("aeroway", "apron")) {
                 p.pop();
+                let k = lot(k, &w.tags, &p);
                 push(p, vec![], k, &w.tags);
             } else if let Some(width) = strip_width(&w.tags) {
                 let half = w.tags.num("width").unwrap_or(width) / 2.0;
@@ -219,6 +247,7 @@ impl Zones {
                     .filter(|h| geom::contains(&o, h[0]))
                     .cloned()
                     .collect();
+                let k = lot(k, &r.tags, &o);
                 push(o, holes, k, &r.tags);
             }
         }

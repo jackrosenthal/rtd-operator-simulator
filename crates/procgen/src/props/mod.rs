@@ -945,7 +945,12 @@ fn bed(s: &mut Site, at: Vec3, street: &crate::streets::Hit) {
             Ground::Land(kind) => {
                 !matches!(
                     kind,
-                    Some(AreaKind::Parking | AreaKind::Driveway | AreaKind::Roadway)
+                    Some(
+                        AreaKind::Parking
+                            | AreaKind::GravelLot
+                            | AreaKind::Driveway
+                            | AreaKind::Roadway
+                    )
                 ) && s.input.tile.cover_at(inside.x, inside.y) == Some(0.0)
             }
             _ => false,

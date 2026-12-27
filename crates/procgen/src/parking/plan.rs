@@ -386,7 +386,7 @@ impl Plan {
         let local = |r: &[[f32; 2]]| -> Vec<Vec2> { ring(r).iter().map(|p| *p - o).collect() };
         let areas = tile.areas.iter();
         let lots: Vec<Lot> = areas
-            .filter(|a| a.kind == AreaKind::Parking)
+            .filter(|a| a.kind.lot())
             .map(|a| {
                 let outer = local(&a.shape.outer);
                 Lot {

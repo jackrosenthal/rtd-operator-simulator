@@ -1467,7 +1467,7 @@ fn forest(
         env.trees.covers(p)
             || matches!(
                 env.zones.cover(p),
-                Some(AreaKind::Water | AreaKind::Parking | AreaKind::Sport)
+                Some(AreaKind::Water | AreaKind::Parking | AreaKind::GravelLot | AreaKind::Sport)
             )
             || env.in_building(p, 1.5)
             || mapped.iter().any(|q| q.distance(p) < 3.0)

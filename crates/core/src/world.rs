@@ -381,6 +381,15 @@ pub enum AreaKind {
     /// Pavement which buses share with a street or a busway: loops, pockets at
     /// gates, and wide turns.  Reaches up to 24 m past the tile.
     Roadway,
+    /// Parking on gravel or dirt.
+    GravelLot,
+}
+
+impl AreaKind {
+    /// Whether cars park here.
+    pub fn lot(self) -> bool {
+        matches!(self, Self::Parking | Self::GravelLot)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

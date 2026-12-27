@@ -79,7 +79,10 @@ fn lamps(s: &mut Site, plan: &Plan) {
         .map(|b| ring(&b.footprint.outer))
         .collect();
     let areas = input.tile.areas.iter();
-    for (i, a) in areas.filter(|a| a.kind == AreaKind::Parking).enumerate() {
+    for (i, a) in areas.filter(|a| a.kind.lot()).enumerate() {
+        if a.kind == AreaKind::GravelLot {
+            continue;
+        }
         let lot = ring(&a.shape.outer);
         if area(&lot).abs() < 900.0
             || !buildings

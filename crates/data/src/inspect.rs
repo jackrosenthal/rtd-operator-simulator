@@ -817,6 +817,7 @@ fn map(
                 Scrub | Farmland => 0xC4C79A,
                 Water => 0x8FB8DE,
                 Parking => 0xBDBDBD,
+                GravelLot => 0xCFC6B0,
                 Plaza => 0xD9D2C5,
                 Platform => 0xE8B07A,
                 Residential => 0xDAD5CB,

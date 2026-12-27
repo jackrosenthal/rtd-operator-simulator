@@ -234,7 +234,13 @@ impl Walks<'_> {
             Ground::Sidewalk | Ground::Paving => true,
             Ground::Land(kind) => !matches!(
                 kind,
-                Some(AreaKind::Parking | AreaKind::Driveway | AreaKind::Roadway | AreaKind::Water)
+                Some(
+                    AreaKind::Parking
+                        | AreaKind::GravelLot
+                        | AreaKind::Driveway
+                        | AreaKind::Roadway
+                        | AreaKind::Water
+                )
             ),
             _ => false,
         };
