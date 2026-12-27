@@ -152,6 +152,13 @@ place of the two ovals.  **C** (2006) [lrv-sd100]
   panel, hinged at the sill, then drops outward onto the high block.  The second
   panel is as wide as the door, black, with a wide yellow strip along the free edge.
   **C** (221, and a second car, by 2012) [lrv-interior]
+- **Cab door.**  Hinged on the operator's side, and opens into the passenger space.
+  Riders see the wall's pale laminate, an aluminum frame around two panes, a notice
+  above the window, a key lock at the right edge, louvers near the floor, and no
+  knob.  The cab's side is wood grain, with a roller shade over the window and a
+  latch at each side of the upper pane.  A steel grab bar stands beside the hinges,
+  and a steel intercom panel is on the other side of the door.  **C** (project photos
+  253, 256, 261, and 264)  The operator keeps the door shut while the train moves.
 - **Bike zone.**  A green sign (2010s) or a blue "BIKE ZONE" decal beside the door.
   **C** [lrv-interior], (project photo 264)
 
