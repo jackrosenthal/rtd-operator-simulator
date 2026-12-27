@@ -1,4 +1,4 @@
-# Freeway and highway ways whose surface OpenStreetMap leaves out or gets wrong,
+# Ways, mostly freeways, whose surface OpenStreetMap leaves out or gets wrong,
 # from `rtd-data inspect surfaces`: brightness in NAIP photos of 2023-09-25,
 # below 132 for asphalt and above 165 for concrete.  A row without brightness was
 # read by eye.
@@ -290,6 +290,7 @@ way	surface	brightness	meters	lat,lon	road
 133857197	concrete	170	382	39.65761,-104.83992	CO 83
 133875989	concrete	169	67	40.15540,-105.10252	US 287
 133915509	concrete	193	116	39.54274,-105.29045	US 285
+134063210	concrete		38	40.01750,-105.27980	Broadway in Boulder
 134141470	concrete	182	186	40.20340,-105.10423	CO 66
 134146516	concrete	181	66	40.14766,-105.12236	CO 119
 134146853	concrete	168	80	40.14578,-105.10251	US 287
@@ -495,6 +496,8 @@ way	surface	brightness	meters	lat,lon	road
 326643497	concrete	175	140	39.90769,-104.82573	ramp
 326917736	concrete	169	170	40.01524,-105.10224	ramp
 327087737	concrete	165	40	40.01728,-105.25868	ramp
+327095052	concrete		375	40.02256,-105.28109	Broadway in Boulder
+327095059	concrete		78	40.01926,-105.28036	Broadway in Boulder
 327102099	concrete	180	35	40.06490,-105.28155	ramp
 327111897	concrete	191	39	40.06515,-105.28180	ramp
 332453427	concrete	187	101	39.97798,-105.09347	ramp
@@ -552,8 +555,15 @@ way	surface	brightness	meters	lat,lon	road
 399347261	concrete	172	79	40.05522,-105.26596	US 36
 399347311	concrete	178	38	40.05094,-105.26024	ramp
 399347317	concrete	171	46	40.05120,-105.26052	ramp
+400362583	concrete		39	40.02466,-105.28205	Broadway in Boulder
+400362584	concrete		16	40.02490,-105.28206	Broadway in Boulder
+400362587	concrete		30	40.02434,-105.28204	Broadway in Boulder
+400362591	concrete		36	40.01976,-105.28061	Broadway in Boulder
+400362592	concrete		42	40.02010,-105.28069	Broadway in Boulder
 400478000	concrete	184	23	39.89004,-105.07381	US 36
 400478001	concrete	181	497	39.82997,-105.00324	US 36 EXPR
+400523676	concrete		34	40.01804,-105.28004	Broadway in Boulder
+400523679	concrete		84	40.01855,-105.28013	Broadway in Boulder
 404384274	concrete	190	133	39.55224,-104.80537	ramp
 404385052	concrete	188	121	39.55132,-104.80588	ramp
 404927117	concrete	172	181	39.54815,-104.79092	ramp
@@ -658,6 +668,7 @@ way	surface	brightness	meters	lat,lon	road
 436491511	concrete	180	45	40.14816,-105.12163	ramp
 436491512	concrete	184	50	40.14441,-105.12630	ramp
 436491514	concrete	181	48	40.14898,-105.12119	ramp
+437701907	concrete		55	40.01710,-105.27964	Broadway in Boulder
 445262708	concrete	177	268	39.86620,-105.05754	ramp
 462890638	concrete	177	227	39.78133,-104.99230	ramp
 464993653	concrete	192	181	39.60605,-104.80850	ramp
@@ -1160,6 +1171,7 @@ way	surface	brightness	meters	lat,lon	road
 1422257770	asphalt	113	37	39.65444,-105.00321	ramp
 1422257771	asphalt	116	31	39.65427,-105.00344	ramp
 1422257772	asphalt	116	42	39.65453,-105.00276	ramp
+1423990483	concrete		74	40.02060,-105.28090	Broadway in Boulder
 1432759304	concrete	177	204	39.51959,-104.76530	CO 83
 1435995483	concrete	196	715	39.88405,-105.06963	US 36 EXPR
 1435995484	concrete	194	323	39.88844,-105.07276	US 36 EXPR
@@ -1167,6 +1179,7 @@ way	surface	brightness	meters	lat,lon	road
 1447192501	concrete	193	696	39.91829,-105.09817	US 36 EXPR
 1456739126	concrete	173	27	39.64146,-104.82892	ramp
 1459465701	concrete	191	195	39.72138,-105.19833	ramp
+1466289986	concrete		26	40.01778,-105.27995	Broadway in Boulder
 1469223935	concrete	167	235	39.53963,-105.03617	ramp
 1480569683	concrete	171	261	39.83459,-104.74716	Peña Boulevard
 1487214712	concrete	170	911	39.81586,-104.72327	ramp
