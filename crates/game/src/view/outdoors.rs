@@ -36,7 +36,10 @@ pub struct Outdoors<'a> {
 /// The garage of the player's bus.
 #[derive(Clone, Copy)]
 pub struct Home<'a> {
-    pub yard: &'a Yard,
+    /// Of the bus.
+    pub number: u32,
+    /// `None` where no lane is the player's.
+    pub yard: Option<&'a Yard>,
     /// Whether the shift has yet to leave the garage.
     pub leaving: bool,
 }
@@ -67,8 +70,9 @@ impl<'a> Outdoors<'a> {
             patrons: &[],
             tick: sim.tick_fraction(f),
             own: Some(sim.progress()),
-            home: sim.yard.as_ref().map(|yard| Home {
-                yard,
+            home: sim.numbers.first().map(|&number| Home {
+                number,
+                yard: sim.yard.as_ref(),
                 leaving: matches!(sim.leg.kind, LegKind::PullOut),
             }),
         }

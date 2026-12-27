@@ -1,7 +1,7 @@
-//! Lanes of RTD's garages, and the ways which buses take through the yards,
+//! Lanes of the garages, and the ways which buses take through the yards,
 //! from `assets/network/garages.toml`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
 use anyhow::Result;
@@ -14,8 +14,11 @@ use crate::vehicle::VehicleClass;
 pub struct Garage {
     /// As in `assets/service/divisions.toml`.
     pub id: String,
-    /// Corners of the walls, counterclockwise.
+    /// Corners of the walls, counterclockwise.  Without walls, all lanes are
+    /// outdoors.
     pub hall: Vec<DVec2>,
+    /// Corners of the lot for the garage's vehicles alone, counterclockwise.
+    pub yard: Vec<DVec2>,
     /// Elevation.
     pub floor: f64,
     /// Openings in the walls, with the hall at the left.
@@ -23,6 +26,17 @@ pub struct Garage {
     pub rows: Vec<Row>,
     /// The ways through the yard, without the turns into the lanes.
     pub ways: Vec<Vec<DVec2>>,
+    /// Vehicles which always stand in the yard, by the name of the model.
+    pub vans: Vec<(String, Van)>,
+    /// Lamp posts in the yard.
+    pub lamps: Vec<DVec2>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Van {
+    pub middle: DVec2,
+    /// The way the van faces.
+    pub along: DVec2,
 }
 
 /// Corners, each with the radius of the turn.
@@ -99,6 +113,18 @@ impl Row {
         (self.length + self.gap) * f64::from(place) + aisle
     }
 
+    /// Paint on both sides of each lane outdoors, from the open end.
+    pub fn lines(&self) -> impl Iterator<Item = [DVec2; 2]> + '_ {
+        /// Meters from the front bumper to the line, and of the line.
+        const BEHIND: f64 = 1.4;
+        const LONG: f64 = 10.6;
+        let count = self.lanes[1] - self.lanes[0] + 1;
+        (0..=count).map(move |n| {
+            let front = self.front + self.step * (f64::from(n) - 0.5) - self.along * BEHIND;
+            [front, front - self.along * LONG]
+        })
+    }
+
     /// Meters from lane to lane.
     pub fn width(&self) -> f64 {
         self.step.dot(self.along.perp()).abs()
@@ -152,6 +178,11 @@ impl Garage {
     /// Whether `p` lies between the walls.
     pub fn indoors(&self, p: DVec2) -> bool {
         contains(&self.hall, p)
+    }
+
+    /// Whether `p` lies in the lot for the garage's vehicles.
+    pub fn reserves(&self, p: DVec2) -> bool {
+        contains(&self.yard, p)
     }
 
     /// Whether `p` lies in the hall, or in a lane outdoors.
@@ -248,11 +279,20 @@ struct File {
 #[derive(Deserialize)]
 struct RawGarage {
     id: String,
+    #[serde(default)]
     hall: Vec<DVec2>,
+    #[serde(default)]
+    yard: Vec<DVec2>,
     floor: f64,
+    #[serde(default)]
     doors: Vec<[f64; 4]>,
     row: Vec<RawRow>,
+    #[serde(default)]
     ways: HashMap<String, Vec<[f64; 3]>>,
+    #[serde(default)]
+    vans: BTreeMap<String, Vec<[f64; 3]>>,
+    #[serde(default)]
+    lamps: Vec<DVec2>,
 }
 
 #[derive(Deserialize)]
@@ -284,6 +324,22 @@ fn load() -> Result<Vec<Garage>> {
         Garage {
             id: g.id,
             hall: g.hall,
+            yard: g.yard,
+            lamps: g.lamps,
+            vans: g
+                .vans
+                .into_iter()
+                .flat_map(|(model, spots)| {
+                    spots.into_iter().map(move |[x, y, heading]| {
+                        let h = heading.to_radians();
+                        let van = Van {
+                            middle: DVec2::new(x, y),
+                            along: DVec2::new(h.sin(), h.cos()),
+                        };
+                        (model.clone(), van)
+                    })
+                })
+                .collect(),
             floor: g.floor,
             doors: g
                 .doors

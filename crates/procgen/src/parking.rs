@@ -8,6 +8,7 @@ pub(crate) mod plan;
 use std::collections::HashMap;
 
 use glam::{DVec2, Vec2, Vec3};
+use rtd_core::garages::{Row, garages};
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{AreaKind, PropKind};
 use rtd_render::{MaterialId, MeshData};
@@ -126,6 +127,8 @@ pub struct Stall {
     /// exceed 1.
     pub rank: f32,
     pub seed: u32,
+    /// The model of a garage's vehicle, which stands here as `heading` tells.
+    pub van: Option<&'static str>,
 }
 
 fn stripes(plan: &Plan) -> Vec<Stripe> {
@@ -219,6 +222,15 @@ pub fn build(
             let block = middle.clamp(DVec2::ZERO, size - 0.01);
             chunks.near(block.as_vec2(), |mesh, _| {
                 line(mesh, paved, m.white, a, z, [0.6, 0.85]);
+            });
+        }
+    }
+    let yards = garages().iter().filter(|g| !g.yard.is_empty());
+    for [a, z] in yards.flat_map(|g| &g.rows).flat_map(Row::lines) {
+        if TileId::containing(a) == input.tile.id {
+            let (a, z) = (a - o, z - o);
+            chunks.near(a.as_vec2(), |mesh, _| {
+                line(mesh, on_lot, m.white, a, z, [0.8; 2])
             });
         }
     }
@@ -373,6 +385,7 @@ pub fn stalls(
             forward: false,
             rank: unit(x, y, 93) / (busy * corner),
             seed: crate::noise::hash(x, y, 94) as u32,
+            van: None,
         });
     }
     let rows = input.tile.roads.iter();
@@ -386,6 +399,7 @@ pub fn stalls(
         });
     let known = crate::props::grounds::stalls(input.tile.id);
     out.extend(along_streets(input, known.chain(angled), &free));
+    out.extend(vans(input));
     out
 }
 
@@ -413,6 +427,28 @@ fn along_streets(
             forward: true,
             rank: unit(x, y, 93) * RANK,
             seed: hash(x, y, 94) as u32,
+            van: None,
+        })
+    })
+}
+
+/// Vehicles in the yards of garages, at any hour.
+fn vans(input: &TileInput) -> impl Iterator<Item = Stall> {
+    let all = garages().iter().flat_map(|g| &g.vans);
+    let here = all.filter(move |(_, v)| TileId::containing(v.middle) == input.tile.id);
+    here.filter_map(move |(model, v)| {
+        let at = v.middle.as_vec2();
+        let near = crate::buildings::terrain(input.tile, at);
+        let hit = input.surface.at(v.middle, near.into(), 1.0)?;
+        Some(Stall {
+            at: at.extend(hit.z as f32),
+            up: hit.normal,
+            heading: v.along.to_angle() as f32,
+            place: Place::Work,
+            forward: true,
+            rank: -1.0,
+            seed: hash(at.x.round() as i64, at.y.round() as i64, 94) as u32,
+            van: Some(model),
         })
     })
 }

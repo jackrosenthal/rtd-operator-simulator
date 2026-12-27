@@ -174,8 +174,10 @@ A garage in the file gets:
 - the buses which the schedule leaves there at each hour (`sim/yard.rs` gives
   each a spot, and `view/garaged.rs` shows them)
 
-Platte, East Metro, and Boulder are in the file.  At other garages, a shift starts
-and ends at the garage's point in the road graph.
+Platte, East Metro, and Boulder are in the file, and so is Via's lot, which has
+stalls outdoors for the HOP's buses, and vans which always stand there.  At Via's
+lot and at other garages, a shift starts and ends at the garage's point in the road
+graph.
 
 ## Curated data
 

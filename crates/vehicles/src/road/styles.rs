@@ -134,6 +134,9 @@ const PARKED: [(f32, &str); 7] = [
     (0.05, "minivan"),
 ];
 
+/// What stands in the yards of garages, in white.
+const YARD: [&str; 2] = ["van", "minibus"];
+
 /// The variant of a parked car with the seed `look`, which has to be of `kind`
 /// if given.
 pub fn pick_parked(kind: Option<Kind>, look: u32) -> usize {
@@ -156,7 +159,7 @@ pub fn pick_parked(kind: Option<Kind>, look: u32) -> usize {
 }
 
 pub(super) fn parks(v: &Variant) -> bool {
-    PARKED.iter().any(|p| p.1 == v.name)
+    PARKED.iter().any(|p| p.1 == v.name) || YARD.contains(&v.name)
 }
 
 const fn car(
@@ -193,7 +196,7 @@ const fn work(v: Variant, paint: Paint) -> Variant {
 
 const TRUCK: Rim = Rim::Truck { dual: false };
 
-pub static VARIANTS: [Variant; 37] = [
+pub static VARIANTS: [Variant; 38] = [
     car(
         Kind::Sedan,
         "sedan",
@@ -551,6 +554,18 @@ pub static VARIANTS: [Variant; 37] = [
         car(Kind::Shuttle, "shuttle", 1.0, [10.7, 3.1], TRUCK, |k, _| {
             heavy::shuttle(k)
         }),
+        Paint::Fixed(0xe9e9e6),
+    ),
+    // Stands in yards only.
+    work(
+        car(
+            Kind::Shuttle,
+            "minibus",
+            0.0,
+            [7.4, 2.9],
+            Rim::Steel,
+            |k, _| heavy::minibus(k),
+        ),
         Paint::Fixed(0xe9e9e6),
     ),
 ];

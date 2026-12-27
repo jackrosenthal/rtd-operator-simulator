@@ -907,7 +907,8 @@ pub fn police(kit: &mut Kit) {
     kit.sign(Sign::PoliceRear, at(5.0, 0.42, 0.72), Vec3::NEG_X, 0.5);
 }
 
-pub fn ambulance(kit: &mut Kit) {
+/// Front of a van, open behind the doors.
+fn van_cab() -> Car {
     let mut c = cars::pickup().fit(5.9, 2.05, 1.98);
     // Keep the cab, and end the body behind the doors.
     let back = 2.95;
@@ -937,7 +938,47 @@ pub fn ambulance(kit: &mut Kit) {
     c.tail_lamp.clear();
     c.turn.clear();
     c.reverse.clear();
-    c.build(kit);
+    c
+}
+
+/// White cutaway, as agencies run for riders with disabilities.
+pub fn minibus(kit: &mut Kit) {
+    van_cab().build(kit);
+    let (half, end, rear) = (1.2, 7.25, 5.3);
+    frame(kit, [1.4, end - 0.1], 0.72, &[rear], 0.39, 0.8);
+    axle(kit, rear, 0.39, half);
+    let body = Coach {
+        s: [2.8, end],
+        half,
+        z: [0.5, 2.9],
+        edge: 0.12,
+        crown: 0.04,
+        windows: [3.85, 6.95, 1.5, 2.45],
+        count: 3,
+        gap: 0.06,
+        doors: vec![[2.92, 3.72]],
+        axles: vec![rear],
+        wheel: 0.39,
+        front: None,
+        rails: vec![0.72],
+        rear_window: Some([0.5, 1.6, 2.4]),
+        glass: Mat::Glass,
+        lean: 0.03,
+    };
+    body.build(kit);
+    let b = &mut kit.b;
+    // The body reaches over the cab.
+    b.set(SHINY, 0xe9e9e6);
+    slab(b, [1.8, 2.86], half - 0.1, [1.94, 2.86], 0.12);
+    b.set(Mat::Matte, 0x17181a);
+    slab(b, [end - 0.02, end + 0.12], half - 0.05, [0.42, 0.62], 0.02);
+    round_tails(kit, -end, 1.0, 1.1);
+    markers(kit, -end + 0.01, 0.8, 2.78, false);
+    kit.plate(at(end + 0.01, -0.7, 0.85), false);
+}
+
+pub fn ambulance(kit: &mut Kit) {
+    van_cab().build(kit);
     let (half, z, s) = (1.14, [0.62, 2.78], [2.85, 6.7]);
     frame(kit, [1.4, 6.6], 0.72, &[4.95], 0.41, 0.8);
     axle(kit, 4.95, 0.41, half);

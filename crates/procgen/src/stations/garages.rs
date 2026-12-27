@@ -25,17 +25,18 @@ pub(super) fn solids(tile: TileId) -> Vec<Obstacle> {
     out
 }
 
-/// Ground of the world which buses need: their ways and lanes, and the space
-/// before the doors.  The outlines run counterclockwise.
-pub(crate) fn yards() -> &'static [[Vec2; 4]] {
+/// Ground of the world which buses need: their ways and lanes, the space before
+/// the doors, and lots for a garage's vehicles alone.  The outlines run
+/// counterclockwise.
+pub(crate) fn yards() -> &'static [Vec<Vec2>] {
     /// Half the width of a way, as a coach's rear axle cuts the corners.
     const HALF: f32 = 3.6;
     /// Before a door.
     const DEEP: f32 = 12.0;
-    static YARDS: LazyLock<Vec<[Vec2; 4]>> = LazyLock::new(|| {
+    static YARDS: LazyLock<Vec<Vec<Vec2>>> = LazyLock::new(|| {
         let strip = |a: Vec2, z: Vec2, half: f32| {
             let n = (z - a).normalize_or_zero().perp() * half;
-            [a - n, z - n, z + n, a + n]
+            vec![a - n, z - n, z + n, a + n]
         };
         let ways = garages().iter().flat_map(|g| &g.ways);
         let ways = ways.flat_map(|w| w.windows(2));
@@ -51,7 +52,9 @@ pub(crate) fn yards() -> &'static [[Vec2; 4]] {
             doors.collect::<Vec<_>>()
         });
         let doors = doors.into_iter().flatten();
-        ways.chain(spots).chain(doors).collect()
+        let whole = garages().iter().filter(|g| !g.yard.is_empty());
+        let whole = whole.map(|g| g.yard.iter().map(|p| p.as_vec2()).collect());
+        ways.chain(spots).chain(doors).chain(whole).collect()
     });
     &YARDS
 }

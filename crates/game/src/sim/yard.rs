@@ -78,13 +78,16 @@ pub fn stands(
     out
 }
 
-/// The spots of a garage's buses on a day.
-pub fn of_day(garage: &Garage, day: &Day, own: Option<&Yard>) -> Vec<Stand> {
+/// The spots of a garage's buses on a day, without the bus `number`, which the
+/// player drives.
+pub fn of_day(garage: &Garage, day: &Day, own: Option<&Yard>, number: Option<u32>) -> Vec<Stand> {
     let curated = &day.schedule.curated;
     let Some(ix) = curated.garages.iter().position(|g| g.id == garage.id) else {
         return Vec::new();
     };
-    stands(garage, day.kept(GarageIx(ix as u16)), curated, own)
+    let mut buses = day.kept(GarageIx(ix as u16));
+    buses.retain(|b| Some(b.number) != number);
+    stands(garage, buses, curated, own)
 }
 
 #[cfg(test)]

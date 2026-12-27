@@ -277,7 +277,11 @@ fn in_lot(scene: &mut Scene, now: &Moment<'_>, stall: &Stall) -> Option<Car> {
     if now.cleared.iter().any(inside) {
         return None;
     }
-    let variant = pick_parked(None, stall.seed);
+    let model = |name: &str| VARIANTS.iter().position(|v| v.name == name);
+    let variant = match stall.van {
+        Some(name) => model(name)?,
+        None => pick_parked(None, stall.seed),
+    };
     // Nobody parks quite straight.
     let chance = |salt| unit(i64::from(stall.seed), 0, salt);
     let backed = if !stall.forward && chance(1) < BACKED {
@@ -292,7 +296,9 @@ fn in_lot(scene: &mut Scene, now: &Moment<'_>, stall: &Stall) -> Option<Car> {
         0.0,
     );
     let front = middle + (turn * front).as_dvec3();
-    add(scene, now, variant, stall.seed, Transform::new(front, turn))
+    let at = Transform::new(front, turn);
+    let paint = stall.van.map(|_| 0xe9e9e6);
+    add(scene, now, variant, stall.seed, paint, at)
 }
 
 fn at_curb(scene: &mut Scene, now: &Moment<'_>, berth: &Berth, who: &Occupant) -> Option<Car> {
@@ -301,7 +307,8 @@ fn at_curb(scene: &mut Scene, now: &Moment<'_>, berth: &Berth, who: &Occupant) -
     let heading = berth.space.facing.to_angle() + who.turn;
     let turn = tilted(berth.up, heading as f32);
     let front = berth.front + aside.extend(0.0);
-    add(scene, now, variant, who.look, Transform::new(front, turn))
+    let at = Transform::new(front, turn);
+    add(scene, now, variant, who.look, None, at)
 }
 
 fn add(
@@ -309,12 +316,13 @@ fn add(
     now: &Moment<'_>,
     variant: usize,
     look: u32,
+    paint: Option<u32>,
     at: Transform,
 ) -> Option<Car> {
-    /// Half of a car's width.
-    const HALF: f64 = 0.92;
     let v = &VARIANTS[variant];
-    let mut car = now.fleet.parked(variant, look, now.grime)?;
+    // Half of the width.
+    let half = if v.length > 6.5 { 1.2 } else { 0.92 };
+    let mut car = now.fleet.parked(variant, look, paint, now.grime)?;
     let end = |back: f64| {
         let along = (at.rotation * Vec3::X).as_dvec3();
         (at.position - along * back).truncate()
@@ -325,9 +333,9 @@ fn add(
         id: scene.add(car),
         look,
         solid: Segment {
-            a: end(HALF),
-            b: end(f64::from(v.length) - HALF),
-            radius: HALF,
+            a: end(half),
+            b: end(f64::from(v.length) - half),
+            radius: half,
             z: (z, z + f64::from(v.height)),
         },
     })

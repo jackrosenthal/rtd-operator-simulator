@@ -41,7 +41,9 @@ HOP like an RTD local route (A).
 ## Garage
 
 Via's building is at 2855 63rd St, north of Valmont Road.  HOP buses stand at an angle along the
-west side of the building, and vans fill the south part of the lot (O).  A driveway leaves
+west side of the building, and vans fill the south part of the lot (O).  Buses back into the
+17 stalls, and face the aisle (O).  About 30 white vans and small buses stood there on
+October 22, 2025 (O), and the game keeps them there all day (A).  A driveway leaves
 63rd St at the south end of the lot (O).  Buses charge overnight in the yard, and Via plans
 solar roofs over the chargers (C [request for proposals][rfp]).
 

@@ -462,7 +462,7 @@ impl Plan {
         );
         let yards = crate::stations::garages::yards().iter();
         let yards: Vec<_> = yards
-            .map(|y| y.map(|p| p - o))
+            .map(|y| y.iter().map(|p| *p - o).collect::<Vec<Vec2>>())
             .filter(|y| near.meets(y))
             .collect();
         fill(&mut room.lanes, yards.iter().map(|y| &y[..]));

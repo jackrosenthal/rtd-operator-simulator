@@ -1,4 +1,4 @@
-# Halls and yards of RTD's garages, for the start and the end of a shift.
+# Halls and yards of the garages, for the start and the end of a shift.
 #
 # Places are meters east and north of Union Station.  `hall` lists the corners of
 # the walls, counterclockwise, and `floor` is the elevation of the level floor.
@@ -21,6 +21,12 @@
 # other ways than `out` and `home`.
 #
 # A door is `[east, north, east, north]`, with the hall at the left.
+#
+# A garage without `hall` has all lanes outdoors, and without `starts`, a shift
+# starts and ends on the way through the lot.  `yard` lists the corners of the lot
+# where no private cars park, counterclockwise.  `vans` stand there at all hours,
+# as `[east, north, heading]` of the middle under the name of the model in
+# `crates/vehicles/src/road/styles.rs`.  `lamps` are the posts.
 
 [[garage]]
 id = "boulder"
@@ -414,4 +420,80 @@ home-canopy = [
   [1347.26, 2100.49, 14.0],
   [1327.17, 2097.55, 14.0],
   [1190.46, 1954.32, 14.0],
+]
+
+[[garage]]
+id = "via"
+floor = 1590.1
+yard = [
+  [-18126.0, 30366.0],
+  [-18092.5, 30366.0],
+  [-18092.5, 30486.0],
+  [-18098.0, 30486.0],
+  [-18098.0, 30543.0],
+  [-18141.0, 30543.0],
+  [-18141.0, 30558.0],
+  [-18163.0, 30558.0],
+  [-18157.0, 30475.0],
+  [-18154.0, 30440.0],
+  [-18141.0, 30402.0],
+]
+lamps = [
+  [-18160.8, 30554.7],
+  [-18158.1, 30520.9],
+  [-18155.8, 30491.5],
+  [-18153.5, 30461.9],
+  [-18139.9, 30404.0],
+  [-18092.0, 30451.3],
+  [-18092.0, 30421.8],
+]
+confidence = "confirmed"
+source = "Esri World Imagery, October 22, 2025, for the vehicles; DRAPP 2022 for the lines and the lamps; USGS 3DEP for the elevation"
+note = "HOP buses back into the stalls along the west edge, and face the aisle.  Three small buses are 9 to 10 m long, and the model is 7.4 m.  Inferred: the three lamps farthest south, from dots without a shadow.  Assumed: that the vans of the photo stand there at all hours.  A small bus which stood in the aisle is left out."
+
+[[garage.row]]
+lanes = [1, 17]
+holds = ["transit-bus"]
+front = [-18145.8, 30521.05]
+step = [0.35, -4.2]
+heading = 56.4
+length = 12.2
+gap = 0.0
+spots = 1
+starts = []
+
+[garage.vans]
+minibus = [
+  [-18155.5, 30550.1, 239],
+  [-18154.7, 30546.6, 240],
+  [-18153.0, 30540.6, 236],
+  [-18151.9, 30537.4, 238],
+  [-18151.2, 30533.5, 229],
+  [-18145.0, 30434.0, 218],
+  [-18142.7, 30430.3, 216],
+  [-18140.0, 30422.3, 217],
+  [-18136.7, 30414.2, 215],
+  [-18133.7, 30406.2, 40],
+  [-18130.8, 30396.2, 44],
+  [-18127.0, 30390.5, 217],
+  [-18123.3, 30377.6, 36],
+  [-18120.3, 30374.8, 41],
+  [-18124.8, 30439.1, 122],
+  [-18124.0, 30434.5, 123],
+  [-18114.4, 30428.3, 306],
+  [-18114.8, 30423.8, 300],
+  [-18122.0, 30420.0, 125],
+  [-18098.8, 30431.3, 235],
+  [-18097.8, 30423.3, 244],
+  [-18097.7, 30419.6, 239],
+  [-18098.5, 30406.2, 241],
+  [-18099.2, 30402.0, 57],
+  [-18099.0, 30397.6, 56],
+]
+van = [
+  [-18140.1, 30415.7, 47],
+  [-18132.2, 30401.7, 39],
+  [-18124.7, 30387.9, 44],
+  [-18122.7, 30383.9, 39],
+  [-18097.4, 30415.2, 56],
 ]

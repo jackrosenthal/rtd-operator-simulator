@@ -1,7 +1,9 @@
 //! What stands on parking lots: lamps, wheel stops, dumpsters, and fences, low
 //! walls, or hedges along the walk.
 
-use glam::{Quat, Vec2, Vec3};
+use glam::{DVec2, Quat, Vec2, Vec3};
+use rtd_core::garages::garages;
+use rtd_core::geo::TileId;
 use rtd_core::world::{AreaKind, LineKind, PropKind, RoadClass, RoadGraph, Tile};
 use rtd_render::Surface;
 use rtd_world::surface::{Ground, TileSurface};
@@ -78,6 +80,17 @@ fn lamps(s: &mut Site, plan: &Plan) {
         .iter()
         .map(|b| ring(&b.footprint.outer))
         .collect();
+    for g in garages() {
+        let count = g.yard.len().max(1) as f64;
+        let middle = g.yard.iter().sum::<DVec2>() / count;
+        for &at in &g.lamps {
+            if TileId::containing(at) == input.tile.id {
+                let foot = at.as_vec2().extend(terrain(input.tile, at.as_vec2()));
+                let heading = (middle - at).to_angle() as f32;
+                lamp_post(s, Item::Shoebox, foot, heading);
+            }
+        }
+    }
     let areas = input.tile.areas.iter();
     for (i, a) in areas.filter(|a| a.kind.lot()).enumerate() {
         if a.kind == AreaKind::GravelLot {
@@ -101,6 +114,7 @@ fn lamps(s: &mut Site, plan: &Plan) {
             let q = (Vec2::new(i as f32, k as f32) + 0.5) / n.as_vec2() * 2.0 - 1.0;
             let at = c + axis * (q.x * half.x) + axis.perp() * (q.y * half.y);
             let open = contains(&lot, at)
+                && !garages().iter().any(|g| g.reserves(at.as_dvec2()))
                 && !(at.cmpge(RANGE[0]) & at.cmple(RANGE[1])).all()
                 && edge_distance(&lot, at) > 2.0
                 && !buildings.iter().any(|b| contains(b, at));

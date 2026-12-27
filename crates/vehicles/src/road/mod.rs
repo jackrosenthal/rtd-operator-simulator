@@ -283,7 +283,10 @@ mod tests {
         let (_, signs) = art::signs();
         let mut wrong = Vec::new();
         for v in &VARIANTS {
-            let [length, width] = footprint(v.kind);
+            let [length, width] = match v.name {
+                "minibus" => [v.length, 2.4],
+                _ => footprint(v.kind),
+            };
             let (mut rear, mut front, mut half) = (0.0f32, f32::MIN, 0.0f32);
             for s in 0..v.sections {
                 let mut kit = Kit::new(2, &signs);

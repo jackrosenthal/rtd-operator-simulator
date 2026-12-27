@@ -57,7 +57,7 @@ impl Garaged {
         let began = Instant::now();
         self.absent = false;
         for g in garages() {
-            let away = g.hall.iter().map(|p| p.distance(eye));
+            let away = g.hall.iter().chain(&g.yard).map(|p| p.distance(eye));
             let near = g.indoors(eye) || away.fold(f64::MAX, f64::min) < REACH;
             if !near {
                 if let Some(mut hall) = self.halls.remove(&*g.id) {
@@ -65,14 +65,15 @@ impl Garaged {
                 }
                 continue;
             }
-            let own = out.home.filter(|h| h.yard.garage.id == g.id);
-            let number = own.map(|h| h.yard.number);
+            let own = out.home.and_then(|h| h.yard);
+            let own = own.filter(|y| y.garage.id == g.id);
+            let number = out.home.map(|h| h.number);
             let known = |h: &Hall| h.date == out.day.date && h.own == number;
             if !self.halls.get(&*g.id).is_some_and(known) {
                 if let Some(mut hall) = self.halls.remove(&*g.id) {
                     hall.clear(scene, up);
                 }
-                let stands = yard::of_day(g, out.day, own.map(|h| h.yard));
+                let stands = yard::of_day(g, out.day, own, number);
                 let hall = Hall {
                     date: out.day.date,
                     own: number,
@@ -83,9 +84,10 @@ impl Garaged {
             }
             let hall = self.halls.get_mut(&*g.id).expect("just added");
             scene.label = "buses in garages";
+            let leaving = out.home.is_some_and(|h| h.leaving);
             let snow = scene.environment.weather.snow_cover;
             for (stand, drawn) in hall.stands.iter().zip(&mut hall.drawn) {
-                let kept = own.is_some_and(|h| !h.leaving && h.yard.needs(&stand.spot));
+                let kept = !leaving && own.is_some_and(|y| y.needs(&stand.spot));
                 let here = stand.bus.home(out.time) && !kept;
                 if !here && let Some(d) = drawn.take() {
                     d.remove(scene, up);

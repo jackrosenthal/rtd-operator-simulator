@@ -256,12 +256,19 @@ impl Fleet {
     }
 
     /// A car without anyone in it, with the front at the origin of the
-    /// transform, or `None` for variants which do not park.  Paint and wear
-    /// follow from `look`, as in [`Placed::new`].
-    pub fn parked(&self, variant: usize, look: u32, grime: f32) -> Option<Instance> {
+    /// transform, or `None` for variants which do not park.  Wear follows from
+    /// `look`, as in [`Placed::new`], and so does the color without `paint`.
+    pub fn parked(
+        &self,
+        variant: usize,
+        look: u32,
+        paint: Option<u32>,
+        grime: f32,
+    ) -> Option<Instance> {
         let mesh = self.sections(variant)[0].parked?;
         let mut i = Instance::new(mesh, Transform::default());
-        i.tint = srgb(VARIANTS[variant].paint(share(look, 1)));
+        let usual = || VARIANTS[variant].paint(share(look, 1));
+        i.tint = srgb(paint.unwrap_or_else(usual));
         i.dirt = wear(look, grime);
         i.seed = share(look, 4);
         Some(i)

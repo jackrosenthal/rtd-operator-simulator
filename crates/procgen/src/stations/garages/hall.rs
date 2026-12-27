@@ -85,7 +85,7 @@ pub(super) fn sky(g: &Garage, p: Vec3) -> Option<u8> {
     /// Longer than any hall.
     const FAR: f32 = 330.0;
     let q = p.truncate();
-    let near = q.distance(g.hall[0].as_vec2()) < FAR;
+    let near = q.distance(g.hall.first()?.as_vec2()) < FAR;
     let inside = near && p.z < g.floor as f32 + 6.0 && g.indoors(q.as_dvec2());
     inside.then(|| {
         let door = |[a, e]: &[DVec2; 2]| segment(q, a.as_vec2(), e.as_vec2()).0;

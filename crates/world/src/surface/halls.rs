@@ -392,7 +392,8 @@ pub fn indoors(p: DVec2) -> bool {
         })
         || garages()
             .iter()
-            .any(|g| p.distance_squared(g.hall[0]) < 2e5 && g.indoors(p))
+            .filter_map(|g| Some((g, g.hall.first()?)))
+            .any(|(g, corner)| p.distance_squared(*corner) < 2e5 && g.indoors(p))
 }
 
 fn contains(ring: Outline, [x, y]: [f32; 2]) -> bool {
