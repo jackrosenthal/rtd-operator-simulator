@@ -1736,3 +1736,30 @@ heading = 283.8
 sign = [39.9589716, -105.1671598]
 confidence = "confirmed"
 source = "DRAPP 2022: the pole and the curb"
+
+[[bay]]
+stop_id = "17752"
+place = "Lawrence Street and 16th Street, boarding island"
+front = [39.7483853, -104.9967129]
+heading = 45.4
+sign = [39.7483655, -104.9967023]
+confidence = "inferred"
+source = "Island and concrete bus pad in DRAPP 2022"
+
+[[bay]]
+stop_id = "17753"
+place = "Lawrence Street and 18th Street, boarding island"
+front = [39.7507007, -104.9937200]
+heading = 45.4
+sign = [39.7506809, -104.9937094]
+confidence = "inferred"
+source = "Island and concrete bus pad in DRAPP 2022"
+
+[[bay]]
+stop_id = "23222"
+place = "Lawrence Street and 20th Street, boarding island"
+front = [39.7527029, -104.9911329]
+heading = 45.4
+sign = [39.7526831, -104.9911223]
+confidence = "inferred"
+source = "Island and concrete bus pad in DRAPP 2022"

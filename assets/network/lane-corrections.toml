@@ -1174,26 +1174,63 @@ source = "Esri, 2025-09-06"
 [[lanes]]
 street = "Lawrence Street"
 from = [39.747668, -104.997660]
+to = [39.747923, -104.997347]
+lanes = ">parking 2.4 >drive 3.6 >drive 3.3 >drive 3.5 >parking 2.6 >shoulder 0.6 >bike 2.0"
+source = "DRAPP"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.747923, -104.997347]
+to = [39.748093, -104.997138]
+lanes = ">parking 2.4 >drive 3.6 >drive 3.3 >drive 3.5 >shoulder 3.2 >bike 2.0"
+source = "DRAPP"
+place = "Painted box without parking"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.748093, -104.997138]
 to = [39.748191, -104.997018]
 lanes = ">parking 2.4 >drive 3.6 >drive 3.3 >drive 3.5 >parking 2.6 >shoulder 0.6 >bike 2.0"
 source = "DRAPP"
-place = "same in 2025"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.748235, -104.996960]
+to = [39.748394, -104.996753]
+lanes = ">parking 2.4 >drive 3.6 >drive 3.3 >drive 3.5 median 3.3 >bike 2.1"
+source = "DRAPP"
+place = "Boarding island at 16th Street"
 
 [[lanes]]
 street = "Lawrence Street"
 from = [39.749619, -104.995155]
-to = [39.750158, -104.994450]
+to = [39.749809, -104.994906]
 lanes = ">parking 2.6 >drive 3.5 >drive 3.3 >drive 3.4 >parking 2.8 >shoulder 0.6 >bike 2.1"
 source = "DRAPP"
-place = "same in 2025"
 
 [[lanes]]
 street = "Lawrence Street"
-from = [39.750582, -104.993927]
-to = [39.751011, -104.993361]
-lanes = ">parking 2.6 >drive 3.5 >drive 3.3 >drive 3.4 >parking 2.8 >shoulder 0.6 >bike 2.1"
+from = [39.749809, -104.994906]
+to = [39.750158, -104.994450]
+lanes = ">parking 2.6 >drive 3.5 >drive 3.3 >drive 3.4 >shoulder 3.4 >bike 2.1"
 source = "DRAPP"
-place = "same in 2025"
+place = "Painted box without parking"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.750588, -104.993919]
+to = [39.750714, -104.993752]
+lanes = ">parking 2.6 >drive 3.5 >drive 3.3 >drive 3.4 median 3.4 >bike 2.1"
+source = "DRAPP"
+place = "Boarding island at 18th Street"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.750727, -104.993736]
+to = [39.751011, -104.993361]
+lanes = ">parking 2.6 >drive 3.5 >drive 3.3 >drive 3.4 >shoulder 3.4 >bike 2.1"
+source = "DRAPP"
+place = "Painted box without parking"
 
 [[lanes]]
 street = "Lawrence Street"
@@ -1206,6 +1243,21 @@ place = "bike lane left of the right-turn lane"
 [[lanes]]
 street = "Lawrence Street"
 from = [39.751467, -104.992764]
+to = [39.751671, -104.992501]
+lanes = ">parking 2.6 >drive 3.5 >drive 3.2 >drive 3.5 >parking 2.5 >shoulder 0.9 >bike 2.0"
+source = "DRAPP"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.751671, -104.992501]
+to = [39.751914, -104.992188]
+lanes = ">parking 2.6 >drive 3.5 >drive 3.2 >drive 3.5 >shoulder 3.4 >bike 2.0"
+source = "DRAPP"
+place = "Painted box without parking"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.751914, -104.992188]
 to = [39.752106, -104.991941]
 lanes = ">parking 2.6 >drive 3.5 >drive 3.2 >drive 3.5 >parking 2.5 >shoulder 0.9 >bike 2.0"
 source = "DRAPP"
@@ -1213,10 +1265,40 @@ source = "DRAPP"
 [[lanes]]
 street = "Lawrence Street"
 from = [39.752360, -104.991611]
+to = [39.752564, -104.991347]
+lanes = ">parking 2.4 >drive 3.2 >drive 3.2 >drive 3.3 >shoulder 3.1 >bike 1.8"
+source = "DRAPP"
+place = "Painted box without parking"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.752570, -104.991339]
+to = [39.752711, -104.991157]
+lanes = ">parking 2.4 >drive 3.2 >drive 3.2 >drive 3.3 median 3.0 >bike 2.1"
+source = "DRAPP"
+place = "Boarding island at 20th Street"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.752724, -104.991141]
+to = [39.753285, -104.990415]
+lanes = ">parking 2.4 >drive 3.2 >drive 3.2 >drive 3.3 >parking 2.4 >shoulder 0.7 >bike 1.8"
+source = "DRAPP"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.753285, -104.990415]
+to = [39.753667, -104.989921]
+lanes = ">parking 2.4 >drive 3.2 >drive 3.2 >drive 3.3 >shoulder 3.1 >bike 1.8"
+source = "DRAPP"
+place = "Painted box without parking"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.753667, -104.989921]
 to = [39.753763, -104.989797]
 lanes = ">parking 2.4 >drive 3.2 >drive 3.2 >drive 3.3 >parking 2.4 >shoulder 0.7 >bike 1.8"
 source = "DRAPP"
-place = "same in 2025"
 
 [[lanes]]
 street = "15th Street"
