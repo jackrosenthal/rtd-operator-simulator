@@ -1259,9 +1259,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         if (m.flags & MAT_OBJECT) != 0u {
             // Hands polish molded parts in some spots, and dust dulls others.
             let worn = tile_noise(place / 0.9 + 0.17, pixel / 0.9);
-            // Blotches this large look like stained plaster on pale panels indoors.
+            // Blotches this large look like stained plaster on pale panels indoors,
+            // where even a little gloss shows, since the windows light them.
             let clean = select(0.0, smoothstep(0.1, 0.35, luminance(s.albedo)), v.indoor >= 1.0);
-            s.roughness *= 1.0 + (worn.r - 0.5) * mix(0.4, 0.12, clean);
+            s.roughness *= 1.0 + (worn.r - 0.5) * mix(0.4, 0.03, clean);
             s.albedo *= 1.0 + (worn.g - 0.5) * mix(0.24, 0.03, clean);
         }
         if m.surfaces.x == frame.grass || prairie {
@@ -1696,7 +1697,7 @@ fn handled(s: ptr<function, Surf>, n: vec3f, place: vec3f, fine: vec4f, pixel: f
     // A film of dust and skin oil dulls some spots, and sleeves shine others.
     let film = smoothstep(0.3, 0.7, rub.g * 0.65 + small.g * 0.35);
     (*s).albedo = (*s).albedo * mix(mix(0.97, 0.965, pale), mix(1.02, 1.0, pale), film) + vec3f(0.0025, 0.0024, 0.0021) * mix(0.35, 0.65, film);
-    (*s).roughness *= mix(mix(0.92, 0.88, pale), 1.04, film);
+    (*s).roughness *= mix(mix(0.92, 0.985, pale), mix(1.04, 1.01, pale), film);
     let close = 1.0 - smoothstep(0.002, 0.006, pixel);
     if close <= 0.0 { return; }
     // Specks of dust, which settle on what faces up.

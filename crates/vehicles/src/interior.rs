@@ -1172,9 +1172,9 @@ impl Ceiling {
                     break;
                 }
                 if i > 0 && i % 2 == 0 {
-                    b.set(Mat::Satin, 0x8b8c89);
-                    let seam = [self.cove, v2(0.0, self.top)].map(|p| f(p - Vec2::Y * 0.003));
-                    extrude(b, &seam, [x0 + 0.069, x0 + 0.061], e);
+                    b.set(Mat::Satin, 0x5f615f);
+                    let seam = [self.cove, v2(0.0, self.top)].map(|p| f(p - Vec2::Y * 0.004));
+                    extrude(b, &seam, [x0 + 0.071, x0 + 0.059], e);
                 }
                 if (i + usize::from(side > 0.0)) % 3 == 2 {
                     continue;
