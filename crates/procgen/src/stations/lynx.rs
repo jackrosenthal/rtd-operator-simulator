@@ -1287,7 +1287,7 @@ fn rules(b: &mut Builder, p: &Palette, f: &Place, x: f32, fine: bool) {
 /// Steel cabinets for the station's equipment, beside the way out.
 fn cabinets(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     // Bare aluminum, too dull to mirror the street.
-    let steel = Skin::new(Surface::MetalPainted.into(), rgb(0x9c9a96));
+    let steel = Skin::new(p.satin, rgb(0x969490));
     let base = Skin::new(p.station, WHITE);
     let dark = p.flat(rgb(0x4a4d4f));
     let x = f.nose() + GAP.1 + 1.6;
