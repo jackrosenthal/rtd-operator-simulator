@@ -499,8 +499,9 @@ def _jumps(rows):
 
 
 def _mark(flat, bright, text, rows):
-    """Moves a stop bar onto the whitest band close by."""
-    w = text.split()
+    """Moves a stop bar onto the whitest band close by, or leaves the bar at `=`."""
+    hold = "=" in text
+    w = text.replace("=", "").split()
     ends = [float(v) for v in w[2 if w[1] in "<>" else 1].split("/")]
     a, b = ends[0], ends[-1]
     mid = (a + b) / 2
@@ -536,7 +537,7 @@ def _mark(flat, bright, text, rows):
         return bright[rows_[on], c[on].astype(int)].mean() if on.sum() > 3 else -99
 
     best = (-1e9, a, b)
-    for step, reach in ((0.5, 1.5), (0.15, 0.45)):
+    for step, reach in () if hold else ((0.5, 1.5), (0.15, 0.45)):
         p0, q0 = best[1:]
         moves = np.arange(-reach, reach + 0.01, step)
         for dp in moves:

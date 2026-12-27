@@ -110,7 +110,7 @@ where lines run on past a side street, run the rows on, too.
 
 | Line | |
 | --- | --- |
-| `stop > 49.8` | Stop bar of the `>` lanes at 49.8 m; `231.7/228.8` gives both ends of a slanted bar, upper end first |
+| `stop > 49.8` | Stop bar of the `>` lanes at 49.8 m; `231.7/228.8` gives both ends of a slanted bar, upper end first; `=49.8` holds the bar there, e.g., where the newer photo has none yet |
 | `walk 239/234.5` | Middle of a crosswalk at the upper and the lower curb |
 | `walk > 239` | The same across only the `>` lanes of a divided street |
 | `yield > 2070` | Row of white triangles before a crosswalk |
