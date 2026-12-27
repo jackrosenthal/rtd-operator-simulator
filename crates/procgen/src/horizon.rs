@@ -1151,9 +1151,22 @@ fn standing(g: &Grid<u8>, i: i64, j: i64) -> u8 {
     let around = |k| g.at(i + reach(k), j + reach(k + 1)) & 15;
     let found = [98, 100, 102].map(around);
     // Below a road across a slope, the bank and the brush hide the pavement.
-    if [metro::ASPHALT, metro::CONCRETE].contains(&kind) && found == [metro::BRUSH; 3] {
-        let bank = unit(i, j, 104) < 0.5;
-        return if bank { metro::SOIL } else { metro::BRUSH };
+    if [metro::ASPHALT, metro::CONCRETE].contains(&kind) {
+        const RING: [(i64, i64); 8] = [
+            (3, 0),
+            (2, 2),
+            (0, 3),
+            (-2, 2),
+            (-3, 0),
+            (-2, -2),
+            (0, -3),
+            (2, -2),
+        ];
+        let brush = |&&(x, y): &&(i64, i64)| g.at(i + x, j + y) & 15 == metro::BRUSH;
+        if RING.iter().filter(brush).count() >= 5 {
+            let bank = unit(i, j, 104) < 0.5;
+            return if bank { metro::SOIL } else { metro::BRUSH };
+        }
     }
     found.into_iter().find(|&k| stands(k)).unwrap_or(kind)
 }
