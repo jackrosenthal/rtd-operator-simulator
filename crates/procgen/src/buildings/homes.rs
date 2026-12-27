@@ -694,9 +694,32 @@ impl Porch {
                 [f.at(z, lo, out), f.at(z, lo, 0.0), f.at(z, hi, 0.0)],
             );
         }
+        let u = self.door + 0.75;
+        let lit = l.rng(31).chance(0.34);
+        if lit && d == c.finest {
+            // Near enough to light the wall and the ceiling, too.
+            c.point(f.at(u, v + 1.8, 0.45), [1.0, 0.72, 0.42], 28.0, 3.9);
+        }
+        if lit || d == Detail::Near {
+            let glass = if lit {
+                Skin::from(p.lamp(Lamp::Warm))
+            } else {
+                p.painted(Lamp::Warm.off())
+            };
+            b.rect(glass, f, u - 0.06, u + 0.06, v + 1.74, v + 1.92, 0.145);
+        }
         if d == Detail::Near {
-            let lens = facades::wall_lamp(b, p, f, self.door + 0.75, v + 1.7, rgb(0x2a2a2a));
-            c.point(lens + f.n * 0.35, [1.0, 0.78, 0.52], 28.0, 9.0);
+            b.bar(
+                p.painted(rgb(0x2a2a2a)),
+                f,
+                u - 0.09,
+                u + 0.09,
+                v + 1.7,
+                v + 1.98,
+                0.0,
+                0.14,
+                skip::BACK,
+            );
             if let Some((u, width)) = self.garage {
                 let _ = width;
                 let lens = facades::shelf_down(f, u, lift + 2.4);
