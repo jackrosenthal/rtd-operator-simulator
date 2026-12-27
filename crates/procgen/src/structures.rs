@@ -527,7 +527,9 @@ pub fn build(
                 }
                 for l in lines {
                     girders(&mut out, l, m);
-                    piers(&mut out, l, ground, m);
+                    let decks = drapes.iter().filter(|d| d.0 != 0 && d.0 != s.part);
+                    let decks: Vec<&Drape> = decks.map(|d| &d.1).collect();
+                    piers(&mut out, l, ground, &decks, m);
                 }
                 for c in mouths.iter().filter(|c| works.walled(c)) {
                     abutment(&mut out, c, ground, m);
@@ -1009,7 +1011,7 @@ impl Pier {
     }
 }
 
-fn columns((p, z, half, heavy): &Line, ground: &Drape) -> Vec<Pier> {
+fn columns((p, z, half, heavy): &Line, ground: &Drape, decks: &[&Drape]) -> Vec<Pier> {
     let s = rtd_world::surface::ribbon::cumulative(p);
     let len = s[s.len() - 1];
     let count = (len / SPAN).floor() as i32;
@@ -1041,7 +1043,7 @@ fn columns((p, z, half, heavy): &Line, ground: &Drape) -> Vec<Pier> {
             spots,
         }
     };
-    // Never stand in a road or on a track.
+    // Never stand in a road or on a track, nor reach through another bridge.
     let blocked = |pier: &Pier, clear: f32| {
         let mut around = pier.spots.iter().flat_map(|&q| {
             let ring = (0..8).map(|i| Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4));
@@ -1049,7 +1051,12 @@ fn columns((p, z, half, heavy): &Line, ground: &Drape) -> Vec<Pier> {
         });
         around.any(|q| {
             ground.ground(q).is_none_or(|(z, g)| {
+                let through = |d: &&Drape| {
+                    let deck = d.ground(q).map(|h| h.0);
+                    deck.is_some_and(|h| (z + 1.0..pier.top).contains(&h))
+                };
                 pier.top - z < 1.2
+                    || decks.iter().any(through)
                     || matches!(
                         g,
                         Ground::Road(_) | Ground::Gutter | Ground::TrackSlab | Ground::Ballast
@@ -1073,8 +1080,8 @@ fn columns((p, z, half, heavy): &Line, ground: &Drape) -> Vec<Pier> {
     out
 }
 
-fn piers(out: &mut Builder, line: &Line, ground: &Drape, m: &GroundMaterials) {
-    for pier in columns(line, ground) {
+fn piers(out: &mut Builder, line: &Line, ground: &Drape, decks: &[&Drape], m: &GroundMaterials) {
+    for pier in columns(line, ground, decks) {
         let r = pier.radius();
         let Pier {
             c,
