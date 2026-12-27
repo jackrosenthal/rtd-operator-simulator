@@ -55,4 +55,38 @@ map 2273 2340 <drive:through+right <bus median >bus >drive:through+right
 map 2348 2360 <drive <shoulder <bus median >bus >drive:through+right
 map 2363 2408 <drive:through+right median <bus median >bus >drive:through+right
 map 2408 2529 <drive:through+right <bus median >bus >drive:through+right
-gap 0 2529 LYNX center bus lanes, stations, and their construction, which are laid apart from this area
+0 17 curb <parking none@9.8/9.8/9.67 <drive dash@6.5/6.5/6.37 <drive curb@=2.35/2.4/2.46/2.49/2.43/2.37/2.31 median curb@=-1.35/-1.41/-1.46/-1.52/-1.58/-1.64/-1.71 >drive dash@-5.4/-5.51/-5.69 >drive none@-8.7/-8.81/-8.99 >parking curb
+31 54 curb <parking none@9.35/9.18/9.03/8.91 <drive dash@6.05/5.88/5.73/5.61 <drive curb@=1.98/1.9/1.83/1.76/1.72/1.68/1.65/1.61/1.57 median curb@=-2.01/-2.02/-2.04/-1.95/-1.78/-1.46/-1.1/-.59/-.12 >drive dash@-5.99/-6.17/-6.32/-6.46 >drive none@-9.29/-9.47/-9.62/-9.76 >parking curb
+54 65 curb <parking none@8.91/8.82 <drive dash@5.61/5.52 <drive curb@=1.53 median curb@=-.12/.22/.38/.5/.5 >drive:left none@-2.6 >drive dash@-6.49 >drive none@-9.79 >parking curb
+65 88 curb <parking none@8.8 <drive dash@5.5 <drive curb@=1.52/1.54/1.55/1.57/1.58/1.6/1.61/1.61/1.62 median curb@=.51 >drive:left solid@-2.6/-2.65/-2.7/-2.66 >drive dash@-6.57 >drive none@-9.87 >parking curb
+88 108 curb <shoulder none@8.8/8.88/9.08 <drive dash@5.5/5.58/5.78 <drive curb@=1.62/1.63/1.63/1.64/1.65/1.69/1.74/1.8 median curb@=.54/.55/.57/.58/.6/.64/.69/.75 >drive:left solid@-2.66/-2.53/-2.34 >drive dash@-6.6/-6.6/-6.46 >drive none@-9.9/-9.9/-9.76 >shoulder curb
+stop > 109.8/107.9
+walk 114.3/111.1
+walk 129.5/127.6
+stop < 132.7/131.8
+134 150 curb <parking none@10.08/10.24/10.29 <drive dash@6.78/6.94/6.99 <drive solid@2.86/2.99/3.1 <drive:left curb@=-.4/-.37/-.35/-.31/-.28/-.25 median curb@=-1.51/-1.46/-1.42/-1.37/-1.33/-1.3 >drive dash@-5.42/-5.2/-5.2 >drive none@-8.72/-8.5/-8.5 >shoulder curb
+150 164 curb <parking none@10.29/10.2/10.02 <drive dash@6.99/6.9/6.72 <drive solid@3.1/3.05/3 <drive:left curb@=-.25 median curb@=-1.3/-1.27/-1.24/-1.22/-1.21/-1.23 >drive dash@-5.2/-5.28/-5.47 >drive none@-8.5/-8.58/-8.77 >parking curb
+164 172 curb <parking none@10.02/9.69 <drive dash@6.72/6.39 <drive none@2.98 <drive:left curb@=-.25/-.25/-.17/-.01 median curb@=-1.23/-1.24/-1.16/-.98 >drive dash@-5.47/-5.82 >drive none@-8.77/-9.12 >parking curb
+172 185 curb <parking none@9.69/9.2 <drive dash@6.39/5.9 <drive curb@=-.01/.27/.6/.94/1.29 median curb@=-.98/-.7/-.33/.01/.31 >drive dash@-5.82/-6.33 >drive none@-9.12/-9.63 >parking curb
+185 191 curb <parking none@9.2/9.05 <drive dash@5.9/5.75 <drive curb@=1.29/1.5/1.6 median curb@=.31/.48/.61 >drive:left none@-2.54 >drive dash@-6.33/-6.51 >drive none@-9.63/-9.81 >parking curb
+191 213 curb <parking none@9.05/8.9/8.92 <drive dash@5.75/5.6/5.62 <drive curb@=1.58 median curb@=.61/.64/.62/.6/.56/.52/.49/.45 >drive:left solid@-2.55/-2.63/-2.5 >drive dash@-6.51/-6.65/-6.65 >drive none@-9.81/-9.95/-9.95 >parking curb
+231 255 curb <parking none@9.03/9.13/9.3/9.55 <drive dash@5.73/5.83/6/6.25 <drive curb@=1.65/1.73/1.82/1.9/1.96/2.02/2.07/2.13/2.19 median curb@=-2.4/-2.32/-2.23/-2.15/-2.11/-2.08/-2.04/-2/-1.96 >drive dash@-6.52/-6.35/-6.18/-5.97 >drive none@-9.82/-9.65/-9.48/-9.27 >parking curb
+275 286 curb <parking none@10.16/10.34 <drive dash@6.86/7.04 <drive solid@2.78/3.05 <drive:left curb@=-.25/-.21/-.17/-.13/.02 median curb@=-1.25 >drive dash@-5.33/-5.13 >drive none@-8.63/-8.43 >parking curb
+286 290 curb <parking none@10.33 <drive dash@7.03 <drive none@3.03 <drive:left curb@=.02/.78 median curb@=-1.25 >drive dash@-5.12 >drive none@-8.43 >parking curb
+290 311 curb <parking none@10.32/10.23/10.05 <drive dash@7.03/6.93/6.75 <drive curb@=.78/1.78/2.55/2.85/2.87/2.83/2.78/2.73 median curb@=-1.25/-1.29/-1.32/-1.36/-1.4/-1.44/-1.48/-1.51 >drive dash@-5.12/-5.21/-5.43 >drive none@-8.42/-8.51/-8.73 >parking curb
+330 350 curb <parking none@9.7/9.53/9.35 <drive dash@6.4/6.23/6.05 <drive curb@=2.25/2.19/2.12/2.06/1.99/1.93/1.86/1.8 median curb@=-1.7/-1.59/-1.42/-1.11/-.75/-.35/.05/.45 >drive dash@-5.75/-5.93/-6.12 >drive none@-9.05/-9.23/-9.43 >parking curb
+350 359 curb <parking none@9.35/9.16 <drive dash@6.05/5.86 <drive curb@=1.8/1.77/1.74/1.71 median curb@=.45/.71/.85/.92 >drive:left none@-2.45 >drive dash@-6.12/-6.35 >drive none@-9.43/-9.65 >parking curb
+359 405 curb <parking none@9.16/8.97/8.95/9.02/9.15/9.33 <drive dash@5.86/5.67/5.65/5.72/5.85/6.03 <drive curb@=1.71/1.68/1.65/1.62/1.61/1.62/1.64/1.65/1.67/1.68/1.7/1.76/1.84/1.91/1.98/2.05 median curb@=.92/.91/.85/.79/.75/.74/.73/.72/.72/.71/.7/.76/.84/.91/.98/1.05 >drive:left solid@-2.45/-2.58/-2.56/-2.48/-2.3/-1.95 >drive dash@-6.35/-6.49/-6.51/-6.42/-6.27/-6.13 >drive none@-9.65/-9.79/-9.81/-9.72/-9.57/-9.43 >parking curb
+425.5 457.5 curb <parking none@9.68/9.8/9.9/9.97/9.91 <drive dash@6.38/6.5/6.6/6.67/6.61 <drive solid@2.51/2.71/2.78/2.76/2.7 <drive:left curb@=-.64/-.59/-.54/-.5/-.45/-.4/-.41/-.42/-.43/-.44/-.45/-.35 median curb@=-1.74/-1.69/-1.64/-1.6/-1.55/-1.5/-1.51/-1.52/-1.53/-1.54/-1.55/-1.45 >drive dash@-5.22/-4.99/-4.82/-4.77/-4.82 >drive solid@-8.23/-7.99/-7.86/-7.82/-7.85 >bus curb
+457.5 463 curb <parking none@9.91/9.78 <drive dash@6.61/6.48 <drive none@2.67 <drive:left curb@=-.35/-.23/-.01 median curb@=-1.45/-1.33/-1.11 >drive dash@-4.82/-5 >drive solid@-7.85/-8 >bus curb
+463 478 curb <parking none@9.78/9.57/9.35 <drive dash@6.48/6.27/6.05 <drive curb@=-.01/.26/.59/.98/1.4/1.74 median curb@=-1.11/-.86/-.59/-.2/.25/.55 >drive dash@-5/-5.25/-5.5 >drive solid@-8/-8.22/-8.47 >bus curb
+478 484 curb <parking none@9.31 <drive dash@6.01 <drive curb@=1.74/1.85/1.85 median curb@=.55/.68/.72 >drive:left none@-2.57 >drive dash@-5.5/-5.62 >drive solid@-8.47/-8.62 >bus curb
+484 503 curb <parking none@9.27/9.23/9.31 <drive dash@5.97/5.93/6.01 <drive curb@=1.85/1.86/1.88/1.89/1.91/1.92/1.94 median curb@=.72/.76/.8/.83/.87/.9/.93 >drive:left solid@-2.6/-2.6/-2.44 >drive dash@-5.65 >drive solid@-8.62/-8.73/-8.75 >bus curb
+519 535 curb <parking none@9.55/9.68/9.8 <drive dash@6.25/6.38/6.5 <drive solid@2.5/2.72/2.8 <drive:left curb@=-.62/-.53/-.43/-.34/-.24/-.15 median curb@=-2.31/-2.17/-2.04/-1.91/-1.74/-1.55 >drive dash@-5.43/-5.3/-5.23 >drive solid@-8.47/-8.35/-8.3 >bus curb
+535 541 curb <parking none@9.8 <drive dash@6.5 <drive none@2.8 <drive:left curb@=-.15/.04/.23 median curb@=-1.55/-1.37/-1.2 >drive dash@-5.22 >drive dots@-8.3 >bus curb
+541 549 curb <parking none@9.77 <drive dash@6.47 <drive curb@=.23/.4/.57/.74 median curb@=-1.2/-1.07/-.93/-.8 >drive dash@-5.2/-5.38 >drive dots@-8.33 >bus curb
+567.5 570 curb <parking none@9.12/9.03 <drive dash@5.82/5.73 <drive curb@=1.83 median curb@=.35 >drive:left none@-2.79 >drive dash@-6.04 >drive solid@-8.99 >bus curb
+570 594 curb <parking none@9.03/8.82/8.73/8.79 <drive dash@5.73/5.53/5.43/5.49 <drive curb@=1.85/1.85/1.84/1.81/1.78/1.74/1.71/1.68/1.65 median curb@=.35/.35/.34/.32/.29/.27/.25/.22/.2 >drive:left solid@-2.8/-3/-3.05/-2.88 >drive dash@-6.06/-6.23/-6.25/-6.25 >drive solid@-9.01/-9.11/-9.14/-9.09 >bus curb
+note 0 594 LYNX construction covers this part in the photo of November 13, 2025; the rows show the street before the work, from DRAPP's photo of 2022
+gap 594 2529 LYNX center bus lanes and stations, which begin at the intersection near 603 m and are laid apart from this area
+shift 0 410 0.2
