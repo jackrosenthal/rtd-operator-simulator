@@ -19,6 +19,7 @@ use rtd_core::underpasses;
 use rtd_core::world::*;
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::cut::depths;
+use rtd_world::surface::paved::Paved;
 use rtd_world::surface::ribbon::Drift;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -1691,53 +1692,32 @@ fn shape_paths(
             let draw = |sharp: &[DVec2]| {
                 let mut path =
                     paths::bus_path(m, roads, &drifts, legs, points, dem, &patterns, sharp);
-                let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
-                let mut stops: Vec<f64> = patterns
-                    .iter()
-                    .flat_map(|s| paths::locate(&flat, &path.dist, s))
-                    .collect();
-                stops.sort_by(f64::total_cmp);
-                let along = path.legs.clone();
-                let dist = path.dist.clone();
-                let leg = |s: f64| along.partition_point(|l| l.2 <= s).min(along.len() - 1);
-                let arc = |s: f64| legs[along[leg(s)].0].arc;
-                let room = |s: f64| {
-                    let arc = arc(s)?;
-                    let edge = &roads.edges[arc as usize / 2];
-                    let (p, dir) = geom::point_at(&flat, &dist, s);
-                    let drift = &drifts[&(arc as usize / 2)];
-                    Some(turns::room(edge, drift, arc & 1 == 0, p, dir))
+                let beside = |path: &paths::Path| Beside {
+                    flat: path.pts.iter().map(|p| p.truncate()).collect(),
+                    dist: path.dist.clone(),
+                    along: path.legs.clone(),
+                    legs,
+                    roads,
+                    drifts: &drifts,
+                    surface: &surface,
                 };
-                let paved = |s: f64, reach: f64| {
-                    // The path may leave the roads at the corner itself.
-                    let mut back = along[..=leg(s)].iter().rev();
-                    let road = back.find_map(|l| legs[l.0].arc)?;
-                    let part = surface.part(EdgeIx(road / 2));
-                    let at = geom::point_at(&flat, &dist, s).0;
-                    Some(surface.paved(at, reach, part))
-                };
-                let island = |from: f64, to: f64| {
-                    let end = dist[dist.len() - 1];
-                    let (from, to) = (from.max(0.0), to.min(end));
-                    let slip = |s: f64| {
-                        let arc = arc(s)?;
-                        let link = roads.edges[arc as usize / 2].attr.link;
-                        Some((arc, room(s).filter(|_| link)?.edge.0))
-                    };
-                    let places = (0..=(to - from).max(0.0) as usize).map(|i| from + i as f64);
-                    let mut edge: Vec<(u32, DVec2)> = places.filter_map(slip).collect();
-                    let Some(&(arc, at)) = edge.get(edge.len() / 2) else {
-                        return vec![];
-                    };
-                    // Near its ends, a slip lane lies on the streets.
-                    let part = surface.part(EdgeIx(arc / 2));
-                    let streets = surface.streets(at, to - from, part);
-                    edge.retain(|(_, p)| streets.gap(*p) < -0.3);
-                    edge.into_iter().map(|(_, p)| p).collect()
-                };
+                let old = beside(&path);
+                let paved = |s: f64, reach: f64| old.paved(s, reach);
+                if !turns::left_over(&path, &buses, paved).is_empty() {
+                    let stops = old.stops(&patterns);
+                    turns::redraw_left(&mut path, &buses, &stops, |s| old.room(s, true), paved);
+                }
+                let now = beside(&path);
+                let paved = |s: f64, reach: f64| now.paved(s, reach);
                 let left = turns::left_over(&path, &buses, paved);
-                let (swings, turned) =
-                    turns::redraw(&mut path, &buses, &stops, room, paved, island);
+                let (swings, turned) = turns::redraw(
+                    &mut path,
+                    &buses,
+                    &now.stops(&patterns),
+                    |s| now.room(s, false),
+                    paved,
+                    |from, to| now.island(from, to),
+                );
                 let right = turned.iter().filter_map(|t| Some((t.at, t.over()?)));
                 let over: Vec<(DVec2, f64)> = left.into_iter().chain(right).collect();
                 ((path, swings, turned), over)
@@ -1817,6 +1797,80 @@ fn shape_paths(
     report_turns(data, &feed.network, &turned)?;
     report(data, feed, &quality)?;
     Ok((flats, corners))
+}
+
+/// What lies beside a path, by meters along that path.
+struct Beside<'a> {
+    flat: Vec<DVec2>,
+    dist: Vec<f64>,
+    /// As in [`paths::Path::legs`].
+    along: Vec<(usize, f64, f64)>,
+    legs: &'a [Leg],
+    roads: &'a Roads,
+    drifts: &'a HashMap<usize, Drift>,
+    surface: &'a SurfaceBuilder,
+}
+
+impl Beside<'_> {
+    fn stops(&self, patterns: &[Vec<(DVec2, f64)>]) -> Vec<f64> {
+        let mut stops: Vec<f64> = patterns
+            .iter()
+            .flat_map(|s| paths::locate(&self.flat, &self.dist, s))
+            .collect();
+        stops.sort_by(f64::total_cmp);
+        stops
+    }
+
+    fn leg(&self, s: f64) -> usize {
+        let after = self.along.partition_point(|l| l.2 <= s);
+        after.min(self.along.len() - 1)
+    }
+
+    fn arc(&self, s: f64) -> Option<u32> {
+        self.legs[self.along[self.leg(s)].0].arc
+    }
+
+    /// See [`turns::room`].
+    fn room(&self, s: f64, mirrored: bool) -> Option<turns::Room> {
+        let arc = self.arc(s)?;
+        let edge = &self.roads.edges[arc as usize / 2];
+        let drift = &self.drifts[&(arc as usize / 2)];
+        let mut at = geom::point_at(&self.flat, &self.dist, s);
+        if mirrored {
+            at = (turns::mirror(at.0), turns::mirror(at.1));
+        }
+        Some(turns::room(edge, drift, arc & 1 == 0, at.0, at.1, mirrored))
+    }
+
+    fn paved(&self, s: f64, reach: f64) -> Option<Paved> {
+        // The path may leave the roads at the corner itself.
+        let mut back = self.along[..=self.leg(s)].iter().rev();
+        let road = back.find_map(|l| self.legs[l.0].arc)?;
+        let part = self.surface.part(EdgeIx(road / 2));
+        let at = geom::point_at(&self.flat, &self.dist, s).0;
+        Some(self.surface.paved(at, reach, part))
+    }
+
+    /// The curb to the left of the slip lanes between two places.
+    fn island(&self, from: f64, to: f64) -> Vec<DVec2> {
+        let end = self.dist[self.dist.len() - 1];
+        let (from, to) = (from.max(0.0), to.min(end));
+        let slip = |s: f64| {
+            let arc = self.arc(s)?;
+            let link = self.roads.edges[arc as usize / 2].attr.link;
+            Some((arc, self.room(s, false).filter(|_| link)?.edge.0))
+        };
+        let places = (0..=(to - from).max(0.0) as usize).map(|i| from + i as f64);
+        let mut edge: Vec<(u32, DVec2)> = places.filter_map(slip).collect();
+        let Some(&(arc, at)) = edge.get(edge.len() / 2) else {
+            return vec![];
+        };
+        // Near its ends, a slip lane lies on the streets.
+        let part = self.surface.part(EdgeIx(arc / 2));
+        let streets = self.surface.streets(at, to - from, part);
+        edge.retain(|(_, p)| streets.gap(*p) < -0.3);
+        edge.into_iter().map(|(_, p)| p).collect()
+    }
 }
 
 /// Draws a path, and draws those turns tighter which run over the curb, where that

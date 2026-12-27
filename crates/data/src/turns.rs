@@ -248,16 +248,25 @@ pub struct Room {
 }
 
 /// The room at `p`, where a path goes toward `dir` along a road whose lanes move
-/// aside by `drift`.
-pub fn room(road: &Edge, drift: &Drift, forward: bool, p: DVec2, dir: DVec2) -> Room {
+/// aside by `drift`.  With `mirrored`, `p` and `dir` lie in the mirror image, as
+/// [`redraw_left`] needs them.
+pub fn room(
+    road: &Edge,
+    drift: &Drift,
+    forward: bool,
+    p: DVec2,
+    dir: DVec2,
+    mirrored: bool,
+) -> Room {
     /// Meters over which the way of a lane is taken.
     const AROUND: f64 = 2.0;
     let e = &road.attr;
     let cum = geom::cumulative(&road.pts);
+    let flip = |p: DVec2| if mirrored { mirror(p) } else { p };
     let near = road.pts.windows(2).zip(&cum).map(|(w, from)| {
-        let (d, t) = geom::seg_dist(p, w[0], w[1]);
-        let on = w[1] - w[0];
-        (d, w[0].lerp(w[1], t), on, from + t * on.length())
+        let (a, b) = (flip(w[0]), flip(w[1]));
+        let (d, t) = geom::seg_dist(p, a, b);
+        (d, a.lerp(b, t), b - a, from + t * (b - a).length())
     });
     let (_, middle, way, s) = near
         .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -267,7 +276,7 @@ pub fn room(road: &Edge, drift: &Drift, forward: bool, p: DVec2, dir: DVec2) -> 
     let at = -dir.perp_dot(p - middle);
     let lanes = e.lanes.iter().enumerate().map(|(i, l)| {
         let o = f64::from(e.lane_offset(i)) + drift.lane(i, s);
-        let o = if forward { o } else { -o };
+        let o = if forward == mirrored { -o } else { o };
         (o, at - o + f64::from(l.width) / 2.0, l)
     });
     let own = (0..e.lanes.len())
@@ -276,7 +285,8 @@ pub fn room(road: &Edge, drift: &Drift, forward: bool, p: DVec2, dir: DVec2) -> 
     let lane = own.map_or(1.8, |(_, l)| l.1);
     let way = own.map_or(way, |(i, _)| {
         let aside = drift.lane(i, s + AROUND) - drift.lane(i, s - AROUND);
-        DVec2::from_angle(-(aside / (2.0 * AROUND)).atan()).rotate(way)
+        let slant = (aside / (2.0 * AROUND)).atan();
+        DVec2::from_angle(if mirrored { slant } else { -slant }).rotate(way)
     });
     let median = lanes
         .clone()
@@ -389,6 +399,41 @@ pub fn redraw(
     paved: impl Fn(f64, f64) -> Option<Paved>,
     island: impl Fn(f64, f64) -> Vec<DVec2>,
 ) -> (Vec<Swing>, Vec<Outcome>) {
+    around_corners(path, buses, stops, room, paved, island, false)
+}
+
+/// Redraws the left turns of `path` in which a wheel runs over the curb.  `room`
+/// takes the mirror image of the path, and the rest is as in [`redraw`].
+pub fn redraw_left(
+    path: &mut Path,
+    buses: &[Bus],
+    stops: &[f64],
+    room: impl Fn(f64) -> Option<Room>,
+    paved: impl Fn(f64, f64) -> Option<Paved>,
+) {
+    let flip = |path: &mut Path| path.pts.iter_mut().for_each(|p| p.y = -p.y);
+    flip(path);
+    let paved = |s: f64, reach: f64| Some(paved(s, reach)?.mirrored());
+    around_corners(path, buses, stops, room, paved, |_, _| vec![], true);
+    flip(path);
+}
+
+/// The mirror image in which left turns are right turns.
+pub fn mirror(p: DVec2) -> DVec2 {
+    DVec2::new(p.x, -p.y)
+}
+
+/// Does the work of [`redraw`].  With `mirrored`, the lanes to the right of the
+/// path belong to oncoming traffic, and turns which clear the curb stay.
+fn around_corners(
+    path: &mut Path,
+    buses: &[Bus],
+    stops: &[f64],
+    room: impl Fn(f64) -> Option<Room>,
+    paved: impl Fn(f64, f64) -> Option<Paved>,
+    island: impl Fn(f64, f64) -> Vec<DVec2>,
+    mirrored: bool,
+) -> (Vec<Swing>, Vec<Outcome>) {
     let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
     let line = Line::new(&flat, &path.dist);
     let mut outcomes = Vec::new();
@@ -407,7 +452,7 @@ pub fn redraw(
             let curb = paved(t.apex, reach).map(|p| Curb::new(p, &line, &t));
             let old = line.places(t.start - 10.0, t.end + 20.0);
             let before = curb.as_ref().map(|c| least(c, &old));
-            let counts = heading(t.start) - heading(t.end) >= TURN;
+            let counts = !mirrored && heading(t.start) - heading(t.end) >= TURN;
             (counts || before.is_some_and(|b| b < -OVER)).then_some((t, curb, before))
         })
         .collect();
@@ -456,6 +501,7 @@ pub fn redraw(
                 most: before.map_or(0.0, |b| -b).min(FAR),
                 base,
                 tightest: (radius * radius - base * base).sqrt(),
+                mirrored,
             };
             corner.around(strict)
         };
@@ -521,7 +567,6 @@ pub fn left_over(
 ) -> Vec<(DVec2, f64)> {
     /// Meters before and after the turn.
     const AROUND: f64 = 6.0;
-    let mirror = |p: DVec2| DVec2::new(p.x, -p.y);
     let flat: Vec<DVec2> = path.pts.iter().map(|p| mirror(p.truncate())).collect();
     let line = Line::new(&flat, &path.dist);
     let over = |t: Turn| {
@@ -1042,6 +1087,8 @@ struct Corner<'a> {
     base: f64,
     /// Tightest circle of that bus's rear axle.
     tightest: f64,
+    /// See [`around_corners`].
+    mirrored: bool,
 }
 
 impl Corner<'_> {
@@ -1154,6 +1201,9 @@ impl Corner<'_> {
             for (a, b) in (0..=7).flat_map(|a| (-5..=8).map(move |b| (f64::from(a), f64::from(b))))
             {
                 let (a, b) = (a * 0.5, b * 0.5);
+                if self.mirrored && b < 0.0 {
+                    continue;
+                }
                 let (q0, q1) = (p0 + left(d0) * a, p1 + left(d1) * b);
                 let corner = q0 + d0 * ((q1 - q0).perp_dot(d1) / cross);
                 let (enter, leave) = (corner - d0 * cut, corner + d1 * cut);
@@ -1230,7 +1280,8 @@ impl Corner<'_> {
         let first = (turn.start - APPROACH + base).max(begin).max(0.0);
         let last = (turn.end + APPROACH).min(end).min(whole + base) - base;
         let fits = turn.start - first >= 4.0 && last - turn.end >= 4.0;
-        for out in if fits { -3..5 } else { 0..0 } {
+        let least = if self.mirrored { 0 } else { -3 };
+        for out in if fits { least..5 } else { 0..0 } {
             let out = 0.5 * f64::from(out);
             let count = ((last - first) / STEP) as i32;
             let mut off = 0.0;
@@ -1601,6 +1652,24 @@ mod tests {
         assert!(at.x < 0.0 && at.y < 0.0, "{at}");
         assert!(meters > 5.0, "{meters}");
         assert!(over(28.0)[0].1 > over(13.0)[0].1 + 3.0);
+    }
+
+    #[test]
+    fn a_left_turn_goes_around_the_curb() {
+        let (mut path, mut outlines) = street(13.0, 5.0, 2.0);
+        path.pts.iter_mut().for_each(|p| p.x = -p.x);
+        outlines.iter_mut().flatten().for_each(|p| p.x = -p.x);
+        let paved = |_: f64, _: f64| Some(paved(&outlines));
+        // The mirror image is the street turned by half a circle.
+        let room = |s| {
+            let r = lanes(s, 5.4);
+            let edge = (-r.edge.0, -r.edge.1);
+            Some(Room { edge, ..r })
+        };
+        let bus = [FORTY_FOOT];
+        assert!(!left_over(&path, &bus, paved).is_empty());
+        redraw_left(&mut path, &bus, &[], room, paved);
+        assert!(left_over(&path, &bus, paved).is_empty());
     }
 
     #[test]

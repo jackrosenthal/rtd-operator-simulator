@@ -70,6 +70,15 @@ impl Paved {
         Self { edges }
     }
 
+    /// The same pavement with the sign of `y` changed.
+    pub fn mirrored(self) -> Self {
+        let flip = |p: DVec2| DVec2::new(p.x, -p.y);
+        let edges = self.edges.into_iter().map(|(a, b)| (flip(b), flip(a)));
+        Self {
+            edges: edges.collect(),
+        }
+    }
+
     /// Meters from `p` to the edge of the pavement; below 0 beyond the edge.
     pub fn gap(&self, p: DVec2) -> f64 {
         let (mut near, mut winding) = (f64::INFINITY, 0);
