@@ -1370,6 +1370,284 @@ source = "Esri, 2025-09-06"
 place = "left-turn pocket"
 
 [[lanes]]
+street = "South Broadway"
+from = [39.705620, -104.987556]
+to = [39.704300, -104.987522]
+lanes = ">bike 3.2 median 0.9 >shoulder 1.1 >drive 3.0 >drive 3.0 >drive 3.1 >bus 4.0"
+source = "Denver's map of 2025-12-05 for the bikeway, DRAPP for the curbs and the paint"
+place = "Center Avenue to Exposition Avenue"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.704280, -104.987522]
+to = [39.704000, -104.987523]
+lanes = ">bike 3.2 median 0.9 >shoulder 1.1 >drive:left+through 3.0 >drive:through 3.0 >drive:through 3.1 >bus:right 4.0"
+source = "Denver's map of 2025-12-05 for the bikeway, DRAPP for the curbs and the paint"
+place = "At Exposition Avenue"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.703780, -104.987509]
+to = [39.703380, -104.987501]
+lanes = ">parking 2.3 >drive 3.2 >drive 3.2 >drive 3.2 >drive 3.2 >drive 3.2"
+source = "OpenStreetMap, 2026; DRAPP"
+place = "South of Exposition Avenue"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.703330, -104.987500]
+to = [39.702770, -104.987518]
+lanes = ">parking 2.3 >drive:through 3.2 >drive:through 3.2 >drive:through 3.2 >drive:right 3.2 >drive:right 3.2"
+source = "OpenStreetMap, 2026; DRAPP"
+place = "Two lanes to the ramp"
+
+[[lanes]]
+street = "East Exposition Avenue"
+from = [39.703886, -104.987390]
+to = [39.703892, -104.986920]
+lanes = "<drive:through 3.5 <drive:left 3.0 >drive 3.8 >parking 2.5"
+source = "DRAPP"
+place = "At Broadway"
+
+[[lanes]]
+street = "East Exposition Avenue"
+from = [39.703892, -104.986900]
+to = [39.703892, -104.986360]
+lanes = "<drive 3.5 <drive 3.0 >drive 3.8 >parking 2.5"
+source = "DRAPP"
+place = "At Lincoln Street"
+
+[[lanes]]
+street = "West Exposition Avenue"
+from = [39.703874, -104.989200]
+to = [39.703880, -104.988420]
+lanes = "<parking 2.4 <drive 3.9 >drive 4.1 >shoulder 2.9"
+source = "DRAPP"
+place = "East of Bannock Street"
+
+[[lanes]]
+street = "West Exposition Avenue"
+from = [39.703880, -104.988400]
+to = [39.703880, -104.987720]
+lanes = "<drive 4.4 >drive:through 3.7 >drive:right 3.4"
+source = "DRAPP"
+place = "At Broadway"
+
+[[lanes]]
+street = "South Lincoln Street"
+from = [39.703990, -104.986301]
+to = [39.707450, -104.986317]
+lanes = ">drive 3.2 >drive 3.2 >drive 3.2 >bus 3.8"
+source = "DRAPP; the bus lane is one in the peak"
+place = "Exposition Avenue to Virginia Avenue"
+
+[[lanes]]
+street = "South Lincoln Street"
+from = [39.702930, -104.986296]
+to = [39.703830, -104.986299]
+lanes = ">drive 3.2 >drive 3.2 >drive 3.2 >drive 3.8"
+source = "DRAPP"
+place = "Walsh Place to Exposition Avenue"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.702721, -104.987521]
+to = [39.702217, -104.987561]
+lanes = ">drive:left 3.4 >drive:through 3.4 >drive:through 3.4 >drive:through 3.4"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Ramp to Ohio Avenue"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.702173, -104.987569]
+to = [39.700867, -104.987607]
+lanes = ">drive 3.6 >drive 3.6 >drive 3.6"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Ohio Avenue to Kentucky Avenue, southbound"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.700822, -104.987608]
+to = [39.700647, -104.987610]
+lanes = ">drive:through 3.6 >drive:through 3.6 >drive:through+right 3.6"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "At Kentucky Avenue, southbound"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.700602, -104.987609]
+to = [39.700058, -104.987598]
+lanes = ">drive 3.4 >drive 3.4 >drive 3.4"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "South of Kentucky Avenue, southbound"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.699900, -104.987428]
+to = [39.700598, -104.987392]
+lanes = ">drive:left 3.4 >drive:through 3.4 >drive:through 3.4 >drive:through 3.4"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "At Kentucky Avenue, northbound"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.700643, -104.987388]
+to = [39.700995, -104.987361]
+lanes = ">drive 3.4 >drive 3.4 >drive 3.4 >drive 3.4"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "North of Kentucky Avenue, northbound"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.701040, -104.987355]
+to = [39.701945, -104.987016]
+lanes = ">drive:through 3.4 >drive:through 3.4 >drive:through 3.4 >drive:right 3.4"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Kentucky Avenue to Ohio Avenue, northbound"
+
+[[lanes]]
+street = ""
+from = [39.701040, -104.987367]
+to = [39.702177, -104.987549]
+lanes = ">drive:left 3.5 >drive:left 3.5"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Northbound Broadway to the ramp"
+
+[[lanes]]
+street = "West Kentucky Avenue"
+from = [39.700621, -104.987419]
+to = [39.700624, -104.987581]
+lanes = "<drive:left 3.2 <drive:left 3.2 >drive 3.2 >drive 3.2"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Across Broadway"
+
+[[lanes]]
+street = "West Kentucky Avenue"
+from = [39.700626, -104.987639]
+to = [39.700626, -104.988005]
+lanes = "<drive:left 3.2 <drive:left 3.2 >drive 3.2 >drive 3.2"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "At Broadway"
+
+[[lanes]]
+street = "West Kentucky Avenue"
+from = [39.700624, -104.988063]
+to = [39.700610, -104.988696]
+lanes = "<drive:right 3.2 <drive:left 3.2 <drive:left 3.2 >drive 3.2 >drive 3.2"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Two lanes from Broadway, and three back"
+
+[[lanes]]
+street = "West Kentucky Avenue"
+from = [39.701065, -104.989004]
+to = [39.700612, -104.988754]
+lanes = "<drive 3.6 >drive 3.6"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Station to the bend"
+
+[[lanes]]
+street = ""
+from = [39.700616, -104.988008]
+to = [39.700341, -104.987619]
+lanes = ">drive 4.6"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Kentucky Avenue to southbound Broadway"
+
+[[lanes]]
+street = "East Ohio Avenue"
+from = [39.702043, -104.986952]
+to = [39.702185, -104.987540]
+lanes = ">drive:left 3.4 >drive:left+through 3.4"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "At Broadway, westbound"
+
+[[lanes]]
+street = "East Ohio Avenue"
+from = [39.701989, -104.986274]
+to = [39.702038, -104.986894]
+lanes = ">drive:through 3.4 >drive:through 3.4"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Lincoln Street to Walsh Place, westbound"
+
+[[lanes]]
+street = "East Ohio Avenue"
+from = [39.702179, -104.987545]
+to = [39.701977, -104.986274]
+lanes = ">drive 4.6"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Broadway to Lincoln Street, eastbound"
+
+[[lanes]]
+street = "East Ohio Avenue"
+from = [39.701983, -104.986217]
+to = [39.701978, -104.985722]
+lanes = "<drive:through+right 3.3 <drive:left 3.3 >drive 3.6"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "East of Lincoln Street"
+
+[[lanes]]
+street = "East Walsh Place"
+from = [39.701981, -104.986981]
+to = [39.702855, -104.986306]
+lanes = ">drive 3.5 >drive 3.5 >drive 3.5"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Broadway to Lincoln Street"
+
+[[lanes]]
+street = ""
+from = [39.702724, -104.987534]
+to = [39.702507, -104.988251]
+lanes = ">shoulder 1.0 >drive 3.7 >drive 3.7 >shoulder 1.0"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Southbound Broadway to the ramp to I-25"
+
+[[lanes]]
+street = ""
+from = [39.702208, -104.987590]
+to = [39.702498, -104.988254]
+lanes = ">drive 3.7 >drive 3.7"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Ohio Avenue to the ramp to I-25"
+
+[[lanes]]
+street = ""
+from = [39.702509, -104.988310]
+to = [39.700496, -104.986943]
+lanes = ">shoulder 1.2 >drive 3.7 >drive 3.7 >shoulder 1.8"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Ramp to southbound I-25"
+
+[[lanes]]
+street = "South Bannock Street"
+from = [39.703849, -104.989348]
+to = [39.702567, -104.989119]
+lanes = "<drive 3.6 >drive 3.6"
+rebuilt = true
+source = "Denver's interchange plan of 2022-12-08; OpenStreetMap, 2026; Esri, 2025-09-30"
+place = "Exposition Avenue to the station"
+
+[[lanes]]
 street = "North Broadway"
 from = [39.727120, -104.987442]
 to = [39.725706, -104.987458]

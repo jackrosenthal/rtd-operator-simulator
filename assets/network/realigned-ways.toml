@@ -2337,3 +2337,43 @@ line = [
 ]
 confidence = "inferred"
 source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[realigned]]
+place = "Broadway bikeway, Virginia Avenue to Exposition Avenue"
+ways = [1010023530, 1273875364, 1474796292]
+line = [
+  [39.7074800, -104.9875150],
+  [39.7066000, -104.9874890],
+  [39.7059000, -104.9874700],
+  [39.7056000, -104.9874690],
+  [39.7044000, -104.9874330],
+  [39.7038700, -104.9874200],
+]
+confidence = "inferred"
+source = "East curb in DRAPP 2022; Denver's map of 2025-12-05 draws the bikeway inside that curb"
+
+[[realigned]]
+place = "South Broadway, ramp to I-25 to Ohio Avenue"
+ways = [427646597]
+line = [
+  [39.7025500, -104.9875020],
+  [39.7024900, -104.9875045],
+  [39.7023140, -104.9875125],
+  [39.7022820, -104.9875148],
+  [39.7022500, -104.9875165],
+]
+part = true
+confidence = "confirmed"
+source = "Middle between the island and the east curb in Esri World Imagery of 2025-09-30"
+
+[[realigned]]
+place = "Streets rebuilt with the interchange of I-25 and Broadway: right in OpenStreetMap, and newer than the survey"
+ways = [
+  427646596, 1474554893, 1474554898, 1474554894, 124000556, 1121170649,
+  1474554866, 1572107218, 1474554895, 1474554896, 16981414, 1572107212,
+  1474554869, 277483328, 1572107211, 16988037, 1474554871, 277483321,
+  1474554880, 647950319, 1474554868, 1474554870, 277499203, 277499204,
+  1305905399, 427887733, 1305905400, 1305905402, 1305905403,
+]
+confidence = "confirmed"
+source = "Curbs in Esri World Imagery of 2025-09-30, and Denver's interchange plan of 2022-12-08"
