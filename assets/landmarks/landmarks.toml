@@ -2026,16 +2026,17 @@ id = "mines-m"
 name = "Mount Zion M"
 rank = 65
 status = "modeled"
-position = [39.743975, -105.241665]
-ground = 2140.2
-height = 6.0
-size = [30.0, 30.0]
-materials = "Whitewashed stones in an M, 104 ft by 107 ft, on Mount Zion"
-night = "White bulbs in an M"
+position = [39.74556, -105.23998]
+ground = 2071.7
+height = 16.0
+stature = 48.0
+slope = [-0.374, -0.294]
+size = [44.0, 41.0]
+materials = "Whitewashed stones in a block M, 104 ft by 107 ft, on a slope of 25 degrees which faces northeast"
+night = "About 350 white lamps along the outline, red on Valentine's Day and Christmas"
 seen = []
-replaces = ["w1319116350"]
 confidence = "confirmed"
-source = "https://en.wikipedia.org/wiki/Mount_Zion_(Colorado)"
+source = "https://www.minesnewsroom.com/news/climb-binds https://www.goldentoday.com/the-m/"
 
 [[landmark]]
 id = "skyhouse"

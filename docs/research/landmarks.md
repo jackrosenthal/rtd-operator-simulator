@@ -142,7 +142,11 @@ Wolf][meow] between the viaducts; motel neon through [Lakewood][neon]; and
 - **Boulder.**  [Macky and Old Main][cu], [NCAR][ncar] on Table Mesa,
   [Boulderado][bold], and the [Dushanbe Teahouse][dus].
 - **Golden.**  The [Welcome Arch][arch] of 1949, Castle Rock, the brewery, and
-  the lit [M on Mount Zion][m], 104 ft by 107 ft.
+  the lit [M on Mount Zion][m], 104 ft by 107 ft.  The letter lies 170 m north
+  of the summit, on a slope of 25 degrees which faces northeast, so downtown
+  Golden sees the M best, and Jeffco Government Center only at a flat angle.
+  About 350 white lamps follow the outline, and are [often red][mred] at
+  Christmas and on Valentine's Day.  GS, 17, and the W Line pass in sight.
 - **NB.**  [Barker Dam][dam2], 175 ft high with a 720 ft crest, above Boulder
   Canyon.
 - **EV and CV.**  The hogback at [Dinosaur Ridge][dino], then [Red Rocks][red].
@@ -227,7 +231,8 @@ spirit of each place.
 [bold]: https://en.wikipedia.org/wiki/Hotel_Boulderado
 [dus]: https://en.wikipedia.org/wiki/Dushanbe_Tea_House
 [arch]: https://www.goldenhistory.org/learn-do/walkingtour/
-[m]: https://en.wikipedia.org/wiki/Mount_Zion_(Colorado)
+[m]: https://www.minesnewsroom.com/news/climb-binds
+[mred]: https://www.goldentoday.com/the-m/
 [dam2]: https://dnrweblink.state.co.us/CWCB/0/doc/124991/Page10.aspx
 [dino]: https://en.wikipedia.org/wiki/Dinosaur_Ridge
 [red]: https://en.wikipedia.org/wiki/Red_Rocks_Amphitheatre

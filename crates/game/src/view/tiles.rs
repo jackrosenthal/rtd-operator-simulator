@@ -1097,7 +1097,7 @@ impl Tiles {
                 continue;
             }
             let d = far * self.lens;
-            let share = f64::from(entry.height) / d.max(1.0);
+            let share = entry.stature() / d.max(1.0);
             let settled = self.entries.contains_key(&TileId::containing(at));
             if joining && landmarks::joins(entry) {
                 let area = area(at);
@@ -1179,7 +1179,7 @@ impl Tiles {
                 .iter()
                 .filter(|i| members.binary_search(i).is_err())
                 .map(|&i| (i, away(i)))
-                .filter(|&(i, d)| f64::from(entries[i].height) > d * TINY * 0.8)
+                .filter(|&(i, d)| entries[i].stature() > d * TINY * 0.8)
                 .collect();
             self.building_landmarks += 1;
             let (stock, fineness) = (stock.clone(), self.fineness);

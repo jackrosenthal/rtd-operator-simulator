@@ -14,6 +14,7 @@ use rustc_hash::FxHashSet;
 
 use crate::Placed;
 use crate::front::{self, BUILT, FOREST, FRONT, Grid, ROCK, Sheet, metro};
+use crate::landmarks;
 use crate::noise::{unit, value};
 use crate::paint::GroundMaterials;
 use crate::sight::{EARTH, Sight};
@@ -463,6 +464,15 @@ impl Backdrop {
             let sheets = [&FRONT.front, &FRONT.valley];
             sheets.iter().any(|s| s.find(id).is_some()) || loaded(id)
         };
+        // Land under landmarks on a hillside, which a miss would bury.
+        let exact: Vec<TileId> = (landmarks::entries().iter())
+            .filter(|e| e.slope != [0.0; 2])
+            .map(|e| TileId::containing(e.plan()))
+            .collect();
+        let close = View {
+            coarseness: 0.0,
+            ..*view
+        };
         let block = |k: usize| {
             let (i, j) = (self.skip + k % columns * BLOCK, k / columns * BLOCK);
             let corner = DVec2::from(h.origin) + DVec2::new(i as f64, j as f64) * cell;
@@ -473,7 +483,7 @@ impl Backdrop {
                 let at = (corner + 1.0 - g.corner) / (g.width as f64 * g.cell);
                 at.floor() == DVec2::ZERO
             });
-            let patch = |i: usize, j: usize, n: usize| {
+            let patch = |i: usize, j: usize, n: usize, view: &View<'_>| {
                 let corner = DVec2::from(h.origin) + DVec2::new(i as f64, j as f64) * cell;
                 let at = |x: usize, y: usize| h.elevation[(j + y) * h.width as usize + i + x];
                 if let Some(k) = square {
@@ -513,14 +523,15 @@ impl Backdrop {
                     y: id.y + t / BLOCK_TILES,
                 })
                 .collect();
-            if !inner.iter().any(|&t| taken(t)) {
-                return vec![patch(i, j, BLOCK)];
+            if !inner.iter().any(|&t| taken(t) || exact.contains(&t)) {
+                return vec![patch(i, j, BLOCK, view)];
             }
             let step = BLOCK / BLOCK_TILES as usize;
             let left = inner.iter().filter(|&&t| !taken(t));
             left.map(|t| {
                 let (x, y) = ((t.x - id.x) as usize, (t.y - id.y) as usize);
-                patch(i + x * step, j + y * step, step)
+                let view = if exact.contains(&t) { &close } else { view };
+                patch(i + x * step, j + y * step, step, view)
             })
             .collect()
         };

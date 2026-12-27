@@ -210,7 +210,7 @@ fn main() -> Result<()> {
         let (mut lights, mut clocks) = (Vec::new(), Vec::new());
         for e in landmarks::entries() {
             let d = e.plan().distance(v.camera.position.truncate());
-            if e.status != Status::Modeled || d > 60_000.0 || (e.height as f64) < d * v.least {
+            if e.status != Status::Modeled || d > 60_000.0 || e.stature() < d * v.least {
                 continue;
             }
             let (meshes, origin, lamps, faces) = built.entry(e.id.clone()).or_insert_with(|| {

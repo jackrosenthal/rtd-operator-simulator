@@ -125,10 +125,14 @@ pub enum Glow {
     Bulb,
     /// Red aircraft warning lamps.
     Beacon,
+    /// Strings of [`Glow::White`] or [`Glow::Red`] lamps seen from afar, as
+    /// tubes a meter wide.
+    WhiteString,
+    RedString,
 }
 
 impl Glow {
-    const ALL: [Glow; 10] = [
+    const ALL: [Glow; 12] = [
         Glow::Red,
         Glow::Orange,
         Glow::Gold,
@@ -139,6 +143,8 @@ impl Glow {
         Glow::White,
         Glow::Bulb,
         Glow::Beacon,
+        Glow::WhiteString,
+        Glow::RedString,
     ];
 
     fn light(self) -> (u32, f32) {
@@ -153,6 +159,8 @@ impl Glow {
             Glow::White => (0xf2f6ff, 1500.0),
             Glow::Bulb => (0xffd08a, 5000.0),
             Glow::Beacon => (0xff1808, 6000.0),
+            Glow::WhiteString => (0xf2f6ff, 80.0),
+            Glow::RedString => (0xff2a18, 70.0),
         }
     }
 
