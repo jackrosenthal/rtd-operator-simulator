@@ -1945,7 +1945,7 @@ source = "crossing_photo"
 confidence = "confirmed"
 
 # The computed places of these signs lie on a platform, on a road, or between
-# close tracks.
+# close tracks.  A higher limit starts no earlier than the zones above allow.
 [[speed_sign]]
 near = "Empower Field at Mile High"
 travel = "north"
@@ -1991,6 +1991,94 @@ near = "Iliff"
 travel = "north"
 lat = 39.672541
 lon = -104.827516
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "I-25 & Broadway"
+travel = "south"
+lat = 39.702354
+lon = -104.990301
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "University of Denver"
+travel = "east"
+lat = 39.685568
+lon = -104.965702
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Belleview"
+travel = "south"
+lat = 39.626978
+lon = -104.904131
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Lincoln"
+travel = "south"
+lat = 39.546471
+lon = -104.869709
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Sky Ridge"
+travel = "south"
+lat = 39.532716
+lon = -104.870786
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Sheridan"
+travel = "east"
+lat = 39.735095
+lon = -105.052429
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Decatur / Federal"
+travel = "east"
+lat = 39.73699
+lon = -105.024614
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "13th Avenue"
+travel = "north"
+lat = 39.734337
+lon = -104.823556
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "13th Avenue"
+travel = "south"
+lat = 39.734335
+lon = -104.823606
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Fitzsimons"
+travel = "east"
+lat = 39.754932
+lon = -104.841337
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Commerce City / 72nd"
+travel = "south"
+lat = 39.826945
+lon = -104.943294
 source = "game"
 confidence = "assumed"
 

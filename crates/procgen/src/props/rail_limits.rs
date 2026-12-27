@@ -9,6 +9,7 @@ use rtd_world::surface::Ground;
 
 use super::Site;
 use super::items::{Item, Mount, rail_plate};
+use crate::kit::edge_distance;
 
 /// Half the width of a train in meters, and how far the train reaches out of a
 /// curve, as a share of the distance from the track to a tangent after 10 m.
@@ -84,6 +85,13 @@ fn place(s: &Site, poles: &[Vec3], sign: &RailSpeedSign) -> Option<(Vec3, Mount)
             (t.point.z - at.z).abs() > 4.0 || t.distance > train + reach * bend + ROOM + half
         })
     };
+    // The ground below a low platform may be closer to the height of the rails.
+    let platform = |p: Vec2| {
+        s.input.surface.decks.iter().any(|d| {
+            (d.height(p.as_dvec2()) as f32 - at.z).abs() < 3.0
+                && (d.holds(p.as_dvec2()) || edge_distance(&d.outline, p) < half + 0.1)
+        })
+    };
     let ground = |p: Vec2| {
         let hit = s.input.surface.at(p.as_dvec2(), at.z.into(), 1.5)?;
         ((hit.z as f32 - at.z).abs() < 1.2).then_some((hit.z as f32, hit.ground))
@@ -93,9 +101,12 @@ fn place(s: &Site, poles: &[Vec3], sign: &RailSpeedSign) -> Option<(Vec3, Mount)
         let d = p.truncate() - at.truncate();
         let (off, side) = (d.dot(along), d.dot(right));
         let fits = off.abs() < SHIFT && side.abs() < 5.0 && (p.z - at.z).abs() < 3.0;
-        let platform = ground(p.truncate()).is_some_and(|g| g.1 == Ground::Platform);
         let hung = p.truncate() - right * (0.1 * side.signum());
-        (!sign.commuter && fits && !platform && clear(hung)).then_some((off.abs(), side < 0.0, *p))
+        (!sign.commuter && fits && !platform(p.truncate()) && clear(hung)).then_some((
+            off.abs(),
+            side < 0.0,
+            *p,
+        ))
     });
     let order = |a: &(f32, bool, Vec3)| (a.1 && !sign.pole, a.0);
     let pole = near.min_by(|a, b| order(a).partial_cmp(&order(b)).expect("finite"));
@@ -154,14 +165,14 @@ fn place(s: &Site, poles: &[Vec3], sign: &RailSpeedSign) -> Option<(Vec3, Mount)
             };
             let street = s.streets.nearest(p, 30.0, |_| true);
             let street = street.is_some_and(|h| h.curb() < half + 0.2 && (h.z - z).abs() < 3.0);
-            (open && !street && clear(p) && !hidden(p)).then_some(p.extend(z))
+            (open && !street && !platform(p) && clear(p) && !hidden(p)).then_some(p.extend(z))
         })
     };
     // Outside of the parapet, which holds the post.
     let deck = || {
         spots(false, true).find_map(|(off, side)| {
             let p = at.truncate() + along * off + right * side;
-            (bridge && clear(p) && !hidden(p)).then_some(p.extend(at.z - DECK))
+            (bridge && !platform(p) && clear(p) && !hidden(p)).then_some(p.extend(at.z - DECK))
         })
     };
     find(false)
