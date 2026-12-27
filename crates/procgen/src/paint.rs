@@ -126,7 +126,7 @@ const TIE_WOOD: u32 = 0x4f4338;
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 28] {
+    pub fn decals(&self) -> [MaterialId; 29] {
         [
             self.ties,
             self.wood_ties,

@@ -10,7 +10,6 @@ use rtd_core::world::{
 };
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::halls::lincoln_walk;
-use rtd_world::surface::junction::CROSSWALK_WIDTH;
 use rtd_world::surface::ribbon::{Drift, continuation, length, street, xy};
 use rtd_world::surface::{GUTTER, Ground, Level, Sheet, SurfaceBuilder, Triangle};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
@@ -169,7 +168,7 @@ fn crossing(b: &SurfaceBuilder, ix: EdgeIx, node: NodeIx) -> Option<(f64, f64)> 
             let mut arms = b.arms(j).iter();
             let arm = arms.find(|a| a.chain.first().is_some_and(|c| c.0 == e));
             let past = arm.map_or(0.0, |a| {
-                let walk = a.crosswalk.map_or(0.0, |c| c + CROSSWALK_WIDTH / 2.0);
+                let walk = a.crosswalk.map_or(0.0, |_| a.clear());
                 a.trim.max(walk) + 1.0
             });
             return Some((gone, past));

@@ -4,7 +4,7 @@ use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use geo::{ConvexHull, MultiPoint};
+use ::geo::{ConvexHull, MultiPoint};
 use glam::{DVec2, Vec2};
 use rtd_core::geo::project;
 use rtd_core::world::*;

@@ -887,6 +887,7 @@ impl Rail {
         }
         stretches.sort_by(|a, b| a.start.total_cmp(&b.start));
 
+        let commuter = net.routes[net.patterns[p.ix()].route.ix()].mode == Mode::CommuterRail;
         let cells = (path.length / GRID).ceil() as usize + 1;
         let limits = schedule.limits(p, Some(&self.graph));
         let mut pace: Vec<f64> = (0..cells)
