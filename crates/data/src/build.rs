@@ -1708,7 +1708,8 @@ fn shape_paths(
                     let arc = arc(s)?;
                     let edge = &roads.edges[arc as usize / 2];
                     let (p, dir) = geom::point_at(&flat, &dist, s);
-                    Some(turns::room(edge, arc & 1 == 0, p, dir))
+                    let drift = &drifts[&(arc as usize / 2)];
+                    Some(turns::room(edge, drift, arc & 1 == 0, p, dir))
                 };
                 let paved = |s: f64, reach: f64| {
                     // The path may leave the roads at the corner itself.
