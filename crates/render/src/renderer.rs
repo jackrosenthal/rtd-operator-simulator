@@ -52,6 +52,8 @@ pub struct Stats {
     pub instances: u32,
     pub triangles: u64,
     pub lights: u32,
+    /// Lights which reach the fullest of the cells nearby, up to 48.
+    pub crowd: u32,
     /// Buffers and textures of the scene, without screen targets.
     pub scene_bytes: u64,
     /// Bytes moved to larger buffers and textures so far.
@@ -544,6 +546,7 @@ impl Renderer {
             instances: self.draws.stats.instances,
             triangles: self.draws.stats.triangles,
             lights: plan.lights.lights.len() as u32,
+            crowd: plan.lights.crowd(),
             ..self.stats
         };
         self.seen = plan.names.into_iter().zip(plan.culls).collect();

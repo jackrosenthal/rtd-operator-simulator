@@ -70,6 +70,14 @@ pub(crate) struct LightSet {
     pub samples: [Mat4; SHADOWS],
 }
 
+impl LightSet {
+    /// Lights in the fullest cell of the fine level.
+    pub fn crowd(&self) -> u32 {
+        let near = self.grid.iter().take(GRID * GRID);
+        near.map(|c| c[1]).max().unwrap_or(0)
+    }
+}
+
 /// Adds the `count` street lamps that shine brightest on wet pavement near the
 /// eye.
 pub(crate) fn add_glints(set: &mut LightSet, scene: &Scene, eye: DVec3, count: usize) {

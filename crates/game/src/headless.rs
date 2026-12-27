@@ -375,6 +375,8 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
 
 /// Megabytes on the graphics card by name, and those in main memory.
 pub fn print_memory(view: &View) {
+    let s = view.renderer.stats();
+    println!("\n{} lights, {} in the fullest cell", s.lights, s.crowd);
     let card = view.renderer.memory();
     let mb = |bytes: u64| bytes as f64 / 1e6;
     println!("\n{:<32}{:>8}{:>8}", "megabytes", "held", "spare");
