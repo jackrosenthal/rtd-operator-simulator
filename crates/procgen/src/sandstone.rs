@@ -10,19 +10,19 @@ use crate::texels::{Texel, paint, rough, smooth};
 /// Meters per repeat of the image.
 pub const REPEAT: f32 = 4.0;
 /// Average color.
-pub const AVERAGE: u32 = 0x97705c;
+pub const AVERAGE: u32 = 0xae937e;
 const COLUMNS: usize = 128;
 const COLUMN: f32 = REPEAT / COLUMNS as f32;
 
 /// Colors and how often each comes.
 const HUES: [(u32, f32); 7] = [
-    (0xb07c64, 0.24),
-    (0xa06a55, 0.17),
-    (0xc29878, 0.13),
-    (0xb88a72, 0.2),
-    (0x8c6657, 0.08),
-    (0xcba888, 0.06),
-    (0xa8745c, 0.12),
+    (0xb99a84, 0.3),
+    (0xc5a690, 0.22),
+    (0xad8b78, 0.18),
+    (0xd0b49d, 0.12),
+    (0xe4d6c2, 0.1),
+    (0xc6a062, 0.03),
+    (0x8f6d5c, 0.05),
 ];
 
 struct Stone {
@@ -49,7 +49,7 @@ fn color(rng: &mut Rng) -> Vec3 {
         pick <= 0.0
     });
     let [r, g, b, _] = rgb(hue.unwrap_or(&HUES[0]).0);
-    Vec3::new(r.into(), g.into(), b.into()) / 255.0 * rng.range(0.74, 1.16)
+    Vec3::new(r.into(), g.into(), b.into()) / 255.0 * rng.range(0.84, 1.12)
 }
 
 /// Lays each stone in the lowest gap, as a mason does.
@@ -114,7 +114,7 @@ fn lay() -> Wall {
 /// Color and normals.
 pub fn courses() -> [Image; 2] {
     let wall = lay();
-    let mortar = Vec3::new(0.375, 0.326, 0.282);
+    let mortar = Vec3::new(0.46, 0.38, 0.32);
     paint(1024, REPEAT, |uv| {
         let stray = Vec2::new(rough(uv, 40, 3, 9) - 0.5, rough(uv, 24, 4, 1) - 0.5);
         let p = (uv * REPEAT + stray * Vec2::new(0.05, 0.03)).rem_euclid(Vec2::splat(REPEAT));

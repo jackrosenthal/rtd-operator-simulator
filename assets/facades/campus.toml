@@ -147,7 +147,7 @@ v = [0.0, 7.9]
 walls = [[8.0, "Paint 5a9bd0"]]
 panels = [
   { u = [18.6, 25.0], v = [0.0, 7.2], finish = "Paint a19a92" },
-  { u = [25.0, 0.0], v = [0.0, 7.2], out = 0.1, finish = "Sandstone 97705c" },
+  { u = [25.0, 0.0], v = [0.0, 7.2], out = 0.1, finish = "Sandstone ae937e" },
   { u = [25.3, 27.6], v = [3.7, 6.6], out = 0.22, finish = "Paint d9dad4" },
 ]
 boards = [{ u = [19.0, 24.6], v = [3.1, 6.9], board = 0.3, bay = 0.8, gap = "a19a92", colors = ["7b5a3c", "a19a92", "4f3a2a", "b08a62", "a19a92", "5d5249"] }]

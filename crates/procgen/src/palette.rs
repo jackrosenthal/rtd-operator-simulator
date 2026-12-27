@@ -760,7 +760,7 @@ impl Palette {
                 weathered: false,
                 ..Material::image(up.create_compressed_image(crate::paving::blocks(), false))
             }),
-            tile: up.add_material(&Material::tinted(Surface::RoofTile, srgb(0xb9694c))),
+            tile: up.add_material(&Material::tinted(Surface::RoofTile, srgb(0xa64d36))),
             sandstone: {
                 let [color, normal] = crate::sandstone::courses();
                 up.add_material(&Material {
