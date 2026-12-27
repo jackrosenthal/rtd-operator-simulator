@@ -365,7 +365,9 @@ What stands beside the road comes from surveys, best first:
   which neither photo still shows are left out, and `build` leaves out those too
   thin for a tree, e.g., roof edges and poles.  Trees in the city inventories
   keep the listed place and species, and take the measured size.  Farther out,
-  crowns come from the outlines of the land cover.
+  crowns come from the outlines of the land cover.  In the mountains, which the
+  photos of 2022 do not cover, `assets/scenery/aspens.png` tells the groves of
+  leafy trees (`groves.rs`).
 - Corrections: `assets/scenery/buildings.toml` lists what recent aerial photos
   show and the sources miss, with the place, source, date, and confidence of
   each.  Check a corridor with `rtd-data imagery --overlay buildings`.

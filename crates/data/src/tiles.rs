@@ -26,6 +26,7 @@ use crate::buildings::{self, Footprint, Source};
 use crate::busways;
 use crate::canopy::Canopy;
 use crate::geom::{self, SegIndex};
+use crate::groves::Groves;
 use crate::gtfs::Feed;
 use crate::hop;
 use crate::landcover::{LandCover, Window, class};
@@ -86,6 +87,7 @@ struct Env<'a> {
     landcover: Option<LandCover>,
     roofs: Roofs,
     trees: Trees,
+    groves: Groves,
     /// Paths that buses and trains drive.
     driven: SegIndex,
     /// Every track outside of tunnels.
@@ -481,6 +483,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         landcover: LandCover::open(input.sources)?,
         roofs: Roofs::load(input.sources)?,
         trees: Trees::load(input.sources)?,
+        groves: Groves::load()?,
         driven,
         tracks,
     };
