@@ -167,8 +167,9 @@ const FLASH: f32 = 0.70;
 /// Height of a lift's platform on level ground.
 const LOWERED: f32 = 0.06;
 const MPH: f32 = 2.236_936;
-/// Travel per second of the operator's barrier, whose latch opens first.
-const BARRIER: f32 = 0.6;
+/// Travel per second of the operator's barrier, whose latch opens first, and
+/// of a cab door.
+const DOOR: f32 = 0.6;
 
 impl Animator {
     pub fn new(model: &VehicleModel) -> Self {
@@ -202,7 +203,7 @@ impl Animator {
             // Pedals and the wheel follow the operator; switches snap over.
             let rate = match c.kind {
                 ControlKind::Analog => f32::INFINITY,
-                _ if c.name == "barrier" => BARRIER,
+                _ if matches!(c.name.as_str(), "barrier" | "cab_door") => DOOR,
                 _ => 9.0,
             };
             *at = if at.is_nan() || rate.is_infinite() {

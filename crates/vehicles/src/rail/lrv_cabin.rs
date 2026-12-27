@@ -11,7 +11,7 @@ use rtd_passengers::{
 use super::art::{POSTERS, floor_symbol, sign, sign_on};
 use super::lrv::{DOORS, FLOOR, JOINT};
 use super::panels::Shell;
-use super::{End, art, bounce, floor, plain, shade};
+use super::{End, art, bounce, floor, lrv_door, plain, shade};
 use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, rim};
 use crate::interior::{STAINLESS, YELLOW, extrude, fade, fitting, pole};
@@ -24,13 +24,13 @@ use crate::region::{Region, rounded_rect};
 /// Depth of the walls, from the paint to the lining.
 const WALL: f32 = 0.085;
 /// Distance of the lining from the center line.
-const INNER: f32 = 1.327 - WALL;
-const CEILING: f32 = 3.09;
+pub const INNER: f32 = 1.327 - WALL;
+pub const CEILING: f32 = 3.09;
 pub const BULKHEAD: f32 = 2.03;
 /// Aisle edge of the stairs and the seats.
 const EDGE: f32 = 0.50;
 const MAROON: u32 = 0x6d1a26;
-const LAMINATE: u32 = 0xe9e8e2;
+pub const LAMINATE: u32 = 0xe9e8e2;
 const RAIL: f32 = 2.86;
 /// Half the width of a bench, and its middle's distance from the center
 /// line, with the outer end at the wall.
@@ -165,6 +165,7 @@ pub fn build(
         [96, 16],
         true,
     );
+    lrv_door::build(m, end);
     step_cover(m, end);
     for index in 0..spec.doors.len() {
         let (k, right) = place(end, index);
@@ -240,7 +241,7 @@ fn surfaces(b: &mut Builder, shell: &Shell) {
         b.set(Mat::Satin, 0xf0f0ec);
         extrude(b, &[p(0.62, CEILING), p(0.0, CEILING + 0.02)], x, eye);
     }
-    bulkhead(b);
+    lrv_door::wall(b);
     stairs(b);
     // Closers beside the joint.
     b.set(Mat::Satin, LAMINATE);
@@ -316,62 +317,6 @@ fn heaters(b: &mut Builder) {
             }
         }
     }
-}
-
-/// Wall behind the cab, with a door in the middle.  Without a working cab,
-/// the glass is dark.
-fn bulkhead(b: &mut Builder) {
-    let f = Flat::new(v3(-BULKHEAD, 0.0, 0.0), Vec3::NEG_Y, Vec3::Z);
-    let wall = Region::rect(v2(-INNER, FLOOR), v2(INNER, CEILING));
-    // The door's upper half is glazed, and so is a panel beside it.
-    let segs = b.segs(4, 1);
-    let glass = Region::rounded(v2(-0.24, 1.92), v2(0.24, 2.78), 0.04, segs);
-    b.set(Mat::Satin, LAMINATE);
-    b.sheet(&f, &wall.minus(&glass), 0.0, rim(0.0, 0.03));
-    let back = Flat::new(v3(-BULKHEAD + 0.03, 0.0, 0.0), Vec3::Y, Vec3::Z);
-    b.set(Mat::Matte, 0x9b978c);
-    b.sheet(&back, &wall.minus(&glass), 0.0, rim(0.0, 0.0));
-    b.set(Mat::Glass, 0xffffff);
-    b.sheet(&f, &glass, -0.015, rim(0.0, 0.0));
-    if b.detail < 0.35 {
-        return;
-    }
-    // Door edges, hinges, and handle.
-    b.set(Mat::Matte, 0x3a3a38);
-    let gap = Region::rect(v2(-0.335, FLOOR + 0.02), v2(0.335, 2.86))
-        .minus(&Region::rect(v2(-0.329, FLOOR + 0.026), v2(0.329, 2.854)));
-    b.sheet(&f, &gap, 0.0006, rim(0.0, 0.0));
-    b.set(Mat::Steel, STAINLESS);
-    let ring = Region::rounded(v2(-0.27, 1.89), v2(0.27, 2.81), 0.05, segs).minus(&glass);
-    b.sheet(&f, &ring, 0.006, rim(0.002, 0.006));
-    for z in [1.25, 2.55] {
-        b.cylinder(
-            v3(-BULKHEAD - 0.008, 0.335, z),
-            v3(-BULKHEAD - 0.008, 0.335, z + 0.10),
-            0.008,
-            8,
-        );
-    }
-    b.set(Mat::Chrome, 0xc8c8c4);
-    b.lathe(
-        v3(-BULKHEAD, -0.27, 1.88),
-        Vec3::NEG_X,
-        &[
-            (0.026, 0.0),
-            (0.024, 0.008),
-            (0.010, 0.012),
-            (0.012, 0.05),
-            (0.0, 0.052),
-        ],
-        16,
-    );
-    let n = Vec3::NEG_X;
-    let x = -BULKHEAD - 0.002;
-    sign(b, "cab_door", v3(x, 0.0, 1.82), n, 0.9);
-    sign(b, "bike_zone", v3(x, -0.86, 2.42), n, 1.0);
-    sign(b, "siemens", v3(x, 0.80, 2.66), n, 1.0);
-    sign(b, "intercom", v3(x, 0.52, 2.18), n, 1.0);
-    sign(b, "no_smoking", v3(x, -0.52, 2.62), n, 0.9);
 }
 
 /// Three steps down to each door, between white partitions.
@@ -951,7 +896,8 @@ pub fn interior(spec: &VehicleSpec, order: Order) -> Interior {
             }
         }
         for (s, y, hold) in [
-            (2.45, 0.0, Hold::Pole),
+            // Clear of the cab door's swing.
+            (2.64, -0.36, Hold::Pole),
             (2.95, 0.22, Hold::Strap),
             (3.60, -0.18, Hold::Pole),
             (4.35, 0.20, Hold::Strap),

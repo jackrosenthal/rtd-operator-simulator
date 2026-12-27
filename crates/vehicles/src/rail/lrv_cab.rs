@@ -346,11 +346,9 @@ fn walls(b: &mut Builder, shell: &Shell) {
             0.0,
         );
     }
-    // Equipment cabinet on the curb side.
+    // Equipment cabinet from floor to ceiling on the curb side.
     b.set(Mat::Panel, 0xffffff);
-    b.block(v3(-2.0, -1.13, FLOOR), v3(-1.60, -0.25, 1.95), 0.006);
-    b.set(Mat::Satin, BLACK_TEXTURED);
-    b.block(v3(-1.99, -1.12, 1.95), v3(-1.61, -0.26, 1.975), 0.006);
+    b.block(v3(-2.0, -1.13, FLOOR), v3(-1.60, -0.375, 3.08), 0.006);
     // Back of the sign box.
     b.set(Mat::Matte, 0x232325);
     b.block(v3(-0.98, -0.72, 2.92), v3(-0.84, 0.72, 3.08), 0.01);
@@ -358,8 +356,8 @@ fn walls(b: &mut Builder, shell: &Shell) {
         return;
     }
     b.set(Mat::Satin, WOOD_TRIM);
-    b.block(v3(-1.598, -1.12, 1.915), v3(-1.590, -0.25, 1.95), 0.002);
-    b.block(v3(-1.598, -0.70, FLOOR), v3(-1.592, -0.685, 1.92), 0.002);
+    b.block(v3(-1.602, -1.12, 1.915), v3(-1.594, -0.377, 1.935), 0.002);
+    b.block(v3(-1.602, -0.76, FLOOR), v3(-1.596, -0.745, 3.07), 0.002);
     // Round ceiling light.
     b.set(Mat::Satin, 0xefeee8);
     b.lathe(
@@ -644,8 +642,8 @@ fn seat(b: &mut Builder) {
         b.block(v3(-0.22, 0.185, -0.09), v3(0.235, 0.262, 0.022), 0.034);
         b.block(v3(-0.22, -0.262, -0.09), v3(0.235, -0.185, 0.022), 0.034);
         let lean = Affine3A::from_rotation_translation(
-            Quat::from_rotation_y(-0.14),
-            v3(-0.24, 0.0, -0.04),
+            Quat::from_rotation_y(-0.05),
+            v3(-0.20, 0.0, -0.04),
         );
         b.within(lean, |b| {
             b.block(v3(-0.09, -0.21, 0.0), v3(0.02, 0.21, 0.70), 0.05);
