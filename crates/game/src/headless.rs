@@ -779,22 +779,23 @@ pub fn autopilot(
         let frame = Instant::now();
         for _ in 0..12 {
             sim.step();
-            for e in &sim.heard {
-                let rider = sim.riders.rider(e.rider);
-                if rider.is_none_or(|r| !r.person.wheeled()) {
-                    continue;
+        }
+        // Holds what riders did in the last of these steps, a whole tick.
+        for e in &sim.heard {
+            let rider = sim.riders.rider(e.rider);
+            if rider.is_none_or(|r| !r.person.wheeled()) {
+                continue;
+            }
+            tracing::debug!("Wheelchair at {:.0} s: {:?}", sim.time - began, e.kind);
+            match e.kind {
+                EventKind::Boarded { .. } => wheelchairs[0] += 1,
+                EventKind::Alighted { .. } => wheelchairs[1] += 1,
+                EventKind::LeftBehind { reason, .. } => {
+                    let n = stayed.entry(format!("{reason:?}")).or_default();
+                    n[0] += 1;
+                    n[1] += usize::from(sim.riders.free_areas(PLAYER) > 0);
                 }
-                tracing::debug!("Wheelchair at {:.0} s: {:?}", sim.time - began, e.kind);
-                match e.kind {
-                    EventKind::Boarded { .. } => wheelchairs[0] += 1,
-                    EventKind::Alighted { .. } => wheelchairs[1] += 1,
-                    EventKind::LeftBehind { reason, .. } => {
-                        let n = stayed.entry(format!("{reason:?}")).or_default();
-                        n[0] += 1;
-                        n[1] += usize::from(sim.riders.free_areas(PLAYER) > 0);
-                    }
-                    _ => {}
-                }
+                _ => {}
             }
         }
         let cost = frame.elapsed().as_secs_f64();
