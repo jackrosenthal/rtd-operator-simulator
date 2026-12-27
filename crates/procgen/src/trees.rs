@@ -1248,10 +1248,19 @@ impl Trees {
                 .map(|(b, size)| lod(b.finish(), size))
                 .collect();
             let bare = !s.evergreen() && s.foliage(i as usize, day).share < 0.35;
-            let (picture, span) = impostor(&lods[0].mesh, &sprigs, bare, s.evergreen());
-            let id = up.create_image(picture.clone());
-            let skin = up.add_material(&whole(id, bare, s.evergreen()));
-            lods.push(lod(cards(skin, span, bare), 0.006));
+            let (picture, above, span) = impostor(&lods[0].mesh, &sprigs, bare, s.evergreen());
+            let id = up.create_compressed_image(stack(&picture, &above), false);
+            let skin = up.add_material(&Material {
+                overhead: true,
+                ..whole(id, bare, s.evergreen())
+            });
+            // The widest part of the crown, and the top.
+            let roof = if s.evergreen() {
+                [h.fork + 0.06, 1.0]
+            } else {
+                [h.fork + 0.35 * (1.0 - h.fork), 0.95]
+            };
+            lods.push(lod(cards(skin, span, bare, roof), 0.006));
             // Shadows and mirrors are too coarse for the finest level.
             let baked = Baked {
                 image: picture,
@@ -1403,13 +1412,17 @@ fn whole(picture: TextureId, bare: bool, evergreen: bool) -> Material {
     }
 }
 
-/// Two views of a tree, side by side, and the width and height of each in meters.
+/// Width of the view from above over that of the views from the sides.
+const ABOVE: f32 = 1.1;
+
+/// Two views of a tree, side by side, one from above, and the width and height
+/// of the first two in meters.
 fn impostor(
     mesh: &MeshData,
     sprigs: &HashMap<Sprig, (Image, MaterialId)>,
     bare: bool,
     evergreen: bool,
-) -> (Image, Vec2) {
+) -> (Image, Image, Vec2) {
     const SIZE: [usize; 2] = [256, 256];
     let bounds = mesh
         .positions
@@ -1419,15 +1432,25 @@ fn impostor(
     let mut canvas = Canvas::new(SIZE[0] * 2, SIZE[1]);
     // Paint the shade of the crown into the picture: dark by the trunk, under
     // the boughs, and in the gaps between clumps.
-    let mut mesh = mesh.clone();
     let clump = 9.0 / span.y;
+    let gap = |p: Vec3| {
+        let q = p * clump;
+        (q.x * 1.9 + q.z).sin() + (q.y * 2.1 - q.z * 1.3).sin() + (q.z * 2.6 + q.x).sin()
+    };
+    // Turned toward the eye, the crown is dark low down instead.
+    let mut above = mesh.clone();
+    let half = span.x * 0.5 * ABOVE;
+    for (o, p) in above.occlusion.iter_mut().zip(&mut above.positions) {
+        let shade = (0.4 + 0.6 * p.z / span.y) * (0.78 + 0.16 * gap(*p));
+        *o = (*o as f32 * shade.clamp(0.0, 1.0)) as u8;
+        *p = Vec3::new(p.z, p.x, p.y + half);
+    }
+    let mut mesh = mesh.clone();
     for (o, p) in mesh.occlusion.iter_mut().zip(&mesh.positions) {
         let edge = p.truncate().length() / (span.x * 0.5) + 0.35 * p.z / span.y;
-        let q = *p * clump;
-        let gap = (q.x * 1.9 + q.z).sin() + (q.y * 2.1 - q.z * 1.3).sin() + (q.z * 2.6 + q.x).sin();
         // Boughs of conifers are dark at the root already.
         let base = if evergreen { 0.7 } else { 0.35 };
-        let shade = (base + 0.75 * edge).min(1.0) * (0.78 + 0.16 * gap);
+        let shade = (base + 0.75 * edge).min(1.0) * (0.78 + 0.16 * gap(*p));
         *o = (*o as f32 * shade.clamp(0.0, 1.0)) as u8;
     }
     let mesh = &mesh;
@@ -1436,22 +1459,19 @@ fn impostor(
         // Boughs in front shade the trunk.
         bark = bark.map(|v| v * 0.3);
     }
+    let paint = |m: MaterialId| {
+        sprigs
+            .values()
+            .find(|s| s.1 == m)
+            .map_or(Paint::Flat(bark), |s| Paint::Image(&s.0))
+    };
     for view in 0..2 {
-        picture(
-            &mut canvas,
-            view * SIZE[0],
-            SIZE,
-            span,
-            view as f32 * PI / 2.0,
-            mesh,
-            |m| {
-                sprigs
-                    .values()
-                    .find(|s| s.1 == m)
-                    .map_or(Paint::Flat(bark), |s| Paint::Image(&s.0))
-            },
-        );
+        let turn = view as f32 * PI / 2.0;
+        picture(&mut canvas, view * SIZE[0], SIZE, span, turn, mesh, paint);
     }
+    let mut top = Canvas::new(SIZE[0], SIZE[1]);
+    let square = Vec2::splat(half * 2.0);
+    picture(&mut top, 0, SIZE, square, 0.0, &above, paint);
     // Thin crowns keep their density at the alpha test, but two crossed pictures
     // of needles would hide all of the sky.
     const DENSE: f32 = 1.4;
@@ -1485,12 +1505,31 @@ fn impostor(
             (p[3] as f32 * dense).min(255.0) as u8
         };
     }
-    (picture, span)
+    (picture, top.finish(), span)
 }
 
-/// Two crossed cards for a picture.
-fn cards(mat: MaterialId, span: Vec2, bare: bool) -> MeshData {
+/// `below` under the left half of `image`, which is twice as wide.
+fn stack(image: &Image, below: &Image) -> Image {
+    let row = below.width as usize * 4;
+    let mut rgba = image.rgba.clone();
+    for line in below.rgba.chunks_exact(row) {
+        rgba.extend_from_slice(line);
+        // The corner holds the mean color, without coverage.
+        rgba.extend(below.rgba[..4].repeat(row / 4));
+    }
+    Image {
+        width: image.width,
+        height: image.height + below.height,
+        rgba,
+    }
+}
+
+/// Two crossed cards for a picture, and a low pyramid for the view from above.
+/// `roof` holds the shares of the height at the edge and at the tip.
+fn cards(mat: MaterialId, span: Vec2, bare: bool, roof: [f32; 2]) -> MeshData {
     let mut b = Builder::new();
+    // Twigs shade each other, which a flat picture cannot.
+    let shade = rgb(if bare { 0x9a9a9a } else { 0xf4f4f4 });
     for view in 0..2 {
         let (sin, cos) = (view as f32 * PI / 2.0).sin_cos();
         let right = Vec3::new(-sin, cos, 0.0) * span.x / 2.0;
@@ -1498,17 +1537,34 @@ fn cards(mat: MaterialId, span: Vec2, bare: bool) -> MeshData {
         let up = Vec3::Z * span.y;
         let mut vertex = |p: Vec3, uv: Vec2| {
             let n = (p.with_z(p.z * 0.4) / span.x + Vec3::Z * 0.6).normalize();
-            // Twigs shade each other, which a flat picture cannot.
-            let shade = rgb(if bare { 0x9a9a9a } else { 0xf4f4f4 });
             b.vertex(p, n, right.normalize().extend(1.0), uv, shade)
         };
         let v = [
-            vertex(-right, Vec2::new(u, 1.0)),
-            vertex(right, Vec2::new(u + 0.5, 1.0)),
+            vertex(-right, Vec2::new(u, 0.5)),
+            vertex(right, Vec2::new(u + 0.5, 0.5)),
             vertex(right + up, Vec2::new(u + 0.5, 0.0)),
             vertex(up - right, Vec2::new(u, 0.0)),
         ];
         b.indices(mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
+    }
+    let mut vertex = |x: f32, y: f32, up: f32| {
+        let out = Vec3::new(x, y, 0.0);
+        let p = out * span.x * 0.5 * ABOVE + Vec3::Z * span.y * up;
+        // Inside the edge of the picture, or the one above would show there.
+        let uv = Vec2::new(0.25 + 0.245 * x, 0.75 - 0.245 * y);
+        b.vertex(
+            p,
+            (out + Vec3::Z).normalize(),
+            Vec4::X.with_w(1.0),
+            uv,
+            shade,
+        )
+    };
+    let tip = vertex(0.0, 0.0, roof[1]);
+    let edge =
+        [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| vertex(x, y, roof[0]));
+    for i in 0..4 {
+        b.indices(mat, &[edge[i], edge[(i + 1) % 4], tip]);
     }
     b.finish()
 }

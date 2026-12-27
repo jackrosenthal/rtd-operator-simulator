@@ -85,6 +85,14 @@ fn narrowing(p: vec3f, u: f32) -> f32 {
     return length(slope) * longest / max(length(slope.x * y - slope.y * x), 1e-12);
 }
 
+// Upright pictures of a tree shrink to a cross from above, so a roof with a
+// picture from above fades in as rays point `down`, the sine of their angle
+// below the horizon.  Between the two limits both kinds show, so that no angle
+// has a gap.
+fn tilt_share(v: f32, down: f32) -> f32 {
+    return select(1.0 - smoothstep(0.7, 0.92, down), smoothstep(0.35, 0.7, down), v > 0.5);
+}
+
 fn cutout(v: Leaf) -> bool {
     let m = materials[v.ids.x];
     if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return false; }
@@ -105,10 +113,15 @@ fn cutout(v: Leaf) -> bool {
         // Close the last gaps early, whose few bright pixels would sparkle.
         return seen + max(seen - 0.6, 0.0) < mix(0.45, 0.02 + 0.96 * dither(v.clip.xy), far);
     }
-    let a = sample_image(m.maps.x, v.uv, dx, dy, true).a;
-    let e = image_table[m.maps.x];
-    let texels = image_width(e);
-    let mip = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) * texels * texels), 0.0);
+    var a = sample_image(m.maps.x, v.uv, dx, dy, true).a;
+    var texels = vec2f(image_width(image_table[m.maps.x]));
+    if (m.flags & MAT_OVERHEAD) != 0u {
+        // Loosen the outlines of tall trees early.
+        texels.y *= 2.0;
+        let p = to_view_space(instances[v.ids.y], v.object);
+        a *= tilt_share(v.uv.y, -p.z / max(length(p), 0.01));
+    }
+    let mip = max(log2(max(length(dx * texels), length(dy * texels))), 0.0);
     if m.kind == KIND_FOLIAGE && m.params.x == 0.0 {
         // Mips average thin twigs away; from afar, cover a share of the
         // pixels, which the temporal filter blends.
@@ -240,7 +253,9 @@ fn fs_depth(v: Depth) {
         if gap.b * 0.6 + gap.g * 0.4 > 0.49 { discard; }
     }
     if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return; }
-    if sample_image(m.maps.x, v.uv, dpdx(v.uv), dpdy(v.uv), true).a < 0.4 { discard; }
+    var a = sample_image(m.maps.x, v.uv, dpdx(v.uv), dpdy(v.uv), true).a;
+    if (m.flags & MAT_OVERHEAD) != 0u { a *= tilt_share(v.uv.y, frame.key_dir.z); }
+    if a < 0.4 { discard; }
 }
 
 // Seen from above for shade: the share of light that comes through, or the

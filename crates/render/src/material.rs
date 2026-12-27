@@ -365,6 +365,9 @@ pub struct Material {
     /// Whether the alpha of `color_map` scales `emissive` instead of cutting out,
     /// e.g., for the lights of a city seen from afar.
     pub lit_by_alpha: bool,
+    /// Whether the lower half of `color_map` shows a shape from above.  Faces with
+    /// that half fade in as the eye looks down, and the others fade out.
+    pub overhead: bool,
     /// Shows a decal only where a pixel covers a good part of the image's
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
     /// which would flicker as they come close to the size of a pixel.
@@ -412,6 +415,7 @@ impl Default for Material {
             dusty: false,
             land: false,
             lit_by_alpha: false,
+            overhead: false,
             distant: false,
             under: None,
             cast: 0.0,
@@ -673,6 +677,7 @@ impl Material {
             (1 << 22, self.dusty),
             (1 << 23, self.land),
             (1 << 24, self.lit_by_alpha),
+            (1 << 25, self.overhead),
         ] {
             if on {
                 flags |= bit;

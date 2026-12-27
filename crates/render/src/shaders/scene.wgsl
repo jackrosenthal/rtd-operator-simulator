@@ -89,6 +89,7 @@ const MAT_SHADOW_ONLY = 2097152u;
 const MAT_DUSTY = 4194304u;
 const MAT_LAND = 8388608u;
 const MAT_LIT_BY_ALPHA = 16777216u;
+const MAT_OVERHEAD = 33554432u;
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
 @group(2) @binding(1) var<storage, read> lods: array<Lod>;
