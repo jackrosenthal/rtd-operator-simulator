@@ -78,6 +78,10 @@ fn nobody_drives_into_a_bus_with_the_right_of_way() {
             );
             let tell = |t: &driver::Touch| format!("{name}: {:?} {}", t.kind, t.text);
             hits.extend(r.touches.iter().filter(fault).map(tell));
+            // The bus's path leads through a place where others wait.
+            for t in r.touches.iter().filter(|t| t.speed <= 1.0 && t.bus > 3.0) {
+                println!("drove into someone who stood: {}", tell(t));
+            }
         }
         hits
     };
