@@ -892,7 +892,9 @@ fn outbuilding(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail, service: bool) {
                 let up = (eave - 0.4).min(2.5);
                 let gray = rgb(0x55585a);
                 let lamp = facades::wall_lamp(b, c.palette, &w.f, w.len / 2.0, up, gray);
-                c.point(lamp + w.f.n * 0.3, [1.0, 0.94, 0.84], 45.0, 8.0);
+                let color = [1.0, 0.94, 0.84];
+                c.point(lamp + w.f.n * 0.3, color, 45.0, 8.0);
+                c.wash(lamp + w.f.n * 0.5, w.f.n, color, 45.0);
             }
         } else if Some(i) == door {
             let width = if w.len > 5.6 { 4.9 } else { 2.6 };

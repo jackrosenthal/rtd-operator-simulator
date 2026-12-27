@@ -80,6 +80,12 @@ impl Ctx<'_> {
         self.lights.borrow_mut().push(l);
     }
 
+    /// Light of a lamp against `n`, onto the wall behind.  Lamps which reach
+    /// 4 meters or more light only the ground; see [`crate::lamplight`].
+    pub fn wash(&self, at: Vec3, n: Vec3, color: [f32; 3], candela: f32) {
+        self.spot(at, -n, color, candela, 3.9);
+    }
+
     /// Lamp on the ceiling of a garage or a passage.
     pub fn ceiling(&self, at: Vec3, power: f32) {
         let at = self.origin + at.as_dvec3();

@@ -1337,7 +1337,9 @@ impl Elevation<'_> {
             b.disc(lens, head + Vec3::Z * 0.01, -Vec3::Z, 0.13, 8);
             if self.d == self.c.finest {
                 let to = -Vec3::Z - f.n * 0.35;
-                self.c.spot(head, to, [1.0, 0.8, 0.56], s.candela, 9.0);
+                let color = [1.0, 0.8, 0.56];
+                self.c.spot(head, to, color, s.candela, 9.0);
+                self.c.wash(head, f.n + Vec3::Z * 0.75, color, s.candela);
             }
         }
     }

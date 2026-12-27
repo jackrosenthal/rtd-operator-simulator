@@ -222,13 +222,15 @@ pub fn fittings(
             continue;
         }
         let color = kelvin(rng.pick(&[2200.0, 4000.0, 5000.0]));
+        let candela = rng.range(120.0, 260.0);
         c.spot(
             lens + f.n * 0.15,
             f.n * 0.55 - Vec3::Z,
             color,
-            rng.range(120.0, 260.0),
+            candela,
             13.0,
         );
+        c.wash(lens + f.n * 0.5, f.n + Vec3::Z, color, candela * 0.4);
     }
 
     // Tags, and squares of paint that nearly match the wall over older ones.

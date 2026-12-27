@@ -1154,7 +1154,7 @@ impl Shop<'_> {
         facades::punched(b, p, f, self.wall, [u0, u1, v0, v1], &o, self.d);
         if self.d == self.c.finest {
             let at = f.at(u, v0 + 2.6, 0.45);
-            self.c.point(at, [1.0, 0.86, 0.66], 45.0, 8.0);
+            self.c.point(at, [1.0, 0.86, 0.66], 45.0, 3.9);
         }
         if !self.near() {
             return u;
@@ -1694,7 +1694,9 @@ impl Shop<'_> {
                         Lamp::PanelBlue => [0.24, 0.48, 1.0],
                         _ => [1.0, 0.96, 0.88],
                     };
-                    self.c.point(f.at(m, (a + z) / 2.0, 1.1), color, 35.0, 8.0);
+                    let at = f.at(m, (a + z) / 2.0, 1.1);
+                    self.c.point(at, color, 35.0, 8.0);
+                    self.c.wash(at, f.n, color, 35.0);
                 }
             }
             // Separate letters, lit after dark.
@@ -2007,6 +2009,7 @@ impl Shop<'_> {
             let [red, green, blue, _] = first.map(|c| (c as f32 / 255.0).powf(2.2).max(0.05));
             let at = g.at(0.0, 0.9, 0.5);
             self.c.point(at, [red, green, blue], 40.0, 8.0);
+            self.c.wash(at, self.f.n, [red, green, blue], 40.0);
         }
     }
 
