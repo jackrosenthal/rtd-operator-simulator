@@ -1,0 +1,85 @@
+street South Dunkirk Street
+line 39.6820147,-104.7629806 39.6820674,-104.7629753 39.6821134,-104.7629721 39.6821558,-104.7629705 39.6822092,-104.7629699 39.6822637,-104.7629706 39.6824093,-104.7629748 39.6824910,-104.7629762 39.6829888,-104.7629795 39.6836432,-104.7629810 39.6839677,-104.7629808 39.6844428,-104.7629826 39.6850646,-104.7629860 39.6859390,-104.7629889 39.6866147,-104.7629919 39.6870214,-104.7629925
+curb <drive dash <drive solid <drive:left yy >drive dash >drive solid >bike curb
+20.0 10.37 5.70 2.29 -0.78 -4.19 -7.37 -9.00
+34.0 10.10 5.51 2.21 -0.90 -4.29 -7.64 -9.10
+50.0 9.99 5.22 1.90 -1.12 -4.50 -7.85 -9.30
+curb <drive dash <drive none <drive:left yy >drive dash >drive solid >bike curb
+50.0 9.99 5.22 1.90 -1.12 -4.50 -7.85 -9.30
+62.0 10.00 5.24 1.80 -1.07 -4.48 -7.89 -9.40
+curb <drive dash <drive none <drive:left yy <shoulder yy >drive dash >drive solid >bike curb
+62.0 10.00 5.24 1.80 -1.10 -1.10 -4.48 -7.89 -9.40
+68.0 9.99 5.25 1.80 -0.60 -1.08 -4.51 -7.89 -9.40
+71.0 9.99 5.25 1.80 -0.10 -1.14 -4.52 -7.89 -9.40
+curb <drive dash <drive yy <shoulder yy >drive dash >drive solid >bike curb
+71.0 9.99 5.25 -0.10 -1.14 -4.52 -7.89 -9.40
+78.0 9.94 5.27 1.11 -1.13 -4.52 -7.89 -9.40
+85.0 9.90 5.23 1.83 -1.13 -4.56 -7.90 -9.40
+curb <drive dash <drive yy <shoulder yy >drive dash >drive solid >bike curb
+85.0 9.90 5.23 1.83 -1.13 -4.56 -7.90 -9.40
+89.0 9.90 5.25 1.85 -1.14 -4.55 -7.92 -9.50
+128.0 9.91 5.21 1.86 -1.15 -4.59 -7.94 -9.50
+none <drive none <drive yy <shoulder yy >drive dash >drive solid >bike curb
+128.0 9.91 5.21 1.86 -1.15 -4.59 -7.94 -9.50
+138.0 9.90 5.20 1.86 -1.19 -4.54 -7.90 -9.40
+none <drive none <drive yy <shoulder yy >drive dash >drive solid >bike curb
+138.0 9.90 5.20 1.86 -1.19 -4.54 -7.90 -9.40
+146.0 9.90 5.21 1.90 -0.74 -4.56 -7.90 -9.40
+153.0 9.90 5.22 1.92 0.00 -4.55 -7.89 -9.40
+curb <drive dash <drive yy <shoulder yy >drive dash >drive solid >bike curb
+153.0 9.90 5.22 1.92 0.00 -4.55 -7.89 -9.40
+160.0 9.90 5.23 1.88 0.90 -4.52 -7.89 -9.40
+curb <drive dash <drive yy <shoulder yy >drive:left none >drive dash >drive solid >bike curb
+160.0 9.90 5.23 1.88 0.90 -1.20 -4.52 -7.89 -9.40
+165.0 9.90 5.28 1.82 1.45 -1.20 -4.52 -7.89 -9.40
+170.0 9.90 5.32 1.91 1.91 -1.20 -4.51 -7.89 -9.40
+curb <drive dash <drive yy >drive:left none >drive dash >drive solid >bike curb
+170.0 9.90 5.32 1.91 -1.20 -4.51 -7.89 -9.40
+175.0 9.91 5.20 1.92 -1.18 -4.53 -7.89 -9.40
+curb <drive dash <drive yy >drive:left solid >drive dash >drive solid >bike curb
+175.0 9.91 5.20 1.92 -1.18 -4.53 -7.89 -9.40
+183.0 9.90 5.27 1.92 -1.17 -4.52 -7.87 -9.30
+197.0 9.88 5.24 1.94 -1.09 -4.46 -7.81 -9.30
+205.5 9.93 5.33 1.91 -1.03 -4.46 -7.80 -9.30
+curb <bike solid <drive dash <drive solid <drive:left yy >drive dash >drive solid >bike curb
+228.0 10.00 8.63 5.32 1.95 -1.00 -4.40 -7.72 -9.30
+253.0 10.00 8.62 5.28 1.96 -1.03 -4.45 -7.82 -9.30
+257.0 10.00 8.62 5.28 1.97 -1.06 -4.46 -7.83 -9.40
+curb <bike solid <drive dash <drive none <drive:left yy >drive dash >drive solid >bike curb
+257.0 10.00 8.62 5.28 1.97 -1.06 -4.46 -7.83 -9.40
+268.0 10.00 8.62 5.28 1.90 -0.97 -4.45 -7.82 -9.40
+curb <bike solid <drive dash <drive none <drive:left yy <shoulder yy >drive dash >drive solid >bike curb
+268.0 10.00 8.62 5.28 1.90 -1.01 -1.01 -4.45 -7.82 -9.40
+275.0 10.00 8.61 5.28 1.90 -0.05 -0.97 -4.47 -7.86 -9.40
+279.0 9.90 8.61 5.28 1.90 0.60 -1.01 -4.48 -7.89 -9.40
+curb <bike solid <drive dash <drive yy <shoulder yy >drive dash >drive solid >bike curb
+279.0 9.90 8.61 5.28 0.60 -1.01 -4.48 -7.89 -9.40
+282.0 9.90 8.60 5.27 1.11 -1.03 -4.48 -7.89 -9.40
+288.0 9.90 8.59 5.24 1.92 -1.08 -4.49 -7.89 -9.40
+curb <bike solid <drive dash <drive yy <shoulder yy >drive dash >drive solid >bike curb
+288.0 9.90 8.59 5.24 1.92 -1.08 -4.49 -7.89 -9.40
+304.0 9.90 8.54 5.22 1.91 -1.10 -4.53 -7.97 -9.40
+308.0 9.90 8.54 5.19 1.88 -1.13 -4.55 -7.97 -9.50
+315.0 9.90 8.53 5.15 1.87 -1.16 -4.57 -8.01 -9.50
+349.0 9.90 8.55 5.20 1.81 -1.17 -4.60 -8.03 -9.50
+384.0 9.90 8.54 5.21 1.86 -1.16 -4.57 -7.97 -9.50
+388.0 10.00 8.57 5.22 1.86 -1.16 -4.55 -7.96 -9.50
+427.0 10.00 8.61 5.24 1.90 -1.13 -4.55 -7.93 -9.50
+480.0 10.00 8.68 5.32 1.99 -1.20 -4.61 -8.03 -9.50
+curb <bike solid <drive dash <drive yy <shoulder yy >drive dash >drive solid >bike curb
+480.0 10.00 8.68 5.32 1.99 -1.20 -4.61 -8.03 -9.50
+484.0 10.00 8.69 5.33 2.03 -0.95 -4.62 -8.03 -9.50
+487.0 10.00 8.71 5.33 2.06 -0.62 -4.62 -8.03 -9.50
+498.0 10.10 8.75 5.37 2.07 0.90 -4.61 -8.03 -9.50
+curb <bike solid <drive dash <drive yy <shoulder yy >drive:left none >drive dash >drive solid >bike curb
+498.0 10.10 8.75 5.37 2.07 0.90 -1.30 -4.61 -8.03 -9.50
+505.0 10.10 8.76 5.38 2.02 1.84 -1.30 -4.64 -8.03 -9.50
+508.0 10.10 8.76 5.39 2.05 2.02 -1.30 -4.65 -8.04 -9.50
+curb <bike solid <drive dash <drive yy >drive:left none >drive dash >drive solid >bike curb
+508.0 10.10 8.76 5.39 2.02 -1.30 -4.65 -8.04 -9.50
+517.5 10.10 8.77 5.40 2.10 -1.29 -4.63 -8.03 -9.50
+curb <bike solid <drive dash <drive yy >drive:left solid >drive dash >drive solid >bike curb
+517.5 10.10 8.77 5.40 2.10 -1.29 -4.63 -8.03 -9.50
+548.0 10.10 8.77 5.30 2.08 -1.20 -4.65 -8.01 -9.50
+walk 18.0/18.0 10.4 -9.0
+note 0 556 Esri's newer photo shows the same lanes

@@ -9,3 +9,47 @@ map 214 310 <drive <drive <drive <drive:left median >drive >drive >drive
 map 310 1096 <drive <drive <drive median >drive >drive >drive
 map 1097 1107 <drive <drive <drive <shoulder median >shoulder >drive >drive >drive
 map 1109 1484 <drive <drive <drive median >drive >drive >drive
+note 0 1484 Esri's newer photo shows the same lanes
+0 60 curb <drive dash@9.6 <drive dash@6.1 <drive curb@2.9 median curb@-3.3 >drive dash@-6.7 >drive dash@-10 >drive curb
+60 71 curb <drive dash@9.4 <drive dash@6 <drive curb@2.8 median curb@-3.2/-2 >drive dash@-6.7 >drive dash@-10.1 >drive curb
+71 112 curb <drive dash@9.3/8.9 <drive dash@5.8/5.5 <drive curb@2.6/2.4 median curb@-2/-1.1/-0.9/-0.9 >drive:left none@-3.8 >drive dash@-6.8/-7.3 >drive dash@-10.2/-10.6 >drive curb
+112 152 curb <drive dash@8.9 <drive dash@5.5 <drive curb@2.4 median curb@-0.9/-0.7 >drive:left solid@-3.9 >drive dash@-7.3 >drive dash@-10.7 >drive curb
+152 177 curb <drive dash@8.9/9.1 <drive dash@5.4/5.6 <drive curb@2.3/2.5 median curb@-0.7/1.1 >drive:left solid@-3.8/-2.2 >shoulder solid@-3.9 >drive dash@-7.3/-7.1 >drive dash@-10.7/-10.5 >drive curb
+walk 179.8/180.5
+walk 212.3/212.7
+215.5 244 curb <drive dash@10.8 <drive dash@7.3/7.4 <drive solid@4/4.1 <shoulder solid@2.3/4 <drive:left curb@-0.5/0.8/0.9 median curb@-2.4 >drive dash@-5.5 >drive dash@-8.9 >drive curb
+244 290 curb <drive dash@10.8/10.4 <drive dash@7.4/7.1 <drive solid@4.1/3.7 <drive:left curb@0.9/0.7 median curb@-2.4/-2.6 >drive dash@-5.5/-5.8 >drive dash@-8.9/-9.2 >drive curb
+290 315 curb@=13.9 <drive dash@10.4 <drive dash@7 <drive none@3.7 <drive:left curb@=0.7/0.75/0.8/1.4 median curb@-2.6 >drive dash@-5.9 >drive dash@-9.3 >drive curb
+315 337 curb <drive dash@10.4/10.2 <drive dash@7/6.7 <drive curb@=1.4/2.5/3.1/3.3 median curb@-2.6/-2.9 >drive dash@-6/-6.2 >drive dash@-9.4/-9.6 >drive curb
+337 380 curb <drive dash@10.2/9.8 <drive dash@6.7/6.2 <drive curb@3.4/3 median curb@-2.9/-3.3 >drive dash@-6.2/-6.6 >drive dash@-9.6/-9.9 >drive curb
+380 665 curb <drive dash@9.8 <drive dash@6.2 <drive curb@2.9 median curb@-3.3 >drive dash@-6.6 >drive dash@-10 >drive curb
+665 682 curb <drive dash@9.8 <drive dash@6.2 <drive curb@2.9 median curb@-3.4/-3.3/-2.6 >drive dash@-6.7 >drive dash@-10 >drive curb
+682 711 curb <drive dash@9.8 <drive dash@6.2 <drive curb@2.9 median curb@=-2.6/-1.8/-1.2/-0.7/-0.3 >drive:left none@-3.3 >drive dash@-6.6 >drive dash@-10 >drive curb
+711 725 curb <drive dash@9.8 <drive dash@6.2 <drive curb@3 median curb@=-0.3/0/0.4 >drive:left solid@-3.3 >drive dash@-6.6 >drive dash@-10 >drive curb
+725 738 curb <drive dash@9.8 <drive dash@6.2 <drive curb@3 median curb@=0.4/1.1 >drive:left solid@-3.1/-2.4 >shoulder solid@-3.3 >drive dash@-6.6 >drive dash@-9.9 >drive curb
+766 792 curb <drive dash@9.9 <drive dash@6.2 <drive solid@3.1 <shoulder solid@1.7/3 <drive:left curb@-1.4/-0.1 median curb@-3.4 >drive dash@-6.4 >drive dash@-9.8 >drive curb
+792 823.5 curb <drive dash@9.9 <drive dash@6.2 <drive solid@3.1 <drive:left curb@-0.1/0.1 median curb@-3.4 >drive dash@-6.5 >drive dash@-9.9 >drive curb
+823.5 842 curb <drive dash@9.8 <drive dash@6.2 <drive none@3.1 <drive:left curb@0.1/0.3/1.4 median curb@-3.4 >drive dash@-6.6 >drive dash@-9.9 >drive curb
+842 856 curb <drive dash@9.8 <drive dash@6.2 <drive curb@1.4/2.7/2.9 median curb@-3.4 >drive dash@-6.6 >drive dash@-10 >drive curb
+856 1002 curb <drive dash@9.8 <drive dash@6.2 <drive curb@2.9 median curb@-3.4 >drive dash@-6.7 >drive dash@-10.1 >drive curb
+1002 1015 curb <drive dash@9.8 <drive dash@6.2 <drive curb@2.9 median curb@-3.4/-2.4 >drive dash@-6.7 >drive dash@-10.1 >drive curb
+1015 1046 curb <drive dash@9.8 <drive dash@6.2 <drive curb@2.9 median curb@-2.4/-1/-0.7/-0.6 >drive:left none@-3.3 >drive dash@-6.7 >drive dash@-10.1 >drive curb
+1046 1075 curb <drive dash@9.8 <drive dash@6.2 <drive curb@3 median curb@-0.6/-0.5/0.1 >drive:left solid@-3.3 >drive dash@-6.6 >drive dash@-10 >drive curb
+1075 1092.5 curb <drive dash@9.8 <drive dash@6.3 <drive curb@3 median curb@0.1/1.1 >drive:left solid@-3.2/-2.7 >shoulder solid@-3.3 >drive dash@-6.6 >drive dash@-10 >drive curb
+walk 1095.2/1097.7
+walk 1121.2/1119.5
+1127 1150 curb <drive dash@9.9 <drive dash@6.2 <drive solid@3.1 <shoulder solid@1.6/3 <drive:left curb@-1.4/-0.1 median curb@-3.4 >drive dash@-6.6 >drive dash@-10 >drive curb
+1150 1169 curb <drive dash@9.8 <drive dash@6.2 <drive solid@3 <drive:left curb@-0.1/0 median curb@-3.5 >drive dash@-6.6 >drive dash@-10.1 >drive curb
+1169 1192 curb <drive dash@9.8 <drive dash@6.2 <drive none@3 <drive:left curb@=0/-0.1/0/0.2 median curb@-3.5 >drive dash@-6.8 >drive dash@-10.2 >drive curb
+1192 1206 curb <drive dash@9.7 <drive dash@6.1 <drive curb@=0.2/1.1/2/2.4 median curb@-3.6 >drive dash@-6.9 >drive dash@-10.3 >drive curb
+1206 1240 curb <drive dash@9.6/9.4 <drive dash@6.1/5.9 <drive curb@=2.4/2.7/2.75/2.75 median curb@-3.6/-3.7 >drive dash@-6.9/-7.1 >drive dash@-10.3/-10.5 >drive curb
+1240 1310 curb <drive dash@9.4/9.6 <drive dash@6/6.2 <drive curb@=2.75/2.8/2.9 median curb@-3.7/-3.6 >drive dash@-7.1/-6.9 >drive dash@-10.5/-10.3 >drive curb
+stop > 1304
+walk 1319.5/1318.5
+stop < 1333.5
+1310 1385 curb <drive dash@9.7/9.8 <drive dash@6.3/6.5 <drive curb@2.9/3 median curb@-3.6/-3.3 >drive dash@-6.9/-6.7 >drive dash@-10.2/-10 >drive curb
+1385 1397 curb <drive dash@9.9 <drive dash@6.5 <drive curb@3.1 median curb@-3.3/-2.1 >drive dash@-6.7 >drive dash@-10 >drive curb
+1397 1425.5 curb <drive dash@9.9 <drive dash@6.5 <drive curb@3.1 median curb@-2.1/-0.8/-0.5 >drive:left none@-3.3 >drive dash@-6.7 >drive dash@-10 >drive curb
+1425.5 1447 curb <drive dash@9.8 <drive dash@6.5 <drive curb@3.1 median curb@-0.5/-0.2 >drive:left solid@-3.3 >drive dash@-6.7 >drive dash@-10 >drive curb
+1447 1477 curb <drive dash@9.8 <drive dash@6.5 <drive curb@3.1 median curb@-0.2/1.2 >drive:left solid@-3.2/-1.7 >shoulder solid@-3.3 >drive dash@-6.7 >drive dash@-10 >drive curb
+walk 1479.2/1479
