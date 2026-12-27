@@ -951,6 +951,12 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
             .any(|l| travel(l.kind) && l.along == Some(f))
     };
     let both = ways(true) && ways(false);
+    // A trace may hold only the other half.
+    if leads(&roads.edges[piece.edge as usize], piece.along)
+        .is_some_and(|way| traced(!way) && !traced(way))
+    {
+        return None;
+    }
     // One half of a divided street.
     let half = !both && traced(true) && traced(false);
     let along = ways(true) == piece.along;
