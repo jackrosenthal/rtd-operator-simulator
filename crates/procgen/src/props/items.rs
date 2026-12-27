@@ -200,6 +200,15 @@ pub enum Item {
     /// 0 is the horizontal bar, 1 the triangle, and 2 the vertical bar.
     Bar(u8),
     CabinetTall,
+    /// Speed limit for trains.
+    RailLimit {
+        mph: u8,
+        /// Limit of the track which leaves the straight one at a switch, and
+        /// whether to the left.
+        branch: Option<(bool, u8)>,
+        mount: Mount,
+        commuter: bool,
+    },
     GateMast,
     GateFlashers,
     /// One side's lamp of a flashing pair: 0 or 1.
@@ -232,6 +241,16 @@ pub enum Item {
         color: u32,
         head: PlatformHead,
     },
+}
+
+/// What holds up a sign beside the tracks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Mount {
+    /// A pole of the overhead wires, on the origin.
+    Pole,
+    Post,
+    /// A post over a sidewalk, with room to walk below.
+    Walk,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -464,6 +483,7 @@ impl Item {
             Item::StopSign { .. }
             | Item::YieldSign
             | Item::SpeedLimit(_)
+            | Item::RailLimit { .. }
             | Item::OneWay
             | Item::ParkingSign(_)
             | Item::BusShoulder
@@ -936,6 +956,12 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             let big = Text::new(Font::Highway, 0.27, BLACK).align(Align::Center);
             p.label(b, &f.moved(0.0, 0.08, 0.004), &mph.to_string(), &big);
         }
+        Item::RailLimit {
+            mph,
+            branch,
+            mount,
+            commuter,
+        } => rail_limit(b, p, mph, branch, mount, commuter, fine),
         Item::Chevron { left } => {
             post(b, 1.95, fine);
             let f = Frame::facing(Vec3::new(0.045, 0.0, 1.55), 0.0);
@@ -1757,25 +1783,7 @@ fn bend(b: &mut Builder, p: &Palette, [left, winding]: [bool; 2], mph: u8, fine:
         &[[0.09, -0.3], [0.09, -0.05], [0.04, 0.07], [-0.07, 0.17]]
     };
     let path: Vec<Vec2> = path.iter().map(|q| Vec2::new(q[0] * k, q[1])).collect();
-    let ink = f.moved(0.0, 0.0, 0.003);
-    let side = |i: usize| {
-        let a = path[i.saturating_sub(1)];
-        let z = path[(i + 1).min(path.len() - 1)];
-        (z - a).normalize_or(Vec2::Y).perp() * 0.036
-    };
-    for i in 1..path.len() {
-        let (a, z) = (path[i - 1], path[i]);
-        let quad = [a - side(i - 1), z - side(i), z + side(i), a + side(i - 1)];
-        face(b, p.sheeted(BLACK), &ink, &quad);
-    }
-    let tip = path[path.len() - 1];
-    let on = (tip - path[path.len() - 2]).normalize_or(Vec2::Y);
-    let head = [
-        tip - on.perp() * 0.1,
-        tip + on * 0.16,
-        tip + on.perp() * 0.1,
-    ];
-    face(b, p.sheeted(BLACK), &ink, &head);
+    arrow(b, p, &f.moved(0.0, 0.0, 0.003), &path, 1.0);
     let f = f.moved(0.0, -0.95, 0.0);
     plate(
         b,
@@ -1788,6 +1796,100 @@ fn bend(b: &mut Builder, p: &Palette, [left, winding]: [bool; 2], mph: u8, fine:
     p.label(b, &f.moved(0.0, 0.2, 0.004), &mph.to_string(), &t);
     let t = Text::new(Font::Highway, 0.075, BLACK).align(Align::Center);
     p.label(b, &f.moved(0.0, 0.07, 0.004), "M.P.H.", &t);
+}
+
+/// Black arrow along a path, with a line 72 mm wide at a `scale` of 1.
+fn arrow(b: &mut Builder, p: &Palette, f: &Frame, path: &[Vec2], scale: f32) {
+    let side = |i: usize| {
+        let a = path[i.saturating_sub(1)];
+        let z = path[(i + 1).min(path.len() - 1)];
+        (z - a).normalize_or(Vec2::Y).perp() * 0.036 * scale
+    };
+    for i in 1..path.len() {
+        let (a, z) = (path[i - 1], path[i]);
+        let quad = [a - side(i - 1), z - side(i), z + side(i), a + side(i - 1)];
+        face(b, p.sheeted(BLACK), f, &quad);
+    }
+    let tip = path[path.len() - 1];
+    let on = (tip - path[path.len() - 2]).normalize_or(Vec2::Y) * scale;
+    let head = [
+        tip - on.perp() * 0.1,
+        tip + on * 0.16,
+        tip + on.perp() * 0.1,
+    ];
+    face(b, p.sheeted(BLACK), f, &head);
+}
+
+/// Size of a plate with a limit for trains.
+pub(super) fn rail_plate(commuter: bool) -> Vec2 {
+    // 18 by 24 inches, judged from a photo at County Line station.  No photo
+    // shows the commuter lines' signs.
+    Vec2::new(0.457, 0.61) * if commuter { 4.0 / 3.0 } else { 1.0 }
+}
+
+fn rail_limit(
+    b: &mut Builder,
+    p: &Palette,
+    mph: u8,
+    branch: Option<(bool, u8)>,
+    mount: Mount,
+    commuter: bool,
+    fine: bool,
+) {
+    let size = rail_plate(commuter);
+    let k = size.y / 0.61;
+    let foot = if mount == Mount::Walk { 2.15 } else { 1.75 };
+    let ahead = if mount == Mount::Pole {
+        0.18
+    } else {
+        post(b, foot + size.y, fine);
+        0.045
+    };
+    let mut plate_at = |u: f32, mph: u8, way: Option<(f32, bool)>| {
+        let f = Frame::facing(Vec3::new(ahead, 0.0, foot), 0.0).moved(u, 0.0, 0.0);
+        let w = size.x / 2.0;
+        plate(
+            b,
+            p,
+            &f,
+            &rounded([-w, 0.0, w, size.y], [0.045 * k; 4]),
+            BLACK,
+        );
+        let e = 0.009 * k;
+        let white = rounded([-w + e, e, w - e, size.y - e], [0.036 * k; 4]);
+        face(b, p.sheeted(WHITE), &f.moved(0.0, 0.0, 0.002), &white);
+        let mut line = |u: f32, v: f32, height: f32, text: &str| {
+            let t = Text::new(Font::Highway, height * k, BLACK).align(Align::Center);
+            p.label(b, &f.moved(u * k, v * k, 0.004), text, &t);
+        };
+        line(0.0, 0.505, 0.066, "SPEED");
+        line(0.0, 0.415, 0.066, "LIMIT");
+        line(0.0, 0.055, 0.055, "MPH");
+        let Some((side, turns)) = way else {
+            line(0.0, 0.155, 0.215, &mph.to_string());
+            return;
+        };
+        line(-0.055 * side, 0.165, 0.17, &mph.to_string());
+        let path: &[[f32; 2]] = if turns {
+            &[[-0.02, 0.15], [-0.02, 0.22], [0.0, 0.265], [0.03, 0.285]]
+        } else {
+            &[[0.0, 0.15], [0.0, 0.3]]
+        };
+        let path: Vec<Vec2> = path
+            .iter()
+            .map(|q| Vec2::new(side * (0.16 + q[0]), q[1]) * k)
+            .collect();
+        arrow(b, p, &f.moved(0.0, 0.0, 0.004), &path, 0.3 * k);
+    };
+    match branch {
+        None => plate_at(0.0, mph, None),
+        Some((left, slow)) => {
+            let side = if left { -1.0 } else { 1.0 };
+            let u = size.x / 2.0 + 0.005;
+            plate_at(-side * u, mph, Some((-side, false)));
+            plate_at(side * u, slow, Some((side, true)));
+        }
+    }
 }
 
 /// Regular polygon, counterclockwise.

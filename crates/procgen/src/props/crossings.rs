@@ -51,7 +51,8 @@ pub(super) fn gate(s: &mut Site, at: Vec3, heading: f32) {
 }
 
 /// Poles every span along the tile's electrified track, and the wires.
-pub(super) fn catenary(s: &mut Site) {
+/// Returns the feet of the poles.
+pub(super) fn catenary(s: &mut Site) -> Vec<Vec3> {
     const SPAN: f32 = 42.0;
     let mapped: Vec<Vec2> = s
         .input
@@ -136,6 +137,7 @@ pub(super) fn catenary(s: &mut Site) {
             e.kind == RailKind::CommuterRail,
         );
     }
+    let mut stood = Vec::new();
     for (p, commuter) in poles {
         let p = stations::street(p);
         let foot = p.truncate();
@@ -146,6 +148,7 @@ pub(super) fn catenary(s: &mut Site) {
             let d = t.point.truncate() - p.truncate();
             d.y.atan2(d.x)
         });
+        stood.push(p);
         let white = freeride::platforms(p.truncate());
         s.add(Item::Mast { commuter, white }, p, heading);
         let mut arms: Vec<Vec2> = Vec::new();
@@ -162,6 +165,7 @@ pub(super) fn catenary(s: &mut Site) {
             s.out.instances[i].transform = turn;
         }
     }
+    stood
 }
 
 /// Contact wire, and the messenger that sags between supports.  Both stay

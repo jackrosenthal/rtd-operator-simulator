@@ -5,9 +5,9 @@ use std::sync::Arc;
 use glam::{DVec2, DVec3};
 use rtd_core::network::{Network, PatternIx, Shape};
 use rtd_core::world::{RailGraph, RoadGraph};
-use rtd_schedule::Schedule;
 use rtd_schedule::directions::Routing;
-use rtd_traffic::{TRACK_CURVE, by_sight, sight_speed};
+use rtd_schedule::{Limits, Schedule};
+use rtd_traffic::by_sight;
 use rtd_world::{Driver, RailPath, RoadPath, World};
 
 use rtd_ops::input::Track as Kind;
@@ -68,46 +68,42 @@ const STEP: f64 = 5.0;
 
 pub struct Track {
     pub path: Arc<RailPath>,
-    limits: Vec<f32>,
+    limits: Limits,
+    /// Greatest speed which leaves riders comfortable in curves, every
+    /// [`STEP`].
+    easy: Vec<f64>,
     kinds: Vec<Kind>,
 }
 
 impl Track {
-    fn new(schedule: &Schedule, rails: &RailGraph, pattern: PatternIx, shape: &Shape) -> Self {
-        let path = RailPath::from_shape(rails, shape);
-        let zones = schedule.speed_zones(pattern);
-        let commuter = schedule.net.routes[schedule.net.patterns[pattern.ix()].route.ix()].mode
-            == rtd_core::network::Mode::CommuterRail;
-        let (limits, kinds) = (0..(path.length / STEP) as usize + 2)
+    fn new(schedule: &Schedule, rails: Option<&RailGraph>, pattern: PatternIx) -> Self {
+        let none = RailGraph::default();
+        let graph = rails.unwrap_or(&none);
+        let mut shape = schedule.net.shapes[schedule.net.patterns[pattern.ix()].shape.ix()].clone();
+        if rails.is_none() {
+            shape.legs.clear();
+        }
+        let path = RailPath::from_shape(graph, &shape);
+        let limits = schedule.limits(pattern, rails);
+        let (easy, kinds) = (0..(path.length / STEP) as usize + 2)
             .map(|i| {
                 let s = i as f64 * STEP;
                 let p = path.at(s);
                 // Three inches of unbalance, as on the real lines.
                 let side = 0.5 + 9.81 * p.cant.abs();
                 let curve = (side / p.curvature.abs().max(1e-6)).sqrt();
-                let edge = path.edge_at(s).map(|e| &rails.edges[e.ix()]);
-                let kind = match edge {
+                let kind = match path.edge_at(s).map(|e| &graph.edges[e.ix()]) {
                     Some(e) if e.yard => Kind::Yard,
                     Some(e) if by_sight(e, p.pos.truncate()) => Kind::Downtown,
                     _ => Kind::Main,
                 };
-                let edge = edge.and_then(|e| e.speed_limit).map(f64::from);
-                let zone = zones
-                    .iter()
-                    .filter(|z| (z.start..=z.end).contains(&s))
-                    .map(|z| z.speed)
-                    .reduce(f64::min);
-                let limit = zone.or(edge).unwrap_or(if commuter { 35.3 } else { 24.6 });
-                let sight = match kind {
-                    Kind::Downtown => sight_speed(p.curvature),
-                    _ => f64::INFINITY,
-                };
-                (limit.min(curve).min(sight).max(4.0) as f32, kind)
+                (curve.max(4.0), kind)
             })
             .unzip();
         Self {
             path: Arc::new(path),
             limits,
+            easy,
             kinds,
         }
     }
@@ -117,26 +113,40 @@ impl Track {
         self.kinds[i.min(self.kinds.len() - 1)]
     }
 
+    /// Whether signs post the 10 mph of curves downtown.
     pub fn curves(&self, dist: f64) -> bool {
-        self.path.at(dist).curvature.abs() > TRACK_CURVE
+        self.limit(dist) < 5.0
     }
 
     pub fn limit(&self, dist: f64) -> f64 {
-        let i = (dist.max(0.0) / STEP) as usize;
-        f64::from(self.limits[i.min(self.limits.len() - 1)])
+        self.limits.at(dist)
     }
 
-    /// Highest speed now which still allows slowing at `brake`.  The whole
-    /// train must clear a slow zone before speeding up.
-    pub fn speed_ahead(&self, dist: f64, train: f64, brake: f64) -> f64 {
-        let first = ((dist - train).max(0.0) / STEP) as usize;
-        let last = ((dist.max(0.0) + 900.0) / STEP) as usize;
-        (first..=last.min(self.limits.len() - 1))
-            .map(|i| {
-                let gap = (i as f64 * STEP - dist).max(0.0);
-                let v = f64::from(self.limits[i]);
-                (v * v + 2.0 * brake * gap).sqrt()
-            })
+    /// Highest speed now which still allows slowing at `brake` for each limit.
+    pub fn speed_ahead(&self, dist: f64, brake: f64) -> f64 {
+        self.slowing(dist + STEP, dist, brake, |s| self.limit(s))
+    }
+
+    /// Like `speed_ahead`, but also slows for curves, and waits for the whole
+    /// train to clear a slow zone before speeding up.
+    pub fn cruise(&self, dist: f64, train: f64, brake: f64) -> f64 {
+        self.slowing(dist - train, dist, brake, |s| {
+            let i = (s / STEP) as usize;
+            self.limit(s).min(self.easy[i.min(self.easy.len() - 1)])
+        })
+    }
+
+    fn slowing(&self, from: f64, dist: f64, brake: f64, limit: impl Fn(f64) -> f64) -> f64 {
+        let end = (dist + 900.0).min(self.path.length);
+        let steps = (from.max(0.0) / STEP) as usize..=(end.max(0.0) / STEP) as usize;
+        let ahead = steps.map(|i| {
+            let s = i as f64 * STEP;
+            // A limit may start up to a step before `s`.
+            (s - STEP, limit(s))
+        });
+        ahead
+            .chain([(dist, limit(dist.max(0.0)))])
+            .map(|(s, v)| (v * v + 2.0 * brake * (s - dist).max(0.0)).sqrt())
             .fold(f64::INFINITY, f64::min)
     }
 }
@@ -150,15 +160,7 @@ pub fn trip(schedule: &Schedule, world: Option<&World>, pattern: PatternIx) -> L
         let stops: Vec<f64> = p.stops.iter().map(|s| s.dist.into()).collect();
         Line::Road(Course::new(roads, road_path(roads, shape), &stops))
     } else {
-        let line = match world {
-            Some(w) => Track::new(schedule, &w.rails, pattern, shape),
-            None => {
-                let mut bare = shape.clone();
-                bare.legs.clear();
-                Track::new(schedule, &RailGraph::default(), pattern, &bare)
-            }
-        };
-        Line::Rail(line)
+        Line::Rail(Track::new(schedule, world.map(|w| &*w.rails), pattern))
     }
 }
 

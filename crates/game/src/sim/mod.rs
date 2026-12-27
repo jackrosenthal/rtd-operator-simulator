@@ -2064,8 +2064,7 @@ impl Sim {
         let Line::Rail(track) = &self.leg.line else {
             return;
         };
-        let length = self.player.length(&self.spec);
-        let mut allowed = track.speed_ahead(self.dist, length, enforcer::CURVE);
+        let mut allowed = track.speed_ahead(self.dist, enforcer::CURVE);
         let signal = self.street.as_ref().and_then(Street::block_signal);
         if let Some(s) = signal.filter(|s| s.aspect == RailAspect::Stop) {
             let gap = f64::from(s.distance).max(0.0);

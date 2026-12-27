@@ -13,6 +13,7 @@ pub(crate) mod lots;
 pub(crate) mod mountain;
 mod pearl;
 mod plaza;
+mod rail_limits;
 pub(crate) mod regulatory;
 mod screen;
 pub(crate) mod signals;
@@ -46,7 +47,7 @@ use crate::trees::mass::{Form, Spire};
 use crate::trees::undergrowth::Undergrowth;
 use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
-pub use items::{Item, PlatformHead};
+pub use items::{Item, Mount, PlatformHead};
 pub(crate) use items::{face, galvanized, rounded};
 pub use screen::Screen;
 
@@ -646,7 +647,8 @@ pub fn build(
     lines::curbs(&mut s);
     lines::lanterns(&mut s);
     walks::build(&mut s, &plan);
-    crossings::catenary(&mut s);
+    let poles = crossings::catenary(&mut s);
+    rail_limits::build(&mut s, &poles);
     delineators(&mut s);
     billboards::build(&mut s);
     grounds::build(&mut s);

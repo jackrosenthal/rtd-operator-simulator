@@ -23,6 +23,7 @@ pub mod directions;
 mod fleet;
 mod motion;
 mod observed;
+mod posted;
 mod punctuality;
 mod rail;
 mod search;
@@ -33,7 +34,7 @@ mod timeline;
 mod work;
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use anyhow::Result;
 use jiff::civil::Date;
@@ -48,6 +49,7 @@ pub use curated::{Confidence, Curated, GarageIx, SpecIx};
 pub use day::{Call, Day, Vehicle, VehicleIx};
 pub use fleet::Equipment;
 pub use motion::{Leg, LegKind, Placement, along};
+pub use posted::{Limits, Posted};
 pub use punctuality::Delay;
 pub use rail::SpeedZone;
 pub use search::{TripHit, TripQuery};
@@ -61,6 +63,7 @@ pub struct Schedule {
     stop_tree: RTree<GeomWithData<[f64; 2], StopIx>>,
     /// Per stop: the stop, or a station's gates and platforms.
     members: Vec<Vec<StopIx>>,
+    posted: OnceLock<Posted>,
 }
 
 impl Schedule {
@@ -90,6 +93,7 @@ impl Schedule {
             members,
             net,
             curated,
+            posted: OnceLock::new(),
         })
     }
 

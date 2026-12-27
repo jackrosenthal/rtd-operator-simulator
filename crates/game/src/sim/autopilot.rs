@@ -331,7 +331,7 @@ impl Autopilot {
             }
             (Player::Train(train), Line::Rail(track)) => {
                 let brake = 0.75;
-                let cruise = track.speed_ahead(train.distance(), train.length(), brake);
+                let cruise = track.cruise(train.distance(), train.length(), brake);
                 self.pilot
                     .drive_train(train, cruise, &self.goal, &mut sim.controls);
             }

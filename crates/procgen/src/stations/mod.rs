@@ -21,7 +21,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use geo::{LineString, Simplify};
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
-use rtd_core::world::{AreaKind, Building, Prop, PropKind, RoadClass, RoadEdge, Tile};
+use rtd_core::world::{AreaKind, Building, Prop, PropKind, RailSpeedSign, RoadClass, RoadEdge, Tile};
 use rtd_world::surface::{Ground, TileSurface};
 use rtd_world::{Obstacle, ObstacleKind};
 
@@ -41,6 +41,8 @@ pub struct Service {
     rail: HashMap<(i32, i32), Vec<String>>,
     /// Pieces of the paths of buses, by 256 m cell.
     buses: HashMap<(i32, i32), Vec<[Vec2; 2]>>,
+    /// Limits to post beside the tracks.
+    pub limits: Vec<RailSpeedSign>,
 }
 
 #[derive(Clone, Debug)]

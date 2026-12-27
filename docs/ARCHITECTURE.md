@@ -351,6 +351,14 @@ a plan for the current `ActivityKind` moves hands to rails, cards, bags, and
 wheels with inverse kinematics.  `Arm::free` tells how far the clips drive an
 arm.
 
+## Rail speed limits
+
+`assets/service/rail.toml` lists limits by zone.  `Schedule::posted` maps the
+zones onto the tracks, and derives the signs.  The display, the cab, train
+control, scoring, other trains, and the signs all read `Schedule::limits`, so
+change limits only in rail.toml.  `cargo run -p rtd-procgen --example
+rail_limits` lists the signs, and those without a place to stand.
+
 ## Luggage
 
 RTD's Operators Guide (A34, 7) has the operator, and never the customer, load

@@ -140,6 +140,11 @@ the maps and may be off by 0.1 mile.
 - **Slow zones.**  RTD imposed 31 temporary restrictions from June 2024, mostly
   at 10 mph, and lifted the last in May 2025.  **C** [RTD][slow]  They make a
   good scenario.
+- **Curves.**  The guide shows one limit for a long stretch, even where a curve
+  calls for much less.  rail.toml lowers the limit where the map's curve needs at
+  least 15 mph less than the guide, at 6 inches of superelevation and 3 inches of
+  unbalance: 40 mph beside Ball Arena, 40 mph between the Southeast line and
+  I-225 from the south, and 20 mph at Iliff.  **A**
 
 ### Commuter rail speeds
 
@@ -147,6 +152,49 @@ The top speed is 79 mph.  **C** [RTD][crv]  One tight curve on the A Line is
 limited to 20 mph.  **C** [CBS][tight]  The curve is probably near York Street,
 where the A Line turns most sharply.  **A**  RTD publishes no other limits, so
 rail.toml estimates one for each curve from RTD's superelevation formula.  **A**
+
+### Speed signs
+
+The [rulebook][rules], sections 5.19 and 5.20 (packet pages 600-601), shows how
+RTD posts light rail speeds.  **C**
+
+- **Sign.**  A white, upright plate with round corners and a thin black border
+  says "SPEED LIMIT", the number, and "MPH" in black.
+- **Two speeds.**  Before a switch where the routes have different limits, two
+  plates hang side by side, each with an arrow: straight for one route, and
+  curved for the other.
+- **Side.**  Signs ordinarily stand to the right of the track.
+- **Start.**  The limit holds from the sign to the next speed sign.  Slow down
+  before the leading cab reaches the sign, and speed up only after the leading
+  cab passes.
+- **Other signs.**  The rulebook has no advance sign, and no sign for the end of
+  a permanent limit.
+- **Temporary restrictions.**  A yellow flag starts restricted speed, and a
+  green flag ends the restriction.  Control gives the order, and each operator
+  acknowledges.
+
+A [2008 photo][county] of County Line station shows a 55 mph sign on the center
+pole of the wires, just past the platform and left of the track, about 18 by 24
+inches, with the middle about 7 feet above the rail.  **C** for the place, and
+**I** for the sizes.  The limit in the photo matches the guide.
+
+No public photo or document shows a speed sign on a commuter rail line.  The game
+uses the light rail sign, a third larger.  **A**
+
+The game derives each sign's place from the limits, and moves a change off a
+platform.  Signs stand on a pole of the wires within 20 feet, or else on a
+separate post.  **A**  On commuter rail, a higher limit starts one train length
+after the slow zone, where train control allows more speed.  **A**
+
+Other signs which operators rely on, and which the game does not have yet:
+
+- Block signal numbers, e.g., S398CP, in white on black
+- Begin and end of automatic block signals, and of automatic train stop
+- Yard limits, and the call loops at yards
+- Gated crossings in quiet zones, and places to use only interior announcements
+- Radio channel changes, e.g., "West corridor trains set radio to channel 2"
+- Switch indicators
+- Mileposts and pole numbers, on the poles of the wires
 
 ### Single track
 
@@ -451,8 +499,8 @@ controls.
 | Record | Why the game needs the record |
 |---|---|
 | Light rail special instructions now in effect, with sample train orders | Current speed changes, e.g., the rule at Sable and Exposition |
-| Light rail track charts: milepost, speed sign, signal, grade, and curve lists | Replaces speed extents read off maps |
-| Commuter rail timetable and special instructions, with the speed chart for each line | Every commuter rail limit below 79 mph is now an estimate |
+| Light rail track charts: milepost, speed sign, signal, grade, and curve lists | Replaces speed extents read off maps, and settles the places of speed signs and the limits in curves |
+| Commuter rail timetable and special instructions, with the speed chart for each line, and drawings of the wayside signs | Every commuter rail limit below 79 mph is now an estimate, and so is the look of the speed signs |
 | Commuter rail operating rulebook, for the N Line and for Denver Transit Operators | Signal aspects, restricted speed, horn use, and station stops |
 | Light rail SOP 102.3, Ground Inspection, and the vehicle safety inspection form | Real steps for the pre-departure inspection |
 | Light rail operator training guide: station stops, door operation, braking technique, and the yellow signal speed | Scores technique by RTD's standard |
@@ -477,6 +525,7 @@ controls.
 [slow]: https://www.rtd-denver.com/light-rail-speed-restrictions
 [curve]: https://www.denver7.com/news/local-news/documents-rtd-r-line-train-was-traveling-nearly-39-mph-into-10-mph-curve-before-derailment
 [crv]: https://rtd-denver.com/reports-and-policies/facts-figures/commuter-rail-vehicle
+[county]: https://commons.wikimedia.org/wiki/File:CountyLineRTD.JPG
 [tight]: https://www.cbsnews.com/colorado/news/the-new-train-to-dia-will-never-go-too-fast-on-a-tight-curve/
 [qz]: https://www.rtd-denver.com/about-rtd/projects/quiet-zones
 [warn]: https://ewscripps.brightspotcdn.com/5e/fa/acbb2b034c0c8cedc4229080c843/rtdc-crossing-warning-time-action-plan-cora-release.pdf

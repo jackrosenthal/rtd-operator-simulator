@@ -620,7 +620,13 @@ impl Tiles {
                         || {
                             let net = &schedule.net;
                             let curbs = || Curbs::new(surfaces.roads.clone(), net);
-                            rayon::join(|| Service::new(net), curbs)
+                            let service = || {
+                                let mut service = Service::new(net);
+                                let posted = schedule.posted(&surfaces.rails);
+                                service.limits.clone_from(&posted.signs);
+                                service
+                            };
+                            rayon::join(service, curbs)
                         },
                     )
                 },
