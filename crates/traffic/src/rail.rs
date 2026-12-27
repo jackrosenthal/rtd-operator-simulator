@@ -546,7 +546,7 @@ impl Rail {
                 .collect();
             // A train which waits at a signal stands at the platform's mark.
             let past_platform = |line: f64, end: f64| {
-                let stops = pattern.stops.iter().map(|s| f64::from(s.dist));
+                let mut stops = pattern.stops.iter().map(|s| f64::from(s.dist));
                 let stop = stops.rfind(|s| *s < end).unwrap_or(f64::NEG_INFINITY);
                 line.max((stop + PAST_MARK).min((stop + end) / 2.0))
             };
