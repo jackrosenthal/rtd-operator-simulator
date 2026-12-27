@@ -677,7 +677,7 @@ pub fn build(
                 // Maps show the lamp on the pole of a signal as a lamp, too.
                 let tall = matches!(
                     item,
-                    Item::Cobra { .. } | Item::Slim | Item::Swept | Item::HighwayLight { .. }
+                    Item::Cobra { .. } | Item::Slim | Item::HighwayLight { .. }
                 );
                 if !tall || lit.iter().all(|q| q.distance(at) > 8.0) {
                     lamp_post(&mut s, item, ground, p.heading);

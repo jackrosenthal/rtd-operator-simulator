@@ -309,14 +309,14 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         strip(s, whole, &calls);
     }
     Rise::center(&mut rises, spine);
-    draw_rises(s, &deck, &rises, &name);
+    draw_rises(s, &deck, &rises);
     if joint.is_some() {
         for t in service.rail(center, half.x + 40.0) {
             let Some((w, block)) = Way::beyond(t, &deck, spine).zip(t.block.as_ref()) else {
                 continue;
             };
             let island = block.canopies.iter().filter(|c| c.out.is_none());
-            shades.extend(island.map(|c| Large::new(&w, *c, &name, spine).shade));
+            shades.extend(island.map(|c| Large::new(&w, *c, &name, spine, deck.toward).shade));
             let mut others = Rise::all(&w, block, &name);
             Rise::center(&mut others, spine);
             rises.append(&mut others);
@@ -394,7 +394,7 @@ impl Rise {
     }
 }
 
-fn draw_rises(s: &mut Site, d: &Deck, rises: &[Rise], name: &str) {
+fn draw_rises(s: &mut Site, d: &Deck, rises: &[Rise]) {
     let frame = |middle: Vec2, end: f32| {
         let away = (d.axis * end).extend(0.0);
         let n = away.cross(Vec3::Z);
