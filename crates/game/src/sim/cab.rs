@@ -15,13 +15,15 @@ pub enum Switched {
     Unrelated,
 }
 
-/// Which doors a command moves.  A lift's door moves only with the lift.
+/// Which doors a command moves: on a train, `front` means the right side.  A
+/// lift's door moves only with the lift.
 pub fn doors(spec: &VehicleSpec, front: bool) -> impl Iterator<Item = usize> + '_ {
     let rail = is_rail(spec.class);
     let lift = |i: usize| spec.doors[i].mobility_aid == Some(MobilityAid::Lift);
     (0..spec.doors.len()).filter(move |&i| match front {
-        true => rail || i == 0,
-        false => !rail && i > 0 && !lift(i),
+        _ if rail => spec.doors[i].right_side == front,
+        true => i == 0,
+        false => i > 0 && !lift(i),
     })
 }
 
@@ -46,9 +48,18 @@ pub fn press(command: Command, c: &mut Controls, spec: &VehicleSpec, speed: f32)
     match command {
         Command::FrontDoor | Command::RearDoor => {
             let list: Vec<usize> = doors(spec, command == Command::FrontDoor).collect();
-            let open = !list.iter().any(|&i| c.doors_open[i]);
+            let rail = is_rail(spec.class);
+            let shut = |i: usize| !c.doors_open[i];
+            let open = match rail {
+                true => (0..c.doors_open.len()).all(shut),
+                false => list.iter().all(|&i| shut(i)),
+            };
             if list.is_empty() || (open && !stopped) {
                 return Switched::No;
+            }
+            if rail && !open {
+                c.doors_open.fill(false);
+                return Switched::Yes;
             }
             for i in list {
                 c.doors_open[i] = open;
@@ -97,8 +108,10 @@ pub fn press(command: Command, c: &mut Controls, spec: &VehicleSpec, speed: f32)
 pub fn command(control: &str) -> Option<Command> {
     let control = control.strip_prefix("console.").unwrap_or(control);
     Some(match control {
-        "open_left" | "open_right" | "close" => Command::FrontDoor,
-        "bell" | "loud_bell" => Command::Bell,
+        "open_right" | "close" => Command::FrontDoor,
+        "open_left" => Command::RearDoor,
+        "bell" => Command::Bell,
+        "horn" | "loud_bell" => Command::Horn,
         "hazard" => Command::Hazards,
         "turn_left" => Command::SignalLeft,
         "turn_right" => Command::SignalRight,
@@ -122,6 +135,17 @@ pub fn command(control: &str) -> Option<Command> {
         "terminal" => Command::Terminal,
         _ => return None,
     })
+}
+
+/// Whether a door button of a train's console has work to do.  The keys open
+/// and close, but each button does only one.
+pub fn door_button(control: &str, c: &Controls) -> bool {
+    let open = c.doors_open.contains(&true);
+    match control {
+        "console.open_left" | "console.open_right" => !open,
+        "console.close" => open,
+        _ => true,
+    }
 }
 
 /// Moves the door lever: closed, front, both, and closed again.
@@ -176,5 +200,24 @@ mod tests {
         assert_eq!(tap(Command::Ramp), (vec![true, true], true));
         assert_eq!(tap(Command::RearDoor), (vec![true, true], true));
         assert_eq!(tap(Command::FrontDoor), (vec![false, false], false));
+    }
+
+    #[test]
+    fn each_side_of_a_train_opens_alone_and_either_key_closes() {
+        let train: VehicleSpec =
+            rtd_core::assets::load("vehicles/siemens-sd160.toml").expect("the train");
+        let mut c = at_rest(&train);
+        let mut tap = |command| {
+            press(command, &mut c, &train, 0.0);
+            let open = |right| {
+                let mut doors = c.doors_open.iter().zip(&train.doors);
+                doors.any(|(&open, d)| open && d.right_side == right)
+            };
+            (open(false), open(true))
+        };
+        assert_eq!(tap(Command::FrontDoor), (false, true));
+        assert_eq!(tap(Command::RearDoor), (false, false));
+        assert_eq!(tap(Command::RearDoor), (true, false));
+        assert_eq!(tap(Command::FrontDoor), (false, false));
     }
 }

@@ -52,7 +52,7 @@ pub fn switches(spec: &VehicleSpec, eye: Vec3) -> Vec<Switch> {
     if !rail {
         out.extend(row(&gears, -0.7, -0.47, -0.66));
     }
-    out.retain(|s| !(rail && matches!(s.command, Kneel | Ramp | RearDoor | Engine)));
+    out.retain(|s| !(rail && matches!(s.command, Kneel | Ramp | Engine)));
     if doors(spec, false).next().is_none() {
         out.retain(|s| s.command != RearDoor);
     }

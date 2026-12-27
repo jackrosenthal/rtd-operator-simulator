@@ -5,7 +5,7 @@ use egui::{RichText, ScrollArea, Slider, Ui, vec2};
 use super::screens::{heading, page};
 use super::theme::{self, AMBER, RAISED};
 use crate::config::{Config, Preset, Units};
-use crate::input::{Axis, Bindings, Captured, Command, Input, Travel};
+use crate::input::{Axis, Bindings, Button, Captured, Command, Input, Travel};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
@@ -143,17 +143,25 @@ impl SettingsScreen {
             0.2..=3.0,
         );
         slide(ui, "Look speed", &mut s.look_sensitivity, 0.2..=3.0);
+        let train = Bindings {
+            rail: true,
+            ..config.bindings.clone()
+        };
         for (group, commands) in Command::GROUPS {
             theme::section(ui, group);
             for &c in *commands {
                 theme::field(ui, c.label(), |ui| {
-                    let names: Vec<String> = config
-                        .bindings
-                        .buttons
-                        .get(&c)
-                        .into_iter()
-                        .flatten()
-                        .map(|b| b.label())
+                    let bound = config.bindings.buttons.get(&c).into_iter().flatten();
+                    let bound: Vec<Button> = bound.copied().collect();
+                    let on_train: Vec<Button> = train.of(c).collect();
+                    let more = on_train.iter().filter(|b| !bound.contains(b));
+                    let names: Vec<String> = bound
+                        .iter()
+                        .map(|b| match on_train.contains(b) {
+                            true => b.label(),
+                            false => format!("{} on a bus", b.label()),
+                        })
+                        .chain(more.map(|b| format!("{} on a train", b.label())))
                         .collect();
                     let now = if names.is_empty() {
                         "Not set".to_owned()
@@ -167,7 +175,7 @@ impl SettingsScreen {
                         &now,
                         "Press a key or button",
                     );
-                    if !names.is_empty() && ui.small_button("Clear").clicked() {
+                    if !bound.is_empty() && ui.small_button("Clear").clicked() {
                         config.bindings.buttons.insert(c, Vec::new());
                     }
                 });

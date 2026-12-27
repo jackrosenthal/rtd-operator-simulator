@@ -112,13 +112,11 @@ fn spelled(label: String) -> String {
 }
 
 fn button(input: &Input, config: &Config, c: Command) -> Option<(String, Shape)> {
-    let list = config.bindings.buttons.get(&c)?;
-    let key = |b: &&Button| matches!(b, Button::Key(_));
-    let preferred = match input.device() {
-        Device::Keyboard => list.iter().find(key),
-        _ => list.iter().find(|b| !key(b)),
-    };
-    let b = preferred.or_else(|| list.first())?;
+    let mut list = config.bindings.of(c);
+    let mut others = config.bindings.of(c);
+    let keys = input.device() == Device::Keyboard;
+    let preferred = list.find(|b| matches!(b, Button::Key(_)) == keys);
+    let b = preferred.or_else(|| others.next())?;
     let label = b.label();
     Some(match b {
         Button::Key(_) => (spelled(label), Shape::Key),

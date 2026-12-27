@@ -4,7 +4,7 @@ use egui::{Align, Align2, Color32, Context, Id, Layout, RichText, Ui, vec2};
 use rtd_core::vehicle::{Blinker, Gear, MobilityAid};
 use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::fares::FareState;
-use rtd_ops::input::{Action, RoadSurface, Sign};
+use rtd_ops::input::{Action, PlatformSide, RoadSurface, Sign};
 use rtd_ops::output::{NoticeKind, Phase, Status};
 use rtd_passengers::{
     Awaiting, FareMedia, Fullness, Listener, Manner, OperatorAction, Question, RiderId, Tone,
@@ -369,6 +369,15 @@ fn close(sim: &Sim, b: &Bindings) -> Option<String> {
     Some(format!("{what} with {}.", key(b, command)))
 }
 
+/// Which key opens the doors beside the platform at a stop of the trip.
+fn open_doors(sim: &Sim, stop: Option<usize>) -> Command {
+    let left = |s| sim.platform_side(s) == PlatformSide::Left;
+    match sim.rail() && stop.is_some_and(left) {
+        true => Command::RearDoor,
+        false => Command::FrontDoor,
+    }
+}
+
 fn lift(sim: &Sim) -> bool {
     let mut aids = sim.spec.doors.iter().map(|d| d.mobility_aid);
     aids.any(|a| a == Some(MobilityAid::Lift))
@@ -534,7 +543,7 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
             } else if left > 8.0 && !open {
                 format!(
                     "Open the doors with {}, and let people board.",
-                    k(Command::FrontDoor)
+                    k(open_doors(sim, Some(0)))
                 )
             } else if left > 8.0 {
                 format!("Leave at {}.", clock(start))
@@ -558,6 +567,16 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
                 .and_then(|t| t.next.first())
                 .is_some_and(|n| n.distance.abs() < 12.0);
             let fullness = sim.riders.fullness(PLAYER);
+            let tracker = sim.ops.tracker();
+            let stop = tracker.and_then(|t| t.next_stop());
+            let waits = tracker.zip(stop).filter(|_| sim.rail());
+            // The handle of a train stays in coast or in braking at a stop.
+            let serves = match waits {
+                Some((t, s)) => t.records[s].doors_opened.is_none(),
+                None => c.brake > 0.05 && !state.interlock,
+            };
+            let leaves = waits.filter(|(t, s)| s + 1 < t.trip.stops.len());
+            let leaves = leaves.map(|(t, s)| f64::from(t.trip.stops[s].departure.0));
             if open && sim.riders.bike_door_wanted(PLAYER) {
                 format!(
                     "A customer has a bike.  Open the rear door with {}.",
@@ -580,12 +599,14 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
                     "The bus is full.  Press {}, and show “Sorry Bus Full”.  Drive past a stop unless someone rings, or a customer with a mobility aid or a visual impairment waits.",
                     k(Command::Terminal)
                 )
+            } else if let Some(at) = leaves.filter(|at| open && !boarding && at - sim.time > 8.0) {
+                format!("Leave at {}.", clock(at))
             } else if open && !boarding && stopped {
                 close(sim, b)?
             } else if open {
                 return None;
-            } else if stopped && near && c.brake > 0.05 && !state.interlock {
-                format!("Open the doors with {}.", k(Command::FrontDoor))
+            } else if stopped && near && serves {
+                format!("Open the doors with {}.", k(open_doors(sim, stop)))
             } else if stopped {
                 go(sim, b)?
             } else {
@@ -622,6 +643,9 @@ pub fn go(sim: &Sim, b: &Bindings) -> Option<String> {
     if c.kneel {
         return Some(format!("Raise the bus with {}.", k(Command::Kneel)));
     }
+    if sim.rail() && sim.player.lead().interlock {
+        return Some("Wait for the doors to close.".into());
+    }
     if sim.player.lead().interlock {
         return Some(format!(
             "Press the brake, {}, to release the interlock.",
@@ -629,10 +653,11 @@ pub fn go(sim: &Sim, b: &Bindings) -> Option<String> {
         ));
     }
     if c.gear != Gear::Drive {
-        return Some(format!(
-            "Hold the brake, and select Drive with {}.",
-            k(Command::GearDrive)
-        ));
+        let what = match sim.rail() {
+            true => "Set the reverser to forward",
+            false => "Hold the brake, and select Drive",
+        };
+        return Some(format!("{what} with {}.", k(Command::GearDrive)));
     }
     c.parking_brake.then(|| {
         format!(

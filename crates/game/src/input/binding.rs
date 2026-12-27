@@ -44,8 +44,8 @@ commands! {
         Chains "Tire chains",
     }
     "Doors and access" {
-        FrontDoor "Front door, or all doors",
-        RearDoor "Rear door",
+        FrontDoor "Front door, or right doors of a train",
+        RearDoor "Rear door, or left doors of a train",
         Kneel "Kneel",
         Ramp "Ramp or lift",
     }
@@ -421,7 +421,18 @@ serde_as_string!(Button, Travel);
 pub struct Bindings {
     pub buttons: BTreeMap<Command, Vec<Button>>,
     pub axes: BTreeMap<Axis, Vec<Travel>>,
+    /// The player drives a train.
+    #[serde(skip)]
+    pub rail: bool,
 }
+
+/// Commands which a gamepad's button gives up on a train, and what the button
+/// does instead.
+pub const ON_TRAINS: [(Command, Command); 3] = [
+    (Command::Kneel, Command::Bell),
+    (Command::SignalRight, Command::Coast),
+    (Command::SignalLeft, Command::EmergencyBrake),
+];
 
 impl Default for Bindings {
     fn default() -> Self {
@@ -522,7 +533,11 @@ impl Default for Bindings {
         .into_iter()
         .map(|(a, t)| (a, vec![t]))
         .collect();
-        Self { buttons, axes }
+        Self {
+            buttons,
+            axes,
+            rail: false,
+        }
     }
 }
 
@@ -537,13 +552,25 @@ impl Bindings {
         }
     }
 
+    /// The buttons which give a command in the vehicle which the player drives.
+    pub fn of(&self, command: Command) -> impl Iterator<Item = Button> + '_ {
+        let list = move |c| self.buttons.get(&c).into_iter().flatten().copied();
+        let key = |b: &Button| matches!(b, Button::Key(_));
+        // A button which the player chose for the train's command wins.
+        let trade = ON_TRAINS
+            .iter()
+            .filter(|_| self.rail)
+            .find(|t| (t.0 == command || t.1 == command) && list(t.1).all(|b| key(&b)));
+        let gives = trade.is_some_and(|t| t.0 == command);
+        let gains = trade.filter(|t| t.1 == command).map(|t| t.0);
+        list(command)
+            .filter(move |b| !gives || key(b))
+            .chain(gains.into_iter().flat_map(list).filter(move |b| !key(b)))
+    }
+
     /// The first key bound to a command, for hints.
     pub fn hint(&self, command: Command) -> Option<String> {
-        self.buttons
-            .get(&command)?
-            .first()
-            .copied()
-            .map(Button::label)
+        self.of(command).next().map(Button::label)
     }
 
     /// Gives a button to a command, and takes the button from every other
@@ -569,6 +596,24 @@ mod tests {
         for b in bindings.buttons.values().flatten() {
             assert!(seen.insert(*b), "{b} has two commands");
         }
+    }
+
+    #[test]
+    fn a_train_borrows_pad_buttons_which_only_a_bus_needs() {
+        let pad = |b| vec![Button::Pad(b)];
+        let on = |bindings: &Bindings, c| -> Vec<Button> {
+            let all = bindings.of(c);
+            all.filter(|b| !matches!(b, Button::Key(_))).collect()
+        };
+        let mut b = Bindings::default();
+        assert_eq!(on(&b, Command::Bell), []);
+        assert_eq!(on(&b, Command::Kneel), pad(gilrs::Button::DPadLeft));
+        b.rail = true;
+        assert_eq!(on(&b, Command::Bell), pad(gilrs::Button::DPadLeft));
+        assert_eq!(on(&b, Command::Kneel), []);
+        b.bind(Command::Bell, Button::Pad(gilrs::Button::LeftThumb));
+        assert_eq!(on(&b, Command::Bell), pad(gilrs::Button::LeftThumb));
+        assert_eq!(on(&b, Command::Kneel), pad(gilrs::Button::DPadLeft));
     }
 
     #[test]

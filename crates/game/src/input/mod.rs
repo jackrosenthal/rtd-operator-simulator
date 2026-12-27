@@ -189,9 +189,9 @@ impl Input {
         let pressed = std::mem::take(&mut self.pressed);
         bindings
             .buttons
-            .iter()
-            .filter(|(_, list)| list.iter().any(|b| pressed.contains(b)))
-            .map(|(c, _)| *c)
+            .keys()
+            .copied()
+            .filter(|&c| bindings.of(c).any(|b| pressed.contains(&b)))
             .collect()
     }
 
@@ -240,10 +240,7 @@ impl Input {
     }
 
     pub fn held(&self, bindings: &Bindings, command: Command) -> bool {
-        bindings
-            .buttons
-            .get(&command)
-            .is_some_and(|list| list.iter().any(|b| self.held.contains(b)))
+        bindings.of(command).any(|b| self.held.contains(&b))
     }
 
     /// How far a gamepad's left stick points forward, for walks.

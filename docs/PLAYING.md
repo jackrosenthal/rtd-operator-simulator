@@ -142,8 +142,8 @@ No control needs a number pad, a mouse wheel, or a middle button.
 | Parking brake | Space |
 | Emergency brake | Backspace |
 | Start or stop the engine | V |
-| Front door, or all doors of a train | F |
-| Rear door | G |
+| Front door, or right doors of a train | F |
+| Rear door, or left doors of a train | G |
 | Kneeler, ramp | K, J |
 | Tire chains | 4 |
 | Turn signals, hazard lights | Q, E, Z |
@@ -166,6 +166,9 @@ No control needs a number pad, a mouse wheel, or a middle button.
 | Let the computer drive | F10 |
 | Display, frame times, screenshot | F8, F9, F12 |
 | Pause | Escape |
+
+On a train, open only the doors beside the platform.  Either door key closes the
+doors again.
 
 After the doors close, a bus stays interlocked until you press the brake.  The
 switches in the cab also work with the pointer.
@@ -259,7 +262,7 @@ to refuse.
 | Steer | Left stick |
 | Accelerator, brake | Right trigger, left trigger |
 | Look around | Right stick |
-| Front door, rear door | A, B |
+| Front door, rear door | A, B; on a train, right doors, left doors |
 | Riders | X |
 | Horn | Y |
 | Turn signals | Left bumper, right bumper |
@@ -271,7 +274,9 @@ to refuse.
 | Terminal | Select, and then the D-pad and A |
 | Pause | Start |
 
-On a train, the triggers move the master controller.  Menus need the pointer,
+On a train, the triggers move the master controller, the right bumper returns
+the controller to coast, the left bumper sets the emergency brake, and D-pad
+left rings the bell.  Menus need the pointer,
 and the remaining controls stay on the keyboard until you assign buttons.
 
 ### Wheel and pedals

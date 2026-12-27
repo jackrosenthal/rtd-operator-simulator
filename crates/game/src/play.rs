@@ -21,7 +21,7 @@ use crate::ride::{Ride, Wish};
 use crate::save::Saved;
 use crate::sim::autopilot::Autopilot;
 use crate::sim::cab::{self, Switched};
-use crate::sim::{PLAYER, Sim, worth_showing};
+use crate::sim::{PLAYER, Player, Sim, worth_showing};
 use crate::sound::Sounds;
 use crate::training::panel::{Choice, Scene};
 use crate::training::{Eyes, News, Seen, Training, cues, lessons::LESSONS};
@@ -156,6 +156,7 @@ impl Play {
         } else {
             self.devices.hide_highlight();
         }
+        config.bindings.rail = self.sim.rail();
         let mut pressed = input.take_pressed(&config.bindings);
         pressed.extend(self.clicked.take());
         let chosen = self.chosen.take();
@@ -364,6 +365,10 @@ impl Play {
             Command::LookAhead => view.rig.center(),
             _ => {
                 let speed = sim.speed() as f32;
+                if let Player::Train(t) = &mut sim.player {
+                    // The computer driver leaves one side locked.
+                    t.enable_doors(true, true);
+                }
                 let spec = &sim.spec;
                 match cab::press(c, &mut sim.controls, spec, speed) {
                     Switched::No => self.say(format!("{}: not now.", c.label())),
@@ -814,7 +819,10 @@ impl Play {
         let at = subject.position + subject.orientation * at.as_dvec3();
         let command = cab::command(&name);
         if let Some(at) = project(camera, screen, at) {
-            let label = command.map_or(label, |c| c.label().to_owned());
+            let label = match command {
+                Some(c) if !self.sim.rail() => c.label().to_owned(),
+                _ => label,
+            };
             hud::switch(ctx, &config.bindings, command, &label, at);
         }
         if !ctx.input(|i| i.pointer.primary_pressed()) {
@@ -822,6 +830,11 @@ impl Play {
         }
         let controls = &mut self.sim.controls;
         match (command, kind) {
+            _ if !cab::door_button(&name, controls) => {}
+            // These work for as long as the player holds them.
+            (Some(Command::Bell | Command::Horn | Command::EmergencyBrake), _) => {
+                self.pressing = Some(name);
+            }
             (Some(c), _) => self.clicked = Some(c),
             _ if name == "doors" => {
                 let speed = self.sim.player.speed() as f32;
