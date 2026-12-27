@@ -1835,3 +1835,67 @@ to = [40.019520, -105.256285]
 lanes = "<drive 5.2 >drive 5.2"
 source = "DRAPP, Esri"
 place = "Boulder, Twenty Ninth Street: bend to the last raised crossing"
+
+[[lanes]]
+street = "Baseline Road"
+from = [39.999954, -105.249690]
+to = [39.999954, -105.249503]
+lanes = ">drive 3.1 >drive 3.3 median 2.5 >bike 2.1"
+source = "City of Boulder's plan of Phase 2"
+place = "Boulder, boarding island at 35th St, eastbound"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000076, -105.248673]
+to = [40.000076, -105.248860]
+lanes = ">drive 3.2 >drive 3.3 median 2.4 >bike 2.2"
+source = "City of Boulder's plan of Phase 2"
+place = "Boulder, boarding island at 34th St, westbound"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000016, -105.243422]
+to = [40.000018, -105.243234]
+lanes = ">drive 3.1 >drive 3.3 median 2.5 >bike 2.1"
+source = "City of Boulder's plan of Phase 2"
+place = "Boulder, boarding island at Meadowbrook Dr, eastbound"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000030, -105.239710]
+to = [40.000030, -105.239522]
+lanes = ">drive 3.1 >drive 3.3 median 2.5 >bike 2.1"
+source = "City of Boulder's plan of Phase 2"
+place = "Boulder, boarding island at Inca Pkwy, eastbound"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000167, -105.240449]
+to = [40.000166, -105.240637]
+lanes = ">drive 3.0 >drive 3.2 median 2.7 >bike 2.2"
+source = "City of Boulder's plan of Phase 2"
+place = "Boulder, boarding island at Inca Pkwy, westbound"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000047, -105.237001]
+to = [40.000050, -105.236814]
+lanes = ">drive:left 2.8 >drive 3.0 >drive 3.2 median 2.7 >bike 2.0"
+source = "City of Boulder's plan of Phase 2"
+place = "Boulder, boarding island at Mohawk Dr, eastbound"
+
+[[lanes]]
+street = "Baseline Road"
+from = [40.000173, -105.236800]
+to = [40.000172, -105.236988]
+lanes = ">drive 3.1 >drive 3.4 median 2.5 >bike 2.2"
+source = "City of Boulder's plan of Phase 2"
+place = "Boulder, boarding island at Mohawk Dr, westbound"
+
+[[lanes]]
+street = "18th Street"
+from = [39.747278, -104.990052]
+to = [39.747141, -104.989874]
+lanes = "<bike 2.0 median 2.9 <bus 3.3 <drive 3.2 <drive 3.1"
+source = "DRAPP"
+place = "Boarding island at California Street"

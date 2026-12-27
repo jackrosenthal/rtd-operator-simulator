@@ -1603,3 +1603,12 @@ heading = 135.2
 sign = [39.7535320, -105.0004235]
 confidence = "inferred"
 source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "17723"
+place = "18th Street and Arapahoe Street, boarding island"
+front = [39.7499925, -104.9935767]
+heading = 315.2
+sign = [39.7500004, -104.9935499]
+confidence = "inferred"
+source = "Island in DRAPP 2022; the feed has the stop 6 m past the island's end"
