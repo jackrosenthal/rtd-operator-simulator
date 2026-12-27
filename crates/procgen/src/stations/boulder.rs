@@ -4,7 +4,7 @@
 use std::f32::consts::{PI, TAU};
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::geo::TileId;
+use rtd_core::geo::{TileId, project};
 use rtd_core::world::{Building, Prop, PropKind, TURN_LEFT};
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::Obstacle;
@@ -1571,6 +1571,15 @@ pub(crate) fn joints() -> Vec<[DVec2; 2]> {
         v = next;
     }
     out
+}
+
+/// Whether a crosswalk is a plain strip of red pavement, as on University
+/// Avenue at Broadway.
+pub(crate) fn red_crosswalk(p: DVec2) -> bool {
+    const PLACES: [[f64; 2]; 2] = [[40.010499, -105.277068], [40.010505, -105.276739]];
+    PLACES
+        .iter()
+        .any(|&[lat, lon]| project(lat, lon).distance(p) < 7.0)
 }
 
 /// Whether a crosswalk differs from the usual white bars.

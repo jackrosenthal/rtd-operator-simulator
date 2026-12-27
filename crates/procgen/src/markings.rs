@@ -742,7 +742,15 @@ pub fn paint(
                 continue;
             }
             let p = c.middle() - plan.origin;
-            if plan.bricks.iter().any(|b| b.distance(p) < BRICK_REACH) {
+            if boulder::red_crosswalk(c.middle()) {
+                let side = c.along * (CROSSWALK_WIDTH / 2.0);
+                let [a, b] = c.ends.map(|p| p - plan.origin);
+                painter.polygon(
+                    m.brick,
+                    &[a - side, a + side, b + side, b - side],
+                    LIFT_LANE,
+                );
+            } else if plan.bricks.iter().any(|b| b.distance(p) < BRICK_REACH) {
                 brick_crosswalk(painter, c, plan.origin, m);
             } else {
                 crosswalk(painter, b, c, plan.origin, full, m);
