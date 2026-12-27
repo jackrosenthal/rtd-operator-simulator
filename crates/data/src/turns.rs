@@ -1369,6 +1369,11 @@ impl Corner<'_> {
                 wide[0] = wide[0].max(over);
                 against[0] = against[0].max(other);
                 cost[0] = cost[0].max(over + 8.0 * other.max(0.0));
+                // A one-way street has a curb there, e.g., before a roundabout.
+                if over > 0.0 {
+                    far(WHEEL - curb.paved.gap(wheel));
+                    far(-HANG - curb.paved.gap(nose));
+                }
                 continue;
             }
             split = split.or(Some(i));
@@ -1627,6 +1632,32 @@ mod tests {
             }
         }
         assert!(passed > 0);
+    }
+
+    #[test]
+    fn the_bus_stays_right_of_an_island_before_the_corner() {
+        let mut drawn = 0;
+        for width in [2.0, 2.4, 2.8, 3.2, 3.6] {
+            let (mut path, mut outlines) = street(13.0, 4.6, 2.0);
+            for p in &mut outlines[0] {
+                p.x = p.x.max(-width);
+            }
+            let (_, seen) = redraw(
+                &mut path,
+                &[FORTY_FOOT],
+                &[],
+                |s| Some(lanes(s, 1.8)),
+                |_, _| Some(paved(&outlines)),
+                |_, _| vec![],
+            );
+            if matches!(seen[0].done, Done::Drawn { beyond, .. } if beyond <= 0.0) {
+                let before = path.pts.iter().filter(|p| p.y < -6.0);
+                let wheel = before.map(|p| p.x - HALF).fold(0.0, f64::min);
+                assert!(wheel > -width, "{wheel} {width}");
+                drawn += 1;
+            }
+        }
+        assert!(drawn > 0);
     }
 
     #[test]
