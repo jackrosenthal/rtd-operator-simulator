@@ -15,6 +15,7 @@ use rtd_world::World;
 
 use crate::config::{Config, Preset};
 use crate::data::{Catalog, Missing, Pending, load_world};
+use crate::explore::{Explore, Plan};
 use crate::files;
 use crate::headless::today;
 use crate::input::{Command, Input};
@@ -29,6 +30,7 @@ use crate::sound::Sounds;
 use crate::training::lessons::LESSONS;
 use crate::training::menu::{self, Paused};
 use crate::training::panel::Choice;
+use crate::ui::explore::{self, MenuChoice, StartPage};
 use crate::ui::paint::Painter;
 use crate::ui::poster::{self, Poster};
 use crate::ui::screens::{self, ExtrasChoice, PauseChoice, Scenic, TitleChoice};
@@ -44,6 +46,11 @@ enum Screen {
     Work,
     Suggested,
     Extras,
+    /// Chooses where and when to fly the drone.
+    Explore,
+    /// In the air, or on the way there.
+    Flight,
+    FlightMenu,
     Career,
     Settings,
     Loading(Loading),
@@ -84,6 +91,7 @@ pub struct Game {
     /// The city behind the title.
     show: Option<Show>,
     still: Option<Still>,
+    pub explore: Explore,
     poster: Poster,
     /// Nobody uses the window.
     pub idle: bool,
@@ -140,6 +148,7 @@ impl Game {
             catalog: None,
             show: None,
             still: None,
+            explore: Explore::default(),
             poster: Poster::default(),
             idle: false,
             screen: Screen::Title,
@@ -171,15 +180,21 @@ impl Game {
 
     /// The pointer should disappear and move the view.
     pub fn grabs_pointer(&self) -> bool {
-        matches!(self.screen, Screen::Play)
-            && self
-                .play
-                .as_ref()
-                .is_some_and(|p| p.panel == crate::ui::hud::Panel::None)
+        self.flying()
+            || matches!(self.screen, Screen::Play)
+                && self
+                    .play
+                    .as_ref()
+                    .is_some_and(|p| p.panel == crate::ui::hud::Panel::None)
     }
 
     pub fn playing(&self) -> bool {
         matches!(self.screen, Screen::Play)
+    }
+
+    /// Whether the player flies the drone.
+    pub fn flying(&self) -> bool {
+        matches!(self.screen, Screen::Flight) && !self.explore.loading()
     }
 
     /// For headless captures: opens a screen by name.
@@ -201,6 +216,14 @@ impl Game {
             }
             "suggested" => Screen::Suggested,
             "extras" => Screen::Extras,
+            "explore" | "flight" => {
+                let plan = self.start_page().map(|p| p.plan());
+                if let Some(plan) = plan.filter(|_| name == "flight") {
+                    self.fly_to(plan);
+                    return Ok(());
+                }
+                Screen::Explore
+            }
             "career" => Screen::Career,
             "settings" => Screen::Settings,
             "controls" => {
@@ -249,7 +272,7 @@ impl Game {
         let limit = self.config.graphics.frame_limit;
         let smooth = !matches!(self.config.graphics.preset, Preset::Low | Preset::Medium);
         match self.screen {
-            Screen::Play | Screen::Loading(_) => limit,
+            Screen::Play | Screen::Loading(_) | Screen::Flight => limit,
             _ if smooth && self.scenic() && self.show.as_ref().is_some_and(|s| !s.resting()) => {
                 if limit == 0 {
                     60
@@ -296,6 +319,9 @@ impl Game {
             }
             self.sounds.set_paused(true);
             self.screen = Screen::Pause;
+        } else if self.flying() {
+            self.sounds.set_paused(true);
+            self.screen = Screen::FlightMenu;
         }
     }
 
@@ -358,6 +384,7 @@ impl Game {
         self.view.clear();
         // The streets of the last shift stay loaded and drawn.
         let world = self.play.take().and_then(|p| p.sim.into_world());
+        let landed = self.explore.land();
         if world.is_none() {
             self.view.tiles.clear(&mut self.view.scene);
         }
@@ -381,6 +408,7 @@ impl Game {
             detail,
             sim: Some(Pending::spawn(move || {
                 let world = world
+                    .or(landed)
                     .or_else(|| streets.and_then(Streets::take))
                     .or_else(|| early.and_then(Pending::wait).flatten())
                     .or_else(|| load_world(&catalog.dir));
@@ -412,6 +440,19 @@ impl Game {
                 None => self.trouble = Some("The schedule did not load.  See the log.".into()),
                 Some(Err(e)) => self.screen = Screen::Missing(Missing::new(&self.dir, &e)),
             }
+        }
+        if matches!(self.screen, Screen::Flight)
+            && self.explore.loading()
+            && let Some(catalog) = self.catalog.clone()
+        {
+            let loads = self.explore.load(&catalog, &self.config, &mut self.view);
+            if !loads {
+                self.trouble = Some("The streets did not load.  See the log.".into());
+                self.screen = Screen::Title;
+            } else if !self.explore.loading() {
+                self.sounds.set_paused(false);
+            }
+            return;
         }
         let Screen::Loading(l) = &mut self.screen else {
             return;
@@ -473,6 +514,7 @@ impl Game {
     pub fn busy(&self) -> bool {
         self.booting.is_some()
             || matches!(self.screen, Screen::Loading(_))
+            || matches!(self.screen, Screen::Flight) && self.explore.loading()
             || self.scenic() && self.show.as_ref().is_some_and(Show::pending)
     }
 
@@ -524,6 +566,7 @@ impl Game {
         if self.show.is_none() {
             // The show takes over the streets of the last shift.
             let world = self.play.take().and_then(|p| p.sim.into_world());
+            let world = world.or_else(|| self.explore.land());
             self.view.clear();
             self.view.tiles.clear(&mut self.view.scene);
             self.show = Some(Show::new(
@@ -587,10 +630,13 @@ impl Game {
         self.input.poll();
         self.poll();
         let mut camera = None;
-        let playing = self.playing();
+        let (playing, flying) = (self.playing(), self.flying());
         // Taken in menus too, so that no press there reaches the vehicle later.
         let pressed = if playing {
             self.advance(dt, mouse);
+            Vec::new()
+        } else if self.flying() {
+            self.fly(dt, mouse);
             Vec::new()
         } else {
             self.input.take_pressed(&self.config.bindings)
@@ -614,15 +660,23 @@ impl Game {
         let poster = self.poster.hang(&gpu, &mut self.painter, target.format);
         let output = ctx.run_ui(raw, |ui| {
             // The press which opened the pause menu must not close the menu.
-            let resume = !playing && (pressed.contains(&Command::Pause) || screens::escape(ui));
+            let resume =
+                !playing && !flying && (pressed.contains(&Command::Pause) || screens::escape(ui));
             self.show(ui, camera.as_ref(), resume, poster);
         });
         let platform = output.platform_output.clone();
         let mut painter = std::mem::take(&mut self.painter);
         let scenic = self.scenic() && self.still.is_none() && self.draw_world;
         let show = self.show.as_mut().filter(|s| scenic && s.ready());
+        let air = matches!(self.screen, Screen::Flight | Screen::FlightMenu) && self.draw_world;
+        let flight = self.explore.flight_mut().filter(|f| air && f.drawn());
         if let Some(camera) = camera.as_ref().filter(|_| self.draw_world) {
             self.view.render(camera, dt as f32, target, |ui| {
+                painter.paint(&ctx, ui, output, false);
+            });
+        } else if let Some(f) = flight {
+            let lens = self.config.graphics.field_of_view;
+            f.render(&mut self.view, lens, dt as f32, target, |ui| {
                 painter.paint(&ctx, ui, output, false);
             });
         } else if let Some(show) = show {
@@ -640,7 +694,7 @@ impl Game {
             began.elapsed().as_secs_f32() * 1e3,
             sim.unwrap_or(0.0) / 1e3,
         );
-        if self.playing() {
+        if self.playing() || self.flying() {
             self.overlay.report(dt as f32 * 1e3, &self.view);
         }
         platform
@@ -668,11 +722,14 @@ impl Game {
         let saved = std::fs::create_dir_all(&folder)
             .map_err(anyhow::Error::from)
             .and_then(|()| capture.save_png(&gpu, &path));
-        if let Some(p) = self.play_mut() {
-            p.say(match &saved {
-                Ok(()) => format!("Saved {}.", path.display()),
-                Err(e) => format!("The screenshot failed: {e:#}."),
-            });
+        let text = match &saved {
+            Ok(()) => format!("Saved {}.", path.display()),
+            Err(e) => format!("The screenshot failed: {e:#}."),
+        };
+        if self.flying() {
+            self.explore.say(text);
+        } else if let Some(p) = self.play_mut() {
+            p.say(text);
         }
         saved.map(|()| path)
     }
@@ -694,6 +751,107 @@ impl Game {
             self.view.finish(&p.sim);
             self.view.renderer.flush_uploads();
         }
+    }
+
+    /// Runs `f` with the scene below the drone in the view.
+    pub fn with_flight<R>(&mut self, f: impl FnOnce(&mut View) -> R) -> Option<R> {
+        let flight = self.explore.flight_mut()?;
+        Some(flight.with_view(&mut self.view, f))
+    }
+
+    /// The page to plan a flight.
+    fn start_page(&mut self) -> Option<&mut StartPage> {
+        let catalog = self.catalog.as_ref()?;
+        let page = &mut self.explore.page;
+        Some(page.get_or_insert_with(|| StartPage::new(catalog, self.today)))
+    }
+
+    /// Starts to load a flight, or takes the drone to another place or time.
+    pub fn fly_to(&mut self, plan: Plan) {
+        let Some(catalog) = self.catalog.clone() else {
+            return;
+        };
+        self.screen = Screen::Flight;
+        self.sounds.set_paused(true);
+        if self.explore.on() {
+            self.explore.go(&catalog, plan, &mut self.view, || None);
+            return;
+        }
+        let shown = self.show.take().map(|s| s.close(&mut self.view));
+        let early = self.streets.take();
+        let last = self.play.take().and_then(|p| p.sim.into_world());
+        self.view.clear();
+        self.view.tiles.clear(&mut self.view.scene);
+        let dir = catalog.dir.clone();
+        let streets = move || {
+            let shown = shown.and_then(Streets::take);
+            last.or(shown)
+                .or_else(|| early.and_then(Pending::wait).flatten())
+                .or_else(|| load_world(&dir))
+        };
+        self.explore.go(&catalog, plan, &mut self.view, streets);
+    }
+
+    fn fly(&mut self, dt: f64, mouse: glam::Vec2) {
+        let (commands, next) = self.explore.fly(
+            dt,
+            mouse,
+            &mut self.input,
+            &mut self.config,
+            &mut self.view,
+            &mut self.sounds,
+        );
+        for c in commands {
+            match c {
+                Command::Pause => self.pause(),
+                Command::Overlay => self.overlay.on = !self.overlay.on,
+                Command::Screenshot => self.want_screenshot = true,
+                _ => {}
+            }
+        }
+        if let Some(plan) = next {
+            self.fly_to(plan);
+        }
+    }
+
+    fn flight(&mut self, ui: &mut egui::Ui, leave: bool) -> Option<Screen> {
+        if self.explore.loading() {
+            let progress = self.explore.flight().map(|f| f.progress());
+            screens::loading(ui, "Explore", "", progress);
+            if leave {
+                self.explore.end(&mut self.view);
+                return Some(Screen::Explore);
+            }
+            return None;
+        }
+        let r = (self.explore).readout(self.input.device(), &self.config.bindings)?;
+        let cover = self.explore.flight().map_or(0.0, |f| f.cover());
+        let p = &self.config.play;
+        explore::display(ui.ctx(), &r, p.units, p.hud, p.drone_controls, cover);
+        None
+    }
+
+    fn flight_menu(&mut self, ui: &mut egui::Ui, resume: bool) -> Option<Screen> {
+        let chosen = explore::menu(ui);
+        Some(match chosen.or(resume.then_some(MenuChoice::Continue))? {
+            MenuChoice::Continue => {
+                self.sounds.set_paused(false);
+                Screen::Flight
+            }
+            MenuChoice::Change => {
+                let now = (self.explore.flight())
+                    .map(|f| (f.plan.clone(), f.now(), f.drone.position.truncate()));
+                if let Some((page, (plan, now, here))) = self.start_page().zip(now) {
+                    page.resume(&plan, now, here);
+                }
+                Screen::Explore
+            }
+            MenuChoice::Settings => Screen::PauseSettings,
+            MenuChoice::Quit => {
+                self.explore.end(&mut self.view);
+                Screen::Title
+            }
+        })
     }
 
     fn advance(&mut self, dt: f64, mouse: glam::Vec2) {
@@ -793,17 +951,34 @@ impl Game {
                 let scenic = scenery(&self.show, &self.still, poster);
                 let (back, pick) = screens::extras(ui, &scenic);
                 match pick {
-                    Some(ExtrasChoice::Explore) => None,
+                    Some(ExtrasChoice::Explore) => Some(Screen::Explore),
                     None => back.then_some(Screen::Title),
                 }
             }
+            Screen::Explore => {
+                let flying = self.explore.on();
+                let outcome = self.start_page().map(|p| p.show(ui, flying));
+                match outcome {
+                    Some(explore::Outcome::Stay) => None,
+                    Some(explore::Outcome::Fly(plan)) => {
+                        self.fly_to(plan);
+                        None
+                    }
+                    _ if flying => Some(Screen::FlightMenu),
+                    _ => Some(Screen::Extras),
+                }
+            }
+            Screen::Flight => self.flight(ui, resume),
+            Screen::FlightMenu => self.flight_menu(ui, resume),
             Screen::Career => screens::career(ui, &self.career).then_some(Screen::Title),
             Screen::Settings | Screen::PauseSettings => {
                 let back = self.settings.show(ui, &mut self.config, &mut self.input);
                 back.then(|| {
                     self.input.stop_listening();
                     self.apply_settings();
-                    if matches!(screen, Screen::PauseSettings) {
+                    if matches!(screen, Screen::PauseSettings) && self.explore.on() {
+                        Screen::FlightMenu
+                    } else if matches!(screen, Screen::PauseSettings) {
                         Screen::Pause
                     } else {
                         Screen::Title

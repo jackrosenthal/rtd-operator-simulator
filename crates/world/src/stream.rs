@@ -104,6 +104,7 @@ fn surface_bytes(s: &TileSurface) -> usize {
 }
 
 /// Loaded tiles in a dense array over the district.
+#[derive(Clone)]
 pub(crate) struct TileMap {
     min: TileId,
     width: i32,

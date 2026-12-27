@@ -2,7 +2,7 @@
 //! trains on the way.  One shot plays while the next one loads.
 
 mod power;
-mod shots;
+pub mod shots;
 pub mod still;
 pub mod strip;
 

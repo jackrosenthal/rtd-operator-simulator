@@ -52,7 +52,7 @@ use props::Props;
 use shop::Shop;
 use tiles::Tiles;
 
-/// Vehicles farther away are not drawn.
+/// Vehicles farther away are not drawn, except from the air.
 const FLEET_REACH: f64 = 1200.0;
 /// Threads that build the models of cars and trucks at the start.
 const MODELERS: usize = 3;
@@ -254,7 +254,7 @@ impl View {
         let eye = self.camera(sim, 1.0).position;
         let (out, dt) = (Outdoors::of(sim, 1.0), 0.02);
         self.scene.spray.clear();
-        let drivers = self.place_fleet(&out, eye, dt, Some(Duration::from_millis(5)));
+        let drivers = self.place_fleet(&out, eye, dt, Some(Duration::from_millis(5)), FLEET_REACH);
         self.scene.label = "people";
         self.people.thrift = self.renderer.settings().lod_bias;
         self.people.invite(self.tiles.bystanders(), &out, eye);
@@ -399,7 +399,7 @@ impl View {
             let own = spray(wet, rear, r, sim.speed(), width);
             self.scene.spray.extend(own);
         }
-        let mut drivers = self.place_fleet(&Outdoors::of(sim, f), eye, dt, None);
+        let mut drivers = self.place_fleet(&Outdoors::of(sim, f), eye, dt, None, FLEET_REACH);
         let works = sim.street.as_ref().map_or(&[][..], |s| s.traffic.props());
         let props = [works, &sim.warnings].concat();
         self.scene.label = "road work";
@@ -448,6 +448,7 @@ impl View {
         eye: DVec3,
         dt: f32,
         limit: Option<Duration>,
+        reach: f64,
     ) -> Vec<fleet::Driver> {
         let began = Instant::now();
         self.absent = false;
@@ -463,7 +464,7 @@ impl View {
         let mut gone: Vec<VehicleId> = self.fleet.keys().copied().collect();
         for v in traffic.vehicles() {
             let away = v.front().distance(eye);
-            if away > FLEET_REACH || v.presence < 0.1 {
+            if away > reach || v.presence < 0.1 {
                 continue;
             }
             gone.retain(|g| *g != v.id);

@@ -34,6 +34,9 @@ pub struct Flags {
     /// build.
     #[arg(long, value_name = "FILE", help_heading = "Development")]
     pub shots: Option<PathBuf>,
+    /// Read the places for --places from this file.
+    #[arg(long, value_name = "FILE", help_heading = "Development")]
+    pub flights: Option<PathBuf>,
     #[command(flatten)]
     pub gpu: GpuArgs,
 }
@@ -43,6 +46,7 @@ impl Default for Flags {
         Self {
             folder: files::config_dir(),
             shots: None,
+            flights: None,
             gpu: GpuArgs::default(),
         }
     }
@@ -248,6 +252,8 @@ pub struct Play {
     pub ridership: f32,
     /// Multiplies realistic traffic.
     pub traffic: f32,
+    /// Lists the drone's controls during a flight.
+    pub drone_controls: bool,
     /// Ids of the lessons which the player finished.
     pub lessons: Vec<String>,
     /// The game has offered the training.
@@ -264,6 +270,7 @@ impl Default for Play {
             incidents: 1.0,
             ridership: 1.0,
             traffic: 1.0,
+            drone_controls: true,
             lessons: Vec::new(),
             training_offered: false,
         }
