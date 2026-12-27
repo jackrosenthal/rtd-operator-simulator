@@ -109,6 +109,8 @@ wall = [
   { line = [[-23258.9, 28143.9], [-23254, 28138.8], [-23234.6, 28121.2]], height = 0.65, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
   { line = [[-23259.3, 28143.9], [-23261.4, 28141], [-23262.1, 28132], [-23262.3, 28115.8]], height = 0.7, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
   { line = [[-23234.6, 28120.3], [-23221.1, 28110.4]], height = 0.6, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
+  # Around the lawn at 16th Street.
+  { line = [[-23291.5, 28165.0], [-23289.8, 28166.4], [-23286.3, 28163.8], [-23283.8, 28158.8], [-23282.3, 28155.0], [-23282.3, 28147.5], [-23287.5, 28148.0], [-23302.0, 28149.5], [-23310.0, 28149.8]], height = 1.1, thick = 0.4, finish = "BrickRed 7c463c", cap = "Plaster c9b79c", rail = 0.45 },
   # Piers at the ends of the stairs and the bridge.
   { line = [[-23249.2, 28178.6], [-23248.8, 28178.0]], height = 1.2, thick = 0.7, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },
   { line = [[-23254.9, 28175.6], [-23254.5, 28175.0]], height = 1.2, thick = 0.7, finish = "Sandstone ae937e", cap = "Plaster d8cdb8" },

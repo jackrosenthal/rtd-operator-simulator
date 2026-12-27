@@ -81,6 +81,9 @@ struct Known {
     turn: f32,
     #[serde(default)]
     style: Style,
+    /// Gray shingles in place of red tiles.
+    #[serde(default)]
+    shingle: bool,
     /// Meters from floor to floor, and from window to window.
     story: Option<f32>,
     bay: Option<f32>,
@@ -406,7 +409,11 @@ impl Skins {
         Self {
             wall,
             trim: Skin::new(Surface::Plaster.into(), LIMESTONE),
-            tile: Skin::from(p.tile).shaded(rng.range(0.88, 1.0)),
+            tile: if k.shingle {
+                Skin::new(p.shingle, rgb(0x7f858c))
+            } else {
+                Skin::from(p.tile).shaded(rng.range(0.88, 1.0))
+            },
             timber: Skin::new(p.paint, TIMBER),
             frame: rgb(0x3d342c),
         }
