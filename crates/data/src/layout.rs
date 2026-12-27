@@ -335,6 +335,45 @@ pub fn choose(
     street: Street,
     stripes: Option<&[Stripe]>,
 ) -> Option<(Layout, Option<Layout>)> {
+    let (mut kept, mut best): (Option<Layout>, Option<Layout>) = (None, None);
+    each(lanes, width, street, stripes, |layout, same| {
+        if same {
+            kept = Some(layout.clone());
+        }
+        if best.as_ref().is_none_or(|x| layout.cost < x.cost) {
+            best = Some(layout);
+        }
+        best.as_ref().map_or(f64::INFINITY, |x| x.cost)
+    })?;
+    Some((best?, kept))
+}
+
+/// All lanes which fit between curbs `width` meters apart.
+pub fn options(lanes: &[Lane], width: f64, street: Street) -> Vec<Layout> {
+    let mut all = vec![];
+    each(lanes, width, street, None, |layout, _| {
+        all.push(layout);
+        f64::INFINITY
+    });
+    all
+}
+
+/// Least and greatest width of a lane away from the curb.
+pub fn limits(k: LaneKind, class: RoadClass) -> (f64, f64) {
+    let (_, _, least, most) = widths(k, false, class);
+    (least, most)
+}
+
+/// Hands each layout to `take`, and whether the layout keeps to the map.  `take`
+/// returns the greatest cost of interest.
+fn each(
+    lanes: &[Lane],
+    width: f64,
+    street: Street,
+    stripes: Option<&[Stripe]>,
+    mut take: impl FnMut(Layout, bool) -> f64,
+) -> Option<()> {
+    let mut most = f64::INFINITY;
     let reversed = lanes.iter().all(|l| !l.forward);
     let class = street.class;
     let one_way = reversed || lanes.iter().all(|l| l.forward);
@@ -397,8 +436,6 @@ pub fn choose(
         };
         stripes.is_none() && (new(&back.side, left) || new(&ahead.side, right))
     };
-    let mut kept: Option<Layout> = None;
-    let mut best: Option<Layout> = None;
     for a in steps {
         let Some(ahead_travel) = resized(&ahead.travel, *a) else {
             continue;
@@ -433,10 +470,7 @@ pub fn choose(
                             } else {
                                 0.0
                             };
-                        if best
-                            .as_ref()
-                            .is_some_and(|x| edits - 3.0 * marks.len() as f64 > x.cost)
-                        {
+                        if edits - 3.0 * marks.len() as f64 > most {
                             continue;
                         }
                         let one = |travel: &Vec<Lane>, side| Half {
@@ -464,18 +498,13 @@ pub fn choose(
                             lanes,
                             cost: cost + edits + centered,
                         };
-                        if edits == 0.0 {
-                            kept = Some(layout.clone());
-                        }
-                        if best.as_ref().is_none_or(|x| layout.cost < x.cost) {
-                            best = Some(layout);
-                        }
+                        most = take(layout, edits == 0.0);
                     }
                 }
             }
         }
     }
-    Some((best?, kept))
+    Some(())
 }
 
 #[cfg(test)]

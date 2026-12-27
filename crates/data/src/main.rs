@@ -6,6 +6,7 @@ mod against;
 mod amenities;
 mod apart;
 mod bends;
+mod blocks;
 mod boarding;
 mod build;
 mod buildings;

@@ -14,6 +14,7 @@ use rtd_world::surface::ribbon::{FAST, taper, travel};
 use serde::Deserialize;
 use tracing::{info, warn};
 
+use crate::blocks;
 use crate::build;
 use crate::busways;
 use crate::curbs::{self, Curbs, Way, cells};
@@ -241,7 +242,7 @@ impl Finder {
     }
 }
 
-fn reversed(lanes: &[Lane]) -> Vec<Lane> {
+pub fn reversed(lanes: &[Lane]) -> Vec<Lane> {
     let turned = |l: &Lane| Lane {
         // A center lane has no direction.
         forward: l.kind == LaneKind::CenterTurn || !l.forward,
@@ -409,7 +410,7 @@ fn beyond_crossing(roads: &Roads, i: usize, width: impl Fn(usize) -> f64) -> Opt
 }
 
 /// Lanes, and the middle of the pavement along the edge.
-type Fitted = (Vec<Lane>, Vec<(f64, f64)>);
+pub type Fitted = (Vec<Lane>, Vec<(f64, f64)>);
 
 /// The lanes of the same street next to a short piece at a corner, where both
 /// have the same lanes to drive in.
@@ -504,8 +505,8 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         .collect();
     let rails = geom::index(tracks.iter().enumerate().map(|(i, t)| (i as u32, &t[..])));
     let rounds = roundabouts(osm);
-    // `most` limits the width.
-    let fit = |i: usize, most: f64| -> Option<Fitted> {
+    // `most` limits the width.  The street comes along where the lanes are a choice.
+    let fit = |i: usize, most: f64| -> Option<(Fitted, Option<Street>)> {
         let a = around[i].attr;
         if !wanted(a) {
             return None;
@@ -518,7 +519,7 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
             let v = curbs::verge(&curbs, &around, &index, i)?;
             let (lanes, middle) = shoulders(a, &v)?;
             let total = geom::length(around[i].pts);
-            return Some((lanes, vec![(0.0, middle), (total, middle)]));
+            return Some(((lanes, vec![(0.0, middle), (total, middle)]), None));
         }
         let steady = |s: &curbs::Section| (s.width() - typical.width()).abs() < 1.5;
         let agree = all.iter().filter(|s| steady(&s.1)).count();
@@ -551,6 +552,7 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         if typical.shared && (a.class == RoadClass::Motorway || width < sum - 0.5) {
             return None;
         }
+        let mut chosen = None;
         let lanes = if a.class == RoadClass::Busway {
             let ratio = width / sum;
             (0.75..1.7)
@@ -567,6 +569,7 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
             street.shared = typical.shared;
             street.parks &=
                 !rounds.contains(&roads.edges[i].way) && !curbs::parted(&around, &index, i);
+            chosen = Some(street);
             layout::choose(&a.lanes, width, street, None)?.0.lanes
         };
         let steady: Vec<(f64, f64)> = all
@@ -575,13 +578,15 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
             .map(|(s, x)| (*s, ((x.left + x.right) / 2.0).clamp(-MOST, MOST)))
             .collect();
         let open = width < typical.width();
-        Some((lanes, if open { vec![] } else { smoothed(&steady) }))
+        let middles = if open { vec![] } else { smoothed(&steady) };
+        Some(((lanes, middles), chosen))
     };
-    let mut fitted: Vec<Option<Fitted>> = (0..around.len())
+    let (mut fitted, mut streets): (Vec<Option<Fitted>>, Vec<Option<Street>>) = (0..around.len())
         .into_par_iter()
-        .map(|i| fit(i, f64::MAX))
-        .collect();
-    let mouths: Vec<(usize, Option<Fitted>)> = (0..around.len())
+        .map(|i| fit(i, f64::MAX).unzip())
+        .map(|(f, s)| (f, s.flatten()))
+        .unzip();
+    let mouths: Vec<(usize, Option<(Fitted, Option<Street>)>)> = (0..around.len())
         .into_par_iter()
         .filter_map(|i| {
             let width = |j: usize| {
@@ -594,8 +599,10 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         })
         .collect();
     for (i, f) in mouths {
-        fitted[i] = f;
+        let (f, street) = f.unzip();
+        (fitted[i], streets[i]) = (f, street.flatten());
     }
+    blocks::agree(roads, &mut fitted, &streets);
     // Bridges hide the pavement below, so roads there take after their neighbors.
     let hidden: Vec<(usize, Fitted)> = (0..around.len())
         .filter(|&i| fitted[i].is_none() && wanted(around[i].attr) && shouldered(around[i].attr))
