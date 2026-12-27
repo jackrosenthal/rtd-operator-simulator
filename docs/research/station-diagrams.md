@@ -35,7 +35,7 @@ No drawing gives a speed limit, a bus length, or a rule on passing.
 | Boulder garage interior | Mostly: doors, direction of travel, columns, and work areas.  The drawing has no lanes: the Blueprint's site plan numbers 22, and three fit between two columns. |
 | Downtown Boulder interior | In plan: a one-way busway from Walnut St to Canyon Blvd, and the break room.  No finishes or heights. |
 | Boulder Junction interior | In plan: six gates around an island, clockwise, and a two-way ramp from Junction Pl. |
-| Garage yard layouts | Three of seven.  East Metro and Boulder show the way buses move, and the Blueprint's site plans show the buses in each lane.  Platte shows the layout without arrows: the Blueprint's plan adds the lanes and the way the buses face, and tire marks on aerial photos show the turns.  The four Transdev garages are not among the 26. |
+| Garage yard layouts | Three of seven.  East Metro and Boulder show the way buses move, and the Blueprint's site plans show the buses in each lane.  Platte shows the layout without arrows: the Blueprint's plan adds the lanes and the way the buses face, and tire marks on aerial photos show the turns.  The four Transdev garages are not among the 26: see [below](#transdev-garages-from-above). |
 
 ## What each drawing settles
 
@@ -62,6 +62,35 @@ No drawing gives a speed limit, a bus length, or a rule on passing.
 | Boulder Garage | One-way path, entrance and exit doors, wash, pits, repair bays, administration, and lots; built in [garages.toml](../../assets/network/garages.toml) |
 | HOV Lanes | Hours by direction |
 | Downtown Denver: North I-25 Bus/HOV Lane | Old bus entrances and exits near 58th Ave and 70th Ave |
+
+## Transdev garages from above
+
+No site plan of these four yards was found, so what follows was read from aerial
+photos on December 27, 2026: DRAPP of 2022 (3 in; public S3 bucket
+`colorado-public-imagery`), NAIP of 2023-09-25 for Longmont (30 cm), and Esri World
+Imagery of autumn 2025 (50 cm).  All were taken by day, when many buses are out.
+Lane counts, spacing, and headings are inferred: a bus's roof has the engine grille
+at the rear and mirrors at the front.
+
+| Yard | Seen | Photos |
+|---|---|---|
+| Commerce City | About 16 north-south lanes, 4.6 m apart, with six 40-foot buses nose to tail (13.4 m each), facing south.  East of the lanes, one row of about 22 stalls lies crosswise, and the buses face east, toward the shop.  The shop is about 38 by 78 m, with offices at the northeast corner.  Staff park along the west, north, and east edges.  Two drives meet Colorado Blvd, north and south of the shop. | 2022, 2025-11-13 |
+| Denver North | East-west lanes in pairs, 3.7 m apart within a pair, with a hatched walkway between pairs.  Up to seven buses stand nose to tail (13.7 m each), facing east.  More buses stand along the east edge, facing north in 2022, and crosswise in 2025.  A long, narrow building and a square one stand north of the lanes, and a smaller slanted one northwest.  Two crossings over a ditch lead north toward W 64th Ave.  Staff park to the south. | 2022, 2025-09-06 |
+| Englewood | Painted lanes 3.5 m apart: about ten run east-west in the west half, and about nine north-south in the east half.  Buses face east and north.  Only about ten buses stand there in either photo. | 2022, 2025-09-06 |
+| Longmont | Two rows of stalls, each one bus deep, face each other across an aisle, and a slanted row stands by two small buildings at the east end.  The way in is from the east.  About 45 buses stand there in 2025. | 2023-09-25, 2025-11-16 |
+
+Unknown:
+
+- **All four:** lane numbers, which building or bay does washing and fueling, where
+  pre-trip inspections take place, the direction of travel around the yard, and
+  heights and interiors.
+- **Commerce City:** whether buses use one drive to enter and the other to leave.
+- **Denver North:** the use of each crossing and each building.
+- **Englewood:** where 107 buses (December 2024) stand at night, since the painted
+  lanes hold roughly 60, which building is the shop, and which way buses take from
+  the yard to Vallejo St.
+- **Longmont:** whether buses back in or out of the stalls.  One of the two has to
+  happen, and the game's shifts have no reverse move.
 
 ## Gate assignments which differ from the feed
 
@@ -114,7 +143,7 @@ and PD.  Take their paths from GTFS.
   one more lane beside
 - Where Row 38 lies at East Metro: the drawing puts layovers along the south wall, where
   the Blueprint's plan has lanes 39 and 40
-- Yards of the four Transdev garages
+- Yards of the four Transdev garages, apart from what aerial photos show (above)
 - Where S-1 stands at Boulder Junction: the drawing puts the gate north of Pearl St,
   and the feed's stop is about 115 m south
 
