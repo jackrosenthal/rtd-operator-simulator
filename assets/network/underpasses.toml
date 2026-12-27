@@ -10,6 +10,8 @@
 #   Instead of a `ring`, long courts have `rungs`: pairs of corners with heights,
 #   left and right.  `cover` says what the ground is made of whatever the map
 #   says, and `Opening` leaves the ground out below the face of a portal.
+# - `face` is the wall around an opening, which may cross the tunnel at an angle:
+#   the left end of the opening and the right one, as seen from outside.
 # - `steps` are those which OpenStreetMap leaves out, with the heights of `foot`
 #   and `head`.
 
@@ -30,13 +32,21 @@ meters = 2.4
 confidence = "confirmed"
 source = "DRAPP 2022"
 
+[[underpass.face]]
+side = "north"
+line = [[40.0003816, -105.2621652], [40.0003743, -105.2622526]]
+
+[[underpass.face]]
+side = "south"
+line = [[40.0001460, -105.2619925], [40.0001709, -105.2619250]]
+
 [[underpass.court]]
 side = "south, beside the bus stop"
 walled = true
 paved = true
 ring = [
-  [40.0001389, -105.2619935],
-  [40.0001676, -105.2619125],
+  [40.0001431, -105.2620004],
+  [40.0001738, -105.2619169],
   [40.0001612, -105.2618531],
   [40.0001529, -105.2617984],
   [40.0001523, -105.2616618],
@@ -77,13 +87,13 @@ ring = [
 side = "floor at the north portal"
 paved = true
 ring = [
-  [40.0003699, -105.2622590],
+  [40.0003741, -105.2622590],
   [40.0004032, -105.2622802],
   [40.0004104, -105.2622720],
   [40.0004143, -105.2621549],
   [40.0004053, -105.2621549],
   [40.0003927, -105.2621642],
-  [40.0003774, -105.2621653],
+  [40.0003820, -105.2621642],
 ]
 
 [[underpass.court]]

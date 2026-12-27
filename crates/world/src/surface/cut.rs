@@ -83,20 +83,41 @@ pub(super) fn opened(origin: DVec2, line: &[DVec2]) -> bool {
 struct Mouth {
     at: DVec2,
     out: DVec2,
+    /// Along the wall around the opening, which may cross the tunnel at an angle.
+    side: DVec2,
     half: f64,
 }
 
 impl Mouth {
+    /// The mouth of a tunnel `wide` meters wide which leads out to `at`.
+    fn new(at: DVec2, out: DVec2, wide: f64) -> Self {
+        /// Meters by which the map's tunnel may end too early or too late.
+        const OFF: f64 = 3.0;
+        let faces = measured().iter().flat_map(|u| &u.faces);
+        let found = faces
+            .map(|[a, b]| (a.midpoint(*b), *b - *a))
+            .find(|(mid, d)| mid.distance(at) < OFF && d.perp_dot(out) < 0.0);
+        let (at, side, half) = match found {
+            Some((mid, d)) => (mid, d.normalize_or(out.perp()), d.length() / 2.0),
+            None => (at, out.perp(), wide / 2.0),
+        };
+        Self {
+            at,
+            out,
+            side,
+            half,
+        }
+    }
+
     fn distance(&self, p: DVec2) -> f64 {
-        let side = self.out.perp();
-        let across = (p - self.at).dot(side).clamp(-self.half, self.half);
-        p.distance(self.at + side * across)
+        let across = (p - self.at).dot(self.side).clamp(-self.half, self.half);
+        p.distance(self.at + self.side * across)
     }
 
     /// Whether `p` lies in the thin wall across the opening.
     fn opens(&self, p: DVec2) -> bool {
         let q = p - self.at;
-        q.dot(self.out).abs() < 4.0 * RIM && q.perp_dot(self.out).abs() < self.half
+        q.perp_dot(self.side).abs() < 4.0 * RIM && q.dot(self.side).abs() < self.half
     }
 }
 
@@ -182,11 +203,8 @@ impl Sunken {
                 }
                 let level = street.unwrap_or(floor(at) + DROP);
                 let (p, q) = (xy(e.points[at]), xy(e.points[next]));
-                out.mouths.push(Mouth {
-                    at: p,
-                    out: (p - q).normalize_or(DVec2::X),
-                    half: f64::from(e.width()) / 2.0,
-                });
+                let away = (p - q).normalize_or(DVec2::X);
+                out.mouths.push(Mouth::new(p, away, e.width().into()));
                 let mut queue = vec![node];
                 while let Some(n) = queue.pop() {
                     for x in open(n) {
@@ -389,8 +407,7 @@ impl Cut {
             .filter(|m| close(&m.at))
             .collect();
         let quad = |m: &Mouth, wide: [f64; 2], out: [f64; 2]| {
-            let side = m.out.perp();
-            let at = |k: usize, sign: f64| m.at + m.out * out[k] + side * (sign * wide[k]);
+            let at = |k: usize, sign: f64| m.at + m.out * out[k] + m.side * (sign * wide[k]);
             shape([at(0, -1.0), at(1, -1.0), at(1, 1.0), at(0, 1.0)])
         };
         for m in &mouths {
@@ -565,7 +582,20 @@ impl Cut {
         const STEP: f64 = 2.0;
         /// Past the end of a court's height, for an upright step.
         const PAST: f64 = BESIDE + 0.02;
+        /// Meters between points on the bottom, where the coarse sheet and the fine
+        /// one have to agree.
+        const GRID: f64 = 1.5;
         let mut out = Vec::new();
+        let ends = self.sides.iter().flatten().copied();
+        let (lo, hi) = ends.fold((DVec2::MAX, DVec2::MIN), |b, p| (b.0.min(p), b.1.max(p)));
+        let (lo, hi) = (lo.max(DVec2::ZERO), hi.min(DVec2::splat(TILE_SIZE)));
+        let n = ((hi - lo) / GRID).ceil().max(DVec2::ZERO).as_uvec2();
+        let clear = |p: &DVec2| {
+            let sides = self.sides.iter().map(|s| closest(s, *p).2);
+            self.inside.contains(*p) && sides.fold(f64::MAX, f64::min) > GRID / 3.0
+        };
+        let grid = (0..n.x).flat_map(|i| (0..n.y).map(move |j| DVec2::new(i.into(), j.into())));
+        out.extend(grid.map(|k| lo + (k + 0.5) * GRID).filter(clear));
         for [a, b] in &self.sides {
             let n = (a.distance(*b) / STEP).ceil().max(1.0);
             // Outlines run counterclockwise, so the outside is to the right.
@@ -628,11 +658,7 @@ mod tests {
             rooms: vec![],
             beds: vec![],
             upper: vec![],
-            mouths: vec![Mouth {
-                at,
-                out: DVec2::Y,
-                half: 2.0,
-            }],
+            mouths: vec![Mouth::new(at, DVec2::Y, 4.0)],
             walls: vec![],
         }
     }

@@ -8,7 +8,8 @@
 # of Park Avenue, 22nd, Wewatta, Delgany, and 20th Streets, with their ramps, and
 # last the other bridges on bus routes.  Missing are those built after the survey,
 # e.g., the ramp over Broadway at I-25, and those with too few clear points.  The
-# level floor of Union Station's bus concourse ends the list, and is inferred.
+# level floor of Union Station's bus concourse follows, and is inferred.  The stairs to
+# the underpass below Baseline Road end the list.
 # way	lat	lon	z
 219727899	39.725841	-104.831076	1652.90
 219727899	39.725841	-104.831041	1653.03
@@ -7657,3 +7658,7 @@
 194216326	40.0061425	-105.2722071	1655.50
 194216326	40.0060796	-105.2721372	1655.61
 194216326	40.0060167	-105.2720679	1655.54
+505877789	40.0001581	-105.2619584	1637.10
+505877789	40.0001210	-105.2619759	1637.20
+505877789	40.0000714	-105.2619777	1640.10
+505877789	40.0000497	-105.2619910	1640.15

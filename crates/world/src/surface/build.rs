@@ -1509,7 +1509,7 @@ impl Inputs<'_> {
         lines.push(&l.bores);
         let mut sheet = self.mesh(&field, &labels, &lines, shared, points, step);
         if base && !full {
-            sink(&mut sheet, self.relief);
+            sink(&mut sheet, self.relief, &labels.cut[1]);
         }
         sheet
     }
@@ -2531,19 +2531,27 @@ fn clip(a: DVec2, b: DVec2, size: f64) -> Option<(DVec2, DVec2)> {
     })
 }
 
-/// Puts open land below the fine sheet, on which even a slight rise would cast
-/// a shadow.
-fn sink(s: &mut Sheet, relief: Option<&Relief>) {
-    let open = |g| matches!(g, Ground::Land(k) if k != Some(AreaKind::Water));
+/// Puts open land and the bottom of a `cut` below the fine sheet, on which even a
+/// slight rise would cast a shadow.
+fn sink(s: &mut Sheet, relief: Option<&Relief>, cut: &Lookup) {
     let side = TILE_SIZE as f32;
     let mut free: Vec<bool> = s
         .positions
         .iter()
         .map(|p| p.x > 0.0 && p.y > 0.0 && p.x < side && p.y < side)
         .collect();
-    for t in s.triangles.iter().filter(|t| !open(t.ground)) {
-        for i in t.v {
-            free[i as usize] = false;
+    for t in &s.triangles {
+        let open = match t.ground {
+            Ground::Land(k) => k != Some(AreaKind::Water),
+            _ => {
+                let [a, b, c] = t.v.map(|i| s.positions[i as usize].truncate().as_dvec2());
+                cut.contains((a + b + c) / 3.0)
+            }
+        };
+        if !open {
+            for i in t.v {
+                free[i as usize] = false;
+            }
         }
     }
     for (p, _) in s.positions.iter_mut().zip(free).filter(|(_, f)| *f) {

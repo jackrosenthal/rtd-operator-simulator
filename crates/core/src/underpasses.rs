@@ -49,6 +49,9 @@ pub struct Underpass {
     pub open: Vec<i64>,
     pub courts: Vec<Court>,
     pub steps: Vec<Steps>,
+    /// Walls around the openings, from the left end of the opening to the right
+    /// one, as seen from outside.
+    pub faces: Vec<[DVec2; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -66,6 +69,13 @@ struct Raw {
     court: Vec<RawCourt>,
     #[serde(default)]
     steps: Vec<RawSteps>,
+    #[serde(default)]
+    face: Vec<RawFace>,
+}
+
+#[derive(Deserialize)]
+struct RawFace {
+    line: [[f64; 2]; 2],
 }
 
 #[derive(Deserialize)]
@@ -143,6 +153,7 @@ fn load() -> Result<Vec<Underpass>> {
                 width: s.width,
             })
             .collect(),
+        faces: u.face.into_iter().map(|f| f.line.map(at)).collect(),
     };
     Ok(file.underpass.into_iter().map(measured).collect())
 }

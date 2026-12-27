@@ -14,7 +14,7 @@ use super::halls::BOULDER_JUNCTION;
 use super::{Relief, SurfaceBuilder, TileSurface, code, cut};
 
 /// Bump when [`build`] or [`code`] changes what a tile's surface looks like.
-const VERSION: u32 = 34;
+const VERSION: u32 = 37;
 const MAGIC: &[u8; 4] = b"RTDG";
 /// The same for land shaped by a survey.
 const SURVEYED: &[u8; 4] = b"RTDL";
