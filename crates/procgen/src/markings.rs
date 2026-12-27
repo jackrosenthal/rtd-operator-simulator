@@ -3,6 +3,7 @@
 use std::cell::LazyCell;
 use std::collections::HashMap;
 
+use geo::{ConvexHull, MultiPoint};
 use glam::{DVec2, Vec2};
 use rtd_core::world::*;
 use rtd_render::{MaterialId, MeshData};
@@ -58,7 +59,25 @@ pub struct Plan {
     /// other legs of the same intersection.
     bricks: Vec<DVec2>,
     pub edges: Vec<EdgeIx>,
+    squares: Vec<Square>,
     origin: DVec2,
+}
+
+/// New asphalt where a rebuilt street meets others.
+struct Square {
+    /// One of the rebuilt roads, and the direction of that road.
+    road: EdgeIx,
+    along: DVec2,
+    /// Counterclockwise, in tile coordinates.
+    outline: Vec<DVec2>,
+}
+
+/// Meters out along the arm where the markings begin.
+fn clear(a: &Arm) -> f64 {
+    a.stop
+        .map(|s| s + STOP_WIDTH)
+        .or(a.crosswalk.map(|c| c + CROSSWALK_WIDTH / 2.0 + 0.6))
+        .unwrap_or(a.trim)
 }
 
 impl Plan {
@@ -73,6 +92,31 @@ impl Plan {
         js.sort();
         js.dedup();
         let signalized = |arms: &[Arm]| arms.iter().any(|a| a.control == Control::Signal);
+        // New asphalt covers a junction from curb to curb, and stops in a
+        // straight cut across the side streets.
+        let square = |&j: &JunctionIx| {
+            let arms = b.arms(j).iter();
+            let arms: Vec<&Arm> = arms
+                .filter(|a| rebuilt(&g.edges[a.chain[0].0.ix()]))
+                .collect();
+            let corners: MultiPoint = arms
+                .iter()
+                .flat_map(|a| {
+                    let (p, t, half) = a.path.at(if a.breaks { clear(a) } else { 0.0 });
+                    [-half, half].map(|h| p - origin + t.perp() * h)
+                })
+                .map(|p| (p.x, p.y))
+                .collect();
+            let hull = corners.convex_hull();
+            let ring = hull.exterior().0.iter().skip(1);
+            let outline: Vec<DVec2> = ring.map(|c| DVec2::new(c.x, c.y)).collect();
+            (arms.len() > 1 && outline.len() > 2).then(|| Square {
+                road: arms[0].chain[0].0,
+                along: arms[0].path.at(0.0).1,
+                outline,
+            })
+        };
+        let squares = js.iter().filter_map(square).collect();
         let arms: Vec<(&Arm, bool)> = js
             .into_iter()
             .map(|j| b.arms(j))
@@ -88,11 +132,7 @@ impl Plan {
                 let (p, t, half) = a.path.at(c);
                 crosswalks.push((p - origin, t, half));
             }
-            let clear = a
-                .stop
-                .map(|s| s + STOP_WIDTH)
-                .or(a.crosswalk.map(|c| c + CROSSWALK_WIDTH / 2.0 + 0.6))
-                .unwrap_or(a.trim);
+            let clear = clear(a);
             let mut base = 0.0;
             let mut panels = signal;
             for &(e, outward) in &a.chain {
@@ -168,6 +208,7 @@ impl Plan {
             crosswalks,
             bricks,
             edges,
+            squares,
             origin,
         }
     }
@@ -185,6 +226,11 @@ impl Plan {
 pub struct Painter<'a> {
     pub drape: &'a Drape<'a>,
     pub out: &'a mut MeshData,
+}
+
+/// Gutters stay bare concrete.
+fn resurfaced(t: &Triangle) -> bool {
+    paved(t) && t.ground != Ground::Gutter
 }
 
 pub fn paved(t: &Triangle) -> bool {
@@ -622,6 +668,21 @@ pub fn paint(
             edge(painter, b, ix, &r, &drift, plan, full, m);
         }
     }
+    for q in plan.squares.iter().filter(|q| b.part(q.road) == part) {
+        let way = ground::Way::new(b, q.road);
+        let uv = |p: Vec2| way.lanes(plan.origin + p.as_dvec2());
+        painter.mapped(m.fresh, &q.outline, LIFT_LANE / 2.0, &uv, resurfaced);
+        // Tar seals the cuts across the side streets.
+        const TAR: f64 = 0.07;
+        let next = q.outline.iter().cycle().skip(1);
+        for (&a, &z) in q.outline.iter().zip(next) {
+            let d = (z - a).normalize_or_zero();
+            if d.dot(q.along).abs() > 0.7 {
+                let out = -d.perp() * TAR;
+                painter.polygon(m.sealant, &[a, z, z + out, a + out], LIFT_LANE / 2.0);
+            }
+        }
+    }
     if part == 0 {
         for &(p, t, half) in &plan.crosswalks {
             if boulder::special_crosswalk(p + plan.origin) {
@@ -756,6 +817,7 @@ fn edge(
             let mut edges = g.nodes[n.ix()].edges.iter();
             edges.any(|&x| x != ix && rebuilt(&g.edges[x.ix()]))
         };
+        let on = |n: NodeIx| g.nodes[n.ix()].junction.is_none() && on(n);
         // Past the ends, to fill the wedge which opens where a street bends,
         // and past the middle, to meet the other direction.
         const PAST: f64 = 0.6;
@@ -782,8 +844,7 @@ fn edge(
                 |s| (-half(s) - past[0], half(s) + past[1]),
                 LIFT_LANE / 2.0,
                 &uv,
-                // Gutters stay bare concrete.
-                |t| paved(t) && t.ground != Ground::Gutter,
+                resurfaced,
             );
         }
     }
