@@ -1,6 +1,7 @@
 //! What holds roads up, and the walls and ceilings of tunnels.
 
 use std::collections::HashMap;
+use std::f32::consts::FRAC_PI_4;
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::world::{Area, AreaKind, EdgeIx, NodeIx, RailEdgeIx, RoadClass, RoadEdge};
@@ -525,7 +526,7 @@ pub fn build(
         let rim = works.open(s, mouths, rim(s, mouths, ground), drapes);
         match s.level {
             Level::Bridge => {
-                bridge(&mut out, s, &rim, m);
+                bridge(&mut out, s, &rim, *walk, m);
                 let carries = |c: fn(RoadClass) -> bool| edges.iter().any(|e| c(e.class));
                 if carries(drivable) && !carries(|c| c == RoadClass::Motorway) {
                     let over = |s: &&Side| works.freeway_below(s.a.midpoint(s.b).truncate(), s.a.z);
@@ -890,8 +891,12 @@ fn sweep(out: &mut Builder, s: &Side, m: impl Into<crate::kit::Skin>, profile: &
     }
 }
 
-fn bridge(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
+fn bridge(out: &mut Builder, s: &Sheet, rim: &[Side], walk: bool, m: &GroundMaterials) {
     for side in rim {
+        if walk {
+            railing(out, side, m);
+            continue;
+        }
         // Outer face, top, then the inner face with a sloped foot.
         sweep(
             out,
@@ -912,6 +917,32 @@ fn bridge(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
             out.tri(m.girder, [p[0], p[2], p[1]]);
         }
     });
+}
+
+/// Low curb and black railing along a path's bridge.
+fn railing(out: &mut Builder, s: &Side, m: &GroundMaterials) {
+    const CURB: f32 = 0.15;
+    const TOP: f32 = 1.1;
+    const BARS: usize = 4;
+    const POST: f32 = 2.0;
+    sweep(
+        out,
+        s,
+        m.barrier,
+        &[(0.0, -SLAB), (0.0, CURB), (0.2, CURB), (0.2, -0.02)],
+    );
+    let black = Skin::new(Surface::MetalPainted.into(), rgb(0x1f2022));
+    let at = |t: f32, z: f32| s.a.lerp(s.b, t) + (s.ia.lerp(s.ib, t) * 0.1).extend(z);
+    for i in 1..=BARS {
+        let z = CURB + (TOP - CURB) * i as f32 / BARS as f32;
+        let r = if i == BARS { 0.03 } else { 0.016 };
+        out.tube(black, at(0.0, z), at(1.0, z), r, r, 5, false);
+    }
+    let n = (s.a.distance(s.b) / POST).round().max(1.0);
+    for i in 0..n as usize {
+        let t = i as f32 / n;
+        out.tube(black, at(t, CURB - 0.05), at(t, TOP), 0.03, 0.03, 5, false);
+    }
 }
 
 /// Chain-link fence on the parapet, which keeps litter off the freeway below.
@@ -1259,14 +1290,23 @@ fn buried(p: Vec3, ground: &Drape) -> bool {
 /// above leaves little room.  A path fits below any street, but vehicles need
 /// their height.
 fn headroom(p: Vec3, ground: &Drape, walk: bool) -> f32 {
+    // Closer to the street, the light probes there would shine on the walls.
+    let room = |gap: f32| {
+        let room = (gap - 1.3).clamp(LOW, TUNNEL);
+        if walk { room.min(gap - 0.4) } else { room }
+    };
     match ground.ground(p.truncate()) {
-        // Closer to the street, the light probes there would shine on the walls.
-        Some((z, _)) if z > p.z + 1.5 => {
-            let gap = z - p.z;
-            let room = (gap - 1.3).clamp(LOW, TUNNEL);
-            if walk { room.min(gap - 0.4) } else { room }
-        }
+        Some((z, _)) if z > p.z + 1.5 => room(z - p.z),
         Some(_) => TUNNEL,
+        // The tile may end between a path and the street above.
+        None if walk => {
+            let above = (0..32).filter_map(|i| {
+                let way = Vec2::from_angle((i % 8) as f32 * FRAC_PI_4);
+                let q = p.truncate() + way * (1 + i / 8) as f32;
+                ground.ground(q).map(|g| g.0).filter(|z| *z > p.z + 1.5)
+            });
+            above.reduce(f32::max).map_or(LOW, |z| room(z - p.z))
+        }
         // The surface leaves out ground which lies too close above.
         None => LOW,
     }
