@@ -1378,15 +1378,18 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 // until the asphalt shows through.
                 let old = step(0.2, wear)
                     * smoothstep(0.38, 0.62, tile_noise(place / 128.0 + 0.61, pixel / 128.0).r * 0.7 + blot.b * 0.3);
-                // Tires wear some spots through long before others.
                 let thin = tile_noise(place / 5.0 + 0.23, pixel / 5.0).r;
-                let spot = smoothstep(0.4, 0.68, thin);
-                wear += select(0.42 * smoothstep(0.58, 0.76, thin), old * mix(0.06, 0.3, spot), m.params.x >= 0.2);
+                // Neighboring lines and stripes are of one age.
+                let spot = smoothstep(0.4, 0.68, tile_noise(place / 40.0 + 0.23, pixel / 40.0).r);
+                // Gray paint lies in the path of wheels.
+                let rubbed = saturate((1.0 - v.color.g) / 0.3);
+                let used = old * mix(0.04, 0.12, spot) + 0.55 * rubbed * mix(0.6, 1.0, old);
+                wear += select(0.42 * smoothstep(0.58, 0.76, thin), used, m.params.x >= 0.2);
                 // Paint leaves the tops of the stones first, so wear is grainy.
                 let grain = tile_noise(place * 2.0, pixel * 2.0);
                 worn = 0.5 + (grain.r * 0.6 + grain.a * 0.4 - 0.5) * 0.9 + (fine.r - 0.5) * 0.12
                     + (0.5 - height) * 0.5 * saturate(1.6 - pixel * 60.0);
-                s.alpha *= mix(0.94, mix(0.82, 0.4, spot), old);
+                s.alpha *= mix(0.94, mix(0.86, 0.7, spot), old) * (1.0 - 0.35 * rubbed);
                 s.albedo *= mix(1.0, 0.82, old * blot.g);
             }
             if m.params.z > 0.0 {
