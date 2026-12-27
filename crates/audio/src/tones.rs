@@ -3,9 +3,9 @@
 use crate::dsp::*;
 use crate::synth::signal::bell_modes;
 
-/// Beeps and chimes.  `TrainChime`, `Reminder`, and `ValidatorAccepted` follow
-/// recordings of RTD's, measured in docs/research/onboard-systems.md.  The
-/// others are design choices.
+/// Beeps and chimes.  `StopRequested`, `TrainChime`, `Reminder`, and
+/// `ValidatorAccepted` follow recordings of RTD's, measured in
+/// docs/research/onboard-systems.md.  The others are design choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tone {
     /// A rider pulled the cord.
@@ -49,7 +49,7 @@ impl Tone {
     pub(crate) fn spl(self) -> f32 {
         match self {
             // As loud as the announcements.
-            Tone::StopRequested => 94.0,
+            Tone::StopRequested => 84.0,
             Tone::Attention => 80.0,
             Tone::Key => 58.0,
             Tone::TicketPrinter => 62.0,
@@ -77,7 +77,7 @@ impl Tone {
                 let gap = vec![0.0; (0.08 * fs) as usize];
                 return [one.clone(), gap, one].concat();
             }
-            Tone::StopRequested => return ring(&bell_modes(1046.5, 1.4), 1.6, fs),
+            Tone::StopRequested => return ding(fs),
             Tone::Attention => {
                 let mut a = ring(&bell_modes(784.0, 1.0), 1.4, fs);
                 let b = ring(&bell_modes(622.3, 1.2), 1.4, fs);
@@ -142,6 +142,18 @@ impl Tone {
         }
         out
     }
+}
+
+/// One soft strike which dies away.
+fn ding(fs: f32) -> Vec<f32> {
+    let mut phase = Phase::default();
+    (0..(0.9 * fs) as usize)
+        .map(|i| {
+            let t = i as f32 / fs;
+            phase.step(2048.0, fs);
+            phase.harmonic(1.0) * smoothstep(0.0, 0.08, t) * db(-80.0 * (t - 0.11).max(0.0))
+        })
+        .collect()
 }
 
 /// `levels` pairs multiples of the pitch with amplitudes.

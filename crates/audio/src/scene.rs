@@ -31,7 +31,7 @@ const VEHICLE_RANGE: f64 = 400.0;
 /// Seconds between the clips of one announcement.
 const GAP: f64 = 0.07;
 /// Seconds from the ding to "Stop requested".
-const DING: f64 = 0.8;
+const DING: f64 = 1.1;
 /// Seconds an announcement may wait for its turn.
 const PATIENCE: f64 = 20.0;
 /// Riders and other brief sounds at once.

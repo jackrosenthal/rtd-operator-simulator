@@ -31,7 +31,7 @@ screenshots date from 2012 to 2023.
 | Fares | All prices and rules | Which taps appear on the terminal |
 | Bus signs | Maker, keypad, P/R messages, 260 codes, layouts, letterforms, and alternating pages in photos | Codes for each route, page time |
 | Train signs | Colors, layouts, and wording in photos | Matrix sizes, codes |
-| Bus announcements | Wording, order, and triggers | Voice's name, chime, distance before the stop |
+| Bus announcements | Wording, order, triggers, and the stop request ding | Voice's name, distance before the stop |
 | Rail announcements | Light rail wording and chime on the D Line | Other light rail stations, commuter rail wording |
 | Radio | Procedure, codes, and tones on the terminal | Handset model |
 
@@ -793,7 +793,7 @@ the route, the destination, and the stroller message.
 | When | Where | Words | Tag |
 |---|---|---|---|
 | Shortly before the stop | Inside, and on the sign | The stop, e.g., "Prince and Alamo", without "next stop" | **RTD** (the project owner, December 23, 2026; [RTD staff, October 2, 2013][nfb]) |
-| A customer pulls the cord | Inside, and on the sign | "Stop requested" | **RTD** ([a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
+| A customer pulls the cord | Inside, and on the sign | "Stop requested", after a ding | **RTD** (the project owner's clip; [a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
 | The door opens | Outside | Route, then destination | **RTD** ([a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
 | The door opens | Outside, after the route | "Strollers must be collapsed prior to boarding" | **RTD** (the project owner; [meeting 2350, September 8, 2015][m2350]) |
 | The doors close on 16th Street | Inside | "Doors are closing" | **RTD** [A59][tb] |
@@ -808,6 +808,14 @@ the route, the destination, and the stroller message.
   downtown, and the end of the line.  Another passage limits the duty to when
   the equipment does not work.  **RTD** [A33-A34][tb]  The game does not count
   a missing transfer against the player while the system works.
+- **Stop request**: One soft ding, and then "Stop requested", 1.1 seconds after
+  the ding starts.  The ding is close to a pure tone of 2,048 Hz, within 1 Hz,
+  with partials 20 dB or more below.  The level rises over about 0.08 s, and
+  falls 80 dB per second from 0.11 s.  The ding is as loud as the voice.
+  **RTD** (the project owner's clip `BusGettingOff.mp4`, August 12, 2026)
+  The tone varies from vehicle to vehicle.  **RTD** (the project owner,
+  December 26, 2026)  The game uses the one tone on every bus.  Trains and the
+  Free MallRide take no stop requests.  **RTD** (the project owner)
 - **Voice**: Text-to-speech.  RTD checked "stop text-to-speech generation" in
   [April 2013][m1157].  A rider heard "a clear voice, a little slow for my
   taste" ([September 30, 2013][nfb]).  Riders in the National Federation of the
@@ -955,8 +963,7 @@ layouts.
   `Check Eligibility`
 - A photo of the operator's side of an RTD farebox.  [Commons][gfi] has one of a
   similar GFI farebox in Seattle
-- The name of the bus voice, the stop request chime, and how far before the stop
-  the bus speaks
+- The name of the bus voice, and how far before the stop the bus speaks
 - Whether the bus reads street types, e.g., "Colfax Avenue" or "Colfax"
 - Special bus lines for the first or last stop, express segments, detours,
   coaches, or Flatiron Flyers
@@ -982,7 +989,7 @@ so ride videos elsewhere remain unchecked.
 | The sign message file or a printout, with codes for 23, 131, AB3, ATA, FMR, and PD | Exact headsigns and page breaks |
 | The specification for front, side, rear, dash, and interior signs by bus series | Matrix size, color, and page time |
 | The stop announcement database for all bus routes, inside and outside, with trigger distances, interior sign text, and the rules for first stops, last stops, and detours | Exact wording and timing |
-| The recorded bus announcement and chime audio files, the text-to-speech engine and voice, and reuse terms | Real voice and stop request sound |
+| The recorded bus announcements, the text-to-speech engine and voice, and reuse terms | Real voice |
 | The bus safety messages, e.g., strollers and the rear exit, with the dates each was on | Which lines play today |
 | The current plan for announcing route transfers | Whether, and when, buses will announce transfers |
 | The outside speaker's volume settings, including the night hours | Loudness at the curb |

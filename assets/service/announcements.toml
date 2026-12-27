@@ -28,6 +28,7 @@ photo_metroride = { title = "Wikimedia Commons: Free MetroRide", url = "https://
 owner = { title = "The project owner, who rides RTD: the automatic voice does not say \"next stop\" or announce transfers, and the stroller line follows the route outside (December 23, 2026)", url = "" }
 owner_terminal = { title = "The project owner: when the terminal beeps (December 26, 2026), and a clip of the beep (October 10, 2024)", url = "" }
 owner_tap = { title = "The project owner's clip of two taps on bus 6614L (August 12, 2026)", url = "" }
+owner_ding = { title = "The project owner's clip of the stop request ding and voice on a bus (August 12, 2026)", url = "" }
 nfb_rider = { title = "Colorado-talk mailing list, September 30, 2013: a blind rider describes the bus announcements (quoted in the February 2014 archive)", url = "http://nfbnet.org/pipermail/colorado-talk_nfbnet.org/2014-February.txt.gz" }
 dline_video = { title = "Wikimedia Commons: eight videos on a southbound D Line train by EnokiPPT, April 28, 2021 (CC BY-SA 4.0)", url = "https://commons.wikimedia.org/wiki/File:SB_D_Line_announcing_and_ariving_at_10th_and_Osage.webm" }
 floyd_video = { title = "Wikimedia Commons: interior sign of a northbound route 0 bus by EnokiPPT, April 28, 2021 (CC BY-SA 4.0)", url = "https://commons.wikimedia.org/wiki/File:Broadway_And_Floyd_-_The_only_RTD_stop_w_And_delimiter.webm" }
@@ -127,11 +128,11 @@ where = "interior"
 text = "Stop requested."
 chime = "single-ding"
 sign = "Stop Requested"
-note = "RTD's October 2013 report lists \"stop requested audio announcements\" too (meeting 1225).  The chime is assumed."
+note = "RTD's October 2013 report lists \"stop requested audio announcements\" too (meeting 1225).  The ding is measured in the owner's clip, and the words start 1.1 s after the ding does."
 trigger_confidence = "confirmed"
 trigger_source = "meeting_1225"
 confidence = "confirmed"
-source = "nfb_rider"
+source = "owner_ding"
 
 [[announcements]]
 id = "mall-doors-closing"
