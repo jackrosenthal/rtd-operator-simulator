@@ -107,8 +107,6 @@ pub(super) fn paint(pictures: &Pictures) -> [Image; 2] {
     };
     // A crossed pair hides the sky here, unlike the pair of a tree nearby.
     const DENSE: f32 = 1.5;
-    // Tips catch the light, and the boughs below stand in the shade of neighbors.
-    const LIGHT: [f32; 2] = [1.7, 0.5];
     for (i, (species, shape)) in SINGLES.into_iter().enumerate() {
         let image = &pictures[&species][shape].image;
         paste(
@@ -118,7 +116,8 @@ pub(super) fn paint(pictures: &Pictures) -> [Image; 2] {
                 from: view(image, 0),
                 foot: Vec2::new((i as f32 + 0.5) * SINGLE as f32, GROUP as f32),
                 size: Vec2::new(SINGLE as f32, GROUP as f32 * FILL),
-                light: LIGHT,
+                light: [1.7, 0.7],
+                fall: 1.0,
                 dense: DENSE,
             },
         );
@@ -129,29 +128,30 @@ pub(super) fn paint(pictures: &Pictures) -> [Image; 2] {
             0 | 1 => (Species::Ponderosa, Species::DouglasFir),
             _ => (Species::DouglasFir, Species::Spruce),
         };
-        // From the back to the front: place, height, and light.  The trees behind
-        // are in the shade of the others.
+        // From the back to the front: place, height, and light.  Crowns as large
+        // as real ones stay apart from afar, with dark gaps between them.
         let spots = [
-            (0.12, 0.66, 0.6),
-            (0.28, 0.84, 0.6),
-            (0.66, 0.86, 0.6),
-            (0.84, 0.72, 0.6),
-            (0.46, 1.00, 0.85),
-            (0.93, 0.52, 0.85),
-            (0.19, 0.54, 0.9),
-            (0.74, 0.62, 0.95),
-            (0.35, 0.64, 1.0),
-            (0.58, 0.48, 1.0),
+            (0.12, 0.72, 0.2),
+            (0.40, 0.80, 0.2),
+            (0.64, 0.80, 0.2),
+            (0.90, 0.70, 0.2),
+            (0.16, 0.84, 0.85),
+            (0.86, 0.74, 0.9),
+            (0.60, 0.70, 0.95),
+            (0.42, 1.00, 1.0),
         ];
-        // Cards of far groups are stretched, which would make the trees fat.
-        const SLIM: f32 = 0.8;
+        // The sun casts no shadows this far away, so the picture holds the shade
+        // between the trees.
+        const LIGHT: [f32; 2] = [3.0, 0.06];
+        const FALL: f32 = 2.4;
+        const WIDE: f32 = 1.1;
         for (x, tall, light) in spots {
             let leads = tall == 1.0;
             let species = if !leads && r.chance(0.3) { mate } else { lead };
             let shape = r.below(super::SHAPES);
             let baked = &pictures[&species][shape];
             let tall = FILL * tall * if leads { 1.0 } else { r.range(0.85, 1.1) };
-            let half = 0.5 * SLIM * tall * baked.aspect / SPREAD;
+            let half = (0.5 * WIDE * tall * baked.aspect / SPREAD).min(0.5);
             let x = (x + r.range(-0.04, 0.04)).clamp(half, 1.0 - half);
             let shade = light * r.range(0.9, 1.05);
             paste(
@@ -162,6 +162,7 @@ pub(super) fn paint(pictures: &Pictures) -> [Image; 2] {
                     foot: Vec2::new((group as f32 + x) * GROUP as f32, SIZE[1] as f32),
                     size: Vec2::new(2.0 * half, tall) * GROUP as f32,
                     light: LIGHT.map(|l| l * shade),
+                    fall: FALL,
                     dense: DENSE,
                 },
             );
@@ -191,7 +192,7 @@ impl Trees {
             let wide = t.wide * height * aspect * r.range(0.85, 1.2);
             // Old and young needles, in the light which the shader adds to a seed
             // of zero.
-            let k = r.range(0.64, 1.0);
+            let k = r.range(0.55, 1.0);
             let warm = r.range(0.9, 1.01);
             let tint = [k * warm, k, k * (1.84 - warm)].map(|c| (c * 255.0) as u8);
             // Neighbors shade the lower boughs.

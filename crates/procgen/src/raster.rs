@@ -20,6 +20,8 @@ pub struct Paste {
     pub size: Vec2,
     /// Factors for the color at the top and at the bottom.
     pub light: [f32; 2],
+    /// Power of the way down, from 1 for an even change of light.
+    pub fall: f32,
     /// Factor for the coverage.
     pub dense: f32,
 }
@@ -72,7 +74,7 @@ impl Canvas {
         const N: usize = 3;
         for y in lo.y..hi.y.min(self.height) {
             let down = ((y as f32 + 0.5 - corner.y) / p.size.y).clamp(0.0, 1.0);
-            let light = p.light[0] + (p.light[1] - p.light[0]) * down;
+            let light = p.light[1] + (p.light[0] - p.light[1]) * (1.0 - down).powf(p.fall);
             for x in lo.x..hi.x.min(self.width) {
                 let (mut color, mut cover) = ([0.0; 3], 0.0);
                 for i in 0..N * N {
