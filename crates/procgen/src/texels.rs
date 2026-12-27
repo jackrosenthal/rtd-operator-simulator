@@ -3,7 +3,7 @@
 use glam::{Vec2, Vec3};
 use rtd_render::Image;
 
-use crate::kit::{Rng, rgb};
+use crate::kit::rgb;
 use crate::noise::unit;
 
 pub struct Texel {
@@ -35,9 +35,9 @@ pub fn rough(uv: Vec2, cells: i64, octaves: u32, salt: u64) -> f32 {
     sum / (1.0 - weight * 2.0)
 }
 
-/// One of the colors, each with its share.
-pub fn pick(hues: &[(u32, f32)], rng: &mut Rng) -> Vec3 {
-    let mut left = rng.unit() * hues.iter().map(|h| h.1).sum::<f32>();
+/// The color at `share` in 0..1, when each color takes up its part in order.
+pub fn pick(hues: &[(u32, f32)], share: f32) -> Vec3 {
+    let mut left = share * hues.iter().map(|h| h.1).sum::<f32>();
     let hue = hues.iter().find(|h| {
         left -= h.1;
         left <= 0.0

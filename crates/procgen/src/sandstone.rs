@@ -90,7 +90,7 @@ fn lay() -> Wall {
             len: columns as f32 * COLUMN,
             low,
             high: top,
-            color: pick(&HUES, &mut rng) * rng.range(0.84, 1.12),
+            color: pick(&HUES, rng.unit()) * rng.range(0.84, 1.12),
             out: rng.range(0.4, 1.0),
             lean: rng.range(-0.3, 0.3),
         });
