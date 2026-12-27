@@ -378,22 +378,33 @@ pub fn redraw(
             corner.around(strict)
         };
         let next = line.next_lane(turn);
-        let mut found = Err(Left::Short);
+        let mut found: Result<Part, Left> = Err(Left::Short);
         let mut fits = false;
         let steered = steers(buses, &old);
         for strict in Strict::ALL {
+            // The wheels stay off the curb even if the bus has to cross into the
+            // lanes of oncoming traffic.
+            if found.is_ok() && !(strict.front && strict.least != Least::Last) {
+                break;
+            }
             let stays = curb.is_some_and(|c| clears(c, buses, &old, strict));
             fits = steered && stays;
             if fits {
                 break;
             }
-            found = way(turn, strict);
-            if let (Err(_), Some(next)) = (&found, &next) {
-                found = way(next, strict).or(found);
+            let mut now = way(turn, strict);
+            if let (Err(_), Some(next)) = (&now, &next) {
+                now = way(next, strict).or(now);
+            }
+            let across = |p: &Result<Part, Left>| p.as_ref().map_or(f64::INFINITY, crossed);
+            if found.is_err() || across(&now) < across(&found) {
+                found = now;
             }
             if let Ok(p) = &found {
-                fits = stays && p.3.against.iter().any(|&a| a > TOO_FAR);
-                break;
+                fits = stays && crossed(p) > TOO_FAR;
+                if fits || crossed(p) < AGAINST {
+                    break;
+                }
             }
         }
         let done = match found {
@@ -667,33 +678,49 @@ fn corner_gap(curb: &Curb, bus: &Bus, front: &[DVec2]) -> f64 {
         .unwrap_or(0.0)
 }
 
+/// Room which the right wheels need.
+#[derive(Clone, Copy, PartialEq)]
+enum Least {
+    /// [`ROOM`], or what a narrow lane leaves.
+    Full,
+    /// The 6 inches of RTD's guide where that is less.
+    Guide,
+    /// [`LAST`] less than `Full`, which may be over the curb.
+    Last,
+}
+
 /// How strictly the right wheels have to stay off the curb.
 #[derive(Clone, Copy)]
 struct Strict {
     /// Whether the front wheel counts.
     front: bool,
-    /// Whether the full [`ROOM`] counts, and not only what [`LAST`] leaves.
-    room: bool,
+    least: Least,
 }
 
 impl Strict {
     /// Strictest first.
-    const ALL: [Self; 4] = [
-        Self::new(true, true),
-        Self::new(true, false),
-        Self::new(false, true),
-        Self::new(false, false),
+    const ALL: [Self; 5] = [
+        Self::new(true, Least::Full),
+        Self::new(true, Least::Guide),
+        Self::new(true, Least::Last),
+        Self::new(false, Least::Full),
+        Self::new(false, Least::Last),
     ];
 
-    const fn new(front: bool, room: bool) -> Self {
-        Self { front, room }
+    const fn new(front: bool, least: Least) -> Self {
+        Self { front, least }
     }
 }
 
 /// Whether the right wheels of all buses have enough room.
 fn clears(curb: &Curb, buses: &[Bus], front: &[DVec2], strict: Strict) -> bool {
-    let least = if strict.room { 0.0 } else { -LAST };
-    let enough = |w: &DVec2| curb.room(*w).is_none_or(|room| room >= least);
+    let enough = |w: &DVec2| {
+        curb.room(*w).is_none_or(|room| match strict.least {
+            Least::Full => room >= 0.0,
+            Least::Guide => room >= 0.0 || curb.paved.gap(*w) >= ROOM - LAST,
+            Least::Last => room >= -LAST,
+        })
+    };
     buses.iter().all(|b| {
         let [first, wheels] = right_wheels(b, front);
         (!strict.front || first.iter().all(enough)) && wheels.iter().all(enough)
@@ -778,6 +805,11 @@ fn past_line(line: &[DVec2], p: DVec2) -> f64 {
 
 type Part = (f64, f64, Vec<(f64, DVec2)>, Way);
 
+/// Meters into the lanes of oncoming traffic.
+fn crossed(part: &Part) -> f64 {
+    part.3.against[0].max(part.3.against[1])
+}
+
 /// A right turn to redraw.
 struct Corner<'a> {
     line: &'a Line<'a>,
@@ -830,7 +862,7 @@ impl Corner<'_> {
             if across.is_some_and(|a| a < enough) {
                 break;
             }
-            let (ways, beyond) = self.ways(self.stop - straight + 2.0, !strict.room);
+            let (ways, beyond) = self.ways(self.stop - straight + 2.0, strict.least != Least::Full);
             if ways.is_empty() && beyond.is_empty() {
                 continue;
             }
@@ -1249,11 +1281,14 @@ mod tests {
 
     #[test]
     fn every_bus_clears_the_curb() {
-        for beside in [2.0, 1.6] {
+        // Beside oncoming traffic, the bus passes the curb more closely.
+        let one_way = [(2.0, 12.0, ROOM), (1.6, 12.0, ROOM)];
+        let both_ways = [(2.0, 5.4, ROOM - LAST), (1.6, 5.4, ROOM - LAST)];
+        for (beside, same, least) in one_way.into_iter().chain(both_ways) {
             let (mut path, outlines) = street(13.0, 4.6, beside);
             let all = [FORTY_FOOT, COACH, ARTICULATED];
             assert!(all.iter().any(|b| clearance(&path, &outlines, b) < 0.0));
-            let room = |s| Some(lanes(s, 5.4));
+            let room = |s| Some(lanes(s, same));
             let (swings, seen) = redraw(
                 &mut path,
                 &all,
@@ -1270,12 +1305,18 @@ mod tests {
                 }]
             ));
             for b in &all {
-                assert!(clearance(&path, &outlines, b) > ROOM.min(beside - HALF) - 0.1);
+                let gap = clearance(&path, &outlines, b);
+                assert!(
+                    gap > least.min(beside - HALF) - 0.1,
+                    "{gap} {beside} {same}"
+                );
             }
             let [old, new] = swings[..] else {
                 panic!("{swings:?}");
             };
-            assert!(old.end == new.start && new.left > old.left, "{swings:?}");
+            assert!(old.end == new.start, "{swings:?}");
+            // A one-way street has room for the swing before the turn.
+            assert!(same == 12.0 || new.left > old.left, "{swings:?}");
         }
     }
 
