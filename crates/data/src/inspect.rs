@@ -149,6 +149,8 @@ pub enum Inspect {
         /// `assets/network/lanes-surveyed.tsv`.
         #[arg(long)]
         gain: Option<f64>,
+        #[command(flatten)]
+        tuning: crate::survey::Tuning,
         #[arg(long, default_value = "survey.tsv")]
         out: PathBuf,
     },
@@ -319,8 +321,9 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
             trips,
             street,
             gain,
+            tuning,
             out,
-        } => crate::survey::run(data, source, trips, &street, gain, &out),
+        } => crate::survey::run(data, source, trips, &street, gain, tuning, &out),
         Inspect::Profile { route, step, at } => {
             profile(&network(data)?, &route, step, at.as_deref())
         }

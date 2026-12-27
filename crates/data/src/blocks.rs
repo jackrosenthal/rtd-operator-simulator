@@ -367,7 +367,8 @@ mod tests {
             shared: false,
             parks: true,
             adds: [true; 2],
-            doubtful: false,
+            doubt: None,
+            turn_lane: 2.0,
             parted: false,
         };
         let all = layout::all(&[drive(false), drive(true)], width, street);

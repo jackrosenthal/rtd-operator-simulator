@@ -23,12 +23,29 @@ const LONGEST: f64 = 220.0;
 const SHORTEST: f64 = 16.0;
 /// Length of a window, in meters: a dash and the gap after.
 const CYCLE: f64 = 12.2;
-/// Cost of lanes which change from one window to the next.
-const CHANGE: f64 = 2.5;
-/// Ways to lay the lanes to try from each window.
-const TRIES: usize = 6;
-/// Share of the lines between lanes which must show, to trust a reading.
-const TRUST: f64 = 0.6;
+
+/// How to weigh paint against the map.
+#[derive(clap::Args, Clone, Copy)]
+pub struct Tuning {
+    /// Cost of lanes which change along a street.
+    #[arg(long, default_value_t = 2.5)]
+    change: f64,
+    /// Cost of parking on the map of a large street.
+    #[arg(long, default_value_t = 1.5)]
+    doubt: f64,
+    /// Cost of a right-turn lane which the map lacks.
+    #[arg(long, default_value_t = 2.0)]
+    turn_lane: f64,
+    /// Ways to lay the lanes to try from each part of a street.
+    #[arg(long, default_value_t = 6)]
+    tries: usize,
+    /// Share of the lines between lanes which must show, to trust a reading.
+    #[arg(long, default_value_t = 0.6)]
+    trust: f64,
+    /// Least likeness to an arrow, from 0 to 1.
+    #[arg(long, default_value_t = 0.62)]
+    arrow: f32,
+}
 
 /// Edges which carry the same lanes on, head to tail.
 fn chains(s: &Survey, take: &[bool]) -> Vec<Vec<usize>> {
@@ -154,6 +171,7 @@ struct Row {
 struct Reader<'a> {
     data: &'a Path,
     source: Source,
+    tuning: Tuning,
     survey: &'a Survey,
     ways: Vec<Way<'a>>,
     index: geom::SegIndex,
@@ -236,7 +254,15 @@ impl Reader<'_> {
             date.clone_from(&photo.date);
             let drift = |s: f64| geom::lerp_at(&at, &middle, s);
             let width = |s: f64| geom::lerp_at(&at, &wide, s);
-            let arrows = arrows::find(&photo, shift, line, (from, to), half, drift);
+            let arrows = arrows::find(
+                &photo,
+                shift,
+                line,
+                (from, to),
+                half,
+                self.tuning.arrow,
+                drift,
+            );
             let parts = ((to - from) / CYCLE).round().max(1.0) as usize;
             for k in 0..parts {
                 let cut = |k: usize| from + (to - from) * k as f64 / parts as f64;
@@ -274,7 +300,9 @@ impl Reader<'_> {
         let e = &s.graph.edges[chain[0]];
         let mut street = Street::of(e);
         // Cars seldom park on arterials here, but the map guesses that they do.
-        street.doubtful = e.speed_limit > 17.0 || e.class <= RoadClass::Primary;
+        let large = e.speed_limit > 17.0 || e.class <= RoadClass::Primary;
+        street.doubt = large.then_some(self.tuning.doubt);
+        street.turn_lane = self.tuning.turn_lane;
         street.parted = self.parted(chain[chain.len() / 2]);
         let lay = |lanes: &[Lane], w: &Window| {
             let stripes = w.stripes();
@@ -324,7 +352,7 @@ impl Reader<'_> {
                 shared: w.shared,
                 ..street
             };
-            for l in layout::options(&e.lanes, w.width, street, Some(marks), TRIES) {
+            for l in layout::options(&e.lanes, w.width, street, Some(marks), self.tuning.tries) {
                 match tries.iter_mut().find(|x| key(x) == key(&l)) {
                     Some(x) => x.edits = x.edits.min(l.edits),
                     None => tries.push(l),
@@ -335,7 +363,7 @@ impl Reader<'_> {
             return Ok(vec![]);
         }
         // The cheapest way through the windows.
-        let mut cost = vec![0.0; tries.len()];
+        let mut cost = vec![0.0_f64; tries.len()];
         let mut back: Vec<Vec<usize>> = Vec::new();
         for w in &all {
             let (from, least) = cost
@@ -345,8 +373,8 @@ impl Reader<'_> {
                 .map_or((0, 0.0), |x| (x.0, *x.1));
             let mut came = Vec::new();
             for (k, t) in tries.iter().enumerate() {
-                if least + CHANGE < cost[k] {
-                    cost[k] = least + CHANGE;
+                if least + self.tuning.change < cost[k] {
+                    cost[k] = least + self.tuning.change;
                     came.push(from);
                 } else {
                     came.push(k);
@@ -423,7 +451,7 @@ impl Reader<'_> {
             let stripes = w.stripes();
             let (found, needed) = layout::support(&lanes, e.class, &stripes);
             let covered = w.paint.meters() > (w.to - w.from) * 0.5;
-            let read = covered && found as f64 >= needed as f64 * TRUST;
+            let read = covered && found as f64 >= needed as f64 * self.tuning.trust;
             lanes.iter_mut().for_each(layout::painted);
             turn(&mut lanes, &w.arrows);
             // A lane added on the way into a signal is a turn pocket.
@@ -556,6 +584,7 @@ pub fn run(
     trips: u32,
     only: &[String],
     gain: Option<f64>,
+    tuning: Tuning,
     out: &Path,
 ) -> Result<()> {
     let survey = Survey::load(data)?;
@@ -585,6 +614,7 @@ pub fn run(
     let reader = Reader {
         data,
         source,
+        tuning,
         survey: &survey,
         index: curbs::index(&ways),
         ways,

@@ -13,8 +13,6 @@ const CELL: f64 = 0.1;
 /// Height and width of the template, in cells.
 const TALL: usize = 34;
 const WIDE: usize = 30;
-/// Least likeness that counts as an arrow, from 0 to 1.
-const LEAST: f32 = 0.62;
 
 /// A painted arrow which points along a lane, and then left or right.
 #[derive(Clone, Copy, Debug)]
@@ -165,13 +163,15 @@ impl Grid {
 
 /// Arrows on the street from `from` to `to` meters along `line`, up to `half`
 /// meters from the middle, which lies `drift` meters left of the line.  `shift`
-/// leads from our map to the photo.
+/// leads from our map to the photo.  `least` is the likeness which counts, from
+/// 0 to 1.
 pub fn find(
     photo: &Photo,
     shift: DVec2,
     line: &[DVec2],
     (from, to): (f64, f64),
     half: f64,
+    least: f32,
     drift: impl Fn(f64) -> f64,
 ) -> Vec<Arrow> {
     let cum = geom::cumulative(line);
@@ -200,14 +200,14 @@ pub fn find(
     for (left, forward) in [(true, true), (true, false), (false, true), (false, false)] {
         for r in (TALL / 2..rows - TALL / 2).step_by(2) {
             for c in (WIDE / 2..cols - WIDE / 2).step_by(2) {
-                if grid.likeness((r, c), left, forward, 2) < LEAST - 0.15 {
+                if grid.likeness((r, c), left, forward, 2) < least - 0.15 {
                     continue;
                 }
                 let around = (r - 1..=r + 1).flat_map(|r| (c - 1..=c + 1).map(move |c| (r, c)));
                 let best = around
                     .map(|p| (grid.likeness(p, left, forward, 1), p.0, p.1, left, forward))
                     .max_by(|a, b| a.0.total_cmp(&b.0));
-                found.extend(best.filter(|b| b.0 >= LEAST));
+                found.extend(best.filter(|b| b.0 >= least));
             }
         }
     }

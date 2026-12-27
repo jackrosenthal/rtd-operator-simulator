@@ -22,8 +22,10 @@ pub struct Street {
     pub parks: bool,
     /// Whether the left and the right curb may get parking which the map lacks.
     pub adds: [bool; 2],
-    /// Whether to doubt parking on the map until the paint shows some.
-    pub doubtful: bool,
+    /// Cost of parking on the map, where the map likely guesses.
+    pub doubt: Option<f64>,
+    /// Cost of a right-turn lane which the map lacks.
+    pub turn_lane: f64,
     /// Whether the left curb is a median's.
     pub parted: bool,
 }
@@ -36,7 +38,8 @@ impl Street {
             shared: false,
             parks: !a.link,
             adds: [true; 2],
-            doubtful: false,
+            doubt: None,
+            turn_lane: 2.0,
             parted: false,
         }
     }
@@ -319,7 +322,7 @@ fn changed(from: &[LaneKind], to: &[LaneKind], street: Street) -> f64 {
             .filter(|k| !b.contains(k))
             .map(|k| match k {
                 LaneKind::Bike => bike,
-                LaneKind::Drive => 2.0,
+                LaneKind::Drive => street.turn_lane,
                 LaneKind::Parking if !street.parks => 6.0,
                 LaneKind::Parking if street.fast || street.shared => 2.5,
                 LaneKind::Parking => 1.0,
@@ -591,16 +594,15 @@ pub fn options(
             0.0
         } else if left && street.parted {
             6.0
-        } else if street.doubtful && !new(now, side) {
-            1.5
         } else {
-            0.0
+            street.doubt.filter(|_| !new(now, side)).unwrap_or(0.0)
         }
     };
     // Doubtful parking goes without a charge.
     let had = |side: &[LaneKind], left: bool| -> Vec<LaneKind> {
-        let keep =
-            |k: &&LaneKind| **k != LaneKind::Parking || !(street.doubtful || left && street.parted);
+        let keep = |k: &&LaneKind| {
+            **k != LaneKind::Parking || !(street.doubt.is_some() || left && street.parted)
+        };
         side.iter().filter(keep).copied().collect()
     };
     let (had_left, had_right) = (had(&back.side, true), had(&ahead.side, false));
@@ -732,7 +734,8 @@ mod tests {
             shared: false,
             parks: true,
             adds: [true; 2],
-            doubtful: false,
+            doubt: None,
+            turn_lane: 2.0,
             parted: false,
         }
     }
