@@ -8443,8 +8443,8 @@ evidence = "9061, 1992; Gillig Phantom 8311, 2000"
 [[livery.graphic]]
 view = "curb"
 file = "rtd/older-red.svg"
-anchor = [0.52, 1.22]
-size = [0.34, 0.157]
+anchor = [1.71, 1.32]
+size = [0.26, 0.12]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
@@ -8453,8 +8453,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "legacy/welcome-aboard.svg"
-anchor = [0.52, 1.112]
-size = [0.34, 0.039]
+anchor = [1.71, 1.23]
+size = [0.26, 0.03]
 color = "#1B1B1D"
 layer = 20
 uncertainty = 0.05
@@ -8752,12 +8752,23 @@ evidence = "9061, 1992; Gillig Phantom 8311, 2000"
 [[livery.graphic]]
 view = "curb"
 file = "rtd/older-red.svg"
-anchor = [1.68, 1.264]
-size = [0.2, 0.092]
+anchor = [3.95, 0.93]
+size = [0.34, 0.157]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
 evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [3.95, 0.822]
+size = [0.34, 0.039]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
 
 [[livery.graphic]]
 view = "front"
@@ -9081,12 +9092,23 @@ evidence = "9061, 1992; Gillig Phantom 8311, 2000"
 [[livery.graphic]]
 view = "curb"
 file = "rtd/older-red.svg"
-anchor = [1.67, 1.24]
-size = [0.18, 0.083]
+anchor = [3.95, 0.93]
+size = [0.34, 0.157]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
 evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [3.95, 0.822]
+size = [0.34, 0.039]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
 
 [[livery.graphic]]
 view = "front"
@@ -9871,9 +9893,9 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 
 [[livery.graphic]]
 view = "curb"
-file = "retro/cutaway-curb.svg"
-anchor = [2.668, 1.177]
-size = [5.335, 0.545]
+file = "retro/flexride-curb.svg"
+anchor = [2.748, 1.177]
+size = [5.495, 0.545]
 layer = 10
 uncertainty = 0.05
 confidence = "inferred"
@@ -9882,7 +9904,7 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "retro/the-ride.svg"
-anchor = [5.99, 1.323]
+anchor = [6.24, 1.323]
 size = [1.378, 0.258]
 layer = 20
 uncertainty = 0.05
@@ -9995,7 +10017,7 @@ garages = ["V"]
 [[livery.graphic]]
 view = "curb"
 file = "decals/accessible.svg"
-anchor = [6.652, 1.542]
+anchor = [6.652, 1.555]
 size = [0.195, 0.195]
 layer = 30
 uncertainty = 0.03
