@@ -23,14 +23,15 @@ walk 274.8/274.8
 walk 297/297
 300 311 curb@4 >drive dash@.1/-.1 >drive none@-4.2
 311 322 curb@7.3 >parking:angled none@3.5 >drive dash@-.2/-.5 >drive curb@-4.5
-322 386 curb@7.8/7.4 >parking:angled none@3.4 >drive dash@-.6/-1.5 >drive none@-4 >parking curb@-7.3
+322 385 curb@7.8/7.4 >parking:angled none@3.4 >drive dash@-.6/-1.5 >drive none@-4 >parking curb@-7.3
+387 392.5 curb@=3.2 >drive dash@-1.5 >drive curb@-5.8/-5.3
 stop > 390.3
 walk 393.7/393.7
 walk 413.7/413.7
 416 422 curb@2.7 >drive dash@-1.8 >drive curb@-5.7
-422 434 curb >parking none@2.8 >drive dash@-1.7 >drive curb@-5.8
-434 489 curb >parking none@2.8 >drive dash@-1.5/-.9 >drive none@-4.2 >parking curb@-7.6
-489 503 curb >parking none@3 >drive dash@-.6/.2 >drive curb@-6.5/-4.5
+422 434 curb >parking:angled none@2.8 >drive dash@-1.7 >drive curb@-5.8
+434 489 curb >parking:angled none@2.8 >drive dash@-1.5/-.9 >drive none@-4.2 >parking curb@-7.6
+489 503 curb >parking:angled none@3 >drive dash@-.6/.2 >drive curb@-6.5/-4.5
 stop > 505.2/502.5
 walk 508/506.5
 walk 529.7/529.7
