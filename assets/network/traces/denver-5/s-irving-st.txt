@@ -4,12 +4,12 @@ trips 54
 map 0 397 <parking <drive >drive >parking
 photo esri 0 56 aligned
 note 0 50 the curbs were moved in after DRAPP 2022, seen in Esri's photo of September 6, 2025
-walk 2.4/3.9
-stop < 6.1 6.4/1.6
-7 26 curb@=6.4/5.7 <drive yy@1.4/.7 >drive curb@=-3.4/-4.5
-26 46 curb@=5.6/5.2 <drive ydash@.65/.5 >drive curb@=-4.5/-4.7
-46 50 curb@=5.2/6.8 <shoulder none@4.9 <drive ydash@.5 >drive none@-4.7 >shoulder curb@=-4.8/-6.6
-50 56 curb@=7 <parking none@4.8 <drive ydash@.6 >drive none@-4.8 >shoulder curb@=-6.7
+walk 5.2/6.3
+stop < 8.6 6.2/1
+9.5 28.5 curb@=6.4/5.7 <drive yy@1.4/.7 >drive curb@=-3.4/-4.5
+28.5 48.5 curb@=5.6/5.2 <drive ydash@.65/.5 >drive curb@=-4.5/-4.7
+48.5 52.5 curb@=5.2/6.8 <shoulder none@4.9 <drive ydash@.5 >drive none@-4.7 >shoulder curb@=-4.8/-6.6
+52.5 56 curb@=7 <parking none@4.8 <drive ydash@.6 >drive none@-4.8 >shoulder curb@=-6.7
 56 94 curb <parking none@4.8 <drive ydash@.6/1.1 >drive none@-4.9 >parking curb
 112 192 curb <parking none@4.9 <drive ydash@1.2 >drive none@-5 >parking curb
 214 289 curb <parking none@4.6 <drive yy@1.1/.6 >drive none@-5 >parking curb

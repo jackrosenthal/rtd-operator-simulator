@@ -16,4 +16,4 @@ walk 101/99
 157 167 curb <shoulder none@4.3 <drive yy@.9 >drive:left none@.6/-2.6 >drive curb
 167 176 curb <shoulder none@4.3 <drive yy@.8 >drive:left none@-2.6 >drive curb
 176 184.5 curb <shoulder none@4.3 <drive yy@.7 >drive:left solid@-2.7 >drive curb
-walk 186.4/186.4
+walk 187.9
