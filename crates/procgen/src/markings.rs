@@ -2116,7 +2116,8 @@ fn edge(
                         painter.stamp(white, &glyphs::arrow(l.turns), p, f);
                     }
                 }
-                if only && !yields && reach(first + 17.0) {
+                // The photos show few of these words, and the traces do not hold them.
+                if only && !yields && e.traced.is_none() && reach(first + 17.0) {
                     let (p, f) = place(i, first + 17.0);
                     painter.stamp(white, &glyphs::word("ONLY", 1.9, 2.4), p, f);
                 }
