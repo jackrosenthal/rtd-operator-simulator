@@ -131,6 +131,7 @@ impl TryFrom<String> for Pattern {
             "Smooth" => (|m| m.smooth, Surface::Sidewalk, 1.0),
             "Turf" => (|m| m.turf, Surface::Grass, 1.0),
             "Mulch" => (|m| m.soil, Surface::Mulch, 1.0),
+            "Paint" => (|m| m.white, Surface::RoadPaint, 1.0),
             _ => return Err(format!("no paving {name}")),
         };
         let average = match name {
@@ -294,6 +295,7 @@ pub(super) fn replaces(p: &Prop) -> bool {
             | PropKind::Bollard
             | PropKind::Flagpole
             | PropKind::BikeRack
+            | PropKind::BusShelter
     );
     let at = Vec2::new(p.pos[0], p.pos[1]);
     furniture && KNOWN.iter().flat_map(|k| &k.clear).any(|o| o.contains(at))
