@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use geo::{ConvexHull, MultiPoint};
 use glam::{DVec2, Vec2};
+use rtd_core::geo::project;
 use rtd_core::world::*;
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::junction::{Arm, CROSSWALK_WIDTH, STOP_WIDTH};
@@ -367,9 +368,26 @@ pub fn middle_bus(e: &RoadEdge, i: usize) -> bool {
         }
 }
 
-/// Whether the street was repaved for center bus lanes in 2026.
-pub fn rebuilt(e: &RoadEdge) -> bool {
+fn has_middle_bus(e: &RoadEdge) -> bool {
     (0..e.lanes.len()).any(|i| middle_bus(e, i))
+}
+
+/// Whether the street was repaved for center bus lanes in 2026.  Includes the
+/// places on the open part of Colfax where the bus lane leaves the middle.
+pub fn rebuilt(e: &RoadEdge) -> bool {
+    // Broadway, and Albion Street behind the station at Colorado Boulevard;
+    // see docs/research/east-colfax.md.
+    const COLFAX: [(f64, f64); 2] = [(39.74008, -104.98740), (39.74013, -104.93952)];
+    let on_colfax = || {
+        let [a, b] = COLFAX.map(|(lat, lon)| project(lat, lon));
+        let along = (b - a).normalize();
+        let [p, q] = [e.points[0], e.points[e.points.len() - 1]].map(xy);
+        let mid = (p + q) / 2.0 - a;
+        (0.0..a.distance(b)).contains(&mid.dot(along))
+            && mid.perp_dot(along).abs() < 25.0
+            && (q - p).normalize_or_zero().dot(along).abs() > 0.9
+    };
+    has_middle_bus(e) || e.class == RoadClass::Primary && on_colfax()
 }
 
 /// Whether lane `i` or the next is an island that parts a bike lane from
@@ -1096,7 +1114,7 @@ fn edge(
     }
 
     // Half of the double yellow line between bus lanes in the middle.
-    if r.one_way && rebuilt(e) {
+    if r.one_way && has_middle_bus(e) {
         let i = if e.lanes[0].forward {
             0
         } else {
