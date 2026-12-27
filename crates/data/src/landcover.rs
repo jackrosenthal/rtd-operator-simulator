@@ -145,6 +145,80 @@ impl LandCover {
 }
 
 impl Window {
+    /// Paves the ground under crowns, and brick which the survey takes for soil,
+    /// in blocks where the ground in sight is mostly paved.
+    pub fn pave_blocks(&mut self) {
+        /// Meters around a cell which tell about the ground there, and about the
+        /// buildings.
+        const REACH: [f64; 2] = [20.0, 40.0];
+        /// Crowns side by side hide yards, and lone crowns hide sidewalks.
+        const HIDDEN: f32 = 0.35;
+        const GREEN: f32 = 0.2;
+        /// Less marks rail yards and vacant land.
+        const BUILT: f32 = 0.12;
+        const KINDS: usize = 5;
+        let n = self.side;
+        // Cells of each kind to the south and west.
+        let mut sums = vec![[0u32; KINDS]; (n + 1) * (n + 1)];
+        for y in 0..n {
+            let mut row = [0; KINDS];
+            for x in 0..n {
+                let kind = match self.classes[y * n + x] {
+                    class::TURF | class::PRAIRIE | class::SHRUBS | class::CROPS => Some(0),
+                    class::PAVED => Some(1),
+                    class::BARE => Some(2),
+                    class::CANOPY => Some(3),
+                    class::STRUCTURE => Some(4),
+                    _ => None,
+                };
+                if let Some(k) = kind {
+                    row[k] += 1;
+                }
+                let below = sums[y * (n + 1) + x + 1];
+                sums[(y + 1) * (n + 1) + x + 1] = std::array::from_fn(|k| below[k] + row[k]);
+            }
+        }
+        let around = |x: usize, y: usize, reach: f64| -> [f32; KINDS] {
+            let r = (reach / self.cell) as usize;
+            let [w, s] = [x, y].map(|v| v.saturating_sub(r));
+            let [e, t] = [x, y].map(|v| (v + r + 1).min(n));
+            let at = |x: usize, y: usize| sums[y * (n + 1) + x];
+            let [a, b, c, d] = [at(w, s), at(e, s), at(w, t), at(e, t)];
+            std::array::from_fn(|k| (d[k] + a[k] - b[k] - c[k]) as f32)
+        };
+        let paved = |i: usize, c: u8| {
+            if c != class::CANOPY && c != class::BARE {
+                return false;
+            }
+            let (x, y) = (i % n, i / n);
+            let [green, paved, bare, canopy, _] = around(x, y, REACH[0]);
+            if green + HIDDEN * canopy >= GREEN * (green + paved + bare + canopy) {
+                return false;
+            }
+            let near = around(x, y, REACH[1]);
+            c == class::CANOPY || near[4] > BUILT * near.iter().sum::<f32>()
+        };
+        let classes = self.classes.iter().enumerate();
+        self.classes = classes
+            .map(|(i, &c)| if paved(i, c) { class::PAVED } else { c })
+            .collect();
+    }
+
+    /// Leaves out `margin` cells along each side.
+    pub fn inside(&self, margin: usize) -> Self {
+        let side = self.side - 2 * margin;
+        let rows = self.classes.chunks(self.side).skip(margin).take(side);
+        Self {
+            origin: self.origin + margin as f64 * self.cell,
+            cell: self.cell,
+            side,
+            classes: rows
+                .flat_map(|r| &r[margin..margin + side])
+                .copied()
+                .collect(),
+        }
+    }
+
     /// [`rtd_core::world::Tile::cover`] of a window over one tile.
     pub fn cover(&self) -> Vec<u8> {
         const N: usize = COVER_CELLS;
@@ -342,5 +416,33 @@ mod tests {
             .crowns(5.6, [1.05, 0.8])
             .len();
         assert!((8..40).contains(&n), "{n}");
+    }
+
+    /// Classes under a crown and on a patch of soil, on a walk between a
+    /// building and `beside`.
+    fn block(beside: u8) -> [u8; 2] {
+        let mut w = window(120, |_| false);
+        let [crown, soil] = [DVec2::new(30.0, 20.0), DVec2::new(30.0, 40.0)];
+        for i in 0..w.classes.len() {
+            let p = w.center(i);
+            w.classes[i] = match p.x {
+                _ if p.distance(crown) < 3.0 => class::CANOPY,
+                _ if p.distance(soil) < 2.0 => class::BARE,
+                ..25.0 => class::STRUCTURE,
+                ..36.0 => class::PAVED,
+                _ => beside,
+            };
+        }
+        w.pave_blocks();
+        [crown, soil].map(|p| {
+            let c = (p / w.cell).as_uvec2();
+            w.classes[c.y as usize * w.side + c.x as usize]
+        })
+    }
+
+    #[test]
+    fn crowns_and_brick_downtown_are_paved() {
+        assert_eq!(block(class::PAVED), [class::PAVED; 2]);
+        assert_eq!(block(class::TURF), [class::CANOPY, class::BARE]);
     }
 }

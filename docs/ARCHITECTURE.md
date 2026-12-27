@@ -365,7 +365,9 @@ What stands beside the road comes from surveys, best first:
   NAIP, and writes `sources/roofs.bin` for the next `build`.  Run the command
   again after a change to the building sources.
 - Ground: `Tile::cover` holds DRCOG's land cover of 2020 in 4 m cells, from
-  pavement through bare dirt and dry grass to watered lawn.  Parking lots and
+  pavement through bare dirt and dry grass to watered lawn.  In blocks with
+  little green in sight, crowns and bare soil count as pavement, since trees hide
+  sidewalks there, and the survey takes brick for soil.  Parking lots and
   driveways are polygons.
 - Trees: `rtd-data trees` finds the trees within 200 m of the routes, and writes
   `sources/trees` for the next `build`.  Lidar of 2020 gives each crown's place,

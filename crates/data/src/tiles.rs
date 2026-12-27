@@ -414,6 +414,8 @@ fn within(lines: &SegIndex, p: DVec2, r: f64) -> bool {
 
 /// Samples across a tile for the ground cover.
 const COVER_SIDE: usize = COVER_CELLS * 4;
+/// Samples around a tile, so that neighbors agree on the blocks they share.
+const COVER_MARGIN: usize = 40;
 
 /// Index of the paths which vehicles in service follow.
 fn driven(feed: &Feed, modes: &[Mode]) -> SegIndex {
@@ -617,9 +619,12 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             aside.fetch_add(m, Relaxed);
             gone.fetch_add(d, Relaxed);
             let cover = env.landcover.as_ref().map_or(vec![], |l| {
-                let mut w = l.window(id.origin(), TILE_SIZE / COVER_SIDE as f64, COVER_SIDE);
+                let cell = TILE_SIZE / COVER_SIDE as f64;
+                let origin = id.origin() - COVER_MARGIN as f64 * cell;
+                let mut w = l.window(origin, cell, COVER_SIDE + 2 * COVER_MARGIN);
                 env.hide_streets(&mut w);
-                w.cover()
+                w.pave_blocks();
+                w.inside(COVER_MARGIN).cover()
             });
             let buildings = buildings
                 .into_iter()
