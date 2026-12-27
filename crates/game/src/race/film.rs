@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail, ensure};
 use egui::RawInput;
 use glam::Vec2;
-use rtd_core::geo::TILE_SIZE;
+use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_race::client::{Client, Run};
 use rtd_race::course::{Course, IDS};
 use rtd_race::host::Line;
@@ -306,6 +306,14 @@ pub fn check(dir: &Path) -> Result<()> {
                 radius: TILE_SIZE / 2.0,
             })
             .collect();
+        let whole = focuses
+            .iter()
+            .all(|f| world.covers(TileId::containing(f.pos)));
+        if !whole {
+            println!("{}: not on this map", course.name);
+            count += 1;
+            continue;
+        }
         world.finish(&focuses);
         let pave = Pavement::survey(&world, course.clone()).context("no ground")?;
         let found = conflicts(&world, &pave);
@@ -315,6 +323,6 @@ pub fn check(dir: &Path) -> Result<()> {
         }
         count += found.len();
     }
-    ensure!(count == 0, "{count} things are in the way");
+    ensure!(count == 0, "{count} problems");
     Ok(())
 }
