@@ -1757,6 +1757,33 @@ fn is_road(surface: u32) -> bool { return surface < 5u; }
 // Mean height of asphalt in the textures; see `STONES` in `surfaces.rs`.
 const STONES: f32 = 0.6;
 
+// The nearest edge between cells of size 1, which repeat after `wrap`: the
+// direction across the edge, the distance, and a random number of the edge.
+fn crack(q: vec2f, wrap: f32) -> vec4f {
+    let i = floor(q);
+    var first = 9.0;
+    var second = 9.0;
+    var a = vec2f(0.0);
+    var b = vec2f(0.0);
+    var to_a = vec2f(0.0);
+    var to_b = vec2f(0.0);
+    for (var k = 0; k < 9; k++) {
+        let c = i + vec2f(f32(k % 3 - 1), f32(k / 3 - 1));
+        let to = c + 0.15 + 0.7 * hash22(c - floor(c / wrap) * wrap) - q;
+        let d = dot(to, to);
+        if d < first {
+            second = first; b = a; to_b = to_a;
+            first = d; a = c; to_a = to;
+        } else if d < second {
+            second = d; b = c; to_b = to;
+        }
+    }
+    let across = normalize(to_b - to_a);
+    let pair = a + b;
+    let chance = hash21(pair - floor(pair / (2.0 * wrap)) * 2.0 * wrap);
+    return vec4f(across, dot((to_a + to_b) * 0.5, across), chance);
+}
+
 // Newer asphalt in rectangles which crews cut out of a lot, with tar along the
 // cuts.  Returns how much of the pixel lies on a patch.
 fn patched(t: ptr<function, Texel>, p: vec2f, size: f32) -> f32 {
@@ -1784,39 +1811,22 @@ fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, di
     if !cracked || (frame.features & FEATURE_FULL) == 0u { return; }
     let whole = 1.0 - patched(t, p, size);
     if distance > 60.0 { return; }
-    // Old asphalt breaks up into a web of thin cracks in places.
-    let web = tile_noise(vec3f(p / 4.0, 0.71), size / 4.0);
-    let thin = max(0.012, size);
-    let hair = (1.0 - smoothstep(0.004, 0.004 + thin, abs(web.g - 0.5))) * min(0.02 / thin, 1.0)
-        * smoothstep(0.5, 0.68, blot.g) * whole * smoothstep(60.0, 40.0, distance);
-    (*t).albedo *= 1.0 - 0.6 * hair;
-    (*t).height -= 0.3 * hair;
-    // Cracks part the pavement into slabs, and follow edges between cells.
     let bend = tile_noise(vec3f(p / 8.0, 0.13), size / 8.0).rg - 0.5;
-    let q = p / 8.0 + bend * 0.2;
-    let i = floor(q);
-    var first = 9.0;
-    var second = 9.0;
-    var a = vec2f(0.0);
-    var b = vec2f(0.0);
-    var to_a = vec2f(0.0);
-    var to_b = vec2f(0.0);
-    for (var k = 0; k < 9; k++) {
-        let c = i + vec2f(f32(k % 3 - 1), f32(k / 3 - 1));
-        // Positions wrap every 256 m.
-        let to = c + 0.15 + 0.7 * hash22(c - floor(c / 32.0) * 32.0) - q;
-        let d = dot(to, to);
-        if d < first {
-            second = first; b = a; to_b = to_a;
-            first = d; a = c; to_a = to;
-        } else if d < second {
-            second = d; b = c; to_b = to;
-        }
+    // Old asphalt breaks up into small pieces in places.
+    let broken = smoothstep(0.5, 0.68, blot.g) * whole * smoothstep(30.0, 18.0, distance);
+    if broken > 0.0 {
+        let jag = tile_noise(vec3f(p, 0.71), size).rg - 0.5;
+        let piece = crack(p / 0.32 + bend * 1.5 + jag * 0.3, 800.0);
+        let thin = max(0.006, size);
+        let hair = step(0.25, piece.w) * (1.0 - smoothstep(0.002, 0.002 + thin, piece.z * 0.32)) * min(0.008 / thin, 1.0) * broken;
+        (*t).albedo *= 1.0 - 0.6 * hair;
+        (*t).height -= 0.3 * hair;
     }
-    let across = normalize(to_b - to_a);
-    let line = dot((to_a + to_b) * 0.5, across) * 8.0;
-    let pair = a + b;
-    let kept = step(0.66, hash21(pair - floor(pair / 64.0) * 64.0));
+    // Cracks part the pavement into slabs.
+    let slab = crack(p / 8.0 + bend * 0.2, 32.0);
+    let across = slab.xy;
+    let line = slab.z * 8.0;
+    let kept = step(0.66, slab.w);
     // A line thinner than a pixel covers a share of the pixel.
     let pixel = length(vec2f(dot(dx, across), dot(dy, across)));
     let soft = max(0.02, pixel);
