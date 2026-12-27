@@ -1090,6 +1090,8 @@ impl Inputs<'_> {
     fn bores(&self) -> Region {
         /// Meters past the mouth of a tunnel for trains which stay open.
         const FACE: f64 = 2.5;
+        /// Land this far above the floor is in the way of trains.
+        const RISE: f64 = 0.5;
         let (lo, hi) = (self.origin - 9.0, self.origin + TILE_SIZE + 9.0);
         let (b, graph, tracks) = (self.builder, &self.builder.roads, &self.builder.rails);
         let roads = b.edges_within(lo, hi).into_iter().map(|e| {
@@ -1136,6 +1138,7 @@ impl Inputs<'_> {
             // Meters along the line, the lowest and highest points above the
             // floor, and whether the mouth is close.
             let (mut cover, mut walked, mut hill) = (Vec::new(), 0.0, f64::MIN);
+            let mut leaves = false;
             let whole: f64 = line.windows(2).map(|w| w[0].distance(w[1])).sum();
             for (w, z) in line.windows(2).zip(points.windows(2)) {
                 let d = w[0].distance(w[1]);
@@ -1145,6 +1148,7 @@ impl Inputs<'_> {
                     let t = i as f64 / k;
                     let q = w[0].lerp(w[1], t);
                     if q.min_element() < 0.0 || q.max_element() > TILE_SIZE {
+                        leaves = true;
                         continue;
                     }
                     let floor = z[0][2] as f64 + (z[1][2] - z[0][2]) as f64 * t;
@@ -1171,13 +1175,16 @@ impl Inputs<'_> {
                 let d = deepest.entry(part).or_insert(deep);
                 *d = d.max(deep);
             }
-            covers.push((line, cover, half, part, hill));
+            // The hill over a mouth by the tile's side rises in the next tile.
+            let rises = cover.iter().any(|c| c.2 > RISE);
+            let rises = rises && leaves && mouths.contains(&true);
+            covers.push((line, cover, half, part, hill, rises));
         }
         let mut out = Vec::new();
-        for (line, cover, half, part, hill) in covers {
+        for (line, cover, half, part, hill, rises) in covers {
             let ceiling = if hill >= CEILING {
                 CEILING
-            } else if part.is_some_and(|p| deepest[&p] >= LOW_CEILING) {
+            } else if rises || part.is_some_and(|p| deepest[&p] >= LOW_CEILING) {
                 LOW_CEILING
             } else {
                 // A passage through a building has no hill above.
