@@ -1310,22 +1310,16 @@ fn edge(
         // Short, since the paths of tires fade out toward a junction.
         let count = ((to - from) / 8.0).ceil();
         let at = |k: u32| from + (to - from) * k as f64 / count;
-        // The gutters around a platform stay bare.
-        let bare: fn(&Triangle) -> bool = |t| resurfaced(t) && !matches!(t.ground, Ground::Gutter);
         for k in 0..count as u32 {
-            let s = (at(k), at(k + 1));
-            let mut band = |sides: &dyn Fn(f64) -> (f64, f64), on: fn(&Triangle) -> bool| {
-                painter.mapped_band(m.fresh, r, s, sides, LIFT_LANE / 2.0, &uv, on);
-            };
-            let left = |s: f64| -half(s) - past[0];
-            let right = |s: f64| half(s) + past[1];
-            if ribbon::spread(e).is_some() {
-                let middle = |s: f64| center(2, s.clamp(0.0, len));
-                band(&|s| (left(s), middle(s)), bare);
-                band(&|s| (middle(s), right(s)), resurfaced);
-            } else {
-                band(&|s| (left(s), right(s)), resurfaced);
-            }
+            painter.mapped_band(
+                m.fresh,
+                r,
+                (at(k), at(k + 1)),
+                |s| (-half(s) - past[0], half(s) + past[1]),
+                LIFT_LANE / 2.0,
+                &uv,
+                resurfaced,
+            );
         }
     }
     // Colored lanes first, below the lines.
