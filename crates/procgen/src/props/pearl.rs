@@ -8,7 +8,7 @@ use rtd_render::Surface;
 use super::items::BLACK;
 use super::{Item, Site};
 use crate::clocks::{Shape, Style};
-use crate::kit::{Builder, Color, Frame, Skin, rgb};
+use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb};
 use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
 
 /// Green of the domes on the poster columns.
@@ -22,28 +22,18 @@ const SEPIA: Color = rgb(0xa88a66);
 
 fn globe(b: &mut Builder, p: &Palette, at: Vec3, fine: bool) {
     const R: f32 = 0.21;
-    let n = if fine { 14 } else { 6 };
-    let s = p.painted(BLACK);
+    let n = if fine { 16 } else { 8 };
+    let cup = at - Vec3::Z * 0.26;
     b.tube(
-        s,
-        at - Vec3::Z * 0.26,
-        at - Vec3::Z * 0.17,
+        p.painted(BLACK),
+        cup,
+        cup + Vec3::Z * 0.09,
         0.05,
-        0.11,
+        0.13,
         n,
         true,
     );
-    let core = at - Vec3::Z * 0.17;
-    b.tube(
-        p.lamp(Lamp::Warm),
-        core,
-        core + Vec3::Z * 0.2,
-        0.08,
-        0.08,
-        n,
-        true,
-    );
-    b.sphere(p.clear, at, R, n);
+    b.sphere(p.lamp(Lamp::Warm), at, R, n);
 }
 
 /// Cloth from `a` to `z`, seen from both sides.
@@ -54,7 +44,7 @@ fn cloth(b: &mut Builder, s: Skin, [a, z]: [Vec3; 2], height: f32) {
 }
 
 /// Banner beside a post, with a photograph over a color, between two rods.
-fn banner(b: &mut Builder, p: &Palette, d: Vec3, out: [f32; 2], v: [f32; 2], c: Color) {
+fn banner(b: &mut Builder, p: &Palette, d: Vec3, out: [f32; 2], v: [f32; 2], c: Color, fine: bool) {
     let at = |r: f32, z: f32| d * r + Vec3::Z * z;
     let mid = v[0] + (v[1] - v[0]) * 0.55;
     let ends = |z: f32| out.map(|r| at(r, z));
@@ -70,6 +60,58 @@ fn banner(b: &mut Builder, p: &Palette, d: Vec3, out: [f32; 2], v: [f32; 2], c: 
             4,
             false,
         );
+    }
+    if !fine {
+        return;
+    }
+    let wide = out[1] - out[0];
+    for side in [-1.0, 1.0] {
+        let f = Frame::facing(
+            at((out[0] + out[1]) / 2.0, 0.0),
+            d.y.atan2(d.x) + side * FRAC_PI_2,
+        );
+        old_street(b, p, &f, wide, [mid, v[1]]);
+        let low = mid - v[0];
+        let word = |v| [0.0, v, 0.0];
+        let size = wide * 0.32;
+        let style = Text::new(Font::Sans, size, WHITE);
+        let line = v[0] + low * 0.45;
+        p.write_within(b, &f, style, word(line), wide * 0.8, "DOWN");
+        p.write_within(b, &f, style, word(line - size * 1.3), wide * 0.8, "TOWN");
+        let white = p.painted(WHITE);
+        b.disc(
+            white,
+            f.at(0.0, v[0] + low * 0.8, 0.004),
+            f.n,
+            wide * 0.1,
+            12,
+        );
+        let rule = v[0] + low * 0.1;
+        b.rect(white, &f, -wide * 0.3, wide * 0.3, rule, rule + 0.02, 0.004);
+    }
+}
+
+/// Buildings of an old photograph, `wide` around the middle of the frame.
+fn old_street(b: &mut Builder, p: &Palette, f: &Frame, wide: f32, [low, high]: [f32; 2]) {
+    let [wall, dark, pale] = [0x8a6c4c, 0x4a3828, 0xc6ab88].map(|c| p.painted(rgb(c)));
+    let mut area = |s: Skin, u: [f32; 2], v: [f32; 2], d: f32| {
+        let u = u.map(|u| (u - 0.5) * wide);
+        let v = v.map(|v| low + (high - low) * v);
+        b.rect(s, f, u[0], u[1], v[0], v[1], d);
+    };
+    area(pale, [0.0, 1.0], [0.0, 0.12], 0.004);
+    for (from, to, top) in [(0.0, 0.62, 0.86), (0.62, 1.0, 0.6)] {
+        area(wall, [from, to], [0.12, top], 0.004);
+        area(dark, [from, to], [top - 0.05, top], 0.007);
+        area(dark, [from + 0.04, to - 0.04], [0.14, 0.27], 0.007);
+        let n = if top > 0.7 { 3 } else { 2 };
+        let bay = (to - from) / n as f32;
+        for i in 0..n {
+            let u = from + bay * (i as f32 + 0.5);
+            for v in [0.34f32, 0.6].into_iter().filter(|v| v + 0.2 < top) {
+                area(dark, [u - bay * 0.22, u + bay * 0.22], [v, v + 0.15], 0.007);
+            }
+        }
     }
 }
 
@@ -108,7 +150,7 @@ pub(super) fn globes(b: &mut Builder, p: &Palette, banners: bool, fine: bool) {
     globe(b, p, Vec3::Z * 5.28, fine);
     if banners {
         for (d, c) in [(Vec3::Y, MAGENTA), (Vec3::NEG_Y, GREEN)] {
-            banner(b, p, d, [0.1, 0.55], [2.75, 4.2], c);
+            banner(b, p, d, [0.1, 0.55], [2.75, 4.2], c, fine);
         }
     }
 }
@@ -286,7 +328,7 @@ pub(super) fn column(b: &mut Builder, p: &Palette, tall: bool, pots: bool, fine:
         (Vec3::NEG_X, GREEN),
     ] {
         if !pots {
-            banner(b, p, d, [0.17, 0.72], [pier + 1.45, top - 0.65], c);
+            banner(b, p, d, [0.17, 0.72], [pier + 1.45, top - 0.65], c, fine);
             continue;
         }
         let out = Vec3::Z * 3.3;
