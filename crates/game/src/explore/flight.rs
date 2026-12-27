@@ -585,6 +585,7 @@ fn outdoors<'a>(
         patrons: life.patrons(),
         tick: life.tick(),
         own: None,
+        home: None,
     }
 }
 

@@ -312,6 +312,7 @@ impl Garage {
             patrons: &[],
             tick: 0.0,
             own: None,
+            home: None,
         };
         if !set.tiles.suits(&out) {
             if !view.stocked(&out) {

@@ -26,9 +26,12 @@ fn people_stay_out_of_union_stations_patios() {
         pos: plaza,
         radius: 250.0,
     }]);
+    let ground = world.ground_within(plaza, 1581.0, 3.0).unwrap().z;
     let mut rails = Vec::new();
     world.obstacles_near(plaza, 70.0, |o| {
-        if o.kind == ObstacleKind::Barrier && o.radius < 0.05 {
+        // The walls of a tunnel end below the plaza.
+        let above = o.z.1 > ground + 0.6;
+        if o.kind == ObstacleKind::Barrier && o.radius < 0.05 && above {
             rails.push(*o);
         }
     });
@@ -43,7 +46,7 @@ fn people_stay_out_of_union_stations_patios() {
         ..Config::default()
     };
     let mut traffic = Traffic::new(&world, Arc::new(day), config);
-    let player = Player::observer(plaza.extend(1581.0));
+    let player = Player::observer(plaza.extend(ground));
     let (mut near, mut through) = (BTreeSet::new(), Vec::new());
     for tick in 0..(300.0 / DT) as usize {
         let time = 17.0 * 3600.0 + tick as f64 * DT;

@@ -12,13 +12,10 @@ use rtd_world::Obstacle;
 
 use super::hall::{Block, Door, Hall, Leaf, Place, SKY, home};
 use crate::facades::{Detail, Fill, Opening, Window, punched, wall_lamp};
-use crate::kit::{
-    Builder, Color, Frame, Skin, bounding_box, contains, polygon, rgb, ring, segment, skip,
-};
+use crate::kit::{Builder, Color, Frame, Skin, bounding_box, contains, polygon, rgb, ring, skip};
 use crate::palette::{Font, Glass, Logo, Palette, Text};
 use crate::props::Site;
 use crate::roofs::{self, Flat};
-use crate::stations::{dim, solid};
 
 /// Ribbed panels, and the smooth concrete around.
 const PANEL: Color = rgb(0x968471);
@@ -675,6 +672,7 @@ impl Model<'_> {
 mod tests {
     use super::*;
     use crate::kit::area;
+    use crate::kit::segment;
 
     /// Meters from the middle of a bus to the side, with the mirrors.
     const HALF: f32 = 1.5;

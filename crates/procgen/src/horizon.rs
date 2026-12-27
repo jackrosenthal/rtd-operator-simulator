@@ -530,7 +530,7 @@ impl Backdrop {
             let left = inner.iter().filter(|&&t| !taken(t));
             left.map(|t| {
                 let (x, y) = ((t.x - id.x) as usize, (t.y - id.y) as usize);
-                let view = if exact.contains(&t) { &close } else { view };
+                let view = if exact.contains(t) { &close } else { view };
                 patch(i + x * step, j + y * step, step, view)
             })
             .collect()

@@ -296,7 +296,7 @@ fn pieces(ring: &[Vec2]) -> Vec<[Vec2; 4]> {
             .map(|(a, b)| [x0, x1].map(|x| a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)))
             .collect();
         lines.sort_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1])));
-        out.extend(lines.chunks_exact(2).map(|l| {
+        out.extend(lines.as_chunks::<2>().0.iter().map(|l| {
             [
                 Vec2::new(x0, l[0][0]),
                 Vec2::new(x1, l[0][1]),
