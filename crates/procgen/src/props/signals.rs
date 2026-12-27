@@ -14,6 +14,7 @@ use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Frame, Rng};
 use crate::palette::Font;
 use crate::stations::boulder;
+use crate::streets::Streets;
 
 /// Meters from the bars of a bus priority signal to the next head, and from the
 /// pole to the bars, with room for the sign.
@@ -108,6 +109,22 @@ pub fn signalized(roads: &RoadGraph) -> Vec<Signalized> {
         .collect()
 }
 
+/// Meters from the foot of a pole up to the underside of a railway bridge over
+/// the pole or the `arm` which runs along `out`.
+fn under_bridge(streets: &Streets, at: Vec3, out: Vec2, arm: f32) -> Option<f32> {
+    /// Rail to underside, and middle of a track to the bridge's edge.
+    const DECK: f32 = 1.3;
+    const HALF: f32 = 4.0;
+    let steps = (arm / 2.0).ceil();
+    (0..=steps as u32)
+        .map(|i| at.truncate() + out * arm * i as f32 / steps)
+        .flat_map(|p| streets.tracks(p, HALF))
+        .map(|t| t.point.z - at.z)
+        .filter(|up| (3.0..12.0).contains(up))
+        .min_by(f32::total_cmp)
+        .map(|up| up - DECK)
+}
+
 pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     let q = at.truncate();
     let travel = -Vec2::from_angle(heading);
@@ -194,16 +211,21 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     } else {
         items::galvanized()
     };
-    let up = 6.35;
-    let lit = approach.class <= RoadClass::Tertiary;
-    let top = if lit { 9.0 } else { up + 0.45 };
+    let bridge = under_bridge(streets, at, -right, arm);
+    let up = bridge.map_or(6.35, |b| (b - 1.2).min(6.35));
+    // A low bridge leaves room for the head beside the pole only.
+    let low = up < 4.6;
+    let lit = approach.class <= RoadClass::Tertiary && bridge.is_none();
+    let top = if lit { 9.0 } else { up.max(4.1) + 0.45 };
     let o = s.local(at);
     let out = (-right).extend(0.0);
     let tip = o + out * arm + Vec3::Z * (up + 0.25 + arm * 0.012);
     for (b, sides) in [(&mut s.near, 12), (&mut s.far, 4)] {
         b.tube(pole, o, o + Vec3::Z * 0.05, 0.3, 0.3, 4, true);
         b.tube(pole, o, o + Vec3::Z * top, 0.15, 0.1, sides, true);
-        b.tube(pole, o + Vec3::Z * up, tip, 0.1, 0.055, sides.min(10), true);
+        if !low {
+            b.tube(pole, o + Vec3::Z * up, tip, 0.1, 0.055, sides.min(10), true);
+        }
         if lit && colfax {
             let from = o + Vec3::Z * (top - 0.18);
             let pal = &s.lib.palette;
@@ -244,13 +266,13 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
 
     let dark = !boulder;
     let facing = Vec2::from_angle(heading).extend(0.0);
-    for &(d, arrow) in &heads {
+    for &(d, arrow) in heads.iter().filter(|_| !low) {
         let n = if arrow { 4.0 } else { 3.0 };
         let z = up + 0.25 + d * 0.012 - n * LENS / 2.0;
         let p = at + out * d + Vec3::Z * z + facing * 0.32;
         hang(s, p, heading, arrow, dark, approach.edge);
     }
-    if let Some(d) = bars {
+    if let Some(d) = bars.filter(|_| !low) {
         let z = up + 0.25 + d * 0.012 - LENS;
         let p = at + out * d + Vec3::Z * z + facing * 0.32;
         s.add(Item::BusHead, p, heading);
@@ -273,7 +295,7 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     let p = at + Vec3::Z * 3.6 + facing * 0.34;
     hang(s, p, heading, false, dark, approach.edge);
 
-    for &(d, sign) in special.map_or(&[][..], |a| a.signs) {
+    for &(d, sign) in special.filter(|_| !low).map_or(&[][..], |a| a.signs) {
         // A plate hangs below the sign.
         let drop = match sign {
             Regulatory::BikeAndBusExcepted => 0.6,
@@ -312,7 +334,8 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
 
     // The cross street's name, over the lanes.
     let other = cross(junction, travel);
-    if special.is_none_or(|a| a.heads.is_empty())
+    if !low
+        && special.is_none_or(|a| a.heads.is_empty())
         && let Some(name) = s.input.roads.edges[other.ix()].name
     {
         let name = signs::blade_name(&s.input.roads.names[name as usize]);
