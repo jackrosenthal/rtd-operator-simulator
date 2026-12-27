@@ -13,12 +13,14 @@ use rtd_core::world::{Building, Prop, PropKind, Roof};
 use rtd_render::{MaterialId, Surface};
 use serde::Deserialize;
 
+mod gambrel;
 mod recess;
 mod shape;
 mod shed;
 mod steel;
 mod turret;
 
+use self::gambrel::Gambrel;
 use self::recess::{Access, Inlay, Recess};
 use self::shape::Shape;
 use self::shed::{Lantern, Shed};
@@ -313,6 +315,8 @@ struct Front {
     flags: Vec<Flag>,
     #[serde(default)]
     hips: Vec<Hip>,
+    #[serde(default)]
+    gambrels: Vec<Gambrel>,
     #[serde(default)]
     gables: Vec<Gable>,
     #[serde(default)]
@@ -822,6 +826,9 @@ impl Elevation<'_> {
         }
         for s in &self.s.hips {
             self.hip(b, s);
+        }
+        for s in &self.s.gambrels {
+            self.gambrel(b, s);
         }
         for s in &self.s.sheds {
             self.shed(b, s);
