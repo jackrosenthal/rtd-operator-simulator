@@ -158,7 +158,7 @@ struct Dressing {
     lights: Vec<Light>,
     shining: Vec<LightId>,
     signals: Signals,
-    doors: Doors,
+    leaves: Doors,
     clocks: Clocks,
     rests: Vec<Rest>,
     screens: Vec<Screen>,
@@ -1018,7 +1018,7 @@ impl Tiles {
     pub fn open_doors(&mut self, scene: &mut Scene, people: &[DVec3], dt: f32) {
         for e in self.entries.values_mut() {
             if let Some(s) = &mut e.scenery {
-                s.doors.update(scene, people, dt);
+                s.leaves.update(scene, people, dt);
             }
         }
     }
@@ -1444,7 +1444,7 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
             1.0,
         ),
         signals: Signals::new(&s.furniture, &instances),
-        doors: Doors::new(&s.furniture.doors, &instances, scene),
+        leaves: Doors::new(&s.furniture.doors, &instances, scene),
         clocks: Clocks::new(s.furniture.clocks, s.furniture.boards),
         rests: s.furniture.rests,
         screens: s.furniture.screens,

@@ -313,8 +313,11 @@ impl Arena {
             date: self.light.date,
             weather: &self.light.weather,
             time: self.light.time + self.clock,
+            pace: 1.0,
+            pulse: self.light.time + self.clock,
             world: Some(world),
             traffic: None,
+            patrons: &[],
             tick: 0.0,
             own: None,
         };

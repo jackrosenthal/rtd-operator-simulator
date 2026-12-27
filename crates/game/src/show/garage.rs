@@ -305,8 +305,11 @@ impl Garage {
             date: self.day.date,
             weather: &self.weather,
             time: self.time,
+            pace: 1.0,
+            pulse: self.time,
             world: Some(world),
             traffic: None,
+            patrons: &[],
             tick: 0.0,
             own: None,
         };
