@@ -44,7 +44,20 @@ walk 78.4 6/-7.2
 262 277 curb <bike solid@4 <shoulder solid@2.8 <drive none@-.9 >drive none@-4 >bike curb@=-5.8/-5.8
 277 285 curb <bike solid@4 <shoulder solid@2.9 <drive none@-.9 >drive solid@-4 >bike curb
 286 296 curb <parking solid@4.8/3.9 <bike solid@3.4/2 <drive none@-.9 >drive solid@-4 >bike curb
+297 333 curb <parking solid@3.9/3.8/3.7 <bike solid@2.1/2.0/1.9 <drive none@-1 >drive solid@-4 >bike curb
+333 341 curb <parking solid@3.7/3.7 <bike solid@1.9/1.9 <drive none@-1 >drive dots@-4.1 >bike curb
 342 361 curb <bike solid@1.9 <drive none@-1 >drive none@-4.1 >bike curb@=-5.8/-5.8
+363 386 curb <parking solid@3.7/3.7 <bike solid@1.9/1.9 <drive none@-1 >drive none@-4 >bike curb
+386 405 curb <parking solid@3.7/3.7 <bike solid@1.9/1.9 <drive none@-1 >drive solid@-3.9 >bike curb
+405 420 curb <parking solid@3.7/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive dots@-3.9 >bike curb
+420 436 curb <parking solid@3.8/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
+437 484 curb <parking solid@3.8/3.9/3.9 <bike solid@1.9/2.0/2.0 <drive none@-1 >drive solid@-3.8 >bike curb
+484 498 curb <parking solid@3.9/4.0 <bike solid@2.0/2.1 <drive none@-1 >drive dots@-4 >bike curb
+498 512 curb <parking solid@4.0/3.8 <bike solid@2.1/2.0 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
+512 566 curb <parking solid@3.8/3.5/3.8 <bike solid@2.0/1.6/1.8 <drive none@-1 >drive solid@-3.9 >bike curb
+566 581 curb <parking solid@3.8/3.9 <bike solid@1.8/2.0 <drive none@-1 >drive dots@-4 >bike curb
+581 598 curb <parking solid@3.9/4.0 <bike solid@2.0/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
+598 620 curb <parking solid@4.0/3.9 <bike solid@2.1/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
 621 634 curb <parking solid@3.9/4.8 <bike solid@2/3.4 <drive yy@-.9/.6 <shoulder yy@-1/-1.1 >drive solid@-3.9 >bike curb
 636 645 curb <bike solid@3.5 <drive yy@.7 <shoulder yy@-1.1 >drive none@-3.9 >bike curb
 645 651 curb <bike solid@3.5 <drive curb@=.7/.7 median curb@=-1.1/-1.1 >drive none@-3.9 >bike curb
@@ -53,7 +66,17 @@ walk 653.5 4.3/-5
 walk 674.6 4.3/-5
 677 683 curb <bike solid@3.5 <drive curb@=.7/.6 median curb@=-1.1/-1.1 >drive none@-3.9 >bike curb
 685 695 curb <parking solid@4.9/3.8 <bike solid@3.3/2 <drive yy@.5/-.9 <shoulder yy@-1/-1.1 >drive solid@-4 >bike curb
+696 870 curb <parking solid@3.8/3.8/4.0/4.0/4.0 <bike solid@2.0/1.9/2.1/2.1/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
+870 887 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4.1 >bike curb
+887 907 curb <parking solid@4.0/3.9 <bike solid@2.1/2.0 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
+907 966 curb <parking solid@3.9/3.8/3.6 <bike solid@2.0/1.8/1.4 <drive none@-1 >drive solid@-3.9 >bike curb
 walk 968.7 4/-4.7
+971 988 curb <parking solid@3.5/3.5 <bike solid@1.4/1.4 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
+988 1005 curb <parking solid@3.5/3.7 <bike solid@1.4/1.8 <drive none@-1 >drive none@-3.9 >bike curb
+1005 1040 curb <parking solid@3.7/4.1/4.4 <bike solid@1.8/2.2/2.6 <drive none@-1 >drive solid@-3.9/-3.3 >bike curb
+1040 1052 curb <parking solid@4.4/4.6 <bike solid@2.6/2.9 <drive none@-1 >drive dots@-3.2 >bike curb
+1052 1072 curb <parking solid@4.6/4.4 <bike solid@2.9/2.7 <drive none@-1 >drive none@-3.4 >bike curb@=-5.8/-5.8
+1072 1110 curb <parking solid@4.4/4.2/4.0 <bike solid@2.7/2.4/2.2 <drive none@-1 >drive solid@-3.6/-4 >bike curb
 1110 1121 curb <parking solid@4/5.2 <bike solid@2.3/3.8 <drive yy@-.6/.7 <shoulder yy@-1.1 >drive none@-4 >bike curb
 1121 1129 curb <bike solid@3.8 <drive yy@.5/-1 <shoulder yy@-1.1 >drive none@-4 >bike curb
 1129 1146 curb <bike solid@3.9 <drive none@-.8 >drive none@-4 >bike curb@=-5.8/-5.8
@@ -64,8 +87,30 @@ walk 1166.5 4.4/-4.5
 1169 1175 curb <bike solid@4 <drive yy@1.1 <shoulder yy@-.7 >drive solid@-3.6 >bike curb
 1175 1182 curb <bike solid@3.9 <drive curb@=1.1/1.1 median curb@=-.8/-.8 >drive solid@-3.6 >bike curb
 1184 1196 curb <parking solid@5.2/4 <bike solid@3.7/2.3 <drive yy@1/-.9 <shoulder yy@-.8/-1 >drive solid@-3.6 >bike curb
+1197 1207 curb <parking solid@4.0/4.0 <bike solid@2.3/2.3 <drive none@-1 >drive solid@-3.6 >bike curb
+1207 1224 curb <parking solid@4.0/4.0 <bike solid@2.3/2.2 <drive none@-1 >drive dots@-3.8 >bike curb
+1224 1240 curb <parking solid@4.0/4.0 <bike solid@2.2/2.2 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
+1240 1285 curb <parking solid@4.0/4.0/4.0 <bike solid@2.2/2.2/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
+1285 1301 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
+1301 1318 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
+1318 1366 curb <parking solid@4.0/4.0/4.0 <bike solid@2.1/2.1/2.1 <drive none@-1 >drive solid@-3.8 >bike curb
+1366 1380 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
+1380 1396 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
+1397 1437 curb <parking solid@4.0/4.0/4.0 <bike solid@2.1/2.1/2.1 <drive none@-1 >drive solid@-3.8 >bike curb
+1437 1454 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
 walk 1456.3 4.7/-4.7
+1459 1470 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
 walk 1472.4 4.7/-4.7
+1475 1524 curb <parking solid@4.0/4.0/4.0 <bike solid@2.1/2.1/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
+1524 1540 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
+1540 1553 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
+1553 1604 curb <parking solid@4.0/4.0/4.0 <bike solid@2.1/2.1/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
+1604 1618 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
+1618 1634 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
+1635 1684 curb <parking solid@4.0/3.9/3.9 <bike solid@2.1/2.0/2.0 <drive none@-1 >drive solid@-3.9 >bike curb
+1684 1697 curb <parking solid@3.9/3.8 <bike solid@2.0/1.9 <drive none@-1 >drive dots@-4.1 >bike curb
+1697 1713 curb <parking solid@3.8/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive none@-4.1 >bike curb@=-5.8/-5.8
+1714 1742 curb <parking solid@3.8/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive solid@-4.1 >bike curb
 1743 1756 curb <parking solid@3.8/4.8 <bike solid@1.9/3.4 <drive yy@-1/.5 <shoulder yy@-1.1 >drive solid@-4.1 >bike curb
 1757 1767 curb <bike solid@3.5 <drive yy@.6 <shoulder yy@-1.1 >drive none@-4.1 >bike curb
 1767 1771 curb <bike solid@3.5 <drive curb@=.6/.6 median curb@=-1.2/-1.2 >drive none@-4.2 >bike curb
@@ -74,6 +119,23 @@ walk 1774.3/1772.8 4/-5.2
 walk 1789/1790.3 4/-5.2
 1791 1796 curb <bike solid@3.4 <drive curb@=.6/.6 median curb@=-1.2/-1.2 >drive solid@-4.1 >bike curb
 1796 1805 curb <parking solid@4.8/3.8 <bike solid@3.2/2 <drive yy@.4/-1 <shoulder yy@-1.1/-1.2 >drive solid@-4.1 >bike curb
+1806 1840 curb <parking solid@3.7/3.7/3.7 <bike solid@1.9/1.9/1.9 <drive none@-1 >drive solid@-4.1 >bike curb
+1840 1856 curb <parking solid@3.7/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive dots@-4.2 >bike curb
+1856 1868 curb <parking solid@3.8/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive none@-4.1 >bike curb@=-5.8/-5.8
+1868 1915 curb <parking solid@3.8/3.8/3.8 <bike solid@1.9/1.9/2.0 <drive none@-1 >drive solid@-4 >bike curb
+1915 1934 curb <parking solid@3.8/3.8 <bike solid@2.0/2.0 <drive none@-1 >drive dots@-4.2 >bike curb
+1934 1946 curb <parking solid@3.8/3.8 <bike solid@2.0/2.0 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
+1946 2000 curb <parking solid@3.8/3.9/3.9 <bike solid@2.0/2.0/2.0 <drive none@-1 >drive solid@-3.9 >bike curb
+2000 2014 curb <parking solid@3.9/3.9 <bike solid@2.0/2.0 <drive none@-1 >drive dots@-4 >bike curb
+2014 2031 curb <parking solid@3.9/3.9 <bike solid@2.0/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
+2032 2078 curb <parking solid@3.9/4.0/4.0 <bike solid@2.1/2.1/2.2 <drive none@-1 >drive solid@-3.9 >bike curb
+2078 2094 curb <parking solid@4.0/4.0 <bike solid@2.2/2.2 <drive none@-1 >drive dots@-4 >bike curb
+2094 2108 curb <parking solid@4.0/4.0 <bike solid@2.2/2.2 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
+2108 2160 curb <parking solid@4.0/4.0/4.0 <bike solid@2.2/2.2/2.3 <drive none@-1 >drive solid@-3.7 >bike curb
+2160 2174 curb <parking solid@4.0/4.0 <bike solid@2.3/2.3 <drive none@-1 >drive dots@-4 >bike curb
+2174 2190 curb <parking solid@4.0/4.0 <bike solid@2.3/2.3 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
+2190 2238 curb <parking solid@4.0/4.0/4.0 <bike solid@2.3/2.2/2.1 <drive none@-1 >drive solid@-3.7 >bike curb
+2238 2252 curb <parking solid@4.0/4.0 <bike solid@2.1/2.0 <drive none@-1 >drive dots@-4 >bike curb
 2252 2262 curb <parking solid@3.9 <bike solid@2 <drive none@-1.1 >drive none@-4 >bike curb@=-5.8/-5.8
 2262 2293 curb <parking solid@3.8/3.7 <bike solid@1.9/1.7 <drive yy@-1.1 >drive solid@-3.9 >bike curb
 2293 2303 curb <parking none@3.7/4.3 <bike none@1.8/2.3 <drive yy@-1.1/-.8 >drive solid@-3.9/-3.7 >bike curb
@@ -92,65 +154,3 @@ walk 2370 5.5/-2.8
 2466 2480 curb <shoulder solid@4.4/4.4 <drive yy@1.3 >drive:left solid@-1.2 >drive dots@-4.3 >bike curb
 stop > 2481.5/2481.5 1.2/-6
 walk 2484.3 4.8/-5.5
-297 333 curb <parking solid@3.9/3.8/3.7 <bike solid@2.1/2.0/1.9 <drive none@-1 >drive solid@-4 >bike curb
-333 341 curb <parking solid@3.7/3.7 <bike solid@1.9/1.9 <drive none@-1 >drive dots@-4.1 >bike curb
-363 386 curb <parking solid@3.7/3.7 <bike solid@1.9/1.9 <drive none@-1 >drive none@-4 >bike curb
-386 405 curb <parking solid@3.7/3.7 <bike solid@1.9/1.9 <drive none@-1 >drive solid@-3.9 >bike curb
-405 420 curb <parking solid@3.7/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive dots@-3.9 >bike curb
-420 436 curb <parking solid@3.8/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
-437 484 curb <parking solid@3.8/3.9/3.9 <bike solid@1.9/2.0/2.0 <drive none@-1 >drive solid@-3.8 >bike curb
-484 498 curb <parking solid@3.9/4.0 <bike solid@2.0/2.1 <drive none@-1 >drive dots@-4 >bike curb
-498 512 curb <parking solid@4.0/3.8 <bike solid@2.1/2.0 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-512 566 curb <parking solid@3.8/3.5/3.8 <bike solid@2.0/1.6/1.8 <drive none@-1 >drive solid@-3.9 >bike curb
-566 581 curb <parking solid@3.8/3.9 <bike solid@1.8/2.0 <drive none@-1 >drive dots@-4 >bike curb
-581 598 curb <parking solid@3.9/4.0 <bike solid@2.0/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-598 620 curb <parking solid@4.0/3.9 <bike solid@2.1/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
-696 870 curb <parking solid@3.8/3.8/4.0/4.0/4.0 <bike solid@2.0/1.9/2.1/2.1/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
-870 887 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4.1 >bike curb
-887 907 curb <parking solid@4.0/3.9 <bike solid@2.1/2.0 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-907 966 curb <parking solid@3.9/3.8/3.6 <bike solid@2.0/1.8/1.4 <drive none@-1 >drive solid@-3.9 >bike curb
-971 988 curb <parking solid@3.5/3.5 <bike solid@1.4/1.4 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
-988 1005 curb <parking solid@3.5/3.7 <bike solid@1.4/1.8 <drive none@-1 >drive none@-3.9 >bike curb
-1005 1040 curb <parking solid@3.7/4.1/4.4 <bike solid@1.8/2.2/2.6 <drive none@-1 >drive solid@-3.9/-3.3 >bike curb
-1040 1052 curb <parking solid@4.4/4.6 <bike solid@2.6/2.9 <drive none@-1 >drive dots@-3.2 >bike curb
-1052 1072 curb <parking solid@4.6/4.4 <bike solid@2.9/2.7 <drive none@-1 >drive none@-3.4 >bike curb@=-5.8/-5.8
-1072 1110 curb <parking solid@4.4/4.2/4.0 <bike solid@2.7/2.4/2.2 <drive none@-1 >drive solid@-3.6/-4 >bike curb
-1197 1207 curb <parking solid@4.0/4.0 <bike solid@2.3/2.3 <drive none@-1 >drive solid@-3.6 >bike curb
-1207 1224 curb <parking solid@4.0/4.0 <bike solid@2.3/2.2 <drive none@-1 >drive dots@-3.8 >bike curb
-1224 1240 curb <parking solid@4.0/4.0 <bike solid@2.2/2.2 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
-1240 1285 curb <parking solid@4.0/4.0/4.0 <bike solid@2.2/2.2/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
-1285 1301 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
-1301 1318 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
-1318 1366 curb <parking solid@4.0/4.0/4.0 <bike solid@2.1/2.1/2.1 <drive none@-1 >drive solid@-3.8 >bike curb
-1366 1380 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
-1380 1396 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-1397 1437 curb <parking solid@4.0/4.0/4.0 <bike solid@2.1/2.1/2.1 <drive none@-1 >drive solid@-3.8 >bike curb
-1437 1454 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
-1459 1470 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-1475 1524 curb <parking solid@4.0/4.0/4.0 <bike solid@2.1/2.1/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
-1524 1540 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
-1540 1553 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-1553 1604 curb <parking solid@4.0/4.0/4.0 <bike solid@2.1/2.1/2.1 <drive none@-1 >drive solid@-3.9 >bike curb
-1604 1618 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive dots@-4 >bike curb
-1618 1634 curb <parking solid@4.0/4.0 <bike solid@2.1/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-1635 1684 curb <parking solid@4.0/3.9/3.9 <bike solid@2.1/2.0/2.0 <drive none@-1 >drive solid@-3.9 >bike curb
-1684 1697 curb <parking solid@3.9/3.8 <bike solid@2.0/1.9 <drive none@-1 >drive dots@-4.1 >bike curb
-1697 1713 curb <parking solid@3.8/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive none@-4.1 >bike curb@=-5.8/-5.8
-1714 1742 curb <parking solid@3.8/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive solid@-4.1 >bike curb
-1806 1840 curb <parking solid@3.7/3.7/3.7 <bike solid@1.9/1.9/1.9 <drive none@-1 >drive solid@-4.1 >bike curb
-1840 1856 curb <parking solid@3.7/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive dots@-4.2 >bike curb
-1856 1868 curb <parking solid@3.8/3.8 <bike solid@1.9/1.9 <drive none@-1 >drive none@-4.1 >bike curb@=-5.8/-5.8
-1868 1915 curb <parking solid@3.8/3.8/3.8 <bike solid@1.9/1.9/2.0 <drive none@-1 >drive solid@-4 >bike curb
-1915 1934 curb <parking solid@3.8/3.8 <bike solid@2.0/2.0 <drive none@-1 >drive dots@-4.2 >bike curb
-1934 1946 curb <parking solid@3.8/3.8 <bike solid@2.0/2.0 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-1946 2000 curb <parking solid@3.8/3.9/3.9 <bike solid@2.0/2.0/2.0 <drive none@-1 >drive solid@-3.9 >bike curb
-2000 2014 curb <parking solid@3.9/3.9 <bike solid@2.0/2.0 <drive none@-1 >drive dots@-4 >bike curb
-2014 2031 curb <parking solid@3.9/3.9 <bike solid@2.0/2.1 <drive none@-1 >drive none@-4 >bike curb@=-5.8/-5.8
-2032 2078 curb <parking solid@3.9/4.0/4.0 <bike solid@2.1/2.1/2.2 <drive none@-1 >drive solid@-3.9 >bike curb
-2078 2094 curb <parking solid@4.0/4.0 <bike solid@2.2/2.2 <drive none@-1 >drive dots@-4 >bike curb
-2094 2108 curb <parking solid@4.0/4.0 <bike solid@2.2/2.2 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
-2108 2160 curb <parking solid@4.0/4.0/4.0 <bike solid@2.2/2.2/2.3 <drive none@-1 >drive solid@-3.7 >bike curb
-2160 2174 curb <parking solid@4.0/4.0 <bike solid@2.3/2.3 <drive none@-1 >drive dots@-4 >bike curb
-2174 2190 curb <parking solid@4.0/4.0 <bike solid@2.3/2.3 <drive none@-1 >drive none@-3.9 >bike curb@=-5.8/-5.8
-2190 2238 curb <parking solid@4.0/4.0/4.0 <bike solid@2.3/2.2/2.1 <drive none@-1 >drive solid@-3.7 >bike curb
-2238 2252 curb <parking solid@4.0/4.0 <bike solid@2.1/2.0 <drive none@-1 >drive dots@-4 >bike curb

@@ -32,7 +32,7 @@ stop < 415
 718 726 curb <bike none@6.8 <drive yy >drive:left solid >drive solid@-3.6 >bike solid@-5.2/-5.5 >drive:right curb
 stop > 726.5/732.5
 walk 727/736
-photo esri 1040 4131 aligned
+photo esri 1325 4131 aligned
 note 1330 4131 restriped since DRAPP 2022; Esri's photo is from October 22, 2025
 note 1702 3049 the nine boarding islands (stops 12342-12344, 12351, 12352, 12354, 12355, 12357, 12358) come from the plan of the City of Boulder for Phase 2, https://storymaps.arcgis.com/stories/c94fbfef2cf84250acda1c3bd37e5397; Phase 2 was under construction in 2026, after the newest photo, and their lengths and places are estimates from the stops
 island 772,9.7 777,9.7 777,8.3 772,8.3
@@ -73,7 +73,7 @@ note 1184 1208 the bridge of US 36 hides the road
 1235 1246 curb@9.7 <drive dash@6 <drive curb@2.5 median curb@.4 >drive:left solid@-3 >drive:left solid@-6.4 >drive dash@-9.6/-9.8 >drive curb@-12.8/-13
 note 1246 1262 the bridge of US 36 hides the road
 1262 1296.5 curb@9.4/9.3 <drive dash@5.8 <drive curb@2.2/1.7 median curb@.3/.1 >drive:left solid@-3.3 >drive:left solid@-6.7 >drive dash@-9.9 >drive curb@-13.4/-13.2
-stop > 1296.7 0/-6.8
+stop > =1296.9 0/-6.8
 stop > 1302.3 -6.8/-9.7
 stop > 1307.5 -9.7/-13
 1331 1345 curb <bike none@8.5 <drive dash@5.3 <drive curb@1.7 median curb@-3.6/-3.2 >drive dash@-7.4 >drive curb@=-10.8/-11
