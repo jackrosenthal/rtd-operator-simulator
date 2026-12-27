@@ -2177,3 +2177,51 @@ to = [39.747141, -104.989874]
 lanes = "<bike 2.0 median 2.9 <bus 3.3 <drive 3.2 <drive 3.1"
 source = "DRAPP"
 place = "Boarding island at California Street"
+
+[[lanes]]
+street = "Broadway"
+from = [40.0058476, -105.2720039]
+to = [40.0060494, -105.2723327]
+lanes = ">drive:left 3.3 >drive:through 3.6 >drive:through 4.0"
+source = "DRAPP"
+place = "Boulder, Euclid Avenue to 16th Street, northwestbound: the wall of the underpass stands at the gutter"
+
+[[lanes]]
+street = "Broadway"
+from = [40.0060943, -105.2723914]
+to = [40.0064359, -105.2730545]
+lanes = ">drive 3.9 >drive 3.9 >bus 3.2"
+source = "DRAPP; the curb of the pull-out in USGS's lidar survey CO_DRCOG_2020; the sign RIGHT LANE BUSES ONLY in Panoramax photos of October 5, 2025"
+place = "Boulder, bus pull-out northwest of 16th Street"
+
+[[lanes]]
+street = "Broadway"
+from = [40.0059277, -105.2723849]
+to = [40.0058380, -105.2722264]
+lanes = ">drive:left 3.1 >drive:through 3.9 >drive:through 3.8"
+source = "DRAPP"
+place = "Boulder, over the underpass at 16th Street, southeastbound"
+
+[[lanes]]
+street = "Broadway"
+from = [40.0058380, -105.2722264]
+to = [40.0054882, -105.2716102]
+lanes = ">drive:left 3.1 >drive:through 3.9 >drive:through 3.8 >bus 3.6"
+source = "DRAPP; the curb of the pull-out in USGS's lidar survey CO_DRCOG_2020"
+place = "Boulder, bus pull-out from 16th Street to Euclid Avenue"
+
+[[lanes]]
+street = "Euclid Avenue"
+from = [40.0056644, -105.2713708]
+to = [40.0057321, -105.2713067]
+lanes = "<drive 4.4 >drive 5.0"
+source = "DRAPP"
+place = "Boulder, at Broadway"
+
+[[lanes]]
+street = "Euclid Avenue"
+from = [40.0057321, -105.2713067]
+to = [40.0058901, -105.2711492]
+lanes = "<parking 2.3 <drive 3.4 >drive 6.3"
+source = "DRAPP"
+place = "Boulder, beside the lawn of the University Memorial Center: parking on one side only"

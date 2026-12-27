@@ -145,3 +145,63 @@ signs = [[3.2, "never-turn-on-red"], [4.2, "right-only"]]
 lamps = 0
 confidence = "confirmed"
 source = "Pole and heads in DRAPP 2022; arrows and signs in Google Street View, April and July 2026, and KartaView, 2018 to 2024"
+
+[[signal]]
+place = "Broadway and 16th Street, Boulder, northwestbound"
+pole = [40.0062804, -105.2725538]
+facing = 126.0
+reach = 12.0
+heads = [9.4, 12.8, 15.8]
+lamps = 1
+confidence = "confirmed"
+source = "DRAPP 2022, and Panoramax photos of October 5, 2025"
+
+[[signal]]
+place = "Broadway and 16th Street, Boulder, southeastbound"
+pole = [40.0058673, -105.2724151]
+facing = 306.0
+reach = 12.0
+heads = [3.9, 7.5]
+lamps = 1
+confidence = "confirmed"
+source = "DRAPP 2022, and Panoramax photos of October 5, 2025"
+
+[[signal]]
+place = "Broadway and 16th Street, Boulder, from 16th Street"
+pole = [40.0062230, -105.2724376]
+facing = 216.0
+reach = 12.0
+heads = [5.0, 8.2]
+lamps = 1
+confidence = "confirmed"
+source = "DRAPP 2022, USGS's lidar survey CO_DRCOG_2020 for the pole, and Panoramax photos of October 5, 2025"
+
+[[signal]]
+place = "Broadway and Euclid Avenue, Boulder, northwestbound"
+pole = [40.0057079, -105.2716450]
+facing = 126.0
+reach = 12.0
+heads = [4.3, 7.5]
+low = [{ facing = 126.0, head = true }]
+lamps = 1
+confidence = "confirmed"
+source = "DRAPP 2022, and Panoramax photos of October 5, 2025"
+
+[[signal]]
+place = "Broadway and Euclid Avenue, Boulder, southeastbound"
+pole = [40.0053730, -105.2715769]
+facing = 306.0
+reach = 12.0
+heads = [6.7, 9.8]
+lamps = 1
+confidence = "confirmed"
+source = "Pole, arm, and shadow in DRAPP 2022"
+
+[[signal]]
+place = "Broadway and Euclid Avenue, Boulder, from Euclid Avenue"
+pole = [40.0055154, -105.2715353]
+facing = 36.0
+reach = 12.0
+heads = [4.5, 8.1]
+confidence = "confirmed"
+source = "Pole, arm, and shadow in DRAPP 2022"

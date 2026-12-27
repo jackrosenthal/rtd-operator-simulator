@@ -166,6 +166,38 @@ faces = 0
 confidence = "confirmed"
 source = "DRAPP 2022; Esri, November 13, 2025"
 
+[[shelter]]
+stop_id = "12432"
+name = "Broadway & Euclid Ave, southeast"
+at = [40.0063880, -105.2727474]
+faces = 214
+confidence = "confirmed"
+source = "DRAPP 2022, and Panoramax photos of October 5, 2025"
+
+[[shelter]]
+stop_id = "12432"
+name = "Broadway & Euclid Ave, northwest"
+at = [40.0064992, -105.2729563]
+faces = 216
+confidence = "confirmed"
+source = "DRAPP 2022, and Panoramax photos of October 5, 2025"
+
+[[shelter]]
+stop_id = "12433"
+name = "Broadway & Euclid Ave, northwest half of the curved roof"
+at = [40.0054687, -105.2718713]
+faces = 38
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[shelter]]
+stop_id = "12433"
+name = "Broadway & Euclid Ave, southeast half of the curved roof"
+at = [40.0054338, -105.2717657]
+faces = 14
+confidence = "confirmed"
+source = "DRAPP 2022"
+
 [[removed]]
 stop_id = "12922"
 name = "East Colfax Avenue and Krameria Street, westbound"

@@ -2451,3 +2451,13 @@ line = [
 ]
 confidence = "confirmed"
 source = "DRAPP 2022"
+
+[[redrawn]]
+place = "Underpass below Broadway at Euclid Avenue, Boulder, between the middles of both openings"
+way = 194216333
+line = [
+  [40.0060039, -105.2721662],
+  [40.0058188, -105.2723481],
+]
+confidence = "confirmed"
+source = "DRAPP 2022, and USGS's lidar survey CO_DRCOG_2020"
