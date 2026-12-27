@@ -121,6 +121,8 @@ the date which `sheet --photo esri` prints, and add a `note` with the date.
 Where the newer photo shows construction, trace what is finished, and write a
 `gap` for the rest.
 
+Read high bridges from Esri's photo, since DRAPP's leans there, up to 2 m.
+
 ## Trees and shadows
 
 - Lines run straight on below a tree.  Leave the row as is when the lines on

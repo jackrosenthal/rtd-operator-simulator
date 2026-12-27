@@ -1,5 +1,4 @@
-//! Lays streets as traced from aerial photos.  See "Traces" in
-//! `docs/ARCHITECTURE.md` for the files.
+//! Lays streets as traced from aerial photos.  See `docs/TRACING.md` for the files.
 
 use std::borrow::Cow;
 use std::collections::hash_map::Entry;

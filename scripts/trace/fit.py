@@ -48,6 +48,8 @@ def _outline_shift(flat, step=40.0, window=90.0, reach=0.75):
     # The strongest edge is that of the gutter, which lies about 0.6 m inside of
     # the curbs on both sides, and is brighter than the road.
     light = cv2.cvtColor(flat.image[:, :, ::-1], cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
+    # Painted lines are narrower.
+    light = cv2.morphologyEx(light, cv2.MORPH_OPEN, np.ones((6, 1), np.uint8))
     light = cv2.blur(light, (21, 3))
     up = np.zeros_like(light)
     n = 3
@@ -70,7 +72,7 @@ def _outline_shift(flat, step=40.0, window=90.0, reach=0.75):
     for k, c in enumerate(at):
         m = np.abs(s - c) < window / 2
         sides = score[:, m].sum(1) / np.maximum(count[:, m].sum(1), 1)[:, None, None]
-        total[k] = 5 * sides.sum(0).max(1) - np.abs(tries) * 50
+        total[k] = 5 * sides.sum(0).max(1) - tries**2 * 130
     # The outlines drift slowly.  Gutters and sidewalks look like curbs in places.
     stay = 1000 * np.abs(tries[:, None] - tries[None])
     back = np.zeros(total.shape, int)
