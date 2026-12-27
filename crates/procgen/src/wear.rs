@@ -7,7 +7,7 @@ use glam::{DVec2, Vec2};
 use rtd_core::world::{LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::ribbon::{Drift, Ribbon, street};
-use rtd_world::surface::{Ground, SurfaceBuilder};
+use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
 use crate::buildings::district::{District, district};
 use crate::drape::{Corner, Drape};
@@ -42,6 +42,7 @@ struct Brush<'a> {
     drape: &'a Drape<'a>,
     plan: &'a markings::Plan,
     origin: DVec2,
+    on: fn(&Triangle) -> bool,
 }
 
 /// Point at `t`, 0 to 1, between the middle two points of a smooth curve
@@ -52,8 +53,16 @@ fn bend([a, b, c, d]: [DVec2; 4], t: f64) -> DVec2 {
     b + ((rest * t + turn) * t + c - a) * t / 2.0
 }
 
-fn on_road(t: &rtd_world::surface::Triangle) -> bool {
+fn on_road(t: &Triangle) -> bool {
     matches!(t.ground, Ground::Road(_) | Ground::BusPad)
+}
+
+fn on_slabs(t: &Triangle) -> bool {
+    matches!(t.ground, Ground::Road(Surface::Concrete) | Ground::BusPad)
+}
+
+fn off_slabs(t: &Triangle) -> bool {
+    on_road(t) && t.ground != Ground::Road(Surface::Concrete)
 }
 
 impl Brush<'_> {
@@ -61,7 +70,7 @@ impl Brush<'_> {
         let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
         glyphs::orient(&mut q);
         let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, p, color)).collect();
-        self.drape.polygon(self.out, m, &c, lift, on_road);
+        self.drape.polygon(self.out, m, &c, lift, self.on);
     }
 
     /// Strip through `points`, each with the width and the opacity there.  The
@@ -87,7 +96,7 @@ impl Brush<'_> {
             let [a, b] = [points[i].0, points[i + 1].0];
             if (near(a) || near(b)) && !self.plan.renewed((a + b) / 2.0) {
                 let q = [w[0][0], w[1][0], w[1][1], w[0][1]];
-                self.drape.polygon(self.out, m, &q, LIFT, on_road);
+                self.drape.polygon(self.out, m, &q, LIFT, self.on);
             }
         }
     }
@@ -167,6 +176,7 @@ pub fn build(
             drape,
             plan,
             origin,
+            on: on_road,
         };
         for [a, b] in boulder::joints() {
             let (a, b) = (a - origin, b - origin);
@@ -192,20 +202,32 @@ pub fn build(
             drape,
             plan,
             origin,
+            on: on_road,
         };
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
         let slab = crate::stations::poured(e);
         match e.surface {
             s if slab || s == Surface::Concrete => {
+                if !slab {
+                    brush.on = on_slabs;
+                }
                 let slabs = ground::slabs_from(&b.roads, ix);
                 joints(&mut brush, &road, slabs, yards, m);
             }
             Surface::Asphalt => {
                 let name = e.name.map(|n| b.roads.names[n as usize].as_str());
+                brush.on = off_slabs;
                 asphalt(&mut brush, &road, name, plan.taken(ix), &mut dice, m);
+                if e.link {
+                    // Turn lanes begin on the slabs of their street.
+                    brush.on = on_slabs;
+                    let slabs = ground::slabs_from(&b.roads, ix);
+                    joints(&mut brush, &road, slabs, yards, m);
+                }
             }
             _ => {}
         }
+        brush.on = on_road;
         if markings::rebuilt(e) {
             anew(&mut brush, &road, plan.taken(ix), m);
         }
@@ -227,6 +249,7 @@ pub fn build(
         drape,
         plan,
         origin,
+        on: on_road,
     };
     for line in median::feet(b, part, origin) {
         swept(&mut brush, &line, m);
