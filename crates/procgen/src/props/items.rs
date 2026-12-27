@@ -46,6 +46,11 @@ pub enum Item {
     /// Downtown Boulder's globes on stone piers.
     Globe,
     PostTop,
+    /// Twenty Ninth Street's: a bell on the arm of a rust-brown post, with a
+    /// banner on the other side.
+    Bell {
+        banner: bool,
+    },
     StopSign {
         all_way: bool,
     },
@@ -80,6 +85,8 @@ pub enum Item {
     Bin {
         blue: bool,
     },
+    /// Drum of dark slats with a dome.
+    SlatBin,
     Hydrant,
     Bollard,
     BikeRack,
@@ -199,6 +206,108 @@ pub fn galvanized() -> Skin {
     Skin::new(Surface::MetalGalvanized.into(), GALVANIZED)
 }
 
+/// Steel of Twenty Ninth Street.
+const RUST: Color = rgb(0x5f3a30);
+
+fn bell(b: &mut Builder, p: &Palette, banner: bool, fine: bool) {
+    const TOP: f32 = 5.6;
+    const ARM: f32 = 4.75;
+    const REACH: f32 = 0.55;
+    let rust = p.painted(RUST);
+    let sides = if fine { 12 } else { 5 };
+    let base = Skin::new(Surface::ConcreteWall.into(), rgb(0xe0a860));
+    b.tube(
+        base,
+        -Vec3::Z * 0.2,
+        Vec3::Z * 0.75,
+        0.24,
+        0.24,
+        sides,
+        true,
+    );
+    b.tube(
+        rust,
+        Vec3::Z * 0.75,
+        Vec3::Z * 0.83,
+        0.15,
+        0.13,
+        sides,
+        true,
+    );
+    b.tube(rust, Vec3::Z * 0.8, Vec3::Z * TOP, 0.07, 0.07, sides, true);
+    for up in [ARM, ARM + 0.3] {
+        let from = Vec3::new(0.0, 0.0, up);
+        b.tube(rust, from, from + Vec3::X * REACH, 0.025, 0.025, 6, true);
+    }
+    let end = Vec3::new(REACH, 0.0, ARM + 0.34);
+    b.tube(rust, end, end - Vec3::Z * 0.62, 0.035, 0.035, 6, true);
+    let lens = Vec3::new(REACH, 0.0, 4.2);
+    b.lathe(
+        rust,
+        lens,
+        &[
+            (0.33, 0.0),
+            (0.33, 0.03),
+            (0.24, 0.12),
+            (0.12, 0.24),
+            (0.1, 0.36),
+        ],
+        if fine { 16 } else { 8 },
+    );
+    b.disc(
+        p.lamp(Lamp::Street),
+        lens + Vec3::Z * 0.01,
+        -Vec3::Z,
+        0.3,
+        sides,
+    );
+    if banner {
+        let cloth = p.flat(rgb(0x7f3b46));
+        let f = Frame::wall(Vec3::ZERO, Vec3::X);
+        b.rect(cloth, &f, -0.72, -0.1, 2.9, 4.4, 0.004);
+        b.rect(cloth, &f.flipped(), 0.1, 0.72, 2.9, 4.4, 0.004);
+        for up in [2.9, 4.4] {
+            let from = Vec3::new(0.0, 0.0, up);
+            b.tube(rust, from, from - Vec3::X * 0.75, 0.015, 0.015, 4, true);
+        }
+    }
+}
+
+fn slat_bin(b: &mut Builder, p: &Palette, fine: bool) {
+    const R: f32 = 0.3;
+    let black = p.painted(BLACK);
+    let n = if fine { 24 } else { 8 };
+    let dark = p.flat(rgb(0x121314));
+    b.tube(
+        dark,
+        Vec3::Z * 0.06,
+        Vec3::Z * 0.86,
+        R - 0.03,
+        R - 0.03,
+        n,
+        true,
+    );
+    if fine {
+        for i in 0..n {
+            let out = Vec2::from_angle(i as f32 * TAU / n as f32);
+            let f = Frame::facing((out * R).extend(0.0), out.to_angle());
+            b.rect(black, &f, -0.028, 0.028, 0.05, 0.88, 0.0);
+        }
+    }
+    b.lathe(
+        black,
+        Vec3::Z * 0.86,
+        &[
+            (R + 0.02, 0.0),
+            (R + 0.02, 0.05),
+            (0.24, 0.16),
+            (0.12, 0.22),
+            (0.0, 0.23),
+        ],
+        n,
+    );
+}
+
 /// Height of the bottom of a transit head.
 const BARS: f32 = 2.6;
 
@@ -221,7 +330,7 @@ impl Item {
             Item::ShelterOrange => (-0.45, &[(0.0, 1.2)], Some(1.8)),
             Item::ShelterLong(_) => (-0.48, &[(-2.6, 0.85), (2.6, 0.85)], None),
             Item::ShelterMaroon => (-2.45, &[(-6.6, 0.95), (0.0, 0.95), (6.6, 0.95)], None),
-            Item::TrashCan | Item::Bin { .. } => {
+            Item::TrashCan | Item::Bin { .. } | Item::SlatBin => {
                 return vec![Rest {
                     kind: RestKind::Can,
                     pos: DVec3::ZERO,
@@ -266,9 +375,12 @@ impl Item {
             | Item::Pendant => &[0.16, 0.012],
             Item::Delineator | Item::EdgePost => &[0.03, 0.01],
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
-            Item::Acorn | Item::Mall | Item::Globe | Item::PostTop | Item::Platform { .. } => {
-                &[0.1, 0.01]
-            }
+            Item::Acorn
+            | Item::Bell { .. }
+            | Item::Mall
+            | Item::Globe
+            | Item::PostTop
+            | Item::Platform { .. } => &[0.1, 0.01],
             Item::Lantern { .. } => &[0.14, 0.02],
             Item::ShelterVault(_)
             | Item::ShelterBlue
@@ -329,6 +441,7 @@ impl Item {
             Item::Mall => [0.0, 3.75],
             Item::Globe => [0.0, 4.35],
             Item::PostTop => [0.0, 3.9],
+            Item::Bell { .. } => [0.55, 4.2],
             Item::Platform { .. } => [0.0, 4.6],
             _ => return None,
         })
@@ -667,6 +780,8 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 sides.max(8),
             );
         }
+        Item::Bell { banner } => bell(b, p, banner, fine),
+        Item::SlatBin => slat_bin(b, p, fine),
         Item::StopSign { all_way } => {
             post(b, 3.0, fine);
             let f = Frame::facing(Vec3::new(0.045, 0.0, 2.55), 0.0);

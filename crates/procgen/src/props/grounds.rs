@@ -5,7 +5,7 @@
 
 use std::sync::LazyLock;
 
-use glam::{DVec2, Vec2, Vec3};
+use glam::{DVec2, Vec2, Vec3, Vec4};
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{Prop, PropKind};
 use rtd_render::{MaterialId, MeshData, Surface};
@@ -152,6 +152,10 @@ struct Bed {
     cap: Option<Finish>,
     #[serde(default = "soil")]
     soil: Pattern,
+    /// Whether the soil reaches the top of the wall, e.g., for the paving of a
+    /// curb extension.
+    #[serde(default)]
+    flush: bool,
     #[serde(default)]
     plants: Vec<Plants>,
 }
@@ -248,6 +252,8 @@ impl TryFrom<String> for Style {
     fn try_from(s: String) -> Result<Self, String> {
         Ok(Self(match s.as_str() {
             "Acorn" => Item::Acorn,
+            "Bell" => Item::Bell { banner: false },
+            "Bell Banner" => Item::Bell { banner: true },
             "Bench" => Item::Bench,
             "Bike Rack" => Item::BikeRack,
             "Bollard" => Item::Bollard,
@@ -257,6 +263,9 @@ impl TryFrom<String> for Style {
             "Green Bin" => Item::Bin { blue: false },
             "Post Top" => Item::PostTop,
             "Shoebox" => Item::Shoebox,
+            "Slat Bin" => Item::SlatBin,
+            "Stop Sign" => Item::StopSign { all_way: false },
+            "Stop Sign All Way" => Item::StopSign { all_way: true },
             "Trash Can" => Item::TrashCan,
             "Tub" => Item::Tub,
             "Wheel Stop" => Item::WheelStop,
@@ -403,6 +412,7 @@ fn bed(s: &mut Site, b: &Bed) {
     const STEP: f32 = 2.5;
     /// From the top of the wall to the soil.
     const SUNK: f32 = 0.08;
+    let sunk = if b.flush { 0.0 } else { SUNK };
     let ring = &b.outline.ring;
     if let Some(wall) = b.wall.filter(|_| b.height > 0.0) {
         let outer: Vec<Vec2> = (0..ring.len())
@@ -419,7 +429,7 @@ fn bed(s: &mut Site, b: &Bed) {
         let cap = b.cap.unwrap_or(wall).skin(p);
         let (wall, up) = (wall.skin(p), Vec3::Z * b.height);
         let soil = Skin::new(b.soil.surface.into(), b.soil.tint);
-        let tops: Vec<f32> = feet.iter().map(|p| p.z + b.height - SUNK).collect();
+        let tops: Vec<f32> = feet.iter().map(|p| p.z + b.height - sunk).collect();
         for out in [&mut s.near, &mut s.far] {
             for (i, a) in feet.iter().enumerate() {
                 let j = (i + 1) % feet.len();
@@ -428,7 +438,7 @@ fn bed(s: &mut Site, b: &Bed) {
                 out.quad(wall, [a - down, z - down, z + up, a + up]);
                 let [c, d] = [inner[j].extend(z.z), inner[i].extend(a.z)].map(|p| p + up);
                 out.quad(cap, [a + up, z + up, c, d]);
-                let deep = Vec3::Z * SUNK;
+                let deep = Vec3::Z * sunk;
                 out.quad(cap, [c - deep, d - deep, d, c]);
             }
             fill(out, soil, &inner, &tops);
@@ -439,7 +449,7 @@ fn bed(s: &mut Site, b: &Bed) {
     }
     // Leaves reach past the root.
     let room = if b.height > 0.0 { b.thick } else { 0.0 };
-    let up = (b.height - SUNK).max(0.0);
+    let up = (b.height - sunk).max(0.0);
     for (i, p) in b.plants.iter().enumerate() {
         let mut r = Rng::new(i as u64 ^ u64::from(ring[0].x.to_bits()) << 8);
         let open = inset(ring, room + 0.3 * p.size);
@@ -461,6 +471,10 @@ fn bed(s: &mut Site, b: &Bed) {
 fn fill(b: &mut Builder, skin: Skin, ring: &[Vec2], tops: &[f32]) {
     let (points, corners) = triangulate(&polygon(ring));
     for t in corners.as_chunks::<3>().0 {
-        b.tri(skin, t.map(|i| points[i as usize].extend(tops[i as usize])));
+        let i = t.map(|i| {
+            let (p, top) = (points[i as usize], tops[i as usize]);
+            b.vertex(p.extend(top), Vec3::Z, Vec4::X + Vec4::W, p, skin.color)
+        });
+        b.indices(skin.mat, &i);
     }
 }

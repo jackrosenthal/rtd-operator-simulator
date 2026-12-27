@@ -1039,7 +1039,12 @@ pub(crate) fn tone(at: Vec2, item: Item) -> [f32; 3] {
     let kelvin = |k: f32| rtd_render::kelvin(k * 1.4);
     if matches!(
         item,
-        Item::Acorn | Item::Lantern { .. } | Item::Mall | Item::Globe | Item::PostTop
+        Item::Acorn
+            | Item::Bell { .. }
+            | Item::Lantern { .. }
+            | Item::Mall
+            | Item::Globe
+            | Item::PostTop
     ) {
         return kelvin(3000.0);
     }
