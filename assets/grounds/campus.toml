@@ -237,3 +237,54 @@ plants = [{ kind = "Reed", every = 1.2, size = 0.4 }]
 [[place.bed]]
 outline = [[-23013.0, 28399.7], [-23011.7, 28402.2], [-23010.0, 28401.5], [-23012.3, 28398.7]]
 plants = [{ kind = "Reed", every = 1.2, size = 0.4 }]
+
+[[place]]
+name = "Hotels at Broadway and University Avenue"
+evidence = """An aerial of October 2025 gives the courtyard, the lawn, the beds,
+and the racks.  Photos of the same month show the pale walls, the spruces, and
+the young trees.  The heights of the walls and the plants are estimates."""
+sources = [
+  "aerial/Esri World Imagery, October 22, 2025",
+  "reference-images/cu-boulder-broadway/broadway-118.jpg",
+  "reference-images/cu-boulder-broadway/broadway-128.jpg",
+]
+# Trees of the lots before the hotels.
+clear = [
+  [[-23658.0, 28729.0], [-23655.5, 28722.0], [-23648.0, 28704.0], [-23643.5, 28694.0], [-23636.5, 28680.0], [-23632.0, 28674.0], [-23611.0, 28674.0], [-23611.0, 28694.0], [-23611.0, 28724.0], [-23650.0, 28724.0], [-23655.4, 28729.6]],
+  [[-23660.5, 28728.0], [-23655.0, 28728.0], [-23655.0, 28760.0], [-23645.0, 28762.0], [-23645.0, 28769.0], [-23654.0, 28769.0], [-23660.5, 28758.0]],
+  [[-23628.0, 28554.5], [-23614.0, 28554.5], [-23611.0, 28550.8], [-23605.5, 28550.8], [-23607.0, 28557.0], [-23635.0, 28611.5], [-23653.0, 28606.0]],
+]
+paving = [
+  { outline = [[[-23650.2, 28723.0], [-23593.5, 28723.0], [-23593.5, 28694.0], [-23626.6, 28694.0], [-23626.6, 28679.3], [-23593.0, 28679.3], [-23575.6, 28679.3], [-23573.5, 28672.8], [-23632.0, 28672.8], [-23635.0, 28681.0], [-23643.3, 28698.5], [-23646.8, 28708.0], [-23650.8, 28719.4]]], finish = "Slabs c0b3a3" },
+  { outline = [[[-23636.5, 28714.9], [-23617.6, 28714.9], [-23617.6, 28703.1], [-23636.5, 28703.1]]], finish = "Turf 46612f" },
+]
+tree = [
+  { species = "Spruce", at = [[-23640.2, 28704.0, 6.5], [-23642.6, 28714.2, 5.2]] },
+  { species = "Honeylocust", at = [[-23646.6, 28715.0, 4.4], [-23639.4, 28696.4, 4.6], [-23637.4, 28689.0, 4.2], [-23615.9, 28675.9, 4.6], [-23600.5, 28675.9, 4.4], [-23586.0, 28675.0, 4.4]] },
+]
+piece = [{ style = "Bike Hoop", at = [[-23621.2, 28673.6, 0.0], [-23619.1, 28673.6, 0.0], [-23617.0, 28673.6, 0.0], [-23614.9, 28673.6, 0.0], [-23612.8, 28673.6, 0.0]] }]
+
+[[place.bed]]
+outline = [[-23648.8, 28717.0], [-23643.1, 28717.0], [-23640.4, 28711.3], [-23643.0, 28706.6], [-23645.2, 28708.4]]
+height = 0.7
+wall = "Paint d3d0ca"
+plants = [{ kind = "Brush", every = 1.7, size = 0.5 }, { kind = "Reed", every = 1.3, size = 0.5 }]
+
+[[place.bed]]
+outline = [[-23642.4, 28705.3], [-23638.8, 28704.9], [-23636.6, 28695.0], [-23634.4, 28684.0], [-23641.0, 28697.6]]
+height = 0.5
+wall = "Paint d3d0ca"
+plants = [{ kind = "Brush", every = 1.7, size = 0.5 }, { kind = "Reed", every = 1.3, size = 0.5 }]
+
+[[place.bed]]
+outline = [[-23595.0, 28676.2], [-23576.5, 28676.2], [-23576.5, 28677.3], [-23595.0, 28677.3]]
+height = 0.5
+wall = "Paint d3d0ca"
+plants = [{ kind = "Reed", every = 1.1, size = 0.45 }]
+
+# Beside the walk below the gray block.
+[[place.bed]]
+outline = [[-23619.0, 28581.2], [-23617.9, 28581.8], [-23627.1, 28599.7], [-23628.2, 28599.1]]
+height = 0.9
+wall = "ConcretePanel a8a090"
+plants = [{ kind = "Juniper", every = 1.3, size = 0.5 }]
