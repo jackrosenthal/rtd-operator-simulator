@@ -2046,3 +2046,294 @@ line = [
 ]
 confidence = "confirmed"
 source = "Paint in DRAPP 2022; Street View of 2026 shows the same lanes"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, turn past the Wynkoop end"
+way = 317528303
+lanes = ">drive 4.0"
+line = [
+  [39.7534999, -105.0003228],
+  [39.7534777, -105.0003239],
+  [39.7534562, -105.0003310],
+  [39.7534364, -105.0003439],
+  [39.7534192, -105.0003620],
+  [39.7533442, -105.0004597],
+  [39.7533278, -105.0004875],
+  [39.7533176, -105.0005199],
+  [39.7533141, -105.0005547],
+  [39.7533177, -105.0005894],
+  [39.7533281, -105.0006217],
+  [39.7533447, -105.0006494],
+  [39.7534366, -105.0007679],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 792725681
+lanes = ">drive 4.0"
+line = [
+  [39.7534366, -105.0007679],
+  [39.7535529, -105.0009177],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 793334694
+lanes = ">drive 4.0"
+line = [
+  [39.7535529, -105.0009177],
+  [39.7537342, -105.0011513],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 1429334103
+lanes = ">drive 4.0"
+line = [
+  [39.7537342, -105.0011513],
+  [39.7538882, -105.0013496],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 1429334115
+lanes = ">drive 4.0"
+line = [
+  [39.7538882, -105.0013496],
+  [39.7540216, -105.0015216],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 1429334109
+lanes = ">drive 4.0"
+line = [
+  [39.7540216, -105.0015216],
+  [39.7541666, -105.0017083],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 1429334102
+lanes = ">drive 4.0"
+line = [
+  [39.7541666, -105.0017083],
+  [39.7543205, -105.0019066],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 783472440
+lanes = ">drive 4.0"
+line = [
+  [39.7543205, -105.0019066],
+  [39.7544636, -105.0020909],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 790913734
+lanes = ">drive 4.0"
+line = [
+  [39.7544636, -105.0020909],
+  [39.7546264, -105.0023007],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 793114288
+lanes = ">drive 4.0"
+line = [
+  [39.7546264, -105.0023007],
+  [39.7547976, -105.0025212],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, passing lane"
+way = 792932221
+lanes = ">drive 4.0"
+line = [
+  [39.7547976, -105.0025212],
+  [39.7549611, -105.0027319],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, southwest side, turn past the Chestnut end"
+way = 793334768
+lanes = ">drive 4.0"
+line = [
+  [39.7549611, -105.0027319],
+  [39.7550313, -105.0028224],
+  [39.7550528, -105.0028436],
+  [39.7550778, -105.0028569],
+  [39.7551047, -105.0028614],
+  [39.7551315, -105.0028567],
+  [39.7551564, -105.0028432],
+  [39.7551778, -105.0028218],
+  [39.7552528, -105.0027242],
+  [39.7552692, -105.0026963],
+  [39.7552794, -105.0026639],
+  [39.7552829, -105.0026292],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, turn past the Chestnut end"
+way = 645763987
+lanes = ">drive 4.0"
+line = [
+  [39.7552829, -105.0026292],
+  [39.7552793, -105.0025945],
+  [39.7552689, -105.0025622],
+  [39.7552523, -105.0025344],
+  [39.7552325, -105.0025089],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334113
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7552325, -105.0025089],
+  [39.7550933, -105.0023296],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334108
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7550933, -105.0023296],
+  [39.7548660, -105.0020366],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334112
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7548660, -105.0020366],
+  [39.7547095, -105.0018351],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334104
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7547095, -105.0018351],
+  [39.7545211, -105.0015923],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334105
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7545211, -105.0015923],
+  [39.7543876, -105.0014204],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334110
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7543876, -105.0014204],
+  [39.7542171, -105.0012007],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334106
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7542171, -105.0012007],
+  [39.7540657, -105.0010057],
+]
+confidence = "inferred"
+source = "RTD's Operators Guide for staging at B12 to B22, and RTD's floor plan for the width"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334114
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7540657, -105.0010057],
+  [39.7539150, -105.0008115],
+]
+confidence = "inferred"
+source = "RTD's Operators Guide for staging at B12 to B22, and RTD's floor plan for the width"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, beside the staging lane"
+way = 1429334107
+lanes = ">parking 4.7 >drive 3.6 >shoulder 4.7"
+line = [
+  [39.7539150, -105.0008115],
+  [39.7537656, -105.0006190],
+]
+confidence = "inferred"
+source = "RTD's Operators Guide for staging at B12 to B22, and RTD's floor plan for the width"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, passing lane"
+way = 1429334101
+lanes = ">drive 4.0"
+line = [
+  [39.7537656, -105.0006190],
+  [39.7536589, -105.0004816],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"
+
+[[redrawn]]
+place = "Union Station bus concourse, northeast side, to the ramp toward Wynkoop Street"
+way = 1429334111
+lanes = ">drive 4.0"
+line = [
+  [39.7536589, -105.0004816],
+  [39.7535656, -105.0003615],
+  [39.7535463, -105.0003419],
+  [39.7535240, -105.0003288],
+  [39.7534999, -105.0003228],
+]
+confidence = "inferred"
+source = "RTD's floor plan of the concourse, and the space which 45-foot and 60-foot buses need"

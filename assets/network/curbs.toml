@@ -1441,3 +1441,165 @@ heading = 308.7
 sign = [39.6113006, -105.0160368]
 confidence = "confirmed"
 source = "Bus standing at the gate in DRAPP 2022"
+
+[[bay]]
+stop_id = "34321"
+place = "Union Station bus concourse, Gate B2"
+front = [39.7536103, -105.0008958]
+heading = 315.2
+sign = [39.7536162, -105.0008715]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34322"
+place = "Union Station bus concourse, Gate B3"
+front = [39.7537646, -105.0010838]
+heading = 324.2
+sign = [39.7537676, -105.0010585]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34323"
+place = "Union Station bus concourse, Gate B4"
+front = [39.7539304, -105.0012965]
+heading = 324.2
+sign = [39.7539334, -105.0012712]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34324"
+place = "Union Station bus concourse, Gate B5"
+front = [39.7540673, -105.0014739]
+heading = 324.2
+sign = [39.7540703, -105.0014486]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34325"
+place = "Union Station bus concourse, Gate B6"
+front = [39.7542242, -105.0016720]
+heading = 325.2
+sign = [39.7542268, -105.0016466]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34326"
+place = "Union Station bus concourse, Gate B7"
+front = [39.7543755, -105.0018684]
+heading = 324.2
+sign = [39.7543784, -105.0018431]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34327"
+place = "Union Station bus concourse, Gate B8"
+front = [39.7545200, -105.0020541]
+heading = 324.2
+sign = [39.7545230, -105.0020288]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34328"
+place = "Union Station bus concourse, Gate B9"
+front = [39.7546920, -105.0022743]
+heading = 322.2
+sign = [39.7546957, -105.0022492]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34329"
+place = "Union Station bus concourse, Gate B10"
+front = [39.7548524, -105.0024825]
+heading = 322.2
+sign = [39.7548560, -105.0024573]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34330"
+place = "Union Station bus concourse, Gate B11"
+front = [39.7550254, -105.0027022]
+heading = 322.2
+sign = [39.7550290, -105.0026771]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34310"
+place = "Union Station bus concourse, Gate B13"
+front = [39.7549925, -105.0022937]
+heading = 135.2
+sign = [39.7549866, -105.0023181]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34311"
+place = "Union Station bus concourse, Gate B14"
+front = [39.7548175, -105.0020838]
+heading = 142.2
+sign = [39.7548138, -105.0021089]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34313"
+place = "Union Station bus concourse, Gate B15"
+front = [39.7546541, -105.0018730]
+heading = 142.2
+sign = [39.7546504, -105.0018981]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34314"
+place = "Union Station bus concourse, Gate B16"
+front = [39.7544848, -105.0016567]
+heading = 142.2
+sign = [39.7544811, -105.0016818]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34312"
+place = "Union Station bus concourse, Gate B17"
+front = [39.7543123, -105.0014343]
+heading = 143.2
+sign = [39.7543089, -105.0014595]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34315"
+place = "Union Station bus concourse, Gate B18"
+front = [39.7541577, -105.0012348]
+heading = 144.2
+sign = [39.7541548, -105.0012600]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34316"
+place = "Union Station bus concourse, Gate B19"
+front = [39.7540022, -105.0010353]
+heading = 144.2
+sign = [39.7539992, -105.0010606]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
+
+[[bay]]
+stop_id = "34319"
+place = "Union Station bus concourse, Gate B22"
+front = [39.7535380, -105.0003991]
+heading = 135.2
+sign = [39.7535320, -105.0004235]
+confidence = "inferred"
+source = "RTD's floor plan: front door beside the sign, 15 cm from the curb"
