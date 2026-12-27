@@ -171,7 +171,14 @@ impl Zones {
             let parts = match (kind, base) {
                 (AreaKind::Platform, Some(top)) => {
                     let level = |rail: f64, step: f64| (rail + step - top).abs() < 1.5;
-                    beside_tracks(input, outer, holes, [0.07, 10.0], level)
+                    let mut parts = beside_tracks(input, outer, holes, [0.07, 10.0], level);
+                    // Trains stop beside edges, not beside the short pieces
+                    // which the cut leaves.
+                    for (outer, _) in &mut parts {
+                        outer.extend(outer.first().copied());
+                        *outer = thin(outer, 0.02);
+                    }
+                    parts
                 }
                 _ => vec![(outer, holes)],
             };
