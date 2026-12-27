@@ -37,8 +37,8 @@ use crate::turns::{self, Bus, Done, Outcome};
 use crate::vertical::{self, Line};
 use crate::{
     abutments, apart, bends, boarding, busways, corners, curbing, ends, folds, geom, glide, ground,
-    halls, hop, islands, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
-    strands, tiles, traced, underpass, whole,
+    halls, hop, islands, lanes, layers, paths, pavement, paving, restored, ridership, shoulders,
+    sidewalks, strands, tiles, traced, underpass, whole,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.

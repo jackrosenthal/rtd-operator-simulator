@@ -370,6 +370,28 @@ fn crosses(road: &[DVec2], track: &[DVec2]) -> bool {
     })
 }
 
+/// Whether a track ends on a street, at an angle.  The next piece of the track
+/// may be the only one which meets the middle.
+fn ends_on(road: &Ribbon, track: &[DVec2]) -> bool {
+    /// Sine of the least angle.
+    const ANGLE: f64 = 0.35;
+    let n = track.len();
+    if n < 2 {
+        return false;
+    }
+    [(track[0], track[1]), (track[n - 1], track[n - 2])]
+        .iter()
+        .any(|&(end, next)| {
+            let along = (next - end).normalize_or_zero();
+            (1..road.p.len()).any(|i| {
+                let (a, b) = (road.p[i - 1], road.p[i]);
+                let half = road.half[i - 1].max(road.half[i]);
+                let turn = (b - a).normalize_or_zero().perp_dot(along);
+                turn.abs() > ANGLE && distance(&[a, b], end) < half
+            })
+        })
+}
+
 /// Whether `p` lies within `room` meters of a road's pavement.
 fn reaches(roads: &[&Ribbon], p: DVec2, room: f64) -> bool {
     roads.iter().any(|r| {
@@ -845,7 +867,8 @@ impl Inputs<'_> {
             .iter()
             .map(|t| {
                 let all = drawn.iter().copied().chain(&paths);
-                all.filter(|r| base && !t.in_street && crosses(&r.p, &t.p))
+                all.filter(|_| base && !t.in_street)
+                    .filter(|r| crosses(&r.p, &t.p) || ends_on(r, &t.p))
                     .collect()
             })
             .collect();
