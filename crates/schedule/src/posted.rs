@@ -345,7 +345,7 @@ impl Posted {
             smooth(limits);
         });
         Self {
-            signs: signs(net, &runs, &cab, &next),
+            signs: signs(net, rails, &runs, &cab, &next),
             ways: cab,
         }
     }
@@ -375,6 +375,7 @@ fn settle(runs: &[Run], ways: &mut Ways, change: impl Fn(usize, &mut [u8])) {
 
 fn signs(
     net: &Network,
+    rails: &RailGraph,
     runs: &[Run],
     ways: &Ways,
     next: &FxHashMap<u32, Vec<Fork>>,
@@ -423,21 +424,30 @@ fn signs(
             out.push(sign(r, i, mph, branch));
         }
     }
-    // The operator of a train which starts here has passed no sign.
+    // Signs past platforms repeat the limit.
     for r in runs {
-        const BEFORE: f64 = 100.0;
-        const AFTER: f64 = 200.0;
-        let first = &net.patterns[r.pattern.ix()].stops[0];
-        let start = f64::from(first.dist) + 66.0;
-        let i = r.cells.partition_point(|c| c.dist < start);
-        let near = r
-            .cells
-            .iter()
-            .filter(|c| (start - BEFORE..start + AFTER).contains(&c.dist))
-            .any(|c| posted.contains(&(c.way, c.at)));
-        if i < r.cells.len() && !near {
-            posted.insert((r.cells[i].way, r.cells[i].at));
-            out.push(sign(r, i, r.read(ways)[i], None));
+        const PAST: f64 = 66.0;
+        const AHEAD: f64 = 150.0;
+        let stops = &net.patterns[r.pattern.ix()].stops;
+        let limits = r.read(ways);
+        for (k, stop) in stops[..stops.len() - 1].iter().enumerate() {
+            let start = f64::from(stop.dist) + PAST;
+            let i = r.cells.partition_point(|c| c.dist < start);
+            let Some(cell) = r.cells.get(i) else {
+                continue;
+            };
+            let street = rails.edges[(cell.way / 2) as usize].in_street;
+            let mut near = r.cells[..i]
+                .iter()
+                .rev()
+                .take_while(|c| c.dist > start - PAST);
+            let mut ahead = r.cells[i..].iter().take_while(|c| c.dist < start + AHEAD);
+            let seen = |c: &Cell| posted.contains(&(c.way, c.at));
+            if (street && k > 0) || near.any(seen) || ahead.any(seen) {
+                continue;
+            }
+            posted.insert((cell.way, cell.at));
+            out.push(sign(r, i, limits[i], None));
         }
     }
     out

@@ -31,6 +31,7 @@ quiet_a = { title = "CBS Colorado, A Line quiet zones", url = "https://www.cbsne
 quiet_g = { title = "CBS Colorado, G Line quiet zones", url = "https://www.cbsnews.com/colorado/news/rtd-g-line-quiet-zones-wheat-ridge-arvada-commuter-rail" }
 longer_a = { title = "Streetsblog Denver, longer airport trains (February 28, 2019)", url = "https://denver.streetsblog.org/2019/02/28/longer-airport-trains-rolling-after-ridership-increased-6-percent/" }
 osm = { title = "OpenStreetMap", url = "https://www.openstreetmap.org/copyright" }
+crossing_photo = { title = "Google Street View, East 124th Avenue in Thornton, July 2026", url = "" }
 geometry = { title = "Estimate from OpenStreetMap curves and the 2009 commuter rail superelevation formula", url = "" }
 game = { title = "Game assumption", url = "" }
 
@@ -1718,27 +1719,10 @@ limits = [
   { mph = 15, start = [39.739749, -105.006894], end = [39.740368, -105.006742] },
 ]
 
-# Curves which call for at least 15 mph less than the guide shows, at 6 inches
-# of superelevation and 3 inches of unbalance.
-[[segment]]
-id = "curves"
-corridor = "all"
-from = "all"
-to = "all"
-source = "geometry"
-confidence = "assumed"
-limits = [
-  # Ball Arena
-  { mph = 40, start = [39.74887, -105.00908], end = [39.74989, -105.00787] },
-  # From the Southeast line to I-225, from the south
-  { mph = 40, start = [39.63124, -104.90667], end = [39.63497, -104.90378] },
-  # Iliff
-  { mph = 20, start = [39.67396, -104.82631], end = [39.67573, -104.82751] },
-]
-
 # ----------------------------------------------- Commuter rail speeds ----
 # RTD publishes one commuter rail limit, 79 mph, and says that one curve on the
-# A Line is limited to 20 mph.  Every other number here is an estimate: the
+# A Line is limited to 20 mph.  A photo shows 45 mph on the N Line south of East
+# 124th Avenue.  Every other number here is an estimate: the
 # speed which a curve allows with 5.5 inches of total superelevation, the
 # preferred maximum in RTD's 2009 criteria, rounded down to 5 mph.  Positive
 # train control enforces the real limits, so replace these when RTD's arrive.
@@ -1882,7 +1866,19 @@ limits = [
   { mph = 50, mi = [11.47, 11.84], start = [39.892773, -104.95873], end = [39.897609, -104.961089] },
   { mph = 79, mi = [11.84, 12.94], start = [39.897609, -104.961089], end = [39.913307, -104.958377] },
   { mph = 55, mi = [12.94, 13.20], start = [39.913307, -104.958377], end = [39.917039, -104.958922] },
-  { mph = 79, mi = [13.20, 13.68], start = [39.917039, -104.958922], end = [39.923514, -104.962382] },
+  { mph = 79, mi = [13.20, 13.39], start = [39.917039, -104.958922], end = [39.919569, -104.960232] },
+]
+
+# The sign faces trains which leave Eastlake, ahead of the switch to single
+# track.  The other direction, and where the limit ends, are inferred.
+[[estimate]]
+line = "N"
+from = "union-cr"
+to = "124th"
+source = "crossing_photo"
+confidence = "inferred"
+limits = [
+  { mph = 45, mi = [13.39, 13.68], start = [39.919569, -104.960232], end = [39.923514, -104.962382] },
 ]
 
 # ------------------------------------------------------- Single track ----

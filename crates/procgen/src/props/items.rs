@@ -246,8 +246,11 @@ pub enum Item {
 /// What holds up a sign beside the tracks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mount {
-    /// A pole of the overhead wires, on the origin.
-    Pole,
+    /// A pole of the overhead wires, on the origin.  The sign hangs toward
+    /// the track, which may lie to the left of a viewer.
+    Pole {
+        left: bool,
+    },
     Post,
     /// A post over a sidewalk, with room to walk below.
     Walk,
@@ -1822,9 +1825,9 @@ fn arrow(b: &mut Builder, p: &Palette, f: &Frame, path: &[Vec2], scale: f32) {
 
 /// Size of a plate with a limit for trains.
 pub(super) fn rail_plate(commuter: bool) -> Vec2 {
-    // 18 by 24 inches, judged from a photo at County Line station.  No photo
-    // shows the commuter lines' signs.
-    Vec2::new(0.457, 0.61) * if commuter { 4.0 / 3.0 } else { 1.0 }
+    // Judged from photos: 18 by 24 inches at County Line, Garrison, Knox, and
+    // Perry stations, and 18 inches square on the N Line at East 124th Avenue.
+    Vec2::new(0.457, if commuter { 0.457 } else { 0.61 })
 }
 
 fn rail_limit(
@@ -1837,39 +1840,47 @@ fn rail_limit(
     fine: bool,
 ) {
     let size = rail_plate(commuter);
-    let k = size.y / 0.61;
-    let foot = if mount == Mount::Walk { 2.15 } else { 1.75 };
-    let ahead = if mount == Mount::Pole {
-        0.18
+    let foot = if commuter || mount == Mount::Walk {
+        2.15
     } else {
-        post(b, foot + size.y, fine);
-        0.045
+        1.9
+    };
+    let (ahead, aside) = match mount {
+        Mount::Pole { left } => (0.18, if left { -0.1 } else { 0.1 }),
+        _ => {
+            post(b, foot + size.y, fine);
+            (0.045, 0.0)
+        }
     };
     let mut plate_at = |u: f32, mph: u8, way: Option<(f32, bool)>| {
-        let f = Frame::facing(Vec3::new(ahead, 0.0, foot), 0.0).moved(u, 0.0, 0.0);
+        let f = Frame::facing(Vec3::new(ahead, 0.0, foot), 0.0).moved(u + aside, 0.0, 0.0);
         let w = size.x / 2.0;
-        plate(
-            b,
-            p,
-            &f,
-            &rounded([-w, 0.0, w, size.y], [0.045 * k; 4]),
-            BLACK,
-        );
-        let e = 0.009 * k;
-        let white = rounded([-w + e, e, w - e, size.y - e], [0.036 * k; 4]);
+        // Only the light rail sign has a border.
+        let e = if commuter { 0.0 } else { 0.009 };
+        let edge = if commuter { WHITE } else { BLACK };
+        plate(b, p, &f, &rounded([-w, 0.0, w, size.y], [0.045; 4]), edge);
+        let white = rounded([-w + e, e, w - e, size.y - e], [0.045 - e; 4]);
         face(b, p.sheeted(WHITE), &f.moved(0.0, 0.0, 0.002), &white);
         let mut line = |u: f32, v: f32, height: f32, text: &str| {
-            let t = Text::new(Font::Highway, height * k, BLACK).align(Align::Center);
-            p.label(b, &f.moved(u * k, v * k, 0.004), text, &t);
+            let t = Text::new(Font::Highway, height, BLACK).align(Align::Center);
+            p.label(b, &f.moved(u, v, 0.004), text, &t);
         };
-        line(0.0, 0.505, 0.066, "SPEED");
-        line(0.0, 0.415, 0.066, "LIMIT");
-        line(0.0, 0.055, 0.055, "MPH");
+        if !commuter {
+            line(0.0, 0.505, 0.066, "SPEED");
+            line(0.0, 0.415, 0.066, "LIMIT");
+            line(0.0, 0.055, 0.055, "MPH");
+        }
         let Some((side, turns)) = way else {
-            line(0.0, 0.155, 0.215, &mph.to_string());
+            let (v, height) = if commuter {
+                (0.107, 0.243)
+            } else {
+                (0.155, 0.215)
+            };
+            line(0.0, v, height, &mph.to_string());
             return;
         };
-        line(-0.055 * side, 0.165, 0.17, &mph.to_string());
+        let low = if commuter { 0.021 } else { 0.0 };
+        line(-0.055 * side, 0.165 - low, 0.17, &mph.to_string());
         let path: &[[f32; 2]] = if turns {
             &[[-0.02, 0.15], [-0.02, 0.22], [0.0, 0.265], [0.03, 0.285]]
         } else {
@@ -1877,9 +1888,9 @@ fn rail_limit(
         };
         let path: Vec<Vec2> = path
             .iter()
-            .map(|q| Vec2::new(side * (0.16 + q[0]), q[1]) * k)
+            .map(|q| Vec2::new(side * (0.16 + q[0]), q[1] - low))
             .collect();
-        arrow(b, p, &f.moved(0.0, 0.0, 0.004), &path, 0.3 * k);
+        arrow(b, p, &f.moved(0.0, 0.0, 0.004), &path, 0.3);
     };
     match branch {
         None => plate_at(0.0, mph, None),
