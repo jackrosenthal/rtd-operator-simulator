@@ -3,3 +3,10 @@ line 39.7638169,-104.7759566 39.7639714,-104.7759552 39.7643742,-104.7759544 39.
 trips 232
 map 0 74 <drive center:left >drive >parking
 map 74 82 <drive center:left >drive
+note 0 82 the arrows, the lane line, the stop bar, and the crosswalk are from Esri's photo of September 26, 2025, since the signal was built after 2022
+photo esri 22 82 aligned
+stop > 63.9
+walk 67.3
+7 22 curb@6 <drive yy@1.05/1.2 >drive:left none@-2.1 >drive:through+right curb@-6.1/-5.8
+22 58 curb@=6 <drive yy@1.2/1.4 >drive:left solid@-2.2/-2.05 >drive:through+right curb@-5.7/-5.5
+58 63 curb@=6.1/6.8 <drive yy@1.4 >drive:left solid@-2.05 >drive:through+right curb@=-5.6/-7.2

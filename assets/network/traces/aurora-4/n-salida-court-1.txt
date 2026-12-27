@@ -5,3 +5,17 @@ map 0 70 <drive >drive >parking
 map 70 98 <parking <drive >drive >parking
 map 98 114 <drive >drive >parking
 map 114 128 <parking <drive >drive >parking
+note 81 the crosswalk is from Esri's photo of September 26, 2025
+stop < 8.7 3.9/-.6
+stop > 126.5 -1/-5
+walk 81
+9 17 curb@4 <drive yy@-.35 >drive curb@=-4.9
+17 23 curb@=4.1 <drive none@-.3/-.2 >drive curb@=-4.8
+23 37 curb@=4.1 <drive ydash@-.2/0 >drive curb@=-4.5
+37 54 curb@=4.2 <drive ydash@0/.3 >drive curb@=-4.5
+54 73 curb@4.3 <drive none@.2/.1 >drive curb@=-4.5
+73 96 curb@=4.2/4.1 <drive none@.1 >drive none@-4.4 >shoulder curb@=-8.1
+96 121 curb@=4 <drive none@.1/0 >drive curb@=-4.6/-4.8
+121 126 curb@=4.3/5 <drive yy@-.1/-.3 >drive curb@=-4.9
+good 73 73
+good 96 96

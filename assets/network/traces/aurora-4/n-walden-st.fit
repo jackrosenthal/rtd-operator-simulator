@@ -1,0 +1,18 @@
+street North Walden Street
+line 39.7638169,-104.7759566 39.7639714,-104.7759552 39.7643742,-104.7759544 39.7644677,-104.7759557 39.7645118,-104.7759573 39.7645566,-104.7759597
+curb <drive yy >drive:left none >drive:through+right curb
+7.0 5.75 1.09 -2.10 -6.10
+22.0 5.96 1.12 -2.20 -5.77
+curb <drive yy >drive:left solid >drive:through+right curb
+22.0 5.96 1.12 -2.20 -5.77
+32.0 6.00 1.09 -2.30 -5.74
+41.0 6.00 1.13 -2.26 -5.59
+48.0 6.00 1.19 -2.15 -5.51
+58.0 6.05 1.28 -1.98 -5.50
+curb <drive yy >drive:left solid >drive:through+right curb
+58.0 6.05 1.28 -1.98 -5.50
+63.0 6.80 1.35 -1.88 -7.20
+note 0 82 the arrows, the lane line, the stop bar, and the crosswalk are from Esri's photo of September 26, 2025, since the signal was built after 2022
+photo esri 22 82 aligned
+stop > 64.0/64.0 1.4 -7.2
+walk 67.3/67.3 6.8 -7.2

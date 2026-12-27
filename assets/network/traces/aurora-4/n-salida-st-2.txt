@@ -3,3 +3,11 @@ line 39.7645450,-104.7742859 39.7645421,-104.7740611 39.7645409,-104.7738878 39.
 trips 246
 map 2 79 <shoulder <drive <drive <shoulder median >shoulder >drive >drive
 map 79 164 <drive <drive <shoulder median >shoulder >drive >drive
+walk 160.2/160.2
+6 42 curb@10.9/10.6 <drive dash@6.3/6.5 <drive solid@2.5/2.7 <drive:left yy@-1.1/-1 <shoulder yy@-3.2/-3 >drive none@-6.6/-6.5 >drive curb@=-10.8/-10.7
+42 50 curb@10.6 <drive dash@6.5/6.4 <drive solid@2.7 <drive:left yy@-1 <shoulder yy@-3/-2.9 >drive dots@-6.5 >drive:right curb@-10.8
+50 66 curb@10.6/10.3 <drive dash@6.4/6.2 <drive none@2.7/2.3 <drive:left yy@-1/.3 <shoulder yy@-2.9/-1.1 >drive:left none@-3 >drive dots@-6.5/-6.7 >drive:right curb@-10.8
+66 80 curb@=10.2/10 <drive dash@6.2/6 <drive none@2.3/1.8 <drive:left yy@.3/1.6 <shoulder yy@-1.1/.4 >drive:left none@-3/-3.2 >drive dots@-6.7/-6.8 >drive:right curb@-10.8/-10.9
+80 90 curb@=10 <drive dash@6 <drive yy@1.6 <shoulder yy@.4/.6 >drive:left solid@-3.2 >drive dots@-6.8 >drive:right curb@-10.9
+90 139 curb@10/10.3 <drive dash@5.9/6.1 <drive yy@1.7 <shoulder yy@.6/.7 >drive:left solid@-3.2/-3 >drive solid@-6.8/-6.7 >drive:right curb@-11
+139 156 curb@10.3/10.6 <drive solid@6.1 <drive yy@1.7/1.3 <shoulder yy@.7/.8 >drive:left solid@-3 >drive solid@-6.7 >drive:right curb@=-11

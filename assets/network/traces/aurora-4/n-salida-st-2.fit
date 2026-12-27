@@ -1,0 +1,32 @@
+street North Salida Street
+line 39.7645450,-104.7742859 39.7645421,-104.7740611 39.7645409,-104.7738878 39.7645411,-104.7737132 39.7645431,-104.7734104 39.7645435,-104.7732939 39.7645430,-104.7731890 39.7645403,-104.7728511 39.7645393,-104.7723738
+curb <drive dash <drive solid <drive:left yy <shoulder yy >drive none >drive curb
+6.0 10.75 6.27 2.51 -1.21 -3.18 -6.60 -10.80
+11.0 10.73 6.33 2.57 -1.02 -3.08 -6.59 -10.79
+16.0 10.76 6.39 2.63 -0.94 -3.01 -6.57 -10.77
+31.0 10.87 6.49 2.76 -0.86 -2.87 -6.53 -10.73
+42.0 10.85 6.51 2.77 -0.94 -2.86 -6.50 -10.75
+curb <drive dash <drive solid <drive:left yy <shoulder yy >drive dots >drive:right curb
+42.0 10.85 6.51 2.77 -0.94 -2.86 -6.50 -10.75
+50.0 10.81 6.41 2.72 -0.88 -2.92 -6.47 -10.66
+curb <drive dash <drive none <drive:left yy <shoulder yy >drive:left none >drive dots >drive:right curb
+50.0 10.81 6.41 2.72 -0.88 -2.83 -2.92 -6.47 -10.66
+56.0 10.74 6.35 2.56 -0.40 -2.22 -2.97 -6.55 -10.65
+66.0 10.42 6.21 2.30 0.50 -1.08 -3.00 -6.69 -10.71
+curb <drive dash <drive none <drive:left yy <shoulder yy >drive:left none >drive dots >drive:right curb
+66.0 10.42 6.21 2.30 0.50 -1.08 -3.00 -6.69 -10.71
+76.0 10.06 6.10 1.87 1.31 0.08 -3.16 -6.75 -10.83
+80.0 10.00 6.06 1.68 1.57 0.51 -3.23 -6.78 -10.86
+curb <drive dash <drive yy <shoulder yy >drive:left solid >drive dots >drive:right curb
+80.0 10.00 6.06 1.68 0.51 -3.23 -6.78 -10.86
+90.0 9.99 5.98 1.68 0.66 -3.18 -6.78 -10.87
+curb <drive dash <drive yy <shoulder yy >drive:left solid >drive solid >drive:right curb
+90.0 9.99 5.98 1.68 0.66 -3.18 -6.78 -10.87
+123.0 10.23 6.14 1.75 0.77 -2.95 -6.63 -10.67
+129.0 10.24 6.16 1.77 0.78 -2.95 -6.63 -10.67
+139.0 10.42 6.15 1.78 0.78 -3.01 -6.67 -10.83
+curb <drive solid <drive yy <shoulder yy >drive:left solid >drive solid >drive:right curb
+139.0 10.42 6.15 1.78 0.78 -3.01 -6.67 -10.83
+148.0 10.57 6.17 1.71 0.81 -3.02 -6.68 -10.98
+156.0 10.59 6.08 1.38 0.95 -3.07 -6.67 -11.00
+walk 160.2/160.2 10.6 -11.0
