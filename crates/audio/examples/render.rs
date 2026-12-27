@@ -70,9 +70,12 @@ impl Ride {
     }
 
     fn at(mut self, x: f64, speed: f64) -> Self {
-        if let Self::Bus(bus, ground) = &mut self {
-            let z = bus.state().position.z;
-            bus.place(DVec3::new(x, 0.0, z), 0.0, speed, Gear::Drive, ground);
+        match &mut self {
+            Self::Bus(bus, ground) => {
+                let z = bus.state().position.z;
+                bus.place(DVec3::new(x, 0.0, z), 0.0, speed, Gear::Drive, ground);
+            }
+            Self::Train(train, track) => train.place(x, speed, track),
         }
         self
     }
@@ -145,6 +148,8 @@ struct Shot {
     ears: Ears,
     cars: Vec<CarInput>,
     fixtures: Vec<Fixture>,
+    /// The vehicles sound as traffic, whose controls are unknown.
+    traffic: bool,
 }
 
 enum Ears {
@@ -188,6 +193,22 @@ fn drive(c: &mut Controls, t: f32, go: f32, stop: f32) {
         _ if t < stop - 1.0 => 0.9,
         _ => 0.0,
     };
+}
+
+/// Rings twice, leaves, and rings on for people near the track.
+fn leave_ringing(c: &mut Controls, t: f32) {
+    drive(c, t, 3.0, 11.0);
+    c.bell = [(1.0, 1.2), (1.6, 1.8), (6.0, 8.5)]
+        .iter()
+        .any(|b| (b.0..b.1).contains(&t));
+}
+
+/// Runs at a steady speed, and blows for a crossing: long, long, short, long.
+fn blow_horn(s: &mut Shot, t: f32) {
+    s.controls.master = 0.2;
+    s.controls.horn = [(1.0, 3.0), (4.0, 6.0), (7.0, 7.6), (8.6, 11.2)]
+        .iter()
+        .any(|b| (b.0..b.1).contains(&t));
 }
 
 const HOME: VehicleId = VehicleId(1);
@@ -385,6 +406,135 @@ const TAKES: &[Take] = &[
             s.ears = Ears::World(DVec3::new(25.0, -4.0, 1.6));
             s.details.joints = 11.9;
             s.details.switches = (t > 8.0) as u32;
+        },
+    },
+    Take {
+        name: "light-rail-bell-cab",
+        seconds: 14.0,
+        rides: || vec![Ride::train("siemens-sd160", 2, 0.0, 0.0)],
+        direct: |t, s, _| {
+            leave_ringing(&mut s.controls, t);
+            s.ears = Ears::Cab;
+        },
+    },
+    Take {
+        name: "light-rail-bell-cabin",
+        seconds: 14.0,
+        rides: || vec![Ride::train("siemens-sd160", 2, 0.0, 0.0)],
+        direct: |t, s, _| {
+            leave_ringing(&mut s.controls, t);
+            s.ears = Ears::Cabin(DVec3::new(-6.0, 0.6, 2.3));
+            s.details.passengers = 20;
+        },
+    },
+    Take {
+        name: "light-rail-bell-platform",
+        seconds: 14.0,
+        rides: || vec![Ride::train("siemens-sd160", 2, 0.0, 0.0)],
+        direct: |t, s, _| {
+            leave_ringing(&mut s.controls, t);
+            s.ears = Ears::World(DVec3::new(8.0, -3.6, 1.8));
+        },
+    },
+    Take {
+        name: "light-rail-traffic-departs",
+        seconds: 20.0,
+        rides: || {
+            vec![
+                Ride::train("siemens-sd160", 1, 0.0, 0.0),
+                Ride::train("siemens-sd100", 1, 0.0, 0.0).at(20.0, 0.0),
+            ]
+        },
+        direct: |t, s, _| {
+            drive(&mut s.controls, t, 10.0, 18.0);
+            s.controls.doors_open = vec![(1.0..5.0).contains(&t); 8];
+            s.ears = Ears::World(DVec3::new(8.0, -3.6, 1.8));
+            s.traffic = true;
+        },
+    },
+    Take {
+        name: "light-rail-bell-taps",
+        seconds: 14.0,
+        rides: || vec![Ride::train("siemens-sd160", 2, 0.0, 0.0)],
+        direct: |t, s, _| {
+            // As the operator of car 241 rang on leaving Union Station.
+            drive(&mut s.controls, t, 2.5, 13.0);
+            s.controls.bell = [
+                (0.164, 0.222),
+                (0.292, 0.334),
+                (0.376, 0.426),
+                (0.488, 0.524),
+                (0.588, 0.614),
+                (1.465, 2.003),
+                (9.13, 9.85),
+            ]
+            .iter()
+            .any(|b| (b.0..b.1).contains(&t));
+            s.ears = Ears::World(DVec3::new(8.0, -3.6, 1.8));
+        },
+    },
+    Take {
+        name: "light-rail-bell-held",
+        seconds: 13.0,
+        rides: || vec![Ride::train("siemens-sd100", 2, 0.0, 0.0)],
+        direct: |t, s, _| {
+            drive(&mut s.controls, t, 2.0, 12.0);
+            s.controls.bell = (0.43..9.41).contains(&t);
+            s.ears = Ears::World(DVec3::new(8.0, -3.6, 1.8));
+        },
+    },
+    Take {
+        name: "light-rail-horn-cab",
+        seconds: 14.0,
+        rides: || vec![Ride::train("siemens-sd160", 2, 11.0, 0.0)],
+        direct: |t, s, _| {
+            blow_horn(s, t);
+            s.ears = Ears::Cab;
+        },
+    },
+    Take {
+        name: "light-rail-horn-cabin",
+        seconds: 14.0,
+        rides: || vec![Ride::train("siemens-sd160", 2, 11.0, 0.0)],
+        direct: |t, s, _| {
+            blow_horn(s, t);
+            s.ears = Ears::Cabin(DVec3::new(-9.0, 0.6, 2.3));
+        },
+    },
+    Take {
+        name: "light-rail-horn-outside",
+        seconds: 16.0,
+        rides: || vec![Ride::train("siemens-sd160", 2, 11.0, 0.0)],
+        direct: |t, s, _| {
+            blow_horn(s, t);
+            s.ears = Ears::World(DVec3::new(130.0, -12.0, 1.6));
+        },
+    },
+    Take {
+        name: "commuter-horn-cab",
+        seconds: 14.0,
+        rides: || vec![Ride::train("rotem-silverliner-v", 2, 22.0, 0.0)],
+        direct: |t, s, _| {
+            blow_horn(s, t);
+            s.ears = Ears::Cab;
+        },
+    },
+    Take {
+        name: "commuter-horn-cabin",
+        seconds: 14.0,
+        rides: || vec![Ride::train("rotem-silverliner-v", 2, 22.0, 0.0)],
+        direct: |t, s, _| {
+            blow_horn(s, t);
+            s.ears = Ears::Cabin(DVec3::new(-9.0, 0.6, 2.3));
+        },
+    },
+    Take {
+        name: "commuter-horn-outside",
+        seconds: 16.0,
+        rides: || vec![Ride::train("rotem-silverliner-v", 2, 22.0, 0.0)],
+        direct: |t, s, _| {
+            blow_horn(s, t);
+            s.ears = Ears::World(DVec3::new(260.0, -12.0, 1.6));
         },
     },
     Take {
@@ -741,6 +891,7 @@ fn record(take: &Take, dir: &Path, data: &Path) -> Result<()> {
             ears: Ears::Cab,
             cars: Vec::new(),
             fixtures: Vec::new(),
+            traffic: false,
         };
         (take.direct)(t, &mut shot, &mut audio);
         shot.controls.doors_open.resize(doors, false);
@@ -749,7 +900,10 @@ fn record(take: &Take, dir: &Path, data: &Path) -> Result<()> {
         let mut vehicles: Vec<VehicleInput> = Vec::new();
         for (i, r) in rides.iter().enumerate() {
             let mut inputs = r.inputs(&shot.controls, shot.details);
-            inputs.iter_mut().for_each(|v| v.id.0 += 10 * i as u64);
+            for v in &mut inputs {
+                v.id.0 += 10 * i as u64;
+                v.controls = v.controls.filter(|_| !shot.traffic);
+            }
             vehicles.extend(inputs);
         }
         let aboard = |local: DVec3| {
