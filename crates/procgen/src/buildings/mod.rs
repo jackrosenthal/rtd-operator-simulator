@@ -235,7 +235,8 @@ fn prepare<'a>(
 fn pavement(tile: &Tile, surface: &TileSurface, p: Vec2) -> f32 {
     let z = terrain(tile, p);
     let hit = surface.at(p.as_dvec2(), z as f64, 2.0);
-    hit.map_or(z, |h| h.z as f32)
+    // An opening in the street shows the floor of a hall.
+    hit.map(|h| h.z as f32).filter(|h| z - h < 4.5).unwrap_or(z)
 }
 
 /// The streets through a building.
