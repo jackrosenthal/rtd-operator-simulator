@@ -699,7 +699,7 @@ impl Porch {
         if lit && d == c.finest {
             // Near enough to light the wall and the ceiling, too, but not the eaves
             // above the porch's roof.
-            c.point(f.at(u, v + 1.8, 0.45), [1.0, 0.72, 0.42], 32.0, 2.8);
+            c.point(f.at(u, v + 1.8, 0.45), [1.0, 0.72, 0.42], 22.0, 2.8);
         }
         if lit || d == Detail::Near {
             let glass = if lit {
