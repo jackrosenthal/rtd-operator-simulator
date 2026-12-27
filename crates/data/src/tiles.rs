@@ -461,8 +461,8 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
     }
     let mut lines_of = areas::lines(input, grader)?;
     let mut props_of = props::collect(&env)?;
-    let shelters = props::shelters(&env, &props_of);
-    info!("{} buildings drawn as bus shelters instead", shelters.len());
+    let shelters = props::shelters(&env, &props_of)?;
+    info!("{} bus shelters left out of the buildings", shelters.len());
     for list in building_of.values_mut() {
         list.retain(|i| !shelters.contains(i));
     }

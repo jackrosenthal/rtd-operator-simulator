@@ -288,6 +288,13 @@ outline = [[39.75425, -105.00430], [39.75425, -105.00372], [39.75325, -105.00372
 by = [0.5, -1.4]
 
 [[gone]]
+place = "Colfax at Josephine, south side: bus shelter of the old 15L stop"
+source = "Esri World Imagery"
+date = "2025-09-06"
+confidence = "confirmed"
+outline = [[39.74000, -104.95913], [39.74000, -104.95901], [39.73992, -104.95901], [39.73992, -104.95913]]
+
+[[gone]]
 place = "Civic Center, 16th Street drop-off: no shelter on the plaza"
 source = "Esri World Imagery"
 date = "2025-09-06"

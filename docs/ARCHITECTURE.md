@@ -319,7 +319,8 @@ What stands beside the road comes from surveys, best first:
   from RTD's Bus Stop Inventory.  OpenStreetMap decides only at stops which the
   inventory lacks.  `assets/service/stop_shelters.toml` places shelters measured
   from photos.  A small outline beside a stop with a shelter is taken for that
-  shelter, and is left out of the buildings.
+  shelter, and is left out of the buildings, as are mapped shelters which the
+  inventory no longer lists.
 - Undergrowth: grass and shrubs grow on open land beside streets and tracks,
   as far out as `Settings::undergrowth` asks, and shrubs along the walls of
   homes.  Low has only the textured ground.

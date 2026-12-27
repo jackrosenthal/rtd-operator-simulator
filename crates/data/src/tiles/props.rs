@@ -116,23 +116,42 @@ fn hut_sized(f: &Footprint, area: f64) -> bool {
     f.area < area && matches!(f.kind, None | Some(BuildingKind::Shelter))
 }
 
-/// Indices of the footprints which bus shelters among `props` stand for.
-pub fn shelters(env: &Env, props: &Props) -> HashSet<usize> {
-    let places: Vec<[f64; 2]> = props
+/// Indices of the footprints which bus shelters among `props` stand for, or
+/// which RTD has since removed.
+pub fn shelters(env: &Env, props: &Props) -> Result<HashSet<usize>> {
+    let drawn = props
         .values()
         .flatten()
         .filter(|p| matches!(p.kind, PropKind::BusShelter))
-        .map(|p| [p.pos[0] as f64, p.pos[1] as f64])
-        .collect();
-    let index = RTree::bulk_load(places);
+        .map(|p| DVec2::new(p.pos[0].into(), p.pos[1].into()));
+    let inventory = amenities::load()?;
+    let served = env.input.served.iter().zip(&env.input.feed.network.stops);
+    let stops = served.filter_map(|(site, stop)| {
+        let site = site.as_ref().filter(|s| s.mode == Mode::Bus)?;
+        let known = inventory.get(&stop.id);
+        let bare = known.is_some_and(|a| a.shelter == Shelter::Missing);
+        Some(GeomWithData::new(site.p.to_array(), bare))
+    });
+    let stops = RTree::bulk_load(stops.collect());
+    let osm = env.input.osm;
+    let mapped = osm.ways.iter();
+    let mapped = mapped.filter(|w| w.tags.is("amenity", "shelter") && w.closed());
+    let removed = mapped.map(|w| geom::centroid(&osm.points(w))).filter(|p| {
+        stops
+            .nearest_neighbor(p.to_array())
+            .is_some_and(|s| s.data && p.distance((*s.geom()).into()) < 15.0)
+    });
+    let places = drawn.chain(removed).map(|p| p.to_array()).collect();
+    let index: RTree<[f64; 2]> = RTree::bulk_load(places);
     let stands = |f: &Footprint| {
         let near = index.nearest_neighbor(f.center.to_array());
         near.is_some_and(|&p| f.center.distance(p.into()) < 2.5)
     };
     let all = env.footprints.iter().enumerate();
-    all.filter(|(_, f)| hut_sized(f, 20.0) && stands(f))
+    Ok(all
+        .filter(|(_, f)| hut_sized(f, 20.0) && stands(f))
         .map(|(i, _)| i)
-        .collect()
+        .collect())
 }
 
 /// Nearest street edge: closest point, direction of the edge, and distance.
