@@ -14,15 +14,17 @@ use rtd_render::{MaterialId, Surface};
 use serde::Deserialize;
 
 mod recess;
+mod shed;
 mod steel;
 
 use self::recess::{Access, Inlay, Recess};
+use self::shed::{Lantern, Shed};
 use self::steel::{Block, Canopy, Flag, Fold, Gable, Grille, Hip, Rail, Ribbon, Rod};
 use super::Ctx;
 use super::commercial;
 use super::lot::{Lot, Wall};
 use crate::facades::{self, Curtain, Detail, Grid, Window};
-use crate::kit::{Builder, Color, Frame, Skin, contains, rgb, ring, skip};
+use crate::kit::{Builder, Color, Frame, Skin, contains, polygon, rgb, ring, skip};
 use crate::letters;
 use crate::palette::{Font, Glass, Ink, Lamp, Palette, Text};
 
@@ -58,12 +60,18 @@ struct Known {
     passage: Option<[f32; 2]>,
 }
 
-/// One of the map's footprints.
+/// One of the map's footprints, or a piece of one.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Part {
     /// A point inside the footprint, in meters from Union Station.
     at: [f32; 2],
+    /// Counterclockwise outline which replaces the footprint.  Several parts
+    /// with outlines split the footprint which holds their points.
+    outline: Option<Vec<[f32; 2]>>,
+    /// Bottom of the walls above the base, e.g., of a bridge.
+    #[serde(default)]
+    from: f32,
     /// Top of the walls above the base, where the survey is wrong.
     height: Option<f32>,
     #[serde(default = "parapet")]
@@ -300,6 +308,10 @@ struct Front {
     hips: Vec<Hip>,
     #[serde(default)]
     gables: Vec<Gable>,
+    #[serde(default)]
+    sheds: Vec<Shed>,
+    #[serde(default)]
+    lanterns: Vec<Lantern>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -528,30 +540,45 @@ struct Gate {
     color: Tone,
 }
 
-fn find(b: &Building) -> Option<(&'static Known, &'static Part)> {
+fn parts(b: &Building) -> impl Iterator<Item = (&'static Known, &'static Part)> {
     let outer = ring(&b.footprint.outer);
-    let first = *outer.first()?;
-    KNOWN.iter().find_map(|k| {
-        let part = k.part.iter().find(|p| {
-            let at = Vec2::from(p.at);
-            at.distance(first) < 150.0 && contains(&outer, at)
-        })?;
-        Some((k, part))
+    let parts = KNOWN
+        .iter()
+        .flat_map(|k| k.part.iter().map(move |p| (k, p)));
+    parts.filter(move |(_, p)| {
+        let at = Vec2::from(p.at);
+        let near = outer.first().is_some_and(|q| at.distance(*q) < 150.0);
+        near && contains(&outer, at)
     })
+}
+
+fn find(b: &Building) -> Option<(&'static Known, &'static Part)> {
+    parts(b).next()
 }
 
 pub fn covers(b: &Building) -> bool {
     find(b).is_some()
 }
 
-/// The building with corrections from photos, or `None` where the map is right.
-pub fn corrected(b: &Building) -> Option<Building> {
-    let (_, part) = find(b)?;
-    let mut b = b.clone();
-    b.height = part.height.unwrap_or(b.height);
-    b.roof = Roof::Flat;
-    b.color = None;
-    Some(b)
+/// The building with corrections from photos, in one or more parts, or nothing
+/// where the map is right.
+pub fn corrected(b: &Building) -> Vec<Building> {
+    let parts: Vec<&Part> = parts(b).map(|p| p.1).collect();
+    let split = parts.iter().any(|p| p.outline.is_some());
+    let used = parts.into_iter().enumerate();
+    used.filter(|(i, p)| if split { p.outline.is_some() } else { *i == 0 })
+        .map(|(_, part)| {
+            let mut b = b.clone();
+            if let Some(o) = &part.outline {
+                b.footprint = polygon(&ring(o));
+                b.min_height = part.from;
+            }
+            b.height = part.height.unwrap_or(b.height);
+            b.roof = Roof::Flat;
+            b.color = None;
+            b
+        })
+        .collect()
 }
 
 /// Room beside and above a street through the building, where photos show it.
@@ -586,7 +613,7 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) -> bool {
     };
     let side = part.side.unwrap_or(known.side).skin(c.palette);
     for w in &l.walls {
-        if known.front.iter().any(|f| f.covers(c, w)) {
+        if known.fronted(c, w) {
             continue;
         }
         plain(c, b, l, w, side, part.blind, w.detail(d));
@@ -641,20 +668,33 @@ fn plain(c: &Ctx, b: &mut Builder, l: &Lot, w: &Wall, s: Skin, blind: bool, d: D
     facades::grid(b, c.palette, &w.f, span, [from, h], floors as u32, &g, d);
 }
 
-impl Front {
-    /// Whether a wall of the map lies along one of the lines.
-    fn covers(&self, c: &Ctx, w: &Wall) -> bool {
-        self.lines.iter().any(|line| {
-            let [a, z] = line.map(|p| c.local(Vec2::from(p)));
-            let r = (z - a).normalize();
-            let start = w.f.o.truncate() - a;
-            let end = start + w.f.r.truncate() * w.len;
-            let off = |p: Vec2| p.perp_dot(r).abs();
-            let (u0, u1) = (start.dot(r), end.dot(r));
-            let shared = u1.min(a.distance(z)) - u0.max(0.0);
-            // The front turns the same way as the wall when both run right.
-            u1 > u0 && off(start).max(off(end)) < 1.3 && shared > (u1 - u0) * 0.5
-        })
+impl Known {
+    /// Whether the fronts cover more than half of a wall of the map.
+    fn fronted(&self, c: &Ctx, w: &Wall) -> bool {
+        let lines = self.front.iter().flat_map(|f| &f.lines);
+        let mut shared: Vec<[f32; 2]> = lines
+            .filter_map(|line| {
+                let [a, z] = line.map(|p| c.local(Vec2::from(p)));
+                let r = (z - a).normalize();
+                let start = w.f.o.truncate() - a;
+                let end = start + w.f.r.truncate() * w.len;
+                let off = |p: Vec2| p.perp_dot(r).abs();
+                let (u0, u1) = (start.dot(r), end.dot(r));
+                // The front turns the same way as the wall when both run right.
+                let along = u1 > u0 && off(start).max(off(end)) < 1.3;
+                let from = u0.max(0.0) - u0;
+                let to = u1.min(a.distance(z)) - u0;
+                (along && to > from).then(|| [from, to].map(|u| u / (u1 - u0)))
+            })
+            .collect();
+        shared.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let mut reach = 0.0f32;
+        let mut sum = 0.0;
+        for [from, to] in shared {
+            sum += (to - from.max(reach)).max(0.0);
+            reach = reach.max(to);
+        }
+        sum > 0.5
     }
 }
 
@@ -763,6 +803,9 @@ impl Elevation<'_> {
         for s in &self.s.hips {
             self.hip(b, s);
         }
+        for s in &self.s.sheds {
+            self.shed(b, s);
+        }
         if self.d == Detail::Far {
             return;
         }
@@ -796,6 +839,9 @@ impl Elevation<'_> {
             }
             for l in &self.s.lamps {
                 self.lamps(b, l);
+            }
+            for l in &self.s.lanterns {
+                self.lantern(b, l);
             }
         }
     }

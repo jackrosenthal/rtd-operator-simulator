@@ -193,8 +193,11 @@ fn shown(tile: &Tile) -> Vec<Cow<'_, Building>> {
             if let Some(known) = airport::corrected(b) {
                 return known.into_iter().map(Cow::Owned).collect();
             }
-            let known = crate::stations::above(b).or_else(|| fronts::corrected(b));
-            vec![known.map_or(Cow::Borrowed(b), Cow::Owned)]
+            let known = crate::stations::above(b).map_or_else(|| fronts::corrected(b), |b| vec![b]);
+            if known.is_empty() {
+                return vec![Cow::Borrowed(b)];
+            }
+            known.into_iter().map(Cow::Owned).collect()
         })
         .collect()
 }
