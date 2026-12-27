@@ -261,8 +261,9 @@ pub fn build(
             shoulders(&mut brush, &road, m);
             brush.only = None;
         }
-        if e.surface == Surface::Asphalt && e.class <= RoadClass::Tertiary && !markings::rebuilt(e)
-        {
+        // Photos show which stops have pads, and traces do not hold them yet.
+        let guess = e.traced.is_none() && !markings::rebuilt(e);
+        if e.surface == Surface::Asphalt && e.class <= RoadClass::Tertiary && guess {
             pads(&mut brush, &road, &stops, m);
         }
         if !e.bridge && !e.tunnel && road.drift.curbed {
