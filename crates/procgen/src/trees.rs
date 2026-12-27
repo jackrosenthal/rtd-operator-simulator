@@ -685,11 +685,15 @@ fn conifer(
     h: &Habit,
     shape: usize,
     r: &mut Rng,
-    coarse: bool,
+    level: usize,
     day: u32,
     leaf: MaterialId,
 ) -> Builder {
     let mut b = Builder::new();
+    let coarse = level > 0;
+    // From afar, half of the boughs stand for all, but wider.
+    let sparse = level > 1;
+    let wider = if sparse { 1.5 } else { 1.0 };
     let height = h.height;
     let radius = height * h.spread;
     let bark = Surface::BarkPlates.into();
@@ -749,6 +753,9 @@ fn conifer(
         for k in 0..arms {
             // Coarse trees have the same boughs, made of fewer cards.
             let r = &mut Rng::new(r.bits());
+            if sparse && (w + k) % 2 == 1 {
+                continue;
+            }
             let a = spin + (k as f32 + r.range(-0.3, 0.3)) / arms as f32 * TAU;
             let out = Vec3::new(a.cos(), a.sin(), 0.0);
             // Long and short boughs leave a ragged edge.
@@ -785,7 +792,7 @@ fn conifer(
             if spruce {
                 let dir = (tip - root).normalize();
                 let side = Vec3::Z.cross(out);
-                let half = (len * if coarse { 0.5 } else { 0.42 }).max(0.25);
+                let half = (len * wider * if coarse { 0.5 } else { 0.42 }).max(0.25);
                 let tilts = [0.55f32, -0.55];
                 let tilts = if coarse {
                     &tilts[k % 2..=k % 2]
@@ -809,7 +816,7 @@ fn conifer(
                 let size = len.max(height * 0.055);
                 let start = root + dir * (len - size * 0.82);
                 let (tilts, wide): (&[f32], f32) = if coarse {
-                    (&[0.5, -0.6], 0.52)
+                    (&[0.5, -0.6], 0.52 * wider)
                 } else {
                     (&[0.1, 1.1, -0.9], 0.46)
                 };
@@ -1187,12 +1194,12 @@ impl Trees {
             let r = &mut Rng::new(seed);
             // From the finest, with the smallest size for each.
             let crowns: Vec<(Builder, f32)> = if s.evergreen() {
-                let level = |(coarse, size)| {
+                let level = |(level, size)| {
                     let r = &mut Rng::new(seed);
-                    let b = conifer(s, &h, i as usize, r, coarse, day, skins.leaf);
+                    let b = conifer(s, &h, i as usize, r, level, day, skins.leaf);
                     (b, size)
                 };
-                [(false, 0.3), (true, 0.075)].map(level).into()
+                [(0, 0.3), (1, 0.075), (2, 0.03)].map(level).into()
             } else {
                 let k = limbs::skeleton(&h, r);
                 let foliage = s.foliage(i as usize, day);
@@ -1386,7 +1393,11 @@ fn impostor(
         *o = (*o as f32 * shade.clamp(0.0, 1.0)) as u8;
     }
     let mesh = &mesh;
-    let bark = rtd_render::srgb(Surface::Bark.average());
+    let mut bark = rtd_render::srgb(Surface::Bark.average());
+    if evergreen {
+        // Boughs in front shade the trunk.
+        bark = bark.map(|v| v * 0.3);
+    }
     for view in 0..2 {
         picture(
             &mut canvas,

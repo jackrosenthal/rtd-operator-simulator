@@ -35,6 +35,10 @@ struct Args {
     species: Vec<usize>,
     #[arg(long, default_value_t = 10.0)]
     spacing: f64,
+    /// Meters from the ground to the camera, which looks at the first row from
+    /// 10 m up.
+    #[arg(long, default_value_t = 2.4)]
+    eye: f64,
     #[arg(long, default_value_t = 16)]
     frames: u32,
     #[arg(long, default_value_t = 1200)]
@@ -82,10 +86,15 @@ fn main() -> Result<()> {
             scene.add(Instance::new(mesh, Transform::new(at, turn)));
         }
     }
-    let eye = DVec3::Z * 2.4;
+    let eye = DVec3::Z * args.eye;
+    let down = if args.eye > 10.0 {
+        -args.eye / args.distance
+    } else {
+        0.12
+    };
     let camera = Camera {
         fov_y: 0.96,
-        ..Camera::look_at(eye, eye + ahead + DVec3::Z * 0.12)
+        ..Camera::look_at(eye, eye + ahead + DVec3::Z * down)
     };
     let size = Vec2::new(args.width as f32, args.width as f32 * 0.5).as_uvec2();
     let capture = Capture::new(renderer.gpu(), size.x, size.y);
