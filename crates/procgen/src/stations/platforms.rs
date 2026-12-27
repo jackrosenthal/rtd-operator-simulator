@@ -2847,7 +2847,11 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
     let brick = matches!(style.roof, Roof::Arch);
     let block = HighBlock {
         brick,
-        green: brick || style.roof == Roof::Crossed,
+        railing: match style.roof {
+            Roof::Strip => HighBlock::PALE,
+            Roof::Arch | Roof::Crossed => DARK_GREEN,
+            _ => HighBlock::PLAIN.railing,
+        },
         ..HighBlock::PLAIN
     };
     // The side, the edge there, which way the ramp leads up along the platform,
@@ -3019,7 +3023,7 @@ fn folded_block(s: &mut Site, f: &Frame, block: HighBlock) {
 pub(super) fn high_block(s: &mut Site, f: &Frame, block: HighBlock) {
     let HighBlock {
         brick,
-        green,
+        railing,
         landing,
         ramp,
         low,
@@ -3107,10 +3111,9 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, block: HighBlock) {
             ],
         );
     }
-    let rail = if green { DARK_GREEN } else { BLACK };
     for path in block.rails() {
         let path: Vec<Vec3> = path.into_iter().map(|(t, z, d)| f.at(-t, z, d)).collect();
-        bent_railing(&mut s.near, &mut s.far, pal, rail, &path);
+        bent_railing(&mut s.near, &mut s.far, pal, railing, &path);
     }
     access_sign(s, f, f.at(-landing - 0.2, 0.0, -w - 0.02));
 }

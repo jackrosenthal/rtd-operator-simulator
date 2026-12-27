@@ -250,7 +250,14 @@ fn lights(s: &mut Site, base: f32) {
 /// Beside Track 11, where the landing of a high block ends, and which way along
 /// `a` a train there goes.
 const BLOCKS: [(f32, f32, HighBlock); 2] = [
-    (7.6, -1.0, HighBlock::PLAIN),
+    (
+        7.6,
+        -1.0,
+        HighBlock {
+            railing: HighBlock::PALE,
+            ..HighBlock::PLAIN
+        },
+    ),
     (
         104.6,
         1.0,
@@ -258,6 +265,7 @@ const BLOCKS: [(f32, f32, HighBlock); 2] = [
             landing: 3.2,
             ramp: 6.8,
             door: 1.1,
+            railing: HighBlock::PALE,
             ..HighBlock::PLAIN
         },
     ),

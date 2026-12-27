@@ -8,7 +8,7 @@ use rtd_world::Obstacle;
 use rtd_world::surface::platform::Deck;
 
 use super::solid;
-use crate::kit::Frame;
+use crate::kit::{Color, Frame, rgb};
 use crate::props::Site;
 
 /// Height of the landing above the platform.
@@ -27,7 +27,7 @@ const INSET: f32 = 0.06;
 #[derive(Clone, Copy)]
 pub(super) struct HighBlock {
     pub brick: bool,
-    pub green: bool,
+    pub railing: Color,
     /// Length of the landing, and of the ramp behind.
     pub landing: f32,
     pub ramp: f32,
@@ -42,10 +42,12 @@ pub(super) struct HighBlock {
 }
 
 impl HighBlock {
+    /// Railings at Union Station.
+    pub const PALE: Color = rgb(0xc9c8c0);
     pub const WIDTH: f32 = 1.5;
     pub const PLAIN: Self = Self {
         brick: false,
-        green: false,
+        railing: rgb(0x1c1e20),
         landing: 1.9,
         ramp: 8.5,
         low: 0.0,
