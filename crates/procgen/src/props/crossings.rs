@@ -114,7 +114,19 @@ pub(super) fn catenary(s: &mut Site) {
             } else {
                 2.9
             };
-            let q = p.truncate() + side * shift;
+            // Tracks which run together leave less room between them.
+            let room = match e.kind {
+                RailKind::CommuterRail => 1.8,
+                _ => 1.5,
+            };
+            let spots = [shift, 2.9, -2.9].map(|d| p.truncate() + side * d);
+            let free = |q: &Vec2| {
+                let near = s.streets.tracks(*q, room);
+                !near.iter().any(|t| (t.point.z - p.z).abs() < 4.0)
+            };
+            let Some(q) = spots.into_iter().find(free) else {
+                continue;
+            };
             let street = s.streets.nearest(q, 4.0, |_| true);
             if street.is_some_and(|h| h.curb() < 0.3) {
                 continue;
