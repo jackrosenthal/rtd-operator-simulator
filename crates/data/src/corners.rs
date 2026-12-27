@@ -14,7 +14,6 @@ use tracing::{info, warn};
 
 use crate::curbs::{self, Curbs};
 use crate::pavement::Shapes;
-use crate::roads::RoadsExt;
 
 /// Radius where the driveways which buses use meet a street, by aerial photos.
 const DRIVE: f64 = 7.0;
@@ -48,9 +47,8 @@ pub fn measure(
     let surface = SurfaceBuilder::new(graph.clone(), Arc::default());
     // Buses turn into some driveways.
     let drives = |c: &Corner| {
-        let [a, b] = c.streets.map(|(e, _)| e.ix());
-        let street = |e: usize| graph.edges[e].class.street();
-        ridden.contains(&a) && ridden.contains(&b) && (street(a) || street(b))
+        let mut both = c.streets.iter();
+        both.all(|(e, _)| ridden.contains(&e.ix()))
     };
     let corners: Vec<Corner> = (surface.curves())
         .filter(|c| !c.minor || drives(c))
