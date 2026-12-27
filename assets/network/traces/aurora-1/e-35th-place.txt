@@ -2,3 +2,9 @@ street East 35th Place
 line 39.7665616,-104.8528559 39.7665652,-104.8529245 39.7665679,-104.8529945 39.7665697,-104.8530720 39.7665706,-104.8531525 39.7665709,-104.8532802 39.7665703,-104.8538382 39.7665724,-104.8546556
 trips 45
 map 0 154 <parking <drive >drive >parking
+walk 6/7
+walk 147.3/147.3
+9 15 curb@=6.2/6.1 <drive yy@1.7/2.1 <shoulder yy@1.4/.9 >drive curb@=-5
+15 41 curb@=6.1/6.2 <drive yy@2.1/2.4 <shoulder yy@.9/1.1 >drive curb@=-5/-5.4/-5.9
+41 125 curb@=6.2/6.4/6.6/7.1 <drive yy@2.4/2.5/2.6/2.8 <shoulder yy@1.1/1.2/1.4/1.6 >drive:left solid@-2.2/-1.8 >drive:right curb@=-5.9/-5.8/-5.6
+125 144 curb@=7.1/8/9 <drive yy@2.8/2.6/1.9 <shoulder yy@1.6/1.6/1.7 >drive:left solid@-1.8/-1.6 >drive:right curb@=-5.5/-5.5/-6

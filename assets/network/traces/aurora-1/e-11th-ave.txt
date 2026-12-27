@@ -12,3 +12,69 @@ map 1585 1596 <drive >drive:left >drive >parking
 map 1596 1609 <drive <drive:left >drive >parking
 map 1609 1651 <drive <drive:left >drive
 map 1651 1826 <parking <drive >drive >parking
+photo esri 0 118
+note 0 118 the lower curb and the lines are new since 2022
+walk 10
+13 45 curb <drive:right solid@7.6/7.2/6.7/6.3/5.7 <shoulder solid@3.3/2.7/2.3/1.9/1.8 <drive solid@-.3/-.7/-1.1/-1.6/-1.6 <drive:left yy@-3.6/-3.9/-4.2/-4.3/-4.1 <shoulder yy@-4.3/-4.8/-5.1/-5.5/-5.4 >drive curb@=-7.6/-8/-8.4/-8.6/-8.7
+45 65 curb <drive:right solid@5.7/5.3/4.9/4.7/4.3 <shoulder solid@1.8/2.3/2.8/3.2/3.7 <drive solid@-1.6/-1.2/-.7/-.1/.3 <drive:left yy@-4.1/-3.9/-3.7/-3.5/-3.5 <shoulder yy@-5.4/-5/-4.6/-4.2/-3.8 >drive curb@=-8.7/-8.8/-8.7/-8.6/-8.5
+65 69 curb <drive:right solid@4.3/4.1 <shoulder solid@3.7/4 <drive none@.3/.4 <drive:left yy@-3.5/-3.1 >drive curb@=-8.5/-8.4
+69 80 curb <drive:right none@4.1/4.1/4.3 <drive none@.4/.4/.1 <drive:left yy@-3.1/-1.8/-.1 >drive:left none@-3.1/-2.9/-2.8 >drive curb@=-8.4/-8.4/-8.3
+80 90 curb <drive:right none@4.3/5.6/7 <drive yy@-.1/1.8/2.8 >drive:left none@-2.8/-2.7 >drive curb@=-8.3/-8.1
+90 109 curb <drive yy@2.8/3.1 >drive:left solid@-2.6/-2.5/-2/-1.1 >drive curb@=-8.1/-7.8/-7.5/-7
+121 137 curb <drive yy@2.8/2.7 <shoulder yy@=2.8/1.85/.88/.1/-.43/-.85/-1.21/-1.47/-1.67/-1.82/-1.91/-1.97 >drive curb
+137 150 curb <drive yy@2.7 <shoulder yy@-1.9/-2.1/-1.9 >drive curb
+150 161.5 curb <drive yy@2.6 <shoulder yy@=-1.62/-1.42/-1.12/-.76/-.29/.3/.96/1.76/2.57 >drive curb
+172 183 curb <drive yy@=2.55/2.52/2.35/1.93/1.33/.64/-.19/-1.22/-2.17 <shoulder yy@=2.55/1.73/.78/-.13/-.88/-1.45/-1.84/-2.09/-2.25 >drive curb
+195 210 curb <drive yy@2.6 <shoulder yy@=2.55/1.66/.65/-.26/-.99/-1.54/-1.95/-2.2/-2.34/-2.42/-2.43 >drive curb
+210 230 curb <drive yy@2.5 <shoulder yy@=-2.4/-2.36/-2.26/-2.11/-1.86/-1.58/-1.24/-.81/-.32/.2/.72/1.24/1.72/2.09/2.32 >drive:left none@-2.5/-2.2 >drive curb
+230 234 curb <drive yy@2.5 >drive:left none@-2.2 >drive curb
+234 254 curb <drive yy@2.5 >drive:left solid@-2.1 >drive curb
+254 262 curb <drive yy@2.5 >drive:left solid@=-2.15/-2.08/-1.99/-1.86/-1.69/-1.5/-1.28 >drive curb
+277 293 curb <drive yy@2.7 <shoulder yy@=2.6/1.48/.41/-.44/-1.12/-1.65/-2/-2.23/-2.37/-2.45/-2.5/-2.52 >drive curb
+293 322 curb <drive yy@2.6 <shoulder yy@-2.4 >drive curb
+stop > 311.7
+walk 325.2
+328 350 curb <drive yy@2.6/2.4 <shoulder yy@-2.5/-2.3 >drive curb
+stop < 337.7
+350 385 curb <drive yy@2.4/2/1.3/.7/.1 <shoulder yy@-2.3/-1.9/-1.1/-.5/.1 >drive curb
+404 441 curb <parking none@4.2 <drive yy@-.1 >drive none@-4.6 >parking curb
+455 485 curb <drive yy@-.1 >drive none@-4.6 >parking curb
+502 516 curb <drive yy@.1 >drive curb
+533 586 curb <drive yy@.3/.4 >drive curb
+stop > 584.4
+stop < 612.8
+612 672 curb <drive yy@.4 >drive curb
+702 746 curb <parking none@3.6 <drive ydash@.2 >drive none@-4 >parking curb
+764 786 curb <drive ydash@.2 >drive curb
+802 825 curb <drive ydash@.2 >drive curb
+839 886 curb <drive ydash@.1/0 >drive curb
+note 916 1386 yellow line solid on one side and broken on the other
+917 972 curb <drive yy@.1 >drive curb
+1004 1053 curb <drive yy@.1 >drive curb
+1070 1085 curb <drive yy@.1 >drive curb
+stop > 1073
+walk 1087.2
+stop < 1103.2
+1104 1129 curb <drive yy@.1 >drive curb
+1146 1184 curb <drive yy@.1 >drive curb
+1202 1211 curb <drive yy@.1 >drive curb
+1229 1252.5 curb <drive yy@.1 >drive curb
+1252.5 1286 curb <drive ydash@.2 >drive curb
+1308 1333 curb <drive ydash@.2 >drive curb
+1333 1386 curb <drive yy@0 >drive curb
+1403 1475 curb <drive yy@.2/.4/.8/1.1 <shoulder yy@.1/-.6/-1.2/-1.7 >drive curb
+1475 1488 curb <drive yy@1.1 >drive curb
+stop < 1508.6
+1512 1540 curb <drive yturn@1.3/1.4 center yturn@-1.8 >drive curb
+stop < 1559.4
+1563.5 1584.5 curb <drive yy@1.5 >drive:left solid@-1.6/-1.4 >drive curb
+walk 1586.6
+walk 1604.7
+1607 1628.5 curb <drive solid@1.5/1.3 <drive:left yy@-1.4 >drive curb
+1628.5 1635 curb <drive none@1.3/1.2 <drive:left yy@-1.4 >drive curb
+1635 1650 curb <drive none@1.2 <drive:left yy@-1.4/-.8/.3/1.1 <shoulder yy@-1.4 >drive curb
+1650 1674 curb <drive yy@1.1/1/.6/.2/.1 <shoulder yy@-1.3/-1.1/-.6/-.2/0 >drive curb
+1688 1692 curb <drive yy@0 >drive curb
+1710 1757 curb <drive yy@0 >drive curb
+1774 1793 curb <drive yy@0 >drive curb
+1810 1825.5 curb <drive yy@.1 >drive curb

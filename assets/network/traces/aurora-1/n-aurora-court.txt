@@ -8,3 +8,29 @@ map 76 148 <parking <drive <parking median >parking >drive >drive >parking
 map 150 323 <parking <drive >drive >parking
 map 331 379 <parking <drive <parking median >drive >drive
 map 379 413 >drive >drive
+half 27
+photo esri 82 200
+note 82 200 scaffolding closed part of the street in 2022, and the lines are new since then
+0 18 curb <drive solid@5.9/5.8 <drive:left solid@2.8 <drive:left curb@=-.2/-.3 median curb@=-2.8 >drive dash@-5.9 >drive curb
+18 38 curb <drive solid@5.8/5.6 <drive:left none@2.8/2.6/1.7 <drive:left curb@=-.3/-.1/1.6 median curb@=-2.8/-2.9 >drive dash@-6/-6.1 >drive curb
+38 62 curb <drive none@5.6/6/6.2 <drive curb@=1.6/2.1/2/1.3/-.2 median curb@=-2.9/-3.2/-3.3/-2.9/-1.8 >drive:left solid@-6.2/-6.7 >drive curb
+stop > 60.4
+walk 64.5
+walk 84.8
+stop < 88.8
+89.5 115 curb <drive dash@2.7/2.5 <drive yy@-.8/-.5 >drive dash@-3.7/-3.6 >drive curb
+127 142 curb <drive dash@2.6 <drive yy@-.4 >drive dash@-3.5 >drive curb
+153 177 curb <drive dash@2.7/3 <drive yy@-.3/-.1 >drive:left solid@-3.3/-3.1 >drive curb
+200.5 205 curb <drive yy@1.9 <shoulder yy@1.5/-.8/-2.1 >drive curb
+205 259 curb <drive yy@1.9 <shoulder yy@-2.1 >drive curb
+259 273 curb <drive yy@1.9/1.8 <shoulder yy@-2.1/-1.6/-.4/1.6 >drive:left none@-2.1/-2 >drive curb
+273 276 curb <drive yy@1.8 >drive:left none@-2 >drive curb
+276 296.5 curb <drive yy@1.8 >drive:left solid@-2 >drive curb
+walk 298.9
+walk 329.5
+331 338 curb@=6.6/7.1/8.4 <drive yy@1.2 <shoulder yy@=1.15/.96/.35/-.5/-1.22/-2 >drive:left dash@-3.9/-4.6/-6.3 >drive curb@=-7.4/-7.9/-10.3
+338 341 curb@=8.4/9.6 <drive curb@=1.2/1.6 median curb@=-1.9/-3.8 >drive:left dash@-6.3/-8.3 >drive curb@=-10.3/-12.3
+341 371 curb@9.6/11.8/14.5/17.6/20.7/22.6/23.6 <drive curb@=1.6/4.1/6.5/9.3/12.2/14.5/16 median curb@=-3.8/-7/-10.2/-13.3/-16/-17.7/-18.3 >drive:left dash@-8.3/-11.5/-14.6/-17.4/-19.7/-21.2/-22 >drive curb@-12.3/-15.7/-18.8/-21.7/-24.1/-25.2/-25.8
+371 396 curb@23.6/24.1/24.6/25/25.4/25.6 <drive curb@=16/16.7/17.2/17.5/17.7/17.9 median curb@=-18.3/-18.2/-17.6/-17.2/-16.9/-16.7 >drive:left dash@-22.1/-22/-21.4/-21/-20.6/-20.4 >drive curb@-25.8/-25.5/-25/-24.5/-24.2/-24
+396 409 curb@25.6 <drive curb@=17.9 median curb@=-16.7/-16.6 >drive:left solid@-20.4 >drive curb@-24
+stop > 410.4

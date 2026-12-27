@@ -4,3 +4,8 @@ trips 40
 map 0 12 >drive
 map 18 56 <shoulder <drive median >drive
 map 56 65 <shoulder <drive <shoulder median >drive
+note 0 65 only the lanes toward the east on this sheet, as the lanes the other way belong to e-33rd-ave-1
+0 30 curb@=1.6/.7/0/-.4/-.4/.1/.9 >drive curb@=-4.9/-5.6/-6.6/-7.4/-7.8/-7.8/-7.7
+note 30 60 two lanes open without lines
+30 59 curb@=.9/1.6/2.4/2.9/3.2 >drive:left none@.8/-.4 >drive none@-7.6/-5 >drive curb@=-7.7/-7.6/-7.7/-8.4/-9.3
+59 64.5 yy@3.2/3.5 >drive:left none@-.4/-.7 >drive none@-5/-5.4 >drive curb@=-9.3/-9.9

@@ -2,3 +2,8 @@ street North Moline Street
 line 39.7666155,-104.8547114 39.7667623,-104.8547116 39.7669842,-104.8547107 39.7670825,-104.8547115 39.7671362,-104.8547129 39.7671897,-104.8547154 39.7672342,-104.8547186 39.7672785,-104.8547233 39.7673223,-104.8547302 39.7673568,-104.8547379 39.7673906,-104.8547477 39.7674232,-104.8547597 39.7674541,-104.8547735 39.7674826,-104.8547887 39.7675139,-104.8548079 39.7675297,-104.8548187 39.7675472,-104.8548316
 trips 45
 map 0 105 <parking <drive center:left >drive >parking
+7 13 curb <shoulder solid@5 <drive yturn@1.7 center yturn@-1.8 >drive curb
+13 67 curb <shoulder solid@5/5/4.9 <drive yturn@1.7/1.9/1.5 center yturn@-1.8/-1.7/-2 >drive solid@-5.1/-5.1/-5.4 >shoulder curb
+67 80 curb <shoulder solid@4.9/4.6/4.6 <drive yy@1.5/.8/.6 <shoulder yy@-2/-2.4/-2.7 >drive solid@-5.4/-5.7/-6.2 >shoulder curb
+80 97 curb <shoulder solid@4.6/5/5.9 <drive yy@.6/.6/1.1 <shoulder yy@-2.7/-2.7/-2 >drive solid@-6.2/-7.2/-7.1 >shoulder curb
+97 105 curb <drive yy@1.1/1.6 <shoulder yy@-2/-1 >drive solid@-7.1/-6.5 >shoulder curb

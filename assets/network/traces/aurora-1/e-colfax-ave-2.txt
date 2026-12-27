@@ -64,3 +64,139 @@ map 2157 2201 <parking <drive <drive <drive:left median >drive >drive >parking
 map 2201 2237 <parking <drive <drive median >drive >drive >parking
 map 2237 2248 <parking <drive <drive median >parking >drive >drive >parking
 map 2248 2320 <parking <drive <drive median >drive >drive >parking
+half 27
+note 0 72 the paved strip at the lower curb is hatched, with BUS ONLY painted near 5
+0 14 curb <drive:right solid@15.2/14.9 <drive dash@11.7 <drive solid@8 <drive:left solid@4.3/4.2 <drive:left curb median curb >drive:left dots@-6.6/-6.4 >drive dash@-10 >drive dash@-13.6 >drive solid@-17.6/-17.3 >bus curb
+note 14 36 a footbridge and the station of the R Line hide the lanes, so lines run on from both sides
+14 36 curb <drive:right none@14.9/15.1 <drive none@11.6 <drive solid@8/7.9 <drive:left none@4.2/2.2 <drive:left curb median curb >drive:left solid@-6.2/-5.6 >drive none@-9.8/-9.1 >drive none@-13.5/-12.6 >drive none@-17.2/-16.5 >shoulder curb
+36 57 curb <drive:right dots@15.1/14.7 <drive dash@11.6/11 <drive solid@7.9/7.5 <drive:left curb median curb >drive:left none@-1.5/-2.4 >drive:left solid@-5.6/-6 >drive dash@-9.1/-9.5 >drive dash@-12.6/-13.1 >drive dots@-16.4/-16.8 >drive:right solid@-16.6/-19.2 >shoulder curb
+57 72 curb <drive:right dots@14.7/14.3 <drive dash@11/10.4 <drive dots@7.4/6.9 <drive:left curb median curb >drive:left none@-2.4/-2.7 >drive:left solid@-6/-6.3 >drive dash@-9.5/-9.8 >drive dash@-13.1/-13.5 >drive none@-16.8/-17.1 >drive:right solid@-19.2/-21 >shoulder curb
+72 113 curb <drive:right dots@14.3/14 <drive dash@10.4/10.1 <drive dots@6.9/6.4 <drive:left curb median curb >drive:left solid@-2.7/-3 >drive:left solid@-6.3/-6.6 >drive dash@-9.8/-10.3 >drive dash@-13.5/-14 >drive solid@-17.1/-17.6 >drive:right curb
+walk 122/117.5
+walk 154/164
+stop < 157.3/162
+165 196 curb <drive dots@17/17.7/17.6 <drive dash@13/13.8/13.9 <drive dash@10/10.5/10.5 <drive solid@6/6.9 <drive:left solid@3.1/3.8 <drive:left curb median curb >drive dash@-7.8/-7/-7 >drive dash@-11.6/-11/-11 >drive solid@-15.7/-14.9 >drive curb
+196 201 curb <drive dots@17.6 <drive dash@13.9 <drive dash@10.5 <drive none@6.9 <drive:left solid@3.9 <drive:left curb median curb >drive dash@-7 >drive dash@-11 >drive solid@-14.9 >drive curb
+201 216 curb <drive dots@17.6/17.2 <drive dash@13.8/13.3 <drive dash@10.4/9.9 <drive none@6.9/6.6 <drive:left none@4/3.2 <drive:left curb median curb >drive dash@-7/-7.5 >drive dash@-11/-11.4 >drive solid@-14.9/-15.4 >drive curb
+216 230 curb <drive dots@17.2/16.8 <drive dash@13.3/12.9 <drive dash@9.9/9.7 <drive none@6.6/6.3 <drive:left curb median curb >drive dash@-7.5/-8 >drive dash@-11.4/-11.8 >drive solid@-15.4/-15.8 >drive curb
+230 243 curb <drive dots@16.8/16.6 <drive dash@12.9 <drive dash@9.7/9.4 <drive curb median curb >drive dash@-8/-8.3 >drive dash@-11.8/-12.1 >drive solid@-15.7/-15.9 >drive curb
+243 298 curb <drive dash@16.7/15.3 <drive dash@12.9/11.6 <drive dash@9.4/8.1 <drive curb median curb >drive dash@-8.3/-9.5 >drive dash@-12.1/-13.3 >drive dots@-15.9/-17.1 >drive curb
+298 329 curb <drive dash@15.3/15.1 <drive dash@11.6/11.4 <drive dash@8.1/7.9 <drive curb median curb >drive:left none@-4.9/-5.6 >drive dash@-9.5/-9.8 >drive dash@-13.4/-13.5 >drive dots@-17.1/-17.4 >drive curb
+329 338 curb <drive dash@15.1 <drive dash@11.4 <drive dash@7.9 <drive curb median curb >drive:left none@-.6/-1.5 >drive:left solid@-5.6 >drive dash@-9.8 >drive dash@-13.5 >drive dots@-17.4 >drive curb
+338 346 curb <drive dash@15.1/15 <drive dash@11.3 <drive dash@7.9 <drive curb median curb >drive:left none@-1.5/-2.1 >drive:left solid@-5.6/-5.8 >drive dash@-9.8/-10 >drive dash@-13.5/-13.7 >drive solid@-17.4/-17.6 >drive:right curb
+346 375 curb <drive dash@15/14.1 <drive dash@11.3/10.6 <drive dash@7.9/7.1 <drive curb median curb >drive:left solid@-2.1/-2.8 >drive:left solid@-5.8/-6.3 >drive dash@-10/-10.7 >drive dash@-13.7/-14.5 >drive solid@-17.6/-18.1 >drive:right curb
+note 375 440 lanes for right turns pass behind islands at the corners
+375 383 none@14.1/13.8 <drive dash@10.6/10.4 <drive dash@7.1/7 <drive curb median curb >drive:left solid@-2.8/-3 >drive:left solid@-6.3/-6.5 >drive dash@-10.7/-10.8 >drive dash@-14.5 >drive solid@-18.1/-18.2
+stop > 384
+walk 392/390
+walk 415.5/420.7
+stop < 418.8/421.7
+427 440 solid@17.1/17.6 <drive dash@13.1/13.8 <drive dash@9.8/10.4 <drive solid@6.2/6.8 <drive:left solid@2.6/3.2 <drive:left curb median curb >drive dash@-7.8/-7.3 >drive dash@-11.6/-11.1 >drive solid@-15.4/-14.8
+440 453 curb <drive:right solid@17.6/18 <drive dash@13.8 <drive dash@10.4/10.6 <drive solid@6.8/7 <drive:left solid@3.2/3.5 <drive:left curb median curb >drive dash@-7.3/-6.9 >drive dash@-11.1/-10.9 >drive solid@-14.8/-14.5 >drive curb
+453 489 curb <drive:right solid@18/18/17.6 <drive dash@13.8/14/13.6 <drive dash@10.5/10.6/10.2 <drive solid@7/6.9/6.6 <drive:left solid@3.5/3.1 <drive:left curb median curb >drive dash@-6.9/-6.9/-7.2 >drive dash@-10.9/-10.9/-11.1 >drive dash@-14.5/-14.5/-14.9 >drive curb
+489 497 curb <drive:right none@17.6/17.5 <drive dash@13.6/13.4 <drive dash@10.2/10 <drive solid@6.6/6.4 <drive:left none@3.1/2.9 <drive:left curb median curb >drive dash@-7.2/-7.4 >drive dash@-11.1/-11.3 >drive dash@-14.9/-15 >drive curb
+497 503 none@21.9 <drive none@17.5/17.3 <drive dash@13.4/13.2 <drive dash@10/9.8 <drive solid@6.4/6.3 <drive:left none@2.9/2.6 <drive:left curb@.4/1 median curb >drive dash@-7.4/-7.6 >drive dash@-11.3/-11.5 >drive dash@-15/-15.2 >drive curb
+503 511 none@21.9/21.5 <drive none@17.3/17.1 <drive dash@13.2/13 <drive dash@9.8/9.6 <drive none@6.3/6 <drive:left none@2.6/2.1 <drive:left curb@1/2 median curb >drive dash@-7.6/-7.8 >drive dash@-11.5/-11.7 >drive dash@-15.2/-15.5 >drive curb
+511 530 curb <drive:through+right solid@17.1/16.5 <drive dash@13/12.5 <drive dash@9.6/9.1 <drive none@6/4.8 <drive:left curb median curb >drive dash@-7.8/-8.3 >drive dash@-11.7/-12.2 >drive dash@-15.5/-15.9 >drive curb
+530 576 curb <drive:through+right solid@16.5/14.9 <drive dash@12.5/10.9 <drive dash@9.1/7.6 <drive curb median curb >drive dash@-8.3/-10 >drive dash@-12.2/-13.8 >drive dash@-15.9/-17.5 >drive curb
+576 604 curb <drive dash@14.7/14.6 <drive dash@10.9/10.7 <drive dash@7.6/7.4 <drive curb median curb >drive dash@-10/-10.3/-10.1 >drive dash@-13.8/-14/-13.9 >drive dash@-17.5/-17.8/-17.6 >drive curb
+604 623 curb <drive dash@14.7/15.1 <drive dash@10.7/11.2 <drive dash@7.4/7.9 <drive curb median curb >drive:left none@-6/-5.7 >drive dash@-10.1/-9.6 >drive dash@-13.9/-13.5 >drive dash@-17.6/-17.2 >drive curb
+623 639 curb <drive dash@15.1/15.3 <drive dash@11.2/11.4 <drive dash@7.9/8.2 <drive curb median curb >drive:left solid@-5.6/-3.6/-2.1/-1.7 >shoulder solid@-5.7/-5.4 >drive dash@-9.6/-9.3 >drive dash@-13.5/-13.2 >drive dash@-17.2/-17 >drive curb
+639 682 curb <drive dash@15.3 <drive dash@11.4 <drive dash@8.2 <drive curb median curb >drive:left solid@-1.6 >shoulder solid@-5.4 >drive dash@-9.3/-9.1 >drive dash@-13.2/-13 >drive dash@-17/-16.8 >drive curb
+683 698 curb <drive dash@15.3 <drive dash@11.5 <drive dash@8.3 <drive curb median curb@1.8 >drive:left curb@-1.5/-1.1 median curb@-5.3 >drive dash@-9.1 >drive dash@-13 >drive dash@-16.8 >drive curb
+698 711 curb <drive none@15.3/15.4 <drive dash@11.6 <drive dash@8.3 <drive none@5.2 >drive:left curb@=-1/-.4/1.2/4.2 median curb@=-5.2/-5.2/-4.9 >drive dash@-9 >drive dash@-13 >drive dash@-16.8 >drive none@-20.3
+711 724 none@20 <drive none@15.4/15.6 <drive dash@11.6 <drive dash@8.3 <drive curb@=4.5/4.9 median curb@=-4.8/-2.6/.4/1.3 <drive:left none@-5 >drive dash@-9 >drive dash@-12.9 >drive dash@-16.7 >drive none@-20.3
+724 742 curb <drive:through+right solid@15.6 <drive dash@11.7 <drive dash@8.4 <drive curb median curb@1.3/1.6 <drive:left curb@-4.4/-2/-1.6 median curb@-4.9 >drive dash@-8.9 >drive dash@-12.8 >drive dash@-16.7 >drive curb
+745 787 curb <drive:through+right solid@15.6/15.7 <drive dash@11.8/12.2 <drive dash@8.5/8.9 <drive solid@5.3/5.6 <shoulder solid@1.6/2.1 <drive:left curb median curb >drive dash@-8.8/-8.4 >drive dash@-12.7/-12.3 >drive dots@-16.6/-16.3 >drive curb
+787 799 curb <drive:through+right solid@15.7 <drive dash@12.2/12.1 <drive dash@8.9/8.8 <drive solid@5.6/5.5 <shoulder solid@=2.2/2.55/2.93/3.35/3.81/4.26/4.71/5.22/5.6 <drive:left curb median curb >drive dash@-8.4/-8.6 >drive dash@-12.3/-12.4 >drive dots@-16.3/-16.4 >drive curb
+799 804 curb <drive:through+right solid@15.7 <drive dash@12.1 <drive dash@8.8 <drive none@5.4/5.1 <drive:left curb median curb >drive dash@-8.6/-8.7 >drive dash@-12.4 >drive none@-16.4 >drive:right curb
+804 822 curb <drive dots@15.6/14.8 <drive dash@12/11.2 <drive dash@8.7/7.8 <drive none@5.1/4 <drive:left curb median curb >drive dash@-8.7/-9.5 >drive dash@-12.4/-13.3 >drive solid@-16.4/-17.2 >drive:right curb
+822 841 curb <drive dots@14.8/13.8 <drive dash@11.2/10 <drive dash@7.8/6.7 <drive curb median curb >drive dash@-9.5/-10.6 >drive dash@-13.3/-14.5 >drive solid@-17.2/-18.4 >drive:right curb
+841 861 curb <drive dots@13.8/13.1 <drive dash@10/9.3 <drive dash@6.7/5.9 <drive curb median curb >drive:left none@-5.6/-7 >drive dash@-10.6/-11.4 >drive dash@-14.5/-15.2 >drive solid@-18.4/-19 >drive:right curb
+861 880 curb <drive dots@13.1/12.9 <drive dash@9.3 <drive dash@5.9 <drive curb median curb >drive:left solid@-7/-4 >shoulder solid@-7.1 >drive dash@-11.4/-11.3 >drive dash@-15.2/-15.1 >drive solid@-19 >drive:right curb
+880 902 curb <drive dots@12.9/13.9 <drive dash@9.3/10.2 <drive dash@5.9/7 <drive curb median curb >drive:left solid@-4/-2.7 >shoulder solid@-7.1/-6 >drive dash@-11.3/-10.4 >drive dash@-15.1/-14.2 >drive solid@-19/-17.8 >drive:right curb
+902 916 curb <drive none@13.9/14.6 <drive dash@10.2/11.2 <drive dash@7/7.8 <drive curb median curb >drive:left solid@-2.7/-1.9 >shoulder solid@-6/-5.2 >drive dash@-10.4/-9.4 >drive dash@-14.2/-13.2 >drive solid@-17.8/-16.3
+stop > 920.4/922
+walk 950/953
+stop < 953.5/955
+note 902 978 lanes for right turns pass behind islands at the corners
+957 974 curb <drive dash@14/14.2 <drive dash@10.8/10.9 <drive solid@7.1/7.4 <drive:left solid@3.5/4.2 <drive:left curb median curb >drive dash@-6.4/-6.2 >drive dash@-10 >drive solid@-13.6
+974 978 curb <drive dash@14.2 <drive dash@10.9 <drive solid@7.4 <drive:left none@4.2 <drive:left curb median curb >drive dash@-6.2 >drive dash@-10 >drive solid@-13.6
+978 1009 curb <drive dash@14.2/13.5 <drive dash@10.9/10.2 <drive solid@7.4/6.7 <drive:left none@4.2/3.2 <drive:left curb median curb >drive dash@-6.2/-6.8 >drive dash@-10/-10.6 >drive solid@-13.6/-14.3 >drive curb
+1009 1025 curb <drive dash@13.5/13.3 <drive dash@10.2/9.9 <drive none@6.7/6.4 <drive:left curb median curb >drive dash@-6.8/-7.1 >drive dash@-10.6/-10.9 >drive solid@-14.3/-14.7 >drive curb
+1025 1040 curb <drive dash@13.3/12.9 <drive dash@9.9/9.6 <drive none@6.4/6 <drive:left curb median curb >drive dash@-7.1/-7.5 >drive dash@-10.9/-11.3 >drive dash@-14.8/-15.1 >drive curb
+1040 1066 curb <drive dash@12.9/12.5 <drive dash@9.6/9.2 <drive curb median curb >drive dash@-7.5/-7.9 >drive dash@-11.3/-11.7 >drive dash@-15.1/-15.7 >drive curb
+1066 1107 curb <drive dash@12.5/12.2 <drive dash@9.2/8.9 <drive curb median curb >shoulder none@-4 >drive dash@-7.9/-8.1 >drive dash@-11.7/-11.9 >drive dash@-15.7/-15.9 >drive curb
+note 1107 1124 low walls close the opening in the median
+1107 1124 curb <drive dash@12.2/12.4 <drive dash@8.9/9.2 <drive none@5.9/6.1 <shoulder none@1.7 >shoulder none@-4 >drive dash@-8.1/-7.9 >drive dash@-11.9/-11.7 >drive dash@-15.9/-15.7 >drive curb
+1124 1150 curb <drive dash@12.4/12.9 <drive dash@9.2/9.7 <drive curb median curb >drive dash@-7.9/-7.3 >drive dash@-11.7/-11 >drive dash@-15.7/-15.1 >drive curb
+1150 1178 curb <drive dash@12.9/13.4 <drive dash@9.7/10.2 <drive curb median curb >drive:left none@-3.8/-3.1 >drive dash@-7.3/-6.7 >drive dash@-11/-10.5 >drive dash@-15.1/-14.7 >drive curb
+1178 1190 curb <drive dash@13.4/13.5 <drive dash@10.2 <drive curb median curb >drive:left solid@-3/-1.4/-.9 >shoulder solid@-3 >drive dash@-6.7/-6.6 >drive dash@-10.5/-10.4 >drive dash@-14.7/-14.6 >drive curb
+1190 1239 curb <drive dash@13.5/13.4 <drive dash@10.2 <drive curb median curb >drive:left solid@-.8 >shoulder solid@-2.9 >drive dash@-6.6/-6.5 >drive dash@-10.4/-10.3 >drive dash@-14.6/-14.5 >drive curb
+1240 1249 curb <drive dash@13.4/13.2 <drive dash@10.2/10 <drive curb median curb@3 >drive:left curb@-.8 median curb@-2.9 >drive dash@-6.5/-6.8 >drive dash@-10.3/-10.5 >drive dash@-14.5/-14.7 >drive curb
+1249 1261 none@16.3 <drive dash@13.2/12.8 <drive dash@10/9.6 <drive none@6.8/6.2 >drive:left curb@=-.8/.2/2/5.6 median curb@=-3 >drive dash@-6.8/-7.1 >drive dash@-10.5/-10.9 >drive dash@-14.7/-15.2 >drive none@-18.7
+1261 1268 curb <drive dash@12.8/12.6 <drive dash@9.6/9.4 <drive curb@=6 median curb@=-3/-.8/1.8 <drive:left none@-3.2/-3.5 >drive dash@-7.1/-7.3 >drive dash@-10.9/-11.1 >drive dash@-15.2/-15.4 >drive none@-18.7/-19
+1268 1281 curb <shoulder none@15.9/15.6 <drive dash@12.6/12.2 <drive dash@9.4/8.9 <drive curb median curb@1.8/3.2/3.4 <drive:left curb@-1.8/-.3/0 median curb@-3.9 >drive dash@-7.3/-7.7 >drive dash@-11.1/-11.5 >drive dash@-15.4/-15.8 >drive curb
+1282 1332 curb <shoulder none@15.6/15.4 <drive dash@12.2/11.9/12 <drive dash@8.9/8.6/8.7 <drive solid@5.5/5.3 <shoulder solid@3.4/3.2 <drive:left curb median curb >drive dash@-7.7/-8.1/-7.9 >drive dash@-11.5/-11.7 >drive dash@-15.8/-16/-15.9 >drive curb
+1332 1349 curb <shoulder none@15.4 <drive dash@12 <drive dash@8.7 <drive solid@5.4 <shoulder solid@3.3/4.1/5.3 <drive:left curb median curb >drive dash@-7.9 >drive dash@-11.7 >drive dash@-15.9 >drive curb
+1349 1356 curb <shoulder none@15.4 <drive dash@12 <drive dash@8.7 <drive none@5.4 <drive:left curb median curb >drive dash@-7.9 >drive dash@-11.7 >drive none@-15.9 >drive curb
+1356 1374 curb <shoulder none@15.4 <drive dash@12/11.9 <drive dash@8.7/8.6 <drive none@5.4/5 <drive:left curb median curb >drive dash@-7.9 >drive dash@-11.7 >drive dots@-15.9 >drive curb
+1374 1436 curb <shoulder none@15.4/15.3 <drive dash@11.9/11.7 <drive dash@8.6/8.4/8.5 <drive curb median curb >drive dash@-8 >drive dash@-11.8/-11.7 >drive dots@-15.8/-15.5 >drive curb
+note 1436 1460 the median is closed in Esri's photo of November 13, 2025, and a side street joins at the upper curb
+1436 1460 curb@=19.2/19 <shoulder none@15.3 <drive dash@11.7/11.8 <drive dash@8.5/8.7 <drive curb@=5.2/5.5/5.4 median curb@=-3.9 >drive dash@-8/-7.9 >drive dash@-11.7/-11.6 >drive dots@-15.5/-15.3 >drive curb
+1460 1467 curb@=18.7/16.5/15.1 <shoulder none@15.3/15.2/15.1 <drive dash@11.8/11.6 <drive dash@8.7/8.4 <drive curb median curb >drive dash@-7.9/-8.3 >drive dash@-11.6/-12 >drive dots@-15.4/-15.6 >drive curb
+1467 1482 curb <drive dash@11.6/10.8 <drive dash@8.4/7.6 <drive curb median curb >drive dash@-8.3/-9.1 >drive dash@-12/-12.8 >drive solid@-15.7/-16.6 >drive:right curb
+1482 1497 curb <drive dash@10.8/10.3 <drive dash@7.6/7.1 <drive curb median curb >drive:left none@-4.3/-5.7 >drive dash@-9.1/-9.7 >drive dash@-12.8/-13.4 >drive solid@-16.6/-17.1 >drive:right curb
+1497 1512 curb <drive dash@10.3/10.5 <drive dash@7.1/7.2 <drive curb median curb >drive:left solid@-5.7/-5/-4.3 >shoulder solid@-5.8 >drive dash@-9.7/-9.8 >drive dash@-13.4 >drive solid@-17.1/-17.2 >drive:right curb
+note 1512 1527 the lane for right turns passes behind an island at the corner
+1512 1527 curb <drive dash@10.5/10.7 <drive dash@7.2/7.4 <drive curb median curb >drive:left solid@-4.3/-3.9 >shoulder solid@-5.8 >drive dash@-9.8/-9.6 >drive dash@-13.4 >drive solid@-17.2/-17
+stop > 1528
+walk 1531/1531.5
+walk 1557.5/1559.6
+stop < 1560.7/1562
+1564 1574 curb <drive solid@15.9/16.3 <drive dash@12.6/13 <drive dash@9.2/9.6 <drive solid@5.8/6.1 <drive:left solid@2.2/2.6 <drive:left curb median curb >drive dash@-8.4/-7.9 >drive dash@-11.6/-11.2 >drive curb
+1574 1598 curb <drive none@16.3 <drive dash@13/13.3 <drive dash@9.6/10 <drive solid@6.1/6.6 <drive:left solid@2.6/3 <drive:left curb median curb >drive dash@-7.9/-7.5 >drive dash@-11.2/-10.9 >drive curb
+1598 1604 curb <drive none@16.3/15.7 <drive dash@13.3 <drive dash@10/9.9 <drive solid@6.6/6.4 <drive:left none@3/2 <drive:left curb median curb >drive dash@-7.5 >drive none@-10.9/-11 >drive curb
+1604 1624 curb <drive dash@13.3/12.4 <drive dash@9.9/9 <drive solid@6.4/5.7 <drive:left curb median curb >drive:left none@-2.8/-3.7 >drive dash@-7.5/-8.1 >drive dots@-11/-11.5 >drive curb
+1627 1636 curb <drive dash@12.3/11.7 <drive dash@8.9/8.4 <drive none@5.6/4.8 <drive:left yy@1.1/2 <shoulder yy@-1.6/-1.3 >drive:left none@-4/-5 >drive dash@-8.1/-8.4 >drive dots@-11.5/-11.8 >drive curb
+1636 1653 curb <drive dash@11.7/10.9 <drive dash@8.4/7.5 <drive none@4.8/3.6 <drive:left yy@2/3.4 <shoulder yy@-1.3/-.1/1.4 >drive:left none@-1.4/-2 >drive:left solid@-5/-5.3 >drive dash@-8.4/-8.6 >drive dots@-11.8/-12.1 >drive curb
+1653 1657 curb <drive dash@10.9/10.7 <drive dash@7.5/7.3 <drive yy@3.4/3.8 <shoulder yy@1.4/2 >drive:left none@-2/-2.1 >drive:left solid@-5.3 >drive dash@-8.6/-8.7 >drive solid@-12.1 >drive:right curb
+1657 1690 curb <drive dash@10.7/9.8 <drive dash@7.3/6.4 <drive yy@3.9/3.6/3.1 <shoulder yy@2.1/2.6/2.9 >drive:left solid@-2.1/-1.7/-1.2 >drive:left solid@-5.3/-5.2/-4.7 >drive dash@-8.7/-8.5/-8.2 >drive solid@-12.1/-12/-11.8 >drive:right curb
+1690 1704 curb <drive dash@9.8/9.6 <drive dash@6.4/6.2 <drive yy@3/2.8 >drive:left solid@-1.2/-.8 >drive:left solid@-4.7/-4.3 >drive dash@-8.2/-7.9 >drive solid@-11.8/-11.3 >drive:right curb
+note 1704 1720 the lane for right turns passes behind an island at the corner
+1704 1720 curb <drive dash@9.6/9.4 <drive dash@6.2/6.1 <drive yy@2.8/2.7 >drive:left solid@-.8/-.6 >drive:left solid@-4.3/-3.8 >drive dash@-7.9/-7.4 >drive solid@-11.3/-10.7
+stop > 1721.4
+walk 1724.5/1724.3
+photo esri 1763 1884
+note 1763 1884 lanes from Esri's photo of November 13, 2025, as the street grew by a lane at the upper curb
+walk 1759.8/1761.5
+stop < 1763.5/1764.5
+1766 1809 curb@16.6 <drive:right solid@13.3/12.9 <drive dash@10/9.3 <drive dash@6.7/6.1 <drive solid@3.3/2.7 <drive:left solid@0/-.7 <drive:left yy@-3.5/-3.9 >drive dash@-6.7/-7.2 >drive curb
+1809 1820 curb@16.6 <drive:right solid@12.9/12.6 <drive dash@9.3 <drive dash@6.1/6 <drive solid@2.7/2.5 <drive:left none@-.7/-1.1 <drive:left yy@-3.9/-1.2 <shoulder yy@-4/-4.1 >drive dash@-7.2/-7.4 >drive curb
+1820 1825 curb@16.5 <drive none@12.6 <drive dash@9.2 <drive dash@6 <drive none@2.5/2.3 <drive:left yy@-1.2/0 <shoulder yy@-4.1 >drive dash@-7.4 >drive curb
+1825 1834 curb@16.3/16 <drive none@12.6/12.7 <drive dash@9.2 <drive dash@6 <drive none@2.3/2.2 <drive:left curb@=0/1.4/2 median curb@=-2.4/-1.9/-.9 >shoulder yy@-4.1/-2.6/-1.1 >drive:left none@-4.2/-4.1 >drive dash@-7.4 >drive curb
+1834 1844 curb@16/15.5 <drive none@12.7/12.9 <drive none@9.2 <drive dash@6/5.7 <drive curb@=2/2 median curb@=-.9/.5/1.2 >drive:left solid@=-4/-3.59/-3.06/-2.71/-2.47/-2.27/-2.08/-2 >shoulder solid@-4.1 >drive dash@-7.4 >drive curb
+1844 1862 curb@=15.45/15.36/15.28/15.21/15.15/15.11/15.08/15.01/14.75/14.41/14.13/13.88/13.65 <drive none@12.9/13.7 <drive none@9.2/9.1 <drive dash@5.7/5.3 <drive curb@=2/1.5 median curb@=1.2/1 >drive:left solid@-2/-2.35/-2.6 >shoulder solid@-4.1/-4 >drive dash@-7.4/-7.3 >drive curb
+1862 1884 curb@=13.65/13.41/13.17/12.95/12.72/12.5/12.3/12.12/11.96/11.84/11.74/11.66/11.61/11.58/11.56/11.55 <drive none@9.1/9.6/11.5 <drive dash@5.3/5.2 <drive none@1.5/1.3 <shoulder none@-4/-2.9 >drive dash@-7.3/-6.9 >drive curb
+1884 1904 curb@11.5/11.3 <drive dash@5.2 <drive curb@=1.1 median curb@=-2.6/-2.6/-2.3 >drive dash@-6.9/-6.5 >drive curb
+1904 1914 curb <drive dash@5.2 <drive curb@=1.1/1 median curb@=-2.3/-1/.4 >drive:left none@-2.5/-2.8 >drive dash@-6.5 >drive curb
+1914 1918 curb <drive dash@5.2 <drive curb@=1 median curb@=.4 >drive:left none@-2.8 >drive dash@-6.5/-6.6 >drive curb
+1918 1937 curb <drive dash@5.2 <drive curb@=1 median curb@=.4 >drive:left solid@-2.8 >drive dash@-6.6/-6.7 >drive curb
+1960 1966 curb <drive dash@5.4 <drive solid@1.4 <drive:left curb@=-1.7/-1.4 median curb@=-2.7 >drive dash@-6.4 >drive curb
+1966 1977 curb <drive dash@5.4 <drive none@1.4/1.5 <drive:left curb@=-1.4/-.9/.8/1.3 median curb@=-2.7/-2/-.3/.4 >drive:left none@-2.8/-2.7 >drive dash@-6.4/-6.3 >drive curb
+1977 1983 curb <drive dash@5.4 <drive curb@=1.3/1.4 median curb@=.4/.7 >drive:left none@-2.7 >drive dash@-6.3 >drive curb
+photo esri 2005 2062
+note 2005 2062 the turn lane and the median from Esri's photo of November 13, 2025, as an opening in the median closed
+1983 2005 curb <drive dash@5.4/5.9 <drive curb@=1.4/1.9 median curb@=.7/1.2 >drive:left solid@-2.6/-2.1 >drive dash@-6.3/-5.9 >drive curb
+2005 2042 curb <drive dash@5.9/6.4/6.7 <drive curb@=1.9/2.3/2.7/2.7 median curb@=1.2/1.5/2/2 >drive:left solid@-2.1/-1.7/-1.2 >drive dash@-5.9/-5.4/-5 >drive curb
+2042 2054 curb <drive dash@6.7/6.8 <drive none@2.7/2.8 >drive:left curb@=-1/-.4/.9/2.6 median curb@=-1.2/-1.4 >drive dash@-5/-5 >drive curb
+2054 2097 curb <drive dash@6.8/6.6/6 <drive curb@=2.6/2.4/2 median curb@=-1.4/-1.3/-1.8 >drive dash@-5/-5.2/-5.7 >drive curb
+2097 2113 curb <drive dash@6/6.2 <drive curb@=2/1.9 median curb@=-1.8/-1/-.1 >drive:left none@-1.9/-1.6 >drive dash@-5.7/-5.5 >drive curb
+2114 2123 curb <drive dash@6.2/6.3 <drive yy@2.4 >drive:left none@-1.5 >drive dash@-5.5/-5.4 >drive curb
+2123 2139 curb <drive dash@6.3/6.4 <drive yy@2.5 >drive:left solid@-1.5 >drive dash@-5.4 >drive curb
+2163 2175 curb <drive dash@6.4/6.7 <drive solid@2.4/2.7 <drive:left curb@=-.7/-.6 median curb@=-1.3 >drive dash@-5.3/-5.1 >drive curb
+2175 2192 curb <drive dash@6.7/6.9 <drive none@2.7/2.9 <drive:left curb@=-.6/.1/1.6/2.7 median curb@=-1.3/-1.1/-.9 >drive dash@-5.1/-4.9 >drive curb
+2192 2239 curb <drive dash@6.9/6.4/5.9 <drive curb@=2.7/2.6/2.2/1.8 median curb@=-.9/-1.1/-1.6/-2 >drive dash@-4.9/-5.1/-5.9 >drive curb
+2255 2303 curb <drive dash@5.9/6/5.6 <drive curb@=1.8/1.7 median curb@=-1.8/-1.9/-1.8 >drive dash@-6/-5.9/-6.2 >drive curb
+2303 2319 curb <drive dash@5.6/5.4 <drive curb@=1.7/1.5 median curb@=-1.8/-.7/.6 >drive:left none@-2/-2.9 >drive dash@-6.2/-6.3 >drive curb
+note 1268 1460 the strip beyond the third lane was closed by a building site in 2022, and lies in shadow in Esri's photo of November 13, 2025, except at 1446 to 1458
