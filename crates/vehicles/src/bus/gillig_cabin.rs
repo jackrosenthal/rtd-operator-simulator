@@ -332,7 +332,8 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     }
     for &(s, side) in &r.barriers {
         b.within(shift(-s, side * 0.79, FLOOR), |b| {
-            wheelchair_barrier(b, side)
+            wheelchair_barrier(b, side);
+            barrier_grip(b, side);
         });
         if cab {
             sign(
@@ -345,24 +346,27 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         }
     }
     if near {
-        for (i, pl) in r.seating.places.iter().enumerate() {
+        // Poles lean from the grips to the rail, on the barriers and on every
+        // second row.
+        let lean = |b: &mut Builder, foot: Vec3| {
+            let top = v3(foot.x, foot.y.signum() * 0.46, 2.28);
+            grip_pole(b, &[foot, foot + v3(0.0, 0.0, 0.62), top], 0.10);
+        };
+        for (row, at) in r.seating.rows() {
             // One foot carries each transverse pair, at the aisle.
-            if pl.loop_grip && !pl.seat.window {
-                let at = pl.seat.pos;
-                seat_foot(b, at + v3(-0.08, 0.0, 0.0), 0.38);
-                if i % 4 == 1 {
-                    let y = at.y + at.y.signum() * -0.10;
-                    let foot = v3(at.x - 0.36, y, at.z + 1.05);
-                    let top = v3(at.x - 0.36, at.y.signum() * 0.46, 2.28);
-                    fitting(
-                        b,
-                        foot - v3(0.0, 0.0, 0.05),
-                        foot + v3(0.0, 0.0, 0.10),
-                        0.028,
-                    );
-                    pole(b, &[foot, foot + v3(0.0, 0.0, 0.62), top], 0.10);
-                }
+            seat_foot(b, at + v3(-0.08, 0.0, 0.0), 0.38);
+            if row % 2 == 1 {
+                lean(b, at + v3(-0.36, at.y.signum() * -0.10, 1.05));
             }
+        }
+        for &(s, side) in &r.barriers {
+            lean(b, v3(-s, side * 0.45, FLOOR + 1.08));
+        }
+        if p.short {
+            // Pole on the edge of the platform.
+            let foot = v3(-3.90, 0.57 - WALL, PLATFORM);
+            let path = [foot, foot.with_z(1.95), v3(-3.90, -0.46, 2.28)];
+            pole(b, &path, 0.10);
         }
     }
     if !near {
@@ -373,12 +377,6 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     for side in [-1.0f32, 1.0] {
         overhead_rail(b, [-first, -r.deck + 0.12], side * 0.46, 2.28, 2.74);
         overhead_rail(b, [-r.deck - 0.35, -rail_end], side * 0.46, 2.34, 2.74);
-        if cab {
-            let n = ((r.deck - first - 0.6) / 0.62) as i32;
-            for i in 0..n {
-                strap(b, v3(-first - 0.4 - 0.62 * i as f32, side * 0.46, 2.262));
-            }
-        }
         // Poles at the steps and at the end of the front housings.
         let s = r.deck - 0.03;
         pole(
@@ -398,6 +396,11 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         }
         let y = side * (WALL - 0.66);
         pole(b, &[v3(-w1 - 0.02, y, FLOOR), v3(-w1 - 0.02, y, 2.72)], 0.0);
+    }
+    let door = (r.door[1][0], -1.0);
+    for (s, side) in r.barriers.iter().map(|&(s, k)| (s - 0.40, k)).chain([door]) {
+        let wall = p.skin.layout(side < 0.0);
+        rail_arm(b, wall, s, side * 0.46, 2.28, side * WALL);
     }
     // Panels in front of and behind the rear door.
     let [d0, d1] = r.door[1];
@@ -516,12 +519,10 @@ fn layout(spec: &VehicleSpec, r: &Room) -> Interior {
         let beside_door = s > r.door[1][0] - 0.1;
         out.standing.push(StandingSpot {
             pos: v3(-s, if k % 2 == 0 { 0.2 } else { -0.2 }, FLOOR),
-            hold: if beside_door || k % 4 == 0 {
+            hold: if beside_door || k % 2 == 0 {
                 Hold::Pole
-            } else if k % 2 == 0 {
-                Hold::SeatBack
             } else {
-                Hold::Strap
+                Hold::SeatBack
             },
         });
         s += 0.32;
