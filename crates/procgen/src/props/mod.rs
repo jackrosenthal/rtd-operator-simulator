@@ -933,6 +933,8 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
 /// no other pavement lies.
 fn delineators(s: &mut Site) {
     const OUT: f32 = 0.9;
+    /// From the middle of a track to a post clear of the trains.
+    const TRAIN: f32 = 1.9;
     let input = s.input;
     let origin = s.origin.truncate().as_vec2();
     let inside = |p: Vec2| {
@@ -960,7 +962,9 @@ fn delineators(s: &mut Site) {
                 let free = around
                     .iter()
                     .all(|d| s.street(q + d, p.z).is_some_and(|h| !h.1));
-                if free {
+                let tracks = s.streets.tracks(q, TRAIN);
+                let beside = tracks.iter().any(|t| (t.point.z - p.z).abs() < 3.0);
+                if free && !beside {
                     let at = s.stand(q.extend(p.z).into());
                     s.add(Item::Delineator, at, (-dir.y).atan2(-dir.x));
                 }
