@@ -13,6 +13,7 @@ use super::Detail;
 use super::common::*;
 use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, rim};
+use crate::interior::strap;
 use crate::model::{Level, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::*;
@@ -926,6 +927,13 @@ fn bellows(m: &mut VehicleModel, shell: &Shell, joint: f32, detail: Detail) {
                     0.0012,
                     rim(0.0, 0.0),
                 );
+            }
+            if level == Level::Cab {
+                // Two loops hang from the middle of the bellows.
+                b.sky = 90;
+                for y in [-0.36, 0.36] {
+                    strap(b, v3(0.0, y, shell.top - 0.20), 0.40);
+                }
             }
         });
     }

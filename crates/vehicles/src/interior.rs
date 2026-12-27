@@ -14,6 +14,7 @@ use crate::palette::{Mat, Noise, texture_scale};
 use crate::parts::{shift, turn_z, v2, v3};
 use crate::patch::{Flat, Patch};
 use crate::region::{Region, rounded_rect};
+use crate::skin::SideLayout;
 
 pub const STAINLESS: u32 = 0xe4e4e4;
 const FITTING: u32 = 0x7d8184;
@@ -161,6 +162,19 @@ impl Seating {
                 width: 0.445,
             });
         }
+    }
+
+    /// Floor points below the aisle seats of the transverse pairs, each with the
+    /// number of the row on that side.
+    pub fn rows(&self) -> impl Iterator<Item = (usize, Vec3)> + '_ {
+        let mut count = [0; 2];
+        let aisle = |p: &&Place| p.loop_grip && !p.seat.window;
+        self.places.iter().filter(aisle).map(move |p| {
+            let at = p.seat.pos;
+            let n = &mut count[usize::from(at.y > 0.0)];
+            *n += 1;
+            (*n - 1, at)
+        })
     }
 
     /// Row across the rear, facing forward.
@@ -586,6 +600,13 @@ fn grab(b: &mut Builder, points: &[Vec3], bend: f32) {
     b.rail(points);
 }
 
+/// Pole clamped to the grip of a seat or a barrier at the first point.
+pub fn grip_pole(b: &mut Builder, points: &[Vec3], bend: f32) {
+    let foot = points[0];
+    fitting(b, foot - Vec3::Z * 0.05, foot + Vec3::Z * 0.10, 0.028);
+    pole(b, points, bend);
+}
+
 /// Gray sleeve that joins a pole to a rail, a loop, or the ceiling.
 pub fn fitting(b: &mut Builder, a: Vec3, c: Vec3, radius: f32) {
     if b.detail < 0.35 {
@@ -608,26 +629,29 @@ pub fn fitting(b: &mut Builder, a: Vec3, c: Vec3, radius: f32) {
     );
 }
 
-/// Loop strap below a rail at `at`.
-pub fn strap(b: &mut Builder, at: Vec3) {
-    b.rail(&[at + v3(-0.03, 0.0, -0.24), at + v3(0.03, 0.0, -0.24)]);
+/// Gray loop which hangs `length` below a rail or a ceiling at `at`.
+pub fn strap(b: &mut Builder, at: Vec3, length: f32) {
+    b.rail(&[at + v3(0.0, -0.04, -length), at + v3(0.0, 0.04, -length)]);
     if b.detail < 0.35 {
         return;
     }
     b.within(Affine3A::from_translation(at), |b| {
-        b.set(Mat::Matte, 0x1d1e20);
-        b.block(v3(-0.013, -0.019, -0.15), v3(0.013, 0.019, 0.022), 0.004);
+        b.set(Mat::Steel, STAINLESS);
+        b.block(v3(-0.012, -0.022, -0.045), v3(0.012, 0.022, 0.020), 0.005);
         let path = fillet(
             &[
-                v3(0.0, 0.0, -0.14),
-                v3(-0.055, 0.0, -0.24),
-                v3(0.055, 0.0, -0.24),
-                v3(0.0, 0.0, -0.14),
+                v3(0.0, 0.0, -0.035),
+                v3(0.0, -0.058, -0.78 * length),
+                v3(0.0, -0.042, -length),
+                v3(0.0, 0.042, -length),
+                v3(0.0, 0.058, -0.78 * length),
+                v3(0.0, 0.0, -0.035),
             ],
-            0.02,
+            0.045,
             4,
         );
-        b.tube(&path, 0.009, 8);
+        b.set(Mat::Matte, 0x8f918f);
+        b.tube(&path, 0.007, 8);
     });
 }
 
@@ -751,6 +775,18 @@ pub fn wheelchair_barrier(b: &mut Builder, side: f32) {
         v3(0.10, inner + 0.05, 0.36),
         0.01,
     );
+}
+
+/// Grip on top of a [`wheelchair_barrier`], toward the aisle.
+pub fn barrier_grip(b: &mut Builder, side: f32) {
+    let at = |y: f32, z: f32| v3(-0.004, side * y, z);
+    let path = [
+        at(-0.38, 0.97),
+        at(-0.36, 1.15),
+        at(-0.04, 1.15),
+        at(-0.02, 0.97),
+    ];
+    pole(b, &path, 0.08);
 }
 
 /// Belt webbing between two points, facing +x.
@@ -1170,6 +1206,18 @@ pub fn overhead_rail(b: &mut Builder, x: [f32; 2], y: f32, z: f32, ceiling: f32)
         b.tube(&[v3(at, y, z), v3(at, y * 1.12, ceiling)], 0.011, 8);
         fitting(b, v3(at - 0.035, y, z), v3(at + 0.035, y, z), 0.026);
     }
+}
+
+/// Arm from an overhead rail to the wall, at the post behind a window which is
+/// nearest to `s`.
+pub fn rail_arm(b: &mut Builder, side: &SideLayout, s: f32, y: f32, z: f32, wall: f32) {
+    let posts = side.windows.iter().map(|w| w.max.x + 0.04);
+    let Some(post) = posts.min_by(|a, c| (a - s).abs().total_cmp(&(c - s).abs())) else {
+        return;
+    };
+    let at = v3(-post, y, z);
+    pole(b, &[at, at.with_y(wall)], 0.0);
+    fitting(b, at - Vec3::X * 0.035, at + Vec3::X * 0.035, 0.026);
 }
 
 type Signs = (Image, HashMap<&'static str, (Uv, Vec2)>);
