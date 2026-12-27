@@ -616,6 +616,13 @@ date = "2025-09-06"
 confidence = "confirmed"
 outline = [[39.76223, -104.98072], [39.76223, -104.98054], [39.76205, -104.98054], [39.76205, -104.98072]]
 
+[[gone]]
+place = "16th Street, Arapahoe to Broadway: kiosks of the old median"
+source = "City's plans of the rebuilt street, and Esri World Imagery"
+date = "2025-09-06"
+confidence = "inferred"
+outline = [[39.7480318, -104.9957319], [39.7416268, -104.9873643], [39.7415059, -104.9875195], [39.7479077, -104.9958912]]
+
 [[building]]
 place = "South Public Road, Lafayette: apartments"
 source = "Esri World Imagery"

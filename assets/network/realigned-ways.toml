@@ -2377,3 +2377,39 @@ ways = [
 ]
 confidence = "confirmed"
 source = "Curbs in Esri World Imagery of 2025-09-30, and Denver's interchange plan of 2022-12-08"
+
+[[realigned]]
+place = "16th Street, Market Street to Broadway: busway toward Broadway"
+ways = [
+  473682066, 1377692911, 959652756, 1377500541, 907240286, 922432401, 960107215, 905299149,
+  798190258, 904035827, 962160885, 822067174, 769406604,
+]
+line = [
+  [39.7498316, -104.9982836],
+  [39.7478941, -104.9957608],
+  [39.7477939, -104.9956102],
+  [39.7432136, -104.9896471],
+  [39.7430978, -104.9895166],
+  [39.7415223, -104.9874657],
+]
+part = true
+confidence = "inferred"
+source = "Lanes of 12 ft around the busway's center in the city's plans of 2024, between the property lines in DRAPP 2022; agrees with the warning tiles at Arapahoe in Esri World Imagery of 2025-09-06"
+
+[[realigned]]
+place = "16th Street, Market Street to Broadway: busway toward Market Street"
+ways = [
+  16987212, 769406606, 822067172, 508019809, 904035825, 798190256, 905299148, 960107213,
+  922432400, 907240287, 457933860, 1377500540, 457933859, 959652758, 318342562,
+]
+line = [
+  [39.7498547, -104.9982540],
+  [39.7479172, -104.9957313],
+  [39.7478170, -104.9955806],
+  [39.7432367, -104.9896176],
+  [39.7431208, -104.9894870],
+  [39.7415453, -104.9874361],
+]
+part = true
+confidence = "inferred"
+source = "Lanes of 12 ft around the busway's center in the city's plans of 2024, between the property lines in DRAPP 2022; agrees with the warning tiles at Arapahoe in Esri World Imagery of 2025-09-06"
