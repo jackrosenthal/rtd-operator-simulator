@@ -626,9 +626,9 @@ impl Run<'_> {
 fn barrier(b: &mut Builder, p: &Palette, f: &Place, rails: &[(f32, f32)], fine: bool) {
     let on = |x: f32| (x, f.wall(x), f.crest(x));
     let nose = f.nose();
-    // Blunt, with round corners.
+    // Blunt, with round corners, across most of the island.
     let first = nose + 0.6;
-    let inner = (f.wall(first) + 1.4).min(-0.55);
+    let inner = (f.wall(first) + 1.4).clamp(-0.95, -0.55);
     let half = (inner - f.wall(first)) / 2.0;
     let steps = if fine { 12 } else { 4 };
     let mut around = vec![(nose + 1.5, inner, 0.98)];
