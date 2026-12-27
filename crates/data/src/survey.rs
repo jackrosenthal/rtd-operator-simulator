@@ -17,7 +17,7 @@ use crate::imagery::arrows::{self, Arrow};
 use crate::imagery::stripes::{Profile, Stripe};
 use crate::imagery::{Source, local_shift};
 use crate::layout::{self, Layout, Marks, Street};
-use crate::{busways, lanes, pavement};
+use crate::{busways, lanes, pavement, trust};
 
 /// Longest and shortest stretch to read at once, in meters.
 const LONGEST: f64 = 220.0;
@@ -59,6 +59,16 @@ pub struct Tuning {
     /// Least likeness to an arrow, from 0 to 1.
     #[arg(long, default_value_t = 0.62)]
     arrow: f32,
+    /// Kinds of changes to trust, when only rows which beat the map are written:
+    /// `+` or `-` and a kind of lane, `width` for lines which lie elsewhere, and
+    /// `moved` for the line between the halves of a street.
+    #[arg(
+        long,
+        value_delimiter = ',',
+        allow_hyphen_values = true,
+        default_value = "+center,-parking,-shoulder"
+    )]
+    kinds: Vec<String>,
 }
 
 /// Edges which carry the same lanes on, head to tail.
@@ -190,10 +200,12 @@ struct Row {
     trips: u32,
     /// How much better the paint fits these lanes than the map's.
     gain: f64,
-    /// See `Window`.
-    moved: f64,
     /// Whether enough paint shows to trust the lanes.
     read: bool,
+    /// Whether the paint proves lanes which differ in trusted ways.
+    proven: bool,
+    /// Whether the map has the same kinds of lanes.
+    same: bool,
     street: String,
     ends: [DVec2; 2],
     seen: Vec<Lane>,
@@ -580,6 +592,7 @@ impl Reader<'_> {
             if w.median.is_none() {
                 lanes.iter_mut().for_each(layout::painted);
             }
+            unmark(&mut lanes, &e.lanes, &stripes);
             turn(&mut lanes, &w.arrows);
             // A lane added on the way into a signal is a turn pocket.
             let signal = |n: NodeIx| s.graph.nodes[n.ix()].control == Control::Signal;
@@ -618,10 +631,22 @@ impl Reader<'_> {
                     format!("{:.1}{way}{}", x.at, x.turns)
                 })
                 .collect();
+            let mut changes = trust::changes(&e.lanes, &lanes);
+            let same = changes.is_empty();
+            if w.moved.abs() >= 0.3 {
+                changes.insert("moved".into());
+            } else if same && trust::shifted(&e.lanes, &lanes) {
+                changes.insert("width".into());
+            }
+            let proven = trust::proven(&lanes, &e.lanes, &stripes, w.width, w.moved);
+            let known = !changes.is_empty()
+                && (changes.iter()).all(|c| self.tuning.kinds.iter().any(|k| k == c));
+            let changes = changes.into_iter().collect::<Vec<_>>().join(" ");
             out.push(Row {
                 trips,
                 gain,
-                moved: w.moved,
+                proven: proven && known,
+                same,
                 read,
                 street: e
                     .name
@@ -631,7 +656,7 @@ impl Reader<'_> {
                 captured: date.clone(),
                 stripes: seen.join(" "),
                 notes: format!(
-                    "{:.0}\t{trips}\t{:?}\t{:.1}\t{}\t{}\t{:.1}\t{found}/{needed}{}\t{}\t{:.1}",
+                    "{:.0}\t{trips}\t{:?}\t{:.1}\t{}\t{}\t{:.1}\t{found}/{needed}{}\t{}\t{:.1}\t{}\t{changes}",
                     to - from,
                     e.class,
                     w.width,
@@ -641,6 +666,7 @@ impl Reader<'_> {
                     if covered { "" } else { " dark" },
                     painted.join(" "),
                     w.moved,
+                    u8::from(proven),
                 ),
             });
         }
@@ -660,6 +686,29 @@ fn along(s: &Survey, chain: &[usize], x: f64) -> Place {
     }
     let last = chain[chain.len() - 1];
     (last, geom::length(&s.lines[last]))
+}
+
+/// Lets traffic go on from new lanes at the curb which no solid line sets off
+/// as right-turn lanes.
+fn unmark(lanes: &mut [Lane], map: &[Lane], stripes: &[Stripe]) {
+    let turns = |l: &Lane| l.kind == LaneKind::Drive && l.turns & 7 == TURN_RIGHT;
+    let total: f64 = lanes.iter().map(|l| f64::from(l.width)).sum();
+    for i in [0, lanes.len() - 1] {
+        let l = lanes[i];
+        let curb = if l.forward { lanes.len() - 1 } else { 0 };
+        if i != curb || !turns(&l) || map.iter().any(|m| turns(m) && m.forward == l.forward) {
+            continue;
+        }
+        let border = if l.forward {
+            total - f64::from(l.width)
+        } else {
+            f64::from(l.width)
+        };
+        let solid = |s: &Stripe| (s.at - border).abs() < 0.4 && s.duty > 0.6;
+        if !stripes.iter().any(solid) {
+            lanes[i].turns = 0;
+        }
+    }
 }
 
 /// Gives lanes the turns of the arrows painted in them.
@@ -708,7 +757,7 @@ fn degrees(p: DVec2) -> [f64; 2] {
 /// Writes a table of the lanes seen on every street with at least `trips` bus
 /// trips on a weekday, or on the streets in `only`.  With a `gain`, keeps only
 /// the rows which beat the map by that much, as `assets/network` wants them, and
-/// leaves out stretches whose paint cannot be read.
+/// leaves out stretches whose paint does not prove the lanes.
 pub fn run(
     data: &Path,
     source: Source,
@@ -808,13 +857,13 @@ pub fn run(
     let mut text =
         String::from("street\tfrom_lat\tfrom_lon\tto_lat\tto_lon\tlanes\tcaptured\tstripes");
     text += if gain.is_none() {
-        "\tgain\tmeters\ttrips\tclass\twidth\tshared\tmap\tcost\tlines\tarrows\tmoved\n"
+        "\tgain\tmeters\ttrips\tclass\twidth\tshared\tmap\tcost\tlines\tarrows\tmoved\tproven\tchanges\n"
     } else {
         "\n"
     };
     for r in rows
         .iter()
-        .filter(|r| gain.is_none_or(|g| r.read && (r.gain >= g || r.moved.abs() > 0.5)))
+        .filter(|r| gain.is_none_or(|g| r.read && r.proven && (r.same || r.gain >= g)))
     {
         let [[la, lo], [lb, lp]] = r.ends.map(degrees);
         write!(
