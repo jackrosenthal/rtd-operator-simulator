@@ -15,6 +15,7 @@ use rtd_race::wrap;
 use rtd_render::{Camera, Environment, Target, Ui};
 use rtd_schedule::Day;
 use rtd_vehicles::Livery;
+use rtd_world::surface::Ground;
 use rtd_world::{Focus, TileEvent, World};
 use rustc_hash::FxHashSet;
 
@@ -103,14 +104,14 @@ impl Light {
     }
 }
 
-type Ground = (Option<World>, Day);
+type Boot = (Option<World>, Day);
 
 pub struct Arena {
     catalog: Arc<Catalog>,
     pub load: Load,
     pub track: Track,
     light: Light,
-    boot: Option<Pending<Ground>>,
+    boot: Option<Pending<Boot>>,
     world: Option<World>,
     day: Option<Arc<Day>>,
     set: Option<Set>,
@@ -590,7 +591,15 @@ fn around(path: &[DVec2], reach: f64) -> Vec<TileId> {
 /// picture.
 pub fn conflicts(world: &World, pave: &Pavement) -> Vec<String> {
     let course = &pave.course;
-    let mut out: Vec<(String, f32)> = Vec::new();
+    // With the first and the last meter.
+    let mut out: Vec<(String, f32, f32)> = Vec::new();
+    let mut note = |what: String, along: f32| {
+        let known = out.iter_mut().find(|o| o.0 == what && along - o.2 < 6.0);
+        match known {
+            Some(o) => o.2 = along,
+            None => out.push((what, along, along)),
+        }
+    };
     let mut along = 0.0;
     while along < course.length {
         let s = course.station(along);
@@ -605,22 +614,34 @@ pub fn conflicts(world: &World, pave: &Pavement) -> Vec<String> {
                 if clear || o.distance(p) > 0.3 {
                     return;
                 }
-                let what = format!("{:?}", o.kind);
-                if !out.iter().any(|(w, a)| *w == what && along - a < 6.0) {
-                    out.push((what, along));
-                }
+                note(format!("{:?}", o.kind), along);
             });
+            let below = world.ground_within(p, f64::from(pave.height(along, offset)), 0.5);
+            if let Some(hit) = below
+                && !drivable(hit.ground)
+            {
+                note(format!("{:?}", hit.ground), along);
+            }
         }
         let edges = [pave.height(along, s.left), pave.height(along, -s.right)];
         let step = edges.map(|z| (f64::from(z) - ground).abs());
         if step[0].max(step[1]) > 0.7 {
-            out.push(("a step in the street".into(), along));
+            note("a step in the street".into(), along);
         }
         along += 1.0;
     }
-    let line = |(what, along): (String, f32)| {
-        let p: DVec3 = pave.at(along, 0.0);
-        format!("{along:6.0} m, at {:.1}, {:.1}: {what}", p.x, p.y)
+    let line = |(what, from, to): (String, f32, f32)| {
+        let p: DVec3 = pave.at(from, 0.0);
+        format!("{from:.0} to {to:.0} m, at {:.1}, {:.1}: {what}", p.x, p.y)
     };
     out.into_iter().map(line).collect()
+}
+
+/// Whether a race may lead over the ground.
+fn drivable(ground: Ground) -> bool {
+    use Ground::{BusPad, Gutter, Paving, Road, Shoulder, TrackSlab};
+    matches!(
+        ground,
+        Road(_) | Gutter | BusPad | Paving | Shoulder | TrackSlab
+    )
 }
