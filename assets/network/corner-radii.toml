@@ -1,7 +1,8 @@
 # Corners measured from aerial photos, where buses turn, but DRCOG's pavement
 # does not show the curb.  `at` is where the straight curbs of both streets would
 # meet as the map draws them.  `radius` is that of the arc between them, in
-# meters, whose middle touches the real curb.
+# meters, whose middle touches the real curb, or 2.5 where the real curb lies
+# beyond `at`.
 
 [[corner]]
 place = "51st Avenue and Uvalda Street, northwest corner"
@@ -65,3 +66,1277 @@ at = [39.882418, -104.940411]
 radius = 19.0
 confidence = "estimated"
 source = "DRAPP 2022"
+
+[[corner]]
+place = "37th Place and the driveway at 39.7691, northwest corner"
+at = [39.769133, -104.891786]
+radius = 8.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Monaco Street Parkway and Magnolia Way, northwest corner"
+at = [39.648783, -104.913157]
+radius = 8.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Broadway and Walnut Street, southeast corner"
+at = [40.016830, -105.279498]
+radius = 12.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "33rd Avenue and Newark Street, northeast corner"
+at = [39.763900, -104.852912]
+radius = 26.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Centrepoint Drive and the driveway at 39.7079, northeast corner"
+at = [39.707884, -104.817793]
+radius = 15.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Quebec Street and 36th Avenue, southeast corner"
+at = [39.767287, -104.902391]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "60th Avenue and the driveway at 39.8046, south corner"
+at = [39.804615, -105.023743]
+radius = 7.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Economy East Parking Access Road and the driveway at 39.8481, northwest corner"
+at = [39.848132, -104.668528]
+radius = 7.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "40th Avenue and Salida Street, southwest corner"
+at = [39.772701, -104.783694]
+radius = 16.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Salida Street and the driveway at 39.7697, northwest corner"
+at = [39.769716, -104.783700]
+radius = 16.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Bannock Street and the driveway at 39.7013, southwest corner"
+at = [39.701320, -104.989040]
+radius = 9.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Canyon Boulevard and the driveway at 40.0166, northwest corner"
+at = [40.016604, -105.276288]
+radius = 13.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Driveways at 39.7082, -104.8179, southwest corner"
+at = [39.708206, -104.817860]
+radius = 25.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "11th Street and Auraria Parkway, east corner"
+at = [39.747438, -105.005167]
+radius = 11.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Bannock Street and Exposition Avenue, southeast corner"
+at = [39.703809, -104.989289]
+radius = 10.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Speer Boulevard and Larimer Street, west corner"
+at = [39.746420, -105.001544]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Broadway and Greenbriar Boulevard, west corner"
+at = [39.975579, -105.241102]
+radius = 3.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colfax Avenue and Grant Street, southwest corner"
+at = [39.739996, -104.983674]
+radius = 14.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colorado Boulevard and Colorado Center Drive, southeast corner"
+at = [39.680024, -104.940590]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Salida Street and the driveway at 39.7697, southwest corner"
+at = [39.769656, -104.783700]
+radius = 15.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "40th Avenue and Chambers Road, northeast corner"
+at = [39.773303, -104.809647]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Alameda Drive and Alameda Parkway, south corner"
+at = [39.709402, -104.815016]
+radius = 10.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Parker Road and the driveway at 39.6589, southwest corner"
+at = [39.658920, -104.847841]
+radius = 14.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "70th Avenue and Grove Street, west corner"
+at = [39.823747, -105.026675]
+radius = 14.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Chambers Road and Alameda Parkway, northwest corner"
+at = [39.708763, -104.810206]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Dunkirk Street and 56th Avenue, southeast corner"
+at = [39.798221, -104.762543]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Driveways at 39.8266, -104.9428, southeast corner"
+at = [39.826612, -104.942786]
+radius = 20.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Grant Street and Colfax Avenue, northwest corner"
+at = [39.740121, -104.983686]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "120th Avenue and the driveway at 39.9137, southeast corner"
+at = [39.913725, -104.994661]
+radius = 24.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "York Street and the driveway at 39.9015, southwest corner"
+at = [39.901495, -104.958968]
+radius = 10.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Wewatta Street and 18th Street, north corner"
+at = [39.755150, -105.000250]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colorado Boulevard and 72nd Avenue, southeast corner"
+at = [39.827171, -104.939543]
+radius = 30.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "60th Avenue and the driveway at 39.8055, southwest corner"
+at = [39.805511, -105.049059]
+radius = 9.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Driveways at 39.8043, -105.0489, northwest corner"
+at = [39.804277, -105.048864]
+radius = 15.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "36th Avenue and Central Park Boulevard, southwest corner"
+at = [39.767221, -104.890604]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Grant Street and Thornton Park & Ride, northwest corner"
+at = [39.854585, -104.983947]
+radius = 25.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Driveways at 39.7080, -104.8179, southwest corner"
+at = [39.708016, -104.817866]
+radius = 21.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colfax Avenue and Oak Street, southwest corner"
+at = [39.740063, -105.119087]
+radius = 4.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Quail Street and Rail Road, southeast corner"
+at = [39.737711, -105.123613]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Washington Avenue and 10th Street, east corner"
+at = [39.757508, -105.223239]
+radius = 12.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Dakota Avenue and Cherokee Street, northeast corner"
+at = [39.709426, -104.992326]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Belleview Avenue and Quebec Street, northeast corner"
+at = [39.624071, -104.903906]
+radius = 3.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Midway Boulevard and the driveway at 39.9345, west corner"
+at = [39.934528, -105.122749]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Briarwood Avenue and Revere Parkway, northeast corner"
+at = [39.592939, -104.840664]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Diagonal Highway and 30th Street, southwest corner"
+at = [40.037709, -105.253840]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "27th Way and Broadway, north corner"
+at = [39.996735, -105.261105]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Alameda Avenue and Cherokee Street, southwest corner"
+at = [39.711114, -104.992475]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "88th Avenue and Sheridan Boulevard, northeast corner"
+at = [39.856437, -105.054513]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "55th Avenue and Olde Wadsworth Boulevard, northeast corner"
+at = [39.796342, -105.081336]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Transit Way and Uptown Avenue, north corner"
+at = [39.907333, -105.091599]
+radius = 8.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colfax Avenue and Corona Street, southwest corner"
+at = [39.739952, -104.974230]
+radius = 13.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Central Park Boulevard and Northfield Boulevard, southeast corner"
+at = [39.785199, -104.882413]
+radius = 7.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Welby Road and the driveway at 39.8590, southwest corner"
+at = [39.858970, -104.950239]
+radius = 15.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Broadway and Mississippi Avenue, west corner"
+at = [39.696781, -104.987589]
+radius = 2.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Oxford Avenue and Lowell Boulevard, northeast corner"
+at = [39.642327, -105.034612]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "40th Avenue and the driveway at 39.7694, northeast corner"
+at = [39.769354, -105.143972]
+radius = 11.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Cheesman Park Road and 12th Avenue, northwest corner"
+at = [39.735225, -104.968053]
+radius = 4.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "40th Avenue and Airport Way, northeast corner"
+at = [39.772974, -104.795899]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "17th Street and Canyon Boulevard, northwest corner"
+at = [40.017304, -105.272884]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Englewood Parkway and Broadway, southwest corner"
+at = [39.654853, -104.987754]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Buchtel South Boulevard and the driveway at 39.6840, east corner"
+at = [39.683985, -104.963285]
+radius = 11.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Alameda Parkway and Buckley Road, southwest corner"
+at = [39.706325, -104.791138]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Louisiana Avenue and Tower Road, southwest corner"
+at = [39.692989, -104.772502]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Ceylon Street and Hampden Avenue, northwest corner"
+at = [39.653110, -104.763847]
+radius = 4.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "44th Avenue and Harlan Street, northeast corner"
+at = [39.776724, -105.062459]
+radius = 4.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "48th Avenue and the driveway at 39.7837, south corner"
+at = [39.783675, -105.062988]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "60th Avenue and Sheridan Boulevard, northeast corner"
+at = [39.805611, -105.053022]
+radius = 3.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "48th Avenue and Colorado Boulevard, southwest corner"
+at = [39.783717, -104.940680]
+radius = 9.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "York Street and 40th Avenue, northwest corner"
+at = [39.772819, -104.959472]
+radius = 12.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "40th Avenue and Youngfield Street, southwest corner"
+at = [39.769287, -105.142711]
+radius = 27.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Downing Street and Bruce Randolph Avenue, southeast corner"
+at = [39.764446, -104.973258]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Vasquez Boulevard and 52nd Avenue, north corner"
+at = [39.790969, -104.941720]
+radius = 23.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Lowry Boulevard and Quebec Street, northeast corner"
+at = [39.717182, -104.903546]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Uptown Avenue and Transit Way, east corner"
+at = [39.907265, -105.091469]
+radius = 8.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Kipling Parkway and Asbury Avenue, northwest corner"
+at = [39.680547, -105.120391]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Windermere Street and Oxford Avenue, northwest corner"
+at = [39.642305, -105.004287]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Kenyon Avenue and Lowell Boulevard, southwest corner"
+at = [39.649547, -105.034698]
+radius = 6.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Arkansas Avenue and the driveway at 39.6914, southwest corner"
+at = [39.691399, -104.832409]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Potomac Street and Arkansas Avenue, northwest corner"
+at = [39.691296, -104.831254]
+radius = 7.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Arkansas Avenue and the driveway at 39.6913, northeast corner"
+at = [39.691293, -104.832234]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Arkansas Avenue and Wheeling Way, northeast corner"
+at = [39.691495, -104.833025]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colorado Boulevard and 17th Avenue, northwest corner"
+at = [39.743829, -104.940888]
+radius = 7.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Saulsbury Street and Alameda Avenue, southeast corner"
+at = [39.710904, -105.074968]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Wadsworth Boulevard and Yale Avenue, southeast corner"
+at = [39.667618, -105.081318]
+radius = 7.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Inca Street and Floyd Avenue, northwest corner"
+at = [39.656793, -104.997807]
+radius = 6.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Magnolia Way and Monaco Street Parkway, southwest corner"
+at = [39.648694, -104.913168]
+radius = 13.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Via Varra and Midway Boulevard, south corner"
+at = [39.940976, -105.124131]
+radius = 7.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Yank Way and 64th Avenue, southeast corner"
+at = [39.812602, -105.142663]
+radius = 4.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "52nd Avenue and Vance Street, northeast corner"
+at = [39.791231, -105.078285]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Public Road and Spaulding Street, southeast corner"
+at = [39.991303, -105.090396]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "63rd Street and Jay Road, northwest corner"
+at = [40.051014, -105.206955]
+radius = 28.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Iliff Avenue and Yosemite Street, northeast corner"
+at = [39.674905, -104.884561]
+radius = 22.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Diamond Circle and the driveway at 40.0037, southwest corner"
+at = [40.003737, -105.103057]
+radius = 9.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Marshall Road and the driveway at 39.9558, east corner"
+at = [39.955758, -105.169434]
+radius = 16.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Center Drive and the driveway at 39.9576, southeast corner"
+at = [39.957587, -105.169124]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "56th Avenue and Quebec Street, southwest corner"
+at = [39.798216, -104.903581]
+radius = 10.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Northfield Boulevard and Central Park Boulevard, southwest corner"
+at = [39.785201, -104.883160]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Mississippi Avenue and Wadsworth Boulevard, northeast corner"
+at = [39.696697, -105.081367]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Federal Boulevard and Florida Avenue, northwest corner"
+at = [39.689559, -105.025212]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Florida Avenue and Wadsworth Boulevard, northeast corner"
+at = [39.689533, -105.081361]
+radius = 3.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Bannock Street and Alameda Avenue, southeast corner"
+at = [39.711070, -104.989939]
+radius = 11.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Bayaud Avenue and Steele Street, northeast corner"
+at = [39.714730, -104.949706]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Cherry Street and Arizona Avenue, northwest corner"
+at = [39.694838, -104.934089]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Yale Avenue and Quebec Street, southwest corner"
+at = [39.667538, -104.903661]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Virginia Avenue and Colorado Boulevard, northeast corner"
+at = [39.707466, -104.940587]
+radius = 9.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Airport Boulevard and 32nd Avenue, northwest corner"
+at = [39.762050, -104.791329]
+radius = 12.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Sable Boulevard and Smith Road, northwest corner"
+at = [39.762045, -104.819436]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "35th Place and Moline Street, northeast corner"
+at = [39.766622, -104.854622]
+radius = 12.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Ivy Street and 48th Avenue, northwest corner"
+at = [39.783811, -104.920026]
+radius = 26.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "35th Place and Newark Street, southwest corner"
+at = [39.766510, -104.852838]
+radius = 15.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Eisenhower Drive and Arapahoe Avenue, southeast corner"
+at = [40.014573, -105.231895]
+radius = 7.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Ward Road and Ridge Road, southeast corner"
+at = [39.788500, -105.137872]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Ridge Road and the driveway at 39.7885, southwest corner"
+at = [39.788533, -105.134210]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Smoky Hill Road and the driveway at 39.6086, east corner"
+at = [39.608590, -104.746566]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Conestoga Street and Arapahoe Avenue, northwest corner"
+at = [40.014790, -105.228220]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Baseline Road and 119th Street, southwest corner"
+at = [40.000138, -105.074607]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Driveways at 40.0144, -105.2007, northeast corner"
+at = [40.014413, -105.200659]
+radius = 19.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Buchtel South Boulevard and University Boulevard, southwest corner"
+at = [39.682695, -104.959489]
+radius = 12.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Dad Clark Drive and Burnley Court, northeast corner"
+at = [39.560456, -104.962034]
+radius = 8.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Kipling Parkway and 51st Place, northwest corner"
+at = [39.790283, -105.109645]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Platte River Parkway and the driveway at 39.5817, southeast corner"
+at = [39.581678, -105.027179]
+radius = 17.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Driveways at 39.5813, -105.0259, southwest corner"
+at = [39.581283, -105.025885]
+radius = 14.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Victorian Drive and Mainstreet, northwest corner"
+at = [39.518588, -104.762886]
+radius = 7.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Nevada Street and Church Avenue, southeast corner"
+at = [39.610213, -105.017266]
+radius = 7.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "University Boulevard and Arapahoe Road, southeast corner"
+at = [39.595010, -104.959984]
+radius = 8.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "University Boulevard and Alameda Avenue, northwest corner"
+at = [39.711147, -104.959437]
+radius = 7.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Clear Creek Drive and the driveway at 39.7682, east corner"
+at = [39.768163, -105.145987]
+radius = 18.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Park Meadows Center Drive and the driveway at 39.5629, southwest corner"
+at = [39.562917, -104.872742]
+radius = 12.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Dransfeldt Road and Lincoln Avenue, southeast corner"
+at = [39.536706, -104.771739]
+radius = 3.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Main Street and Midway Boulevard, southeast corner"
+at = [39.925008, -105.071715]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Erie Parkway and the driveway at 40.0367, northwest corner"
+at = [40.036691, -105.053047]
+radius = 3.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Longs Way and Victorian Drive, northwest corner"
+at = [39.520242, -104.761524]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Lincoln Avenue and Park Meadows Drive, northeast corner"
+at = [39.536463, -104.872833]
+radius = 14.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "88th Avenue and Welby Road, northeast corner"
+at = [39.856178, -104.949369]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Flatiron Crossing Drive and the driveway at 39.9315, northwest corner"
+at = [39.931462, -105.124724]
+radius = 4.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Zang Street and Flatiron Crossing Drive, northwest corner"
+at = [39.928970, -105.133506]
+radius = 4.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Roslyn Way and Martin Luther King Junior Boulevard, north corner"
+at = [39.760784, -104.900078]
+radius = 4.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Prairie Center Parkway and the driveway at 39.9503, north corner"
+at = [39.950330, -104.782940]
+radius = 11.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Prairie Center Parkway and the driveway at 39.9645, southeast corner"
+at = [39.964499, -104.770948]
+radius = 21.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Huron Street and 119th Avenue, southeast corner"
+at = [39.912369, -104.996549]
+radius = 26.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Zuni Street and 84th Avenue, southeast corner"
+at = [39.848890, -105.015264]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Washington Street and 88th Avenue, southeast corner"
+at = [39.856148, -104.977741]
+radius = 8.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Wynkoop Street and 16th Street, north corner"
+at = [39.752003, -105.000910]
+radius = 2.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "16th Street and Wewatta Street, east corner"
+at = [39.753270, -105.002427]
+radius = 4.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Washington Street and Eppinger Boulevard, southeast corner"
+at = [39.863937, -104.977706]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colorado Boulevard and 120th Avenue, southeast corner"
+at = [39.913756, -104.940100]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Holly Street and 120th Avenue, northwest corner"
+at = [39.914100, -104.922005]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colorado Boulevard and 100th Avenue, northwest corner"
+at = [39.877423, -104.940368]
+radius = 7.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "35th Avenue and Syracuse Street, northeast corner"
+at = [39.765299, -104.899694]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "52nd Avenue and Taft Court, southwest corner"
+at = [39.790924, -105.132462]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Youngfield Street and 40th Avenue, northwest corner"
+at = [39.769346, -105.142713]
+radius = 15.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "58th Avenue and Logan Court, southwest corner"
+at = [39.801851, -104.981313]
+radius = 12.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Logan Court and 56th Avenue, northwest corner"
+at = [39.798370, -104.981714]
+radius = 14.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Washington Street and Ringsby Court, west corner"
+at = [39.775842, -104.978886]
+radius = 7.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Allison Street and 55th Avenue, southeast corner"
+at = [39.796935, -105.086067]
+radius = 4.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "72nd Avenue and Irving Street, southwest corner"
+at = [39.827197, -105.029689]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "55th Street and Western Avenue, northwest corner"
+at = [40.017813, -105.225550]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "112th Avenue and the driveway at 39.8998, northeast corner"
+at = [39.899776, -105.039766]
+radius = 20.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Federal Boulevard and 104th Avenue, southeast corner"
+at = [39.885013, -105.024962]
+radius = 17.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "13th Avenue and the driveway at 39.7367, southeast corner"
+at = [39.736692, -104.740834]
+radius = 8.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Valley Road and Valley Parkway, north corner"
+at = [39.568566, -105.153424]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "1st Avenue and Bush Street, northwest corner"
+at = [39.985310, -104.822383]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Egbert Street and Main Street, southwest corner"
+at = [39.983648, -104.822389]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "13th Avenue and the driveway at 39.7367, southwest corner"
+at = [39.736690, -104.742754]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "120th Street and South Boulder Road, northwest corner"
+at = [39.986780, -105.071899]
+radius = 2.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Central Park Boulevard and 56th Avenue, southeast corner"
+at = [39.798224, -104.884140]
+radius = 5.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colfax Avenue and Simms Street, southwest corner"
+at = [39.740014, -105.128479]
+radius = 3.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "62nd Parkway and Pecos Street, northeast corner"
+at = [39.806161, -105.006242]
+radius = 8.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Ironton Street and the driveway at 39.7123, southwest corner"
+at = [39.712327, -104.863803]
+radius = 11.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Ivanhoe Street and Holly Street, northeast corner"
+at = [39.647645, -104.922692]
+radius = 8.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Holly Street and Hampden Avenue, southeast corner"
+at = [39.652963, -104.922752]
+radius = 6.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Monaco Street Parkway and Hampden Avenue, northwest corner"
+at = [39.653232, -104.913080]
+radius = 6.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Pinery Parkway and Parker Road, northeast corner"
+at = [39.456706, -104.758986]
+radius = 14.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Sheridan Boulevard and Dartmouth Avenue, northwest corner"
+at = [39.656257, -105.053340]
+radius = 4.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Huron Street and 104th Avenue, northwest corner"
+at = [39.885356, -104.996776]
+radius = 5.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Colfax Avenue and Quail Street, northeast corner"
+at = [39.740304, -105.123611]
+radius = 9.0
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "136th Avenue and Lincoln Street, northeast corner"
+at = [39.943244, -104.984616]
+radius = 12.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "140th Avenue and Washington Street, southwest corner"
+at = [39.949217, -104.978418]
+radius = 11.5
+confidence = "estimated"
+source = "DRAPP 2022"
+
+[[corner]]
+place = "Nelson Road and Airport Road, southwest corner"
+at = [40.152456, -105.154639]
+radius = 10.0
+confidence = "estimated"
+source = "Esri World Imagery"
+
+[[corner]]
+place = "6th Avenue and Coffman Street, northeast corner"
+at = [40.169120, -105.103718]
+radius = 2.5
+confidence = "estimated"
+source = "Esri World Imagery"
+
+[[corner]]
+place = "Mountain View Avenue and Hover Street, northeast corner"
+at = [40.181412, -105.130772]
+radius = 13.0
+confidence = "estimated"
+source = "Esri World Imagery"
+
+[[corner]]
+place = "Mineral Road and the driveway at 40.0876, northeast corner"
+at = [40.087573, -105.102721]
+radius = 25.0
+confidence = "estimated"
+source = "Esri World Imagery"
