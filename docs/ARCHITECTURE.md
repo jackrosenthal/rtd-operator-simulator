@@ -261,6 +261,11 @@ lanes which overlap or leave the pavement, run `rtd-data inspect curbs`.  To
 list the places where bus paths run against traffic, run
 `rtd-data inspect against`.
 
+`assets/traffic/parked.csv` has the share of full spaces along each curb at noon,
+and `assets/traffic/parking.toml` the change through the day.
+[The counts](research/curb-parking.md) come from aerial photos, whatever lanes
+the map has: a parking lane where nobody parks stays empty.
+
 `assets/network/freeway-surfaces.tsv` corrects concrete and asphalt on freeways
 and highways.  To measure the surfaces again, run `rtd-data inspect surfaces`.
 

@@ -21,6 +21,8 @@ use crate::vehicle::{Kind, VehicleId};
 
 /// Room for each parked car, in meters.
 const STALL: f64 = 6.7;
+/// Number of the first space at the left curb.
+const LEFT: usize = 1 << 16;
 /// Seconds after which another car stands in a space.
 const STAY: f64 = 4000.0;
 /// Meters around a stop where nobody parks.
@@ -216,66 +218,141 @@ impl Rides {
     }
 }
 
-/// Part of a main road where people park.
+/// How many of the spaces along a curb are full.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Fill {
+    /// Share of the spaces, at noon on a weekday.
+    noon: f64,
+    /// Share of the cars whose drivers work, shop, or visit there.  The others
+    /// belong to residents.
+    visitors: f64,
+}
+
+/// Cars at the curb as a multiple of noon on a weekday, from midnight on.
 #[derive(Deserialize)]
-struct Used {
-    street: String,
-    /// Latitude and longitude.
-    from: [f64; 2],
-    to: [f64; 2],
+struct Hours {
+    weekday: [f64; 24],
+    weekend: [f64; 24],
 }
 
 #[derive(Deserialize)]
-struct UsedFile {
-    used: Vec<Used>,
+struct HoursFile {
+    residents: Hours,
+    visitors: Hours,
 }
 
-/// Whether anyone parks along a road.  Pavement beside the lanes of a main road
-/// is mostly a shoulder, even where the map guesses a parking lane.
-pub(crate) fn used(g: &RoadGraph, e: &RoadEdge) -> bool {
-    /// Meters per second.
-    const FAST: f32 = 17.0;
-    const FAST_PRIMARY: f32 = 15.0;
-    static USED: LazyLock<Vec<Used>> = LazyLock::new(|| {
-        let file = assets::load("traffic/parking.toml");
-        file.map(|f: UsedFile| f.used).unwrap_or_else(|e| {
-            tracing::warn!("no list of parking on main roads: {e:#}");
-            vec![]
-        })
-    });
-    let signed = |r: &str| {
-        let r = r.trim_start();
-        ["CO ", "US ", "I "].iter().any(|s| r.starts_with(s))
-    };
-    let highway = (e.ref_).is_some_and(|r| g.names[r as usize].split(';').any(signed));
-    let fast = match e.class {
-        RoadClass::Primary => FAST_PRIMARY,
-        _ => FAST,
-    };
-    if !highway && e.speed_limit < fast {
-        return true;
+static HOURS: LazyLock<Option<HoursFile>> = LazyLock::new(|| {
+    let file = assets::load("traffic/parking.toml");
+    file.inspect_err(|e| tracing::warn!("no hours of parking: {e:#}"))
+        .ok()
+});
+
+impl Fill {
+    /// Share of full spaces at an hour of the day.
+    fn at(&self, hour: f64, weekday: bool) -> f64 {
+        let Some(h) = &*HOURS else {
+            return self.noon;
+        };
+        let level = |h: &Hours| {
+            let day = if weekday { &h.weekday } else { &h.weekend };
+            let i = hour.rem_euclid(24.0);
+            let (a, b) = (i as usize % 24, (i as usize + 1) % 24);
+            day[a] + (day[b] - day[a]) * i.fract()
+        };
+        let of = level(&h.residents) * (1.0 - self.visitors) + level(&h.visitors) * self.visitors;
+        (self.noon * of).min(0.95)
     }
-    let Some(name) = e.name.map(|n| &g.names[n as usize]) else {
-        return false;
-    };
-    let n = e.points.len();
-    let middle = (xy(e.points[(n - 1) / 2]) + xy(e.points[n / 2])) / 2.0;
-    USED.iter().filter(|u| u.street == *name).any(|u| {
-        let [a, b] = [u.from, u.to].map(|p| geo::project(p[0], p[1]));
-        apart(middle, &(a, b - a, 0.0)) < 40.0
+}
+
+/// A stretch of street in `assets/traffic/parked.csv`.
+struct Stretch {
+    middle: DVec2,
+    along: DVec2,
+    half: f64,
+    /// Left and right as seen along the stretch.
+    full: [Fill; 2],
+}
+
+static STRETCHES: LazyLock<FxHashMap<(i32, i32), Vec<Stretch>>> = LazyLock::new(|| {
+    let mut cells: FxHashMap<_, Vec<_>> = FxHashMap::default();
+    let rows = include_str!("../../../assets/traffic/parked.csv");
+    for l in rows.lines().skip(1) {
+        let v: Vec<f64> = l.split(',').filter_map(|v| v.parse().ok()).collect();
+        let [lat, lon, heading, length, left, right, visitors, _] = v[..] else {
+            tracing::warn!("not a stretch of curb: {l}");
+            continue;
+        };
+        let middle = geo::project(lat, lon);
+        let fill = |percent: f64| Fill {
+            noon: percent / 100.0,
+            visitors: visitors / 100.0,
+        };
+        let (east, north) = heading.to_radians().sin_cos();
+        cells.entry(cell(middle)).or_default().push(Stretch {
+            middle,
+            along: DVec2::new(east, north),
+            half: length / 2.0,
+            full: [fill(left), fill(right)],
+        });
+    }
+    cells
+});
+
+/// How full the right and the left curb are, going in the direction `t` at `p`.
+fn counted(p: DVec2, t: DVec2) -> Option<[Fill; 2]> {
+    /// Meters between the lines of a street in the survey and on the map.
+    const ASIDE: f64 = 9.0;
+    let (x, y) = cell(p);
+    let near = (-1..=1).flat_map(|j| (-1..=1).map(move |i| (x + i, y + j)));
+    let found = near
+        .filter_map(|c| STRETCHES.get(&c))
+        .flatten()
+        .filter_map(|s| {
+            let d = p - s.middle;
+            let aside = d.perp_dot(s.along).abs();
+            let past = (d.dot(s.along).abs() - s.half).max(0.0);
+            let same = s.along.dot(t).abs() > 0.9 && aside < ASIDE && past < 30.0;
+            same.then_some((aside + past, s))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    found.map(|(_, s)| {
+        let [left, right] = s.full;
+        if s.along.dot(t) > 0.0 {
+            [right, left]
+        } else {
+            [left, right]
+        }
     })
 }
 
-/// The curb of a street where cars may park, at any hour.
-pub(crate) fn curb(s: &Street) -> Option<&Line> {
-    let parks = s.class > RoadClass::Trunk && !s.link;
-    s.parking.as_ref().filter(|_| parks)
+/// How full the right and the left curb of a road are.
+pub(crate) fn fill(e: &RoadEdge, forward: bool) -> [Fill; 2] {
+    let line = Line::new(e.points.iter().map(|p| DVec3::from(p.map(f64::from))));
+    // The table has only the near end of a long side street.
+    let row = [0.5, 0.1, 0.9].into_iter().find_map(|f| {
+        let (p, t) = line.at(line.len() * f);
+        counted(p.truncate(), if forward { t } else { -t })
+    });
+    row.unwrap_or_else(|| {
+        let homes = e.class >= RoadClass::Residential;
+        let usual = Fill {
+            noon: if homes { 0.14 } else { 0.0 },
+            visitors: 0.0,
+        };
+        // The left side of a one-way road is often a median.
+        [usual, Fill::default()]
+    })
 }
 
-/// Whether cars mostly belong to people who live there.
-pub(crate) fn home(s: &Street) -> bool {
-    let (p, _) = s.lanes[0].line.at(s.lanes[0].line.len() / 2.0);
-    s.class >= RoadClass::Residential && !crate::signals::downtown(p.truncate())
+/// Parking lanes of a street, the right one first, with the first number of
+/// their spaces.
+pub(crate) fn curbs(s: &Street) -> impl Iterator<Item = (usize, &Line, Fill)> {
+    let parks = s.class > RoadClass::Trunk && !s.link;
+    let lanes = [&s.parking, &s.left_parking].into_iter().enumerate();
+    lanes.filter_map(move |(i, l)| {
+        let l = l.as_ref().filter(|_| parks)?;
+        Some((i * LEFT, l, s.full[i]))
+    })
 }
 
 /// A space along a curb.
@@ -286,7 +363,7 @@ pub struct Space {
     pub facing: DVec2,
     road: Road,
     k: usize,
-    home: bool,
+    full: Fill,
 }
 
 /// Who stands in a space.
@@ -369,21 +446,19 @@ impl Curbs {
             let Some(s) = streets.street(road) else {
                 continue;
             };
-            let Some(curb) = curb(&s).filter(|_| s.parks) else {
-                continue;
-            };
-            let home = home(&s);
-            for (k, free) in self.rides.stalls(net, curb).into_iter().enumerate() {
-                let (front, facing) = curb.at(stall(k));
-                let p = front.truncate();
-                if free && within(p) && stops.iter().all(|q| q.distance(p) >= STOP) {
-                    out.push(Space {
-                        front,
-                        facing,
-                        road,
-                        k,
-                        home,
-                    });
+            for (first, curb, full) in curbs(&s) {
+                for (k, free) in self.rides.stalls(net, curb).into_iter().enumerate() {
+                    let (front, facing) = curb.at(stall(k));
+                    let p = front.truncate();
+                    if free && within(p) && stops.iter().all(|q| q.distance(p) >= STOP) {
+                        out.push(Space {
+                            front,
+                            facing,
+                            road,
+                            k: first + k,
+                            full,
+                        });
+                    }
                 }
             }
         }
@@ -398,7 +473,7 @@ impl Traffic {
 
     /// The car in a space at this hour, wherever the player is.
     pub fn occupant(&self, s: &Space) -> Option<Occupant> {
-        self.parks(self.slot(s.road, s.k), s.home)
+        self.parks(self.slot(s.road, s.k), s.full)
     }
 
     /// The vehicle which stands for the car in a space, near the player.
@@ -406,18 +481,11 @@ impl Traffic {
         self.flow.parked.get(&self.slot(s.road, s.k)).copied()
     }
 
-    pub(crate) fn parks(&self, slot: u64, home: bool) -> Option<Occupant> {
-        let hour = (self.time / 3600.0).rem_euclid(24.0);
-        let work = self.weekday() && (7.0..17.0).contains(&hour);
-        let full = match (home, work) {
-            (true, true) => 0.32,
-            (true, false) => 0.5,
-            (false, true) => 0.78,
-            (false, false) if (17.0..22.5).contains(&hour) => 0.7,
-            _ => 0.35,
-        };
+    pub(crate) fn parks(&self, slot: u64, full: Fill) -> Option<Occupant> {
         let roll = (slot >> 40) as f64 / (1u64 << 24) as f64;
         let turn = ((self.time / STAY) + roll).floor();
+        // The share changes only when another car may take the space.
+        let full = full.at((turn - roll) * STAY / 3600.0, self.weekday());
         let mut rng: Pcg32 = self.rng((slot, turn as i64));
         if !rng.random_bool(full) {
             return None;
@@ -436,5 +504,29 @@ impl Traffic {
             turn: (rng.random::<f64>() - 0.5) * 0.02,
             until: (turn + 1.0 - roll) * STAY,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn residents_park_at_night_and_visitors_by_day() {
+        let curb = |visitors| Fill {
+            noon: 0.4,
+            visitors,
+        };
+        assert!(curb(0.0).at(3.0, true) > curb(0.0).at(12.0, true));
+        assert!(curb(1.0).at(3.0, true) < curb(1.0).at(12.0, true));
+    }
+
+    #[test]
+    fn left_and_right_follow_the_direction_of_travel() {
+        // Colfax at Dayton Street: a curb to the south, and a median to the north.
+        let p = geo::project(39.74010, -104.87035);
+        let [right, left] = counted(p, DVec2::X).expect("a row for Colfax");
+        assert!(right.noon > 0.3 && left.noon == 0.0);
+        assert_eq!(counted(p, DVec2::NEG_X), Some([left, right]));
     }
 }
