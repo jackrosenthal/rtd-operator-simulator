@@ -6,6 +6,7 @@ mod benchmark;
 mod config;
 mod data;
 mod devices;
+mod explore;
 mod files;
 mod headless;
 mod input;
@@ -103,7 +104,14 @@ struct Cli {
     /// middle, and the end.
     #[arg(long, value_name = "FOLDER")]
     menu_shots: Option<PathBuf>,
-    /// With --menu-shots, only these shots.
+    /// Write a picture of each place where a drone flight can start into a folder.
+    #[arg(long, value_name = "FOLDER")]
+    places: Option<PathBuf>,
+    /// With --places, fly the script of each place, and write 30 pictures a
+    /// second.
+    #[arg(long, requires = "places")]
+    fly: bool,
+    /// With --menu-shots or --places, only these.
     #[arg(long, value_delimiter = ',')]
     only: Vec<String>,
     /// With --menu-shots, write this many frames in a row instead, 60 to the
@@ -113,12 +121,12 @@ struct Cli {
     /// Draw the picture which the title shows while the city loads.
     #[arg(long, value_name = "FILE")]
     poster: Option<PathBuf>,
-    /// With --menu-shots or --poster, the quality.
+    /// With --menu-shots, --places, or --poster, the quality.
     #[arg(long, value_enum)]
     quality: Option<config::Preset>,
     /// With --screenshot, draw a screen of the game instead of the bare scene:
-    /// title, welcome, lessons, work, suggested, extras, career, settings, controls, missing, play,
-    /// pause, terminal, riders, duties, walk, bags, debrief, or a rider's ticket:
+    /// title, welcome, lessons, work, suggested, extras, explore, flight,
+    /// career, settings, controls, missing, play, pause, terminal, riders, duties, walk, bags, debrief, or a rider's ticket:
     /// ticket-request, -screen, -printer, -reach, -aisle, -front, -taken, or -unhappy.
     #[arg(long)]
     screen: Option<String>,
@@ -211,6 +219,7 @@ fn main() -> Result<()> {
         && cli.rehearse.is_none()
         && cli.menu_shots.is_none()
         && cli.poster.is_none()
+        && cli.places.is_none()
         && !cli.autopilot
         && cli.walkthrough.is_none()
     {
@@ -252,6 +261,17 @@ fn main() -> Result<()> {
         return show::strip::draw(
             config, dir, folder, &cli.only, cli.size, cli.costs, cli.film,
         );
+    }
+    if let Some(folder) = cli.places {
+        let order = explore::album::Order {
+            folder,
+            list: config.flags.flights.clone(),
+            only: cli.only,
+            size: cli.size,
+            costs: cli.costs,
+            film: cli.fly,
+        };
+        return explore::album::draw(config, dir, &order);
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);

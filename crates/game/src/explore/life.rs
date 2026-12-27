@@ -1,0 +1,214 @@
+//! The traffic below the drone, which another thread moves between two frames.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use crossbeam_channel::{Receiver, Sender, bounded};
+use glam::DVec3;
+use rtd_schedule::Day;
+use rtd_traffic::{Config, DT, Player, Traffic};
+use rtd_world::World;
+
+use crate::sim::street;
+use crate::weather;
+
+/// Seconds to simulate before the player arrives, in which cars and people
+/// spread out.
+const WARM_UP: f64 = 12.0;
+
+/// See [`Config::buses`].  The height of the drone does not count, or buses and
+/// trains would vanish in sight as the drone sinks.
+const BUSES: f64 = 1800.0;
+const TRAINS: f64 = 5000.0;
+
+/// What traffic needs to know about a moment.
+#[derive(Clone)]
+pub struct Scene {
+    pub day: Arc<Day>,
+    pub world: Arc<World>,
+    pub weather: weather::Day,
+    /// Traffic lives around this point.
+    pub focus: DVec3,
+}
+
+struct Errand {
+    scene: Scene,
+    /// Made anew when missing.
+    traffic: Option<Box<Traffic>>,
+    /// Seconds of the service day at the last step.
+    time: f64,
+    steps: u32,
+}
+
+impl Errand {
+    fn run(&mut self, stop: &AtomicBool) {
+        let Scene {
+            day,
+            world,
+            weather,
+            focus,
+        } = &self.scene;
+        let traffic = self.traffic.get_or_insert_with(|| {
+            let config = Config {
+                incidents: 0.0,
+                walkers: 400,
+                span: 2.0,
+                vehicles: 900,
+                buses: BUSES,
+                trains: TRAINS,
+                ..Config::default()
+            };
+            Box::new(Traffic::new(world, day.clone(), config))
+        });
+        let watcher = Player::observer(*focus);
+        for _ in 0..self.steps {
+            if stop.load(Ordering::Relaxed) {
+                return;
+            }
+            self.time += DT;
+            let sky = street::sky(weather, self.time);
+            traffic.step(world, self.time, &sky, &watcher);
+        }
+    }
+}
+
+pub struct Life {
+    orders: Sender<Errand>,
+    back: Receiver<Errand>,
+    stop: Arc<AtomicBool>,
+    /// `None` while the other thread has the traffic.
+    here: Option<Box<Traffic>>,
+    away: bool,
+    /// Seconds of the service day at the last step.
+    time: f64,
+    /// Seconds since then.
+    owed: f64,
+}
+
+impl Life {
+    /// Prepares traffic for `start` on another thread.  `old` is traffic of the
+    /// same day, which saves time.
+    pub fn new(scene: Scene, start: f64, old: Option<Box<Traffic>>) -> Self {
+        let (orders, jobs) = bounded::<Errand>(1);
+        let (done, back) = bounded(1);
+        let stop = Arc::new(AtomicBool::new(false));
+        let halt = stop.clone();
+        std::thread::spawn(move || {
+            for mut e in jobs {
+                e.run(&halt);
+                if done.send(e).is_err() {
+                    return;
+                }
+            }
+        });
+        let time = start - WARM_UP;
+        let steps = (WARM_UP / DT).round() as u32;
+        let away = orders
+            .send(Errand {
+                scene,
+                traffic: old,
+                time,
+                steps,
+            })
+            .is_ok();
+        Self {
+            orders,
+            back,
+            stop,
+            here: None,
+            away,
+            time,
+            owed: WARM_UP,
+        }
+    }
+
+    fn take(&mut self, e: Errand) {
+        self.away = false;
+        self.time = e.time;
+        self.owed -= f64::from(e.steps) * DT;
+        self.here = e.traffic;
+    }
+
+    /// Waits for the other thread.
+    fn collect(&mut self) {
+        if self.away {
+            match self.back.recv() {
+                Ok(e) => self.take(e),
+                Err(_) => {
+                    tracing::error!("the traffic stopped");
+                    self.away = false;
+                }
+            }
+        }
+    }
+
+    /// Whether traffic is there.  Never waits.
+    pub fn ready(&mut self) -> bool {
+        if self.away
+            && let Ok(e) = self.back.try_recv()
+        {
+            self.take(e);
+        }
+        !self.away
+    }
+
+    pub fn traffic(&self) -> Option<&Traffic> {
+        self.here.as_deref()
+    }
+
+    /// Seconds of the service day.
+    pub fn now(&self) -> f64 {
+        self.time + self.owed
+    }
+
+    /// Fraction of the way from the last step to the next.
+    pub fn tick(&self) -> f64 {
+        self.owed / DT
+    }
+
+    /// Lets `dt` seconds pass.
+    pub fn advance(&mut self, scene: &Scene, dt: f64) {
+        self.collect();
+        self.owed += dt;
+        if let Some(mut e) = self.errand(scene, self.owed) {
+            e.run(&self.stop);
+            self.take(e);
+        }
+    }
+
+    /// Starts on what the next frame needs, if that comes in `dt` seconds.
+    /// Until [`Life::advance`], the traffic is away.
+    pub fn hurry(&mut self, scene: &Scene, dt: f64) {
+        if let Some(e) = self.errand(scene, self.owed + dt) {
+            self.away = self.orders.send(e).is_ok();
+        }
+    }
+
+    /// The steps in `owed` seconds, if any.
+    fn errand(&mut self, scene: &Scene, owed: f64) -> Option<Errand> {
+        let steps = (owed / DT).floor() as u32;
+        let traffic = Some(self.here.take_if(|_| steps > 0)?);
+        Some(Errand {
+            scene: scene.clone(),
+            traffic,
+            time: self.time,
+            steps,
+        })
+    }
+
+    /// Gives the traffic away, unless the other thread is still at work.
+    pub fn release(&mut self) -> Option<Box<Traffic>> {
+        self.ready();
+        self.here.take()
+    }
+}
+
+impl Drop for Life {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        // Freeing the traffic takes longer than a frame.
+        if let Some(t) = self.here.take() {
+            std::thread::spawn(move || drop(t));
+        }
+    }
+}

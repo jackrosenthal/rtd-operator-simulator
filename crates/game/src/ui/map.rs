@@ -123,7 +123,7 @@ impl RouteMap {
 }
 
 /// A pattern's path with points at least `step` meters apart.
-fn trace(net: &Network, pattern: &Pattern, step: f32) -> Vec<[f32; 2]> {
+pub(super) fn trace(net: &Network, pattern: &Pattern, step: f32) -> Vec<[f32; 2]> {
     let shape = &net.shapes[pattern.shape.ix()].path;
     let mut path: Vec<[f32; 2]> = Vec::new();
     for (i, p) in shape.iter().enumerate() {

@@ -17,12 +17,15 @@ use rtd_traffic::Traffic;
 use crate::config;
 use crate::sim::{PLAYER, Player, Sim};
 use crate::view::camera::Mode;
+use crate::view::outdoors::Outdoors;
 
 const TERMINAL: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.8, 0.3, 1.4));
 const FAREBOX: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.6, 0.2, 1.4));
 const LATCH: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.75, 0.2, 1.24));
 /// Scheduled vehicles farther away are silent.
 const EARSHOT: f64 = 220.0;
+/// Bells of crossings farther from the drone are silent.
+const BELLS: f64 = 900.0;
 
 /// The 16th Street FreeRide, whose doors speak.
 const MALL: &str = "FreeRide";
@@ -208,15 +211,53 @@ impl Sounds {
                 snow_cover: sky.snow_cover,
                 wind: sky.wind.length(),
                 celsius: sim.weather.temperature(sim.time),
-                wetness: match sim.road() {
-                    RoadCondition::Dry => 0.0,
-                    RoadCondition::Wet => 0.7,
-                    _ => 0.3,
-                },
+                wetness: wetness(sim.road()),
             },
             ambience: Ambience {
                 hour: (sim.time / 3600.0) as f32,
                 day_of_year: sim.job.date.day_of_year() as u16,
+                traffic: 0.35,
+                urban: 0.5,
+                greenery: 0.3,
+                enclosure: Enclosure::Open,
+            },
+            vehicles: &vehicles,
+            cars: &cars,
+            fixtures: &fixtures,
+        });
+    }
+
+    /// Plays the street around a camera, without a vehicle of the player's.
+    pub fn around(&mut self, out: &Outdoors<'_>, camera: &Camera, dt: f32) {
+        let ear = camera.position;
+        let near = scheduled(&out.schedule.curated.specs, out.traffic, ear);
+        let vehicles: Vec<VehicleInput> = near.iter().map(Passing::input).collect();
+        let road = out.weather.road(out.time);
+        let mut fixtures = Vec::new();
+        let mut cars = Vec::new();
+        if let Some(traffic) = out.traffic {
+            let near = |b: &Fixture| b.position.distance(ear) < BELLS;
+            fixtures.extend(bells(traffic).filter(near));
+            cars.extend(cars_near(traffic, ear, pavement(road)));
+        }
+        let sky = out.weather.sky(out.time);
+        self.engine.update(&Scene {
+            dt,
+            listener: Listener {
+                position: ear,
+                orientation: camera.rotation.as_dquat(),
+                place: Place::Exterior,
+            },
+            weather: Weather {
+                rain: sky.rain,
+                snow_cover: sky.snow_cover,
+                wind: sky.wind.length(),
+                celsius: out.weather.temperature(out.time),
+                wetness: wetness(road),
+            },
+            ambience: Ambience {
+                hour: (out.time / 3600.0) as f32,
+                day_of_year: out.date.day_of_year() as u16,
                 traffic: 0.35,
                 urban: 0.5,
                 greenery: 0.3,
@@ -445,6 +486,14 @@ impl Sounds {
                 (_, false) => {}
             }
         }
+    }
+}
+
+fn wetness(road: RoadCondition) -> f32 {
+    match road {
+        RoadCondition::Dry => 0.0,
+        RoadCondition::Wet => 0.7,
+        _ => 0.3,
     }
 }
 

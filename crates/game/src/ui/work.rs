@@ -656,7 +656,7 @@ fn livery_name(id: Option<&str>) -> String {
 }
 
 /// A selectable line, painted by `paint`.
-fn row(ui: &mut Ui, height: f32, on: bool, paint: impl FnOnce(&Ui, egui::Rect)) -> bool {
+pub(super) fn row(ui: &mut Ui, height: f32, on: bool, paint: impl FnOnce(&Ui, egui::Rect)) -> bool {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     if on || response.hovered() || response.has_focus() {
