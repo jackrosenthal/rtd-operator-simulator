@@ -228,7 +228,9 @@ fn vent(b: &mut Builder, f: &Flat, x: f32) {
 pub fn wall(b: &mut Builder) {
     let out = Flat::new(v3(-BULKHEAD, 0.0, 0.0), Vec3::NEG_Y, Vec3::Z);
     let cab = Flat::new(v3(-BULKHEAD + 0.03, 0.0, 0.0), Vec3::Y, Vec3::Z);
-    let whole = Region::rect(v2(-INNER, FLOOR), v2(INNER, CEILING));
+    // The ceiling rises toward the middle.
+    let ceiling = CEILING + 0.03;
+    let whole = Region::rect(v2(-INNER, FLOOR), v2(INNER, ceiling));
     let (w, top) = (HALF + GAP, TOP + GAP);
     let opening = Region::rect(v2(-w, FLOOR - 0.01), v2(w, top));
     b.set(Mat::Satin, LAMINATE);
@@ -239,13 +241,23 @@ pub fn wall(b: &mut Builder) {
         b.sheet(&cab, &wood.minus(&opening), 0.0, rim(0.0, 0.0));
     });
     b.set(Mat::Satin, 0xbdb8ab);
-    let above = Region::rect(v2(-INNER, top), v2(INNER, CEILING));
+    let above = Region::rect(v2(-INNER, top), v2(INNER, ceiling));
     b.sheet(&cab, &above, 0.0, rim(0.0, 0.0));
     // Trim around the opening, which also lines the jambs.
     b.set(Mat::Alloy, TRIM);
     for f in [&out, &cab] {
         let edge = Region::rect(v2(-w - 0.024, FLOOR), v2(w + 0.024, top + 0.024));
         b.sheet(f, &edge.minus(&opening), 0.003, rim(0.0, 0.018));
+    }
+    // Stops on the cab's side, which close the gaps around the door.
+    let x = [-BULKHEAD + 0.033, -BULKHEAD + 0.041];
+    let (near, far) = (HALF - 0.010, w + 0.012);
+    for (lo, hi) in [
+        (v2(-far, FLOOR), v2(-near, top + 0.012)),
+        (v2(near, FLOOR), v2(far, top + 0.012)),
+        (v2(-far, TOP - 0.010), v2(far, top + 0.012)),
+    ] {
+        b.block(v3(x[0], lo.x, lo.y), v3(x[1], hi.x, hi.y), 0.001);
     }
     b.block(
         v3(-BULKHEAD - 0.004, -w, FLOOR),
