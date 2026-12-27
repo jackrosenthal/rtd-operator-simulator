@@ -45,6 +45,21 @@ impl Set {
         self.people.passing = reach;
     }
 
+    /// Keeps parked cars out of a circle.
+    pub fn clear_lot(&mut self, center: DVec2, radius: f64) {
+        self.parked.cleared = Some((center, radius));
+    }
+
+    /// Lets the next picture's exposure start afresh.
+    pub fn cut(&mut self) {
+        self.last = None;
+    }
+
+    /// Whether the parked cars are there.
+    pub fn parked(&self) -> bool {
+        !self.parked.absent
+    }
+
     /// Waits until everybody has a body.
     pub fn dress(&mut self) {
         self.people.finish(&mut self.scene);

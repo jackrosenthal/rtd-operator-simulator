@@ -1,4 +1,4 @@
-//! Builds and paints vehicle models on a worker thread.
+//! Builds and paints vehicle models on worker threads.
 
 use std::sync::Arc;
 
@@ -40,44 +40,74 @@ struct Order {
     snow_cover: f32,
 }
 
+enum Task {
+    Build(Box<Order>),
+    /// Frees what nobody uses.
+    Sweep,
+}
+
 /// A product, and the moment when the graphics card has every part.
 type Parcel = (Arc<Product>, Mark);
 
+struct Entry {
+    /// `None` while a worker builds.
+    parcel: Option<Parcel>,
+    /// When somebody last asked for the vehicle.
+    asked: u64,
+}
+
 pub struct Shop {
-    orders: Sender<Order>,
+    /// For the player's vehicle, and for the others.
+    benches: [Sender<Task>; 2],
     finished: Receiver<(Key, Parcel)>,
-    /// `None` while the worker builds.
-    shelf: FxHashMap<Key, Option<Parcel>>,
+    shelf: FxHashMap<Key, Entry>,
+    /// Counts what `get` was asked.
+    clock: u64,
     up: Uploader,
+}
+
+fn bench(player: bool) -> usize {
+    usize::from(!player)
+}
+
+fn work(up: &Uploader, inbox: Receiver<Task>, out: &Sender<(Key, Parcel)>) {
+    let mut bench = Bench::default();
+    for task in inbox {
+        match task {
+            Task::Build(o) => {
+                let product = bench.build(up, &o);
+                product
+                    .uploaded
+                    .prepare(&product.model, &o.who, o.snow_cover);
+                if out.send((o.key, (product, up.mark()))).is_err() {
+                    return;
+                }
+            }
+            Task::Sweep => bench.sweep(),
+        }
+    }
 }
 
 impl Shop {
     pub fn new(up: &Uploader) -> Self {
-        let (orders, inbox) = unbounded::<Order>();
         let (out, finished) = unbounded();
-        let to = up.clone();
-        std::thread::spawn(move || {
-            let mut bench = Bench::default();
-            for o in inbox {
-                let product = bench.build(&to, &o);
-                product
-                    .uploaded
-                    .prepare(&product.model, &o.who, o.snow_cover);
-                if out.send((o.key, (product, to.mark()))).is_err() {
-                    return;
-                }
-            }
+        let benches = std::array::from_fn(|_| {
+            let (tasks, inbox) = unbounded();
+            let (up, out) = (up.clone(), out.clone());
+            std::thread::spawn(move || work(&up, inbox, &out));
+            tasks
         });
         Self {
-            orders,
+            benches,
             finished,
             shelf: FxHashMap::default(),
+            clock: 0,
             up: up.clone(),
         }
     }
 
-    /// The vehicle, once the graphics card has every part.  `livery` names a
-    /// retired one to wear.
+    /// The vehicle, once the graphics card has every part.  `livery` is the id
+    /// of the one to wear; without one, the number decides.
     pub fn get(
         &mut self,
         spec: &VehicleSpec,
@@ -87,14 +117,16 @@ impl Shop {
         snow_cover: f32,
     ) -> Option<Arc<Product>> {
         self.collect();
+        self.clock += 1;
         let key = Key {
             spec: spec.id.clone(),
             player,
             number: who.number,
             livery: livery.map(str::to_owned),
         };
-        if let Some(parcel) = self.shelf.get(&key) {
-            let (product, mark) = parcel.as_ref()?;
+        if let Some(entry) = self.shelf.get_mut(&key) {
+            entry.asked = self.clock;
+            let (product, mark) = entry.parcel.as_ref()?;
             return self.up.reached(*mark).then(|| product.clone());
         }
         let order = Order {
@@ -103,21 +135,55 @@ impl Shop {
             who: who.clone(),
             snow_cover,
         };
-        self.shelf.insert(key, None);
-        let _ = self.orders.send(order);
+        let entry = Entry {
+            parcel: None,
+            asked: self.clock,
+        };
+        self.shelf.insert(key, entry);
+        let _ = self.benches[bench(player)].send(Task::Build(Box::new(order)));
         None
     }
 
+    /// Whether somebody ordered the vehicle before.
+    pub fn knows(
+        &self,
+        spec: &VehicleSpec,
+        player: bool,
+        who: &Identity,
+        livery: Option<&str>,
+    ) -> bool {
+        self.shelf.contains_key(&Key {
+            spec: spec.id.clone(),
+            player,
+            number: who.number,
+            livery: livery.map(str::to_owned),
+        })
+    }
+
+    fn put(&mut self, key: Key, parcel: Parcel) {
+        if let Some(entry) = self.shelf.get_mut(&key) {
+            entry.parcel = Some(parcel);
+        }
+    }
+
     fn collect(&mut self) {
-        for (key, parcel) in self.finished.try_iter() {
-            self.shelf.insert(key, Some(parcel));
+        while let Ok((key, parcel)) = self.finished.try_recv() {
+            self.put(key, parcel);
         }
     }
 
     /// Whether an order is still in the works.
     pub fn busy(&mut self) -> bool {
         self.collect();
-        self.shelf.values().any(Option::is_none)
+        self.shelf.values().any(|e| e.parcel.is_none())
+    }
+
+    /// Whether the worker for the player's vehicle, or for the others, has
+    /// orders.
+    pub fn building(&mut self, player: bool) -> bool {
+        self.collect();
+        let mut all = self.shelf.iter();
+        all.any(|(k, e)| k.player == player && e.parcel.is_none())
     }
 
     /// Waits for everything ordered so far.
@@ -126,7 +192,43 @@ impl Shop {
             let Ok((key, parcel)) = self.finished.recv() else {
                 return;
             };
-            self.shelf.insert(key, Some(parcel));
+            self.put(key, parcel);
+        }
+    }
+
+    /// Frees vehicles which are not in a scene, except for the ones which
+    /// somebody asked for last: so many of the player's, and of the others.
+    pub fn tidy(&mut self, keep: [usize; 2]) {
+        self.collect();
+        // The bench holds each product too.
+        let mut held: FxHashMap<*const Product, (usize, u64)> = FxHashMap::default();
+        for e in self.shelf.values() {
+            if let Some((p, _)) = &e.parcel {
+                let h = held.entry(Arc::as_ptr(p)).or_insert((1, 0));
+                *h = (h.0 + 1, h.1.max(e.asked));
+            }
+        }
+        for player in [true, false] {
+            let mut idle: Vec<(u64, *const Product)> = self
+                .shelf
+                .iter()
+                .filter(|(k, _)| k.player == player)
+                .filter_map(|(_, e)| {
+                    let (p, _) = e.parcel.as_ref()?;
+                    let (count, asked) = held[&Arc::as_ptr(p)];
+                    (Arc::strong_count(p) <= count).then_some((asked, Arc::as_ptr(p)))
+                })
+                .collect();
+            idle.sort_unstable_by(|a, b| b.cmp(a));
+            idle.dedup();
+            let Some(old) = idle.get(keep[bench(player)]..).filter(|o| !o.is_empty()) else {
+                continue;
+            };
+            self.shelf.retain(|_, e| {
+                let p = e.parcel.as_ref().map(|(p, _)| Arc::as_ptr(p));
+                p.is_none_or(|p| old.iter().all(|o| o.1 != p))
+            });
+            let _ = self.benches[bench(player)].send(Task::Sweep);
         }
     }
 }
@@ -135,7 +237,7 @@ type Plain = (Arc<VehicleModel>, Arc<Uploaded>);
 /// Type, variant, and whether the player drives.
 type Kind = (String, u32, bool);
 
-/// What the worker keeps: bare types, and the liveries painted so far.
+/// What a worker keeps: bare types, and the liveries painted so far.
 #[derive(Default)]
 struct Bench {
     plain: FxHashMap<Kind, Plain>,
@@ -143,9 +245,16 @@ struct Bench {
 }
 
 impl Bench {
+    fn sweep(&mut self) {
+        self.painted.retain(|(.., p)| Arc::strong_count(p) > 1);
+        let painted = &self.painted;
+        self.plain
+            .retain(|kind, _| painted.iter().any(|(k, ..)| k == kind));
+    }
+
     fn build(&mut self, up: &Uploader, o: &Order) -> Arc<Product> {
-        let retired = o.key.livery.as_ref();
-        let scheme = retired
+        let chosen = o.key.livery.as_ref();
+        let scheme = chosen
             .and_then(|l| Scheme::named(&o.spec.id, l, &o.who))
             .or_else(|| Scheme::of(&o.spec.id, &o.who));
         let player = o.key.player;

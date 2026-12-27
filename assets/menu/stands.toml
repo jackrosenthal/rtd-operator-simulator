@@ -1,0 +1,64 @@
+# Where the vehicle stands while the player picks one, by the id of the garage.
+# `at` is the middle of a bus, or the front of a train, which moves over to the
+# nearest track of the yard.  `bearing` is the compass direction of the front.
+# Chosen on NAIP imagery of September 2023.
+
+# The drive between the main building and the row of buses along 31st Street.
+[[stand]]
+garage = "platte"
+at = [39.768876, -104.986033]
+bearing = 132
+
+# The concrete at the end of the lot, by the northeast exit.
+[[stand]]
+garage = "east-metro"
+at = [39.739688, -104.822911]
+bearing = 75
+
+# The drive through the lot north of the building, which fills its block.
+[[stand]]
+garage = "boulder"
+at = [40.017763, -105.248262]
+bearing = 90
+
+# The bus lot west of the shop.
+[[stand]]
+garage = "commerce-city"
+at = [39.811072, -104.942524]
+bearing = 135
+
+# The empty east half of the bus lot.
+[[stand]]
+garage = "denver-north"
+at = [39.811350, -104.989157]
+bearing = 120
+
+# The bus lot between the shops.
+[[stand]]
+garage = "englewood"
+at = [39.665892, -105.014966]
+bearing = 90
+
+# The aisle between the two rows of buses.
+[[stand]]
+garage = "longmont"
+at = [40.149053, -105.117635]
+bearing = 90
+
+# The tracks west of the shop.
+[[stand]]
+garage = "Mariposa"
+at = [39.726966, -105.004102]
+bearing = 160
+
+# The storage tracks west of the shop.
+[[stand]]
+garage = "Elati"
+at = [39.667355, -104.995365]
+bearing = 192
+
+# The tracks south of the shop.
+[[stand]]
+garage = "Commuter Rail Maintenance Facility"
+at = [39.786721, -104.995769]
+bearing = 180

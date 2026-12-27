@@ -1,6 +1,9 @@
 //! The city behind the menu: short aerial shots with the scheduled buses and
 //! trains on the way.  One shot plays while the next one loads.
 
+pub mod garage;
+pub mod orbit;
+pub mod portraits;
 mod power;
 pub mod shots;
 pub mod still;
@@ -160,20 +163,20 @@ pub struct Show {
     reported: bool,
 }
 
-/// The streets which a closed show leaves for a shift.
-pub struct Streets {
-    boot: Option<Pending<Option<Ground>>>,
-    world: Option<World>,
-}
+type Later = Box<dyn FnOnce() -> Option<World> + Send>;
+
+/// The streets which a closed scene leaves for the next, or for a shift.
+pub struct Streets(Option<Later>);
 
 impl Streets {
+    pub fn new(get: impl FnOnce() -> Option<World> + Send + 'static) -> Self {
+        Self(Some(Box::new(get)))
+    }
+
     /// Waits until the streets are there.
     pub fn take(mut self) -> Option<World> {
-        let mut world = match self.boot.take() {
-            Some(b) => b.wait()??.world,
-            None => self.world.take()?,
-        };
-        // The shift asks for tiles anew.
+        let mut world = self.0.take()?()?;
+        // The next scene asks for tiles anew.
         world.update(&[]);
         Some(world)
     }
@@ -182,7 +185,7 @@ impl Streets {
 impl Drop for Streets {
     /// Freeing the streets takes longer than a frame.
     fn drop(&mut self) {
-        let rest = (self.boot.take(), self.world.take());
+        let rest = self.0.take();
         std::thread::spawn(move || drop(rest));
     }
 }
@@ -289,10 +292,11 @@ impl Show {
             g.world
         });
         std::thread::spawn(move || drop(busy));
-        Streets {
-            boot: self.boot.take(),
-            world,
-        }
+        let boot = self.boot.take();
+        Streets::new(move || match boot {
+            Some(b) => Some(b.wait()??.world),
+            None => world,
+        })
     }
 
     /// Loads, and advances the clock by `dt` seconds.

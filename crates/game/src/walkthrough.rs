@@ -15,6 +15,7 @@ use crate::app::Game;
 use crate::config::{Config, Preset};
 use crate::input::{Bindings, Button, Command};
 use crate::play::Play;
+use crate::show::orbit::Angle;
 use crate::window;
 
 /// Text on the screen, in the order of drawing.
@@ -633,7 +634,7 @@ impl Player {
             t.ends_with(" am") || t.ends_with(" pm")
         })?;
         self.frames(3);
-        self.need("Start shift")?;
+        self.need("Pick your bus")?;
         self.picture("work");
         self.scroll_details("Weather")?;
         let list = self.weather_list().context("no list of weather")?;
@@ -645,11 +646,15 @@ impl Player {
         ] {
             self.scroll_details(start)?;
             self.click(start)?;
+            self.click("Pick your bus")?;
             self.expect(
                 self.sees(button),
                 &format!("{start} does not offer {button}"),
             );
+            self.press(KeyCode::Escape);
+            self.need("Pick your bus")?;
         }
+        self.pick_bus()?;
         self.click("Start shift")?;
         self.frames(2);
         self.expect(
@@ -658,6 +663,48 @@ impl Player {
         );
         self.picture("loading");
         self.wait_for_shift()?;
+        Ok(())
+    }
+
+    /// Tries the views, the doors, and the choice with the pointer and keys.
+    fn pick_bus(&mut self) -> Result<()> {
+        self.click("Pick your bus")?;
+        ensure!(
+            self.wait(300, |p| !p.game.arranging()),
+            "the yard never loads"
+        );
+        self.picture("pick your bus");
+        let chosen = |p: &mut Self| p.game.yard_mut().map(|(_, s)| s.choice());
+        let first = chosen(self);
+        self.press(KeyCode::ArrowDown);
+        let second = chosen(self);
+        self.expect(first != second, "the down arrow picks no other bus");
+        self.press(KeyCode::ArrowRight);
+        let third = chosen(self);
+        self.expect(second != third, "the right arrow picks no other livery");
+        if self.sees("Doors") {
+            self.click("Doors")?;
+            let open = self
+                .game
+                .yard_mut()
+                .is_some_and(|y| y.0.exhibit.tries.doors);
+            self.expect(open, "the button does not open the doors");
+        }
+        self.press(KeyCode::Digit4);
+        let angle = self.game.yard_mut().map(|y| y.0.orbit.angle);
+        self.expect(
+            angle == Some(Angle::Rear),
+            "the 4 key does not show the rear",
+        );
+        ensure!(
+            self.wait(300, |p| !p.game.arranging()),
+            "another bus never comes"
+        );
+        self.frames(60);
+        self.picture("another bus");
+        self.press(KeyCode::ArrowUp);
+        let last = chosen(self);
+        self.expect(first == last, "the up arrow does not go back");
         Ok(())
     }
 
@@ -703,11 +750,7 @@ impl Player {
     }
 
     fn scroll_details(&mut self, text: &str) -> Result<()> {
-        let at = self
-            .places("Start shift")
-            .first()
-            .or(self.places("Drive").first())
-            .copied();
+        let at = self.places("Pick your bus").first().copied();
         let at = at.context("no button to start")?.center() - vec2(-60.0, 90.0);
         self.scroll_to(text, at)
     }

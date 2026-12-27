@@ -3973,6 +3973,7 @@ dependencies = [
  "rtd-traffic",
  "rtd-vehicles",
  "rtd-world",
+ "rust-embed",
  "rustc-hash 2.1.5",
  "serde",
  "sysinfo",

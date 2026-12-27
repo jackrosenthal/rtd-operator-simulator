@@ -89,6 +89,7 @@ struct Entry {
     #[serde(default)]
     name: String,
     note: Option<String>,
+    label: Option<String>,
     #[serde(default)]
     vehicles: Vec<String>,
     #[serde(default)]
@@ -245,25 +246,23 @@ pub struct Livery {
     pub name: &'static str,
     /// What a viewer should know, e.g., that no photo shows the real bus.
     pub note: Option<&'static str>,
-    /// No vehicle wears the livery today.
-    pub retired: bool,
+    /// What sets the livery apart from today's, e.g., `Retired`.
+    pub label: Option<&'static str>,
 }
 
 impl Livery {
     /// The liveries of a type, today's before the retired ones.
     pub fn all(vehicle: &str) -> Vec<Self> {
         let entries = BOOK.placement.livery.iter();
-        let mut all: Vec<_> = entries
-            .filter(|e| e.wears(vehicle))
-            .map(|e| Self {
-                id: &e.id,
-                name: &e.name,
-                note: e.note.as_deref(),
-                retired: e.retired,
-            })
-            .collect();
-        all.sort_by_key(|l| l.retired);
-        all
+        let mut worn: Vec<_> = entries.filter(|e| e.wears(vehicle)).collect();
+        worn.sort_by_key(|e| e.retired);
+        let livery = |e: &'static Entry| Self {
+            id: &e.id,
+            name: &e.name,
+            note: e.note.as_deref(),
+            label: e.label.as_deref().or(e.retired.then_some("Retired")),
+        };
+        worn.into_iter().map(livery).collect()
     }
 
     /// Fleet numbers of the vehicles which wear or wore the livery.  Empty

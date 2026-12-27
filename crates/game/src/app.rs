@@ -1,6 +1,8 @@
 //! Screens, and the way from the menu to a shift and back.  Knows no window:
 //! the caller brings input and a target to draw on.
 
+mod yard;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -23,6 +25,7 @@ use crate::job::Job;
 use crate::play::{Ask, Play};
 use crate::save::{Saved, merge};
 use crate::scenario;
+use crate::show::garage::Garage;
 use crate::show::still::Still;
 use crate::show::{Look, Show, Streets};
 use crate::sim::{Realism, Sim};
@@ -32,6 +35,7 @@ use crate::training::menu::{self, Paused};
 use crate::training::panel::Choice;
 use crate::ui::explore::{self, MenuChoice, StartPage, StillChoice};
 use crate::ui::paint::Painter;
+use crate::ui::pick::PickScreen;
 use crate::ui::poster::{self, Poster};
 use crate::ui::screens::{self, ExtrasChoice, PauseChoice, Scenic, TitleChoice};
 use crate::ui::settings::SettingsScreen;
@@ -44,6 +48,8 @@ enum Screen {
     Title,
     Missing(Missing),
     Work,
+    /// Picks a vehicle for the work.
+    Pick,
     Suggested,
     Extras,
     /// Chooses where and when to fly the drone.
@@ -97,6 +103,9 @@ pub struct Game {
     pub idle: bool,
     screen: Screen,
     work: Option<WorkScreen>,
+    pick: Option<PickScreen>,
+    /// Where the player picks the vehicle.
+    garage: Option<Garage>,
     settings: SettingsScreen,
     career: Career,
     saved: Option<Saved>,
@@ -153,6 +162,8 @@ impl Game {
             idle: false,
             screen: Screen::Title,
             work: None,
+            pick: None,
+            garage: None,
             career,
             saved,
             play: None,
@@ -214,6 +225,16 @@ impl Game {
                 }
                 Screen::Work
             }
+            "pick" => {
+                let job = job.ok_or_else(|| anyhow::anyhow!("no work"))?;
+                let (kind, livery) = (job.spec, job.livery.clone());
+                let screen = self.offer(job);
+                if let (Some(p), Some(k), Some(c)) = (&mut self.pick, kind, &self.catalog) {
+                    let id = &c.schedule.curated.specs[k.0 as usize].id;
+                    p.choose(id, livery.as_deref());
+                }
+                screen.ok_or_else(|| anyhow::anyhow!("no vehicle has a model"))?
+            }
             "suggested" => Screen::Suggested,
             "extras" => Screen::Extras,
             "explore" | "flight" => {
@@ -274,6 +295,13 @@ impl Game {
         match self.screen {
             Screen::Play | Screen::Loading(_) | Screen::Flight => limit,
             _ if smooth && self.scenic() && self.show.as_ref().is_some_and(|s| !s.resting()) => {
+                if limit == 0 {
+                    60
+                } else {
+                    limit.min(60)
+                }
+            }
+            Screen::Pick if self.garage.as_ref().is_some_and(Garage::moving) => {
                 if limit == 0 {
                     60
                 } else {
@@ -379,7 +407,10 @@ impl Game {
             Some(i) => LESSONS[i].title.to_owned(),
             None => detail,
         };
-        let streets = self.show.take().map(|s| s.close(&mut self.view));
+        let show = self.show.take().map(|s| s.close(&mut self.view));
+        let yard = self.garage.take().map(|g| g.close(&mut self.view));
+        let streets = yard.or(show);
+        self.pick = None;
         let early = self.streets.take();
         self.view.clear();
         // The streets of the last shift stay loaded and drawn.
@@ -585,16 +616,7 @@ impl Game {
         };
         show.update(&mut self.view, dt, look);
         if !show.ready() {
-            // No scene takes the meshes to the graphics card meanwhile, and full
-            // queues hold up the workers.
-            let began = std::time::Instant::now();
-            loop {
-                self.view.renderer.trickle_uploads();
-                let left = self.view.renderer.uploader().pending();
-                if left == 0 || began.elapsed().as_millis() > 10 {
-                    break;
-                }
-            }
+            self.view.feed();
         }
     }
 
@@ -639,9 +661,11 @@ impl Game {
             self.fly(dt, mouse);
             Vec::new()
         } else {
+            self.read_pad(dt);
             self.input.take_pressed(&self.config.bindings)
         };
         self.stage(dt, target.width, target.height);
+        self.tend_yard(dt);
         self.rest(dt, &target);
         let drawn = match &self.screen {
             Screen::Play | Screen::Pause => true,
@@ -670,6 +694,8 @@ impl Game {
         let show = self.show.as_mut().filter(|s| scenic && s.ready());
         let air = matches!(self.screen, Screen::Flight | Screen::FlightMenu) && self.draw_world;
         let flight = self.explore.flight_mut().filter(|f| air && f.drawn());
+        let picking = matches!(self.screen, Screen::Pick) && self.draw_world;
+        let yard = self.garage.as_mut().filter(|g| picking && g.ready());
         if let Some(camera) = camera.as_ref().filter(|_| self.draw_world) {
             self.view.render(camera, dt as f32, target, |ui| {
                 painter.paint(&ctx, ui, output, false);
@@ -681,6 +707,10 @@ impl Game {
             });
         } else if let Some(show) = show {
             show.render(&mut self.view, dt as f32, target, |ui| {
+                painter.paint(&ctx, ui, output, false);
+            });
+        } else if let Some(yard) = yard {
+            yard.render(&mut self.view, dt as f32, target, |ui| {
                 painter.paint(&ctx, ui, output, false);
             });
         } else {
@@ -967,6 +997,7 @@ impl Game {
                 }
             }
             Screen::Work => self.work(ui),
+            Screen::Pick => self.picking(ui),
             Screen::Suggested => {
                 let (back, pick) = screens::suggested(ui);
                 match pick {
@@ -1125,10 +1156,7 @@ impl Game {
         match w.show(ui, &c) {
             Outcome::Stay => None,
             Outcome::Back => Some(Screen::Title),
-            Outcome::Drive(job) => {
-                self.start(*job, None, None);
-                None
-            }
+            Outcome::Drive(job) => self.offer(*job),
         }
     }
 

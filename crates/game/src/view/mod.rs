@@ -9,6 +9,7 @@ mod crowd;
 pub mod departures;
 mod displays;
 mod doors;
+pub mod exhibit;
 mod fleet;
 pub mod lot;
 pub mod outdoors;
@@ -156,6 +157,7 @@ impl View {
         self.props.clear(&mut self.scene);
         self.lot.clear(&mut self.scene);
         self.drop_own();
+        self.shop.tidy([1, 6]);
     }
 
     fn body(&mut self, spec: &VehicleSpec) -> &Body {
@@ -244,6 +246,18 @@ impl View {
         self.park(&Outdoors::of(sim, 1.0), eye);
         self.scene.label = "people";
         self.people.finish(&mut self.scene);
+    }
+
+    /// Takes meshes to the graphics card while no scene draws, since full
+    /// queues hold up the workers.
+    pub fn feed(&mut self) {
+        let began = Instant::now();
+        loop {
+            self.renderer.trickle_uploads();
+            if self.renderer.uploader().pending() == 0 || began.elapsed().as_millis() > 10 {
+                break;
+            }
+        }
     }
 
     /// How many streets are on the way.

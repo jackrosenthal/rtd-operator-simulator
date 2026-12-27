@@ -516,7 +516,7 @@ pub fn screen(
     game.open(name, &work.route, Some(job))?;
     // The city behind the menu starts with the first frame.
     frame(&mut game, 0.02);
-    while game.busy() {
+    while game.busy() || game.arranging() {
         frame(&mut game, 0.02);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }

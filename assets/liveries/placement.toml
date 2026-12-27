@@ -27,6 +27,7 @@
 #   id        scheme, as in assets/service/liveries.toml
 #   name      shown where the player picks a vehicle
 #   note      optional, shown with the name
+#   label     optional, shown instead of "Retired", e.g., "Heritage"
 #   vehicles  ids of the vehicles that wore the scheme, as in assets/vehicles
 #   fleet     fleet numbers that wear or wore the scheme, e.g., ["6222-6228"]
 #   default   the scheme for the vehicle's numbers that no other entry lists

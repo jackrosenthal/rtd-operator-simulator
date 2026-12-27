@@ -1,6 +1,8 @@
-//! Which fleet numbers the player's vehicle can have.
+//! Which types and fleet numbers the player's vehicle can have.
 
-use rtd_schedule::{Day, SpecIx, VehicleIx};
+use rtd_core::network::{Mode, Route};
+use rtd_core::vehicle::{VehicleClass, VehicleSpec};
+use rtd_schedule::{Confidence, Day, SpecIx, VehicleIx};
 use rtd_vehicles::{Identity, Livery, Scheme};
 
 /// Numbers of a type in a livery for the work of `v`, best first.  Without a
@@ -50,4 +52,40 @@ pub fn worn(day: &Day, v: VehicleIx) -> Option<String> {
         },
     );
     Scheme::of(&kind.id, &who).map(|s| s.id)
+}
+
+pub fn mode_of(spec: &VehicleSpec) -> Mode {
+    match spec.class {
+        VehicleClass::LightRail => Mode::LightRail,
+        VehicleClass::CommuterRail => Mode::CommuterRail,
+        _ => Mode::Bus,
+    }
+}
+
+/// Types which can do the work of `v`: the schedule's, then the others which
+/// run on the route, with how sure that is, and then the rest of the mode.
+pub fn kinds(day: &Day, v: VehicleIx, route: &Route) -> Vec<(SpecIx, Option<Confidence>)> {
+    let curated = &day.schedule.curated;
+    let vehicle = day.vehicle(v);
+    let mut all: Vec<(SpecIx, Option<Confidence>)> = Vec::new();
+    let mut add = |spec: SpecIx, sure| {
+        let kind = &curated.specs[spec.0 as usize];
+        if all.iter().all(|a| a.0 != spec) && !Livery::all(&kind.id).is_empty() {
+            all.push((spec, sure));
+        }
+    };
+    if let Some(spec) = vehicle.equipment.spec {
+        add(spec, Some(vehicle.equipment.confidence));
+    }
+    if let Some(a) = curated.routes.get(&route.id) {
+        for &spec in a.vehicles.iter().chain(&a.alternates) {
+            add(spec, Some(a.confidence));
+        }
+    }
+    for (i, kind) in curated.specs.iter().enumerate() {
+        if mode_of(kind) == vehicle.mode {
+            add(SpecIx(i as u16), None);
+        }
+    }
+    all
 }

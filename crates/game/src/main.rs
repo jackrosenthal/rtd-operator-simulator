@@ -103,7 +103,7 @@ struct Cli {
     reaction: f64,
     /// Write pictures of each shot behind the menu into a folder: the start, the
     /// middle, and the end.
-    #[arg(long, value_name = "FOLDER")]
+    #[arg(long, value_name = "FOLDER", group = "filmed")]
     menu_shots: Option<PathBuf>,
     /// Write a picture of each place where a drone flight can start into a folder.
     #[arg(long, value_name = "FOLDER")]
@@ -112,21 +112,28 @@ struct Cli {
     /// second.
     #[arg(long, requires = "places")]
     fly: bool,
-    /// With --menu-shots or --places, only these.
+    /// Write a picture of each vehicle type in each livery into a folder, for
+    /// the screen where the player picks one.
+    #[arg(long, value_name = "FOLDER", group = "filmed")]
+    vehicle_pictures: Option<PathBuf>,
+    /// With --menu-shots or --places, only these.  With --vehicle-pictures, only
+    /// these vehicle types.
     #[arg(long, value_delimiter = ',')]
     only: Vec<String>,
     /// With --menu-shots, write this many frames in a row instead, 60 to the
-    /// second, to look for flicker.  The resolution changes as in the game.
-    #[arg(long, value_name = "FRAMES", requires = "menu_shots")]
+    /// second, to look for flicker.  The resolution changes as in the game.  With
+    /// --vehicle-pictures, film that screen instead, at 30 frames to the second,
+    /// while the vehicle turns and changes the livery.
+    #[arg(long, value_name = "FRAMES", requires = "filmed")]
     film: Option<u32>,
     /// Draw the picture which the title shows while the city loads.
     #[arg(long, value_name = "FILE")]
     poster: Option<PathBuf>,
-    /// With --menu-shots, --places, or --poster, the quality.
+    /// With --menu-shots, --places, --vehicle-pictures, or --poster, the quality.
     #[arg(long, value_enum)]
     quality: Option<config::Preset>,
     /// With --screenshot, draw a screen of the game instead of the bare scene:
-    /// title, welcome, lessons, work, suggested, extras, explore, flight,
+    /// title, welcome, lessons, work, pick, suggested, extras, explore, flight,
     /// career, settings, controls, missing, play, pause, terminal, riders, duties, walk, bags, debrief, or a rider's ticket:
     /// ticket-request, -screen, -printer, -reach, -aisle, -front, -taken, or -unhappy.
     #[arg(long)]
@@ -219,6 +226,7 @@ fn main() -> Result<()> {
         && cli.strip.is_none()
         && cli.rehearse.is_none()
         && cli.menu_shots.is_none()
+        && cli.vehicle_pictures.is_none()
         && cli.poster.is_none()
         && cli.places.is_none()
         && !cli.autopilot
@@ -273,6 +281,13 @@ fn main() -> Result<()> {
             film: cli.fly,
         };
         return explore::album::draw(config, dir, &order);
+    }
+    if let Some(folder) = &cli.vehicle_pictures {
+        use show::portraits;
+        return match cli.film {
+            Some(n) => portraits::film(config, &dir, &cli.work, folder, n, cli.size),
+            None => portraits::draw(&config, &dir, &cli.work, folder, &cli.only),
+        };
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);

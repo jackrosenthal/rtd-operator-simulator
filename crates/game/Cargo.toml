@@ -33,6 +33,7 @@ rtd-schedule.workspace = true
 rtd-traffic.workspace = true
 rtd-vehicles.workspace = true
 rtd-world.workspace = true
+rust-embed.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
 sysinfo.workspace = true

@@ -524,6 +524,30 @@ rtd-sim --places pictures --size 960x540 --quality high
 `--flights` replaces the list.  With `--fly`, the drone follows the `script` of
 each place, and the game writes 30 pictures for every second.
 
+## Picking a vehicle
+
+After a trip, the player picks a vehicle in the yard of the garage which runs
+the block.  `ui/pick.rs` is the menu, `show/garage.rs` the scene, `show/orbit.rs`
+the camera, and `view/exhibit.rs` the vehicle, whose `Outfit` goes unchanged into
+the `Job`.  A plain model appears first, and the player's model follows once the
+choice rests.  `Shop::tidy` frees vehicles which nobody shows.
+
+`assets/menu/stands.toml` lists where the vehicle stands in each yard.  To try
+other places without a build, point `--stands` at a copy:
+
+```sh
+rtd-sim --screenshot pick.png --screen pick --route JUMP --stands stands.toml
+```
+
+The cards show pictures from `assets/menu/vehicles`.  Draw them again when a model
+or a livery changes:
+
+```sh
+rtd-sim --vehicle-pictures assets/menu/vehicles --only newflyer-xd60-9300-colfax --quality high
+```
+
+`--film 480` films the menu instead.
+
 ## Frame time
 
 `Renderer::timings` gives the milliseconds that the graphics card spent on each

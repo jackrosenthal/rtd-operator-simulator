@@ -133,6 +133,11 @@ impl WorkScreen {
         }
     }
 
+    /// The day, and the vehicle of the trip which the player looks at.
+    pub fn chosen(&self) -> Option<(Arc<Day>, VehicleIx)> {
+        Some((self.day.clone()?, self.detail.as_ref()?.vehicle))
+    }
+
     fn poll(&mut self, catalog: &Catalog) {
         if let Some(day) = self.loading.as_ref().and_then(Pending::poll).flatten() {
             self.day = Some(Arc::new(day));

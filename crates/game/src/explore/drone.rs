@@ -138,7 +138,7 @@ impl Drone {
         let half = (f64::from(field_of_view).to_radians() / 2.0).tan() / self.lens.0.exp();
         Camera {
             position: self.position,
-            rotation: heading(self.yaw, self.pitch),
+            rotation: heading(self.yaw, self.pitch).as_quat(),
             fov_y: (2.0 * half.atan()) as f32,
             near: 0.3,
             ..Camera::default()

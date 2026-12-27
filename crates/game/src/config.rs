@@ -1,5 +1,6 @@
 //! Settings which the player changes, saved as TOML.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
@@ -37,6 +38,9 @@ pub struct Flags {
     /// Read the places for --places from this file.
     #[arg(long, value_name = "FILE", help_heading = "Development")]
     pub flights: Option<PathBuf>,
+    /// Read where vehicles stand while the player picks one from this file.
+    #[arg(long, value_name = "FILE", help_heading = "Development")]
+    pub stands: Option<PathBuf>,
     #[command(flatten)]
     pub gpu: GpuArgs,
 }
@@ -47,6 +51,7 @@ impl Default for Flags {
             folder: files::config_dir(),
             shots: None,
             flights: None,
+            stands: None,
             gpu: GpuArgs::default(),
         }
     }
@@ -260,6 +265,17 @@ pub struct Play {
     pub lessons: Vec<String>,
     /// The game has offered the training.
     pub training_offered: bool,
+    /// What the player drives instead of the schedule's vehicle, by the route's
+    /// short name.
+    pub picks: BTreeMap<String, Pick>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pick {
+    /// Id of the vehicle type.
+    pub vehicle: String,
+    /// Id of the livery.
+    pub livery: String,
 }
 
 impl Default for Play {
@@ -276,6 +292,7 @@ impl Default for Play {
             drone_departures: false,
             lessons: Vec::new(),
             training_offered: false,
+            picks: BTreeMap::new(),
         }
     }
 }
