@@ -559,7 +559,8 @@ pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
             s.canopies.push(at);
             Item::ShelterMaroon
         }
-        District::BoulderCore | District::Campus => Item::ShelterBlue,
+        District::BoulderCore => Item::ShelterBlue,
+        District::Campus => Item::ShelterHip,
         District::Downtown | District::UnionStation | District::LoDo => Item::ShelterGlass(ad),
         _ if q.y > 12_000.0 && q.x < -12_000.0 => Item::ShelterBlue,
         _ if (q.y + 1450.0).abs() < 60.0 && (-6400.0..-2200.0).contains(&q.x) => {

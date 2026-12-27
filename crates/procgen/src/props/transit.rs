@@ -329,7 +329,7 @@ fn poster(b: &mut Builder, p: &Palette, f: &Frame, [w, h]: [f32; 2], ad: usize, 
 }
 
 /// Bench with a back, along the frame's right axis.
-fn seat(b: &mut Builder, s: Skin, f: &Frame, half: f32, back: bool) {
+pub(super) fn seat(b: &mut Builder, s: Skin, f: &Frame, half: f32, back: bool) {
     for i in 0..4 {
         let d = 0.02 + i as f32 * 0.1;
         b.bar(s, f, -half, half, 0.43, 0.46, d, d + 0.07, 0);

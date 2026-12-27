@@ -6,7 +6,10 @@ use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
 use crate::kit::{Builder, Frame, Skin, rgb};
-use crate::palette::Palette;
+use crate::palette::{Lamp, Palette};
+
+/// Half length of the shelter.
+pub(super) const SHELTER: f32 = 2.2;
 
 /// The bronze bison which lies before Folsom Field, on a plinth, with the head
 /// toward +x.
@@ -119,4 +122,174 @@ pub(super) fn stair_vault(b: &mut Builder, p: &Palette, fine: bool) {
         let path: Vec<Vec3> = (0..=sides).map(|k| at(x, k)).collect();
         b.pipe(black, &path, 0.035, if fine { 6 } else { 3 });
     }
+}
+
+/// Black shelter under a low hipped roof, with solid panels below the glass.
+pub(super) fn shelter(b: &mut Builder, p: &Palette, fine: bool) {
+    const HALF: f32 = SHELTER;
+    const DEEP: f32 = 1.5;
+    const SILL: f32 = 1.12;
+    const HEAD: f32 = 2.2;
+    /// Half depth, half length, and height of the roof's rings.
+    const ROOF: [[f32; 3]; 4] = [
+        [1.3, HALF + 0.5, 2.36],
+        [1.3, HALF + 0.5, 2.44],
+        [0.8, HALF, 2.66],
+        [0.2, HALF - 0.6, 2.76],
+    ];
+    let f = Frame::facing(Vec3::new(-0.75, 0.0, 0.0), 0.0);
+    let black = p.painted(rgb(0x1f2022));
+    let end = |u: f32| Frame {
+        o: f.at(u, 0.0, DEEP / 2.0),
+        r: -f.n,
+        up: f.up,
+        n: f.r,
+    };
+    for u in [-HALF, HALF] {
+        for d in [0.0, DEEP] {
+            b.bar(
+                black,
+                &f,
+                u - 0.05,
+                u + 0.05,
+                0.0,
+                HEAD,
+                d - 0.05,
+                d + 0.05,
+                0,
+            );
+        }
+    }
+    let sides = [
+        (f, HALF, 3),
+        (end(HALF), DEEP / 2.0, 2),
+        (end(-HALF), DEEP / 2.0, 2),
+    ];
+    for (f, half, panes) in sides {
+        b.bar(black, &f, -half, half, 0.14, SILL, -0.03, 0.03, 0);
+        b.rect(p.clear, &f, -half, half, SILL, HEAD, 0.0);
+        for i in 1..panes {
+            let u = half * (2.0 * i as f32 / panes as f32 - 1.0);
+            b.bar(black, &f, u - 0.03, u + 0.03, SILL, HEAD, -0.03, 0.03, 0);
+        }
+    }
+    for d in [0.0, DEEP] {
+        b.bar(
+            black,
+            &f,
+            -HALF,
+            HALF,
+            HEAD,
+            HEAD + 0.18,
+            d - 0.05,
+            d + 0.05,
+            0,
+        );
+    }
+    for u in [-HALF, HALF] {
+        b.bar(
+            black,
+            &f,
+            u - 0.05,
+            u + 0.05,
+            HEAD,
+            HEAD + 0.18,
+            0.0,
+            DEEP,
+            0,
+        );
+    }
+    let ring =
+        |[x, y, z]: [f32; 3]| [[x, -y], [x, y], [-x, y], [-x, -y]].map(|[x, y]| Vec3::new(x, y, z));
+    for w in ROOF.windows(2) {
+        let (low, high) = (ring(w[0]), ring(w[1]));
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            b.quad(black, [low[i], low[j], high[j], high[i]]);
+        }
+    }
+    b.quad(black, ring(ROOF[3]));
+    let mut under = ring(ROOF[0]);
+    under.reverse();
+    b.quad(black, under);
+    super::transit::seat(b, black, &f.moved(0.0, 0.0, 0.1), 1.2, true);
+    b.rect(
+        p.lamp(Lamp::Ceiling),
+        &Frame {
+            o: Vec3::Z * 2.35,
+            r: Vec3::Y,
+            up: Vec3::X,
+            n: -Vec3::Z,
+        },
+        -0.6,
+        0.6,
+        -0.05,
+        0.05,
+        0.0,
+    );
+    if fine {
+        // The name of the stop on the end which drivers see first.
+        let f = end(HALF).moved(0.0, HEAD, 0.4);
+        b.bar(
+            p.painted(rgb(0x8d86b5)),
+            &f,
+            -0.55,
+            0.55,
+            0.02,
+            0.26,
+            0.0,
+            0.03,
+            0,
+        );
+    }
+}
+
+/// Black post with a wide cone of a shade under a short arm.
+pub(super) fn cone(b: &mut Builder, p: &Palette, [out, up]: [f32; 2], fine: bool) {
+    const TOP: f32 = 6.0;
+    let black = p.painted(rgb(0x1f2022));
+    let sides = if fine { 12 } else { 5 };
+    let arm = up + 0.52;
+    b.tube(
+        black,
+        -Vec3::Z * 0.1,
+        Vec3::Z * 0.75,
+        0.13,
+        0.12,
+        sides,
+        true,
+    );
+    b.tube(black, Vec3::Z * 0.7, Vec3::Z * TOP, 0.07, 0.06, sides, true);
+    let end = Vec3::new(out, 0.0, arm);
+    b.tube(black, Vec3::Z * arm, end, 0.03, 0.03, 6, true);
+    b.tube(
+        black,
+        Vec3::Z * (TOP - 0.08),
+        end - Vec3::X * 0.05,
+        0.012,
+        0.012,
+        4,
+        false,
+    );
+    let lens = Vec3::new(out, 0.0, up);
+    b.lathe(
+        black,
+        lens,
+        &[
+            (0.4, 0.0),
+            (0.4, 0.03),
+            (0.15, 0.2),
+            (0.11, 0.24),
+            (0.11, 0.42),
+            (0.04, 0.54),
+        ],
+        if fine { 20 } else { 8 },
+    );
+    b.disc(
+        p.lamp(Lamp::Street),
+        lens + Vec3::Z * 0.01,
+        -Vec3::Z,
+        0.36,
+        sides,
+    );
 }

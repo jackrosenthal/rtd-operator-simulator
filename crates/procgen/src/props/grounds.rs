@@ -320,6 +320,7 @@ impl TryFrom<String> for Style {
             "Bison" => Item::Bison,
             "Bollard" => Item::Bollard,
             "Box Planter" => Item::BoxPlanter,
+            "Cone Lamp" => Item::Cone,
             "Dark Urn" => Item::Urn { dark: true },
             "Five Globes" => Item::Globes { banners: false },
             "Three Globes" => Item::Globes { banners: true },
