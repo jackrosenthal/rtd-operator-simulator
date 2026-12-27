@@ -37,6 +37,10 @@ const MOST: f64 = 5.0;
 const SHORT: f64 = 20.0;
 /// Longest piece at a corner which takes the lanes of the street behind.
 const CORNER_PIECE: f64 = 25.0;
+/// Cosine of the least turn of a bend at a corner, 20 degrees.
+const BEND: f64 = 0.94;
+/// Widest lane in such a bend, in meters.
+const WIDEST: f64 = 6.0;
 /// Most that the ends of a road move apart, for each meter between them.
 const SKEW: f64 = 0.2;
 /// Percent of full spaces which show that cars park at a curb.
@@ -682,6 +686,40 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[Origin], osm: &Osm) {
         })
         .collect();
     for (i, f) in hidden {
+        fitted[i] = Some(f);
+    }
+    // A bend with one lane, e.g., beside an island at a corner, is as wide as its
+    // narrowest place, since long vehicles need all of the pavement there.
+    let bends: Vec<(usize, Fitted)> = (0..around.len())
+        .into_par_iter()
+        .filter(|&i| fitted[i].is_none() && !known[i] && !rounds.contains(&roads.edges[i].way))
+        .filter_map(|i| {
+            let (a, pts) = (around[i].attr, around[i].pts);
+            let [lane] = a.lanes[..] else {
+                return None;
+            };
+            let street = a.class.street() || a.class == RoadClass::Service;
+            let n = pts.len();
+            let (into, out) = (pts[1] - pts[0], pts[n - 1] - pts[n - 2]);
+            let turn = into.normalize_or_zero().dot(out.normalize_or_zero());
+            if !street || a.tunnel || turn > BEND || geom::length(pts) > 70.0 {
+                return None;
+            }
+            let mut all = curbs::sections(&curbs, &around, &index, i);
+            all.retain(|s| !s.1.shared);
+            let width = all.iter().map(|s| s.1.width()).reduce(f64::min)?;
+            if all.len() < 2 || width < f64::from(lane.width) + 0.5 {
+                return None;
+            }
+            let middles: Vec<(f64, f64)> = all
+                .iter()
+                .map(|(s, x)| (*s, ((x.left + x.right) / 2.0).clamp(-MOST, MOST)))
+                .collect();
+            let width = width.min(WIDEST) as f32;
+            Some((i, (vec![Lane { width, ..lane }], smoothed(&middles))))
+        })
+        .collect();
+    for (i, f) in bends {
         fitted[i] = Some(f);
     }
     // Curbs flare too close to a corner to measure the lanes there, so a street
