@@ -219,7 +219,9 @@ fn scripts<'a>(
     for line in &hop.line {
         add("bus", &line.sign);
         for call in &line.stops {
-            add("bus", &announced_stop(&call.name));
+            stop_pieces(&announced_stop(&call.name))
+                .into_iter()
+                .for_each(|p| add("bus", p));
         }
     }
     scripts
