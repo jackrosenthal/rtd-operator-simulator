@@ -5,17 +5,13 @@
 use std::f32::consts::{PI, TAU};
 
 use glam::{Vec2, Vec3};
-use rtd_core::geo::TileId;
-use rtd_world::Obstacle;
-use rtd_world::ObstacleKind::{Barrier, Furniture, Pole};
-use rtd_world::surface::TileSurface;
 
+use super::Work;
 use super::masonry::sheet;
 use super::skins::{JETS, SLAB};
-use super::{NORTHEAST, RIVER, TERRACE, Work};
 use crate::kit::{Frame, Rng, Skin, mix, rgb, skip};
 use crate::props::road_light;
-use crate::stations::plaza::{AXIS, GROVE, STREET_TREES};
+use crate::stations::plaza::{GROVE, STREET_TREES};
 
 /// `u0, u1, d0, d1` of the fountain.
 const FOUNTAIN: [f32; 4] = [-78.0, -39.0, 30.0, 43.0];
@@ -63,138 +59,6 @@ const BENCHES: [[f32; 2]; 15] = [
     [90.5, 40.0],
 ];
 
-/// Ends and distance of the red granite seat along Wynkoop Street.
-const SEAT: ([f32; 2], f32) = ([39.5, 80.0], 45.0);
-/// `u0, u1, d, depth` of beds with a seat behind each.
-const BEDS: [(f32, f32, f32, f32); 3] = [
-    (58.0, 73.4, 23.0, 3.2),
-    (43.4, 52.4, 28.5, 3.0),
-    (67.4, 76.4, 37.0, 3.0),
-];
-/// Where shrubs stand in boxes in front of the doors, and how many.
-const PLANTERS: [(f32, i32); 8] = [
-    (-15.9, 1),
-    (-9.9, 1),
-    (9.9, 1),
-    (15.9, 1),
-    (-19.6, 3),
-    (19.6, 3),
-    (-29.6, 1),
-    (29.6, 1),
-];
-const PLANTER: f32 = 36.0;
-/// Extent of a restaurant's tables behind a rail, and the umbrellas' color.
-/// The map's walks pass between the western ones and the station.
-type Patio = ([f32; 2], [f32; 2], u32);
-const WEST: [Patio; 4] = [
-    ([-79.0, -66.5], [14.3, 18.0], 0x6c7073),
-    ([-59.5, -49.5], [14.3, 18.0], 0x6c7073),
-    ([-46.0, -38.5], [14.3, 18.0], 0xe6dfd0),
-    ([-37.4, -31.6], [18.2, 26.8], 0x9cc22e),
-];
-const EAST: [Patio; 2] = [
-    ([39.0, 48.4], [13.4, 18.6], 0xe8c53a),
-    ([51.5, 60.5], [13.4, 17.4], 0x55607a),
-];
-const MIDDLE: Patio = ([-9.6, 9.4], [42.2, 48.8], 0xb4d8d4);
-/// Rocks which carry plates about the station.
-const BOULDERS: [[f32; 2]; 3] = [[-1.7, 54.8], [0.35, 54.2], [2.2, 54.7]];
-const FLAG: [f32; 2] = [0.15, 57.4];
-const PERGOLA: [[f32; 2]; 2] = [[64.0, 76.4], [12.4, 19.8]];
-
-/// Ends and distance of the dark seats on both long sides of the fountain.
-fn seats() -> impl Iterator<Item = ([f32; 2], f32)> {
-    let starts = [-77.6, -63.8, -50.0];
-    [28.4, 45.3]
-        .into_iter()
-        .flat_map(move |d| starts.map(|u| ([u, u + 10.6], d)))
-}
-
-/// Granite cubes at both short sides of the fountain.
-fn cubes() -> impl Iterator<Item = [f32; 2]> {
-    let across = [30.4, 36.4, 42.6];
-    [-80.2, -36.6]
-        .into_iter()
-        .flat_map(move |u| across.map(|d| [u, d]))
-}
-
-/// Bollards between the cubes.
-fn between() -> impl Iterator<Item = [f32; 2]> {
-    [-80.2, -36.6]
-        .into_iter()
-        .flat_map(|u| [33.4, 39.5].map(|d| [u, d]))
-}
-
-/// Bollards along Wynkoop Street.
-fn curb() -> impl Iterator<Item = [f32; 2]> {
-    (0..13).map(|i| [-13.2 + i as f32 * 2.2, 56.9])
-}
-
-/// Open sides of a patio, where the rail stands.
-fn rails([a, z]: [f32; 2], [d0, d1]: [f32; 2]) -> [[[f32; 2]; 2]; 3] {
-    [[[a, d1], [z, d1]], [[a, d0], [a, d1]], [[z, d1], [z, d0]]]
-}
-
-/// What people on a tile walk around.
-pub fn solids(surface: &TileSurface) -> Vec<Obstacle> {
-    let mut out = Vec::new();
-    let mut add = |kind, ends: [[f32; 2]; 2], radius: f64, high: f64| {
-        let [a, b] = ends.map(|[u, d]| AXIS + (NORTHEAST * u - RIVER * d).as_dvec2());
-        let middle = a.midpoint(b);
-        if TileId::containing(middle) != surface.id {
-            return;
-        }
-        let z = surface.at(middle, TERRACE, 10.0).map_or(TERRACE, |h| h.z);
-        out.push(Obstacle {
-            a,
-            b,
-            radius,
-            z: (z - 0.5, z + high),
-            kind,
-        });
-    };
-    let long = |[a, z]: [f32; 2], d: f32, half: f32| [[a + half, d], [z - half, d]];
-    let behind = BEDS.map(|(a, z, d, deep)| ([a, z], d - deep / 2.0 - 0.6));
-    for (ends, d) in seats().chain([SEAT]).chain(behind) {
-        add(Barrier, long(ends, d, 0.38), 0.38, 0.5);
-    }
-    for (a, z, d, deep) in BEDS {
-        let half = deep / 2.0;
-        add(Barrier, long([a, z], d, half), half.into(), 0.5);
-    }
-    for at in cubes() {
-        add(Barrier, [at; 2], 0.45, 0.62);
-    }
-    for at in BOULDERS {
-        add(Barrier, [at; 2], 0.6, 1.0);
-    }
-    for (u, count) in PLANTERS {
-        let half = 0.55 * count as f32;
-        let ends = long([u - half, u + half], PLANTER, 0.5);
-        add(Barrier, ends, 0.5, 2.0);
-    }
-    let roofed = (PERGOLA[0], [PERGOLA[1][0] + 0.6, PERGOLA[1][1]]);
-    let patios = WEST.into_iter().chain(EAST).chain([MIDDLE]);
-    for (along, deep) in patios.map(|p| (p.0, p.1)).chain([roofed]) {
-        // Passersby stay out of the open side too.
-        let open = along.map(|u| [u, deep[0]]);
-        for rail in rails(along, deep).into_iter().chain([open]) {
-            add(Barrier, rail, 0.03, 0.98);
-        }
-    }
-    for at in between().chain(curb()) {
-        add(Pole, [at; 2], 0.055, 0.92);
-    }
-    for (at, _) in LAMPS {
-        add(Pole, [at; 2], 0.08, 5.1);
-    }
-    add(Pole, [FLAG; 2], 0.32, 16.2);
-    for [u, d] in BENCHES {
-        add(Furniture, long([u - 1.05, u + 1.05], d, 0.27), 0.27, 0.47);
-    }
-    out
-}
-
 /// Stands on the ground at a place on the plaza, turned like the station.
 fn stand(w: &Work, f: &Frame, u: f32, d: f32) -> Frame {
     let o = f.at(u, 0.0, d);
@@ -208,41 +72,53 @@ pub fn west(w: &mut Work, f: &Frame) {
     fountain(w, f);
     // Seats of dark granite on both long sides, and cubes at the corners.
     let dark = Skin::new(w.k.granite.mat, rgb(0x82787a));
-    for (ends, d) in seats() {
-        seat(w, f, ends, d, dark, 2.12);
-    }
-    for [u, d] in cubes() {
-        let g = stand(w, f, u, d);
-        if w.near() {
-            block(w, &g, dark, [-0.42, 0.42], [-0.1, 0.62], [-0.42, 0.42]);
-        } else {
-            w.b.bar(dark, &g, -0.42, 0.42, -0.1, 0.62, -0.42, 0.42, skip::BOTTOM);
+    for d in [28.4, 45.3] {
+        for u in [-77.6, -63.8, -50.0] {
+            seat(w, f, [u, u + 10.6], d, dark, 2.12);
         }
     }
-    for [u, d] in between() {
-        bollard(w, f, u, d);
+    for u in [-80.2, -36.6] {
+        for d in [30.4, 36.4, 42.6] {
+            let g = stand(w, f, u, d);
+            if w.near() {
+                block(w, &g, dark, [-0.42, 0.42], [-0.1, 0.62], [-0.42, 0.42]);
+            } else {
+                w.b.bar(dark, &g, -0.42, 0.42, -0.1, 0.62, -0.42, 0.42, skip::BOTTOM);
+            }
+        }
+        for d in [33.4, 39.5] {
+            bollard(w, f, u, d);
+        }
     }
     if w.far() {
         return;
     }
     // Restaurants along the wing.
-    for (along, deep, color) in WEST {
-        patio(w, f, along, deep, Some(color));
+    for (range, color) in [
+        ([-79.0f32, -66.5], 0x6c7073),
+        ([-59.5, -49.5], 0x6c7073),
+        ([-46.0, -38.5], 0xe6dfd0),
+    ] {
+        patio(w, f, range, [13.9, 17.6], Some(color));
     }
+    patio(w, f, [-37.4, -26.5], [18.2, 26.8], Some(0x9cc22e));
 }
 
 pub fn east(w: &mut Work, f: &Frame) {
     let red = Skin::new(w.k.granite.mat, rgb(0xecc3b6));
-    seat(w, f, SEAT.0, SEAT.1, red, 1.22);
-    for (u0, u1, d, deep) in BEDS {
+    seat(w, f, [39.5, 80.0], 45.0, red, 1.22);
+    for (u0, u1, d, deep) in [
+        (58.0, 73.4, 23.0, 3.2),
+        (43.4, 52.4, 28.5, 3.0),
+        (67.4, 76.4, 37.0, 3.0),
+    ] {
         bed(w, f, [u0, u1], [d - deep / 2.0, d + deep / 2.0]);
         seat(w, f, [u0, u1], d - deep / 2.0 - 0.6, red, 1.22);
     }
     if !w.far() {
-        for (along, deep, color) in EAST {
-            patio(w, f, along, deep, Some(color));
-        }
-        pergola(w, f, PERGOLA[0], PERGOLA[1]);
+        patio(w, f, [39.0, 48.4], [13.4, 18.6], Some(0xe8c53a));
+        patio(w, f, [51.5, 60.5], [13.4, 17.4], Some(0x55607a));
+        pergola(w, f, [64.0, 76.4], [12.4, 19.8]);
     }
 }
 
@@ -253,7 +129,10 @@ pub fn front(w: &mut Work, f: &Frame) {
     flagpole(w, f);
     // Boulders with slanted plates that tell the station's history.
     let rock = w.k.rhyolite;
-    for (i, [u, d]) in BOULDERS.into_iter().enumerate() {
+    for (i, [u, d]) in [[-1.7f32, 54.8], [0.35, 54.2], [2.2, 54.7]]
+        .into_iter()
+        .enumerate()
+    {
         let g = stand(w, f, u, d).turned(0.25 * (i as f32 - 1.0));
         let (x, y) = (0.72, 0.5);
         w.b.bar(rock, &g, -x, x, -0.1, 0.72, -y, y, skip::BOTTOM | skip::TOP);
@@ -298,14 +177,14 @@ pub fn front(w: &mut Work, f: &Frame) {
     if w.far() {
         return;
     }
-    for [u, d] in curb() {
-        bollard(w, f, u, d);
+    for i in 0..13 {
+        let u = -13.2 + i as f32 * 2.2;
+        bollard(w, f, u, 56.9);
     }
     for [u, d, _] in GROVE.into_iter().chain(STREET_TREES) {
         grate(w, f, u, d);
     }
-    let (along, deep, color) = MIDDLE;
-    patio(w, f, along, deep, Some(color));
+    patio(w, f, [-9.6, 9.4], [42.2, 48.8], Some(0xb4d8d4));
     if !w.warm() && !w.far() {
         // Canvas screens break the wind around the patio's heaters.
         for u in [-3.6f32, 4.4] {
@@ -327,8 +206,17 @@ pub fn front(w: &mut Work, f: &Frame) {
             }
         }
     }
-    for (u, count) in PLANTERS {
-        planter(w, f, u, PLANTER, count);
+    for (u, count) in [
+        (-15.9f32, 1),
+        (-9.9, 1),
+        (9.9, 1),
+        (15.9, 1),
+        (-19.6, 3),
+        (19.6, 3),
+        (-29.6, 1),
+        (29.6, 1),
+    ] {
+        planter(w, f, u, 36.0, count);
     }
     for i in 0..9 {
         flowers(w, f, -8.4 + 2.05 * i as f32, 48.95);
@@ -386,7 +274,7 @@ fn fountain(w: &mut Work, f: &Frame) {
     if w.far() {
         return;
     }
-    let steel = w.iron(0x54585a);
+    let steel = Skin::new(w.k.slab.mat, rgb(0x9da1a2));
     let mut rng = Rng::new(77);
     for r in 0..5 {
         for i in 0..16 {
@@ -396,7 +284,7 @@ fn fountain(w: &mut Work, f: &Frame) {
                 continue;
             }
             let g = stand(w, f, u, d);
-            w.b.disc(steel, g.at(0.0, 0.036, 0.0), Vec3::Z, 0.13, 12);
+            w.b.disc(steel, g.at(0.0, 0.036, 0.0), Vec3::Z, 0.17, 12);
             if !flows {
                 continue;
             }
@@ -682,9 +570,9 @@ fn patio(w: &mut Work, f: &Frame, [a, z]: [f32; 2], [d0, d1]: [f32; 2], umbrella
             }
         }
     };
-    for [p, q] in rails([a, z], [d0, d1]) {
-        run(p, q);
-    }
+    run([a, d1], [z, d1]);
+    run([a, d0], [a, d1]);
+    run([z, d1], [z, d0]);
 }
 
 fn table(w: &mut Work, g: &Frame, iron: Skin) {
@@ -919,7 +807,7 @@ fn lamp(w: &mut Work, f: &Frame, [u, d]: [f32; 2], double: bool) {
 }
 
 fn flagpole(w: &mut Work, f: &Frame) {
-    let g = stand(w, f, FLAG[0], FLAG[1]);
+    let g = stand(w, f, 0.15, 57.4);
     let steel = w.iron(0xb9bbb9);
     let high = 16.2;
     let sides = if w.near() { 12 } else { 6 };

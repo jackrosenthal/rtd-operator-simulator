@@ -68,7 +68,6 @@ pub(crate) struct Rig {
     pub radio: Option<(Emitter, DVec3)>,
 
     crossing: CrossingSignal,
-    departure: DepartureSignal,
     /// Average load, which heats the coolant.
     heat: Smooth,
     compressor: bool,
@@ -247,17 +246,11 @@ impl Rig {
             0.0,
             roof,
         );
-        let horn_at = match spec.class {
-            // Low on the front, beside the coupler.
-            VehicleClass::LightRail => (-0.8, -0.72, 0.8),
-            VehicleClass::CommuterRail => (0.1, 0.0, roof),
-            _ => (0.1, 0.0, 0.6),
-        };
         let horn = place(
             mixer.stem(bus, outside(), Horn::new(seed + 62)),
-            horn_at.0,
-            horn_at.1,
-            horn_at.2,
+            0.1,
+            0.0,
+            if rail { roof } else { 0.6 },
         );
         let bell = place(
             mixer.stem(bus, outside(), Bell::new(seed + 63)),
@@ -383,7 +376,6 @@ impl Rig {
             exterior_pa,
             radio,
             crossing: CrossingSignal::default(),
-            departure: DepartureSignal::default(),
             heat: Smooth::at(0.3),
             compressor: false,
             purges: 0,
@@ -763,19 +755,13 @@ impl Rig {
             },
             on: !extra.trailing && (blast || controls.is_some_and(|c| c.horn)),
         });
-        // Trains without controls ring for themselves.
-        let doors = state.doors.iter().copied().fold(0.0, f32::max);
-        let leaving = self.departure.update(doors, dt)
-            && controls.is_none()
-            && spec.class == VehicleClass::LightRail;
         self.bell.stem.params.set(BellParams {
             kind: match spec.class {
-                VehicleClass::LightRail if spec.id == "siemens-sd100" => BellKind::Sd100,
-                VehicleClass::LightRail => BellKind::Sd160,
+                VehicleClass::LightRail => BellKind::Gong,
                 VehicleClass::CommuterRail => BellKind::Train,
                 _ => BellKind::Bus,
             },
-            on: !extra.trailing && (leaving || controls.is_some_and(|c| c.bell)),
+            on: !extra.trailing && controls.is_some_and(|c| c.bell),
         });
 
         let shake = state

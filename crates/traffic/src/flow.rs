@@ -83,7 +83,7 @@ pub struct Flow {
     inside: FxHashSet<(Road, u16)>,
     /// How far the region reaches, from 0 to 1.
     reach: f64,
-    pub(crate) surveyed: Option<(DVec2, f64)>,
+    surveyed: Option<(DVec2, f64)>,
     /// Who stands in each space.
     pub(crate) parked: FxHashMap<u64, VehicleId>,
     rides: Rides,
@@ -102,7 +102,7 @@ pub struct Flow {
 
 const PARKED: usize = 130;
 
-/// Meters within which every street has traffic, at a span of 1.
+/// Meters within which every street has traffic.
 const CORE: f64 = 330.0;
 
 /// Percent of a day's traffic in each hour, typical of urban streets.
@@ -533,7 +533,7 @@ impl Traffic {
     pub(crate) fn survey(&mut self) {
         let center = self.focus.truncate();
         if let Some((p, t)) = self.flow.surveyed
-            && p.distance(center) < 40.0 * self.config.span
+            && p.distance(center) < 40.0
             && (self.time - t).abs() < 60.0
         {
             return;
@@ -542,9 +542,7 @@ impl Traffic {
         let mut near: Vec<EdgeIx> = Vec::new();
         let mut seen: FxHashSet<EdgeIx> = FxHashSet::default();
         let c = cell(center);
-        let span = self.config.span;
-        let core = CORE * span;
-        let r = (850.0 * span / CELL).ceil() as i32;
+        let r = (850.0 / CELL).ceil() as i32;
         for k in (c.0 - r..=c.0 + r).flat_map(|x| (c.1 - r..=c.1 + r).map(move |y| (x, y))) {
             for &e in self.flow.edges.get(&k).into_iter().flatten() {
                 if seen.insert(e) {
@@ -570,7 +568,7 @@ impl Traffic {
                 RoadClass::Primary | RoadClass::Secondary => 600.0,
                 RoadClass::Tertiary => 420.0,
                 _ => 260.0,
-            } * span;
+            };
             let line = Line::new(edge.points.iter().map(|p| DVec3::from(p.map(f64::from))));
             let nearest = line.project(center, 0.0..line.len()).0;
             if line.at(nearest).0.truncate().distance(center) > reach {
@@ -599,10 +597,10 @@ impl Traffic {
                     let (p, _) = line.at(line.len() * (part as f64 + 0.5) / n);
                     let gap = p.truncate().distance(center);
                     // Every street close by comes before any far one.
-                    let rank = if gap < core {
-                        gap / core * 0.3
+                    let rank = if gap < CORE {
+                        gap / CORE * 0.3
                     } else {
-                        0.3 + 0.7 * (gap - core) / (reach - core).max(1.0)
+                        0.3 + 0.7 * (gap - CORE) / (reach - CORE).max(1.0)
                     };
                     if gap < reach {
                         let street = street.clone();
@@ -638,8 +636,6 @@ impl Traffic {
     pub(crate) fn manage_flow(&mut self, world: &World) {
         self.survey();
         let center = self.focus.truncate();
-        let span = self.config.span;
-        let core = CORE * span;
         let mut have: FxHashMap<(Road, u16), f64> = FxHashMap::default();
         let mut count = 0;
         self.flow.crowds.clear();
@@ -665,7 +661,7 @@ impl Traffic {
             };
             *have.entry(place).or_default() += 1.0;
             // Out of the region, and out of sight.
-            if gap > core - 40.0 && !self.flow.inside.contains(&place) || gap > 950.0 * span {
+            if gap > CORE - 40.0 && !self.flow.inside.contains(&place) || gap > 950.0 {
                 d.leaving = true;
             }
         }
@@ -673,7 +669,7 @@ impl Traffic {
         let total: f64 = self.flow.region.iter().map(|s| s.wanted).sum();
         let target = (total as usize).min(self.config.vehicles);
         // Vehicles come in at the far streets.
-        let far = |s: &Stretch| opening || s.gap > core || s.gap > 230.0 && s.street.speed < 22.0;
+        let far = |s: &Stretch| opening || s.gap > CORE || s.gap > 230.0 && s.street.speed < 22.0;
         let mut options: Vec<(usize, f64)> = self
             .flow
             .region

@@ -480,36 +480,6 @@ The log tells when the first shot appears, and what the shot waited for.  With
 `--log rtd_sim=debug`, the log also lists the seconds which each tile and
 landmark took to build.
 
-## Exploring by drone
-
-`crates/game/src/explore` flies a drone over the city, without a shift.  A
-`Flight` holds the streets, a `Set` with the scenery, and the traffic, which
-another thread moves between two frames (`life.rs`).  Traffic lives around the
-middle of the picture, so the focus follows the camera.
-
-The clock can run up to 30 times as fast.  Each frame leaves the traffic a share
-of the time, and the clock loses the steps which did not fit, so the clock runs
-slower on a slow computer, but traffic never skips.  Whatever flashes follows
-`Outdoors::pulse` instead of the clock.
-
-Riders come to the stops only while the drone is low (`patrons.rs`).  They follow
-the ridership pack, and `Traffic::expect_riders` tells the buses where to stop,
-and for how long.  The player's riders in `rtd-passengers` are not involved.
-
-For a picture, a flight can stand still.  The `Light` then sets the sun, the
-weather, and the clocks apart from the traffic, which keeps its moment.
-
-`assets/menu/places.toml` lists the places where a flight can start, each with a
-picture in `assets/menu/places`.  To draw the pictures again, run:
-
-```sh
-rtd-sim --places pictures --size 960x540 --quality high
-```
-
-`--only` picks places, `--costs` adds the draws, triangles, and memory, and
-`--flights` replaces the list.  With `--fly`, the drone follows the `script` of
-each place, and the game writes 30 pictures for every second.
-
 ## Frame time
 
 `Renderer::timings` gives the milliseconds that the graphics card spent on each

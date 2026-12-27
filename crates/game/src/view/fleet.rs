@@ -349,8 +349,6 @@ pub struct Moment {
     pub away: f64,
     /// Seconds on the clock.
     pub time: f64,
-    /// See [`super::outdoors::Outdoors::pulse`].
-    pub pulse: f64,
     /// When the next trip starts, during a layover.
     pub due: Option<f64>,
     /// Seconds since the last frame.
@@ -405,7 +403,7 @@ impl Drawn {
                     right: turns(Turning::Right),
                     reverse: v.lights.reverse,
                     beacon: v.lights.beacon,
-                    time: at.pulse,
+                    time: at.time,
                     daylight: at.ambient,
                     away: at.away as f32,
                 };

@@ -13,7 +13,6 @@ use glam::{Affine3A, Mat3, Quat, Vec2, Vec3};
 use super::controls::CAPS;
 use super::lrv::{FLOOR, GLASS};
 use super::lrv_cabin::BULKHEAD;
-use super::lrv_door::upright;
 use super::panels::Shell;
 use super::{End, floor, plain};
 use crate::build::{Builder, fillet, rim};
@@ -286,8 +285,13 @@ fn screw(b: &mut Builder, at: Affine3A) {
 fn walls(b: &mut Builder, shell: &Shell) {
     let h = &shell.hull;
     let s = [0.80, BULKHEAD - 0.03];
-    let lining = [(1.60, Mat::Panel, 0xffffff), (3.10, Mat::Satin, BEIGE)];
-    upright(b, |b| shell.lining(b, 0.075, s, FLOOR, &lining));
+    shell.lining(
+        b,
+        0.075,
+        s,
+        FLOOR,
+        &[(1.60, Mat::Panel, 0xffffff), (3.10, Mat::Satin, BEIGE)],
+    );
     // Front, below and above the glass.
     let mask = h.mask();
     let glass = Region::rounded(
@@ -342,11 +346,11 @@ fn walls(b: &mut Builder, shell: &Shell) {
             0.0,
         );
     }
-    // Equipment cabinet from floor to ceiling on the curb side.
+    // Equipment cabinet on the curb side.
     b.set(Mat::Panel, 0xffffff);
-    upright(b, |b| {
-        b.block(v3(-2.0, -1.13, FLOOR), v3(-1.60, -0.375, 3.08), 0.006);
-    });
+    b.block(v3(-2.0, -1.13, FLOOR), v3(-1.60, -0.25, 1.95), 0.006);
+    b.set(Mat::Satin, BLACK_TEXTURED);
+    b.block(v3(-1.99, -1.12, 1.95), v3(-1.61, -0.26, 1.975), 0.006);
     // Back of the sign box.
     b.set(Mat::Matte, 0x232325);
     b.block(v3(-0.98, -0.72, 2.92), v3(-0.84, 0.72, 3.08), 0.01);
@@ -354,8 +358,8 @@ fn walls(b: &mut Builder, shell: &Shell) {
         return;
     }
     b.set(Mat::Satin, WOOD_TRIM);
-    b.block(v3(-1.602, -1.12, 1.915), v3(-1.594, -0.377, 1.935), 0.002);
-    b.block(v3(-1.602, -0.76, FLOOR), v3(-1.596, -0.745, 3.07), 0.002);
+    b.block(v3(-1.598, -1.12, 1.915), v3(-1.590, -0.25, 1.95), 0.002);
+    b.block(v3(-1.598, -0.70, FLOOR), v3(-1.592, -0.685, 1.92), 0.002);
     // Round ceiling light.
     b.set(Mat::Satin, 0xefeee8);
     b.lathe(
@@ -640,8 +644,8 @@ fn seat(b: &mut Builder) {
         b.block(v3(-0.22, 0.185, -0.09), v3(0.235, 0.262, 0.022), 0.034);
         b.block(v3(-0.22, -0.262, -0.09), v3(0.235, -0.185, 0.022), 0.034);
         let lean = Affine3A::from_rotation_translation(
-            Quat::from_rotation_y(-0.05),
-            v3(-0.20, 0.0, -0.04),
+            Quat::from_rotation_y(-0.14),
+            v3(-0.24, 0.0, -0.04),
         );
         b.within(lean, |b| {
             b.block(v3(-0.09, -0.21, 0.0), v3(0.02, 0.21, 0.70), 0.05);
@@ -1114,7 +1118,7 @@ fn equipment(c: &mut Cab) {
     let right = Vec3::Z.cross(n).normalize();
     let at =
         |p: Vec3| Affine3A::from_mat3_translation(Mat3::from_cols(right, n.cross(right), n), p);
-    let f = at(v3(-0.960, 0.925, 1.700));
+    let f = at(v3(-0.915, 0.925, 1.725));
     c.part("cab.announcer", Some(0), f, |b| {
         b.set(Mat::Matte, 0x1b1c1e);
         b.block(v3(-0.085, -0.066, -0.10), v3(0.085, 0.066, -0.002), 0.004);
@@ -1255,11 +1259,11 @@ fn warning_unit(c: &mut Cab) {
     let right = Vec3::Z.cross(n).normalize();
     let f = Affine3A::from_mat3_translation(
         Mat3::from_cols(right, n.cross(right), n),
-        v3(-0.960, 0.862, 2.045),
+        v3(-0.955, 0.865, 2.045),
     );
     c.part("cab.warning", Some(0), Affine3A::IDENTITY, |b| {
         b.set(Mat::Steel, 0xc9c7c0);
-        b.cylinder(v3(-0.865, 0.918, 1.75), v3(-0.875, 0.918, 3.07), 0.048, 24);
+        b.cylinder(v3(-0.895, 0.905, 1.75), v3(-0.905, 0.905, 3.07), 0.048, 24);
         b.within(f, |b| {
             let flat = Flat::new(Vec3::ZERO, Vec3::X, Vec3::Y);
             b.set(Mat::Satin, 0x2f55b8);
@@ -1305,51 +1309,22 @@ fn warning_unit(c: &mut Cab) {
                 engrave(b, "PROTRAN", 0.0055, 0.0014);
             });
         });
-        // Two straps hold the unit off the column.
-        b.within(f, |b| {
-            b.set(Mat::Steel, 0xb4b2ab);
-            for y in [-0.07, 0.07] {
-                b.block(
-                    v3(-0.02, y - 0.012, -0.075),
-                    v3(0.02, y + 0.012, -0.045),
-                    0.002,
-                );
-            }
-        });
-        // Conduit down the column, clamped, whose cables loop to the
-        // connectors on the unit's side.
-        let conduit = |z: f32| v3(-0.932, 0.930, z);
-        b.set(Mat::Matte, 0x17181a);
-        let ribs: Vec<(f32, f32)> = (0..40)
-            .flat_map(|i| {
-                let z = 0.02 * i as f32;
-                [(0.0112, z), (0.0135, z + 0.005), (0.0135, z + 0.013)]
-            })
-            .collect();
-        b.lathe(conduit(2.265), Vec3::Z, &ribs, 12);
-        b.set(Mat::Steel, 0xb4b2ab);
-        for z in [2.29, 2.56, 2.86] {
-            b.cylinder(conduit(z), conduit(z + 0.012), 0.0152, 14);
-            b.block(v3(-0.924, 0.919, z), v3(-0.900, 0.933, z + 0.012), 0.001);
-        }
-        b.within(f, |b| {
-            for (k, y) in [0.074, 0.046, 0.018].into_iter().enumerate() {
-                let k = k as f32;
-                let z = -0.027;
-                b.set(Mat::Rubber, 0x131415);
-                let path = [
-                    v3(-0.047 + 0.005 * k, 0.222, -0.033),
-                    v3(-0.030, 0.175 - 0.008 * k, -0.026),
-                    v3(0.050, 0.150 - 0.008 * k, -0.022),
-                    v3(0.102 - 0.007 * k, 0.110, -0.024),
-                    v3(0.104 - 0.005 * k, y, z),
-                    v3(0.078, y, z),
-                ];
-                b.tube(&fillet(&path, 0.018, 4), 0.0032, 8);
-                b.set(Mat::Alloy, 0xb7964a);
-                b.cylinder(v3(0.065, y, z), v3(0.081, y, z), 0.0058, 10);
-            }
-        });
+        // Corrugated cable up the column.
+        b.set(Mat::Matte, 0x141415);
+        b.tube(
+            &fillet(
+                &[
+                    f.transform_point3(v3(0.07, 0.05, -0.03)),
+                    f.transform_point3(v3(0.12, 0.06, -0.03)),
+                    v3(-0.79, 0.865, 2.35),
+                    v3(-0.80, 0.90, 3.05),
+                ],
+                0.05,
+                4,
+            ),
+            0.010,
+            10,
+        );
     });
     for (k, y) in [("test", -0.022), ("acknowledge", -0.056)] {
         let node = c.part(
@@ -1386,78 +1361,58 @@ fn warning_unit(c: &mut Cab) {
     });
 }
 
-/// Gooseneck beside the hood's left end, which bends toward the operator
-/// below the warning unit.
 fn microphone(c: &mut Cab) {
-    let foot = v3(-0.862, 0.782, 1.752);
-    let tip = foot + v3(-0.20, 0.075, 0.148);
-    let aim = v3(-0.88, 0.467, -0.12).normalize();
+    let foot = v3(-0.845, 0.845, 1.752);
     let node = c.part("control.microphone", Some(0), Affine3A::IDENTITY, |b| {
         let path = fillet(
             &[
                 foot,
-                foot + v3(0.0, 0.0, 0.138),
-                foot + v3(-0.10, 0.022, 0.148),
-                tip,
+                foot + v3(0.0, 0.0, 0.13),
+                foot + v3(-0.10, 0.03, 0.22),
+                foot + v3(-0.30, 0.07, 0.17),
             ],
-            0.06,
+            0.10,
             8,
         );
-        b.set(Mat::Satin, 0x55585b);
-        b.tube(&path, 0.0045, 10);
+        b.set(Mat::Matte, 0x1a1a1b);
+        b.tube(&path, 0.0055, 10);
         // Coils of the flexible neck.
-        for w in path.windows(2) {
-            let n = (w[0].distance(w[1]) / 0.006).ceil() as i32;
+        for w in path.windows(2).step_by(1) {
+            let n = (w[0].distance(w[1]) / 0.007) as i32;
             for i in 0..n {
                 let q = w[0].lerp(w[1], i as f32 / n as f32);
-                let d = (w[1] - w[0]).normalize() * 0.0020;
-                b.cylinder(q - d, q + d, 0.0053, 10);
+                let d = (w[1] - w[0]).normalize() * 0.0022;
+                b.cylinder(q - d, q + d, 0.0066, 8);
             }
         }
-        b.set(Mat::Satin, 0x141516);
+        let tip = path[path.len() - 1];
+        let d = (tip - path[path.len() - 2]).normalize();
+        b.set(Mat::Matte, 0x101011);
         b.lathe(
-            tip - aim * 0.012,
-            aim,
+            tip,
+            d,
             &[
-                (0.0060, 0.0),
-                (0.0070, 0.004),
-                (0.0072, 0.018),
-                (0.0098, 0.026),
-                (0.0102, 0.046),
-                (0.0094, 0.047),
-                (0.0094, 0.049),
-                (0.0102, 0.050),
-                (0.0102, 0.074),
-                (0.0092, 0.077),
+                (0.006, 0.0),
+                (0.0115, 0.008),
+                (0.0125, 0.035),
+                (0.009, 0.046),
+                (0.0, 0.05),
             ],
-            20,
+            16,
         );
-        b.set(Mat::Steel, 0x8f9193);
-        b.lathe(
-            tip + aim * 0.065,
-            aim,
-            &[(0.0092, 0.0), (0.0084, 0.0025), (0.0, 0.0040)],
-            20,
-        );
-        b.set(Mat::Satin, 0x141516);
         b.lathe(
             foot,
             Vec3::Z,
-            &[
-                (0.018, 0.0),
-                (0.017, 0.006),
-                (0.0078, 0.010),
-                (0.0070, 0.024),
-            ],
-            18,
+            &[(0.018, 0.0), (0.016, 0.008), (0.007, 0.012)],
+            16,
         );
     });
     c.control(
         "microphone",
         "Public address microphone",
         node,
-        tip + aim * 0.032,
-        v3(0.036, 0.024, 0.018),
+        foot + v3(-0.31, 0.07, 0.165),
+        v3(0.05, 0.03, 0.03),
         ControlKind::Button,
         Motion::None,
     );
@@ -1469,7 +1424,7 @@ fn radio(c: &mut Cab) {
     let right = Vec3::Z.cross(n).normalize();
     let f = Affine3A::from_mat3_translation(
         Mat3::from_cols(right, n.cross(right), n),
-        v3(-1.055, -0.265, 1.715),
+        v3(-0.985, -0.285, 1.715),
     );
     c.part("cab.radio", Some(0), f, |b| {
         b.set(Mat::Matte, 0x1c1d1f);
@@ -1497,15 +1452,7 @@ fn radio(c: &mut Cab) {
         b.set(Mat::LampGreen, 0x1c4a2a);
         b.block(v3(-0.040, 0.004, 0.001), v3(0.010, 0.014, 0.0013), 0.0);
     });
-    c.handset(v3(0.62, -0.92, 0.41), -0.5);
-    // Post from the desk to the handset's cradle.
-    let cradle = c.m.find("cab.cradle").expect("cradle");
-    let at = c.m.nodes[cradle].local;
-    c.part("cab.cradle.post", Some(0), at, |b| {
-        b.set(Mat::Satin, 0x1c1d1f);
-        b.block(v3(-0.062, -0.018, -0.245), v3(-0.056, 0.018, 0.10), 0.001);
-        b.block(v3(-0.085, -0.028, -0.245), v3(-0.030, 0.028, -0.240), 0.001);
-    });
+    c.handset(v3(0.62, -0.92, 0.32), 0.5);
 }
 
 /// Shades, the sash across the side window, and what sits on the shelf.

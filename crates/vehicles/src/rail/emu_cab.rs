@@ -4,7 +4,7 @@
 //! cab.  The labels and functions, both screens' places, and the switches
 //! are guesses, since no public photo shows an RTD cab in use.
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::PI;
 use std::sync::LazyLock;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
@@ -43,9 +43,6 @@ const EDGE: f32 = -1.09;
 /// Face of the equipment rack.
 const RACK: f32 = -0.86;
 const RACK_LEFT: f32 = -1.265;
-/// Panel on the column at the left end of the desk.
-const COLUMN: Vec3 = Vec3::new(-0.834, -0.561, 2.055);
-const COLUMN_FACE: Vec3 = Vec3::new(-0.92, -0.25, 0.30);
 
 fn push(name: &'static str, label: &'static str, x: f32, y: f32, color: u32) -> Item {
     let kind = Kind::Push {
@@ -172,9 +169,9 @@ fn panels() -> Vec<Panel> {
         },
         // Column at the left end of the desk.
         Panel {
-            center: COLUMN - PLACE.seat,
-            normal: COLUMN_FACE,
-            size: v2(0.070, 0.120),
+            center: v3(-0.80, -0.555, 2.055) - PLACE.seat,
+            normal: v3(-0.92, -0.25, 0.30),
+            size: v2(0.085, 0.120),
             items: vec![
                 push("console.passenger_intercom", "INTERCOM", 0.0, 0.028, white),
                 knob("reset_mode", "CUT OUT", 0.0, -0.034, &["IN", "OUT"]),
@@ -234,8 +231,7 @@ pub fn build(m: &mut VehicleModel, end: End, shell: &Shell) {
     c.panels(&panels(), &ART);
     displays(&mut c);
     handles(&mut c);
-    // On the side wall, behind the window.
-    c.handset(v3(-0.04, -0.504, 0.50), -FRAC_PI_2);
+    c.handset(v3(0.42, -0.50, 0.62), 0.5);
     c.visor(
         "sun_shade",
         "Sun shade",
@@ -445,35 +441,6 @@ fn partition(b: &mut Builder) {
             ),
             0.013,
             10,
-        );
-        // Lever and lock on the gangway's side, and the hinge.
-        let y = LEFT + 0.02;
-        b.set(Mat::Steel, 0xc9c7c0);
-        b.block(v3(-1.955, y, 2.00), v3(-1.905, y + 0.003, 2.20), 0.001);
-        b.cylinder(
-            v3(-1.93, y + 0.003, 2.15),
-            v3(-1.93, y + 0.011, 2.15),
-            0.013,
-            16,
-        );
-        b.tube(
-            &fillet(
-                &[
-                    v3(-1.93, y, 2.05),
-                    v3(-1.93, y + 0.045, 2.05),
-                    v3(-1.82, y + 0.045, 2.05),
-                ],
-                0.015,
-                4,
-            ),
-            0.009,
-            12,
-        );
-        b.cylinder(
-            v3(-1.2735, y + 0.004, FLOOR + 0.05),
-            v3(-1.2735, y + 0.004, 3.24),
-            0.006,
-            8,
         );
     }
 }
@@ -933,30 +900,19 @@ fn handles(c: &mut Cab) {
             to: 0.10,
         },
     );
-    // Case of the column's panel, and a gooseneck microphone on the column.
+    // Lamp in the column at the left, and a gooseneck microphone.
     c.part("cab.microphone", Some(0), Affine3A::IDENTITY, |b| {
         b.set(Mat::Matte, 0x151617);
-        b.within(aim(COLUMN, COLUMN_FACE.normalize()), |b| {
-            b.block(v3(-0.050, -0.037, -0.063), v3(-0.0008, 0.037, 0.063), 0.002);
-        });
-        let foot = v3(-0.70, -0.56, 2.13);
-        let tip = v3(-0.94, -0.69, 2.36);
-        let path = [foot, v3(-0.70, -0.56, 2.32), v3(-0.80, -0.61, 2.40), tip];
+        let path = [
+            v3(-0.72, -0.60, 2.20),
+            v3(-0.74, -0.61, 2.34),
+            v3(-0.86, -0.66, 2.42),
+            v3(-0.96, -0.70, 2.38),
+        ];
         b.tube(&fillet(&path, 0.08, 6), 0.0045, 8);
         b.lathe(
-            foot,
-            Vec3::Z,
-            &[
-                (0.018, 0.0),
-                (0.017, 0.006),
-                (0.0065, 0.010),
-                (0.0060, 0.024),
-            ],
-            18,
-        );
-        b.lathe(
-            tip,
-            v3(-0.8, -0.45, -0.28).normalize(),
+            v3(-0.96, -0.70, 2.38),
+            v3(-0.9, -0.36, -0.36).normalize(),
             &[
                 (0.006, 0.0),
                 (0.012, 0.006),

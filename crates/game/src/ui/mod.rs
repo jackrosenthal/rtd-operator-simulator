@@ -1,6 +1,5 @@
 //! Menus and the display over the picture.
 
-pub mod explore;
 pub mod hud;
 pub mod logo;
 pub mod map;

@@ -8,6 +8,7 @@ use rtd_traffic::VehicleId;
 use rtd_world::TileEvent;
 use rustc_hash::FxHashMap;
 
+use super::View;
 use super::camera::Mode;
 use super::crowd::People;
 use super::fleet::Drawn;
@@ -15,7 +16,6 @@ use super::outdoors::Outdoors;
 use super::parked::Parked;
 use super::props::Props;
 use super::tiles::Tiles;
-use super::{FLEET_REACH, View};
 
 /// Time in a frame for vehicles and people who come into view.
 const LIMIT: Duration = Duration::from_millis(3);
@@ -30,19 +30,12 @@ pub struct Set {
     props: Props,
     parked: Parked,
     last: Option<(Mode, DVec3)>,
-    /// Meters from the camera within which vehicles show.
-    pub reach: f64,
 }
 
 impl Set {
     /// Whether streets, vehicles, and people all have their final look.
     pub fn settled(&self) -> bool {
         !self.absent && !self.parked.absent && self.tiles.settled() && self.people.dressed()
-    }
-
-    /// Meters from the camera within which people on the sidewalks show.
-    pub fn see_people(&mut self, reach: f64) {
-        self.people.passing = reach;
     }
 
     /// Waits until everybody has a body.
@@ -62,7 +55,6 @@ impl View {
             props: Props::default(),
             parked: Parked::default(),
             last: None,
-            reach: FLEET_REACH,
         }
     }
 
@@ -97,16 +89,15 @@ impl View {
         let dt = dt.max(1e-4);
         self.exchange(set);
         self.scene.spray.clear();
-        let drivers = self.place_fleet(out, camera.position, dt, Some(LIMIT), set.reach);
+        let drivers = self.place_fleet(out, camera.position, dt, Some(LIMIT));
         let props = out.traffic.map_or(&[][..], |t| t.props());
         self.scene.label = "road work";
         self.props
-            .update(&mut self.scene, &self.palette, props, out.pulse);
+            .update(&mut self.scene, &self.palette, props, out.time);
         self.scene.label = "people";
         self.people.thrift = self.renderer.settings().lod_bias;
         self.people
             .invite(self.tiles.bystanders(), out, camera.position);
-        let dt = dt * out.pace as f32;
         self.people
             .stroll(&mut self.scene, out, camera, &drivers, dt, LIMIT);
         self.exchange(set);

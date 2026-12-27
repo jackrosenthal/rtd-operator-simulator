@@ -759,19 +759,16 @@ pub fn cabin_lights(
 
 /// Black trim inside the body, around the windshield and over its pillars.
 pub fn windshield_trim(b: &mut Builder, shell: &Shell, [lo, hi]: [Vec2; 2]) {
-    /// Rear of the posts, ahead of the side glass and of the doorway.
-    const END: f32 = 0.42;
     b.set(Mat::Satin, 0x1c1d1f);
     let gap = Vec2::splat(0.03);
     let hole = rounded_rect(lo + gap, hi - gap, [0.15, 0.15, 0.08, 0.08], b.segs(6, 2));
-    let end = END - shell.front();
     let ring =
-        Region::rect(v2(-end, lo.y - 0.12), v2(end, hi.y + 0.05)).minus(&Region::polygon(hole));
+        Region::rect(v2(-1.62, lo.y - 0.12), v2(1.62, hi.y + 0.05)).minus(&Region::polygon(hole));
     b.lining(&shell.front_patch(), &ring, -0.016);
     for side in [-1.0f32, 1.0] {
         let (y0, y1) = (side * 1.19, side * 1.272);
         b.block(
-            v3(-END, y0.min(y1), lo.y - 0.12),
+            v3(-0.42, y0.min(y1), lo.y - 0.12),
             v3(-0.325, y0.max(y1), hi.y + 0.05),
             0.01,
         );

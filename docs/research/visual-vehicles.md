@@ -152,13 +152,6 @@ place of the two ovals.  **C** (2006) [lrv-sd100]
   panel, hinged at the sill, then drops outward onto the high block.  The second
   panel is as wide as the door, black, with a wide yellow strip along the free edge.
   **C** (221, and a second car, by 2012) [lrv-interior]
-- **Cab door.**  Hinged on the operator's side, and opens into the passenger space.
-  Riders see the wall's pale laminate, an aluminum frame around two panes, a notice
-  above the window, a key lock at the right edge, louvers near the floor, and no
-  knob.  The cab's side is wood grain, with a roller shade over the window and a
-  latch at each side of the upper pane.  A steel grab bar stands beside the hinges,
-  and a steel intercom panel is on the other side of the door.  **C** (project photos
-  253, 256, 261, and 264)  The operator keeps the door shut while the train moves.
 - **Bike zone.**  A green sign (2010s) or a blue "BIKE ZONE" decal beside the door.
   **C** [lrv-interior], (project photo 264)
 
@@ -346,8 +339,6 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
   **C** [bus-gillig-interior], (project photos 207 to 209)
 - **Poles.**  Bare steel, with gray plastic joints on the seat tops.  Red tape lettered
   "WATCH YOUR STEP" and "PISE CON CUIDADO" wraps the two poles at the rear steps.
-  Poles rise from the wheelchair barriers and about every second row to the ceiling
-  rails, which carry no hanging straps.
   **C** [bus-gillig-interior], (project photo 234, May 23, 2026)
 - **Wheel boxes.**  Black, faceted, about hip high, behind the door and behind the seat,
   topped by steel rails where riders leave bags.  **C** (project photo 220, April 14, 2026)
@@ -429,10 +420,6 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
 - **Behind the joint.**  Pairs, the rear door, then a bright yellow box step lettered
   "WATCH YOUR STEP".  The bus number is on the ceiling bulkhead.  **C** (9349)
   [bus-articulated]
-- **Poles and loops.**  A pole rises from the wheelchair barriers and from every row,
-  crosses the rail, and arches outward to the ceiling.  Gray loops hang only at the
-  joint: two from the middle of the bellows, and two on the street-side rail behind.
-  **C** (9302, 9304, 9349, and 1812) [bus-articulated]
 - **1800s.**  Teal roof fading to a green building pattern, gold trim line, black window
   band, and silver-gray below, with large "18th 19th" lettering.  The front lower panel
   is gray.  Rear: green building pattern, route sign at the upper right, and

@@ -56,7 +56,7 @@ surfaces! {
     Sidewalk { size: 3.0, color: 0xa39e94, rough: 0.88, metal: 0.0, normal: 0.8 },
     ConcreteWall { size: 3.0, color: 0x98948c, rough: 0.82, metal: 0.0, normal: 0.8 },
     ConcretePanel { size: 4.0, color: 0xa8a49b, rough: 0.8, metal: 0.0, normal: 0.8 },
-    ConcreteBlock { size: 1.83, color: 0x97928a, rough: 0.9, metal: 0.0, normal: 0.5 },
+    ConcreteBlock { size: 2.4, color: 0x97928a, rough: 0.9, metal: 0.0, normal: 1.0 },
     Pavers { size: 1.6, color: 0x8b8075, rough: 0.85, metal: 0.0, normal: 1.0 },
     GranitePavers { size: 3.5, color: 0x85807c, rough: 0.7, metal: 0.0, normal: 0.8 },
     TactilePaving { size: 1.2, color: 0xc9a227, rough: 0.7, metal: 0.0, normal: 1.0 },

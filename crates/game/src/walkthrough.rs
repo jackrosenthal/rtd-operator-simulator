@@ -94,7 +94,6 @@ pub fn run(
     if !quick {
         p.part("settings", Player::settings);
     }
-    p.part("flying the drone", Player::explore);
     p.part("choosing work", Player::choose_work);
     if !p.game.playing() {
         // The later parts need a shift, however begun.
@@ -395,7 +394,6 @@ impl Player {
             ("Pick a Route", "Find a route or a street"),
             ("Scenarios", "Colfax at rush hour"),
             ("Learn to Drive", "Look around the cab"),
-            ("Extras", "Explore"),
             ("Career", "Finish your first shift to see your record here."),
             ("Settings", "Graphics"),
         ] {
@@ -503,110 +501,6 @@ impl Player {
         self.scroll_to("Reset to defaults", list)?;
         self.click("Reset to defaults")?;
         self.expect(!bound(self), "the defaults do not come back");
-        Ok(())
-    }
-
-    fn explore(&mut self) -> Result<()> {
-        self.title()?;
-        self.click("Extras")?;
-        self.click("Explore")?;
-        self.frames(3);
-        self.need("Denver Airport")?;
-        self.picture("explore");
-        if let Some(field) = self.places("Find a stop or a station").first() {
-            self.click_at(field.center());
-        }
-        self.type_text("table mesa station");
-        self.frames(3);
-        self.click("US 36 & Table Mesa Station")?;
-        self.picture("explore a stop");
-        self.click("Night")?;
-        self.click("Fly")?;
-        ensure!(
-            self.wait(300, |p| p.game.flying()),
-            "the flight never loads"
-        );
-        self.frames(20);
-        let here = |p: &Self| p.game.explore.flight().map(|f| f.drone.position);
-        for (code, way) in [(KeyCode::KeyW, "forward"), (KeyCode::KeyE, "up")] {
-            let before = here(self).context("no flight")?;
-            self.key(code, true);
-            self.frames(30);
-            self.key(code, false);
-            let after = here(self).context("no flight")?;
-            let moved = after.distance(before);
-            self.expect(moved > 2.0, &format!("the drone does not fly {way}"));
-        }
-        self.picture("in the air");
-        self.press(KeyCode::KeyH);
-        self.expect(
-            !self.sees("Hide the controls"),
-            "H does not hide the controls",
-        );
-        self.press(KeyCode::KeyH);
-        self.station_watch()?;
-        self.still_picture()?;
-        self.press(KeyCode::Escape);
-        self.need("Place, time, and weather")?;
-        self.click("Place, time, and weather")?;
-        self.frames(2);
-        self.click("Stay here")?;
-        self.click("Noon")?;
-        self.click("Go")?;
-        ensure!(self.wait(300, |p| p.game.flying()), "noon never comes");
-        self.frames(20);
-        let noon = self.game.explore.flight().map(|f| f.now() / 3600.0);
-        self.expect(
-            noon.is_some_and(|t| (12.0..12.1).contains(&t)),
-            "the clock is wrong",
-        );
-        self.press(KeyCode::Escape);
-        self.click("Main menu")?;
-        self.title()
-    }
-
-    /// Lets the clock run faster over the departures.
-    fn station_watch(&mut self) -> Result<()> {
-        let now = |p: &Self| p.game.explore.flight().map_or(0.0, |f| f.now());
-        let passes = |p: &mut Self| {
-            let before = now(p);
-            p.frames(60);
-            now(p) - before
-        };
-        self.press(KeyCode::KeyT);
-        let normal = passes(self);
-        self.press(KeyCode::Period);
-        let faster = passes(self);
-        self.expect(
-            faster > normal * 1.5,
-            &format!("the clock gains {faster:.2} s in place of {normal:.2} s"),
-        );
-        self.picture("a faster clock");
-        self.press(KeyCode::Comma);
-        self.press(KeyCode::KeyT);
-        Ok(())
-    }
-
-    /// Freezes the moment under the drone, and saves a picture.
-    fn still_picture(&mut self) -> Result<()> {
-        let now = |p: &Self| p.game.explore.flight().map(|f| f.now());
-        self.press(KeyCode::KeyP);
-        self.need("Save the picture")?;
-        let before = now(self);
-        self.frames(20);
-        self.expect(now(self) == before, "time goes on in a still picture");
-        self.picture("a still picture");
-        self.click("Save the picture")?;
-        let wanted = std::mem::take(&mut self.game.want_screenshot);
-        self.expect(wanted, "the button saves no picture");
-        let target = self.capture.target();
-        let (format, width, height) = (target.format, target.width, target.height);
-        let saved = self.game.screenshot(format, width, height)?;
-        println!("  screenshot {}", saved.display());
-        self.frames(3);
-        self.click("Continue")?;
-        self.frames(20);
-        self.expect(now(self) > before, "time stays still after a picture");
         Ok(())
     }
 

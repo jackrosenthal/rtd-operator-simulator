@@ -61,25 +61,12 @@ pub enum TitleChoice {
     Work,
     Suggested,
     Tutorial,
-    Extras,
     Career,
     Settings,
     Quit,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ExtrasChoice {
-    Explore,
-}
-
-/// The entries of the extras, each with a line about what the player does there.
-const EXTRAS: &[(&str, &str, ExtrasChoice)] = &[(
-    "Explore",
-    "Fly a drone over the city, on any day and in any weather.",
-    ExtrasChoice::Explore,
-)];
-
-/// The picture behind the title, the welcome, the lessons, and the extras.
+/// The picture behind the title, the welcome, and the lessons.
 pub struct Scenic<'a> {
     /// 0 shows the picture, and 1 hides it.
     pub cover: f32,
@@ -221,7 +208,6 @@ pub fn title(
         ("Pick a Route", TitleChoice::Work, true),
         ("Scenarios", TitleChoice::Suggested, true),
         ("Learn to Drive", TitleChoice::Tutorial, true),
-        ("Extras", TitleChoice::Extras, true),
         ("Career", TitleChoice::Career, false),
         ("Settings", TitleChoice::Settings, false),
         ("Quit", TitleChoice::Quit, false),
@@ -321,26 +307,6 @@ pub fn suggested(ui: &mut Ui) -> (bool, Option<&'static Scenario>) {
                 ui.add_space(10.0);
             }
         });
-        back
-    });
-    (back, pick)
-}
-
-/// Returns true once the player leaves the page.
-pub fn extras(ui: &mut Ui, scenic: &Scenic<'_>) -> (bool, Option<ExtrasChoice>) {
-    let mut pick = None;
-    let back = aside(ui, 460.0, scenic, |ui| {
-        let back = heading(ui, "Extras");
-        for &(name, line, choice) in EXTRAS {
-            if theme::menu_entry(ui, name, true) {
-                pick = Some(choice);
-            }
-            ui.horizontal(|ui| {
-                ui.add_space(24.0);
-                ui.label(RichText::new(line).color(TEXT).size(16.0));
-            });
-            ui.add_space(12.0);
-        }
         back
     });
     (back, pick)

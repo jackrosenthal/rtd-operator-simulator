@@ -43,11 +43,6 @@ const BENCHES: [(f32, u32, f32, f32); 3] = [
     (6.38, 3, -1.0, BENCH),
     (11.34, 3, 1.0, BENCH),
 ];
-/// Loops on the rails, right and left, as in the photo from the front.
-const STRAPS: [&[f32]; 2] = [
-    &[4.60, 5.35, 5.75, 6.65],
-    &[4.40, 4.88, 5.27, 5.66, 6.24, 12.35],
-];
 const SECUREMENTS: [(f32, f32); 2] = [(5.62, -1.0), (8.10, 1.0)];
 
 fn seating() -> Seating {
@@ -379,7 +374,6 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
             0.10,
         );
     }
-    pole(b, &[at(6.34, -0.48, FLOOR), at(6.34, -0.48, TOP)], 0.0);
     // Heater under the rear wall, and grilles along the ceiling.
     b.set(Mat::Alloy, 0xb9b8b2);
     b.block(
@@ -391,9 +385,9 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
     if !cab {
         return;
     }
-    for (side, straps) in [-1.0f32, 1.0].into_iter().zip(STRAPS) {
-        for &s in straps {
-            strap(b, at(s, side * 0.48, 2.10), 0.28);
+    for side in [-1.0f32, 1.0] {
+        for i in 0..12 {
+            strap(b, at(4.0 + 0.62 * i as f32, side * 0.48, 2.10));
         }
     }
     b.set(Mat::Matte, 0x9a9c9c);
@@ -475,20 +469,20 @@ fn layout(spec: &VehicleSpec, p: &Plan, seating: &Seating) -> Interior {
             rear_facing: false,
         })
         .collect();
+    let mut k = 0;
     for row in [0.17f32, -0.17] {
-        let mut s = PARTITION + 0.75;
-        while s < BACK - 1.10 {
-            let straps = STRAPS[usize::from(row > 0.0)];
-            let hold = if straps.iter().any(|x| (x - s).abs() < 0.2) {
-                Hold::Strap
-            } else {
-                Hold::Pole
+        let mut s = PARTITION + 0.40;
+        while s < BACK - 0.45 {
+            let hold = match k % 4 {
+                0 => Hold::Pole,
+                _ => Hold::Strap,
             };
             out.standing.push(StandingSpot {
                 pos: at(s, row, FLOOR),
                 hold,
             });
-            s += 0.33;
+            s += 0.36;
+            k += 1;
         }
     }
     for d in &p.doors[1..] {

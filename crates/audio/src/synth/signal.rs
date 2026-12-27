@@ -8,7 +8,7 @@ pub enum HornKind {
     /// Two electric disc horns.
     #[default]
     Bus,
-    /// Light rail horn: a train horn's chord from a loudspeaker.
+    /// Light rail road horn.
     LightRail,
     /// Five-chime air horn on commuter trains.
     Chime,
@@ -29,7 +29,6 @@ pub struct Horn {
     valve: Smooth,
     bright: LowPass,
     air: Svf,
-    speaker: [Svf; 2],
 }
 
 impl Horn {
@@ -41,7 +40,6 @@ impl Horn {
             valve: Smooth::new(),
             bright: LowPass::default(),
             air: Svf::default(),
-            speaker: Default::default(),
         }
     }
 }
@@ -54,7 +52,7 @@ impl Synth for Horn {
         // (D#4 F#4 G#4 B4 D#5).  The actual model on RTD's cars was not found.
         let (notes, attack, release, spl, bright): (&[f32], _, _, _, _) = match p.kind {
             HornKind::Bus => (&[415.0, 502.0], 0.012, 0.03, 104.0, 3800.0),
-            HornKind::LightRail => (&[311.1, 370.6, 493.2], 0.003, 0.003, 115.0, 9000.0),
+            HornKind::LightRail => (&[370.0, 466.0], 0.03, 0.06, 106.0, 3000.0),
             HornKind::Chime => (
                 &[311.1, 370.0, 415.3, 493.9, 622.3],
                 0.09,
@@ -70,10 +68,6 @@ impl Synth for Horn {
         }
         self.bright.set(bright, fs);
         self.air.set(2600.0, 0.6, fs);
-        let electronic = p.kind == HornKind::LightRail;
-        let [high, low] = &mut self.speaker;
-        high.set(400.0, 0.7, fs);
-        low.set(4500.0, 0.7, fs);
         let gain = level(spl) / (notes.len() as f32).sqrt();
         for o in out {
             let valve = self
@@ -83,23 +77,13 @@ impl Synth for Horn {
             for (i, hz) in notes.iter().enumerate() {
                 // Each horn speaks a moment after the last, and sags in pitch
                 // as the air dies.
-                let (lip, bend) = if electronic {
-                    (valve, 1.0)
-                } else {
-                    let delay = 0.004 + 0.02 * i as f32 * attack / 0.09;
-                    let lip = self.lips[i].next(valve, delay, fs);
-                    let sag = 0.035 * (1.0 - lip) * (attack / 0.09).min(1.0);
-                    (lip, 1.0 - sag)
-                };
+                let lip = self.lips[i].next(valve, 0.004 + 0.02 * i as f32 * attack / 0.09, fs);
+                let bend = 1.0 - 0.035 * (1.0 - lip) * (attack / 0.09).min(1.0);
                 self.notes[i].step(hz * bend, fs);
                 let x = self.notes[i].harmonic(1.0);
                 // A stiff diaphragm clips against its nozzle.
                 let push = 1.0 + 5.0 * lip;
                 sum += lip * ((x + 0.35) * push).tanh();
-            }
-            if electronic {
-                *o = gain * low.low(high.high(sum));
-                continue;
             }
             let air = self.air.band(self.rng.white())
                 * valve
@@ -115,12 +99,9 @@ impl Synth for Horn {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BellKind {
-    /// SD-100 gong, struck by a hammer.
+    /// Light rail gong, struck by an electric hammer.
     #[default]
-    Sd100,
-    /// SD-160 gong: a recording, which starts over at each press and stops
-    /// dead on release.
-    Sd160,
+    Gong,
     /// Commuter train bell.
     Train,
     /// Grade crossing.
@@ -135,45 +116,11 @@ pub struct BellParams {
     pub on: bool,
 }
 
-/// Partials of the gongs on cars 126 and 241, measured from recordings.
-const SD100: [(f32, f32, f32); 15] = [
-    (799.0, 3.0, 0.10),
-    (1379.0, 3.0, 0.09),
-    (2029.0, 2.4, 0.18),
-    (2730.0, 3.0, 0.33),
-    (3488.0, 1.8, 0.17),
-    (4305.0, 0.72, 1.0),
-    (5205.0, 0.26, 0.75),
-    (6158.0, 0.5, 0.13),
-    (7160.0, 0.6, 0.12),
-    (7635.0, 0.42, 0.48),
-    (8250.0, 0.21, 1.4),
-    (8850.0, 0.23, 0.35),
-    (9384.0, 0.36, 0.9),
-    (10266.0, 0.22, 0.3),
-    (10637.0, 0.23, 0.6),
-];
-const SD160: [(f32, f32, f32); 8] = [
-    (459.3, 1.15, 0.80),
-    (748.0, 4.0, 0.08),
-    (1219.0, 3.0, 0.16),
-    (1317.5, 4.5, 0.22),
-    (1319.8, 4.5, 0.88),
-    (1966.0, 3.4, 0.36),
-    (2670.0, 1.1, 0.11),
-    (3430.0, 0.67, 1.0),
-];
-
 /// A bell struck over and over while switched on.
 pub struct Bell {
     rng: Rng,
     kind: Option<BellKind>,
     modes: Modes,
-    /// Noise of the hammer's blow.
-    blow: f32,
-    dull: LowPass,
-    /// Lets a recording through.
-    gate: f32,
     until: f32,
     idle: bool,
 }
@@ -184,9 +131,6 @@ impl Bell {
             rng: Rng::new(seed),
             kind: None,
             modes: Modes::default(),
-            blow: 0.0,
-            dull: LowPass::default(),
-            gate: 1.0,
             until: 0.0,
             idle: true,
         }
@@ -210,32 +154,18 @@ impl Synth for Bell {
     type Params = BellParams;
 
     fn render(&mut self, p: &BellParams, out: &mut [f32], fs: f32) {
-        // The light rail gongs reach 75 dB at 50 ft, amid the 73 to 79 measured
-        // beside light rail tracks.  A held SD-160 bell was not heard to repeat
-        // within 0.7 s, so that period is a guess.
-        let (period, spl, blow) = match p.kind {
-            BellKind::Sd100 => (0.559, 101.0, 1.2),
-            BellKind::Sd160 => (1.05, 99.5, 0.8),
-            BellKind::Train => (0.30, 100.0, 0.0),
-            BellKind::Crossing => (0.27, 98.0, 0.0),
-            BellKind::Bus => (0.45, 86.0, 0.0),
+        let (hz, ring, period, spl) = match p.kind {
+            BellKind::Gong => (870.0, 1.3, 0.42, 96.0),
+            BellKind::Train => (760.0, 1.6, 0.30, 100.0),
+            BellKind::Crossing => (1120.0, 0.7, 0.27, 98.0),
+            BellKind::Bus => (1340.0, 1.1, 0.45, 86.0),
         };
         if self.kind != Some(p.kind) {
             self.kind = Some(p.kind);
-            self.modes = match p.kind {
-                BellKind::Sd100 => Modes::new(&SD100, fs),
-                BellKind::Sd160 => Modes::new(&SD160, fs),
-                BellKind::Train => Modes::new(&bell_modes(760.0, 1.6), fs),
-                BellKind::Crossing => Modes::new(&bell_modes(1120.0, 0.7), fs),
-                BellKind::Bus => Modes::new(&bell_modes(1340.0, 1.1), fs),
-            };
+            self.modes = Modes::new(&bell_modes(hz, ring), fs);
         }
-        let recorded = p.kind == BellKind::Sd160;
-        self.dull.set(if recorded { 4000.0 } else { 14000.0 }, fs);
-        let fade = (-1.0 / (0.0012 * fs)).exp();
         if p.on {
             self.idle = false;
-            self.gate = 1.0;
         } else if self.idle {
             out.fill(0.0);
             return;
@@ -249,24 +179,11 @@ impl Synth for Bell {
             if p.on {
                 self.until -= 1.0 / fs;
                 if self.until <= 0.0 {
-                    if recorded {
-                        self.modes.stop();
-                        self.until = period;
-                        kick = 1.0;
-                    } else {
-                        self.until = period * self.rng.range(0.985, 1.015);
-                        kick = self.rng.range(0.85, 1.1);
-                    }
+                    self.until = period * self.rng.range(0.985, 1.015);
+                    kick = self.rng.range(0.85, 1.1);
                 }
-            } else if recorded {
-                self.gate = (self.gate - 1.0 / (0.0015 * fs)).max(0.0);
             }
-            let mut y = self.modes.next(kick);
-            if blow > 0.0 {
-                self.blow = self.blow * fade + kick;
-                y += self.dull.next(blow * self.blow * self.rng.white());
-            }
-            y *= self.gate;
+            let y = self.modes.next(kick);
             loudest = loudest.max(y.abs());
             *o = gain * y;
         }
@@ -427,52 +344,9 @@ impl CrossingSignal {
     }
 }
 
-/// The two rings of a light rail train which is about to leave a station.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct DepartureSignal {
-    open: bool,
-    clock: Option<f32>,
-}
-
-impl DepartureSignal {
-    /// Whether to sound the bell.  `doors` is how far the doors stand open.
-    pub fn update(&mut self, doors: f32, dt: f32) -> bool {
-        let open = doors > 0.01;
-        if open {
-            self.clock = None;
-        } else if self.open {
-            self.clock = Some(0.0);
-        }
-        self.open = open;
-        let Some(t) = &mut self.clock else {
-            return false;
-        };
-        *t += dt;
-        [0.8..1.2, 1.5..1.9].iter().any(|ring| ring.contains(t))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn bell_rings_twice_after_the_doors_close() {
-        let mut s = DepartureSignal::default();
-        let dt = 0.05;
-        let mut rings = Vec::new();
-        let mut was = false;
-        for i in 0..200 {
-            let t = i as f32 * dt;
-            let on = s.update(if (2.0..5.0).contains(&t) { 1.0 } else { 0.0 }, dt);
-            if on && !was {
-                rings.push(t);
-            }
-            was = on;
-        }
-        assert_eq!(rings.len(), 2);
-        assert!(rings[0] > 5.0);
-    }
 
     #[test]
     fn crossing_signal_is_long_long_short_long() {
