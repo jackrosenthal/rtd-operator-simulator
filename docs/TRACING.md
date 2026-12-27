@@ -90,7 +90,8 @@ the row where a corner or a loading zone interrupts the stalls.
 
 At the curb, write `parking` where cars may park, and `shoulder` at bus stops and
 near corners.  `bus` is for lanes which paint or signs give to buses, and for bays
-at least 3 m wide.
+at least 3 m wide.  The game writes BUS ONLY in bus lanes which are longer than
+200 m, red, or marked with a turn, and leaves bays without words.
 
 ### Places by hand
 

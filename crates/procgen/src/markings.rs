@@ -2126,7 +2126,7 @@ fn edge(
                     let word = glyphs::word(word, 2.3, PANEL as f32 - 0.5);
                     painter.stamp(white, &word, p - f * (PANEL / 2.0 - 0.25), f);
                 }
-            } else if l.kind == LaneKind::Bus && painted(e) {
+            } else if l.kind == LaneKind::Bus && l.turns & BAY == 0 && painted(e) {
                 let count = ((len - first) / 75.0).floor() as i32;
                 for k in 0..=count {
                     // Traffic reads the nearer word first.

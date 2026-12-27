@@ -46,6 +46,11 @@ pub fn fingerprint(text: &str) -> String {
 const GAP: f64 = 45.0;
 /// Shortest piece of a street with lanes of another kind, in meters.
 const SHORT: f64 = 6.0;
+/// Shortest raised island, and shortest opening in a median, in meters.
+const ISLAND: f64 = 2.5;
+/// Shortest bus lane which tells traffic to keep out.  Shorter ones are bays at
+/// stops.
+const BUS_LANE: f64 = 200.0;
 /// Meters from a node within which a crosswalk is at the node.
 const NODE: f64 = 3.0;
 /// Meters between points of a street.
@@ -149,6 +154,9 @@ struct Walks {
     /// lanes against and along the line.
     at: HashMap<(JunctionIx, bool), [Option<Mark>; 2]>,
     between: Vec<(Option<bool>, f64)>,
+    /// Edges of the street, as the ways of their lanes and the stations at both
+    /// ends.
+    edges: Vec<(Option<bool>, f64, f64)>,
 }
 
 impl Walks {
@@ -160,6 +168,15 @@ impl Walks {
             Some(w) => sides[usize::from(w)],
             None => sides[0].filter(|a| sides[1].is_some_and(|b| a.s == b.s)),
         }
+    }
+
+    /// Every one before or after its junction for lanes which lead `way`, or both
+    /// ways, in order.
+    fn beside(&self, after: bool, way: Option<bool>) -> Vec<Mark> {
+        let here = self.at.keys().filter(|k| k.1 == after);
+        let mut out: Vec<Mark> = here.filter_map(|k| self.at(k.0, after, way)).collect();
+        out.sort_by(|a, b| a.middle().total_cmp(&b.middle()));
+        out
     }
 
     /// Stations between junctions where people cross lanes which lead `way`, or
@@ -520,6 +537,40 @@ impl Street {
         }
         Ok(())
     }
+
+    /// Tells bays at stops from bus lanes, which are long, red, have arrows, or
+    /// go on past the end of the trace.
+    fn mark_bays(&mut self) {
+        let len = self.len();
+        let is = |x: &Section, way: bool| {
+            let mut lanes = x.lanes.iter();
+            lanes.any(|l| l.kind == LaneKind::Bus && l.along == Some(way))
+        };
+        for way in [false, true] {
+            let all: Vec<usize> = (0..self.sections.len())
+                .filter(|&i| !self.sections[i].s.is_empty() && is(&self.sections[i], way))
+                .collect();
+            let close =
+                |a: &usize, b: &usize| self.sections[*b].from() - self.sections[*a].to() < GAP;
+            let runs: Vec<Vec<usize>> = all.chunk_by(close).map(<[_]>::to_vec).collect();
+            for run in runs {
+                let from = self.sections[run[0]].from();
+                let to = self.sections[run[run.len() - 1]].to();
+                let bus = |l: &&TracedLane| l.kind == LaneKind::Bus && l.along == Some(way);
+                let mut lanes = run.iter().flat_map(|&i| &self.sections[i].lanes);
+                let marked = lanes.any(|l| bus(&l) && l.turns != 0);
+                if marked || to - from > BUS_LANE || from < GAP || len - to < GAP {
+                    continue;
+                }
+                for i in run {
+                    let lanes = self.sections[i].lanes.iter_mut();
+                    for l in lanes.filter(|l| l.kind == LaneKind::Bus && l.along == Some(way)) {
+                        l.turns |= BAY;
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn read(text: &str) -> Result<Vec<Street>> {
@@ -548,6 +599,7 @@ fn read(text: &str) -> Result<Vec<Street>> {
             "{}: sections overlap",
             s.file
         );
+        s.mark_bays();
     }
     Ok(out)
 }
@@ -668,8 +720,8 @@ fn pieces(roads: &mut Roads, street: &Street) -> (Vec<Piece>, Walks) {
         let mut at: Vec<f64> = walks.between(way).collect();
         at.retain(|&w| w > a + NODE && w < b - NODE);
         let crossed = at.len();
-        for cut in cuts(street, p.span) {
-            if at[..crossed].iter().all(|w| (w - cut).abs() > SHORT) {
+        for (cut, least) in cuts(street, p.span) {
+            if at[..crossed].iter().all(|w| (w - cut).abs() > least) {
                 at.push(cut);
             }
         }
@@ -774,6 +826,19 @@ fn crossings(roads: &Roads, street: &Street, pieces: &[Piece]) -> Walks {
     out
 }
 
+/// Shortest that part `k` of a stretch may be.
+fn least(street: &Street, parts: &[(usize, f64, f64)], k: usize) -> f64 {
+    let medians = |k: usize| {
+        let lanes = &street.sections[parts[k].0].lanes;
+        lanes.iter().filter(|l| l.kind == LaneKind::Median).count()
+    };
+    let beside = [k.checked_sub(1), Some(k + 1).filter(|&j| j < parts.len())];
+    let beside: Vec<usize> = beside.into_iter().flatten().map(medians).collect();
+    let island = beside.iter().any(|&n| n < medians(k));
+    let opening = beside.len() == 2 && beside.iter().all(|&n| n > medians(k));
+    if island || opening { ISLAND } else { SHORT }
+}
+
 /// Sections with their parts of a stretch.  Those which are short there leave
 /// their place to a neighbor.
 fn shares(street: &Street, span: (f64, f64)) -> Vec<(usize, f64, f64)> {
@@ -787,14 +852,15 @@ fn shares(street: &Street, span: (f64, f64)) -> Vec<(usize, f64, f64)> {
     let lanes = |i: usize| street.sections[i].lanes.len();
     while out.len() > 1 {
         let Some(k) = (0..out.len())
-            .filter(|&k| out[k].2 - out[k].1 < SHORT)
+            .filter(|&k| out[k].2 - out[k].1 < least(street, &out, k))
             .min_by(|&a, &b| (out[a].2 - out[a].1).total_cmp(&(out[b].2 - out[b].1)))
         else {
             break;
         };
         let beside = [k.checked_sub(1), Some(k + 1)];
         let near = beside.into_iter().flatten().filter(|&j| j < out.len());
-        let Some(j) = near.max_by_key(|&j| lanes(out[j].0)) else {
+        let long = |j: usize| out[j].2 - out[j].1 >= SHORT;
+        let Some(j) = near.max_by_key(|&j| (long(j), lanes(out[j].0))) else {
             break;
         };
         out[j].1 = out[j].1.min(out[k].1);
@@ -804,9 +870,14 @@ fn shares(street: &Street, span: (f64, f64)) -> Vec<(usize, f64, f64)> {
     out
 }
 
-fn cuts(street: &Street, span: (f64, f64)) -> Vec<f64> {
+/// Stations where the lanes change, and how far from a crosswalk each has to lie.
+fn cuts(street: &Street, span: (f64, f64)) -> Vec<(f64, f64)> {
     let parts = shares(street, span);
-    parts.windows(2).map(|w| (w[0].2 + w[1].1) / 2.0).collect()
+    let least: Vec<f64> = (0..parts.len()).map(|k| least(street, &parts, k)).collect();
+    let pairs = parts.windows(2).zip(least.windows(2));
+    pairs
+        .map(|(p, l)| ((p[0].2 + p[1].1) / 2.0, l[0].min(l[1])))
+        .collect()
 }
 
 /// Stations between which the rows go on without a break around section `k`.
@@ -941,6 +1012,11 @@ pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
                 *m = lead(*m, s, &all);
             }
         }
+    }
+    for (i, l) in &laid {
+        let way = leads(&roads.edges[l.piece.edge as usize], l.piece.along);
+        let (from, to) = l.piece.span;
+        walks[*i].edges.push((way, from, to));
     }
     // Whole streets place a node before halves of divided ones, and slip lanes
     // come last.
@@ -1143,9 +1219,22 @@ fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
     let way = leads(&roads.edges[ix], along);
     let mut crosswalks = [None; 2];
     for (n, after) in ends.into_iter().zip([true, false]) {
+        // A driveway may lie between the junction and the crosswalk.
+        let mut all = walks.beside(after, way);
+        if !after {
+            all.reverse();
+        }
+        let on = all.into_iter().find(|m| here(m.middle()));
         let j = roads.nodes[n.ix()].junction;
-        let walk = j.and_then(|j| walks.at(j, after, way));
-        let walk = walk.map(|m| bar(&m, after));
+        let elsewhere = |m: &Mark| {
+            let mut all = walks.edges.iter();
+            all.any(|&(w, a, b)| w == way && (a..b).contains(&m.middle()))
+        };
+        let close = || {
+            j.and_then(|j| walks.at(j, after, way))
+                .filter(|m| !elsewhere(m))
+        };
+        let walk = on.or_else(close).map(|m| bar(&m, after));
         crosswalks[usize::from(after != along)] = walk.filter(|b| b.at(0.0) > 0.0);
     }
     let e = &mut roads.edges[ix];
@@ -1260,6 +1349,40 @@ mod tests {
         let cum = geom::cumulative(&line);
         assert_eq!(beside(&line, &cum, DVec2::new(12.0, -3.0)), (3.0, 12.0));
         assert_eq!(beside(&line, &cum, DVec2::new(-2.0, 3.0)), (-3.0, -2.0));
+    }
+
+    fn street(rows: &str) -> Street {
+        let text = format!("file x\nstreet X\nline 40.0,-105.0 40.01,-105.0\n{rows}");
+        read(&text).unwrap().remove(0)
+    }
+
+    #[test]
+    fn short_islands_stay_and_short_tapers_go() {
+        let plain = "curb <drive yy >drive curb\n";
+        let s = street(&format!(
+            "{plain}100 4 0 -4\n150 4 0 -4\n\
+             curb <drive curb median curb >drive curb\n150 5 1 -1 -5\n155 5 1 -1 -5\n\
+             {plain}155 4 0 -4\n200 4 0 -4\n\
+             curb <drive yy >drive none >shoulder curb\n200 4 0 -4 -5\n205 4 0 -4 -5\n\
+             {plain}205 4 0 -4\n300 4 0 -4\n"
+        ));
+        let kept: Vec<usize> = shares(&s, (100.0, 300.0)).iter().map(|x| x.0).collect();
+        assert_eq!(kept, [0, 1, 2, 4]);
+    }
+
+    #[test]
+    fn bays_are_short_bus_lanes_without_marks() {
+        let bus = |from: u32, to: u32, turns: &str| {
+            let s = street(&format!(
+                "curb <drive yy >bus{turns} curb\n{from} 4 0 -4\n{to} 4 0 -4\n"
+            ));
+            s.sections[0].lanes[1].turns & BAY != 0
+        };
+        assert!(bus(300, 340, ""));
+        assert!(!bus(300, 340, ":red"));
+        assert!(!bus(300, 340, ":right"));
+        assert!(!bus(0, 40, ""));
+        assert!(!bus(300, 600, ""));
     }
 
     #[test]

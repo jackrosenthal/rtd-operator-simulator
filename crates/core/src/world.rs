@@ -277,8 +277,8 @@ pub struct Lane {
     /// Traffic travels along `points`.
     pub forward: bool,
     pub width: f32,
-    /// Bitwise OR of the `TURN_*` constants, `GREEN`, `RED`, and `ANGLED`; 0 when
-    /// unmarked.
+    /// Bitwise OR of the `TURN_*` constants, `GREEN`, `RED`, `ANGLED`, and `BAY`;
+    /// 0 when unmarked.
     pub turns: u8,
 }
 
@@ -304,6 +304,8 @@ pub const GREEN: u8 = 16;
 pub const RED: u8 = 32;
 /// Marks a parking lane where cars stand nose to the curb and lean forward.
 pub const ANGLED: u8 = 64;
+/// Marks a bus lane which is only a bay at a stop, without words.
+pub const BAY: u8 = 128;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LaneKind {
