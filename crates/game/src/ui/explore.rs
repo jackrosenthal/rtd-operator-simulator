@@ -220,7 +220,8 @@ impl StartPage {
 
     /// Returns true to take off.
     fn details(&mut self, ui: &mut Ui, flying: bool) -> bool {
-        let below = 250.0;
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let below = 290.0;
         let space = vec2(
             ui.available_width(),
             (ui.available_height() - below).max(120.0),
@@ -266,6 +267,8 @@ impl StartPage {
             let (rect, _) = ui.allocate_exact_size(vec2(84.0, 30.0), Sense::hover());
             let font = theme::strong(17.0);
             theme::line(ui, rect, rect.left_center(), &text, font, Color32::WHITE);
+        });
+        theme::field(ui, "", |ui| {
             for (name, time) in [
                 ("Sunrise", "sunrise+20"),
                 ("Noon", "12:00"),
