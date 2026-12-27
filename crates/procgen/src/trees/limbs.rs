@@ -82,6 +82,10 @@ pub fn skeleton(h: &Habit, r: &mut Rng) -> Skeleton {
             parent: n,
         });
     }
+    // Leaves reach farther than the branches.
+    let street = nodes[nodes.len() - 1].at.x + 0.2;
+    let allowed = |p: Vec3| h.open.is_none_or(|up| p.x < street || p.z > h.height * up);
+    points.retain(|p| allowed(*p));
     // Nearest node to each point, and the square of the distance.
     let mut nearest = vec![(0usize, f32::MAX); points.len()];
     let mut fresh = 0;
@@ -137,7 +141,7 @@ pub fn skeleton(h: &Habit, r: &mut Rng) -> Skeleton {
             let crowded = nodes
                 .iter()
                 .any(|m| m.parent == n && m.at.distance(at) < step * 0.4);
-            if !crowded && at.z > bottom * h.droop {
+            if !crowded && at.z > bottom * h.droop && allowed(at) {
                 nodes.push(Node { at, dir, parent: n });
             }
         }
@@ -184,9 +188,13 @@ fn trace(h: &Habit, nodes: &[Node], bottom: f32, r: &mut Rng) -> Skeleton {
                 let side = side * cos + nodes[i].dir.cross(side) * sin;
                 let end = children[i].is_empty();
                 let out = if end { 0.12 } else { r.range(0.5, 1.0) };
+                let mut dir = (nodes[i].dir + side * out).normalize();
+                if h.open.is_some_and(|up| nodes[i].at.z < height * up) {
+                    dir.x = -dir.x.abs();
+                }
                 anchors.push(Anchor {
                     at: nodes[i].at,
-                    dir: (nodes[i].dir + side * out).normalize(),
+                    dir,
                     size: if end { 1.0 } else { r.range(0.6, 0.95) },
                 });
             }

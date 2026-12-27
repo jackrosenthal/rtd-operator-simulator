@@ -161,19 +161,25 @@ impl Service {
     }
 
     /// Meters from `p` to the middle of the closest bus which passes, up to
-    /// `reach`.  Buses on a bridge over `p` or on a street below do not count.
+    /// `reach`.
     pub(crate) fn bus(&self, p: Vec3, reach: f32) -> f32 {
+        self.buses(p, reach).map(Vec2::length).fold(reach, f32::min)
+    }
+
+    /// Ways from `p` to the pieces of the paths of buses within `reach`.  Buses
+    /// on a bridge over `p` or on a street below do not count.
+    pub(crate) fn buses(&self, p: Vec3, reach: f32) -> impl Iterator<Item = Vec2> {
         /// Meters from one level to the next.
         const LEVEL: f32 = 4.0;
         let (p, z) = (p.truncate(), p.z);
         cells(p - reach, p + reach)
-            .filter_map(|c| self.buses.get(&c))
+            .filter_map(move |c| self.buses.get(&c))
             .flatten()
-            .filter_map(|[a, b]| {
+            .filter_map(move |[a, b]| {
                 let (far, t) = segment(p, a.truncate(), b.truncate());
-                ((a.lerp(*b, t).z - z).abs() < LEVEL).then_some(far)
+                let q = a.lerp(*b, t);
+                (far < reach && (q.z - z).abs() < LEVEL).then_some(q.truncate() - p)
             })
-            .fold(reach, f32::min)
     }
 
     pub(crate) fn stop(&self, id: &str) -> Option<&Stop> {

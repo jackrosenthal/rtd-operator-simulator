@@ -88,6 +88,7 @@ impl Species {
             height: 12.0,
             fork: 0.2,
             droop: 0.75,
+            open: None,
             spread: 0.42,
             profile: |t| (PI * t.powf(0.8)).sin().max(0.0).powf(0.55),
             girth: 0.016,
@@ -286,6 +287,8 @@ struct Habit {
     fork: f32,
     /// How low shoots hang, as a share of the height of the crown's bottom.
     droop: f32,
+    /// Share of the height below which no branch grows toward +x.
+    open: Option<f32>,
     /// Crown radius over height.
     spread: f32,
     /// Relative crown radius from the crown's bottom to the top.
@@ -1058,42 +1061,62 @@ fn deciduous(
 
 /// Shares of the height below the crowns which crews raised over a street.
 const RAISED: [f32; 3] = [0.35, 0.42, 0.5];
+/// For crowns cut on the side of the street alone: how many shapes, and the
+/// shares of the height below the crown and below the end of the cut.
+const CUT: (usize, [f32; 2]) = (2, [0.3, 0.7]);
 
 struct Model {
     mesh: MeshHandle,
-    /// Greatest radius below each multiple of `Model::STEP`.
-    widths: Vec<f32>,
+    /// Whether the crown is cut on the side of +x.
+    open: bool,
+    /// Greatest radius, and greatest x, below each multiple of `Model::STEP`.
+    widths: Vec<[f32; 2]>,
 }
 
 impl Model {
     /// Meters, before each tree is scaled.
     const STEP: f32 = 0.25;
 
-    fn new(mesh: MeshHandle, finest: &MeshData, height: f32) -> Self {
-        let mut widths = vec![0.0f32; (height * 1.2 / Self::STEP) as usize];
+    fn new(mesh: MeshHandle, finest: &MeshData, height: f32, open: bool) -> Self {
+        let mut widths = vec![[0.0f32; 2]; (height * 1.2 / Self::STEP) as usize];
         for t in finest.indices.as_chunks::<3>().0 {
             let t = t.map(|i| finest.positions[i as usize]);
             let low = t.iter().fold(f32::MAX, |l, p| l.min(p.z));
-            let wide = t.iter().fold(0.0f32, |w, p| w.max(p.truncate().length()));
             let i = ((low / Self::STEP).max(0.0) as usize).min(widths.len() - 1);
-            widths[i] = widths[i].max(wide);
+            for p in t {
+                widths[i] = wider(widths[i], [p.truncate().length(), p.x]);
+            }
         }
         for i in 1..widths.len() {
-            widths[i] = widths[i].max(widths[i - 1]);
+            widths[i] = wider(widths[i], widths[i - 1]);
         }
-        Self { mesh, widths }
+        Self { mesh, open, widths }
     }
 
-    /// Radius which all parts below `height` keep to.
-    fn width(&self, height: f32) -> f32 {
+    /// Radius and x which all parts below `height` keep to.
+    fn width(&self, height: f32) -> [f32; 2] {
         let i = (height / Self::STEP).max(0.0) as usize;
         self.widths[i.min(self.widths.len() - 1)]
     }
 }
 
+fn wider([a, b]: [f32; 2], [c, d]: [f32; 2]) -> [f32; 2] {
+    [a.max(c), b.max(d)]
+}
+
+/// A tree which keeps out of the way of buses.
+pub(crate) struct Trimmed {
+    pub mesh: MeshHandle,
+    /// Factor for the width.
+    pub fit: f32,
+    /// Whether +x must face the buses.
+    pub open: bool,
+}
+
 /// Tree meshes for one day of the year.
 pub struct Trees {
-    /// `SHAPES` of each species, and then those with raised crowns.
+    /// `SHAPES` of each species, those with raised crowns, and those with cut
+    /// ones.
     models: HashMap<Species, Vec<Model>>,
     images: Vec<TextureId>,
     /// Pictures of single conifers and groups, for far forests.
@@ -1145,8 +1168,8 @@ impl Trees {
         let work: Vec<(Species, u64)> = Species::ALL
             .into_iter()
             .flat_map(|s| {
-                let raised = if s.raises() { RAISED.len() } else { 0 };
-                (0..(SHAPES + raised) as u64).map(move |i| (s, i))
+                let more = if s.raises() { RAISED.len() + CUT.0 } else { 0 };
+                (0..(SHAPES + more) as u64).map(move |i| (s, i))
             })
             .collect();
         let build = |&(s, i): &(Species, u64)| {
@@ -1155,9 +1178,10 @@ impl Trees {
                 twig,
             };
             let mut h = s.habit();
-            if let Some(&fork) = RAISED.get((i as usize).wrapping_sub(SHAPES)) {
-                h.fork = fork;
+            if let Some(trimmed) = (i as usize).checked_sub(SHAPES) {
+                h.fork = RAISED.get(trimmed).copied().unwrap_or(CUT.1[0]);
                 h.droop = 1.0;
+                h.open = (trimmed >= RAISED.len()).then_some(CUT.1[1]);
             }
             let seed = s as u64 * 101 + i * 7 + 3;
             let r = &mut Rng::new(seed);
@@ -1191,7 +1215,11 @@ impl Trees {
                 aspect: span.x / span.y,
             };
             let mesh = up.upload_close_lods(&lods, 1);
-            (Model::new(mesh, &lods[0].mesh, h.height), id, baked)
+            (
+                Model::new(mesh, &lods[0].mesh, h.height, h.open.is_some()),
+                id,
+                baked,
+            )
         };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
         let mut models: HashMap<Species, Vec<Model>> = HashMap::new();
@@ -1249,41 +1277,57 @@ impl Trees {
         (self.models[&s][shape % SHAPES].mesh, s.habit().height)
     }
 
-    /// Radius of a tree below `height`, both before the tree is scaled.
-    pub fn width(&self, mesh: MeshHandle, height: f32) -> Option<f32> {
+    /// Radius and greatest x of a tree below `height`, all before the tree is
+    /// scaled.
+    pub fn width(&self, mesh: MeshHandle, height: f32) -> Option<[f32; 2]> {
         let m = self.models.values().flatten().find(|m| m.mesh == mesh)?;
         Some(m.width(height))
     }
 
-    /// Mesh which keeps within `room` of the trunk below `height`, both before
-    /// the tree is scaled, and what the width must be multiplied by to do so.
+    /// Tree which keeps within `room` of the trunk below `height`, both before
+    /// the tree is scaled.  `aside` tells that buses pass on one side only.
     pub(crate) fn beside(
         &self,
         s: Species,
         shape: usize,
         room: f32,
         height: f32,
-    ) -> (MeshHandle, f32) {
+        aside: bool,
+    ) -> Trimmed {
         /// Trees get no thinner than this.
         const THIN: f32 = 0.45;
-        /// What a raised crown must gain to replace the natural one.
+        /// What a trimmed crown must gain to replace the natural one.
         const GAIN: f32 = 0.1;
-        let (natural, raised) = self.models[&s].split_at(SHAPES);
-        let natural = &natural[shape % SHAPES];
-        let fit = |m: &Model| (room / m.width(height)).clamp(THIN, 1.0);
-        let whole = fit(natural);
-        if whole == 1.0 {
-            return (natural.mesh, whole);
+        let (natural, trimmed) = self.models[&s].split_at(SHAPES);
+        let fit = |m: &Model| {
+            let [radius, x] = m.width(height);
+            (room / if m.open { x } else { radius }).clamp(THIN, 1.0)
+        };
+        let keep = |m: &Model| Trimmed {
+            mesh: m.mesh,
+            fit: fit(m),
+            open: m.open,
+        };
+        let natural = keep(&natural[shape % SHAPES]);
+        if natural.fit == 1.0 {
+            return natural;
         }
-        // Crews raise a crown no more than they must.
-        let mut fits = raised.iter().filter(|m| fit(m) == 1.0).take(2);
-        let first = fits.next();
-        let chosen = fits.next().filter(|_| shape % 2 == 1).or(first);
-        let best = || raised.iter().max_by(|a, b| fit(a).total_cmp(&fit(b)));
-        match chosen.or_else(best).filter(|m| fit(m) > whole + GAIN) {
-            Some(m) => (m.mesh, fit(m)),
-            None => (natural.mesh, whole),
-        }
+        // Crews cut no more than they must.
+        let pick = |open: bool| {
+            let mut fits = trimmed.iter().filter(|m| m.open == open && fit(m) == 1.0);
+            let first = fits.next();
+            fits.next().filter(|_| shape % 2 == 1).or(first)
+        };
+        let best = || {
+            let all = trimmed.iter().filter(|m| aside || !m.open);
+            all.max_by(|a, b| fit(a).total_cmp(&fit(b)))
+        };
+        pick(false)
+            .or_else(|| pick(true).filter(|_| aside))
+            .or_else(best)
+            .map(keep)
+            .filter(|m| m.fit > natural.fit + GAIN)
+            .unwrap_or(natural)
     }
 }
 

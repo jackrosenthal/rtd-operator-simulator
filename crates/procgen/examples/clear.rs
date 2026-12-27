@@ -230,14 +230,22 @@ fn main() -> Result<()> {
                     let mut crown = Builder::new();
                     for z in HEIGHTS.map(|h| h as f32) {
                         let width = library.trees.width(tree.mesh, z / scale.z);
-                        let r = width.map_or(0.0, |w| w * scale.x);
+                        let [r, x] = width.unwrap_or_default().map(|w| w * scale.x);
+                        let [a, b] = [z - 0.1, z + 0.1];
                         // Thicker than a trunk.
-                        if r > 0.5 {
-                            let [a, b] = [z - 0.1, z + 0.1].map(|z| Vec3::Z * z);
+                        if r < 0.5 {
+                            continue;
+                        }
+                        if x < 0.6 * r {
+                            let [low, high] = [Vec3::new(-r, -r, a), Vec3::new(x, r, b)];
+                            crown.cuboid(Surface::Bark, low, high);
+                        } else {
+                            let [a, b] = [a, b].map(|z| Vec3::Z * z);
                             crown.tube(Surface::Bark, a, b, r, r, 12, false);
                         }
                     }
-                    solid.add("branches", &crown.finish(), |v| at + v.as_dvec3());
+                    let turn = tree.transform.rotation;
+                    solid.add("branches", &crown.finish(), |v| at + (turn * v).as_dvec3());
                 }
                 let mut car = Builder::new();
                 car.cuboid(

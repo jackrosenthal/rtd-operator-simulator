@@ -916,17 +916,24 @@ pub(crate) fn plant(
     let mut wide = k * spread * r.range(0.95, 1.05);
     // Some twigs reach past the outline.
     let reach = 1.6 * natural * wide * species.spread() + LANE;
-    let bus = s.service.bus(ground, reach);
-    if bus < reach {
-        let room = (bus - LANE).max(TRUNK);
-        let (clear, fit) = s.lib.trees.beside(species, shape, room / wide, TOP / k);
-        mesh = clear;
-        wide *= fit;
+    let mut heading = r.range(0.0, std::f32::consts::TAU);
+    let buses: Vec<Vec2> = s.service.buses(ground, reach).collect();
+    let closest = |a: &&Vec2, b: &&Vec2| a.length().total_cmp(&b.length());
+    if let Some(&bus) = buses.iter().min_by(closest) {
+        let room = (bus.length() - LANE).max(TRUNK);
+        // Paths which bend around the tree would meet the uncut sides.
+        let aside = buses
+            .iter()
+            .all(|w| w.dot(bus) > 0.8 * bus.length_squared());
+        let trees = &s.lib.trees;
+        let tree = trees.beside(species, shape, room / wide, TOP / k, aside);
+        mesh = tree.mesh;
+        wide *= tree.fit;
+        if tree.open {
+            heading = bus.to_angle();
+        }
     }
-    let mut t = Transform::heading(
-        (ground - Vec3::Z * 0.05).as_dvec3(),
-        r.range(0.0, std::f32::consts::TAU),
-    );
+    let mut t = Transform::heading((ground - Vec3::Z * 0.05).as_dvec3(), heading);
     t.scale = Vec3::new(wide, wide, k);
     let mut i = Instance::new(mesh, t);
     i.seed = r.unit();
