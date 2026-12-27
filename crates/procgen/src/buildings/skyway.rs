@@ -18,11 +18,10 @@ const OPEN: f32 = 3.2;
 /// Meters from the highest deck to the roof, at most.
 const TALLEST: f32 = 5.0;
 const DECK: f32 = 0.4;
-/// Bridges which photos show with glass walls, at McCaslin, Arapahoe at
+/// Bridges which photos show with glass walls, at Arapahoe at
 /// Village Center, Lincoln, and Pecos Junction Stations.  The others get open
 /// sides.
-const GLAZED: [[f64; 2]; 4] = [
-    [39.959_0, -105.168_7],
+const GLAZED: [[f64; 2]; 3] = [
     [39.613_7, -104.896_1],
     [39.546_5, -104.869_3],
     [39.805_2, -105.004_7],

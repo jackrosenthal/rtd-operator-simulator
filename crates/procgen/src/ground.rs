@@ -25,7 +25,7 @@ use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::{GroundMaterials, VERGE_SHADE};
 use crate::props::grounds;
-use crate::stations::{self, freeride, junction, mccaslin, plaza, union};
+use crate::stations::{self, freeride, junction, mccaslin, mccaslin_lots, plaza, union};
 use crate::streets::Streets;
 use crate::yards::Yards;
 use crate::{
@@ -563,7 +563,7 @@ fn mesh(
             let thin = share < 0.2;
             let walked = || {
                 let p = center + origin.as_vec2();
-                !urban.beside_highway(&b.roads, p)
+                !urban.beside_highway(&b.roads, p) && !mccaslin_lots::open(p)
             };
             // Riprap and gutters count as pavement in the survey, too.
             let settled = urban.settled(center) && (cover != Cover::Paved || walked());

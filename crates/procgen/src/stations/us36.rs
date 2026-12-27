@@ -221,7 +221,7 @@ impl Rail {
 
 /// Wall of concrete along `line`, whose points give the top.  The foot reaches
 /// `deep` meters below.
-pub(super) fn wall(b: &mut Builder, skin: Skin, line: &[Vec3], thick: f32, deep: f32) {
+pub(crate) fn wall(b: &mut Builder, skin: Skin, line: &[Vec3], thick: f32, deep: f32) {
     for w in line.windows(2) {
         let out = Frame::wall(w[1], w[0]).n * thick / 2.0;
         let corner = |o: Vec3, side: f32, z: f32| o + out * side + Vec3::Z * z;

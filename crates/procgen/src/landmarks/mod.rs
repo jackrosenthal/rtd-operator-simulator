@@ -23,6 +23,7 @@ mod heritage;
 mod jeffco;
 mod louisville;
 mod massing;
+mod mccaslin;
 mod neon;
 mod rock;
 mod show;
@@ -52,7 +53,6 @@ pub(crate) use massing::clip;
 pub use show::{Now, Program, Show, Stand};
 pub use stage::Stage;
 pub use style::{Finish, Glow, Materials};
-pub(crate) use table_mesa::covers;
 pub(crate) use union::{PAVING, paving, solids};
 
 use crate::clocks::Clock;
@@ -220,6 +220,11 @@ pub(crate) fn planned(at: DVec2) -> bool {
     cheesman::covers(at) || depot_plaza::covers(at)
 }
 
+/// Whether a bridge deck of the map lies on a footbridge whose model has one.
+pub(crate) fn covers(positions: &[Vec3], origin: DVec2) -> bool {
+    table_mesa::covers(positions, origin) || mccaslin::covers(positions, origin)
+}
+
 /// Meshes ready to upload, with vertices relative to `origin`.
 pub struct Built {
     pub origin: DVec3,
@@ -380,9 +385,15 @@ fn passage(
     ground: &dyn Fn(Vec2) -> Option<f32>,
 ) -> Option<Passage> {
     let outline: Vec<_> = m.site.iter().map(|s| massing::points(&s.ring)).collect();
-    // These garages model the ways in, US 36 runs below the bridge, and walks
+    // These garages model the ways in, US 36 runs below the bridges, and walks
     // cross Louisville's sites in the open.
-    let open = ["jeffco-", "table-mesa-", "louisville-", "depot-square-"];
+    let open = [
+        "jeffco-",
+        "table-mesa-",
+        "mccaslin-",
+        "louisville-",
+        "depot-square-",
+    ];
     if outline.is_empty() || open.iter().any(|id| e.id.starts_with(id)) {
         return None;
     }
@@ -458,6 +469,7 @@ fn draw(s: &mut Stage) {
         "aurora-municipal-center" => heritage::aurora_municipal_center(s),
         "westminster-castle" => heritage::castle(s),
         "table-mesa-bridge" => table_mesa::build(s),
+        "mccaslin-bridge" => mccaslin::build(s),
         "table-mesa-garage" => table_mesa_garage::build(s),
         "louisville-rec-center" => louisville::recreation_center(s),
         "louisville-courts" => louisville::courts(s),

@@ -142,7 +142,14 @@ pub(super) fn metal_roof(s: &mut Stage, k: &Skins, q: [Vec3; 4], width: f32) {
 }
 
 /// Gable roof on a frame whose `u` runs along the ridge.
-fn gable(s: &mut Stage, k: &Skins, f: &Frame, u: [f32; 2], half: f32, [eave, ridge]: [f32; 2]) {
+pub(super) fn gable(
+    s: &mut Stage,
+    k: &Skins,
+    f: &Frame,
+    u: [f32; 2],
+    half: f32,
+    [eave, ridge]: [f32; 2],
+) {
     for (g, [a, z]) in [(*f, u), (f.flipped(), [-u[1], -u[0]])] {
         let q = [
             g.at(a, eave, half),
@@ -355,7 +362,7 @@ fn piers(s: &mut Stage, k: &Skins, f: &Frame) {
 
 /// Glass in a rust frame, `[columns, rows]` of lights, with a pale shaft
 /// behind.
-fn glazed(s: &mut Stage, k: &Skins, f: &Frame, r: [f32; 4], [columns, rows]: [u32; 2]) {
+pub(super) fn glazed(s: &mut Stage, k: &Skins, f: &Frame, r: [f32; 4], [columns, rows]: [u32; 2]) {
     let [u0, u1, v0, v1] = r;
     s.b.rect(k.core, f, u0, u1, v0, v1, -0.45);
     s.b.rect(k.clear, f, u0, u1, v0, v1, -0.06);
@@ -702,7 +709,13 @@ fn stairs(s: &mut Stage, k: &Skins, f: &Frame) {
 }
 
 /// Stairs along the frame's depth, between precast stringers.
-fn flight(s: &mut Stage, k: &Skins, f: &Frame, [u0, u1]: [f32; 2], ends: [(f32, f32); 2]) {
+pub(super) fn flight(
+    s: &mut Stage,
+    k: &Skins,
+    f: &Frame,
+    [u0, u1]: [f32; 2],
+    ends: [(f32, f32); 2],
+) {
     let [(d0, z0), (d1, z1)] = ends;
     for u in [u0, u1 - 0.2] {
         let at = |u: f32, (d, z): (f32, f32), up: f32| f.at(u, z + up, d);

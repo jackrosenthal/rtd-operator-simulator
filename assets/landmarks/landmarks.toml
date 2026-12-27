@@ -6798,3 +6798,24 @@ seen = [
 ]
 confidence = "confirmed"
 source = "Aerial photos of 2022 (DRAPP, CC0); https://www.sehinc.com/portfolio/depot-square-boulder-junction"
+
+[[landmark]]
+id = "mccaslin-bridge"
+name = "US 36 & McCaslin Station Pedestrian Bridge"
+rank = 266
+status = "modeled"
+position = [39.95901434, -105.16875316]
+ground = 1670.0
+level = true
+height = 25.9
+size = [79.0, 91.0]
+materials = "Deck with green glass walls, hung by crossed cables from two rust-red arches of steel pipe, between brick elevator towers with halls under teal roofs in Superior and blue roofs in Louisville"
+night = "White light along the deck and in the towers"
+seen = [
+  { route = "FF1", heading = "SE", side = "ahead", distance = 0.0 },
+  { route = "FF1", heading = "NW", side = "ahead", distance = 0.0 },
+  { route = "FF2", heading = "SE", side = "ahead", distance = 0.0 },
+  { route = "FF2", heading = "NW", side = "ahead", distance = 0.0 },
+]
+confidence = "confirmed"
+source = "Plan and heights from the lidar survey of 2020; photos by slinky309 on Panoramax, October 2025 (CC BY-SA 4.0)"

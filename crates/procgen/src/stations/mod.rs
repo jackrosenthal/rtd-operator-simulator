@@ -14,6 +14,7 @@ pub(crate) mod junction;
 mod landing_roof;
 mod lynx;
 pub(crate) mod mccaslin;
+pub(crate) mod mccaslin_lots;
 mod platforms;
 pub(crate) mod plaza;
 mod signs;
@@ -42,6 +43,7 @@ use crate::props::{Item, Site};
 use crate::streets::{Streets, Track};
 pub(crate) use concourse::door_leaf;
 pub(crate) use stops::title;
+pub(crate) use us36::wall;
 
 /// What riders and signs need to know of every stop.
 #[derive(Default)]
@@ -316,6 +318,7 @@ pub fn replaces(tile: &Tile, streets: &Streets, b: &Building) -> bool {
         || boulder::covers(b)
         || freeride::replaces(b)
         || table_mesa::covers(b)
+        || mccaslin_lots::covers(b)
     {
         return true;
     }
@@ -514,6 +517,10 @@ pub(crate) fn solids(
     let decks = surface.decks.iter();
     out.extend(decks.flat_map(|d| platforms::solids(tile, d, streets, service)));
     out.extend(mccaslin::solids(tile.id, surface));
+    out.extend(mccaslin_lots::solids(tile.id, |p, near| {
+        let hit = surface.at(p.as_dvec2(), near.into(), 4.0);
+        hit.map_or(near, |h| h.z as f32)
+    }));
     let on_deck = |d| {
         let ramps = platforms::ramps(d, streets, service, surface);
         ramps.into_iter().map(move |r| r.walk(Some(d)))
@@ -555,14 +562,16 @@ pub(crate) fn build(s: &mut Site) {
             PropKind::BusStopSign { .. } | PropKind::BusShelter
                 if civic::inside(p) || airport::inside(p) => {}
             PropKind::BusStopSign { stop } => {
-                let at = match mccaslin::flag(stop) {
+                let at = match mccaslin::flag(stop).or_else(|| mccaslin_lots::flag(stop)) {
                     Some(q) => s.stand([q.x, q.y, p.pos[2]]),
                     None => s.clear(p.pos, 0.0),
                 };
                 stops::sign(s, at, p.heading, stop);
             }
             // Union Station's hall has seats of another kind.
-            PropKind::BusShelter if freeride::clears(p) || table_mesa::replaces(p) => {}
+            PropKind::BusShelter
+                if freeride::clears(p) || table_mesa::replaces(p) || mccaslin_lots::replaces(p) => {
+            }
             PropKind::BusShelter
                 if union::opens(Vec2::new(p.pos[0], p.pos[1])) || union::below(p.pos.into()) => {}
             PropKind::BusShelter
@@ -600,6 +609,7 @@ pub(crate) fn build(s: &mut Site) {
     boulder::build(s);
     table_mesa::build(s);
     mccaslin::build(s);
+    mccaslin_lots::build(s);
     grates::build(s);
 }
 

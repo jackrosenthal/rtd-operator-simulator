@@ -609,7 +609,7 @@ pub(super) fn mapped(s: &mut Site) {
     for b in tile
         .buildings
         .iter()
-        .filter(|b| !super::table_mesa::covers(b))
+        .filter(|b| !super::table_mesa::covers(b) && !super::mccaslin_lots::covers(b))
     {
         let Some(super::Mapped {
             center: c,
