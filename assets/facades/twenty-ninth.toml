@@ -341,19 +341,19 @@ blocks = [
 lines = [[[-21868.39, 29402.64], [-21866.46, 29403.62]]]
 v = [4.05, 5.25]
 walls = [[5.3, "Matte 1d1f20"]]
-signs = [{ text = "TRUE", at = [1.15], v = 4.4, h = 0.5, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
+signs = [{ text = "TRUE", at = [1.19], v = 4.44, h = 0.42, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
 
 [[building.front]]
 lines = [[[-21866.46, 29403.62], [-21864.78, 29404.98]]]
 v = [4.05, 5.25]
 walls = [[5.3, "Matte 1d1f20"]]
-signs = [{ text = "FOOD", at = [1.05], v = 4.4, h = 0.5, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
+signs = [{ text = "FOOD", at = [1.08], v = 4.44, h = 0.42, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
 
 [[building.front]]
 lines = [[[-21864.78, 29404.98], [-21862.96, 29407.44]]]
 v = [4.05, 5.25]
 walls = [[5.3, "Matte 1d1f20"]]
-signs = [{ text = "KITCHEN", at = [1.4], v = 4.4, h = 0.5, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
+signs = [{ text = "KITCHEN", at = [1.49], v = 4.44, h = 0.42, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
 [[building]]
 name = "Twenty Ninth Street, southeast building"
 address = "1700 to 1750 29th Street"
@@ -3787,7 +3787,7 @@ fins.  The photos show the south side to the balconies, the west side, and the
 rest of the south side at an angle, so the widths to the east are estimates.
 No photo shows the east and north sides."""
 sources = ["reference-images/twenty-ninth-street/embassy-suites-canyon.jpg", "reference-images/twenty-ninth-street/embassy-suites-night.jpg", "reference-images/twenty-ninth-street/embassy-suites-2017-a.jpg", "reference-images/twenty-ninth-street/embassy-suites-2017-b.jpg"]
-side = "Stucco 7f7873"
+side = "Stucco 736c67"
 coping = "Matte 3f4042"
 part = [
   { at = [-22218.0, 29460.0], fronts = true, height = 17.6, parapet = 0.5 },
@@ -3796,7 +3796,7 @@ part = [
 [[building.front]]
 lines = [[[-22221.5, 29445.2], [-22213.0, 29445.33]]]
 v = [0.0, 17.6]
-walls = [[7.0, "MetalPainted 3a3c3f"], [17.6, "ConcretePanel 5c5e62"]]
+walls = [[7.0, "MetalPainted 3a3c3f"], [17.6, "ConcretePanel 6e7074"]]
 curtains = [
   { u = [0.0, 0.0], v = [0.1, 6.8], out = 0.02, glass = "Shop", bar = "303235", bay = 1.35, story = 2.3 },
 ]
@@ -3818,7 +3818,7 @@ bands = [
 [[building.front]]
 lines = [[[-22213.0, 29445.33], [-22203.6, 29445.46]]]
 v = [0.0, 17.6]
-walls = [[7.0, "MetalPainted 3a3c3f"], [17.6, "Stucco 7f7873"]]
+walls = [[7.0, "MetalPainted 3a3c3f"], [17.6, "Stucco 736c67"]]
 curtains = [
   { u = [0.0, 0.0], v = [0.1, 6.8], out = 0.02, glass = "Shop", bar = "303235", bay = 1.35, story = 2.3 },
 ]
@@ -3839,7 +3839,7 @@ bands = [
 [[building.front]]
 lines = [[[-22203.6, 29445.46], [-22193.0, 29445.62]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [1.77, 5.3, 8.83], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.77, 5.3, 8.83], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -3881,16 +3881,16 @@ blocks = [
   { u = [3.5, 3.80], v = [4.0, 13.0], out = [0.0, 0.7], finish = "Matte a05c34" },
 ]
 rails = [
-  { at = { n = 1 }, w = 3.30, v = 4.00, out = 1.25, bar = "2f3133" },
-  { at = { n = 1 }, w = 3.30, v = 6.90, out = 1.25, bar = "2f3133" },
-  { at = { n = 1 }, w = 3.30, v = 9.90, out = 1.25, bar = "2f3133" },
-  { at = { n = 1 }, w = 3.30, v = 12.90, out = 1.25, bar = "2f3133" },
+  { at = { n = 1 }, w = 3.30, v = 4.00, out = 1.25, bar = "2f3133", pitch = 0.12 },
+  { at = { n = 1 }, w = 3.30, v = 6.90, out = 1.25, bar = "2f3133", pitch = 0.12 },
+  { at = { n = 1 }, w = 3.30, v = 9.90, out = 1.25, bar = "2f3133", pitch = 0.12 },
+  { at = { n = 1 }, w = 3.30, v = 12.90, out = 1.25, bar = "2f3133", pitch = 0.12 },
 ]
 
 [[building.front]]
 lines = [[[-22189.2, 29445.68], [-22179.7, 29445.82]]]
 v = [4.3, 17.6]
-walls = [[17.6, "ConcretePanel 5c5e62"]]
+walls = [[17.6, "ConcretePanel 6e7074"]]
 rows = [
   { at = [1.58, 4.75, 7.92], v = 7.65, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.58, 4.75, 7.92], v = 10.65, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -3911,7 +3911,7 @@ rows = [
 [[building.front]]
 lines = [[[-22179.7, 29445.82], [-22173.2, 29445.91]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [1.63, 4.88], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.63, 4.88], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -3936,7 +3936,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22173.2, 29445.91], [-22166.7, 29446.01]]]
 v = [0.0, 17.6]
-walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 5c5e62"]]
+walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 6e7074"]]
 rows = [
   { at = [1.63, 4.88], v = 4.75, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.63, 4.88], v = 7.65, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -3951,7 +3951,7 @@ shapes = [
 [[building.front]]
 lines = [[[-22166.7, 29446.01], [-22161.2, 29446.09]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [1.38, 4.13], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.38, 4.13], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -3984,7 +3984,7 @@ curtains = [
 [[building.front]]
 lines = [[[-22153.9, 29446.2], [-22153.92, 29454.2]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "Stucco 7f7873"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "Stucco 736c67"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [2.0, 6.0], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [2.0, 6.0], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4009,7 +4009,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22153.92, 29454.2], [-22153.99, 29476.2]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [1.83, 5.5, 9.17, 12.83, 16.5, 20.17], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.83, 5.5, 9.17, 12.83, 16.5, 20.17], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4034,7 +4034,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22153.99, 29476.2], [-22154.01, 29484.2]]]
 v = [0.0, 17.6]
-walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 5c5e62"]]
+walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 6e7074"]]
 rows = [
   { at = [2.0, 6.0], v = 4.75, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [2.0, 6.0], v = 7.65, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4049,7 +4049,7 @@ shapes = [
 [[building.front]]
 lines = [[[-22154.01, 29484.2], [-22154.1, 29513.2]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "Stucco 7f7873"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "Stucco 736c67"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [1.81, 5.44, 9.06, 12.69, 16.31, 19.94, 23.56, 27.19], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.81, 5.44, 9.06, 12.69, 16.31, 19.94, 23.56, 27.19], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4074,7 +4074,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22154.1, 29513.2], [-22164.07, 29513.17]]]
 v = [0.0, 17.6]
-walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 5c5e62"]]
+walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 6e7074"]]
 rows = [
   { at = [1.66, 4.99, 8.31], v = 4.75, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.66, 4.99, 8.31], v = 7.65, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4089,7 +4089,7 @@ shapes = [
 [[building.front]]
 lines = [[[-22164.07, 29513.17], [-22188.0, 29513.1]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [1.71, 5.13, 8.55, 11.97, 15.38, 18.8, 22.22], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.71, 5.13, 8.55, 11.97, 15.38, 18.8, 22.22], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4114,7 +4114,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22188.0, 29513.1], [-22195.98, 29513.08]]]
 v = [0.0, 17.6]
-walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 5c5e62"]]
+walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 6e7074"]]
 rows = [
   { at = [2.0, 5.99], v = 4.75, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [2.0, 5.99], v = 7.65, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4129,7 +4129,7 @@ shapes = [
 [[building.front]]
 lines = [[[-22195.98, 29513.08], [-22221.5, 29513.0]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "Stucco 7f7873"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "Stucco 736c67"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [1.82, 5.47, 9.11, 12.76, 16.41, 20.05, 23.7], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.82, 5.47, 9.11, 12.76, 16.41, 20.05, 23.7], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4154,7 +4154,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22221.5, 29513.0], [-22221.5, 29501.0]]]
 v = [0.0, 17.6]
-walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 5c5e62"]]
+walls = [[4.3, "ConcretePanel 47494c"], [17.6, "ConcretePanel 6e7074"]]
 rows = [
   { at = [2.0, 6.0, 10.0], v = 4.75, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [2.0, 6.0, 10.0], v = 7.65, w = 2.3, h = 2.2, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4169,7 +4169,7 @@ shapes = [
 [[building.front]]
 lines = [[[-22221.5, 29501.0], [-22221.5, 29489.0]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [2.0, 6.0, 10.0], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [2.0, 6.0, 10.0], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4202,7 +4202,7 @@ curtains = [
 [[building.front]]
 lines = [[[-22221.5, 29482.0], [-22221.5, 29464.0]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 736c67"], [13.3, "BrickTan 98786a"], [17.6, "Stucco 736c67"]]
 rows = [
   { at = [1.8, 5.4, 9.0, 12.6, 16.2], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.8, 5.4, 9.0, 12.6, 16.2], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4227,7 +4227,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22221.5, 29464.0], [-22221.5, 29445.2]]]
 v = [0.0, 17.6]
-walls = [[7.0, "MetalPainted 3a3c3f"], [17.6, "ConcretePanel 5c5e62"]]
+walls = [[7.0, "MetalPainted 3a3c3f"], [17.6, "ConcretePanel 6e7074"]]
 curtains = [
   { u = [0.0, 0.0], v = [0.1, 6.8], out = 0.02, glass = "Shop", bar = "303235", bay = 1.35, story = 2.3 },
 ]

@@ -96,6 +96,9 @@ pub struct Rail {
     bar: Tone,
     #[serde(default)]
     glass: bool,
+    /// Meters between upright bars, which take the place of the mesh.
+    #[serde(default)]
+    pitch: Option<f32>,
 }
 
 /// Flag of the United States on a pole.
@@ -303,9 +306,21 @@ impl Elevation<'_> {
                 continue;
             }
             b.bar(bar, &f, a, z, 0.08, 0.12, 0.0, 0.05, 0);
-            let p = self.c.palette;
-            let fill = if s.glass { p.clear } else { p.chain_link };
-            b.rect(fill, &f, a, z, 0.12, 1.0, 0.025);
+            let palette = self.c.palette;
+            match s.pitch {
+                Some(pitch) => {
+                    let ends = [f.at(a, 0.12, 0.025), f.at(z, 0.12, 0.025)];
+                    palette.pickets(b, s.bar.0, ends, 0.88, pitch);
+                }
+                None => {
+                    let fill = if s.glass {
+                        palette.clear
+                    } else {
+                        palette.chain_link
+                    };
+                    b.rect(fill, &f, a, z, 0.12, 1.0, 0.025);
+                }
+            }
             let n = (s.w / 1.1).ceil();
             for i in 0..=n as u32 {
                 let u = a + (s.w - 0.04) * i as f32 / n;
