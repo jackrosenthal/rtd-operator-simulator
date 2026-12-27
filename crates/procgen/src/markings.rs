@@ -16,6 +16,7 @@ use serde::Deserialize;
 
 use crate::buildings::district::{District, district, in_boulder};
 use crate::drape::{Corner, Drape};
+use crate::kit::Color;
 use crate::paint::GroundMaterials;
 use crate::stations::{boulder, mccaslin};
 use crate::{glyphs, ground};
@@ -214,6 +215,27 @@ impl Painter<'_> {
         let color = [gray, gray, gray, 1.0];
         let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, p, color)).collect();
         self.drape.polygon(self.out, m, &c, lift, paved);
+    }
+
+    /// Convex polygon of colored paving on what curbs surround.
+    fn island(&mut self, m: MaterialId, p: &[DVec2], color: Color) {
+        let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
+        glyphs::orient(&mut q);
+        let c: Vec<Corner> = q
+            .iter()
+            .map(|&p| Corner::new(p, p, color.map(|v| f32::from(v) / 255.0)))
+            .collect();
+        let raised = |t: &Triangle| {
+            matches!(
+                t.ground,
+                Ground::Land(_)
+                    | Ground::Shoulder
+                    | Ground::Median { .. }
+                    | Ground::Sidewalk
+                    | Ground::Path
+            )
+        };
+        self.drape.polygon(self.out, m, &c, LIFT_LANE, raised);
     }
 
     /// Polygon with the texture coordinates which `uv` finds for a corner.
@@ -845,6 +867,12 @@ pub fn paint(
                 brick_crosswalk(painter, c, plan.origin, [m.brick, m.pad]);
             } else {
                 crosswalk(painter, b, c, plan.origin, full, m);
+            }
+        }
+        for (q, color) in mccaslin::paving() {
+            let q: Vec<DVec2> = q.into_iter().map(|c| c - plan.origin).collect();
+            if q.iter().any(|c| c.abs().max_element() < 1000.0) {
+                painter.island(m.pad, &q, color);
             }
         }
         for q in mccaslin::concrete() {

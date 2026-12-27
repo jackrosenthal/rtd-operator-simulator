@@ -95,6 +95,7 @@ fn look(s: &Site, land: Land, at: Vec2, near: f32, steep: f32) -> Option<(Hit, P
     if crate::landmarks::planned(at.as_dvec2())
         || crate::stations::table_mesa::bare(at)
         || crate::stations::mccaslin::covers(at)
+        || crate::stations::mccaslin::bed(at.as_dvec2())
     {
         return None;
     }

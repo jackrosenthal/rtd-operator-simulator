@@ -24,7 +24,7 @@ use crate::landmarks::depot_plaza;
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::{GroundMaterials, VERGE_SHADE};
-use crate::stations::{freeride, junction, plaza, union};
+use crate::stations::{freeride, junction, mccaslin, plaza, union};
 use crate::streets::Streets;
 use crate::yards::Yards;
 use crate::{
@@ -520,6 +520,13 @@ fn mesh(
             if material == m.concrete_road && rebuilt(origin + center.as_dvec2()) {
                 material = m.sidewalk;
             }
+        }
+        let open = matches!(
+            ground,
+            Ground::Land(_) | Ground::Shoulder | Ground::Median { .. }
+        );
+        if open && mccaslin::bed(origin + center.as_dvec2()) {
+            (material, look) = (m.gravel, Look::Grit);
         }
         if cliffs.is_none() {
             return (material, look);
