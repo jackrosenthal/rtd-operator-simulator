@@ -516,6 +516,56 @@ surface = "Concrete"
 confidence = "confirmed"
 source = "DRAPP 2022"
 
+[[curb]]
+place = "US 36 & McCaslin Station, gates A and B"
+line = [
+  [39.9583464, -105.1682777],
+  [39.9582733, -105.1682200],
+  [39.9581951, -105.1681604],
+  [39.9581177, -105.1680989],
+  [39.9580421, -105.1680345],
+  [39.9579748, -105.1679757],
+]
+road = 9.0
+walk = 4.5
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[curb]]
+place = "US 36 & McCaslin Station, gates D and E"
+line = [
+  [39.9588717, -105.1668030],
+  [39.9588978, -105.1668813],
+  [39.9589220, -105.1669589],
+  [39.9589444, -105.1670505],
+  [39.9589672, -105.1671657],
+  [39.9589867, -105.1672809],
+  [39.9590055, -105.1673954],
+  [39.9590177, -105.1674758],
+  [39.9590301, -105.1675681],
+  [39.9590422, -105.1676600],
+  [39.9590574, -105.1677634],
+  [39.9590760, -105.1678657],
+]
+road = 8.5
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[curb]]
+place = "US 36 & McCaslin Station, Gate C"
+line = [
+  [39.9585327, -105.1686221],
+  [39.9585319, -105.1691370],
+]
+road = 5.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
 [[slab]]
 place = "14th Street at Canyon Boulevard"
 ring = [
@@ -733,6 +783,58 @@ ring = [
 surface = "Asphalt"
 confidence = "confirmed"
 source = "NAIP 2023; the curbs outside are 14.5 m or farther from the middle"
+
+[[slab]]
+place = "US 36 & McCaslin Station, bus lane toward Denver"
+ring = [
+  [39.9586642, -105.1683994],
+  [39.9585908, -105.1683405],
+  [39.9584715, -105.1682462],
+  [39.9583145, -105.1681286],
+  [39.9581614, -105.1680116],
+  [39.9580105, -105.1678856],
+  [39.9578582, -105.1677597],
+  [39.9577111, -105.1676336],
+  [39.9576157, -105.1675271],
+  [39.9575491, -105.1673654],
+  [39.9574930, -105.1673826],
+  [39.9575643, -105.1675765],
+  [39.9576718, -105.1676976],
+  [39.9578224, -105.1678300],
+  [39.9579394, -105.1679392],
+  [39.9579748, -105.1679757],
+  [39.9583581, -105.1682866],
+  [39.9584143, -105.1683229],
+  [39.9585040, -105.1683987],
+  [39.9585450, -105.1684620],
+  [39.9585882, -105.1685182],
+]
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[slab]]
+place = "US 36 & McCaslin Station, bus lane toward Boulder"
+ring = [
+  [39.9587486, -105.1666820],
+  [39.9587843, -105.1667588],
+  [39.9588168, -105.1668627],
+  [39.9588403, -105.1669701],
+  [39.9588848, -105.1671909],
+  [39.9589253, -105.1674176],
+  [39.9589651, -105.1676467],
+  [39.9590102, -105.1678859],
+  [39.9590760, -105.1678657],
+  [39.9590371, -105.1676255],
+  [39.9590144, -105.1674528],
+  [39.9589220, -105.1669589],
+  [39.9588978, -105.1668813],
+  [39.9588599, -105.1667694],
+  [39.9587872, -105.1666398],
+]
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
 
 [[bay]]
 stop_id = "33236"
@@ -1621,3 +1723,48 @@ heading = 315.2
 sign = [39.7500004, -104.9935499]
 confidence = "inferred"
 source = "Island in DRAPP 2022; the feed has the stop 6 m past the island's end"
+
+[[bay]]
+stop_id = "19775"
+place = "US 36 & McCaslin Station, Gate A"
+front = [39.9580408, -105.1680086]
+heading = 146.4
+sign = [39.9580223, -105.1680257]
+confidence = "confirmed"
+source = "DRAPP 2022: the pole and the curb"
+
+[[bay]]
+stop_id = "34655"
+place = "US 36 & McCaslin Station, Gate B"
+front = [39.9582126, -105.1681500]
+heading = 149.3
+sign = [39.9581948, -105.1681683]
+confidence = "confirmed"
+source = "DRAPP 2022: the pole and the curb"
+
+[[bay]]
+stop_id = "33738"
+place = "US 36 & McCaslin Station, Gate C"
+front = [39.9585165, -105.1688994]
+heading = 270.0
+sign = [39.9585377, -105.1689100]
+confidence = "confirmed"
+source = "DRAPP 2022: the pole and the curb"
+
+[[bay]]
+stop_id = "19732"
+place = "US 36 & McCaslin Station, Gate D"
+front = [39.9589810, -105.1673448]
+heading = 282.1
+sign = [39.9590034, -105.1673494]
+confidence = "confirmed"
+source = "DRAPP 2022: the pole and the curb"
+
+[[bay]]
+stop_id = "34656"
+place = "US 36 & McCaslin Station, Gate E"
+front = [39.9589491, -105.1671560]
+heading = 283.8
+sign = [39.9589716, -105.1671598]
+confidence = "confirmed"
+source = "DRAPP 2022: the pole and the curb"
