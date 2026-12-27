@@ -1120,6 +1120,18 @@ fn junctions(
         })
         .collect();
 
+    // Some crossings have tags on the path only.
+    let bare = |t: &Tags| {
+        matches!(t.get("crossing"), Some("unmarked" | "no")) || t.is("crossing:markings", "no")
+    };
+    let unmarked: HashSet<u32> = osm
+        .ways
+        .iter()
+        .filter(|w| w.tags.is("footway", "crossing") || w.tags.is("cycleway", "crossing"))
+        .filter(|w| bare(&w.tags))
+        .flat_map(|w| w.nodes.iter().copied())
+        .collect();
+
     // Signals: on the junction itself, on an approach, or midblock.
     let mut signal = vec![false; groups.len()];
     let mut midblock = Vec::new();
@@ -1127,9 +1139,10 @@ fn junctions(
         let Some(t) = osm.node_tags.get(&r.nodes[n].osm) else {
             continue;
         };
+        let tagged = t.has("crossing") || t.has("crossing:markings");
         r.nodes[n].crosswalk = t.is("highway", "crossing")
-            && !matches!(t.get("crossing"), Some("unmarked" | "no"))
-            && !t.is("crossing:markings", "no");
+            && !bare(t)
+            && (tagged || !unmarked.contains(&r.nodes[n].osm));
         if t.is("railway", "level_crossing") {
             let gated = match t.get("crossing:barrier") {
                 Some(b) => b != "no",
