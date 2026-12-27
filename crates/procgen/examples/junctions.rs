@@ -1,21 +1,31 @@
-//! Counts faults in the paint of junctions over the whole map.
+//! Counts faults of junctions over the whole map: lines, crosswalks, ramps, and
+//! the poles beside them.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
 use clap::Parser;
-use glam::DVec2;
+use glam::{DVec2, DVec3, Vec3};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TileId};
+use rtd_core::network::Network;
 use rtd_core::pack::{self, DataArgs};
-use rtd_core::world::{EdgeIx, RailGraph, RoadClass, RoadEdge, RoadGraph, Tile};
+use rtd_core::world::{
+    Control, EdgeIx, JunctionIx, RailGraph, RoadClass, RoadEdge, RoadGraph, Tile,
+};
+use rtd_procgen::TileInput;
 use rtd_procgen::drape::Drape;
+use rtd_procgen::facades::Detail;
 use rtd_procgen::markings::{self, Painter, Plan};
 use rtd_procgen::paint::GroundMaterials;
-use rtd_render::{MeshData, Uploader};
-use rtd_world::surface::SurfaceBuilder;
+use rtd_procgen::palette::Palette;
+use rtd_procgen::props::{self, Library};
+use rtd_procgen::stations::Service;
+use rtd_procgen::streets::Streets;
+use rtd_render::{MeshData, MeshHandle, Uploader};
 use rtd_world::surface::ribbon::{Drift, Ribbon, street, xy};
+use rtd_world::surface::{Ground, SurfaceBuilder, TileSurface};
 
 #[derive(Parser)]
 struct Args {
@@ -65,7 +75,12 @@ fn joins(e: &RoadEdge) -> bool {
 }
 
 /// Paint of the links on a tile.
-fn links(b: &SurfaceBuilder, id: TileId, m: &GroundMaterials, tile: &Tile) -> Vec<(u32, Lines)> {
+fn links(
+    b: &SurfaceBuilder,
+    id: TileId,
+    m: &GroundMaterials,
+    surface: &TileSurface,
+) -> Vec<(u32, Lines)> {
     let g = &*b.roads;
     let origin = id.origin();
     let mut plan = Plan::new(b, origin);
@@ -79,7 +94,6 @@ fn links(b: &SurfaceBuilder, id: TileId, m: &GroundMaterials, tile: &Tile) -> Ve
         return Vec::new();
     }
     plan.crosswalks.clear();
-    let surface = b.build(tile);
     let mut out = Vec::new();
     for sheet in &surface.sheets {
         let drape = Drape::new(sheet);
@@ -139,6 +153,189 @@ fn links(b: &SurfaceBuilder, id: TileId, m: &GroundMaterials, tile: &Tile) -> Ve
     out
 }
 
+/// A crosswalk, in world meters.
+struct Stripes {
+    ends: [DVec2; 2],
+    along: DVec2,
+}
+
+impl Stripes {
+    fn middle(&self) -> DVec2 {
+        (self.ends[0] + self.ends[1]) / 2.0
+    }
+
+    /// Whether both cross the same street, with no other street between.
+    fn doubles(&self, b: &SurfaceBuilder, o: &Self) -> bool {
+        let across = (self.ends[1] - self.ends[0]).normalize_or(self.along.perp());
+        let apart = (o.middle() - self.middle()).dot(self.along);
+        if self.along.dot(o.along).abs() < 0.9 || !(1.0..25.0).contains(&apart.abs()) {
+            return false;
+        }
+        let span = |s: &Self| {
+            let [p, q] = s.ends.map(|e| (e - self.ends[0]).dot(across));
+            (p.min(q), p.max(q))
+        };
+        let (mine, theirs) = (span(self), span(o));
+        let (lo, hi) = (mine.0.max(theirs.0), mine.1.min(theirs.1));
+        if hi - lo < 2.0 {
+            return false;
+        }
+        let p = self.ends[0] + across * (lo + hi) / 2.0;
+        let q = p + self.along * apart;
+        let g = &*b.roads;
+        let crosses = |a: DVec2, z: DVec2| {
+            let (d, e) = (q - p, z - a);
+            let k = d.perp_dot(e);
+            let (s, t) = ((a - p).perp_dot(e) / k, (a - p).perp_dot(d) / k);
+            (0.0..=1.0).contains(&s) && (0.0..=1.0).contains(&t)
+        };
+        !b.edges_within(p.min(q) - 1.0, p.max(q) + 1.0)
+            .into_iter()
+            .map(|e| &g.edges[e.ix()])
+            .filter(|e| street(e.class) && !e.link)
+            .flat_map(|e| e.points.windows(2))
+            .map(|w| (xy(w[0]), xy(w[1])))
+            .filter(|(a, z)| (z - a).normalize_or_zero().dot(self.along).abs() < 0.7)
+            .any(|(a, z)| crosses(a, z))
+    }
+}
+
+fn stripes(plan: &Plan) -> Vec<Stripes> {
+    let all = plan.crosswalks.iter();
+    all.map(|c| Stripes {
+        ends: c.ends,
+        along: c.along,
+    })
+    .collect()
+}
+
+/// What lies within `reach` meters of a point.
+fn around(s: &TileSurface, p: DVec2, z: f64, reach: f64) -> Vec<Ground> {
+    let n = (reach / 0.4).ceil() as i32;
+    (-n..=n)
+        .flat_map(|x| (-n..=n).map(move |y| DVec2::new(x.into(), y.into()) * 0.4))
+        .filter(|d| d.length() <= reach)
+        .filter_map(|d| s.at(p + d, z, 2.5))
+        .map(|h| h.ground)
+        .collect()
+}
+
+const DOUBLED: &str = "crosswalks which double another on the same leg";
+const NO_RAMP: &str = "ends of crosswalks at a curb without a ramp";
+const NO_WALK: &str = "ramps away from every crosswalk";
+const POLES: &str = "signal poles on the street, a curb, or a ramp";
+const STRIPED: &str = "signal poles within 1 m of the end of a crosswalk";
+const CABINETS: &str = "signal cabinets not on level walk or lawn";
+const LAMPS: &str = "street lamps within 8 m of a signal pole";
+
+struct Scene<'a> {
+    library: &'a Library,
+    streets: &'a Streets,
+    service: &'a Service,
+    names: &'a Mutex<HashMap<MeshHandle, String>>,
+}
+
+fn faults(b: &SurfaceBuilder, scene: &Scene, input: &TileInput) -> Vec<(&'static str, DVec2)> {
+    let origin = input.tile.id.origin();
+    let here = |p: DVec2| TileId::containing(p) == input.tile.id;
+    let all = stripes(&Plan::new(b, origin));
+    let g = &*b.roads;
+    let height = |p: DVec2| {
+        let near = b.edges_within(p - 20.0, p + 20.0).into_iter();
+        near.map(|e| &g.edges[e.ix()])
+            .filter(|e| street(e.class) && !e.bridge && !e.tunnel)
+            .flat_map(|e| &e.points)
+            .min_by(|a, b| xy(**a).distance(p).total_cmp(&xy(**b).distance(p)))
+            .map(|p| f64::from(p[2]))
+    };
+    let mut out = Vec::new();
+    for (i, c) in all.iter().enumerate().filter(|(_, c)| here(c.middle())) {
+        let mut others = all.iter().enumerate();
+        if others.any(|(k, o)| k != i && c.doubles(b, o)) {
+            out.push((DOUBLED, c.middle()));
+        }
+        let Some(z) = height(c.middle()) else {
+            continue;
+        };
+        for p in c.ends.into_iter().filter(|p| here(*p)) {
+            let ground = around(input.surface, p, z, 2.6);
+            let has = |k: &[Ground]| ground.iter().any(|g| k.contains(g));
+            let median = ground.iter().any(|g| matches!(g, Ground::Median { .. }));
+            let ramp = has(&[Ground::CurbRamp, Ground::Tactile]);
+            if has(&[Ground::CurbTop]) && !median && !ramp {
+                out.push((NO_RAMP, p));
+            }
+        }
+    }
+    let mut pads: Vec<DVec2> = Vec::new();
+    for s in input.surface.sheets.iter().filter(|s| s.part == 0) {
+        for t in s.triangles.iter().filter(|t| t.ground == Ground::Tactile) {
+            let c = t.v.map(|i| s.positions[i as usize].truncate().as_dvec2());
+            let c = (c[0] + c[1] + c[2]) / 3.0 + origin;
+            if pads.iter().all(|p| p.distance(c) > 2.0) {
+                pads.push(c);
+            }
+        }
+    }
+    let lonely = pads.iter().filter(|p| {
+        let mut ends = all.iter().flat_map(|c| c.ends);
+        !ends.any(|e| e.distance(**p) < 5.0)
+    });
+    out.extend(lonely.map(|p| (NO_WALK, *p)));
+
+    let props = props::build(
+        scene.library,
+        scene.streets,
+        scene.service,
+        input,
+        Detail::Middle,
+    );
+    let name = |mesh| {
+        let mut names = scene.names.lock().unwrap();
+        let new = || scene.library.model(mesh).map_or(String::new(), |m| m.0);
+        names.entry(mesh).or_insert_with(new).clone()
+    };
+    let (mut feet, mut lamps) = (Vec::new(), Vec::new());
+    for i in &props.instances {
+        let (at, turn) = (i.transform.position, i.transform.rotation);
+        let facing = (turn * Vec3::X).as_dvec3();
+        let name = name(i.mesh);
+        let ground = |p: DVec3, reach| input.surface.at(p.truncate(), p.z, reach);
+        if name.starts_with("Head") {
+            // The low head hangs on the pole, 3.6 m up.
+            let foot = at - facing * 0.34 - DVec3::Z * 3.6;
+            let Some(h) = ground(foot, 0.5) else { continue };
+            feet.push(foot.truncate());
+            if h.ground.street() || matches!(h.ground, Ground::CurbRamp | Ground::Tactile) {
+                out.push((POLES, foot.truncate()));
+            }
+            let mut ends = all.iter().flat_map(|c| c.ends);
+            if ends.any(|e| e.distance(foot.truncate()) < 1.0) {
+                out.push((STRIPED, foot.truncate()));
+            }
+        } else if name == "CabinetTall" {
+            let corners = [(0.35, 0.5), (0.35, -0.5), (-0.35, 0.5), (-0.35, -0.5)];
+            let hits = corners.map(|(x, y)| {
+                let p = at + facing * x + facing.cross(DVec3::Z) * y;
+                ground(p, 2.0).filter(|h| !h.ground.street())
+            });
+            let z: Vec<f64> = hits.iter().flatten().map(|h| h.z).collect();
+            let level = z.iter().all(|a| z.iter().all(|b| (a - b).abs() < 0.15));
+            if z.len() < 4 || !level {
+                out.push((CABINETS, at.truncate()));
+            }
+        } else if ["Cobra", "Slim", "Swept", "HighwayLight"]
+            .iter()
+            .any(|n| name.starts_with(n))
+        {
+            lamps.push(at.truncate());
+        }
+    }
+    let beside = |p: &DVec2| feet.iter().any(|f| f.distance(*p) < 8.0);
+    out.extend(lamps.into_iter().filter(beside).map(|p| (LAMPS, p)));
+    out
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     let load = |name: &str| args.data.dir.join("pack").join(name);
@@ -149,35 +346,81 @@ fn main() -> Result<()> {
         _ => None,
     };
     let within = |p: DVec2| center.is_none_or(|c| c.distance(p) < args.radius);
+    let signal = |j: JunctionIx| roads.junctions[j.ix()].control == Control::Signal;
     let mut ids: Vec<TileId> = roads
         .edges
         .iter()
         .filter(|e| e.link && street(e.class))
         .flat_map(|e| e.points.iter().map(|p| xy(*p)))
+        .chain(
+            roads
+                .nodes
+                .iter()
+                .filter(|n| n.crosswalk || n.junction.is_some_and(signal))
+                .map(|n| xy(n.pos)),
+        )
         .filter(|p| within(*p))
         .map(TileId::containing)
         .collect();
     ids.sort_by_key(|i| (i.x, i.y));
     ids.dedup();
-    let materials = GroundMaterials::new(&Uploader::default());
-    let surfaces = SurfaceBuilder::new(roads.clone(), rails).with_stored(&args.data.dir);
+    let net: Network = pack::load(&load("network.bin"))?;
+    let up = Uploader::default();
+    let materials = GroundMaterials::new(&up);
+    let library = Library::new(Palette::new(&up), 172);
+    let (streets, service) = (Streets::new(&roads, &rails), Service::new(&net));
+    let scene = Scene {
+        library: &library,
+        streets: &streets,
+        service: &service,
+        names: &Mutex::default(),
+    };
+    let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone()).with_stored(&args.data.dir);
     let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build()?;
-    let found: Vec<(u32, Lines)> = pool.install(|| {
+    type Found = (Vec<(u32, Lines)>, Vec<(&'static str, DVec2)>);
+    let found: Vec<Found> = pool.install(|| {
         ids.par_iter()
-            .flat_map_iter(|id| {
+            .filter_map(|id| {
                 let tile = pack::load::<Tile>(&pack::tile_path(&args.data.dir, *id));
-                tile.map_or_else(
-                    |_| Vec::new(),
-                    |mut t| {
-                        rtd_world::correct(&mut t);
-                        links(&surfaces, *id, &materials, &t)
-                    },
-                )
+                let mut tile = tile.ok()?;
+                rtd_world::correct(&mut tile);
+                let surface = surfaces.build(&tile);
+                let input = TileInput {
+                    tile: &tile,
+                    roads: &roads,
+                    rails: &rails,
+                    surface: &surface,
+                };
+                let lines = links(&surfaces, *id, &materials, &surface);
+                Some((lines, faults(&surfaces, &scene, &input)))
             })
             .collect()
     });
+    let (found, faults): (Vec<_>, Vec<_>) = found.into_iter().unzip();
+    let mut kinds: BTreeMap<&str, Vec<DVec2>> = BTreeMap::new();
+    for (kind, p) in faults.into_iter().flatten().filter(|f| within(f.1)) {
+        kinds.entry(kind).or_default().push(p);
+    }
+    for (kind, places) in &kinds {
+        // Junctions within 60 m.
+        let near = |p: &DVec2| {
+            let at = |j: usize| DVec2::from(roads.junctions[j].center.map(f64::from));
+            let all = 0..roads.junctions.len();
+            all.min_by(|&a, &b| at(a).distance(*p).total_cmp(&at(b).distance(*p)))
+                .filter(|&j| at(j).distance(*p) < 60.0)
+        };
+        let junctions: std::collections::BTreeSet<usize> = places.iter().filter_map(near).collect();
+        println!("{} {kind}, at {} junctions", places.len(), junctions.len());
+        for p in places
+            .iter()
+            .step_by(places.len().div_ceil(args.list.max(1)))
+        {
+            let (lat, lon) = geo::unproject(*p);
+            println!("    {lat:.6},{lon:.6}");
+        }
+    }
     let mut all: BTreeMap<u32, Lines> = BTreeMap::new();
-    for (e, l) in found {
+    for (e, l) in found.into_iter().flatten() {
         let sum = all.entry(e).or_default();
         sum.astray += l.astray;
         sum.yellow += l.yellow;
