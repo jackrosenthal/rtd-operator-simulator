@@ -25,6 +25,12 @@ way = 1453445793
 confidence = "confirmed"
 source = "Foundation in NAIP 2023 and Esri World Imagery of 2025-06-13"
 
+[[gone]]
+place = "South Broadway south of Table Mesa Drive, driveway closed in 2026"
+way = 1068712965
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"
+
 [[realigned]]
 place = "Downtown Boulder Station, bus lane through the hall"
 ways = [1428219227, 1428235640, 1428235641, 1428235642, 223084445]
@@ -2496,3 +2502,292 @@ line = [
 ]
 confidence = "confirmed"
 source = "Middle of the aisle between the parked vehicles in Esri World Imagery, October 22, 2025, which fits the pavement in DRAPP 2022"
+
+[[redrawn]]
+place = "Broadway to Regent Drive, northbound"
+way = 93167832
+line = [
+  [40.0022871, -105.2651282],
+  [40.0023593, -105.2651997],
+  [40.0024028, -105.2652419],
+  [40.0024852, -105.2653342],
+  [40.0025529, -105.2654131],
+  [40.0025661, -105.2654294],
+  [40.0026549, -105.2655485],
+  [40.0027023, -105.2656204],
+  [40.0027369, -105.2656755],
+  [40.0028121, -105.2658100],
+  [40.0028886, -105.2659721],
+  [40.0029157, -105.2660341],
+  [40.0029600, -105.2661377],
+  [40.0030097, -105.2662644],
+  [40.0030418, -105.2663490],
+  [40.0030573, -105.2663917],
+  [40.0031030, -105.2665209],
+  [40.0031179, -105.2665639],
+  [40.0031398, -105.2666288],
+  [40.0032032, -105.2668246],
+  [40.0032647, -105.2670217],
+  [40.0032927, -105.2671088],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Regent Drive, within 5 cm of DRAPP 2022; DRAPP 2022 past the drawing"
+
+[[redrawn]]
+place = "Broadway at Regent Drive, northbound, bus lane beside the island"
+way = 400523678
+line = [
+  [40.0032927, -105.2671088],
+  [40.0033331, -105.2672407],
+  [40.0033477, -105.2672841],
+  [40.0033631, -105.2673269],
+  [40.0034344, -105.2675182],
+  [40.0034427, -105.2675391],
+  [40.0035033, -105.2676844],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Regent Drive, within 5 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "Broadway past Regent Drive, northbound, bus lane to the stop"
+way = 43337683
+line = [
+  [40.0035033, -105.2676844],
+  [40.0035639, -105.2678300],
+  [40.0035946, -105.2678880],
+  [40.0036654, -105.2680266],
+  [40.0036963, -105.2680855],
+  [40.0038633, -105.2683976],
+  [40.0038940, -105.2684570],
+  [40.0039135, -105.2684975],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Regent Drive, within 5 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "Broadway past the stop at Regent Drive, northbound"
+way = 1428235475
+line = [
+  [40.0039135, -105.2684975],
+  [40.0039717, -105.2686186],
+  [40.0040000, -105.2686797],
+  [40.0040088, -105.2687007],
+  [40.0040170, -105.2687221],
+  [40.0040405, -105.2687872],
+  [40.0040492, -105.2688083],
+  [40.0040587, -105.2688287],
+  [40.0043234, -105.2693138],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Regent Drive, within 5 cm of DRAPP 2022; DRAPP 2022 past the drawing"
+
+[[redrawn]]
+place = "South Broadway to Table Mesa Drive, southbound"
+way = 371982995
+line = [
+  [39.9874577, -105.2523685],
+  [39.9873521, -105.2521506],
+  [39.9872443, -105.2519345],
+  [39.9871815, -105.2518202],
+  [39.9871494, -105.2517637],
+  [39.9871167, -105.2517078],
+  [39.9870837, -105.2516521],
+  [39.9870391, -105.2515786],
+  [39.9869455, -105.2514362],
+  [39.9868866, -105.2513480],
+  [39.9868744, -105.2513311],
+  [39.9867864, -105.2512142],
+  [39.9867481, -105.2511645],
+  [39.9867219, -105.2511318],
+  [39.9866963, -105.2510982],
+  [39.9866594, -105.2510466],
+  [39.9865994, -105.2509593],
+  [39.9865635, -105.2509105],
+  [39.9865225, -105.2508691],
+  [39.9864528, -105.2507950],
+  [39.9863969, -105.2507363],
+  [39.9862836, -105.2506214],
+  [39.9861547, -105.2504948],
+  [39.9860673, -105.2504127],
+  [39.9859946, -105.2503457],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022; DRAPP 2022 past the drawing"
+
+[[redrawn]]
+place = "South Broadway to Table Mesa Drive, southbound, left-turn lane for buses"
+way = 397189102
+line = [
+  [39.9859946, -105.2503457],
+  [39.9858907, -105.2502547],
+  [39.9858348, -105.2502049],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "South Broadway at Table Mesa Drive, southbound"
+way = 133886684
+line = [
+  [39.9858348, -105.2502049],
+  [39.9857266, -105.2501086],
+  [39.9856965, -105.2500824],
+  [39.9856811, -105.2500701],
+  [39.9856652, -105.2500586],
+  [39.9856487, -105.2500481],
+  [39.9856153, -105.2500282],
+  [39.9855990, -105.2500175],
+  [39.9855832, -105.2500058],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "South Broadway past Table Mesa Drive, northbound"
+way = 130922336
+line = [
+  [39.9856485, -105.2498830],
+  [39.9856643, -105.2498946],
+  [39.9856806, -105.2499054],
+  [39.9857309, -105.2499349],
+  [39.9857473, -105.2499454],
+  [39.9857793, -105.2499681],
+  [39.9858422, -105.2500154],
+  [39.9858890, -105.2500516],
+  [39.9859200, -105.2500765],
+  [39.9859656, -105.2501154],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "South Broadway at the northbound stop past Table Mesa Drive"
+way = 374898139
+line = [
+  [39.9859656, -105.2501154],
+  [39.9860762, -105.2502133],
+  [39.9862143, -105.2503463],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "Broadway onto Regent Drive, right-turn lane with a raised crosswalk"
+way = 194216337
+onto = 1547826228
+lanes = ">drive:right 4.6"
+line = [
+  [40.0032927, -105.2671088],
+  [40.0033532, -105.2671542],
+  [40.0034011, -105.2672205],
+  [40.0034358, -105.2672601],
+  [40.0034847, -105.2673166],
+  [40.0035336, -105.2673734],
+  [40.0035863, -105.2674308],
+  [40.0036318, -105.2674457],
+  [40.0037002, -105.2674295],
+  [40.0037778, -105.2674237],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Regent Drive, within 5 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "Broadway Path to Regent Drive, one path for walking and cycling"
+way = 46938906
+line = [
+  [40.0027675, -105.2651068],
+  [40.0028532, -105.2654350],
+  [40.0029994, -105.2658635],
+  [40.0031009, -105.2662108],
+  [40.0031553, -105.2663182],
+  [40.0032324, -105.2663910],
+  [40.0033310, -105.2664782],
+  [40.0034115, -105.2665454],
+  [40.0034767, -105.2666156],
+  [40.0035188, -105.2666797],
+  [40.0035491, -105.2667544],
+  [40.0035757, -105.2668527],
+  [40.0035875, -105.2669518],
+  [40.0035819, -105.2671068],
+  [40.0035600, -105.2672238],
+  [40.0035399, -105.2673272],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Regent Drive, within 5 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "Broadway Path across Regent Drive"
+way = 205389594
+line = [
+  [40.0035399, -105.2673272],
+  [40.0035323, -105.2673689],
+  [40.0035361, -105.2674384],
+  [40.0035471, -105.2674970],
+  [40.0035659, -105.2675381],
+  [40.0035826, -105.2675682],
+  [40.0036059, -105.2676089],
+  [40.0036382, -105.2676683],
+  [40.0036309, -105.2677867],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Regent Drive, within 5 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "Table Mesa Drive to South Broadway, westbound"
+way = 371063086
+line = [
+  [39.9858103, -105.2494398],
+  [39.9858047, -105.2494621],
+  [39.9857984, -105.2494841],
+  [39.9857845, -105.2495273],
+  [39.9857770, -105.2495485],
+  [39.9857609, -105.2495904],
+  [39.9857480, -105.2496219],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "Table Mesa Drive at South Broadway, westbound"
+way = 41840596
+line = [
+  [39.9857480, -105.2496219],
+  [39.9857006, -105.2497346],
+  [39.9856839, -105.2497762],
+  [39.9856683, -105.2498184],
+  [39.9856611, -105.2498399],
+  [39.9856478, -105.2498836],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "Table Mesa Drive onto South Broadway, right-turn lane with a raised crosswalk"
+way = 371063087
+lanes = ">drive:right 5.0"
+line = [
+  [39.9857480, -105.2496219],
+  [39.9858386, -105.2497204],
+  [39.9858358, -105.2498124],
+  [39.9858346, -105.2499095],
+  [39.9858563, -105.2499648],
+  [39.9859125, -105.2500227],
+  [39.9859710, -105.2500748],
+  [39.9859656, -105.2501154],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"
+
+[[redrawn]]
+place = "South Broadway and Table Mesa Drive, crosswalk to the larger island"
+way = 193507402
+line = [
+  [39.9859045, -105.2499582],
+  [39.9858890, -105.2499170],
+  [39.9858776, -105.2498467],
+  [39.9858531, -105.2498232],
+  [39.9858009, -105.2498230],
+  [39.9857739, -105.2498182],
+]
+confidence = "confirmed"
+source = "City of Boulder's design of May 2026 for Table Mesa Drive, within 7 cm of DRAPP 2022"

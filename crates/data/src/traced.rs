@@ -334,6 +334,7 @@ fn lane(word: &str) -> Result<TracedLane> {
             "right" => TURN_RIGHT,
             "uturn" => TURN_UTURN,
             "green" => GREEN,
+            "red" => RED,
             _ => bail!("no turn is named {turn:?}"),
         };
     }

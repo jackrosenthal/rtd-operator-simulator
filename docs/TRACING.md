@@ -73,7 +73,9 @@ sheet, and `<` before one which runs to the left.  `median` and `center` have
 neither.  Painted buffers take the direction of the lanes beside them.
 
 Turns follow the lane as the arrows show them: `>drive:left`,
-`<drive:through+right`.  A lane without arrows gets no turns.
+`<drive:through+right`.  A lane without arrows gets no turns.  `green` and `red` in
+the same place mark a bike lane or a bus lane with that color from end to end:
+`>bike:green`, `>bus:left+red`.
 
 ### Places by hand
 

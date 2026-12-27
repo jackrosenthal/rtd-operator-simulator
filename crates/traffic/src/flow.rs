@@ -1505,7 +1505,10 @@ impl Traffic {
     fn goes_on(&mut self, s: &Street, lane: usize) -> bool {
         match s.next {
             Next::End => true,
-            Next::Road(_) => s.onward.iter().any(|l| l.from as usize == lane && !l.ends),
+            Next::Road(_) => {
+                let mut links = s.onward.iter();
+                links.any(|l| l.from as usize == lane && !l.ends && !l.reserved)
+            }
             Next::Hub(j, arm) => {
                 let hub = self.streets.hub(j);
                 let mut links = hub
@@ -1514,7 +1517,8 @@ impl Traffic {
                     .filter(|m| m.from == arm && !m.banned)
                     .flat_map(|m| &m.links)
                     .peekable();
-                links.peek().is_none() || links.any(|l| l.from as usize == lane && !l.ends)
+                links.peek().is_none()
+                    || links.any(|l| l.from as usize == lane && !l.ends && !l.reserved)
             }
         }
     }

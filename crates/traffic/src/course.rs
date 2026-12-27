@@ -691,9 +691,13 @@ impl Course {
         match street.next {
             Next::End => Extension::End,
             Next::Road(_) => {
-                let options: Vec<usize> = (0..street.onward.len())
+                let mut options: Vec<usize> = (0..street.onward.len())
                     .filter(|&i| street.onward[i].from == lane)
                     .collect();
+                let reserved = |i: &usize| street.onward[*i].reserved && !choice.bus;
+                if !options.iter().all(reserved) {
+                    options.retain(|i| !reserved(i));
+                }
                 if options.is_empty() {
                     return Extension::End;
                 }
@@ -744,6 +748,11 @@ impl Course {
                             options.push((m, l, appeal(&hub, m) * room.max(0.1).powi(2)));
                         }
                     }
+                }
+                let reserved =
+                    |o: &(usize, usize, f64)| hub.moves[o.0].links[o.1].reserved && !choice.bus;
+                if !options.iter().all(reserved) {
+                    options.retain(|o| !reserved(o));
                 }
                 if options.len() > 1 {
                     let fits = |o: &(usize, usize, f64)| {

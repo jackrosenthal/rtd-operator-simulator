@@ -642,38 +642,6 @@ surface = "Concrete"
 confidence = "confirmed"
 source = "DRAPP 2022, Esri"
 
-[[curb]]
-place = "South Broadway and Table Mesa Drive, corner of the right-turn lane"
-line = [
-  [39.9858844, -105.2499521],
-  [39.9858931, -105.2499818],
-  [39.9859031, -105.2500006],
-  [39.9859219, -105.2500256],
-  [39.9859459, -105.2500506],
-]
-road = 4.0
-walk = 3.0
-surface = "Concrete"
-confidence = "confirmed"
-source = "DRAPP 2022"
-
-[[curb]]
-place = "South Broadway and Table Mesa Drive, northbound stop"
-line = [
-  [39.9859459, -105.2500506],
-  [39.9859680, -105.2500756],
-  [39.9859956, -105.2501069],
-  [39.9860100, -105.2501241],
-  [39.9860392, -105.2501518],
-  [39.9860788, -105.2501878],
-  [39.9861496, -105.2502472],
-]
-road = 4.0
-walk = 3.0
-surface = "Concrete"
-confidence = "confirmed"
-source = "DRAPP 2022"
-
 [[slab]]
 place = "County Highway 93 at the ramp to eastbound I-70, between the lanes"
 ring = [
@@ -974,11 +942,11 @@ source = "RTD station diagram"
 [[bay]]
 stop_id = "12604"
 place = "South Broadway and Table Mesa Drive, northbound"
-front = [39.9861349, -105.2502552]
-heading = 327.2
-sign = [39.9861597, -105.2502378]
+front = [39.9860894, -105.2501761]
+heading = 325.6
+sign = [39.9861137, -105.2501645]
 confidence = "inferred"
-source = "DRAPP 2022: front end of the concrete pad, where RTD placed the stop in 2024; the pole from its shadow"
+source = "Front end of the pad in the City of Boulder's design of May 2026"
 
 [[bay]]
 stop_id = "12348"

@@ -115,6 +115,8 @@ pub struct Link {
     pub line: Line,
     /// The first lane ends here, and squeezes into the next.
     pub ends: bool,
+    /// Leads from a lane for all traffic into a bus lane.
+    pub reserved: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -756,7 +758,7 @@ impl Streets {
             .filter(|&i| travel(e.lanes[i].kind) && e.lanes[i].forward == road.forward())
             .map(|i| Lane {
                 kind: e.lanes[i].kind,
-                turns: e.lanes[i].turns,
+                turns: e.lanes[i].arrows(),
                 width: e.lanes[i].width as f64,
                 line: lane_line(e, i, &drift, road.forward(), start..end),
             })
@@ -831,7 +833,7 @@ impl Streets {
             .filter(|&i| travel(e.lanes[i].kind) && e.lanes[i].forward == road.forward())
             .map(|i| Lane {
                 kind: e.lanes[i].kind,
-                turns: e.lanes[i].turns,
+                turns: e.lanes[i].arrows(),
                 width: e.lanes[i].width as f64,
                 line: lane_line(e, i, &drift, road.forward(), 0.0..end.max(0.5)),
             })
@@ -1380,6 +1382,7 @@ fn link(from: (usize, &Lane), to: (usize, &Lane), gentle: bool) -> Link {
         enter,
         line: connect(p, t, q, u),
         ends: false,
+        reserved: from.1.kind != LaneKind::Bus && to.1.kind == LaneKind::Bus,
     }
 }
 
@@ -1608,9 +1611,14 @@ fn links(entry: &Street, exit: &Street, turn: Turn, through: bool, gentle: bool)
                 .filter(|&i| (entry.lanes[i].kind == LaneKind::Bus) == bus)
                 .filter(|&i| permits(entry, i, turn, through))
                 .collect();
-            let to: Vec<usize> = (0..exit.lanes.len())
+            let mut to: Vec<usize> = (0..exit.lanes.len())
                 .filter(|&k| kind(&exit.lanes[k]))
                 .collect();
+            if bus && to.is_empty() {
+                // Past the bus lane, buses take a lane that opens there.
+                let free = |k: &usize| out.iter().all(|l: &Link| usize::from(l.to) != *k);
+                to = (0..exit.lanes.len()).filter(free).collect();
+            }
             // Lanes keep their order: of the ways to line up as many as
             // possible, the straightest.
             let (n, m) = (from.len(), to.len());

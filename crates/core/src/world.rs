@@ -232,8 +232,15 @@ pub struct Lane {
     /// Traffic travels along `points`.
     pub forward: bool,
     pub width: f32,
-    /// Bitwise OR of the `TURN_*` constants and `GREEN`; 0 when unmarked.
+    /// Bitwise OR of the `TURN_*` constants, `GREEN`, and `RED`; 0 when unmarked.
     pub turns: u8,
+}
+
+impl Lane {
+    /// The `TURN_*` bits, without the color.
+    pub fn arrows(&self) -> u8 {
+        self.turns & (TURN_LEFT | TURN_THROUGH | TURN_RIGHT | TURN_UTURN)
+    }
 }
 
 pub const TURN_LEFT: u8 = 1;
@@ -242,6 +249,8 @@ pub const TURN_RIGHT: u8 = 4;
 pub const TURN_UTURN: u8 = 8;
 /// Marks a bike lane which is green from end to end.
 pub const GREEN: u8 = 16;
+/// Marks a bus lane which is red from end to end.
+pub const RED: u8 = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LaneKind {

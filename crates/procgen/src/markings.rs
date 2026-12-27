@@ -23,7 +23,7 @@ use crate::drape::{Corner, Drape};
 use crate::kit::Color;
 use crate::paint::GroundMaterials;
 use crate::stations::{boulder, mccaslin};
-use crate::{glyphs, ground};
+use crate::{broadway, glyphs, ground};
 
 const LINE: f64 = 0.12;
 const WIDE: f64 = 0.2;
@@ -40,6 +40,8 @@ const LIFT_LINE: f32 = 0.006;
 
 /// Meters from a brick crosswalk to those on other legs.
 const BRICK_REACH: f64 = 25.0;
+/// Longest crosswalk over a lane for right turns, in meters.
+const SLIP: f64 = 8.0;
 
 /// What a junction asks of one end of an edge, in meters from the end.
 #[derive(Clone, Copy, Debug, Default)]
@@ -463,10 +465,18 @@ fn painted(e: &RoadEdge) -> bool {
     e.class != RoadClass::Busway && !e.link
 }
 
+/// Whether a bus lane is for left turns only.
+fn turning_bus(l: &Lane) -> bool {
+    l.kind == LaneKind::Bus && l.arrows() == TURN_LEFT
+}
+
 /// Whether a bus lane runs in the middle of the street, with other traffic to
 /// its right.
 pub fn middle_bus(e: &RoadEdge, i: usize) -> bool {
     let l = &e.lanes[i];
+    if turning_bus(l) {
+        return false;
+    }
     let right = |by: usize| {
         let k = if l.forward {
             i.checked_add(by)
@@ -1021,6 +1031,14 @@ pub fn paint(
                 );
             } else if mccaslin::brick(c.middle()) {
                 brick_crosswalk(painter, c, plan.origin, [m.brick, m.white]);
+            } else if broadway::covers(c.middle()) {
+                if c.ends[0].distance(c.ends[1]) < SLIP {
+                    let side = c.along * (CROSSWALK_WIDTH / 2.0);
+                    let [a, z] = c.ends.map(|p| p - plan.origin);
+                    let q = [a - side, a + side, z + side, z - side];
+                    painter.polygon(m.brick, &q, LIFT_LANE);
+                }
+                crosswalk(painter, b, c, plan.origin, full, m);
             } else if plan.bricks.iter().any(|b| b.distance(p) < BRICK_REACH) {
                 brick_crosswalk(painter, c, plan.origin, [m.brick, m.pad]);
             } else {
@@ -1050,7 +1068,18 @@ pub fn paint(
                 painter.polygon(material, &q, LIFT_LINE);
             }
         }
-        for (shapes, p, way) in boulder::stamps() {
+        for (paint, q) in broadway::paint() {
+            let (material, lift) = match paint {
+                broadway::Paint::Red => (m.red_lane, LIFT_LANE),
+                broadway::Paint::White => (m.white, LIFT_LANE),
+                broadway::Paint::Green => (m.green_lane, LIFT_LINE),
+            };
+            let q = q.map(|c| c - plan.origin);
+            if q.iter().any(|c| c.abs().max_element() < 1000.0) {
+                painter.polygon(material, &q, lift);
+            }
+        }
+        for (shapes, p, way) in boulder::stamps().into_iter().chain(broadway::stamps()) {
             let p = p - plan.origin;
             if full && p.abs().max_element() < 1000.0 {
                 painter.stamp(m.white, &shapes, p, way);
@@ -1350,8 +1379,12 @@ fn edge(
             );
         }
     }
+    let concrete = broadway::concrete(xy(e.points[e.points.len() / 2]));
     // Colored lanes first, below the lines.
     for (i, l) in e.lanes.iter().enumerate() {
+        if concrete && (e.link || l.kind == LaneKind::Bus) {
+            painter.band(m.pad, r, (0.0, len), |s| sides(i, s), LIFT_LANE / 2.0);
+        }
         match l.kind {
             LaneKind::Bus if middle_bus(e, i) => {
                 // Panels only at junctions, under the words.
@@ -1367,7 +1400,7 @@ fn edge(
                     );
                 }
             }
-            LaneKind::Bus if painted(e) && denver => {
+            LaneKind::Bus if painted(e) && denver || l.turns & RED != 0 => {
                 painter.mapped_band(m.red_lane, r, span, |s| sides(i, s), LIFT_LANE, &uv, paved);
             }
             LaneKind::Bike if l.turns & GREEN != 0 => {
@@ -1577,7 +1610,7 @@ fn edge(
                 let arrive = if forward { ends[1] } else { ends[0] };
                 // Lines between two lanes which go straight on stay broken up to
                 // the stop line, as at 20 signals seen in aerials of 2022.
-                let only = |l: &Lane| l.turns != 0 && l.turns & TURN_THROUGH == 0;
+                let only = |l: &Lane| l.arrows() != 0 && l.turns & TURN_THROUGH == 0;
                 let solid = if only(&e.lanes[i]) != only(&e.lanes[i + 1]) {
                     arrive.solid
                 } else {
@@ -1826,11 +1859,12 @@ fn edge(
         for &i in &arriving {
             let l = &e.lanes[i];
             let first = stop_at(i).unwrap_or(end.clear) + STOP_WIDTH;
-            if boulder::stamped(place(i, first + 6.0).0 + plan.origin) {
+            let near = place(i, first + 6.0).0 + plan.origin;
+            if boulder::stamped(near) || l.kind == LaneKind::Bus && broadway::covers(near) {
                 continue;
             }
             if travel(l.kind)
-                && l.turns != 0
+                && l.arrows() != 0
                 && end.stop.is_some()
                 && e.class <= RoadClass::Tertiary
             {

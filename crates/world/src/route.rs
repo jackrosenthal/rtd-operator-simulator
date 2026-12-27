@@ -128,7 +128,7 @@ fn turn_cost(
         a.0.lanes
             .iter()
             .filter(|l| l.forward == a.1 && usable(driver, l))
-            .try_fold(0, |all, l| (l.turns != 0).then_some(all | l.turns));
+            .try_fold(0, |all, l| (l.arrows() != 0).then_some(all | l.arrows()));
     // Markings bind only when every lane has one.  Short edges inside an
     // intersection carry partial markings, so a violation is a cost.
     let banned = marked.is_some_and(|m| {

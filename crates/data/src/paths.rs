@@ -278,7 +278,7 @@ fn set_lane(e: &RoadEdge, forward: bool, ahead: Option<(Move, f64)>, express: bo
     let lanes = bus_lanes(e, forward);
     let find = |f: &dyn Fn(&Lane) -> bool| lanes.iter().rev().find(|(_, l)| f(l)).map(|l| l.0);
     let rightmost = lanes.last()?.0;
-    let through = |l: &Lane| l.turns == 0 || l.turns & TURN_THROUGH != 0;
+    let through = |l: &Lane| l.arrows() == 0 || l.turns & TURN_THROUGH != 0;
     let lane = match ahead {
         Some((Move::Left, d)) if d < 45.0 => {
             find(&|l| l.turns & TURN_LEFT != 0 && l.kind != LaneKind::Express).unwrap_or_else(
@@ -293,7 +293,11 @@ fn set_lane(e: &RoadEdge, forward: bool, ahead: Option<(Move, f64)>, express: bo
         }
         Some((Move::Left, d)) if d < 170.0 => lanes
             .iter()
-            .find(|(_, l)| l.kind == LaneKind::Drive && through(l))
+            .find(|(_, l)| l.kind == LaneKind::Bus && l.arrows() == TURN_LEFT)
+            .or_else(|| {
+                let mut lanes = lanes.iter();
+                lanes.find(|(_, l)| l.kind == LaneKind::Drive && through(l))
+            })
             .map_or(lanes[0].0, |l| l.0),
         Some((Move::KeepLeft, d)) if d < 500.0 => lanes[0].0,
         Some((Move::Right, d)) if d < 45.0 => {
@@ -315,8 +319,8 @@ fn set_lane(e: &RoadEdge, forward: bool, ahead: Option<(Move, f64)>, express: bo
 /// The lane in which a bus stays near a stop, by position in `lanes`: a bus
 /// lane, or the rightmost lane which goes on.
 fn stop_lane(lanes: &[(f64, Lane)]) -> Option<usize> {
-    let through = |l: &Lane| l.turns == 0 || l.turns & TURN_THROUGH != 0;
-    let bus = |l: &Lane| l.kind == LaneKind::Bus && (through(l) || l.turns == TURN_RIGHT);
+    let through = |l: &Lane| l.arrows() == 0 || l.turns & TURN_THROUGH != 0;
+    let bus = |l: &Lane| l.kind == LaneKind::Bus && (through(l) || l.arrows() == TURN_RIGHT);
     let find = |f: &dyn Fn(&Lane) -> bool| lanes.iter().rposition(|(_, l)| f(l));
     find(&bus)
         .or_else(|| find(&|l| l.kind == LaneKind::Drive && through(l)))

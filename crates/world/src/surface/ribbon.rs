@@ -798,14 +798,14 @@ pub fn slip(g: &RoadGraph, street: [EdgeIx; 2], node: NodeIx) -> Option<Side> {
 
 /// Whether vehicles may only turn from a lane.
 fn pocket(l: &Lane) -> bool {
-    l.turns & !GREEN != 0 && l.turns & TURN_THROUGH == 0
+    l.arrows() != 0 && l.turns & TURN_THROUGH == 0
 }
 
 /// Whether a turn lane stops short of the next road, whose lanes `onward` go the
 /// same way.
 fn ends(l: &Lane, next: &RoadEdge, onward: bool) -> bool {
     let mut there = next.lanes.iter().filter(|m| m.forward == onward);
-    pocket(l) && !there.any(|m| pocket(m) && m.turns & !GREEN == l.turns & !GREEN)
+    pocket(l) && !there.any(|m| pocket(m) && m.arrows() == l.arrows())
 }
 
 /// Whether a left-turn lane of `a` ends at `node`, where `b` goes on.  The lanes

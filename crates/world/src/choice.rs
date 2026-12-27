@@ -8,6 +8,8 @@ const SHIFT: f64 = 36.0;
 const WRONG: f64 = 600.0;
 /// Cost of a merge out of a lane which ends.
 const MERGE: f64 = 250.0;
+/// Meters to the side within which one lane leads straight into another.
+const STRAIGHT: f64 = 2.0;
 
 /// One road of a way.
 #[derive(Clone, Debug, Default)]
@@ -31,12 +33,29 @@ impl Stretch {
         lane.kind != LaneKind::Bus && turns != 0 && turns & TURN_THROUGH == 0
     }
 
+    /// Whether a lane is a bus lane which goes on.
+    fn serves(&self, k: usize) -> bool {
+        let lane = &self.lanes[k].1;
+        let turns = lane.turns & (TURN_LEFT | TURN_THROUGH | TURN_RIGHT);
+        lane.kind == LaneKind::Bus && turns != TURN_LEFT
+    }
+
     /// The rightmost bus lane which goes on, or else the rightmost lane.
     fn preferred(&self) -> usize {
-        let serves = |l: &Lane| l.turns & (TURN_LEFT | TURN_THROUGH | TURN_RIGHT) != TURN_LEFT;
-        let bus = |(_, l): &(f64, Lane)| l.kind == LaneKind::Bus && serves(l);
         let last = self.lanes.len().saturating_sub(1);
-        self.lanes.iter().rposition(bus).unwrap_or(last)
+        let bus = (0..self.lanes.len()).rfind(|&k| self.serves(k));
+        bus.unwrap_or(last)
+    }
+
+    /// Lanes for turns which lead straight into a bus lane past the turn, given
+    /// such lanes of the next stretch.
+    fn feeders(&self, next: &Self, feeders: &[bool]) -> Vec<bool> {
+        let leads = |k: usize| {
+            let onto = |m: usize| next.serves(m) || feeders.get(m) == Some(&true);
+            let near = |m: usize| (next.lanes[m].0 - self.lanes[k].0).abs() < STRAIGHT;
+            self.leaves(k) && (0..next.lanes.len()).any(|m| near(m) && onto(m))
+        };
+        (0..self.lanes.len()).map(leads).collect()
     }
 
     fn general(&self) -> impl Iterator<Item = usize> {
@@ -71,10 +90,15 @@ impl Stretch {
 /// the bus lane or the right lane.  A stretch without lanes has no lane.
 pub fn choose_lanes(way: &[Stretch]) -> Vec<Option<usize>> {
     let mut best: Vec<Vec<(f64, usize)>> = vec![Vec::new(); way.len()];
+    let mut feeders: Vec<bool> = Vec::new();
     for (i, s) in way.iter().enumerate().rev() {
         let next = way.get(i + 1);
         let through = s.through && next.is_some_and(|n| !n.lanes.is_empty());
         let links = next.filter(|_| through).map(|n| s.onto(n));
+        feeders = match next {
+            Some(n) if through => s.feeders(n, &feeders),
+            _ => vec![false; s.lanes.len()],
+        };
         let preferred = s.preferred();
         best[i] = (0..s.lanes.len())
             .map(|k| {
@@ -83,7 +107,7 @@ pub fn choose_lanes(way: &[Stretch]) -> Vec<Option<usize>> {
                     Some(to) => k.abs_diff(to) as f64 * WRONG,
                     None => k.abs_diff(preferred) as f64 * s.length,
                 };
-                if let Some(links) = &links {
+                if let Some(links) = links.as_ref().filter(|_| !feeders[k]) {
                     if s.keep.is_none() && s.leaves(k) {
                         cost += WRONG;
                     }
@@ -159,5 +183,11 @@ mod tests {
             ..turn
         };
         assert_eq!(lanes(&[two(), stop, two()]), [1, 2, 1]);
+        // The bus lane begins past the turn, in line with the turn lane.
+        let turn = street(100.0, &[0, 0, TURN_RIGHT]);
+        let mut bus = street(100.0, &[0, 0, TURN_THROUGH]);
+        bus.lanes[2].1.kind = LaneKind::Bus;
+        let way = [two(), turn.clone(), turn, bus, two()];
+        assert_eq!(lanes(&way), [1, 2, 2, 2, 1]);
     }
 }
