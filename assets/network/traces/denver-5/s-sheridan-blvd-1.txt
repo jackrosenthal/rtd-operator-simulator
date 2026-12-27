@@ -84,8 +84,7 @@ stop < 1879/1881.2
 2120 2155 curb@10.5/11.8/13.3 <bus none@9.6 <drive dash@5.9 <drive yturn@1.9 center yturn@-1.7 >drive dash@-5.8 >drive curb@-10
 2155 2186 curb@13.5 <bus none@9.6 <drive dash@5.9 <drive yturn@2 center yturn@-1.7/-1.6 >drive dash@-5.8 >drive curb@-10
 2194 2222 curb@13.5 <bus none@9.6 <drive dash@6 <drive yturn@2.1 center yturn@-1.5 >drive dash@-5.8/-5.7 >drive curb@-9.7
-2233 2240 curb@10.2 <drive dash@6 <drive yy@2.2 shoulder yy@=2/-1.2 center none@-1.4 >drive dash@-5.6 >drive curb@-9.6
-2240 2255 curb@10.2 <drive dash@6 <drive yy@2.3 shoulder yy@-1.4 >drive dash@-5.5 >drive curb@-9.5
+2233 2255 curb@10.2 <drive dash@6 <drive yturn@2.2/2.3 center yturn@-1.4 >drive dash@-5.6/-5.5 >drive curb@-9.6/-9.5
 note 2233 2256 Esri's photo of September 6, 2025, shows the center closed before the crosswalk; 2022 had a two-way left-turn lane here
 stop > 2255/2256.5
 walk 2256.3/2259.5
