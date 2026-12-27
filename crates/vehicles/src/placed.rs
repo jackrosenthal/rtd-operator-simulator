@@ -361,6 +361,64 @@ impl Hinges {
     }
 }
 
+/// Paint, numbers, plates, and dirt.  Returns the image of the numbers and
+/// plates, and adds the materials of this vehicle alone to `covers`.
+fn coat(
+    model: &VehicleModel,
+    uploaded: &Uploaded,
+    up: &Uploader,
+    scene: &mut Scene,
+    id: ModelId,
+    who: &Identity,
+    covers: &mut Vec<MaterialId>,
+) -> Option<TextureId> {
+    let mut marks = None;
+    if let Some(l) = &uploaded.livery {
+        for &node in &model.painted {
+            if let Some(i) = scene.node_instance(id, node) {
+                scene.instance_mut(i).material = l.paint;
+            }
+        }
+        if l.scheme.has_marks() {
+            let (scheme, who) = (l.scheme.clone(), who.clone());
+            let image = up.draw_image(move || scheme.marks(&who));
+            marks = Some(image);
+            let ink = Material {
+                shading: Shading::Decal { wear: 0.0 },
+                ..Material::image(image)
+            };
+            for &node in &l.marks {
+                if let Some(i) = scene.node_instance(id, node) {
+                    let m = up.add_material(&ink);
+                    scene.instance_mut(i).material = Some(m);
+                    covers.push(m);
+                }
+            }
+        }
+    }
+    let days = who.since_wash();
+    let film = Film::worn(model, who, scene.environment.weather.snow_cover);
+    for (n, node) in model.nodes.iter().enumerate() {
+        if let Some(i) = scene.node_instance(id, n) {
+            let i = scene.instance_mut(i);
+            i.dirt = 0.02 + 0.16 * (days * 3.0).fract();
+            // Lenses lie in the body, which casts the shadow.
+            i.cast_shadows = !node.name.starts_with("lamp.");
+        }
+    }
+    if let Some(film) = uploaded.film(model, film) {
+        for &node in &uploaded.grime.nodes {
+            if let Some(i) = scene.node_instance(id, node) {
+                let i = scene.instance_mut(i);
+                i.material = Some(film);
+                i.tint = [0.8 + 0.4 * (days * 7.0).fract(); 3];
+                i.cast_shadows = false;
+            }
+        }
+    }
+    marks
+}
+
 impl Placed {
     /// Puts a picture on a display, at the size in `Screen::pixels`, times
     /// `LED_PIXELS` for LEDs.
@@ -382,6 +440,7 @@ impl Placed {
     ) -> Self {
         let id = scene.add_model(&uploaded.model, transform);
         let mut covers = Vec::new();
+        let marks = coat(model, uploaded, up, scene, id, who, &mut covers);
         let mut cover = |scene: &mut Scene, node: usize, m: &Material| {
             if let Some(i) = scene.node_instance(id, node) {
                 let m = up.add_material(m);
@@ -389,46 +448,6 @@ impl Placed {
                 covers.push(m);
             }
         };
-        let mut marks = None;
-        if let Some(l) = &uploaded.livery {
-            for &node in &model.painted {
-                if let Some(i) = scene.node_instance(id, node) {
-                    scene.instance_mut(i).material = l.paint;
-                }
-            }
-            if l.scheme.has_marks() {
-                let (scheme, who) = (l.scheme.clone(), who.clone());
-                let image = up.draw_image(move || scheme.marks(&who));
-                marks = Some(image);
-                let ink = Material {
-                    shading: Shading::Decal { wear: 0.0 },
-                    ..Material::image(image)
-                };
-                for &node in &l.marks {
-                    cover(scene, node, &ink);
-                }
-            }
-        }
-        let days = who.since_wash();
-        let film = Film::worn(model, who, scene.environment.weather.snow_cover);
-        for (n, node) in model.nodes.iter().enumerate() {
-            if let Some(i) = scene.node_instance(id, n) {
-                let i = scene.instance_mut(i);
-                i.dirt = 0.02 + 0.16 * (days * 3.0).fract();
-                // Lenses lie in the body, which casts the shadow.
-                i.cast_shadows = !node.name.starts_with("lamp.");
-            }
-        }
-        if let Some(film) = uploaded.film(model, film) {
-            for &node in &uploaded.grime.nodes {
-                if let Some(i) = scene.node_instance(id, node) {
-                    let i = scene.instance_mut(i);
-                    i.material = Some(film);
-                    i.tint = [0.8 + 0.4 * (days * 7.0).fract(); 3];
-                    i.cast_shadows = false;
-                }
-            }
-        }
         let mut displays = HashMap::new();
         let mut glass = HashMap::new();
         let cab = |n: &Node| n.meshes.iter().any(|m| m.0 == Level::Cab);
@@ -502,6 +521,43 @@ impl Placed {
                     (glazed.collect(), lamp)
                 }),
             first_view,
+        }
+    }
+
+    /// A vehicle which stands with the lamps and screens off.  Under a roof,
+    /// `shadow` is false.
+    pub fn still(
+        model: &VehicleModel,
+        uploaded: &Uploaded,
+        up: &Uploader,
+        scene: &mut Scene,
+        transform: Transform,
+        who: &Identity,
+        shadow: bool,
+    ) -> Self {
+        let id = scene.add_model(&uploaded.model, transform);
+        let mut covers = Vec::new();
+        let marks = coat(model, uploaded, up, scene, id, who, &mut covers);
+        for n in 0..model.nodes.len() {
+            if let Some(i) = scene.node_instance(id, n) {
+                let i = scene.instance_mut(i);
+                i.cast_shadows &= shadow;
+                if model.nodes[n].name.starts_with("lamp.") || model.glazed(n) {
+                    i.emissive = 0.0;
+                }
+            }
+        }
+        Self {
+            id,
+            leaves: Hinges::new(model, uploaded, scene, id),
+            displays: HashMap::new(),
+            marks,
+            covers,
+            led_pixels: LED_PIXELS,
+            glass: HashMap::new(),
+            lights: Vec::new(),
+            windows: None,
+            first_view: 0,
         }
     }
 

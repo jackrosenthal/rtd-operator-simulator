@@ -40,6 +40,8 @@ pub struct Course {
     limits: Vec<Option<f32>>,
     /// Inside a bus station, every `STEP` meters.
     station: Vec<bool>,
+    /// Where the way through a garage begins and ends.
+    yard: Option<[f64; 2]>,
     pub crossings: Vec<RailCrossing>,
     /// Where the path enters and leaves roundabouts.
     pub roundabouts: Vec<(f64, f64)>,
@@ -244,6 +246,7 @@ impl Course {
             roundabouts,
             ride,
             station: inside,
+            yard: None,
             path: Arc::new(path),
             curves,
             limits,
@@ -260,6 +263,21 @@ impl Course {
         let i = |s: f64| ((s.max(0.0) / STEP) as usize).min(n);
         for l in &mut self.limits[i(from)..i(to)] {
             *l = Some(l.map_or(limit, |l| l.min(limit)));
+        }
+    }
+
+    pub fn yard(&self) -> Option<[f64; 2]> {
+        self.yard
+    }
+
+    /// Makes a part of the way belong to a garage, where 5 mph is the limit.
+    pub fn enclose(&mut self, from: f64, to: f64) {
+        self.yard = Some([from, to]);
+        let n = self.station.len();
+        let i = |s: f64| ((s.max(0.0) / STEP) as usize).min(n);
+        self.station[i(from)..i(to)].fill(true);
+        for v in &mut self.curves[i(from)..i(to)] {
+            *v = v.min(CRAWL);
         }
     }
 

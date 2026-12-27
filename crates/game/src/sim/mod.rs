@@ -21,6 +21,7 @@ pub mod surface;
 mod trouble;
 pub mod turns;
 pub mod written;
+pub mod yard;
 pub mod yield_light;
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
@@ -76,6 +77,7 @@ use crate::sim::printer::Printer;
 use crate::sim::shoulder::Shoulders;
 use crate::sim::street::{Here, Street};
 use crate::sim::surface::{Floor, Grip, Lift, Pad, Rails};
+use crate::sim::yard::Yard;
 use crate::weather;
 
 /// Physics steps per tick of riders, operations, and other vehicles.
@@ -250,6 +252,8 @@ pub struct Sim {
     /// The bus shoulder which the bus is on or beside.
     pub shoulder: Option<shoulder::Beside>,
     pub leg: Leg,
+    /// The player's lane in the garage, when the lanes are known.
+    pub yard: Option<Yard>,
     /// Every turn of the leg, in order.
     pub turns: Vec<Step>,
     /// Front of the vehicle along the leg.
@@ -424,6 +428,10 @@ impl Sim {
         } else {
             Player::Bus(Box::new(Bus::new(&spec)))
         };
+        let yard = day.vehicle(vehicle).garage.and_then(|g| {
+            let garage = &schedule.curated.garages[g.0 as usize];
+            Yard::new(&garage.id, &spec, *numbers.first()?)
+        });
         let cabins = cabin::cabins(&spec, &numbers, player.states().len());
         let controls = cab::at_rest(&spec);
         let density = f64::from(realism.traffic);
@@ -460,6 +468,7 @@ impl Sim {
                 kind: LegKind::Trip(trip),
                 line,
             },
+            yard,
             turns: Vec::new(),
             dist,
             aside: 0.0,
@@ -689,14 +698,20 @@ impl Sim {
                     0
                 };
                 let (to, facing) = self.first_place(t);
-                self.world
-                    .as_ref()
-                    .and_then(|w| leg::between(w, front, heading, to, Some(facing), &out))
+                let inside = |y: &&Yard| y.garage.indoors(front.truncate());
+                let yard = self.yard.as_ref().filter(inside);
+                self.world.as_ref().and_then(|w| match yard {
+                    Some(y) => {
+                        let ahead = f64::from(self.spec.length) + 1.0;
+                        leg::out_of(w, y, ahead, to, facing, &out)
+                    }
+                    None => leg::between(w, front, heading, to, Some(facing), &out),
+                })
             }
-            LegKind::PullIn => self.garage().and_then(|to| {
-                self.world
-                    .as_ref()
-                    .and_then(|w| leg::between(w, front, heading, to, None, &home))
+            LegKind::PullIn => self.world.as_ref().and_then(|w| {
+                let yard = self.yard.as_ref();
+                let lane = yard.and_then(|y| leg::into(w, front, heading, y, &home));
+                lane.or_else(|| leg::between(w, front, heading, self.garage()?, None, &home))
             }),
         };
         self.end_riding();
@@ -819,12 +834,19 @@ impl Sim {
             Phase::Report | Phase::PreTrip | Phase::PullOut if !self.rail() => {
                 let (to, facing) = self.first_place(0);
                 let out = self.routings(&self.schedule, RoutingKind::PullOut);
-                let line = garage
-                    .zip(self.world.as_ref())
-                    .and_then(|(g, w)| leg::between(w, g, None, to, Some(facing), &out));
+                // Meters from the start of the line to the front.
+                let ahead = f64::from(self.spec.length) + 1.0;
+                let world = self.world.as_ref();
+                let lane = world
+                    .zip(self.yard.as_ref())
+                    .and_then(|(w, y)| leg::out_of(w, y, ahead, to, facing, &out));
+                let line = lane.or_else(|| {
+                    let (w, g) = world.zip(garage)?;
+                    leg::between(w, g, None, to, Some(facing), &out)
+                });
                 if let Some(line) = line {
                     self.set_leg(LegKind::PullOut, line);
-                    self.appear(f64::from(self.spec.length) + 1.0);
+                    self.appear(ahead);
                     return;
                 }
                 self.appear(self.first_stop(0));
@@ -1835,18 +1857,35 @@ impl Sim {
             ..Surroundings::default()
         };
         let place = &mut around.place;
-        place.division = self.garage().is_some_and(|g| {
-            let out = matches!(self.ops.phase(), Phase::Report | Phase::PreTrip);
-            let reach = if self.leg.kind == LegKind::PullIn {
-                120.0
-            } else {
-                60.0
-            };
-            let on_leg = matches!(self.leg.kind, LegKind::PullOut) && self.dist < 60.0
-                || matches!(self.leg.kind, LegKind::PullIn)
-                    && self.leg.line.length() - self.dist < 60.0;
-            on_leg || (g.truncate().distance(front.truncate()) < reach && (out || on_leg))
-        });
+        let berthed = match (&self.leg.line, &self.yard) {
+            (Line::Road(c), Some(y)) => c.yard().map(|[from, to]| match self.leg.kind {
+                LegKind::PullIn => {
+                    let there = self.dist > to - 4.0 && self.dist > from;
+                    let lane = y.garage.parks(front.truncate());
+                    let braked = self.controls.parking_brake && lane;
+                    let back = self.ops.phase() == Phase::PostTrip;
+                    (there || braked) && self.speed().abs() < 0.3
+                        || back && y.garage.indoors(front.truncate())
+                }
+                _ => self.dist < to,
+            }),
+            _ => None,
+        };
+        let near = || {
+            self.garage().is_some_and(|g| {
+                let out = matches!(self.ops.phase(), Phase::Report | Phase::PreTrip);
+                let reach = if self.leg.kind == LegKind::PullIn {
+                    120.0
+                } else {
+                    60.0
+                };
+                let on_leg = matches!(self.leg.kind, LegKind::PullOut) && self.dist < 60.0
+                    || matches!(self.leg.kind, LegKind::PullIn)
+                        && self.leg.line.length() - self.dist < 60.0;
+                on_leg || (g.truncate().distance(front.truncate()) < reach && (out || on_leg))
+            })
+        };
+        place.division = berthed.unwrap_or_else(near);
         if self.rail() && matches!(self.ops.phase(), Phase::Report | Phase::PreTrip) {
             place.division = true;
         }

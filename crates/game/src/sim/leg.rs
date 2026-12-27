@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use glam::{DVec2, DVec3};
-use rtd_core::network::{Network, PatternIx, Shape};
+use rtd_core::garages::Garage;
+use rtd_core::network::{Network, PathLeg, PatternIx, Shape};
 use rtd_core::world::{RailGraph, RoadGraph};
 use rtd_schedule::directions::Routing;
 use rtd_schedule::{Limits, Schedule};
@@ -14,6 +15,7 @@ use rtd_ops::input::Track as Kind;
 
 use super::course::{Course, angle_between};
 use super::written;
+use super::yard::Yard;
 
 /// Of a bus, in meters.
 const HALF_WIDTH: f64 = 1.3;
@@ -187,6 +189,128 @@ pub fn between(
     facing: Option<f64>,
     routings: &[&Routing],
 ) -> Option<Line> {
+    let mut path = way(world, from, heading, to, facing, routings)?;
+    if let Some(h) = facing {
+        path = pull_up(&world.roads, path, at_curb(world, to, h), h);
+    }
+    let end = path.length();
+    Some(Line::Road(Course::new(
+        Some(&world.roads),
+        path,
+        &[0.0, end],
+    )))
+}
+
+/// From a lane of a garage to a stop, as [`between`] goes there.  The line begins
+/// `behind` meters behind the front of the lane.
+pub fn out_of(
+    world: &World,
+    yard: &Yard,
+    behind: f64,
+    to: DVec3,
+    facing: f64,
+    routings: &[&Routing],
+) -> Option<Line> {
+    let lane = yard.garage.way_out(yard.lane, behind)?;
+    let [.., before, gate] = lane[..] else {
+        return None;
+    };
+    let heading = (gate - before).to_angle();
+    let gate = gate.extend(yard.garage.floor);
+    let street = way(world, gate, Some(heading), to, Some(facing), routings)?;
+    let street = pull_up(&world.roads, street, at_curb(world, to, facing), facing);
+    let lane = indoors(yard.garage, &lane, street.points[0].z);
+    let within = lane.length();
+    let path = chain(&world.roads, lane, street);
+    let end = path.length();
+    let mut course = Course::new(Some(&world.roads), path, &[0.0, end]);
+    course.enclose(0.0, within);
+    Some(Line::Road(course))
+}
+
+/// Over the streets to a garage, and into a lane.
+pub fn into(
+    world: &World,
+    from: DVec3,
+    heading: Option<f64>,
+    yard: &Yard,
+    routings: &[&Routing],
+) -> Option<Line> {
+    let lane = yard.garage.way_home(yard.lane)?;
+    let [gate, after, ..] = lane[..] else {
+        return None;
+    };
+    let facing = (after - gate).to_angle();
+    let gate = gate.extend(yard.garage.floor);
+    let street = way(world, from, heading, gate, Some(facing), routings)?;
+    let street = pull_up(&world.roads, street, gate, facing);
+    let mut back = lane;
+    back.reverse();
+    let mut lane = indoors(yard.garage, &back, street.points[street.points.len() - 1].z);
+    lane.points.reverse();
+    let start = street.length();
+    let path = chain(&world.roads, street, lane);
+    let end = path.length();
+    let mut course = Course::new(Some(&world.roads), path, &[0.0, end]);
+    course.enclose(start, end);
+    Some(Line::Road(course))
+}
+
+/// The way through a garage's yard, from the hall.  The ground between the hall
+/// and the gate, at `z`, slopes evenly.
+fn indoors(garage: &Garage, way: &[DVec2], z: f64) -> RoadPath {
+    let mut dist = vec![0.0];
+    for w in way.windows(2) {
+        dist.push(dist[dist.len() - 1] + w[0].distance(w[1]));
+    }
+    let end = dist[dist.len() - 1];
+    let door = way.iter().rposition(|p| garage.indoors(*p));
+    let door = door.map_or(0.0, |i| dist[i]);
+    let points = way.iter().zip(&dist).map(|(p, s)| {
+        let t = ((s - door) / (end - door).max(0.1)).clamp(0.0, 1.0);
+        p.extend(garage.floor + (z - garage.floor) * t)
+    });
+    RoadPath {
+        points: points.collect(),
+        dist,
+        legs: vec![PathLeg {
+            edge: None,
+            forward: true,
+            start: 0.0,
+            end: end as f32,
+        }],
+        controls: Vec::new(),
+    }
+}
+
+/// One path after the other.
+fn chain(roads: &RoadGraph, first: RoadPath, then: RoadPath) -> RoadPath {
+    let (mut points, mut dist) = (first.points, vec![0.0]);
+    points.extend(then.points);
+    points.dedup_by(|b, a| a.truncate().distance(b.truncate()) < 0.05);
+    for w in points.windows(2) {
+        dist.push(dist[dist.len() - 1] + w[0].distance(w[1]));
+    }
+    let length = first.dist[first.dist.len() - 1] as f32;
+    let mut legs = first.legs;
+    legs.extend(then.legs.into_iter().map(|mut l| {
+        l.start += length;
+        l.end += length;
+        l
+    }));
+    RoadPath::new(roads, points, dist, legs)
+}
+
+/// A drive over the streets, onto the line from the start, and in the lane to the
+/// end.
+fn way(
+    world: &World,
+    from: DVec3,
+    heading: Option<f64>,
+    to: DVec3,
+    facing: Option<f64>,
+    routings: &[&Routing],
+) -> Option<RoadPath> {
     let route = [(heading, facing), (heading, None), (None, None)]
         .into_iter()
         .find_map(|(h, f)| world.route_between(from, h, to, f, Driver::Bus))?;
@@ -212,13 +336,7 @@ pub fn between(
         Some(h) => join(&world.roads, path, from, h),
         None => path,
     };
-    let path = match facing {
-        Some(h) => pull_up(&world.roads, path, at_curb(world, to, h), h),
-        None => path,
-    };
-    let end = path.length();
-    (path.points.len() > 1 && end > 5.0)
-        .then(|| Line::Road(Course::new(Some(&world.roads), path, &[0.0, end])))
+    (path.points.len() > 1 && path.length() > 5.0).then_some(path)
 }
 
 /// A line across open ground.

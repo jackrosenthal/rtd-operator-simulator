@@ -46,7 +46,7 @@ use rtd_core::pack;
 pub use calendar::DayType;
 pub use calls::Connection;
 pub use curated::{Confidence, Curated, GarageIx, SpecIx};
-pub use day::{Call, Day, Vehicle, VehicleIx};
+pub use day::{Call, Day, Kept, Vehicle, VehicleIx};
 pub use fleet::Equipment;
 pub use motion::{Leg, LegKind, Placement, along};
 pub use posted::{Limits, Posted};

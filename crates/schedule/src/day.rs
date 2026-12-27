@@ -86,6 +86,23 @@ pub struct Call {
     pub seq: u16,
 }
 
+/// A bus which a garage keeps.
+#[derive(Clone, Debug)]
+pub struct Kept {
+    pub number: u32,
+    pub spec: SpecIx,
+    /// The day's pull-outs, each with the pull-in.
+    pub work: Vec<[ServiceTime; 2]>,
+}
+
+impl Kept {
+    /// Whether the bus stands in the garage at `t`.
+    pub fn home(&self, t: f64) -> bool {
+        let out = |w: &[ServiceTime; 2]| (f64::from(w[0].0)..f64::from(w[1].0)).contains(&t);
+        !self.work.iter().any(out)
+    }
+}
+
 pub(crate) struct CallTable {
     /// Per stop, the range of `calls`; one longer than the stops.
     starts: Vec<u32>,
@@ -197,6 +214,33 @@ impl Day {
             )
         });
         all
+    }
+
+    /// The buses which a garage keeps, the next to leave after midnight first,
+    /// and the spares last.
+    pub fn kept(&self, garage: GarageIx) -> Vec<Kept> {
+        let mut work: FxHashMap<u32, Vec<[ServiceTime; 2]>> = FxHashMap::default();
+        for v in self.vehicles.iter().filter(|v| v.mode == Mode::Bus) {
+            for &n in &v.equipment.fleet_numbers {
+                let spans = work.entry(n).or_default();
+                spans.push([v.pull_out(), v.pull_in()]);
+            }
+        }
+        let rosters = self.schedule.curated.rosters.iter();
+        let mut out: Vec<Kept> = rosters
+            .filter(|((g, _), _)| *g == garage)
+            .flat_map(|((_, spec), numbers)| numbers.iter().map(move |n| (*spec, *n)))
+            .map(|(spec, number)| Kept {
+                number,
+                spec,
+                work: work.remove(&number).unwrap_or_default(),
+            })
+            .collect();
+        out.sort_by_key(|k| {
+            let leaves = k.work.iter().map(|w| w[0].0).filter(|t| *t >= 0).min();
+            (leaves.unwrap_or(i32::MAX), k.number)
+        });
+        out
     }
 
     /// The vehicle working a block, e.g., to follow a vehicle from one `Day`

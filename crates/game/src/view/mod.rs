@@ -12,6 +12,7 @@ mod displays;
 mod doors;
 pub mod exhibit;
 mod fleet;
+mod garaged;
 pub mod lot;
 pub mod outdoors;
 pub mod own;
@@ -51,6 +52,7 @@ use bodies::Body;
 use camera::{Look, Mode, Rig, Subject};
 use crowd::People;
 use fleet::Drawn;
+use garaged::Garaged;
 use outdoors::Outdoors;
 use parked::Parked;
 use props::Props;
@@ -86,6 +88,7 @@ pub struct View {
     pub people: People,
     props: Props,
     parked: Parked,
+    garaged: Garaged,
     lot: lot::Lot,
     pub mirrors: bool,
     marker: InstanceId,
@@ -138,6 +141,7 @@ impl View {
             people,
             props: Props::default(),
             parked: Parked::default(),
+            garaged: Garaged::default(),
             lot: lot::Lot::default(),
             mirrors: settings.mirror_resolution > 0,
             lamp,
@@ -158,6 +162,7 @@ impl View {
         self.people.clear(&mut self.scene);
         self.props.clear(&mut self.scene);
         self.lot.clear(&mut self.scene);
+        self.garaged.clear(&mut self.scene, self.palette.uploader());
         self.drop_own();
         self.shop.tidy([1, 6]);
     }
@@ -229,10 +234,13 @@ impl View {
         self.tiles.doors()
     }
 
-    /// Cars around the player's vehicle which only the scenery holds.
+    /// Cars and buses around the player's vehicle which only the scenery holds.
     pub fn parked(&self, sim: &Sim) -> Vec<Segment> {
         let front = sim.poses(1.0)[0].0.truncate();
-        self.parked.solids(front, f64::from(sim.spec.length) + 25.0)
+        let radius = f64::from(sim.spec.length) + 25.0;
+        let mut out = self.parked.solids(front, radius);
+        out.extend(self.garaged.solids(front, radius));
+        out
     }
 
     /// Waits for models and people, for a picture.
@@ -243,9 +251,16 @@ impl View {
         self.set_sky(&Outdoors::of(sim, 1.0), eye);
         self.tiles.fineness = 1.0 / f64::from(self.renderer.settings().lod_bias);
         self.tiles.finish(&mut self.scene, eye);
-        self.shop.finish();
         self.road.finish();
-        self.park(&Outdoors::of(sim, 1.0), eye);
+        // The first pass orders the buses of a garage.
+        loop {
+            self.park(&Outdoors::of(sim, 1.0), eye);
+            self.shop.finish();
+            if !self.garaged.absent {
+                break;
+            }
+            self.renderer.flush_uploads();
+        }
         self.scene.label = "people";
         self.people.finish(&mut self.scene);
     }
@@ -323,6 +338,7 @@ impl View {
         self.tiles.waiting() == 0
             && self.renderer.ready()
             && !self.parked.absent
+            && !self.garaged.absent
             && (modeled || !shop::modeled(&sim.spec))
     }
 
@@ -344,10 +360,15 @@ impl View {
     }
 
     fn park(&mut self, out: &Outdoors<'_>, eye: DVec2) {
+        /// Time in a frame for buses in garages.
+        const LIMIT: Duration = Duration::from_millis(2);
         let (rooms, fleet) = (self.tiles.rooms(), &self.fleet);
         let drawn = |v| fleet.contains_key(&v);
         self.parked
             .update(&mut self.scene, &self.road, rooms, out, eye, drawn);
+        let up = self.palette.uploader();
+        self.garaged
+            .update(&mut self.scene, &mut self.shop, up, out, eye, Some(LIMIT));
     }
 
     fn set_sky(&mut self, out: &Outdoors<'_>, eye: DVec2) {

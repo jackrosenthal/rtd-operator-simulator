@@ -157,6 +157,22 @@ return the shape from there as well.
 `cargo run --release -p rtd-procgen --example solids` lists the places where
 these stand closest to the lines which buses drive.
 
+## Garages
+
+`assets/network/garages.toml` holds the walls, doors, and lanes of a garage, and
+the ways between the lanes and the street.  `rtd_core::garages` reads the file.
+A garage in the file gets:
+
+- a level floor, laid as a tile loads, so that the packs stay as they are
+- the building in `crates/procgen/src/stations/garages/`, with the walls and
+  columns as solids in place of the map's building
+- a line for the player from a lane to the street, and back
+  (`leg::out_of` and `leg::into`)
+- the buses which the schedule leaves there at each hour (`sim/yard.rs` gives
+  each a spot, and `view/garaged.rs` shows them)
+
+At other garages, a shift starts and ends at the garage's point in the road graph.
+
 ## Curated data
 
 Facts missing from public feeds live in version control as TOML, compiled from

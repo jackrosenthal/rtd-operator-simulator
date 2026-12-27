@@ -778,6 +778,7 @@ fn around<'a>(
         patrons: &[],
         tick: 0.0,
         own: None,
+        home: None,
     }
 }
 

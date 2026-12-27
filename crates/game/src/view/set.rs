@@ -11,6 +11,7 @@ use rustc_hash::FxHashMap;
 use super::camera::Mode;
 use super::crowd::People;
 use super::fleet::Drawn;
+use super::garaged::Garaged;
 use super::outdoors::Outdoors;
 use super::parked::Parked;
 use super::props::Props;
@@ -29,6 +30,7 @@ pub struct Set {
     people: People,
     props: Props,
     parked: Parked,
+    garaged: Garaged,
     last: Option<(Mode, DVec3)>,
     /// Meters from the camera within which vehicles show.
     pub reach: f64,
@@ -37,7 +39,8 @@ pub struct Set {
 impl Set {
     /// Whether streets, vehicles, and people all have their final look.
     pub fn settled(&self) -> bool {
-        !self.absent && !self.parked.absent && self.tiles.settled() && self.people.dressed()
+        let vehicles = !self.absent && !self.parked.absent && !self.garaged.absent;
+        vehicles && self.tiles.settled() && self.people.dressed()
     }
 
     /// Meters from the camera within which people on the sidewalks show.
@@ -82,6 +85,7 @@ impl View {
             people: self.people.beside(),
             props: Props::default(),
             parked: Parked::default(),
+            garaged: Garaged::default(),
             last: None,
             reach: FLEET_REACH,
         }
@@ -95,6 +99,7 @@ impl View {
         std::mem::swap(&mut self.people, &mut set.people);
         std::mem::swap(&mut self.props, &mut set.props);
         std::mem::swap(&mut self.parked, &mut set.parked);
+        std::mem::swap(&mut self.garaged, &mut set.garaged);
         std::mem::swap(&mut self.last, &mut set.last);
     }
 
@@ -169,6 +174,7 @@ impl View {
         set.people.clear(&mut set.scene);
         set.props.dispose(&mut set.scene, up);
         set.parked.clear(&mut set.scene);
+        set.garaged.clear(&mut set.scene, up);
         set.tiles.clear(&mut set.scene);
         // Dropping takes longer than a frame.
         std::thread::spawn(move || set.tiles.dispose());
