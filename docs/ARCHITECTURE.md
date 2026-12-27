@@ -228,7 +228,8 @@ OpenStreetMap gives the lanes, and three later sources correct them, in order:
    checked the photo.  Elsewhere, e.g., in shade, on new asphalt, or where a
    city repainted the street since, the street keeps the map's lanes.
 2. `assets/network/lane-corrections.toml`: lanes read by eye.  Each entry names
-   the street, both ends, the photos, and the place.
+   the street, both ends, the photos, and the place.  `rebuilt = true` skips step 3
+   for streets rebuilt since DRCOG's outlines.
 3. DRCOG's pavement outlines: `lanes::fit` widens or narrows the lanes to fill
    the pavement, and moves the centerline to the middle.  Where the lanes do
    not fit, parking or a shoulder comes or goes, and the blocks of a street

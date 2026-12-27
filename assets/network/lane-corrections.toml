@@ -5,6 +5,9 @@
 # to end.  A `median` is raised, and a
 # `shoulder` between lanes is a painted buffer.
 #
+# `rebuilt = true` keeps DRCOG's outlines of the pavement, which are older than
+# the street, from changing the widths and the line.
+#
 # DRAPP dates from 2022, NAIP from 2023-09-25, and Esri from 2025-09-06 in
 # Denver, and from 2025-10-22 in Boulder, unless `source` gives a date.
 

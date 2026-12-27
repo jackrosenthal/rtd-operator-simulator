@@ -692,7 +692,9 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[Origin], osm: &Osm) {
     // narrowest place, since long vehicles need all of the pavement there.
     let bends: Vec<(usize, Fitted)> = (0..around.len())
         .into_par_iter()
-        .filter(|&i| fitted[i].is_none() && !known[i] && !rounds.contains(&roads.edges[i].way))
+        .filter(|&i| {
+            fitted[i].is_none() && known[i] == Origin::Map && !rounds.contains(&roads.edges[i].way)
+        })
         .filter_map(|i| {
             let (a, pts) = (around[i].attr, around[i].pts);
             let [lane] = a.lanes[..] else {
