@@ -28,7 +28,7 @@ use crate::stations::{self, freeride, junction, mccaslin, plaza, union};
 use crate::streets::Streets;
 use crate::yards::Yards;
 use crate::{
-    Placed, TileInput, curbs, median, parking, paving, rail, rocks, seams, structures, wear,
+    Placed, TileInput, curbs, mall, median, parking, rail, rocks, seams, structures, wear,
 };
 
 /// Surfaces that shade smoothly into each other.
@@ -139,6 +139,7 @@ struct Setting<'a> {
     strips: &'a [median::Strip],
     /// Rock and forest floor of the mountains.
     cliffs: Option<&'a Cliffs>,
+    mall: Option<&'a mall::Street>,
 }
 
 /// What an end of a road meets.
@@ -362,6 +363,7 @@ fn mesh(
         urban,
         strips,
         cliffs,
+        mall,
     } = *setting;
     let fine = rims.is_some();
     let origin = input.tile.id.origin();
@@ -382,11 +384,6 @@ fn mesh(
     let grid = grid(input);
     let tile = input.tile;
     let shade = Shade::new(tile);
-    let mall = |t: &Triangle| {
-        t.ground == Ground::Paving
-            || t.edge
-                .is_some_and(|e| b.roads.edges[e.ix()].class == RoadClass::Busway)
-    };
     let beside_track = |p: Vec2| {
         let near = urban.streets.tracks(p + origin.as_vec2(), 6.0);
         near.iter().any(|t| {
@@ -447,10 +444,10 @@ fn mesh(
         m.yard,
         m.lot,
         m.pavers,
-        m.mall,
         m.station,
         m.banded,
     ];
+    let hard = [&hard[..], &m.mall.granite()].concat();
     let middle = |t: &Triangle, positions: &[Vec3]| {
         let sum: Vec2 = t.v.iter().map(|&i| positions[i as usize].truncate()).sum();
         sum / 3.0
@@ -610,8 +607,14 @@ fn mesh(
         if open && t.v.iter().any(|&i| rockiness(i) > 0.0) {
             (material, look) = (m.slope, Look::Slope);
         }
-        if material == m.pavers && mall(t) {
-            material = m.mall;
+        if [m.pavers, m.sidewalk].contains(&material)
+            && let Some(mall) = mall
+        {
+            let corners =
+                t.v.map(|i| origin + positions[i as usize].truncate().as_dvec2());
+            if let Some(granite) = mall.granite(corners, t.ground, &m.mall) {
+                (material, look) = (granite, Look::Street);
+            }
         }
         let outdoors = sheet.level != Level::Tunnel;
         if outdoors && material == m.sidewalk && plaza::paved(origin + center.as_dvec2()) {
@@ -764,8 +767,8 @@ fn mesh(
                 const WHOLE: f64 = 12.0;
                 let start = (grid.rotate(origin) / WHOLE).floor() * WHOLE;
                 (grid.rotate(at) - start).as_vec2()
-            } else if material == m.mall {
-                (paving::uv(at) - paving::uv(origin).floor()).as_vec2()
+            } else if let Some(uv) = mall.and_then(|s| s.uv(at, material, &m.mall)) {
+                uv
             } else if material == m.station {
                 plaza::uv(at)
             } else if material == m.banded {
@@ -1903,10 +1906,12 @@ pub fn build(
         .map(|c| c.middle() - origin)
         .collect();
     let cliffs = Cliffs::new(input, builder);
+    let mall = mall::Street::near(builder, origin);
     let setting = Setting {
         urban: &urban,
         strips: &strips,
         cliffs: cliffs.as_ref(),
+        mall: mall.as_ref(),
     };
     let shown = |s: &&Sheet| !plaza::footbridge(s, origin);
     let dress = |out: &mut MeshData, sheets: &[Sheet], full: bool| {
@@ -1929,6 +1934,9 @@ pub fn build(
                     m,
                 );
                 if s.part == 0 {
+                    if let Some(mall) = &mall {
+                        mall.warn(&drape, out, builder, origin, m);
+                    }
                     rocks::gullies(out, input.tile, &drape, m);
                     yards.wear(out, builder, input.tile, &drape, &plan.edges, m);
                 }

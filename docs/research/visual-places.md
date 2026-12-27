@@ -510,8 +510,28 @@ finishes, which match nearby street lamps:
 - Construction finished on 2025-10-04, and FreeRide buses run the full length again
   ([RTD][freeride]).  Treat photos before 2022 as outdated for paving, trees, and
   lane layout.
-- Paving is granite in two grays, laid as stepped diamonds.  The buses share the
-  same surface, now in the middle of each block, with a flush edge.
+- The rebuilt paving runs from Market Street to Broadway, in dark gray, light
+  gray, and red granite.  Diamonds are cut smooth, not stepped.  Between Wazee and
+  Market, the street has asphalt, curbs, and brick walks.  See the [city's plans and
+  photos][st16-city], and the [drone photo][st16-enr] of a finished block.
+- The busway is 24 ft wide, for two lanes without a median.  From Arapahoe to
+  Tremont both walks are 28 ft wide.  From Market to Arapahoe, and from Tremont to
+  Broadway, the southwest walk is 24 ft wide, and the northeast walk is 32 ft wide.
+- What tells the busway from the walks:
+  - The busway has square pavers of about 8 in with wide, dark joints.  The walks
+    have half pavers in running bond, with thin joints.
+  - Along the edge lie two rows of long, smooth, paler stones, about 0.75 m wide
+    together, with a dark drain slot between.
+  - Outside of the stones follow about 0.55 m of small, rough cobbles in rows along
+    the edge, as [photos of May 2026][st16-2026] show.
+  - The pattern changes at the edge.  From Arapahoe to Tremont, the busway has the
+    large diamonds.  Elsewhere the northeast walk has them.
+- The edge is flush, except for about 40 ft of low curb at each stop.  People who
+  are blind tested the first pavers, and [asked for an edge][st16-pavers] which a
+  cane finds more easily.  The cobbles are the answer.
+- White tiles with domes cross the ends of the walks at each cross street, and
+  return about 5 m along the busway.
+- Cross streets are plain asphalt or concrete with white crosswalks.
 - Furniture: black box planters and ribbed dark tubs, wood benches, yellow, orange,
   and turquoise chairs, and dark slatted shade frames.  The three-post lamps with
   clear globes returned.
@@ -669,6 +689,10 @@ Sources: [seasons-light, snow-winter] and project photos 207, 2026-02-21; 221,
 [fedsurvey]: https://codot.gov/projects/studies/denvermetrobrt/federal-brt-survey
 [fedbrt]: https://www.codot.gov/projects/studies/denvermetrobrt/federalbrt
 [freeride]: https://www.rtd-denver.com/community/news/rtd-freeride-to-resume-full-service-today-on-16th-street-from-union-station-to-civic-center
+[st16-city]: https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/16th-Street-Mall
+[st16-2026]: https://commons.wikimedia.org/wiki/File:16th_Street_FreeRide_(55243099453).jpg
+[st16-enr]: https://www.enr.com/articles/59304-denver-reimagines-its-renowned-16th-street-mall
+[st16-pavers]: https://www.rtd-denver.com/community/news/2023/public-feedback-inspires-improved-paver-design-the-16th-street-mall-transitway-and
 [canyon]: https://www.codot.gov/news/2020/november-2020/paving-complete-in-boulder-canyon
 [displays]: https://www.rtd-denver.com/community/news/2026/rtd-updates-live-digital-displays-to-improve-real-time-information
 [sah]: https://sah-archipedia.org/node/8035

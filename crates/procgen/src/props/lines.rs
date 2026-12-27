@@ -1,8 +1,8 @@
 //! Fences, walls, guard rails, hedges, and power lines.
 
-use glam::{Vec2, Vec3};
+use glam::{DVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{LaneKind, Line, LineKind, PropKind, RailKind, RoadClass, Tile};
+use rtd_core::world::{LaneKind, Line, LineKind, Prop, PropKind, RailKind, RoadClass, Tile};
 use rtd_render::Surface;
 use rtd_world::Obstacle;
 use rtd_world::surface::{Ground, Hit, Level, TileSurface};
@@ -12,6 +12,7 @@ use super::items::{BLACK, Banner, Item, POLE_HEIGHT, WIRES, galvanized};
 use super::{Site, growth};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
+use crate::mall::Street;
 use crate::stations::plaza;
 use crate::streets::{Streets, Track};
 use crate::trees::undergrowth::Growth;
@@ -955,55 +956,43 @@ pub(super) fn lanterns(s: &mut Site) {
 
 /// Lamps, tubs, and planters of 16th Street, as rebuilt in 2025.
 pub(super) fn mall(s: &mut Site) {
-    let roads = s.input.roads;
-    for &e in &s.input.tile.roads {
-        let edge = &roads.edges[e.ix()];
-        let name = edge.name.map(|n| roads.names[n as usize].as_str());
-        if edge.class != RoadClass::Busway || name != Some("16th Street") {
-            continue;
+    let Some(street) = Street::new(s.input.roads, &s.input.tile.roads) else {
+        return;
+    };
+    let origin = s.origin.truncate();
+    let place = |s: &Site, q: DVec2| -> Option<Vec3> {
+        let tile = (q - origin).cmpge(DVec2::ZERO) & (q - origin).cmplt(DVec2::splat(TILE_SIZE));
+        let q = q.as_vec2();
+        let z = s
+            .streets
+            .nearest(q, 15.0, |_| true)
+            .filter(|_| tile.all())?
+            .z;
+        let clear = s.streets.clearance(q) > 1.2
+            && s.street(q, z).is_none_or(|h| !h.1)
+            && s.streets.signalized(q, 14.0).is_none()
+            && !s.input.tile.buildings.iter().any(|b| {
+                let r = ring(&b.footprint.outer);
+                contains(&r, q) || crate::kit::edge_distance(&r, q) < 1.0
+            });
+        clear.then(|| q.extend(s.ground(q, z)))
+    };
+    let turn = |dir: DVec2| dir.to_angle() as f32 + std::f32::consts::FRAC_PI_2;
+    for (q, dir) in street.row(true) {
+        if let Some(at) = place(s, q) {
+            super::lamp_post(s, Item::Mall, at, turn(dir));
         }
-        let points: Vec<Vec3> = edge.points.iter().map(|&p| Vec3::from(p)).collect();
-        let half = edge.width() / 2.0;
-        for w in points.windows(2) {
-            let (a, z) = (w[0].truncate(), w[1].truncate());
-            let len = a.distance(z);
-            let dir = (z - a).normalize_or(Vec2::X);
-            // Count from a fixed line, so that pieces of a street agree.
-            let from = a.dot(dir);
-            let mut k = (from / 7.0).ceil();
-            while k * 7.0 < from + len {
-                let along = a + dir * (k * 7.0 - from);
-                let item = match k.rem_euclid(6.0) as u32 {
-                    0 | 3 => Item::Mall,
-                    1 => Item::Tub,
-                    4 => Item::BoxPlanter,
-                    _ => {
-                        k += 1.0;
-                        continue;
-                    }
-                };
-                k += 1.0;
-                for side in [-1.0, 1.0] {
-                    let q = along + dir.perp() * side * (half + 1.7);
-                    let clear = s.streets.clearance(q) > 1.2
-                        && s.street(q, w[0].z).is_none_or(|h| !h.1)
-                        && s.streets.signalized(q, 14.0).is_none()
-                        && !s.input.tile.buildings.iter().any(|b| {
-                            let r = ring(&b.footprint.outer);
-                            contains(&r, q) || crate::kit::edge_distance(&r, q) < 1.0
-                        });
-                    if !clear {
-                        continue;
-                    }
-                    let at = q.extend(s.ground(q, w[0].z));
-                    let heading = dir.y.atan2(dir.x) + std::f32::consts::FRAC_PI_2;
-                    if item == Item::Mall {
-                        super::lamp_post(s, item, at, heading);
-                    } else {
-                        s.add(item, at, heading);
-                    }
-                }
-            }
+    }
+    for (i, (q, dir)) in street.row(false).enumerate() {
+        let trunk = |p: &Prop| {
+            let at = Vec3::from(p.pos).truncate();
+            matches!(p.kind, PropKind::Tree { .. }) && at.distance(q.as_vec2()) < 1.5
+        };
+        if let Some(at) = place(s, q)
+            && !s.input.tile.props.iter().any(trunk)
+        {
+            let item = [Item::Tub, Item::BoxPlanter][i / 2 % 2];
+            s.add(item, at, turn(dir));
         }
     }
 }
