@@ -1456,7 +1456,7 @@ street = "South Broadway"
 from = [39.705620, -104.987556]
 to = [39.704300, -104.987522]
 lanes = ">bike 3.2 median 0.9 >shoulder 1.1 >drive 3.0 >drive 3.0 >drive 3.1 >bus 4.0"
-source = "Denver's map of 2025-12-05 for the bikeway, DRAPP for the curbs and the paint"
+source = "Denver's map of 2025-12-05 for the bikeway, DRAPP for the curbs and the lane lines; no photo shows the final paint, so the widths of the bikeway and the buffer are inferred"
 place = "Center Avenue to Exposition Avenue"
 
 [[lanes]]
@@ -1464,24 +1464,32 @@ street = "South Broadway"
 from = [39.704280, -104.987522]
 to = [39.704000, -104.987523]
 lanes = ">bike 3.2 median 0.9 >shoulder 1.1 >drive:left+through 3.0 >drive:through 3.0 >drive:through 3.1 >bus:right 4.0"
-source = "Denver's map of 2025-12-05 for the bikeway, DRAPP for the curbs and the paint"
+source = "Denver's map of 2025-12-05 for the bikeway, DRAPP for the curbs and the lane lines; no photo shows the final paint, so the widths of the bikeway and the buffer are inferred"
 place = "At Exposition Avenue"
 
 [[lanes]]
 street = "South Broadway"
 from = [39.703780, -104.987509]
 to = [39.703380, -104.987501]
-lanes = ">parking 2.3 >drive 3.2 >drive 3.2 >drive 3.2 >drive 3.2 >drive 3.2"
-source = "OpenStreetMap, 2026; DRAPP"
+lanes = ">parking 2.3 >drive 4.3 >drive 3.1 >drive 3.0 >drive 2.9 >drive 4.0"
+source = "DRAPP; OpenStreetMap of 2026 has the same count"
 place = "South of Exposition Avenue"
 
 [[lanes]]
 street = "South Broadway"
 from = [39.703330, -104.987500]
-to = [39.702770, -104.987518]
-lanes = ">parking 2.3 >drive:through 3.2 >drive:through 3.2 >drive:through 3.2 >drive:right 3.2 >drive:right 3.2"
-source = "OpenStreetMap, 2026; DRAPP"
+to = [39.703000, -104.987511]
+lanes = ">parking 2.3 >drive:through 4.3 >drive:through 3.1 >drive:through 3.0 >drive:right 2.9 >drive:right 4.0"
+source = "DRAPP; turns from OpenStreetMap, 2026"
 place = "Two lanes to the ramp"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.702980, -104.987512]
+to = [39.702770, -104.987518]
+lanes = ">drive:through 4.4 >drive:through 3.2 >drive:through 3.0 >drive:right 3.2 >drive:right 3.5"
+source = "DRAPP; turns from OpenStreetMap, 2026"
+place = "Two lanes to the ramp, past the parking"
 
 [[lanes]]
 street = "East Exposition Avenue"
@@ -1503,7 +1511,7 @@ place = "At Lincoln Street"
 street = "West Exposition Avenue"
 from = [39.703874, -104.989200]
 to = [39.703880, -104.988420]
-lanes = "<parking 2.4 <drive 3.9 >drive 4.1 >shoulder 2.9"
+lanes = "<parking 2.4 <drive 3.9 >drive 7.0"
 source = "DRAPP"
 place = "East of Bannock Street"
 
