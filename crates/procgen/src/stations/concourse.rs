@@ -43,7 +43,8 @@ const KERBS: [f32; 2] = [17.4, 39.6];
 /// hall, and over the lanes.
 const LANES: f32 = 4.75;
 const LOW: f32 = 4.85;
-const ROOF: f32 = 5.3;
+/// Daylight shows on what stands less than about 0.5 m below a street.
+const ROOF: f32 = 4.9;
 /// Where the street lies high enough above the lanes for the highest ceiling.
 const SPAN: [f32; 2] = [ENDS[0] + 18.0, ENDS[1] - 3.0];
 /// Lamps which hang over the bus lanes.
