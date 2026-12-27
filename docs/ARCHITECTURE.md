@@ -292,6 +292,9 @@ lanes which overlap or leave the pavement, run `rtd-data inspect curbs`.  To
 list the places where bus paths run against traffic, run
 `rtd-data inspect against`.
 
+`assets/network/stall-marks.toml` lists the rows of T marks between parking stalls.
+Parking lanes elsewhere have no marks.
+
 `assets/network/freeway-surfaces.tsv` corrects concrete and asphalt on freeways
 and highways.  To measure the surfaces again, run `rtd-data inspect surfaces`.
 

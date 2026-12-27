@@ -2,14 +2,17 @@
 
 use std::cell::LazyCell;
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
 use glam::{DVec2, Vec2};
 use rtd_core::world::*;
+use rtd_core::{assets, geo};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
 use rtd_world::surface::junction::{Arm, STOP_WIDTH};
 use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, continuation, length, street, xy};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
+use serde::Deserialize;
 
 use crate::buildings::district::{District, district, in_boulder};
 use crate::drape::{Corner, Drape};
@@ -288,8 +291,37 @@ enum Style {
     /// Solid to the left, and broken to the right, along the points.
     SolidBroken,
     BrokenSolid,
-    /// Ticks between parked cars.
+    /// T marks between parked cars, where [`painted`] has them.
     Stalls,
+}
+
+/// A row of T marks, from the first to the last, in latitude and longitude.
+#[derive(Deserialize)]
+struct Row {
+    from: [f64; 2],
+    to: [f64; 2],
+}
+
+#[derive(Deserialize)]
+struct RowsFile {
+    row: Vec<Row>,
+}
+
+static ROWS: LazyLock<Vec<[DVec2; 2]>> = LazyLock::new(|| {
+    let file: RowsFile = assets::load("network/stall-marks.toml").expect("rows of stalls");
+    let ends = |r: &Row| [r.from, r.to].map(|p| geo::project(p[0], p[1]));
+    file.row.iter().map(ends).collect()
+});
+
+/// Whether the stalls beside a parking lane have marks at a point of its edge.
+fn painted(p: DVec2) -> bool {
+    /// Meters between the marks and the edge of the lane on the map.
+    const ASIDE: f64 = 3.0;
+    ROWS.iter().any(|[a, b]| {
+        let d = *b - *a;
+        let f = ((p - *a).dot(d) / d.length_squared()).clamp(0.0, 1.0);
+        (*a + d * f).distance_squared(p) < ASIDE * ASIDE
+    })
 }
 
 fn travel(k: LaneKind) -> bool {
@@ -368,7 +400,7 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
         }
         (Bike, Parking) | (Parking, Bike) => (Style::Solid, false),
         (Bike, _) | (_, Bike) => (Style::Solid, false),
-        (Parking, _) | (_, Parking) => (if quiet { Style::None } else { Style::Stalls }, false),
+        (Parking, _) | (_, Parking) => (Style::Stalls, false),
         (Bus, Bus) => (Style::Broken, false),
         (Bus, _) | (_, Bus) if middle_bus(e, i) || middle_bus(e, i + 1) => {
             (Style::DoubleWide, false)
@@ -1242,17 +1274,18 @@ fn edge(
                 dashes(span).for_each(|d| draw(painter, d, broken, width));
             }
             Style::Stalls if full => {
-                // T marks between stalls.
-                let mut s = span.0 + 6.0;
                 let out = if e.lanes[i + 1].kind == LaneKind::Parking {
                     1.0
                 } else {
                     -1.0
                 };
-                while s < span.1 - 6.0 {
-                    draw(painter, (s - 0.3, s + 0.3), 0.0, 0.1);
-                    draw(painter, (s - 0.05, s + 0.05), out * 0.45, 0.9);
-                    s += 6.7;
+                for row in except(r, span, mid, |p, _| !painted(p + plan.origin)) {
+                    let mut s = row.0 + 0.3;
+                    while s < row.1 {
+                        draw(painter, (s - 0.3, s + 0.3), 0.0, 0.1);
+                        draw(painter, (s - 0.05, s + 0.05), out * 0.45, 0.9);
+                        s += 6.7;
+                    }
                 }
             }
             Style::Stalls => {}
