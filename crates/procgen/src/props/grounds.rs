@@ -125,6 +125,9 @@ struct Paving {
     /// Whether to pave streets as well as walks.
     #[serde(default)]
     street: bool,
+    /// Whether the paving hides the markings of the road.
+    #[serde(default)]
+    over: bool,
 }
 
 /// Paving and the color which the ground should have, e.g.,
@@ -150,6 +153,8 @@ impl TryFrom<String> for Pattern {
         let (material, surface, repeat): (Of, _, _) = match name {
             "Slabs" => (|m| m.pad, Surface::ConcreteRoad, 1.0),
             "Running" => (|m| m.unit, Surface::Pavers, 2.4),
+            // Pavers of 0.2 m by 0.1 m.
+            "Brick" => (|m| m.unit, Surface::Pavers, 1.6),
             "Herringbone" => (|m| m.herringbone, Surface::Pavers, 1.6),
             "Smooth" => (|m| m.smooth, Surface::Sidewalk, 1.0),
             "Turf" => (|m| m.turf, Surface::Grass, 1.0),
@@ -158,7 +163,7 @@ impl TryFrom<String> for Pattern {
             _ => return Err(format!("no paving {name}")),
         };
         let average = match name {
-            "Running" | "Herringbone" => 0xd6d6d6,
+            "Running" | "Brick" | "Herringbone" => 0xd6d6d6,
             _ => surface.average(),
         };
         Ok(Self {
@@ -349,6 +354,7 @@ impl TryFrom<String> for Style {
             "Stop Sign All Way" => Item::StopSign { all_way: true },
             "Stop Sign" => Item::StopSign { all_way: false },
             "Street Clock" => Item::StreetClock,
+            "Box Clock" => Item::BoxClock,
             "Trash Can" => Item::TrashCan,
             "Tall Column" => Item::Column {
                 tall: true,
@@ -437,11 +443,11 @@ struct Layer<'a> {
     out: &'a mut MeshData,
     origin: DVec2,
     m: &'a GroundMaterials,
+    lift: f32,
 }
 
 impl Layer<'_> {
     fn lay(&mut self, ring: &[Vec2], p: Pattern, heading: f32, on: impl Fn(&Triangle) -> bool) {
-        const LIFT: f32 = 0.0015;
         // Turns the heading to the image's u.
         let turn = DVec2::from_angle(f64::from(heading - 90.0).to_radians());
         let uv = |at: DVec2| turn.rotate(at) / p.repeat;
@@ -465,21 +471,29 @@ impl Layer<'_> {
                 let at = uv(self.origin + q.as_dvec2()) - base;
                 Corner::new(q, at.as_vec2(), color)
             });
-            self.drape.polygon(self.out, material, &c, LIFT, &on);
+            self.drape.polygon(self.out, material, &c, self.lift, &on);
         }
     }
 }
 
-/// Paves the base sheet of the tile at `origin`.
-pub(crate) fn lay(drape: &Drape, out: &mut MeshData, origin: DVec2, m: &GroundMaterials) {
+/// Paves the base sheet of the tile at `origin`, either below the markings of
+/// the roads or over them.
+pub(crate) fn lay(
+    drape: &Drape,
+    out: &mut MeshData,
+    origin: DVec2,
+    m: &GroundMaterials,
+    over: bool,
+) {
     let mut l = Layer {
         drape,
         out,
         origin,
         m,
+        lift: if over { 0.0075 } else { 0.0015 },
     };
     for k in KNOWN.iter() {
-        for p in &k.paving {
+        for p in k.paving.iter().filter(|p| p.over == over) {
             let on = |t: &Triangle| walk(t) || p.street && street(t);
             for o in &p.outline {
                 l.lay(&o.ring, p.finish, p.heading, on);
@@ -490,7 +504,7 @@ pub(crate) fn lay(drape: &Drape, out: &mut MeshData, origin: DVec2, m: &GroundMa
                 l.lay(&[a - o, b - o, b + o, a + o], p.finish, p.heading, on);
             }
         }
-        for b in k.bed.iter().filter(|b| b.height == 0.0) {
+        for b in k.bed.iter().filter(|b| !over && b.height == 0.0) {
             l.lay(&b.outline.ring, b.soil, 0.0, walk);
         }
     }
@@ -545,9 +559,7 @@ pub(super) fn build(s: &mut Site) {
                 } else {
                     s.add(p.style.0, at, heading);
                 }
-                if p.style.0 == Item::StreetClock {
-                    pearl::wind(s, at, heading);
-                }
+                pearl::wind(s, p.style.0, at, heading);
             }
         }
         type Draw = fn(&mut Builder, &Palette, [Vec3; 2], bool);

@@ -79,6 +79,7 @@ pub enum Item {
     /// Trash and recycling in one case.
     Bins,
     StreetClock,
+    BoxClock,
     Kiosk(Kiosk),
     Animal(Animal),
     Elk,
@@ -903,6 +904,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::Urn { dark } => pearl::urn(b, p, dark, fine),
         Item::Bins => pearl::bins(b, p, fine),
         Item::StreetClock => pearl::clock(b, p, fine),
+        Item::BoxClock => pearl::box_clock(b, p, fine),
         Item::Kiosk(kind) => plaza::kiosk(b, p, kind, fine),
         Item::Animal(kind) => plaza::animal(b, p, kind, fine),
         Item::Elk => plaza::elk(b, p, fine),

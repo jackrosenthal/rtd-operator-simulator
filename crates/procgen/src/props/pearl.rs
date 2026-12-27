@@ -5,8 +5,8 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
-use super::Site;
 use super::items::BLACK;
+use super::{Item, Site};
 use crate::clocks::{Shape, Style};
 use crate::kit::{Builder, Color, Frame, Skin, rgb};
 use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
@@ -521,28 +521,9 @@ pub(super) fn clock(b: &mut Builder, p: &Palette, fine: bool) {
         let g = g.moved(0.0, 0.0, 0.244);
         b.rect(p.lamp(Lamp::Warm), &g, -0.31, 0.31, 3.15, 3.62, 0.0);
         b.rect(p.painted(rgb(0xcf8a52)), &g, -0.33, 0.33, 2.45, 3.08, 0.0);
-        let dial = g.at(0.0, DIAL, 0.004);
-        b.disc(
-            p.painted(rgb(0xf4efdf)),
-            dial,
-            g.n,
-            0.29,
-            if fine { 28 } else { 10 },
-        );
+        dial(b, p, &g, DIAL, 0.29, fine);
         if !fine {
             continue;
-        }
-        for i in 0..12 {
-            let a = i as f32 / 12.0 * TAU;
-            let at = |r: f32| Vec2::from_angle(a) * r;
-            let (m, side) = (at(0.235), at(1.0).perp() * 0.012);
-            let q = [
-                m - at(0.03) - side,
-                m + at(0.03) - side,
-                m + at(0.03) + side,
-                m - at(0.03) + side,
-            ];
-            b.quad(s, q.map(|q| g.at(q.x, DIAL + q.y, 0.007)));
         }
         let style = Text {
             font: Font::Poster,
@@ -561,14 +542,60 @@ pub(super) fn clock(b: &mut Builder, p: &Palette, fine: bool) {
     }
 }
 
+/// A white dial with twelve marks, `v` over the foot of the frame.
+fn dial(b: &mut Builder, p: &Palette, g: &Frame, v: f32, r: f32, fine: bool) {
+    let sides = if fine { 28 } else { 10 };
+    b.disc(p.painted(rgb(0xf4efdf)), g.at(0.0, v, 0.004), g.n, r, sides);
+    if !fine {
+        return;
+    }
+    let k = r / 0.29;
+    for i in 0..12 {
+        let a = i as f32 / 12.0 * TAU;
+        let at = |r: f32| Vec2::from_angle(a) * r * k;
+        let (m, side) = (at(0.235), at(0.012).perp());
+        let q = [
+            m - at(0.03) - side,
+            m + at(0.03) - side,
+            m + at(0.03) + side,
+            m - at(0.03) + side,
+        ];
+        b.quad(p.painted(BLACK), q.map(|q| g.at(q.x, v + q.y, 0.007)));
+    }
+}
+
+const BOX_DIAL: f32 = 7.6;
+
+/// The clock on the north wall of 1200 Pearl Street, over the point below.
+pub(super) fn box_clock(b: &mut Builder, p: &Palette, fine: bool) {
+    let s = p.painted(BLACK);
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    let [low, high] = [BOX_DIAL - 0.62, BOX_DIAL + 0.62];
+    b.bar(s, &f, -0.56, 0.56, low, high, -0.32, 0.32, 0);
+    b.bar(s, &f, -0.62, 0.62, high, high + 0.07, -0.38, 0.38, 0);
+    b.bar(s, &f, -0.65, 0.65, low - 0.08, low, -0.08, 0.08, 0);
+    for g in [f, f.flipped()] {
+        let g = g.moved(0.0, 0.0, 0.32);
+        let rim = p.painted(rgb(0xb08d57));
+        let sides = if fine { 28 } else { 10 };
+        b.disc(rim, g.at(0.0, BOX_DIAL, 0.002), g.n, 0.5, sides);
+        dial(b, p, &g, BOX_DIAL, 0.46, fine);
+    }
+}
+
 /// Hands of the clock which stands at `at`.
-pub(super) fn wind(s: &mut Site, at: Vec3, heading: f32) {
+pub(super) fn wind(s: &mut Site, item: Item, at: Vec3, heading: f32) {
+    let (v, out, reach) = match item {
+        Item::StreetClock => (DIAL, 0.256, 0.22),
+        Item::BoxClock => (BOX_DIAL, 0.332, 0.36),
+        _ => return,
+    };
     let f = Frame::facing(s.local(at), heading);
     let hands = Style::Hands {
-        reach: 0.22,
+        reach,
         shape: Shape::Bar,
         skin: s.lib.palette.painted(rgb(0x17181a)),
     };
-    let faces = [f, f.flipped()].map(|f| f.moved(0.0, DIAL, 0.256));
+    let faces = [f, f.flipped()].map(|f| f.moved(0.0, v, out));
     s.clock(faces.into(), hands);
 }

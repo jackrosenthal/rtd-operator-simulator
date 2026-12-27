@@ -2200,7 +2200,7 @@ pub fn build(
             let drape = Drape::new(s);
             if s.part == 0 {
                 freeride::paving::lay(&drape, out, builder, origin, full, m);
-                grounds::lay(&drape, out, origin, m);
+                grounds::lay(&drape, out, origin, m, false);
             }
             if full {
                 seams::build(out, s, input.tile, m);
@@ -2227,6 +2227,7 @@ pub fn build(
             markings::paint(&mut painter, builder, &plan, s.part, full, m);
             if s.part == 0 {
                 yards.crosswalks(&mut painter, &builder.roads, &plan.edges, &taken, m);
+                grounds::lay(&drape, out, origin, m, true);
             }
         }
     };
