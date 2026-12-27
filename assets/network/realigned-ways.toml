@@ -847,14 +847,14 @@ source = "The platform reaches past the ramp of the high block in DRAPP 2022"
 [[realigned]]
 place = "Ball Arena & Elitch Gardens, north end of the platform"
 ways = [297698040, 786073544]
-shift = { by = [10.4, 6.0], center = [39.748770, -105.009401], radius = 2.9, fade = 1.0 }
-confidence = "confirmed"
-source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+shift = { by = [13.0, 7.5], center = [39.748770, -105.009401], radius = 2.9, fade = 1.0 }
+confidence = "inferred"
+source = "The platform reaches 12 m past the outline in DRAPP 2022, and on below the footbridge.  Trains of four cars need 15 m"
 
 [[realigned]]
 place = "Ball Arena & Elitch Gardens, south end of the platform"
 ways = [297698040, 786073544]
-shift = { by = [-9.1, -5.3], center = [39.748396, -105.010246], radius = 3.2, fade = 1.0 }
+shift = { by = [-13.7, -7.9], center = [39.748396, -105.010246], radius = 3.2, fade = 1.0 }
 confidence = "confirmed"
 source = "The platform reaches past the ramp of the high block in DRAPP 2022"
 
@@ -908,11 +908,25 @@ confidence = "confirmed"
 source = "The platform reaches past the ramp of the high block in DRAPP 2022"
 
 [[realigned]]
+place = "Garrison, east end of the westbound platform"
+ways = [786347604]
+shift = { by = [23.3, 0.1], center = [39.736619, -105.099112], radius = 3.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the walk across the tracks in DRAPP 2022, and holds three cars"
+
+[[realigned]]
 place = "Garrison, east end of the platform"
 ways = [197613565]
 shift = { by = [15.5, 0.0], center = [39.736508, -105.099112], radius = 3.5, fade = 1.0 }
 confidence = "confirmed"
 source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Garrison, west end of the eastbound platform"
+ways = [197613565]
+shift = { by = [-20.0, -0.1], center = [39.736514, -105.099837], radius = 3.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the walk across the tracks in DRAPP 2022, and holds three cars"
 
 [[realigned]]
 place = "I-25 & Broadway, south end of the platform"
@@ -992,11 +1006,25 @@ confidence = "confirmed"
 source = "The platform reaches past the ramp of the high block in DRAPP 2022"
 
 [[realigned]]
+place = "Perry, east end of the westbound platform"
+ways = [786107921]
+shift = { by = [19.2, -0.2], center = [39.734800, -105.039624], radius = 3.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the walk across the tracks in DRAPP 2022, and holds three cars"
+
+[[realigned]]
 place = "Perry, east end of the platform"
 ways = [786107922]
 shift = { by = [7.5, -0.1], center = [39.734666, -105.039590], radius = 6.5, fade = 1.0 }
 confidence = "confirmed"
 source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Perry, west end of the eastbound platform"
+ways = [786107922]
+shift = { by = [-14.6, 0.1], center = [39.734694, -105.040390], radius = 3.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the walk across the tracks in DRAPP 2022, and holds three cars"
 
 [[realigned]]
 place = "Sheridan, west end of the platform"
@@ -1011,6 +1039,13 @@ ways = [324350859]
 shift = { by = [16.0, -0.4], center = [39.735130, -105.052765], radius = 2.9, fade = 1.0 }
 confidence = "confirmed"
 source = "The platform reaches past the ramp of the high block in DRAPP 2022"
+
+[[realigned]]
+place = "Sheridan, east end of the south platform"
+ways = [786235672]
+shift = { by = [22.0, -0.4], center = [39.735067, -105.052766], radius = 3.0, fade = 1.0 }
+confidence = "confirmed"
+source = "The platform reaches past the walk across the tracks in DRAPP 2022"
 
 [[realigned]]
 place = "Southmoor, south end of the platform"
