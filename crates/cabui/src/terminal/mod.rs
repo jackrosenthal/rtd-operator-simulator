@@ -31,6 +31,11 @@ const RECEIPT_SECONDS: f32 = 2.5;
 const RECEIPT_SHOWN: f32 = 60.0;
 const NOTICE_SECONDS: f32 = 4.0;
 const CANCEL_SECONDS: f32 = 60.0;
+/// Seconds between reminders to depart.
+const REMINDER_PERIOD: f64 = 60.0;
+/// Meters, and seconds at the current speed, before the last stop.
+const LAST_STOP: f64 = 300.0;
+const LAST_STOP_SECONDS: f64 = 20.0;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Screen {
@@ -265,6 +270,10 @@ pub struct Terminal {
     doors_open: bool,
     call: bool,
     handset_lifted: bool,
+    /// The departure of the latest reminder, and the periods since then.
+    reminded: Option<(f64, i64)>,
+    /// Block and trip whose last stop was announced to the operator.
+    ending: Option<(usize, usize)>,
     page: Page,
     stale: f32,
     painter: Painter,
@@ -286,6 +295,8 @@ impl Default for Terminal {
             doors_open: false,
             call: false,
             handset_lifted: false,
+            reminded: None,
+            ending: None,
             page: Page::blank(),
             stale: 0.0,
             painter: Painter::default(),
@@ -484,6 +495,29 @@ impl Terminal {
             && progress.next_stop.is_none()
         {
             self.log_off_block();
+        }
+    }
+
+    fn remind(&mut self, input: &DeviceInput) {
+        let Some((block, trip)) = self.trip(input).filter(|_| input.reminders) else {
+            return;
+        };
+        if let Some(at) = input.departure.filter(|&at| input.time >= at) {
+            let now = (at, ((input.time - at) / REMINDER_PERIOD) as i64);
+            if self.reminded != Some(now) {
+                self.reminded = Some(now);
+                self.sound(Sound::TerminalReminder);
+            }
+        }
+        let last = input.blocks[block].trips[trip].stops.len().checked_sub(1);
+        let near = LAST_STOP.max(f64::from(input.speed) * LAST_STOP_SECONDS);
+        if self.ending != Some((block, trip))
+            && input.progress.as_ref().is_some_and(|p| {
+                p.next_stop == last && !p.off_route && (20.0..near).contains(&p.distance)
+            })
+        {
+            self.ending = Some((block, trip));
+            self.sound(Sound::TerminalReminder);
         }
     }
 
@@ -1060,6 +1094,7 @@ impl Device for Terminal {
         self.tick(input, dt);
         self.receive(input);
         self.follow_vehicle(input);
+        self.remind(input);
 
         let mut changed = !input.events.is_empty();
         for action in std::mem::take(&mut self.quick) {

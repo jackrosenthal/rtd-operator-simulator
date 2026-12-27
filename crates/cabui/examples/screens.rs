@@ -329,7 +329,6 @@ fn validator(shots: &Shots) -> Result<()> {
     shots.save("validator-1-idle", &mut v)?;
     for (name, message, cents) in [
         ("2-valid", "fare", 275),
-        ("3-transfer", "transfer", 0),
         ("4-show-id", "show-id", 0),
         ("5-expired", "expired", 0),
         ("6-try-again", "read-error", 0),

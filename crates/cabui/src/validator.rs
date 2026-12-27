@@ -20,9 +20,11 @@ const BAD_SECONDS: f32 = 2.5;
 
 /// Unlit pixels of the LCD, which glow a little.
 const GROUND: Rgb = rgb(0x0d1416);
-const GREEN: Rgb = rgb(0x7ac943);
-const YELLOW: Rgb = rgb(0xf4c020);
+const GREEN: Rgb = rgb(0x1ac556);
+const YELLOW: Rgb = rgb(0xb4cc2c);
 const RED: Rgb = rgb(0xd8282c);
+/// Mark and words on yellow.
+const SLATE: Rgb = rgb(0x4a5a5c);
 
 /// Lamps on the face, apart from the screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,30 +117,14 @@ impl Validator {
     }
 }
 
-/// What the customer reads: a heading, and a line or two of detail.
-fn answer(result: &FareResult, level: FareLevel) -> (&'static str, String) {
-    let heading = match (result.message.as_str(), result.ribbon()) {
-        (_, Ribbon::Green) => "Valid",
-        (_, Ribbon::Yellow) => "Show ID",
-        ("read-error", _) => "Try again",
-        _ => "Not valid",
-    };
-    let detail = match (result.message.as_str(), result.expires) {
-        ("transfer", Some(end)) => {
-            let end = clock(end);
-            format!("Transfer until {} {}M", &end[..5], half(&end))
-        }
-        ("read-error", _) => "Hold card to reader".to_owned(),
-        (_, _) if result.ribbon() == Ribbon::Red => sentence(&result.text(level)),
-        ("fare" | "stored-value" | "discount-stored-value", _) => {
-            sentence(&result.text(level)).replace("Sv disc show id", "Discount")
-        }
-        _ => match level {
-            FareLevel::Local => "Local".to_owned(),
-            FareLevel::Airport => "Airport".to_owned(),
-        },
-    };
-    (heading, detail)
+/// What the customer reads: a heading, and the reason for a refusal.
+fn answer(result: &FareResult, level: FareLevel) -> (&'static [&'static str], String) {
+    match (result.message.as_str(), result.ribbon()) {
+        (_, Ribbon::Green) => (&["Valid"], String::new()),
+        (_, Ribbon::Yellow) => (&["Check", "Eligibility"], String::new()),
+        ("read-error", _) => (&["Try again"], "Hold card to reader".to_owned()),
+        _ => (&["Not valid"], sentence(&result.text(level))),
+    }
 }
 
 fn half(clock: &str) -> char {
@@ -348,7 +334,7 @@ fn result(result: &FareResult, level: FareLevel) -> Scene {
     let ground = color(ribbon);
     let mut s = Scene::new(ground);
     let ink = if ribbon == Ribbon::Yellow {
-        BLACK
+        SLATE
     } else {
         WHITE
     };
@@ -367,7 +353,10 @@ fn result(result: &FareResult, level: FareLevel) -> Scene {
         }
     }
     let (heading, detail) = answer(result, level);
-    s.text(120.0, 192.0, bold(38).center().color(ink), heading);
+    for (i, line) in heading.iter().enumerate() {
+        let y = 190.0 + 46.0 * i as f32;
+        s.text(120.0, y, bold(38).center().color(ink), *line);
+    }
     let style = regular(24).center().color(ink);
     let lines = style.wrap(&detail, 220.0);
     let room = Area {

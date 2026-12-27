@@ -193,6 +193,7 @@ impl Play {
             self.cost.pop_front();
         }
 
+        self.devices.lesson = self.training.is_some();
         let tones = self.devices.update(&mut self.sim, &self.status, &heard, dt);
         sounds.devices(&tones);
         sounds.barrier(view.cab().map_or(0.0, |c| c.barrier()));

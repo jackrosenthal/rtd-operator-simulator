@@ -109,6 +109,10 @@ pub struct Devices {
     employee: Option<String>,
     /// The sign which `input.sign.codes` last followed.
     sign: Sign,
+    /// When the layover began.
+    layover: Option<f64>,
+    /// A lesson has the operator's attention, and the terminal stays silent.
+    pub lesson: bool,
 }
 
 /// Codes of the signs which belong to no route, from `announcements.toml`.
@@ -311,6 +315,8 @@ impl Devices {
             read: f64::NEG_INFINITY,
             employee: None,
             sign: Sign::Blank,
+            layover: None,
+            lesson: false,
         }
     }
 
@@ -435,7 +441,41 @@ impl Devices {
         sounds
     }
 
+    /// When the bus should leave the place where the bus waits.
+    fn departure(&self, sim: &Sim, status: &Status) -> Option<f64> {
+        let next = status.trip.as_ref()?.next.first()?;
+        let due = match status.phase {
+            // After a late arrival, the operator gets a minute.
+            Phase::Layover { .. } => match self.layover? {
+                since if since > next.scheduled => since + 60.0,
+                _ => next.scheduled,
+            },
+            Phase::InService { .. } if next.timepoint => {
+                let t = sim.ops.tracker()?;
+                let arrived = t.records[next.stop].arrived?;
+                let waits = arrived < next.scheduled && next.stop + 1 < t.trip.stops.len();
+                waits.then_some(next.scheduled)?
+            }
+            _ => return None,
+        };
+        let lead = sim.player.lead();
+        let hold = status.hold.as_ref();
+        let stays = hold.is_some_and(|h| h.stop == next.stop && sim.time < h.until)
+            || status.at_accident
+            || status.trouble.is_some()
+            || status.spill
+            || status.waits_for_supervisor
+            || lead.ramp > 0.02
+            || lead.kneel > 0.05
+            || sim.unseated() > 0;
+        (!stays && lead.speed.abs() < 0.1).then_some(due)
+    }
+
     fn observe(&mut self, sim: &Sim, status: &Status) {
+        self.layover =
+            matches!(status.phase, Phase::Layover { .. }).then(|| self.layover.unwrap_or(sim.time));
+        self.input.departure = self.departure(sim, status);
+        self.input.reminders = !sim.rail() && !sim.free() && !self.lesson;
         let lead = sim.player.lead();
         let i = &mut self.input;
         i.time = sim.time;

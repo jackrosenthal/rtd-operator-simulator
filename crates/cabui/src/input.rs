@@ -34,6 +34,11 @@ pub struct DeviceInput {
     pub doors_open: bool,
     /// The bus stands near a stop of the trip.
     pub at_stop: bool,
+    /// When the bus should leave the place where the bus waits, or `None` while
+    /// the bus moves or has to stay.
+    pub departure: Option<f64>,
+    /// The terminal beeps at `departure`, and before the last stop.
+    pub reminders: bool,
     pub speed: f32,
     pub radio: Radio,
     pub printer: PrinterState,
@@ -65,6 +70,8 @@ impl Default for DeviceInput {
             stop_requested: false,
             doors_open: false,
             at_stop: false,
+            departure: None,
+            reminders: true,
             speed: 0.0,
             radio: Radio::default(),
             printer: PrinterState::default(),

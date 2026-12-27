@@ -26,6 +26,8 @@ photo_cabin = { title = "Wikimedia Commons: bus cabin showing route display", ur
 photo_mall = { title = "Wikimedia Commons: MallRide interior, 2024", url = "https://commons.wikimedia.org/wiki/File:MallRide_Bus_Interior_Denver_Colorado_2024.jpg" }
 photo_metroride = { title = "Wikimedia Commons: Free MetroRide", url = "https://commons.wikimedia.org/wiki/File:FREE_MetroRide_outside_Granite_Tower.jpg" }
 owner = { title = "The project owner, who rides RTD: the automatic voice does not say \"next stop\" or announce transfers, and the stroller line follows the route outside (December 23, 2026)", url = "" }
+owner_terminal = { title = "The project owner: when the terminal beeps (December 26, 2026), and a clip of the beep (October 10, 2024)", url = "" }
+owner_tap = { title = "The project owner's clip of two taps on bus 6614L (August 12, 2026)", url = "" }
 nfb_rider = { title = "Colorado-talk mailing list, September 30, 2013: a blind rider describes the bus announcements (quoted in the February 2014 archive)", url = "http://nfbnet.org/pipermail/colorado-talk_nfbnet.org/2014-February.txt.gz" }
 dline_video = { title = "Wikimedia Commons: eight videos on a southbound D Line train by EnokiPPT, April 28, 2021 (CC BY-SA 4.0)", url = "https://commons.wikimedia.org/wiki/File:SB_D_Line_announcing_and_ariving_at_10th_and_Osage.webm" }
 floyd_video = { title = "Wikimedia Commons: interior sign of a northbound route 0 bus by EnokiPPT, April 28, 2021 (CC BY-SA 4.0)", url = "https://commons.wikimedia.org/wiki/File:Broadway_And_Floyd_-_The_only_RTD_stop_w_And_delimiter.webm" }
@@ -378,6 +380,20 @@ sound = "Alert sound on the terminal"
 confidence = "confirmed"
 source = "trailblazer"
 cite = "A68-A69"
+
+[[device_sounds]]
+id = "mdt-reminder"
+trigger = "Time to depart, every minute after that until the bus leaves, and before the last stop of a trip"
+sound = "One beep of 0.72 s at 998 Hz"
+confidence = "confirmed"
+source = "owner_terminal"
+
+[[device_sounds]]
+id = "validator-valid"
+trigger = "A customer taps a valid card"
+sound = "One beep of 0.2 s at 2435 Hz"
+confidence = "confirmed"
+source = "owner_tap"
 
 [[device_sounds]]
 id = "farebox-segment"

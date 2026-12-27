@@ -1734,11 +1734,9 @@ impl Sim {
         self.riders.aboard(PLAYER).any(|r| r.standing.is_some())
     }
 
-    fn step_ops(&mut self) {
-        let cabin = self.riders.cabin(PLAYER);
-        let load = cabin.map_or(0, |c| c.load);
-        let unseated = self
-            .riders
+    /// Customers who must sit before the vehicle moves.
+    pub fn unseated(&self) -> usize {
+        self.riders
             .aboard(PLAYER)
             .filter(|r| {
                 r.person.needs_priority_seat()
@@ -1746,7 +1744,13 @@ impl Sim {
                     && r.standing.is_none()
                     && r.securement.is_none()
             })
-            .count();
+            .count()
+    }
+
+    fn step_ops(&mut self) {
+        let cabin = self.riders.cabin(PLAYER);
+        let load = cabin.map_or(0, |c| c.load);
+        let unseated = self.unseated();
         let cabin = Cabin {
             aboard: load as u16,
             full: self.riders.fullness(PLAYER) == Some(people::Fullness::Full),

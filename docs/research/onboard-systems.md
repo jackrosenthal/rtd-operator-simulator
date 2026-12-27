@@ -25,8 +25,8 @@ screenshots date from 2012 to 2023.
 
 | Device | Known for RTD | Open |
 |---|---|---|
-| INIT terminal | Layout, labels, flows, and Home screen colors | Detour, navigation, and Settings screens |
-| Validator | Model, mounting, placement, message list, idle and startup screens | Screens for a rejected tap, sounds |
+| INIT terminal | Layout, labels, flows, Home screen colors, and the reminder beep | Detour, navigation, and Settings screens |
+| Validator | Model, mounting, placement, message list, screens before and after a good tap, and the beep | Screen and sounds for a rejected tap |
 | Farebox | Maker, model, parts, keys, beeps, sign-on | Display text |
 | Fares | All prices and rules | Which taps appear on the terminal |
 | Bus signs | Maker, keypad, P/R messages, 260 codes, layouts, letterforms, and alternating pages in photos | Codes for each route, page time |
@@ -293,6 +293,36 @@ buttons in a 2x2 grid are **Assumed**.
 The guide also describes a silent alarm.  This document leaves out how the
 alarm works on purpose, and the game should too.
 
+### Reminders
+
+The terminal beeps when the bus should leave, every minute after that until the
+bus leaves, and once more as the bus approaches the last stop of the trip.
+**RTD** (the project owner, December 26, 2026)
+
+The beep was measured in the owner's clip `init_beep.mp4`, which a phone
+recorded across the cabin of a moving bus on October 10, 2024.  **RTD**
+
+| Property | Value |
+|---|---|
+| Beeps | One |
+| Pitch | 997.6 Hz, level to within 0.1 Hz |
+| Partials | 3, 5, and 7 times the pitch, at -8, -14, and -22 dB: a square wave through a small speaker |
+| Length | 0.72 s, within 0.02 s |
+| Rise and fall | Too short to resolve, so under 20 ms.  The game uses 4 and 6 ms |
+
+The clip does not show the screen, or how loud the beep is beside the terminal.
+The rest is **Assumed**:
+
+- The beep comes during layovers, at the first stop, and at timepoints which the
+  bus reaches early.
+- After a late arrival at the terminal, the first beep comes a minute later.
+- The terminal stays silent during a hold, while the ramp is out or the bus
+  kneels, until customers who need a seat sit, and with the engine off.
+- The approach begins 300 m, or 20 seconds, before the last stop, where the
+  voice names the stop.
+- The screen shows only the deviation, which starts to count.
+- Trains have no reminders.  No source says that theirs beep.
+
 ### Incoming messages
 
 ```text
@@ -500,6 +530,15 @@ stations.  **RTD**
  |     |     |     |           |     |  <reason> |
  |     v     |     |           |     |           |
  +-----------+     +-----------+     +-----------+
+
+     check
+ +-----------+
+ |  yellow   |
+ |   ( ! )   |
+ |   Check   |
+ |Eligibility|
+ |           |
+ +-----------+
 ```
 
 | Screen | Look | Tag |
@@ -507,14 +546,27 @@ stations.  **RTD**
 | Idle | "Scan your ticket" in bold, "Local" in regular, and a down arrow.  White on a black LCD, which glows gray-green in dim light | RTD, photos 166, 211, and 217-219.  High confidence in every word |
 | Not configured | "Scan Config Barcode", a barcode symbol, and a line for the IP address | RTD, photo 245.  High confidence in every word |
 | Diagnostics | Small text on blue-gray, over the idle screen | RTD, photo 246.  The game invents the values |
-| Valid | Full lime green screen, check in a white ring, `Valid` | Maker [photo][jrv] |
+| Valid | Full green screen, about `#1AC556`, check in a white ring, `Valid`, and no other words | RTD, [video][howto] at 1:30 and 2:13 |
+| Check | Full yellow-green screen, about `#B4CC2C`, exclamation mark in a ring, `Check Eligibility`, all in dark gray | RTD, [video][howto] at 2:14 |
 | Invalid | Full red screen, cross, reason | Assumed |
-| Show ID | Yellow screen | Assumed |
+
+"Green means go, yellow means be prepared to show proof of eligibility", says
+the video.  **RTD**
 
 RTD says the validators give an [audio and visual response][abt] to each tap.
-**RTD**  Masabi's help pages mention an audible beep with "Valid".  **Maker**
-The pitch and length are **Assumed**: one 1 kHz beep of 150 ms for valid, and
-two 400 Hz beeps for invalid.
+**RTD**  The owner's clip `TappingCard1.MOV`, from August 12, 2026, holds the
+sound of two taps on bus 6614L.  Each tap makes one beep.  **RTD**
+
+| Property | Value |
+|---|---|
+| Pitch | 2,435 Hz, within 4 Hz |
+| Partials | None above the noise: 25 dB or more below the pitch, close to a pure tone |
+| Length | 0.20 s |
+| Rise and fall | Under 10 ms, and about 30 ms |
+
+The clip does not show the screen.  Both customers walked on, so the taps were
+probably valid.  **Inferred**  Two shorter beeps for `Check Eligibility`, and two
+400 Hz beeps for a rejected tap, are **Assumed**.
 
 `fares.toml` lists the 17 messages from [A101][tb].  RTD wrote the list for the
 previous smart card readers, and repeats the list in the 2025 guide.
@@ -876,7 +928,7 @@ RTD still used SmartDrive video for safety reviews in [October 2025][m3886]
 | Device | Guesses |
 |---|---|
 | INIT terminal | Startup screens and delays; that the logon survives a stop of the engine; deviation thresholds and the late and early colors; detour, off-route, navigation, connection, and Settings screens; contents of the status check, System Log, and trip list; PRTT layout; day codes; radio route numbers for lettered routes |
-| Validator | Screens for reading, Show ID, and rejected taps; lights, times, and startup order; diagnostic values |
+| Validator | Screens for reading and rejected taps; sounds other than the beep for a valid tap; lights, times, and startup order; diagnostic values |
 | Farebox | Display text and color |
 | Sign controller | Menus, entry and loading panels; arrows to enter A to F; the note that INIT set the route |
 | Bus signs | 3 seconds per page; two lines when a name does not fit; abbreviations not listed above; "Stop Requested" alternating with the next stop inside |
@@ -890,15 +942,17 @@ RTD still used SmartDrive video for safety reviews in [October 2025][m3886]
 
 Layouts from RTD's equipment are the INIT terminal, the idle and unconfigured
 validator, the farebox keypad, the sign controller, all signs, and the SD-160
-screen and buttons.  The valid screen follows Masabi's photo.  The electric
-bus dash and commuter rail screens follow common industry layouts.
+screen and buttons.  The validator's green and yellow screens follow RTD's
+video.  The electric bus dash and commuter rail screens follow common industry
+layouts.
 
 ## Not found
 
 - The terminal's detour, off-route, navigation, passenger count, and Settings
   screens
 - How a Masabi tap appears on the terminal
-- Validator screens and sounds for a rejected tap
+- Validator screens and sounds for a rejected tap, and the sound with
+  `Check Eligibility`
 - A photo of the operator's side of an RTD farebox.  [Commons][gfi] has one of a
   similar GFI farebox in Seattle
 - The name of the bus voice, the stop request chime, and how far before the stop
@@ -914,8 +968,8 @@ bus dash and commuter rail screens follow common industry layouts.
   of the twelve warning tiles
 - Commuter rail cab screens
 
-Only videos on Wikimedia Commons were heard, so ride videos elsewhere remain
-unchecked.
+Only the owner's clips, RTD's video, and videos on Wikimedia Commons were heard,
+so ride videos elsewhere remain unchecked.
 
 ## Records to request
 
@@ -923,7 +977,7 @@ unchecked.
 |---|---|
 | The COPILOTpc2 Operator's Guide, which [A69][tb] says the Training Department provides, in color | Deviation thresholds and colors, and the Settings, detour, navigation, and Alternate Route screens |
 | Current screenshots or training slides for the SmartMedia and Print screens | Shows how Masabi taps appear, and the 2026 layout |
-| The Justride Validator operator guide, with the list of screens, messages, and sounds | Rejected, Show ID, and airport fare screens and tones |
+| The Justride Validator operator guide, with the list of screens, messages, and sounds | Rejected and airport fare screens, and tones other than for a valid tap |
 | The CENTSaBILL farebox operator guide | Shape, display text, and beeps |
 | The sign message file or a printout, with codes for 23, 131, AB3, ATA, FMR, and PD | Exact headsigns and page breaks |
 | The specification for front, side, rear, dash, and interior signs by bus series | Matrix size, color, and page time |
@@ -940,6 +994,7 @@ unchecked.
 | The SmartDrive driver guide, limited to lights, sounds, and the manual button | Accurate recorder on the windshield |
 
 [tb]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
+[howto]: https://cdn.rtd-denver.com/video/upload/f_auto,q_auto/v1698944168/rtd_-_how_to_ride_-_english_-_final_1080p_nqtza8.mp4
 [tm2]: https://www.initse.com/fileadmin/user_upload/Content/PDFs_not_linked/TOUCHmon2_en.pdf
 [init2011]: https://www.metro-magazine.com/news/denver-rtd-chooses-init-its
 [asa]: https://www.metro-magazine.com/news/denver-to-debut-init-vehicle-tracking-stop-announcements

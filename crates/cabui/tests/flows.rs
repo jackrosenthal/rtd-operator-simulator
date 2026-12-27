@@ -428,3 +428,78 @@ fn a_highlight_reaches_every_ticket_and_prints() {
         "{events:?}"
     );
 }
+
+/// How often the terminal beeped to remind the operator.
+fn reminders(t: &mut Terminal, input: &mut DeviceInput, seconds: f64) -> usize {
+    let mut count = 0;
+    for _ in 0..(seconds / 0.5) as usize {
+        input.time += 0.5;
+        t.update(input, 0.5);
+        let sounds = t.events();
+        count += sounds
+            .iter()
+            .filter(|e| **e == Event::Sound(Sound::TerminalReminder))
+            .count();
+    }
+    count
+}
+
+fn on_block(input: &mut DeviceInput) -> Terminal {
+    input.assigned_block = Some(0);
+    let mut t = sign_on(input);
+    run(&mut t, input, 5.0);
+    tap(&mut t, input, LEFT_BUTTON);
+    tap(&mut t, input, LEFT_BUTTON);
+    t
+}
+
+#[test]
+fn the_terminal_beeps_every_minute_from_the_departure_until_the_bus_leaves() {
+    let mut input = scenario();
+    let mut t = on_block(&mut input);
+    input.departure = Some(input.time + 30.0);
+    assert_eq!(reminders(&mut t, &mut input, 29.0), 0);
+    assert_eq!(reminders(&mut t, &mut input, 10.0), 1);
+    assert_eq!(reminders(&mut t, &mut input, 120.0), 2);
+    input.departure = None;
+    assert_eq!(reminders(&mut t, &mut input, 120.0), 0);
+}
+
+#[test]
+fn a_departure_held_past_its_time_beeps_when_released() {
+    let mut input = scenario();
+    let mut t = on_block(&mut input);
+    let due = input.time;
+    assert_eq!(reminders(&mut t, &mut input, 25.0), 0);
+    input.departure = Some(due);
+    assert_eq!(reminders(&mut t, &mut input, 1.0), 1);
+}
+
+#[test]
+fn the_terminal_beeps_once_before_the_last_stop_of_each_trip() {
+    let mut input = scenario();
+    let mut t = on_block(&mut input);
+    let near = |trip, stop| Progress {
+        next_stop: Some(stop),
+        ..progress(trip)
+    };
+    input.progress = Some(near(0, 1));
+    assert_eq!(reminders(&mut t, &mut input, 2.0), 0);
+    input.progress = Some(near(0, 2));
+    assert_eq!(reminders(&mut t, &mut input, 90.0), 1);
+    input.progress = Some(near(1, 2));
+    assert_eq!(reminders(&mut t, &mut input, 2.0), 1);
+}
+
+#[test]
+fn reminders_can_be_off() {
+    let mut input = scenario();
+    let mut t = on_block(&mut input);
+    input.reminders = false;
+    input.departure = Some(input.time);
+    input.progress = Some(Progress {
+        next_stop: Some(2),
+        ..progress(0)
+    });
+    assert_eq!(reminders(&mut t, &mut input, 5.0), 0);
+}

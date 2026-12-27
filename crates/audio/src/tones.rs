@@ -3,8 +3,9 @@
 use crate::dsp::*;
 use crate::synth::signal::bell_modes;
 
-/// Beeps and chimes.  Except for `TrainChime`, the tones are design choices: no
-/// recording or specification of RTD's was found.
+/// Beeps and chimes.  `TrainChime`, `Reminder`, and `ValidatorAccepted` follow
+/// recordings of RTD's, measured in docs/research/onboard-systems.md.  The
+/// others are design choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tone {
     /// A rider pulled the cord.
@@ -19,12 +20,16 @@ pub enum Tone {
     SingleCall,
     /// The operator terminal: a priority message covers the screen.
     PriorityMessage,
+    /// The operator terminal: time to depart, or the last stop is near.
+    Reminder,
     /// Farebox: `#` and then `*`.
     FareboxWarble,
     FareboxAccepted,
     /// More than the fare was deposited.
     FareboxExcess,
     ValidatorAccepted,
+    /// The operator has to look at the customer's proof.
+    ValidatorCheck,
     ValidatorRejected,
     /// A key press on a cab display.
     Key,
@@ -61,6 +66,17 @@ impl Tone {
         let beeps: &[(f32, f32, f32)] = match self {
             Tone::TrainChime => return train_chime(fs),
             Tone::TicketPrinter => return printer(fs),
+            // A square wave through a small speaker.
+            Tone::Reminder => {
+                let levels = [(1.0, 1.0), (3.0, 0.4), (5.0, 0.2), (7.0, 0.08)];
+                return beep(997.6, 0.72, 0.006, &levels, fs);
+            }
+            Tone::ValidatorAccepted => return beep(2435.0, 0.2, 0.03, &[(1.0, 1.0)], fs),
+            Tone::ValidatorCheck => {
+                let one = beep(2435.0, 0.1, 0.02, &[(1.0, 1.0)], fs);
+                let gap = vec![0.0; (0.08 * fs) as usize];
+                return [one.clone(), gap, one].concat();
+            }
             Tone::StopRequested => return ring(&bell_modes(1046.5, 1.4), 1.6, fs),
             Tone::Attention => {
                 let mut a = ring(&bell_modes(784.0, 1.0), 1.4, fs);
@@ -109,8 +125,6 @@ impl Tone {
             ],
             Tone::FareboxAccepted => &[(0.0, 0.16, 2100.0)],
             Tone::FareboxExcess => &[(0.0, 0.1, 2100.0), (0.2, 0.1, 2100.0), (0.4, 0.1, 2100.0)],
-            // docs/research/onboard-systems.md assumes these two.
-            Tone::ValidatorAccepted => &[(0.0, 0.15, 1000.0)],
             Tone::ValidatorRejected => &[(0.0, 0.15, 400.0), (0.25, 0.15, 400.0)],
             Tone::Key => &[(0.0, 0.03, 1800.0)],
         };
@@ -128,6 +142,21 @@ impl Tone {
         }
         out
     }
+}
+
+/// `levels` pairs multiples of the pitch with amplitudes.
+fn beep(hz: f32, seconds: f32, fall: f32, levels: &[(f32, f32)], fs: f32) -> Vec<f32> {
+    let mut phase = Phase::default();
+    let mut out: Vec<f32> = (0..(seconds * fs) as usize)
+        .map(|i| {
+            let t = i as f32 / fs;
+            phase.step(hz, fs);
+            let wave: f32 = levels.iter().map(|(n, a)| a * phase.harmonic(*n)).sum();
+            wave * smoothstep(0.0, 0.004, t) * smoothstep(seconds, seconds - fall, t)
+        })
+        .collect();
+    normalize(&mut out);
+    out
 }
 
 /// C5 and then F5, with the harmonics heard in videos of the D Line.

@@ -103,6 +103,8 @@ pub enum Sound {
     TerminalSingleCall,
     TerminalPriorityMessage,
     TerminalMessage,
+    /// Time to depart, or the trip ends at the next stop.
+    TerminalReminder,
     TerminalPrinter,
     ValidatorValid,
     ValidatorAttention,
@@ -128,6 +130,7 @@ impl Sound {
             Self::TerminalSingleCall => "mdt-single-call",
             Self::TerminalPriorityMessage => "mdt-priority-message",
             Self::TerminalMessage => "mdt-message",
+            Self::TerminalReminder => "mdt-reminder",
             Self::TerminalPrinter => "mdt-printer",
             Self::ValidatorValid => "validator-valid",
             Self::ValidatorAttention => "validator-attention",
