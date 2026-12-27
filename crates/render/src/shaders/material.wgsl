@@ -1761,14 +1761,14 @@ const STONES: f32 = 0.6;
 // cuts.  Returns how much of the pixel lies on a patch.
 fn patched(t: ptr<function, Texel>, p: vec2f, size: f32) -> f32 {
     // Positions wrap every 256 m.
-    let q = p / 16.0;
-    let cell = floor(q) - floor(q / 16.0) * 16.0;
+    let q = p / 12.8;
+    let cell = floor(q) - floor(q / 20.0) * 20.0;
     let h = hash33(vec3f(cell + 0.5, 7.0));
-    if h.x > 0.45 { return 0.0; }
+    if h.x > 0.6 { return 0.0; }
     let g = hash33(vec3f(cell + 0.5, 11.0));
-    let half_size = vec2f(0.6, 0.5) + vec2f(3.4, 2.6) * g.xy * g.xy;
-    let center = mix(half_size + 0.2, 15.8 - half_size, vec2f(g.z, h.y));
-    let beyond = abs(fract(q) * 16.0 - center) - half_size;
+    let half_size = vec2f(0.7, 0.6) + vec2f(4.2, 3.2) * g.xy * g.xy;
+    let center = mix(half_size + 0.2, 12.6 - half_size, vec2f(g.z, h.y));
+    let beyond = abs(fract(q) * 12.8 - center) - half_size;
     let outside = max(beyond.x, beyond.y);
     let soft = max(0.015, size);
     let inside = 1.0 - smoothstep(-soft, soft, outside);
