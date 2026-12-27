@@ -345,7 +345,7 @@ static ROWS: LazyLock<Vec<[DVec2; 2]>> = LazyLock::new(|| {
 });
 
 /// Whether the stalls beside a parking lane have marks at a point of its edge.
-fn painted(p: DVec2) -> bool {
+fn marked(p: DVec2) -> bool {
     /// Meters between the marks and the edge of the lane on the map.
     const ASIDE: f64 = 3.0;
     ROWS.iter().any(|[a, b]| {
@@ -1446,7 +1446,7 @@ fn edge(
                 } else {
                     -1.0
                 };
-                for row in except(r, span, mid, |p, _| !painted(p + plan.origin)) {
+                for row in except(r, span, mid, |p, _| !marked(p + plan.origin)) {
                     let mut s = row.0 + 0.3;
                     while s < row.1 {
                         draw(painter, (s - 0.3, s + 0.3), 0.0, 0.1);
