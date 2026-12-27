@@ -496,6 +496,10 @@ fn mesh(
             ground = Ground::Road(s.surface);
         }
         let (mut material, mut look) = style(ground, center, urban, m);
+        let poured = |e: EdgeIx| crate::stations::poured(&b.roads.edges[e.ix()]);
+        if look == Look::Asphalt && t.edge.is_some_and(poured) {
+            (material, look) = (m.concrete_road, Look::Street);
+        }
         if matches!(ground, Ground::CurbFace | Ground::CurbTop) {
             let p = positions[t.v[0] as usize] + origin.as_vec2().extend(0.0);
             if crate::stations::yellow_curb(p) {

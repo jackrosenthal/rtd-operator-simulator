@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::world::{Area, AreaKind, EdgeIx, NodeIx, RailEdgeIx, RoadClass, RoadEdge};
-use rtd_render::{Lod, Surface};
+use rtd_render::{Lod, MaterialId, Surface};
 use rtd_world::surface::ribbon::{Ribbon, drivable};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder};
 use rtd_world::{Obstacle, ObstacleKind};
@@ -485,7 +485,7 @@ pub fn build(
         let edges = works.edges.iter().filter(|e| b.part(**e) == s.part);
         let edges: Vec<&RoadEdge> = edges.map(|e| &b.roads.edges[e.ix()]).collect();
         if s.level == Level::Tunnel {
-            let hall = |p: Vec3| crate::stations::junction::opens(p.truncate() + origin.as_vec2());
+            let hall = |p: Vec3| crate::stations::lamps(p.truncate() + origin.as_vec2());
             let covered =
                 |p: Vec3| inside(p.truncate().as_dvec2()) && buried(p, ground) && !hall(p);
             for &e in &edges {
@@ -554,7 +554,9 @@ pub fn build(
                 let hall =
                     |p: Vec3| crate::stations::junction::opens(p.truncate() + origin.as_vec2());
                 let ceiling = |p| covered(p) && !hall(p);
-                tunnel(&mut out, s, &rim, ground, ceiling, *walk, m);
+                let poured = edges.iter().any(|e| crate::stations::poured(e));
+                let wall = if poured { m.lining } else { m.wall };
+                tunnel(&mut out, s, &rim, ground, ceiling, *walk, wall);
                 let station = |p: Vec2| crate::stations::junction::builds(p + origin.as_vec2());
                 if !walk {
                     let covered = |p: Vec3| covered(p) && !station(p.truncate());
@@ -1283,14 +1285,14 @@ fn tunnel(
     ground: &Drape,
     covered: impl Fn(Vec3) -> bool,
     walk: bool,
-    m: &GroundMaterials,
+    wall: MaterialId,
 ) {
     out.shaded(18, |out| {
         for side in rim {
-            sweep(out, side, m.wall, &[(0.0, 0.25), (0.25, 0.0)]);
+            sweep(out, side, wall, &[(0.0, 0.25), (0.25, 0.0)]);
             let [a, b] = eaves(side, ground, walk);
             let foot = Vec3::Z * 0.25;
-            out.quad(m.wall, [a, b, side.b + foot, side.a + foot]);
+            out.quad(wall, [a, b, side.b + foot, side.a + foot]);
         }
         for t in &s.triangles {
             let p = t.v.map(|i| s.positions[i as usize]);
@@ -1299,7 +1301,7 @@ fn tunnel(
                 continue;
             }
             let p = p.map(|p| roof(p, middle, ground, walk));
-            out.tri(m.wall, [p[0], p[2], p[1]]);
+            out.tri(wall, [p[0], p[2], p[1]]);
         }
     });
 }

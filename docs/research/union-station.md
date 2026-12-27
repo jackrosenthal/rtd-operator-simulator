@@ -157,6 +157,22 @@ benches and in line is **A**.
 [screens]: https://www.rtd-denver.com/community/news/2026/rtd-updates-live-digital-displays-to-improve-real-time-information
 [sales]: https://www.rtd-denver.com/fares-passes/passes-and-ticket-books/sales-outlets
 
+### Bus lanes
+
+From `concourse-2014-07.jpg`, `colorado-p1040829k-34256866110.jpg`,
+`greyhound-bus-at-denver-s-union-station-bus-concourse.jpg`, and
+`ff-bus-3620-union-station-bus-concourse.jpg` (**P**).
+
+- Floor: pale concrete slabs, without asphalt.  Yellow paint marks the curb.
+- Outer walls: bare formed concrete, mottled gray to tan, with a low curb at the foot.
+- Lamps: white glass bowls on rods, about 1 m below the ceiling.  One row hangs over the
+  curb, and a second row near the outer wall.  Spacing in the model is **I**.
+- Ceiling: concrete beams across the lanes, darker than the walls.  A square zinc duct
+  and a wrapped one run along the lane, and bundles of pipes over the walk.
+- Gate signs: white panels with a black square, "GATE" over, e.g., "B19", which hang over
+  the walk and face along the lane.
+- Columns and panels beside the glass: light gray metal.
+
 ## Bus concourse on RTD's floor plan
 
 Measured from the floor plan listed in [station-diagrams.md](station-diagrams.md), for a

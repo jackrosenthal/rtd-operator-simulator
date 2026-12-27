@@ -27,7 +27,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use geo::{LineString, Simplify};
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
-use rtd_core::world::{AreaKind, Building, Prop, PropKind, Tile};
+use rtd_core::world::{AreaKind, Building, Prop, PropKind, RoadClass, RoadEdge, Tile};
 use rtd_world::surface::{Ground, TileSurface};
 use rtd_world::{Fixed, Obstacle, ObstacleKind};
 use serde::Deserialize;
@@ -400,6 +400,21 @@ fn curb(surface: &TileSurface, middle: Vec2, out: Vec2, z: f32) -> Option<(f32, 
         );
         (!road).then_some((x, hit.z as f32))
     })
+}
+
+/// Whether a road runs below a station on a concrete slab, between concrete walls
+/// which no rain has stained.
+pub(crate) fn poured(e: &RoadEdge) -> bool {
+    e.tunnel
+        && e.class == RoadClass::Busway
+        && e.points
+            .iter()
+            .any(|p| union::around(Vec2::new(p[0], p[1])))
+}
+
+/// Whether a station has lamps over the tunnel road at `p`.
+pub(crate) fn lamps(p: Vec2) -> bool {
+    opens(p) || union::lamps(p)
 }
 
 /// Whether a station's hall opens onto the tunnel road at `p`.

@@ -50,6 +50,14 @@ pub fn shop_room([u0, u1, v0, v1]: [f32; 4], line: Line, open: bool, seed: u32) 
     [cell, origin]
 }
 
+/// Formed concrete which rain does not reach.
+pub(crate) fn lining() -> Material {
+    Material {
+        weathered: false,
+        ..Material::surface(Surface::ConcretePanel).mapped(Mapping::World)
+    }
+}
+
 /// Color of unlit globes and lenses.
 const FROSTED: u32 = 0xcfcdc6;
 /// Color of the palest roofs, a neutral gray.
@@ -441,6 +449,8 @@ pub struct Palette {
     /// because the light which halls throw around is fitted to gray concrete.
     pub panels: MaterialId,
     pub plaster: MaterialId,
+    /// Formed concrete of underground halls; see [`lining`].
+    pub lining: MaterialId,
     /// Polished stone and glossy yellow glass.
     pub terrazzo: MaterialId,
     pub mosaic: MaterialId,
@@ -714,6 +724,7 @@ impl Palette {
             matte: plain(0.85),
             panels: indoors(finishes::panel(), 0.85, 16.0),
             plaster: indoors(solid(WHITE), 0.85, 26.0),
+            lining: up.add_material(&lining()),
             terrazzo: indoors(finishes::terrazzo(), 0.15, 0.0),
             mosaic: indoors(finishes::mosaic(), 0.12, 0.0),
             tactile: up.add_material(&Material {

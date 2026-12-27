@@ -35,6 +35,8 @@ const ROUND: [f32; 2] = [1.5, 1.2];
 const GLASS: f32 = STREET - FLOOR;
 /// Ceiling over the walk where buses board.
 const LANES: f32 = 4.75;
+/// Lamps which hang over the bus lanes.
+const BOWL: f32 = 3.9;
 
 /// Stairs up to a pavilion between two escalators, by the foot along the hall and
 /// the middle across.
@@ -217,6 +219,7 @@ pub(super) fn build(site: &mut Site) {
         }
         for (gates, k) in [(WEST, 0), (EAST, 1)] {
             wall(b, p, &plan, &gates, k, fine);
+            lanes(b, p, &plan, &gates, k, fine);
         }
         ends(b, p, &plan, fine);
         for s in &STAIRS {
@@ -398,6 +401,22 @@ fn furnish(site: &mut Site) {
     }));
 }
 
+/// Lamps over the bus lanes, as places along the hall and across: a row over
+/// each curb, and a row with wider gaps near the outer wall.
+fn pendants() -> impl Iterator<Item = (f32, f32)> {
+    [(0usize, -1.0f32), (1, 1.0)]
+        .into_iter()
+        .flat_map(|(k, out)| {
+            [(0.3, 8.7), (5.2, 13.0)]
+                .into_iter()
+                .flat_map(move |(away, step)| {
+                    let n = ((ENDS[1] - ENDS[0]) / step) as usize;
+                    let gap = (ENDS[1] - ENDS[0]) / n as f32;
+                    (0..n).map(move |i| (ENDS[0] + gap * (i as f32 + 0.5), CURBS[k] + out * away))
+                })
+        })
+}
+
 fn lights(site: &mut Site) {
     for (s, _) in SKYLIGHTS {
         let at = place(s, MIDDLE) + Vec3::Z * (GLASS - 0.3);
@@ -427,11 +446,8 @@ fn lights(site: &mut Site) {
         let s = sign.map_or(s, |at| at + CLEAR.copysign(s - at));
         add(s, MIDDLE, CEILING, 5400.0, 2400.0, 18.0);
     }
-    let n = count(13.0);
-    for i in 0..n {
-        for across in [16.4, 40.6] {
-            add(spread(i, n), across, 4.4, 4300.0, 900.0, 18.0);
-        }
+    for (s, n) in pendants() {
+        add(s, n, BOWL, 4600.0, 1100.0, 15.0);
     }
     let [desk, windows] = [DESK, WINDOWS].map(|s| (s[0] + s[1]) / 2.0);
     add(windows, FRONT + 1.1, 2.9, 3000.0, 160.0, 6.0);
@@ -547,7 +563,7 @@ fn floor(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
         plan.sheet(b, paint, ENDS, span(curb, curb + 0.16 * sign), 0.004, true);
         let face = plan.wall(if k == 0 { ENDS[1] } else { ENDS[0] }, curb, k == 1);
         b.rect(paint, &face, 0.0, ENDS[1] - ENDS[0], -0.4, 0.0, 0.0);
-        let over = Skin::from(Surface::ConcreteWall).shaded(0.75);
+        let over = Skin::from(p.lining).shaded(0.9);
         plan.sheet(b, over, ENDS, span(curb, wall), LANES, false);
         // Soffit over the doors, and yellow glass tile above.
         let inner = WALLS[k] + LEDGE * sign;
@@ -631,16 +647,6 @@ fn ceiling(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
                     plan.sheet(b, slot, [s, s + 0.07], n, CEILING - 0.01, false);
                 }
             }
-        }
-    }
-    if fine {
-        let mut s = ENDS[0] + 2.0;
-        while s < ENDS[1] - 1.3 {
-            for n in [16.4, 40.6] {
-                let n = [n - 0.08, n + 0.08];
-                plan.sheet(b, lamp, [s, s + 1.2], n, LANES - 0.05, false);
-            }
-            s += 4.0;
         }
     }
     // Daylight comes down the stairs to the train hall.
@@ -1164,6 +1170,101 @@ fn arrow(b: &mut Builder, p: &Palette, f: &Frame, turn: f32) {
     b.tri(w, tip.map(|(u, v)| f.at(u, v, 0.0)));
 }
 
+/// What hangs over the bus lane and the walk on one side: beams, ducts, pipes,
+/// lamps, and the gates' signs.
+fn lanes(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize, fine: bool) {
+    // Where the ceiling is high enough.
+    const SPAN: [f32; 2] = [ENDS[0] + 18.0, ENDS[1] - 3.0];
+    let out = if k == 0 { -1.0f32 } else { 1.0 };
+    let curb = CURBS[k];
+    // `u` runs along the hall, and depth from the curb over the lane.
+    let f = plan.wall(0.0, curb, k == 1);
+    let along = |s: [f32; 2]| if k == 1 { s } else { [-s[1], -s[0]] };
+    let concrete = Skin::from(p.lining);
+    let zinc = p.painted(rgb(0xa3a7a8));
+    let wrap = p.painted(rgb(0xc8c4ba));
+    let [u0, u1] = along(SPAN);
+    let count = ((SPAN[1] - SPAN[0]) / 9.2) as usize;
+    for i in 0..=count {
+        let s = SPAN[0] + 9.2 * i as f32;
+        let [a, z] = along([s, s + 0.5]);
+        b.bar(
+            concrete,
+            &f,
+            a,
+            z,
+            4.32,
+            5.5,
+            0.0,
+            9.0,
+            skip::TOP | skip::FRONT,
+        );
+    }
+    b.bar(zinc, &f, u0, u1, 3.9, 4.42, 0.75, 1.95, skip::TOP);
+    b.bar(wrap, &f, u0, u1, 4.0, 4.36, 2.15, 2.8, skip::TOP);
+    if !fine {
+        return;
+    }
+    let mut s = SPAN[0] + 0.75;
+    while s < SPAN[1] {
+        // Flanges between the pieces of the duct, and the racks of the pipes.
+        let [a, z] = along([s, s + 0.04]);
+        b.bar(zinc, &f, a, z, 3.87, 4.42, 0.72, 1.98, skip::TOP);
+        b.bar(zinc, &f, a, z, 4.12, 4.16, -2.1, 2.9, 0);
+        s += 3.0;
+    }
+    for (i, r) in [0.03, 0.03, 0.045, 0.03, 0.03, 0.045, 0.045, 0.07, 0.07]
+        .into_iter()
+        .enumerate()
+    {
+        let d = -0.55 - 0.17 * i as f32;
+        let ends = [u0, u1].map(|u| f.at(u, 4.16 + r, d));
+        b.tube(zinc, ends[0], ends[1], r, r, 6, false);
+    }
+    let housing = p.painted(rgb(0xb9bcbc));
+    let bowl = Skin::from(p.lamp(Lamp::Ceiling));
+    for (s, n) in pendants().filter(|q| (q.1 - curb).abs() < 6.0) {
+        let at = |up: f32| plan.at(s, n, up);
+        b.tube(zinc, at(BOWL + 0.2), at(LANES), 0.012, 0.012, 5, false);
+        b.tube(
+            housing,
+            at(BOWL + 0.06),
+            at(BOWL + 0.26),
+            0.23,
+            0.09,
+            12,
+            true,
+        );
+        b.tube(bowl, at(BOWL - 0.09), at(BOWL + 0.06), 0.13, 0.21, 12, true);
+    }
+    let white = p.painted(rgb(0xd9dbd8));
+    let black = p.painted(rgb(0x26282a));
+    for (g, s) in gates {
+        let f = plan
+            .across(*s, curb - 0.95 * out, 1.0)
+            .moved(0.0, 3.05, 0.0);
+        b.bar(white, &f, -0.38, 0.38, -0.34, 0.34, -0.03, 0.03, 0);
+        for x in [-0.3, 0.3] {
+            b.tube(
+                zinc,
+                f.at(x, 0.34, 0.0),
+                f.at(x, 1.1, 0.0),
+                0.01,
+                0.01,
+                5,
+                false,
+            );
+        }
+        for f in [f, f.flipped()] {
+            b.rect(black, &f, -0.31, 0.31, -0.22, 0.28, 0.034);
+            let text = |height| Text::new(Font::Sans, height, WHITE).align(Align::Center);
+            p.label(b, &f.moved(0.0, 0.1, 0.038), "GATE", &text(0.1));
+            let name = format!("B{g}");
+            p.label_within(b, &f.moved(0.0, -0.16, 0.038), &name, &text(0.2), 0.56);
+        }
+    }
+}
+
 /// The walls at both ends: doors toward the train hall, and restrooms.
 fn ends(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
     let half = (WALLS[1] - WALLS[0]) / 2.0;
@@ -1174,7 +1275,7 @@ fn ends(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
         // The back faces buses which turn past the end of the hall.  The tunnel's
         // floor and ceiling leave gaps up to there.
         let back = f.flipped().moved(0.0, 0.0, 0.25);
-        let wall = Skin::from(Surface::ConcreteWall).shaded(0.75);
+        let wall = Skin::from(p.lining).shaded(0.9);
         b.rect(wall, &back, -half, half, -0.1, top, 0.0);
         let gap = [s.min(s - 5.8 * k), s.max(s - 5.8 * k)];
         let concrete = Skin::from(Surface::Sidewalk).shaded(0.8);
