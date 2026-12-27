@@ -290,6 +290,16 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
                 }
             }
         };
+        // The last piece may be shorter than the way to the crosswalk.
+        while end < 1.0 {
+            let Some(j) = next(roads, i, false) else {
+                end = total.min(1.0);
+                break;
+            };
+            i = j;
+            total = geom::length(&roads.edges[i as usize].pts);
+            end += total;
+        }
         let mut chain = Vec::new();
         let mut need = LENGTH;
         loop {
