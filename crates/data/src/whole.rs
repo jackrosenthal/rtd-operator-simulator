@@ -186,6 +186,7 @@ impl Strip {
         lines: &[Vec<DVec2>],
         joints: &[Vec<Joint>],
         by: &[f64],
+        street_width: f64,
     ) -> bool {
         /// Meters from the middle of the pavement, and steps in a row.
         const OFF: f64 = 0.5;
@@ -193,10 +194,10 @@ impl Strip {
         /// Most by which the pavement is wider or narrower there, in meters.
         const WIDTH: f64 = 0.7;
         const STIFF: f64 = 0.1;
+        /// Part of the street's width below which one curb is that of an island.
+        const HALF: f64 = 0.65;
         let whole = |c: &Option<curbs::Section>| c.filter(|c| !c.shared).map(|c| c.width());
-        let mut widths: Vec<f64> = self.curbs.iter().filter_map(whole).collect();
-        widths.sort_by(f64::total_cmp);
-        let Some(&usual) = widths.get(widths.len() / 2) else {
+        let Some(usual) = usual_width([&*self]).filter(|w| *w > HALF * street_width) else {
             return false;
         };
         let steps = self.curbs.iter().zip(&self.pull).zip(by);
@@ -685,6 +686,14 @@ fn pull(roads: &Roads, strip: &Strip, joints: &[Joint]) -> Vec<(f64, f64)> {
     steps.map(at).collect()
 }
 
+/// Median width of the pavement which other roads do not share.
+fn usual_width<'a>(strips: impl IntoIterator<Item = &'a Strip>) -> Option<f64> {
+    let sections = strips.into_iter().flat_map(|s| s.curbs.iter().flatten());
+    let mut widths: Vec<f64> = sections.filter(|c| !c.shared).map(|c| c.width()).collect();
+    widths.sort_by(f64::total_cmp);
+    widths.get(widths.len() / 2).copied()
+}
+
 /// Whether both curbs step to the same side where two edges join.
 fn jogs(a: (&Strip, &RoadEdge), b: (&Strip, &RoadEdge), node: NodeIx) -> bool {
     /// Meters from the joint where curbs run straight, and show their line.
@@ -1021,12 +1030,25 @@ pub fn lay(
     let mut again: Vec<&Vec<usize>> = groups.iter().collect();
     let stays = |_, n: NodeIx| firm[n.ix()].then_some(DVec2::ZERO);
     let mut bends: Vec<&Vec<usize>> = groups.iter().collect();
+    let mut street_width = vec![0.0; strips.len()];
+    for group in &bends {
+        let parts = group.iter().filter_map(|&i| strips[i].as_ref());
+        let width = usual_width(parts).unwrap_or(0.0);
+        for &i in *group {
+            let lanes = &roads.edges[i].attr.lanes;
+            if lanes.iter().any(|l| l.forward != lanes[0].forward) {
+                street_width[i] = width;
+            }
+        }
+    }
     for _ in 0..2 {
         let turned: HashSet<usize> = lay_groups(roads, &strips, &joints, &bends, stays)
             .into_iter()
             .filter(|(i, by)| {
                 let strip = strips[*i].as_mut();
-                strip.is_some_and(|s| s.turn_with_curbs(roads, &lines, &joints, by))
+                strip.is_some_and(|s| {
+                    s.turn_with_curbs(roads, &lines, &joints, by, street_width[*i])
+                })
             })
             .map(|(i, _)| i)
             .collect();
