@@ -1377,7 +1377,11 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         // Lamps shine to the side as brightly as down, while the ground which they
         // stand on narrows.  Trees and houses hide some of them at a low angle.
         let sine = abs(v.position.z) / max(length(v.position), 1.0);
-        s.emissive *= s.alpha / clamp(sine, 0.33, 1.0);
+        // From a seat, eyes adapt to dark streets, and the light of far ones would
+        // run together into white bars.
+        let aloft = smoothstep(800.0, 2400.0, f32(frame.lamps));
+        let seen = mix(mix(0.12, 1.0, smoothstep(0.05, 0.4, sine)), 1.0, aloft);
+        s.emissive *= s.alpha * seen / clamp(sine, 0.33, 1.0);
         s.alpha = 1.0;
         if m.params.x > 0.0 {
             s.normal = rough_normal(s.normal, normalize(-v.position), m.params.x);
