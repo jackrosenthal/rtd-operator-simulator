@@ -35,14 +35,6 @@ outline = [
 ]
 
 [[place.paving]]
-finish = "Slabs b0ada5"
-street = true
-over = true
-outline = [
-  [[-23762.96, 29386.20], [-23755.24, 29388.29], [-23756.98, 29394.75], [-23764.71, 29392.67]],
-]
-
-[[place.paving]]
 finish = "Slabs c6c0b2"
 street = true
 over = true
