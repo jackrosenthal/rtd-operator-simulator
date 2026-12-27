@@ -146,7 +146,8 @@ struct Paving {
     /// Whether to pave streets as well as walks.
     #[serde(default)]
     street: bool,
-    /// Whether the paving hides the markings of the road.
+    /// Whether the paving hides the markings of the road.  For Slabs, Running,
+    /// Brick, and Paint, which cover each other in this order.
     #[serde(default)]
     over: bool,
 }
@@ -533,7 +534,7 @@ struct Layer<'a> {
     out: &'a mut MeshData,
     origin: DVec2,
     m: &'a GroundMaterials,
-    lift: f32,
+    over: bool,
 }
 
 impl Layer<'_> {
@@ -553,7 +554,10 @@ impl Layer<'_> {
             return;
         }
         let color = p.tint.map(|c| f32::from(c) / 255.0);
-        let material = (p.material)(self.m);
+        let (mut material, mut lift) = ((p.material)(self.m), 0.0015);
+        if self.over {
+            (material, lift) = (self.m.above(material), 0.0075);
+        }
         let (points, corners) = triangulate(&polygon(&near));
         for t in corners.as_chunks::<3>().0 {
             let c = t.map(|i| {
@@ -561,7 +565,7 @@ impl Layer<'_> {
                 let at = uv(self.origin + q.as_dvec2()) - base;
                 Corner::new(q, at.as_vec2(), color)
             });
-            self.drape.polygon(self.out, material, &c, self.lift, &on);
+            self.drape.polygon(self.out, material, &c, lift, &on);
         }
     }
 }
@@ -580,7 +584,7 @@ pub(crate) fn lay(
         out,
         origin,
         m,
-        lift: if over { 0.0075 } else { 0.0015 },
+        over,
     };
     for k in KNOWN.iter() {
         for p in k.paving.iter().filter(|p| p.over == over) {

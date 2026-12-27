@@ -110,6 +110,8 @@ pub struct GroundMaterials {
     pub soil: MaterialId,
     pub pebbles: MaterialId,
     pub smooth: MaterialId,
+    /// Concrete, pavers, and paint which hide the markings of the road.
+    pub over: [MaterialId; 3],
     /// Tiles which warn riders of a platform's edge.
     pub warning: MaterialId,
 
@@ -129,7 +131,7 @@ const TIE_WOOD: u32 = 0x4f4338;
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 30] {
+    pub fn decals(&self) -> [MaterialId; 33] {
         [
             self.ties,
             self.wood_ties,
@@ -157,11 +159,22 @@ impl GroundMaterials {
             self.new_white,
             self.new_yellow,
             self.rail_inlay,
+            self.over[0],
+            self.over[1],
+            self.over[2],
             self.sand,
             self.slush,
             self.snow,
             self.ice,
         ]
+    }
+
+    /// The material which looks the same and hides the markings of the road.
+    pub fn above(&self, m: MaterialId) -> MaterialId {
+        let like = [self.pad, self.unit, self.white]
+            .iter()
+            .position(|k| *k == m);
+        like.map_or(m, |i| self.over[i])
     }
 
     pub fn new(up: &Uploader) -> Self {
@@ -228,6 +241,14 @@ impl GroundMaterials {
                 plowed,
                 cracked: true,
                 ..Material::surface(Surface::Asphalt).mapped(Mapping::World)
+            })
+        };
+        let bricks = up.create_image(paving::running());
+        let running = || {
+            up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                roughness: 0.85,
+                ..Material::image(bricks)
             })
         };
         Self {
@@ -397,11 +418,12 @@ impl GroundMaterials {
             soil: flat(Surface::Mulch),
             pebbles: flat(Surface::Gravel),
             pad: flat(Surface::ConcreteRoad),
-            unit: up.add_material(&Material {
-                shading: Shading::Decal { wear: 0.0 },
-                roughness: 0.85,
-                ..Material::image(up.create_image(paving::running()))
-            }),
+            unit: running(),
+            over: [
+                flat(Surface::ConcreteRoad),
+                running(),
+                flat(Surface::RoadPaint),
+            ],
             herringbone: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
                 roughness: 0.85,
