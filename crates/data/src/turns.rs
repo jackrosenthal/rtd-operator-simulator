@@ -832,6 +832,8 @@ struct Corner<'a> {
     /// Before the turn and after.
     rooms: [Room; 2],
     /// Where the lanes of oncoming traffic begin, before the turn and after.
+    /// Only places left of the bus's lane count, since the path may bend away
+    /// from these lines.
     limits: [Vec<DVec2>; 2],
     /// Curb to the left of the slip lane in which the bus turns.
     island: &'a [DVec2],
@@ -1125,7 +1127,7 @@ impl Corner<'_> {
                 let (p, side) = self.street(self.turn.meets + (nose - p0).dot(d0), true);
                 let off = (nose - p).dot(side);
                 let over = off - rooms[0].lane;
-                let other = past_line(&self.limits[0], nose);
+                let other = past_line(&self.limits[0], nose).min(over);
                 wide[0] = wide[0].max(over);
                 against[0] = against[0].max(other);
                 cost[0] = cost[0].max(over + 8.0 * other.max(0.0));
@@ -1136,7 +1138,7 @@ impl Corner<'_> {
                 let (p, side) = self.street(self.turn.end + (nose - p1).dot(d1), false);
                 let off = (nose - p).dot(side);
                 let over = off - rooms[1].lane;
-                let other = past_line(&self.limits[1], nose);
+                let other = past_line(&self.limits[1], nose).min(over);
                 wide[1] = wide[1].max(over);
                 // Vehicles which come toward the junction stand behind the
                 // stop line.
