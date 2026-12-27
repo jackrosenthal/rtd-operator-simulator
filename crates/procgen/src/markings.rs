@@ -371,7 +371,11 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
     let (l, r) = (&e.lanes[i], &e.lanes[i + 1]);
     let quiet = e.class >= RoadClass::Residential;
     match (l.kind, r.kind) {
-        // A painted buffer, not the edge of the road.
+        // A painted median, and a buffer beside lanes which run the same way.
+        (Shoulder, _) if i > 0 && e.lanes[i - 1].forward != r.forward => (Style::DoubleSolid, true),
+        (_, Shoulder) if i + 2 < e.lanes.len() && e.lanes[i + 2].forward != l.forward => {
+            (Style::DoubleSolid, true)
+        }
         (Shoulder, _) if i > 0 => (Style::Solid, false),
         (_, Shoulder) if i + 2 < e.lanes.len() => (Style::Solid, false),
         (Shoulder, k) | (k, Shoulder) if k != Shoulder => {
