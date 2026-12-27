@@ -13,8 +13,8 @@ use super::theme::{self, AMBER, INK, LINE, MUTED, TEXT};
 use super::{hud, map, screens, work};
 use crate::config::Units;
 use crate::data::Catalog;
-use crate::explore::Plan;
 use crate::explore::places::{self, Corner, Entry, Place};
+use crate::explore::{LENS, Light, Plan};
 use crate::input::Device;
 use crate::show::shots::moment;
 use crate::weather;
@@ -276,18 +276,7 @@ impl StartPage {
                 }
             }
         });
-        theme::field(ui, "Weather", |ui| {
-            let label = weather::Choice::ALL.iter().find(|w| w.0 == self.weather);
-            ComboBox::from_id_salt("sky")
-                .width(260.0)
-                .height(400.0)
-                .selected_text(label.map_or("", |w| w.1))
-                .show_ui(ui, |ui| {
-                    for (w, label) in weather::Choice::ALL {
-                        ui.selectable_value(&mut self.weather, w, label);
-                    }
-                });
-        });
+        theme::field(ui, "Weather", |ui| sky(ui, &mut self.weather));
         ui.add_space(4.0);
         theme::primary(ui, if flying { "Go" } else { "Fly" }, true)
     }
@@ -384,6 +373,19 @@ fn routes(c: &Corner) -> String {
     format!("{what} {}{more}", names.join(", "))
 }
 
+fn sky(ui: &mut Ui, weather: &mut weather::Choice) {
+    let label = weather::Choice::ALL.iter().find(|w| w.0 == *weather);
+    ComboBox::from_id_salt("sky")
+        .width(260.0)
+        .height(400.0)
+        .selected_text(label.map_or("", |w| w.1))
+        .show_ui(ui, |ui| {
+            for (w, label) in weather::Choice::ALL {
+                ui.selectable_value(weather, w, label);
+            }
+        });
+}
+
 /// Without the seconds.
 fn plain_clock(t: f64) -> String {
     let m = (t / 60.0).floor() as i64;
@@ -476,6 +478,7 @@ fn keys(r: &Readout) -> Vec<(String, &'static str)> {
             ("Arrows, or right mouse button", "Look around"),
             ("Shift, Ctrl", "Faster, slower"),
             ("Mouse wheel", "Zoom"),
+            ("P", "Freeze the moment for a picture"),
             ("H", "Hide the controls"),
         ]
     } else {
@@ -485,6 +488,7 @@ fn keys(r: &Readout) -> Vec<(String, &'static str)> {
             ("Right stick", "Look around"),
             ("Right, left bumper", "Faster, slower"),
             ("D-pad up, down", "Zoom"),
+            ("X", "Freeze the moment for a picture"),
             ("Y", "Hide the controls"),
         ]
     };
@@ -496,6 +500,52 @@ fn keys(r: &Readout) -> Vec<(String, &'static str)> {
     ];
     all.extend(bound.into_iter().filter_map(|(k, w)| Some((k.clone()?, w))));
     all
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StillChoice {
+    Save,
+    Continue,
+}
+
+/// The light and the lens for a picture of a moment which stands still.
+pub fn still(ctx: &Context, light: &mut Light, zoom: &mut f64) -> Option<StillChoice> {
+    const DAY: f64 = 86_400.0;
+    const MINUTES: f64 = DAY / 60.0 - 1.0;
+    let mut out = None;
+    egui::Area::new(Id::unique("still"))
+        .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -10.0))
+        .show(ctx, |ui| {
+            theme::glass().show(ui, |ui| {
+                ui.set_width(480.0);
+                ui.spacing_mut().slider_width = 230.0;
+                theme::field(ui, "Time of day", |ui| {
+                    let start = (light.time / DAY).floor() * DAY;
+                    let mut minute = ((light.time - start) / 60.0).min(MINUTES);
+                    let slider = Slider::new(&mut minute, 0.0..=MINUTES).show_value(false);
+                    if ui.add(slider).changed() {
+                        light.time = start + minute * 60.0;
+                    }
+                    ui.label(RichText::new(plain_clock(light.time)).font(theme::strong(15.0)));
+                });
+                theme::field(ui, "Weather", |ui| sky(ui, &mut light.weather));
+                theme::field(ui, "Zoom", |ui| {
+                    let slider = Slider::new(zoom, 1.0..=LENS).logarithmic(true);
+                    ui.add(slider.show_value(false));
+                    ui.label(RichText::new(format!("{zoom:.1}×")).font(theme::strong(15.0)));
+                });
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if theme::primary(ui, "Save the picture", true) {
+                        out = Some(StillChoice::Save);
+                    }
+                    if theme::primary(ui, "Continue", true) {
+                        out = Some(StillChoice::Continue);
+                    }
+                });
+            });
+        });
+    out
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

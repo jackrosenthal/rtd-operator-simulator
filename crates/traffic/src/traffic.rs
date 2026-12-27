@@ -781,6 +781,13 @@ impl Traffic {
         self.work.vehicles = self.vehicles.len();
     }
 
+    /// Sets the lights of vehicles for other weather, without a step.
+    pub fn relight(&mut self, weather: &Weather) {
+        for v in self.vehicles.iter_mut().filter(|v| v.kind != Kind::Train) {
+            v.shine(weather.dark());
+        }
+    }
+
     fn reset(&mut self) {
         self.vehicles.clear();
         self.drivers.clear();
@@ -3403,15 +3410,16 @@ impl Traffic {
 }
 
 impl Vehicle {
+    fn shine(&mut self, dark: bool) {
+        self.lights.head = dark || self.kind == Kind::Motorcycle || self.kind == Kind::Bus;
+        self.lights.interior = dark && matches!(self.kind, Kind::Bus | Kind::OtherBus);
+    }
+
     /// Sets lights and signals, and fades in or out.
     fn show(&mut self, d: &mut Driver, dark: bool, time: f64) {
-        self.lights = Lights {
-            head: dark || self.kind == Kind::Motorcycle || self.kind == Kind::Bus,
-            brake: self.acceleration < -0.6
-                || self.speed < 0.1 && self.activity == Activity::Driving,
-            interior: dark && matches!(self.kind, Kind::Bus | Kind::OtherBus),
-            ..self.lights
-        };
+        self.shine(dark);
+        self.lights.brake =
+            self.acceleration < -0.6 || self.speed < 0.1 && self.activity == Activity::Driving;
         // Waiting at an intersection's line starts the driver's turn.
         match &d.gate {
             Some(g) => {

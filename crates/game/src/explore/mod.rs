@@ -19,10 +19,11 @@ use crate::input::{Bindings, Button, Command, Device, Input};
 use crate::sound::Sounds;
 use crate::ui::explore::{Readout, StartPage};
 use crate::view::View;
+use crate::weather;
 use drone::Drone;
-pub use drone::Wish;
-pub use flight::Plan;
+pub use drone::{LENS, Wish};
 use flight::{Flight, Ground};
+pub use flight::{Light, Plan};
 pub use places::Place;
 
 /// Seconds for which a message shows.
@@ -48,6 +49,8 @@ pub struct Explore {
     message: Option<(String, f64)>,
     /// Flies the drone instead of the player.
     pub script: Option<Wish>,
+    /// Whether the interface stays out of the frame which becomes a picture.
+    pub clean: bool,
 }
 
 impl Explore {
@@ -160,11 +163,21 @@ impl Explore {
         if input.take(&[Button::Key(Key::KeyH), Button::Pad(gilrs::Button::North)]) {
             config.play.drone_controls = !config.play.drone_controls;
         }
+        let freeze = input.take(&[Button::Key(Key::KeyP), Button::Pad(gilrs::Button::West)]);
+        if let Some(f) = self.flight.as_mut().filter(|_| freeze) {
+            f.freeze();
+            sounds.set_paused(f.light().is_some());
+        }
+        let save = self.still() && input.take(&[Button::Pad(gilrs::Button::South)]);
         let notches = std::mem::take(&mut self.wheel);
         let wish = self
             .script
             .unwrap_or_else(|| wish(input, config, mouse, notches, dt));
-        let commands = input.take_pressed(&config.bindings);
+        self.dim(input, dt);
+        let mut commands = input.take_pressed(&config.bindings);
+        if save {
+            commands.push(Command::Screenshot);
+        }
         if commands.contains(&Command::Hud) {
             config.play.hud = !config.play.hud;
         }
@@ -185,10 +198,36 @@ impl Explore {
         (commands, f.overdue())
     }
 
+    /// Whether time stands still for a picture.
+    pub fn still(&self) -> bool {
+        self.flight.as_ref().is_some_and(|f| f.light().is_some())
+    }
+
+    /// Changes the light of a still picture with a gamepad.
+    fn dim(&mut self, input: &mut Input, dt: f64) {
+        use gilrs::Button as Pad;
+        /// Seconds of the day which pass in one.
+        const PACE: f64 = 5400.0;
+        let Some(f) = &mut self.flight else {
+            return;
+        };
+        let Some(mut light) = f.light() else {
+            return;
+        };
+        let down = |b| f64::from(u8::from(input.down(Button::Pad(b))));
+        light.time += (down(Pad::DPadRight) - down(Pad::DPadLeft)) * PACE * dt;
+        if input.take(&[Button::Pad(Pad::East)]) {
+            let all = weather::Choice::ALL;
+            let i = all.iter().position(|w| w.0 == light.weather);
+            light.weather = all[i.map_or(0, |i| (i + 1) % all.len())].0;
+        }
+        f.set_light(Some(light));
+    }
+
     /// What the display shows.
     pub fn readout(&self, device: Device, bindings: &Bindings) -> Option<Readout> {
         let f = self.flight.as_ref()?;
-        let time = f.now();
+        let time = f.shown();
         let sky = f.weather();
         // After midnight, the calendar is ahead of the service day.
         let days = (time / 86_400.0).floor() as i64;
