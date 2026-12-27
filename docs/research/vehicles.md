@@ -749,7 +749,7 @@ up, down, and OK outside those.  The page is pale gray:
 | WASH MODE | (0.45, 0.38, 0.12) | Chrome-capped lock on a black collar, beside the console |
 | Route and train panel | (-0.10, 0.60, 0.15) | Black wedge labeled "Hanning & Kahl Germany" on the wood desk.  Two thumbwheels under Route, two under Train, e.g., 74 and 20, then four square yellow keys: N, C, R, and *.  The keys request switches and signals |
 | Announcement panel | (0.75, 0.58, 0.30) | Black box, "Automatic Announcement Control Panel".  Teal text screen, white triangles below, then two rows of blue and green keys, two of them in a blue outline.  Key legends "?" |
-| Gooseneck microphone | (0.80, 0.55, 0.40) | Black, rising behind the announcement panel and curving toward the operator |
+| Gooseneck microphone | (0.78, 0.31, 0.28) at the foot | Gray ribbed neck with a black capsule and no cord.  The neck rises beside the hood's left end, arches just below the track worker warning unit, and bends toward the operator |
 | Track worker warning unit | (0.90, 0.60, 0.60) | Protran "Ranging ProTracker" on the corner column.  Yellow face, blue back plate, two dark displays with blue text, a large black sounder, two blue buttons, a black triangle at the bottom, and cables above |
 | Grab bar | (0.55, -0.35, 0.05) | Glossy black tube below the right half of the console |
 | Radio and microphone | (0.60, -0.70, 0.20) and (0.65, -0.55, 0.20) | From the simulator.  Channels seen: RTD LRC 01, RTD LRC 02, and RTD YRD |
