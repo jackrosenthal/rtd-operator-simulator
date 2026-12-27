@@ -5185,3 +5185,249 @@ signs = [
 lines = [[[-22084.7, 29557.0], [-22111.4, 29557.0]]]
 v = [0.0, 7.0]
 walls = [[0.6, "BrickRed 7a4a3c"], [7.0, "Stucco a4937c"]]
+
+[[building]]
+name = "The Home Depot"
+address = "1600 29th Street"
+evidence = """The aerials show the plan, the entrance and the roof for loading lumber on the
+south side, and orange awnings along 30th Street.  No public photo shows the
+walls: tan walls with an orange band follow the chain's usual stores, and the
+survey gives the height of the highest part only."""
+sources = ["DRAPP 2022", "Esri World Imagery, October 2025"]
+side = "Stucco b3a58c"
+coping = "Matte 8d8068"
+part = [
+  { at = [-21750.0, 29270.0], fronts = true, height = 9.6, parapet = 0.9, outline = [[-21819.9, 29237.2], [-21799.1, 29237.2], [-21799.1, 29231.6], [-21773.4, 29231.6], [-21773.4, 29236.8], [-21696.8, 29236.6], [-21696.8, 29240.5], [-21682.7, 29240.5], [-21682.7, 29249.0], [-21684.6, 29249.0], [-21684.6, 29253.1], [-21682.6, 29253.1], [-21682.6, 29271.4], [-21684.5, 29271.4], [-21684.4, 29285.4], [-21696.4, 29285.4], [-21696.3, 29308.1], [-21819.7, 29308.6]] },
+  { at = [-21824.0, 29310.0], height = 7.0, parapet = 0.5, side = "Stucco b3a58c", outline = [[-21829.4, 29292.6], [-21819.7, 29292.6], [-21819.7, 29324.4], [-21829.4, 29324.4]] },
+  { at = [-21786.0, 29234.0], from = 9.0, height = 12.6, blind = true, side = "Stucco b3a58c", outline = [[-21799.1, 29231.6], [-21773.4, 29231.6], [-21773.4, 29239.0], [-21799.1, 29239.0]] },
+  { at = [-21720.0, 29230.0], from = 5.2, height = 6.6, blind = true, bare = true, side = "Paint d9641e", top = "RoofMembrane d6d6d2", outline = [[-21735.4, 29219.4], [-21713.8, 29219.4], [-21713.8, 29236.6], [-21735.4, 29236.6]] },
+]
+
+[[building.front]]
+lines = [[[-21819.9, 29237.2], [-21799.1, 29237.2]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+piers = [
+  { at = { n = 2 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21799.1, 29237.2], [-21799.1, 29231.6]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21799.1, 29231.6], [-21773.4, 29231.6]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+rows = [
+  { at = [6.4, 19.2], v = 0.05, w = 7.0, h = 3.0, kind = "door", glass = "Shop", frame = "34363a", lights = [4, 1], recess = 0.25 },
+]
+blocks = [
+  { u = [2.0, 23.7], v = [3.6, 4.2], out = [0.0, 1.8], finish = "Paint d9641e" },
+]
+piers = [
+  { at = { n = 3 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21773.4, 29231.6], [-21773.4, 29236.8]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21773.4, 29236.8], [-21696.8, 29236.6]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+rows = [
+  { at = [48.5], v = 0.05, w = 6.0, h = 4.2, kind = "door", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.25 },
+]
+piers = [
+  { at = { n = 8 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21696.8, 29236.6], [-21696.8, 29240.5]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21696.8, 29240.5], [-21682.7, 29240.5]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+piers = [
+  { at = { n = 2 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21682.7, 29240.5], [-21682.7, 29249.0]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21682.7, 29249.0], [-21684.6, 29249.0]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21684.6, 29249.0], [-21684.6, 29253.1]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21684.6, 29253.1], [-21682.6, 29253.1]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21682.6, 29253.1], [-21682.6, 29271.4]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+awnings = [
+  { at = { n = 4 }, w = 4.0, v = [3.7, 5.0], out = 1.3, cloth = "d9641e" },
+]
+rows = [
+  { at = { n = 4 }, v = 1.0, w = 3.4, h = 2.4, kind = "window", glass = "Shop", frame = "34363a", lights = [2, 1], recess = 0.2 },
+]
+piers = [
+  { at = { n = 2 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21682.6, 29271.4], [-21684.5, 29271.4]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21684.5, 29271.4], [-21684.4, 29285.4]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+piers = [
+  { at = { n = 2 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21684.4, 29285.4], [-21696.4, 29285.4]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21696.4, 29285.4], [-21696.3, 29308.1]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+piers = [
+  { at = { n = 2 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21696.3, 29308.1], [-21819.7, 29308.6]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+rows = [
+  { at = [18.0, 30.0, 100.0], v = 0.1, w = 3.0, h = 3.4, kind = "door", glass = "Shop", frame = "6f6a60", lights = [1, 1], recess = 0.25 },
+]
+signs = [
+  { text = "THE HOME DEPOT", at = [62.0], v = 6.3, h = 1.3, out = 0.15, font = "Sans", color = "d9641e", lit = true },
+]
+piers = [
+  { at = { n = 13 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21819.7, 29308.6], [-21819.9, 29237.2]]]
+v = [0.0, 9.6]
+walls = [[1.1, "ConcreteWall 8a8375"], [9.6, "Stucco b3a58c"]]
+piers = [
+  { at = { n = 8 }, w = 0.9, v = [0.0, 8.7], out = 0.12, finish = "Stucco 9c8d75" },
+]
+bands = [
+  { v = 3.4, steps = [[0.2, 0.06]], finish = "Stucco 9c8d75" },
+  { v = 9.15, steps = [[0.3, 0.12]], finish = "Matte 8d8068" },
+]
+
+[[building.front]]
+lines = [[[-21799.1, 29231.6], [-21773.4, 29231.6]]]
+v = [9.6, 12.6]
+walls = [[12.6, "Paint d9641e"]]
+signs = [
+  { text = "THE HOME DEPOT", at = [12.85], v = 10.2, h = 1.5, out = 0.15, font = "Sans", color = "f4f1ea", lit = true },
+]
+
+[[building.front]]
+lines = [[[-21735.4, 29219.4], [-21713.8, 29219.4]]]
+v = [5.2, 6.6]
+walls = [[6.6, "Paint d9641e"]]
+rods = [
+  { at = [0.5, 7.3, 14.3, -0.5], from = [0.0, -0.4], to = [5.3, -0.4], r = 0.2, finish = "Stucco b3a58c" },
+]
+signs = [
+  { text = "LUMBER", at = [10.8], v = 5.55, h = 0.7, out = 0.1, font = "Sans", color = "f4f1ea", lit = true },
+]
