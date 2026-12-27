@@ -52,6 +52,8 @@ const NODE: f64 = 3.0;
 const STEP: f64 = 4.0;
 /// Meters over which a half of a divided street leaves the middle.
 const LEAVE: f64 = 24.0;
+/// Meters to each side over which the middle of the lanes is evened out.
+const STEADY: f64 = 12.0;
 /// Farthest from the junction that a stop bar or a crosswalk lies, in meters.
 const MARK: f64 = 45.0;
 /// Farthest from a junction that people cross there, in meters.
@@ -908,8 +910,8 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
         both,
         lanes,
         paint,
+        mid: steady(&s, &at.iter().map(|r| middle(r)).collect::<Vec<_>>()),
         s,
-        mid: at.iter().map(|r| middle(r)).collect(),
         at,
         piece,
     })
@@ -982,6 +984,29 @@ pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
 
 fn middle(row: &[f64]) -> f64 {
     f64::midpoint(row[0], row[row.len() - 1])
+}
+
+/// The middle at stations `s` without steps, e.g., where a curb steps back for a
+/// bus stop: a line fitted to what lies close by.
+fn steady(s: &[f64], middle: &[f64]) -> Vec<f64> {
+    let last = s.len() - 1;
+    let share = |k: usize| s[(k + 1).min(last)] - s[k.max(1) - 1];
+    let fit = |at: f64| {
+        let [mut w, mut d, mut dd, mut m, mut dm] = [0.0; 5];
+        for (k, (&s, &y)) in s.iter().zip(middle).enumerate() {
+            let x = s - at;
+            let by = share(k) * (1.0 - x.abs() / STEADY).max(0.0);
+            w += by;
+            d += by * x;
+            dd += by * x * x;
+            m += by * y;
+            dm += by * x * y;
+        }
+        (dd * m - d * dm) / (w * dd - d * d)
+    };
+    let all = s.iter().zip(middle).map(|(&s, &y)| (fit(s), y));
+    all.map(|(f, y)| if f.is_finite() { f } else { y })
+        .collect()
 }
 
 /// Stations where each street splits into halves, and the middle of the whole
@@ -1203,6 +1228,19 @@ mod tests {
         assert!((across(&border, DVec2::new(10.0, 0.0), n, 5.0) - 6.25).abs() < 1e-9);
         // Also past the end of the border.
         assert!((across(&border, DVec2::new(1.0, 0.0), n, 5.0) - 6.25).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_middle_does_not_step() {
+        let s: Vec<f64> = (0..=40).map(f64::from).collect();
+        let ramp: Vec<f64> = s.iter().map(|s| 0.1 * s).collect();
+        for (a, b) in steady(&s, &ramp).iter().zip(&ramp) {
+            assert!((a - b).abs() < 1e-9);
+        }
+        let step: Vec<f64> = s.iter().map(|&s| f64::from(s > 20.0)).collect();
+        let even = steady(&s, &step);
+        assert!(even.windows(2).all(|w| (w[1] - w[0]).abs() < 0.15));
+        assert!(even[0].abs() < 1e-9 && (even[40] - 1.0).abs() < 1e-9);
     }
 
     #[test]
