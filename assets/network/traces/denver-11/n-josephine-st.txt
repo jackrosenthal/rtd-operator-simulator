@@ -16,3 +16,98 @@ map 1046 1245 >drive >drive >parking
 map 1245 1473 >parking >drive >drive >parking
 map 1473 1482 >drive >drive
 map 1482 1539 >drive >drive >parking
+half 16
+good 652 652
+good 762 762
+good 888 888
+walk 22
+stop > 123.2/131
+walk 127/134.5
+walk 155/162
+stop > 311.1
+walk 313.8
+walk 332.5
+stop > 484.3
+walk 487.8
+walk 508
+stop > 840/833
+walk 845/838.5
+walk 867.5/862
+walk 1013.8
+stop > 1038.5
+walk 1056
+stop > 1231.4
+walk 1234.7
+walk 1255
+yield > 1464.7
+walk 1480.7
+28 45 curb@6.05/6.26/6.34 >drive dash@1.4/1.79/2.07 >drive dash@-2.2/-1.87/-1.59 >drive none@-7.6/-6.75/-5.9
+45 122.5 curb@6.34/6.41/6.48/6.47/6.44/6.39/6.14/5.66 >drive dash@2.07/2.2/2.2/2.2/2.2/2.2/2.11/1.81 >drive dash@-1.59/-1.41/-1.44/-1.47/-1.5/-1.54/-1.59/-1.69 >drive curb@-5.9/-5.6/-5.64/-5.7/-5.7/-5.86/-6/-6
+164 170 curb@5.3/5.38 >drive dash@1.8/1.9 >drive dash@-1.1 >drive none@-6.4/-6.3
+170 180 curb@5.38 >drive dash@1.9/2.07 >drive dash@-1.06/-1 >drive none@-6.3/-6.9
+180 188 curb@5.36 >drive dash@2.07 >drive dash@-1 >drive curb@-6.9/-6
+188 194 curb@5.33 >drive dash@2.03/1.89 >drive dash@-1/-1.1 >drive none@-5.45 >shoulder none@-8.7
+194 201 none@5.2/5.1 >drive dash@1.89/1.64 >drive dash@-1.1/-1.28 >drive none@-5.48 >shoulder curb@-8.68
+201 208 none@5.1/5 >drive dash@1.64/1.4 >drive dash@-1.28/-1.5 >drive none@-5.52 >parking curb@-8.64
+208 214 curb@7.4/7.85 >shoulder none@5/4.91 >drive dash@1.4/1.2 >drive dash@-1.5/-1.7 >drive none@-5.56 >parking curb@-8.61
+214 227 curb@7.85/8.13/8.3 >parking none@4.91/4.79/4.66 >drive dash@1.2/1.04/0.88 >drive dash@-1.7/-1.97/-2.21 >drive none@-5.59 >parking curb@-8.57/-8.54/-8.5
+227 238 curb@8.3 >parking none@4.66/4.44 >drive dash@0.88/0.7 >drive dash@-2.21/-2.35 >drive none@-5.6/-5.43
+238 249 curb@8.27 >parking none@4.44/4.36 >drive dash@0.7/0.52 >drive dash@-2.35/-2.49 >drive none@-5.43 >shoulder curb@-7.78/-7.6
+249 258 curb@8.23 >parking none@4.36 >drive dash@0.52 >drive dash@-2.49/-2.43 >drive none@-5.48/-5.56 >parking curb@-7.6
+258 262 curb@8.21/7.96 >shoulder none@4.32 >drive dash@0.57 >drive dash@-2.43 >drive none@-5.56 >shoulder curb@-7.6
+262 271 none@4.3/4.24 >drive dash@0.6/0.81 >drive dash@-2.4/-2.12 >drive none@-5.6/-5.24 >shoulder curb@-7.6/-5.4
+271 279 none@4.24 >drive dash@0.81/0.93 >drive dash@-2.12/-2 >drive curb@-5.4/-5
+279 310 curb@4.2/4.25/4.3/4.48 >drive dash@0.93/1.05/1.29/1.3 >drive dash@-2/-1.94/-1.7/-1.7 >drive curb@-5/-4.9/-4.8/-4.8
+335 357 curb@4.6 >drive dash@1.3 >drive dash@-1.7 >drive curb@-5/-4.96/-4.93
+357 365 none@4.6 >drive dash@1.34 >drive dash@-1.7 >drive curb@-4.93
+365 372 none@4.6 >drive dash@1.36 >drive dash@-1.7 >drive none@-4.9/-4.85
+372 379 curb@4.6 >drive dash@1.37 >drive dash@-1.7 >drive none@-4.85/-4.78
+379 483.3 curb@4.59/4.57/4.55/4.53/4.51/4.51/4.54/4.57/4.6 >drive dash@1.39/1.4/1.37/1.31/1.26/1.21/1.2/1.2/1.2 >drive dash@-1.7/-1.65/-1.48/-1.42/-1.46/-1.49/-1.53/-1.56/-1.6 >drive curb@-4.78/-4.6/-4.6/-4.6/-4.6/-4.6/-4.6/-4.6/-4.6
+511 514 curb@5.1/5.16 >drive dash@2.07/2.16 >drive dash@-0.54/-0.45 >drive curb@-4.3/-4.52
+514 520 curb@5.16/5.29 >drive dash@2.16/2.35 >drive dash@-0.45/-0.32 >drive none@-3.8/-3.58 >shoulder curb@-4.52/-6.4
+520 580 curb@5.29/5.55/5.85/5.88/5.64/5.4 >drive dash@2.35/2.62/2.76/2.67/2.42/2.07 >drive dash@-0.32/-0.08/0/-0.12/-0.38/-0.73 >drive none@-3.58/-3.44/-3.51/-3.58/-3.84/-4.19 >parking curb@-6.4/-6.46/-6.55/-6.68/-6.82/-6.94
+580 587 curb@5.4/8.03 >parking none@5.2/4.88 >drive dash@2.07/1.83 >drive dash@-0.73/-0.97 >drive none@-4.19/-4.4 >parking curb@-6.94/-7
+587 595 curb@8.03/8.09 >parking none@4.88/4.53 >drive dash@1.83/1.57 >drive dash@-0.97/-1.23 >drive none@-4.4/-4.61 >shoulder curb@-7/-4.8
+595 601 curb@8.09/4.7 >parking none@4.53/4.3 >drive dash@1.57/1.44 >drive dash@-1.23/-1.36 >drive curb@-4.8
+601 603 none@4.3 >drive dash@1.44 >drive dash@-1.36 >drive curb@-4.76
+603 611 curb@5/7.8 >parking none@4.29 >drive dash@1.41/1.29 >drive dash@-1.39/-1.5 >drive curb@-4.75
+611 616 curb@7.8 >parking none@4.25 >drive dash@1.29 >drive dash@-1.5 >drive none@-4.69/-4.6 >shoulder curb@-4.7/-7.3
+616 621 curb@7.8/4.6 >parking none@4.22 >drive dash@1.25 >drive dash@-1.5 >drive none@-4.6/-4.54 >parking curb@-7.3
+621 623 none@4.2 >drive dash@1.21 >drive dash@-1.5 >drive none@-4.54 >parking curb@-7.35
+623 649 curb@5/7.94/7.86/6 >parking none@4.23/4.34/4.45/4.56 >drive dash@1.22/1.36/1.45/1.52 >drive dash@-1.49/-1.42/-1.35/-1.25 >drive none@-4.52/-4.42/-4.31/-4.21 >parking curb@-7.36/-7.44/-7.52/-7.6
+649 652 curb@6/4.8 >parking none@4.56 >drive dash@1.52 >drive dash@-1.25 >drive none@-4.21 >shoulder curb@-7.6/-6.1
+652 655 curb@4.8 >drive dash@1.55 >drive dash@-1.2/-1.15 >drive none@-4.24/-4.3 >shoulder curb@-6.1/-4.6
+655 661 curb@4.81 >drive dash@1.58 >drive dash@-1.15/-1.08 >drive curb@-4.6/-4.4
+661 667 curb@4.83 >drive dash@1.62 >drive dash@-1.08 >drive none@-4.4
+667 679 none@4.85 >drive dash@1.67/1.76 >drive dash@-1.03/-0.94 >drive none@-4.43/-4.5
+679 686 curb@4.89/4.95 >drive dash@1.76/1.81 >drive dash@-0.94/-0.89 >drive curb@-4.5/-4.6
+686 691 curb@4.95/5.04 >drive dash@1.81 >drive dash@-0.89 >drive none@-4.2/-4 >shoulder curb@-4.6/-6.6
+691 717 curb@5.04/5.19/5.45/5.71 >drive dash@1.85/1.94/2.14/2.42 >drive dash@-0.85/-0.76/-0.56/-0.4 >drive none@-4/-3.86/-3.71/-3.61 >parking curb@-6.6/-6.35/-6.09/-5.89
+717 737.5 curb@5.71/5.85/5.86 >drive dash@2.42/2.6/2.55 >drive none@-3.61/-3.65/-3.69 >parking curb@-5.89/-5.84/-5.3
+737.5 741 curb@5.86/5.8 >drive dash@2.55/2.49 >drive none@-3.69 >shoulder curb@-5.3/-3.9
+741 762 curb@5.8/5.54/4.8 >drive dash@2.49/2.28/1.7 >drive curb@-3.9/-4.39/-5.57
+762 774 curb@4.8/3.48 >drive dash@1.7/0.38 >drive none@-5.2/-5.3
+774 802 curb@3.48/2.93/2.75/2.7 >drive dash@0.38/-0.83/-1.61/-2.09 >drive solid@-5.3/-5.57/-5.83/-5.84
+802 818 curb@2.7/2.95/3.54 >drive dash@-2.09/-2.17/-1.84 >drive solid@-5.84/-5.57/-5.11 >shoulder curb@-7.8/-7.8/-7.43
+818 833 curb@3.54/4.35/5.06 >drive dash@-1.84/-1.15/-0.47 >drive none@-5.11/-4.83/-4.6 >shoulder curb@-7.43/-6.52/-5.6
+870 888 none@7.4/7.04/6.92 >drive dash@3.29/3.29/2.78 >drive none@-2.6/-2.65/-2.71 >shoulder curb@-3.25/-3.48/-3.74
+888 1011 curb@6.92/5.56/4.65/4.5/4.5/4.65/4.5/4.19/4.14 >drive dash@2.78/1.74/0.99/0.92/0.98/1/0.87/0.55/0.35 >drive none@-2.71/-2.78/-2.67/-2.62/-2.67/-2.73/-2.79/-2.85/-2.89 >shoulder curb@-3.74/-4.13/-4.47/-4.57/-4.7/-4.85/-4.9/-4.9/-4.92
+1029 1037.5 curb@4.2 >drive dash@0.23 >drive curb@-5.3
+1058 1082 curb@4.3/4.52/4.69 >drive dash@0.75/0.88/0.86 >drive none@-2.5/-2.35/-2.2 >shoulder curb@-4.7/-4.81/-4.92
+1082 1227 curb@4.69/4.6/4.58/4.55/4.53/4.51/4.46/4.38/4.31 >drive dash@0.86/0.82/0.89/0.97/1/1/1/0.97/0.82 >drive none@-2.2/-2.17/-2.14/-2.11/-2.12/-2.14/-2.16/-2.18/-2.2 >parking curb@-4.92/-5/-5/-5/-5/-5/-5/-5/-5
+1227 1230.4 curb@4.31 >drive dash@0.82 >drive none@-2.2 >shoulder curb@-5
+1258 1262 curb@5.2/5.32 >shoulder none@4 >drive dash@0.32/0.38 >drive none@-3.4 >shoulder curb@-6
+1262 1312 curb@5.32/5.61/5.78/5.9/6/6.03 >shoulder none@4.04/4.13/4.23/4.32/4.4/4.4 >drive dash@0.38/0.62/0.78/0.87/0.9/0.9 >drive none@-3.4 >parking curb@-6/-6/-6/-5.99/-5.96/-5.93
+1312 1322 curb@6.03 >shoulder none@4.4 >drive dash@0.9 >drive none@-3.38 >shoulder none@-5.93
+1322 1390 curb@6.05/6.08/6.08/6.02/5.96/5.91/5.93 >shoulder none@4.4 >drive dash@0.9 >drive none@-3.37/-3.36/-3.35/-3.34/-3.33/-3.32/-3.31 >parking curb@-5.91/-5.94/-5.98/-5.97/-5.91/-5.86/-5.8
+1390 1400 none@5.93 >shoulder none@4.4 >drive dash@0.9 >drive none@-3.31 >parking curb@-5.8
+1400 1406 none@5.97 >shoulder none@4.4 >drive dash@0.9 >drive none@-3.3 >shoulder none@-5.84
+1406 1413 curb@5.99 >shoulder none@4.4 >drive dash@0.9 >drive none@-3.3 >shoulder none@-5.86
+1413 1460 curb@5.97/5.85/5.74/5.58/5.4 >shoulder none@4.4/4.38/4.36/4.34/4.32 >drive dash@0.9/0.9/0.89/0.81/0.85 >drive none@-3.3 >parking curb@-5.89/-5.9/-5.9/-5.86/-5.8
+1460 1463.5 curb@5.4 >shoulder none@4.32 >drive dash@0.85 >drive none@-3.26 >shoulder curb@-5.8
+1466 1476 none@5.35/5.27 >shoulder none@4.31 >drive dash@0.88/0.98 >drive none@-3.24/-3.16 >shoulder curb@-5.8/-5.64
+1476 1479 none@5.27 >drive dash@0.98 >drive none@-3.16/-3.05
+1482.5 1486 curb@5.22 >drive dash@1.08 >drive none@-2.93/-2.8
+1486 1490 curb@5.21 >drive dash@1.11 >drive none@-2.8 >shoulder curb@-4/-5.6
+1490 1534 curb@5.23/5.31/5.46/5.61/5.7 >drive dash@1.13/1.17/1.28/1.55/1.96 >drive none@-2.75/-2.62/-2.49/-2.32/-2.03 >parking curb@-5.6/-5.47/-5.1/-4.73/-4.37
+1534 1539 curb@5.7 >drive dash@1.96/2.1 >drive none@-2.03/-1.9 >shoulder curb@-4.37/-4.2

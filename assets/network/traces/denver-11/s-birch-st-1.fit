@@ -1,0 +1,40 @@
+street South Birch Street
+line 39.6796280,-104.9367126 39.6795621,-104.9367089 39.6794981,-104.9367062 39.6794283,-104.9367043 39.6793481,-104.9367033 39.6792230,-104.9367033 39.6788011,-104.9367061 39.6786581,-104.9367058 39.6785085,-104.9367045
+curb <drive:right solid <drive:left yy >drive none
+7.0 7.00 2.79 -0.71 -4.40
+10.0 6.50 2.65 -0.80 -4.54
+18.0 6.02 2.36 -1.02 -4.90
+28.0 5.50 2.21 -1.16 -5.30
+curb <drive:right solid <drive:left yy >drive none
+28.0 5.50 2.21 -1.16 -5.30
+30.0 5.39 2.17 -1.18 -5.35
+curb <drive none <drive:left yy >drive none
+30.0 5.39 2.17 -1.18 -5.35
+41.0 5.61 2.18 -1.29 -5.70
+curb <drive none <drive:left yy >drive curb
+41.0 5.61 2.18 -1.29 -5.70
+43.5 5.54 2.25 -1.32 -5.78
+curb <drive yturn center yy >drive curb
+43.5 5.54 2.25 -1.32 -5.78
+53.0 5.37 2.08 -1.64 -5.87
+curb <drive yturn center ydash >drive curb
+53.0 5.37 2.08 -1.64 -5.87
+63.5 5.30 1.71 -1.92 -5.94
+none <drive yturn center yturn >drive curb
+63.5 5.30 1.71 -1.92 -5.94
+69.0 5.30 1.64 -1.98 -5.97
+curb <drive yy >drive:left none >drive curb
+69.0 5.30 1.64 -1.98 -5.97
+81.5 5.30 1.22 -2.09 -6.03
+curb <drive yy >drive:left solid >drive:left+right curb
+81.5 5.30 1.22 -2.09 -6.03
+88.5 5.31 1.11 -2.12 -6.03
+96.5 5.29 1.09 -2.17 -6.06
+112.5 5.27 1.10 -2.27 -6.42
+island 0.2,-4.5 4.2,-4.7 4.6,-5.2 1.2,-7.8 0.2,-7.9
+note 30 69 The lower yellow line follows Esri's photo of November 2025: solid to 53, and broken to 63
+note 7 113 The city lists a bike lane of 2024, but the photo of November 2025 shows only a symbol at 18 in the travel lane
+stop < 6.5/4.4 7.0 -0.7
+walk 3.4/1.0 7.0 -4.4
+stop > 112.8/112.8 1.1 -6.4
+walk 115.7/115.7 5.3 -6.4

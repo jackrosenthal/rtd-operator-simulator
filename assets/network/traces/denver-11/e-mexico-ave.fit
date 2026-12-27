@@ -1,0 +1,39 @@
+street East Mexico Avenue
+line 39.6856959,-104.9372884 39.6856988,-104.9372227 39.6857004,-104.9371339 39.6857001,-104.9368356 39.6857003,-104.9366837 39.6857034,-104.9362056
+curb <shoulder none <drive yy >drive none >shoulder curb
+17.8 5.07 2.80 -0.43 -3.60 -5.94
+26.0 5.14 2.79 -0.36 -3.60 -5.84
+curb <parking none <drive yy >drive none >parking curb
+26.0 5.14 2.79 -0.36 -3.60 -5.84
+31.0 5.11 2.79 -0.39 -3.60 -5.81
+curb <parking none <drive ydash >drive none >parking curb
+31.0 5.11 2.79 -0.39 -3.60 -5.81
+35.0 5.10 2.78 -0.35 -3.60 -5.80
+curb <parking none <drive ydash >drive none >parking none
+35.0 5.10 2.78 -0.35 -3.60 -5.80
+42.0 5.15 2.77 -0.28 -3.60 -5.79
+curb <parking none <drive ydash >drive none >parking curb
+42.0 5.15 2.77 -0.28 -3.60 -5.79
+53.0 5.15 2.76 -0.19 -3.60 -5.79
+curb <parking none <drive ydash >drive none >parking none
+53.0 5.15 2.76 -0.19 -3.60 -5.79
+60.0 5.08 2.75 -0.39 -3.60 -5.80
+curb <parking none <drive ydash >drive none >parking curb
+60.0 5.08 2.75 -0.39 -3.60 -5.80
+67.0 5.01 2.74 -0.30 -3.60 -5.83
+curb <parking none <drive ydash >drive none >parking none
+67.0 5.01 2.74 -0.30 -3.60 -5.83
+73.5 5.02 2.73 -0.39 -3.60 -5.88
+none <parking none <drive ydash >drive none >parking none
+73.5 5.02 2.73 -0.39 -3.60 -5.88
+76.0 5.10 2.72 -0.32 -3.60 -5.85
+none <parking none <drive ydash >drive none >parking curb
+76.0 5.10 2.72 -0.32 -3.60 -5.85
+82.0 5.10 2.71 -0.38 -3.60 -5.87
+curb <parking none <drive ydash >drive none >parking curb
+82.0 5.10 2.71 -0.38 -3.60 -5.87
+85.0 4.95 2.71 -0.37 -3.60 -5.89
+curb <shoulder none <drive ydash >drive none >shoulder curb
+85.0 4.95 2.71 -0.37 -3.60 -5.89
+91.5 5.13 2.71 -0.43 -3.60 -5.94
+stop < 17.5/17.5 2.8 -0.4

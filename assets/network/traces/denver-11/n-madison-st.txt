@@ -2,3 +2,9 @@ street North Madison Street
 line 39.7367337,-104.9461803 39.7351613,-104.9461846
 trips 47
 map 0 175 <parking <drive >drive >parking
+stop > 168.7/168.2 .4/-5.3
+walk 172.5/171.7
+4 14 curb@5.7 <shoulder none@3.4 <drive none@0.2 >drive none@-3.2 >shoulder curb@-5.4
+14 29 curb@5.7 <parking none@3.4 <drive none@0.2 >drive none@-3.2 >shoulder curb@-5.4
+29 150 curb@5.7 <parking none@3.4 <drive none@0.2 >drive none@-3.2 >parking curb@-5.4
+150 167.8 curb@5.7 <parking none@3.4 <drive none@0.2 >drive none@-3.2 >shoulder curb@-5.4

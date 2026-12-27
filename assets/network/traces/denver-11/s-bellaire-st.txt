@@ -2,3 +2,34 @@ street South Bellaire Street
 line 39.6856484,-104.9373389 39.6855602,-104.9373324 39.6854683,-104.9373275 39.6853802,-104.9373244 39.6852915,-104.9373229 39.6851577,-104.9373224 39.6847587,-104.9373240 39.6843093,-104.9373243 39.6842012,-104.9373258 39.6840938,-104.9373288 39.6839951,-104.9373329 39.6837054,-104.9373468 39.6836058,-104.9373504 39.6835066,-104.9373529 39.6833092,-104.9373555 39.6827959,-104.9373587 39.6824526,-104.9373641 39.6823198,-104.9373656
 trips 49
 map 0 370 <parking <drive >drive >parking
+note 280 335 The building leans over the lower curb in the 2022 photo; the curb follows the survey and Esri's photo
+stop < 7.7 7.2/1
+walk 4.5
+stop > 361.3 .4/-7.1
+8 20 curb@7.6/7.14 <shoulder none@4.8/4.73 <drive yy@0.8/0.31 >drive none@-4.4/-4.9 >shoulder curb@-6.6/-7.2
+20 22 curb@7.14 <parking none@4.73 <drive yy@0.31/0.23 >drive none@-4.9 >shoulder curb@-7.2
+22 27.5 curb@7.12/7.05 <parking none@4.72 <drive yy@0.23/0 >drive none@-4.92/-4.97 >parking curb@-7.21
+27.5 66 curb@7.05/6.93/6.9/6.9/6.88 <parking none@4.69/4.64/4.58/4.53/4.48 <drive ydash@0/-0.18/-0.2/-0.2/-0.2 >drive none@-4.97/-5.07/-5.08/-5.05/-5.01 >parking curb@-7.24/-7.29/-7.29/-7.27/-7.26
+66 78 none@6.88/6.64 <shoulder none@4.48/4.41 <drive ydash@-0.2 >drive none@-5.01 >parking curb@-7.26
+78 114 curb@6.64/6.65/6.71/6.75 <parking none@4.41/4.46/4.53/4.61 <drive ydash@-0.18/-0.08/0/0 >drive none@-4.97/-4.93/-4.9/-4.87 >parking curb@-7.24/-7.22/-7.2/-7.17
+114 122 curb@6.75 <parking none@4.61 <drive ydash@0 >drive none@-4.87 >shoulder none@-7.17
+122 148 curb@6.77/6.8/6.85/6.89 <parking none@4.66/4.71/4.76/4.81 <drive ydash@0 >drive none@-4.85/-4.82/-4.8/-4.78 >parking curb@-7.16/-7.14/-7.12/-7.1
+148 157 none@6.89/7.13 <shoulder none@4.81/4.87 <drive ydash@0/0.07 >drive none@-4.78 >parking curb@-7.1
+157 160 none@7.13/7.23 <shoulder none@4.87 <drive ydash@0.07 >drive none@-4.76 >shoulder none@-7.08
+160 164 curb@7.23/7.3 <shoulder none@4.89 <drive ydash@0.1 >drive none@-4.75 >shoulder none@-7.07
+164 178 curb@7.3 <shoulder none@4.87/4.78/4.69 <drive ydash@0.14/0.19/0.15 >drive none@-4.74 >parking curb@-7.05
+178 185 curb@7.3/7.17 <shoulder none@4.69/4.6 <drive ydash@0.15 >drive none@-4.71/-4.79 >shoulder none@-7.01/-7.1
+185 186 curb@7.17 <shoulder none@4.6 <drive ydash@0.1 >drive none@-4.79 >parking curb@-7.1
+186 226 curb@7.15/6.9/6.68/6.5/6.45 <parking none@4.58/4.45/4.32/4.2/4.24 <drive ydash@0.08/-0.12/-0.35/-0.6/-0.67 >drive none@-4.81/-4.98/-5.16/-5.33/-5.42 >parking curb@-7.12/-7.32/-7.52/-7.72/-7.8
+226 241 none@6.45/6.41/6.46 <shoulder none@4.24/4.27/4.3 <drive ydash@-0.67/-0.63/-0.59 >drive none@-5.42 >parking curb@-7.8
+241 246 none@6.46/6.51 <shoulder none@4.3 <drive ydash@-0.59 >drive none@-5.47 >shoulder none@-7.8
+246 254 curb@6.51/6.59 <parking none@4.32 <drive ydash@-0.54/-0.46 >drive none@-5.49 >shoulder none@-7.8
+254 302 curb@6.59/6.71/6.87/7/7.11 <parking none@4.36/4.41/4.55/4.69/4.8 <drive ydash@-0.46/-0.37/-0.31/-0.2/-0.09 >drive none@-5.47/-5.38/-5.29/-5.2/-5.09 >parking curb@-7.78/-7.72/-7.62/-7.5/-7.39
+302 310 curb@7.11 <shoulder none@4.8 <drive ydash@-0.09 >drive none@-5.09/-5.02 >parking curb@-7.39/-7.32
+310 326 none@7.14/7.17/7.2 <shoulder none@4.82 <drive ydash@-0.07/-0.04/-0.01 >drive none@-5.02/-4.95/-4.88 >parking curb@-7.32/-7.25/-7.18
+326 329 curb@7.2 <shoulder none@4.84 <drive ydash@-0.01 >drive none@-4.88 >parking curb@-7.18
+329 340.5 curb@7.21 <parking none@4.85 <drive ydash@-0/0.11 >drive none@-4.85 >parking curb@-7.15/-7.07
+340.5 349 curb@7.26 <parking none@4.87 <drive yy@0.11/0.23 >drive none@-4.82 >parking curb@-7.07
+349 351 curb@7.3 <parking none@4.88 <drive yy@0.23 >drive none@-4.85 >shoulder curb@-7.03
+351 353 curb@7.29 <shoulder none@4.88 <drive yy@0.26 >drive none@-4.86 >shoulder curb@-7.02
+353 361 none@7.27/7.2 <shoulder none@4.89 <drive yy@0.29/0.4 >drive none@-4.87 >shoulder curb@-7.01/-7.3

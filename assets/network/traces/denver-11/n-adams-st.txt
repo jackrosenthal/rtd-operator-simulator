@@ -2,3 +2,20 @@ street North Adams Street
 line 39.7177894,-104.9485805 39.7174647,-104.9485893 39.7173312,-104.9485918 39.7171972,-104.9485927 39.7166544,-104.9485944 39.7164836,-104.9485960 39.7162841,-104.9485989
 trips 33
 map 0 167 <parking <drive >drive >parking
+stop < 12.5 4.3/-.4
+note 134 163 The curbs at 1st Avenue were new and the pavement still open in 2022; Esri's photo of November 2025 shows them finished
+13 17.5 curb@5.8 <shoulder none@3.5/3.57 <drive none@0.1 >drive none@-3.8 >parking curb@-6.1
+17.5 25 curb@5.8/5.9 <parking none@3.57/3.69 <drive none@0.11 >drive none@-3.78 >parking curb@-6.08
+25 35 curb@5.9/6.1 <parking none@3.69/3.84 <drive none@0.13 >drive none@-3.75 >shoulder none@-6.06
+35 50 curb@6.1/6.25/6.3 <parking none@3.84/3.96/4.02 <drive none@0.15 >drive none@-3.71/-3.67/-3.64 >parking curb@-6.02/-5.99/-5.97
+50 55 none@6.3 <shoulder none@4.02 <drive none@0.18 >drive none@-3.64 >parking curb@-5.97
+55 56 none@6.3 <shoulder none@4.04 <drive none@0.19 >drive none@-3.62 >shoulder curb@-5.95
+56 62 none@6.3 <shoulder none@4.05 <drive none@0.19 >drive none@-3.62 >shoulder none@-5.95
+62 65 curb@6.31 <parking none@4.08 <drive none@0.2 >drive none@-3.59 >shoulder none@-5.93
+65 89 curb@6.33/6.41/6.49 <parking none@4.09/4.14/4.2 <drive none@0.21 >drive none@-3.59/-3.56/-3.52 >parking curb@-5.92
+89 98 curb@6.49 <parking none@4.2 <drive none@0.26 >drive none@-3.52 >shoulder none@-5.9
+98 130 curb@6.5/6.5/6.47/6.45 <parking none@4.2 <drive none@0.28/0.3/0.33/0.37 >drive none@-3.5/-3.47/-3.45/-3.42 >parking curb@-5.9/-5.9/-5.78/-5.65
+130 134 curb@6.45 <parking none@4.2 <drive none@0.37 >drive none@-3.42 >shoulder curb@=-5.65
+134 143 curb@6.44 <parking none@4.2 <drive none@0.39/0.45 >drive curb@=-5.6/-3.6/-2.8/-2.79
+143 147 curb@=6.41 <shoulder none@4.2 <drive none@0.45 >drive curb@=-2.79
+147 163 curb@=6.4/4.4/3.7/3.66/3.63/3.63/3.9 <drive none@0.48 >drive curb@=-2.77/-2.76/-2.75/-2.73/-2.72/-2.71/-2.7

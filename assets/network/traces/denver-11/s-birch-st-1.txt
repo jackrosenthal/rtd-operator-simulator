@@ -4,3 +4,20 @@ trips 261
 map 5 37 <parking <drive >drive >parking
 map 37 75 <drive center:left >drive
 map 75 124 <drive >drive:left >drive:left+right
+island 0.2,-4.5 4.2,-4.7 4.6,-5.2 1.2,-7.8 0.2,-7.9
+note 30 69 The lower yellow line follows Esri's photo of November 2025: solid to 53, and broken to 63
+note 7 113 The city lists a bike lane of 2024, but the photo of November 2025 shows only a symbol at 18 in the travel lane
+half 14
+stop < 6.4/4.6
+walk 3.4/1
+stop > 112.9
+walk 115.7
+7 28 curb@=7/6.5/6.32/6.14/5.96/5.84/5.75/5.66 <drive:right solid@2.9/2.5/2.16 <drive:left yy@-0.8/-1.03/-1.26 >drive none@-4.4/-4.88/-5.3
+28 30 curb@5.66/5.6 <drive:right solid@2.16/2.1 <drive:left yy@-1.26 >drive none@-5.3/-5.35
+30 41 curb@5.6/5.49 <drive none@2.1/2.18 <drive:left yy@-1.3/-1.38 >drive none@-5.35/-5.65
+41 43.5 curb@5.49 <drive none@2.18 <drive:left yy@-1.38 >drive curb@-5.65/-5.7
+43.5 53 curb@5.46/5.37 <drive yturn@2.2/1.89 center yy@-1.4/-1.73 >drive curb@-5.7/-5.76
+53 63.5 curb@5.37/5.3 <drive yturn@1.89/1.7 center ydash@-1.73/-1.92 >drive curb@-5.76/-5.82
+63.5 69 none@5.3 <drive yturn@1.7/1.53 center yturn@-1.92/-2 >drive curb@-5.82
+69 81.5 curb@5.3 <drive yy@1.53/1.32/1.12 >drive:left none@-2/-2.05/-2.1 >drive curb@-5.86/-5.9/-5.94
+81.5 112.5 curb@5.3 <drive yy@1.12/1.07/1.03/1 >drive:left solid@-2.1/-2.17/-2.23/-2.3 >drive:left+right curb@-5.94/-6.02/-6.16/-6.3

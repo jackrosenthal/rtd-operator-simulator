@@ -2,3 +2,34 @@ street South Birch Street
 line 39.6892871,-104.9360040 39.6892142,-104.9360006 39.6891322,-104.9359978 39.6890524,-104.9359959 39.6889623,-104.9359946 39.6886914,-104.9359935 39.6879330,-104.9359924 39.6877525,-104.9359901 39.6875185,-104.9359837 39.6874554,-104.9359825 39.6873741,-104.9359824 39.6872928,-104.9359844 39.6872389,-104.9359869 39.6871851,-104.9359903 39.6871226,-104.9359951 39.6870602,-104.9360006 39.6866251,-104.9360449 39.6861412,-104.9360923 39.6860252,-104.9361046 39.6859277,-104.9361160 39.6858352,-104.9361282 39.6857465,-104.9361413
 trips 49
 map 0 394 <parking <drive >drive >parking
+stop > 189 -.5/-5.4
+walk 192
+walk 205.7
+stop < 208.8 6.2/1.5
+8 14 curb@5.6 <shoulder none@3.3 <drive none@0.2 >drive none@-3 >shoulder curb@-4.9/-5.05
+14 15 curb@5.55 <parking none@3.29 <drive none@0.18 >drive none@-3.02 >shoulder curb@-5.05
+15 36 curb@5.54 <parking none@3.29 <drive none@0.17/0.13/0.09 >drive none@-3.03/-3.07/-3.11 >parking curb@-5.08/-5.24/-5.32
+36 37 none@5.5 <parking none@3.25 <drive none@0.09 >drive none@-3.11 >parking curb@-5.32
+37 40.5 none@5.5 <parking none@3.25 <drive none@0.09 >drive none@-3.11 >parking none@-5.33
+40.5 41 curb@5.5 <parking none@3.25 <drive none@0.08 >drive none@-3.12 >parking none@-5.35
+41 80 curb@5.5 <parking none@3.24/3.23/3.21/3.2/3.18 <drive none@0.07/0.04/-0/-0.01/-0.02 >drive none@-3.13/-3.16/-3.2/-3.22/-3.25 >parking curb@-5.36/-5.43/-5.5/-5.51/-5.52
+80 84 none@5.48 <parking none@3.18 <drive none@-0.02 >drive none@-3.25 >parking curb@-5.52
+84 93 curb@5.47 <parking none@3.17 <drive none@-0.03 >drive none@-3.26 >parking curb@-5.53
+93 97 curb@5.46 <parking none@3.16 <drive none@-0.04 >drive none@-3.28 >parking none@-5.54
+97 110 curb@5.46 <parking none@3.15 <drive none@-0.04 >drive none@-3.29 >parking curb@-5.54
+110 122 none@5.44 <parking none@3.13 <drive none@-0.06 >drive none@-3.32 >parking curb@-5.56
+122 135 curb@5.43 <parking none@3.11 <drive none@-0.07 >drive none@-3.35 >parking curb@-5.57
+135 139 curb@5.42 <parking none@3.09 <drive none@-0.08 >drive none@-3.38 >parking none@-5.58
+139 165 curb@5.41/5.4/5.37/5.32 <parking none@3.08 <drive none@-0.09/-0.1/-0.13/-0.18 >drive none@-3.39/-3.41/-3.43/-3.45 >parking curb@-5.59/-5.6/-5.63/-5.68
+165 171 none@5.32 <parking none@3.04 <drive none@-0.18 >drive none@-3.45 >parking curb@-5.68
+171 178 curb@5.29 <parking none@3.03 <drive none@-0.21 >drive none@-3.46 >parking curb@-5.71
+178 180 curb@5.25 <shoulder none@3.02 <drive none@-0.25 >drive none@-3.48 >parking curb@-5.75
+180 188.7 curb@5.24/5.29 <shoulder none@3.01/3.07 <drive none@-0.26/-0.21 >drive none@-3.48/-3.41 >shoulder curb@-5.76/-5.69
+211 220 curb@6.36/6 <shoulder none@3.97/3.73 <drive none@0.87/0.63 >drive none@-2.34/-2.7 >shoulder curb@-4.3/-4.69
+220 226 curb@6/5.79 <parking none@3.73/3.59 <drive none@0.63/0.48 >drive none@-2.7/-2.91 >shoulder curb@-4.69/-4.92
+226 314 curb@5.79/5.7/5.62/5.56/5.52/5.48/5.43/5.42/5.47 <parking none@3.59/3.5/3.42/3.38/3.36/3.34/3.32/3.32/3.41 <drive none@0.48/0.31/0.13/0.08/0.06/0.04/0.02/0.01/0.07 >drive none@-2.91/-3.04/-3.18/-3.2/-3.2/-3.2/-3.2/-3.19/-3.13 >parking curb@-4.92/-5.19/-5.45/-5.5/-5.5/-5.5/-5.5/-5.48/-5.4
+314 315 curb@5.47 <parking none@3.41 <drive none@0.07 >drive none@-3.13 >shoulder curb@-5.4
+315 324 curb@5.47 <parking none@3.42/3.5 <drive none@0.07 >drive none@-3.12 >shoulder none@-5.39/-5.32
+324 374 curb@5.52/5.57/5.64/5.74/5.86/6.02 <parking none@3.5/3.58/3.66/3.74/3.82/3.9 <drive none@0.12/0.17/0.24/0.35/0.46/0.57 >drive none@-3.08/-3.03/-2.97/-2.88/-2.79/-2.7 >parking curb@-5.32/-5.25/-5.17/-5.08/-4.99/-4.9
+374 376 curb@6.02 <shoulder none@3.9 <drive none@0.57 >drive none@-2.7 >parking curb@-4.9
+376 387 curb@6.05/6.2 <shoulder none@3.92/4 <drive none@0.59/0.7 >drive none@-2.69/-2.6 >shoulder curb@-4.89/-4.8

@@ -1,0 +1,50 @@
+street South Adams Street
+line 39.7147052,-104.9485976 39.7153738,-104.9485963 39.7158417,-104.9485986 39.7159125,-104.9485978 39.7160443,-104.9485941 39.7161027,-104.9485932 39.7161543,-104.9485939 39.7161990,-104.9485959
+curb <shoulder none <drive none >drive none >shoulder curb
+8.0 5.71 3.40 -0.40 -4.20 -6.40
+9.5 5.70 3.40 -0.40 -4.20 -6.40
+curb <shoulder none <drive none >drive none >parking curb
+9.5 5.70 3.40 -0.40 -4.20 -6.40
+14.0 5.70 3.40 -0.40 -4.20 -6.40
+curb <parking none <drive none >drive none >parking curb
+14.0 5.70 3.40 -0.40 -4.20 -6.40
+21.0 5.69 3.40 -0.40 -4.20 -6.41
+none <shoulder none <drive none >drive none >parking curb
+21.0 5.69 3.40 -0.40 -4.20 -6.41
+31.0 5.69 3.40 -0.40 -4.20 -6.42
+curb <parking none <drive none >drive none >parking curb
+31.0 5.69 3.40 -0.40 -4.20 -6.42
+70.0 5.67 3.40 -0.40 -4.20 -6.44
+none <shoulder none <drive none >drive none >parking curb
+70.0 5.67 3.40 -0.40 -4.20 -6.44
+77.0 5.66 3.40 -0.40 -4.20 -6.47
+curb <parking none <drive none >drive none >parking curb
+77.0 5.66 3.40 -0.40 -4.20 -6.47
+117.0 5.63 3.40 -0.40 -4.20 -6.47
+curb <parking none <drive none >drive none >shoulder curb
+117.0 5.63 3.40 -0.40 -4.20 -6.47
+118.0 5.61 3.40 -0.40 -4.20 -6.46
+curb <parking none <drive none >drive none >shoulder none
+118.0 5.61 3.40 -0.40 -4.20 -6.46
+130.0 5.61 3.40 -0.40 -4.20 -6.38
+curb <shoulder none <drive none >drive none >shoulder none
+130.0 5.61 3.40 -0.40 -4.20 -6.38
+134.0 5.60 3.40 -0.39 -4.20 -6.37
+curb <shoulder none <drive none >drive none >shoulder none
+134.0 5.60 3.40 -0.39 -4.20 -6.37
+139.0 5.60 3.40 -0.35 -4.20 -6.33
+curb <drive none >drive none >shoulder none
+139.0 5.60 -0.35 -4.20 -6.33
+140.0 5.23 -0.34 -4.20 -6.31
+curb <drive none >drive none >shoulder curb
+140.0 5.23 -0.34 -4.20 -6.31
+142.0 4.50 -0.33 -4.20 -6.30
+curb <drive none >drive curb
+142.0 4.50 -0.33 -6.30
+144.0 3.25 -0.32 -4.85
+145.0 2.80 -0.32 -4.24
+147.0 2.78 -0.32 -3.55
+148.0 2.78 -0.32 -3.40
+158.0 2.70 -0.32 -3.40
+161.0 3.00 -0.32 -3.40
+note 118 164 Under construction in 2022; the upper curb follows Esri's photo of November 2025, and the lower curb lies under trees there and follows the forms of 2022

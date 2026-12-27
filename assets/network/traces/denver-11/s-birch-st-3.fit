@@ -1,0 +1,88 @@
+street South Birch Street
+line 39.6894357,-104.9362163 39.6895996,-104.9362135 39.6897864,-104.9362132 39.6903352,-104.9362161 39.6909562,-104.9362181 39.6910458,-104.9362197 39.6912154,-104.9362252 39.6913051,-104.9362264 39.6917476,-104.9362261 39.6925055,-104.9362276 39.6926221,-104.9362264 39.6927307,-104.9362235 39.6928312,-104.9362195 39.6930410,-104.9362096 39.6931400,-104.9362059 39.6932294,-104.9362038 39.6933276,-104.9362030 39.6934443,-104.9362038 39.6939044,-104.9362100 39.6943919,-104.9362156 39.6945633,-104.9362168 39.6947312,-104.9362169
+curb <drive none >drive none >shoulder curb
+1.0 4.17 0.90 -2.60 -5.17
+18.0 4.48 0.90 -2.60 -4.95
+38.0 4.61 0.90 -2.60 -4.83
+curb <drive none >drive none >shoulder none
+38.0 4.61 0.90 -2.60 -4.83
+44.0 4.61 0.90 -2.60 -4.80
+curb <drive none >drive none >parking none
+44.0 4.61 0.90 -2.60 -4.80
+48.0 4.61 0.90 -2.60 -4.80
+none <drive none >drive none >parking none
+48.0 4.61 0.90 -2.60 -4.80
+54.0 4.59 0.89 -2.62 -4.80
+curb <drive none >drive none >parking none
+54.0 4.59 0.89 -2.62 -4.80
+58.0 4.55 0.88 -2.62 -4.82
+curb <drive none >drive none >parking curb
+58.0 4.55 0.88 -2.62 -4.82
+77.0 4.60 0.86 -2.64 -4.83
+104.0 4.53 0.83 -2.67 -4.90
+124.0 4.60 0.81 -2.69 -4.87
+146.0 4.60 0.66 -2.77 -4.86
+curb <drive none >drive none >parking none
+146.0 4.60 0.66 -2.77 -4.86
+153.0 4.59 0.60 -2.79 -4.86
+curb <drive none >drive none >parking curb
+153.0 4.59 0.60 -2.79 -4.86
+168.0 4.55 0.47 -2.87 -4.86
+curb <drive none >drive none >shoulder curb
+168.0 4.55 0.47 -2.87 -4.86
+172.0 4.38 0.45 -2.88 -4.89
+none <drive none >drive none >shoulder curb
+172.0 4.38 0.45 -2.88 -4.33
+177.0 4.04 0.38 -2.88 -4.33
+curb <drive none >drive none >shoulder curb
+204.0 4.90 -0.10 -3.00 -5.32
+223.0 4.92 -0.10 -3.04 -5.34
+240.0 4.93 -0.10 -3.08 -5.23
+curb <drive none >drive none >parking curb
+240.0 4.93 -0.10 -3.08 -5.23
+252.0 4.95 -0.10 -3.08 -5.19
+262.0 4.94 -0.11 -3.09 -5.25
+none <drive none >drive none >parking curb
+262.0 4.94 -0.11 -3.09 -5.25
+275.0 4.95 -0.14 -3.10 -5.31
+curb <drive none >drive none >parking curb
+275.0 4.95 -0.14 -3.10 -5.31
+297.0 4.93 -0.19 -3.10 -5.35
+339.0 4.97 -0.10 -3.10 -5.31
+350.0 5.15 0.00 -3.00 -5.28
+none <drive none >drive none >parking curb
+350.0 5.15 0.00 -3.00 -5.28
+362.0 5.37 0.12 -2.88 -5.07
+curb <drive none >drive none >parking curb
+362.0 5.37 0.12 -2.88 -5.07
+364.0 5.34 0.13 -2.87 -5.05
+curb <drive none >drive none >shoulder curb
+364.0 5.34 0.13 -2.87 -5.05
+380.0 5.93 0.30 -2.70 -4.89
+curb <shoulder none <drive none >drive none >shoulder curb
+401.0 6.27 4.00 0.00 -4.30 -6.92
+409.0 6.36 4.03 0.00 -4.30 -6.85
+420.0 6.36 4.06 0.00 -4.30 -6.86
+curb <parking none <drive none >drive none >shoulder curb
+420.0 6.36 4.06 0.00 -4.30 -6.86
+441.0 6.41 4.12 0.00 -4.30 -6.64
+curb <parking none <drive none >drive none >parking curb
+441.0 6.41 4.12 0.00 -4.30 -6.64
+453.0 6.49 4.16 0.00 -4.30 -6.51
+476.0 6.46 4.23 0.00 -4.30 -6.75
+491.0 6.40 4.27 0.00 -4.30 -6.74
+503.0 6.47 4.30 0.00 -4.30 -6.76
+524.0 6.41 4.27 0.00 -4.27 -6.72
+565.0 6.50 4.22 0.00 -4.22 -6.67
+curb <shoulder none <drive none >drive none >parking curb
+565.0 6.50 4.22 0.00 -4.22 -6.67
+575.0 6.50 4.21 0.00 -4.21 -6.59
+curb <shoulder none <drive none >drive none >shoulder curb
+575.0 6.50 4.21 0.00 -4.21 -6.59
+583.5 6.45 4.21 0.00 -4.21 -6.55
+photo esri 170 206 aligned
+note 170 206 The stop bars and the crosswalk at 177 to 203 are newer than 2022, and follow Esri's photo of November 2025
+stop > 177.8/177.8 0.0 -4.6
+walk 182.0/182.0 4.0 -4.3
+stop < 202.8/202.8 3.6 -0.4
+note 1 380 One car stands at the upper curb in each photo, but parking on both sides would leave lanes of 2.5 m

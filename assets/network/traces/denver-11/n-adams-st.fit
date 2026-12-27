@@ -1,0 +1,57 @@
+street North Adams Street
+line 39.7177894,-104.9485805 39.7174647,-104.9485893 39.7173312,-104.9485918 39.7171972,-104.9485927 39.7166544,-104.9485944 39.7164836,-104.9485960 39.7162841,-104.9485989
+curb <shoulder none <drive none >drive none >parking curb
+13.0 5.80 3.50 0.10 -3.80 -6.10
+17.5 5.80 3.57 0.11 -3.79 -6.09
+curb <parking none <drive none >drive none >parking curb
+17.5 5.80 3.57 0.11 -3.79 -6.09
+25.0 5.90 3.69 0.12 -3.76 -6.07
+curb <parking none <drive none >drive none >shoulder none
+25.0 5.90 3.69 0.12 -3.76 -6.07
+35.0 6.11 3.84 0.14 -3.73 -6.14
+curb <parking none <drive none >drive none >parking curb
+35.0 6.11 3.84 0.14 -3.73 -6.14
+50.0 6.31 4.02 0.16 -3.64 -5.98
+none <shoulder none <drive none >drive none >parking curb
+50.0 6.31 4.02 0.16 -3.64 -5.98
+55.0 6.30 4.03 0.18 -3.63 -5.96
+none <shoulder none <drive none >drive none >shoulder curb
+55.0 6.30 4.03 0.18 -3.63 -5.96
+56.0 6.30 4.04 0.19 -3.62 -5.96
+none <shoulder none <drive none >drive none >shoulder none
+56.0 6.30 4.04 0.19 -3.62 -5.96
+62.0 6.30 4.06 0.20 -3.60 -5.94
+curb <parking none <drive none >drive none >shoulder none
+62.0 6.30 4.06 0.20 -3.60 -5.94
+65.0 6.32 4.08 0.21 -3.59 -5.95
+curb <parking none <drive none >drive none >parking curb
+65.0 6.32 4.08 0.21 -3.59 -5.95
+79.0 6.42 4.15 0.21 -3.55 -6.02
+89.0 6.49 4.20 0.23 -3.52 -5.98
+curb <parking none <drive none >drive none >shoulder none
+89.0 6.49 4.20 0.23 -3.52 -5.98
+98.0 6.50 4.20 0.27 -3.51 -5.92
+curb <parking none <drive none >drive none >parking curb
+98.0 6.50 4.20 0.27 -3.51 -5.92
+130.0 6.45 4.20 0.37 -3.42 -5.66
+curb <parking none <drive none >drive none >shoulder curb
+130.0 6.45 4.20 0.37 -3.42 -5.66
+134.0 6.45 4.20 0.38 -3.42 -5.62
+curb <parking none <drive none >drive curb
+134.0 6.45 4.20 0.38 -5.62
+137.0 6.44 4.20 0.40 -3.62
+140.0 6.43 4.20 0.43 -2.81
+143.0 6.43 4.20 0.45 -2.79
+curb <shoulder none <drive none >drive curb
+143.0 6.43 4.20 0.45 -2.79
+147.0 6.41 4.20 0.46 -2.78
+curb <drive none >drive curb
+147.0 6.41 0.46 -2.78
+149.0 4.90 0.47 -2.77
+150.0 4.32 0.47 -2.77
+152.0 3.79 0.47 -2.76
+153.0 3.69 0.47 -2.75
+160.0 3.63 0.48 -2.71
+163.0 3.90 0.48 -2.70
+stop < 12.3/12.3 4.3 -0.4
+note 134 163 The curbs at 1st Avenue were new and the pavement still open in 2022; Esri's photo of November 2025 shows them finished

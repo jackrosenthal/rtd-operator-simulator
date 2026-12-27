@@ -4,3 +4,22 @@ trips 213
 map 0 46 <drive:right <drive:through <drive:through <drive:left median >drive >drive >drive
 map 46 76 <drive:right <drive <drive median >drive >drive >drive
 map 76 172 <drive <drive <drive median >drive >drive >drive
+half 20
+walk 10.5/7.3
+stop < 13.3/10.6
+stop > 138.6/138
+walk > 141.8
+walk < 155.3
+stop < 158.9
+14 37.5 curb@14.3/14.2/14.2 <drive:right solid@9.9/9.9/9.82 <drive dash@6.5/6.58/6.6 <drive solid@3.7 <drive:left curb@0.2 median curb@-2.7/-2.73/-2.77 >drive dash@-6.2/-6.1/-6.1 >drive dash@-9.4/-9.41/-9.48 >drive curb@-12
+37.5 48 curb@14.2/13.56 <drive:right solid@9.82/9.72 <drive dash@6.6/6.53 <drive none@3.7/3.6 <drive:left curb@0.2/1 median curb@-2.77 >drive dash@-6.1 >drive dash@-9.48/-9.54 >drive curb@-12
+48 81.5 curb@13.56/12.3/11.49/11.26 <drive:right solid@9.72/9.33/9/8.97 <drive dash@6.53/6.38/5.98/5.86 <drive curb@1/2.3/2.33/1.93 median curb@-2.79/-2.94/-3.17/-3.54 >drive dash@-6.1/-6.19/-6.52/-7.17 >drive dash@-9.54/-9.6/-9.84/-10.37 >drive curb@-12/-12.32/-12.71/-13.28
+81.5 93 curb@11.26/11.87 <drive:right solid@8.97/9.7 <drive dash@5.86/6.38 <drive curb@1.93/2.8 median curb@-3.54/-4.66 >drive solid@-7.17/-8.47 >drive solid@-10.37/-11.75 >drive curb@-13.28/-14.72
+93 104 curb@11.87/13.1 <drive dash@9.7/10.86 <drive dash@6.38/7.43 <drive curb@2.8/3.9 median curb@-4.66/-5.82 >drive solid@-8.47/-9.48 >drive solid@-11.75/-13.02 >drive curb@-14.72/-16.42
+104 120 curb@13.1/14.24/15.2 <drive dash@10.86/11.84/12.49 <drive dash@7.43/8.35/9.03 <drive curb@3.9/4.72/5.6 median curb@-5.82/-6.37/-6.63 >drive solid@-9.48/-10.1/-10.5 >drive solid@-13.02/-13.78/-14.1 >drive none@-16.42/-17.6/-18.3
+120 127.5 curb@15.2/15.8 <drive dash@12.49/12.91 <drive dash@9.03/9.51 <drive curb@5.6/5.83 median curb@-6.63/-6.92 >drive solid@-10.5/-10.88 >drive solid@-14.1/-14.47 >drive solid@-18.3/-18.18
+127.5 138.8 curb@15.8/16.26 <drive dots@12.91/13 <drive solid@9.51/9.7 <drive curb@5.83/4 median curb@-6.92/-7.4 >drive solid@-10.88/-11.4 >drive solid@-14.47/-15 >drive solid@-18.18/-18
+145.2 153 curb@16.46/16.66 <drive dots@13 <drive dots@9.7 <drive none@6.34/6.64
+160 166 curb@16.79/16.9 <drive dash@13.11/13.2 <drive dash@9.81/9.9 <drive curb@6.72/6.8
+island 138.9,3.2 142.5,1.4 145,-.5 147,-2.8 147.7,-4.8 147.2,-6.6 145.5,-7.9 138.9,-8
+island 152.4,6.4 157.4,6.6 159.3,3 157.8,2.9 155.8,1.2 154.5,1.8 152.1,5.3

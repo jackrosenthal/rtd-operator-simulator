@@ -3,3 +3,7 @@ line 39.7178501,-104.9509515 39.7178126,-104.9508358 39.7177571,-104.9506715 39.
 trips 121
 map 0 50 >drive >drive >drive
 map 50 61 <drive <drive <drive median >drive >drive >drive
+half 22
+0 17.5 none@2.9/3.15/3.4 >drive dash@-0.8/-0.54/-0.26 >drive dash@-4.1/-3.85/-3.59 >drive curb@-8/-7.71/-7.44
+17.5 52 none@3.4/4.24/3.54/0.5 >shoulder solid@3.3/3.67/2.22/-1.5 >drive dash@-0.26/-0.06/-1.36/-5.56 >drive dash@-3.59/-3.3/-4.45/-8.8 >drive curb@=-7.44/-7.22/-8.68/-12.8
+52.5 58 curb@0/-2.2 median curb@-1.4/-4.3 >drive dash@-5.77/-8.4 >drive dash@-9.05/-11.8 >drive curb@-13.07/-16

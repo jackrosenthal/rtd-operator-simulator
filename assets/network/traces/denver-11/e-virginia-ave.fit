@@ -1,0 +1,174 @@
+street East Virginia Avenue
+line 39.7074012,-104.9334636 39.7074006,-104.9335866 39.7074010,-104.9337068 39.7074054,-104.9341265 39.7074067,-104.9343238 39.7074068,-104.9348796 39.7074078,-104.9353821 39.7074067,-104.9355815 39.7074010,-104.9361427 39.7073985,-104.9365635 39.7073959,-104.9371833 39.7073948,-104.9377904 39.7073909,-104.9389634 39.7073908,-104.9391864 39.7073914,-104.9392795 39.7073926,-104.9393605 39.7073946,-104.9394413 39.7073970,-104.9395107 39.7074002,-104.9395804 39.7074046,-104.9396621 39.7074199,-104.9398965 39.7074240,-104.9399664 39.7074272,-104.9400472 39.7074281,-104.9401159 39.7074269,-104.9401842 39.7074234,-104.9402640 39.7074153,-104.9403897 39.7074064,-104.9405040 39.7073998,-104.9405719 39.7073920,-104.9406379 39.7073819,-104.9407094 39.7073674,-104.9408026
+curb <drive:right solid <shoulder solid <drive solid <drive:left yy >drive curb
+9.0 8.90 4.82 3.09 0.03 -2.93 -6.30
+16.0 8.89 4.83 3.10 0.07 -2.87 -6.26
+20.0 8.88 4.71 3.11 0.09 -2.81 -6.24
+25.0 8.17 4.22 3.16 0.14 -2.74 -6.22
+31.0 7.27 3.33 3.25 0.22 -2.63 -6.19
+31.5 7.20 3.17 3.17 0.23 -2.61 -6.19
+curb <drive:right solid <drive solid <drive:left yy >drive curb
+31.5 7.20 3.17 0.23 -2.61 -6.19
+33.0 6.67 3.27 0.18 -2.68 -6.19
+curb <drive:right solid <drive none <drive:left yy >drive curb
+33.0 6.67 3.27 0.18 -2.68 -6.19
+38.0 5.50 3.21 0.33 -2.38 -6.18
+curb <drive none <drive none <drive:left yy >drive curb
+38.0 5.50 3.21 0.33 -2.38 -6.18
+48.0 5.22 3.10 0.80 -1.37 -5.95
+curb <drive none <drive yy >drive curb
+48.0 5.22 3.10 -1.37 -5.95
+62.0 5.35 3.10 -0.75 -5.68
+curb <drive none <drive yy >drive none >drive curb
+62.0 5.35 3.10 -0.75 -3.50 -5.68
+68.0 5.51 3.12 -0.03 -3.43 -5.63
+curb <drive dash <drive yy >drive none >drive curb
+68.0 5.51 3.12 -0.03 -3.43 -5.63
+92.0 6.12 3.21 0.16 -3.13 -5.42
+unseen 2 71 81
+curb <drive dash <drive yy >drive dash >drive curb
+92.0 6.12 3.21 0.16 -3.13 -6.10
+101.0 6.26 3.29 0.23 -2.95 -6.06
+111.0 6.11 3.35 0.28 -2.79 -6.01
+none <drive dash <drive none >drive dash >drive curb
+111.0 6.11 3.35 0.28 -2.79 -6.01
+121.0 5.90 3.40 0.41 -2.73 -5.99
+125.0 5.90 3.36 0.48 -2.72 -5.95
+none <drive dash <drive yy >drive dash >drive curb
+125.0 5.90 3.36 0.48 -2.72 -5.95
+127.0 6.11 3.43 0.52 -2.67 -5.92
+curb <drive dash <drive yy >drive dash >drive curb
+127.0 6.11 3.43 0.52 -2.67 -5.92
+137.0 6.39 3.52 0.60 -2.55 -5.88
+148.0 6.49 3.59 0.67 -2.48 -5.81
+156.0 6.59 3.63 0.73 -2.39 -5.85
+curb <drive dash <drive yy >drive dash >drive none
+156.0 6.59 3.63 0.73 -2.39 -5.20
+167.0 6.56 3.69 0.80 -2.40 -5.20
+184.0 6.49 3.55 0.74 -2.53 -5.15
+curb <drive dash <drive yy >drive dash >drive curb
+184.0 6.49 3.55 0.74 -2.53 -5.15
+204.0 6.28 3.44 0.57 -2.51 -5.24
+216.0 6.43 3.37 0.47 -2.65 -5.35
+232.0 6.32 3.18 0.30 -2.69 -5.30
+242.0 6.29 3.13 0.26 -2.69 -5.37
+curb <drive dash <drive yy >drive dash >drive none
+242.0 6.29 3.13 0.26 -2.69 -5.37
+243.0 6.28 3.11 0.27 -2.77 -5.42
+curb <drive dash <drive none >drive dash >drive none
+243.0 6.28 3.11 0.27 -2.77 -5.42
+246.0 6.37 3.06 0.19 -2.81 -5.44
+none <drive dash <drive none >drive dash >drive none
+246.0 6.37 3.06 0.19 -2.81 -5.44
+254.0 9.17 3.15 0.16 -2.58 -5.53
+curb <drive:right none <drive dash <drive none >drive dash >drive none
+254.0 9.17 6.00 3.15 0.16 -2.58 -5.53
+257.0 9.32 6.04 3.05 0.13 -2.63 -5.54
+curb <drive:right solid <drive dash <drive none >drive dash >drive none
+257.0 9.32 6.04 3.05 0.13 -2.63 -5.54
+261.0 9.38 6.07 3.07 0.17 -2.74 -5.55
+curb <drive:right solid <drive dash <drive yy >drive dash >drive curb
+261.0 9.38 6.07 3.07 0.17 -2.74 -6.07
+267.0 9.35 6.07 3.06 0.18 -2.76 -6.01
+281.0 9.34 6.04 3.07 0.16 -2.75 -6.05
+curb <drive:right none <drive dash <drive yy >drive dash >drive curb
+281.0 9.34 6.04 3.07 0.16 -2.75 -6.05
+290.0 9.30 6.06 3.07 0.16 -2.76 -6.07
+299.0 6.15 6.11 3.12 0.16 -2.75 -6.02
+curb <drive dash <drive yy >drive dash >drive curb
+299.0 6.15 3.12 0.16 -2.75 -6.02
+311.0 6.15 3.08 0.14 -2.82 -6.10
+327.0 6.26 3.06 0.13 -2.83 -6.07
+340.0 6.23 3.13 0.13 -2.83 -6.13
+350.0 6.22 3.08 0.06 -2.83 -6.21
+curb <drive dash <drive none >drive dash >drive curb
+350.0 6.22 3.08 0.06 -2.83 -5.54
+352.0 6.23 3.00 0.01 -2.87 -5.63
+curb <drive dash <drive none >drive dash >drive none
+352.0 6.23 3.00 0.01 -2.87 -5.63
+356.0 6.28 3.07 0.02 -2.83 -5.60
+none <drive dash <drive none >drive dash >drive none
+356.0 5.70 3.07 0.02 -2.83 -5.60
+373.0 5.79 3.06 0.13 -2.83 -5.60
+none <drive dash <drive yy >drive dash >drive none
+373.0 5.79 3.06 0.13 -2.83 -5.60
+376.0 5.79 3.11 0.21 -2.85 -5.60
+curb <drive dash <drive yy >drive dash >drive none
+376.0 5.79 3.11 0.21 -2.85 -5.60
+379.0 5.80 3.10 0.19 -2.83 -5.62
+curb <drive dash <drive yy >drive dash >drive curb
+379.0 6.28 3.10 0.19 -2.83 -5.62
+393.0 6.21 3.12 0.17 -2.83 -5.59
+405.0 6.21 2.98 0.15 -2.85 -5.59
+415.0 6.17 2.99 0.15 -2.87 -5.60
+none <drive dash <drive yy >drive dash >drive curb
+415.0 5.68 2.99 0.15 -2.87 -5.60
+434.0 5.59 3.08 0.08 -2.93 -5.58
+curb <drive dash <drive yy >drive dash >drive curb
+434.0 5.59 3.08 0.08 -2.93 -6.18
+441.0 5.62 2.96 0.02 -2.96 -6.18
+450.0 5.69 2.95 0.03 -2.96 -6.26
+458.0 5.65 2.93 0.03 -2.92 -6.26
+468.0 5.93 2.84 -0.07 -2.94 -6.34
+curb <drive dash <drive none >drive dash >drive curb
+468.0 5.93 2.84 -0.07 -2.94 -5.58
+469.0 6.14 2.89 -0.10 -2.86 -5.58
+curb <drive dash <drive none >drive dash >drive none
+469.0 6.14 2.89 -0.10 -2.86 -5.58
+479.0 5.90 2.97 -0.04 -2.87 -5.49
+none <drive dash <drive none >drive dash >drive none
+479.0 5.90 2.97 -0.04 -2.87 -5.49
+486.0 5.93 3.00 -0.03 -2.93 -5.43
+curb <drive dash <drive none >drive dash >drive none
+486.0 5.93 3.00 -0.03 -2.93 -5.43
+487.0 6.10 3.06 -0.02 -2.90 -5.42
+curb <drive dash <drive yy >drive dash >drive none
+487.0 6.10 3.06 -0.02 -2.90 -5.42
+489.0 6.08 3.00 -0.07 -2.94 -5.45
+curb <drive dash <drive yy >drive dash >drive curb
+489.0 6.08 3.00 -0.07 -2.94 -5.45
+499.0 6.19 3.20 0.12 -2.77 -5.38
+510.0 6.53 3.38 0.41 -2.47 -5.43
+curb <drive none <drive yy >drive dash >drive none
+510.0 6.53 3.38 0.41 -2.47 -5.43
+520.0 6.97 3.80 0.88 -2.01 -5.40
+curb <drive none <drive yy >drive dash >drive curb
+520.0 6.97 3.80 0.88 -2.01 -5.40
+526.0 7.35 4.20 1.29 -1.80 -5.34
+curb <drive yy >drive dash >drive curb
+526.0 7.35 1.29 -1.80 -5.34
+530.0 7.63 1.56 -1.58 -5.40
+curb <drive yy >drive solid >drive curb
+530.0 7.63 1.56 -1.58 -5.40
+540.0 8.52 2.69 -1.73 -5.26
+curb <drive yy >drive solid >drive none >drive:right curb
+540.0 8.52 2.69 -1.73 -5.26 -5.43
+546.0 9.00 3.67 -1.76 -5.01 -7.17
+curb <drive yy >drive:left none >drive solid >drive dots >drive:right curb
+546.0 9.00 3.67 1.50 -1.76 -5.01 -7.17
+552.0 9.51 4.52 1.50 -1.78 -4.97 -7.93
+552.5 9.59 4.65 1.50 -1.79 -4.96 -8.06
+curb <drive yy >drive:left dots >drive solid >drive dots >drive:right curb
+552.5 9.59 4.65 1.50 -1.79 -4.96 -8.06
+559.0 10.03 5.38 1.26 -1.89 -5.04 -8.36
+curb <drive yy >drive:left solid >drive solid >drive solid >drive:right curb
+559.0 10.03 5.38 1.26 -1.89 -5.04 -8.36
+565.0 10.16 6.18 1.15 -2.02 -5.19 -8.66
+curb <drive yy >drive:left none >drive:left solid >drive solid >drive solid >drive:right curb
+565.0 10.16 6.18 3.90 1.15 -2.02 -5.19 -8.66
+570.0 10.23 6.61 3.79 0.80 -2.35 -5.52 -8.96
+575.0 10.42 6.95 3.67 0.38 -2.71 -5.90 -9.29
+curb <drive yy >drive:left solid >drive:left solid >drive solid >drive solid >drive:right curb
+575.0 10.42 6.95 3.67 0.38 -2.71 -5.90 -9.29
+583.0 11.01 6.64 2.92 -0.31 -3.55 -6.74 -9.91
+588.0 11.53 6.35 2.52 -0.74 -4.00 -7.20 -10.35
+593.0 12.09 6.00 2.21 -1.05 -4.30 -7.49 -10.82
+600.0 13.00 5.44 1.86 -1.34 -4.57 -7.72 -11.54
+none <drive yy >drive:left solid >drive:left solid >drive solid >drive solid >drive:right curb
+600.0 13.00 5.44 1.86 -1.34 -4.57 -7.72 -10.99
+603.0 13.00 5.27 1.82 -1.39 -4.64 -7.79 -11.51
+note 225 330 Esri's photo shows a building site with a fence in the north lanes; the lanes follow the photo of 2022
+stop < 7.5/6.7 8.9 -2.9
+walk 4.2/4.2 8.9 -6.3
+stop > 607.0/604.6 5.3 -11.5
+walk 610.7/608.0 13.0 -11.5

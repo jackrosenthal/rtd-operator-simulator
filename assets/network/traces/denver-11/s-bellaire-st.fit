@@ -1,0 +1,96 @@
+street South Bellaire Street
+line 39.6856484,-104.9373389 39.6855602,-104.9373324 39.6854683,-104.9373275 39.6853802,-104.9373244 39.6852915,-104.9373229 39.6851577,-104.9373224 39.6847587,-104.9373240 39.6843093,-104.9373243 39.6842012,-104.9373258 39.6840938,-104.9373288 39.6839951,-104.9373329 39.6837054,-104.9373468 39.6836058,-104.9373504 39.6835066,-104.9373529 39.6833092,-104.9373555 39.6827959,-104.9373587 39.6824526,-104.9373641 39.6823198,-104.9373656
+curb <shoulder none <drive yy >drive none >shoulder curb
+8.0 7.60 4.80 0.86 -4.40 -6.59
+20.0 7.16 4.73 0.37 -4.90 -7.18
+curb <parking none <drive yy >drive none >shoulder curb
+20.0 7.16 4.73 0.37 -4.90 -7.18
+22.0 7.11 4.72 0.28 -4.91 -7.22
+curb <parking none <drive yy >drive none >parking curb
+22.0 7.11 4.72 0.28 -4.91 -7.22
+27.5 7.06 4.71 0.14 -4.97 -7.13
+curb <parking none <drive ydash >drive none >parking curb
+27.5 7.06 4.71 0.14 -4.97 -7.13
+33.5 6.99 4.66 -0.09 -5.03 -7.17
+38.5 6.93 4.63 -0.18 -5.07 -7.19
+59.5 6.85 4.51 -0.16 -5.04 -7.20
+66.0 6.93 4.48 -0.16 -5.01 -7.17
+none <shoulder none <drive ydash >drive none >parking curb
+66.0 6.93 4.48 -0.16 -5.01 -7.17
+78.0 6.67 4.41 -0.13 -4.99 -7.23
+curb <parking none <drive ydash >drive none >parking curb
+78.0 6.67 4.41 -0.13 -4.99 -7.23
+87.0 6.63 4.45 -0.07 -4.94 -7.36
+114.0 6.75 4.61 -0.01 -4.87 -7.21
+curb <parking none <drive ydash >drive none >shoulder none
+114.0 6.75 4.61 -0.01 -4.87 -7.21
+122.0 6.75 4.63 -0.02 -4.86 -7.21
+curb <parking none <drive ydash >drive none >parking curb
+122.0 6.75 4.63 -0.02 -4.86 -7.21
+148.0 6.88 4.81 -0.01 -4.78 -7.23
+none <shoulder none <drive ydash >drive none >parking curb
+148.0 6.88 4.81 -0.01 -4.78 -7.23
+157.0 7.13 4.87 0.09 -4.77 -7.11
+none <shoulder none <drive ydash >drive none >shoulder none
+157.0 7.13 4.87 0.09 -4.77 -7.11
+160.0 7.35 4.88 0.12 -4.75 -7.08
+curb <shoulder none <drive ydash >drive none >shoulder none
+160.0 7.35 4.88 0.12 -4.75 -7.08
+164.0 7.42 4.88 0.14 -4.75 -7.04
+curb <shoulder none <drive ydash >drive none >parking curb
+164.0 7.42 4.88 0.14 -4.75 -7.04
+178.0 7.49 4.69 0.19 -4.72 -6.99
+curb <shoulder none <drive ydash >drive none >shoulder none
+178.0 7.49 4.69 0.19 -4.72 -6.99
+185.0 7.44 4.60 0.20 -4.79 -7.06
+curb <shoulder none <drive ydash >drive none >parking curb
+185.0 7.44 4.60 0.20 -4.79 -7.06
+186.0 7.26 4.59 0.19 -4.80 -6.99
+curb <parking none <drive ydash >drive none >parking curb
+186.0 7.26 4.59 0.19 -4.80 -6.99
+201.0 6.81 4.38 -0.27 -5.07 -7.55
+210.0 6.58 4.27 -0.50 -5.23 -7.61
+216.0 6.51 4.20 -0.61 -5.33 -7.66
+226.0 6.47 4.24 -0.69 -5.42 -7.79
+none <shoulder none <drive ydash >drive none >parking curb
+226.0 6.47 4.24 -0.69 -5.42 -7.79
+241.0 6.46 4.30 -0.58 -5.45 -7.79
+none <shoulder none <drive ydash >drive none >shoulder none
+241.0 6.46 4.30 -0.58 -5.45 -7.79
+246.0 6.51 4.31 -0.49 -5.48 -7.80
+curb <parking none <drive ydash >drive none >shoulder none
+246.0 6.51 4.31 -0.49 -5.48 -7.80
+254.0 6.56 4.34 -0.42 -5.48 -7.81
+curb <parking none <drive ydash >drive none >parking curb
+254.0 6.56 4.34 -0.42 -5.48 -7.81
+267.0 6.77 4.42 -0.34 -5.37 -7.69
+292.0 6.99 4.71 -0.17 -5.18 -7.49
+302.0 7.11 4.80 -0.12 -5.09 -7.30
+curb <shoulder none <drive ydash >drive none >parking curb
+302.0 7.11 4.80 -0.12 -5.09 -7.30
+310.0 7.21 4.81 -0.06 -5.02 -7.23
+none <shoulder none <drive ydash >drive none >parking curb
+310.0 7.21 4.81 -0.06 -5.02 -7.23
+326.0 7.21 4.83 -0.00 -4.88 -7.24
+curb <shoulder none <drive ydash >drive none >parking curb
+326.0 7.21 4.83 -0.00 -4.88 -7.24
+329.0 7.20 4.84 0.09 -4.87 -7.23
+curb <parking none <drive ydash >drive none >parking curb
+329.0 7.20 4.84 0.09 -4.87 -7.23
+340.5 7.24 4.86 0.25 -4.83 -7.20
+curb <parking none <drive yy >drive none >parking curb
+340.5 7.24 4.86 0.25 -4.83 -7.20
+349.0 7.34 4.88 0.34 -4.83 -7.18
+curb <parking none <drive yy >drive none >shoulder curb
+349.0 7.34 4.88 0.34 -4.83 -7.18
+351.0 7.39 4.88 0.40 -4.86 -7.18
+curb <shoulder none <drive yy >drive none >shoulder curb
+351.0 7.39 4.88 0.40 -4.86 -7.18
+353.0 7.32 4.88 0.40 -4.87 -7.16
+none <shoulder none <drive yy >drive none >shoulder curb
+353.0 7.32 4.88 0.40 -4.87 -7.16
+361.0 7.20 4.89 0.53 -4.87 -7.30
+note 280 335 The building leans over the lower curb in the 2022 photo; the curb follows the survey and Esri's photo
+stop < 7.7/7.7 7.2 1.0
+walk 4.5/4.5 7.6 -6.6
+stop > 361.3/361.3 0.4 -7.1
