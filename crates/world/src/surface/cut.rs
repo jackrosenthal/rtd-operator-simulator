@@ -414,7 +414,7 @@ impl Cut {
                     (0..=n as usize).any(|i| inside.contains(w[0].lerp(w[1], i as f64 / n)))
                 })
             };
-            let within = (0..floors.len()).filter(|&k| enters(&floors[k])).collect();
+            let within: Vec<usize> = (0..floors.len()).filter(|&k| enters(&floors[k])).collect();
             (inside, within)
         });
         let rooms: Vec<(Lookup, Vec<usize>)> = rooms.filter(|r| !r.1.is_empty()).collect();
