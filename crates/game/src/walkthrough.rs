@@ -394,6 +394,7 @@ impl Player {
             ("Pick a Route", "Find a route or a street"),
             ("Scenarios", "Colfax at rush hour"),
             ("Learn to Drive", "Look around the cab"),
+            ("Extras", "Explore"),
             ("Career", "Finish your first shift to see your record here."),
             ("Settings", "Graphics"),
         ] {
