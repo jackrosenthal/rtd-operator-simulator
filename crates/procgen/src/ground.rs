@@ -721,7 +721,7 @@ fn mesh(
         if open && t.v.iter().any(|&i| rockiness(i) > 0.0) {
             (material, look) = (m.slope, Look::Slope);
         }
-        if [m.pavers, m.sidewalk].contains(&material)
+        if [m.pavers, m.sidewalk, m.tactile].contains(&material)
             && let Some(mall) = mall
         {
             let corners =

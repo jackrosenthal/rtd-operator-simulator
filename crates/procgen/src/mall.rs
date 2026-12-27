@@ -543,7 +543,7 @@ impl Field {
             ((half + pixel / 2.0 - distance) / pixel).clamp(0.0, 1.0) as f32
         };
         let (base, coarse) = match tone(self.design, u, v) {
-            Tone::Dark => ([0.485, 0.488, 0.495], 0.1),
+            Tone::Dark => ([0.44, 0.443, 0.452], 0.1),
             Tone::Light => ([0.628, 0.624, 0.614], 0.3),
             Tone::Red => ([0.59, 0.515, 0.495], 0.22),
         };
