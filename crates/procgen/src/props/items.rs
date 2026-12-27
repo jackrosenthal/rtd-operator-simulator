@@ -22,8 +22,11 @@ pub enum Item {
     Cobra {
         tall: bool,
     },
-    /// Black post which bends into the arm, on the large streets of Boulder.
-    Swept,
+    /// Black post which bends into the arm, on the large streets of Boulder;
+    /// a pair stands in a median and lights both sides.
+    Swept {
+        pair: bool,
+    },
     /// Near-black post with a straight arm, along East Colfax.
     Slim,
     /// The same with a very short arm: Broadway in downtown Boulder.
@@ -456,7 +459,7 @@ impl Item {
             Item::Cobra { .. }
             | Item::Slim
             | Item::Stub
-            | Item::Swept
+            | Item::Swept { .. }
             | Item::HighwayLight { .. }
             | Item::HighMast
             | Item::Shoebox
@@ -530,7 +533,7 @@ impl Item {
             Item::Cobra { tall: false } => [1.9, 7.3],
             Item::Slim => [2.7, 9.4],
             Item::Stub => [0.5, 9.1],
-            Item::Swept => [2.6, 9.1],
+            Item::Swept { .. } => [2.6, 9.1],
             Item::HighwayLight { .. } => [3.6, 12.2],
             Item::HighMast => [0.0, 18.3],
             Item::Shoebox => [0.7, 7.4],
@@ -571,9 +574,9 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             b.tube(s, Vec3::Z * 0.3, Vec3::Z * up, 0.1, 0.07, sides, true);
             slim_arm(b, p, Vec3::Z * (up - 0.18), Vec3::X, out, fine);
         }
-        Item::Swept => {
+        Item::Swept { pair } => {
             let [out, up] = item.lamp().unwrap();
-            swept(b, p, out, up, sides, fine);
+            swept(b, p, [out, up], pair, sides, fine);
         }
         Item::HighwayLight { black } => {
             let [out, up] = item.lamp().unwrap();
@@ -1692,34 +1695,38 @@ fn cobra(b: &mut Builder, p: &Palette, s: Skin, out: f32, up: f32, sides: u32, f
     }
 }
 
-fn swept(b: &mut Builder, p: &Palette, out: f32, up: f32, sides: u32, fine: bool) {
+fn swept(b: &mut Builder, p: &Palette, [out, up]: [f32; 2], pair: bool, sides: u32, fine: bool) {
     const BEND: f32 = 1.1;
     let s = p.painted(BLACK);
     let low = up - 0.35 - BEND;
     b.tube(s, Vec3::ZERO, Vec3::Z * 0.05, 0.2, 0.2, 4, true);
     b.tube(s, Vec3::Z * 0.04, Vec3::Z * low, 0.11, 0.075, sides, false);
     let n = if fine { 6 } else { 2 };
-    let mut path: Vec<Vec3> = (0..=n)
-        .map(|i| {
-            let (sin, cos) = (i as f32 / n as f32 * FRAC_PI_2 * 0.92).sin_cos();
-            Vec3::new(BEND * (1.0 - cos), 0.0, low + BEND * sin)
-        })
-        .collect();
-    path.push(Vec3::new(out - 0.3, 0.0, up + 0.03));
-    b.pipe(s, &path, 0.05, if fine { 8 } else { 3 });
-    b.cuboid(
-        s,
-        Vec3::new(out - 0.38, -0.13, up),
-        Vec3::new(out + 0.3, 0.13, up + 0.09),
-    );
-    lamp_panel(
-        b,
-        p.lamp(Lamp::Street),
-        [out - 0.2, out + 0.27],
-        0.11,
-        up - 0.004,
-        fine,
-    );
+    for side in if pair { &[1.0f32, -1.0][..] } else { &[1.0] } {
+        let mut path: Vec<Vec3> = (0..=n)
+            .map(|i| {
+                let (sin, cos) = (i as f32 / n as f32 * FRAC_PI_2 * 0.92).sin_cos();
+                Vec3::new(side * BEND * (1.0 - cos), 0.0, low + BEND * sin)
+            })
+            .collect();
+        path.push(Vec3::new(side * (out - 0.3), 0.0, up + 0.03));
+        b.pipe(s, &path, 0.05, if fine { 8 } else { 3 });
+        let span = |a: f32, z: f32| [(side * a).min(side * z), (side * a).max(side * z)];
+        let head = span(out - 0.38, out + 0.3);
+        b.cuboid(
+            s,
+            Vec3::new(head[0], -0.13, up),
+            Vec3::new(head[1], 0.13, up + 0.09),
+        );
+        lamp_panel(
+            b,
+            p.lamp(Lamp::Street),
+            span(out - 0.2, out + 0.27),
+            0.11,
+            up - 0.004,
+            fine,
+        );
+    }
 }
 
 /// Straight arm of East Colfax's lamps from `at` on a post toward the unit

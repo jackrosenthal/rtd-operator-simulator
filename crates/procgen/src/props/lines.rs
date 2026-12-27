@@ -132,7 +132,13 @@ fn off_streets(
             return true;
         }
         // The median's barrier stands there.
-        if barrier && streets.in_median(p.truncate(), crate::median::NARROW as f32) {
+        if barrier
+            && streets.in_median(
+                p.truncate(),
+                crate::median::NARROW as f32,
+                RoadClass::Motorway,
+            )
+        {
             return true;
         }
         !rail && in_street(p, dir)

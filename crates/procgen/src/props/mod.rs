@@ -955,7 +955,7 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
     let name = road.and_then(|r| s.input.roads.edges[r.edge.ix()].name);
     let name = name.map_or("", |n| s.input.roads.names[n as usize].as_str());
     let item = match (district(q), class) {
-        (_, RoadClass::Motorway) if s.streets.in_median(q, 8.0) => Item::HighMast,
+        (_, RoadClass::Motorway) if s.streets.in_median(q, 8.0, class) => Item::HighMast,
         (_, RoadClass::Motorway | RoadClass::Trunk) => Item::HighwayLight {
             black: in_boulder(q),
         },
@@ -970,7 +970,9 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
         }
         (_, RoadClass::Residential | RoadClass::Alley) => Item::Cobra { tall: false },
         _ if road.is_some_and(|r| on_colfax(s, r.edge, q)) => Item::Slim,
-        _ if in_boulder(q) => Item::Swept,
+        _ if in_boulder(q) => Item::Swept {
+            pair: s.streets.in_median(q, 5.0, class),
+        },
         _ => Item::Cobra { tall: true },
     };
     lamp_post(s, item, at, heading);
@@ -1028,7 +1030,7 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let (candela, range) = match item {
         Item::HighwayLight { .. } => (5200.0, 64.0),
         Item::HighMast => (11_000.0, 80.0),
-        Item::Cobra { tall: true } | Item::Slim | Item::Stub | Item::Swept => (3400.0, 50.0),
+        Item::Cobra { tall: true } | Item::Slim | Item::Stub | Item::Swept { .. } => (3400.0, 50.0),
         Item::Cobra { tall: false } => (1200.0, 38.0),
         Item::Pendant => (2200.0, 40.0),
         Item::Shoebox => (2000.0, 40.0),
@@ -1044,6 +1046,18 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     } else {
         road_light(p, up, heading, tone(at.truncate(), item), candela, range)
     });
+    if item == (Item::Swept { pair: true }) {
+        let p = at + Vec3::new(-cos * out, -sin * out, up);
+        let color = tone(at.truncate(), item);
+        s.light(road_light(
+            p,
+            up,
+            heading + std::f32::consts::PI,
+            color,
+            candela,
+            range,
+        ));
+    }
 }
 
 /// Lamp whose optics spread light along the road.  `toward` is the angle from
