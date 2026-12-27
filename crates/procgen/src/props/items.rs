@@ -80,6 +80,9 @@ pub enum Item {
     /// Tapered memorial stone.
     Stele,
     Fountain,
+    Bandshell,
+    /// Seat before the bandshell.
+    Plank,
     /// Black flagpole.
     Pole {
         nation: bool,
@@ -414,7 +417,7 @@ impl Item {
             | Item::HighMast
             | Item::Shoebox
             | Item::Pendant => &[0.16, 0.012],
-            Item::Kiosk(_) | Item::Fountain | Item::Pole { .. } => &[0.12, 0.008],
+            Item::Bandshell | Item::Kiosk(_) | Item::Fountain | Item::Pole { .. } => &[0.12, 0.008],
             Item::Delineator | Item::EdgePost => &[0.03, 0.01],
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
             Item::Acorn
@@ -828,6 +831,8 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::Soldier => plaza::soldier(b, p, fine),
         Item::Stele => plaza::stele(b),
         Item::Fountain => plaza::fountain(b, p, fine),
+        Item::Bandshell => plaza::bandshell(b, p, fine),
+        Item::Plank => plaza::plank(b, p),
         Item::Pole { nation } => plaza::pole(b, p, nation, fine),
         Item::PostTop => {
             let s = p.painted(BLACK);

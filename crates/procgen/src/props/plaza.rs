@@ -592,3 +592,141 @@ pub(super) fn railing(b: &mut Builder, p: &Palette, [a, z]: [Vec3; 2], fine: boo
         }
     }
 }
+
+/// Points of half an ellipse from right to left, `r` wide and `k` times as high.
+fn vault(r: f32, k: f32, n: u32) -> Vec<[f32; 2]> {
+    (0..=n)
+        .map(|i| {
+            let (sin, cos) = (i as f32 / n as f32 * TAU / 2.0).sin_cos();
+            [cos * r, sin * r * k]
+        })
+        .collect()
+}
+
+/// Central Park's shell of 1938: arches inside each other above a stage.
+pub(super) fn bandshell(b: &mut Builder, p: &Palette, fine: bool) {
+    const STAGE: f32 = 1.05;
+    const HIGH: f32 = 1.16;
+    const DEEP: f32 = 9.0;
+    const MOUTH: f32 = 5.7;
+    const BACK: f32 = 2.1;
+    let n: u32 = if fine { 24 } else { 10 };
+    let steps = if fine { 5 } else { 2 };
+    let cream = Skin::new(Surface::Plaster.into(), rgb(0xffeecb));
+    let gray = Skin::new(Surface::Plaster.into(), rgb(0xd0d0d0));
+    let dark = Skin::new(Surface::Plaster.into(), rgb(0x7f8487));
+    let f = Frame::facing(Vec3::Z * STAGE, 0.0);
+    // Surface between two arches, seen from inside or from outside.
+    let loft = |b: &mut Builder, s: Skin, [r0, d0]: [f32; 2], [r1, d1]: [f32; 2], inside: bool| {
+        let (a, z) = (vault(r0, HIGH, n), vault(r1, HIGH, n));
+        for i in 0..n as usize {
+            let at = |q: [f32; 2], d: f32| f.at(q[0], q[1], d);
+            let q = [
+                at(a[i], d0),
+                at(a[i + 1], d0),
+                at(z[i + 1], d1),
+                at(z[i], d1),
+            ];
+            let q = if inside { [q[1], q[0], q[3], q[2]] } else { q };
+            b.quad(s, q);
+        }
+    };
+    let mut r = MOUTH;
+    for i in 0..steps {
+        let part = |i: u32| i as f32 / steps as f32;
+        let next = MOUTH + (BACK - MOUTH) * part(i + 1);
+        let [d0, d1] = [i, i + 1].map(|i| -DEEP * 0.93 * part(i));
+        let end = r + (next - r) * 0.55;
+        loft(b, cream, [r, d0], [end, d1], true);
+        loft(b, cream, [end, d1], [next, d1], true);
+        r = next;
+    }
+    loft(b, gray, [r, -DEEP * 0.93], [0.02, -DEEP * 0.93], true);
+    loft(b, gray, [6.85, 0.0], [MOUTH, 0.0], true);
+    loft(b, gray, [6.95, -0.5], [6.85, 0.0], false);
+    loft(b, gray, [BACK + 0.6, -DEEP], [6.95, -0.5], false);
+    loft(b, gray, [0.02, -DEEP], [BACK + 0.6, -DEEP], false);
+    let slab = |b: &mut Builder, s: Skin, ring: &[[f32; 2]], d: [f32; 2]| {
+        let points: Vec<Vec2> = ring.iter().copied().map(Vec2::from).collect();
+        let (points, corners) = crate::kit::triangulate(&polygon(&points));
+        for t in corners.as_chunks::<3>().0 {
+            let q = t.map(|i| points[i as usize]);
+            b.tri(s, q.map(|q| f.at(q.x, q.y, d[1])));
+            let [x, y, z] = q.map(|q| f.at(q.x, q.y, d[0]));
+            b.tri(s, [x, z, y]);
+        }
+        for i in 0..ring.len() {
+            let (a, z) = (ring[i], ring[(i + 1) % ring.len()]);
+            let at = |q: [f32; 2], d: f32| f.at(q[0], q[1], d);
+            b.quad(s, [at(a, d[1]), at(a, d[0]), at(z, d[0]), at(z, d[1])]);
+        }
+    };
+    let low = -STAGE - 0.2;
+    for k in [-1.0f32, 1.0] {
+        let flip = |ring: &[[f32; 2]]| {
+            let mut ring: Vec<[f32; 2]> = ring.iter().map(|q| [q[0] * k, q[1]]).collect();
+            if k < 0.0 {
+                ring.reverse();
+            }
+            ring
+        };
+        let wing = flip(&[[5.4, low], [9.0, low], [8.5, 1.9], [7.2, 3.0], [5.3, 2.4]]);
+        slab(b, gray, &wing, [-1.4, 0.25]);
+        let cap = flip(&[
+            [5.3, 2.4],
+            [7.2, 3.0],
+            [8.5, 1.9],
+            [9.0, low],
+            [9.4, low],
+            [8.9, 2.4],
+            [7.0, 4.4],
+            [5.0, 3.8],
+        ]);
+        slab(b, dark, &cap, [-1.6, 0.12]);
+    }
+    // Stage with a bowed front, a dark band, and posts.
+    let rim: Vec<Vec2> = (0..=8)
+        .map(|i| {
+            let u = 7.6 * (i as f32 / 4.0 - 1.0);
+            Vec2::new(4.0 - 0.052 * u * u, u)
+        })
+        .collect();
+    let mut floor = rim.clone();
+    floor.extend([Vec2::new(-DEEP, 2.7), Vec2::new(-DEEP, -2.7)]);
+    let concrete = Skin::new(Surface::ConcreteWall.into(), rgb(0xf4f2ec));
+    b.slab(concrete, &polygon(&floor), low + STAGE, STAGE);
+    for w in rim.windows(2) {
+        let g = Frame::wall(w[0].extend(0.0), w[1].extend(0.0));
+        let len = w[0].distance(w[1]);
+        b.bar(dark, &g, 0.0, len, 0.42, 0.72, 0.0, 0.03, skip::BACK);
+    }
+    for q in rim.iter().step_by(2) {
+        let at = q.extend(0.0);
+        let size = Vec3::new(0.2, 0.3, 0.0);
+        b.cuboid(
+            gray,
+            at - size - Vec3::Z * 0.2,
+            at + size + Vec3::Z * (STAGE + 0.22),
+        );
+    }
+}
+
+/// Plank on concrete blocks, in dark red.
+pub(super) fn plank(b: &mut Builder, p: &Palette) {
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    b.bar(
+        p.painted(rgb(0x8e2b2c)),
+        &f,
+        -1.6,
+        1.6,
+        0.4,
+        0.46,
+        -0.15,
+        0.15,
+        0,
+    );
+    for u in [-1.2, 1.2] {
+        let s = Surface::ConcreteWall;
+        b.bar(s, &f, u - 0.1, u + 0.1, -0.15, 0.4, -0.11, 0.11, skip::CAPS);
+    }
+}

@@ -291,6 +291,7 @@ impl TryFrom<String> for Style {
             "US Flag" => Item::Pole { nation: true },
             "Soldier" => Item::Soldier,
             "Stele" => Item::Stele,
+            "Bandshell" => Item::Bandshell,
             "Banner Column" => Item::Column {
                 tall: false,
                 pots: false,
@@ -308,6 +309,7 @@ impl TryFrom<String> for Style {
             "Flagpole" => Item::Flagpole,
             "Globe" => Item::Globe,
             "Green Bin" => Item::Bin { blue: false },
+            "Plank" => Item::Plank,
             "Post Globe" => Item::SingleGlobe,
             "Post Top" => Item::PostTop,
             "Pot Column" => Item::Column {
