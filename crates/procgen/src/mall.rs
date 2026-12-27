@@ -201,7 +201,7 @@ impl Street {
                 let u = CROSS[0] + i as f64 * STEP;
                 let at = |[a, b]: &[DVec2; 2]| {
                     let t = (u - a.x) / (b.x - a.x);
-                    (0.0..=1.0).contains(&t).then(|| a.y + (b.y - a.y) * t)
+                    (0.0..=1.0).contains(&t).then_some(a.y + (b.y - a.y) * t)
                 };
                 let (sum, n) = halves
                     .iter()
