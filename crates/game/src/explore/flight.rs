@@ -20,6 +20,7 @@ use crate::data::Catalog;
 use crate::view::View;
 use crate::view::outdoors::Outdoors;
 use crate::view::set::Set;
+use crate::view::tiles::RUSH;
 use crate::weather::{self, Choice};
 
 /// Meters within which vehicles, and people on the sidewalks, show from the air.
@@ -32,6 +33,8 @@ const AHEAD: f64 = 350.0;
 const CHASE: f64 = 120.0;
 /// Seconds of flight for which streets load early.
 const LEAD: f64 = 4.0;
+/// Meters by which each meter per second above `RUSH` lowers the detail.
+const BLUR: f64 = 2.0;
 /// Frames behind the dark in which light and exposure settle.
 const HIDDEN: u32 = 12;
 /// Seconds to brighten the picture.
@@ -148,6 +151,8 @@ pub struct Flight {
     placed: bool,
     /// Meters above the ground.
     height: f64,
+    /// Whether a building came around the drone.
+    inside: bool,
     clock: Clock,
     corners: Vec<Corner>,
     board: Option<Board>,
@@ -204,6 +209,7 @@ impl Flight {
             drone,
             placed,
             height,
+            inside: false,
             clock: Clock {
                 wanted: 1.0,
                 pace: 1.0,
@@ -223,6 +229,7 @@ impl Flight {
             self.placed = false;
         }
         self.drone.halt();
+        self.inside = false;
         self.still = None;
         (self.board, self.stale) = (None, 0.0);
         self.scene.weather = weather::Day::new(plan.weather, plan.date, SEED);
@@ -422,19 +429,8 @@ impl Flight {
 
     /// Tiles within `reach` which have yet to load.
     fn missing(&self, reach: f64) -> usize {
-        let eye = self.drone.position.truncate();
-        let (lo, hi) = (
-            TileId::containing(eye - reach),
-            TileId::containing(eye + reach),
-        );
-        let all = (lo.y..=hi.y).flat_map(|y| (lo.x..=hi.x).map(move |x| TileId { x, y }));
-        all.filter(|&id| {
-            let corner = id.origin();
-            eye.distance(eye.clamp(corner, corner + TILE_SIZE)) <= reach
-                && self.world.covers(id)
-                && self.world.tile(id).is_none()
-        })
-        .count()
+        let all = self.around(reach);
+        all.filter(|t| self.world.tile(t.0).is_none()).count()
     }
 
     /// Flies on by `dt` seconds, while the clock runs [`PACES`] times as fast.
@@ -455,12 +451,15 @@ impl Flight {
         *cover = (*cover - dt as f32 / FADE).max(0.0);
         let p = self.drone.position;
         let ground = limits::ground(&self.world, p);
-        let around = limits::around(&self.world, p, ground);
+        let roof = || limits::roof(&self.world, p.truncate());
+        self.inside = self.inside && roof().is_some_and(|r| p.z < r);
+        let around = limits::around(&self.world, p, self.drone.velocity(), ground, self.inside);
         self.drone.step(wish, p.z - ground, &around, dt);
         self.height = self.drone.position.z - ground;
         let way = goal(&self.world, &self.drone) - self.scene.focus;
         let ease = 1.0 - (-2.0 * dt).exp();
-        self.scene.focus += (way * ease).clamp_length_max(CHASE * dt);
+        let chase = CHASE.max(self.drone.velocity().length() * 1.3);
+        self.scene.focus += (way * ease).clamp_length_max(chase * dt);
         self.scene.span = span(self.height);
         self.scene.close = self.height < CLOSE;
         if self.still.is_none() {
@@ -511,11 +510,20 @@ impl Flight {
         let eye = self.drone.position;
         let lead = self.drone.velocity().truncate() * LEAD;
         let mut events = self.world.update(&[Focus {
-            pos: eye.truncate() + lead.clamp_length_max(reach / 5.0),
+            pos: eye.truncate() + lead.clamp_length_max(reach / 2.0),
             radius: reach,
         }]);
         if !events.is_empty() {
             self.scene.world = Arc::new(self.world.snapshot());
+        }
+        // At high speed, buildings may load around the drone.
+        let here = TileId::containing(eye.truncate());
+        let close = |t: TileId| t.x.abs_diff(here.x).max(t.y.abs_diff(here.y)) <= 1;
+        let mut new = events.iter();
+        let arose = new.any(|e| matches!(e, TileEvent::Loaded(t) if close(t.id())));
+        if arose && !self.loading() {
+            let roof = limits::roof(&self.world, eye.truncate());
+            self.inside |= roof.is_some_and(|r| eye.z < r);
         }
         let out = outdoors(
             &self.catalog,
@@ -534,9 +542,46 @@ impl Flight {
             events = there.map(TileEvent::Loaded).collect();
             self.begun = true;
         }
+        self.hasten();
         self.set.tiles.height = eye.z;
         self.set.rise(self.height as f32, dt as f32);
         view.build_set(&mut self.set, &out, eye.truncate(), dt as f32, events);
+    }
+
+    /// Trades detail for streets ahead at high speed.
+    fn hasten(&mut self) {
+        let speed = self.drone.velocity().length();
+        let loading = self.loading();
+        let tiles = &mut self.set.tiles;
+        tiles.speed = speed;
+        tiles.blur = (speed - RUSH).max(0.0) * BLUR;
+        if speed > RUSH && tiles.helpers.is_none() {
+            tiles.hurry();
+        } else if !loading && speed < RUSH / 2.0 && tiles.waiting() == 0 {
+            tiles.helpers = None;
+        }
+    }
+
+    /// Meters to the closest tile which still lacks the ground or the buildings,
+    /// up to `reach`.
+    pub fn clear_to(&self, reach: f64) -> f64 {
+        let lacking = self.around(reach).filter(|t| !self.set.tiles.stands(t.0));
+        lacking.map(|(_, d)| d).fold(reach, f64::min)
+    }
+
+    /// The map's tiles within `reach`, and the meters to each.
+    fn around(&self, reach: f64) -> impl Iterator<Item = (TileId, f64)> {
+        let eye = self.drone.position.truncate();
+        let (lo, hi) = (
+            TileId::containing(eye - reach),
+            TileId::containing(eye + reach),
+        );
+        let all = (lo.y..=hi.y).flat_map(move |y| (lo.x..=hi.x).map(move |x| TileId { x, y }));
+        all.map(move |id| {
+            let corner = id.origin();
+            (id, eye.distance(eye.clamp(corner, corner + TILE_SIZE)))
+        })
+        .filter(move |&(id, d)| d <= reach && self.world.covers(id))
     }
 
     pub fn render(

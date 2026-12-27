@@ -566,7 +566,8 @@ fn populate(
     let painted = start.elapsed();
     let ground = f64::from(world.backdrop.ground(center));
     let above = (eye.z - ground).max(30.0);
-    let far = (world.backdrop).build(mid, reach as u32, Some(above), &dress, budget, &world.paint);
+    let hole = ids.iter().copied().collect();
+    let far = (world.backdrop).build(mid, &hole, Some(above), &dress, budget, &world.paint);
     let shape = &far.lods[0].mesh;
     println!(
         "distant land: {:.2} M triangles, {} k vertices, painted in {painted:.1?}, shaped in {:.1?}",

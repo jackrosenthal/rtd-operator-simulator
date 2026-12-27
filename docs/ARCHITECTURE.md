@@ -569,7 +569,9 @@ rtd-sim --places pictures --size 960x540 --quality high
 place with a script, while the drone flies on after the first leg), and
 `--flights` replaces the list.  With `--fly`, the drone follows the `script` of
 each place, and the game writes 30 pictures for every second.  A leg's `pace`
-is a position in `PACES`, e.g., 3 for a clock 10 times as fast.
+is a position in `PACES`, e.g., 3 for a clock 10 times as fast.  With both
+`--fly` and `--costs`, the game flies the script in real time without pictures,
+and prints each second how far around the drone the city is complete.
 
 ## Picking a vehicle
 

@@ -5,7 +5,7 @@ use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::Polygon;
 use rtd_world::{ObstacleKind, World};
 
-use super::drone::Limit;
+use super::drone::{Limit, YIELD};
 
 /// Meters above the ground or a roof at which the drone stops, at the height of
 /// someone's eyes.
@@ -16,8 +16,12 @@ const MACHINES: f64 = 3.0;
 const HIGHEST: f64 = 400.0;
 /// Meters from a wall.
 const APART: f64 = 1.2;
-/// Meters within which walls count, enough to slow down from top speed.
-const WALLS: f64 = 50.0;
+/// Seconds of flight after which the land ahead must lie below the drone, the
+/// speed from which on this counts, and meters to spare for each meter per
+/// second above.
+const SOON: [f64; 6] = [0.1, 0.2, 0.4, 0.8, 1.6, 3.2];
+const HASTY: f64 = 30.0;
+const SPARE: f64 = 0.02;
 /// Meters from the end of the map, and tiles within which the end counts.
 const MARGIN: f64 = 60.0;
 const TILES: i32 = 1;
@@ -62,12 +66,30 @@ fn covers(shape: &Polygon, p: [f32; 2]) -> bool {
     inside(&shape.outer) && !shape.holes.iter().any(|h| inside(h))
 }
 
-/// Limits around a drone at `p` over `ground`.
-pub fn around(world: &World, p: DVec3, ground: f64) -> Vec<Limit> {
+/// Meters within which walls count, enough to slow down from `velocity`.
+pub fn walls(velocity: DVec3) -> f64 {
+    velocity.length() / YIELD + 25.0
+}
+
+/// Limits from hills ahead, which a fast drone has to climb early.
+pub fn rising(p: DVec3, v: DVec3, land: impl Fn(DVec2) -> f64) -> impl Iterator<Item = Limit> {
+    let v = v.truncate();
+    let spare = (v.length() - HASTY) * SPARE;
+    let soon = SOON.into_iter().filter(move |_| spare > 0.0);
+    soon.map(move |t| Limit {
+        away: DVec3::Z,
+        gap: p.z - land(p.truncate() + v * t) - EYES - spare,
+        rate: 1.0 / t,
+    })
+}
+
+/// Limits around a drone at `p` with the velocity `v` over `ground`.  A drone
+/// which is `inside` of a building leaves through the roof.
+pub fn around(world: &World, p: DVec3, v: DVec3, ground: f64, inside: bool) -> Vec<Limit> {
     /// Meters below a roof from which the drone is beside the building.
     const BELOW: f64 = 2.0;
     let middle = p.truncate();
-    let roof = roof(world, middle).filter(|r| p.z > r - BELOW);
+    let roof = roof(world, middle).filter(|r| inside || p.z > r - BELOW);
     let floor = roof.map_or(ground, |r| (r + MACHINES).max(ground));
     // The coarse land is smooth, so the ceiling is, too.
     let land = world.horizon_height(middle).unwrap_or(ground);
@@ -77,13 +99,22 @@ pub fn around(world: &World, p: DVec3, ground: f64) -> Vec<Limit> {
         Limit {
             away: DVec3::Z,
             gap: p.z - floor - EYES,
+            rate: YIELD,
         },
         Limit {
             away: DVec3::NEG_Z,
             gap: (ceiling - p.z).max(-5.0),
+            rate: YIELD,
         },
     ];
-    world.obstacles_near(middle, WALLS, |o| {
+    out.extend(rising(p, v, |q| {
+        world.horizon_height(q).unwrap_or(f64::MIN)
+    }));
+    out.extend(edges(world, middle));
+    if inside {
+        return out;
+    }
+    world.obstacles_near(middle, walls(v), |o| {
         if o.kind != ObstacleKind::Building || p.z < o.z.0 - APART || p.z > o.z.1 + MACHINES + APART
         {
             return;
@@ -94,9 +125,9 @@ pub fn around(world: &World, p: DVec3, ground: f64) -> Vec<Limit> {
         out.push(Limit {
             away: off.normalize_or(DVec2::X).extend(0.0),
             gap: off.length() - o.radius - APART,
+            rate: YIELD,
         });
     });
-    out.extend(edges(world, middle));
     out
 }
 
@@ -121,6 +152,7 @@ fn edges(world: &World, p: DVec2) -> impl Iterator<Item = Limit> {
         Some(Limit {
             away: DVec3::new(-f64::from(x), -f64::from(y), 0.0),
             gap: rest + f64::from(n - 1) * TILE_SIZE - MARGIN,
+            rate: YIELD,
         })
     })
 }

@@ -78,6 +78,10 @@ pub fn draw(mut config: Config, dir: PathBuf, order: &Order) -> Result<()> {
             e.id,
             flight.height()
         );
+        if order.film && order.costs {
+            race(&mut game, &capture, e)?;
+            continue;
+        }
         if order.film {
             film(&mut game, &gpu, &capture, e, &order.folder)?;
             continue;
@@ -126,6 +130,45 @@ fn film(game: &mut Game, gpu: &Gpu, capture: &Capture, e: &Entry, folder: &Path)
     }
     game.explore.pace = 0;
     println!("{}: {n} frames, {RATE} per second", e.id);
+    Ok(())
+}
+
+/// Flies the script in real time without pictures, and prints how well the city
+/// keeps up.
+fn race(game: &mut Game, capture: &Capture, e: &Entry) -> Result<()> {
+    const FRAME: Duration = Duration::from_micros(16_667);
+    let reach = game.config.graphics.menu_distance();
+    game.draw_world = false;
+    let (start, mut last, mut told) = (Instant::now(), Instant::now(), 0);
+    let mut worst = Duration::ZERO;
+    for leg in &e.script {
+        game.explore.script = Some(leg.wish());
+        let end = Instant::now() + Duration::from_secs_f64(leg.seconds);
+        while Instant::now() < end {
+            let began = Instant::now();
+            let dt = (began - last).as_secs_f64();
+            last = began;
+            frame(game, capture, dt);
+            game.view_mut().renderer.trickle_uploads();
+            worst = worst.max(began.elapsed());
+            let passed = start.elapsed().as_secs();
+            if passed > told {
+                told = passed;
+                let f = game.explore.flight().context("no flight")?;
+                println!(
+                    "{passed:>4} s  {:>4.0} m/s  {:>4.0} m up  all there within {:>4.0} m  \
+                     slowest frame {:>3.0} ms",
+                    f.drone.velocity().length(),
+                    f.height(),
+                    f.clear_to(reach),
+                    worst.as_secs_f64() * 1e3,
+                );
+                worst = Duration::ZERO;
+            }
+            std::thread::sleep(FRAME.saturating_sub(began.elapsed()));
+        }
+    }
+    game.draw_world = true;
     Ok(())
 }
 

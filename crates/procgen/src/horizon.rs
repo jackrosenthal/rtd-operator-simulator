@@ -75,6 +75,9 @@ const BLOCK_TILES: i32 = 8;
 /// Radians by which the drawn land may miss the measured heights, about a
 /// pixel.
 const MISS: f64 = 0.0007;
+/// Meters by which the metro area lies too low, so that the coarse land stays
+/// below the streets of tiles which load later.
+const SUNK: f32 = 3.0;
 /// Beyond this, the image of the forest stands for the trees.
 const TREES: f64 = 9500.0;
 
@@ -347,24 +350,19 @@ impl Backdrop {
         }
     }
 
-    /// Land around `center`, with a hole where the tiles within `tiles` of the
-    /// center are loaded.  Build again when the center moves.  Leaves out what
+    /// Land around `center`, without the `loaded` tiles.  Build again when the center moves.  Leaves out what
     /// no camera in the center sees up to `above` meters over the ground.
     pub fn build(
         &self,
         center: TileId,
-        tiles: u32,
+        loaded: &FxHashSet<TileId>,
         above: Option<f64>,
         dress: &Dress,
         budget: Budget,
         m: &GroundMaterials,
     ) -> Placed {
         let middle = center.origin() + TILE_SIZE / 2.0;
-        let loaded = |id: TileId| {
-            (id.x - center.x).unsigned_abs() <= tiles
-                && (id.y - center.y).unsigned_abs() <= tiles
-                && !self.claims(id)
-        };
+        let loaded = |id: TileId| loaded.contains(&id) && !self.claims(id);
         let shown: Vec<TileId> = [&FRONT.front, &FRONT.valley]
             .into_iter()
             .flat_map(Sheet::ids)
@@ -485,7 +483,10 @@ impl Backdrop {
             });
             let patch = |i: usize, j: usize, n: usize, view: &View<'_>| {
                 let corner = DVec2::from(h.origin) + DVec2::new(i as f64, j as f64) * cell;
-                let at = |x: usize, y: usize| h.elevation[(j + y) * h.width as usize + i + x];
+                let at = |x: usize, y: usize| {
+                    let z = h.elevation[(j + y) * h.width as usize + i + x];
+                    if square.is_some() { z - SUNK } else { z }
+                };
                 if let Some(k) = square {
                     let g = &self.metro[k];
                     let from = corner - g.corner;

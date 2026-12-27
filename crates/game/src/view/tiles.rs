@@ -32,7 +32,7 @@ use rtd_schedule::Schedule;
 use rtd_traffic::{Curbs, Door};
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Conditions, LoadedTile, TileEvent, World};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::bars::Bars;
 use super::clocks::Clocks;
@@ -99,7 +99,8 @@ enum Product {
     Scenery(TileId, Detail, Box<Scenery>),
     /// What lies on a tile's roads since a change of the weather.
     Snow(TileId, Winter, Vec<Mesh>),
-    Horizon(Mesh, Season, Arc<Dress>),
+    /// With the tiles left out.
+    Horizon(Mesh, Season, Arc<Dress>, FxHashSet<TileId>),
     Landmark(usize, Monument),
     Skyline(Area, Skyline),
 }
@@ -126,8 +127,8 @@ struct Joined {
 
 /// What the land in the distance depends on: the camera's tile, the rings of
 /// loaded tiles around, the fresh snow in tenths, and how often the height of
-/// the camera's view doubles.
-type Distance = (TileId, u32, u32, u32);
+/// the camera's view doubles, if the camera stays over the tile.
+type Distance = (TileId, i32, u32, Option<u32>);
 
 /// Streets, day of the year, and tenths of fresh snow that the land in the
 /// distance is painted for.
@@ -261,6 +262,14 @@ pub struct Tiles {
     refurnished: bool,
     /// The camera's elevation.
     pub height: f64,
+    /// Meters per second at which the camera flies.
+    pub speed: f64,
+    /// Meters which a fast camera adds to the distances that choose the detail.
+    pub blur: f64,
+    /// Tiles for which the land in the distance has a hole.
+    hole: FxHashSet<TileId>,
+    /// Tiles which the world dropped, but which still fill that hole.
+    leaving: FxHashSet<TileId>,
     /// Where a camera on a known path goes.  Detail then follows the path
     /// instead of the camera, so that no mesh changes on the way.
     pub path: Vec<DVec2>,
@@ -275,6 +284,11 @@ pub struct Tiles {
 
 /// Meters over the ground up to which a camera sees the land in the distance.
 const HIGH: f64 = 30.0;
+
+/// Meters per second from which on a camera leaves tiles faster than the land in
+/// the distance can follow, and tiles between two such lands.
+pub const RUSH: f64 = 100.0;
+const LEAP: u32 = 3;
 
 /// Heights of the sun, as a sine, between which the street lamps come on.
 const LAMPS: [f32; 2] = [-0.035, 0.01];
@@ -373,6 +387,10 @@ impl Tiles {
             refurnished: false,
             bars: Bars::default(),
             height: 0.0,
+            speed: 0.0,
+            blur: 0.0,
+            hole: FxHashSet::default(),
+            leaving: FxHashSet::default(),
             rushed: Arc::default(),
             path: Vec::new(),
             lens: 1.0,
@@ -409,6 +427,10 @@ impl Tiles {
             refurnished: false,
             bars: Bars::default(),
             height: self.height,
+            speed: 0.0,
+            blur: 0.0,
+            hole: FxHashSet::default(),
+            leaving: FxHashSet::default(),
             rushed: Arc::default(),
             path: Vec::new(),
             lens: 1.0,
@@ -462,6 +484,12 @@ impl Tiles {
         self.entries.values().filter(|e| !e.ready()).count()
     }
 
+    /// Whether a tile has the ground and the buildings, at any detail.
+    pub fn stands(&self, id: TileId) -> bool {
+        let entry = self.entries.get(&id);
+        entry.is_some_and(|e| e.ground.is_some() && e.scenery.is_some())
+    }
+
     /// Tiles with ground.
     pub fn paved(&self) -> usize {
         self.entries.values().filter(|e| e.ground.is_some()).count()
@@ -495,6 +523,10 @@ impl Tiles {
                         winter: (0, None),
                     };
                     self.entries.insert(id, entry);
+                }
+                // Until the next land, nothing else covers the ground there.
+                TileEvent::Unloaded(id) if self.hole.contains(&id) => {
+                    self.leaving.insert(id);
                 }
                 TileEvent::Unloaded(id) => self.unload(scene, id),
             }
@@ -573,6 +605,7 @@ impl Tiles {
         if let Some(h) = self.horizon.take() {
             remove(scene, self.palette.uploader(), vec![h]);
         }
+        self.hole.clear();
         self.building_landmarks = 0;
         self.distance = None;
         self.shaping = false;
@@ -718,6 +751,17 @@ impl Tiles {
             return;
         };
         let center = TileId::containing(eye);
+        let rushing = self.speed > RUSH;
+        let far = |d: &Distance| {
+            let (dx, dy) = (center.x.abs_diff(d.0.x), center.y.abs_diff(d.0.y));
+            dx.max(dy) >= LEAP
+        };
+        if rushing && self.distance.as_ref().is_some_and(|d| !far(d)) {
+            return;
+        }
+        let paved = |id: TileId| {
+            self.entries.get(&id).is_some_and(|e| e.ground.is_some()) && !self.leaving.contains(&id)
+        };
         let loaded = |dx: i32, dy: i32| {
             let id = TileId {
                 x: center.x + dx,
@@ -727,22 +771,31 @@ impl Tiles {
             self.sight
                 .as_ref()
                 .is_some_and(|sees| !sees(id.origin() + TILE_SIZE / 2.0, TILE_SIZE * 0.71))
-                || self.entries.get(&id).is_some_and(|e| e.ground.is_some())
+                || paved(id)
         };
         let ring = |n: i32| (-n..=n).all(|i| [-n, n].iter().all(|&m| loaded(i, m) && loaded(m, i)));
-        let tiles = (0..FARTHEST)
-            .take_while(|&n| ring(n))
-            .count()
-            .saturating_sub(1) as u32;
+        let rings = (0..FARTHEST).take_while(|&n| ring(n)).count() as i32;
         let fresh = (self.winter.0.snow * 9.0).min(0.9);
         let up = self.up(&stock, eye);
         let doubled = (up / HIGH).log2().ceil().clamp(0.0, 12.0) as u32;
         // The way of a camera on a path may leave the tile.
-        let above = self.path.is_empty().then(|| HIGH * f64::from(1 << doubled));
-        let distance = (center, tiles, (fresh * 10.0) as u32, doubled);
+        let stays = self.path.is_empty() && !rushing;
+        let above = stays.then(|| HIGH * f64::from(1 << doubled));
+        let distance = (center, rings, (fresh * 10.0) as u32, above.map(|_| doubled));
         if self.distance == Some(distance) {
             return;
         }
+        let near = (-rings..=rings).flat_map(|y| (-rings..=rings).map(move |x| (x, y)));
+        let inner = near.filter(|(x, y)| x.abs().max(y.abs()) < rings);
+        let hole: FxHashSet<TileId> = inner
+            .map(|(x, y)| TileId {
+                x: center.x + x,
+                y: center.y + y,
+            })
+            .chain(self.entries.keys().copied().filter(|&id| paved(id)))
+            .collect();
+        // Until the new land shows, tiles of either hole stay.
+        self.hole.extend(&hole);
         self.distance = Some(distance);
         self.shaping = true;
         let season = (key, distance.2);
@@ -754,13 +807,14 @@ impl Tiles {
                 ..SnowLine::typical(key.1)
             };
             let dress = old.map_or_else(|| Arc::new(stock.backdrop.dress(&line)), |d| d.1);
-            let far = (stock.backdrop).build(center, tiles, above, &dress, budget, &stock.paint);
+            let far = (stock.backdrop).build(center, &hole, above, &dress, budget, &stock.paint);
             let mesh = stock
                 .library
                 .palette
                 .uploader()
                 .upload_close_lods(&far.lods, 1);
-            Product::Horizon((mesh, far.origin, false, "horizon"), season, dress)
+            let mesh = (mesh, far.origin, false, "horizon");
+            Product::Horizon(mesh, season, dress, hole)
         });
     }
 
@@ -810,13 +864,13 @@ impl Tiles {
                 e.winter = (self.winter.1, cover);
                 snow.push((d, id, e.winter, e.tile.clone()));
             }
-            let paved = choose(e.paved, d, paving);
+            let paved = choose(e.paved, d.hypot(self.blur), paving);
             if e.paved != Some(paved) {
                 e.paved = Some(paved);
                 grounds.push((d, id, paved, e.tile.clone()));
             }
             let d = ranges[&id].hypot(up.min((self.height - e.top).max(0.0)));
-            let detail = choose(e.asked, d, [near, middle]);
+            let detail = choose(e.asked, d.hypot(self.blur), [near, middle]);
             if e.asked != Some(detail) {
                 e.asked = Some(detail);
                 orders.push((d, id, detail, e.tile.clone(), e.room.is_none()));
@@ -919,13 +973,18 @@ impl Tiles {
                 }
                 _ => free(&up, &meshes),
             },
-            Product::Horizon(mesh, season, dress) => {
+            Product::Horizon(mesh, season, dress, hole) => {
                 self.shaping = false;
                 let new = place(scene, &[mesh]).pop();
                 if let Some(old) = std::mem::replace(&mut self.horizon, new) {
                     remove(scene, &up, vec![old]);
                 }
                 self.dress = Some((season, dress));
+                self.hole = hole;
+                let gone = self.leaving.extract_if(|id| !self.hole.contains(id));
+                for id in gone.collect::<Vec<_>>() {
+                    self.unload(scene, id);
+                }
             }
             Product::Scenery(id, detail, mut s) => match self.entries.get_mut(&id) {
                 Some(e) if e.asked == Some(detail) || e.scenery.is_none() => {
@@ -1051,6 +1110,7 @@ impl Tiles {
     }
 
     fn unload(&mut self, scene: &mut Scene, id: TileId) {
+        self.leaving.remove(&id);
         let Some(e) = self.entries.remove(&id) else {
             return;
         };
