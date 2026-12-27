@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, bounded};
 use glam::DVec3;
@@ -15,6 +16,8 @@ use crate::weather;
 /// Seconds to simulate before the player arrives, in which cars and people
 /// spread out.
 const WARM_UP: f64 = 12.0;
+/// Time for steps in a frame when the clock runs faster, while the frame waits.
+const HASTE: Duration = Duration::from_millis(2);
 
 /// See [`Config::buses`].  The height of the drone does not count, or buses and
 /// trains would vanish in sight as the drone sinks.
@@ -29,6 +32,8 @@ pub struct Scene {
     pub weather: weather::Day,
     /// Traffic lives around this point.
     pub focus: DVec3,
+    /// See [`Config::span`].
+    pub span: f64,
 }
 
 struct Errand {
@@ -38,6 +43,8 @@ struct Errand {
     /// Seconds of the service day at the last step.
     time: f64,
     steps: u32,
+    /// Leaves steps out once the time is over.
+    limit: Option<Duration>,
 }
 
 impl Errand {
@@ -47,22 +54,24 @@ impl Errand {
             world,
             weather,
             focus,
+            span,
         } = &self.scene;
         let traffic = self.traffic.get_or_insert_with(|| {
             let config = Config {
                 incidents: 0.0,
                 walkers: 400,
-                span: 2.0,
-                vehicles: 900,
                 buses: BUSES,
                 trains: TRAINS,
                 ..Config::default()
             };
             Box::new(Traffic::new(world, day.clone(), config))
         });
+        traffic.resize(*span, (600.0 * span - 300.0) as usize);
         let watcher = Player::observer(*focus);
-        for _ in 0..self.steps {
-            if stop.load(Ordering::Relaxed) {
+        let began = Instant::now();
+        for i in 0..self.steps {
+            let late = self.limit.is_some_and(|l| i > 0 && began.elapsed() > l);
+            if late || stop.load(Ordering::Relaxed) {
                 return;
             }
             self.time += DT;
@@ -109,6 +118,7 @@ impl Life {
                 traffic: old,
                 time,
                 steps,
+                limit: None,
             })
             .is_ok();
         Self {
@@ -122,6 +132,7 @@ impl Life {
         }
     }
 
+    /// The clock loses what steps were left out.
     fn take(&mut self, e: Errand) {
         self.away = false;
         self.time = e.time;
@@ -174,11 +185,13 @@ impl Life {
         self.owed / DT
     }
 
-    /// Lets `dt` seconds pass.
-    pub fn advance(&mut self, scene: &Scene, dt: f64) {
+    /// Lets `dt` seconds pass, `pace` times as fast, or as fast as the traffic
+    /// can follow.
+    pub fn advance(&mut self, scene: &Scene, dt: f64, pace: f64) {
         self.collect();
-        self.owed += dt;
-        if let Some(mut e) = self.errand(scene, self.owed) {
+        self.owed += dt * pace;
+        let limit = (pace > 1.0).then_some(HASTE);
+        if let Some(mut e) = self.errand(scene, self.owed, limit) {
             e.run(&self.stop);
             self.take(e);
         }
@@ -186,14 +199,15 @@ impl Life {
 
     /// Starts on what the next frame needs, if that comes in `dt` seconds.
     /// Until [`Life::advance`], the traffic is away.
-    pub fn hurry(&mut self, scene: &Scene, dt: f64) {
-        if let Some(e) = self.errand(scene, self.owed + dt) {
+    pub fn hurry(&mut self, scene: &Scene, dt: f64, pace: f64) {
+        let limit = (pace > 1.0).then(|| Duration::from_secs_f64(dt * 0.8));
+        if let Some(e) = self.errand(scene, self.owed + dt * pace, limit) {
             self.away = self.orders.send(e).is_ok();
         }
     }
 
     /// The steps in `owed` seconds, if any.
-    fn errand(&mut self, scene: &Scene, owed: f64) -> Option<Errand> {
+    fn errand(&mut self, scene: &Scene, owed: f64, limit: Option<Duration>) -> Option<Errand> {
         let steps = (owed / DT).floor() as u32;
         let traffic = Some(self.here.take_if(|_| steps > 0)?);
         Some(Errand {
@@ -201,6 +215,7 @@ impl Life {
             traffic,
             time: self.time,
             steps,
+            limit,
         })
     }
 

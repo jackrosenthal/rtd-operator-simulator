@@ -139,11 +139,25 @@ pub struct Corner {
     pub routes: Vec<String>,
     pub station: bool,
     pub at: DVec2,
+    /// Stations, and stops outside of stations.
+    pub stops: Vec<StopIx>,
     /// For the search.
     words: String,
 }
 
 impl Corner {
+    /// Without stops.
+    pub fn named(name: &str, at: DVec2) -> Self {
+        Self {
+            name: name.to_owned(),
+            routes: Vec::new(),
+            station: false,
+            at,
+            stops: Vec::new(),
+            words: plain(name),
+        }
+    }
+
     /// A view of the stop from the south.
     pub fn place(&self) -> Place {
         Place {
@@ -174,14 +188,13 @@ pub fn corners(net: &Network) -> Vec<Corner> {
         let mut twins = out.iter_mut().rev().take_while(|c| c.0.name == *name);
         if let Some(twin) = twins.find(|c| c.0.at.distance(at) < SAME) {
             twin.1.extend(routes);
+            twin.0.stops.push(ix);
             continue;
         }
         let corner = Corner {
-            words: plain(name),
-            name: name.clone(),
-            routes: Vec::new(),
             station: stop.is_station,
-            at,
+            stops: vec![ix],
+            ..Corner::named(name, at)
         };
         out.push((corner, routes));
     }
@@ -245,11 +258,9 @@ mod tests {
 
     fn corner(name: &str, station: bool) -> Corner {
         Corner {
-            name: name.into(),
             routes: vec!["0".into()],
             station,
-            at: DVec2::ZERO,
-            words: plain(name),
+            ..Corner::named(name, DVec2::ZERO)
         }
     }
 

@@ -254,6 +254,8 @@ pub struct Play {
     pub traffic: f32,
     /// Lists the drone's controls during a flight.
     pub drone_controls: bool,
+    /// Lists the next departures below the drone.
+    pub drone_departures: bool,
     /// Ids of the lessons which the player finished.
     pub lessons: Vec<String>,
     /// The game has offered the training.
@@ -271,6 +273,7 @@ impl Default for Play {
             ridership: 1.0,
             traffic: 1.0,
             drone_controls: true,
+            drone_departures: false,
             lessons: Vec::new(),
             training_offered: false,
         }
