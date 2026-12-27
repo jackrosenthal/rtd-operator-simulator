@@ -662,6 +662,28 @@ impl Approach {
     }
 }
 
+/// Both sides of a platform at a place `along` the axis, in meters `toward` the
+/// track from the center.
+fn sides(
+    outline: &[Vec2],
+    center: Vec2,
+    [axis, toward]: [Vec2; 2],
+    along: f32,
+) -> Option<[f32; 2]> {
+    let ends = outline.iter().zip(outline.iter().cycle().skip(1));
+    let across = ends.filter_map(|(a, b)| {
+        let [a, b] = [a, b].map(|p| {
+            let p = *p - center;
+            Vec2::new(p.dot(axis) - along, p.dot(toward))
+        });
+        (a.x * b.x < 0.0).then(|| a.y + (b.y - a.y) * a.x / (a.x - b.x))
+    });
+    across.fold(None, |found, v| {
+        let [lo, hi] = found.unwrap_or([v, v]);
+        Some([lo.min(v), hi.max(v)])
+    })
+}
+
 impl Way {
     /// The way of trains which stop at a block of
     /// `assets/service/high_blocks.toml` on this platform.
@@ -699,7 +721,11 @@ impl Way {
         let near = way.end * (way.mark - way.ramp.from);
         let away = if way.ramp.ahead { way.end } else { -way.end };
         let far = near + away * (way.ramp.landing + way.ramp.ramp);
-        if let (Some(a), Some(b)) = (edge_at(near), edge_at(far)) {
+        let side_at = |place: f32| {
+            let [lo, hi] = sides(outline, center, [axis, toward], place)?;
+            Some(if side > 0.0 { hi } else { -lo })
+        };
+        if let (Some(a), Some(b)) = (side_at(near), side_at(far)) {
             let run = axis * (far - near) + toward * side * (b - a);
             way.seat = (a, run.normalize_or(axis) * (far - near).signum());
         }
@@ -881,17 +907,8 @@ impl Deck<'_> {
 
     /// From the axis to the middle of the platform, which may bend.
     fn bend(&self, along: f32) -> f32 {
-        let ends = self.outline.iter().zip(self.outline.iter().cycle().skip(1));
-        let [lo, hi] = ends
-            .filter_map(|(a, b)| {
-                let [a, b] = [a, b].map(|p| {
-                    let p = p - self.center;
-                    Vec2::new(p.dot(self.axis) - along, p.dot(self.toward))
-                });
-                (a.x * b.x < 0.0).then(|| a.y + (b.y - a.y) * a.x / (a.x - b.x))
-            })
-            .fold([f32::MAX, f32::MIN], |[lo, hi], v| [lo.min(v), hi.max(v)]);
-        if lo > hi { 0.0 } else { (lo + hi) / 2.0 }
+        let sides = sides(self.outline, self.center, [self.axis, self.toward], along);
+        sides.map_or(0.0, |[lo, hi]| (lo + hi) / 2.0)
     }
 
     /// Moves a roof across the platform, and narrows the roof where needed, so
