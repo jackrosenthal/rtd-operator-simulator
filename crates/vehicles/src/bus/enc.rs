@@ -133,7 +133,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
                 arches,
                 cuts: vec![
                     Region::rounded(v2(9.62, 0.50), v2(10.40, 1.16), 0.03, 2),
-                    Region::rect(v2(10.22, 2.14), v2(10.40, 2.36)),
+                    Region::rect(v2(10.30, 2.33), v2(10.46, 2.45)),
                 ],
                 seams,
                 ..SideLayout::default()
@@ -198,7 +198,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         tail_radius: 0.069,
         turn_sides: &[v2(1.60, 0.74), v2(5.10, 0.74)],
         amber_sides: &[v2(0.62, 2.68), v2(5.40, 2.70)],
-        red_sides: &[v2(10.30, 2.70), v2(10.40, 0.56)],
+        red_sides: &[v2(10.40, 2.54), v2(10.40, 0.56)],
         amber_front: &[-0.98, -0.2, 0.0, 0.2, 0.98].map(|y| v2(y, 2.845)),
         red_rear: &[-0.98, -0.2, 0.0, 0.2, 0.98].map(|y| v2(y, 2.80)),
         brakes: &[v2(0.0, 2.60)],
