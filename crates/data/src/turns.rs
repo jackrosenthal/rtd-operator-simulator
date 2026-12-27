@@ -28,6 +28,8 @@ const ROOM: f64 = 0.4;
 const LAST: f64 = 0.25;
 /// Meters of straight road which a turn takes before and after the arc.
 const APPROACH: f64 = 24.0;
+/// Farther away, the corner is where a curb would stand at this distance.
+const FARTHEST: f64 = 14.0;
 /// Meters from a corner's curb to the stop line of the street beside.
 const STOP_LINE: f64 = 4.2;
 /// Meters into the lanes of oncoming traffic which do not count.
@@ -133,14 +135,13 @@ struct Curb {
 
 impl Curb {
     fn new(paved: Paved, line: &Line, turn: &Turn) -> Self {
-        /// Farther away, the corner is where a curb would stand at this distance.
-        const FARTHEST: f64 = 14.0;
         const AROUND: f64 = 60.0;
-        let end = |(p, d): (DVec2, DVec2), on: DVec2, straight: f64| {
-            let right = -left(d);
+        let (from, before, on) = {
+            let (p, on) = turn.from;
+            let right = -left(on);
             // A street often narrows just before a crossing.
             let (mut edge, mut last) = (f64::INFINITY, 0.0);
-            let mut at = -straight.min(8.0);
+            let mut at = -turn.straight[0].min(8.0);
             while at < 40.0 {
                 let gap = paved.reach(p + on * at, right);
                 if at > 0.0 && gap > edge + 0.3 {
@@ -153,8 +154,7 @@ impl Curb {
             let spare = (edge - HALF - 0.05).clamp(0.0, ROOM);
             (curb, spare, last)
         };
-        let (from, before, on) = end(turn.from, turn.from.1, turn.straight[0]);
-        let (to, after, back) = end(turn.to, -turn.to.1, turn.straight[1]);
+        let (to, after, back) = Self::joins(&paved, turn, from);
         let first = ((turn.start - AROUND).max(0.0) / STEP) as usize;
         let last = (((turn.end + AROUND) / STEP) as usize).min(line.heading.len());
         let beside = (first..last).map(|k| {
@@ -173,6 +173,34 @@ impl Curb {
             turn: [turn.start, turn.end],
             spare: [before, after],
         }
+    }
+
+    /// Where the curb of the new street begins, the spare room there, and the
+    /// meters back from the end of the turn.  `from` is a place on the curb of
+    /// the old street.
+    fn joins(paved: &Paved, turn: &Turn, from: DVec2) -> (DVec2, f64, f64) {
+        /// Meters of curb which are straight past a corner.
+        const RUN: usize = (6.0 / STEP) as usize;
+        let (p, d) = turn.to;
+        let right = -left(d);
+        let across = -left(turn.from.1);
+        // The line of the old street's curb.
+        let most = (p - from).dot(across) / d.dot(across).max(0.3);
+        let most = most.clamp(0.0, 40.0);
+        let least = -turn.straight[1].min(8.0);
+        let count = ((most - least) / STEP) as usize;
+        let place = |i: usize| p - d * (most - i as f64 * STEP);
+        let gaps: Vec<f64> = (0..=count).map(|i| paved.reach(place(i), right)).collect();
+        let level = |i: usize| {
+            let run = &gaps[i..(i + RUN).min(gaps.len())];
+            run.iter().copied().fold(f64::INFINITY, f64::min)
+        };
+        let begins = |&i: &usize| gaps[i].is_finite() && gaps[i] <= level(i) + 0.3;
+        let i = (0..gaps.len()).find(begins).unwrap_or(gaps.len() - 1);
+        let edge = level(i);
+        let curb = place(i) + right * edge.min(FARTHEST);
+        let spare = (edge - HALF - 0.05).clamp(0.0, ROOM);
+        (curb, spare, most - i as f64 * STEP)
     }
 
     /// Room of a wheel at `p` near the corner, less what is enough there.
@@ -333,7 +361,9 @@ pub fn redraw(
     let mut outcomes = Vec::new();
     let mut parts: Vec<Part> = Vec::new();
     let turns = line.right_turns().into_iter();
-    let turns: Vec<Turn> = turns.map(|t| line.in_lane(t, &room)).collect();
+    let turns: Vec<Turn> = turns
+        .map(|t| line.in_lane(line.along_street(t, &room), &room))
+        .collect();
     let whole = line.cum[line.cum.len() - 1];
     for (i, turn) in turns.iter().enumerate() {
         let at = line.at(turn.apex).0;
@@ -365,7 +395,7 @@ pub fn redraw(
             let base = buses.iter().map(|b| b.base).fold(0.0, f64::max);
             let circle = |b: &Bus| if strict.gentle { b.radius } else { b.tight };
             let radius = buses.iter().map(circle).fold(0.0, f64::max);
-            let mut limits = limits(turn, &room, [&old, &new]);
+            let mut limits = limits(&line, turn, &room, [&old, &new]);
             for (limit, room) in limits.iter_mut().zip([&old, &new]) {
                 if !line.follows(room) {
                     limit.clear();
@@ -550,6 +580,25 @@ impl<'a> Line<'a> {
             lane: turn.lane.clone(),
             ..*turn
         })
+    }
+
+    /// The same turn onto the way of the new street, where the path runs on at a
+    /// slant, e.g., to a stop at the curb.
+    fn along_street(&self, turn: Turn, room: impl Fn(f64) -> Option<Room>) -> Turn {
+        const SLANT: f64 = 0.03;
+        /// Meters around the end of the turn.
+        const NEAR: i32 = 12;
+        let way = |i: i32| Some(room(turn.end + f64::from(i))?.edge.1);
+        let ways = (-NEAR..=NEAR).filter_map(way);
+        let mut ways: Vec<f64> = ways.map(|w| turn.to.1.angle_to(w)).collect();
+        ways.retain(|a| a.abs() < ASIDE);
+        ways.sort_by(f64::total_cmp);
+        let slant = ways.get(ways.len() / 2).filter(|a| a.abs() > SLANT);
+        let way = slant.map_or(turn.to.1, |&a| DVec2::from_angle(a).rotate(turn.to.1));
+        Turn {
+            to: (turn.to.0, way),
+            ..turn
+        }
     }
 
     /// The same turn from the lane as the road goes, where the straight line on
@@ -768,26 +817,31 @@ fn ease(t: f64) -> f64 {
 /// Lines along the roads before and after a turn, beyond which traffic comes the
 /// other way.
 fn limits(
+    line: &Line,
     turn: &Turn,
     room: impl Fn(f64) -> Option<Room>,
     [(before_at, old), (after_at, new)]: [&(f64, Room); 2],
 ) -> [Vec<DVec2>; 2] {
     /// Meters by which the lines go on straight through the intersection.
     const ON: f64 = 60.0;
-    let along = |from: f64, step: f64| {
+    /// Meters which a bus in its lane may reach over the line.
+    const OVER: f64 = 0.5;
+    let along = |from: f64, step: f64, to: f64| {
         (1..=18)
             .map(move |i| from + step * f64::from(i))
-            .take_while(|s| *s > 0.0)
+            .take_while(move |s| (*s - to) * step < 0.0)
     };
     // The path may turn into another street soon.
-    let edges = |from: f64, step: f64, mut way: DVec2| {
-        let edges = along(from, step).filter_map(|s| Some(room(s)?.edge));
-        let same = edges.take_while(move |(_, d)| {
+    let edges = |from: f64, step: f64, to: f64, mut way: DVec2| {
+        let edges = along(from, step, to).filter_map(|s| Some((s, room(s)?.edge)));
+        let same = edges.take_while(move |(s, (edge, d))| {
             let turned = way.angle_to(*d).abs();
             way = *d;
-            turned < ASIDE
+            // The path may cross the line itself, for a left turn.
+            let past = (line.at(*s).0 - *edge).dot(left(*d)) + HALF;
+            turned < ASIDE && (*s < turn.end || past < OVER)
         });
-        same.map(|e| e.0).collect::<Vec<_>>()
+        same.map(|e| e.1.0).collect::<Vec<_>>()
     };
     let mut before = vec![];
     match &turn.lane[..] {
@@ -799,10 +853,18 @@ fn limits(
         }
     }
     before.push(old.edge.0);
-    before.extend(edges(*before_at, -2.0, old.edge.1));
+    before.extend(edges(*before_at, -2.0, 0.0, old.edge.1));
     before.reverse();
-    let mut after = vec![new.edge.0 - new.edge.1 * ON, new.edge.0];
-    after.extend(edges(*after_at, 2.0, new.edge.1));
+    let toward = along(*after_at, -2.0, turn.apex).filter_map(|s| Some(room(s)?.edge));
+    let mut after = vec![new.edge.0];
+    after.extend(
+        toward
+            .take_while(|e| new.edge.1.angle_to(e.1).abs() < AGREE)
+            .map(|e| e.0),
+    );
+    after.push(after[after.len() - 1] - new.edge.1 * ON);
+    after.reverse();
+    after.extend(edges(*after_at, 2.0, f64::INFINITY, new.edge.1));
     [before, after]
 }
 
@@ -837,8 +899,8 @@ struct Corner<'a> {
     /// Before the turn and after.
     rooms: [Room; 2],
     /// Where the lanes of oncoming traffic begin, before the turn and after.
-    /// Only places left of the bus's lane count, since the path may bend away
-    /// from these lines.
+    /// Before the turn, only places left of the bus's lane count, since the path
+    /// may bend away from the line.
     limits: [Vec<DVec2>; 2],
     /// Curb to the left of the slip lane in which the bus turns.
     island: &'a [DVec2],
@@ -1141,7 +1203,7 @@ impl Corner<'_> {
                 let (p, side) = self.street(self.turn.end + (nose - p1).dot(d1), false);
                 let off = (nose - p).dot(side);
                 let over = off - rooms[1].lane;
-                let other = past_line(&self.limits[1], nose).min(over);
+                let other = past_line(&self.limits[1], nose);
                 wide[1] = wide[1].max(over);
                 // Vehicles which come toward the junction stand behind the
                 // stop line.
@@ -1354,6 +1416,59 @@ mod tests {
         );
         assert!(matches!(seen[0].done, Done::Left(Left::Short)));
         assert_eq!(path.pts, before);
+    }
+
+    #[test]
+    fn a_crossing_shows_where_the_path_runs_on_to_the_curb() {
+        const SLANT: f64 = 0.14;
+        const R: f64 = 13.0;
+        const SAME: f64 = 1.8;
+        let (_, outlines) = street(R, 4.6, 3.4);
+        let mut p: Vec<DVec2> = (0..40)
+            .map(|i| DVec2::new(0.0, -93.0 + 2.0 * f64::from(i)))
+            .collect();
+        let turned = std::f64::consts::FRAC_PI_2 + SLANT;
+        p.extend((0..=40).map(|i| {
+            let a = turned * f64::from(i) / 40.0;
+            DVec2::new(R - R * a.cos(), -R + R * a.sin())
+        }));
+        let on = DVec2::from_angle(-SLANT);
+        let end = p[p.len() - 1];
+        p.extend((1..=5).map(|i| end + on * 2.0 * f64::from(i)));
+        let end = p[p.len() - 1];
+        p.extend((1..30).map(|i| end + DVec2::X * 2.0 * f64::from(i)));
+        let dist = geom::cumulative(&p);
+        let total = dist[dist.len() - 1];
+        let mut path = Path {
+            pts: p.iter().map(|p| p.extend(0.0)).collect(),
+            dist: dist.clone(),
+            legs: vec![(0, 0.0, total)],
+        };
+        let room = |s: f64| {
+            let at = point_at(&p, &dist, s).0;
+            let mut room = lanes(s, SAME);
+            if s >= 90.0 {
+                room.edge.0.x = at.x;
+                room.lane = SAME - at.y;
+            }
+            Some(room)
+        };
+        let paved = |_, _| Some(paved(&outlines));
+        let (_, seen) = redraw(&mut path, &[COACH], &[], room, paved, |_, _| vec![]);
+        let Done::Drawn { against, .. } = seen[0].done else {
+            panic!("{seen:?}");
+        };
+        let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
+        let front = Line::new(&flat, &path.dist).places(20.0, 130.0);
+        let mut axle = front[0] - DVec2::Y * COACH.base;
+        let noses = front.iter().map(|f| {
+            let d = (f - axle).normalize();
+            axle = f - d * COACH.base;
+            f + d * OVERHANG + left(d) * HALF
+        });
+        let beyond = noses.filter(|n| n.x > 3.4 + 4.6 + STOP_LINE + 1.0);
+        let across = beyond.map(|n| n.y - SAME).fold(0.0, f64::max);
+        assert!((against[1] - across).abs() < 0.4, "{against:?} {across}");
     }
 
     #[test]
