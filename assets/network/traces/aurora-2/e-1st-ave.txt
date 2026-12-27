@@ -10,3 +10,47 @@ map 446 479 <parking <drive <drive:left >drive >parking
 map 479 493 <shoulder <drive center:left >drive >shoulder
 map 499 542 <shoulder <drive <shoulder median >shoulder >drive >shoulder
 map 542 595 <shoulder <drive <shoulder median >drive:left+through >drive:right
+8 15.5 curb <drive:right solid@3.6/3.53 <drive yy@-0.4/-0.49 >drive solid@-3.7/-3.79 >bike curb
+15.5 41.5 curb <drive:right solid@3.53/3.4/3.3 <drive yy@-0.49/-0.64/-0.77 >drive solid@-3.79/-3.93/-4.1 >bike solid@-5.65/-5.8/-5.96 >parking curb
+41.5 67.5 curb <drive:right dots@3.3/3.93/4.7 <drive yy@-0.77/-0.8/-0.52 >drive solid@-4.1/-4.05/-3.85 >bike solid@-5.96/-5.95/-5.7 >parking curb
+67.5 85 curb <shoulder solid@4.7/6.65 <bike solid@2.8/4.85 <drive yy@-0.52/-0.31 >drive solid@-3.85/-3.62 >bike solid@-5.7/-5.42 >parking curb
+85 101.5 curb <bike solid@4.85/5.7 <drive yy@-0.31/-0.16 >drive solid@-3.62/-3.54 >bike solid@-5.42/-5.34 >parking curb
+101.5 110 none@7.5/7.3 <bike dots@5.7/5.7 <drive none@-0.16/-0.09 >drive solid@-3.54/-3.5 >bike solid@-5.34/-5.3 >shoulder curb
+110 122 none@7.3 <bike dots@5.7/5.69 <drive none@-0.09/0 >drive dots@-3.5/-3.49 >bike dots@-5.3/-5.29 >shoulder none@-7.7/-7.6
+122 132 curb <bike solid@5.69/5.68 <drive yy@0/0 >drive dots@-3.49/-3.47 >bike dots@-5.29/-5.27 >shoulder none@-7.6
+132 156 curb <bike solid@5.68/5.68/5.67 <drive yy@0/0/0 >drive solid@-3.47/-3.46/-3.44 >bike solid@-5.27/-5.26/-5.24 >parking curb
+156 158.5 none@7.4 <bike dots@5.67/5.67 <drive yy@0/0 >drive solid@-3.44/-3.44 >bike solid@-5.24/-5.24 >parking curb
+158.5 181 none@7.4 <bike dots@5.67/5.66/5.66 <drive none@0/0/0 >drive solid@-3.44/-3.43/-3.41 >bike solid@-5.24/-5.23/-5.21 >parking curb
+181 199 curb <bike solid@5.66/5.65/4.96 <drive yy@0/0/-0.08 >drive solid@-3.41/-3.4/-3.46 >bike solid@-5.21/-5.2/-5.3 >parking curb
+199 215 curb <shoulder solid@6.8/4.95 <bike solid@4.96/3.2 <drive yy@-0.08/-0.26 >drive solid@-3.46/-3.6 >bike solid@-5.3/-5.47 >parking curb
+215 224 curb <shoulder none@4.95/4.8 <bike solid@3.2/3 <drive yy@-0.26/-0.36 >drive solid@-3.6/-3.71 >bike solid@-5.47/-5.57 >shoulder curb
+224 227 curb <shoulder none@4.8/4.75 <bike none@3 <drive yy@-0.36/-0.39 >drive solid@-3.71/-3.74 >bike solid@-5.57/-5.6 >shoulder curb
+227 238 curb <shoulder none@4.75/5.5 <drive yy@-0.39/-0.43 >drive none@-4.9/-4.9 >shoulder curb
+238 264.5 curb@=7.4/8.7/10.4/10.95/11.05/11 <shoulder none@5.5/7/7 <drive yy@-0.43/-0.46/-0.5 >drive none@-4.9/-4.9/-4.9 >shoulder curb
+264.5 287 curb@=11/10.7/9.9/8.7/7.7/7.4/7.4 <shoulder none@7/7/5.05 <drive none@-0.5/-0.3/-0.1 >drive none@-4.9/-4.81/-4.72 >shoulder curb
+287 315 curb <shoulder none@5.05/5.4/5.66 <drive yy@-0.1/0.3/0.7 >drive none@-4.72/-4.62/-4.51 >parking curb
+315 335.7 curb <shoulder none@5.66/5.69/5.51 <drive none@0.7/0.78/0.85 >drive none@-4.51/-4.43/-4.59 >shoulder curb
+335.7 365 curb <shoulder none@5.51/5.22/5.29 <drive yy@0.85/-0.16/-0.62 >drive none@-4.59/-4.91/-4.94 >shoulder curb
+365 391 curb <shoulder none@5.29/5.35/5.4 <drive yy@-0.55/-0.14/0.27 <shoulder yy@-0.75/-0.96/-1.18 >drive none@-4.94/-4.97/-5 >shoulder curb
+391 425 curb <shoulder none@5.4/5.4/5.56/6.05 <drive yy@0.27/0.65/1.1/1.31 <shoulder yy@-1.18/-1.4/-1.62/-1.83 >drive none@-5/-5.06/-5.18/-5.41 >parking curb
+425 434.6 curb <shoulder none@6.05/6.47 <drive yy@=1.31/0.98/-0.13/-1.9 <shoulder yy@-1.83/-2 >drive none@-5.41/-5.67 >parking curb
+434.6 448.5 curb <shoulder none@6.47/6.93 <drive none@-1.9/.8 >shoulder none@-2/-2.2 >drive none@-5.67/-6.51 >shoulder curb
+448.5 454 curb <parking none@6.93/7.07 <drive solid@0.8/2.2 <drive:left none@-2.2/-2.15 >drive none@-6.51/-6.59 >shoulder curb
+454 471 curb <parking none@7.07/7.13 <drive solid@2.2/2.3 <drive:left yy@-2.15/-1.99 >drive none@-6.59/-6.65 >parking curb
+471 476.5 curb <parking none@7.13/7.14 <drive none@2.3/2.3 <drive:left yy@-1.99/-1.94 >drive none@-6.65/-6.67 >parking curb
+476.5 506.2 curb <parking none@7.14/7.17/7.2 <drive yy@-1.65/1.5/2.4 <shoulder yy@-1.94/-1.89/-1.8 >drive none@-6.67/-6.72/-6.77 >parking curb
+506.2 510 curb <parking none@7.2/7.21 <drive curb@=1.2/2.5 median curb@=-0.6/-1.75 >drive none@-6.77/-6.78 >parking curb
+510 517 curb <parking none@7.21/7.21 <drive curb median curb >drive none@-6.78/-6.8 >parking curb
+517 540 curb <parking none@7.21/7.23/7.24 <drive curb median curb >drive none@-6.8/-6.2/-5.6 >shoulder curb
+540 560 curb <shoulder none@7.24/7.26/7.27 <drive curb median curb >drive solid@-5.55 >drive curb
+560 579.5 curb <shoulder none@7.27/7.28/7.29 <drive curb median curb >drive solid@-5.6 >drive curb
+579.5 582.6 curb <shoulder none@7.29/7.3 <drive curb@=2.4/0.8 median curb@=-1.75/-0.2 >drive solid@-5.6 >drive curb
+582.6 585 curb@9.9 <shoulder none@7.3/7.3 <drive none@.8/.4 >shoulder none@-.2/.1 >drive solid@-5.6 >drive curb@-9.5
+walk 6/6
+walk 228.9/232.9
+walk 587.3/586.3
+note 15 227 The strip between the bike lane and the lower curb is 2 m wide; the photos show no parked car there
+note 238 284 A paved bay of 3 m without paint, beside a school
+note 287 540 Parking taken from parked cars in both photos; no paint shows its edge
+good 476.5 476.5
+good 506.2 506.2

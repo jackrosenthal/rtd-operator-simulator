@@ -3,3 +3,21 @@ line 39.6932115,-104.7779833 39.6931590,-104.7775419 39.6931377,-104.7773570 39.
 trips 121
 map 0 477 <parking <drive >drive >parking
 map 477 486 <drive >drive
+note 5 402.8 No paint: parking lanes come from the rows of parked cars, and the middle lies halfway between the curbs
+5 42 curb <drive none@-.2 >drive curb
+42 72 curb <parking none@5.1 <drive none@-.2 >drive none@-5.2 >parking curb
+72 89 curb@7 <shoulder none@5.1 <drive none@-.2 >drive none@-5.2 >parking curb
+89 178 curb <parking none@5.1 <drive none@-.2 >drive none@-5.3 >parking curb
+178 196 curb <parking none@5.1 <drive none@-.2 >drive none@-5.3 >shoulder curb@-7.7
+196 260 curb <parking none@5.2 <drive none@-.2 >drive none@-5.4 >parking curb
+260 282 curb <parking none@5.2 <drive none@-.2 >drive none@-5.4 >shoulder curb@-7.7
+282 339 curb <parking none@5.2 <drive none@-.2 >drive none@-5.4 >parking curb
+339 353 curb <parking none@5.2 <drive none@-.1 >drive none@-5.3 >shoulder none@-7.5
+353 359 none@7 <shoulder none@5.2 <drive none@-.1 >drive none@-5.3 >shoulder none@-7.5
+359 372 none@7 <shoulder none@5.1 <drive none@-.1 >drive none@-5.2 >parking curb
+372 402.8 curb <parking none@5.1 <drive none@-.1/.8 >drive none@-5.2 >parking curb
+402.8 414 curb <parking none@5.1 <drive yy@.8 >drive none@-5.2 >parking curb
+414 432 curb <parking none@5.1 <drive yy@.8 >drive none@-7.5
+432 448.3 curb <drive yy@.8 >drive curb
+448.3 466.4 curb <drive yy@.8 >drive solid@-2.85 >drive curb
+walk 468.7

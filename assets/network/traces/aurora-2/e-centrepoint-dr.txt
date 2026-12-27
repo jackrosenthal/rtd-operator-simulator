@@ -3,3 +3,44 @@ line 39.7039227,-104.8143166 39.7039757,-104.8143183 39.7040297,-104.8143210 39.
 trips 230
 map 0 634 <parking <drive <drive >drive >drive >parking
 map 634 707 <drive <drive >drive:left >drive:through >drive:through+right
+stop < 9.2/8.6
+10 14 curb <drive solid@5.2 <drive solid@1.8 <drive yy@-2 >drive curb
+14 45 curb <drive solid@5/4.6 <drive solid@1.8/1.2 <drive yy@-2/-2.4 >drive none@-6.8 >parking curb
+45 58.5 curb <drive solid@4.6 <drive none@1.2 <drive yy@-2.5 >drive none@-6.8 >parking curb
+58.5 64 curb <drive dots@4.8 <drive none@1.4 <drive yy@-2.3 >drive none@-6.7 >parking curb
+64 79.5 curb <drive dots@5/5.8 <drive yturn@1.5/2.4 center yturn@-2/-1.2 >drive none@-6.3 >parking curb
+79.5 106 curb <drive dots@5.8/6.2/6.1 <drive none@2.6 center none@-1.2 >drive curb@-7.8
+106 143 curb <drive dots@6/5.8/5.4 <drive yturn@2.6/2.6/2 center yturn@-1.3/-1.3/-1.7 >drive none@-6.3 >parking curb
+143 182 curb <drive dash@5 <drive yturn@2/1.5 center yturn@-1.8/-2.1 >drive none@-6.8 >parking curb
+182 202 curb <drive dash@5 <drive none@1.6 >shoulder none@-2.1 >drive none@-8.8
+202 211.5 curb <drive dash@5 <drive solid@1.2/1.8 <drive:left none@-2 >drive curb
+211.5 235 curb <drive dash@5 <drive solid@1.8 <drive:left yy@-2 >drive curb
+235 258 curb <drive dash@5 <drive none@1.7 <drive:left yy@-2 >drive curb
+258 285 curb <drive dash@5 <drive yturn@1.7 center yturn@-2.1 >drive curb
+285 295 curb <drive dash@5 <drive none@1.7 center none@-2.1 >drive none@-8.7
+295 308 curb <drive dash@5 <drive yturn@1.7 center yturn@-2.1 >drive none@-8.7
+308 457 curb <drive dash@5 <drive yturn@1.7 center yturn@-2.1 >drive curb
+457 475.5 curb <drive dash@5 <drive none@1.6 >shoulder none@-2.1 >drive none@-8.7
+475.5 482 curb <drive dash@5 <drive solid@1.4 <drive:left none@-2.1 >drive none@-8.8
+482 511.5 curb <drive dash@5 <drive solid@1.6 <drive:left yy@-2.1 >drive dash@-5.4 >drive curb
+511.5 525.5 curb <drive dash@5 <drive none@1.6 <drive:left yy@-2.1 >drive dash@-5.4 >drive curb
+525.5 534 curb <drive dash@5 <drive none@1.6 <drive:left yy@-2/-1.6/-.85/-.2 <shoulder yy@-2.2 >drive dash@-5.4 >drive curb
+534 545 curb <drive dash@4.9 <drive yy@-.2/.45/.9/1.2/1.35 <shoulder yy@-2.2 >drive dash@-5.4 >drive curb
+545 574 curb <drive dash@4.9 <drive yy@1.4/1.45/1.45/1.35/1.2/.95/.55/0/-.85/-1.9 <shoulder yy@-2.2 >drive dash@-5.5 >drive curb
+574 591.5 curb <drive dash@4.9 <drive none@1.4 >shoulder none@-2.1 >drive dash@-5.5 >drive curb@-8.7
+591.5 597 curb <drive dash@4.9 <drive solid@1.2/1.6 <drive:left none@-2.1 >drive dash@-5.4 >drive curb@-8.7
+597 620.5 curb <drive dash@5 <drive solid@1.7/1.9 <drive:left yy@-2/-1.7 >drive dash@-5.2 >drive curb
+620.5 630 curb <drive dash@5.2 <drive none@1.9 <drive:left yy@-1.7/-1.1 >drive dash@-5.1 >drive curb
+630 648 curb <drive dash@5.2 <drive yy@-1.1/-.6/.2/.9 >drive dash@-5.1 >drive curb
+648 661.5 curb <drive dash@5.2 <drive yy@.9/1.4 >drive:left none@-1.8 >drive dash@-5.1 >drive curb
+661.5 684 curb <drive dash@5.1 <drive yy@1.4 >drive:left solid@-1.8 >drive dash@-5.1 >drive curb
+684 695 curb <drive dash@4.8 <drive yy@1.3 >drive:left solid@-2.1/-2.4 >drive dash@-5.4 >drive curb
+stop > 681.3
+walk 697.2/697.3
+note 14 180 Parked cars at the lower curb in 2022, without paint
+note 285 308 Esri's photo from June 2025 shows a new street at the lower curb
+note 285 560 Building site in Esri's photo from June 2025: earth lies on the upper lanes, so the lanes are those of 2022
+note 684 695 Light rail crossing
+good 79.5 79.5
+good 202 202
+good 574 574

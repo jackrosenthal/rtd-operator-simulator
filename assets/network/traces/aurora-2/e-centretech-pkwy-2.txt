@@ -2,3 +2,14 @@ street East Centretech Parkway
 line 39.7166838,-104.7925224 39.7166849,-104.7920771 39.7166843,-104.7918210 39.7166833,-104.7916820 39.7166817,-104.7915438 39.7166798,-104.7914220 39.7166773,-104.7912944
 trips 31
 map 4 105 <shoulder <drive <shoulder median >shoulder >drive >shoulder
+0 12.5 curb <drive solid@1.35 <drive:left yy@-1.9/-1.9 >drive curb
+12.5 16 curb <drive none@1.35/1.4 <drive:left yy@-1.9/-1.83 >drive curb
+16 23 curb <drive none@1.4/1.45 <drive:left yy@=-1.83/-1.4/-0.5 <shoulder yy@-2.02/-2.16 >drive curb
+23 33 curb <drive yy@=-0.5/0.62/1.47/1.8 <shoulder yy@-2.16/-2.32 >drive curb
+33 63 curb <drive yy@1.8/2.01/2.33 <shoulder yy@-2.32/-2.43/-2.54 >drive curb
+63 67 curb <drive curb@=0.66/2.15 median curb@=-0.84/-2 >drive solid@-5.9 >drive curb
+67 93 curb <drive curb median curb >drive solid@-5.85/-5.45 >drive curb
+93 96.3 curb <drive curb@=2.34/0.7 median curb@=-1.9/-0.3 >drive solid@-5.45 >drive curb
+96.3 97.8 none@9.9/10.2 <drive none@.7/.5 >shoulder none@-.3/-.1 >drive solid@-5.4 >drive curb@-9.4
+walk 99.4/99.6
+good 67 93
