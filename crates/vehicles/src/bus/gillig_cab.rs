@@ -871,10 +871,10 @@ fn overhead_lamp(b: &mut Builder, k: usize) {
 /// with the front of the body to `head`.
 fn pillar(b: &mut Builder, head: f32, flyer: bool) {
     const FOOT: f32 = -0.215;
-    const REAR: f32 = -0.42;
     const THICK: f32 = 0.022;
     /// Where the two parts of the Gillig's cover meet.
     const SEAM: f32 = 2.027;
+    let back = if flyer { -0.42 } else { -0.385 };
     let z = [1.24, 2.44];
     let share = |up: f32| (up - z[0]) / (z[1] - z[0]);
     let front = |up: f32| FOOT + (head - FOOT) * share(up);
@@ -890,7 +890,7 @@ fn pillar(b: &mut Builder, head: f32, flyer: bool) {
     let fine = b.detail > 0.6;
     b.set(Mat::Satin, 0x1c1d1f);
     slab(b, &edge(THICK, 0.0), 1.09, 1.19, 0.004);
-    let cover = [(REAR, z[0]), (FOOT, z[0]), (head, z[1]), (REAR, z[1])];
+    let cover = [(back, z[0]), (FOOT, z[0]), (head, z[1]), (back, z[1])];
     slab(b, &cover, 1.16, 1.19, 0.004);
     if !fine {
         return;
@@ -898,9 +898,9 @@ fn pillar(b: &mut Builder, head: f32, flyer: bool) {
     if flyer {
         // Molded ribs, which draw together toward the top.
         b.set(Mat::Matte, 0x17181a);
-        let span = [FOOT - THICK - REAR, head - THICK - REAR];
+        let span = [FOOT - THICK - back, head - THICK - back];
         for k in 0..5 {
-            let x = |i: usize, side: f32| REAR + span[i] * (k as f32 + 0.5 + side) / 5.0;
+            let x = |i: usize, side: f32| back + span[i] * (k as f32 + 0.5 + side) / 5.0;
             let rib = [
                 (x(0, -0.32), z[0]),
                 (x(0, 0.32), z[0]),
@@ -911,7 +911,7 @@ fn pillar(b: &mut Builder, head: f32, flyer: bool) {
         }
     } else {
         // The upper part of the cover laps over the lower one.
-        let rear = REAR + 0.004;
+        let rear = back + 0.004;
         let upper = [
             (rear, SEAM),
             (front(SEAM) - THICK, SEAM),
@@ -922,8 +922,8 @@ fn pillar(b: &mut Builder, head: f32, flyer: bool) {
     }
     b.set(Mat::Matte, 0x0c0d0e);
     b.block(
-        v3(REAR - 0.0075, 1.152, z[0] + 0.01),
-        v3(REAR + 0.0015, 1.166, z[1] - 0.03),
+        v3(back - 0.0075, 1.152, z[0] + 0.01),
+        v3(back + 0.0015, 1.166, z[1] - 0.03),
         0.003,
     );
     slab(b, &edge(0.012, 0.002), 1.084, 1.096, 0.002);
@@ -931,7 +931,7 @@ fn pillar(b: &mut Builder, head: f32, flyer: bool) {
     if !flyer {
         let face = |up: f32| if up > SEAM { 1.157 } else { 1.16 };
         for up in [1.34, 1.66, 1.94, 2.11, 2.33] {
-            screw(b, v3(REAR + 0.02, face(up), up), Vec3::NEG_Y);
+            screw(b, v3(back + 0.02, face(up), up), Vec3::NEG_Y);
         }
         for up in [1.34, 1.94, 2.11, 2.33] {
             screw(b, v3(front(up) - THICK - 0.018, face(up), up), Vec3::NEG_Y);
