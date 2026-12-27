@@ -1,12 +1,11 @@
 //! Intersections: how far each arm's pavement belongs to the junction, corner
 //! curves, crosswalks, and stop lines.
 
-use std::collections::HashMap;
-
 use glam::DVec2;
 use rtd_core::world::*;
 
 use super::SurfaceBuilder;
+use super::crosswalk::{Leg, Outward, Walk, crosswalks};
 use super::ribbon::{self, continuation, minor, smooth, street, xy};
 use super::ways::{Side, crossed};
 
@@ -22,15 +21,13 @@ pub struct Arm {
     pub trim: f64,
     /// What traffic arriving along the arm obeys.
     pub control: Control,
-    /// Center of the crosswalk.
-    pub crosswalk: Option<f64>,
+    pub crosswalk: Option<Walk>,
     /// Near edge of the stop line.
     pub stop: Option<f64>,
     /// Markings of the arm break at the junction, instead of running through.
     pub breaks: bool,
 }
 
-pub const CROSSWALK_WIDTH: f64 = 3.0;
 pub const STOP_WIDTH: f64 = 0.6;
 
 /// Polyline with pavement half widths.
@@ -101,6 +98,41 @@ pub struct Corner {
     pub away: DVec2,
     /// Radians between both streets.
     pub angle: f64,
+}
+
+impl Outward for Path {
+    fn long(&self) -> f64 {
+        self.len()
+    }
+
+    fn place(&self, s: f64) -> (DVec2, DVec2, f64) {
+        self.at(s)
+    }
+
+    fn beyond(&self, p: DVec2) -> f64 {
+        self.outside(p)
+    }
+}
+
+impl Arm {
+    /// Meters outward to the end of the crosswalk, or else of the shared
+    /// pavement.
+    pub fn clear(&self) -> f64 {
+        self.crosswalk.map_or(self.trim, |w| {
+            let (_, t, half) = self.path.at(w.at);
+            w.clear(half, t)
+        })
+    }
+
+    /// The edge `s` meters outward.
+    pub fn edge_at(&self, b: &SurfaceBuilder, s: f64) -> EdgeIx {
+        let mut end = 0.0;
+        let on = self.chain.iter().find(|(e, _)| {
+            end += ribbon::length(&b.roads.edges[e.ix()]);
+            end > s
+        });
+        on.unwrap_or(&self.chain[self.chain.len() - 1]).0
+    }
 }
 
 const REACH: f64 = 60.0;
@@ -262,7 +294,6 @@ impl SurfaceBuilder {
                 }
                 s += 0.5;
             }
-            let lesser = |c: Control| matches!(c, Control::None);
             let a = &mut arms[i];
             a.trim = if trim > 0.0 { trim + 0.5 } else { 0.0 };
             a.breaks = !merge;
@@ -273,10 +304,25 @@ impl SurfaceBuilder {
             // Corner curves start a little after the straight edges cross.
             let edge = &g.edges[a.chain[0].0.ix()];
             a.trim = (a.trim + corner_radius(edge, edge) * 0.55).min(a.path.len() * 0.8);
-            a.crosswalk = self.find_crosswalk(a, j.control);
-            if !lesser(a.control) && self.arrives(a) {
-                let clear = a.crosswalk.map_or(a.trim, |c| c + CROSSWALK_WIDTH / 2.0);
-                a.stop = Some(clear + 1.2);
+        }
+        if merge {
+            return arms;
+        }
+        let legs: Vec<Leg<Path>> = arms
+            .iter()
+            .zip(&heads)
+            .map(|(a, &head)| Leg {
+                line: &a.path,
+                chain: a.chain.clone(),
+                head,
+                trim: a.trim,
+            })
+            .collect();
+        let walks = crosswalks(g, j.control, &legs);
+        for (a, walk) in arms.iter_mut().zip(walks) {
+            a.crosswalk = walk;
+            if a.control != Control::None && self.arrives(a) {
+                a.stop = Some(a.clear() + 1.2);
             }
         }
         arms
@@ -288,25 +334,6 @@ impl SurfaceBuilder {
             .lanes
             .iter()
             .any(|l| l.forward != outward && l.kind != LaneKind::Parking)
-    }
-
-    fn find_crosswalk(&self, a: &Arm, control: Control) -> Option<f64> {
-        let g = &*self.roads;
-        let mut s = 0.0;
-        for &(e, outward) in &a.chain {
-            let r = &g.edges[e.ix()];
-            s += ribbon::length(r);
-            let n = if outward { r.to } else { r.from };
-            if s > a.trim + 16.0 {
-                break;
-            }
-            if g.nodes[n.ix()].crosswalk {
-                return Some(s.max(a.trim + CROSSWALK_WIDTH / 2.0));
-            }
-        }
-        let r = &g.edges[a.chain[0].0.ix()];
-        let urban = r.class > RoadClass::Trunk && !r.link && r.speed_limit < 20.5;
-        (control == Control::Signal && urban).then_some(a.trim + CROSSWALK_WIDTH / 2.0 + 0.3)
     }
 
     /// Curb curves between the drivable edges around `node` on one
@@ -417,17 +444,6 @@ impl SurfaceBuilder {
         let nodes = 0..self.roads.nodes.len() as u32;
         nodes.flat_map(|n| self.corners(NodeIx(n), 0, DVec2::ZERO))
     }
-
-    /// Crosswalk nodes that no junction arm claims.
-    pub(super) fn midblock(&self, claimed: &HashMap<EdgeIx, f64>, node: NodeIx) -> bool {
-        let n = &self.roads.nodes[node.ix()];
-        n.crosswalk
-            && n.junction.is_none()
-            && !n.edges.iter().any(|e| claimed.contains_key(e))
-            && n.edges
-                .iter()
-                .any(|e| street(self.roads.edges[e.ix()].class))
-    }
 }
 
 impl Corner {
@@ -496,6 +512,12 @@ impl Ramp {
         let floor = 0.06 + 0.94 * (u.max(0.0) / RAMP_LENGTH);
         let flare = ((v - RAMP_HALF) / RAMP_FLARE).clamp(0.0, 1.0);
         floor + (1.0 - floor) * flare
+    }
+
+    /// Whether the ramp replaces the curb at `p`.
+    pub fn opens(&self, p: DVec2) -> bool {
+        let d = p - self.at;
+        d.perp_dot(self.up).abs() < RAMP_HALF && (-0.3..RAMP_LENGTH).contains(&d.dot(self.up))
     }
 
     /// Corners between depths `a` and `b`, `half` to each side.

@@ -1900,7 +1900,11 @@ pub fn build(
     let plan = markings::Plan::new(builder, origin);
     let yards = Yards::new(input.tile, builder, &plan.edges);
     let strips = median::strips(builder, &plan.edges, origin);
-    let taken: Vec<DVec2> = plan.crosswalks.iter().map(|c| c.0).collect();
+    let taken: Vec<DVec2> = plan
+        .crosswalks
+        .iter()
+        .map(|c| c.middle() - origin)
+        .collect();
     let cliffs = Cliffs::new(input, builder);
     let setting = Setting {
         urban: &urban,

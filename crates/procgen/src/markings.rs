@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use glam::{DVec2, Vec2};
 use rtd_core::world::*;
 use rtd_render::{MaterialId, MeshData};
-use rtd_world::surface::junction::{Arm, CROSSWALK_WIDTH, STOP_WIDTH};
+use rtd_world::surface::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
+use rtd_world::surface::junction::{Arm, STOP_WIDTH};
 use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, continuation, length, street, xy};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
@@ -52,13 +53,20 @@ const PANEL_ROOM: f64 = PANEL_PITCH + PANEL / 2.0 + 1.0;
 /// Junction details around a tile, shared by both levels of detail.
 pub struct Plan {
     ends: HashMap<(EdgeIx, bool), End>,
-    /// Center, travel direction, and half width, in tile coordinates.
-    pub crosswalks: Vec<(DVec2, DVec2, f64)>,
+    pub crosswalks: Vec<Crosswalk>,
     /// Nodes where people cross on brick.  The map may leave out the brick on
     /// other legs of the same intersection.
     bricks: Vec<DVec2>,
     pub edges: Vec<EdgeIx>,
     origin: DVec2,
+}
+
+/// Meters out along the arm where the markings begin.
+fn clear(a: &Arm) -> f64 {
+    a.stop
+        .map(|s| s + STOP_WIDTH)
+        .or(a.crosswalk.map(|_| a.clear() + 0.6))
+        .unwrap_or(a.trim)
 }
 
 impl Plan {
@@ -74,25 +82,17 @@ impl Plan {
         js.dedup();
         let signalized = |arms: &[Arm]| arms.iter().any(|a| a.control == Control::Signal);
         let arms: Vec<(&Arm, bool)> = js
-            .into_iter()
-            .map(|j| b.arms(j))
+            .iter()
+            .map(|&j| b.arms(j))
             .flat_map(|a| a.iter().map(|x| (x, signalized(a))))
             .collect();
         let mut ends: HashMap<(EdgeIx, bool), End> = HashMap::new();
-        let mut crosswalks = Vec::new();
+        let mut crosswalks: Vec<Crosswalk> = js.iter().flat_map(|&j| b.crosswalks(j)).collect();
         for (a, signal) in arms {
             if !a.breaks {
                 continue;
             }
-            if let Some(c) = a.crosswalk {
-                let (p, t, half) = a.path.at(c);
-                crosswalks.push((p - origin, t, half));
-            }
-            let clear = a
-                .stop
-                .map(|s| s + STOP_WIDTH)
-                .or(a.crosswalk.map(|c| c + CROSSWALK_WIDTH / 2.0 + 0.6))
-                .unwrap_or(a.trim);
+            let clear = clear(a);
             let mut base = 0.0;
             let mut panels = signal;
             for &(e, outward) in &a.chain {
@@ -118,35 +118,22 @@ impl Plan {
                 }
             }
         }
-        // Crosswalks between junctions.
-        for &e in &edges {
-            let r = &g.edges[e.ix()];
-            if !street(r.class) {
-                continue;
-            }
-            for (n, at_from) in [(r.from, true), (r.to, false)] {
-                let node = &g.nodes[n.ix()];
-                if !node.crosswalk || node.junction.is_some() {
-                    continue;
-                }
-                let k = ends.entry((e, at_from)).or_default();
-                if k.clear > 0.0 {
-                    continue;
-                }
-                k.clear = CROSSWALK_WIDTH / 2.0 + 0.6;
-                let first = node
-                    .edges
-                    .iter()
-                    .find(|x| street(g.edges[x.ix()].class))
-                    .is_some_and(|x| *x == e);
-                let p = xy(node.pos) - origin;
-                let claimed = crosswalks
-                    .iter()
-                    .any(|(q, _, _): &(DVec2, DVec2, f64)| q.distance(p) < 6.0);
-                if first && !claimed && r.points.len() > 1 {
-                    let i = if at_from { 0 } else { r.points.len() - 2 };
-                    let t = (xy(r.points[i + 1]) - xy(r.points[i])).normalize_or(DVec2::X);
-                    crosswalks.push((p, t, r.width() as f64 / 2.0));
+        let mut nodes: Vec<NodeIx> = edges
+            .iter()
+            .flat_map(|e| [g.edges[e.ix()].from, g.edges[e.ix()].to])
+            .collect();
+        nodes.sort();
+        nodes.dedup();
+        for n in nodes {
+            let Some(c) = b.midblock(n) else { continue };
+            crosswalks.push(c);
+            for &e in &g.nodes[n.ix()].edges {
+                let r = &g.edges[e.ix()];
+                for at_from in [true, false] {
+                    if street(r.class) && if at_from { r.from } else { r.to } == n {
+                        let k = ends.entry((e, at_from)).or_default();
+                        k.clear = k.clear.max(CROSSWALK_WIDTH / 2.0 + 0.6);
+                    }
                 }
             }
         }
@@ -197,6 +184,18 @@ pub fn paved(t: &Triangle) -> bool {
 impl Painter<'_> {
     pub fn polygon(&mut self, m: MaterialId, p: &[DVec2], lift: f32) {
         self.mapped(m, p, lift, &|p| p);
+    }
+
+    /// Polygon of road paint which tires have worn by a share from 0 to 1.
+    fn worn(&mut self, m: MaterialId, p: &[DVec2], lift: f32, wear: f64) {
+        let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
+        glyphs::orient(&mut q);
+        // Tires leave rubber as they wear the paint, and `material.wgsl` reads
+        // the wear from the color.
+        let gray = 1.0 - 0.3 * wear as f32;
+        let color = [gray, gray, gray, 1.0];
+        let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, p, color)).collect();
+        self.drape.polygon(self.out, m, &c, lift, paved);
     }
 
     /// Polygon with the texture coordinates which `uv` finds for a corner.
@@ -615,14 +614,15 @@ pub fn paint(
         }
     }
     if part == 0 {
-        for &(p, t, half) in &plan.crosswalks {
-            if boulder::special_crosswalk(p + plan.origin) {
+        for c in &plan.crosswalks {
+            if boulder::special_crosswalk(c.middle()) {
                 continue;
             }
+            let p = c.middle() - plan.origin;
             if plan.bricks.iter().any(|b| b.distance(p) < BRICK_REACH) {
-                brick_crosswalk(painter, p, t, half, m);
+                brick_crosswalk(painter, c, plan.origin, m);
             } else {
-                crosswalk(painter, p, t, half, m);
+                crosswalk(painter, b, c, plan.origin, full, m);
             }
         }
         for (paint, q) in boulder::paint() {
@@ -645,30 +645,103 @@ pub fn paint(
     }
 }
 
-fn crosswalk(painter: &mut Painter, p: DVec2, t: DVec2, half: f64, m: &GroundMaterials) {
-    let n = t.perp();
-    let (bar, pitch) = (0.6, 1.2);
-    let count = ((half + 0.6) / pitch).floor() as i32;
-    let h = CROSSWALK_WIDTH / 2.0;
-    for i in -count..=count {
-        let c = p + n * (i as f64 * pitch);
-        let (a, b) = (t * h, n * (bar / 2.0));
-        painter.polygon(
+/// Share of a stripe's paint which tires wear off, by the place in the lanes.
+fn rubbed(ways: &[ground::Way], p: DVec2) -> f64 {
+    let lanes = ways.iter().map(|w| w.lanes(p).as_dvec2());
+    let on = lanes
+        .filter(|l| l.x >= 1.0 && l.y > -0.5 && l.y < l.x.floor() - 0.5)
+        .map(|l| (l.y - l.y.round()).abs());
+    // Tires pass a quarter of a lane from the middle, and stray.
+    on.map(|x| 0.12 + 0.4 * (-((x - 0.26) / 0.13).powi(2)).exp())
+        .fold(0.0, f64::max)
+}
+
+fn crosswalk(
+    painter: &mut Painter,
+    b: &SurfaceBuilder,
+    c: &Crosswalk,
+    origin: DVec2,
+    full: bool,
+    m: &GroundMaterials,
+) {
+    /// Stripes 2 ft wide with 4 ft between, as measured in aerials of Boulder.
+    const BAR: f64 = 0.61;
+    const PITCH: f64 = 1.83;
+    /// Most that a rounded corner widens the pavement.
+    const CORNER: f64 = 9.0;
+    /// Width of the gutters, which only the full detail tells from the road.
+    const GUTTER: f64 = 0.45;
+    let middle = c.middle() - origin;
+    let line = c.ends[1] - c.ends[0];
+    let (across, half) = (line.normalize_or(c.along.perp()), line.length() / 2.0);
+    let ways: Vec<ground::Way> = c.edges.iter().map(|&e| ground::Way::new(b, e)).collect();
+    let ahead = c.along * (CROSSWALK_WIDTH / 2.0);
+    let side = c.along.perp() * (BAR / 2.0);
+    let size = rtd_core::geo::TILE_SIZE;
+    // Stripes end before the gutter, and leave out medians.
+    let margin = if full { 0.0 } else { GUTTER };
+    let road = |p: DVec2| {
+        let inside = p.cmpge(DVec2::ZERO).all() && p.cmplt(DVec2::splat(size)).all();
+        !inside
+            || painter.drape.ground(p.as_vec2()).is_some_and(|g| {
+                matches!(g.1, Ground::Road(_) | Ground::BusPad | Ground::TrackSlab)
+            })
+    };
+    let mut bars = Vec::new();
+    for way in [1.0, -1.0] {
+        let first = if way > 0.0 { 0 } else { 1 };
+        for k in first.. {
+            let d = k as f64 * PITCH;
+            if d > half + CORNER {
+                break;
+            }
+            let p = middle + across * (way * d);
+            let wide = side * (1.0 + 2.0 * margin / BAR);
+            let fits = [
+                ahead + wide,
+                ahead - wide,
+                -ahead + wide,
+                -ahead - wide,
+                DVec2::ZERO,
+            ]
+            .into_iter()
+            .all(|o| road(p + o));
+            if fits {
+                bars.push(p);
+            } else if d > half - 1.0 {
+                break;
+            }
+        }
+    }
+    for p in bars {
+        let wear = [-1.0, 0.0, 1.0]
+            .map(|k| rubbed(&ways, origin + p + side * k))
+            .iter()
+            .sum::<f64>()
+            / 3.0;
+        painter.worn(
             m.white,
-            &[c - a - b, c + a - b, c + a + b, c - a + b],
+            &[
+                p - ahead - side,
+                p + ahead - side,
+                p + ahead + side,
+                p - ahead + side,
+            ],
             LIFT_LINE,
+            wear,
         );
     }
 }
 
 /// Brick between two bands of concrete.
-fn brick_crosswalk(painter: &mut Painter, p: DVec2, t: DVec2, half: f64, m: &GroundMaterials) {
+fn brick_crosswalk(painter: &mut Painter, c: &Crosswalk, origin: DVec2, m: &GroundMaterials) {
     const BAND: f64 = 0.4;
-    let side = t.perp() * half;
+    let ends = c.ends.map(|p| p - origin);
     let h = CROSSWALK_WIDTH / 2.0;
     let mut strip = |m: MaterialId, from: f64, to: f64| {
-        let (a, b) = (p + t * from, p + t * to);
-        painter.polygon(m, &[a - side, b - side, b + side, a + side], LIFT_LANE);
+        let [a, b] = [from, to].map(|d| c.along * d);
+        let q = [ends[0] + a, ends[0] + b, ends[1] + b, ends[1] + a];
+        painter.polygon(m, &q, LIFT_LANE);
     };
     strip(m.brick, BAND - h, h - BAND);
     strip(m.pad, -h, BAND - h);

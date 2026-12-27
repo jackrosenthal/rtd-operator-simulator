@@ -7,6 +7,7 @@ mod build;
 mod code;
 pub mod cover;
 mod creek;
+pub mod crosswalk;
 mod field;
 pub mod freeride;
 pub mod halls;

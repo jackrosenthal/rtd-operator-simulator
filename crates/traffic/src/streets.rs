@@ -6,7 +6,8 @@ use std::sync::Arc;
 use glam::{DVec2, DVec3};
 use rtd_core::world::*;
 use rtd_world::Turn;
-use rtd_world::surface::junction::{CROSSWALK_WIDTH, STOP_WIDTH};
+use rtd_world::surface::crosswalk::{Leg, Outward, Walk, crosswalks};
+use rtd_world::surface::junction::STOP_WIDTH;
 pub use rtd_world::surface::ribbon::travel;
 use rtd_world::surface::ribbon::{Drift, continuation, minor, street};
 use rtd_world::surface::ways::{Side, crossed, ways_out};
@@ -307,6 +308,21 @@ impl Outline {
     }
 }
 
+impl Outward for Outline {
+    fn long(&self) -> f64 {
+        self.line.len()
+    }
+
+    fn place(&self, s: f64) -> (DVec2, DVec2, f64) {
+        let (p, t) = self.line.at(s);
+        (p.truncate(), t, self.half_at(s))
+    }
+
+    fn beyond(&self, p: DVec2) -> f64 {
+        self.outside(p)
+    }
+}
+
 /// Builds streets and intersections on demand, and keeps them.
 pub struct Streets {
     pub graph: Arc<RoadGraph>,
@@ -500,10 +516,9 @@ impl Streets {
         let reach: Vec<f64> = (0..outer.len())
             .map(|i| crossed(&g, j, &sides, &ends, i))
             .collect();
-        let mut arms = Vec::new();
-        for (i, (n, e, o)) in outer.iter().enumerate() {
-            let edge = &g.edges[e.ix()];
-            let control = control(*n, *e);
+        // Where the shared pavement ends on each arm.
+        let trim = |i: usize| {
+            let (_, e, o) = &outer[i];
             let len = o.line.len();
             let mut trim = reach[i];
             let mut s = 0.0;
@@ -521,17 +536,37 @@ impl Streets {
                 }
                 s += 0.5;
             }
-            let mut walk = None;
-            let mut stop = None;
-            if !merge {
-                let base = if trim > 0.0 { trim + 0.5 } else { 0.0 };
-                trim = (base + corner_radius(edge) * 0.55).min(len * 0.8);
-                walk = self.crosswalk(o, trim, j.control, edge);
-                if control != Control::None {
-                    let clear = walk.map_or(trim, |c| c + CROSSWALK_WIDTH / 2.0);
-                    stop = Some(clear + 1.2 + STOP_WIDTH);
-                }
+            if merge {
+                return trim;
             }
+            let base = if trim > 0.0 { trim + 0.5 } else { 0.0 };
+            (base + corner_radius(&g.edges[e.ix()]) * 0.55).min(len * 0.8)
+        };
+        let legs: Vec<Leg<Outline>> = outer
+            .iter()
+            .enumerate()
+            .map(|(i, (_, _, o))| Leg {
+                line: o,
+                chain: o.chain.iter().map(|r| (r.edge(), r.forward())).collect(),
+                head: heads[i],
+                trim: trim(i),
+            })
+            .collect();
+        let walks: Vec<Option<Walk>> = if merge {
+            vec![None; legs.len()]
+        } else {
+            crosswalks(&g, j.control, &legs)
+        };
+        let mut arms = Vec::new();
+        for (i, (n, e, o)) in outer.iter().enumerate() {
+            let edge = &g.edges[e.ix()];
+            let control = control(*n, *e);
+            let walk = walks[i];
+            let clear = walk.map_or(legs[i].trim, |w| {
+                let (_, t, half) = o.place(w.at);
+                w.clear(half, t)
+            });
+            let stop = (!merge && control != Control::None).then_some(clear + 1.2 + STOP_WIDTH);
             // Between close intersections, both share the road.
             let between = self.to_junction(*n, *e);
             // Meters outward to a cut on one road of the chain.
@@ -569,12 +604,12 @@ impl Streets {
                 edge: *e,
                 node: *n,
                 control,
-                entry: cut(stop.unwrap_or(trim + 0.8), true),
-                exit: cut(walk.map_or(trim, |w| w + CROSSWALK_WIDTH / 2.0), false),
-                crosswalk: walk.map(|c| {
-                    let (p, t) = o.line.at(c);
-                    let side = t.perp() * o.half_at(c);
-                    (p.truncate() + side, p.truncate() - side)
+                entry: cut(stop.unwrap_or(legs[i].trim + 0.8), true),
+                exit: cut(clear, false),
+                crosswalk: walk.map(|w| {
+                    let (p, t, half) = o.place(w.at);
+                    let side = w.across * w.reach(half, t);
+                    (p + side, p - side)
                 }),
                 class: edge.class,
                 link: edge.link,
@@ -633,21 +668,6 @@ impl Streets {
             }
         }
         Vec::new()
-    }
-
-    fn crosswalk(&self, o: &Outline, trim: f64, control: Control, r: &RoadEdge) -> Option<f64> {
-        let mut s = 0.0;
-        for &road in &o.chain {
-            s += self.length(road.edge());
-            if s > trim + 16.0 {
-                break;
-            }
-            if self.graph.nodes[road.end(&self.graph).ix()].crosswalk {
-                return Some(s.max(trim + CROSSWALK_WIDTH / 2.0));
-            }
-        }
-        let urban = r.class > RoadClass::Trunk && !r.link && r.speed_limit < 20.5;
-        (control == Control::Signal && urban).then_some(trim + CROSSWALK_WIDTH / 2.0 + 0.3)
     }
 
     /// The intersection's cut across a road, looking along the travel

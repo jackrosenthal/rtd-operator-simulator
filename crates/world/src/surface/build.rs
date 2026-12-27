@@ -10,12 +10,13 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
+use super::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
 use super::field::{
     Apron, BALLAST, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, Span, TRACKWAY, Track,
     elevation, wedge,
 };
 use super::halls::BOULDER_JUNCTION;
-use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
+use super::junction::{Arm, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, area, shape, unsnap};
 use super::relief::{self, Nearness, Relief};
 use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
@@ -647,9 +648,22 @@ impl Inputs<'_> {
         let crossings = if base { self.crossings(&nodes) } else { vec![] };
         let ramps: Vec<Ramp> = crossings
             .iter()
+            .flat_map(|c| {
+                [
+                    (c.ends[0], c.ends[1], c.along),
+                    (c.ends[1], c.ends[0], c.along),
+                ]
+            })
+            .map(|(p, q, t)| (p - self.origin, (p - q).normalize_or_zero(), t))
             .filter(|c| near(c.0, 20.0))
-            .flat_map(|&(p, t, half)| [1.0, -1.0].map(|s| (p, t.perp() * s, half)))
-            .filter_map(|(p, d, half)| curb_hit(&pavement, p, d, half))
+            .filter_map(|(p, d, t)| {
+                // Where a side street opens at the end, people walk to the
+                // closest corner.
+                let beside = [0.0, 1.5, -1.5, 3.0, -3.0, 5.0, -5.0, 7.0, -7.0];
+                beside
+                    .iter()
+                    .find_map(|s| curb_hit(&pavement, p + t * *s, d))
+            })
             .filter(|r| {
                 tracks
                     .iter()
@@ -1635,8 +1649,7 @@ impl Inputs<'_> {
         js.sort();
         js.dedup();
         for arm in js.iter().flat_map(|&j| self.builder.arms(j)) {
-            let walk = arm.crosswalk.map(|c| c + CROSSWALK_WIDTH / 2.0 + 0.5);
-            let mut clear = walk.unwrap_or(arm.trim);
+            let mut clear = arm.clear() + if arm.crosswalk.is_some() { 0.5 } else { 0.0 };
             for &(e, outward) in &arm.chain {
                 if clear <= 0.0 {
                     break;
@@ -1709,44 +1722,21 @@ impl Inputs<'_> {
         }
     }
 
-    /// Crosswalks in the tile: center, direction of the road, and half width.
-    fn crossings(&self, nodes: &[NodeIx]) -> Vec<(DVec2, DVec2, f64)> {
+    /// Crosswalks in the tile, in world meters.
+    fn crossings(&self, nodes: &[NodeIx]) -> Vec<Crosswalk> {
         let g = &*self.builder.roads;
-        let mut out = Vec::new();
         let mut js: Vec<JunctionIx> = nodes
             .iter()
             .filter_map(|n| g.nodes[n.ix()].junction)
             .collect();
         js.sort();
         js.dedup();
-        for arm in js.iter().flat_map(|&j| self.builder.arms(j)) {
-            if let Some(c) = arm.crosswalk {
-                let (p, t, half) = arm.path.at(c);
-                out.push((p - self.origin, t, half));
-            }
-        }
-        for &n in nodes {
-            if self.builder.midblock(&HashMap::new(), n) && !self.near_junction(n) {
-                let node = &g.nodes[n.ix()];
-                let Some(&e) = node.edges.iter().find(|e| street(g.edges[e.ix()].class)) else {
-                    continue;
-                };
-                let r = &g.edges[e.ix()];
-                let k = if r.from == n { 0 } else { r.points.len() - 2 };
-                let t = (xy(r.points[k + 1]) - xy(r.points[k])).normalize_or_zero();
-                out.push((xy(node.pos) - self.origin, t, r.width() as f64 / 2.0));
-            }
-        }
+        let mut out: Vec<Crosswalk> = js
+            .iter()
+            .flat_map(|&j| self.builder.crosswalks(j))
+            .collect();
+        out.extend(nodes.iter().filter_map(|&n| self.builder.midblock(n)));
         out
-    }
-
-    fn near_junction(&self, n: NodeIx) -> bool {
-        let g = &*self.builder.roads;
-        g.nodes[n.ix()].edges.iter().any(|e| {
-            let r = &g.edges[e.ix()];
-            let far = if r.from == n { r.to } else { r.from };
-            g.nodes[far.ix()].junction.is_some() && super::ribbon::length(r) < 26.0
-        })
     }
 
     /// Triangulates the tile along `lines`.  Neighboring tiles know the first
@@ -2024,7 +2014,15 @@ impl Inputs<'_> {
             return Some((Ground::Wall, false));
         }
         if full && l.face.contains(p) {
-            return Some((Ground::CurbFace, false));
+            let ramp = field.ramps.iter().any(|r| r.opens(p));
+            return Some((
+                if ramp {
+                    Ground::CurbRamp
+                } else {
+                    Ground::CurbFace
+                },
+                false,
+            ));
         }
         for r in &field.ramps {
             let d = p - r.at;
@@ -2103,6 +2101,9 @@ fn ring(field: &Field, l: &Labels, center: DVec2, near: [(DVec2, &Sample); 3]) -
     let caps = || near.iter().filter_map(|n| n.1.cap);
     if caps().any(|c| c.0 == Cap::Tunnel) {
         return None;
+    }
+    if field.ramps.iter().any(|r| r.opens(center)) {
+        return Some(Ground::CurbRamp);
     }
     let height = || {
         near.iter()
@@ -2188,8 +2189,8 @@ impl Labels {
 }
 
 /// Curb ramp where a ray across the street meets the curb.
-fn curb_hit(pavement: &Region, p: DVec2, d: DVec2, half: f64) -> Option<Ramp> {
-    let start = p + d * (half - 1.5).max(0.0);
+fn curb_hit(pavement: &Region, end: DVec2, d: DVec2) -> Option<Ramp> {
+    let start = end - d * 1.5;
     let mut best: Option<(f64, DVec2)> = None;
     for c in &pavement.contours {
         let Some(&last) = c.last() else { continue };
