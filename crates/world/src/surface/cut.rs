@@ -211,9 +211,8 @@ fn beds(c: &Court, origin: DVec2) -> Vec<Bed> {
         .collect();
     let mut out: Vec<u32> = vec![];
     Earcut::new().earcut(p.iter().map(|p| [p.x, p.y]), &[], &mut out);
-    out.chunks_exact(3)
-        .map(|t| [t[0], t[1], t[2]].map(|i| p[i as usize]))
-        .collect()
+    let (triangles, _) = out.as_chunks::<3>();
+    triangles.iter().map(|t| t.map(|i| p[i as usize])).collect()
 }
 
 /// Meters from `p` to a triangle, and the height at the closest point.
