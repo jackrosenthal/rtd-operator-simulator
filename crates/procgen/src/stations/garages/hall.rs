@@ -3,13 +3,14 @@
 //! floor.
 
 use glam::{Vec2, Vec3};
+use rtd_core::garages::Garage;
 use rtd_render::{Light, Surface, kelvin};
 
 use crate::facades::Detail;
 use crate::kit::{
     Builder, Color, Frame, Skin, area, contains, polygon, rgb, ring as points, segment, skip,
 };
-use crate::palette::{Lamp, Palette};
+use crate::palette::{Font, Glass, Lamp, Palette, Text};
 use crate::props::Site;
 use crate::roofs::{self, Flat};
 
@@ -34,6 +35,8 @@ pub(super) struct Door {
     pub jambs: [Vec2; 2],
     pub height: f32,
     pub leaf: Leaf,
+    /// Whether a hood of sloped glass juts out above.
+    pub hood: bool,
 }
 
 pub(super) struct Hall {
@@ -41,11 +44,15 @@ pub(super) struct Hall {
     pub floor: f32,
     pub blocks: &'static [Block],
     pub wall: Skin,
+    pub inner: Color,
+    pub ceiling: Color,
     pub trim: Color,
     /// Meters between the ribs of the outer walls.
     pub ribs: f32,
     pub doors: Vec<Door>,
     pub columns: Vec<Vec2>,
+    /// Painted around the columns above the buses' windows.
+    pub stripe: Option<Color>,
     /// West, south, east, and north edges.
     pub skylights: &'static [[f32; 4]],
 }
@@ -120,6 +127,7 @@ impl Hall {
     pub fn draw(&self, b: &mut Builder, p: &Palette, origin: Vec3, fine: bool) {
         let shift = origin.truncate();
         let base = self.floor - origin.z;
+        let inner = Skin::new(Surface::ConcreteWall.into(), self.inner);
         let mut edges = self.edges().into_iter();
         for block in self.blocks {
             for (a, e, behind) in edges.by_ref().take(block.ring.len()) {
@@ -134,7 +142,7 @@ impl Hall {
                         if block.ceiling > o.ceiling {
                             let v = [o.ceiling, block.ceiling];
                             b.shaded(SKY, |b| {
-                                b.rect(self.wall, &f.flipped(), -len, 0.0, v[0], v[1], 0.0);
+                                b.rect(inner, &f.flipped(), -len, 0.0, v[0], v[1], 0.0);
                             });
                         }
                     }
@@ -150,7 +158,12 @@ impl Hall {
             let half = Vec3::new(POST, POST, 0.0);
             b.shaded(SKY, |b| {
                 b.cuboid(paint, c - half, c + half + Vec3::Z * top);
-                b.cuboid(bumper, c - half * 1.12, c + half * 1.12 + Vec3::Z * 1.2);
+                b.tube(bumper, c, c + Vec3::Z * 1.0, 0.46, 0.32, 8, false);
+                if let Some(color) = self.stripe {
+                    let [low, high] = [3.0, 3.6].map(|v| Vec3::Z * v);
+                    let wide = half * 1.03;
+                    b.cuboid(p.painted(color), c - wide + low, c + wide + high);
+                }
             });
         }
     }
@@ -168,6 +181,7 @@ impl Hall {
     ) {
         /// Deep enough for the lowest ground outside.
         const FOOT: f32 = -2.5;
+        let inner = Skin::new(Surface::ConcreteWall.into(), self.inner);
         let mut piers = Vec::new();
         let mut u = 0.0;
         for ([from, to], door) in &doors {
@@ -184,7 +198,7 @@ impl Hall {
             b.bar(self.wall, f, u0, u1, v0, v1, -WALL, 0.0, omit);
             b.shaded(SKY, |b| {
                 let v = [v0.max(0.0), v1.min(block.ceiling)];
-                b.rect(self.wall, &f.flipped(), -u1, -u0, v[0], v[1], WALL);
+                b.rect(inner, &f.flipped(), -u1, -u0, v[0], v[1], WALL);
             });
             if !fine {
                 continue;
@@ -249,9 +263,63 @@ impl Hall {
         let detail = if fine { Detail::Near } else { Detail::Middle };
         roofs::flat(b, &poly, base + block.top, &style, detail);
         b.shaded(SKY, |b| {
-            let white = p.painted(rgb(0xdcdad2));
-            b.floor(white, &poly, base + block.ceiling, false);
+            let dark = Skin::new(Surface::ConcreteWall.into(), self.ceiling);
+            b.floor(dark, &poly, base + block.ceiling, false);
         });
+    }
+
+    /// Stems of the concrete tees which carry the roof, from the line `a` to `e`,
+    /// `long` meters to the left.
+    pub fn tees(&self, b: &mut Builder, origin: Vec3, [a, e]: [Vec2; 2], long: f32) {
+        const PITCH: f32 = 1.5;
+        let stem = Skin::new(Surface::ConcreteWall.into(), self.ceiling);
+        let d = (e - a).normalize_or(Vec2::X);
+        let angle = d.perp().to_angle();
+        let n = (a.distance(e) / PITCH) as i32;
+        for i in 0..n {
+            let q = a + d * (PITCH * (i as f32 + 0.5));
+            let top = self.ceiling(q + d.perp() * long / 2.0);
+            let f = Frame::ground(q.extend(self.floor + top) - origin, angle);
+            b.bar(stem, &f, 0.0, long, -0.09, 0.09, -0.5, 0.0, skip::FRONT);
+        }
+    }
+
+    /// Lines beside the lanes, and a sign with the number at both ends of each.
+    pub fn lanes(
+        &self,
+        b: &mut Builder,
+        p: &Palette,
+        origin: Vec3,
+        plan: &Garage,
+        sign: [Color; 2],
+    ) {
+        let yellow = p.painted(rgb(0xc9ab35));
+        let plate = p.painted(sign[0]);
+        let text = Text::new(Font::Sans, 0.3, sign[1]);
+        let base = self.floor - origin.z;
+        for row in &plan.rows {
+            let half = row.width() as f32 / 2.0;
+            let along = row.along.as_vec2();
+            for lane in row.lanes[0]..=row.lanes[1] {
+                let ends = [row.spot(lane, 0), row.spot(lane, row.spots - 1)];
+                let [Some(first), Some(last)] = ends else {
+                    continue;
+                };
+                let front = first.front.as_vec2() - origin.truncate();
+                let rear = last.front.as_vec2() - along * row.length as f32 - origin.truncate();
+                let f = Frame::ground(rear.extend(base + 0.012), along.to_angle());
+                let long = rear.distance(front);
+                for side in [-half, half] {
+                    b.rect(yellow, &f, -0.4, long + 0.4, side - 0.05, side + 0.05, 0.0);
+                }
+                for (q, way) in [(front, along), (rear, -along)] {
+                    let q = (q + way * 0.4).extend(base + 4.3);
+                    let f = Frame::facing(q, way.to_angle());
+                    b.bar(plate, &f, -0.3, 0.3, -0.12, 0.42, -0.02, 0.02, 0);
+                    p.label(b, &f.moved(0.0, 0.0, 0.025), &lane.to_string(), &text);
+                }
+            }
+        }
     }
 
     /// A row of lamps from `a` to `e`, `pitch` meters apart.  Every `share`th
@@ -336,18 +404,78 @@ impl Door {
                 }
             }
         }
+        if self.hood {
+            hood(b, p, f, [u0, u1], h, trim);
+        }
         if fine {
-            for u in [u0 - 0.45, u1 + 0.45] {
+            for u in [u0 - 0.5, u1 + 0.5] {
+                let yellow = p.painted(rgb(0xd8b638));
+                let depth = if self.hood { 0.9 } else { 0.6 };
                 b.tube(
-                    p.painted(rgb(0xe2b22c)),
-                    f.at(u, -0.6, 0.6),
-                    f.at(u, 1.1, 0.6),
-                    0.09,
-                    0.09,
-                    10,
+                    yellow,
+                    f.at(u, -0.6, depth),
+                    f.at(u, 1.15, depth),
+                    0.42,
+                    0.13,
+                    4,
                     true,
                 );
             }
         }
+    }
+}
+
+/// Sloped glass over a concrete soffit.
+fn hood(b: &mut Builder, p: &Palette, f: &Frame, [u0, u1]: [f32; 2], h: f32, trim: Skin) {
+    const DEPTH: f32 = 1.05;
+    let [u0, u1] = [u0 - 0.85, u1 + 0.85];
+    let [low, foot, top] = [h + 0.2, h + 0.6, h + 1.7];
+    b.bar(trim, f, u0, u1, low, foot, 0.0, DEPTH, skip::BACK);
+    let glass = p.glass(Glass::Office);
+    let [a, e] = [u0 + 0.5, u1 - 0.5];
+    b.quad(
+        glass,
+        [
+            f.at(u0, foot, DEPTH),
+            f.at(u1, foot, DEPTH),
+            f.at(e, top, 0.25),
+            f.at(a, top, 0.25),
+        ],
+    );
+    b.quad(
+        glass,
+        [
+            f.at(u0, foot, 0.0),
+            f.at(u0, foot, DEPTH),
+            f.at(a, top, 0.25),
+            f.at(a, top, 0.0),
+        ],
+    );
+    b.quad(
+        glass,
+        [
+            f.at(u1, foot, DEPTH),
+            f.at(u1, foot, 0.0),
+            f.at(e, top, 0.0),
+            f.at(e, top, 0.25),
+        ],
+    );
+    b.bar(
+        trim,
+        f,
+        a - 0.08,
+        e + 0.08,
+        top,
+        top + 0.1,
+        0.0,
+        0.3,
+        skip::BACK,
+    );
+    let steel = p.painted(rgb(0x5b5750));
+    for i in 0..=3 {
+        let t = i as f32 / 3.0;
+        let (from, to) = (u0 + (u1 - u0) * t, a + (e - a) * t);
+        let (from, to) = (f.at(from, foot, DEPTH), f.at(to, top, 0.25));
+        b.tube(steel, from, to, 0.04, 0.04, 6, false);
     }
 }

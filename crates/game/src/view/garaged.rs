@@ -85,8 +85,7 @@ impl Garaged {
             scene.label = "buses in garages";
             let snow = scene.environment.weather.snow_cover;
             for (stand, drawn) in hall.stands.iter().zip(&mut hall.drawn) {
-                // The player pulls into an empty lane.
-                let kept = own.is_some_and(|h| h.yard.lane == stand.spot.lane && !h.leaving);
+                let kept = own.is_some_and(|h| !h.leaving && h.yard.needs(&stand.spot));
                 let here = stand.bus.home(out.time) && !kept;
                 if !here && let Some(d) = drawn.take() {
                     d.remove(scene, up);

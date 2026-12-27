@@ -1,4 +1,5 @@
-//! The Boulder Division, after RTD's blueprint and aerial photos from 2022.
+//! The Boulder Division, after RTD's drawing, the photos and the plan in the
+//! Facilities Transition Blueprint, and aerial photos from 2022.
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::garages::{Garage, garage};
@@ -17,7 +18,9 @@ use crate::props::Site;
 use crate::roofs::{self, Flat};
 use crate::stations::{dim, solid};
 
-const TRIM: Color = rgb(0x6d5a4a);
+/// Ribbed panels, and the smooth concrete around.
+const PANEL: Color = rgb(0x968471);
+const TRIM: Color = rgb(0xada08d);
 const YELLOW: Color = rgb(0xe9c33a);
 
 const BLOCKS: [Block; 4] = [
@@ -116,14 +119,19 @@ const LINES: usize = 8;
 
 /// Walls and rooms inside.  Rooms are west, south, east, and north edges, with
 /// the height of the walls.
-const ROOMS: [([f32; 4], f32); 4] = [
+const ROOMS: [([f32; 4], f32); 6] = [
     // Restrooms and offices, and then lubricants.
     ([-21243.6, 29349.5, -21238.9, 29367.0], 6.0),
     ([-21246.4, 29323.0, -21238.9, 29341.9], 6.0),
     // Office, and parts.
     ([-21298.9, 29365.9, -21280.6, 29370.7], 7.9),
     ([-21288.9, 29321.0, -21281.0, 29333.2], 4.1),
+    // Beside lane 1: the break room with the shop, and the paint booth.
+    ([-21238.7, 29320.8, -21231.7, 29349.2], 3.4),
+    ([-21238.0, 29356.4, -21233.0, 29369.6], 4.6),
 ];
+/// Where the underside of a bus is washed: both ends, and the width.
+const CHASSIS_WASH: ([[f32; 2]; 2], f32) = ([[-21287.0, 29313.4], [-21275.6, 29308.5]], 3.0);
 const WALLS: [([[f32; 2]; 2], f32); 14] = [
     // Between lane 1 and service.
     ([[-21238.9, 29341.9], [-21238.9, 29347.4]], 6.0),
@@ -236,6 +244,7 @@ fn hall() -> Hall {
             jambs: d.map(|q| q.as_vec2()),
             height: 4.6,
             leaf: Leaf::Up,
+            hood: true,
         })
         .collect();
     for y in BAY_WALLS {
@@ -243,6 +252,7 @@ fn hall() -> Hall {
             jambs: [-2.3, 2.3].map(|d| Vec2::new(x + d, y)),
             height: 4.6,
             leaf: Leaf::Shut,
+            hood: false,
         }));
     }
     let lines = (0..LINES).map(|i| FIRST_LINE + PITCH * i as f32);
@@ -268,11 +278,14 @@ fn hall() -> Hall {
     Hall {
         floor: g.floor as f32,
         blocks: &BLOCKS,
-        wall: Skin::new(Surface::ConcreteWall.into(), rgb(0xe2cfb2)),
+        wall: Skin::new(Surface::ConcreteWall.into(), PANEL),
+        inner: rgb(0xe6dfd1),
+        ceiling: rgb(0x3b3833),
         trim: TRIM,
-        ribs: 0.6,
+        ribs: 0.3,
         doors,
         columns,
+        stripe: None,
         skylights: &SKYLIGHTS,
     }
 }
@@ -345,13 +358,19 @@ pub(super) fn build(site: &mut Site) {
         b.shaded(SKY, |b| {
             m.inside(b, &h);
             m.marks(b);
+            h.lanes(b, m.palette, origin, plan(), [rgb(0x2f8f78), rgb(0xf2f4ee)]);
+            let south = [-21258.8, -21148.0].map(|x| Vec2::new(x, 29296.0));
+            h.tees(b, origin, south, 99.0);
             if fine {
                 m.drains(b);
             }
         });
         m.roof(b);
         m.administration(b, fine);
-        m.lettering(b);
+        // Toward Exposition Drive.
+        let q = Vec2::new(-21102.58, 29318.0) - origin.truncate();
+        let f = Frame::facing(q.extend(m.ground + 6.9), 0.0);
+        m.palette.logo(b, &f, Logo::OlderRed, 0.7);
     }
     // Between the lanes, over both aisles, and in the shop.
     let point = |x: f32, y: f32| Vec2::new(x, y);
@@ -435,6 +454,8 @@ impl Model<'_> {
             ([-21243.6, 29364.0], true),
             ([-21246.4, 29339.5], true),
             ([-21281.0, 29331.5], false),
+            ([-21231.7, 29336.0], false),
+            ([-21231.7, 29346.5], false),
         ] {
             let heading = if west { std::f32::consts::PI } else { 0.0 };
             let f = Frame::facing(self.at(q, 0.0), heading);
@@ -447,24 +468,16 @@ impl Model<'_> {
         let text = Text::new(Font::Sans, 0.14, rgb(0x2b2b2b));
         p.label(b, &f.moved(0.0, 2.3, 0.02), "DRIVERS' ROOM", &text);
 
-        // Girders over the rows of columns, and joists between.
-        let girder = p.painted(rgb(0xcfccc2));
-        let east = -21147.8;
+        // Girders over the rows of columns.
+        let girder = Skin::new(Surface::ConcreteWall.into(), rgb(0x6f6a62));
+        let top = h.blocks[0].ceiling;
         for y in ROWS {
-            let top = h.blocks[0].ceiling;
-            self.cuboid(
-                b,
-                girder,
-                [-21259.0, y - 0.2, east, y + 0.2],
-                [top - 0.65, top],
-            );
+            let r = [-21259.0, y - 0.25, -21147.8, y + 0.25];
+            self.cuboid(b, girder, r, [top - 0.8, top]);
         }
-        let mut x = -21256.7;
-        while x < east {
-            let r = [x - 0.1, 29296.0, x + 0.1, 29395.0];
-            self.cuboid(b, girder, r, [5.6, h.blocks[0].ceiling]);
-            x += PITCH / 3.0;
-        }
+        let (line, wide) = CHASSIS_WASH;
+        let grate = Skin::from(Surface::MetalTread);
+        self.line(b, grate.shaded(0.6), line, wide, 0.015);
 
         for [x0, y0, x1, y1] in PITS {
             self.sheet(b, p.void, [x0, y0, x1, y1], 0.012);
@@ -562,40 +575,9 @@ impl Model<'_> {
         }
     }
 
-    /// Lines and numbers of the lanes.
+    /// Lines around the pits.
     fn marks(&self, b: &mut Builder) {
-        let p = self.palette;
-        let yellow = p.painted(YELLOW);
-        let text = Text::new(Font::Sans, 0.42, rgb(0x2b2b2b));
-        let plan = plan();
-        for row in &plan.rows {
-            for spot in row.spots().filter(|s| s.place == 0) {
-                let x = spot.front.x as f32;
-                let last = spot.lane == plan.rows[plan.rows.len() - 1].lanes[1];
-                for x in [x - 1.9, x + 1.9].into_iter().take(1 + usize::from(last)) {
-                    self.line(b, yellow, [[x, 29317.8], [x, 29374.4]], 0.1, 0.012);
-                }
-                // One sign for each aisle.
-                for (y, up) in [(29320.3 - 0.24, -1.0), (29370.2 + 0.24, 1.0f32)] {
-                    let f = Frame::facing(self.at([x, y], 4.75), up * std::f32::consts::FRAC_PI_2);
-                    b.bar(
-                        p.painted(rgb(0xf2f0e8)),
-                        &f,
-                        -0.42,
-                        0.42,
-                        -0.2,
-                        0.62,
-                        -0.02,
-                        0.02,
-                        0,
-                    );
-                    p.label(b, &f.moved(0.0, 0.0, 0.025), &spot.lane.to_string(), &text);
-                }
-            }
-        }
-        // Floor beside lane 1 which buses keep clear.
-        self.outline(b, yellow, [-21238.0, 29356.4, -21233.0, 29369.6], 0.1);
-        self.outline(b, yellow, [-21238.3, 29320.8, -21231.8, 29349.2], 0.1);
+        let yellow = self.palette.painted(YELLOW);
         for [x0, y0, x1, y1] in PITS {
             self.outline(b, yellow, [x0 - 0.3, y0 - 0.2, x1 + 0.3, y1 + 0.2], 0.1);
         }
@@ -635,7 +617,7 @@ impl Model<'_> {
     fn administration(&self, b: &mut Builder, fine: bool) {
         let p = self.palette;
         let detail = if fine { Detail::Near } else { Detail::Middle };
-        let wall = Skin::new(Surface::ConcreteWall.into(), rgb(0xe2cfb2));
+        let wall = Skin::new(Surface::ConcreteWall.into(), PANEL);
         let local = |r: &[[f32; 2]]| -> Vec<Vec2> {
             let shift = self.origin.truncate();
             r.iter().map(|q| Vec2::from(*q) - shift).collect()
@@ -716,23 +698,6 @@ impl Model<'_> {
         }
         roofs::flat(b, &polygon(&walk), self.base + WALK_TOP, &style, detail);
     }
-
-    fn lettering(&self, b: &mut Builder) {
-        let p = self.palette;
-        let ink = Text::new(Font::Sans, 0.32, rgb(0x3a322b));
-        for (d, name) in plan().doors.iter().zip(["EXIT", "ENTRANCE"]) {
-            let [a, e] = d.map(|q| [q.x as f32, q.y as f32]);
-            let f = Frame::wall(self.at(a, 0.0), self.at(e, 0.0));
-            let len = Vec2::from(a).distance(e.into());
-            p.label(b, &f.moved(len / 2.0, 5.1, 0.03), name, &ink);
-        }
-        // Toward Exposition Drive.
-        let f = Frame::facing(
-            (Vec2::new(-21102.58, 29318.0) - self.origin.truncate()).extend(self.ground + 6.9),
-            0.0,
-        );
-        p.logo(b, &f, Logo::OlderRed, 0.7);
-    }
 }
 
 #[cfg(test)]
@@ -747,9 +712,8 @@ mod tests {
     fn walls_and_columns_leave_every_lane_and_both_aisles_free() {
         let solids = solids(TileId::containing(plan().hall[0]));
         assert!(!solids.is_empty());
-        let spots = plan().rows.iter().flat_map(|r| r.spots());
-        for spot in spots.filter(|s| s.place == 0) {
-            let ways = [plan().way_out(spot.lane, 15.0), plan().way_home(spot.lane)];
+        for lane in plan().rows.iter().flat_map(|r| &r.starts) {
+            let ways = [plan().way_out(*lane, 15.0), plan().way_home(*lane)];
             for way in ways.map(Option::unwrap) {
                 for w in way.windows(2) {
                     let [a, e] = [w[0], w[1]].map(|q| q.as_vec2());
@@ -757,7 +721,7 @@ mod tests {
                         // Walls are longer than the way between two points.
                         for q in [o.a, o.b, o.a.midpoint(o.b)] {
                             let d = segment(q.as_vec2(), a, e).0 - o.radius as f32;
-                            assert!(d > HALF, "lane {} passes {q} at {d}", spot.lane);
+                            assert!(d > HALF, "lane {lane} passes {q} at {d}");
                         }
                     }
                 }

@@ -24,13 +24,20 @@ pub struct Yard {
 impl Yard {
     pub fn new(garage: &str, spec: &VehicleSpec, number: u32) -> Option<Self> {
         let garage = garages::garage(garage)?;
-        let lanes = garage.lanes(spec.class, spec.length.into());
+        let lanes = garage.starts(spec.class, spec.length.into());
         let lane = *lanes.get(number as usize % lanes.len().max(1))?;
         Some(Self {
             garage,
             lane,
             number,
         })
+    }
+
+    /// Whether the player needs a spot empty to pull in: the whole lane, and
+    /// beside the lane the last spots, over which the bus swings.
+    pub fn needs(&self, spot: &Spot) -> bool {
+        let last = self.garage.row(spot.lane).map_or(0, |r| r.spots - 1);
+        spot.lane == self.lane || spot.lane.abs_diff(self.lane) == 1 && spot.place == last
     }
 }
 

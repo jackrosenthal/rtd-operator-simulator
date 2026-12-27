@@ -37,6 +37,11 @@ pub struct Row {
     /// Of the longest bus which fits a spot, in meters.
     pub length: f64,
     pub spots: u8,
+    /// Lanes which a long bus can turn into while others stand beside.
+    pub starts: Vec<u8>,
+    /// The turn into a lane goes this far past the lane, and joins the lane
+    /// this far from the aisle, with the last radius.
+    swing: Option<[f64; 3]>,
     /// Middle of the front bumper of the first bus in the first lane.
     front: DVec2,
     step: DVec2,
@@ -75,6 +80,11 @@ impl Row {
         })
     }
 
+    /// Meters from lane to lane.
+    pub fn width(&self) -> f64 {
+        self.step.dot(self.along.perp()).abs()
+    }
+
     /// Whether `p` lies in a lane.
     fn covers(&self, p: DVec2) -> bool {
         let deep = (self.length + self.gap) * f64::from(self.spots);
@@ -106,6 +116,13 @@ impl Garage {
         rows.sort_by_key(|r| r.0);
         let lanes = rows.into_iter().flat_map(|(_, r)| r.lanes[0]..=r.lanes[1]);
         lanes.collect()
+    }
+
+    /// Those of the lanes for a kind of bus where a shift can start and end.
+    pub fn starts(&self, class: VehicleClass, length: f64) -> Vec<u8> {
+        let mut lanes = self.lanes(class, length);
+        lanes.retain(|l| self.row(*l).is_some_and(|r| r.starts.contains(l)));
+        lanes
     }
 
     /// Whether `p` lies in one of the lanes.
@@ -140,7 +157,14 @@ impl Garage {
         };
         let corner = meet(front, row.along, a, b)?;
         let mut way = self.home[..self.home.len() - 1].to_vec();
-        way.extend([(corner, turn), (front, 0.0)]);
+        match row.swing {
+            Some([past, back, radius]) => way.extend([
+                (corner + (b - a).normalize() * past, turn),
+                (corner + row.along * back, radius),
+            ]),
+            None => way.push((corner, turn)),
+        }
+        way.push((front, 0.0));
         Some(bend(&way))
     }
 }
@@ -217,6 +241,8 @@ struct RawRow {
     length: f64,
     gap: f64,
     spots: u8,
+    starts: Vec<u8>,
+    swing: Option<[f64; 3]>,
 }
 
 fn load() -> Result<Vec<Garage>> {
@@ -249,6 +275,8 @@ fn load() -> Result<Vec<Garage>> {
                         along: DVec2::new(h.sin(), h.cos()),
                         length: r.length,
                         spots: r.spots,
+                        starts: r.starts,
+                        swing: r.swing,
                         front: r.front,
                         step: r.step,
                         gap: r.gap,
@@ -275,6 +303,10 @@ pub fn garage(id: &str) -> Option<&'static Garage> {
 mod tests {
     use super::*;
 
+    fn starts(r: &Row) -> impl Iterator<Item = Spot> + '_ {
+        r.starts.iter().map(|l| r.spot(*l, 0).unwrap())
+    }
+
     /// Middle of the rear axle of the longest bus while the front follows `way`.
     fn trail(way: &[DVec2]) -> Vec<DVec2> {
         const BASE: f64 = 10.0;
@@ -296,7 +328,7 @@ mod tests {
         /// Half of a bus, with room for the mirrors.
         const HALF: f64 = 1.6;
         for g in garages() {
-            for spot in g.rows.iter().flat_map(Row::spots).filter(|s| s.place == 0) {
+            for spot in g.rows.iter().flat_map(starts) {
                 let out = g.way_out(spot.lane, 15.0).unwrap();
                 let home = g.way_home(spot.lane).unwrap();
                 assert!(home.last().unwrap().distance(spot.front) < 1e-6);
