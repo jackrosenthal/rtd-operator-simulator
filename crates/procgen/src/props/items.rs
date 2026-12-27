@@ -5,7 +5,8 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use glam::{DVec3, Vec2, Vec3};
 use rtd_render::{MaterialId, Surface};
 
-use super::{Rest, RestKind, pearl, transit};
+use super::plaza::{Animal, Kiosk};
+use super::{Rest, RestKind, pearl, plaza, transit};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
 
@@ -49,6 +50,8 @@ pub enum Item {
     Globes {
         banners: bool,
     },
+    /// The courthouse lawn's post with one globe.
+    SingleGlobe,
     /// Four pipes on a stone pier, with flowerpots or banners.
     Column {
         tall: bool,
@@ -69,6 +72,18 @@ pub enum Item {
     /// Trash and recycling in one case.
     Bins,
     StreetClock,
+    Kiosk(Kiosk),
+    Animal(Animal),
+    Elk,
+    Monolith,
+    Soldier,
+    /// Tapered memorial stone.
+    Stele,
+    Fountain,
+    /// Black flagpole.
+    Pole {
+        nation: bool,
+    },
     PostTop,
     /// Twenty Ninth Street's: a bell on the arm of a rust-brown post, with a
     /// banner on the other side.
@@ -399,6 +414,7 @@ impl Item {
             | Item::HighMast
             | Item::Shoebox
             | Item::Pendant => &[0.16, 0.012],
+            Item::Kiosk(_) | Item::Fountain | Item::Pole { .. } => &[0.12, 0.008],
             Item::Delineator | Item::EdgePost => &[0.03, 0.01],
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
             Item::Acorn
@@ -406,6 +422,7 @@ impl Item {
             | Item::Mall
             | Item::Globe
             | Item::Globes { .. }
+            | Item::SingleGlobe
             | Item::Column { .. }
             | Item::PostTop
             | Item::Platform { .. } => &[0.1, 0.01],
@@ -469,6 +486,7 @@ impl Item {
             Item::Mall => [0.0, 3.75],
             Item::Globe => [0.0, 4.35],
             Item::Globes { .. } => [0.0, 5.0],
+            Item::SingleGlobe => [0.0, 3.6],
             Item::Column { .. } => [0.0, 4.3],
             Item::PostTop => [0.0, 3.9],
             Item::Bell { .. } => [0.55, 4.2],
@@ -794,6 +812,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             b.lathe(p.lamp(Lamp::Warm), Vec3::Z * 4.26, &globe, sides.max(8));
         }
         Item::Globes { banners } => pearl::globes(b, p, banners, fine),
+        Item::SingleGlobe => pearl::single(b, p, fine),
         Item::Column { tall, pots } => pearl::column(b, p, tall, pots, fine),
         Item::Slats { back } => pearl::slats(b, p, 1.2, back, fine),
         Item::SlatChair => pearl::slats(b, p, 0.45, true, fine),
@@ -802,6 +821,14 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::Urn { dark } => pearl::urn(b, p, dark, fine),
         Item::Bins => pearl::bins(b, p, fine),
         Item::StreetClock => pearl::clock(b, p, fine),
+        Item::Kiosk(kind) => plaza::kiosk(b, p, kind, fine),
+        Item::Animal(kind) => plaza::animal(b, p, kind, fine),
+        Item::Elk => plaza::elk(b, p, fine),
+        Item::Monolith => plaza::monolith(b, p, fine),
+        Item::Soldier => plaza::soldier(b, p, fine),
+        Item::Stele => plaza::stele(b),
+        Item::Fountain => plaza::fountain(b, p, fine),
+        Item::Pole { nation } => plaza::pole(b, p, nation, fine),
         Item::PostTop => {
             let s = p.painted(BLACK);
             b.tube(s, Vec3::ZERO, Vec3::Z * 0.12, 0.15, 0.13, sides, true);

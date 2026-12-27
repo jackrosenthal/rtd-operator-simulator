@@ -4360,9 +4360,9 @@ rank = 157
 status = "modeled"
 position = [40.018796, -105.278219]
 ground = 1630.7
-height = 26.0
-size = [38.8, 30.7]
-materials = "Pale rhyolite Art Deco block with stepped tower and clock"
+height = 20.8
+size = [90.4, 57.2]
+materials = "Tan sandstone in Art Deco steps, with a clock on each side of the tower"
 night = "Colored holiday lights"
 seen = [
   { route = "FF1", heading = "E", side = "left", distance = 175.0 },
@@ -4372,7 +4372,7 @@ seen = [
 ]
 replaces = ["w207358376"]
 confidence = "confirmed"
-source = "https://en.wikipedia.org/wiki/Pearl_Street_Mall"
+source = "https://sah-archipedia.org/node/8087"
 
 [[landmark]]
 id = "aquarium"

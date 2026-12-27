@@ -187,6 +187,7 @@ fn shown(tile: &Tile) -> Vec<Cow<'_, Building>> {
         .filter(|b| {
             let ring = crate::kit::ring(&b.footprint.outer);
             !crate::stations::replaces(tile, b)
+                && !crate::props::grounds::stands_for(&ring)
                 && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
         })
         .flat_map(|b| {

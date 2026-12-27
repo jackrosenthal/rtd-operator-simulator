@@ -12,6 +12,7 @@ mod art;
 mod cheesman;
 mod civic;
 mod convention;
+mod courthouse;
 mod culture;
 mod depot_square;
 mod elitch;
@@ -412,7 +413,7 @@ fn draw(s: &mut Stage) {
         "voorhies-memorial" | "greek-theater" => civic::colonnade_memorial(s),
         "paramount" => civic::paramount(s),
         "tivoli" => civic::tivoli(s),
-        "boulder-courthouse" => civic::boulder_courthouse(s),
+        "boulder-courthouse" => courthouse::build(s),
         "macky" => civic::macky(s),
         "old-main" => civic::old_main(s),
         "dushanbe" => civic::dushanbe(s),

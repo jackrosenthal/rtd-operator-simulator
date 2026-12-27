@@ -113,6 +113,27 @@ pub(super) fn globes(b: &mut Builder, p: &Palette, banners: bool, fine: bool) {
     }
 }
 
+/// Fluted post with one globe, on the courthouse lawn.
+pub(super) fn single(b: &mut Builder, p: &Palette, fine: bool) {
+    let post = [
+        (0.2, 0.0),
+        (0.2, 0.08),
+        (0.13, 0.2),
+        (0.12, 0.7),
+        (0.07, 0.85),
+        (0.06, 3.35),
+        (0.1, 3.4),
+        (0.04, 3.46),
+    ];
+    b.lathe(
+        p.painted(BLACK),
+        Vec3::ZERO,
+        &post,
+        if fine { 12 } else { 5 },
+    );
+    globe(b, p, Vec3::Z * 3.7, fine);
+}
+
 /// Four pipes on a pier of buff stone, with two globes and banners or
 /// flowerpots.
 pub(super) fn column(b: &mut Builder, p: &Palette, tall: bool, pots: bool, fine: bool) {
@@ -409,7 +430,7 @@ pub(super) fn clock(b: &mut Builder, p: &Palette, fine: bool) {
     b.sphere(s, Vec3::Z * 4.32, 0.13, if fine { 12 } else { 6 });
     for g in [f, f.flipped()] {
         let g = g.moved(0.0, 0.0, 0.244);
-        b.rect(p.lamp(Lamp::Warm), &g, -0.31, 0.31, 3.14, 3.62, 0.0);
+        b.rect(p.lamp(Lamp::Warm), &g, -0.31, 0.31, 3.15, 3.62, 0.0);
         b.rect(p.painted(rgb(0xcf8a52)), &g, -0.33, 0.33, 2.45, 3.08, 0.0);
         let dial = g.at(0.0, DIAL, 0.004);
         b.disc(

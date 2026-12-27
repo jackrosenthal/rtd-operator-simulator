@@ -13,7 +13,8 @@ use rtd_world::surface::Triangle;
 use serde::Deserialize;
 
 use super::growth::sprout;
-use super::{Item, Site, lamp_post, pearl, plant};
+use super::plaza::{Animal, Kiosk};
+use super::{Item, Site, lamp_post, pearl, plant, plaza};
 use crate::buildings::fronts::{Finish, split, tint};
 use crate::drape::{Corner, Drape};
 use crate::kit::{Builder, Color, Rng, Skin, area, contains, inset, polygon, rgb, triangulate};
@@ -57,6 +58,12 @@ struct Place {
     /// each stall along a street.
     #[serde(default)]
     stalls: Vec<[f32; 3]>,
+    /// Lines of railings on a low curb between stone posts.
+    #[serde(default)]
+    railing: Vec<Vec<[f32; 2]>>,
+    /// Points in the map's buildings which pieces replace.
+    #[serde(default)]
+    gone: Vec<[f32; 2]>,
 }
 
 /// Counterclockwise ring, whichever way the file goes around.
@@ -269,6 +276,21 @@ impl TryFrom<String> for Style {
     fn try_from(s: String) -> Result<Self, String> {
         Ok(Self(match s.as_str() {
             "Acorn" => Item::Acorn,
+            "Beaver" => Item::Animal(Animal::Beaver),
+            "Frog" => Item::Animal(Animal::Frog),
+            "Rabbit" => Item::Animal(Animal::Rabbit),
+            "Snail" => Item::Animal(Animal::Snail),
+            "Elk" => Item::Elk,
+            "Fountain" => Item::Fountain,
+            "Blue Kiosk" => Item::Kiosk(Kiosk::Blue),
+            "Red Kiosk" => Item::Kiosk(Kiosk::Red),
+            "Long Kiosk" => Item::Kiosk(Kiosk::Long),
+            "Small Kiosk" => Item::Kiosk(Kiosk::Six),
+            "Monolith" => Item::Monolith,
+            "City Flag" => Item::Pole { nation: false },
+            "US Flag" => Item::Pole { nation: true },
+            "Soldier" => Item::Soldier,
+            "Stele" => Item::Stele,
             "Banner Column" => Item::Column {
                 tall: false,
                 pots: false,
@@ -286,6 +308,7 @@ impl TryFrom<String> for Style {
             "Flagpole" => Item::Flagpole,
             "Globe" => Item::Globe,
             "Green Bin" => Item::Bin { blue: false },
+            "Post Globe" => Item::SingleGlobe,
             "Post Top" => Item::PostTop,
             "Pot Column" => Item::Column {
                 tall: true,
@@ -330,6 +353,12 @@ pub(super) fn replaces(p: &Prop) -> bool {
     );
     let at = Vec2::new(p.pos[0], p.pos[1]);
     furniture && KNOWN.iter().flat_map(|k| &k.clear).any(|o| o.contains(at))
+}
+
+/// Whether a piece replaces the building of the map around an outline.
+pub(crate) fn stands_for(outline: &[Vec2]) -> bool {
+    let gone = KNOWN.iter().flat_map(|k| &k.gone);
+    gone.copied().any(|p| contains(outline, p.into()))
 }
 
 /// Whether paving or a bed covers a place, so that no grass grows there.
@@ -448,6 +477,14 @@ pub(super) fn build(s: &mut Site) {
                 if p.style.0 == Item::StreetClock {
                     pearl::wind(s, at, heading);
                 }
+            }
+        }
+        for w in k.railing.iter().flat_map(|l| l.windows(2)) {
+            let ends = [w[0], w[1]].map(Vec2::from);
+            if here(ends[0].midpoint(ends[1])) {
+                let ends = ends.map(|p| s.local(foot(s, p)));
+                plaza::railing(&mut s.near, &s.lib.palette, ends, true);
+                plaza::railing(&mut s.far, &s.lib.palette, ends, false);
             }
         }
     }

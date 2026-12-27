@@ -2001,45 +2001,6 @@ pub fn paramount(s: &mut Stage) {
     }
 }
 
-/// Hall with a stepped tower and a clock on Pearl Street.
-pub fn boulder_courthouse(s: &mut Stage) {
-    let ring = s.footprint(0);
-    let (f, half, depth) = s.side(&ring, 180.0);
-    let stone = Finish {
-        pattern: Pattern::Grid,
-        surface: "Stone".into(),
-        color: "c7b8a2".into(),
-        frame: "6b665c".into(),
-        glass: "Office".into(),
-        bay: 3.4,
-        story: 4.2,
-        window: [1.5, 2.6],
-        ..Finish::default()
-    };
-    s.volume(&stone, &ring, [0.0, 12.6], RoofShape::Flat, 0.0);
-    s.block(
-        &stone,
-        &f,
-        [-half * 0.45, half * 0.45],
-        [0.0, 17.0],
-        [-depth * 0.8, 0.5],
-    );
-    s.block(&stone, &f, [-7.0, 7.0], [17.0, 21.5], [-14.0, -1.0]);
-    s.block(
-        &solid("Stone", "c7b8a2"),
-        &f,
-        [-4.6, 4.6],
-        [21.5, 26.0],
-        [-11.0, -2.5],
-    );
-    let dial = Dial::lit(s);
-    clock(s, &f.moved(0.0, 0.0, -2.5), 0.0, 23.6, 1.3, 0.1, &dial);
-    let trim = s.tint(Surface::Stone, 0xd8ccb8);
-    for u in [-6.0, -2.0, 2.0, 6.0] {
-        s.b.bar(trim, &f, u - 0.5, u + 0.5, 3.0, 17.6, 0.5, 1.0, skip::BACK);
-    }
-}
-
 /// Pink sandstone hall with two crenelated towers.
 pub fn macky(s: &mut Stage) {
     let ring = s.footprint(0);

@@ -11,6 +11,7 @@ pub(crate) mod lines;
 pub(crate) mod lots;
 pub(crate) mod mountain;
 mod pearl;
+mod plaza;
 pub(crate) mod regulatory;
 mod screen;
 pub(crate) mod signals;
