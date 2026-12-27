@@ -162,8 +162,6 @@ struct Layout {
     apron: Region,
     /// Pavement other than asphalt.
     surfaces: Vec<(Surface, Region)>,
-    /// Lanes of streets which links leave there.
-    merges: Region,
     drive: Region,
     walk: Region,
     cycle: Region,
@@ -647,22 +645,6 @@ impl Inputs<'_> {
             let rolled = Region::union(&rolled);
             close_seams(&pavement, &rolled, &mut surfaces);
         }
-        let ways = |link: bool| -> Vec<Contour> {
-            let some = drawn.iter().filter(|r| !r.minor && r.link == link);
-            some.flat_map(|r| {
-                let r = *r;
-                let parts = r.stretches(CLIP).into_iter();
-                parts.map(move |k| shape(r.outline(k, 0.0, [0.0; 2])))
-            })
-            .collect()
-        };
-        let links = Region::union(&ways(true));
-        let merges = if links.contours.is_empty() {
-            links
-        } else {
-            let streets = Region::union(&ways(false));
-            streets.and(&links).tidy(1.0, 0.03)
-        };
         let mut parts = outlines(true);
         parts.extend(self.joints(&drawn, &nodes, minor));
         let drive = Region::union(&parts).tidy(FINE.0, FINE.1);
@@ -924,7 +906,6 @@ impl Inputs<'_> {
             pavement,
             apron,
             surfaces,
-            merges,
             drive,
             walk,
             cycle,
@@ -1446,17 +1427,22 @@ impl Inputs<'_> {
             let dry = |p: &DVec2| !labels.gravel.contains(*p) && !labels.back.contains(*p);
             points.extend(l.creeks.iter().flat_map(|c| c.points()).filter(dry));
         }
+        let sides = Region {
+            contours: if full {
+                sides(l, &field, &labels.street)
+            } else {
+                vec![]
+            },
+        };
         let mut lines: Vec<&Region> = vec![
             &frame, &pavement, &pan, &face, &back, &walk, &cycle, &trail, &drive, &slab, &ballast,
             &gravel, &shoulder, &panel, &falls,
         ];
         lines.extend(deck.iter());
         lines.extend(l.surfaces.iter().map(|s| &s.1));
-        if full {
-            lines.push(&l.merges);
-        }
         lines.push(&ramp_region);
         let shared = lines.len();
+        lines.push(&sides);
         lines.extend(l.areas.iter().map(|a| &a.0));
         lines.push(&l.bores);
         let mut sheet = self.mesh(&field, &labels, &lines, shared, points, step);
@@ -2276,6 +2262,63 @@ fn resample(p: &[DVec2], step: f64) -> Vec<DVec2> {
                 out.push(q);
                 last = q;
             }
+        }
+    }
+    out
+}
+
+/// Edges of roads within one sheet of pavement, where roads run side by side
+/// or overlap.  Along these lines the ground passes from one road to the
+/// other.
+fn sides(l: &Layout, field: &Field, pavement: &Lookup) -> Vec<Contour> {
+    const EVERY: f64 = 2.0;
+    /// Meters past the tile, which clips the lines.
+    const MARGIN: f64 = 8.0;
+    /// Closer than this, the outline of the pavement serves.
+    const CLOSE: f64 = 0.3;
+    let near = |q: DVec2| {
+        q.cmpge(DVec2::splat(-MARGIN)).all() && q.cmple(DVec2::splat(TILE_SIZE + MARGIN)).all()
+    };
+    let mut out = Vec::new();
+    // There and back.
+    let mut close = |line: &mut Vec<DVec2>| {
+        if line.len() > 1 {
+            let back = line.iter().rev().skip(1).copied();
+            out.push(shape(line.iter().copied().chain(back)));
+        }
+        line.clear();
+    };
+    for &i in &l.drawn {
+        let r = &l.ribbons[i];
+        if r.minor {
+            continue;
+        }
+        for side in [-1.0, 1.0] {
+            let at = |k: usize| r.p[k] + r.n[k] * (side * r.half[k]);
+            let mut line: Vec<DVec2> = Vec::new();
+            let mut last = None;
+            for k in 1..r.p.len() {
+                let (a, b) = (at(k - 1), at(k));
+                let dir = (r.p[k] - r.p[k - 1]).normalize_or_zero();
+                let past = dir.perp() * (side * CLOSE);
+                let n = (a.distance(b) / EVERY).ceil().max(1.0) as usize;
+                for j in usize::from(k > 1)..=n {
+                    let q = a.lerp(b, j as f64 / n as f64);
+                    if near(q) && pavement.contains(q + past) && field.beside_road(i, q, dir) {
+                        if line.is_empty() || j == n {
+                            line.push(q);
+                            last = None;
+                        } else {
+                            last = Some(q);
+                        }
+                    } else {
+                        line.extend(last.take());
+                        close(&mut line);
+                    }
+                }
+            }
+            line.extend(last.take());
+            close(&mut line);
         }
     }
     out

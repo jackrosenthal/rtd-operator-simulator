@@ -389,6 +389,28 @@ impl<'a> Field<'a> {
         self.creeks.iter().fold(z, |z, c| c.carve(p, z))
     }
 
+    /// Whether another road runs beside `p` on the edge of road `r`, whose
+    /// direction there is `dir`.  Where the edges of two roads meet, only the
+    /// first of the two answers yes.
+    pub fn beside_road(&self, r: usize, p: DVec2, dir: DVec2) -> bool {
+        const GAP: f64 = 3.0;
+        const SAME: f64 = 0.25;
+        let (hits, n) = self.hits(p);
+        let beside = hits[..n].iter().filter(|h| {
+            let along = h.toward.normalize_or_zero().dot(dir).abs() < 0.7;
+            let other = h.ribbon as usize != r && !self.ribbons[h.ribbon as usize].minor;
+            other && along && h.over <= 0.0 && h.m < GAP
+        });
+        let mut any = false;
+        for h in beside {
+            if h.m.abs() < SAME && (h.ribbon as usize) < r {
+                return false;
+            }
+            any = true;
+        }
+        any
+    }
+
     fn hits(&self, p: DVec2) -> ([Hit; 16], usize) {
         let none = Hit {
             ribbon: 0,
