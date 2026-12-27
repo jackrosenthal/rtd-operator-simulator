@@ -55,6 +55,8 @@ const AREA: f64 = 5000.0;
 const APART: f64 = 1.15;
 /// Landmarks farther away glow, but cast no light.
 const LIT: f64 = 2000.0;
+/// Meters from which on tiles take turns to light their lamps, and tiles per frame.
+const TURNS: (f64, usize) = (1000.0, 2);
 /// Radius of the blocks that small detail on the ground comes in.
 const BLOCK: f64 = 90.0;
 /// Head start for finer meshes.
@@ -262,6 +264,8 @@ pub struct Tiles {
     refurnished: bool,
     /// The camera's elevation.
     pub height: f64,
+    /// Whether lamps in the distance wait for their turn.
+    dim: bool,
     /// Meters per second at which the camera flies.
     pub speed: f64,
     /// Meters which a fast camera adds to the distances that choose the detail.
@@ -387,6 +391,7 @@ impl Tiles {
             refurnished: false,
             bars: Bars::default(),
             height: 0.0,
+            dim: false,
             speed: 0.0,
             blur: 0.0,
             hole: FxHashSet::default(),
@@ -427,6 +432,7 @@ impl Tiles {
             refurnished: false,
             bars: Bars::default(),
             height: self.height,
+            dim: false,
             speed: 0.0,
             blur: 0.0,
             hole: FxHashSet::default(),
@@ -470,6 +476,7 @@ impl Tiles {
             && self.waiting() == 0
             && self.building_landmarks == 0
             && !self.shaping
+            && !self.dim
             && self.distance.is_some()
     }
 
@@ -1271,6 +1278,8 @@ impl Tiles {
         let day = props::daylight(sun);
         // Lamps farther away glow, but cast no light.
         let lit = f64::from(rtd_render::lamp_reach(scene.aloft)) + 240.0;
+        let mut turns = TURNS.1;
+        self.dim = false;
         for (id, e) in &mut self.entries {
             let Some(s) = &mut e.scenery else { continue };
             let (panes, shown) = &mut s.daylight;
@@ -1288,12 +1297,14 @@ impl Tiles {
                     scene.instance_mut(l).emissive = if dark { 1.0 } else { 0.0 };
                 }
             }
-            shine(
-                scene,
-                &s.lights,
-                &mut s.shining,
-                dark && away(*id, eye) < lit,
-            );
+            let away = away(*id, eye);
+            let mut on = dark && away < lit;
+            if on && away > TURNS.0 && s.shining.len() < s.lights.len() {
+                on = turns > 0;
+                self.dim |= !on;
+                turns = turns.saturating_sub(1);
+            }
+            shine(scene, &s.lights, &mut s.shining, on);
             s.clocks.update(scene, &self.palette, &self.next.1);
         }
         for (i, l) in &mut self.landmarks {

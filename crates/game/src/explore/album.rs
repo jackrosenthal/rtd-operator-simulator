@@ -116,6 +116,7 @@ fn frame(game: &mut Game, capture: &Capture, dt: f64) {
 
 fn film(game: &mut Game, gpu: &Gpu, capture: &Capture, e: &Entry, folder: &Path) -> Result<()> {
     let mut n = 0;
+    let mut times = Vec::new();
     for leg in &e.script {
         game.explore.script = Some(leg.wish());
         game.explore.pace = leg.pace.min(PACES.len() - 1);
@@ -123,13 +124,20 @@ fn film(game: &mut Game, gpu: &Gpu, capture: &Capture, e: &Entry, folder: &Path)
             // The game draws twice as often.
             for _ in 0..2 {
                 frame(game, capture, 0.5 / RATE);
+                times.push(game.last_frame().cpu);
             }
             capture.save_png(gpu, &folder.join(format!("{}-{n:04}.png", e.id)))?;
             n += 1;
         }
     }
     game.explore.pace = 0;
-    println!("{}: {n} frames, {RATE} per second", e.id);
+    times.sort_by(f32::total_cmp);
+    println!(
+        "{}: {n} frames, {RATE} per second, CPU {:.1} ms, at most {:.1} ms",
+        e.id,
+        times.get(times.len() / 2).unwrap_or(&0.0),
+        times.last().unwrap_or(&0.0),
+    );
     Ok(())
 }
 

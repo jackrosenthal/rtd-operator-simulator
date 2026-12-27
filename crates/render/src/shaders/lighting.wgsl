@@ -292,8 +292,8 @@ fn street_lamps(p: vec3f) -> Lamps {
     }
     if far > 0.0 {
         let f = lamp_level(world, 2);
-        let end = smoothstep(1.0, 0.85, away / reach);
-        m = array(mix(m[0], f[0], far) * end, mix(m[1], f[1], far) * end);
+        let end = smoothstep(1.0, 0.85, length(p.xy) / reach);
+        m = array(mix(m[0], f[0] * end, far), mix(m[1], f[1] * end, far));
     }
     if m[1].w < 1e-4 { return out; }
     // Lamps throw no light up, and little on a street far below.
