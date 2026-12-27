@@ -111,8 +111,8 @@ impl Screen {
         let bloom: Vec<_> = (0..bloom.mip_level_count())
             .map(|i| view_of(&bloom, Dim::D2, i..i + 1, 0..1))
             .collect();
-        // Bloom comes last, so the blurs before that borrow the first level.
-        let spare = &bloom[0];
+        // Sharing the first level of bloom is a suspect for seams on AMD.
+        let spare = make(half.0, half.1, HDR, "blur");
         let fog_size = (w.div_ceil(12), h.div_ceil(12), 48);
         let fog = TextureSpec {
             size: fog_size,
@@ -122,7 +122,7 @@ impl Screen {
         .create(gpu, "fog");
         Self {
             ao: [make(half.0, half.1, HDR, "ao"), spare.clone()],
-            reflections: [spare.clone(), make(half.0, half.1, HDR, "reflections")],
+            reflections: [spare, make(half.0, half.1, HDR, "reflections")],
             rays: rays.then(|| RayTargets {
                 shadow: ["ray shadow", "ray shadow blur"].map(|l| make(w, h, RAY_SHADOW, l)),
                 gather: ["bounces", "bounces blur"].map(|l| make(half.0, half.1, HDR, l)),

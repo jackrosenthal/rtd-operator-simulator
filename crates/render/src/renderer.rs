@@ -80,9 +80,9 @@ impl Memory {
             "vertices" | "indices" | "skin" | "morphs" => "models",
             "cascades" | "still cascades" | "spot shadows" | "lamp map" => "shadows",
             "albedo" | "normal" | "material" | "motion" | "emissive" | "depth" | "hdr"
-            | "history a" | "history b" | "ao" | "reflections" | "bloom" | "fog" | "ray shadow"
-            | "ray shadow blur" | "bounces" | "bounces blur" | "bounces a" | "bounces b"
-            | "mirrored a" | "mirrored b" => "screen",
+            | "history a" | "history b" | "ao" | "blur" | "reflections" | "bloom" | "fog"
+            | "ray shadow" | "ray shadow blur" | "bounces" | "bounces blur" | "bounces a"
+            | "bounces b" | "mirrored a" | "mirrored b" => "screen",
             GAPS => "gaps",
             _ => "other",
         }
