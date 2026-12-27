@@ -649,28 +649,41 @@ pub(super) fn pillar(b: &mut Builder, p: &Palette, f: &Frame, title: &str, fine:
 
 /// End of the light rail lines at Union Station.
 pub(super) fn terminal(b: &mut Builder, p: &Palette, f: &Frame, fine: bool) {
-    let [w, h] = [4.0, 0.52];
+    let [w, h] = [4.4, 0.5];
     let u = w / 2.0;
     b.bar(p.painted(GRAY), f, -u, u, 0.0, h, -0.04, 0.04, 0);
     for g in [*f, f.flipped()] {
         let g = g.moved(0.0, 0.0, 0.044);
-        let field = [-u + 0.1, 0.03, u - 0.1, h - 0.03];
-        face(b, p.painted(BLACK), &g, &swept(field, 0.2, 0.2));
+        let field = [-u + 0.145, 0.035, u - 0.055, h - 0.035];
+        face(b, p.painted(BLACK), &g, &swept(field, 0.155, 0.0));
         if !fine {
             continue;
         }
-        p.logo(b, &g.moved(-u + 0.12, h - 0.085, 0.0), Logo::OlderRed, 0.08);
-        let t = Text::new(Font::Black, 0.13, INK).oblique().track(0.04);
+        let logo = g.moved(-u + 0.13, h - 0.095, 0.0);
+        p.logo(b, &logo, Logo::OlderRed, 0.075);
+        let disc = g.moved(-u + 0.46, 0.25, -0.008);
+        symbol(b, p, &disc, 0.088, Symbol::LightRail);
+        let t = Text::new(Font::Black, 0.11, INK).oblique();
         let left = t.align(Align::Left);
-        p.label(b, &g.moved(-u + 0.6, 0.19, 0.0), "UNION STATION", &left);
+        p.label(b, &g.moved(-u + 0.66, 0.175, 0.0), "UNION STATION", &left);
         let right = t.align(Align::Right);
-        p.label(b, &g.moved(u - 0.42, 0.19, 0.0), "END OF LINE", &right);
+        p.label(b, &g.moved(u - 0.37, 0.175, 0.0), "END OF LINE", &right);
+        let band = [
+            (0.29, 0.035),
+            (0.145, 0.035),
+            (0.055, h / 2.0),
+            (0.145, h - 0.035),
+            (0.29, h - 0.035),
+            (0.22, h / 2.0),
+        ];
+        let band = band.map(|(x, y)| Vec2::new(u - x, y));
+        face(b, p.painted(GRAY), &g.moved(0.0, 0.0, 0.002), &band);
         let letter = if g.r.y > 0.0 { "N" } else { "S" };
-        let c = g.moved(u - 0.2, h / 2.0, 0.001);
-        b.disc(p.painted(INK), c.o, c.n, 0.12, 24);
-        b.disc(p.painted(BLACK), c.at(0.0, 0.0, 0.002), c.n, 0.1, 24);
-        let t = Text::new(Font::Black, 0.12, INK);
-        p.label(b, &c.moved(0.0, -0.06, 0.0), letter, &t);
+        let c = g.moved(u - 0.19, h / 2.0, 0.004);
+        b.disc(p.painted(INK), c.o, c.n, 0.09, 24);
+        b.disc(p.painted(BLACK), c.at(0.0, 0.0, 0.002), c.n, 0.081, 24);
+        let t = Text::new(Font::Black, 0.105, INK).oblique();
+        p.label(b, &c.moved(0.0, -0.052, 0.002), letter, &t);
     }
 }
 
