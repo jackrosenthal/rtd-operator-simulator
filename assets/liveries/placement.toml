@@ -8121,8 +8121,8 @@ evidence = "9061, 1992; Gillig Phantom 8311, 2000"
 [[livery.graphic]]
 view = "curb"
 file = "rtd/older-red.svg"
-anchor = [1.54, 1.31]
-size = [0.27, 0.124]
+anchor = [1.71, 1.32]
+size = [0.26, 0.12]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
@@ -8131,8 +8131,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "legacy/welcome-aboard.svg"
-anchor = [1.54, 1.218]
-size = [0.27, 0.031]
+anchor = [1.71, 1.23]
+size = [0.26, 0.03]
 color = "#1B1B1D"
 layer = 20
 uncertainty = 0.05
@@ -8743,23 +8743,12 @@ evidence = "9061, 1992; Gillig Phantom 8311, 2000"
 [[livery.graphic]]
 view = "curb"
 file = "rtd/older-red.svg"
-anchor = [1.645, 1.26]
-size = [0.26, 0.12]
+anchor = [1.68, 1.264]
+size = [0.2, 0.092]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
 evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
-
-[[livery.graphic]]
-view = "curb"
-file = "legacy/welcome-aboard.svg"
-anchor = [1.645, 1.17]
-size = [0.26, 0.03]
-color = "#1B1B1D"
-layer = 20
-uncertainty = 0.05
-confidence = "inferred"
-evidence = "9061, 1992"
 
 [[livery.graphic]]
 view = "front"
@@ -9083,23 +9072,12 @@ evidence = "9061, 1992; Gillig Phantom 8311, 2000"
 [[livery.graphic]]
 view = "curb"
 file = "rtd/older-red.svg"
-anchor = [1.645, 1.22]
-size = [0.26, 0.12]
+anchor = [1.67, 1.24]
+size = [0.18, 0.083]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
 evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
-
-[[livery.graphic]]
-view = "curb"
-file = "legacy/welcome-aboard.svg"
-anchor = [1.645, 1.13]
-size = [0.26, 0.03]
-color = "#1B1B1D"
-layer = 20
-uncertainty = 0.05
-confidence = "inferred"
-evidence = "9061, 1992"
 
 [[livery.graphic]]
 view = "front"
@@ -9248,10 +9226,10 @@ evidence = "1812, 2026"
 [[livery.graphic]]
 view = "curb"
 file = "decals/accessible.svg"
-anchor = [1.575, 1.325]
+anchor = [1.81, 1.48]
 size = [0.17, 0.17]
 layer = 30
-glass = "film"
+glass = "only"
 uncertainty = 0.03
 confidence = "confirmed"
 evidence = "1801"
@@ -9550,29 +9528,29 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.paint]]
 view = "rear"
 color = "#F2B51C"
-region = [[-1.4, 1.275], [1.4, 1.275], [1.4, 1.19], [-1.4, 1.19]]
+region = [[-1.4, 1.215], [1.4, 1.215], [1.4, 1.137], [-1.4, 1.137]]
 layer = 10
 evidence = "assumed; no photo shows the rear of a bus"
 
 [[livery.paint]]
 view = "rear"
 color = "#EE6A1E"
-region = [[-1.4, 1.19], [1.4, 1.19], [1.4, 1.105], [-1.4, 1.105]]
+region = [[-1.4, 1.137], [1.4, 1.137], [1.4, 1.059], [-1.4, 1.059]]
 layer = 10
 evidence = "assumed; no photo shows the rear of a bus"
 
 [[livery.paint]]
 view = "rear"
 color = "#CF2327"
-region = [[-1.4, 1.105], [1.4, 1.105], [1.4, 1.02], [-1.4, 1.02]]
+region = [[-1.4, 1.059], [1.4, 1.059], [1.4, 0.981], [-1.4, 0.981]]
 layer = 10
 evidence = "assumed; no photo shows the rear of a bus"
 
 [[livery.graphic]]
 view = "street"
 file = "retro/byd-street.svg"
-anchor = [5.568, 0.987]
-size = [11.135, 0.575]
+anchor = [5.562, 0.958]
+size = [11.124, 0.515]
 layer = 10
 uncertainty = 0.05
 confidence = "inferred"
@@ -9581,8 +9559,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "street"
 file = "retro/the-ride.svg"
-anchor = [11.774, 1.147]
-size = [1.378, 0.258]
+anchor = [11.711, 1.098]
+size = [1.265, 0.237]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
@@ -9601,8 +9579,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "retro/byd-curb.svg"
-anchor = [6.85, 0.987]
-size = [13.7, 0.575]
+anchor = [6.85, 0.958]
+size = [13.7, 0.515]
 layer = 10
 uncertainty = 0.05
 confidence = "inferred"
@@ -9611,8 +9589,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "retro/the-ride.svg"
-anchor = [6.84, 1.147]
-size = [1.378, 0.258]
+anchor = [6.775, 1.098]
+size = [1.265, 0.237]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
