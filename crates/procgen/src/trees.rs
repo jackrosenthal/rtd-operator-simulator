@@ -72,6 +72,11 @@ impl Species {
         }
     }
 
+    /// Radius of the trunk over the height.
+    pub fn girth(self) -> f32 {
+        self.habit().girth
+    }
+
     fn habit(self) -> Habit {
         use Species::*;
         let base = Habit {

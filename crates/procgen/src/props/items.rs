@@ -131,7 +131,13 @@ pub enum Item {
     SlatBin,
     Hydrant,
     Bollard,
+    /// Fir around the post of a lamp, with a red bow.
+    Garland,
+    /// String of lights around a trunk; `pearl::TRUNK` is the radius.
+    TreeLights,
     BikeRack,
+    /// Black arch for two bikes.
+    BikeHoop,
     /// Points along +x.  White; tint the instance.
     Bike,
     /// Thin post with rules for the curb.
@@ -419,6 +425,7 @@ impl Item {
             | Item::Pendant => &[0.16, 0.012],
             Item::Bandshell | Item::Kiosk(_) | Item::Fountain | Item::Pole { .. } => &[0.12, 0.008],
             Item::Delineator | Item::EdgePost => &[0.03, 0.01],
+            Item::TreeLights => &[0.14, 0.006],
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
             Item::Acorn
             | Item::Bell { .. }
@@ -461,6 +468,7 @@ impl Item {
                 | Item::Person
                 | Item::Countdown(_)
                 | Item::TreeBed { .. }
+                | Item::TreeLights
                 | Item::WheelStop
         )
     }
@@ -833,6 +841,9 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::Fountain => plaza::fountain(b, p, fine),
         Item::Bandshell => plaza::bandshell(b, p, fine),
         Item::Plank => plaza::plank(b, p),
+        Item::BikeHoop => pearl::hoop(b, p, fine),
+        Item::Garland => pearl::garland(b, p, fine),
+        Item::TreeLights => pearl::lights(b, p, fine),
         Item::Pole { nation } => plaza::pole(b, p, nation, fine),
         Item::PostTop => {
             let s = p.painted(BLACK);

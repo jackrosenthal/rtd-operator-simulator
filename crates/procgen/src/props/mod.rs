@@ -935,6 +935,7 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
         },
         (District::LoDo | District::UnionStation, _) => Item::Pendant,
         (District::Downtown, RoadClass::Pedestrian | RoadClass::Busway) => Item::Acorn,
+        (District::BoulderCore, RoadClass::Primary | RoadClass::Secondary) => Item::Slim,
         (District::BoulderCore, _) => Item::Globe,
         (_, RoadClass::Pedestrian | RoadClass::Footway | RoadClass::Cycleway) => Item::PostTop,
         (_, RoadClass::Service | RoadClass::ParkingAisle) => Item::Shoebox,

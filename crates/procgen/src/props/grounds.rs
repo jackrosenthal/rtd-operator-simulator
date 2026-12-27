@@ -240,6 +240,9 @@ struct Trees {
     /// Whether the walk opens around the trunk.
     #[serde(default)]
     well: bool,
+    /// Whether lights wrap the trunks during the holidays.
+    #[serde(default)]
+    lit: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -299,6 +302,7 @@ impl TryFrom<String> for Style {
             "Bell Banner" => Item::Bell { banner: true },
             "Bell" => Item::Bell { banner: false },
             "Bench" => Item::Bench,
+            "Bike Hoop" => Item::BikeHoop,
             "Bike Rack" => Item::BikeRack,
             "Bins" => Item::Bins,
             "Bollard" => Item::Bollard,
@@ -307,6 +311,7 @@ impl TryFrom<String> for Style {
             "Five Globes" => Item::Globes { banners: false },
             "Three Globes" => Item::Globes { banners: true },
             "Flagpole" => Item::Flagpole,
+            "Garland" => Item::Garland,
             "Globe" => Item::Globe,
             "Green Bin" => Item::Bin { blue: false },
             "Plank" => Item::Plank,
@@ -449,6 +454,8 @@ pub(crate) fn lay(drape: &Drape, out: &mut MeshData, origin: DVec2, m: &GroundMa
 pub(super) fn build(s: &mut Site) {
     let tile = s.input.tile.id;
     let here = |p: Vec2| TileId::containing(p.as_dvec2()) == tile;
+    // The lights came on around November 23 in 2024 and 2025.
+    let holidays = !(16..328).contains(&s.lib.day);
     for k in KNOWN.iter() {
         for b in &k.bed {
             if here(b.outline.low.midpoint(b.outline.high)) {
@@ -465,9 +472,19 @@ pub(super) fn build(s: &mut Site) {
                 let mut r = Rng::at(x, y);
                 let up = foot + Vec3::Z * t.up;
                 plant(s, up, height, t.spread, t.species.0, &mut r);
+                if t.lit && holidays {
+                    let girth = t.species.0.girth() * height * t.spread;
+                    let i = s.add(Item::TreeLights, up, r.range(0.0, std::f32::consts::TAU));
+                    let wide = (girth + 0.015) / pearl::TRUNK;
+                    s.out.instances[i].transform.scale = Vec3::new(wide, wide, 1.0);
+                    s.out.lamps.push(i);
+                }
             }
         }
         for p in &k.piece {
+            if p.style.0 == Item::Garland && !holidays {
+                continue;
+            }
             for &[x, y, heading] in p.at.iter().filter(|p| here(Vec2::new(p[0], p[1]))) {
                 let at = foot(s, Vec2::new(x, y)) + Vec3::Z * p.up;
                 let heading = (90.0 - heading).to_radians();

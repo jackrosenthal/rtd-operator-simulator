@@ -113,6 +113,74 @@ pub(super) fn globes(b: &mut Builder, p: &Palette, banners: bool, fine: bool) {
     }
 }
 
+/// Points around a post from the height `v[0]` to `v[1]`, `n` for each turn.
+fn coil(r: f32, v: [f32; 2], turns: u32, n: u32) -> impl Iterator<Item = Vec3> {
+    let all = turns * n;
+    (0..=all).map(move |i| {
+        let out = Vec2::from_angle(i as f32 / n as f32 * TAU) * r;
+        out.extend(v[0] + (v[1] - v[0]) * i as f32 / all as f32)
+    })
+}
+
+/// Fir and a red bow, for `globes`.
+pub(super) fn garland(b: &mut Builder, p: &Palette, fine: bool) {
+    let fir = p.painted(rgb(0x27452c));
+    let (n, sides) = if fine { (10, 7) } else { (5, 3) };
+    let path: Vec<Vec3> = coil(0.13, [0.75, 3.3], 4, n).collect();
+    b.pipe(fir, &path, 0.075, sides);
+    if fine {
+        // Twigs which break the outline.
+        for (i, q) in coil(0.13, [0.75, 3.3], 4, 26).enumerate() {
+            let turn = Vec2::from_angle(i as f32 * 2.4);
+            let out = q.truncate().normalize_or_zero();
+            let tip = (out * turn.x * 0.12).extend(turn.y * 0.12);
+            b.tube(fir, q, q + tip, 0.02, 0.004, 3, false);
+        }
+    }
+    let red = p.painted(rgb(0xb5202a));
+    for y in [-1.0f32, 1.0] {
+        let knot = Vec3::new(0.2, 0.0, 3.25);
+        let at = |a: f32, z: f32| knot + Vec3::new(0.03, y * a, z);
+        let loops = [knot, at(0.2, 0.13), at(0.22, -0.02)];
+        let tail = [knot, at(0.08, -0.5), at(0.17, -0.46)];
+        for t in [loops, tail] {
+            b.tri(red, t);
+            b.tri(red, [t[0], t[2], t[1]]);
+        }
+    }
+}
+
+/// Radius of the trunk inside `lights`.
+pub(super) const TRUNK: f32 = 0.16;
+
+/// String of small lights around a trunk.
+pub(super) fn lights(b: &mut Builder, p: &Palette, fine: bool) {
+    const SPAN: [f32; 2] = [0.2, 2.7];
+    let lamp = p.lamp(Lamp::Warm);
+    if fine {
+        let cord: Vec<Vec3> = coil(TRUNK, SPAN, 14, 12).collect();
+        b.pipe(p.painted(rgb(0x1d2a20)), &cord, 0.005, 3);
+    }
+    // Fewer and larger from afar, or the lamps would fall between pixels.
+    let (turns, n, r) = if fine { (14, 8, 0.011) } else { (6, 5, 0.022) };
+    for q in coil(TRUNK + r, SPAN, turns, n) {
+        b.cuboid(lamp, q - Vec3::splat(r), q + Vec3::splat(r));
+    }
+}
+
+/// Bike rack: a black pipe in an arch.
+pub(super) fn hoop(b: &mut Builder, p: &Palette, fine: bool) {
+    const R: f32 = 0.36;
+    let n = if fine { 12 } else { 4 };
+    let arch = (0..=n).map(|i| {
+        let (sin, cos) = (std::f32::consts::PI * i as f32 / n as f32).sin_cos();
+        Vec3::new(0.0, -cos * R, 0.52 + sin * R)
+    });
+    let feet = [-R, R].map(|y| Vec3::new(0.0, y, 0.0));
+    let path: Vec<Vec3> = [feet[0]].into_iter().chain(arch).chain([feet[1]]).collect();
+    b.pipe(p.painted(BLACK), &path, 0.028, if fine { 8 } else { 4 });
+}
+
 /// Fluted post with one globe, on the courthouse lawn.
 pub(super) fn single(b: &mut Builder, p: &Palette, fine: bool) {
     let post = [
