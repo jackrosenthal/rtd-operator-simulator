@@ -467,13 +467,20 @@ def _join(rows):
             u, v = v if u is None else u, u if v is None else v
             r.at[:, j] = u + (v - u) * (r.s - r.s[0]) / max(r.s[-1] - r.s[0], 1)
     for x, y in pairs:
-        for i in range(len(x.borders)):
-            for j in range(len(y.borders)):
-                if abs(x.at[-1, i] - y.at[0, j]) < 0.45:
-                    mid = (x.at[-1, i] + y.at[0, j]) / 2
-                    for r, k, c in ((x, -1, i), (y, 0, j)):
-                        t = 1 - np.abs(r.s - r.s[k]) / min(10, max(r.b - r.a, 1))
-                        r.at[:, c] += (mid - r.at[k, c]) * np.clip(t, 0, 1)
+        away = np.abs(x.at[-1][:, None] - y.at[0][None, :])
+        to, back = away.argmin(1), away.argmin(0)
+        met = [(i, j) for i, j in enumerate(to) if back[j] == i]
+        if len(x.borders) != len(y.borders):
+            # A lane which ends in a point has two borders there.
+            met += [(i, j) for i, j in enumerate(to) if back[j] != i]
+            met += [(i, j) for j, i in enumerate(back) if to[i] != j]
+        for i, j in met:
+            if away[i, j] >= 0.45:
+                continue
+            mid = (x.at[-1, i] + y.at[0, j]) / 2
+            for r, k, c in ((x, -1, i), (y, 0, j)):
+                t = 1 - np.abs(r.s - r.s[k]) / min(10, max(r.b - r.a, 1))
+                r.at[:, c] += (mid - r.at[k, c]) * np.clip(t, 0, 1)
 
 
 def _jumps(rows):
