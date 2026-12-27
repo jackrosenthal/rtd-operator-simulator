@@ -246,7 +246,14 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         if a.abs() > b.abs() { a } else { b }
     });
     let large: Vec<Large> = (measured.iter())
-        .map(|(w, c)| Large::new(w, *c, &name, spine))
+        .map(|(w, c)| {
+            let large = Large::new(w, *c, &name, spine, deck.toward);
+            // Some reach across a track.
+            match c.out {
+                Some(out) if out < 0.0 => large,
+                gap => large.beside_track(s, &deck, gap),
+            }
+        })
         .collect();
     for c in &large {
         large_canopy(s, &deck, c, style, &name, &calls);
@@ -693,6 +700,53 @@ impl Deck<'_> {
         contains(self.outline, p.truncate())
     }
 
+    /// From the axis to the middle of the platform, which may bend.
+    fn bend(&self, along: f32) -> f32 {
+        let ends = self.outline.iter().zip(self.outline.iter().cycle().skip(1));
+        let [lo, hi] = ends
+            .filter_map(|(a, b)| {
+                let [a, b] = [a, b].map(|p| {
+                    let p = p - self.center;
+                    Vec2::new(p.dot(self.axis) - along, p.dot(self.toward))
+                });
+                (a.x * b.x < 0.0).then(|| a.y + (b.y - a.y) * a.x / (a.x - b.x))
+            })
+            .fold([f32::MAX, f32::MIN], |[lo, hi], v| [lo.min(v), hi.max(v)]);
+        if lo > hi { 0.0 } else { (lo + hi) / 2.0 }
+    }
+
+    /// Moves a roof across the platform, and narrows the roof where needed, so
+    /// that the roof ends beside the trains.  `out` is the middle of the roof,
+    /// from the platform's axis at `along`.
+    fn beside_trains(
+        &self,
+        s: &Site,
+        along: f32,
+        toward: Vec2,
+        out: f32,
+        half: Vec2,
+    ) -> (f32, f32) {
+        /// Farthest move away from a track, over the walk behind.
+        const BACK: f32 = 1.2;
+        let mut room = [out - half.y - BACK, out + half.y + BACK];
+        let middle = self.at(along, 0.0);
+        for u in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+            let p = middle + (toward.perp() * u * half.x).extend(0.0);
+            let beside = (p.truncate() - self.center).dot(self.axis);
+            let spot = (self.at(beside, self.bend(beside)) - p).truncate();
+            for (x, train) in trains(s, p, toward) {
+                if x > spot.dot(toward) {
+                    room[1] = room[1].min(x - train - 0.12);
+                } else {
+                    room[0] = room[0].max(x + train + 0.12);
+                }
+            }
+        }
+        let [lo, hi] = room;
+        let wide = half.y.min((hi - lo) / 2.0).max(0.5);
+        (out.min(hi - wide).max(lo + wide), wide)
+    }
+
     /// Distance from the track side where canopy posts and benches line up.
     fn spine(&self) -> f32 {
         if self.both {
@@ -842,10 +896,23 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
             continue;
         }
         let heading = d.toward.y.atan2(d.toward.x);
+        // The signs stand out past both edges.
+        const SIGNS: f32 = 0.36;
+        let [front, back] = reach(d.both);
+        let half = (front + back) / 2.0 + SIGNS;
+        let middle = spine + (front - back) / 2.0;
+        let (middle, half) = d.beside_trains(s, along, d.toward, middle, Vec2::new(v.half, half));
+        let front = if d.both {
+            half - SIGNS
+        } else {
+            2.0 * (half - SIGNS) - back
+        };
+        let back = if d.both { front } else { back };
+        let mid = d.at(along, middle - (front - back) / 2.0);
         let f = Frame::facing(s.local(mid), heading);
         let pal = &s.lib.palette;
         for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
-            crossed(b, pal, &f, reach(d.both), v, name, fine);
+            crossed(b, pal, &f, [front, back], v, name, fine);
             direction(b, pal, &f, v.half, [w.north; 2]);
         }
         if v.half < 4.0 {
@@ -890,12 +957,30 @@ impl Shade {
     }
 }
 
+/// Meters from `p` along `toward` to each track beside a platform, and from the
+/// middle of the track to the side of a train.
+fn trains(s: &Site, p: Vec3, toward: Vec2) -> Vec<(f32, f32)> {
+    let tracks = s.streets.tracks(p.truncate(), 12.0).into_iter();
+    tracks
+        .filter(|t| (t.point.z - p.z).abs() < 3.0)
+        .map(|t| {
+            let half = match t.kind {
+                RailKind::LightRail => 1.33,
+                _ => 1.6,
+            };
+            ((t.point - p).truncate().dot(toward), half)
+        })
+        .collect()
+}
+
 /// A canopy measured in aerial photos.
 struct Large {
     cover: landing_roof::Cover,
     shade: Shade,
     /// Side of the platform with the track: 1 toward the track, or -1.
     side: f32,
+    /// The deck's way toward the track, where the canopy stands.
+    toward: Vec2,
     north: bool,
     /// Trains stop on both sides.
     island: bool,
@@ -904,7 +989,41 @@ struct Large {
 }
 
 impl Large {
-    fn new(w: &Way, c: Canopy, name: &str, spine: f32) -> Self {
+    /// Follows the track where the platform bends, and keeps clear of trains.
+    fn beside_track(mut self, s: &Site, d: &Deck, gap: Option<f32>) -> Self {
+        let Vec2 {
+            x: along,
+            y: mut out,
+        } = self.shade.middle;
+        let p = d.at(along, 0.0);
+        let bend = d.bend(along);
+        let beside = |x: f32| (x - bend) * self.side;
+        let near = |t: &&Track| {
+            (t.point.z - p.z).abs() < 3.0 && beside((t.point - p).truncate().dot(d.toward)) > 0.0
+        };
+        let tracks = s.streets.tracks(d.at(along, bend).truncate(), 12.0);
+        let toward = tracks.iter().find(near).map_or(d.toward, |t| {
+            let across = t.dir.perp();
+            across * across.dot(d.toward).signum()
+        });
+        let edge = trains(s, p, toward)
+            .into_iter()
+            .filter(|(x, _)| beside(*x) > 0.0)
+            .min_by(|a, b| beside(a.0).total_cmp(&beside(b.0)));
+        if let (Some(gap), Some((x, train))) = (gap, edge) {
+            out = x - self.side * (train + 0.07 + gap + self.shade.half.y);
+        }
+        self.toward = toward;
+        let (out, wide) = d.beside_trains(s, along, self.toward, out, self.shade.half);
+        if wide < self.shade.half.y && !self.across {
+            self.cover = self.cover.widened(2.0 * wide);
+            self.shade.half.y = wide;
+        }
+        self.shade.middle.y = out;
+        self
+    }
+
+    fn new(w: &Way, c: Canopy, name: &str, spine: f32, toward: Vec2) -> Self {
         let [from, to] = c.along;
         let long = to - from;
         let mut cover = landing_roof::large(name, c.across.unwrap_or(long));
@@ -931,6 +1050,7 @@ impl Large {
                 half: Vec2::new(long, wide) / 2.0,
             },
             side: w.side,
+            toward,
             north: w.north,
             island: c.out.is_none(),
             across: c.across.is_some(),
@@ -998,9 +1118,11 @@ fn commuter_canopy(
 fn large_canopy(s: &mut Site, d: &Deck, c: &Large, style: Style, name: &str, calls: &[Call]) {
     /// Longest canopy with one group of seats.
     const GROUP: f32 = 25.0;
-    let toward = d.toward * c.side;
+    let toward = c.toward * c.side;
     let heading = toward.y.atan2(toward.x);
-    let f = Frame::facing(s.local(d.at(c.shade.middle.x, c.shade.middle.y)), heading);
+    let Vec2 { x: along, y: out } = c.shade.middle;
+    let middle = d.at(along, 0.0) + (c.toward * out).extend(0.0);
+    let f = Frame::facing(s.local(middle), heading);
     let pal = &s.lib.palette;
     let over = if c.across { f.turned(PI / 2.0) } else { f };
     let line = f.moved(0.0, 0.0, c.cover.posts());
