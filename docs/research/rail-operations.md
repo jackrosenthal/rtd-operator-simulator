@@ -106,6 +106,9 @@ with Wikipedia's station descriptions, so all are **I** or **A**.
 - **Union Station.**  Light rail arrives on Track 11 and leaves from Track 12, on
   one center platform, and turns in a tail track beyond.  The A Line uses Track
   1, N uses 2, G uses 7, and B uses 8.  **C** [GTFS][gtfs]
+  Track 11 has a second platform on the FreeRide's side.  Aerial photos of 2018
+  and 2020 show the high block for arriving trains there, on their right, and
+  none on the center platform.  The game opens the doors on both sides.  **I**
 - **Platforms.**  Light rail platforms stand 6 inches above the rail, with a
   high block, 35 inches above the rail, at the front door.  **C** [light rail
   criteria][lrt]  Commuter rail

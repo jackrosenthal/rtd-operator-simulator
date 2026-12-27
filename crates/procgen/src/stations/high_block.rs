@@ -43,21 +43,16 @@ pub(super) struct HighBlock {
 
 impl HighBlock {
     pub const WIDTH: f32 = 1.5;
-}
-
-impl Default for HighBlock {
-    fn default() -> Self {
-        Self {
-            brick: false,
-            green: false,
-            landing: 1.9,
-            ramp: 8.5,
-            low: 0.0,
-            fold: false,
-            roof: false,
-            door: 0.95,
-        }
-    }
+    pub const PLAIN: Self = Self {
+        brick: false,
+        green: false,
+        landing: 1.9,
+        ramp: 8.5,
+        low: 0.0,
+        fold: false,
+        roof: false,
+        door: 0.95,
+    };
 }
 
 /// A place on a ramp: meters from the end of the landing toward the ramp,

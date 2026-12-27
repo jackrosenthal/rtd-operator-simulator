@@ -317,7 +317,7 @@ mode = "light-rail"
 parent_station = "33727"
 platform = "island"
 berths = [
-  { stop_id = "25430", lines = ["C", "E", "W"], travel = "north", track = "11", lat = 39.755422, lon = -105.00297, doors = "left", confidence = "inferred" },
+  { stop_id = "25430", lines = ["C", "E", "W"], travel = "north", track = "11", lat = 39.755422, lon = -105.00297, doors = "right", also = "left", confidence = "inferred" },
   { stop_id = "25434", lines = ["C", "E", "W"], travel = "south", track = "12", lat = 39.755125, lon = -105.003351, doors = "left", confidence = "inferred" },
 ]
 

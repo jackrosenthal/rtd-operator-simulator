@@ -20,7 +20,10 @@ pub const ORIGIN: DVec2 = DVec2::new(-281.0, 239.0);
 pub const ALONG: DVec2 = DVec2::new(0.642_787_609_7, 0.766_044_443_1);
 
 /// Where concrete surrounds the rails of Track 11.
-pub const SLAB: [f64; 2] = [-3.6, 117.0];
+pub const SLAB: [f64; 2] = [-3.6, 119.7];
+/// The platform beside the slab goes on past the walk, this wide.
+pub const PLATFORM: [f64; 2] = [88.0, SLAB[1]];
+pub const PLATFORM_WIDTH: f64 = 6.4;
 /// From the center of a track to the edge of the walk beside the track.
 pub const EDGE: f64 = 1.45;
 /// Curb of the platform above the rails.
@@ -203,6 +206,34 @@ impl SurfaceBuilder {
             let k = end.clamp(0.0, 1.0);
             old + (z - old) * k * k * (3.0 - 2.0 * k)
         };
+        // The plaza lies lower than the platform's far end.
+        const DROP: f64 = 104.0;
+        const BLEND: f64 = 4.0;
+        let platform = |from: f64, to: f64, wide: f64| -> Option<Vec<[f64; 3]>> {
+            steps(from, to, 3.0)
+                .map(|a| {
+                    let v = self.track_11(a)?.0 - EDGE;
+                    Some([a, v - wide, v])
+                })
+                .collect()
+        };
+        let near = platform(PLATFORM[0], DROP, PLATFORM_WIDTH + BLEND)?;
+        let end = platform(DROP, PLATFORM[1], PLATFORM_WIDTH)?;
+        let platform_height = move |q: DVec2, old: f64| {
+            let Some((v, rail)) = self.track_11(q.x) else {
+                return old;
+            };
+            let back = v - EDGE - q.y;
+            // Water runs to the track.
+            let z = rail + STEP + 0.022 * back;
+            let smooth = |k: f64| {
+                let k = k.clamp(0.0, 1.0);
+                k * k * (3.0 - 2.0 * k)
+            };
+            let k =
+                smooth((PLATFORM_WIDTH + BLEND - back) / BLEND) * smooth((q.x - PLATFORM[0]) / 3.0);
+            old + (z - old) * k
+        };
         let slab_height = |q: DVec2, old: f64| self.track_11(q.x).map_or(old, |t| t.1);
         let drive_height = |q: DVec2, old: f64| {
             let Some(l) = self.lane(q.x) else { return old };
@@ -240,6 +271,26 @@ impl SurfaceBuilder {
                     ends: false,
                 },
                 Box::new(walk_height),
+            ),
+            (
+                Strip {
+                    cuts: near,
+                    rows: 8,
+                    ground: Ground::Sidewalk,
+                    faces: [false, true],
+                    ends: true,
+                },
+                Box::new(platform_height),
+            ),
+            (
+                Strip {
+                    cuts: end,
+                    rows: 4,
+                    ground: Ground::Sidewalk,
+                    faces: [true, true],
+                    ends: true,
+                },
+                Box::new(platform_height),
             ),
             (
                 Strip {

@@ -4,7 +4,7 @@
 use glam::{DVec2, Vec2};
 use rtd_core::geo::TileId;
 use rtd_render::{MaterialId, MeshData};
-use rtd_world::surface::freeride::{EDGE, ORIGIN, SLAB, world};
+use rtd_world::surface::freeride::{EDGE, ORIGIN, PLATFORM, PLATFORM_WIDTH, SLAB, world};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
 use crate::drape::{Corner, Drape};
@@ -257,14 +257,18 @@ pub(crate) fn walk(t: &Triangle) -> bool {
 /// Warning strip along Track 11, wider at the doors, with tiles which faded
 /// unevenly.
 fn warning(l: &mut Layer, m: MaterialId, b: &SurfaceBuilder) {
+    /// The block at the far end interrupts the strip.
+    const BLOCK: [f64; 2] = [104.6, 114.7];
     let tile = f64::from(paving::TILE);
-    let tiles = (0..138).map(|i| (7.9 + tile * f64::from(i), tile, [0.0, tile]));
+    let count = ((PLATFORM[1] - 7.9) / tile) as i32;
+    let tiles = (0..count).map(|i| (7.9 + tile * f64::from(i), tile, [0.0, tile]));
     // Doors stand about as far apart as on the cars.
-    let pads = (0..12).flat_map(|i| {
+    let pads = (0..14).flat_map(|i| {
         let a = 15.05 + 6.6 * f64::from(i);
         [0.0, tile].map(|d| (a + d, tile, [tile, 1.12]))
     });
-    for (i, (a, long, reach)) in tiles.chain(pads).enumerate() {
+    let clear = |t: &(f64, f64, _)| t.0 + t.1 < BLOCK[0] || t.0 > BLOCK[1];
+    for (i, (a, long, reach)) in tiles.chain(pads).filter(clear).enumerate() {
         let edge = |a: f64| Some(b.track_11(a)?.0 - EDGE - 0.01);
         let (Some(p), Some(q)) = (edge(a), edge(a + long)) else {
             continue;
@@ -318,6 +322,16 @@ pub(crate) fn lay(
     l.shape(m.pad, rgb(0xa9b2c0), &drive, LIFT, street);
     let all = [[-46.0, -14.0], [92.0, -22.0], [92.0, 24.0], [-46.0, 6.0]];
     l.shape(m.pad, super::CONCRETE, &all, LIFT / 2.0, walk);
+    let edge = |a: f64| Some(b.track_11(a)?.0 - EDGE);
+    if let (Some(p), Some(q)) = (edge(92.0), edge(PLATFORM[1])) {
+        let platform = [
+            [92.0, p - PLATFORM_WIDTH],
+            [PLATFORM[1], q - PLATFORM_WIDTH],
+            [PLATFORM[1], q],
+            [92.0, p],
+        ];
+        l.shape(m.pad, super::CONCRETE, &platform, LIFT / 2.0, walk);
+    }
     let slab = [[-46.0, 0.0], [120.0, 20.0], [120.0, 32.0], [-46.0, 12.0]];
     l.shape(m.pad, super::CONCRETE, &slab, LIFT / 2.0, |t| {
         t.ground == Ground::TrackSlab

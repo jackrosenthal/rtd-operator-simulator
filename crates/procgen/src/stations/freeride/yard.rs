@@ -774,8 +774,8 @@ fn prohibited(b: &mut Builder, p: &Palette, f: &Frame, r: f32) {
 }
 
 /// Sign with the wheelchair symbol, on the rail at the end of the ramp.
-pub(super) fn access(b: &mut Builder, p: &Palette, at: Vec2, level: usize) {
-    let f = Frame::facing(at.extend(0.95), 0.1);
+pub(super) fn access(b: &mut Builder, p: &Palette, at: Vec2, turn: f32, level: usize) {
+    let f = Frame::facing(at.extend(0.95), turn);
     let steel = Skin::new(p.steel, rgb(0xb4b7b7));
     for u in [-0.72, 0.72] {
         b.bar(steel, &f, u - 0.03, u + 0.03, -0.25, 0.85, -0.08, -0.03, 0);

@@ -18,7 +18,7 @@ use rtd_world::surface::freeride::ORIGIN;
 use rtd_world::surface::{TileSurface, freeride as ground};
 
 use super::high_block::{HighBlock, Standing};
-use super::platforms::high_block;
+use super::platforms::{high_block, railing};
 use crate::Placed;
 use crate::kit::{
     Builder, Color, Frame, Rng, Skin, WHITE, bounding_box, contains, rgb, ring, shade,
@@ -83,7 +83,10 @@ pub(crate) fn place(p: Vec2) -> Vec2 {
 
 /// The walk, the drive, and the planters, up to the tracks.
 fn covers(q: Vec2) -> bool {
-    (-46.0..92.0).contains(&q.x) && q.y > -12.0 - q.x.max(0.0) * 0.12 && q.y < rail_side(q.x)
+    let walk = (-46.0..92.0).contains(&q.x) && q.y > -12.0 - q.x.max(0.0) * 0.12;
+    let platform = (92.0..ground::PLATFORM[1] as f32).contains(&q.x)
+        && q.y > rail_side(q.x) - ground::PLATFORM_WIDTH as f32;
+    (walk || platform) && q.y < rail_side(q.x)
 }
 
 /// Edge of Track 11's platform.
@@ -195,6 +198,7 @@ pub(super) fn build(s: &mut Site) {
     y.draw(3, 0.0, canopy::build);
     yard::build(s, &mut y, &ground);
     track_side(s, &mut y);
+    guard(s);
     lights(s, base);
     let turn = Affine3A::from_quat(Quat::from_rotation_z(TURN));
     let lods = y.levels.map(|b| {
@@ -226,9 +230,38 @@ fn lights(s: &mut Site, base: f32) {
     }
 }
 
-/// The ramp to a car's floor, beside Track 11, and the edge of the platform
-/// where the landing ends, in the axes of the yard.
-fn track_ramp(streets: &Streets, surface: &TileSurface) -> Option<(Standing, Vec3)> {
+/// Beside Track 11, where the landing of a high block ends, and which way along
+/// `a` a train there goes.
+const BLOCKS: [(f32, f32, HighBlock); 2] = [
+    (7.6, -1.0, HighBlock::PLAIN),
+    (
+        104.6,
+        1.0,
+        HighBlock {
+            landing: 3.2,
+            ramp: 6.8,
+            door: 1.1,
+            ..HighBlock::PLAIN
+        },
+    ),
+];
+
+/// The ramps to a car's floor beside Track 11.  With each come the edge of the
+/// platform where the landing ends, in the axes of the yard, and the way of the
+/// trains.
+fn track_ramps(streets: &Streets, surface: &TileSurface) -> Vec<(Standing, Vec3, f32)> {
+    let one =
+        |&(a, way, block): &(f32, f32, HighBlock)| track_ramp(streets, surface, a, way, block);
+    BLOCKS.iter().filter_map(one).collect()
+}
+
+fn track_ramp(
+    streets: &Streets,
+    surface: &TileSurface,
+    a: f32,
+    way: f32,
+    block: HighBlock,
+) -> Option<(Standing, Vec3, f32)> {
     let height = |q: Vec2, near: f32| ground_at(surface, world(q), near);
     let base = height(Vec2::new(2.0, 3.0), 1581.0);
     let edge = |a: f32| {
@@ -238,31 +271,60 @@ fn track_ramp(streets: &Streets, surface: &TileSurface) -> Option<(Standing, Vec
         let q = Vec2::new(a, v);
         Some(q.extend(height(q - Vec2::Y * 0.05, base) - base + 0.008))
     };
-    let (p, q) = (edge(7.6)?, edge(5.0)?);
+    let (p, q) = (edge(a)?, edge(a + 2.6 * way)?);
     let turn = Quat::from_rotation_z(TURN);
     let lead = (turn * (p - q).with_z(0.0).normalize()).truncate();
+    let to_track = lead.perp() * -way;
     let ramp = Standing {
-        corner: (world(p.truncate()) - lead.perp() * 0.02).extend(base + p.z - 0.01),
+        corner: (world(p.truncate()) - to_track * 0.02).extend(base + p.z - 0.01),
         lead,
-        to_track: lead.perp(),
-        block: HighBlock::default(),
+        to_track,
+        block,
     };
-    Some((ramp, p))
+    Some((ramp, p, way))
 }
 
-/// The same ramp, on the tile where the ramp stands.
-pub(super) fn ramp(tile: TileId, streets: &Streets, surface: &TileSurface) -> Option<Standing> {
-    (TileId::containing(ORIGIN) == tile)
-        .then(|| track_ramp(streets, surface))?
-        .map(|r| r.0)
+/// The same ramps, on the tile where they stand.
+pub(super) fn ramps(tile: TileId, streets: &Streets, surface: &TileSurface) -> Vec<Standing> {
+    if TileId::containing(ORIGIN) != tile {
+        return Vec::new();
+    }
+    let ramps = track_ramps(streets, surface);
+    ramps.into_iter().map(|r| r.0).collect()
 }
 
 fn track_side(s: &mut Site, y: &mut Yard) {
-    if let Some((ramp, p)) = track_ramp(s.streets, s.input.surface) {
+    for (ramp, p, way) in track_ramps(s.streets, s.input.surface) {
         let f = ramp.frame(s);
         high_block(s, &f, ramp.block);
-        let q = p.truncate() + Vec2::new(0.06, -0.75);
-        y.draw(2, p.z, |b, pal, level| yard::access(b, pal, q, level));
+        let q = p.truncate() + Vec2::new(-0.06 * way, -0.75);
+        let turn = 0.1 + if way > 0.0 { PI } else { 0.0 };
+        y.draw(2, p.z, |b, pal, level| yard::access(b, pal, q, turn, level));
+    }
+}
+
+/// Railing where the end of Track 11's platform stands above the plaza.
+fn guard(s: &mut Site) {
+    const FROM: f32 = 104.2;
+    let to = ground::PLATFORM[1] as f32 - 0.12;
+    let edge = |a: f32| {
+        let q = world(Vec2::new(a, rail_side(a)));
+        let t = *s.streets.tracks(q, 5.0).first()?;
+        Some((place(t.point.truncate()).y - ground::EDGE as f32, t.point.z))
+    };
+    let at = |a: f32, back: f32| {
+        let (v, z) = edge(a)?;
+        let q = world(Vec2::new(a, v - back));
+        Some(s.local(q.extend(s.ground(q, z))))
+    };
+    let back = ground::PLATFORM_WIDTH as f32 - 0.12;
+    let mut line: Vec<Vec3> = (0..=5)
+        .filter_map(|i| at(FROM + (to - FROM) * i as f32 / 5.0, back))
+        .collect();
+    line.extend(at(to, 0.5));
+    for w in line.windows(2) {
+        let pal = &s.lib.palette;
+        railing(&mut s.near, &mut s.far, pal, WHITE_STEEL, w[0], w[1]);
     }
 }
 

@@ -2848,7 +2848,7 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
     let block = HighBlock {
         brick,
         green: brick || style.roof == Roof::Crossed,
-        ..Default::default()
+        ..HighBlock::PLAIN
     };
     // The side, the edge there, which way the ramp leads up along the platform,
     // and where the landing ends.

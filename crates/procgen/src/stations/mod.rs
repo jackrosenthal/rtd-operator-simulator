@@ -525,9 +525,9 @@ pub(crate) fn solids(
         let ramps = platforms::ramps(d, streets, service, surface);
         ramps.into_iter().map(move |r| r.walk(Some(d)))
     };
-    let beside = freeride::ramp(tile.id, streets, surface);
+    let beside = freeride::ramps(tile.id, streets, surface);
     let ramps = surface.decks.iter().flat_map(on_deck);
-    let ramps = ramps.chain(beside.map(|r| r.walk(None)));
+    let ramps = ramps.chain(beside.into_iter().map(|r| r.walk(None)));
     let (ramps, bodies): (Vec<_>, Vec<_>) = ramps.unzip();
     out.extend(bodies.into_iter().flatten());
     Fixed { solids: out, ramps }
