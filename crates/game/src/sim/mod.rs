@@ -346,12 +346,17 @@ impl Sim {
         let mut assignment = Planner::new(&day)
             .assignment(vehicle, &piece, "21070")
             .context("the block has no work")?;
-        if job.spec.is_some() {
-            let car = &mut assignment.pieces[0].vehicle;
-            let (number, cars) = (std::mem::take(&mut car.number), car.cars);
-            *car = rtd_ops::plan::Vehicle::new(number, &spec);
-            car.cars = cars;
-        }
+        let numbers = if job.numbers.is_empty() {
+            equipment.fleet_numbers.clone()
+        } else {
+            job.numbers.clone()
+        };
+        let car = &mut assignment.pieces[0].vehicle;
+        let number = numbers.first().map_or_else(String::new, u32::to_string);
+        *car = rtd_ops::plan::Vehicle {
+            cars: car.cars,
+            ..rtd_ops::plan::Vehicle::new(number, &spec)
+        };
         let cars = usize::from(assignment.pieces[0].vehicle.cars);
         let report = f64::from(assignment.pieces[0].starts_at().0) - REPORT_EARLY;
         let mut rates = rtd_ops::incidents::Rates::default();
@@ -417,7 +422,6 @@ impl Sim {
         } else {
             Player::Bus(Box::new(Bus::new(&spec)))
         };
-        let numbers = day.vehicle(vehicle).equipment.fleet_numbers.clone();
         let cabins = cabin::cabins(&spec, &numbers, player.states().len());
         let controls = cab::at_rest(&spec);
         let density = f64::from(realism.traffic);

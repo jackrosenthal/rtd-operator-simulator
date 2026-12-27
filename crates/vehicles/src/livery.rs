@@ -7,6 +7,7 @@
 //! [`Scheme::marks`].
 
 use std::collections::{BTreeMap, HashMap};
+use std::ops::RangeInclusive;
 use std::sync::{LazyLock, Mutex};
 
 use anyhow::{Context, Result};
@@ -84,6 +85,10 @@ struct Slot {
 #[derive(Deserialize)]
 struct Entry {
     id: String,
+    /// Groups have no name.
+    #[serde(default)]
+    name: String,
+    note: Option<String>,
     #[serde(default)]
     vehicles: Vec<String>,
     #[serde(default)]
@@ -221,11 +226,72 @@ impl Book {
 
 static BOOK: LazyLock<Book> = LazyLock::new(|| Book::load().expect("bundled liveries"));
 
-fn listed(ranges: &[String], number: u32) -> bool {
-    ranges.iter().any(|r| {
+/// Expands entries such as `6235` and `6229-6231`.
+fn numbers(ranges: &[String]) -> impl Iterator<Item = RangeInclusive<u32>> + '_ {
+    ranges.iter().filter_map(|r| {
         let (a, b) = r.split_once('-').unwrap_or((r, r));
-        matches!((a.parse(), b.parse()), (Ok(a), Ok(b)) if (a..=b).contains(&number))
+        Some(a.parse().ok()?..=b.parse().ok()?)
     })
+}
+
+fn listed(ranges: &[String], number: u32) -> bool {
+    numbers(ranges).any(|r| r.contains(&number))
+}
+
+/// A livery which a type of vehicle wears or wore.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Livery {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// What a viewer should know, e.g., that no photo shows the real bus.
+    pub note: Option<&'static str>,
+    /// No vehicle wears the livery today.
+    pub retired: bool,
+}
+
+impl Livery {
+    /// The liveries of a type, today's before the retired ones.
+    pub fn all(vehicle: &str) -> Vec<Self> {
+        let entries = BOOK.placement.livery.iter();
+        let mut all: Vec<_> = entries
+            .filter(|e| e.wears(vehicle))
+            .map(|e| Self {
+                id: &e.id,
+                name: &e.name,
+                note: e.note.as_deref(),
+                retired: e.retired,
+            })
+            .collect();
+        all.sort_by_key(|l| l.retired);
+        all
+    }
+
+    /// Fleet numbers of the vehicles which wear or wore the livery.  Empty
+    /// where the number does not decide the livery, or is unknown.
+    pub fn numbers(&self, spec: &VehicleSpec) -> Vec<u32> {
+        let mut entries = BOOK.placement.livery.iter();
+        let Some(entry) = entries.find(|e| e.id == self.id && e.wears(&spec.id)) else {
+            return Vec::new();
+        };
+        let fleet = || numbers(&spec.fleet_numbers).flatten();
+        if entry.fleet.is_empty() {
+            return fleet()
+                .filter(|&number| {
+                    let who = Identity {
+                        number,
+                        garage: String::new(),
+                    };
+                    entry.retired || Scheme::entry(&spec.id, &who).is_some_and(|e| e.id == self.id)
+                })
+                .collect();
+        }
+        let own: Vec<u32> = fleet().filter(|&n| listed(&entry.fleet, n)).collect();
+        if own.is_empty() {
+            // Another operator's buses have numbers of a different series.
+            return numbers(&entry.fleet).flatten().collect();
+        }
+        own
+    }
 }
 
 fn hex(color: &str) -> u32 {
@@ -301,23 +367,16 @@ impl Scheme {
     /// Livery that `who` wears, or `None` when no livery lists the vehicle.
     /// Vehicles with equal schemes can share an image.
     pub fn of(vehicle: &str, who: &Identity) -> Option<Self> {
-        let fits = |e: &&Entry| !e.retired && e.wears(vehicle);
-        let all = &BOOK.placement.livery;
-        let entry = all
-            .iter()
-            .filter(fits)
-            .find(|e| listed(&e.fleet, who.number))
-            .or_else(|| all.iter().filter(fits).find(|e| e.default))?;
-        Self::from_entry(entry, who)
+        Self::from_entry(Self::entry(vehicle, who)?, who)
     }
 
-    /// Ids of the historical liveries that a vehicle type can wear, for
-    /// [`Scheme::named`].
-    pub fn retired(vehicle: &str) -> Vec<&'static str> {
+    fn entry(vehicle: &str, who: &Identity) -> Option<&'static Entry> {
         let all = BOOK.placement.livery.iter();
-        all.filter(|e| e.retired && e.wears(vehicle))
-            .map(|e| e.id.as_str())
-            .collect()
+        let fits = || all.clone().filter(|e| !e.retired && e.wears(vehicle));
+        fits()
+            .find(|e| listed(&e.fleet, who.number))
+            .or_else(|| fits().find(|e| e.default))
+            .or_else(|| fits().next())
     }
 
     /// The livery with an id, whatever the fleet number.
@@ -985,5 +1044,25 @@ mod tests {
         for f in p.ads.values().flat_map(|s| &s.files) {
             art(f);
         }
+    }
+
+    #[test]
+    fn each_livery_has_the_numbers_which_wore_it() {
+        let numbers = |vehicle: &str, id: &str| {
+            let specs = rtd_core::assets::vehicle_specs().unwrap();
+            let spec = specs.iter().find(|s| s.id == vehicle).unwrap();
+            let all = Livery::all(vehicle);
+            let livery = all.iter().find(|l| l.id == id).unwrap();
+            livery.numbers(spec)
+        };
+        assert_eq!(
+            numbers("gillig-lf40-6000", "new-rtd"),
+            [6229, 6230, 6231, 6235]
+        );
+        // Whatever number no other livery lists.
+        let ordinary = numbers("gillig-lf40-6000", "legacy-bus");
+        assert!(ordinary.contains(&6216) && !ordinary.contains(&6217));
+        // Another operator's numbers.
+        assert_eq!(numbers("gillig-lf29-3000", "boulder-hop")[0], 21);
     }
 }

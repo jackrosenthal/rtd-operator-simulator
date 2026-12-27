@@ -50,9 +50,12 @@ pub struct WorkArgs {
     /// Drive this vehicle type instead of the schedule's, e.g., gillig-lf40-6300.
     #[arg(long)]
     pub vehicle: Option<String>,
-    /// Wear a retired livery, e.g., boulder-bolt on a 40-foot Gillig.
+    /// Wear this livery, e.g., boulder-bolt on a 40-foot Gillig of 2014.
     #[arg(long)]
     pub livery: Option<String>,
+    /// Drive the vehicle with this fleet number; once per car of a train.
+    #[arg(long)]
+    pub number: Vec<u32>,
     #[arg(long, value_enum, default_value = "climate")]
     pub weather: weather::Choice,
     /// Report at the garage instead of starting at the first stop.
@@ -146,17 +149,22 @@ impl WorkArgs {
                     .with_context(|| format!("no vehicle type is called {id}"))
             })
             .transpose()?;
-        if let Some(livery) = &self.livery {
-            let worn = spec.or(vehicle.equipment.spec);
-            let choices = worn.map_or_else(Vec::new, |s| {
-                rtd_vehicles::Scheme::retired(&specs[s.0 as usize].id)
-            });
+        let kind = spec.or(vehicle.equipment.spec);
+        if let (Some(livery), Some(s)) = (&self.livery, kind) {
+            let all = rtd_vehicles::Livery::all(&specs[s.0 as usize].id);
+            let choices: Vec<_> = all.iter().map(|l| l.id).collect();
             anyhow::ensure!(
                 choices.contains(&livery.as_str()),
-                "the vehicle cannot wear {livery}; choices: {}",
+                "the vehicle never wore {livery}; choices: {}",
                 choices.join(", ")
             );
         }
+        let numbers = match kind {
+            Some(s) if self.number.is_empty() => {
+                crate::fleet::numbers(&day, v, s, self.livery.as_deref())
+            }
+            _ => self.number.clone(),
+        };
         Ok(Job {
             date,
             block: vehicle.block,
@@ -170,6 +178,7 @@ impl WorkArgs {
             },
             spec,
             livery: self.livery.clone(),
+            numbers,
             weather: self.weather,
             seed: self.seed.unwrap_or_else(|| seed_for(date, vehicle.block)),
         })

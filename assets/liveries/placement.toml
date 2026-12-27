@@ -25,8 +25,10 @@
 # scheme on one kind of vehicle.
 #
 #   id        scheme, as in assets/service/liveries.toml
-#   vehicles  vehicle ids, as in assets/vehicles
-#   fleet     fleet numbers that wear the scheme, e.g., ["6222-6228"]
+#   name      shown where the player picks a vehicle
+#   note      optional, shown with the name
+#   vehicles  ids of the vehicles that wore the scheme, as in assets/vehicles
+#   fleet     fleet numbers that wear or wore the scheme, e.g., ["6222-6228"]
 #   default   the scheme for the vehicle's numbers that no other entry lists
 #   retired   a historical livery, not on the road today
 #             An entry with no fleet, default, or retired key is optional.
@@ -329,6 +331,7 @@ garages = ["C", "D", "E", "F", "L", "X"]
 
 [[livery]]
 id = "boulder-skip"
+name = "SKIP"
 vehicles = ["gillig-lf40-6000"]
 fleet = ["6222-6228"]
 base = "#0E7BA6"
@@ -700,6 +703,7 @@ evidence = "6225 and 6226, 2025"
 
 [[livery]]
 id = "boulder-dash"
+name = "DASH"
 vehicles = ["gillig-lf40-6000"]
 fleet = ["6217-6221"]
 base = "#A3BA57"
@@ -1122,7 +1126,8 @@ evidence = "6225 and 6226, 2025"
 
 [[livery]]
 id = "new-rtd"
-vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+name = "Current RTD"
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
 fleet = ["6229-6231", "6235", "6501-6697"]
 base = "#F4F4F0"
 groups = ["gillig-ends", "gillig-40-sides"]
@@ -1402,6 +1407,7 @@ evidence = "6226, 2025-05-05"
 
 [[livery]]
 id = "new-rtd"
+name = "Current RTD"
 vehicles = ["gillig-lf29-3000"]
 default = true
 base = "#F4F4F0"
@@ -1707,7 +1713,8 @@ evidence = "3006X"
 
 [[livery]]
 id = "legacy-bus"
-vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+name = "TheRide"
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
 default = true
 base = "#F1F0EB"
 groups = ["gillig-ends", "gillig-40-sides"]
@@ -2177,6 +2184,7 @@ evidence = "3642, 3615, 3706, 3713, 3721, and 3728, 2025, from above"
 
 [[livery]]
 id = "flatiron-flyer"
+name = "Flatiron Flyer"
 vehicles = ["mci-d4500ct-3600"]
 fleet = ["3601-3659", "3661-3674"]
 base = "#1A2450"
@@ -2398,6 +2406,7 @@ evidence = "3608 and 3635, 2026"
 
 [[livery]]
 id = "legacy-coach"
+name = "TheRide"
 vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
 default = true
 base = "#F1F0EB"
@@ -2650,6 +2659,7 @@ wheel = [[2.28, 0.51, 0.51], [10.33, 0.51, 0.51]]
 
 [[livery]]
 id = "free-mall-ride"
+name = "Free MallRide"
 vehicles = ["byd-k10mr-1650"]
 default = true
 base = "#D2202F"
@@ -3072,6 +3082,7 @@ wheel = [[2.18, 0.5, 0.5], [8.0, 0.5, 0.5], [15.44, 0.5, 0.5]]
 
 [[livery]]
 id = "metroride"
+name = "MetroRide"
 vehicles = ["newflyer-xd60-1800"]
 default = true
 base = "#B4B7BA"
@@ -3494,6 +3505,7 @@ evidence = "1801, 1802, and 1812"
 
 [[livery]]
 id = "legacy-bus"
+name = "TheRide"
 vehicles = ["newflyer-xd60-9300", "newflyer-xd60-9300-colfax"]
 default = true
 base = "#F1F0EB"
@@ -3971,7 +3983,10 @@ wheel = [[0.95, 0.36, 0.36], [4.96, 0.36, 0.36]]
 
 [[livery]]
 id = "flexride"
+name = "FlexRide"
 vehicles = ["ford-e450-cutaway"]
+# Seen in photos.
+fleet = ["416-417", "422", "425", "483"]
 default = true
 base = "#F3F3F1"
 evidence = "416V, 417V, 422V, 425M, and 483V"
@@ -4262,7 +4277,10 @@ evidence = "425M, 2023"
 
 [[livery]]
 id = "access-a-ride"
+name = "Access-a-Ride"
 vehicles = ["ford-e450-access-a-ride"]
+# Seen in photos.
+fleet = ["458", "361"]
 base = "#F3F3F1"
 default = true
 evidence = "458T, 2026.  361M, 2023, wears the same curb side.  The service, not the number, decides the scheme"
@@ -4588,6 +4606,7 @@ wheel = [[3.78, 0.36, 0.36], [5.58, 0.36, 0.36], [11.5, 0.36, 0.36], [13.3, 0.36
 
 [[livery]]
 id = "light-rail"
+name = "TheRide"
 vehicles = ["siemens-sd100", "siemens-sd160"]
 default = true
 base = "#F1F1EE"
@@ -5132,6 +5151,7 @@ wheel = [[2.61, 0.41, 0.41], [5.2, 0.41, 0.41], [20.75, 0.41, 0.41], [23.34, 0.4
 
 [[livery]]
 id = "commuter-rail"
+name = "Commuter Rail"
 vehicles = ["rotem-silverliner-v"]
 default = true
 base = "#CBC9C5"
@@ -5769,7 +5789,11 @@ evidence = "4003 and 4046"
 
 [[livery]]
 id = "boulder-stampede"
-vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+name = "STAMPEDE"
+vehicles = ["gillig-lf40-6000"]
+# Inferred: a 2016 agreement lists 20 wrapped buses of the 6000 series, incl.
+# five DASH and seven SKIP, which leaves the numbers after them.
+fleet = ["6229-6236"]
 retired = true
 base = "#B69D5C"
 evidence = "5212, 2019-05-10, street side and front.  The University's mark behind the operator's window is left out"
@@ -6089,6 +6113,8 @@ evidence = "5212, 2019-05-10; the rear is inferred"
 
 [[livery]]
 id = "boulder-jump"
+name = "JUMP"
+note = "Older 30-foot buses wore this design."
 vehicles = ["gillig-lf29-3000"]
 retired = true
 base = "#B5312D"
@@ -6340,7 +6366,11 @@ evidence = "undated photo in the user's Boulder bus graphics archive; the front 
 
 [[livery]]
 id = "boulder-bound"
-vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+name = "BOUND"
+note = "Drawn from a sticker of the design.  No photo of the bus was found."
+vehicles = ["gillig-lf40-6000"]
+# Inferred: as STAMPEDE.
+fleet = ["6229-6236"]
 retired = true
 base = "#0039DD"
 evidence = "the City of Boulder's sticker; no photo of a bus was found"
@@ -6531,7 +6561,9 @@ evidence = "the City of Boulder's sticker; no photo of a bus was found"
 
 [[livery]]
 id = "boulder-bolt"
-vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+name = "BOLT"
+note = "Drawn from a sticker of the design.  No photo shows a bus which wore it."
+vehicles = ["gillig-lf40-6000"]
 retired = true
 base = "#F26A12"
 evidence = "the City of Boulder's sticker; no photo of a bus was found"
@@ -6726,6 +6758,8 @@ evidence = "the City of Boulder's sticker; no photo of a bus was found"
 
 [[livery]]
 id = "boulder-hop"
+name = "HOP"
+note = "Via runs the HOP in Boulder."
 vehicles = ["gillig-lf29-3000"]
 fleet = ["21-31"]
 base = "#EC6A2C"

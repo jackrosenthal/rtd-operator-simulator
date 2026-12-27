@@ -38,7 +38,14 @@ impl Sim {
 
     /// Fleet number of the bus which the garage sends for a trade.
     pub(super) fn spare_bus(&self) -> String {
-        let number = self.day.spare(self.vehicle);
+        let spec = self.job.spec;
+        let spec = spec.or(self.day.vehicle(self.vehicle).equipment.spec);
+        let livery = self.job.livery.as_deref();
+        let number = spec.and_then(|s| {
+            crate::fleet::candidates(&self.day, self.vehicle, s, livery)
+                .into_iter()
+                .find(|n| !self.numbers.contains(n))
+        });
         number.map_or_else(|| self.ops.status().vehicle, |n| n.to_string())
     }
 

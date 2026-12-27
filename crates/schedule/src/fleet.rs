@@ -132,18 +132,10 @@ impl Lot<'_> {
         spec: SpecIx,
     ) -> &'p [u32] {
         pools.entry((garage, spec)).or_insert_with(|| {
-            let mut all: Vec<u32> = match garage {
+            let mut all = match garage {
                 Some(g) => curated.rosters.get(&(g, spec)).cloned().unwrap_or_default(),
-                None => {
-                    let homes = curated.rosters.iter().filter(|(k, _)| k.1 == spec);
-                    homes.flat_map(|(_, numbers)| numbers).copied().collect()
-                }
+                None => curated.kept(spec),
             };
-            // No file lists rail cars by yard.
-            if all.is_empty() && garage.is_none() {
-                let numbers = fleet_numbers(&curated.specs[spec.0 as usize].fleet_numbers);
-                all.extend(numbers.filter(|n| !curated.idle_cars.contains(n)));
-            }
             all.sort_by_key(|&n| seeded::hash((n, day)));
             all
         })

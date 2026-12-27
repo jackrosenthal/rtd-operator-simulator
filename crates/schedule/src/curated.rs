@@ -315,6 +315,18 @@ pub(crate) fn fleet_numbers(ranges: &[String]) -> impl Iterator<Item = u32> + '_
 }
 
 impl Curated {
+    /// Fleet numbers of a type in service, at whichever garage.
+    pub(crate) fn kept(&self, spec: SpecIx) -> Vec<u32> {
+        let homes = self.rosters.iter().filter(|(k, _)| k.1 == spec);
+        let mut all: Vec<u32> = homes.flat_map(|(_, n)| n).copied().collect();
+        // No file lists rail cars by yard.
+        if all.is_empty() {
+            let numbers = fleet_numbers(&self.specs[spec.0 as usize].fleet_numbers);
+            all.extend(numbers.filter(|n| !self.idle_cars.contains(n)));
+        }
+        all
+    }
+
     /// Reads whichever files exist.
     pub fn load() -> Result<Self> {
         let mut out = Self {

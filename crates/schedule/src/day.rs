@@ -5,13 +5,13 @@ use glam::DVec3;
 use jiff::civil::Date;
 use rtd_core::network::*;
 use rtd_core::time::ServiceTime;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::calendar::{self, DayType};
-use crate::curated::GarageIx;
+use crate::curated::{GarageIx, SpecIx};
 use crate::fleet::{self, Equipment};
 use crate::motion::{self, Placement};
-use crate::{Schedule, Timeline};
+use crate::{Schedule, Timeline, seeded};
 
 /// Index into [`Day::vehicles`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -170,17 +170,33 @@ impl Day {
         &self.vehicles[v.ix()]
     }
 
-    /// The fleet number of a vehicle of the same type which stays in the garage
-    /// all day, e.g., for a trade.
-    pub fn spare(&self, v: VehicleIx) -> Option<u32> {
+    /// Fleet numbers of a type, best first for the work of `v`: the number which
+    /// the schedule gives `v`, then vehicles which stay in the garage all day,
+    /// and then those out on other work, each from the garage of `v` first.
+    pub fn fleet(&self, v: VehicleIx, spec: SpecIx) -> Vec<u32> {
         let vehicle = self.vehicle(v);
-        let key = (vehicle.garage?, vehicle.equipment.spec?);
-        let out = |n| {
-            let mut all = self.vehicles.iter();
-            all.any(|v| v.equipment.fleet_numbers.contains(&n))
-        };
-        let roster = self.schedule.curated.rosters.get(&key)?;
-        roster.iter().copied().find(|&n| !out(n))
+        let curated = &self.schedule.curated;
+        let given = vehicle.equipment.fleet_numbers.first();
+        let given = given.filter(|_| vehicle.equipment.spec == Some(spec));
+        let others = self.vehicles.iter();
+        let out: FxHashSet<u32> = others
+            .flat_map(|v| v.equipment.fleet_numbers.iter().copied())
+            .collect();
+        let home = vehicle
+            .garage
+            .and_then(|g| curated.rosters.get(&(g, spec)))
+            .map_or(&[][..], Vec::as_slice);
+        let day = calendar::ymd(self.date);
+        let mut all = curated.kept(spec);
+        all.sort_by_key(|n| {
+            (
+                Some(n) != given,
+                out.contains(n),
+                !home.contains(n),
+                seeded::hash((*n, day)),
+            )
+        });
+        all
     }
 
     /// The vehicle working a block, e.g., to follow a vehicle from one `Day`

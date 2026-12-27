@@ -36,8 +36,10 @@ pub struct Job {
     pub begin: Begin,
     /// Replaces the schedule's vehicle type.
     pub spec: Option<SpecIx>,
-    /// Id of a retired livery to wear instead of the current one.
+    /// Id of the livery; without one, the fleet number decides.
     pub livery: Option<String>,
+    /// Fleet number of each car; empty for the schedule's.
+    pub numbers: Vec<u32>,
     pub weather: weather::Choice,
     pub seed: u64,
 }

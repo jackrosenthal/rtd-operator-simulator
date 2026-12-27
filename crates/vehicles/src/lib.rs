@@ -33,7 +33,7 @@ pub mod tiles;
 pub use animate::{
     Animator, Drive, Input, Key, Path, Pose, Signals, control_position, operate, pick,
 };
-pub use livery::{Identity, Scheme};
+pub use livery::{Identity, Livery, Scheme};
 pub use model::{
     Beam, Cargo, CargoKind, Control, ControlKind, Level, Mirror, Motion, Node, Screen,
     VehicleModel, WiperSpec,

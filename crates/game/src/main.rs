@@ -8,6 +8,7 @@ mod data;
 mod devices;
 mod explore;
 mod files;
+mod fleet;
 mod headless;
 mod input;
 mod job;

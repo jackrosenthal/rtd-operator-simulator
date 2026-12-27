@@ -9,8 +9,7 @@ use rtd_core::network::{Mode, RouteIx};
 use rtd_core::time::ServiceTime;
 use rtd_core::vehicle::VehicleClass;
 use rtd_passengers::TripPlan;
-use rtd_schedule::{Confidence, Day, DayType, GarageIx, Piece, SpecIx, TripQuery, VehicleIx};
-use rtd_vehicles::Scheme;
+use rtd_schedule::{Day, DayType, GarageIx, Piece, TripQuery, VehicleIx};
 
 use super::map::RouteMap;
 use super::theme::{AMBER, LINE, MUTED, RAISED, TEXT};
@@ -43,7 +42,6 @@ struct Detail {
     pieces: usize,
     riders: TripPlan,
     map: RouteMap,
-    specs: Vec<(SpecIx, Confidence)>,
 }
 
 pub struct WorkScreen {
@@ -59,8 +57,6 @@ pub struct WorkScreen {
     rows: Vec<Row>,
     scroll: bool,
     detail: Option<Detail>,
-    spec: Option<SpecIx>,
-    livery: Option<&'static str>,
     begin: Begin,
     weather: weather::Choice,
 }
@@ -68,6 +64,7 @@ pub struct WorkScreen {
 pub enum Outcome {
     Stay,
     Back,
+    /// With the schedule's vehicle; the player picks one next.
     Drive(Box<Job>),
 }
 
@@ -108,8 +105,6 @@ impl WorkScreen {
             rows: Vec::new(),
             scroll: false,
             detail: None,
-            spec: None,
-            livery: None,
             begin: Begin::FirstStop,
             weather: weather::Choice::Climate,
         };
@@ -220,18 +215,6 @@ impl WorkScreen {
             TripPlan::from_network(net, catalog.ridership.as_deref(), v.trips[trip], |_| None);
         let pattern = &net.patterns[net.trips[v.trips[trip].ix()].pattern.ix()];
         let map = RouteMap::new(net, pattern);
-        let route = &net.routes[pattern.route.ix()];
-        let mut specs = Vec::new();
-        if let Some(a) = catalog.schedule.curated.routes.get(&route.id) {
-            specs.extend(a.vehicles.iter().map(|&s| (s, a.confidence)));
-            specs.extend(a.alternates.iter().map(|&s| (s, a.confidence)));
-        }
-        if let Some(s) = v.equipment.spec
-            && !specs.iter().any(|x| x.0 == s)
-        {
-            specs.insert(0, (s, v.equipment.confidence));
-        }
-        self.spec = v.equipment.spec;
         self.detail = Some(Detail {
             vehicle,
             trip,
@@ -239,7 +222,6 @@ impl WorkScreen {
             piece,
             riders,
             map,
-            specs,
         });
     }
 
@@ -483,6 +465,7 @@ impl WorkScreen {
         let net = &catalog.schedule.net;
         let curated = &catalog.schedule.curated;
         let v = day.vehicle(d.vehicle);
+        let kind = v.equipment.spec.map(|s| &curated.specs[s.0 as usize]);
         let line = day.timeline(d.vehicle, d.trip);
         let route = &net.routes[line.pattern.route.ix()];
         ui.horizontal(|ui| {
@@ -535,53 +518,11 @@ impl WorkScreen {
                 }
                 theme::field(ui, "Garage", |ui| ui.label(garage));
                 theme::field(ui, "Vehicle", |ui| {
-                    if d.specs.is_empty() {
-                        ui.label("Unknown");
-                    }
-                    let mut chosen = self.spec;
-                    let label = |s: SpecIx| {
-                        let spec = &curated.specs[s.0 as usize];
-                        format!("{} {}", spec.manufacturer, spec.model)
-                    };
-                    egui::ComboBox::from_id_salt("vehicle")
-                        .width(260.0)
-                        .selected_text(chosen.map_or_else(String::new, label))
-                        .show_ui(ui, |ui| {
-                            for (s, _) in &d.specs {
-                                ui.selectable_value(&mut chosen, Some(*s), label(*s));
-                            }
-                        });
-                    self.spec = chosen;
+                    ui.label(kind.map_or_else(
+                        || "Unknown".into(),
+                        |s| format!("{} {}", s.manufacturer, s.model),
+                    ))
                 });
-                if let Some((s, c)) = d.specs.iter().find(|s| Some(s.0) == self.spec) {
-                    let class = mode_name(curated.specs[s.0 as usize].class);
-                    let text = match c {
-                        Confidence::Confirmed => "RTD uses this vehicle on this route.",
-                        Confidence::Inferred => "Based on vehicles seen on this route.",
-                        Confidence::Assumed => {
-                            "A good guess: RTD does not say which vehicles run here."
-                        }
-                    };
-                    theme::field(ui, "", |ui| theme::note(ui, format!("{class}.  {text}")));
-                }
-                let retired = self
-                    .spec
-                    .map(|s| Scheme::retired(&curated.specs[s.0 as usize].id))
-                    .unwrap_or_default();
-                self.livery = self.livery.filter(|l| retired.contains(l));
-                if !retired.is_empty() {
-                    theme::field(ui, "Livery", |ui| {
-                        egui::ComboBox::from_id_salt("livery")
-                            .width(260.0)
-                            .selected_text(livery_name(self.livery))
-                            .show_ui(ui, |ui| {
-                                for l in std::iter::once(None).chain(retired.into_iter().map(Some))
-                                {
-                                    ui.selectable_value(&mut self.livery, l, livery_name(l));
-                                }
-                            });
-                    });
-                }
                 theme::field(ui, "Weather", |ui| {
                     egui::ComboBox::from_id_salt("weather")
                         .width(260.0)
@@ -620,39 +561,25 @@ impl WorkScreen {
                 }
             });
         ui.add_space(6.0);
-        let go = theme::primary(
-            ui,
-            if self.begin == Begin::Free {
-                "Drive"
-            } else {
-                "Start shift"
-            },
-            self.spec.is_some(),
-        );
-        go.then(|| Job {
+        let pick = if v.mode == Mode::Bus {
+            "Pick your bus"
+        } else {
+            "Pick your train"
+        };
+        theme::primary(ui, pick, kind.is_some()).then(|| Job {
             date: day.date,
             block: v.block,
             block_date: v.date,
             trip: d.trip,
             stop: 0,
             begin: self.begin,
-            spec: self.spec,
-            livery: self.livery.map(str::to_owned),
+            spec: v.equipment.spec,
+            livery: None,
+            numbers: Vec::new(),
             weather: self.weather,
             seed: crate::job::seed_for(day.date, v.block),
         })
     }
-}
-
-/// Retired liveries belong to Boulder's named routes, e.g., `boulder-bolt`.
-fn livery_name(id: Option<&str>) -> String {
-    id.map_or_else(
-        || "Current".into(),
-        |id| {
-            let name = id.trim_start_matches("boulder-").to_uppercase();
-            format!("{name}, retired")
-        },
-    )
 }
 
 /// A selectable line, painted by `paint`.
