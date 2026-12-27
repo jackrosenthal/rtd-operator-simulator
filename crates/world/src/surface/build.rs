@@ -1098,8 +1098,8 @@ impl Inputs<'_> {
     fn bores(&self) -> Region {
         /// Meters past the mouth of a tunnel for trains which stay open.
         const FACE: f64 = 2.5;
-        /// Land this far above the floor is in the way of trains.
-        const RISE: f64 = 0.5;
+        /// Land slopes up to a street on the lid within this distance.
+        const APRON: f64 = 20.0;
         let (lo, hi) = (self.origin - 9.0, self.origin + TILE_SIZE + 9.0);
         let (b, graph, tracks) = (self.builder, &self.builder.roads, &self.builder.rails);
         let roads = b.edges_within(lo, hi).into_iter().map(|e| {
@@ -1117,7 +1117,7 @@ impl Inputs<'_> {
             (r.tunnel, &r.points, 2.9, Some(b.rail_part(e)), mouths)
         });
         // Streets on the lid of a tunnel lie higher than the graded land beside.
-        let streets = b.edges_within(lo, hi).into_iter();
+        let streets = b.edges_within(lo - 24.0, hi + 24.0).into_iter();
         let streets: Vec<&RoadEdge> = streets
             .map(|e| &graph.edges[e.ix()])
             .filter(|r| drivable(r.class) && !r.tunnel && !r.bridge)
@@ -1146,7 +1146,7 @@ impl Inputs<'_> {
             // Meters along the line, the lowest and highest points above the
             // floor, and whether the mouth is close.
             let (mut cover, mut walked, mut hill) = (Vec::new(), 0.0, f64::MIN);
-            let mut leaves = false;
+            let mut lid = false;
             let whole: f64 = line.windows(2).map(|w| w[0].distance(w[1])).sum();
             for (w, z) in line.windows(2).zip(points.windows(2)) {
                 let d = w[0].distance(w[1]);
@@ -1155,11 +1155,13 @@ impl Inputs<'_> {
                 for i in 0..=k as usize {
                     let t = i as f64 / k;
                     let q = w[0].lerp(w[1], t);
+                    let floor = z[0][2] as f64 + (z[1][2] - z[0][2]) as f64 * t;
+                    let s = walked + d * t;
                     if q.min_element() < 0.0 || q.max_element() > TILE_SIZE {
-                        leaves = true;
+                        let near = mouths[0] && s < APRON || mouths[1] && whole - s < APRON;
+                        lid |= near && street(q) - floor > 3.0;
                         continue;
                     }
-                    let floor = z[0][2] as f64 + (z[1][2] - z[0][2]) as f64 * t;
                     // A hillside may cover one side alone.
                     let beside = [-0.8, 0.0, 0.8].map(|o| q + across * o);
                     let land = beside.map(|q| elevation(&self.tile.terrain, q) - floor);
@@ -1172,7 +1174,6 @@ impl Inputs<'_> {
                     let [low, high] =
                         [f64::min, f64::max].map(|f| over.into_iter().fold(over[1], f));
                     hill = hill.max(land.into_iter().fold(land[1], f64::min));
-                    let s = walked + d * t;
                     let face = mouths[0] && s < FACE || mouths[1] && whole - s < FACE;
                     cover.push((s, low, high, face));
                 }
@@ -1183,16 +1184,13 @@ impl Inputs<'_> {
                 let d = deepest.entry(part).or_insert(deep);
                 *d = d.max(deep);
             }
-            // The hill over a mouth by the tile's side rises in the next tile.
-            let rises = cover.iter().any(|c| c.2 > RISE);
-            let rises = rises && leaves && mouths.contains(&true);
-            covers.push((line, cover, half, part, hill, rises));
+            covers.push((line, cover, half, part, hill, lid));
         }
         let mut out = Vec::new();
-        for (line, cover, half, part, hill, rises) in covers {
+        for (line, cover, half, part, hill, lid) in covers {
             let ceiling = if hill >= CEILING {
                 CEILING
-            } else if rises || part.is_some_and(|p| deepest[&p] >= LOW_CEILING) {
+            } else if lid || part.is_some_and(|p| deepest[&p] >= LOW_CEILING) {
                 LOW_CEILING
             } else {
                 // A passage through a building has no hill above.
