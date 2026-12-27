@@ -34,6 +34,9 @@ pub(super) struct Underpass {
     /// Color of a strip of the floor along each wall, and the width.
     strip: Option<(Finish, f32)>,
     lamps: Lamps,
+    /// Whether daylight reaches in at both ends.
+    #[serde(default)]
+    daylight: bool,
     /// At the first end of the line, and at the second.
     portal: [Portal; 2],
 }
@@ -60,6 +63,9 @@ struct Lamps {
     /// Whether the lamps are round, and in the walls.
     #[serde(default)]
     walls: bool,
+    /// Whether the lenses glow against a sunlit street, as new LED lamps do.
+    #[serde(default)]
+    bright: bool,
     /// Whether the track's lamps light the tunnel.
     #[serde(default)]
     track: bool,
@@ -269,7 +275,12 @@ impl Underpass {
         /// One light of the renderer stands for lamps this close by.
         const SHARE: f32 = 6.0;
         let l = &self.lamps;
-        let glow = s.lib.palette.lamp(Lamp::Ceiling);
+        let (lens, candela) = if l.bright {
+            (Lamp::Street, 700.0)
+        } else {
+            (Lamp::Ceiling, 260.0)
+        };
+        let glow = s.lib.palette.lamp(lens);
         let dark = s.lib.palette.painted(crate::kit::rgb(0x2a2a2a));
         for (f, long) in walls.iter().zip(long) {
             let n = (long / l.every).floor().max(1.0) as usize;
@@ -298,12 +309,18 @@ impl Underpass {
             return;
         }
         let [a, b] = self.ends();
+        for (p, z) in [a, b].into_iter().zip(self.floor).filter(|_| self.daylight) {
+            let at = p.extend(z + self.rise / 2.0).as_dvec3();
+            let shares = [(0.025, 8.0), (0.01, 18.0)];
+            let day = shares.map(|(share, range)| Light::daylight(at, share, range));
+            s.out.always.extend(day);
+        }
         let n = (a.distance(b) / SHARE).round().max(1.0);
         for i in 0..n as usize {
             let p = a.lerp(b, (i as f32 + 0.5) / n);
             let up = self.rise - 0.3;
             let at = p.extend(self.floor[0] + self.climb(p) + up).as_dvec3();
-            let light = Light::point(at, kelvin(4000.0), 260.0, 13.0);
+            let light = Light::point(at, kelvin(4000.0), candela, 13.0);
             s.out.always.push(light.in_hall(up));
         }
     }
