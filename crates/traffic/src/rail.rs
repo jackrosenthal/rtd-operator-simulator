@@ -54,6 +54,8 @@ const CROSS: f64 = 6.0;
 /// closed, and for which the train then waits before the next call.
 const CALL: f64 = 60.0;
 const YIELD: f64 = 60.0;
+/// Meters from the track to where cars stop, behind the arm of the gate.
+const BEHIND_ARM: f64 = 5.3;
 /// Meters from the middle of a crossing to the bars before an intersection.
 const BARS: f64 = 13.0;
 /// Least meters from where trains stop at a platform to the next bars.
@@ -808,18 +810,22 @@ impl Rail {
                         half,
                     }
                 };
-                // Farther back where the track curves toward the road.
+                // Farther back where the track slants or curves toward the road.
                 let site = &mut self.sites[site as usize];
-                let free = |g: &Rect| {
+                let free = |g: &Rect, room: f64| {
                     [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|f| {
                         let p = g.center + g.axis * half.x * *f;
-                        site.rails.iter().all(|r| apart(p, *r) > 3.0)
+                        site.rails.iter().all(|r| apart(p, *r) > room)
                     })
                 };
                 let near = 6.5f64.min(whole * 0.9);
-                let place = (0..40)
-                    .map(|i| gate(near + f64::from(i) * 0.5))
-                    .find(free)
+                let backs = || (0..40).map(|i| near + f64::from(i) * 0.5);
+                // Beyond the piece of road, cars would stand in an intersection.
+                let place = backs()
+                    .take_while(|back| *back <= whole)
+                    .map(gate)
+                    .find(|g| free(g, BEHIND_ARM))
+                    .or_else(|| backs().map(gate).find(|g| free(g, 3.0)))
                     .unwrap_or_else(|| gate(near));
                 site.gates.push(place);
             }
