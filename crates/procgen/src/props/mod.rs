@@ -607,6 +607,15 @@ pub fn build(
         .filter(|a| a.kind == rtd_core::world::AreaKind::Platform)
         .map(|a| ring(&a.shape.outer))
         .collect();
+    let lit: Vec<Vec2> = input
+        .tile
+        .props
+        .iter()
+        .filter(|p| matches!(p.kind, PropKind::TrafficSignal))
+        .map(|p| (Vec2::new(p.pos[0], p.pos[1]), p.heading))
+        .filter(|&(q, heading)| signals::lit(streets, q, heading))
+        .map(|(q, _)| q)
+        .collect();
     for p in &input.tile.props {
         let at = Vec2::new(p.pos[0], p.pos[1]);
         if crate::stations::plaza::replaces(p)
@@ -660,7 +669,17 @@ pub fn build(
                     && s.streets
                         .nearest(at, 6.0, |c| c <= RoadClass::Residential)
                         .is_none() => {}
-            PropKind::StreetLight => street_light(&mut s, ground, p.heading),
+            PropKind::StreetLight => {
+                let item = street_light(&s, at);
+                // Maps show the lamp on the pole of a signal as a lamp, too.
+                let tall = matches!(
+                    item,
+                    Item::Cobra { .. } | Item::Slim | Item::Swept | Item::HighwayLight { .. }
+                );
+                if !tall || lit.iter().all(|q| q.distance(at) > 8.0) {
+                    lamp_post(&mut s, item, ground, p.heading);
+                }
+            }
             PropKind::TrafficSignal => signals::signal(&mut s, ground, p.heading),
             PropKind::CrossingGate => crossings::gate(&mut s, ground, p.heading),
             PropKind::CatenaryPole => {}
@@ -977,11 +996,10 @@ fn on_colfax(s: &Site, street: EdgeIx, at: Vec2) -> bool {
         && name.is_some_and(|n| roads.names[n as usize] == "East Colfax Avenue")
 }
 
-fn street_light(s: &mut Site, at: Vec3, heading: f32) {
-    let q = at.truncate();
+fn street_light(s: &Site, q: Vec2) -> Item {
     let road = s.streets.nearest(q, 30.0, |_| true);
     let class = road.map_or(RoadClass::Service, |r| r.class);
-    let item = match (district(q), class) {
+    match (district(q), class) {
         (_, RoadClass::Motorway) if s.streets.in_median(q, 8.0) => Item::HighMast,
         (_, RoadClass::Motorway | RoadClass::Trunk) => Item::HighwayLight {
             black: in_boulder(q),
@@ -994,8 +1012,7 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
         (_, RoadClass::Residential | RoadClass::Alley) => Item::Cobra { tall: false },
         _ if road.is_some_and(|r| on_colfax(s, r.edge, q)) => Item::Slim,
         _ => Item::Cobra { tall: true },
-    };
-    lamp_post(s, item, at, heading);
+    }
 }
 
 /// Posts with reflectors past the right shoulder of freeways and ramps, where

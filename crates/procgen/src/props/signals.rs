@@ -125,23 +125,32 @@ fn under_bridge(streets: &Streets, at: Vec3, out: Vec2, arm: f32) -> Option<f32>
         .map(|up| up - DECK)
 }
 
-pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
-    let q = at.truncate();
+/// The junction and the traffic which a pole at `q` serves.
+fn serves(streets: &Streets, q: Vec2, heading: f32) -> Option<(&Signalized, &Approach)> {
     let travel = -Vec2::from_angle(heading);
     let right = -travel.perp();
-    let streets = s.streets;
-    let Some(junction) = streets.signalized(q, 45.0) else {
-        return;
-    };
-    let Some(approach) = junction
+    let junction = streets.signalized(q, 45.0)?;
+    let approach = junction
         .approaches
         .iter()
         .filter(|a| a.dir.dot(travel) > 0.8)
         .min_by(|a, b| {
             let miss = |a: &Approach| (a.end - q).dot(right).abs() - 20.0 * a.dir.dot(travel);
             miss(a).total_cmp(&miss(b))
-        })
-    else {
+        })?;
+    Some((junction, approach))
+}
+
+/// Whether a pole at `q` carries a street light.
+pub(super) fn lit(streets: &Streets, q: Vec2, heading: f32) -> bool {
+    serves(streets, q, heading).is_some_and(|(_, a)| a.class <= RoadClass::Tertiary)
+}
+
+pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
+    let q = at.truncate();
+    let travel = -Vec2::from_angle(heading);
+    let right = -travel.perp();
+    let Some((junction, approach)) = serves(s.streets, q, heading) else {
         return;
     };
     // Meters from the pole along the arm to a lane.
@@ -211,7 +220,7 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     } else {
         items::galvanized()
     };
-    let bridge = under_bridge(streets, at, -right, arm);
+    let bridge = under_bridge(s.streets, at, -right, arm);
     let up = bridge.map_or(6.35, |b| (b - 1.2).min(6.35));
     // A low bridge leaves room for the head beside the pole only.
     let low = up < 4.6;
