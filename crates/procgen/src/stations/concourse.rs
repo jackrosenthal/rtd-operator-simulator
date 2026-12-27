@@ -7,6 +7,7 @@ use glam::{Quat, Vec2, Vec3};
 use rtd_render::{Instance, Light, MeshHandle, Surface, Transform, kelvin};
 use rtd_world::Obstacle;
 
+use super::signs::{self, Symbol};
 use super::union::{
     ALUMINUM, BLACK, CURBS, EAST, ENDS, FLOOR, GRAY, NORTHEAST, Plan, RIVER, SKYLIGHT_WIDTH,
     SKYLIGHTS, STREET, WALLS, WEST,
@@ -116,93 +117,139 @@ const BINS: [Vec2; 6] = [
 
 const MACHINES: [f32; 2] = [247.0, 248.7];
 
-/// Arrow and words on one line of a sign.
-type Line = (Option<f32>, &'static str);
+/// Arrow, and symbols or words, on one line of a sign.
+type Line = (Option<f32>, &'static [Symbol], &'static str);
 
 const LEFT: Option<f32> = Some(FRAC_PI_2);
 const RIGHT: Option<f32> = Some(-FRAC_PI_2);
 const AHEAD: Option<f32> = Some(0.0);
 const DOWN: Option<f32> = Some(PI);
 
-/// Signs under the ceiling: the place along the hall, whether people see it who walk
-/// toward the river, and columns of lines.
-const SIGNS: [(f32, bool, &[&[Line]]); 5] = [
-    (
-        113.5,
-        false,
-        &[
+const TRAINS: &[Symbol] = &[Symbol::Train, Symbol::LightRail, Symbol::Bus];
+const RIVERSIDE: &[Symbol] = &[Symbol::LightRail, Symbol::MallRide, Symbol::Restrooms];
+
+struct Board {
+    /// Place along the hall.
+    at: f32,
+    /// Whether people see the front who walk toward the river.
+    river: bool,
+    title: Option<[&'static str; 2]>,
+    /// The last column stands at the right edge.
+    columns: &'static [&'static [Line]],
+}
+
+/// Signs under the ceiling.
+const SIGNS: [Board; 5] = [
+    Board {
+        at: 113.5,
+        river: false,
+        title: Some(["UNION STATION", "PAVILION"]),
+        columns: &[
             &[
-                (LEFT, "Train Tracks 2 - 7"),
-                (None, "Gate B21"),
-                (DOWN, "Elevator to Train Hall"),
+                (LEFT, TRAINS, ""),
+                (None, &[], "Train Tracks 2 - 7"),
+                (None, &[], "Gate B21"),
+                (DOWN, &[], "Elevator to Train Hall"),
             ],
             &[
-                (AHEAD, "Train Hall & Train Track 1"),
-                (None, "Amtrak & Train Ticketing"),
-                (None, "Restrooms in Union Station"),
+                (AHEAD, &[Symbol::Train, Symbol::Restrooms], ""),
+                (None, &[], "Train Hall & Train Track 1"),
+                (None, &[], "Amtrak & Train Ticketing"),
+                (None, &[], "Restrooms Located in Union Station"),
             ],
             &[
-                (RIGHT, "Train Tracks 2 - 7"),
-                (None, "Gate B2"),
-                (DOWN, "Gates B1 & B22"),
-            ],
-        ],
-    ),
-    (
-        189.0,
-        true,
-        &[
-            &[(LEFT, "Gate B5"), (AHEAD, "Gates B6 - B11")],
-            &[
-                (AHEAD, "Information - Ticketing"),
-                (None, "Light Rail / Free MallRide"),
-                (None, "Restrooms / First Aid"),
-            ],
-            &[(RIGHT, "Gate B18"), (AHEAD, "Gates B12 - B17")],
-        ],
-    ),
-    (
-        244.6,
-        true,
-        &[
-            &[(LEFT, "Ticket Machines"), (AHEAD, "Gates B8 - B11")],
-            &[
-                (AHEAD, "Light Rail / Free MallRide"),
-                (None, "Chestnut Place"),
-                (None, "Restrooms / First Aid"),
-            ],
-            &[(RIGHT, "Tickets / Information"), (AHEAD, "Gates B12 - B15")],
-        ],
-    ),
-    (
-        257.6,
-        false,
-        &[
-            &[(LEFT, "Tickets / Information")],
-            &[
-                (AHEAD, "Gates B1 - B7 & B16 - B22"),
-                (None, "Train Hall"),
-                (None, "Wewatta Pavilion"),
-            ],
-            &[(RIGHT, "Ticket Machines")],
-        ],
-    ),
-    (
-        308.0,
-        true,
-        &[
-            &[
-                (AHEAD, "Chestnut Pavilion"),
-                (None, "Light Rail"),
-                (None, "Free MallRide"),
-            ],
-            &[
-                (AHEAD, "Gates B10 - B13"),
-                (None, "Restrooms / First Aid"),
-                (None, "Elevator to Chestnut Place"),
+                (RIGHT, TRAINS, ""),
+                (None, &[], "Train Tracks 2 - 7"),
+                (None, &[], "Gate B2"),
+                (DOWN, &[], "Gates B1 & B22"),
             ],
         ],
-    ),
+    },
+    Board {
+        at: 189.0,
+        river: true,
+        title: None,
+        columns: &[
+            &[
+                (LEFT, &[Symbol::Bus], ""),
+                (None, &[], "Gate B5"),
+                (DOWN, &[], "Gates B6 - B11"),
+            ],
+            &[
+                (DOWN, RIVERSIDE, ""),
+                (None, &[], "Information - Ticketing"),
+                (None, &[], "Light Rail / Free 16th St MallRide"),
+                (None, &[], "Restrooms / First Aid"),
+            ],
+            &[
+                (RIGHT, &[Symbol::Bus], ""),
+                (None, &[], "Gate B18"),
+                (DOWN, &[], "Gates B12 - B17"),
+            ],
+        ],
+    },
+    Board {
+        at: 244.6,
+        river: true,
+        title: None,
+        columns: &[
+            &[
+                (LEFT, &[Symbol::Bus], ""),
+                (None, &[], "Ticket Machines"),
+                (DOWN, &[], "Gates B8 - B11"),
+            ],
+            &[
+                (DOWN, RIVERSIDE, ""),
+                (None, &[], "Light Rail"),
+                (None, &[], "Free 16th St MallRide"),
+                (None, &[], "Chestnut Place / 17th St Promenade"),
+                (None, &[], "Restrooms / First Aid"),
+            ],
+            &[
+                (RIGHT, &[Symbol::Bus], ""),
+                (None, &[], "Tickets / Information"),
+                (DOWN, &[], "Gates B12 - B15"),
+            ],
+        ],
+    },
+    Board {
+        at: 257.6,
+        river: false,
+        title: None,
+        columns: &[
+            &[(LEFT, &[], "Tickets / Information")],
+            &[
+                (DOWN, TRAINS, ""),
+                (None, &[], "Gates B1 - B7 & B16 - B22"),
+                (None, &[], "Train Hall"),
+                (None, &[], "Wewatta Pavilion"),
+            ],
+            &[(RIGHT, &[], "Ticket Machines")],
+        ],
+    },
+    Board {
+        at: 308.0,
+        river: true,
+        title: Some(["CHESTNUT", "PAVILION"]),
+        columns: &[
+            &[
+                (AHEAD, &[Symbol::LightRail, Symbol::MallRide], ""),
+                (None, &[], "Light Rail"),
+                (None, &[], "Free 16th St MallRide"),
+                (None, &[], "Chestnut Place / 17th St Promenade"),
+            ],
+            &[
+                (
+                    DOWN,
+                    &[Symbol::FirstAid, Symbol::Restrooms, Symbol::Bus],
+                    "",
+                ),
+                (None, &[], "Gates B10 - B13"),
+                (None, &[], "Restrooms / First Aid"),
+                (None, &[], "Elevator to Chestnut Place"),
+            ],
+        ],
+    },
 ];
 
 pub(super) fn build(site: &mut Site) {
@@ -234,9 +281,9 @@ pub(super) fn build(site: &mut Site) {
     }
     let near = &mut site.near;
     let sky = std::mem::replace(&mut near.sky, 30);
-    for (s, river, columns) in &SIGNS {
-        let f = plan.across(*s, MIDDLE, if *river { -1.0 } else { 1.0 });
-        sign(near, p, &f.moved(0.0, 2.85, 0.0), columns);
+    for board in &SIGNS {
+        let f = plan.across(board.at, MIDDLE, if board.river { -1.0 } else { 1.0 });
+        sign(near, p, &f.moved(0.0, 2.85, 0.0), board);
     }
     for at in BINS {
         bin(near, p, plan.at(at.x, at.y, 0.0));
@@ -441,7 +488,7 @@ fn lights(site: &mut Site) {
         let s = spread(i, n);
         let sign = SIGNS
             .iter()
-            .map(|sign| sign.0)
+            .map(|sign| sign.at)
             .find(|at| (at - s).abs() < CLEAR);
         let s = sign.map_or(s, |at| at + CLEAR.copysign(s - at));
         add(s, MIDDLE, CEILING, 5400.0, 2400.0, 18.0);
@@ -1043,7 +1090,7 @@ fn block(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
     front(b, black, screen, [1.12, 1.42], [-0.55, -0.52]);
     let ink = [black; 2];
     let word = |b: &mut Builder, s: [f32; 2], v: f32, text: &str| {
-        let (d, font) = ([0.0, 0.03], (Font::Sans, 0.2));
+        let (d, font) = ([0.0, 0.03], (Font::Black, 0.2));
         raised(b, ink, &f.moved(0.0, v, 0.0), font, s, d, text);
     };
     word(b, [-260.3, -255.5], 2.6, "INFORMATION - TICKETING");
@@ -1103,7 +1150,7 @@ fn totem(b: &mut Builder, p: &Palette, f: &Frame) {
             24,
         );
         b.rect(p.painted(WHITE), &g, -0.1, 0.1, -0.05, 0.05, 0.007);
-        let t = Text::new(Font::Sans, 0.055, WHITE);
+        let t = Text::new(Font::Black, 0.05, WHITE);
         p.label_within(b, &g.moved(0.0, -0.32, 0.004), "TICKETING", &t, 0.36);
     }
 }
@@ -1127,47 +1174,52 @@ fn bin(b: &mut Builder, p: &Palette, at: Vec3) {
 }
 
 /// Black panel in a light frame with columns of directions, hung from the ceiling.
-fn sign(b: &mut Builder, p: &Palette, f: &Frame, columns: &[&[Line]]) {
+fn sign(b: &mut Builder, p: &Palette, f: &Frame, board: &Board) {
     const WIDE: f32 = 2.05;
-    const HIGH: f32 = 0.78;
-    let u = WIDE * columns.len() as f32 / 2.0;
-    b.bar(p.painted(ALUMINUM), f, -u, u, 0.0, HIGH, -0.05, 0.05, 0);
+    const CAPITAL: f32 = 0.078;
+    let count = board.columns.len();
+    let u = WIDE * count as f32 / 2.0;
+    let high = if board.title.is_some() { 0.92 } else { 0.8 };
+    b.bar(p.painted(ALUMINUM), f, -u, u, 0.0, high, -0.05, 0.05, 0);
     for f in [*f, f.flipped()] {
-        let face = [-u + 0.03, 0.03, u - 0.03, HIGH - 0.03];
+        let face = [-u + 0.03, 0.03, u - 0.03, high - 0.03];
         b.panel(p.flat(BLACK), &f, face, 0.053);
     }
-    let t = Text::new(Font::Sans, 0.105, WHITE)
-        .align(Align::Left)
+    let t = Text::new(Font::Sans, CAPITAL, WHITE)
+        .track(0.02)
         .ink(Ink::Lit);
-    for (i, lines) in columns.iter().enumerate() {
-        let left = -u + WIDE * i as f32 + 0.1;
-        for (row, (turn, words)) in lines.iter().enumerate() {
-            let g = f.moved(left, 0.57 - 0.22 * row as f32, 0.054);
+    let mut top = high - 0.17;
+    if let Some(title) = board.title {
+        let t = Text { height: 0.09, ..t }.track(0.05);
+        signs::pair(b, p, &f.moved(0.0, top, 0.054), title, t);
+        top -= 0.19;
+    }
+    let white = Skin::from(p.lamp(Lamp::PanelWhite));
+    for (i, lines) in board.columns.iter().enumerate() {
+        let last = i + 1 == count;
+        // Lines run away from this edge.
+        let (edge, k) = if last {
+            (u - 0.12, -1.0)
+        } else {
+            (-u + WIDE * i as f32 + 0.12, 1.0)
+        };
+        let t = t.align(if last { Align::Right } else { Align::Left });
+        for (row, (turn, symbols, words)) in lines.iter().enumerate() {
+            let g = f.moved(edge, top - 0.123 * row as f32, 0.054);
             if let Some(turn) = turn {
-                arrow(b, p, &g.moved(0.09, 0.05, 0.0), *turn);
+                signs::arrow(b, white, &g.moved(0.05 * k, 0.039, 0.0), 0.105, *turn);
             }
-            let room = WIDE - 0.36;
-            p.label_within(b, &g.moved(0.24, 0.0, 0.0), words, &t, room);
+            for (j, s) in symbols.iter().enumerate() {
+                let at = g.moved(k * (0.2 + 0.14 * j as f32), 0.039, -0.009);
+                signs::symbol(b, p, &at, 0.055, *s);
+            }
+            p.label_within(b, &g.moved(0.14 * k, 0.0, 0.0), words, &t, WIDE - 0.3);
         }
     }
     for x in [-u + 0.3, u - 0.3] {
-        let (a, z) = (f.at(x, HIGH, 0.0), f.at(x, CEILING - 2.85, 0.0));
+        let (a, z) = (f.at(x, high, 0.0), f.at(x, CEILING - 2.85, 0.0));
         b.tube(p.steel, a, z, 0.015, 0.015, 6, false);
     }
-}
-
-/// Points up, or `turn` radians to the left of that.
-fn arrow(b: &mut Builder, p: &Palette, f: &Frame, turn: f32) {
-    let (sin, cos) = turn.sin_cos();
-    let f = Frame {
-        r: f.r * cos + f.up * sin,
-        up: f.up * cos - f.r * sin,
-        ..*f
-    };
-    let w = Skin::from(p.lamp(Lamp::PanelWhite));
-    b.rect(w, &f, -0.014, 0.014, -0.07, 0.03, 0.0);
-    let tip = [(-0.055, 0.01), (0.055, 0.01), (0.0, 0.08)];
-    b.tri(w, tip.map(|(u, v)| f.at(u, v, 0.0)));
 }
 
 /// What hangs over the bus lane and the walk on one side: beams, ducts, pipes,
@@ -1237,30 +1289,21 @@ fn lanes(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usiz
         );
         b.tube(bowl, at(BOWL - 0.09), at(BOWL + 0.06), 0.13, 0.21, 12, true);
     }
-    let white = p.painted(rgb(0xd9dbd8));
-    let black = p.painted(rgb(0x26282a));
     for (g, s) in gates {
         let f = plan
             .across(*s, curb - 0.95 * out, 1.0)
             .moved(0.0, 3.05, 0.0);
-        b.bar(white, &f, -0.38, 0.38, -0.34, 0.34, -0.03, 0.03, 0);
+        signs::lane_gate(b, p, &f, &format!("B{g}"));
         for x in [-0.3, 0.3] {
             b.tube(
                 zinc,
-                f.at(x, 0.34, 0.0),
+                f.at(x, 0.42, 0.0),
                 f.at(x, 1.1, 0.0),
                 0.01,
                 0.01,
                 5,
                 false,
             );
-        }
-        for f in [f, f.flipped()] {
-            b.rect(black, &f, -0.31, 0.31, -0.22, 0.28, 0.034);
-            let text = |height| Text::new(Font::Sans, height, WHITE).align(Align::Center);
-            p.label(b, &f.moved(0.0, 0.1, 0.038), "GATE", &text(0.1));
-            let name = format!("B{g}");
-            p.label_within(b, &f.moved(0.0, -0.16, 0.038), &name, &text(0.2), 0.56);
         }
     }
 }
@@ -1591,10 +1634,10 @@ pub(super) fn gate_disk(b: &mut Builder, p: &Palette, f: &Frame, gate: &str) {
             32,
         );
         b.disc(p.painted(BLACK), f.at(0.0, 0.0, 0.018), f.n, 0.29, 32);
-        let t = Text::new(Font::Sans, 0.09, WHITE).align(Align::Center);
-        p.label(b, &f.moved(0.0, 0.09, 0.02), "GATE", &t);
-        let t = Text::new(Font::Sans, 0.22, WHITE).align(Align::Center);
-        p.label_within(b, &f.moved(0.0, -0.16, 0.02), gate, &t, 0.46);
+        let t = Text::new(Font::Black, 0.07, WHITE).oblique();
+        p.label(b, &f.moved(-0.01, 0.1, 0.02), "GATE", &t);
+        let t = Text::new(Font::Black, 0.19, WHITE);
+        p.label_within(b, &f.moved(0.0, -0.14, 0.02), gate, &t, 0.46);
     }
     b.tube(
         p.steel,

@@ -7,7 +7,7 @@ use glam::Vec3;
 use rtd_render::Surface;
 
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb};
-use crate::palette::{Align, Font, Lamp, Palette, Text};
+use crate::palette::{Align, Font, Lamp, Logo, Palette, Text};
 
 const PALE: Color = rgb(0xe9ebe9);
 
@@ -199,8 +199,16 @@ pub(super) fn englewood(b: &mut Builder, p: &Palette, f: &Frame, half: f32, eave
                 n: g.n,
             };
             b.bar(red, &h, -0.9, 0.9, 0.0, 0.42, -0.05, 0.05, 0);
-            let t = Text::new(Font::Sans, 0.27, cream).align(Align::Center);
-            p.label_within(b, &h.moved(0.0, 0.1, 0.055), text, &t, 1.6);
+            let h = h.moved(0.0, 0.0, 0.052);
+            let (u0, u1) = if side < 0.0 {
+                (-0.5, 0.86)
+            } else {
+                (-0.86, 0.5)
+            };
+            b.rect(p.painted(cream), &h, u0, u1, 0.04, 0.38, 0.0);
+            let t = Text::new(Font::Narrow, 0.24, rgb(0xc4283a)).track(0.1);
+            p.label_within(b, &h.moved(-side * 0.18, 0.09, 0.003), text, &t, 1.26);
+            p.logo(b, &h.moved(side * 0.7, 0.21, 0.003), Logo::OlderWhite, 0.17);
         }
     }
 }

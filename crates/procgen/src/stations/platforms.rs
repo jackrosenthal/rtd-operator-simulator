@@ -13,7 +13,7 @@ use rtd_world::surface::{TileSurface, platform as shared};
 use super::high_block::{Fold, HighBlock, LANE, RISE, Standing};
 use super::{
     Call, Canopy, Service, Stop, canopies, commuter, freeride, grates, landing_roof, short_name,
-    stops, towers, union,
+    signs, stops, towers, union,
 };
 use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
@@ -286,7 +286,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
             rises.append(&mut others);
         }
     }
-    furnish(s, &deck, &shades, &rises, style, &name, &calls, commuter);
+    furnish(s, &deck, &shades, &rises, style, &name, &calls);
     if !commuter {
         blocks(s, &deck, style, &name);
     }
@@ -464,6 +464,30 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
     } else {
         axis.perp()
     };
+    // The far platform's stop is nearer to that platform's track, and the
+    // feed's records of whole stations give no true direction.
+    let off = |t: &Stop| (t.pos.truncate() - center).dot(toward);
+    let here =
+        |t: &&Stop| !t.routes.is_empty() && (both || (-half.y..half.y + 3.0).contains(&off(t)));
+    let close: Vec<&Stop> = near.iter().copied().filter(here).collect();
+    let mut bounds: Vec<Bound> = Vec::new();
+    for t in &close {
+        let Some(way) = t.travel() else { continue };
+        let side = if both { off(t).signum() } else { 1.0 };
+        let same = |b: &&mut Bound| b.side == side && b.way.dot(way) > 0.0;
+        if let Some(b) = bounds.iter_mut().find(same) {
+            let more = t.routes.iter().filter(|c| !b.calls.contains(c));
+            let more: Vec<Call> = more.cloned().collect();
+            b.calls.extend(more);
+            continue;
+        }
+        bounds.push(Bound {
+            side,
+            way,
+            north: t.desc.contains("North") || t.desc.contains("East"),
+            calls: t.routes.clone(),
+        });
+    }
     let measured: Vec<(Way, &Stop)> = (near.iter())
         .filter_map(|s| {
             let way = Way::measured(s, outline, (center, axis, half), toward, both, edges)?;
@@ -486,13 +510,6 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
     let ways = if !measured.is_empty() {
         measured
     } else if matches!(style.roof, Roof::Crossed | Roof::Grid) {
-        // The far platform's stop is nearer to that platform's track, and the
-        // feed's records of whole stations give no true direction.
-        let here = |t: &&Stop| {
-            let off = (t.pos.truncate() - center).dot(toward);
-            !t.routes.is_empty() && (both || (-half.y..half.y + 3.0).contains(&off))
-        };
-        let close: Vec<&Stop> = near.iter().copied().filter(here).collect();
         Way::all(&close, (center, half), axis, toward, both)
     } else {
         Vec::new()
@@ -507,6 +524,13 @@ fn plan<'a>(service: &Service, shared: &'a shared::Deck, edges: &[Edge]) -> Opti
         top: shared.height(center.as_dvec2()) as f32,
         both,
         ways,
+        title: signs::title(&stop.name),
+        bounds,
+        signs: signs_of(
+            &calls,
+            commuter || stop.mode == Mode::CommuterRail,
+            style.roof,
+        ),
     };
     Some(Plan {
         deck,
@@ -595,6 +619,42 @@ struct Deck<'a> {
     both: bool,
     /// Ways in which trains leave, where the place of the ramp is known.
     ways: Vec<Way>,
+    /// Name for signs, e.g., `Sheridan Station`.
+    title: String,
+    bounds: Vec<Bound>,
+    signs: Signs,
+}
+
+/// Trains one way.
+struct Bound {
+    /// Side of the platform: 1 toward the track, or -1.
+    side: f32,
+    way: Vec2,
+    north: bool,
+    calls: Vec<Call>,
+}
+
+/// Design of the signs under the canopies.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Signs {
+    /// Lines, destinations, and the name on one long panel.
+    Lines,
+    /// The name alone, also between posts: the W Line.
+    Names,
+    /// The name beside a panel with an arrow and the destination.
+    Bounds,
+}
+
+fn signs_of(calls: &[Call], commuter: bool, roof: Roof) -> Signs {
+    let only = |r: &str| calls.iter().all(|c| c.route == r);
+    let newer = roof == Roof::Other;
+    if commuter || only("R") && newer {
+        Signs::Bounds
+    } else if only("W") {
+        Signs::Names
+    } else {
+        Signs::Lines
+    }
 }
 
 /// Roof of a downtown shelter.
@@ -864,6 +924,15 @@ impl Way {
 }
 
 impl Deck<'_> {
+    /// Calls and the way of the trains in front of someone who reads a sign
+    /// which faces `n`, or of all trains.
+    fn bound<'b>(&'b self, n: Vec3, all: &'b [Call]) -> (&'b [Call], Vec2) {
+        let side = n.truncate().dot(self.toward).signum();
+        let bounds = &self.bounds;
+        let bound = bounds.iter().find(|b| b.side == side).or(bounds.first());
+        bound.map_or((all, self.axis), |b| (&b.calls[..], b.way))
+    }
+
     /// Moves a place `along` the platform out of a ramp in the way: past the
     /// ramp, or back beside the train.
     fn clear(&self, along: f32, past: bool) -> f32 {
@@ -1068,15 +1137,15 @@ const MODULE: f32 = 9.0;
 
 fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
     if style.roof == Roof::Strip {
-        strip(s, d, name, calls);
+        strip(s, d, calls);
         return;
     }
     if let Roof::Flat(color) = style.roof {
-        slab(s, d, style.frame, color, name, calls);
+        slab(s, d, style.frame, color, calls);
         return;
     }
     if style.roof == Roof::Grid {
-        grid(s, d, name, calls);
+        grid(s, d, calls);
         return;
     }
     let spine = d.spine();
@@ -1109,14 +1178,16 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         let pal = &s.lib.palette;
         for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
             crossed(b, pal, &f, [front, back], v, name, fine);
-            direction(b, pal, &f, v.half, [w.north; 2]);
+            let middle = f.moved(0.0, 0.0, (front - back) / 2.0);
+            let wide = (front + back - 0.6).min(3.2);
+            direction(b, pal, &middle, v.half, wide, [w.north; 2]);
         }
         if v.half < 4.0 {
             continue;
         }
-        // Station name and next trains, under the roof.
-        let sign = f.moved(0.0, 2.25, if d.both { 0.0 } else { 0.9 });
-        hanging_sign(&mut s.near, pal, &sign, name, calls);
+        for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+            under(b, pal, &f, d, style, calls, fine);
+        }
         seats(s, &f, heading, d.both, calls);
         // Behind the shelter's posts, away from the ramp.
         let rear = -w.end * f.r.truncate().dot(d.axis).signum();
@@ -1293,8 +1364,9 @@ fn commuter_canopy(
     if !c.shelters() {
         return shade;
     }
-    let sign = line.moved(0.0, 2.55, if d.both { 0.0 } else { 0.9 });
-    hanging_sign(&mut s.near, pal, &sign.turned(PI / 2.0), name, calls);
+    for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+        under(b, pal, &line, d, style, calls, fine);
+    }
     seats(s, &line, heading, d.both, calls);
     let lamp = c.lamp();
     let at = f.at(0.0, lamp.y, lamp.x).as_dvec3() + s.origin;
@@ -1339,9 +1411,9 @@ fn large_canopy(s: &mut Site, d: &Deck, c: &Large, style: Style, name: &str, cal
         return;
     }
     for g in &groups {
-        let sign = g.moved(0.0, 2.6, if c.island { 0.0 } else { 0.9 });
-        let sign = sign.turned(PI / 2.0);
-        hanging_sign(&mut s.near, &s.lib.palette, &sign, name, calls);
+        for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+            under(b, &s.lib.palette, g, d, style, calls, fine);
+        }
         seats(s, g, heading, c.island, calls);
         let can = g.at(4.6, 0.0, 0.2) + s.origin.as_vec3();
         s.add(Item::TrashCan, can, heading);
@@ -1367,7 +1439,7 @@ fn crests(b: &mut Builder, p: &Palette, f: &Frame, c: &Large, name: &str, fine: 
             };
             // Each end of an island tells the direction which leads out there.
             let north = [1.0f32, -1.0].map(|e| if c.island { f.r.y * e > 0.0 } else { c.north });
-            direction(b, p, &f.moved(0.0, 0.7, -0.6), long, north);
+            direction(b, p, &f.moved(0.0, 0.7, 0.0), long, 3.2, north);
             (arc, -0.05, format!("{name} Station"))
         }
         Crest::Ridge => {
@@ -1390,10 +1462,59 @@ fn crests(b: &mut Builder, p: &Palette, f: &Frame, c: &Large, name: &str, fine: 
     }
 }
 
+/// Signs under one canopy, which read from the edges of the platform.
+fn under(
+    b: &mut Builder,
+    p: &Palette,
+    f: &Frame,
+    d: &Deck,
+    style: Style,
+    calls: &[Call],
+    fine: bool,
+) {
+    let faces = [f.n, -f.n].map(|n| d.bound(n, calls));
+    match d.signs {
+        Signs::Names => {
+            let g = f.moved(0.0, 2.36, 0.0);
+            signs::name(b, p, &g, &d.title, [3.0, 0.48], fine);
+            signs::rods(b, p, &g.moved(0.0, 0.48, 0.0), [-1.2, 1.2], 0.6);
+        }
+        Signs::Bounds => {
+            const SIZE: [f32; 2] = [2.7, 0.46];
+            let g = f.moved(0.0, 2.32, 0.0);
+            signs::name(b, p, &g.moved(-1.7, 0.0, 0.0), &d.title, SIZE, fine);
+            signs::bound(b, p, &g.moved(1.7, 0.0, 0.0), faces, SIZE, fine);
+            for u in [-1.7, 1.7] {
+                let g = g.moved(u, SIZE[1], 0.0);
+                signs::rods(b, p, &g, [-1.1, 1.1], 0.2);
+            }
+        }
+        Signs::Lines => {
+            let v = if style.roof == Roof::Crossed {
+                2.2
+            } else {
+                2.4
+            };
+            // Posts stand in the middle of these roofs.
+            let out: &[f32] = match (d.both, style.roof) {
+                (true, Roof::Hung) => &[-0.6, 0.6],
+                (true, _) => &[0.0],
+                (false, _) => &[0.9],
+            };
+            for out in out {
+                let g = f.moved(0.0, v, *out);
+                signs::lines(b, p, &g, &d.title, faces.map(|x| x.0), fine);
+                let top = g.moved(0.0, signs::LINES[1], 0.0);
+                signs::rods(b, p, &top, [-1.4, 1.4], 0.4);
+            }
+        }
+    }
+}
+
 /// The airport's roof: one flat slab over the end of the platform beside the
 /// station's hall, with closets at both ends.  The map splits the platform
 /// into halves, and one of them draws the roof.
-fn slab(s: &mut Site, d: &Deck, frame: Color, color: Color, name: &str, calls: &[Call]) {
+fn slab(s: &mut Site, d: &Deck, frame: Color, color: Color, calls: &[Call]) {
     const CENTER: Vec2 = Vec2::new(27901.2, 10505.0);
     const LONG: f32 = 18.0;
     const WIDE: f32 = 6.2;
@@ -1496,7 +1617,11 @@ fn slab(s: &mut Site, d: &Deck, frame: Color, color: Color, name: &str, calls: &
     }
     for u in [-12.0f32, 0.0, 12.0] {
         let g = f.moved(u, 2.75, 0.0).turned(PI / 2.0);
-        hanging_sign(&mut s.near, &s.lib.palette, &g, name, calls);
+        for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+            signs::name(b, &s.lib.palette, &g, &d.title, [3.0, 0.48], fine);
+            let top = g.moved(0.0, 0.48, 0.0);
+            signs::rods(b, &s.lib.palette, &top, [-1.2, 1.2], 0.8);
+        }
         let screen = f.moved(u - 3.0, 2.75, 0.0).turned(PI / 2.0);
         led(&mut s.near, &s.lib.palette, &screen, calls);
         for k in [0.0f32, 0.7] {
@@ -1507,7 +1632,7 @@ fn slab(s: &mut Site, d: &Deck, frame: Color, color: Color, name: &str, calls: &
 }
 
 /// White canopy that runs the whole platform and ends in rings.
-fn strip(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
+fn strip(s: &mut Site, d: &Deck, calls: &[Call]) {
     let light_rail = calls
         .iter()
         .any(|c| matches!(c.route.as_str(), "C" | "E" | "W" | "L" | "D"));
@@ -1531,11 +1656,17 @@ fn strip(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
     }
     for i in (0..count).step_by(2) {
         let u = -len / 2.0 + (i as f32 + 0.5) * MODULE;
-        let g = f
-            .moved(u, 2.75, 0.0)
-            .turned(if light_rail { 0.0 } else { PI / 2.0 });
-        let name = if light_rail { "Union Station" } else { name };
-        hanging_sign(&mut s.near, &s.lib.palette, &g, name, calls);
+        let g = f.moved(u, 2.75, 0.0);
+        let faces = [f.n, -f.n].map(|n| d.bound(n, calls));
+        for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+            let p = &s.lib.palette;
+            if light_rail {
+                signs::terminal(b, p, &g, fine);
+            } else {
+                signs::bound(b, p, &g, faces, [3.4, 0.55], fine);
+            }
+            signs::rods(b, p, &g.moved(0.0, 0.5, 0.0), [-1.5, 1.5], 0.6);
+        }
         if light_rail {
             for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
                 windscreen(b, &s.lib.palette, &f.moved(u, 0.0, 0.0), fine);
@@ -1606,16 +1737,10 @@ fn track_sign(b: &mut Builder, p: &Palette, f: &Frame, toward: Vec2) {
             // Track 11 runs southeast of the platform.
             let out = toward * (g.r.truncate().dot(toward) * side).signum();
             let name = if out.x > 0.0 { "TRACK 11" } else { "TRACK 12" };
-            let t = Text::new(Font::Sans, 0.1, WHITE).align(Align::Center);
+            let t = Text::new(Font::Black, 0.1, WHITE).oblique();
             p.label_within(b, &g.moved(side * 0.42, 0.08, 0.0), name, &t, 0.6);
-            let x = |u: f32, v: f32| g.at(side * u, v, 0.0);
-            let tip = [x(0.78, 0.07), x(0.88, 0.13), x(0.78, 0.19)];
-            let tip = if side > 0.0 {
-                tip
-            } else {
-                [tip[1], tip[0], tip[2]]
-            };
-            b.tri(p.painted(WHITE), tip);
+            let tip = g.moved(side * 0.83, 0.13, 0.002);
+            signs::arrow(b, p.painted(WHITE), &tip, 0.13, -side * PI / 2.0);
         }
     }
 }
@@ -2060,26 +2185,36 @@ fn named_arch(b: &mut Builder, p: &Palette, f: &Frame, arc: Arc, name: &str, n: 
         }
     };
     for a in [-0.86f32, 0.86] {
-        p.logo(b, &upright(a * reach, tall / 2.0 + 0.01), Logo::White, 0.2);
+        p.logo(
+            b,
+            &upright(a * reach, tall / 2.0 + 0.01),
+            Logo::OlderWhite,
+            0.2,
+        );
     }
     let text = name.to_uppercase();
     let size = 0.25;
-    let width = p.text_width(Font::Sans, size, &text);
+    // Letters which would crowd become narrower, and the space goes last.
+    let t = Text::new(Font::Narrow, size, rgb(0xc4283a)).stretch(1.12);
+    let letters = p.measure(&t, &text);
     let r = arc.radius() + 0.1;
-    let squeeze = (reach * r * 1.32 / width).min(1.0);
-    let t = Text::new(Font::Sans, size, rgb(0xc4283a)).align(Align::Center);
+    let room = reach * r * 1.32;
+    let squeeze = (room / letters).min(1.0);
+    let gaps = text.chars().count() as f32;
+    let gap = ((room - letters * squeeze) / gaps).min(0.14 * size);
+    let width = letters + gap * gaps / squeeze;
     let mut pen = -width * squeeze / 2.0;
     for c in text.chars() {
-        let w = p.text_width(Font::Sans, size, &c.to_string()) * squeeze;
+        let w = p.measure(&t, &c.to_string()) * squeeze;
         let g = upright((pen + w / 2.0) / r, 0.13);
-        pen += w;
+        pen += w + gap;
         p.label_within(b, &g, &c.to_string(), &t, w);
     }
 }
 
 /// Bands under both ends of a shelter, which tell the direction of the trains:
 /// first at the end to the frame's right.
-fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, north: [bool; 2]) {
+fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, w: f32, north: [bool; 2]) {
     for (e, north) in [1.0f32, -1.0].into_iter().zip(north) {
         let (color, text) = if north {
             (rgb(0x0f8f6c), "Northbound")
@@ -2087,22 +2222,24 @@ fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, north: [bool; 2
             (rgb(0x1f5fb0), "Southbound")
         };
         let g = Frame {
-            o: f.at((half - 0.15) * e, 2.62, 0.6),
+            o: f.at((half - 0.15) * e, 2.62, 0.0),
             r: -f.n * e,
             up: f.up,
             n: f.r * e,
         };
-        b.bar(p.painted(color), &g, -1.5, 1.5, 0.0, 0.3, -0.04, 0.04, 0);
-        let t = Text::new(Font::Sans, 0.17, WHITE).align(Align::Left);
+        let u = w / 2.0;
+        b.bar(p.painted(color), &g, -u, u, 0.0, 0.3, -0.04, 0.04, 0);
+        let t = Text::new(Font::Sans, 0.14, WHITE).align(Align::Left);
+        let t = t.oblique().track(0.03);
         for g in [g, g.flipped()] {
-            p.label_within(b, &g.moved(-1.35, 0.08, 0.044), text, &t, 1.2);
+            p.label(b, &g.moved(-u + 0.16, 0.085, 0.041), text, &t);
         }
     }
 }
 
 /// Ceiling of a dark grid in white frames on round columns, under the
 /// Convention Center.
-fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
+fn grid(s: &mut Site, d: &Deck, calls: &[Call]) {
     /// Meters from the platform up into the slabs, which hide the ends of columns
     /// and rods.
     const OVERHEAD: f32 = 7.5;
@@ -2211,8 +2348,13 @@ fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
         let at = f.at(0.0, 2.8, d.half.y).as_dvec3() + s.origin;
         s.out.always.push(Light::daylight(at, 0.004, 28.0));
         if i % 2 == 1 {
+            let north = d.bounds.first().is_none_or(|b| b.north);
+            let words = if north { "Northbound" } else { "Southbound" };
             let sign = f.moved(2.2, 2.6, 0.0).turned(PI / 2.0);
-            hanging_sign(&mut s.near, pal, &sign, name, calls);
+            for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+                signs::plain(b, pal, &sign, words, [1.7, 0.5], fine);
+                signs::rods(b, pal, &sign.moved(0.0, 0.5, 0.0), [-0.6, 0.6], 0.5);
+            }
             led(
                 &mut s.near,
                 pal,
@@ -2302,80 +2444,6 @@ fn mosaic(b: &mut Builder, p: &Palette, f: &Frame, [u0, u1, v0, v1]: [f32; 4], c
     }
 }
 
-/// Black panel across the platform: lines, destinations, and the station.
-fn hanging_sign(b: &mut Builder, p: &Palette, f: &Frame, name: &str, calls: &[Call]) {
-    // Signs with the whole name have the logo in front.
-    let whole = name.ends_with(" Station");
-    let (w, end, logo) = if whole {
-        (3.2, 0.12, 1.75)
-    } else {
-        (2.5, 0.32, 0.16)
-    };
-    let h = 0.5;
-    for f in [*f, f.flipped()] {
-        let u = w / 2.0;
-        b.rect(p.sheeted(rgb(0x9da3a4)), &f, -u, u, 0.0, h, 0.03);
-        b.rect(
-            p.painted(BLACK),
-            &f,
-            -u + 0.015,
-            u - 0.015,
-            0.015,
-            h - 0.015,
-            0.032,
-        );
-        let t = Text::new(Font::Sans, 0.15, WHITE).align(Align::Right);
-        p.label_within(
-            b,
-            &f.moved(u - end, 0.18, 0.034),
-            &name.to_uppercase(),
-            &t,
-            if whole { 1.45 } else { 1.08 },
-        );
-        p.logo(b, &f.moved(u - logo, 0.25, 0.034), Logo::OlderRed, 0.09);
-        let mut pen = -u + 0.1;
-        for c in calls.iter().take(2) {
-            badge(b, p, &f.moved(pen + 0.08, 0.31, 0.034), c, 0.15);
-            let t = Text::new(Font::Sans, 0.075, WHITE).align(Align::Left);
-            // The badge has the line, e.g., of "C-Line to Mineral".
-            let place = stops::title(&c.headsign);
-            let place = place
-                .strip_prefix(&format!("{}-Line ", c.route))
-                .unwrap_or(&place);
-            let place = place.strip_prefix("to ").unwrap_or(place);
-            p.label_within(b, &f.moved(pen, 0.12, 0.034), place, &t, 0.42);
-            pen += 0.52;
-        }
-    }
-    for u in [-w * 0.4, w * 0.4] {
-        b.tube(
-            p.painted(BLACK),
-            f.at(u, h, 0.0),
-            f.at(u, h + 0.5, 0.0),
-            0.015,
-            0.015,
-            4,
-            false,
-        );
-    }
-}
-
-/// A line's letter on the line's color.
-pub(super) fn badge(b: &mut Builder, p: &Palette, f: &Frame, c: &Call, size: f32) {
-    let [r, g, k] = c.color;
-    let h = size / 2.0;
-    b.rect(p.sheeted([r, g, k, 255]), f, -h, h, -h, h, 0.0);
-    let [r, g, k] = c.text;
-    let t = Text::new(Font::Sans, size * 0.8, [r, g, k, 255]).align(Align::Center);
-    p.label_within(
-        b,
-        &f.moved(0.0, -size * 0.29, 0.002),
-        &c.route,
-        &t,
-        size * 0.85,
-    );
-}
-
 /// Next train in red lights.
 fn led(b: &mut Builder, p: &Palette, f: &Frame, calls: &[Call]) {
     let Some(c) = calls.first() else { return };
@@ -2401,55 +2469,55 @@ fn led(b: &mut Builder, p: &Palette, f: &Frame, calls: &[Call]) {
     );
 }
 
-/// Free-standing panel in a sage frame, as RTD's wayfinding signs are.
-pub(super) fn pylon(b: &mut Builder, p: &Palette, f: &Frame, title: &str, lines: &[String]) {
-    let (w, z0, z1) = (0.95, 0.75, 2.35);
-    let u = w / 2.0;
-    for x in [-u * 0.6, u * 0.6] {
-        let foot = f.at(x, 0.0, 0.0);
-        b.tube(
-            p.painted(BLACK),
-            foot,
-            f.at(x, z0, 0.0),
-            0.035,
-            0.035,
-            8,
-            false,
-        );
-        b.tube(
-            p.painted(BLACK),
-            foot,
-            f.at(x, 0.1, 0.0),
-            0.12,
-            0.11,
-            10,
-            true,
-        );
-    }
-    b.bar(p.painted(SAGE), f, -u, u, z0, z1, -0.05, 0.05, 0);
-    for f in [*f, f.flipped()] {
-        let f = f.moved(0.0, 0.0, 0.051);
-        b.rect(
-            p.painted(BLACK),
-            &f,
-            -u + 0.05,
-            u - 0.05,
-            z0 + 0.12,
-            z1 - 0.24,
-            0.0,
-        );
-        p.logo(b, &f.moved(u - 0.17, z1 - 0.13, 0.0), Logo::OlderRed, 0.09);
-        let t = Text::new(Font::Sans, 0.075, WHITE).align(Align::Left);
-        p.label_within(b, &f.moved(-u + 0.1, z1 - 0.38, 0.002), title, &t, w - 0.2);
-        let t = Text::new(Font::Sans, 0.055, WHITE).align(Align::Left);
-        for (i, l) in lines.iter().take(9).enumerate() {
-            let v = z1 - 0.52 - i as f32 * 0.095;
-            p.label_within(b, &f.moved(-u + 0.1, v, 0.002), l, &t, w - 0.2);
+const FARES: [&[&str]; 2] = [
+    &["FARE", "PAID", "ZONE"],
+    &[
+        "VALID TICKET OR",
+        "PASS REQUIRED",
+        "WITHIN THE STATION",
+        "CRS 18-4-802",
+    ],
+];
+const RULES: [&[&str]; 2] = [
+    &[],
+    &[
+        "CROSS ONLY AT",
+        "DESIGNATED",
+        "CROSSINGS",
+        "",
+        "STAND BEHIND",
+        "YELLOW",
+        "WARNING STRIP",
+        "UNTIL THE",
+        "TRAIN STOPS",
+    ],
+];
+
+/// Ways from a place on a platform to the buses and the parking lot.
+fn ways_out(s: &Site, from: Vec2) -> Vec<(Vec2, &'static str)> {
+    let near = |points: &mut dyn Iterator<Item = Vec2>| {
+        let ways = points.map(|q| q - from).filter(|v| v.length() < 160.0);
+        ways.min_by(|a, b| a.length().total_cmp(&b.length()))
+    };
+    let tile = s.input.tile;
+    let gates = tile.props.iter().filter_map(|p| match &p.kind {
+        PropKind::BusStopSign { stop } => {
+            s.service.stop(stop)?.gate.as_ref()?;
+            Some(Vec2::new(p.pos[0], p.pos[1]))
         }
-    }
+        _ => None,
+    });
+    let lots = tile.areas.iter().filter(|a| a.kind == AreaKind::Parking);
+    let lots = lots.map(|a| bounding_box(&ring(&a.shape.outer)).0);
+    let buses = near(&mut { gates });
+    let cars = near(&mut { lots });
+    let to = |way: Option<Vec2>, words| way.map(|w| (w, words));
+    [to(buses, "To Buses"), to(cars, "To Parking")]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
-#[allow(clippy::too_many_arguments)]
 fn furnish(
     s: &mut Site,
     d: &Deck,
@@ -2458,7 +2526,6 @@ fn furnish(
     style: Style,
     name: &str,
     calls: &[Call],
-    commuter: bool,
 ) {
     let heading = d.toward.y.atan2(d.toward.x);
     let spine = d.spine();
@@ -2469,34 +2536,68 @@ fn furnish(
         let out = spine - if d.both { 0.0 } else { 0.4 };
         let p = d.at(along, out);
         let mut covered = shades.iter().chain(rises.iter().map(|r| &r.shade));
-        if d.holds(p) && !covered.any(|c| c.covers(along, out)) {
-            let p = grates::clear(p);
-            crate::props::lamp_post(s, post(name, style, calls), p, heading + PI / 2.0);
+        if !d.holds(p) || covered.any(|c| c.covers(along, out)) {
+            continue;
         }
+        let p = grates::clear(p);
+        crate::props::lamp_post(s, post(name, style, calls), p, heading + PI / 2.0);
+        let text = if i % 2 == 0 { FARES } else { RULES };
+        let f = Frame::facing(s.local(p), heading).moved(0.0, 2.05, 0.1);
+        signs::notice(&mut s.near, &s.lib.palette, &f, text, true);
+        signs::notice(&mut s.far, &s.lib.palette, &f, text, false);
     }
-    let mut lines: Vec<String> = calls
-        .iter()
-        .take(6)
-        .map(|c| format!("{}  {}", c.route, stops::title(&c.headsign)))
-        .collect();
-    lines.push(
-        if commuter {
-            "Tickets required"
-        } else {
-            "Show proof of fare"
-        }
-        .to_owned(),
-    );
     for end in [-1.0f32, 1.0] {
         let along = d.clear(end * (d.half.x - 16.0).max(2.0), false);
         let near = |r: &&Rise| (r.shade.middle.x - along).abs() < r.shade.half.x + 1.5;
         let along = (rises.iter().find(near))
             .map_or(along, |r| r.shade.middle.x - end * (r.shade.half.x + 2.5));
         let p = d.at(along, spine * 0.6);
-        if d.holds(p) {
-            let f = Frame::facing(s.local(p), heading + PI / 2.0 * end);
-            pylon(&mut s.near, &s.lib.palette, &f, name, &lines);
-            pylon_far(&mut s.far, &s.lib.palette, &f);
+        if !d.holds(p) {
+            continue;
+        }
+        let f = Frame::facing(s.local(p), heading + PI / 2.0 * end);
+        let ways = if end > 0.0 {
+            ways_out(s, p.truncate())
+        } else {
+            Vec::new()
+        };
+        for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+            if ways.is_empty() {
+                signs::timetable(b, &s.lib.palette, &f, &d.title, calls, fine);
+            } else {
+                signs::wayfinding(b, &s.lib.palette, &f, &ways, fine);
+            }
+        }
+    }
+    if d.signs == Signs::Names {
+        names(s, d, shades, rises);
+    }
+}
+
+/// Name signs on posts beyond the canopies, and a pillar near one end.
+fn names(s: &mut Site, d: &Deck, shades: &[Shade], rises: &[Rise]) {
+    let heading = d.toward.y.atan2(d.toward.x);
+    let end = |k: f32| {
+        let reach = |c: &Shade| k * c.middle.x + c.half.x;
+        let last = shades.iter().map(reach).reduce(f32::max);
+        k * last.map_or(d.half.x * 0.5, |u| u + 3.1)
+    };
+    let places = [(end(-1.0), true), (end(1.0), true), (d.half.x - 6.0, false)];
+    for (along, sign) in places {
+        let along = d.clear(along, true);
+        let p = d.at(along, d.spine());
+        let mut covered = shades.iter().chain(rises.iter().map(|r| &r.shade));
+        if !d.holds(p) || covered.any(|c| c.covers(along, d.spine())) {
+            continue;
+        }
+        let f = Frame::facing(s.local(p), heading);
+        for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+            if sign {
+                signs::standing(b, &s.lib.palette, &f, &d.title, fine);
+            } else {
+                let g = f.turned(PI / 2.0);
+                signs::pillar(b, &s.lib.palette, &g, &d.title, fine);
+            }
         }
     }
 }
@@ -2513,10 +2614,6 @@ fn post(name: &str, style: Style, calls: &[Call]) -> Item {
         _ => (0x23272a, PlatformHead::Boxes),
     };
     Item::Platform { color, head }
-}
-
-fn pylon_far(b: &mut Builder, p: &Palette, f: &Frame) {
-    b.bar(p.painted(BLACK), f, -0.47, 0.47, 0.75, 2.35, -0.05, 0.05, 0);
 }
 
 /// Mesh fence between the tracks at the stations off the streets, and the
