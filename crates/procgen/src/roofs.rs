@@ -491,11 +491,12 @@ const COPING: f32 = 0.16;
 
 /// Roof deck below a parapet whose top is at `top`.
 pub fn flat(b: &mut Builder, poly: &Polygon, top: f32, s: &Flat, detail: Detail) {
+    // As deep at every distance: a coarse deck at the top of the parapet would
+    // cast a shadow over the whole fine one.
+    b.floor(s.deck, poly, top - s.rise, true);
     if detail == Detail::Far || s.rise < 0.05 {
-        b.floor(s.deck, poly, top, true);
         return;
     }
-    b.floor(s.deck, poly, top - s.rise, true);
     for r in std::iter::once(&poly.outer).chain(&poly.holes) {
         let outer = ring(r);
         let inner = inset(&outer, s.width);
