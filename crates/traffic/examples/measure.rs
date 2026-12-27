@@ -212,7 +212,6 @@ fn main() -> Result<()> {
             ours / f64::max(theirs, 1.0)
         );
         let opening = steps.remove(0).0;
-        let slow = steps.clone();
         steps.sort_by(|a, b| a.0.total_cmp(&b.0));
         let times: Vec<f64> = steps.iter().map(|s| s.0).collect();
         println!(
@@ -238,7 +237,7 @@ fn main() -> Result<()> {
                 let (a, b) = l.iter().fold((0.0, 0.0), |s, l| (s.0 + l.0, s.1 + l.1));
                 println!("  route {route}: {} legs, {:.2}", l.len(), a / b);
             }
-            for (ms, tick) in slow.iter().filter(|s| s.0 > 5.0).take(20) {
+            for (ms, tick) in steps.iter().rev().take(20) {
                 println!("  {ms:.1} ms at {:.1} s", *tick as f64 * DT);
             }
         }
