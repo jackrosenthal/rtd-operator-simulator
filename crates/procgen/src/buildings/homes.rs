@@ -697,8 +697,9 @@ impl Porch {
         let u = self.door + 0.75;
         let lit = l.rng(31).chance(0.34);
         if lit && d == c.finest {
-            // Near enough to light the wall and the ceiling, too.
-            c.point(f.at(u, v + 1.8, 0.45), [1.0, 0.72, 0.42], 28.0, 3.9);
+            // Near enough to light the wall and the ceiling, too, but not the eaves
+            // above the porch's roof.
+            c.point(f.at(u, v + 1.8, 0.45), [1.0, 0.72, 0.42], 32.0, 2.8);
         }
         if lit || d == Detail::Near {
             let glass = if lit {
