@@ -1096,7 +1096,7 @@ impl Traffic {
             if p.truncate().distance(center) > 160.0 + s.lanes[0].line.len() / 2.0 {
                 continue;
             }
-            if let Some(curb) = curb(&s) {
+            if let Some(curb) = curb(&s).filter(|_| s.parks) {
                 let home = home(&s);
                 let stalls = self.stalls(s.road, curb);
                 for k in (0..stalls.len()).filter(|&k| stalls[k]) {

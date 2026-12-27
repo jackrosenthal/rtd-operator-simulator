@@ -1,0 +1,54 @@
+# Where people park along main roads.  Elsewhere, nobody leaves a car beside a
+# state highway or another fast road: aerial photos show cars in only about 1 of
+# 100 of the spaces which the map guesses there.
+#
+# `from` and `to` are latitude and longitude.
+
+[[used]]
+street = "South Broadway"
+from = [39.65200, -104.98775]
+to = [39.69650, -104.98748]
+confidence = "confirmed"
+source = "NAIP 2023-09-25: 37 cars at the curb"
+
+[[used]]
+street = "East Colfax Avenue"
+from = [39.74010, -104.88450]
+to = [39.74010, -104.86400]
+confidence = "confirmed"
+source = "NAIP 2023-09-25: 12 cars at the curb"
+
+[[used]]
+street = "East Evans Avenue"
+from = [39.67850, -104.96700]
+to = [39.67850, -104.96300]
+confidence = "confirmed"
+source = "NAIP 2023-09-25: 5 cars at the curb"
+
+[[used]]
+street = "Market Street"
+from = [39.74960, -104.99870]
+to = [39.75150, -104.99620]
+confidence = "confirmed"
+source = "NAIP 2023-09-25: 5 cars at the curb"
+
+[[used]]
+street = "East Martin Luther King Junior Boulevard"
+from = [39.76197, -104.91057]
+to = [39.76180, -104.90400]
+confidence = "inferred"
+source = "OpenStreetMap: parking:lane:right=parallel"
+
+[[used]]
+street = "Ward Road"
+from = [39.81850, -105.13790]
+to = [39.82370, -105.13790]
+confidence = "inferred"
+source = "OpenStreetMap: parking:lane:both=parallel"
+
+[[used]]
+street = "Bear Creek Avenue"
+from = [39.65280, -105.18750]
+to = [39.65470, -105.19370]
+confidence = "inferred"
+source = "OpenStreetMap: parking:both=street_side"

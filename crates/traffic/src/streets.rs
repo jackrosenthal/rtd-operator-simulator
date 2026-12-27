@@ -12,6 +12,7 @@ use rtd_world::surface::ribbon::{Drift, continuation, minor, street};
 use rtd_world::surface::ways::{Side, crossed, ways_out};
 use rustc_hash::FxHashMap;
 
+use crate::curbs::used;
 use crate::geom::{Line, angle, apart, connect, xy};
 
 /// One direction of a road edge.  Distances run in the travel direction.
@@ -85,6 +86,8 @@ pub struct Street {
     pub onward: Vec<Link>,
     /// Center of the parking lane at the right curb.
     pub parking: Option<Line>,
+    /// Whether people park there.  A broken-down car stops there anyway.
+    pub parks: bool,
     /// Where cyclists ride, in meters left of the center of the last lane.
     pub ride: f64,
     pub one_way: bool,
@@ -753,6 +756,7 @@ impl Streets {
             onward: vec![],
             parking: (e.lanes[curb].kind == LaneKind::Parking)
                 .then(|| lane_line(e, curb, &drift, road.forward(), start..end)),
+            parks: used(&g, e),
             ride,
             one_way: e
                 .lanes
@@ -810,6 +814,7 @@ impl Streets {
             next: Next::End,
             onward: vec![],
             parking: None,
+            parks: false,
             ride: 0.0,
             one_way: false,
         }))

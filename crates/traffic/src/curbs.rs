@@ -2,15 +2,17 @@
 //! away are only scenery, which finds the same cars here as [`Traffic`] puts
 //! near the player.
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use glam::{DVec2, DVec3, IVec2};
 use rand::RngExt;
 use rand_pcg::Pcg32;
 use rtd_core::network::{Mode, Network, ShapeIx};
-use rtd_core::world::{EdgeIx, RoadClass, RoadGraph};
+use rtd_core::world::{EdgeIx, RoadClass, RoadEdge, RoadGraph};
+use rtd_core::{assets, geo};
 use rtd_world::surface::ribbon::street;
 use rustc_hash::{FxHashMap, FxHashSet};
+use serde::Deserialize;
 
 use crate::geom::{Line, xy};
 use crate::streets::{Road, Street, Streets};
@@ -214,6 +216,56 @@ impl Rides {
     }
 }
 
+/// Part of a main road where people park.
+#[derive(Deserialize)]
+struct Used {
+    street: String,
+    /// Latitude and longitude.
+    from: [f64; 2],
+    to: [f64; 2],
+}
+
+#[derive(Deserialize)]
+struct UsedFile {
+    used: Vec<Used>,
+}
+
+/// Whether anyone parks along a road.  Pavement beside the lanes of a main road
+/// is mostly a shoulder, even where the map guesses a parking lane.
+pub(crate) fn used(g: &RoadGraph, e: &RoadEdge) -> bool {
+    /// Meters per second.
+    const FAST: f32 = 17.0;
+    const FAST_PRIMARY: f32 = 15.0;
+    static USED: LazyLock<Vec<Used>> = LazyLock::new(|| {
+        let file = assets::load("traffic/parking.toml");
+        file.map(|f: UsedFile| f.used).unwrap_or_else(|e| {
+            tracing::warn!("no list of parking on main roads: {e:#}");
+            vec![]
+        })
+    });
+    let signed = |r: &str| {
+        let r = r.trim_start();
+        ["CO ", "US ", "I "].iter().any(|s| r.starts_with(s))
+    };
+    let highway = (e.ref_).is_some_and(|r| g.names[r as usize].split(';').any(signed));
+    let fast = match e.class {
+        RoadClass::Primary => FAST_PRIMARY,
+        _ => FAST,
+    };
+    if !highway && e.speed_limit < fast {
+        return true;
+    }
+    let Some(name) = e.name.map(|n| &g.names[n as usize]) else {
+        return false;
+    };
+    let n = e.points.len();
+    let middle = (xy(e.points[(n - 1) / 2]) + xy(e.points[n / 2])) / 2.0;
+    USED.iter().filter(|u| u.street == *name).any(|u| {
+        let [a, b] = [u.from, u.to].map(|p| geo::project(p[0], p[1]));
+        apart(middle, &(a, b - a, 0.0)) < 40.0
+    })
+}
+
 /// The curb of a street where cars may park, at any hour.
 pub(crate) fn curb(s: &Street) -> Option<&Line> {
     let parks = s.class > RoadClass::Trunk && !s.link;
@@ -317,7 +369,9 @@ impl Curbs {
             let Some(s) = streets.street(road) else {
                 continue;
             };
-            let Some(curb) = curb(&s) else { continue };
+            let Some(curb) = curb(&s).filter(|_| s.parks) else {
+                continue;
+            };
             let home = home(&s);
             for (k, free) in self.rides.stalls(net, curb).into_iter().enumerate() {
                 let (front, facing) = curb.at(stall(k));

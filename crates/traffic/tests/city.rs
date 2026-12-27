@@ -398,6 +398,35 @@ fn parked_cars_leave_room_for_trains() {
 }
 
 #[test]
+fn main_roads_have_parked_cars_only_where_people_park() {
+    // Cars beside a road in the direction `along`, and not in its side streets.
+    let parked = |lat, lon, along: DVec2| {
+        let middle = geo::project(lat, lon);
+        let place = Place {
+            lat,
+            lon,
+            time: 13.0,
+            minutes: 0.2,
+        };
+        let mut most = 0;
+        run(place, |t| {
+            let beside = |v: &&Vehicle| {
+                let off = (v.front().truncate() - middle).perp_dot(along).abs();
+                v.activity == Activity::Parked && off < 15.0
+            };
+            most = most.max(t.vehicles().iter().filter(beside).count());
+        });
+        most
+    };
+    if data().is_none() {
+        return;
+    }
+    // The shoulder of SH 42 north of Baseline Road, and Colfax at Dayton Street.
+    assert_eq!(parked(40.0095, -105.1311, DVec2::Y), 0);
+    assert!(parked(39.7401, -104.8700, DVec2::X) > 0);
+}
+
+#[test]
 fn trains_pass_a_player_who_rests_at_a_terminal() {
     let Some((world, schedule)) = data() else {
         return;
