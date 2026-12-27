@@ -77,6 +77,27 @@ struct Ways {
 }
 
 impl<'a> Works<'a> {
+    /// Length of the wall to one side of a tunnel's opening, up to the train on
+    /// the track beside.
+    fn wing(&self, c: &Mouth, side: f32) -> f32 {
+        const TRAIN: f32 = 1.75;
+        const STEP: f32 = 0.2;
+        let at = |q: [f32; 3]| Vec2::new(q[0], q[1]) - self.origin.as_vec2();
+        let blocked = |long: f32| {
+            let p = c.p + c.out.perp() * side * (c.half + long);
+            self.rails.iter().any(|e| {
+                let points = &self.b.rails.edges[e.ix()].points;
+                points.windows(2).any(|w| {
+                    (w[0][2] - c.z).abs() < 4.0 && segment(p, at(w[0]), at(w[1])).0 < TRAIN
+                })
+            })
+        };
+        let steps = (WING / STEP).round() as u32;
+        let free = (1..=steps).take_while(|k| !blocked(*k as f32 * STEP));
+        free.last()
+            .map_or(0.0, |k| if k == steps { WING } else { k as f32 * STEP })
+    }
+
     fn new(b: &'a SurfaceBuilder, areas: &[Area], ground: &'a Drape<'a>, origin: DVec2) -> Self {
         let platforms = areas
             .iter()
@@ -517,7 +538,8 @@ pub fn build(
                 }
                 let faced = |c: &&Mouth| works.faced(&ways, c) && !station(c.p);
                 for c in mouths.iter().filter(faced) {
-                    portal(&mut out, c, ground, *walk, &works.platforms, m);
+                    let wings = [-1.0, 1.0].map(|side| works.wing(c, side));
+                    portal(&mut out, c, ground, wings, *walk, &works.platforms, m);
                 }
             }
             Level::Base => {}
@@ -616,7 +638,9 @@ pub(crate) fn solids(
                     for side in [1.0, -1.0] {
                         let at = |x: f32| c.p + c.out.perp() * side * (c.half + x) - c.out * 0.25;
                         let foot = at(WING).extend(c.z);
-                        if !works.platforms.iter().any(|p| p.beside(foot)) {
+                        if works.wing(c, side) == WING
+                            && !works.platforms.iter().any(|p| p.beside(foot))
+                        {
                             add(at(0.3), at(1.3), 0.3, [c.z, top]);
                         }
                     }
@@ -1722,6 +1746,7 @@ fn portal(
     out: &mut Builder,
     c: &Mouth,
     ground: &Drape,
+    wings: [f32; 2],
     walk: bool,
     platforms: &[Platform],
     m: &GroundMaterials,
@@ -1732,18 +1757,19 @@ fn portal(
     let n = c.out.perp();
     let at = |x: f32, back: f32, z: f32| (c.p + n * x + c.out * back).extend(z);
     let (lintel, top) = face(c, ground, walk);
-    let (h, wide) = (c.half, c.half + WING);
+    let h = c.half;
+    let [left, right] = wings.map(|w| h + w);
     // Riders walk past the portal along a platform.
     let foot = |x: f32| {
         let beside = platforms.iter().any(|p| p.beside(at(x, -0.3, c.z)));
         if beside { lintel } else { c.z - 0.5 }
     };
     let faces = [
-        (-wide, -h, foot(-wide), top),
-        (h, wide, foot(wide), top),
+        (-left, -h, foot(-left), top),
+        (h, right, foot(right), top),
         (-h, h, lintel, top),
     ];
-    for (x0, x1, z0, z1) in faces {
+    for (x0, x1, z0, z1) in faces.into_iter().filter(|f| f.1 > f.0) {
         for back in [0.05f32, -0.55] {
             let q = [
                 at(x0, back, z0),
