@@ -285,7 +285,7 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
         // Beyond the lanes, grit collects, and parked cars drip.
         let beyond = max(-0.5 - lanes.y, lanes.y - count + 0.5) * meter;
         // In a crossing, that place is the other street.
-        let calm = smoothstep(-0.4, 0.7, beyond) * smoothstep(0.0, 0.6, distinct);
+        let calm = smoothstep(0.08, 0.8, beyond) * smoothstep(0.0, 0.6, distinct);
         let grit = calm * smoothstep(0.3, 0.62, streak.b * 0.6 + fine.r * 0.4);
         (*s).albedo = mix((*s).albedo, vec3f(0.2, 0.18, 0.15) * (0.75 + 0.5 * height), select(0.6, 0.15, old < 0.0) * grit);
         (*s).roughness = mix((*s).roughness, 1.0, grit);

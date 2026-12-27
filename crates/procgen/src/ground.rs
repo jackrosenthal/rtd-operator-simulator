@@ -5,11 +5,12 @@ use glam::{DVec2, IVec2, IVec3, Vec2, Vec3};
 use meshopt::{SimplifyOptions, simplify_with_attributes_and_locks_decoder};
 use rtd_core::geo::{self, TILE_SIZE};
 use rtd_core::world::{
-    AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, LaneKind, PropKind, RoadClass, RoadEdge,
-    RoadGraph, Surface, Tile,
+    AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, LaneKind, NodeIx, PropKind, RoadClass,
+    RoadEdge, RoadGraph, Surface, Tile,
 };
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::halls::lincoln_walk;
+use rtd_world::surface::junction::CROSSWALK_WIDTH;
 use rtd_world::surface::ribbon::{Drift, continuation, length, street, xy};
 use rtd_world::surface::{GUTTER, Ground, Level, Sheet, SurfaceBuilder, Triangle};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
@@ -179,12 +180,43 @@ struct Setting<'a> {
 
 /// What an end of a road meets.
 #[derive(Clone, Copy)]
-enum Joint {
-    /// The same lanes go on.
-    Same,
-    /// Other lanes go on.
-    Changed,
-    Crossing,
+struct End {
+    /// Whether the same lanes go on.
+    same: bool,
+    /// Meters from the end to the place where streets meet, and from there to
+    /// where the crosswalk ends.
+    crossing: Option<(f64, f64)>,
+}
+
+/// Longest turn lane, in meters.
+const TURN: f64 = 100.0;
+
+/// Farthest from the end of a road that a crossing changes the lanes.
+const CROSSING: f64 = 40.0;
+
+/// Follows the road `ix` past `node` to where streets meet.
+fn crossing(b: &SurfaceBuilder, ix: EdgeIx, node: NodeIx) -> Option<(f64, f64)> {
+    let g = &b.roads;
+    let (mut e, mut at, mut gone) = (ix, node, 0.0);
+    while gone < CROSSING {
+        if let Some(j) = g.nodes[at.ix()].junction {
+            let mut arms = b.arms(j).iter();
+            let arm = arms.find(|a| a.chain.first().is_some_and(|c| c.0 == e));
+            let past = arm.map_or(0.0, |a| {
+                let walk = a.crosswalk.map_or(0.0, |c| c + CROSSWALK_WIDTH / 2.0);
+                a.trim.max(walk) + 1.0
+            });
+            return Some((gone, past));
+        }
+        let Some(next) = continuation(g, e, at) else {
+            return Some((gone, 0.0));
+        };
+        let r = &g.edges[next.ix()];
+        gone += length(r);
+        at = if r.from == at { r.to } else { r.from };
+        e = next;
+    }
+    None
 }
 
 /// A road with what the texture of the pavement needs to know.
@@ -192,7 +224,7 @@ pub struct Way<'a> {
     edge: &'a RoadEdge,
     line: Line,
     drift: Drift,
-    ends: [Joint; 2],
+    ends: [End; 2],
     slabs: f64,
 }
 
@@ -208,8 +240,12 @@ impl<'a> Way<'a> {
                 .collect()
         };
         let ends = [(edge.from, true), (edge.to, false)].map(|(node, start)| {
+            let crossing = crossing(b, ix, node);
             let Some(other) = continuation(g, ix, node) else {
-                return Joint::Crossing;
+                return End {
+                    same: true,
+                    crossing,
+                };
             };
             let next = &g.edges[other.ix()];
             let onward = if start { next.to } else { next.from } == node;
@@ -221,11 +257,8 @@ impl<'a> Way<'a> {
             let mine = traveled(edge, &drift, here);
             let theirs = traveled(next, &b.drift(other), there);
             let near = |(a, b): (&f64, &f64)| (a - b).abs() < 0.3;
-            if onward && mine.len() == theirs.len() && mine.iter().zip(&theirs).all(near) {
-                Joint::Same
-            } else {
-                Joint::Changed
-            }
+            let same = onward && mine.len() == theirs.len() && mine.iter().zip(&theirs).all(near);
+            End { same, crossing }
         });
         Self {
             edge,
@@ -261,15 +294,33 @@ impl<'a> Way<'a> {
             f64::max((last - first) / (count - 1.0), 2.5)
         };
         let across = (-q.y - sum / count) / apart + (count - 1.0) / 2.0;
-        let calm = |end: Joint, near: f64| match end {
-            Joint::Same => 1.0,
-            Joint::Changed => (near / 9.0).clamp(0.0, 1.0),
+        let calm = |end: End, near: f64| {
+            let joint = if end.same { 1.0 } else { near / 9.0 };
             // Tires cross in every direction where streets meet.
-            Joint::Crossing => ((near - 7.0) / 9.0).clamp(0.0, 1.0),
+            let crossed = end.crossing.map_or(1.0, |c| (near + c.0 - 7.0) / 9.0);
+            joint.min(crossed).clamp(0.0, 1.0)
         };
         let [from, to] = self.ends;
         let distinct = calm(from, q.x).min(calm(to, self.line.length - q.x));
         Vec2::new((count + 0.05 + 0.9 * distinct) as f32, across as f32)
+    }
+
+    /// The same for asphalt, where places beside the lanes gather grit.  Turns
+    /// sweep those places as far as the crosswalk.
+    fn swept(&self, at: DVec2) -> Vec2 {
+        let v = self.lanes(at);
+        let along = self.line.follow(at).x;
+        let near = [along, self.line.length - along];
+        let swept = self
+            .ends
+            .iter()
+            .zip(near)
+            .any(|(end, near)| end.crossing.is_some_and(|(gone, past)| near + gone < past));
+        if swept && v.x > 0.0 {
+            Vec2::new(v.x, v.y.clamp(-0.52, v.x.floor() - 0.48))
+        } else {
+            v
+        }
     }
 }
 
@@ -508,7 +559,19 @@ fn mesh(
                 material = m.yellow_curb;
             }
         }
-        let fast = |e: EdgeIx| b.roads.edges[e.ix()].class == RoadClass::Motorway;
+        let fast = |e: EdgeIx| {
+            let g = &b.roads;
+            let e = &g.edges[e.ix()];
+            // A turn lane between a street and a ramp is laid with the street.
+            let city = |n: NodeIx| {
+                g.nodes[n.ix()].edges.iter().any(|&o| {
+                    let o = &g.edges[o.ix()];
+                    street(o.class) && !o.link && o.class != RoadClass::Motorway
+                })
+            };
+            e.class == RoadClass::Motorway
+                && !(e.link && (city(e.from) || city(e.to)) && length(e) < TURN)
+        };
         if t.edge.is_some_and(fast) || ground != t.ground {
             (material, look) = match look {
                 Look::Asphalt => (m.highway, Look::FastAsphalt),
@@ -662,6 +725,9 @@ fn mesh(
         .map(|(k, (t, _))| dress(k, t))
         .collect();
     pave_islands(pieces, positions, &places, &mut dressed, &hard);
+    if fine {
+        trim_walks(pieces, positions, &places, &mut dressed, m.slabs);
+    }
     let wild = cliffs.map(|_| {
         let looks = dressed.iter().enumerate();
         let wild = looks.filter(|(k, d)| d.1.wild() && !rock(*k));
@@ -781,7 +847,7 @@ fn mesh(
             };
             let at = origin + p.truncate().as_dvec2();
             let uv = if paved {
-                way.map_or(Vec2::ZERO, |w| w.lanes(at))
+                way.map_or(Vec2::ZERO, |w| w.swept(at))
             } else if let Some(w) = way {
                 let q = w.line.follow(at);
                 let slabs = (w.slabs + q.x) as f32;
@@ -1216,6 +1282,92 @@ fn pave_islands(
         let mut corners = patch.iter().flat_map(|&k| pieces[k].0.v);
         if let Some(d) = corners.find_map(|i| paving.get(&place(i)).copied()) {
             for &k in patch {
+                dressed[k] = d;
+            }
+        }
+    }
+}
+
+/// Lets narrow scraps of paving between a walk and a lawn take the lawn's
+/// cover.  The survey sees a walk a meter or two beside the mapped place, or
+/// wider, and the rest shows as another gray with a ragged edge.
+fn trim_walks(
+    pieces: &[(Triangle, Cover)],
+    positions: &[Vec3],
+    places: &[u32],
+    dressed: &mut [(MaterialId, Look)],
+    slabs: MaterialId,
+) {
+    /// Mean width of the widest scrap, in meters.
+    const NARROW: f32 = 1.8;
+    /// Share of the outline along something other than lawn.  Less marks a
+    /// path across the lawn.
+    const BESIDE: f32 = 0.3;
+    let place = |i: u32| places[i as usize];
+    let sides = |k: usize| {
+        let v = pieces[k].0.v;
+        [0, 1, 2].map(|i| {
+            let (a, b) = (v[i], v[(i + 1) % 3]);
+            let (p, q) = (place(a), place(b));
+            let long = positions[a as usize].distance(positions[b as usize]);
+            ([p.min(q), p.max(q)], long)
+        })
+    };
+    let paved = |k: usize| pieces[k].1 == Cover::Paved && dressed[k] == (slabs, Look::Worn);
+    let mut touched = vec![false; places.len()];
+    let mut owners: HashMap<[u32; 2], [usize; 2]> = HashMap::default();
+    let list: Vec<usize> = (0..pieces.len()).filter(|&k| paved(k)).collect();
+    for &k in &list {
+        for (side, _) in sides(k) {
+            let pair = owners.entry(side).or_insert([k; 2]);
+            pair[1] = k;
+            touched[side[0] as usize] = true;
+            touched[side[1] as usize] = true;
+        }
+    }
+    let mut lawns: HashMap<[u32; 2], (MaterialId, Look)> = HashMap::default();
+    for (k, d) in dressed.iter().enumerate() {
+        if matches!(d.1, Look::Lawn | Look::Turf | Look::Dry) {
+            for (side, _) in sides(k) {
+                if side.iter().all(|&p| touched[p as usize]) {
+                    lawns.insert(side, *d);
+                }
+            }
+        }
+    }
+    let mut seen: HashSet<usize> = HashSet::default();
+    for &first in &list {
+        if !seen.insert(first) {
+            continue;
+        }
+        let mut patch = vec![first];
+        let (mut next, mut area, mut round, mut green) = (0, 0.0, 0.0, 0.0);
+        let mut lawn = None;
+        while let Some(&k) = patch.get(next) {
+            next += 1;
+            let [a, b, c] = pieces[k].0.v.map(|i| positions[i as usize].truncate());
+            area += (b - a).perp_dot(c - a).abs() / 2.0;
+            for (side, long) in sides(k) {
+                let [a, b] = owners[&side];
+                let other = if a == k { b } else { a };
+                if other != k {
+                    if seen.insert(other) {
+                        patch.push(other);
+                    }
+                    continue;
+                }
+                round += long;
+                if let Some(d) = lawns.get(&side) {
+                    green += long;
+                    lawn = Some(*d);
+                }
+            }
+        }
+        if area < NARROW * round / 2.0
+            && round - green > BESIDE * round
+            && let Some(d) = lawn
+        {
+            for k in patch {
                 dressed[k] = d;
             }
         }
