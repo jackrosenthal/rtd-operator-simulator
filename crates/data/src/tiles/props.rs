@@ -1195,6 +1195,8 @@ pub fn clear_tracks(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
     const WIRES: f64 = 1.5;
     /// Farthest move of a tree, and of anything else.
     const FAR: [f64; 2] = [3.0, 9.0];
+    /// Height of the middle of a street light.
+    const LIGHT: f64 = 5.0;
     let (all, mut moved) = (props.len(), 0);
     props.retain_mut(|q| {
         let Some(need) = room_beside_train(&q.kind) else {
@@ -1202,7 +1204,16 @@ pub fn clear_tracks(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
         };
         let [x, y, z] = q.pos.map(f64::from);
         let p = DVec2::new(x, y);
-        let Some((room, _)) = env.beside_train(p, z, need) else {
+        // Trains on a bridge pass the upper half of a street light below.
+        let up = match q.kind {
+            PropKind::StreetLight => LIGHT,
+            _ => 0.0,
+        };
+        let beside = |p| {
+            let low = env.beside_train(p, z, need);
+            low.or_else(|| env.beside_train(p, z + up, need))
+        };
+        let Some((room, _)) = beside(p) else {
             return true;
         };
         let tree = matches!(q.kind, PropKind::Tree { .. });
@@ -1215,9 +1226,7 @@ pub fn clear_tracks(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
         }
         let radius = prop_size(&q.kind).map_or(0.2, |s| s.0);
         let free = |p: DVec2| {
-            env.beside_train(p, z, need).is_none()
-                && !env.on_street(p, 0.3 + radius)
-                && !env.in_building(p, radius)
+            beside(p).is_none() && !env.on_street(p, 0.3 + radius) && !env.in_building(p, radius)
         };
         let rings = (1..=(FAR[usize::from(!tree)] / 0.5) as u32).flat_map(|r| {
             (0..16).map(move |k| {
