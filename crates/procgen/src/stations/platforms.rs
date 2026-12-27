@@ -2215,6 +2215,7 @@ fn named_arch(b: &mut Builder, p: &Palette, f: &Frame, arc: Arc, name: &str, n: 
 /// Bands under both ends of a shelter, which tell the direction of the trains:
 /// first at the end to the frame's right.
 fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, w: f32, north: [bool; 2]) {
+    let island = north[0] != north[1];
     for (e, north) in [1.0f32, -1.0].into_iter().zip(north) {
         let (color, text) = if north {
             (rgb(0x0f8f6c), "Northbound")
@@ -2229,8 +2230,10 @@ fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, w: f32, north: 
         };
         let u = w / 2.0;
         b.bar(p.painted(color), &g, -u, u, 0.0, 0.3, -0.04, 0.04, 0);
-        // The word stands at the end near the track, on both faces.
-        for (g, left) in [(g, e > 0.0), (g.flipped(), e < 0.0)] {
+        // The word stands on the side of the track which it names.  On an
+        // island, that is the left as riders walk in from either end.
+        let left = island || e > 0.0;
+        for (g, left) in [(g, left), (g.flipped(), !left)] {
             let (at, align) = if left {
                 (0.16 - u, Align::Left)
             } else {
