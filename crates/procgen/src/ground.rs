@@ -11,7 +11,7 @@ use rtd_core::world::{
     AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, Lane, LaneKind, NodeIx, PropKind,
     RoadClass, RoadEdge, RoadGraph, Surface, Tile,
 };
-use rtd_render::{Lod, MaterialId, MeshData, Section};
+use rtd_render::{Lod, MaterialId, MeshData, Section, UNDERLAY};
 use rtd_world::surface::halls::lincoln_walk;
 use rtd_world::surface::ribbon::{Drift, continuation, length, street, xy};
 use rtd_world::surface::{GUTTER, Ground, Level, Sheet, SurfaceBuilder, Triangle};
@@ -2483,7 +2483,9 @@ pub fn build(
         let rims = chunks::split(shaded(rims));
         for ((fine, coarse), rims) in fine.zip(coarse).zip(rims) {
             if !(fine.is_empty() && coarse.is_empty()) {
-                place(chunks::lods([(fine, FINE), (coarse, f32::INFINITY)]), true);
+                let mut lods = chunks::lods([(fine, FINE), (coarse, f32::INFINITY)]);
+                lods[1].screen_size = UNDERLAY;
+                place(lods, true);
             }
             if !rims.is_empty() {
                 let gone = (MeshData::new(), f32::INFINITY);

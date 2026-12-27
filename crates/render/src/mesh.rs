@@ -96,9 +96,14 @@ impl Bounds {
     }
 }
 
+/// `screen_size` of the coarse ground.  Its pavement has no gutters, and would
+/// shade the fine pavement.
+pub const UNDERLAY: f32 = -1.0;
+
 /// One level of detail, used while the mesh's bounding sphere covers at least
 /// `screen_size` of the viewport height.  Below the last level's
-/// `screen_size`, the instance is not drawn.
+/// `screen_size`, the instance is not drawn.  Shadow maps hold a level of
+/// [`UNDERLAY`] lower than the others.
 #[derive(Clone, Debug)]
 pub struct Lod {
     pub mesh: MeshData,

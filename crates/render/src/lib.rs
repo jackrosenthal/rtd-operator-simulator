@@ -60,7 +60,7 @@ pub use light::{Fixed, Light, LightId, LightKind, Pattern, kelvin};
 pub use material::{
     GlassRain, Image, Mapping, Material, MaterialId, Room, Shading, Surface, TextureId, srgb,
 };
-pub use mesh::{Bounds, Lod, MAX_MORPHS, MeshData, Morph, Section, Skin, facing};
+pub use mesh::{Bounds, Lod, MAX_MORPHS, MeshData, Morph, Section, Skin, UNDERLAY, facing};
 pub use renderer::{Cost, Memory, MeshHandle, Renderer, Stats, Ui};
 pub use scene::{
     Figure, Instance, InstanceId, Model, ModelId, ModelNode, PoseId, Scene, Spray, Transform,

@@ -230,9 +230,10 @@ fn flat_depth(v: Vertex, index: u32, draw: u32) -> Depth {
     }
     // Wide shadow maps hold the coarse ground, which stands out from the fine
     // ground on some slopes and would shade the slopes in triangles.
-    if view.kind == 2u && lods[ids.y].screen_size == 0.0 {
+    if view.kind == 2u && lods[ids.y].screen_size <= 0.0 {
         let flags = materials[id].flags;
-        if (flags & MAT_WORLD) != 0u && s.normal.z > 0.5 { p.z -= 0.6; }
+        let ground = lods[ids.y].screen_size < 0.0 || (flags & MAT_WORLD) != 0u;
+        if ground && s.normal.z > 0.5 { p.z -= 0.6; }
         // Moved along the light, steep rock lets no light through at the seams.
         if (flags & MAT_LAND) != 0u { p -= frame.key_dir * 1.5; }
     }
