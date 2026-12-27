@@ -4390,3 +4390,281 @@ walls = [[1.4, "BrickBrown 6f5243"], [6.6, "BrickTan a5856a"]]
 rows = [
   { at = [4.0, 8.2, 12.4], v = 1.6, w = 2.4, h = 1.8, kind = "window", glass = "Shop", frame = "4a3f38", lights = [2, 1], recess = 0.25 },
 ]
+
+[[building]]
+name = "Twenty Ninth Street, parking garage P5"
+address = "30th Street and Walnut Street"
+evidence = """The aerials of 2022 and 2025 show the deck, the glass stair house at the
+bridge, the bridge to Boulder 29, and the drive at the southeast corner.  The
+survey gives the height.  No public photo shows the walls, so floors, openings,
+colors, and lettering are estimates."""
+sources = ["DRAPP 2022", "Esri World Imagery, October 2025"]
+side = "ConcretePanel a59c8c"
+coping = "Matte 8b857a"
+part = [
+  { at = [-21700.0, 29640.0], fronts = true, height = 7.35, parapet = 1.05, bare = true, outline = [[-21760.6, 29618.05], [-21675.6, 29618.0], [-21675.5, 29695.8], [-21680.4, 29695.8], [-21684.5, 29699.7], [-21684.5, 29705.3], [-21760.6, 29705.4]] },
+  { at = [-21770.0, 29675.0], from = 3.0, height = 4.5, blind = true, bare = true, side = "ConcretePanel a59c8c", top = "Sidewalk a39e94", outline = [[-21780.5, 29671.6], [-21760.7, 29671.6], [-21760.7, 29678.2], [-21780.5, 29678.2]] },
+  { at = [-21758.0, 29670.0], from = 6.3, height = 10.4, blind = true, bare = true, side = "MetalPanel 6f8587", top = "MetalPanel 7d9496", outline = [[-21760.5, 29666.0], [-21755.0, 29666.0], [-21755.0, 29674.0], [-21760.5, 29674.0]] },
+]
+
+[[building.front]]
+lines = [[[-21760.6, 29618.05], [-21675.6, 29618.0]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [4.25, 12.75, 21.25, 29.75, 38.25, 46.75, 55.25, 63.75, 72.25, 80.75], v = 4.35, w = 7.55, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [4.25, 12.75, 21.25, 29.75, 38.25, 46.75, 55.25, 63.75, 72.25], v = 1.15, w = 7.55, h = 1.6, kind = "void", recess = 0.45 },
+  { at = [76.6], v = 0.0, w = 6.6, h = 2.75, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [0.00, 73.20], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { u = [80.00, 85.00], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [12.75, 38.25, 63.75], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [8.5, 17.0, 25.5, 34.0, 42.5, 51.0, 59.5, 68.0, 76.5], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
+signs = [
+  { text = "PARKING", at = [76.6], v = 3.4, h = 0.5, out = 0.2, font = "Sans", color = "f0ede4", lit = true },
+]
+
+[[building.front]]
+lines = [[[-21675.6, 29618.0], [-21675.5, 29695.8]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [4.32, 12.97, 21.61, 30.26, 38.9, 47.54, 56.19, 64.83, 73.48], v = 4.35, w = 7.69, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [4.32, 12.97, 21.61, 30.26, 38.9, 47.54, 56.19, 64.83, 73.48], v = 1.15, w = 7.69, h = 1.6, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [0.00, 77.80], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [12.97, 38.9, 64.83], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [8.64, 17.29, 25.93, 34.58, 43.22, 51.87, 60.51, 69.16], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
+
+[[building.front]]
+lines = [[[-21675.5, 29695.8], [-21680.4, 29695.8]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+
+[[building.front]]
+lines = [[[-21680.4, 29695.8], [-21684.5, 29699.7]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [2.83], v = 4.35, w = 4.71, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [2.83], v = 1.15, w = 4.71, h = 1.6, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [0.00, 5.66], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
+
+[[building.front]]
+lines = [[[-21684.5, 29699.7], [-21684.5, 29705.3]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+
+[[building.front]]
+lines = [[[-21684.5, 29705.3], [-21760.6, 29705.4]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [4.23, 12.68, 21.14, 29.59, 38.05, 46.51, 54.96, 63.42, 71.87], v = 4.35, w = 7.51, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [4.23, 12.68, 21.14, 29.59, 38.05, 46.51, 54.96, 63.42, 71.87], v = 1.15, w = 7.51, h = 1.6, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [0.00, 76.10], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [12.68, 38.05, 63.42], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [8.46, 16.91, 25.37, 33.82, 42.28, 50.73, 59.19, 67.64], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
+
+[[building.front]]
+lines = [[[-21760.6, 29705.4], [-21760.6, 29618.05]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [4.37, 13.1, 21.84, 30.57, 39.31, 48.04, 56.78, 65.51, 74.25, 82.98], v = 4.35, w = 7.79, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [4.37, 13.1, 21.84, 30.57, 39.31, 48.04, 56.78, 65.51, 74.25, 82.98], v = 1.15, w = 7.79, h = 1.6, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [0.00, 87.35], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [13.1, 39.31, 65.51], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [8.74, 17.47, 26.21, 34.94, 43.68, 52.41, 61.15, 69.88, 78.62], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
+
+[[building]]
+name = "Twenty Ninth Street, parking garage beside the theater"
+address = "30th Street"
+evidence = """The aerial of 2022 shows the deck, the houses over the stairs at the corners,
+and the slats between two of them along 30th Street.  The survey gives the
+height of the deck.  No public photo shows the walls, so floors, openings,
+colors, and lettering are estimates."""
+sources = ["DRAPP 2022"]
+side = "ConcretePanel a59c8c"
+coping = "Matte 8b857a"
+part = [
+  { at = [-21740.0, 29495.0], fronts = true, height = 7.35, parapet = 1.05, bare = true, outline = [[-21773.5, 29467.9], [-21685.4, 29467.2], [-21684.9, 29521.6], [-21773.0, 29522.5]] },
+  { at = [-21689.1, 29520.3], from = 6.3, height = 10.4, blind = true, bare = true, side = "BrickTan 98786a", top = "RoofMembrane d6d6d2", outline = [[-21693.6, 29518.0], [-21684.6, 29518.0], [-21684.6, 29522.6], [-21693.6, 29522.6]] },
+  { at = [-21689.3, 29469.7], from = 6.3, height = 10.4, blind = true, bare = true, side = "BrickTan 98786a", top = "RoofMembrane d6d6d2", outline = [[-21693.6, 29467.0], [-21685.0, 29467.0], [-21685.0, 29472.4], [-21693.6, 29472.4]] },
+  { at = [-21771.5, 29519.4], from = 6.3, height = 10.4, blind = true, bare = true, side = "BrickTan 98786a", top = "RoofMembrane d6d6d2", outline = [[-21773.3, 29516.0], [-21769.7, 29516.0], [-21769.7, 29522.8], [-21773.3, 29522.8]] },
+]
+
+[[building.front]]
+lines = [[[-21773.5, 29467.9], [-21685.4, 29467.2]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [4.41, 13.22, 22.03, 30.84, 39.65, 48.46, 57.27, 66.08, 74.89, 83.7], v = 4.35, w = 7.86, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [4.41, 22.03, 30.84, 39.65, 48.46, 57.27, 66.08, 74.89, 83.7], v = 1.15, w = 7.86, h = 1.6, kind = "void", recess = 0.45 },
+  { at = [12.905], v = 0.0, w = 6.6, h = 2.75, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [0.00, 9.50], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { u = [16.30, 88.10], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [13.22, 39.65, 66.08], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [8.81, 17.62, 26.43, 35.24, 44.05, 52.86, 61.67, 70.48, 79.29], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
+signs = [
+  { text = "PARKING", at = [12.905], v = 3.4, h = 0.5, out = 0.2, font = "Sans", color = "f0ede4", lit = true },
+]
+
+[[building.front]]
+lines = [[[-21685.4, 29467.2], [-21684.9, 29521.6]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [4.53, 13.6, 22.67, 31.73, 40.8, 49.87], v = 4.35, w = 8.12, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [4.53, 13.6, 22.67, 31.73, 40.8, 49.87], v = 1.15, w = 8.12, h = 1.6, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [6.0, 6.1], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [9.1, 9.2], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [12.1, 12.2], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [15.1, 15.3], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [18.2, 18.3], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [21.2, 21.4], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [24.3, 24.4], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [27.3, 27.5], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [30.4, 30.5], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [33.5, 33.6], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [36.5, 36.6], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [39.5, 39.7], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [42.6, 42.7], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [45.6, 45.8], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [48.7, 48.8], v = [9.9, 10.15], out = [-5.0, 0.1], finish = "MetalPainted 4a4d50" },
+  { u = [5.6, 49.4], v = [9.65, 9.9], out = [-4.9, -4.7], finish = "MetalPainted 4a4d50" },
+  { u = [5.6, 49.4], v = [9.65, 9.9], out = [-0.2, 0.0], finish = "MetalPainted 4a4d50" },
+  { u = [0.00, 54.40], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [13.6, 40.8], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [9.07, 18.13, 27.2, 36.27, 45.34], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
+rods = [{ at = { n = 5, inset = [6.0, 6.0] }, from = [7.3, -0.3], to = [9.9, -0.3], r = 0.1, finish = "MetalPainted 4a4d50" }]
+
+[[building.front]]
+lines = [[[-21684.9, 29521.6], [-21773.0, 29522.5]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [4.41, 13.22, 22.03, 30.84, 39.65, 48.46, 57.27, 66.08, 74.89, 83.7], v = 4.35, w = 7.86, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [4.41, 13.22, 22.03, 30.84, 39.65, 48.46, 57.27, 66.08, 74.89, 83.7], v = 1.15, w = 7.86, h = 1.6, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [0.00, 88.10], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [13.22, 39.65, 66.08], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [8.81, 17.62, 26.43, 35.24, 44.05, 52.86, 61.67, 70.48, 79.29], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
+
+[[building.front]]
+lines = [[[-21773.0, 29522.5], [-21773.5, 29467.9]]]
+v = [0.0, 7.35]
+walls = [[7.35, "ConcretePanel a59c8c"]]
+rows = [
+  { at = [4.55, 13.65, 22.75, 31.85, 40.95, 50.05], v = 4.35, w = 8.15, h = 1.55, kind = "void", recess = 0.45 },
+  { at = [4.55, 13.65, 22.75, 31.85, 40.95, 50.05], v = 1.15, w = 8.15, h = 1.6, kind = "void", recess = 0.45 },
+]
+blocks = [
+  { u = [0.00, 54.60], v = [0.0, 1.1], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [2.95, 4.3], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+  { v = [6.0, 7.35], out = [0.0, 0.16], finish = "ConcretePanel a8a08f" },
+]
+lamps = [
+  { at = [13.65, 40.95], v = 2.7, out = 0.12, color = "d8d6cc", candela = 45.0 },
+]
+piers = [
+  { at = [9.1, 18.2, 27.3, 36.4, 45.5], w = 0.6, v = [0.0, 6.0], out = 0.1, finish = "ConcretePanel a59c8c" },
+]
+bands = [
+  { v = 7.23, steps = [[0.12, 0.22]], finish = "Matte 8b857a" },
+]
