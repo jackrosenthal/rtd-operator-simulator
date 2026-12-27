@@ -112,6 +112,23 @@ impl Urban {
     pub fn settled(&self, p: Vec2) -> bool {
         self.settled[Self::cell(p)] > 5
     }
+
+    /// Whether the closest road to `p`, in the world, is for vehicles alone, so
+    /// that no one walks on the land beside the road.
+    fn beside_highway(&self, roads: &RoadGraph, p: Vec2) -> bool {
+        let hit = self.streets.nearest(p, 30.0, |_| true);
+        hit.is_some_and(|h| {
+            let e = &roads.edges[h.edge.ix()];
+            e.class == RoadClass::Motorway || e.link && e.class <= RoadClass::Tertiary
+        })
+    }
+
+    /// Whether crews plant the median at `p`, in the world, instead of leaving a
+    /// strip of open land beside a ramp, a busway, or the drive of a lot.
+    fn planted(&self, roads: &RoadGraph, p: Vec2) -> bool {
+        let hit = self.streets.nearest(p, 12.0, |_| true);
+        hit.is_none_or(|h| h.class <= RoadClass::Residential && !self.beside_highway(roads, p))
+    }
 }
 
 /// Rotation from the world to the prevailing street grid, in whole degrees so
@@ -544,7 +561,13 @@ fn mesh(
             && let Some(share) = tile.cover_at(center.x, center.y)
         {
             let thin = share < 0.2;
-            let built = (urban.at(center), urban.settled(center));
+            let walked = || {
+                let p = center + origin.as_vec2();
+                !urban.beside_highway(&b.roads, p)
+            };
+            // Riprap and gutters count as pavement in the survey, too.
+            let settled = urban.settled(center) && (cover != Cover::Paved || walked());
+            let built = (urban.at(center), settled);
             if cover == Cover::Paved && beside_track(center) {
                 // The survey takes ballast for pavement.
                 (material, look) = (m.gravel, Look::Plain);
@@ -1800,6 +1823,17 @@ fn cut(
     let short = |p: Vec2| if built(p) { 6.0 } else { 3.0 };
     let mut abreast = Abreast::new(roads, &urban.streets, tile.id.origin());
     for t in &sheet.triangles {
+        let mut t = *t;
+        if t.ground == (Ground::Median { planted: true }) {
+            let sum: Vec2 = (t.v.iter())
+                .map(|&i| sheet.positions[i as usize].truncate())
+                .sum();
+            if !urban.planted(roads, sum / 3.0 + tile.id.origin().as_vec2()) {
+                // Dry grass, where the survey does not show green.
+                t.ground = Ground::Land(Some(AreaKind::Scrub));
+            }
+        }
+        let t = &t;
         if fine && abreast.fast(t) {
             abreast.part(&mut cutter, *t, &mut out);
         } else if !matches!(t.ground, Ground::Land(k) if surveyed(k)) {

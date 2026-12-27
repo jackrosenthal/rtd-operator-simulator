@@ -197,10 +197,16 @@ fn shown<'a>(tile: &'a Tile, streets: &Streets) -> Vec<Cow<'a, Building>> {
                 return known.into_iter().map(Cow::Owned).collect();
             }
             let known = crate::stations::above(b).map_or_else(|| fronts::corrected(b), |b| vec![b]);
-            if known.is_empty() {
-                return vec![Cow::Borrowed(b)];
+            if !known.is_empty() {
+                return known.into_iter().map(Cow::Owned).collect();
             }
-            known.into_iter().map(Cow::Owned).collect()
+            if crate::stations::open_roof(tile, b) {
+                return vec![Cow::Owned(Building {
+                    kind: BuildingKind::Shelter,
+                    ..b.clone()
+                })];
+            }
+            vec![Cow::Borrowed(b)]
         })
         .collect()
 }

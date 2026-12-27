@@ -558,7 +558,7 @@ pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
                 return;
             }
             s.canopies.push(at);
-            Item::ShelterMaroon
+            Item::ShelterMaroon { bays: 5 }
         }
         District::BoulderCore => Item::ShelterBlue,
         District::Campus => Item::ShelterHip,
@@ -576,6 +576,31 @@ pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
         }
     };
     place(s, item, at, heading);
+}
+
+/// Canopies of the US 36 stations which scans show as buildings.
+pub(super) fn canopies(s: &mut Site) {
+    let tile = s.input.tile;
+    for b in &tile.buildings {
+        let Some((c, bays)) = super::canopy(tile, b) else {
+            continue;
+        };
+        let n = toward_street(s, c.center, c.axis);
+        // The middle of the roof lies behind the model's origin.
+        let at = c.center + n * 1.05;
+        let at = at.extend(s.ground(c.center, c.z));
+        s.canopies.push(c.center.extend(at.z));
+        place(s, Item::ShelterMaroon { bays }, at, n.to_angle());
+    }
+}
+
+/// The side of an outline toward the street.
+fn toward_street(s: &Site, center: Vec2, axis: Vec2) -> Vec2 {
+    let n = axis.perp();
+    match s.streets.front(center, 40.0) {
+        Some(h) => n * (h.point - center).dot(n).signum(),
+        None => n,
+    }
 }
 
 /// Shelters which maps and scans show as small buildings.
@@ -602,10 +627,7 @@ pub(super) fn mapped(s: &mut Site) {
         if known || s.roofs.iter().any(|r| r.covers(c, 0.0)) {
             continue;
         }
-        let mut n = axis.perp();
-        if let Some(h) = s.streets.front(c, 40.0) {
-            n *= (h.point - c).dot(n).signum();
-        }
+        let n = toward_street(s, c, axis);
         let at = c.extend(s.ground(c, z));
         let heading = n.y.atan2(n.x);
         if half.x > 3.6 {

@@ -12,7 +12,8 @@ use rtd_core::geo::TileId;
 use rtd_core::world::{Building, Prop, PropKind};
 use rtd_render::{Surface, kelvin};
 
-use crate::kit::{Builder, Frame, Rng, Skin, WHITE, contains, rgb, skip};
+use super::us36::{Plan, Rail, lay, ring, wall};
+use crate::kit::{Builder, Frame, Rng, Skin, WHITE, contains, rgb};
 use crate::palette::{Font, Lamp, Palette, Text};
 use crate::props::regulatory::{self, Regulatory};
 use crate::props::{Item, Site, face, galvanized, plant};
@@ -24,6 +25,12 @@ const ORIGIN: Vec2 = Vec2::new(-19_951.908, 25_976.725);
 const X: Vec2 = Vec2::new(0.859_424, -0.511_264);
 const Y: Vec2 = Vec2::new(0.511_264, 0.859_424);
 const GROUND: f32 = 1630.5;
+const PLAN: Plan = Plan {
+    origin: ORIGIN,
+    x: X,
+    y: Y,
+    ground: GROUND,
+};
 
 /// Middle of the aerial photo of the platform toward Denver, whose sides point
 /// east and north.
@@ -58,12 +65,11 @@ const PINES: [[f32; 3]; 6] = [
 const GLOBES: [[f32; 2]; 2] = [[31.2, 60.0], [47.5, 64.6]];
 
 fn plan(p: Vec2) -> Vec2 {
-    let d = p - ORIGIN;
-    Vec2::new(d.dot(X), d.dot(Y))
+    PLAN.plan(p)
 }
 
 fn world(p: [f32; 2]) -> Vec2 {
-    ORIGIN + X * p[0] + Y * p[1]
+    PLAN.world(p)
 }
 
 fn on_platform(p: Vec2) -> bool {
@@ -122,7 +128,7 @@ pub(super) fn build(site: &mut Site) {
         let models = Models::new(&site.lib.palette);
         for fine in [true, false] {
             globes(site, &models, fine);
-            cage(site, &models, fine);
+            cage(site, fine);
             clearance(site, &models, fine);
             pylon(site, &models, fine);
             planter(site, &models, fine);
@@ -141,7 +147,6 @@ struct Models {
     black: Skin,
     orange: Skin,
     white: Skin,
-    steel: Skin,
     concrete: Skin,
     brick: Skin,
 }
@@ -152,7 +157,6 @@ impl Models {
             black: p.painted(rgb(0x1d1f20)),
             orange: p.painted(rgb(0xd9541f)),
             white: p.painted(rgb(0xe6e6e0)),
-            steel: galvanized(),
             concrete: Skin::new(Surface::ConcretePanel.into(), rgb(0xf6f0e2)),
             brick: Skin::new(Surface::ConcretePanel.into(), rgb(0xc08d7c)),
         }
@@ -161,8 +165,7 @@ impl Models {
 
 /// Where furniture stands, relative to the tile.
 fn foot(site: &Site, p: [f32; 2]) -> Vec3 {
-    let q = world(p);
-    site.local(q.extend(site.ground(q, GROUND)))
+    PLAN.foot(site, p)
 }
 
 fn builder<'a>(site: &'a mut Site, fine: bool) -> &'a mut Builder {
@@ -173,28 +176,6 @@ fn builder<'a>(site: &'a mut Site, fine: bool) -> &'a mut Builder {
 fn facing(at: Vec3, toward: Vec2) -> Frame {
     let n = X * toward.x + Y * toward.y;
     Frame::facing(at, n.to_angle())
-}
-
-/// Lays a quadrilateral on the ground.
-/// `size` scales the texture.
-fn lay(site: &mut Site, (skin, size): (Skin, f32), corners: [Vec2; 4], lift: f32, near: f32) {
-    let [a, b, c, d] = corners;
-    let n = (a.distance(b).max(d.distance(c)) / 2.5).ceil() as usize;
-    let m = (a.distance(d).max(b.distance(c)) / 2.5).ceil() as usize;
-    let at = |i: usize, j: usize| {
-        let (u, v) = (i as f32 / n as f32, j as f32 / m as f32);
-        let q = a.lerp(b, u).lerp(d.lerp(c, u), v);
-        site.local(q.extend(site.ground(q, near) + lift))
-    };
-    let cells: Vec<_> = (0..n)
-        .flat_map(|i| (0..m).map(move |j| (i, j)))
-        .map(|(i, j)| [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)])
-        .collect();
-    for q in cells {
-        let uv = q.map(|p| p.truncate() / size);
-        site.near.quad_uv(skin, q, uv);
-        site.far.quad_uv(skin, q, uv);
-    }
 }
 
 fn beds(site: &mut Site) {
@@ -278,97 +259,13 @@ fn globes(site: &mut Site, m: &Models, fine: bool) {
 }
 
 /// Shelter for bikes, with walls of mesh and blue panels.
-fn cage(site: &mut Site, m: &Models, fine: bool) {
-    let [w, d] = [7.8, 5.8];
-    let o = foot(site, [25.2, 56.6]);
-    let low = foot(site, [17.4, 51.0]).z.min(o.z) - 0.1;
-    let z = foot(site, [17.4, 56.6]).z.max(o.z) + 0.05;
+fn cage(site: &mut Site, fine: bool) {
+    let w = 7.8;
+    let q = PLAN.cage(site, [25.2, 56.6], [w, 5.8], [2.75, 3.2], fine);
     let p = &site.lib.palette;
-    let corner = |x: f32, y: f32| (o + (X * x + Y * y).extend(0.0)).with_z(z);
-    let q = [
-        corner(0.0, 0.0),
-        corner(-w, 0.0),
-        corner(-w, -d),
-        corner(0.0, -d),
-    ];
-    let steel = m.steel;
-    let mesh = Skin::new(p.chain_link, rgb(0xb8bec2));
     let dark = p.painted(rgb(0x1c3f7e));
     let light = p.painted(rgb(0x3f8fc4));
     let b = if fine { &mut site.near } else { &mut site.far };
-    // The roof falls toward the pavilion.
-    let top = |u: f32| 2.75 + 0.45 * u / w;
-    for (i, at) in q.iter().enumerate() {
-        let f = Frame::wall(*at, q[(i + 1) % 4]);
-        let len = at.distance(q[(i + 1) % 4]);
-        let n = if i % 2 == 0 { 4 } else { 3 };
-        for k in 0..=n {
-            let u = len * k as f32 / n as f32;
-            let across = match i {
-                0 => u,
-                1 => w,
-                2 => w - u,
-                _ => 0.0,
-            };
-            let r = [low - z, top(across)];
-            b.bar(
-                steel,
-                &f,
-                u - 0.05,
-                u + 0.05,
-                r[0],
-                r[1],
-                -0.1,
-                0.0,
-                skip::CAPS,
-            );
-        }
-        for v in [0.05, 2.3] {
-            b.bar(
-                steel,
-                &f,
-                0.0,
-                len,
-                v - 0.05,
-                v + 0.05,
-                -0.1,
-                0.0,
-                skip::ENDS,
-            );
-        }
-        if fine {
-            for k in 0..n * 2 {
-                let u = len * (k as f32 + 0.5) / (n * 2) as f32;
-                b.bar(
-                    steel,
-                    &f,
-                    u - 0.02,
-                    u + 0.02,
-                    0.1,
-                    2.25,
-                    -0.06,
-                    -0.02,
-                    skip::CAPS,
-                );
-            }
-        }
-        b.rect(mesh, &f, 0.05, len - 0.05, 0.1, 2.25, -0.04);
-    }
-    let roof = Skin::new(Surface::MetalCorrugated.into(), rgb(0xe6e9ea));
-    let over = |x: f32, y: f32, u: f32| corner(x, y) + Vec3::Z * (top(u) + 0.08);
-    let cover = [
-        over(-w - 0.35, -d - 0.2, w + 0.35),
-        over(0.35, -d - 0.2, -0.35),
-        over(0.35, 0.45, -0.35),
-        over(-w - 0.35, 0.45, w + 0.35),
-    ];
-    b.quad(roof, cover);
-    let [a, c, e, g] = cover.map(|p| p - Vec3::Z * 0.06);
-    b.quad(roof.shaded(0.7), [g, e, c, a]);
-    for (p, q) in [(a, c), (c, e), (e, g), (g, a)] {
-        let up = Vec3::Z * 0.1;
-        b.quad(steel, [p - up, q - up, q + up, p + up]);
-    }
 
     // Panels along the front, and a bike on the end toward the drive.
     let f = Frame::wall(q[0], q[1]);
@@ -439,21 +336,6 @@ fn cage(site: &mut Site, m: &Models, fine: bool) {
             &c.moved(0.0, 0.0, 0.02),
             &[a - side, z - side, z + side, a + side],
         );
-    }
-}
-
-/// Flat ring on a frame.
-fn ring(b: &mut Builder, s: Skin, f: &Frame, c: [f32; 2], [outer, inner]: [f32; 2], d: f32) {
-    const N: usize = 24;
-    let at = |i: usize, r: f32| Vec2::from(c) + Vec2::from_angle(TAU * i as f32 / N as f32) * r;
-    for i in 0..N {
-        let q = [
-            at(i, outer),
-            at(i + 1, outer),
-            at(i + 1, inner),
-            at(i, inner),
-        ];
-        b.quad(s, q.map(|p| f.at(p.x, p.y, d)));
     }
 }
 
@@ -700,33 +582,19 @@ fn walk(site: &mut Site, m: &Models, fine: bool) {
         [28.0, 1.68],
     ];
     let shift = 1630.0 - site.origin.z as f32;
-    let at = line.map(|[y, z]| (site.local(world([-6.9, y]).extend(0.0)).with_z(shift), z));
+    let tops = line.map(|[y, z]| {
+        let p = site.local(world([-6.9, y]).extend(0.0));
+        p.with_z(shift + z)
+    });
     let teal = site.lib.palette.painted(rgb(0x79a7a2));
     let b = builder(site, fine);
-    for w in at.windows(2) {
-        let [(p, zp), (q, zq)] = [w[0], w[1]];
-        let out = Frame::wall(q, p).n * 0.12;
-        let corner = |o: Vec3, side: f32, z: f32| o + out * side + Vec3::Z * z;
-        for (a, z, side) in [((q, zq), (p, zp), 1.0), ((p, zp), (q, zq), -1.0)] {
-            let quad = [(a.0, 0.6), (z.0, 0.6), (z.0, z.1), (a.0, a.1)];
-            b.quad(m.concrete, quad.map(|(o, h)| corner(o, side, h)));
-        }
-        let cap = [(q, 1.0, zq), (p, 1.0, zp), (p, -1.0, zp), (q, -1.0, zq)];
-        b.quad(m.concrete, cap.map(|(o, side, z)| corner(o, side, z)));
-        for h in if fine {
-            &[0.3f32, 0.65, 1.05][..]
-        } else {
-            &[1.05][..]
-        } {
-            let ends = [corner(p, 0.0, zp + h), corner(q, 0.0, zq + h)];
-            b.tube(teal, ends[0], ends[1], 0.028, 0.028, 5, false);
-        }
-        for i in 0..if fine { 5 } else { 2 } {
-            let t = i as f32 / if fine { 5.0 } else { 2.0 };
-            let post = p.lerp(q, t) + Vec3::Z * (zp + (zq - zp) * t);
-            b.tube(teal, post, post + Vec3::Z * 1.05, 0.025, 0.025, 4, false);
-        }
-    }
+    wall(b, m.concrete, &tops, 0.24, 1.9);
+    let rail = Rail {
+        skin: teal,
+        pipes: &[0.3, 0.65, 1.05],
+        post: 1.3,
+    };
+    rail.draw(b, &tops, fine);
 }
 
 fn signs(site: &mut Site) {
@@ -793,7 +661,7 @@ fn platform(site: &mut Site) {
 
     // The front edge of the roof lies 0.6 m ahead of the model's origin.
     let p = stand(site, 16.85, 0.2);
-    site.add(Item::ShelterMaroon, p, FRAC_PI_2);
+    site.add(Item::ShelterMaroon { bays: 5 }, p, FRAC_PI_2);
     for (x, y, turn) in [(-18.0, -0.7, 0.62), (-11.4, -0.5, -0.62)] {
         let p = stand(site, x, y);
         site.add(Item::ShelterVault(None), p, FRAC_PI_2 - turn);
@@ -855,32 +723,17 @@ fn platform(site: &mut Site) {
         let p = stand(site, 29.6, 0.4);
         Frame::facing(site.local(p), PI)
     };
+    let rail = Rail {
+        skin: rust,
+        pipes: &[0.45, 0.75, 1.05],
+        post: 1.8,
+    };
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
+        rail.draw(b, &line, fine);
         for w in line.windows(2) {
             let (len, f) = (w[0].distance(w[1]), Frame::wall(w[0], w[1]));
             b.bar(stone, &f, 0.0, len, -0.6, 0.18, -0.15, 0.15, 0);
-            for h in if fine {
-                &[0.45f32, 0.75, 1.05][..]
-            } else {
-                &[1.05][..]
-            } {
-                let up = Vec3::Z * *h;
-                b.tube(rust, w[0] + up, w[1] + up, 0.025, 0.025, 5, false);
-            }
-            let n = (len / 1.8).ceil() as u32;
-            for i in 0..=n {
-                let p = w[0].lerp(w[1], i as f32 / n as f32);
-                b.tube(
-                    rust,
-                    p,
-                    p + Vec3::Z * 1.05,
-                    0.03,
-                    0.03,
-                    if fine { 5 } else { 3 },
-                    false,
-                );
-            }
         }
         let f = &display;
         b.bar(black, f, -0.08, 0.08, 0.0, 3.4, -0.08, 0.08, 0);

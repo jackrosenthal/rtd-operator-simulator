@@ -250,7 +250,10 @@ pub enum Item {
     ShelterOrange,
     /// Nine meters long, from the 15L: a blue pylon, a poster, and a glass roof.
     ShelterLong(u8),
-    ShelterMaroon,
+    /// Of the US 36 stations, with a mast at both ends of each bay.
+    ShelterMaroon {
+        bays: u8,
+    },
     /// Of the stations on McCaslin Boulevard.
     ShelterRed,
     /// Slim lamp on a rail platform, with the color of the post.
@@ -442,7 +445,8 @@ impl Item {
             Item::ShelterRed => (-0.43, &[(0.0, 1.2)], Some(1.95)),
             Item::ShelterOrange => (-0.45, &[(0.0, 1.2)], Some(1.8)),
             Item::ShelterLong(_) => (-0.48, &[(-2.6, 0.85), (2.6, 0.85)], None),
-            Item::ShelterMaroon => (-2.45, &[(-6.6, 0.95), (0.0, 0.95), (6.6, 0.95)], None),
+            Item::ShelterMaroon { bays: 2 } => (-1.75, &[(-1.525, 0.95)], None),
+            Item::ShelterMaroon { .. } => (-1.75, &[(-6.1, 0.95), (0.0, 0.95), (6.1, 0.95)], None),
             Item::TrashCan | Item::Bin { .. } | Item::SlatBin => {
                 return vec![Rest {
                     kind: RestKind::Can,
@@ -511,7 +515,7 @@ impl Item {
             | Item::Pyramid
             | Item::ShelterGlass(_)
             | Item::ShelterLong(_)
-            | Item::ShelterMaroon
+            | Item::ShelterMaroon { .. }
             | Item::ShelterRed
             | Item::ShelterOrange => &[0.12, 0.012],
             Item::BannerPole | Item::Bison | Item::StairVault => &[0.08, 0.008],
@@ -1143,7 +1147,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::ShelterGlass(ad) => transit::glass(b, p, ad, fine),
         Item::ShelterOrange => transit::orange(b, p, fine),
         Item::ShelterLong(ad) => transit::long(b, p, ad, fine),
-        Item::ShelterMaroon => transit::maroon(b, p, fine),
+        Item::ShelterMaroon { bays } => transit::maroon(b, p, bays, fine),
         Item::ShelterRed => transit::red(b, p, fine),
         Item::Platform { color, head } => {
             let s = p.painted(rgb(color));
@@ -2868,7 +2872,8 @@ mod tests {
             Item::ShelterGlass(0),
             Item::ShelterOrange,
             Item::ShelterLong(0),
-            Item::ShelterMaroon,
+            Item::ShelterMaroon { bays: 2 },
+            Item::ShelterMaroon { bays: 5 },
             Item::ShelterRed,
         ] {
             let mut b = Builder::new();

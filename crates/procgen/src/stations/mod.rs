@@ -21,6 +21,7 @@ mod stops;
 pub(crate) mod table_mesa;
 mod towers;
 pub(crate) mod union;
+mod us36;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -318,7 +319,7 @@ pub fn replaces(tile: &Tile, streets: &Streets, b: &Building) -> bool {
     {
         return true;
     }
-    if shelter(tile, b).is_some() {
+    if shelter(tile, b).is_some() || canopy(tile, b).is_some() {
         return true;
     }
     // Scans show canopies as low buildings.
@@ -354,8 +355,56 @@ struct Mapped {
     z: f32,
 }
 
+/// The bus stop closest to `p` in the tile: meters, and the elevation.
+fn stop_by(tile: &Tile, p: Vec2, reach: f32) -> Option<(f32, f32)> {
+    tile.props
+        .iter()
+        .filter(|s| matches!(s.kind, PropKind::BusStopSign { .. }))
+        .map(|s| (Vec2::new(s.pos[0], s.pos[1]).distance(p), s.pos[2]))
+        .filter(|s| s.0 < reach)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+/// A canopy of a US 36 station which scans show as a building, with the count
+/// of bays.
+fn canopy(tile: &Tile, b: &Building) -> Option<(Mapped, u8)> {
+    if !(3.6..5.6).contains(&b.height) || b.footprint.outer.len() > 8 {
+        return None;
+    }
+    let (center, axis, half) = bounding_box(&ring(&b.footprint.outer));
+    let along_us_36 = center.x < -4000.0 && center.y > 10_000.0;
+    if !along_us_36 || !(1.4..1.8).contains(&half.y) || table_mesa::covers(b) {
+        return None;
+    }
+    let bays = match half.x {
+        4.0..4.6 => 2,
+        8.5..9.2 => 5,
+        _ => return None,
+    };
+    let z = stop_by(tile, center, 27.0)?.1;
+    let c = Mapped {
+        center,
+        axis,
+        half,
+        z,
+    };
+    Some((c, bays))
+}
+
+/// Whether a building beside a bus stop is a roof on posts, by the outline.
+pub(crate) fn open_roof(tile: &Tile, b: &Building) -> bool {
+    use rtd_core::world::BuildingKind::{Civic, Garage, Retail};
+    if !matches!(b.kind, Civic | Garage | Retail) || b.name.is_some() || b.height > 6.6 {
+        return false;
+    }
+    let (center, _, half) = bounding_box(&ring(&b.footprint.outer));
+    (4.4..6.7).contains(&half.x)
+        && (1.4..2.2).contains(&half.y)
+        && stop_by(tile, center, 26.0).is_some()
+}
+
 fn shelter(tile: &Tile, b: &Building) -> Option<Mapped> {
-    if b.height > 4.2 || b.footprint.outer.len() > 16 {
+    if b.height > 6.0 || b.footprint.outer.len() > 16 {
         return None;
     }
     let (center, axis, half) = bounding_box(&ring(&b.footprint.outer));
@@ -363,21 +412,18 @@ fn shelter(tile: &Tile, b: &Building) -> Option<Mapped> {
         |x: [f32; 2], y: [f32; 2]| (x[0]..x[1]).contains(&half.x) && (y[0]..y[1]).contains(&half.y);
     // Long shelters also come in pairs, and the common size stands apart from
     // the sign at times.
-    let reach = if half.x > 3.6 || within([1.6, 1.9], [0.6, 0.75]) {
+    // No shed is as tall and thin as the shelters of the rail stations.
+    let tall = b.height > 4.2;
+    let reach = if tall || half.x > 3.6 || within([1.6, 1.9], [0.6, 0.75]) {
         26.0
     } else {
         14.0
     };
-    let stop = tile
-        .props
-        .iter()
-        .filter(|p| matches!(p.kind, PropKind::BusStopSign { .. }))
-        .map(|p| (Vec2::new(p.pos[0], p.pos[1]).distance(center), p.pos[2]))
-        .filter(|s| s.0 < reach)
-        .min_by(|a, b| a.0.total_cmp(&b.0));
+    let stop = stop_by(tile, center, reach);
     // The 15L's model stands at closed stops too.
-    let known = within([4.2, 4.9], [0.9, 1.25]);
-    (known || within([1.2, 6.0], [0.4, 1.35]) && stop.is_some()).then(|| Mapped {
+    let known = !tall && within([4.2, 4.9], [0.9, 1.25]);
+    let deep = !tall && within([2.1, 2.6], [1.35, 1.65]) && stop.is_some_and(|s| s.0 < 10.0);
+    (known || deep || within([1.2, 6.0], [0.4, 1.35]) && stop.is_some()).then(|| Mapped {
         center,
         axis,
         half,
@@ -501,6 +547,7 @@ pub(crate) fn build(s: &mut Site) {
     for d in &s.input.surface.decks {
         platforms::platform(s, d);
     }
+    stops::canopies(s);
     for p in tile.props.iter().filter(|p| !junction::replaces(p)) {
         match &p.kind {
             // Photos show no pole by the canopy.
