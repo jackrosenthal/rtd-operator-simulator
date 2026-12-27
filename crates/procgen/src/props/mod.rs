@@ -928,6 +928,8 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
     let q = at.truncate();
     let road = s.streets.nearest(q, 30.0, |_| true);
     let class = road.map_or(RoadClass::Service, |r| r.class);
+    let name = road.and_then(|r| s.input.roads.edges[r.edge.ix()].name);
+    let name = name.map_or("", |n| s.input.roads.names[n as usize].as_str());
     let item = match (district(q), class) {
         (_, RoadClass::Motorway) if s.streets.in_median(q, 8.0) => Item::HighMast,
         (_, RoadClass::Motorway | RoadClass::Trunk) => Item::HighwayLight {
@@ -935,8 +937,8 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
         },
         (District::LoDo | District::UnionStation, _) => Item::Pendant,
         (District::Downtown, RoadClass::Pedestrian | RoadClass::Busway) => Item::Acorn,
-        (District::BoulderCore, RoadClass::Primary | RoadClass::Secondary) => Item::Slim,
-        (District::BoulderCore, _) => Item::Globe,
+        (District::BoulderCore, _) if name.contains("Broadway") => Item::Stub,
+        (District::BoulderCore, _) if !name.starts_with("Canyon") => Item::Globe,
         (_, RoadClass::Pedestrian | RoadClass::Footway | RoadClass::Cycleway) => Item::PostTop,
         (_, RoadClass::Service | RoadClass::ParkingAisle) => Item::Shoebox,
         (_, RoadClass::Residential | RoadClass::Alley) => Item::Cobra { tall: false },
@@ -998,7 +1000,7 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let (candela, range) = match item {
         Item::HighwayLight { .. } => (5200.0, 64.0),
         Item::HighMast => (11_000.0, 80.0),
-        Item::Cobra { tall: true } | Item::Slim => (3400.0, 50.0),
+        Item::Cobra { tall: true } | Item::Slim | Item::Stub => (3400.0, 50.0),
         Item::Cobra { tall: false } => (1200.0, 38.0),
         Item::Pendant => (2200.0, 40.0),
         Item::Shoebox => (2000.0, 40.0),

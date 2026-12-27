@@ -24,6 +24,8 @@ pub enum Item {
     },
     /// Near-black post with a straight arm, along East Colfax.
     Slim,
+    /// The same with a very short arm: Broadway in downtown Boulder.
+    Stub,
     /// Tall light beside a freeway, in black near Boulder.
     HighwayLight {
         black: bool,
@@ -421,6 +423,7 @@ impl Item {
             Item::Hand | Item::Person | Item::Countdown(_) => &[0.004],
             Item::Cobra { .. }
             | Item::Slim
+            | Item::Stub
             | Item::HighwayLight { .. }
             | Item::HighMast
             | Item::Shoebox
@@ -491,6 +494,7 @@ impl Item {
             Item::Cobra { tall: true } => [2.6, 9.1],
             Item::Cobra { tall: false } => [1.9, 7.3],
             Item::Slim => [2.7, 9.4],
+            Item::Stub => [0.5, 9.1],
             Item::HighwayLight { .. } => [3.6, 12.2],
             Item::HighMast => [0.0, 18.3],
             Item::Shoebox => [0.7, 7.4],
@@ -523,7 +527,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             };
             cobra(b, p, s, out, up, sides, fine);
         }
-        Item::Slim => {
+        Item::Slim | Item::Stub => {
             let [out, up] = item.lamp().unwrap();
             let s = p.painted(COLFAX);
             b.tube(s, Vec3::ZERO, Vec3::Z * 0.05, 0.2, 0.2, 4, true);
