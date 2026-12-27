@@ -8,8 +8,8 @@ use meshopt::{SimplifyOptions, simplify_with_attributes_and_locks_decoder};
 use petgraph::unionfind::UnionFind;
 use rtd_core::geo::{self, TILE_SIZE};
 use rtd_core::world::{
-    AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, LaneKind, NodeIx, PropKind, RoadClass,
-    RoadEdge, RoadGraph, Surface, Tile,
+    AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, Lane, LaneKind, NodeIx, PropKind,
+    RoadClass, RoadEdge, RoadGraph, Surface, Tile,
 };
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::halls::lincoln_walk;
@@ -297,6 +297,19 @@ impl<'a> Way<'a> {
         };
         Vec2::new((count + 0.05 + 0.9 * distinct) as f32, across as f32)
     }
+
+    /// Like [`Way::lanes`], with 16 times the step where cars park on the left,
+    /// and 128 times that on the right, added to the number of lanes.
+    fn asphalt(&self, at: DVec2) -> Vec2 {
+        let lanes = self.lanes(at);
+        if lanes.x == 0.0 {
+            return lanes;
+        }
+        let all = &self.edge.lanes;
+        let left = parked(all.iter().rev());
+        let right = parked(all.iter());
+        lanes + Vec2::X * (16.0 * f32::from(left) + 128.0 * f32::from(right))
+    }
 }
 
 /// Leaves out the points which the map puts a few centimeters beside a straight
@@ -347,6 +360,23 @@ fn poured_alpha(lanes: f32) -> u8 {
     let count = lanes.floor();
     let distinct = ((lanes - count - 0.05) / 0.9).clamp(0.0, 1.0);
     (count.min(15.0) * 8.0 + (distinct * 7.0).round()) as u8
+}
+
+/// Steps of 0.6 m from the last lane with traffic to parked cars beyond, from 1
+/// to 7, or 0 where no cars park.
+fn parked<'a>(lanes: impl Iterator<Item = &'a Lane>) -> u8 {
+    let (mut step, mut beyond) = (0, 0.0);
+    for l in lanes {
+        if travel(l.kind) {
+            (step, beyond) = (0, 0.0);
+            continue;
+        }
+        if l.kind == LaneKind::Parking && step == 0 {
+            step = ((beyond / 0.6_f32).round() as u8 + 1).min(7);
+        }
+        beyond += l.width;
+    }
+    step
 }
 
 fn travel(kind: LaneKind) -> bool {
@@ -840,7 +870,7 @@ fn mesh(
             };
             let at = origin + p.truncate().as_dvec2();
             let uv = if paved {
-                way.map_or(Vec2::ZERO, |w| w.lanes(at))
+                way.map_or(Vec2::ZERO, |w| w.asphalt(at))
             } else if let Some(w) = way {
                 let walk = matches!(t.ground, Ground::Sidewalk | Ground::CurbRamp);
                 let q = if walk { &w.walk } else { &w.line }.follow(at);

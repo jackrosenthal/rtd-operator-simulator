@@ -213,7 +213,7 @@ fn unevenness(s: ptr<function, Surf>, layer: u32, flags: u32, uv: vec2f, blot: v
 // the road, where whole numbers are the middles of lanes.  `stones` is the
 // height above the texture's mean.  `slope` tells how the place
 // across the road changes along `dx` and `dy`.
-fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, fast: bool, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f, slope: vec2f) {
+fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, parked: f32, place: vec3f, old: f32, fast: bool, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f, slope: vec2f) {
     // Averages over larger pixels vary less, but the eye still sees the grain.
     // Fresh binder covers the stones, so that new asphalt soon looks smooth.
     let worn_grain = mix(4.5, 7.0, smoothstep(0.004, 0.03, pixel)) * saturate(1.5 - pixel * 14.0) * 0.85;
@@ -286,7 +286,7 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
             let crack = max(open.x * smoothstep(0.42, 0.5, streak.g), open.y * smoothstep(0.58, 0.64, streak.r));
             (*s).albedo *= 1.0 - 0.7 * crack * on * saturate(3.0 * distinct) * smoothstep(0.03, 0.15, old);
         }
-        // Beyond the lanes, grit collects, and parked cars drip.
+        // Beyond the lanes, grit collects.
         let beyond = max(-0.5 - lanes.y, lanes.y - count + 0.5) * meter;
         // In a crossing, that place is the other street.
         let calm = smoothstep(0.08, 0.8, beyond) * smoothstep(0.55, 0.95, distinct);
@@ -295,7 +295,11 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
         let dust = select(vec3f(0.2, 0.18, 0.15), vec3f(0.18, 0.176, 0.168), fast);
         (*s).albedo = mix((*s).albedo, dust * (0.75 + 0.5 * height), select(select(0.6, 0.2, fast), 0.15, old < 0.0) * grit);
         (*s).roughness = mix((*s).roughness, 1.0, grit);
-        let drip = calm * smoothstep(0.6, 0.72, fine.g * 0.7 + blot.a * 0.35);
+        // Parked cars drip.
+        let right = floor(parked / 8.0);
+        let step_to = select(parked - 8.0 * right, right, lanes.y > 0.5 * count - 0.5);
+        let stands = step(0.5, step_to) * smoothstep(-0.2, 0.2, beyond - 0.6 * (step_to - 1.0));
+        let drip = calm * stands * smoothstep(0.6, 0.72, fine.g * 0.7 + blot.a * 0.35);
         (*s).albedo *= 1.0 - 0.28 * drip;
         (*s).roughness *= 1.0 - 0.1 * drip;
     }
@@ -1253,7 +1257,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         } else if (m.flags & MAT_OBJECT) == 0u {
             unevenness(&s, m.surfaces.x, m.flags, uv, blot, fine, pixel, spots);
             if is_street { lanes = vec2f(floor((v.color.a * 255.0 + 0.01) / 8.0) + 0.05 + 0.9 * saturate(fract((v.color.a * 255.0 + 0.01) / 8.0) * 8.0 / 7.0), uv.y / 3.5); }
-            if laned { lanes = uv; }
+            // Where cars park beside the lanes, as `Way::asphalt` tells.
+            var parked = 0.0;
+            if laned {
+                parked = floor(uv.x / 16.0);
+                lanes = vec2f(uv.x - 16.0 * parked, uv.y);
+            }
             paved = select(f32(is_road(m.surfaces.x)), 0.4, is_slab(m.surfaces.x, m.flags));
             if is_street {
                 // Pavers drag the surface smooth, unlike the cast concrete in
@@ -1265,7 +1274,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 // Below 0 for asphalt from this year.
                 let known = m.surfaces.y != NONE || v.color.a < 0.995;
                 let old = select(select(0.7, 1.0 - v.color.a, known), -1.0, fresh);
-                traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, !known, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
+                traffic(&s, height, height - STONES, select(vec2f(0.0), lanes, laned), parked, place, old, !known, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
             }
             if is_clad { joints(&s, clad, uv, t, b, pixel); }
             if is_curb { curbs(&s, curb, uv, place, blot, pixel); }
