@@ -5,6 +5,7 @@ mod broadway;
 pub mod buildings;
 pub mod bystanders;
 mod chunks;
+mod clay;
 mod cliffs;
 pub mod clocks;
 mod curbs;

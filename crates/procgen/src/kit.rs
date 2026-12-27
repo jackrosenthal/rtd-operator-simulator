@@ -500,7 +500,8 @@ impl Builder {
             used.sort_unstable();
             used.dedup();
             for i in used {
-                self.uvs[i as usize] /= meters;
+                // Images run down, and UVs in meters up.
+                self.uvs[i as usize] /= Vec2::new(meters, -meters);
             }
         }
     }

@@ -666,6 +666,13 @@ impl Palette {
                 ..Material::image(up.create_image(image))
             })
         };
+        let painted = |[color, normal]: [Image; 2], roughness: f32| {
+            up.add_material(&Material {
+                color_map: Some(up.create_compressed_image(color, false)),
+                normal_map: Some(up.create_compressed_image(normal, true)),
+                ..Material::plain([1.0; 3], roughness)
+            })
+        };
         let glass = |color, opacity, rough| {
             up.add_material(&Material {
                 shading: Shading::Glass {
@@ -765,15 +772,8 @@ impl Palette {
                 weathered: false,
                 ..Material::image(up.create_compressed_image(crate::paving::blocks(), false))
             }),
-            tile: up.add_material(&Material::tinted(Surface::RoofTile, srgb(0xa64d36))),
-            sandstone: {
-                let [color, normal] = crate::sandstone::courses();
-                up.add_material(&Material {
-                    color_map: Some(up.create_compressed_image(color, false)),
-                    normal_map: Some(up.create_compressed_image(normal, true)),
-                    ..Material::plain([1.0; 3], 0.9)
-                })
-            },
+            tile: painted(crate::clay::tiles(), 0.85),
+            sandstone: painted(crate::sandstone::courses(), 0.9),
             fabric: up.add_material(&Material {
                 shading: Shading::Foliage {
                     translucency: 0.3,
@@ -925,9 +925,11 @@ impl Palette {
         width
     }
 
-    /// Call on a new builder which draws walls with [`Palette::sandstone`].
+    /// Call on a new builder which draws with [`Palette::sandstone`] or
+    /// [`Palette::tile`].
     pub fn tile_images(&self, b: &mut Builder) {
         b.tile_image(self.sandstone, crate::sandstone::REPEAT);
+        b.tile_image(self.tile, crate::clay::REPEAT);
     }
 
     /// Call on a new builder, so that letters cover their own shadows and edges,

@@ -3,6 +3,7 @@
 use glam::{Vec2, Vec3};
 use rtd_render::Image;
 
+use crate::kit::{Rng, rgb};
 use crate::noise::unit;
 
 pub struct Texel {
@@ -32,6 +33,17 @@ pub fn rough(uv: Vec2, cells: i64, octaves: u32, salt: u64) -> f32 {
         k *= 2;
     }
     sum / (1.0 - weight * 2.0)
+}
+
+/// One of the colors, each with its share.
+pub fn pick(hues: &[(u32, f32)], rng: &mut Rng) -> Vec3 {
+    let mut left = rng.unit() * hues.iter().map(|h| h.1).sum::<f32>();
+    let hue = hues.iter().find(|h| {
+        left -= h.1;
+        left <= 0.0
+    });
+    let [r, g, b, _] = rgb(hue.unwrap_or(&hues[0]).0);
+    Vec3::new(r.into(), g.into(), b.into()) / 255.0
 }
 
 /// Paints a square of `size` meters: color, and normals from the height.
