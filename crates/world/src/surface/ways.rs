@@ -3,7 +3,7 @@
 use glam::DVec2;
 use rtd_core::world::*;
 
-use super::ribbon::{continuation, street, travel, xy};
+use super::ribbon::{continuation, length, platform, street, travel, xy};
 
 /// One street at an intersection, seen outward.
 pub struct Side {
@@ -30,6 +30,9 @@ pub fn crossed(
     i: usize,
 ) -> f64 {
     let me = &sides[i];
+    if platform_near(g, ends[i]) {
+        return 0.0;
+    }
     let far = me.len.min(45.0);
     // Meters out and to the left.
     let from = |p: DVec2| {
@@ -66,6 +69,26 @@ pub fn crossed(
         }
     }
     out
+}
+
+/// Whether a raised platform, which nobody drives across, begins just past the
+/// crosswalk of an arm.
+fn platform_near(g: &RoadGraph, (mut node, mut edge): (NodeIx, EdgeIx)) -> bool {
+    const NEAR: f64 = 20.0;
+    let mut run = 0.0;
+    while run < NEAR {
+        let e = &g.edges[edge.ix()];
+        if platform(e).is_some() {
+            return true;
+        }
+        run += length(e).max(0.1);
+        node = if e.from == node { e.to } else { e.from };
+        match continuation(g, edge, node) {
+            Some(next) => edge = next,
+            None => return false,
+        }
+    }
+    false
 }
 
 /// Arms which cars may leave by after they enter by arm `i`, and the edges

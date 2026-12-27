@@ -1,10 +1,13 @@
 //! Rail platforms, which climb with the track that runs along them, and the
 //! raised platforms beside bus lanes.
 
+use std::f64::consts::FRAC_PI_2;
+
 use glam::{DVec2, DVec3, Vec2};
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{AreaKind, EdgeIx, RailKind, RoadGraph, Tile};
 
+use super::junction::Arm;
 use super::{CURB, SurfaceBuilder, ribbon};
 
 /// Meters above the rail, from RTD's design criteria: 6 and 48 inches.
@@ -70,6 +73,12 @@ impl Span {
     const UP: f64 = 4.4;
     /// Level ground before the crosswalk.
     const LANDING: f64 = 2.2;
+    /// Meters of pavement between the lanes and the curb.
+    const INSET: f64 = 0.3;
+    /// Radius of the curb's corners at the nose.
+    const CORNER: f64 = 1.2;
+    /// Meters between the curb's end and the end of the span.
+    const OPEN: f64 = 2.0;
 
     /// The platform which the edge belongs to.
     pub fn new(g: &RoadGraph, ix: EdgeIx) -> Option<Self> {
@@ -105,7 +114,7 @@ impl Span {
             nose: 0.0,
             ramp: (length - 38.6).clamp(6.4, 15.0),
         };
-        let steps = (0..200).map(|i| 0.6 + 0.1 * f64::from(i));
+        let steps = (0..200).map(|i| 0.8 + 0.1 * f64::from(i));
         span.nose = steps
             .take_while(|&s| s < length / 2.0)
             .find(|&s| span.sides(g, s).is_some_and(|[a, b]| b - a >= Self::NOSE))
@@ -143,6 +152,60 @@ impl Span {
         Some((p, dir, [left, right]))
     }
 
+    pub(super) fn first(&self) -> EdgeIx {
+        self.edges[0].0
+    }
+
+    /// The curb around the platform, in world meters.
+    pub(super) fn outline(&self, b: &SurfaceBuilder) -> Vec<DVec2> {
+        const TURNS: u32 = 6;
+        const STEP: f64 = 2.0;
+        let g = &*b.roads;
+        let r = Self::CORNER;
+        let to = self.length - self.crossing(b).max(Self::OPEN);
+        let count = ((to - r) / STEP).ceil().max(1.0) as u32;
+        // Meters along the span, and in from the straight curb.
+        let corner = (0..=TURNS)
+            .map(|k| f64::from(k) * FRAC_PI_2 / f64::from(TURNS))
+            .map(|a| (r * (1.0 - a.cos()), r * (1.0 - a.sin())));
+        let straight = (1..=count).map(|k| (r + (to - r) * f64::from(k) / f64::from(count), 0.0));
+        let (mut left, mut right) = (vec![], vec![]);
+        for (s, inward) in corner.chain(straight) {
+            let Some((p, dir, [a, b])) = self.section(g, s) else {
+                continue;
+            };
+            let at = |side: f64| p.truncate() - dir.perp() * side;
+            left.push(at(a + Self::INSET + inward));
+            right.push(at(b - Self::INSET - inward));
+        }
+        left.extend(right.into_iter().rev());
+        left
+    }
+
+    /// Meters at the end of the span which the crosswalk or the cross street
+    /// takes.
+    fn crossing(&self, b: &SurfaceBuilder) -> f64 {
+        let g = &*b.roads;
+        let (last, _) = self.edges[self.edges.len() - 1];
+        let mut at = last;
+        for _ in 0..6 {
+            let node = g.edges[at.ix()].to;
+            if let Some(j) = g.nodes[node.ix()].junction {
+                let found = b.arms(j).iter().find_map(|arm| {
+                    let k = arm.chain.iter().position(|&c| c == (last, false))?;
+                    let before = arm.chain[..k].iter().map(|c| &g.edges[c.0.ix()]);
+                    Some(clear(arm) - before.map(ribbon::length).sum::<f64>())
+                });
+                return found.unwrap_or(0.0);
+            }
+            match ribbon::strip_on(g, at, node) {
+                Some(next) => at = next,
+                None => break,
+            }
+        }
+        0.0
+    }
+
     fn sides(&self, g: &RoadGraph, s: f64) -> Option<[f64; 2]> {
         self.section(g, s).map(|(_, _, sides)| sides)
     }
@@ -171,6 +234,11 @@ impl Span {
         let down = self.length - self.ramp + 0.6;
         [up, up + 3.5, down, self.length - Self::LANDING]
     }
+}
+
+/// Meters from the node of an arm which stay clear of raised islands.
+pub(super) fn clear(arm: &Arm) -> f64 {
+    arm.clear() + if arm.crosswalk.is_some() { 0.5 } else { 0.0 }
 }
 
 /// Median beside a bus lane, whose middle stands higher than a curb.

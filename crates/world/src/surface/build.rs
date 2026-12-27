@@ -19,6 +19,7 @@ use super::field::{
 use super::halls::BOULDER_JUNCTION;
 use super::junction::{Arm, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, area, shape, unsnap};
+use super::platform;
 use super::relief::{self, Nearness, Relief};
 use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
 use super::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
@@ -166,6 +167,8 @@ struct Layout {
     pavement: Region,
     /// Part of the pavement: loops and turns of buses.
     apron: Region,
+    /// Raised platforms beside bus lanes, with the gutters around.
+    platforms: Region,
     /// Pavement other than asphalt.
     surfaces: Vec<(Surface, Region)>,
     drive: Region,
@@ -203,6 +206,7 @@ struct Labels {
     surfaces: Vec<(Surface, Lookup)>,
     street: Lookup,
     pan: Lookup,
+    platforms: Lookup,
     face: Lookup,
     back: Lookup,
     ballast: Lookup,
@@ -581,7 +585,10 @@ impl Inputs<'_> {
             });
             pavement = joined;
         }
-        let islands = Region::union(&self.islands(&drawn, &nodes));
+        let platforms = Region::union(&self.platforms(&drawn));
+        let mut islands = self.islands(&drawn, &nodes);
+        islands.extend(platforms.contours.iter().cloned());
+        let islands = Region::union(&islands);
         let pavement = pavement
             .tidy(1.0, FINE.1)
             .minus(&islands)
@@ -925,6 +932,7 @@ impl Inputs<'_> {
             tracks,
             pavement,
             apron,
+            platforms: platforms.offset(GUTTER + 0.1),
             surfaces,
             drive,
             walk,
@@ -1292,6 +1300,7 @@ impl Inputs<'_> {
                 .collect(),
             street: Lookup::new(&pavement),
             pan: Lookup::new(&pan),
+            platforms: Lookup::new(&l.platforms),
             face: Lookup::new(&face),
             back: Lookup::new(&back),
             ballast: Lookup::new(&ballast),
@@ -1698,7 +1707,21 @@ impl Inputs<'_> {
         out.map(|c| Region::union(&c))
     }
 
-    /// Raised medians that the lane list carries inside one roadway.
+    /// Raised platforms beside bus lanes.
+    fn platforms(&self, drawn: &[&Ribbon]) -> Vec<Contour> {
+        let mut seen = HashSet::new();
+        drawn
+            .iter()
+            .filter_map(|r| platform::Span::new(&self.builder.roads, EdgeIx(r.edge)))
+            .filter(|span| seen.insert(span.first()))
+            .map(|span| {
+                let outline = span.outline(self.builder);
+                shape(outline.into_iter().map(|p| p - self.origin))
+            })
+            .collect()
+    }
+
+    /// Other raised medians that the lane list carries inside one roadway.
     fn islands(&self, drawn: &[&Ribbon], nodes: &[NodeIx]) -> Vec<Contour> {
         let g = &*self.builder.roads;
         // Meters to leave open at the ends of edges, and whether the end is
@@ -1711,7 +1734,7 @@ impl Inputs<'_> {
         js.sort();
         js.dedup();
         for arm in js.iter().flat_map(|&j| self.builder.arms(j)) {
-            let mut clear = arm.clear() + if arm.crosswalk.is_some() { 0.5 } else { 0.0 };
+            let mut clear = platform::clear(arm);
             for &(e, outward) in &arm.chain {
                 if clear <= 0.0 {
                     break;
@@ -1731,7 +1754,8 @@ impl Inputs<'_> {
                 next.is_some_and(|n| has_median(&g.edges[n.ix()]))
             };
             let junction = |n: NodeIx| g.nodes[n.ix()].junction;
-            if junction(e.from).is_some() && junction(e.from) == junction(e.to) {
+            let inner = junction(e.from).is_some() && junction(e.from) == junction(e.to);
+            if inner || super::ribbon::platform(e).is_some() {
                 continue;
             }
             let clear = |node, start| {
@@ -2085,7 +2109,8 @@ impl Inputs<'_> {
             if l.slab.contains(p) || l.panel.contains(p) {
                 return Some((Ground::TrackSlab, true));
             }
-            if base && full && !l.pan.contains(p) && s.street > -GUTTER - 0.1 {
+            let curb = || s.street > -GUTTER - 0.1 || l.platforms.contains(p);
+            if base && full && !l.pan.contains(p) && curb() {
                 return Some((Ground::Gutter, true));
             }
             return Some((Ground::Road(l.surface(p)), true));

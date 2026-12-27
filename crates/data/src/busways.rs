@@ -4,21 +4,41 @@
 use std::collections::HashMap;
 
 use glam::DVec2;
+use rtd_core::geo;
 use rtd_core::world::*;
-use rtd_world::surface::ribbon::{self, Drift};
+use rtd_world::surface::ribbon::{self, Drift, SWING};
 
 use crate::geom::{self, Seg};
 use crate::roads::{Edge, Node, Roads};
 
-/// LYNX stations on East Colfax, measured from project photos: a platform
-/// beside a 3.5 m bus lane, which ends at a crosswalk.
-const PLATFORM: f32 = 3.2;
-const LENGTH: f64 = 45.0;
+/// LYNX stations on East Colfax, measured from project photos and aerial
+/// imagery of fall 2025: a platform beside a 3.5 m bus lane, which ends at a
+/// crosswalk.  The width includes 0.3 m of pavement on each side.
+const PLATFORM: f32 = 4.6;
+const LENGTH: f64 = 62.0;
 const BUS_LANE: f32 = 3.5;
 /// Meters between the platform and the middle of the crosswalk.
 const CROSSWALK: f64 = 3.0;
-/// Meters over which the other lanes swing around a platform.
-const TAPER: f64 = 10.0;
+/// The same to the middle of a cross street, where the map lacks the crosswalk.
+const CROSS_STREET: f64 = 12.0;
+/// Meters past the crosswalk beyond a station until the lanes have closed in.
+const CLOSES: f64 = 7.0;
+
+/// Meters by which the yellow line moves away from a platform, with the
+/// longitude of the platform's middle.  The line at other platforms, which stood
+/// behind fences in the imagery, moves by `ASIDE`.
+const YELLOW: [(f64, f64); 9] = [
+    (-104.98153, 0.0),
+    (-104.98053, 0.0),
+    (-104.97380, 0.3),
+    (-104.97260, 0.3),
+    (-104.96895, 0.3),
+    (-104.96785, 1.0),
+    (-104.96026, 3.3),
+    (-104.94125, 2.2),
+    (-104.94007, 2.4),
+];
+const ASIDE: f64 = 2.0;
 
 /// One direction of a street with a bus lane beside the median.
 pub fn center_running(a: &RoadEdge) -> bool {
@@ -215,8 +235,9 @@ fn serving(roads: &Roads, (p, dir): (DVec2, DVec2)) -> Option<(u32, f64, f64)> {
 }
 
 /// Adds a platform, or flat pavement as wide, along part of an edge.  The bus
-/// lane runs straight, and the lanes beyond swing out and back `before` and
-/// `after` meters past the ends of the edge.
+/// lane runs straight, and the lanes beyond swing out and back, as [`Drift`]
+/// has them.  The strip runs on for `before` and `after` meters past the ends of
+/// the edge.
 fn widen(e: &mut Edge, kind: LaneKind, before: f64, after: f64) {
     if ribbon::spread(&e.attr).is_some() {
         return;
@@ -232,9 +253,219 @@ fn widen(e: &mut Edge, kind: LaneKind, before: f64, after: f64) {
             let s = total * k as f64 / n as f64;
             let (q, d) = geom::point_at(&e.pts, &cum, s);
             let near = f64::min(before + s, after + total - s);
-            q - geom::left(d) * (near / TAPER).min(1.0) * f64::from(PLATFORM) / 2.0
+            q - geom::left(d) * ribbon::opened(near) * f64::from(PLATFORM) / 2.0
         })
         .collect();
+}
+
+/// Moves a street's middle away from one platform.
+struct Bow {
+    /// Both ends of the platform.
+    from: DVec2,
+    to: DVec2,
+    by: f64,
+}
+
+impl Bow {
+    /// Meters over which the middle moves over before the platform, and back
+    /// past the crosswalk.
+    const EASE: [f64; 2] = [40.0, 22.0];
+    /// Meters from the platform within which roads move along, and beyond which
+    /// they stay.
+    const SIDE: [f64; 2] = [12.0, 36.0];
+
+    fn new(from: DVec2, to: DVec2) -> Self {
+        let middle = (from + to) / 2.0;
+        let off = |lon: f64| (geo::project(39.74, lon).x - middle.x).abs();
+        let near = YELLOW.iter().map(|y| (off(y.0), y.1));
+        let by = near
+            .filter(|y| y.0 < 30.0)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or(ASIDE, |y| y.1);
+        Self { from, to, by }
+    }
+
+    /// Whether any of a line may move.
+    fn reaches(&self, line: &[DVec2]) -> bool {
+        const FAR: f64 = 120.0;
+        let middle = (self.from + self.to) / 2.0;
+        line.windows(2)
+            .any(|w| geom::seg_dist(middle, w[0], w[1]).0 < FAR)
+    }
+
+    fn shift(&self, p: DVec2) -> DVec2 {
+        let along = (self.to - self.from).normalize_or_zero();
+        let left = geom::left(along);
+        let s = (p - self.from).dot(along);
+        let past = s - self.from.distance(self.to);
+        let ends = [-s / Self::EASE[0], past / Self::EASE[1]];
+        let [near, far] = Self::SIDE;
+        let aside = ((p - self.from).dot(left).abs() - near) / (far - near);
+        let part = ends
+            .into_iter()
+            .chain([aside])
+            .map(|x| 1.0 - ribbon::smooth(x));
+        left * self.by * part.product::<f64>()
+    }
+}
+
+fn bend(roads: &mut Roads, bows: &[Bow]) {
+    const STEP: f64 = 3.0;
+    let shift = |p: DVec2| bows.iter().map(|b| b.shift(p)).sum::<DVec2>();
+    let road = |e: &Edge| e.attr.class <= RoadClass::Busway;
+    let moved: Vec<DVec2> = roads
+        .nodes
+        .iter()
+        .map(|n| {
+            let mut edges = n.edges.iter().map(|&e| &roads.edges[e as usize]);
+            if edges.any(road) {
+                shift(n.p)
+            } else {
+                DVec2::ZERO
+            }
+        })
+        .collect();
+    for (n, by) in roads.nodes.iter_mut().zip(&moved) {
+        n.p += *by;
+    }
+    for e in &mut roads.edges {
+        if !bows.iter().any(|b| b.reaches(&e.pts)) {
+            continue;
+        }
+        let ends = [e.attr.from, e.attr.to].map(|n| moved[n.ix()]);
+        let cum = geom::cumulative(&e.pts);
+        let total = cum[cum.len() - 1];
+        let mut inner: Vec<DVec2> = e.pts[1..e.pts.len() - 1].to_vec();
+        if road(e) {
+            let steps = (1..(total / STEP).ceil() as usize).map(|k| k as f64 * STEP);
+            let mut stops: Vec<f64> = steps
+                .filter(|s| cum.iter().all(|c| (c - s).abs() > 1.0))
+                .filter(|&s| shift(geom::point_at(&e.pts, &cum, s).0).length() > 0.001)
+                .chain(cum[1..cum.len() - 1].iter().copied())
+                .collect();
+            stops.sort_by(f64::total_cmp);
+            let at = |s: f64| geom::point_at(&e.pts, &cum, s).0;
+            inner = stops.into_iter().map(at).map(|p| p + shift(p)).collect();
+        }
+        let (first, last) = (e.pts[0] + ends[0], e.pts[e.pts.len() - 1] + ends[1]);
+        e.pts = [first].into_iter().chain(inner).chain([last]).collect();
+    }
+}
+
+/// The edge on which a bus lane in the middle runs on, past the end or the
+/// start of edge `i`.
+fn next(roads: &Roads, i: u32, ahead: bool) -> Option<u32> {
+    let a = &roads.edges[i as usize].attr;
+    let n = if ahead { a.to } else { a.from };
+    roads.nodes[n.ix()].edges.iter().copied().find(|&j| {
+        let b = &roads.edges[j as usize].attr;
+        j != i && center_running(b) && (if ahead { b.from } else { b.to }) == n
+    })
+}
+
+fn length(roads: &Roads, i: u32) -> f64 {
+    geom::length(&roads.edges[i as usize].pts)
+}
+
+/// Whether people or traffic cross the bus lanes at a node, so that no platform
+/// runs past.
+fn crossed(roads: &Roads, n: NodeIx) -> bool {
+    let node = &roads.nodes[n.ix()];
+    let signal = |j: JunctionIx| roads.junctions[j.ix()].control == Control::Signal;
+    // A road between both halves of the street.
+    let across = |&e: &u32| {
+        let a = &roads.edges[e as usize].attr;
+        let far = if a.from == n { a.to } else { a.from };
+        let mut there = roads.nodes[far.ix()].edges.iter();
+        a.class <= RoadClass::Residential
+            && !center_running(a)
+            && there.any(|&o| center_running(&roads.edges[o as usize].attr))
+    };
+    node.crosswalk
+        || node.control == Control::Signal
+        || node.junction.is_some_and(signal)
+        || node.edges.iter().any(across)
+}
+
+/// Edges which make up `need` meters of a bus lane back from the end of edge
+/// `i`, or fewer, up to a node where `stop` holds, given the edge which starts
+/// there and the meters still missing.
+fn back(
+    roads: &mut Roads,
+    mut i: u32,
+    mut need: f64,
+    stop: impl Fn(&Roads, u32, f64) -> bool,
+) -> Vec<u32> {
+    let mut out = Vec::new();
+    loop {
+        let total = length(roads, i);
+        if total - need > 2.0 {
+            out.push(split(roads, i, total - need));
+            return out;
+        }
+        out.push(i);
+        need -= total;
+        if need < 3.0 || stop(roads, i, need) {
+            return out;
+        }
+        let Some(j) = next(roads, i, false) else {
+            return out;
+        };
+        i = j;
+    }
+}
+
+/// Edges which carry the strip past the platform that ends with edge `i`: to the
+/// last leg of the cross street, and on past the crosswalk there.
+fn past(roads: &mut Roads, i: u32) -> Vec<u32> {
+    let mut beyond = vec![i];
+    let (mut legs, mut run) = (0, 0.0);
+    let mut crossing = None;
+    while let Some(j) = next(roads, beyond[beyond.len() - 1], true) {
+        let n = &roads.nodes[roads.edges[j as usize].attr.to.ix()];
+        run += length(roads, j);
+        if crossing.is_some() && n.junction != crossing || run > 80.0 {
+            break;
+        }
+        crossing = n.junction;
+        beyond.push(j);
+        let crosses = |&e: &u32| {
+            let a = &roads.edges[e as usize].attr;
+            a.class <= RoadClass::Residential && !center_running(a)
+        };
+        if crossing.is_some() && n.edges.iter().any(crosses) {
+            legs = beyond.len() - 1;
+        }
+    }
+    beyond.truncate(legs + 1);
+    let mut at = beyond[legs];
+    let done: f64 = beyond[1..].iter().map(|&j| length(roads, j)).sum();
+    // Half a street, where the map shows no crosswalk.
+    let mut walk = 6.0;
+    let mut run = 0.0;
+    while let Some(j) = next(roads, at, true) {
+        run += length(roads, j);
+        if run > 20.0 {
+            break;
+        }
+        if roads.nodes[roads.edges[j as usize].attr.to.ix()].crosswalk {
+            walk = run;
+            break;
+        }
+        at = j;
+    }
+    let mut need = (walk + CLOSES).max(SWING - done);
+    let mut at = beyond[legs];
+    while let Some(j) = next(roads, at, true).filter(|_| need > 2.0) {
+        let total = length(roads, j);
+        if total - need > 2.0 {
+            split(roads, j, need);
+        }
+        beyond.push(j);
+        need -= total;
+        at = j;
+    }
+    beyond.split_off(1)
 }
 
 /// `stations` are the stops on median platforms, with the direction of travel.
@@ -254,34 +485,38 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
         }
     }
     join(roads);
-    let mut built = 0;
+    let mut bows: Vec<Bow> = Vec::new();
+    let mut strips: Vec<Vec<(u32, LaneKind)>> = Vec::new();
     for &p in stations {
         let Some((mut i, s, mut total)) = serving(roads, p) else {
             continue;
         };
+        let e = &roads.edges[i as usize].pts;
+        let at = geom::point_at(e, &geom::cumulative(e), s).0;
+        let built = |b: &Bow| geom::seg_dist(at, b.from, b.to).0 < 2.0;
+        if bows.iter().any(built) {
+            continue;
+        }
         // Ahead to the crosswalk, and then back over the platform's length.
         let stops_at = |roads: &Roads, n: NodeIx| {
             let n = &roads.nodes[n.ix()];
             n.crosswalk || n.junction.is_some()
         };
-        let next = |roads: &Roads, i: u32, ahead: bool| {
-            let a = &roads.edges[i as usize].attr;
-            let n = if ahead { a.to } else { a.from };
-            roads.nodes[n.ix()].edges.iter().copied().find(|&j| {
-                let b = &roads.edges[j as usize].attr;
-                j != i && center_running(b) && (if ahead { b.from } else { b.to }) == n
-            })
-        };
         let start = (i, total);
         let mut ahead = total - s;
         let mut end = loop {
             if stops_at(roads, roads.edges[i as usize].attr.to) && ahead < 35.0 {
-                break total - CROSSWALK;
+                let end = roads.edges[i as usize].attr.to;
+                break if roads.nodes[end.ix()].crosswalk {
+                    total - CROSSWALK
+                } else {
+                    total - CROSS_STREET
+                };
             }
             match next(roads, i, true) {
                 Some(j) if ahead < 35.0 => {
                     i = j;
-                    total = geom::length(&roads.edges[i as usize].pts);
+                    total = length(roads, i);
                     ahead += total;
                 }
                 _ => {
@@ -297,69 +532,54 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
                 break;
             };
             i = j;
-            total = geom::length(&roads.edges[i as usize].pts);
+            total = length(roads, i);
             end += total;
         }
-        let mut chain = Vec::new();
-        let mut need = LENGTH;
-        loop {
-            if total - end > 1.0 {
-                split(roads, i, end);
-                total = end;
-            }
-            if total - need > 2.0 {
-                i = split(roads, i, total - need);
-                chain.push(i);
-                break;
-            }
-            chain.push(i);
-            need -= total;
-            let from = roads.edges[i as usize].attr.from;
-            if need < 4.0 || roads.nodes[from.ix()].junction.is_some() {
-                break;
-            }
-            let Some(j) = next(roads, i, false) else {
-                break;
-            };
-            i = j;
-            total = geom::length(&roads.edges[i as usize].pts);
-            end = total;
+        if total - end > 1.0 {
+            split(roads, i, end);
         }
-        // The curb runs straight on to the last leg of the cross street.
-        let mut beyond = vec![chain[0]];
-        let (mut legs, mut run) = (0, 0.0);
-        let mut crossing = None;
-        while let Some(j) = next(roads, beyond[beyond.len() - 1], true) {
-            let n = &roads.nodes[roads.edges[j as usize].attr.to.ix()];
-            run += geom::length(&roads.edges[j as usize].pts);
-            if crossing.is_some() && n.junction != crossing || run > 80.0 {
-                break;
-            }
-            crossing = n.junction;
-            beyond.push(j);
-            let crosses = |&e: &u32| {
-                let a = &roads.edges[e as usize].attr;
-                a.class <= RoadClass::Residential && !center_running(a)
-            };
-            if crossing.is_some() && n.edges.iter().any(crosses) {
-                legs = beyond.len() - 1;
-            }
+        let from = |roads: &Roads, i: u32| roads.edges[i as usize].attr.from;
+        let platform = back(roads, i, LENGTH, |r, i, _| crossed(r, from(r, i)));
+        let last = platform[platform.len() - 1];
+        let mut approach = Vec::new();
+        if !crossed(roads, from(roads, last))
+            && let Some(j) = next(roads, last, false)
+        {
+            approach = back(roads, j, SWING, |r, i, need| {
+                // Turn lanes open elsewhere, where the lanes nearly are in place.
+                let width = |i: u32| r.edges[i as usize].attr.width();
+                let other = |j| (width(j) - width(i)).abs() > 0.1;
+                let n = &r.nodes[from(r, i).ix()];
+                let signal = |j: JunctionIx| r.junctions[j.ix()].control == Control::Signal;
+                n.crosswalk
+                    || n.junction.is_some_and(signal)
+                    || need < SWING / 3.0 && next(r, i, false).is_none_or(other)
+            });
         }
-        let past = beyond[1..=legs].iter().rev();
-        let all: Vec<(u32, LaneKind)> = past
-            .map(|&i| (i, LaneKind::Shoulder))
-            .chain(chain.into_iter().map(|i| (i, LaneKind::Median)))
-            .collect();
+        let start = roads.edges[last as usize].pts[0];
+        let front = &roads.edges[platform[0] as usize].pts;
+        bows.push(Bow::new(start, front[front.len() - 1]));
+        // From the far end back.
+        let flat = |i: u32| (i, LaneKind::Shoulder);
+        let ahead = past(roads, platform[0]).into_iter().rev().map(flat);
+        let raised = platform.into_iter().map(|i| (i, LaneKind::Median));
+        strips.push(
+            ahead
+                .chain(raised)
+                .chain(approach.into_iter().map(flat))
+                .collect(),
+        );
+    }
+    bend(roads, &bows);
+    for strip in &strips {
         let mut after = 0.0;
-        let length = |roads: &Roads, i: u32| geom::length(&roads.edges[i as usize].pts);
-        let mut before: f64 = all.iter().map(|&(i, _)| length(roads, i)).sum();
-        for (i, kind) in all {
+        let mut before: f64 = strip.iter().map(|&(i, _)| length(roads, i)).sum();
+        for &(i, kind) in strip {
             let here = length(roads, i);
             before -= here;
             widen(&mut roads.edges[i as usize], kind, before, after);
             after += here;
         }
-        built += 1;
     }
-    built
+    strips.len()
 }

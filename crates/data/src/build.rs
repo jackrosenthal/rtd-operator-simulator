@@ -2161,12 +2161,12 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         measured.restore(&mut roads);
         let graph = pack_roads(&roads);
         whole::lay(&mut roads, &graph, &outlines, &osm, &placed()?);
+        let platforms = busways::build(&mut roads, &stations(&feed));
+        info!("{platforms} platforms beside center-running bus lanes");
         info!(
             "{} footways moved off the pavement",
             apart::clear_walks(&mut roads)
         );
-        let platforms = busways::build(&mut roads, &stations(&feed));
-        info!("{platforms} platforms beside center-running bus lanes");
         let road_nodes = roads
             .nodes
             .iter()

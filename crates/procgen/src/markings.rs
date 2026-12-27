@@ -12,7 +12,9 @@ use rtd_core::{assets, geo};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
 use rtd_world::surface::junction::{Arm, STOP_WIDTH};
-use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, against, continuation, length, street, xy};
+use rtd_world::surface::ribbon::{
+    self, Drift, Ribbon, VERGE, against, continuation, length, street, xy,
+};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 use serde::Deserialize;
 
@@ -135,7 +137,13 @@ impl Plan {
         let mut ends: HashMap<(EdgeIx, bool), End> = HashMap::new();
         let mut crosswalks: Vec<Crosswalk> = js.iter().flat_map(|&j| b.crosswalks(j)).collect();
         for (a, signal) in arms {
-            if !a.breaks {
+            // Nobody crosses the middle of rebuilt Colfax without a signal, so
+            // the lines run on past side streets.
+            let on = !signal
+                && a.crosswalk.is_none()
+                && a.stop.is_none()
+                && rebuilt(&g.edges[a.chain[0].0.ix()]);
+            if !a.breaks || on {
                 continue;
             }
             let clear = clear(a);
@@ -166,6 +174,11 @@ impl Plan {
                 if base > clear + 30.0 {
                     break;
                 }
+            }
+        }
+        for &e in edges.iter().filter(|&&e| offset(g, e)) {
+            for at_from in [true, false] {
+                ends.entry((e, at_from)).or_default().clear = LEG;
             }
         }
         let mut nodes: Vec<NodeIx> = edges
@@ -235,6 +248,22 @@ impl Plan {
     }
 }
 
+/// Meters from the middle of a cross street to the lines beyond.
+const LEG: f64 = 8.0;
+
+fn signaled(g: &RoadGraph, e: &RoadEdge) -> bool {
+    let junction = g.nodes[e.from.ix()].junction;
+    junction.is_some_and(|j| g.junctions[j.ix()].control == Control::Signal)
+}
+
+/// Whether an edge of rebuilt Colfax, inside one intersection, leads from one
+/// leg of a cross street to the other, farther along.
+fn offset(g: &RoadGraph, e: EdgeIx) -> bool {
+    let e = &g.edges[e.ix()];
+    let [from, to] = [e.from, e.to].map(|n| g.nodes[n.ix()].junction);
+    from.is_some() && from == to && signaled(g, e) && rebuilt(e) && length(e) > 2.5 * LEG
+}
+
 pub struct Painter<'a> {
     pub drape: &'a Drape<'a>,
     pub out: &'a mut MeshData,
@@ -290,7 +319,8 @@ impl Painter<'_> {
         self.drape.polygon(self.out, m, &c, LIFT_LANE, raised);
     }
 
-    /// Polygon with the texture coordinates which `uv` finds for a corner.
+    /// Polygon on the ground which `on` picks, with the texture coordinates
+    /// which `uv` finds for a corner.
     fn mapped(
         &mut self,
         m: MaterialId,
@@ -442,6 +472,8 @@ pub fn middle_bus(e: &RoadEdge, i: usize) -> bool {
             Some(LaneKind::Drive | LaneKind::CenterTurn) => true,
             // A platform, unless a bike lane passes behind.
             Some(LaneKind::Median) => right(2) != Some(LaneKind::Bike),
+            // The strip before and past the platform.
+            Some(LaneKind::Shoulder) => right(2) == Some(LaneKind::Drive),
             _ => false,
         }
 }
@@ -496,13 +528,7 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
             let left = l.kind == Shoulder;
             (Style::Solid, left == r.forward && l.forward == r.forward)
         }
-        (Bus, Median) | (Median, Bus) if middle_bus(e, i) || middle_bus(e, i + 1) => {
-            (Style::Solid, false)
-        }
         (Median, _) | (_, Median) if beside_bikes(e, i) => (Style::None, false),
-        // Traffic passes both sides of a platform in the same direction.
-        (Median, _) if i > 0 && middle_bus(e, i - 1) => (Style::Wide, false),
-        (_, Median) if i + 2 < e.lanes.len() && middle_bus(e, i + 2) => (Style::Wide, false),
         (Median, _) | (_, Median) => (Style::Solid, true),
         (CenterTurn, _) => (Style::BrokenSolid, true),
         (_, CenterTurn) => (Style::SolidBroken, true),
@@ -919,8 +945,9 @@ pub fn paint(
         let (from, to) = (&g.nodes[e.from.ix()], &g.nodes[e.to.ix()]);
         let inner = from.junction.is_some() && from.junction == to.junction;
         let crossed = || [e.from, e.to].iter().any(|&n| against(g, ix, n).is_some());
+        let on = || rebuilt(e) && (!signaled(g, e) || offset(g, ix));
         let marked = street(e.class)
-            && (!inner || crossed())
+            && (!inner || crossed() || on())
             && matches!(e.surface, Surface::Asphalt | Surface::Concrete)
             && b.part(ix) == part;
         if marked {
@@ -1130,6 +1157,65 @@ fn panels(len: f64, ends: [End; 2], forward: bool) -> Vec<[f64; 2]> {
     out
 }
 
+/// White lines between a bus lane in the middle and the lanes for cars, before,
+/// beside, and past a platform.
+#[allow(clippy::too_many_arguments)]
+fn beside_platform(
+    painter: &mut Painter,
+    g: &RoadGraph,
+    ix: EdgeIx,
+    r: &Ribbon,
+    drift: &Drift,
+    span: (f64, f64),
+    panels: &[[f64; 2]],
+    white: MaterialId,
+) {
+    /// From the line which guides drivers along the platform to the edge of the
+    /// bus lane, and how far that line leads on ahead of the platform.
+    const GUIDE: f64 = 2.1;
+    const AHEAD: f64 = 4.0;
+    /// Room for the gutter in front of the platform.
+    const NOSE: f64 = 0.4;
+    /// From the middle of a red panel.
+    const CLEAR: f64 = PANEL / 2.0 + 0.5;
+    let e = &g.edges[ix.ix()];
+    let len = r.len();
+    let edge = |i: usize, side: f64, s: f64| {
+        f64::from(e.lane_offset(i)) + drift.lane(i, s) + side * f64::from(e.lanes[i].width) / 2.0
+    };
+    let guide = |s: f64| {
+        let c = edge(0, 1.0, s) - GUIDE;
+        (c - LINE / 2.0, c + LINE / 2.0)
+    };
+    if ribbon::platform(e).is_some() {
+        let mut span = span;
+        for &[a, b] in panels {
+            if a + b < len {
+                span.0 = span.0.max(a.max(b) + CLEAR);
+            } else {
+                span.1 = span.1.min(a.min(b) - CLEAR);
+            }
+        }
+        painter.band(white, r, span, guide, LIFT_LINE);
+        return;
+    }
+    let next = ribbon::strip_on(g, ix, e.to);
+    let nose = next.is_some_and(|n| ribbon::platform(&g.edges[n.ix()]).is_some());
+    if nose {
+        let from = (len - AHEAD).max(span.0);
+        painter.band(white, r, (from, len), guide, LIFT_LINE);
+    }
+    let to = if nose { len - NOSE } else { len };
+    // The pair which runs between the lanes elsewhere parts here.
+    for (i, side) in [(0, 1.0), (2, -1.0)] {
+        let line = |s: f64| {
+            let c = edge(i, side, s) - side * (WIDE / 2.0 + 0.04);
+            (c - WIDE / 2.0, c + WIDE / 2.0)
+        };
+        painter.band(white, r, (span.0, span.1.min(to)), line, LIFT_LINE);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn edge(
     painter: &mut Painter,
@@ -1224,16 +1310,22 @@ fn edge(
         // Short, since the paths of tires fade out toward a junction.
         let count = ((to - from) / 8.0).ceil();
         let at = |k: u32| from + (to - from) * k as f64 / count;
+        // The gutters around a platform stay bare.
+        let bare: fn(&Triangle) -> bool = |t| resurfaced(t) && !matches!(t.ground, Ground::Gutter);
         for k in 0..count as u32 {
-            painter.mapped_band(
-                m.fresh,
-                r,
-                (at(k), at(k + 1)),
-                |s| (-half(s) - past[0], half(s) + past[1]),
-                LIFT_LANE / 2.0,
-                &uv,
-                resurfaced,
-            );
+            let s = (at(k), at(k + 1));
+            let mut band = |sides: &dyn Fn(f64) -> (f64, f64), on: fn(&Triangle) -> bool| {
+                painter.mapped_band(m.fresh, r, s, sides, LIFT_LANE / 2.0, &uv, on);
+            };
+            let left = |s: f64| -half(s) - past[0];
+            let right = |s: f64| half(s) + past[1];
+            if ribbon::spread(e).is_some() {
+                let middle = |s: f64| center(2, s.clamp(0.0, len));
+                band(&|s| (left(s), middle(s)), bare);
+                band(&|s| (middle(s), right(s)), resurfaced);
+            } else {
+                band(&|s| (left(s), right(s)), resurfaced);
+            }
         }
     }
     // Colored lanes first, below the lines.
@@ -1326,27 +1418,18 @@ fn edge(
         _ => FAST,
     };
     let measured = r.p.iter().any(|p| boulder::lined(p + plan.origin));
+    let strip = ribbon::spread(e).is_some() && middle_bus(e, 0);
+    if strip {
+        let panels = panels(len, ends, true);
+        beside_platform(painter, g, ix, r, drift, span, &panels, white);
+    }
     for i in 0..e.lanes.len().saturating_sub(1) {
+        if strip && i < 2 {
+            continue;
+        }
         let (style, yellow) = between(e, i);
         if turns && yellow {
             continue;
-        }
-        let mut span = span;
-        let bus = (i..i + 2).find(|&k| middle_bus(e, k));
-        let island = (i..i + 2).any(|k| e.lanes[k].kind == LaneKind::Median);
-        if let Some(bus) = bus.filter(|_| island) {
-            // The red panels reach the platform, and the line runs between.
-            const CLEAR: f64 = PANEL / 2.0 + 0.5;
-            for [a, b] in panels(len, ends, e.lanes[bus].forward) {
-                if a + b < len {
-                    span.0 = span.0.max(a.max(b) + CLEAR);
-                } else {
-                    span.1 = span.1.min(a.min(b) - CLEAR);
-                }
-            }
-            if span.0 >= span.1 {
-                continue;
-            }
         }
         let buffer = yellow && express && i == 0;
         let yellow = yellow && !buffer;

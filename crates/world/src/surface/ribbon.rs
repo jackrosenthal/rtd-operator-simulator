@@ -1,6 +1,8 @@
 //! Road edges as strips of pavement, and lanes that stay continuous where one
 //! edge continues as another.
 
+use std::borrow::Cow;
+
 use glam::DVec2;
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::*;
@@ -407,20 +409,23 @@ struct Taper {
     half: f64,
     /// Of each lane, at the end of the edge.
     shift: Vec<f64>,
-    straight: bool,
 }
 
 impl Taper {
     /// How much of a change over `len` meters is done `d` meters from the end.
     fn part(&self, d: f64, len: f64) -> f64 {
-        let t = (1.0 - d / len).max(0.0);
-        if self.straight { t } else { smooth(t) }
+        smooth(1.0 - d / len)
     }
 }
 
-/// Meters over which the lanes beside a platform swing out, as `rtd-data` lays
-/// out the edge.
-const PLATFORM_TAPER: f64 = 10.0;
+/// Meters over which the lanes beside a platform swing out and back.
+pub const SWING: f64 = 22.0;
+
+/// Share of the strip's width that lies between the bus lane and the lanes for
+/// cars, `d` meters from the nearer end of the strip.
+pub fn opened(d: f64) -> f64 {
+    smooth(d / SWING)
+}
 
 /// Width of a platform between the bus lane at the left edge and the lanes for
 /// cars.
@@ -447,11 +452,55 @@ pub fn spread(e: &RoadEdge) -> Option<f64> {
     }
 }
 
+/// The edge on which the strip of [`spread`] runs on past `node`.
+pub fn strip_on(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<EdgeIx> {
+    let ahead = g.edges[ix.ix()].to == node;
+    let mut edges = g.nodes[node.ix()].edges.iter().copied();
+    edges.find(|&o| {
+        let e = &g.edges[o.ix()];
+        o != ix && (if ahead { e.from } else { e.to }) == node && spread(e).is_some()
+    })
+}
+
+/// Meters of the strip past `node`, as far as they matter to the lanes.
+fn strip_beyond(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> f64 {
+    let (mut at, mut node, mut run) = (ix, node, 0.0);
+    while run < SWING {
+        let Some(next) = strip_on(g, at, node).filter(|&n| n != ix) else {
+            break;
+        };
+        let e = &g.edges[next.ix()];
+        run += length(e).max(0.1);
+        node = if e.from == node { e.to } else { e.from };
+        at = next;
+    }
+    run
+}
+
+/// The edge without the strip.
+fn closed(e: &RoadEdge) -> Cow<'_, RoadEdge> {
+    if spread(e).is_none() {
+        return Cow::Borrowed(e);
+    }
+    let mut e = e.clone();
+    e.lanes.remove(1);
+    Cow::Owned(e)
+}
+
+/// The strip beside a bus lane, along one edge.
+#[derive(Clone, Debug)]
+struct Strip {
+    width: f64,
+    /// Meters of the strip past each end of the edge.
+    beyond: [f64; 2],
+}
+
 /// Lateral drift of an edge's lanes toward each end, to meet the lanes of a
 /// wider continuation, or to close around the ends of a platform.
 #[derive(Clone, Debug, Default)]
 pub struct Drift {
     ends: [Option<Taper>; 2],
+    strip: Option<Strip>,
     len: f64,
     pub curbed: bool,
     /// Ends where the road goes on without banking.
@@ -495,15 +544,16 @@ impl Drift {
         let e = &g.edges[ix.ix()];
         let len = length(e);
 
+        // The strip beside a platform opens on top of the rest.
+        let own = closed(e);
         let end = |node: NodeIx| {
             if let Some((_, aside)) = parting(g, ix, node) {
                 let forward = e.lanes.iter().any(|l| l.forward);
                 return Some(Taper {
                     len: (aside * 10.0).clamp(8.0, 45.0).min(len),
                     flare: len,
-                    half: e.width() as f64 / 2.0 + aside,
+                    half: own.width() as f64 / 2.0 + aside,
                     shift: vec![if forward { aside } else { -aside }; e.lanes.len()],
-                    straight: false,
                 });
             }
             if let Some(shift) = branch(g, ix, node) {
@@ -511,31 +561,18 @@ impl Drift {
                 return Some(Taper {
                     len: taper(aside, e, len),
                     flare: len,
-                    half: e.width() as f64 / 2.0 + aside,
+                    half: own.width() as f64 / 2.0 + aside,
                     shift,
-                    straight: false,
                 });
             }
             let next = partner(g, ix, node);
             let slip = next.and_then(|n| slip(g, [ix, n], node));
             let first = next.is_some_and(|n| ix.0 < n.0);
-            let next = next.map(|n| &g.edges[n.ix()]);
-            let beyond = next.and_then(spread);
-            if let Some(w) = spread(e) {
-                let side = |i: usize| [w / 2.0, 0.0].get(i).copied().unwrap_or(-w / 2.0);
-                return beyond.is_none().then(|| Taper {
-                    len: PLATFORM_TAPER.min(len),
-                    flare: len,
-                    half: (e.width() as f64 - w) / 2.0,
-                    shift: (0..e.lanes.len()).map(side).collect(),
-                    straight: true,
-                });
-            }
-            let next = next.filter(|_| beyond.is_none())?;
-            let (wa, wb) = (e.width() as f64, next.width() as f64);
+            let next = closed(&g.edges[next?.ix()]);
+            let (wa, wb) = (own.width() as f64, next.width() as f64);
             // The road beyond a left-turn lane which ends here meets the lanes
             // beside, and otherwise the narrower road meets the wider one.
-            let moves = match (holds(e, next, node), holds(next, e, node)) {
+            let moves = match (holds(&own, &next, node), holds(&next, &own, node)) {
                 (true, false) => false,
                 (false, true) => true,
                 _ => wb > wa + 0.02 || (wb - wa).abs() <= 0.02 && first,
@@ -543,14 +580,16 @@ impl Drift {
             if !moves {
                 return None;
             }
-            let shift = matched(e, next, node, slip);
+            let mut shift = matched(&own, &next, node, slip);
             let aside = shift.iter().fold((wb - wa) / 2.0, |a, s| a.max(s.abs()));
+            if spread(e).is_some() {
+                shift.insert(1, shift[0]);
+            }
             (aside > 0.01).then(|| Taper {
                 len: taper(aside, e, len * 2.0),
                 flare: taper(aside, e, len),
                 half: wa.max(wb) / 2.0,
                 shift,
-                straight: false,
             })
         };
         if !street(e.class) || e.from == e.to {
@@ -562,9 +601,22 @@ impl Drift {
         }
         Self {
             ends: [end(e.from), end(e.to)],
+            strip: spread(e).map(|width| Strip {
+                width,
+                beyond: [e.from, e.to].map(|n| strip_beyond(g, ix, n)),
+            }),
             len,
             ..Self::default()
         }
+    }
+
+    /// Meters by which the lanes on each side of the strip still have to part
+    /// from the strip's middle at `s`.
+    fn shut(&self, s: f64) -> f64 {
+        self.strip.as_ref().map_or(0.0, |strip| {
+            let d = (strip.beyond[0] + s).min(strip.beyond[1] + self.len - s);
+            strip.width / 2.0 * (1.0 - opened(d))
+        })
     }
 
     /// Keeps the drift only toward the marked ends.
@@ -577,11 +629,15 @@ impl Drift {
 
     /// Greatest half width at the ends, when the lanes taper at all.
     pub fn widest(&self) -> Option<f64> {
-        self.ends.iter().flatten().map(|e| e.half).reduce(f64::max)
+        let strip = self.strip.as_ref().map(|s| s.width / 2.0);
+        let ends = self.ends.iter().flatten().map(|e| e.half);
+        let ends = ends.reduce(f64::max);
+        ends.map(|half| half + strip.unwrap_or(0.0)).or(strip)
     }
 
     pub fn half(&self, e: &RoadEdge, s: f64) -> f64 {
-        let own = e.width() as f64 / 2.0;
+        let strip = self.strip.as_ref().map_or(0.0, |s| s.width / 2.0);
+        let own = e.width() as f64 / 2.0 - strip;
         let more = |(d, e): (f64, &Option<Taper>)| {
             let e = e.as_ref()?;
             let out = e.shift.last()?.max(-*e.shift.first()?);
@@ -589,7 +645,7 @@ impl Drift {
             Some(edge.max(out * e.part(d, e.len)))
         };
         let ends = [s, self.len - s].into_iter().zip(&self.ends);
-        own + ends.filter_map(more).sum::<f64>() + self.verge(s)
+        own + strip - self.shut(s) + ends.filter_map(more).sum::<f64>() + self.verge(s)
     }
 
     /// Asphalt between the outer lane and the pavement's edge.
@@ -603,7 +659,12 @@ impl Drift {
 
     /// Meters to add to `RoadEdge::lane_offset(lane)` at `s` along the edge.
     pub fn lane(&self, lane: usize, s: f64) -> f64 {
-        self.parts(s).map(|(t, e)| e.shift[lane] * t).sum()
+        let shut = match lane {
+            0 => self.shut(s),
+            1 if self.strip.is_some() => 0.0,
+            _ => -self.shut(s),
+        };
+        shut + self.parts(s).map(|(t, e)| e.shift[lane] * t).sum::<f64>()
     }
 
     fn parts(&self, s: f64) -> impl Iterator<Item = (f64, &Taper)> {
