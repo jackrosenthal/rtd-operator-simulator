@@ -11,3 +11,23 @@ map 141 293 <drive <drive >drive >drive
 map 293 314 <drive <drive >drive >drive >parking
 map 314 352 <parking <drive <drive >drive >drive >parking
 map 352 442 <drive <drive >drive:left >drive:left >drive:right
+note 0 442 paved anew since DRAPP 2022 with the same lanes on Esri's photo of October 22, 2025
+walk 23.9 6/-5.2
+stop < 26.9/26.9 6.7/2
+28 36 curb@=7/7 <bike solid@5.1/4.8 <drive:left curb@1.9/1.8 median curb@.6/.2 >drive none@-3.5 >drive curb
+43 66 curb <drive:right solid@9.7/7.7 <drive:right solid@4.4/3 <drive:left curb@1.5/.9/.7 median curb@-.1/-.7/-1.2 >drive dash@-3.8/-4.5/-5.3 >drive curb
+66 76 curb <drive:right solid@7.7/6.9 <drive:right none@3 <drive:left curb@.7/1.2 median curb@-1.2/-.9 >drive dash@-5.3/-6 >drive curb
+76 82 curb <drive dash@6.9/6.5 <drive curb@1.2/1.6 median curb@-.9/-.4 >drive dash@-6/-6.3 >drive curb
+82 90 curb <drive dash@6.5/6.1 <drive curb@1.6/1.8 median curb@-.4/.1 >drive:left none@-3.1 >drive dash@-6.3/-6.6 >drive curb
+90 100 curb <drive dash@6.1/5.8 <drive curb@1.8 median curb@.1 >drive:left solid@-3.1/-3 >drive dash@-6.6/-6.8 >drive curb
+100 126 curb@=9.8/9.4 <drive dash@5.8/5.4 <drive curb@1.8 median curb@.1 >drive:left solid@-3/-2.8 >drive dash@-6.8/-6.3 >drive curb
+153 162 curb <drive dash@3.4/3 <drive yy@.2/-.9 >drive dash@-4.7/-5.1 >drive curb
+162 180 curb <drive dash@3/3.2/3.6 <drive yy@-.9/-.3/-.1 >drive dash@-5.1/-4.4/-4 >drive curb
+180 265 curb <drive dash@3.6/3.9/4/4.5 <drive yy@0/.3/.3/.8 >drive dash@-4/-3.5/-3.4/-2.8 >drive curb
+265 290 curb <drive dash@4.5/5.1 <drive yy@.8/1.2 >drive dash@-2.8/-2.6 >drive curb
+290 340 curb <drive dash@5.1/5.6/6.2 <drive yy@1.2/1.6/2.2 >drive:left dots@-2.6/-2.5/-2 >drive curb
+340 350 curb <drive dash@6.2/6.8 <drive yy@2.2/2.6 >drive:left dots@-2/-1.3 >drive none@-5.2/-4.8 >drive:right curb
+352 410 curb <drive dash@6.8/6.4/5.7/5.6 <drive yy@2.6/2.4/1.8/1.4 >drive:left solid@-1/-1.5/-2/-2.2 >drive:left solid@-4.7/-5.2/-5.8/-6 >drive:right curb
+410 428 curb@=9.4/9.4 <drive dash@5.6/5.9 <drive yy@1.4/1.2 >drive:left solid@-2.2/-2.3 >drive:left solid@-6 >drive:right curb@=-9/-9.2
+stop > 432.2/427.5 1.4/-9.3
+walk 438.7/430 8.8/-10
