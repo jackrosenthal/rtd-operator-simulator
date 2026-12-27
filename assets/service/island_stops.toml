@@ -1,0 +1,267 @@
+# Floating island stops: the bike lane runs between the stop and the sidewalk,
+# and the bus says bus-cross-bike-lane from announcements.toml after the name.
+# docs/research/onboard-systems.md lists the doubtful stops.
+#
+#   id    GTFS stop_id
+#   date  of the image or document which shows the island
+
+[sources]
+drapp = { title = "DRAPP 2022 aerial imagery, 3 in", url = "https://colorado-public-imagery.s3.us-west-2.amazonaws.com/" }
+esri = { title = "Esri World Imagery, 0.31 m", url = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer" }
+boulder = { title = "City of Boulder: Baseline Road Phase 2, which lists the floating stops.  No image since construction in 2026 was found.", url = "https://storymaps.arcgis.com/stories/c94fbfef2cf84250acda1c3bd37e5397" }
+
+[[stops]]
+id = "34304"
+name = "18th St & California St"
+towards = "Northwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "17722"
+name = "18th St & Stout St"
+towards = "Northwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "34305"
+name = "18th St & Curtis St"
+towards = "Northwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "17723"
+name = "18th St & Arapahoe St"
+towards = "Northwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "34306"
+name = "18th St & Lawrence St"
+towards = "Northwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "34307"
+name = "18th St & Market St"
+towards = "Northwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "17834"
+name = "18th St & Blake St"
+towards = "Northwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "34308"
+name = "18th St & Wazee St"
+towards = "Northwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "17752"
+name = "Lawrence St & 16th Street"
+towards = "North"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "17753"
+name = "Lawrence St & 18th St"
+towards = "North"
+source = "drapp"
+date = "2022"
+note = "The island is just southwest of the GTFS point."
+
+[[stops]]
+id = "23222"
+name = "Lawrence St & 20th St"
+towards = "Northeast"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "12421"
+name = "Brighton Blvd & 31st St"
+towards = "Southwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "21779"
+name = "Brighton Blvd & 31st St"
+towards = "North"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "35197"
+name = "Brighton Blvd & 33rd St"
+towards = "South"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "35198"
+name = "Brighton Blvd & 33rd St"
+towards = "North"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "25837"
+name = "Brighton Blvd & 35th St"
+towards = "Southwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "25839"
+name = "Brighton Blvd & 35th St"
+towards = "North"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "25324"
+name = "Brighton Blvd & 38th St"
+towards = "Southwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "12422"
+name = "Brighton Blvd & 38th St"
+towards = "North"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "12423"
+name = "4100 Block Brighton Blvd"
+towards = "West"
+source = "drapp"
+date = "2022"
+note = "The platform is about 25 m southwest of the GTFS point."
+
+[[stops]]
+id = "12424"
+name = "4100 Block Brighton Blvd"
+towards = "North"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "12425"
+name = "Brighton Blvd & 43rd St"
+towards = "Southwest"
+source = "drapp"
+date = "2022"
+
+[[stops]]
+id = "25147"
+name = "48th & Brighton National Western Center Station Gate B"
+towards = "South"
+source = "drapp"
+date = "2022"
+note = "The platform is about 25 m south of the GTFS point."
+
+[[stops]]
+id = "25123"
+name = "30th St & Shadow Creek Dr"
+towards = "North"
+source = "esri"
+date = "2025-09-27"
+
+[[stops]]
+id = "25176"
+name = "30th St & Shadow Creek Dr"
+towards = "South"
+source = "esri"
+date = "2025-09-27"
+
+[[stops]]
+id = "25117"
+name = "30th St & Arapahoe Ave"
+towards = "South"
+source = "esri"
+date = "2025-09-27"
+
+[[stops]]
+id = "22509"
+name = "30th St & Marine St"
+towards = "North"
+source = "esri"
+date = "2025-09-27"
+
+[[stops]]
+id = "12342"
+name = "Baseline Rd & 30th St"
+towards = "East"
+source = "boulder"
+date = "2026-07-17"
+
+[[stops]]
+id = "12344"
+name = "Baseline Rd & 35th St"
+towards = "East"
+source = "boulder"
+date = "2026-07-17"
+
+[[stops]]
+id = "12343"
+name = "Baseline Rd & 34th St"
+towards = "West"
+source = "boulder"
+date = "2026-07-17"
+
+[[stops]]
+id = "12354"
+name = "Baseline Rd & Meadowbrook Dr"
+towards = "East"
+source = "boulder"
+date = "2026-07-17"
+
+[[stops]]
+id = "12355"
+name = "Baseline Rd & Meadowbrook Dr"
+towards = "West"
+source = "boulder"
+date = "2026-07-17"
+
+[[stops]]
+id = "12351"
+name = "Baseline Rd & Inca Pkwy"
+towards = "East"
+source = "boulder"
+date = "2026-07-17"
+
+[[stops]]
+id = "12352"
+name = "Baseline Rd & Inca Pkwy"
+towards = "West"
+source = "boulder"
+date = "2026-07-17"
+
+[[stops]]
+id = "12358"
+name = "Baseline Rd & Mohawk Dr"
+towards = "East"
+source = "boulder"
+date = "2026-07-17"
+note = "The city moves the stop east of Mohawk Dr, but the feed still has the stop on the west side."
+
+[[stops]]
+id = "12357"
+name = "Baseline Rd & Mohawk Dr"
+towards = "West"
+source = "boulder"
+date = "2026-07-17"

@@ -825,6 +825,20 @@ the route, the destination, and two safety messages.
   taste" ([September 30, 2013][nfb]).  Riders in the National Federation of the
   Blind helped RTD tune the pronunciation, cadence, and volume.  **RTD**
   ([meeting 1230, October 2013][m1230])
+- **Floating islands**: [island_stops.toml](../../assets/service/island_stops.toml)
+  lists 36 stops where the bike lane runs between the stop and the sidewalk.
+  About 1,120 stops on streets with a painted bike lane were not checked from
+  the air.  These stops are doubtful:
+
+  | Stop ids | Open question |
+  |---|---|
+  | 35373 Brighton & 47th; 12426 Brighton & 43rd; 17750 and 20522 Larimer; 17756 Market & 16th | Whether there is an island: too small, or shaded |
+  | 21374 Market & 14th | Whether the island planned for the end of 2026 is built |
+  | 16962, 16964, 16966, 16967, 16970, 16972, and 17084 Wadsworth; 17169 Washington & 47th; 24426 Uvalda & Tulsa | Under construction in the images |
+  | 12346, 19694, 19819, 22807, and 22880 Baseline | Not in the city's plan for floating stops; the plan removes 12346 |
+  | 17596 Potomac & Arkansas; 35571 and 35572 Chestnut & 28th; 10829 and 25465 30th & Colorado | The lane runs at the curb, without an island: whether the bus says the line |
+  | 12432, 12439, 12585, 12603, 12608, 17892, and 19179 Broadway in Boulder | Paint divides one path behind the stop: whether the bus says the line |
+
 - **Length**: RTD shortened the announcements in [August 2013][m1203] to finish
   before the next stop.
 - **Strollers**: The line started in March 2014.  Auditors did not hear the
