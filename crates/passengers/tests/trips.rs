@@ -330,6 +330,19 @@ fn riders_who_avoid_steps_take_the_high_block_of_a_train() {
 }
 
 #[test]
+fn a_wheelchair_user_asks_for_the_plate_before_the_train_stops() {
+    let mut asked = 0;
+    for seed in 0..6 {
+        high_blocks(seed).go(|w| {
+            let cabin = w.cabin(BUS).unwrap();
+            let on_the_way = cabin.plate_requested && cabin.berthed.is_none();
+            asked += u32::from(on_the_way);
+        });
+    }
+    assert!(asked > 0);
+}
+
+#[test]
 fn riders_find_the_high_block_on_the_left_of_a_train_open_on_both_sides() {
     const LEFT_FRONT: u8 = 1;
     let mut off = 0;

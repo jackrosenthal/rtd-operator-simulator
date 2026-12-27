@@ -392,6 +392,11 @@ pub enum RiderEventKind {
     },
     /// Boarded with a wheelchair or another mobility aid.
     MobilityAidBoarded,
+    /// Boarded or left a train over the bridge plate, or could not, since the
+    /// operator did not lay the plate.
+    HighBlock {
+        helped: bool,
+    },
     StrollerBoarded {
         folded: bool,
         /// Somebody's disability rules folding out.

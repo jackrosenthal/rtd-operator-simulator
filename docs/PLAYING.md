@@ -179,10 +179,14 @@ A high block is the raised end of a light rail platform, where customers with
 mobility devices, and those for whom steps are difficult, board at the front
 door.  The operator lays a plate over the steps and the gap by hand.
 
-1. Stop with the front door at the high block, and open the doors.
+1. Stop with the front door at the high block, open the doors, and set the
+   parking brake.
 2. Leave the seat with U, and press F to fold out the plate.
 3. After the customers have crossed, press F to fold the plate away, and once
    more to go back to the cab.
+
+A customer in a wheelchair on board asks for the plate before the station.  A
+tone sounds, and "Bridge plate requested" appears beside the next stop.
 
 ### Transfers
 

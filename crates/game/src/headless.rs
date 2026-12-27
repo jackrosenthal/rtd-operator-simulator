@@ -746,6 +746,7 @@ pub fn autopilot(
                 if rider.is_none_or(|r| !r.person.wheeled()) {
                     continue;
                 }
+                tracing::debug!("Wheelchair at {:.0} s: {:?}", sim.time - began, e.kind);
                 match e.kind {
                     EventKind::Boarded { .. } => wheelchairs[0] += 1,
                     EventKind::Alighted { .. } => wheelchairs[1] += 1,

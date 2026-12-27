@@ -72,6 +72,9 @@ pub struct VehicleCabin {
     pub cars: Vec<Interior>,
     /// Somebody has rung for the next stop.
     pub stop_requested: bool,
+    /// Somebody in the wheelchair area of a train needs the bridge plate at the
+    /// next stop.
+    pub plate_requested: bool,
     /// When somebody at this stop last failed to get past the standees.
     pub(crate) crowd_noted: Option<f64>,
     /// Riders on board.
@@ -775,6 +778,7 @@ impl World {
         self.cabins.push(VehicleCabin {
             id,
             stop_requested: false,
+            plate_requested: false,
             crowd_noted: None,
             load: 0,
             next_stop: from,
@@ -1503,9 +1507,10 @@ impl World {
             if let Some(k) = self.cabins[c].areas[car].iter().position(Option::is_none) {
                 self.cabins[c].areas[car][k] = Some(id);
                 let area = self.cabins[c].cars[car].securements[k];
+                let bus = self.cabins[c].bus();
                 let r = &mut self.riders[i];
                 r.securement = Some(k as u8);
-                r.plan.strapped = r.person.securement == SecurementPreference::Straps;
+                r.plan.strapped = bus && r.person.securement == SecurementPreference::Straps;
                 r.place = Place::Aboard {
                     vehicle,
                     car: car as u8,

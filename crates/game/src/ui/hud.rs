@@ -260,6 +260,13 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status, train
                                 .color(RED),
                         );
                     }
+                    if sim.riders.cabin(PLAYER).is_some_and(|c| c.plate_requested) {
+                        ui.label(
+                            RichText::new("BRIDGE PLATE REQUESTED")
+                                .font(theme::strong(14.0))
+                                .color(RED),
+                        );
+                    }
                 });
                 if let Some(text) = turn(sim, units) {
                     ui.label(RichText::new(text).size(15.0).color(TEXT));
@@ -448,8 +455,12 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     let k = |c| key(b, c);
     let duty = status.duties.iter().find(|d| !d.done);
     if sim.riders.plate_wanted(PLAYER) && sim.beside_plate().is_some() {
+        let set = match c.parking_brake {
+            true => String::new(),
+            false => format!("Set the parking brake with {}.  ", k(Command::ParkingBrake)),
+        };
         return Some(format!(
-            "A customer needs the bridge plate at the front door.  Leave the seat with {}.",
+            "A customer needs the bridge plate at the front door.  {set}Leave the seat with {}.",
             k(Command::Walk)
         ));
     }

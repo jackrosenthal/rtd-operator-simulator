@@ -272,6 +272,13 @@ impl Sounds {
     /// Plays what happened since the last frame.
     pub fn events(&mut self, sim: &Sim, heard: &[people::Event], notices: &[Notice]) {
         for e in heard {
+            if e.kind == EventKind::AssistanceNeeded(people::Assistance::Plate) {
+                self.engine.play(Event::Tone {
+                    spot: TERMINAL,
+                    tone: Tone::Attention,
+                });
+                continue;
+            }
             let spot = match sim.riders.rider(e.rider).map(|r| r.place) {
                 Some(people::Place::Aboard { car: c, pos, .. }) => {
                     Spot::Aboard(car(usize::from(c)), (pos + Vec3::Z * 1.4).as_dvec3())

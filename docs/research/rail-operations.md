@@ -402,6 +402,37 @@ system assumes at least 35 seconds.
 On commuter rail, every door is level with the platform, and the engineer stays
 in the cab.  **C** [RTD][crada]
 
+### Customers in wheelchairs
+
+On light rail, only the first car serves these customers, and the operator helps
+by hand.
+
+1. The customer waits at the top of the ramp.  High blocks are for customers with
+   mobility devices, and those for whom stairs are difficult.  Bicycles,
+   strollers, shopping carts, and luggage stay off.  **C** [RTD][lrva]
+2. The operator secures the brakes, takes the keys, locks the cab, and carries
+   the radio.  Help at a high block needs no permission from Control.  **C**
+   [Rules 3.13 to 3.13.2][rules]
+3. The operator folds the plate from the wall beside the door: a ribbed cover
+   over the steps, and a second panel onto the high block.  **I**, from photos
+   ([visual-vehicles.md](visual-vehicles.md))
+4. The customer rides in one of the two marked areas behind the cab.  RTD neither
+   requires nor helps with securement on trains.  When the areas are full, the
+   operator tells the customer about the next train, and calls Control.  **C**
+   [RTD][lrva]
+5. To get off, the customer presses a yellow button on the wall beside the area,
+   over a plate which reads "ADA STOP REQUEST".  The button tells the operator
+   that somebody needs help at the next station.  Every car has the buttons
+   since 2020.  **C** [RTD, 2020][switch], [photo of an SD-160][sd160]  How the
+   cab shows the request is unknown.  The game plays a tone, and shows the request beside
+   the next stop.  **A**
+
+A stroller may board any car when the rider can lift the stroller over the
+steps.  **C** [RTD][lrva]
+
+On commuter rail, customers board without help at every door, and find the area
+beside the door.  **C** [RTD][crada]
+
 ### Schedule
 
 - Never leave a station early, or reach a timepoint more than 30 seconds early.
@@ -503,6 +534,7 @@ RTD gives these rail examples.  **C** [Operators Guide, Rule 16][tbf]
 - Current car counts by trip
 - Which foot pedal is the deadman, and any delay
 - Stop markers on commuter rail platforms
+- What the light rail cab shows when a customer asks for the bridge plate
 
 RTD's runboards need an employee login, so no fact here comes from a runboard.  The
 [Trailblazer website](trailblazer-pages.md) has no rail route pages.  Rail relief
@@ -521,6 +553,7 @@ controls.
 | Commuter rail operating rulebook, for the N Line and for Denver Transit Operators | Signal aspects, restricted speed, horn use, and station stops |
 | Light rail SOP 102.3, Ground Inspection, and the vehicle safety inspection form | Real steps for the pre-departure inspection |
 | Light rail operator training guide: station stops, door operation, braking technique, and the yellow signal speed | Scores technique by RTD's standard |
+| Light rail vehicle operating manual: the "ADA stop request" button, its light and sound in the cab, and the bridge plate | How the operator learns that a customer needs the plate |
 | The rail runboard: blocks, cars per train, yard, pull-out times, and relief points | Real shifts and train lengths |
 | Platform drawings with stop markers and door sides, for each station | Confirms door sides and berths, including Olde Town Arvada westbound |
 | The crossing inventory: location, warning devices, and quiet zone status, for each line | Correct horn scoring at each crossing |
@@ -551,6 +584,9 @@ controls.
 [qg]: https://www.cbsnews.com/colorado/news/rtd-g-line-quiet-zones-wheat-ridge-arvada-commuter-rail
 [rail]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/rail
 [crada]: https://rtd-denver.com/how-to-ride/accessibility/accessible-commuter-rail-vehicles
+[lrva]: https://www.rtd-denver.com/how-to-ride/accessibility/accessible-light-rail-vehicles
+[sd160]: https://www.greaterdenvertransit.com/rtdlightrailvehicles/sd160/
+[switch]: https://www.masstransitmag.com/rail/vehicles/press-release/21147296/regional-transportation-district-rtd-rtd-of-denver-retrofits-its-light-rail-cars-for-better-accessibility-accommodation
 [mcbell]: https://metrocouncil.org/getattachment/2e3c6dae-b482-4897-88a2-7927a4f42012/File.aspx
 [bell241]: https://www.youtube.com/shorts/tRNRtynWu-4
 [c222]: https://www.ecfr.gov/current/title-49/section-222.21

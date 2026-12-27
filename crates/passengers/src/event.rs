@@ -240,6 +240,8 @@ pub enum Assistance {
     ClearSecurementArea,
     Straps,
     ReleaseStraps,
+    /// The bridge plate of a train, at the next stop.
+    Plate,
     StopAnnouncements,
     AfterFall,
     /// Standees block the front, and places behind them are free; see

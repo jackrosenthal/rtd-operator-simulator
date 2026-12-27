@@ -1607,6 +1607,12 @@ impl Sim {
                     kind,
                 }));
             }
+            if let Some(helped) = self.high_block_help(e) {
+                self.events.push(Event::Rider(RiderEvent {
+                    rider: e.rider.0,
+                    kind: RiderEventKind::HighBlock { helped },
+                }));
+            }
         }
         self.left = self.riders.drain_pass_ups().map(|(_, p)| p).collect();
         for p in self.left.iter().filter(|p| p.served) {
@@ -1622,6 +1628,35 @@ impl Sim {
                     kind: RiderEventKind::LeftAtStop { customers, room },
                 }));
             }
+        }
+    }
+
+    /// Whether a customer who avoids steps got the operator's help at a high
+    /// block.
+    fn high_block_help(&self, e: &people::Event) -> Option<bool> {
+        use people::{Fault, LeftBehind};
+        let rider = self.riders.rider(e.rider)?;
+        let cabin = self.riders.cabin(PLAYER)?;
+        if !rider.person.avoids_steps() || e.vehicle != Some(PLAYER) {
+            return None;
+        }
+        let block = |stop| {
+            let mut stops = cabin.plan.stops.iter();
+            stops.any(|s| s.stop == stop && !s.high_block.is_empty())
+        };
+        match e.kind {
+            EventKind::Boarded { .. } | EventKind::Alighted { .. } => {
+                cabin.plate().is_some().then_some(true)
+            }
+            EventKind::LeftBehind {
+                stop,
+                reason: LeftBehind::NoRamp,
+            }
+            | EventKind::MissedStop {
+                stop,
+                fault: Fault::Operator,
+            } => block(stop).then_some(false),
+            _ => None,
         }
     }
 

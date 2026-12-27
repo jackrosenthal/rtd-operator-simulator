@@ -129,8 +129,13 @@ impl Sim {
         if self.speed().abs() > 0.05 {
             Some("Stop first.")
         } else if self.rail() {
-            let away = "Stay in the cab, except to help customers at a high block.";
-            self.beside_plate().is_none().then_some(away)
+            if self.beside_plate().is_none() {
+                Some("Stay in the cab, except to help customers at a high block.")
+            } else if !self.controls.parking_brake {
+                Some("Set the parking brake before you leave the cab.")
+            } else {
+                None
+            }
         } else if !self.controls.parking_brake {
             Some("Set the parking brake before you leave the seat.")
         } else if self.player.lead().doors.first().is_some_and(|&d| d < 0.9) {
@@ -677,6 +682,11 @@ pub struct Porter {
 impl Porter {
     pub fn busy(&self) -> bool {
         self.out
+    }
+
+    /// Whether the operator of a train goes through the door of the cab.
+    pub fn at_cab_door(&self) -> bool {
+        self.walked > 0.0 && self.walked < 3.0
     }
 
     /// Whether the operator of a train has reached the front door.

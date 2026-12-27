@@ -366,6 +366,7 @@ impl World {
         cabin.berthed = None;
         cabin.served = false;
         cabin.stop_requested = false;
+        cabin.plate_requested = false;
         cabin.crowd_noted = None;
         cabin.attendant = None;
         cabin.line_waits = false;
@@ -1787,7 +1788,9 @@ impl World {
         if self.riders[i].plan.timer > 0.0 {
             return;
         }
-        if self.riders[i].person.securement == SecurementPreference::Straps {
+        // RTD secures nobody on trains.
+        let straps = self.riders[i].person.securement == SecurementPreference::Straps;
+        if straps && self.cabins[c].bus() {
             self.riders[i].plan.phase = Phase::AwaitingStraps;
             self.riders[i].plan.timer = 45.0;
             self.emit(i, EventKind::AssistanceNeeded(Assistance::Straps));
@@ -1934,6 +1937,7 @@ impl World {
         self.riders[i].plan.rang = true;
         self.riders[i].plan.asleep = false;
         self.feel(i, Cause::MyStopSoon, Emotion::Calm, 0.06);
+        self.ask_for_plate(i, c);
         // Only a newcomer asks for the end of the line.
         let asks = !last || self.riders[i].person.familiarity < 0.3;
         let cabin = &self.cabins[c];
@@ -1941,6 +1945,17 @@ impl World {
         if rings && self.cabins[c].berthed.is_none() {
             self.cabins[c].stop_requested = true;
             self.emit(i, EventKind::StopRequest);
+            self.set_activity(i, ActivityKind::PullCord, Some(1.5));
+        }
+    }
+
+    /// Presses the switch beside the wheelchair area of a car with steps.
+    fn ask_for_plate(&mut self, i: usize, c: usize) {
+        let (r, cabin) = (&self.riders[i], &mut self.cabins[c]);
+        let beside = r.plan.car == 0 && r.securement.is_some() && r.person.avoids_steps();
+        if beside && cabin.has_plates() && !cabin.plate_requested {
+            cabin.plate_requested = true;
+            self.emit(i, EventKind::AssistanceNeeded(Assistance::Plate));
             self.set_activity(i, ActivityKind::PullCord, Some(1.5));
         }
     }

@@ -32,6 +32,9 @@ fn rack_down(sim: &Sim) -> bool {
 }
 
 const BARRIER: &str = "barrier";
+const CAB_DOOR: &str = "cab_door";
+/// Seconds for which the door of a train's cab stays open behind the operator.
+const PASSING: f32 = 3.0;
 
 /// A vehicle with a model, a working cab, and mirrors.
 pub struct Modeled {
@@ -42,6 +45,8 @@ pub struct Modeled {
     pose: Pose,
     /// The operator is out of the seat.
     away: bool,
+    /// Seconds until the operator closes the door of the cab.
+    passing: f32,
     shown: Shown,
     /// Cars behind the first.
     trailers: Vec<Trailer>,
@@ -106,6 +111,7 @@ impl Modeled {
             signals: Signals::default(),
             pose: Pose::default(),
             away: false,
+            passing: 0.0,
             shown: Shown::default(),
             product,
         })
@@ -131,8 +137,15 @@ impl Modeled {
         yield_light::show(&mut self.signals, sim.yield_light.on(sim.controls.blinker));
         if self.away != sim.foot.is_some() {
             self.away = !self.away;
+            self.passing = PASSING;
             let open = f32::from(u8::from(self.away));
             self.signals.switches.insert(BARRIER.into(), open);
+        }
+        if sim.rail() {
+            let open = self.passing > 0.0 || sim.porter.at_cab_door();
+            let open = f32::from(u8::from(open));
+            self.signals.switches.insert(CAB_DOOR.into(), open);
+            self.passing = (self.passing - dt).max(0.0);
         }
         let count = self.trailers.len() + 1;
         Car { index: 0, count }.equip(&sim.spec, &mut self.signals);

@@ -116,6 +116,12 @@ impl VehicleCabin {
         }
     }
 
+    /// Whether the operator lays a plate at the front door of the first car.
+    pub(crate) fn has_plates(&self) -> bool {
+        let plates = |c: &Interior| c.doors.iter().any(|d| d.plate.is_some());
+        self.cars.first().is_some_and(plates)
+    }
+
     /// In body axes, the inner and the outer end of the plate on a high block.
     pub fn plate(&self) -> Option<[Vec3; 2]> {
         let out = |s: &VehicleState| s.ramp > 0.95;
@@ -129,9 +135,8 @@ impl VehicleCabin {
     /// Whether `r` can get on or off only by a plate, and none can reach the
     /// platform here.
     pub(crate) fn strands(&self, r: &Rider) -> bool {
-        let plates = |c: &Interior| c.doors.iter().any(|d| d.plate.is_some());
         let aboard = matches!(r.place, Place::Aboard { .. });
-        self.cars.first().is_some_and(plates)
+        self.has_plates()
             && r.person.wheeled()
             && !r.plan.lifted
             && self.berthed.is_some()

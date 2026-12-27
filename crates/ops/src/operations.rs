@@ -2166,6 +2166,10 @@ impl Operations {
                 self.tally().boarded += 1;
                 self.visit.aids_boarded.push(e.rider);
             }
+            &K::HighBlock { helped } => self.check(Check::new(
+                "rider_approaching_high_block",
+                Facts::new().bool("boarding_assistance_given", helped),
+            )),
             K::MobilityAidNotBoarded => self.visit.aid_refused = true,
             K::SecurementAreaOccupied => self.visit.area_occupied = true,
             K::Running => {}
