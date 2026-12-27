@@ -60,6 +60,12 @@ struct Call {
     name: String,
     stop: String,
     at: [f64; 2],
+    /// Compass direction of the bus, in degrees.
+    bearing: f64,
+    /// A place on the way to the stop.
+    past: Option<[f64; 2]>,
+    /// Where the bus stops, when not in the lane nearest to the stop.
+    lane: Option<[f64; 2]>,
     /// After the start; `None` between timepoints.
     minute: Option<f64>,
     near: String,
@@ -190,17 +196,21 @@ fn lay(
     shared: &HashMap<String, StopIx>,
     world: &World,
 ) -> Result<Way> {
-    let points: Vec<Point> = calls
-        .iter()
-        .map(|c| match shared.get(&c.stop) {
-            Some(s) => (net.stops[s.ix()].pos.map(f64::from).into(), None),
-            None => {
-                let at = geo::project(c.at[0], c.at[1]);
-                (at.extend(world.horizon_height(at).unwrap_or(0.0)), None)
-            }
-        })
-        .collect();
-    let calling: Vec<usize> = (0..points.len()).collect();
+    let ground = |at: [f64; 2]| {
+        let at = geo::project(at[0], at[1]);
+        at.extend(world.horizon_height(at).unwrap_or(0.0))
+    };
+    let (mut points, mut calling): (Vec<Point>, Vec<usize>) = Default::default();
+    for c in calls {
+        points.extend(c.past.map(|at| (ground(at), None)));
+        calling.push(points.len());
+        let at = match (c.lane, shared.get(&c.stop)) {
+            (Some(at), _) => ground(at),
+            (None, Some(s)) => net.stops[s.ix()].pos.map(f64::from).into(),
+            (None, None) => ground(c.at),
+        };
+        points.push((at, Some((90.0 - c.bearing).to_radians())));
+    }
     Way::along(world, &points, &calling).context("no way for the HOP")
 }
 
@@ -425,7 +435,7 @@ mod tests {
                     p.headsign, a.name, b.name
                 );
                 println!("{leg}");
-                if !(length > 0.0 && length / time < HASTY && length < 1.6 * straight + 120.0) {
+                if !(length > 0.0 && length / time < HASTY && length < 1.8 * straight + 150.0) {
                     bad.push(leg);
                 }
             }

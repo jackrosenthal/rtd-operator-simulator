@@ -14,6 +14,7 @@ aerial photos, **I** inferred, and **A** a guess.
 | Fact | Mark |
 |---|---|
 | Two directions, "Clockwise" and "Counterclockwise".  Each has 31 to 32 stops. | C [feed][feed] |
+| The clockwise line stays on 18th Street to Broadway, and turns right.  The counterclockwise line comes back from Broadway by Euclid Avenue. | C [feed][feed] |
 | Weekdays every 12 minutes from 7 am to 6:48 pm, and less often until the last trip at 9:22 pm.  67 trips and 4 buses each way. | C [feed][feed] |
 | Saturdays every 15 minutes, then every 22: 56 trips and 3 buses each way.  Sundays every 20 minutes, with 2 buses each way. | C [feed][feed] |
 | Each trip takes 36 minutes on a weekday, then waits 12 minutes at Twenty Ninth Street. | C [feed][feed] |

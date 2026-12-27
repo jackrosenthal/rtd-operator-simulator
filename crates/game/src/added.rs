@@ -17,7 +17,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 /// Bump when the same places and roads give other ways.
-const VERSION: u32 = 15;
+const VERSION: u32 = 16;
 /// Meters between the lane's center and a stop: the least leaves the bus clear
 /// of whoever waits, and the most is how far a bus pulls over.
 const ASIDE: (f64, f64) = (1.95, 4.5);

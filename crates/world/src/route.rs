@@ -31,6 +31,8 @@ const THROUGH_LOT: f64 = 240.0;
 /// one go.
 const CORNER: f64 = 0.5;
 const ACUTE: f64 = 2.3;
+/// Meters over which a street has to bend, since the map has shorter kinks.
+const KINK: f64 = 3.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Driver {
@@ -411,15 +413,20 @@ impl World {
                 DVec2::new(points[i][0].into(), points[i][1].into())
             };
             let mut left = f64::from(U_TURN - meters);
+            let mut last = 0;
             for i in 1..points.len() {
-                let step = point(i - 1) - point(i);
+                let step = point(last) - point(i);
                 if left < 0.0 {
                     break;
                 }
-                if i > 1 && back(step.to_angle()) {
+                if step.length() < KINK {
+                    continue;
+                }
+                if last > 0 && back(step.to_angle()) {
                     return cost;
                 }
                 left -= step.length();
+                last = i;
             }
             meters += self.lengths[(state / 2) as usize];
             state = best[&state].1;
