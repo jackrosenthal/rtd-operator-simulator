@@ -113,7 +113,10 @@ impl Place {
 
     /// Box over west, south, east, and north edges.
     pub fn cuboid(&self, b: &mut Builder, s: impl Into<Skin>, r: [f32; 4], v: [f32; 2]) {
-        b.bar(s, &self.frame, r[0], r[2], r[1], r[3], v[0], v[1], 0);
+        // Courses of blocks run level only along a wall's frame.
+        let [from, to] = [r[0], r[2]].map(|x| self.at([x, r[1]], 0.0));
+        let f = Frame::wall(from, to);
+        b.bar(s, &f, 0.0, r[2] - r[0], v[0], v[1], r[1] - r[3], 0.0, 0);
     }
 
     /// Paint or steel on the floor.
