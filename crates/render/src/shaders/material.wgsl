@@ -822,7 +822,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, lamps: 
     var hit = o + ray * t;
 
     let paint = mix(vec3f(0.6, 0.53, 0.43), vec3f(0.5, 0.55, 0.58), h.x);
-    let walls = mix(paint, h3 * 0.6 + 0.1, 0.35 * h3.y) * (0.7 + 0.5 * h.y);
+    let walls = mix(paint, h3 * 0.6 + 0.1, select(0.12, 0.35, shop) * h3.y) * (0.7 + 0.5 * h.y);
     var albedo = walls;
     var glow = 0.0;
     if trade == DRINK { albedo = mix(vec3f(0.12, 0.05, 0.03), vec3f(0.05, 0.06, 0.06), step(0.6, h3.z)); }
@@ -851,7 +851,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, lamps: 
             let door = f32(abs(u.x - 0.25 - 0.5 * h.z) < 0.12 && u.y < 0.72);
             albedo *= 1.0 - 0.6 * door;
             let picture = f32(abs(u.x - 0.75 + 0.5 * h.z) < 0.13 && abs(u.y - 0.58) < 0.14);
-            albedo = mix(albedo, h2 * 0.5, picture);
+            albedo = mix(albedo, mix(vec3f(0.5), h2, 0.3) * 0.5, picture);
         }
     } else if furnished {
         albedo = side_wall(vec2f(-hit.z, hit.y), albedo, fract(h3 * 7.0 + h2.zxy), pixel);
@@ -910,14 +910,15 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, lamps: 
     if office { on = f32(h2.y < lit_share * (0.35 + 1.3 * step(0.45, story)) || story > 0.94); }
     let k = h.z * h.z;
     var lux = mix(25.0, 110.0, k);
-    var tone = mix(vec3f(1.0, 0.56, 0.25), vec3f(1.0, 0.78, 0.52), h2.z);
+    var tone = mix(vec3f(1.0, 0.46, 0.15), vec3f(1.0, 0.57, 0.25), h2.z);
+    if h3.x > 0.78 { tone = mix(vec3f(1.0, 0.8, 0.58), vec3f(0.9, 0.95, 1.0), h2.z); }
     if office {
         lux = mix(8.0, 26.0, k);
         tone = mix(vec3f(1.0, 0.85, 0.66), vec3f(0.86, 0.95, 1.0), step(0.4, h2.z));
     } else if shop {
         // Closed shops leave one light on.
         lux = select(mix(3.0, 7.0, h.z), mix(20.0, 44.0, h.z), furnished || h2.z > 0.4);
-        tone = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.92, 0.97, 1.0), step(0.55, h3.x));
+        tone = mix(vec3f(1.0, 0.72, 0.42), vec3f(1.0, 0.88, 0.74), step(0.55, h3.x));
         if trade == DRINK {
             lux = mix(4.0, 7.0, h.z);
             tone = vec3f(1.0, 0.6, 0.3);
@@ -980,7 +981,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, lamps: 
     if !shop {
         let drop = select(0.0, 0.3 + 0.8 * h3.y, h.x > select(0.55, 0.6, office));
         let cloth = select(0.0, 0.17 + 0.2 * h3.z, !office && h.x < 0.38);
-        let fabric = mix(vec3f(0.7, 0.66, 0.58), h3 * 0.5 + 0.25, 0.4 * h2.x);
+        let fabric = mix(vec3f(0.7, 0.66, 0.58), h3 * 0.5 + 0.25, 0.2 * h2.x);
         if v > 1.0 - drop {
             blind = 1.0;
             let slat = 0.75 + 0.25 * sin(o.y * 125.0);
