@@ -169,6 +169,66 @@ fn run_over(roads: &mut Roads, ours: &[u32]) {
     }
 }
 
+/// Streets with a bus lane beside the median.
+fn halves(roads: &Roads) -> Vec<u32> {
+    (0..roads.edges.len() as u32)
+        .filter(|&i| center_running(&roads.edges[i as usize].attr))
+        .collect()
+}
+
+/// Left edges of the bus lanes, where the yellow line lies.
+fn borders(roads: &Roads, halves: &[u32]) -> Vec<Vec<DVec2>> {
+    let graph = crate::build::pack_roads(roads);
+    let border = |&i: &u32| {
+        let e = &roads.edges[i as usize];
+        let drift = Drift::new(&graph, EdgeIx(i));
+        let cum = geom::cumulative(&e.pts);
+        let half = f64::from(e.attr.width()) / 2.0;
+        let at =
+            |k: usize| e.pts[k] + geom::left(direction(&e.pts, k)) * (half - drift.lane(0, cum[k]));
+        (0..e.pts.len()).map(at).collect()
+    };
+    halves.iter().map(border).collect()
+}
+
+/// Moves streets sideways until their bus lanes begin at `lines` again, since
+/// the lanes drift otherwise on the parts of an edge than on the whole.
+fn straighten(roads: &mut Roads, lines: &[Vec<DVec2>]) {
+    /// Farthest that a street moves.
+    const MOST: f64 = 1.5;
+    let halves = halves(roads);
+    let index = geom::index((0..).zip(lines.iter().map(|l| &l[..])));
+    let now = borders(roads, &halves);
+    for (&i, border) in halves.iter().zip(&now) {
+        let pts = &roads.edges[i as usize].pts;
+        let by = |k: usize| {
+            let (p, d) = (border[k], direction(pts, k));
+            let along = |s: &Seg| (s.b - s.a).normalize_or_zero().dot(d) > 0.9;
+            let near = index.locate(geom::around(p, MOST)).filter(|s| along(s));
+            let near = near.map(|s| {
+                let (dist, t) = geom::seg_dist(p, s.a, s.b);
+                (dist, s.a.lerp(s.b, t))
+            });
+            let near = near.min_by(|a, b| a.0.total_cmp(&b.0));
+            let left = geom::left(d);
+            near.map_or(DVec2::ZERO, |(_, q)| left * (q - p).dot(left))
+        };
+        let last = pts.len() - 1;
+        let ends = [
+            roads.edges[i as usize].attr.from,
+            roads.edges[i as usize].attr.to,
+        ];
+        let free = ends.map(|n| roads.nodes[n.ix()].edges.len() == 2);
+        let moved: Vec<DVec2> = (0..=last)
+            .map(|k| {
+                let fixed = k == 0 && !free[0] || k == last && !free[1];
+                if fixed { pts[k] } else { pts[k] + by(k) }
+            })
+            .collect();
+        roads.edges[i as usize].pts = moved;
+    }
+}
+
 /// Splits edge `i` at `s` meters, and returns the later part.
 pub fn split(roads: &mut Roads, i: u32, s: f64) -> u32 {
     let (n, new) = (roads.nodes.len() as u32, roads.edges.len() as u32);
@@ -571,6 +631,7 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
         }
     }
     join(roads);
+    let mut lines = borders(roads, &halves(roads));
     let mut bows: Vec<Bow> = Vec::new();
     let mut platforms: Vec<[Vec<u32>; 2]> = Vec::new();
     for &p in stations {
@@ -680,5 +741,9 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
             after += here;
         }
     }
+    for p in lines.iter_mut().flatten() {
+        *p += bows.iter().map(|b| b.shift(*p)).sum::<DVec2>();
+    }
+    straighten(roads, &lines);
     strips.len()
 }

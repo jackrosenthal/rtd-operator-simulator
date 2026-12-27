@@ -48,7 +48,7 @@ const FEED_VERSION: u32 = 2;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 86;
+const GRAPH_VERSION: u32 = 87;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 

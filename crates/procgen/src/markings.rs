@@ -63,6 +63,9 @@ struct End {
     signal: bool,
     /// Whether a signal nearby asks for the panels of a bus lane here.
     panels: bool,
+    /// Centers of the panels "BUS" and "ONLY" for traffic which comes from the
+    /// signal.
+    after: [Option<f64>; 2],
     /// Lane lines turn solid within this distance.
     solid: f64,
     /// The crosswalk's near and far side.
@@ -107,11 +110,17 @@ impl Platforms {
     /// Whether a platform closes the middle of the street at a point, so that
     /// nobody crosses there.
     fn close(&self, p: DVec2) -> bool {
+        self.within(p, 0.0)
+    }
+
+    /// Whether a point lies beside a platform, or `past` meters from the end.
+    fn within(&self, p: DVec2, past: f64) -> bool {
         const HALF_STREET: f64 = 14.0;
         self.0.iter().any(|[a, b]| {
             let d = *b - *a;
             let along = (p - *a).dot(d) / d.length_squared();
-            (0.0..=1.0).contains(&along) && (p - *a - d * along).length() < HALF_STREET
+            let past = past / d.length().max(0.1);
+            (-past..=1.0 + past).contains(&along) && (p - *a - d * along).length() < HALF_STREET
         })
     }
 }
@@ -191,6 +200,7 @@ impl Plan {
             let clear = clear(a);
             let mut base = 0.0;
             let mut panels = signal;
+            let mut after = [clear + 3.5, clear + 3.5 + PANEL_PITCH].map(|s| signal.then_some(s));
             for &(e, outward) in &a.chain {
                 let len = length(&g.edges[e.ix()]);
                 let end = ends.entry((e, outward)).or_default();
@@ -199,6 +209,17 @@ impl Plan {
                 // An edge which is too short leaves the panels to the next.
                 end.panels |= panels;
                 panels &= len - (clear - base).max(0.0) <= PANEL_ROOM;
+                // Each panel lies on one edge.
+                for (k, place) in end.after.iter_mut().enumerate() {
+                    let Some(s) = after[k] else { continue };
+                    let s = (s - base).max(PANEL / 2.0 + 0.2);
+                    if s + PANEL / 2.0 > len {
+                        break;
+                    }
+                    *place = Some(s);
+                    after[k] = None;
+                    after[1] = after[1].map(|x| x.max(base + s + PANEL_PITCH));
+                }
                 end.walk = a.crosswalk.map(|c| {
                     let half = a.clear() + 0.3 - c.at;
                     (c.at - half - base, c.at + half - base)
@@ -1302,21 +1323,28 @@ fn brick_crosswalk(
     strip(band, h - BAND, h);
 }
 
-/// Centers of the red "BUS" and "ONLY" panels along a bus lane in the middle:
-/// after one signal, and before the next.
-fn panels(len: f64, ends: [End; 2], forward: bool) -> Vec<[f64; 2]> {
+/// Centers and words of the red panels along a bus lane in the middle: after one
+/// signal, and before the next.
+fn panels(len: f64, ends: [End; 2], forward: bool) -> Vec<(f64, &'static str)> {
+    const WORDS: [&str; 2] = ["BUS", "ONLY"];
     let [enter, leave] = if forward { ends } else { [ends[1], ends[0]] };
-    let first = enter.clear + 3.5;
     let last = len - leave.stop.map_or(leave.clear, |s| s + STOP_WIDTH) - 1.0 - PANEL / 2.0;
+    let before = [last - PANEL_PITCH, last];
+    let stops = leave.panels && before[0] > enter.clear;
+    let room = if stops { before[0] - PANEL_PITCH } else { len };
+    let after = || {
+        let words = enter.after.into_iter().zip(WORDS);
+        words.filter_map(|(s, word)| Some((s?, word)))
+    };
     let mut out = Vec::new();
-    if enter.panels && last - 2.0 * PANEL_PITCH > first {
-        out.push([first, first + PANEL_PITCH]);
+    if after().all(|(s, _)| s < room) {
+        out.extend(after());
     }
-    if leave.panels && last - PANEL_PITCH > enter.clear {
-        out.push([last - PANEL_PITCH, last]);
+    if stops {
+        out.extend(before.into_iter().zip(WORDS));
     }
     if !forward {
-        out.iter_mut().flatten().for_each(|s| *s = len - *s);
+        out.iter_mut().for_each(|p| p.0 = len - p.0);
     }
     out
 }
@@ -1331,7 +1359,7 @@ fn beside_platform(
     r: &Ribbon,
     drift: &Drift,
     span: (f64, f64),
-    panels: &[[f64; 2]],
+    panels: &[(f64, &str)],
     white: MaterialId,
 ) {
     /// From the line which guides drivers along the platform to the edge of the
@@ -1353,11 +1381,11 @@ fn beside_platform(
     };
     if ribbon::platform(e).is_some() {
         let mut span = span;
-        for &[a, b] in panels {
-            if a + b < len {
-                span.0 = span.0.max(a.max(b) + CLEAR);
+        for &(s, _) in panels {
+            if s < len / 2.0 {
+                span.0 = span.0.max(s + CLEAR);
             } else {
-                span.1 = span.1.min(a.min(b) - CLEAR);
+                span.1 = span.1.min(s - CLEAR);
             }
         }
         painter.band(white, r, span, guide, LIFT_LINE);
@@ -1515,7 +1543,7 @@ fn edge(
         match l.kind {
             LaneKind::Bus if middle_bus(e, i) => {
                 // Panels only at junctions, under the words.
-                for s in panels(len, ends, l.forward).into_iter().flatten() {
+                for (s, _) in panels(len, ends, l.forward) {
                     painter.mapped_band(
                         m.red_lane,
                         r,
@@ -1785,7 +1813,8 @@ fn edge(
             Style::Solid => draw(painter, span, 0.0, width),
             Style::Wide => draw(painter, span, 0.0, WIDE),
             Style::DoubleWide => {
-                let beside = |p: DVec2, _| plan.platforms.close(p + plan.origin);
+                // Up to the crosswalk at the platform's end.
+                let beside = |p: DVec2, _| plan.platforms.within(p + plan.origin, 5.0);
                 for s in except(r, span, mid, beside) {
                     for side in [-1.0, 1.0] {
                         draw(painter, s, side * (WIDE / 2.0 + 0.04), WIDE);
@@ -2092,12 +2121,10 @@ fn edge(
                 }
             }
             if middle_bus(e, i) {
-                for words in panels(len, ends, forward) {
-                    for (s, word) in words.into_iter().zip(["BUS", "ONLY"]) {
-                        let (p, f) = place(i, if forward { len - s } else { s });
-                        let word = glyphs::word(word, 2.3, PANEL as f32 - 0.5);
-                        painter.stamp(white, &word, p - f * (PANEL / 2.0 - 0.25), f);
-                    }
+                for (s, word) in panels(len, ends, forward) {
+                    let (p, f) = place(i, if forward { len - s } else { s });
+                    let word = glyphs::word(word, 2.3, PANEL as f32 - 0.5);
+                    painter.stamp(white, &word, p - f * (PANEL / 2.0 - 0.25), f);
                 }
             } else if l.kind == LaneKind::Bus && painted(e) {
                 let count = ((len - first) / 75.0).floor() as i32;
