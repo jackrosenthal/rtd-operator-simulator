@@ -15,6 +15,7 @@ use crate::drape::{Corner, Drape};
 use crate::noise::unit;
 use crate::paint::GroundMaterials;
 use crate::paving;
+use crate::trees::Species;
 
 const FOOT: f64 = 0.3048;
 
@@ -35,6 +36,8 @@ const STEP: f64 = 4.0;
 
 /// Meters from the busway's center to the outer side of the walks.
 const REACH: f64 = 13.2;
+/// Meters from the middle of a block to the last lamp or tree.
+const BUILT: f64 = 42.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Design {
@@ -365,31 +368,72 @@ impl Street {
         curbs.max_by(|a, b| (a * toward).total_cmp(&(b * toward)))
     }
 
-    /// Places for lamps, or for what stands between them, with the direction
-    /// of the street.
-    pub fn row(&self, lamps: bool) -> impl Iterator<Item = (DVec2, DVec2)> + '_ {
-        /// Every other lamp of the street, which stand 32 feet apart.
-        const APART: f64 = 64.0 * FOOT;
-        /// Meters from the middle of a block to the last lamp.
-        const LAST: f64 = 42.0;
-        let blocks = (0..CROSS.len()).filter_map(|k| block(CROSS[k] + 1.0));
-        blocks.flat_map(move |(k, middle)| {
-            // On the row of diamonds beside the busway.
-            let (across, first) = match design(k) {
-                Design::Middle => (17.0, 20.0),
-                Design::End => (15.2, 16.0),
+    /// What stands beside the busway, where, and the direction to Broadway.
+    pub fn rows(&self) -> impl Iterator<Item = (Thing, DVec2, DVec2)> + '_ {
+        /// From a lamp to the next tree.
+        const PITCH: f64 = 16.0;
+        /// Of the trees along the outer side of the wide walks.
+        const OUTER: f64 = 31.0;
+        const SPECIES: [Species; 2] = [Species::Honeylocust, Species::Elm];
+        let mut out = Vec::new();
+        for (k, middle) in (0..CROSS.len()).filter_map(|k| block(CROSS[k] + 1.0)) {
+            let (across, shift) = match design(k) {
+                Design::Middle => (17.0, 4.0),
+                Design::End => (15.2, 0.0),
             };
-            let first = if lamps { first } else { first + 32.0 } * FOOT;
-            (-3..3).flat_map(move |i| {
-                let u = first + f64::from(i) * APART;
-                let sides = [-1.0, 1.0].into_iter().filter(move |_| u.abs() < LAST);
-                sides.map(move |side| {
-                    let q = DVec2::new(middle + u, side * across * FOOT);
-                    (self.world(q), axis().1)
-                })
-            })
-        })
+            for i in -9..=9_i32 {
+                for side in [-1.0, 1.0] {
+                    let mut put = |thing, along: f64, across: f64| {
+                        let u = (f64::from(i) * PITCH + shift + along) * FOOT;
+                        if u.abs() < BUILT {
+                            out.push((thing, DVec2::new(middle + u, side * across * FOOT)));
+                        }
+                    };
+                    // A tree on one side faces a lamp on the other.
+                    let wide = design(k) == Design::End && side > 0.0;
+                    let lamp = (i.rem_euclid(2) == 1) != wide;
+                    let tree = Thing::Tree(SPECIES[(k + usize::from(side > 0.0)) % 2]);
+                    if k < FIRST {
+                        // Old trees still stand there.
+                        match i.rem_euclid(4) {
+                            1 => put(Thing::Lamp, 0.0, across),
+                            3 => put(Thing::Tubs, 0.0, across),
+                            _ => {}
+                        }
+                        continue;
+                    }
+                    put(if lamp { Thing::Lamp } else { tree }, 0.0, across);
+                    put(Thing::Tubs, PITCH / 2.0, across + 1.0);
+                    if wide && lamp {
+                        put(tree, 0.0, OUTER);
+                    }
+                }
+            }
+        }
+        out.into_iter()
+            .map(|(thing, q)| (thing, self.world(q), axis().1))
     }
+
+    /// Whether [`Self::rows`] stand in for the map's trees and lamps at `p`.
+    pub fn replants(&self, p: DVec2) -> bool {
+        let q = self.at(p);
+        block(q.x).is_some_and(|(k, middle)| k >= FIRST && (q.x - middle).abs() < BUILT)
+            && q.y.abs() < REACH
+    }
+
+    /// Meters from `p` to `q` along the street, when both lie on the same side.
+    pub fn apart(&self, p: DVec2, q: DVec2) -> Option<f64> {
+        let [p, q] = [p, q].map(|p| self.at(p));
+        (p.y * q.y > 0.0 && q.y.abs() < REACH).then(|| (p.x - q.x).abs())
+    }
+}
+
+/// What stands in the rows beside the busway.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Thing {
+    Lamp,
+    Tree(Species),
+    Tubs,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -644,9 +644,13 @@ pub fn build(
         .filter(|&(q, heading)| signals::lit(streets, q, heading))
         .map(|(q, _)| q)
         .collect();
+    let mall = crate::mall::Street::new(input.roads, &input.tile.roads);
     for p in &input.tile.props {
         let at = Vec2::new(p.pos[0], p.pos[1]);
-        if crate::stations::plaza::replaces(p)
+        let planted = matches!(p.kind, PropKind::Tree { .. } | PropKind::StreetLight)
+            && mall.as_ref().is_some_and(|m| m.replants(at.as_dvec2()));
+        if planted
+            || crate::stations::plaza::replaces(p)
             || crate::stations::boulder::replaces(p)
             || crate::stations::freeride::clears(p)
             || crate::stations::table_mesa::replaces(p)
@@ -753,7 +757,9 @@ pub fn build(
     lines::build(&mut s);
     mountain::build(&mut s);
     lines::alleys(&mut s);
-    lines::mall(&mut s);
+    if let Some(mall) = &mall {
+        lines::mall(&mut s, mall);
+    }
     lines::curbs(&mut s);
     lines::lanterns(&mut s);
     walks::build(&mut s, &plan);
@@ -1162,10 +1168,11 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
         Item::Pendant => (2200.0, 40.0),
         Item::Shoebox => (2000.0, 40.0),
         Item::Platform { .. } => (800.0, 26.0),
-        // Globes shine all around.
+        Item::Mall => (600.0, 26.0),
         _ => (380.0, 22.0),
     };
-    s.light(if candela < 300.0 {
+    // 16th Street's globes shine all around.
+    s.light(if item == Item::Mall {
         Light {
             fixed: Some(Fixed::new(up)),
             ..Light::point(p.as_dvec3(), tone(at.truncate(), item), candela, range)

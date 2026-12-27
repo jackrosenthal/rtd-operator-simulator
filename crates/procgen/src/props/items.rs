@@ -177,6 +177,8 @@ pub enum Item {
     Planter,
     /// Ribbed tub of flowers.
     Tub,
+    /// Dark tubs of shrubs in a row along y, beside 16th Street's busway.
+    Tubs,
     BoxPlanter,
     /// Mulch in an opening of the walk, below a tree; longer along the curb in
     /// LoDo and downtown.
@@ -509,6 +511,7 @@ impl Item {
             | Item::PostTop
             | Item::Platform { .. } => &[0.1, 0.01],
             Item::Lantern { .. } => &[0.14, 0.02],
+            Item::Tubs => &[0.1, 0.015],
             Item::ShelterVault(_)
             | Item::ShelterBlue
             | Item::ShelterHip
@@ -573,7 +576,7 @@ impl Item {
             Item::Pendant => [2.1, 7.55],
             Item::Acorn => [0.0, 3.9],
             Item::Lantern { .. } => [0.0, 3.75],
-            Item::Mall => [0.0, 3.75],
+            Item::Mall => [0.0, 3.8],
             Item::Globe => [0.0, 4.35],
             Item::Globes { .. } => [0.0, 5.0],
             Item::Pylon => [0.0, 3.68],
@@ -1365,37 +1368,49 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             b.bar(p.steel, &f, -0.14, 0.14, 0.86, 0.885, 0.0, 0.03, skip::BACK);
         }
         Item::Mall => {
-            let s = p.painted(rgb(0x4a4440));
-            let post = |i: i32| {
-                let a = i as f32 / 3.0 * TAU;
-                Vec3::new(a.cos(), a.sin(), 0.0) * 0.23
-            };
+            let s = p.painted(rgb(0x6d7072));
             for i in 0..3 {
-                let at = post(i);
-                b.tube(s, at, at + Vec3::Z * 3.42, 0.03, 0.03, sides.min(8), false);
+                let a = i as f32 / 3.0 * TAU;
+                let at = Vec3::new(a.cos(), a.sin(), 0.0) * 0.3;
+                b.tube(
+                    s,
+                    at,
+                    at + Vec3::Z * 3.47,
+                    0.032,
+                    0.032,
+                    sides.min(8),
+                    false,
+                );
                 if fine {
-                    b.disc(s, at + Vec3::Z * 0.01, Vec3::Z, 0.06, 8);
+                    b.disc(s, at + Vec3::Z * 0.01, Vec3::Z, 0.07, 8);
                 }
             }
-            b.cuboid(
-                s,
-                Vec3::new(-0.17, -0.17, 2.55),
-                Vec3::new(0.17, 0.17, 2.85),
-            );
-            let n = if fine { 20 } else { 6 };
-            let ring = [(0.2, 0.0), (0.27, 0.0), (0.27, 0.05), (0.2, 0.05)];
-            b.lathe(s, Vec3::Z * 3.38, &ring, n);
-            let core = Vec3::Z * 3.42;
-            b.tube(
-                p.lamp(Lamp::Warm),
-                core,
-                core + Vec3::Z * 0.3,
-                0.12,
-                0.12,
-                n,
-                true,
-            );
-            b.sphere(p.clear, Vec3::Z * 3.76, 0.36, n);
+            let half = Vec3::new(0.19, 0.19, 0.0);
+            b.cuboid(s, -half + Vec3::Z * 2.5, half + Vec3::Z * 2.9);
+            let n = if fine { 20 } else { 8 };
+            let ring = [(0.29, 3.44), (0.37, 3.44), (0.37, 3.5), (0.29, 3.5)];
+            b.lathe(s, Vec3::ZERO, &ring, n);
+            // A lit dome below a pale saucer, which throws the light down.
+            let dome = [(0.23, 3.5), (0.22, 3.62), (0.14, 3.76), (0.05, 3.82)];
+            b.lathe(p.lamp(Lamp::Warm), Vec3::ZERO, &dome, n);
+            let pale = p.painted(rgb(0xd4d6d4));
+            let saucer = [(0.05, 3.8), (0.27, 3.87), (0.27, 3.89), (0.0, 3.93)];
+            b.lathe(pale, Vec3::ZERO, &saucer, n);
+            let globe = [
+                (0.35, 3.5),
+                (0.42, 3.58),
+                (0.45, 3.71),
+                (0.43, 3.86),
+                (0.35, 4.0),
+                (0.19, 4.09),
+                (0.0, 4.12),
+            ];
+            b.lathe(p.globe, Vec3::ZERO, &globe, n);
+        }
+        Item::Tubs => {
+            for (i, t) in TUBS.iter().enumerate() {
+                tub(b, p, t, i as u64, fine);
+            }
         }
         Item::Tub => {
             let s = p.painted(rgb(0x3a3b3d));
@@ -2524,6 +2539,73 @@ fn arm(b: &mut Builder, p: &Palette, fine: bool) {
             true,
         );
         b.tube(brown, at(0.4, high), at(0.68, high), 0.05, 0.05, 8, true);
+    }
+}
+
+/// One of the tubs of [`Item::Tubs`], in meters.
+pub(super) struct Tub {
+    across: f32,
+    pub along: f32,
+    radius: f32,
+    height: f32,
+    /// Height of the shrub.
+    shrub: f32,
+}
+
+pub(super) const TUBS: [Tub; 3] = [
+    Tub {
+        across: 0.05,
+        along: -1.3,
+        radius: 0.42,
+        height: 0.84,
+        shrub: 0.62,
+    },
+    Tub {
+        across: -0.1,
+        along: -0.35,
+        radius: 0.28,
+        height: 0.98,
+        shrub: 0.4,
+    },
+    Tub {
+        across: 0.08,
+        along: 1.1,
+        radius: 0.36,
+        height: 0.9,
+        shrub: 0.5,
+    },
+];
+
+fn tub(b: &mut Builder, p: &Palette, t: &Tub, seed: u64, fine: bool) {
+    let foot = Vec3::new(t.across, t.along, 0.0);
+    let (r, h) = (t.radius, t.height);
+    let sides = if fine { 12 } else { 6 };
+    let shell = [
+        (0.74 * r, 0.0),
+        (r, 0.6 * h),
+        (0.9 * r, h),
+        (0.8 * r, h),
+        (0.8 * r, h - 0.08),
+    ];
+    let shell = if fine { &shell[..] } else { &shell[..3] };
+    b.lathe(p.painted(rgb(0x3b3d41)), foot, shell, sides);
+    let core = [
+        (0.8 * r, h - 0.05),
+        (r, h + 0.35 * t.shrub),
+        (0.6 * r, h + 0.75 * t.shrub),
+        (0.0, h + 0.85 * t.shrub),
+    ];
+    b.lathe(p.painted(rgb(0x3c5426)), foot, &core, sides);
+    let mut rng = Rng::new(31 + seed);
+    for _ in 0..if fine { 70 } else { 12 } {
+        let up = rng.range(-0.1, 1.0);
+        let wide = r * rng.range(0.9, 1.35) * (1.0 - 0.75 * up.max(0.0).powi(2));
+        let out = Vec2::from_angle(rng.range(0.0, TAU)).extend(0.0);
+        let at = foot + out * wide + Vec3::Z * (h + up * t.shrub);
+        let normal = (out + Vec3::Z * rng.range(0.2, 1.4)).normalize();
+        let color = rng.pick(&[rgb(0x55732f), rgb(0x6d8a3a), rgb(0x8fa04a), rgb(0x4a6630)]);
+        let size = if fine { 0.085 } else { 0.19 };
+        b.disc(p.painted(color), at, normal, size, 4);
     }
 }
 

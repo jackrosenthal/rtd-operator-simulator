@@ -533,10 +533,17 @@ finishes, which match nearby street lamps:
   return about 5 m along the busway.
 - Cross streets are plain asphalt or concrete with white bars where people cross.
   The busway has no crosswalk.
-- Furniture: black box planters and ribbed dark tubs, wood benches, yellow, orange,
-  and turquoise chairs, and dark slatted shade frames.  The three-post lamps with
-  clear globes returned.
-- Trees are young, in round white-edged grates, so shade is thin.
+- A row of trees and lamps, 16 ft apart by turns, follows each side of the busway,
+  about 16 ft from the center.  The wide walks have a second row of trees, 31 ft from
+  the center.  Dark tubs of shrubs, 0.6 to 0.9 m wide and up to 1 m tall, stand in
+  groups of two to four between the trees and the lamps, except at stops.
+- The lamps have three thin steel posts, a box at 2.7 m, and a clear globe 0.9 m wide,
+  whose top is 4.1 m above the walk.  A pale saucer inside throws the light down.
+- Other furniture: black box planters, wood benches, yellow, orange, and turquoise
+  chairs, and dark slatted shade frames.
+- Trees are young, about 5 m wide, in round white-edged grates, so shade is thin.
+- The Federal Reserve Bank, on the southwest side from Arapahoe to Curtis, has a lawn
+  behind a low stone wall with piers and an iron fence.
 - 17th and 18th are canyons of stone and glass.  Lower Downtown has red brick
   warehouses of two to six floors, sandstone bases, awnings, and docks.
 - Steam rises from manholes in cold weather.  Side streets are asphalt, with

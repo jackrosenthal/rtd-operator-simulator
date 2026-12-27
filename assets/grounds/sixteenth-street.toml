@@ -1,0 +1,51 @@
+[[place]]
+name = "16th Street, from Lawrence Street to Curtis Street"
+evidence = """The aerial of 2022 gives the outlines of the red plazas and the places
+of the piers.  A photo of 2011 shows the wall and the fence of the Federal Reserve
+Bank; heights come from the people in that photo."""
+sources = ["aerial/DRAPP 2022", "reference-images/landmarks/fourseasons/FederalReserveDenverBranch.jpg"]
+wall = [
+  { line = [[370.72, -554.83], [408.23, -591.99]], height = 0.5, thick = 0.4, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[413.42, -597.12], [427.27, -610.84]], height = 0.5, thick = 0.4, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[370.57, -554.69], [362.83, -562.51]], height = 0.5, thick = 0.4, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[427.27, -610.84], [420.80, -617.38]], height = 0.5, thick = 0.4, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  # Piers.
+  { line = [[370.45, -554.57], [370.98, -555.09]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[373.58, -557.67], [374.11, -558.19]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[376.92, -560.97], [377.44, -561.49]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[382.11, -566.11], [382.63, -566.63]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[387.29, -571.25], [387.82, -571.77]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[392.48, -576.38], [393.00, -576.91]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[397.67, -581.52], [398.19, -582.04]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[402.78, -586.59], [403.31, -587.11]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[407.97, -591.72], [408.49, -592.25]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[413.15, -596.86], [413.68, -597.38]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[418.34, -602.00], [418.87, -602.52]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[423.53, -607.14], [424.05, -607.66]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[427.01, -610.58], [427.54, -611.10]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[366.44, -558.34], [366.97, -558.86]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[362.57, -562.25], [363.10, -562.77]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[423.63, -613.99], [424.16, -614.51]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+  { line = [[420.54, -617.12], [421.06, -617.64]], height = 1.2, thick = 0.75, finish = "Plaster b4a68e", cap = "Plaster c2b69f" },
+]
+fence = [
+  { line = [[370.72, -554.83], [408.23, -591.99]], height = 0.55, up = 0.5 },
+  { line = [[413.42, -597.12], [427.27, -610.84]], height = 0.55, up = 0.5 },
+  { line = [[370.57, -554.69], [362.83, -562.51]], height = 0.55, up = 0.5 },
+  { line = [[427.27, -610.84], [420.80, -617.38]], height = 0.55, up = 0.5 },
+]
+
+# Skyline Park.
+[[place.paving]]
+outline = [[[348.24, -498.65], [372.61, -522.79], [392.32, -502.89], [367.94, -478.76]],
+  [[367.94, -478.76], [375.12, -485.87], [394.47, -466.33], [387.30, -459.22]],
+  [[388.05, -498.67], [390.18, -500.78], [409.54, -481.24], [407.40, -479.13]],
+  [[316.33, -538.12], [338.14, -559.73], [356.93, -540.75], [335.12, -519.15]]]
+heading = 134.7
+finish = "Running a98f83"
+
+# In front of the shops from Arapahoe Street to Curtis Street.
+[[place.paving]]
+outline = [[[390.02, -540.03], [442.24, -591.75], [452.94, -580.95], [400.72, -529.23]]]
+heading = 134.7
+finish = "Running a98f83"

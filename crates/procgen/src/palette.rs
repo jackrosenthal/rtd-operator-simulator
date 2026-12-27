@@ -483,6 +483,8 @@ pub struct Palette {
     pub sheeting: MaterialId,
     /// Two-sided clear glass, e.g., a shelter's walls.
     pub clear: MaterialId,
+    /// Two-sided clear globe of a lamp, which catches more light than a flat pane.
+    pub globe: MaterialId,
     /// Two-sided dark film over other glass.
     pub film: MaterialId,
     /// Two-sided frosted glass or polycarbonate.
@@ -799,6 +801,7 @@ impl Palette {
                 ..Material::plain([1.0; 3], 0.45)
             }),
             clear: glass(0xe8f0ee, 0.12, 0.02),
+            globe: glass(0xe8f0ee, 0.3, 0.04),
             film: glass(0x0d0f11, 0.85, 0.03),
             frosted: glass(0xe4ebea, 0.55, 0.35),
             stained: up.add_material(&Material {

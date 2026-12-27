@@ -259,6 +259,10 @@ impl Service {
         self.stops.get(id)
     }
 
+    pub(crate) fn stops(&self) -> impl Iterator<Item = &Stop> {
+        self.stops.values()
+    }
+
     /// Rail stops within `reach` meters, at most 256, nearest first.
     pub(crate) fn rail(&self, p: Vec2, reach: f32) -> Vec<&Stop> {
         let c = cell(p);

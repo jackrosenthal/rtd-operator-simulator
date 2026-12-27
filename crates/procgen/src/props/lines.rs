@@ -2,17 +2,17 @@
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{LaneKind, Line, LineKind, Prop, PropKind, RailKind, RoadClass, Tile};
+use rtd_core::world::{LaneKind, Line, LineKind, PropKind, RailKind, RoadClass, Tile};
 use rtd_render::Surface;
 use rtd_world::Obstacle;
 use rtd_world::surface::{Ground, Hit, Level, TileSurface};
 
 use super::crossings::hang;
-use super::items::{BLACK, Banner, Item, POLE_HEIGHT, WIRES, galvanized};
+use super::items::{BLACK, Banner, Item, POLE_HEIGHT, TUBS, WIRES, galvanized};
 use super::{Site, growth};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
-use crate::mall::Street;
+use crate::mall::{Street, Thing};
 use crate::parking::angled;
 use crate::stations::plaza;
 use crate::streets::{Streets, Track};
@@ -977,12 +977,16 @@ pub(super) fn lanterns(s: &mut Site) {
     }
 }
 
-/// Lamps, tubs, and planters of 16th Street, as rebuilt in 2025.
-pub(super) fn mall(s: &mut Site) {
-    let Some(street) = Street::new(s.input.roads, &s.input.tile.roads) else {
-        return;
-    };
+/// Lamps, trees, and tubs of 16th Street, as rebuilt in 2025.
+pub(super) fn mall(s: &mut Site, street: &Street) {
+    /// Meters along the street from a stop to the first tubs, so that riders
+    /// reach every door.
+    const DOORS: f64 = 11.0;
     let origin = s.origin.truncate();
+    let stops: Vec<DVec2> = (s.service.stops())
+        .map(|t| t.pos.truncate().as_dvec2())
+        .filter(|&p| street.apart(p, p).is_some())
+        .collect();
     let place = |s: &Site, q: DVec2| -> Option<Vec3> {
         let tile = (q - origin).cmpge(DVec2::ZERO) & (q - origin).cmplt(DVec2::splat(TILE_SIZE));
         let q = q.as_vec2();
@@ -991,7 +995,7 @@ pub(super) fn mall(s: &mut Site) {
             .nearest(q, 15.0, |_| true)
             .filter(|_| tile.all())?
             .z;
-        let clear = s.streets.clearance(q) > 1.2
+        let clear = s.streets.clearance(q) > 0.8
             && s.street(q, z).is_none_or(|h| !h.1)
             && s.streets.signalized(q, 14.0).is_none()
             && !s.input.tile.buildings.iter().any(|b| {
@@ -1000,22 +1004,36 @@ pub(super) fn mall(s: &mut Site) {
             });
         clear.then(|| q.extend(s.ground(q, z)))
     };
-    let turn = |dir: DVec2| dir.to_angle() as f32 + std::f32::consts::FRAC_PI_2;
-    for (q, dir) in street.row(true) {
-        if let Some(at) = place(s, q) {
-            super::lamp_post(s, Item::Mall, at, turn(dir));
-        }
-    }
-    for (i, (q, dir)) in street.row(false).enumerate() {
-        let trunk = |p: &Prop| {
-            let at = Vec3::from(p.pos).truncate();
-            matches!(p.kind, PropKind::Tree { .. }) && at.distance(q.as_vec2()) < 1.5
+    for (thing, q, dir) in street.rows() {
+        let Some(at) = place(s, q) else { continue };
+        let taken = |p: Vec2, room: f32| {
+            let mut things = s.out.instances.iter();
+            things.any(|i| i.transform.position.truncate().as_vec2().distance(p) < room)
         };
-        if let Some(at) = place(s, q)
-            && !s.input.tile.props.iter().any(trunk)
-        {
-            let item = [Item::Tub, Item::BoxPlanter][i / 2 % 2];
-            s.add(item, at, turn(dir));
+        let heading = dir.to_angle() as f32 + std::f32::consts::FRAC_PI_2;
+        let mut r = Rng::at(at.x, at.y);
+        match thing {
+            _ if stops.iter().any(|p| p.distance(q) < 1.5) => {}
+            Thing::Lamp => super::lamp_post(s, Item::Mall, at, heading),
+            Thing::Tree(species) => {
+                /// Meters from the trunk to the outer twigs, as in photos from
+                /// above.
+                const CROWN: f32 = 2.6;
+                let height = r.range(6.0, 7.8);
+                let spread = CROWN / (height * species.spread());
+                super::plant(s, at, height, spread, species, &mut r);
+            }
+            Thing::Tubs => {
+                let turned = heading + std::f32::consts::PI * f32::from(r.chance(0.5));
+                let along = Vec2::from_angle(turned).perp();
+                let apart = |p: &DVec2| street.apart(q, *p).is_some_and(|d| d < DOORS);
+                let blocked = TUBS
+                    .iter()
+                    .any(|t| taken(at.truncate() + along * t.along, 0.9));
+                if !blocked && !stops.iter().any(apart) {
+                    s.add(Item::Tubs, at, turned);
+                }
+            }
         }
     }
 }
