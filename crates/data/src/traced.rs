@@ -660,7 +660,7 @@ struct Piece {
 
 /// Finds the edges of the map below a trace, and splits those which run on past
 /// the ends of the trace, or where the lanes change.
-fn pieces(roads: &mut Roads, street: &Street) -> (Vec<Piece>, Walks) {
+fn pieces(roads: &mut Roads, street: &Street, taken: &HashSet<u32>) -> (Vec<Piece>, Walks) {
     let names: HashSet<u32> = (0..)
         .zip(&roads.names)
         .filter(|(_, n)| street.names.contains(n))
@@ -670,6 +670,9 @@ fn pieces(roads: &mut Roads, street: &Street) -> (Vec<Piece>, Walks) {
     let (low, high) = geom::bounds(street.pts.iter().copied());
     let mut out = Vec::new();
     for i in 0..roads.edges.len() {
+        if taken.contains(&(i as u32)) {
+            continue;
+        }
         let e = &roads.edges[i];
         let chosen = street.ways.contains(&e.way);
         // Pieces inside a crossing may lack the name.
@@ -1067,19 +1070,19 @@ pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
     let streets = read(text)?;
     let mut laid: Vec<(usize, Laid)> = Vec::new();
     let mut walks: Vec<Walks> = Vec::new();
+    // Edges stay with the first street which lays them, and must not be split again.
+    let mut taken: HashSet<u32> = HashSet::new();
     for (i, street) in streets.iter().enumerate() {
-        let (found, at) = pieces(roads, street);
+        let (found, at) = pieces(roads, street, &taken);
         walks.push(at);
         let on = found.len();
         let more = found.into_iter().filter_map(|p| dress(roads, street, p));
         laid.extend(more.map(|l| (i, l)));
+        taken.extend(laid.iter().map(|(_, l)| l.piece.edge));
         if on == 0 {
             warn!("{}: no street of the map lies there", street.file);
         }
     }
-    // Where two streets both have an edge, the first one keeps it.
-    let mut seen = HashSet::new();
-    laid.retain(|(_, l)| seen.insert(l.piece.edge));
     for (i, all) in splits(roads, &laid) {
         for (_, l) in laid.iter_mut().filter(|(k, l)| *k == i && !l.both) {
             for (m, &s) in l.mid.iter_mut().zip(&l.s) {
@@ -1108,7 +1111,7 @@ pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
         let mut edges = roads.nodes[n.ix()].edges.iter();
         edges.any(|j| {
             let e = &roads.edges[*j as usize].attr;
-            is_street(e.class) && !e.link && !seen.contains(j)
+            is_street(e.class) && !e.link && !taken.contains(j)
         })
     };
     let mut total = 0.0;
