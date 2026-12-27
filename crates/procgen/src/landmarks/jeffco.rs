@@ -1327,7 +1327,9 @@ fn clock_wall(s: &mut Stage, f: &Frame, length: f32) {
     };
     paneled(s, PALE, [0.0, len], top, |b, wall| {
         pierced(b, wall, &q, [0.0, len, TUNNEL, top], &holes, 0.6);
-        for u in [[0.0, 3.0 * PANEL], [len - 2.0 * PANEL, len]] {
+        // Two panels wide in reality, but the map's outer track runs about
+        // 2 m too close to the corner.
+        for u in [[0.0, 3.0 * PANEL], [len - 0.3, len]] {
             b.bar(wall, &q, u[0], u[1], FOOT, TUNNEL, -0.6, 0.0, skip::CAPS);
         }
         // The wall turns the corner, and steps down.
