@@ -196,15 +196,22 @@ pub fn paved(t: &Triangle) -> bool {
 
 impl Painter<'_> {
     pub fn polygon(&mut self, m: MaterialId, p: &[DVec2], lift: f32) {
-        self.mapped(m, p, lift, &|p| p);
+        self.mapped(m, p, lift, &|p| p, paved);
     }
 
     /// Polygon with the texture coordinates which `uv` finds for a corner.
-    fn mapped(&mut self, m: MaterialId, p: &[DVec2], lift: f32, uv: &dyn Fn(Vec2) -> Vec2) {
+    fn mapped(
+        &mut self,
+        m: MaterialId,
+        p: &[DVec2],
+        lift: f32,
+        uv: &dyn Fn(Vec2) -> Vec2,
+        on: fn(&Triangle) -> bool,
+    ) {
         let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
         glyphs::orient(&mut q);
         let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, uv(p), [1.0; 4])).collect();
-        self.drape.polygon(self.out, m, &c, lift, paved);
+        self.drape.polygon(self.out, m, &c, lift, on);
     }
 
     /// Band between two lateral offsets along a ribbon, both to the right of
@@ -217,7 +224,7 @@ impl Painter<'_> {
         offset: impl Fn(f64) -> (f64, f64),
         lift: f32,
     ) {
-        self.mapped_band(m, r, s, offset, lift, &|p| p);
+        self.mapped_band(m, r, s, offset, lift, &|p| p, paved);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -229,6 +236,7 @@ impl Painter<'_> {
         offset: impl Fn(f64) -> (f64, f64),
         lift: f32,
         uv: &dyn Fn(Vec2) -> Vec2,
+        on: fn(&Triangle) -> bool,
     ) {
         if s.1 - s.0 < 0.05 {
             return;
@@ -251,7 +259,7 @@ impl Painter<'_> {
         let mut prev = at(cuts[0]);
         for &x in &cuts[1..] {
             let next = at(x);
-            self.mapped(m, &[prev.0, prev.1, next.1, next.0], lift, uv);
+            self.mapped(m, &[prev.0, prev.1, next.1, next.0], lift, uv, on);
             prev = next;
         }
     }
@@ -774,6 +782,8 @@ fn edge(
                 |s| (-half(s) - past[0], half(s) + past[1]),
                 LIFT_LANE / 2.0,
                 &uv,
+                // Gutters stay bare concrete.
+                |t| paved(t) && t.ground != Ground::Gutter,
             );
         }
     }
@@ -791,6 +801,7 @@ fn edge(
                         |s| (center(i, s) - w + 0.12, center(i, s) + w - 0.12),
                         LIFT_LANE,
                         &uv,
+                        paved,
                     );
                 }
             }
@@ -802,6 +813,7 @@ fn edge(
                     |s| (center(i, s) - w, center(i, s) + w),
                     LIFT_LANE,
                     &uv,
+                    paved,
                 );
             }
             LaneKind::Bike if l.turns & GREEN != 0 => {
