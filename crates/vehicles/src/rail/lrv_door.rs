@@ -32,6 +32,15 @@ const FRAME: [Vec2; 2] = [Vec2::new(-0.24, 1.735), Vec2::new(0.24, 2.695)];
 const RAIL: f32 = 2.245;
 const TRIM: u32 = 0xb9bbba;
 
+/// Turns the wood grain of what `f` adds from level to upright.
+pub fn upright(b: &mut Builder, f: impl FnOnce(&mut Builder)) {
+    let start = b.mesh.uvs.len();
+    f(b);
+    for uv in &mut b.mesh.uvs[start..] {
+        *uv = v2(uv.y, -uv.x);
+    }
+}
+
 pub fn build(m: &mut VehicleModel, end: End) {
     let hinge = Affine3A::from_translation(HINGE);
     let node = end.part(m, "cab_door", Level::Mid, hinge, |b| {
@@ -73,7 +82,7 @@ fn leaf(b: &mut Builder) {
     let frame = Region::rect(FRAME[0], FRAME[1]);
     for (f, mat, color) in [(&out, Mat::Satin, LAMINATE), (&cab, Mat::Panel, 0xffffff)] {
         b.set(mat, color);
-        b.sheet(f, &inner.minus(&frame), 0.0, rim(0.0, 0.0));
+        upright(b, |b| b.sheet(f, &inner.minus(&frame), 0.0, rim(0.0, 0.0)));
         b.set(Mat::Alloy, TRIM);
         b.sheet(f, &whole.minus(&inner), 0.001, rim(0.0, 0.018));
         b.sheet(f, &frame.minus(&panes), 0.009, rim(0.002, 0.026));
@@ -226,7 +235,9 @@ pub fn wall(b: &mut Builder) {
     b.sheet(&out, &whole.minus(&opening), 0.0, rim(0.0, 0.0));
     let wood = Region::rect(v2(-INNER, FLOOR), v2(INNER, top));
     b.set(Mat::Panel, 0xffffff);
-    b.sheet(&cab, &wood.minus(&opening), 0.0, rim(0.0, 0.0));
+    upright(b, |b| {
+        b.sheet(&cab, &wood.minus(&opening), 0.0, rim(0.0, 0.0));
+    });
     b.set(Mat::Satin, 0xbdb8ab);
     let above = Region::rect(v2(-INNER, top), v2(INNER, CEILING));
     b.sheet(&cab, &above, 0.0, rim(0.0, 0.0));

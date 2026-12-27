@@ -13,6 +13,7 @@ use glam::{Affine3A, Mat3, Quat, Vec2, Vec3};
 use super::controls::CAPS;
 use super::lrv::{FLOOR, GLASS};
 use super::lrv_cabin::BULKHEAD;
+use super::lrv_door::upright;
 use super::panels::Shell;
 use super::{End, floor, plain};
 use crate::build::{Builder, fillet, rim};
@@ -285,13 +286,8 @@ fn screw(b: &mut Builder, at: Affine3A) {
 fn walls(b: &mut Builder, shell: &Shell) {
     let h = &shell.hull;
     let s = [0.80, BULKHEAD - 0.03];
-    shell.lining(
-        b,
-        0.075,
-        s,
-        FLOOR,
-        &[(1.60, Mat::Panel, 0xffffff), (3.10, Mat::Satin, BEIGE)],
-    );
+    let lining = [(1.60, Mat::Panel, 0xffffff), (3.10, Mat::Satin, BEIGE)];
+    upright(b, |b| shell.lining(b, 0.075, s, FLOOR, &lining));
     // Front, below and above the glass.
     let mask = h.mask();
     let glass = Region::rounded(
@@ -348,7 +344,9 @@ fn walls(b: &mut Builder, shell: &Shell) {
     }
     // Equipment cabinet from floor to ceiling on the curb side.
     b.set(Mat::Panel, 0xffffff);
-    b.block(v3(-2.0, -1.13, FLOOR), v3(-1.60, -0.375, 3.08), 0.006);
+    upright(b, |b| {
+        b.block(v3(-2.0, -1.13, FLOOR), v3(-1.60, -0.375, 3.08), 0.006);
+    });
     // Back of the sign box.
     b.set(Mat::Matte, 0x232325);
     b.block(v3(-0.98, -0.72, 2.92), v3(-0.84, 0.72, 3.08), 0.01);
