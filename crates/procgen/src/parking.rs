@@ -243,9 +243,9 @@ fn drips(
 }
 
 /// Every stall of the tile where a car fits: on the pavement of the lot, and
-/// clear of buildings, trees, posts, and other stalls.  `free` tells
-/// whether every bus passes at least [`ASIDE`] meters from a point of the
-/// world.
+/// clear of buildings, trees, posts, and other stalls.  Known stalls along
+/// streets come from `assets/grounds`.  `free` tells whether every bus passes
+/// at least [`ASIDE`] meters from a point of the world.
 pub fn stalls(
     input: &TileInput,
     b: &SurfaceBuilder,
@@ -350,7 +350,31 @@ pub fn stalls(
             seed: crate::noise::hash(x, y, 94) as u32,
         });
     }
+    out.extend(known(input, &free));
     out
+}
+
+/// Stalls along the streets of known places.
+fn known(input: &TileInput, free: impl Fn(DVec2) -> bool) -> impl Iterator<Item = Stall> {
+    // Below 1, since spaces at the doors of the shops fill first.
+    const RANK: f32 = 0.6;
+    crate::props::grounds::stalls(input.tile.id).filter_map(move |(at, heading)| {
+        let near = crate::buildings::terrain(input.tile, at);
+        let hit = input.surface.at(at.as_dvec2(), near.into(), 1.0)?;
+        let d = Vec2::from_angle(heading);
+        let clear = [-1.5, 0.0, 1.5]
+            .iter()
+            .all(|&s| free((at + d * s).as_dvec2()));
+        let (x, y) = ((at.x * 4.0).round() as i64, (at.y * 4.0).round() as i64);
+        clear.then(|| Stall {
+            at: at.extend(hit.z as f32),
+            up: hit.normal,
+            heading,
+            place: Place::Shop,
+            rank: unit(x, y, 93) * RANK,
+            seed: hash(x, y, 94) as u32,
+        })
+    })
 }
 
 fn place(input: &TileInput, service: &Service, p: Vec2) -> Place {

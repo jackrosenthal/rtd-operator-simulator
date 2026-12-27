@@ -9,10 +9,12 @@ name = "Twenty Ninth Street, southwest building"
 address = "1695 to 1755 29th Street"
 evidence = """Widths come from photos of 2022 and 2023, fitted to the aerial
 of 2022.  True Food Kitchen follows a photo of August 2026.  Who rents the
-corner tower after Nike is unknown, so the tower and the two painted walls have
-no name, and the paintings stand as plain fields.  The west wall and the shops
+corner tower and the two shops beside the tower after Nike is unknown, so no
+names stand there.  The colored panels are of 2022, and the doors and windows
+follow the photo of 2008.  The west wall and the shops
 in the passage are estimates."""
 sources = [
+  "reference-images/twenty-ninth-street/commons-2008-29th.jpg",
   "reference-images/twenty-ninth-street/mall-highlight.jpg",
   "reference-images/twenty-ninth-street/mall-visit-hero.jpg",
   "reference-images/twenty-ninth-street/visit-2024.jpg",
@@ -149,25 +151,62 @@ rows = [
 ]
 signs = [{ text = "lululemon", at = [8.0], v = 5.75, h = 0.62, out = 0.06, font = "Sans", color = "f4f4f2", lit = true }]
 
-# Two painted walls
+# Two shops with the colored panels of 2022 above the glass
 [[building.front]]
 lines = [[[-21867.5, 29482.0], [-21867.5, 29490.4]]]
 v = [0.0, 7.2]
 walls = [[7.2, "MetalPainted d0d0cc"]]
-panels = [{ u = [0.1, 4.8], v = [1.05, 7.1], out = 0.05, finish = "MetalPanel 2f74a6" }]
-rows = [
-  { at = [6.6], v = 1.1, w = 3.0, h = 2.5, kind = "window", glass = "Shop", frame = "1d1f21", lights = [2, 1], recess = 0.3 },
+panels = [
+  { u = [0.12, 1.28], v = [3.97, 4.98], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [0.12, 1.28], v = [5.02, 6.03], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [0.12, 1.28], v = [6.07, 7.08], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [1.32, 2.48], v = [3.97, 4.98], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [1.32, 2.48], v = [5.02, 6.03], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [1.32, 2.48], v = [6.07, 7.08], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [2.52, 3.68], v = [3.97, 4.98], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [2.52, 3.68], v = [5.02, 6.03], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [2.52, 3.68], v = [6.07, 7.08], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [3.72, 4.88], v = [3.97, 4.98], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [3.72, 4.88], v = [5.02, 6.03], out = 0.05, finish = "MetalPanel 3f86b8" },
+  { u = [3.72, 4.88], v = [6.07, 7.08], out = 0.05, finish = "MetalPanel 3f86b8" },
 ]
+bands = [{ v = 3.75, steps = [[0.14, 0.1]], finish = "MetalPainted 9ea3a3" }]
+rows = [
+  { at = [1.35, 7.05], v = 0.95, w = 2.3, h = 2.7, kind = "window", glass = "Shop", frame = "c4c6c4", lights = [2, 1], recess = 0.3 },
+  { at = [4.2], v = 0.95, w = 2.9, h = 2.7, kind = "door", glass = "Shop", frame = "c4c6c4", lights = [3, 1], recess = 0.3 },
+]
+blocks = [{ u = [2.62, 2.68], v = [2.85, 3.45], out = [0.12, 0.82], finish = "Matte 2b2d30" }, { u = [5.72, 5.78], v = [2.85, 3.45], out = [0.12, 0.82], finish = "Matte 2b2d30" }]
+lamps = [{ at = [0.15, 8.25], v = 3.2, color = "3a3d40" }]
 
 [[building.front]]
 lines = [[[-21867.5, 29490.4], [-21867.5, 29500.2]]]
 v = [0.0, 7.2]
 walls = [[7.2, "MetalPainted d0d0cc"]]
-panels = [{ u = [0.1, -0.1], v = [3.65, 5.8], out = 0.05, finish = "MetalPainted d0a33c" }]
-rows = [
-  { at = [2.1, 5.9], v = 1.1, w = 3.6, h = 2.5, kind = "window", glass = "Shop", frame = "1d1f21", lights = [2, 1], recess = 0.3 },
-  { at = [8.75], v = 1.1, w = 1.5, h = 2.5, kind = "door", glass = "Shop", frame = "1d1f21", lights = [1, 1], recess = 0.3 },
+panels = [
+  { u = [0.12, 1.28], v = [3.97, 4.88], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [0.12, 1.28], v = [4.92, 5.83], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [1.32, 2.48], v = [3.97, 4.88], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [1.32, 2.48], v = [4.92, 5.83], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [2.52, 3.68], v = [3.97, 4.88], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [2.52, 3.68], v = [4.92, 5.83], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [3.72, 4.88], v = [3.97, 4.88], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [3.72, 4.88], v = [4.92, 5.83], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [4.92, 6.08], v = [3.97, 4.88], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [4.92, 6.08], v = [4.92, 5.83], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [6.12, 7.28], v = [3.97, 4.88], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [6.12, 7.28], v = [4.92, 5.83], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [7.32, 8.48], v = [3.97, 4.88], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [7.32, 8.48], v = [4.92, 5.83], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [8.52, 9.68], v = [3.97, 4.88], out = 0.05, finish = "MetalPainted d0a33c" },
+  { u = [8.52, 9.68], v = [4.92, 5.83], out = 0.05, finish = "MetalPainted d0a33c" },
 ]
+bands = [{ v = 3.75, steps = [[0.14, 0.1]], finish = "MetalPainted 9ea3a3" }]
+rows = [
+  { at = [1.75], v = 0.95, w = 3.0, h = 2.7, kind = "window", glass = "Shop", frame = "c4c6c4", lights = [3, 1], recess = 0.3 },
+  { at = [4.95], v = 0.95, w = 2.7, h = 2.7, kind = "door", glass = "Shop", frame = "c4c6c4", lights = [3, 1], recess = 0.3 },
+  { at = [8.1], v = 0.95, w = 2.9, h = 2.7, kind = "window", glass = "Shop", frame = "c4c6c4", lights = [3, 1], recess = 0.3 },
+]
+blocks = [{ u = [3.39, 3.45], v = [2.85, 3.45], out = [0.12, 0.82], finish = "Matte 2b2d30" }, { u = [6.45, 6.51], v = [2.85, 3.45], out = [0.12, 0.82], finish = "Matte 2b2d30" }]
 
 # Corner tower of red sandstone
 [[building.front]]

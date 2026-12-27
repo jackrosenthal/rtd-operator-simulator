@@ -53,6 +53,10 @@ struct Place {
     tree: Vec<Trees>,
     #[serde(default)]
     piece: Vec<Pieces>,
+    /// East, north, and the heading of a car which drove in, for the middle of
+    /// each stall along a street.
+    #[serde(default)]
+    stalls: Vec<[f32; 3]>,
 }
 
 /// Counterclockwise ring, whichever way the file goes around.
@@ -309,6 +313,14 @@ pub(crate) fn covers(at: DVec2) -> bool {
         let mut beds = k.bed.iter().map(|b| &b.outline).chain(paving);
         beds.any(|o| o.contains(at))
     })
+}
+
+/// Stalls along the streets of the tile: the middle, and radians
+/// counterclockwise from east.
+pub(crate) fn stalls(tile: TileId) -> impl Iterator<Item = (Vec2, f32)> {
+    let all = KNOWN.iter().flat_map(|k| &k.stalls);
+    all.map(|&[x, y, heading]| (Vec2::new(x, y), (90.0 - heading).to_radians()))
+        .filter(move |(at, _)| TileId::containing(at.as_dvec2()) == tile)
 }
 
 struct Layer<'a> {
