@@ -57,6 +57,7 @@ pub enum Item {
     Slats {
         back: bool,
     },
+    SlatChair,
     /// Column of posters.
     Posters,
     /// Bars around the trunk of a young tree.
@@ -347,6 +348,7 @@ impl Item {
             Item::Bench => (0.07, &[(0.0, 0.9)], None),
             Item::Settee { .. } => (0.07, &[(0.0, SETTEE)], None),
             Item::Slats { .. } => (0.05, &[(0.0, 1.0)], None),
+            Item::SlatChair => (0.05, &[(0.0, 0.35)], None),
             Item::ShelterVault(_) => (-0.43, &[(-0.35, 1.15)], Some(1.85)),
             Item::ShelterBlue => (-0.4, &[(-0.4, 1.0)], Some(2.0)),
             Item::ShelterGlass(_) => (-0.4, &[(-0.5, 1.0)], Some(2.1)),
@@ -792,7 +794,8 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         }
         Item::Globes { banners } => pearl::globes(b, p, banners, fine),
         Item::Column { pots } => pearl::column(b, p, pots, fine),
-        Item::Slats { back } => pearl::slats(b, p, back, fine),
+        Item::Slats { back } => pearl::slats(b, p, 1.2, back, fine),
+        Item::SlatChair => pearl::slats(b, p, 0.45, true, fine),
         Item::Posters => pearl::posters(b, p, fine),
         Item::Guard => pearl::guard(b, p),
         Item::Urn { dark } => pearl::urn(b, p, dark, fine),
@@ -2559,6 +2562,7 @@ mod tests {
             Item::Settee { back: false },
             Item::Slats { back: true },
             Item::Slats { back: false },
+            Item::SlatChair,
             Item::ShelterVault(None),
             Item::ShelterBlue,
             Item::ShelterGlass(0),

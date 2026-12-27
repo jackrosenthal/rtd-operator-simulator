@@ -287,6 +287,7 @@ impl TryFrom<String> for Style {
             "Pot Column" => Item::Column { pots: true },
             "Posters" => Item::Posters,
             "Shoebox" => Item::Shoebox,
+            "Slat Chair" => Item::SlatChair,
             "Slat Bench" => Item::Slats { back: true },
             "Slat Bin" => Item::SlatBin,
             "Slat Seat" => Item::Slats { back: false },

@@ -206,9 +206,8 @@ pub(super) fn column(b: &mut Builder, p: &Palette, pots: bool, fine: bool) {
     }
 }
 
-/// Wood slats across black legs, 2.4 m long.
-pub(super) fn slats(b: &mut Builder, p: &Palette, back: bool, fine: bool) {
-    const HALF: f32 = 1.2;
+/// Wood slats across black legs.
+pub(super) fn slats(b: &mut Builder, p: &Palette, half: f32, back: bool, fine: bool) {
     let wood = Skin::new(Surface::WoodPlanks.into(), rgb(0xffdca0));
     let s = p.painted(BLACK);
     let f = Frame::facing(Vec3::ZERO, 0.0);
@@ -221,7 +220,7 @@ pub(super) fn slats(b: &mut Builder, p: &Palette, back: bool, fine: bool) {
             n: f.up * cos + f.n * sin,
             ..f
         };
-        b.bar(wood, &g, -HALF, HALF, 0.0, 0.085, 0.0, 0.035, 0);
+        b.bar(wood, &g, -half, half, 0.0, 0.085, 0.0, 0.035, 0);
     };
     let seat = if back { 5 } else { 6 };
     if fine {
@@ -237,8 +236,8 @@ pub(super) fn slats(b: &mut Builder, p: &Palette, back: bool, fine: bool) {
         b.bar(
             wood,
             &f.shelf(0.0, 0.41, 0.0),
-            -HALF,
-            HALF,
+            -half,
+            half,
             -0.24,
             depth - 0.24,
             0.0,
@@ -247,16 +246,16 @@ pub(super) fn slats(b: &mut Builder, p: &Palette, back: bool, fine: bool) {
         );
         if back {
             let q = [
-                f.at(-HALF, 0.53, -0.26),
-                f.at(HALF, 0.53, -0.26),
-                f.at(HALF, 0.94, -0.37),
-                f.at(-HALF, 0.94, -0.37),
+                f.at(-half, 0.53, -0.26),
+                f.at(half, 0.53, -0.26),
+                f.at(half, 0.94, -0.37),
+                f.at(-half, 0.94, -0.37),
             ];
             b.quad(wood, q);
             b.quad(wood, [q[1], q[0], q[3], q[2]]);
         }
     }
-    for u in [-0.85, 0.85] {
+    for u in [-0.7 * half, 0.7 * half] {
         let g = f.moved(u, 0.0, 0.0);
         b.bar(s, &g, -0.035, 0.035, 0.0, 0.41, -0.05, 0.03, 0);
         b.bar(s, &g, -0.035, 0.035, 0.36, 0.41, -0.26, 0.24, 0);
