@@ -586,7 +586,7 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         .map(|i| fit(i, f64::MAX).unzip())
         .map(|(f, s)| (f, s.flatten()))
         .unzip();
-    let mouths: Vec<(usize, Option<(Fitted, Option<Street>)>)> = (0..around.len())
+    let mouths: Vec<_> = (0..around.len())
         .into_par_iter()
         .filter_map(|i| {
             let width = |j: usize| {
