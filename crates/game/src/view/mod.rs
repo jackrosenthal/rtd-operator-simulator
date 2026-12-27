@@ -275,9 +275,20 @@ impl View {
         let drivers = self.place_fleet(&out, eye, dt, Some(Duration::from_millis(5)), FLEET_REACH);
         self.scene.label = "people";
         self.people.thrift = self.renderer.settings().lod_bias;
+        self.people.elbow = self.elbow(sim);
         self.people.invite(self.tiles.bystanders(), &out, eye);
         self.people
             .update(&mut self.scene, sim, 1.0, eye, &drivers, dt);
+    }
+
+    /// How close people come to the eyes before they disappear.
+    fn elbow(&self, sim: &Sim) -> f64 {
+        match self.rig.mode {
+            _ if sim.foot.is_some() => 0.85,
+            // Neighbors on a bench are 45 cm apart.
+            Mode::Passenger if self.rig.perch.is_some() => 0.25,
+            _ => 0.55,
+        }
     }
 
     /// Whether the people and the vehicles around have their final look.
@@ -428,6 +439,7 @@ impl View {
         }
         self.scene.label = "people";
         self.people.thrift = self.renderer.settings().lod_bias;
+        self.people.elbow = self.elbow(sim);
         self.people
             .invite(self.tiles.bystanders(), &Outdoors::of(sim, f), eye);
         self.people

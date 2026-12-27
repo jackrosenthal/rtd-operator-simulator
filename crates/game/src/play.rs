@@ -17,6 +17,7 @@ use rtd_vehicles::{ControlKind, control_position, operate};
 use crate::config::Config;
 use crate::devices::{Devices, Screen};
 use crate::input::{Command, Input, Pedals};
+use crate::ride::{Ride, Wish};
 use crate::save::Saved;
 use crate::sim::autopilot::Autopilot;
 use crate::sim::cab::{self, Switched};
@@ -45,6 +46,7 @@ pub enum Ask {
     Screenshot,
     /// Another lesson, by number, or the list of lessons.
     Lesson(Option<usize>),
+    Ride(Wish),
 }
 
 pub struct Play {
@@ -73,12 +75,16 @@ pub struct Play {
     /// Seconds left to hold the brake for the interlock assist.
     tap: f32,
     pub training: Option<Training>,
+    /// The player is a rider, and the computer drives.
+    pub ride: Option<Ride>,
     /// The drive began as a lesson, so nobody keeps a record.
     pub practice: bool,
     /// A button of the training which the player clicked.
     chosen: Option<Choice>,
     /// Whether the player looks into a mirror.
     looking: Option<Look>,
+    /// The player holds a gamepad.
+    pad: bool,
     /// Names of the controls for another try, the next step, and the menu.
     names: [Option<String>; 3],
     /// A switch which the player clicked, for the next frame.
@@ -111,9 +117,11 @@ impl Play {
             aside: false,
             tap: 0.0,
             training: None,
+            ride: None,
             practice: false,
             chosen: None,
             looking: None,
+            pad: false,
             names: Default::default(),
             clicked: None,
             pressing: None,
@@ -155,6 +163,8 @@ impl Play {
         for &c in &pressed {
             if self.allows(c) {
                 self.command(c, config, view, sounds, &mut asks);
+            } else {
+                self.deed(c, &mut asks);
             }
         }
         self.look(input, config, view, mouse, dt as f32);
@@ -173,6 +183,7 @@ impl Play {
         self.sim.automatic_bags = config.assists.baggage;
         self.sim.automatic_tickets = config.assists.transfers;
         self.stride(input, config, view, dt);
+        self.ride_on(input, config, view, dt as f32);
 
         let began = std::time::Instant::now();
         let parked = self.sim.controls.parking_brake && self.sim.speed().abs() < 0.05;
@@ -188,6 +199,9 @@ impl Play {
         let subject = crate::view::subject(&self.sim, self.f);
         view.rig
             .follow_foot(self.sim.on_foot(self.f), &subject, dt as f32);
+        if let Some(r) = &mut self.ride {
+            r.follow(&self.sim, self.f, &mut view.rig, dt as f32);
+        }
         self.cost.push_back(began.elapsed().as_secs_f32() * 1e6);
         if self.cost.len() > 240 {
             self.cost.pop_front();
@@ -199,13 +213,20 @@ impl Play {
         sounds.barrier(view.cab().map_or(0.0, |c| c.barrier()));
 
         let notices = std::mem::take(&mut self.sim.notices);
-        sounds.events(&self.sim, &heard, &notices);
+        // Dispatch talks to the operator alone.
+        let told: &[_] = if self.ride.is_some() {
+            &[]
+        } else {
+            &notices[..]
+        };
+        sounds.events(&self.sim, &heard, told);
         for n in &notices {
             match &n.kind {
                 NoticeKind::Phase(Phase::Complete) => {}
                 // The lot has no schedule.
                 _ if self.sim.in_lot() => {}
                 NoticeKind::Violation(_) | NoticeKind::Coaching(_) if self.practice => {}
+                _ if self.ride.is_some() => {}
                 k if worth_showing(k) => {
                     let now = self.sim.time;
                     if let NoticeKind::Warning { .. } | NoticeKind::Coaching(_) = k {
@@ -384,9 +405,12 @@ impl Play {
         mouse: glam::Vec2,
         dt: f32,
     ) {
+        self.pad = input.device() == crate::input::Device::Pad;
         let held = |c| input.held(&config.bindings, c);
         let rig = &mut view.rig;
-        rig.look = if held(Command::GlanceLeft) {
+        rig.look = if self.ride.is_some() {
+            None
+        } else if held(Command::GlanceLeft) {
             Some(Look::LeftMirror)
         } else if held(Command::GlanceRight) {
             Some(Look::RightMirror)
@@ -429,19 +453,10 @@ impl Play {
     /// Walks with the driving keys.
     fn stride(&mut self, input: &Input, config: &Config, view: &mut View, dt: f64) {
         if self.sim.foot.is_some() {
-            use crate::input::Axis;
-            let held = |c| input.held(&config.bindings, c);
-            let sign = |a, b| f32::from(i8::from(held(a)) - i8::from(held(b)));
-            let stick = |a| input.axis(config, a);
-            let wish = glam::vec2(
-                sign(Command::Accelerate, Command::Brake) + stick(Axis::Accelerator)
-                    - stick(Axis::BrakePedal),
-                sign(Command::SteerLeft, Command::SteerRight) - stick(Axis::Steering),
-            );
-            let pace = if held(Command::Horn) { 3.2 } else { 1.7 };
+            let fast = input.held(&config.bindings, Command::Horn);
+            let pace = if fast { 3.2 } else { 1.7 };
             let heading = f64::from(view.rig.free.1);
-            self.sim
-                .stride(wish.clamp_length_max(1.0) * pace, heading, dt);
+            self.sim.stride(walks(input, config) * pace, heading, dt);
         }
     }
 
@@ -542,9 +557,80 @@ impl Play {
         })
     }
 
+    /// The player gets on as a rider, in `seat` of a car or in a good one.
+    pub fn board(&mut self, seat: Option<(usize, usize)>, view: &mut View) {
+        self.practice = true;
+        self.panel = Panel::None;
+        let mut ride = Ride::new(&mut self.sim, seat);
+        view.rig.mode = Mode::Passenger;
+        ride.follow(&self.sim, self.f, &mut view.rig, 0.0);
+        view.rig.center();
+        self.ride = Some(ride);
+    }
+
+    /// Presses a key in the next frame, for scripts.
+    pub fn press(&mut self, c: Command) {
+        self.clicked = Some(c);
+    }
+
+    /// What a rider does with a command which belongs to the operator.
+    fn deed(&mut self, c: Command, asks: &mut Vec<Ask>) {
+        // The hints offer the key of a gear only on a gamepad.
+        let stray = c == Command::GearDrive && !self.pad;
+        let Some(r) = self.ride.as_mut().filter(|_| !stray) else {
+            return;
+        };
+        let (says, wish) = r.command(c, &mut self.sim);
+        if let Some(says) = says {
+            self.say(says);
+        }
+        asks.extend(wish.map(Ask::Ride));
+    }
+
+    fn ride_on(&mut self, input: &Input, config: &Config, view: &View, dt: f32) {
+        let wish = walks(input, config);
+        if let Some(r) = &mut self.ride {
+            r.step(&mut self.sim, wish, view.rig.turned(), dt);
+            r.hint(&self.sim, input, config);
+        }
+    }
+
+    /// The free seat under the pointer, or in the middle of the view of a
+    /// player with a gamepad.
+    fn seats(&mut self, ctx: &egui::Context, camera: &Camera) {
+        let Some(r) = &mut self.ride else { return };
+        let screen = ctx.content_rect();
+        let pointer = ctx.pointer_hover_pos().filter(|_| !self.pad);
+        let p = pointer.unwrap_or(screen.center());
+        let found = (!ctx.egui_wants_pointer_input())
+            .then(|| r.point(&self.sim, self.f, camera.position, ray(camera, screen, p)))
+            .flatten();
+        r.aimed = found.map(|s| s.0);
+        let Some((seat, at)) = found else { return };
+        if let Some(at) = project(camera, screen, at) {
+            crate::ui::ride::seat(ctx, at);
+        }
+        if pointer.is_some() {
+            ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+            if ctx.input(|i| i.pointer.primary_clicked()) {
+                r.sit(&mut self.sim, seat);
+            }
+        }
+    }
+
     /// Whether a command works now.  The lot has no people, no work, and no
     /// place to walk.
     fn allows(&self, c: Command) -> bool {
+        if self.ride.is_some() {
+            return matches!(
+                c,
+                Command::Pause
+                    | Command::Overlay
+                    | Command::Screenshot
+                    | Command::Hud
+                    | Command::LookAhead
+            );
+        }
         let Some(t) = &self.training else { return true };
         if c == Command::Skip {
             return false;
@@ -789,7 +875,11 @@ impl Play {
         }
         // The first lesson is about the cab, which the panel would cover.
         let bare = |t: &Training| t.in_lot() && t.lesson().cap.is_none();
-        if config.play.hud && !self.training.as_ref().is_some_and(bare) {
+        if let Some(r) = &self.ride {
+            if config.play.hud || r.end.is_some() {
+                self.clicked = crate::ui::ride::overlay(ctx, sim, r, config);
+            }
+        } else if config.play.hud && !self.training.as_ref().is_some_and(bare) {
             hud::overlay(ctx, sim, config, status, training);
         }
         let hint =
@@ -829,7 +919,7 @@ impl Play {
         }
         match self.panel {
             Panel::None if self.seated => self.switches(ctx, config, camera, view),
-            Panel::None => {}
+            Panel::None => self.seats(ctx, camera),
             Panel::Terminal => {
                 // Leaves the farebox and the customers in view.
                 let turned = view.rig.turned();
@@ -848,6 +938,22 @@ impl Play {
             Panel::Duties => hud::duties(ctx, &mut self.sim, status, &mut self.panel),
         }
     }
+}
+
+/// Where the driving keys and the sticks walk: forward and left, at most 1
+/// long.
+fn walks(input: &Input, config: &Config) -> glam::Vec2 {
+    use crate::input::Axis;
+    let held = |c| input.held(&config.bindings, c);
+    let sign = |a, b| f32::from(i8::from(held(a)) - i8::from(held(b)));
+    let stick = |a| input.axis(config, a);
+    let wish = glam::vec2(
+        sign(Command::Accelerate, Command::Brake) + stick(Axis::Accelerator)
+            - stick(Axis::BrakePedal)
+            + input.forward(),
+        sign(Command::SteerLeft, Command::SteerRight) - stick(Axis::Steering),
+    );
+    wish.clamp_length_max(1.0)
 }
 
 /// The key of the farebox which a control of the cab stands for.

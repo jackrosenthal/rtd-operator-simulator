@@ -55,7 +55,13 @@ pub fn toast(kind: &NoticeKind, text: &str, now: f64) -> Option<Toast> {
     })
 }
 
-fn area(ctx: &Context, name: &str, anchor: Align2, offset: egui::Vec2, add: impl FnOnce(&mut Ui)) {
+pub fn area(
+    ctx: &Context,
+    name: &str,
+    anchor: Align2,
+    offset: egui::Vec2,
+    add: impl FnOnce(&mut Ui),
+) {
     egui::Area::new(Id::unique(name))
         .anchor(anchor, offset)
         .interactable(false)

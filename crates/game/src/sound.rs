@@ -73,6 +73,15 @@ fn car(i: usize) -> VehicleId {
     VehicleId(i as u64)
 }
 
+/// The car whose middle is closest to a place on board.
+fn around(sim: &Sim, p: DVec3) -> usize {
+    let half = f64::from(sim.spec.length) / 2.0;
+    let far = |s: &VehicleState| (s.position - s.orientation * DVec3::X * half).distance(p);
+    let cars = sim.player.states().iter().enumerate();
+    cars.min_by(|a, b| far(a.1).total_cmp(&far(b.1)))
+        .map_or(0, |c| c.0)
+}
+
 fn still(spec: &VehicleSpec, position: DVec3, heading: f64, speed: f64) -> VehicleState {
     VehicleState {
         position,
@@ -221,7 +230,7 @@ impl Sounds {
                 orientation: camera.rotation.as_dquat(),
                 place: match mode {
                     Mode::Seat => Place::Cab(car(0)),
-                    Mode::Passenger => Place::Cabin(car(0)),
+                    Mode::Passenger => Place::Cabin(car(around(sim, camera.position))),
                     _ => Place::Exterior,
                 },
             },
@@ -398,6 +407,11 @@ impl Sounds {
     /// Plays what happened since the last frame.
     pub fn events(&mut self, sim: &Sim, heard: &[people::Event], notices: &[Notice]) {
         for e in heard {
+            // The player may ring, who is no rider.
+            if e.kind == EventKind::StopRequest {
+                self.announce(sim, "bus-stop-requested", &[]);
+                continue;
+            }
             let spot = match sim.riders.rider(e.rider).map(|r| r.place) {
                 Some(people::Place::Aboard { car: c, pos, .. }) => {
                     Spot::Aboard(car(usize::from(c)), (pos + Vec3::Z * 1.4).as_dvec3())
@@ -422,7 +436,6 @@ impl Sounds {
                         manner,
                     });
                 }
-                EventKind::StopRequest => self.announce(sim, "bus-stop-requested", &[]),
                 EventKind::BagStowed { .. } | EventKind::BagSetOut { .. } => {
                     let skis = sim.riders.rider(e.rider).is_some_and(|r| {
                         r.person

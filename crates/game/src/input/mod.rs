@@ -246,6 +246,21 @@ impl Input {
             .is_some_and(|list| list.iter().any(|b| self.held.contains(b)))
     }
 
+    /// How far a gamepad's left stick points forward, for walks.
+    pub fn forward(&self) -> f32 {
+        const ZONE: f32 = 0.15;
+        let up = Source::Pad(gilrs::Axis::LeftStickY);
+        let sticks = self.raw.iter().filter(|((_, s), _)| *s == up);
+        let tilt = sticks
+            .map(|(_, v)| *v)
+            .fold(0.0, |a: f32, b| if b.abs() > a.abs() { b } else { a });
+        if self.device == Device::Pad && tilt.abs() > ZONE {
+            tilt
+        } else {
+            0.0
+        }
+    }
+
     /// The bound input with the greatest deflection, after the dead zone and
     /// the response curve.
     pub fn axis(&self, config: &config::Config, axis: Axis) -> f32 {

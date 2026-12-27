@@ -25,6 +25,8 @@ use crate::input::{Command, Input};
 use crate::job::Job;
 use crate::play::{Ask, Play};
 use crate::race::BusRace;
+use crate::ride::Wish;
+use crate::ride::trial::Near;
 use crate::save::{Saved, merge};
 use crate::scenario;
 use crate::show::garage::Garage;
@@ -42,7 +44,7 @@ use crate::ui::poster::{self, Poster};
 use crate::ui::screens::{self, ExtrasChoice, PauseChoice, Scenic, TitleChoice};
 use crate::ui::settings::SettingsScreen;
 use crate::ui::work::{Outcome, WorkScreen};
-use crate::ui::{overlay, theme};
+use crate::ui::{overlay, ride, theme};
 use crate::view::camera::Mode;
 use crate::view::{View, subject};
 
@@ -60,6 +62,8 @@ enum Screen {
     Flight,
     FlightMenu,
     Race,
+    /// Picks a trip to ride along on.
+    Ride,
     Career,
     Settings,
     Loading(Loading),
@@ -80,6 +84,8 @@ struct Loading {
     /// How many streets were on the way, and when that last changed.
     waited: Option<(usize, std::time::Instant)>,
     lesson: Option<usize>,
+    /// The player gets on as a rider.
+    rides: bool,
     /// Frames left to draw behind the loading screen, once all is there.
     unseen: Option<u32>,
 }
@@ -110,6 +116,7 @@ pub struct Game {
     /// Where the player picks the vehicle.
     garage: Option<Garage>,
     race: Option<BusRace>,
+    rides: Option<WorkScreen>,
     settings: SettingsScreen,
     career: Career,
     saved: Option<Saved>,
@@ -169,6 +176,7 @@ impl Game {
             pick: None,
             garage: None,
             race: None,
+            rides: None,
             career,
             saved,
             play: None,
@@ -268,6 +276,18 @@ impl Game {
                 self.start(job, None, None);
                 return Ok(());
             }
+            "ride" | "ride-off" | "ride-end" => {
+                self.ride(job.ok_or_else(|| anyhow::anyhow!("no trip"))?);
+                return Ok(());
+            }
+            "rides" => {
+                if let Some(c) = self.catalog.clone() {
+                    let mut w = WorkScreen::ride(&c, self.today);
+                    w.preselect(&c, route, rtd_core::time::ServiceTime::hms(8, 0, 0));
+                    self.rides = Some(w);
+                }
+                Screen::Ride
+            }
             "welcome" => Screen::Welcome,
             "lessons" => Screen::Lessons,
             _ => anyhow::bail!("no screen is named {name}"),
@@ -333,6 +353,14 @@ impl Game {
         }
     }
 
+    /// Seats a rider anew, for headless captures.
+    pub fn take_seat(&mut self, seat: Near) {
+        if let Some(p) = &mut self.play {
+            let seat = seat.seat(&p.sim);
+            p.board(seat, &mut self.view);
+        }
+    }
+
     pub fn look_from(&mut self, mode: Mode) {
         if let Some(p) = &self.play {
             self.view.rig.select(mode, &subject(&p.sim, 1.0));
@@ -370,6 +398,10 @@ impl Game {
             self.screen = Screen::Title;
             return;
         };
+        if p.ride.is_some() {
+            self.screen = Screen::Title;
+            return;
+        }
         if p.practice {
             self.screen = Screen::Lessons;
             return;
@@ -400,6 +432,21 @@ impl Game {
         earlier: Option<rtd_ops::career::ShiftRecord>,
         lesson: Option<usize>,
     ) {
+        self.begin(job, earlier, lesson, false);
+    }
+
+    /// Loads a trip, and lets the player get on as a rider.
+    pub fn ride(&mut self, job: Job) {
+        self.begin(job, None, None, true);
+    }
+
+    fn begin(
+        &mut self,
+        job: Job,
+        earlier: Option<rtd_ops::career::ShiftRecord>,
+        lesson: Option<usize>,
+        rides: bool,
+    ) {
         let Some(catalog) = self.catalog.clone() else {
             return;
         };
@@ -424,6 +471,9 @@ impl Game {
         self.pick = None;
         let early = self.streets.take();
         self.view.clear();
+        if self.view.rig.perch.take().is_some() {
+            self.view.rig.mode = Mode::Seat;
+        }
         // The streets of the last shift stay loaded and drawn.
         let world = self.play.take().and_then(|p| p.sim.into_world());
         let landed = self.explore.land();
@@ -438,7 +488,11 @@ impl Game {
             None => usual,
         };
         let realism = Realism {
-            incidents: calm(play.incidents, 0.0),
+            incidents: if rides {
+                0.0
+            } else {
+                calm(play.incidents, 0.0)
+            },
             ridership: calm(play.ridership, 0.5),
             traffic: calm(play.traffic, 0.4),
         };
@@ -454,11 +508,12 @@ impl Game {
                     .or_else(|| streets.and_then(Streets::take))
                     .or_else(|| early.and_then(Pending::wait).flatten())
                     .or_else(|| load_world(&catalog.dir));
-                Sim::new(&catalog, world, job, realism, false)
+                Sim::new(&catalog, world, job, realism, rides)
             })),
             earlier,
             waited: None,
             lesson,
+            rides,
             unseen: None,
         });
     }
@@ -507,6 +562,9 @@ impl Game {
                         let mut play = Play::new(sim, l.earlier.take());
                         if let Some(i) = l.lesson {
                             play.train(i);
+                        }
+                        if l.rides {
+                            play.board(None, &mut self.view);
                         }
                         self.play = Some(play);
                     }
@@ -955,8 +1013,11 @@ impl Game {
         p.sim.parked = self.view.parked(&p.sim);
         p.sim.set_doors(self.view.doors());
         let camera = self.view.camera(&p.sim, p.f);
-        self.sounds
-            .update(&p.sim, &camera, self.view.rig.mode, dt as f32);
+        let mode = match &p.ride {
+            Some(r) if r.outside() => Mode::Walk,
+            _ => self.view.rig.mode,
+        };
+        self.sounds.update(&p.sim, &camera, mode, dt as f32);
         self.stood = match p.sim.speed().abs() < 0.05 {
             true => self.stood + dt,
             false => 0.0,
@@ -976,6 +1037,7 @@ impl Game {
                 earlier: None,
                 waited: None,
                 lesson: None,
+                rides: false,
                 unseen: None,
             });
         }
@@ -988,6 +1050,7 @@ impl Game {
                 Ask::Overlay => self.overlay.on = !self.overlay.on,
                 Ask::Screenshot => self.want_screenshot = true,
                 Ask::Lesson(Some(i)) => self.learn(i),
+                Ask::Ride(wish) => self.wish(wish),
                 Ask::Lesson(None) => {
                     self.sounds.set_paused(true);
                     self.screen = Screen::Lessons;
@@ -1019,6 +1082,7 @@ impl Game {
             }
             Screen::Work => self.work(ui),
             Screen::Pick => self.picking(ui),
+            Screen::Ride => self.pick_ride(ui),
             Screen::Suggested => {
                 let (back, pick) = screens::suggested(ui);
                 match pick {
@@ -1032,6 +1096,7 @@ impl Game {
                 match pick {
                     Some(ExtrasChoice::Explore) => Some(Screen::Explore),
                     Some(ExtrasChoice::Race) => self.offer_race(),
+                    Some(ExtrasChoice::Ride) => Some(Screen::Ride),
                     None => back.then_some(Screen::Title),
                 }
             }
@@ -1183,6 +1248,33 @@ impl Game {
         }
     }
 
+    /// The list of trips to ride along on.
+    fn pick_ride(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
+        let catalog = self.catalog.clone()?;
+        let today = self.today;
+        let rides = self
+            .rides
+            .get_or_insert_with(|| WorkScreen::ride(&catalog, today));
+        match rides.show(ui, &catalog) {
+            Outcome::Stay => None,
+            Outcome::Back => Some(Screen::Extras),
+            Outcome::Drive(job) => {
+                self.ride(*job);
+                None
+            }
+        }
+    }
+
+    fn wish(&mut self, wish: Wish) {
+        self.sounds.set_paused(true);
+        let ride = self.play.as_mut().and_then(|p| p.ride.as_mut());
+        match (wish, ride.and_then(|r| r.next.take())) {
+            (Wish::Next, Some(next)) => self.ride(next.job),
+            (Wish::Quit, _) => self.screen = Screen::Title,
+            _ => self.screen = Screen::Ride,
+        }
+    }
+
     /// Begins a lesson, at once when the bus is in the lot already.
     pub fn learn(&mut self, lesson: usize) {
         let lot = !LESSONS[lesson].trip;
@@ -1225,6 +1317,17 @@ impl Game {
             .trip_plan()
             .map(|t| format!("Route {} to {}", t.route, t.headsign))
             .unwrap_or_default();
+        if p.ride.is_some() {
+            let chosen = ride::pause(ui, &place);
+            match chosen.or(resume.then_some(ride::Paused::Continue))? {
+                ride::Paused::Continue => {}
+                ride::Paused::Another => return Some(Screen::Ride),
+                ride::Paused::Settings => return Some(Screen::PauseSettings),
+                ride::Paused::Quit => return Some(Screen::Title),
+            }
+            self.sounds.set_paused(false);
+            return Some(Screen::Play);
+        }
         let chosen = screens::pause(ui, &place, p.sim.skips());
         match chosen.or(resume.then_some(PauseChoice::Continue))? {
             PauseChoice::Continue => {}

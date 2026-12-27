@@ -76,6 +76,7 @@ pub enum TitleChoice {
 pub enum ExtrasChoice {
     Explore,
     Race,
+    Ride,
 }
 
 /// The entries of the extras, each with a line about what the player does there.
@@ -89,6 +90,11 @@ const EXTRAS: &[(&str, &str, ExtrasChoice)] = &[
         "Bus Race",
         "Race buses through the city, alone or on your local network.",
         ExtrasChoice::Race,
+    ),
+    (
+        "Ride Along",
+        "Sit in any seat while the computer drives.",
+        ExtrasChoice::Ride,
     ),
 ];
 

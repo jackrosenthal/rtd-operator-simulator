@@ -571,7 +571,8 @@ impl Autopilot {
                     // Riders still get off.
                     self.goal.hold = true;
                     self.offer_ramp(sim);
-                    if matches!(sim.player, Player::Train(_)) || sim.world.is_none() {
+                    let ends = matches!(sim.player, Player::Train(_)) || sim.world.is_none();
+                    if ends && !sim.holds_doors {
                         sim.skip();
                     }
                 } else {
@@ -981,7 +982,8 @@ impl Autopilot {
             VehicleClass::LightRail => 20.0,
             _ => 4.0,
         };
-        let settled = quiet.is_some_and(|q| now - q > 1.5) && now - since > least;
+        let settled =
+            quiet.is_some_and(|q| now - q > 1.5) && now - since > least && !sim.holds_doors;
         if settled && stop == last {
             // The next trip, or the pull-in, chooses what follows.
             sim.controls.doors_open.fill(false);

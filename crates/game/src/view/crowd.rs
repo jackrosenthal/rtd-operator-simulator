@@ -98,6 +98,8 @@ pub struct People {
     pub thrift: f32,
     /// Meters within which passersby show, the nearest ones first.
     pub passing: f64,
+    /// Whoever is closer to the eyes than this many meters disappears.
+    pub elbow: f64,
     known: FxHashMap<RiderId, Known>,
     /// Passersby, and the frame which each walks in.
     walkers: FxHashMap<u64, DVec3>,
@@ -124,6 +126,7 @@ impl People {
             crowd: Crowd::new(),
             thrift: 1.0,
             passing: PASSING,
+            elbow: 0.55,
             known: FxHashMap::default(),
             walkers: FxHashMap::default(),
             guests: Vec::new(),
@@ -145,6 +148,7 @@ impl People {
             crowd: Crowd::new(),
             thrift: self.thrift,
             passing: PASSING,
+            elbow: self.elbow,
             known: FxHashMap::default(),
             walkers: FxHashMap::default(),
             guests: Vec::new(),
@@ -244,7 +248,6 @@ impl People {
             })
         };
         let blend = sim.tick_fraction(f);
-        let elbow = if sim.foot.is_some() { 0.85 } else { 0.55 };
         let mut near = Vec::new();
         for r in sim.riders.riders() {
             let (car, x) = match (r.place, r.before.0) {
@@ -261,7 +264,7 @@ impl People {
             };
             // The camera takes the place of whoever is there.
             let inside =
-                (eye - at).truncate().length() < elbow && (-1.0..3.5).contains(&(eye - at).z);
+                (eye - at).truncate().length() < self.elbow && (-1.0..3.5).contains(&(eye - at).z);
             if at.distance(eye) > REACH || inside {
                 continue;
             }

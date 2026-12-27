@@ -23,6 +23,8 @@ const CLEAR: f64 = 0.9;
 const AHEAD: f64 = 1.2;
 /// Seconds between looks for a clearer view.
 const RETHINK: f32 = 0.2;
+/// Radians which a head turns to either side of the body.
+const NECK: f32 = 2.6;
 /// Seconds for which a view has to stay clear before the camera returns.
 const CALM: f32 = 1.2;
 
@@ -179,6 +181,16 @@ impl Step {
     }
 }
 
+/// Where a rider looks from, in body coordinates of the first section.
+#[derive(Clone, Copy, Debug)]
+pub struct Perch {
+    pub eye: DVec3,
+    /// The floor under the rider.
+    pub turn: DQuat,
+    /// Which way the seat faces, unless the rider stands.
+    pub faces: Option<f32>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Rig {
     pub mode: Mode,
@@ -212,6 +224,8 @@ pub struct Rig {
     pub eye: Option<Vec3>,
     /// A rider's eye, and the direction the rider looks.
     pub rider: Option<(Vec3, f32)>,
+    /// The player rides here instead.
+    pub perch: Option<Perch>,
 }
 
 impl Default for Rig {
@@ -237,6 +251,7 @@ impl Default for Rig {
             dodge: None,
             eye: None,
             rider: None,
+            perch: None,
         }
     }
 }
@@ -296,8 +311,19 @@ impl Rig {
     /// Mouse or stick movement in radians.
     pub fn turn(&mut self, left: f32, up: f32) {
         match self.mode {
+            Mode::Passenger if let Some(p) = self.perch => {
+                let to = self.yaw + left;
+                let off = |yaw: f32| {
+                    p.faces
+                        .map_or(0.0, |f| (yaw - f).sin().atan2((yaw - f).cos()).abs())
+                };
+                if off(to) < NECK || off(to) < off(self.yaw) {
+                    self.yaw = to;
+                }
+                self.pitch = (self.pitch + up).clamp(-1.4, 1.2);
+            }
             Mode::Seat | Mode::Passenger => {
-                self.yaw = (self.yaw + left).clamp(-2.6, 2.6);
+                self.yaw = (self.yaw + left).clamp(-NECK, NECK);
                 self.pitch = (self.pitch + up).clamp(-1.2, 1.0);
             }
             Mode::Follow => {
@@ -310,6 +336,12 @@ impl Rig {
             }
             Mode::Curb => {}
         }
+    }
+
+    /// Turns the head a share of the way to the left, and levels it.
+    pub fn steer(&mut self, left: f32, share: f32) {
+        self.yaw += left * share;
+        self.pitch += (-0.06 - self.pitch) * share;
     }
 
     /// Radians to the left of straight ahead.
@@ -362,7 +394,8 @@ impl Rig {
 
     /// Looks ahead, without zoom.
     pub fn center(&mut self) {
-        (self.yaw, self.pitch, self.zoom) = (0.0, -0.06, 1.0);
+        let faces = self.perch.and_then(|p| p.faces).unwrap_or(0.0);
+        (self.yaw, self.pitch, self.zoom) = (faces, -0.06, 1.0);
     }
 
     /// `open` returns the share of a line which walls leave open, from the
@@ -551,6 +584,16 @@ impl Rig {
 
     pub fn camera(&self, subject: &Subject<'_>) -> Camera {
         let mut c = match self.mode {
+            Mode::Passenger if let Some(p) = self.perch => {
+                let head = Quat::from_euler(EulerRot::ZYX, self.yaw, -self.pitch, 0.0);
+                let turn = subject.orientation * p.turn * head.as_dquat();
+                Camera {
+                    position: subject.position + subject.orientation * p.eye,
+                    rotation: turn.normalize().as_quat(),
+                    near: 0.05,
+                    ..Camera::default()
+                }
+            }
             Mode::Seat | Mode::Passenger => {
                 let (eye, facing) = if self.mode == Mode::Seat {
                     (

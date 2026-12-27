@@ -1916,8 +1916,7 @@ impl World {
         // Only a newcomer asks for the end of the line.
         let asks = !last || self.riders[i].person.familiarity < 0.3;
         let cabin = &self.cabins[c];
-        let rings = asks && !cabin.serves_every_stop() && !cabin.stop_requested;
-        if rings && self.cabins[c].berthed.is_none() {
+        if asks && cabin.may_ring() {
             self.cabins[c].stop_requested = true;
             self.emit(i, EventKind::StopRequest);
             self.set_activity(i, ActivityKind::PullCord, Some(1.5));

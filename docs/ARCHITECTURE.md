@@ -468,6 +468,17 @@ mouse, writes a picture of every step, and lists the time and the key presses
 of each.  `--lessons 2,3` picks lessons, and `--reaction 0.4` makes the player
 slower.
 
+`--ride-check` takes a trip as a rider: changes seats, asks for a stop, and gets
+off and back on.  The report lists jolts, long waits, and whatever a rider would
+see go wrong, and the run fails when there is a fault.  `--ride-film folder`
+writes the pictures of a film from a seat, for as many seconds as `--after`
+says, and `--seat 0,-7.5` picks the seat: the car from 0, and meters behind the
+front, below 0 on the left side.
+
+```sh
+rtd-sim --ride-check --route FreeRide --time 12:00
+```
+
 ## Views behind the menu
 
 `crates/game/src/show` draws the city behind the title.  `assets/menu/shots.toml`

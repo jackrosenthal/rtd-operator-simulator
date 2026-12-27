@@ -9,6 +9,7 @@ pub mod paint;
 pub mod pick;
 pub mod poster;
 pub mod race;
+pub mod ride;
 pub mod screens;
 pub mod settings;
 pub mod theme;

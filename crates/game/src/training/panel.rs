@@ -77,6 +77,22 @@ fn cap(ui: &mut Ui, c: &Cap) {
     p.galley(face.center() - galley.size() / 2.0, galley, ink);
 }
 
+/// A key and its caption.
+pub fn cue(ui: &mut Ui, c: &Cap) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 7.0;
+        let color = if c.lit { AMBER } else { TEXT };
+        let label = |ui: &mut Ui, says| {
+            ui.label(RichText::new(says).size(15.0).color(color));
+        };
+        if c.hold {
+            label(ui, "Hold");
+        }
+        cap(ui, c);
+        label(ui, c.says);
+    });
+}
+
 fn cues(ui: &mut Ui, caps: &[Cap]) {
     ui.spacing_mut().interact_size.y = 35.0;
     ui.horizontal_wrapped(|ui| {
@@ -97,18 +113,7 @@ fn cues(ui: &mut Ui, caps: &[Cap]) {
             } else if i > 0 {
                 ui.add_space(12.0);
             }
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 7.0;
-                let color = if c.lit { AMBER } else { TEXT };
-                let label = |ui: &mut Ui, says| {
-                    ui.label(RichText::new(says).size(15.0).color(color));
-                };
-                if c.hold {
-                    label(ui, "Hold");
-                }
-                cap(ui, c);
-                label(ui, c.says);
-            });
+            cue(ui, c);
         }
     });
 }

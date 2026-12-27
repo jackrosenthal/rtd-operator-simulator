@@ -262,6 +262,8 @@ pub struct Sim {
     riding: Option<usize>,
     pub street: Option<Street>,
     pub autopilot: Option<Box<Autopilot>>,
+    /// The player gets on or off as a rider, so the computer waits.
+    pub holds_doors: bool,
     pub foot: Option<Foot>,
     pub tips: Vec<Tip>,
     /// The reflectors which the operator set out.
@@ -466,6 +468,7 @@ impl Sim {
             riding: None,
             street,
             autopilot: autopilot.then(Box::default),
+            holds_doors: false,
             foot: None,
             tips: Vec::new(),
             warnings: Vec::new(),
@@ -661,7 +664,7 @@ impl Sim {
         let emptying = matches!(self.leg.kind, LegKind::Trip(_))
             && !matches!(self.ops.phase(), Phase::InService { .. })
             && self.riding.is_some()
-            && self.riders.aboard(PLAYER).next().is_some();
+            && (self.holds_doors || self.riders.aboard(PLAYER).next().is_some());
         if emptying {
             return;
         }
@@ -2367,6 +2370,48 @@ impl Sim {
     pub fn jump(&mut self, dist: f64) {
         self.end_riding();
         self.appear(dist.clamp(0.0, self.leg.line.length()));
+    }
+
+    /// Goes on along the trip, to shortly before a stop farther ahead, with
+    /// everybody on board.  At a stop, passes the time until departure instead.
+    /// With `passes`, stops on the way may pass by.  Returns whether anything
+    /// was left to skip.
+    pub fn skip_ahead(&mut self, passes: bool) -> bool {
+        /// Seconds left before departure.
+        const LEFT: f64 = 10.0;
+        // Meters before the stop, and at least that many to gain.
+        let before = match self.spec.class {
+            VehicleClass::CommuterRail => 900.0,
+            VehicleClass::LightRail => 450.0,
+            _ => 260.0,
+        };
+        let gains = 80.0;
+        let LegKind::Trip(trip) = self.leg.kind else {
+            return false;
+        };
+        let cabin = self.riders.cabin(PLAYER);
+        let (berthed, due) = cabin.map_or((None, 0), |c| (c.berthed, c.next_stop));
+        let plan = self.ops.trip_plan(trip);
+        if let Some(b) = berthed {
+            let leaves = f64::from(plan.stops[b].departure.0) - LEFT;
+            let waits = leaves > self.time;
+            self.time = self.time.max(leaves);
+            return waits;
+        }
+        let far = |s: &rtd_ops::plan::StopPlan| s.dist > self.dist + before + gains;
+        let stop = plan.stops.iter().position(far);
+        let Some(stop) = stop.filter(|s| passes || *s == due) else {
+            return false;
+        };
+        let to = plan.stops[stop].dist - before;
+        let planned = plan.scheduled_at(to) - plan.scheduled_at(self.dist);
+        self.time += planned.max((to - self.dist) / 30.0);
+        // Riders whose stop passes by meanwhile got off there.
+        if stop > due {
+            self.end_riding();
+        }
+        self.appear(to);
+        true
     }
 
     pub fn complete(&self) -> bool {

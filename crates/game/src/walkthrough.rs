@@ -16,6 +16,7 @@ use crate::config::{Config, Preset};
 use crate::input::{Bindings, Button, Command};
 use crate::play::Play;
 use crate::show::orbit::Angle;
+use crate::ride::{Ride, Stance};
 use crate::window;
 
 /// Text on the screen, in the order of drawing.
@@ -122,6 +123,7 @@ pub fn run(
         p.part("resuming a saved shift", |p| p.resuming(&saved));
     }
     p.part("ending a shift", Player::ending);
+    p.part("riding along", Player::riding);
     if !quick {
         p.part("the lesson", Player::lesson);
     }
@@ -1406,6 +1408,82 @@ impl Player {
         self.frames(3);
         self.need("Go and stop")?;
         self.click("Back")?;
+        self.title()
+    }
+
+    fn ride(&mut self) -> Result<&Ride> {
+        self.play()?.ride.as_ref().context("nobody rides")
+    }
+
+    /// Waits until the rider sits, stands, or is outside.
+    fn settles(&mut self, what: &str, on: impl Fn(Stance) -> bool) -> Result<()> {
+        for _ in 0..300 {
+            self.frame();
+            let r = self.ride()?;
+            if !r.walks() && on(r.stance) {
+                return Ok(());
+            }
+        }
+        self.problem(what);
+        Ok(())
+    }
+
+    fn riding(&mut self) -> Result<()> {
+        self.title()?;
+        self.click("Extras")?;
+        self.frames(3);
+        self.click("Ride Along")?;
+        ensure!(self.wait(60, |p| p.sees(" min")), "no rides are listed");
+        self.click("Find a route or a street")?;
+        self.route("24")?;
+        self.click_where("a departure", |_, t| {
+            t.ends_with(" am") || t.ends_with(" pm")
+        })?;
+        self.frames(3);
+        self.picture("rides");
+        self.click("Get on")?;
+        self.wait_for_shift()?;
+        self.frames(30);
+        self.need("Get off")?;
+        self.picture("riding");
+        let first = self.ride()?.stance;
+        let size = self.game.ctx.content_rect().size();
+        let spots = (0..180).map(|i| {
+            let share = vec2(0.05 + 0.1 * (i % 10) as f32, 0.95 - 0.05 * (i / 10) as f32);
+            (size * share).to_pos2()
+        });
+        for at in spots {
+            self.events.push(Event::PointerMoved(at));
+            self.frames(2);
+            if self.ride()?.aimed.is_some() {
+                self.picture("a free seat");
+                self.click_at(at);
+                break;
+            }
+        }
+        let other = |s| s != first && matches!(s, Stance::Seat { .. });
+        self.settles("a click on a free seat does not lead there", other)?;
+        self.tap(Command::Walk)?;
+        let stands = |s| matches!(s, Stance::Aisle { .. });
+        self.settles("the rider does not stand up", stands)?;
+        let before = self.ride()?.stance;
+        self.hold(Command::Accelerate, 40)?;
+        let moved = self.ride()?.stance != before;
+        self.expect(moved, "the rider does not walk through the aisle");
+        self.tap(Command::RearDoor)?;
+        let out = |s| matches!(s, Stance::Ground { .. });
+        self.settles("the rider does not get off at the first stop", out)?;
+        self.frames(5);
+        self.picture("off the bus");
+        self.tap(Command::FrontDoor)?;
+        self.settles("the rider does not get back on", stands)?;
+        self.press(KeyCode::Escape);
+        self.frames(3);
+        self.picture("pause on a ride");
+        self.click("Continue")?;
+        self.expect(self.game.playing(), "the ride does not go on");
+        self.press(KeyCode::Escape);
+        self.click("End the ride")?;
         self.title()
     }
 
