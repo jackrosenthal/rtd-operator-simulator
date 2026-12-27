@@ -429,6 +429,18 @@ pub(super) fn walled(path: &[Vec3]) -> bool {
     points.all(|p| beside(p.truncate())) && path.last().is_some_and(|p| beside(p.truncate()))
 }
 
+/// Whether a wall with surveyed heights stands for a face of cut ground.
+pub(crate) fn faces(corners: [DVec2; 3]) -> bool {
+    /// Between the outline of a cut and the middle of the wall.
+    const OFF: f32 = 0.75;
+    corners.into_iter().map(DVec2::as_vec2).all(|p| {
+        KNOWN.iter().any(|k| {
+            let mut walls = k.wall.iter().filter(|w| w.surveyed());
+            walls.any(|w| w.distance(p) < OFF) || k.underpass.iter().any(|u| u.faces(p, OFF))
+        })
+    })
+}
+
 /// Outlines of paving and beds, by the tiles which they touch.
 static COVERED: LazyLock<FxHashMap<TileId, Vec<&'static Outline>>> = LazyLock::new(|| {
     let mut tiles: FxHashMap<TileId, Vec<_>> = FxHashMap::default();

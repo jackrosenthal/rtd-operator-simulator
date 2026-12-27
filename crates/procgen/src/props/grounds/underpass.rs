@@ -120,6 +120,14 @@ impl Underpass {
         far < self.wide / 2.0 + 3.0
     }
 
+    /// Whether a place lies along the wall of a portal.
+    pub(super) fn faces(&self, p: Vec2, off: f32) -> bool {
+        self.portal.iter().any(|w| {
+            let [a, b] = w.face.map(Vec2::from);
+            crate::kit::segment(p, a, b).0 < off
+        })
+    }
+
     /// Where the wall at `side` meters left of the middle meets the face of a
     /// portal, moved into the box by `back`.
     fn corner(&self, end: usize, side: f32, back: f32) -> Vec2 {

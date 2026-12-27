@@ -667,6 +667,7 @@ fn row(s: &mut Site, decks: &[Vec<Vec2>], a: Vec3, b: Vec3, share: f32) {
         };
         if !r.chance(thick)
             || s.streets.front(at.truncate(), 40.0).is_none()
+            || super::grounds::covers(at.truncate().as_dvec2())
             || hall(at)
             || decks.iter().any(|d| contains(d, at.truncate()))
         {

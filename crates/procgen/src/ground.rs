@@ -1821,6 +1821,10 @@ fn cut(
     let mut abreast = Abreast::new(roads, &urban.streets, tile.id.origin());
     for t in &sheet.triangles {
         let mut t = *t;
+        let at = |i: u32| tile.id.origin() + sheet.positions[i as usize].truncate().as_dvec2();
+        if t.ground == Ground::Wall && grounds::faces(t.v.map(at)) {
+            continue;
+        }
         if t.ground == (Ground::Median { planted: true }) {
             let sum: Vec2 = (t.v.iter())
                 .map(|&i| sheet.positions[i as usize].truncate())

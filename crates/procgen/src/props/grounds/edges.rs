@@ -134,6 +134,10 @@ impl Wall {
         start(&self.line)
     }
 
+    pub(super) fn surveyed(&self) -> bool {
+        !self.top.is_empty()
+    }
+
     /// Pieces with surveyed tops, which stop a bus.
     pub(super) fn solids(&self) -> impl Iterator<Item = ([Vec2; 2], [f32; 2])> {
         let pieces = self.line.windows(2).enumerate();
