@@ -479,8 +479,7 @@ fn mesh(
         if paved && in_boulder((origin + center.as_dvec2()).as_vec2()) {
             material = m.island;
         }
-        let fast = |e: EdgeIx| b.roads.edges[e.ix()].class == RoadClass::Motorway;
-        if t.edge.is_some_and(fast) || ground != t.ground {
+        if t.edge.is_some_and(|e| freeway(&b.roads, e)) || ground != t.ground {
             (material, look) = match look {
                 Look::Asphalt => (m.highway, Look::FastAsphalt),
                 Look::Street => (material, Look::FastConcrete),
@@ -1685,6 +1684,19 @@ fn cut(
         }));
     }
     (cutter.positions, out)
+}
+
+/// Whether a road has the pavement of a freeway.  Ramps have the pavement of
+/// the street where they begin or end.
+fn freeway(roads: &RoadGraph, e: EdgeIx) -> bool {
+    let road = &roads.edges[e.ix()];
+    let street = |o: &EdgeIx| {
+        let class = roads.edges[o.ix()].class;
+        *o != e && class <= RoadClass::Tertiary && class != RoadClass::Motorway
+    };
+    let ends = [road.from, road.to].into_iter();
+    let mut others = ends.flat_map(|n| &roads.nodes[n.ix()].edges);
+    road.class == RoadClass::Motorway && !(road.link && others.any(street))
 }
 
 /// Whether the survey says more about the ground than the kind of area does.
