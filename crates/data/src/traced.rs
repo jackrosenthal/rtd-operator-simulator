@@ -258,12 +258,12 @@ impl Street {
             if b.from() - a.to() > GAP {
                 break;
             }
-            let start = follow(&row, &b.row(b.from()));
+            let start = b.row(b.from());
             if s < b.from() {
                 let t = (s - a.to()) / (b.from() - a.to());
-                return mix(&row, &start, t);
+                return mix(&row, &follow(&row, &start, &start), t);
             }
-            row = follow(&row, &b.row(s));
+            row = follow(&row, &start, &b.row(s));
             k += 1;
         }
         while s < self.sections[k].from() && k > 0 {
@@ -271,12 +271,12 @@ impl Street {
             if a.from() - b.to() > GAP {
                 break;
             }
-            let start = follow(&row, &b.row(b.to()));
+            let start = b.row(b.to());
             if s > b.to() {
                 let t = (a.from() - s) / (a.from() - b.to());
-                return mix(&row, &start, t);
+                return mix(&row, &follow(&row, &start, &start), t);
             }
-            row = follow(&row, &b.row(s));
+            row = follow(&row, &start, &b.row(s));
             k -= 1;
         }
         row
@@ -311,13 +311,14 @@ fn mix(a: &[f64], b: &[f64], t: f64) -> Vec<f64> {
     a.iter().zip(b).map(|(a, b)| a + (b - a) * t).collect()
 }
 
-/// Lays borders along those of another section.  Borders which the other
+/// Lays borders along those of another section, which lie at `other` where the
+/// two sections meet, and at `there` farther on.  Borders which the other
 /// section lacks move with their neighbors, and end between them.
-fn follow(mine: &[f64], other: &[f64]) -> Vec<f64> {
+fn follow(mine: &[f64], other: &[f64], there: &[f64]) -> Vec<f64> {
     let (n, m) = (mine.len(), other.len());
-    let mut to: Vec<Option<f64>> = vec![None; n];
-    to[0] = Some(other[0]);
-    to[n - 1] = Some(other[m - 1]);
+    let mut to: Vec<Option<usize>> = vec![None; n];
+    to[0] = Some(0);
+    to[n - 1] = Some(m - 1);
     // The most pairs in order, and then the closest.
     let mut best = vec![vec![(0i32, 0.0f64, None::<(usize, usize)>); m]; n];
     let worth = |c: &(i32, f64, Option<(usize, usize)>)| f64::from(c.0) * ASIDE - c.1;
@@ -339,21 +340,23 @@ fn follow(mine: &[f64], other: &[f64]) -> Vec<f64> {
     if n > 2 && m > 2 {
         let mut cell = best[n - 2][m - 2].2;
         while let Some((i, j)) = cell {
-            to[i] = Some(other[j]);
+            to[i] = Some(j);
             cell = best[i - 1][j - 1].2;
         }
     }
-    let known: Vec<(usize, f64)> = (0..n).filter_map(|i| Some((i, to[i]?))).collect();
+    let known: Vec<(usize, usize)> = (0..n).filter_map(|i| Some((i, to[i]?))).collect();
     let mut out = vec![0.0; n];
     for w in known.windows(2) {
-        let ((a, left), (b, right)) = (w[0], w[1]);
+        let ((a, p), (b, q)) = (w[0], w[1]);
+        let (left, right) = (there[p], there[q]);
         out[a] = left;
         out[b] = right;
         for i in a + 1..b {
             // A lane which ends leaves its border to the one beside it.
-            let same = [left, right]
+            let same = [p, q]
                 .into_iter()
-                .find(|x| (x - mine[i]).abs() < ASIDE);
+                .find(|&j| (other[j] - mine[i]).abs() < ASIDE)
+                .map(|j| there[j]);
             let by = if mine[a] - mine[i] < mine[i] - mine[b] {
                 left - mine[a]
             } else {
@@ -1121,11 +1124,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn lines_which_meet_farther_on_stay_a_pair() {
+        // A painted median narrows to a tip, and the curb lane ends.
+        let median = [5.4, 1.5, -0.3, -5.0, -7.0];
+        let next = [5.4, 1.5, -0.3, -7.0];
+        let tip = [5.4, 1.4, 1.3, -5.6];
+        assert_eq!(follow(&median, &next, &tip)[..3], tip[..3]);
+    }
+
+    #[test]
     fn a_pocket_opens_from_the_lane_beside_it() {
         // Two lanes go on, and a turn lane begins at the curb.
         let with_pocket = [3.0, 0.0, -3.0, -6.0];
         let before = [3.1, 0.2, -3.1];
-        let row = follow(&with_pocket, &before);
+        let row = follow(&with_pocket, &before, &before);
         assert_eq!(row, vec![3.1, 0.2, -3.1, -3.1]);
     }
 
