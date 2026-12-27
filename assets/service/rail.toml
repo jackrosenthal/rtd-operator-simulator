@@ -207,7 +207,7 @@ parent_station = "33715"
 platform = "island and side"
 berths = [
   { stop_id = "24894", lines = ["C"], travel = "north", lat = 39.612258, lon = -105.014684, doors = "left", confidence = "inferred" },
-  { stop_id = "25438", lines = ["C"], travel = "south", lat = 39.611761, lon = -105.015065, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "25438", lines = ["C"], travel = "south", lat = 39.611761, lon = -105.015065, doors = "right", also = "left", confidence = "inferred" },
 ]
 
 [[station]]
@@ -262,7 +262,7 @@ mode = "light-rail"
 parent_station = "33704"
 platform = "island and side"
 berths = [
-  { stop_id = "23042", lines = ["C", "E", "H", "L"], travel = "north", lat = 39.708706, lon = -104.993143, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "23042", lines = ["C", "E", "H", "L"], travel = "north", lat = 39.708706, lon = -104.993143, doors = "right", also = "left", confidence = "inferred" },
   { stop_id = "23060", lines = ["C", "E", "H", "L"], travel = "south", lat = 39.708196, lon = -104.992785, doors = "left", confidence = "inferred" },
 ]
 
@@ -273,7 +273,7 @@ mode = "light-rail"
 parent_station = "34109"
 platform = "island and side"
 berths = [
-  { stop_id = "23043", lines = ["C", "E", "H", "L"], travel = "north", lat = 39.732222, lon = -105.005654, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "23043", lines = ["C", "E", "H", "L"], travel = "north", lat = 39.732222, lon = -105.005654, doors = "right", also = "left", confidence = "inferred" },
   { stop_id = "23059", lines = ["C", "E", "H", "L"], travel = "south", lat = 39.731664, lon = -105.005549, doors = "left", confidence = "inferred" },
 ]
 
@@ -284,8 +284,8 @@ mode = "light-rail"
 parent_station = "34112"
 platform = "island and two side"
 berths = [
-  { stop_id = "25427", lines = ["C", "E", "W"], travel = "north", lat = 39.742027, lon = -105.010937, doors = "left", also = "right", confidence = "assumed" },
-  { stop_id = "25431", lines = ["C", "E", "W"], travel = "south", lat = 39.741316, lon = -105.010685, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "25427", lines = ["C", "E", "W"], travel = "north", lat = 39.742027, lon = -105.010937, doors = "right", also = "left", confidence = "inferred" },
+  { stop_id = "25431", lines = ["C", "E", "W"], travel = "south", lat = 39.741316, lon = -105.010685, doors = "right", also = "left", confidence = "inferred" },
 ]
 
 [[station]]
@@ -295,8 +295,8 @@ mode = "light-rail"
 parent_station = "34111"
 platform = "island and side"
 berths = [
-  { stop_id = "25428", lines = ["C", "E", "W"], travel = "north", lat = 39.743543, lon = -105.013526, doors = "left", also = "right", confidence = "assumed" },
-  { stop_id = "25432", lines = ["C", "E", "W"], travel = "south", lat = 39.743342, lon = -105.012761, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "25428", lines = ["C", "E", "W"], travel = "north", lat = 39.743543, lon = -105.013526, doors = "right", also = "left", confidence = "inferred" },
+  { stop_id = "25432", lines = ["C", "E", "W"], travel = "south", lat = 39.743342, lon = -105.012761, doors = "right", also = "left", confidence = "inferred" },
 ]
 
 [[station]]
@@ -504,7 +504,7 @@ mode = "light-rail"
 parent_station = "34677"
 platform = "island and side"
 berths = [
-  { stop_id = "34574", lines = ["H", "R"], travel = "north", lat = 39.673649, lon = -104.826472, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "34574", lines = ["H", "R"], travel = "north", lat = 39.673649, lon = -104.826472, doors = "right", also = "left", confidence = "inferred" },
   { stop_id = "34575", lines = ["H", "R"], travel = "south", lat = 39.672974, lon = -104.827232, doors = "left", confidence = "inferred" },
 ]
 

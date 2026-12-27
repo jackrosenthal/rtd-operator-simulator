@@ -100,7 +100,8 @@ side for each direction.  Door sides come from comparing OpenStreetMap platforms
 with Wikipedia's station descriptions, so all are **I** or **A**.
 
 - **Two-sided stations.**  Some tracks have a platform on both sides, e.g.,
-  Auraria West.  The game opens the center platform side.  **A**
+  Auraria West.  Riders use the platform with the high block, which is mostly
+  the outer one.  **C** for the places of the blocks, **I** for the doors
 - **Olde Town Arvada.**  One track serves two staggered platforms.  The
   westbound door side is unknown.
 - **Union Station.**  Light rail arrives on Track 11 and leaves from Track 12, on
