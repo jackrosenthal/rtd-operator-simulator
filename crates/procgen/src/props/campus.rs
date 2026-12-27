@@ -97,7 +97,7 @@ pub(super) fn banner_pole(b: &mut Builder, p: &Palette, sides: u32) {
 pub(super) fn stair_vault(b: &mut Builder, p: &Palette, fine: bool) {
     const HALF: Vec2 = Vec2::new(5.2, 1.5);
     const FOOT: f32 = 0.6;
-    const RISE: f32 = 0.95;
+    const RISE: f32 = 0.75;
     const RIBS: u32 = 9;
     let milk = p.painted(rgb(0xc3cbcb));
     let black = p.painted(rgb(0x1f2022));

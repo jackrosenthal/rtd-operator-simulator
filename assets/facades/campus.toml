@@ -95,3 +95,79 @@ rows = [
   { at = [2.3, 5.9], v = 0.4, w = 3.0, h = 2.4, glass = "Shop", frame = "3f6fa8", lights = [3, 1] },
 ]
 awnings = [{ at = [4.1], w = 8.0, v = [2.9, 4.2], out = 1.5, cloth = "e4e4e0" }]
+
+[[building]]
+name = "Walgreens"
+address = "1111 Broadway"
+evidence = """Photos from a car in October 2025 show the front on Broadway: a deep
+eave with lamps, wood posts, plaster, and the red sign.  The side on College
+Avenue shows at an angle, so the windows there are a guess."""
+sources = ["reference-images/cu-boulder-broadway/broadway-094.jpg"]
+side = "Stucco 8c7f70"
+coping = "Paint cfc9bb"
+part = [{ at = [-23507.0, 28326.0], fronts = true, blind = true, height = 5.9, parapet = 0.3 }]
+
+# Along Broadway.
+[[building.front]]
+lines = [[[-23489.2, 28315.8], [-23489.2, 28337.4]]]
+v = [0.0, 5.9]
+walls = [[6.0, "Stucco 8c7f70"]]
+rows = [{ at = [2.0, 5.6], v = 0.8, w = 3.1, h = 3.9, glass = "Shop", frame = "3a332c", lights = [2, 3] }]
+piers = [{ at = { n = 7 }, w = 0.42, v = [0.0, 5.0], out = 0.14, finish = "Matte 8f5c33" }]
+panels = [{ u = [18.4, 0.0], v = [0.0, 5.0], finish = "Stucco 3f3d3b" }]
+blocks = [{ u = [0.0, 23.2], v = [5.0, 5.75], out = [0.0, 1.8], finish = "Paint cfc9bb" }]
+signs = [{ text = "Walgreens", at = [15.6], v = 3.35, h = 0.5, out = 0.12, font = "Script", color = "ff3524", lit = true }]
+lamps = [{ at = { n = 6 }, v = 4.85, color = "4a4640", candela = 140.0 }]
+
+# Along College Avenue.
+[[building.front]]
+lines = [[[-23525.6, 28315.8], [-23489.2, 28315.8]]]
+v = [0.0, 5.9]
+walls = [[6.0, "Stucco 8c7f70"]]
+rows = [{ at = { n = 5, inset = [9.0, 1.0] }, v = 0.5, w = 3.6, h = 4.1, glass = "Shop", frame = "3a332c", lights = [3, 2] }]
+piers = [{ at = { n = 9 }, w = 0.42, v = [0.0, 5.0], out = 0.14, finish = "Matte 8f5c33" }]
+blocks = [{ u = [0.0, 38.2], v = [5.0, 5.75], out = [0.0, 1.8], finish = "Paint cfc9bb" }]
+lamps = [{ at = { n = 9 }, v = 4.85, color = "4a4640", candela = 140.0 }]
+
+[[building]]
+name = "Shops north of College Avenue"
+address = "1121 Broadway"
+evidence = """Photos from a car in October 2025 show the dark front and the blue
+side with the wood relief.  The boards of the shops carry pictures, so they are
+left plain."""
+sources = ["reference-images/cu-boulder-broadway/broadway-096.jpg"]
+side = "Paint 8f8f8c"
+coping = "Paint 3b3a39"
+part = [{ at = [-23512.0, 28356.0], fronts = true, blind = true, parapet = 0.2 }]
+
+# The blue side.
+[[building.front]]
+lines = [[[-23523.9, 28348.5], [-23496.0, 28348.5]]]
+v = [0.0, 7.9]
+walls = [[8.0, "Paint 5a9bd0"]]
+panels = [
+  { u = [18.6, 25.0], v = [0.0, 7.2], finish = "Paint a19a92" },
+  { u = [25.0, 0.0], v = [0.0, 7.2], out = 0.1, finish = "Sandstone 97705c" },
+  { u = [25.3, 27.6], v = [3.7, 6.6], out = 0.22, finish = "Paint d9dad4" },
+]
+boards = [{ u = [19.0, 24.6], v = [3.1, 6.9], board = 0.3, bay = 0.8, gap = "a19a92", colors = ["7b5a3c", "a19a92", "4f3a2a", "b08a62", "a19a92", "5d5249"] }]
+blocks = [{ u = [8.0, 29.0], v = [7.2, 7.75], out = [0.0, 1.1], finish = "Paint 4b4844" }]
+
+# Along Broadway.
+[[building.front]]
+lines = [[[-23496.0, 28348.5], [-23502.9, 28360.6]]]
+v = [0.0, 7.9]
+walls = [[8.0, "Paint 5d5b58"]]
+rows = [
+  { at = { n = 8, inset = [2.6, 0.6] }, v = 4.9, w = 1.2, h = 1.6, glass = "Office", frame = "2b2a29", lights = [1, 1] },
+  { at = [4.0, 7.6, 11.4], v = 0.3, w = 3.2, h = 2.5, glass = "Shop", frame = "6b4a2c", lights = [3, 1] },
+]
+panels = [
+  { u = [0.3, 1.7], v = [2.0, 3.0], out = 0.12, finish = "Paint 2f8f92" },
+  { u = [0.3, 1.7], v = [0.9, 1.9], out = 0.12, finish = "Paint d0b33a" },
+  { u = [3.4, 5.0], v = [3.1, 4.6], out = 0.12, finish = "Paint 1f2124" },
+  { u = [5.6, 7.8], v = [3.6, 4.3], out = 0.12, finish = "Paint 8d1f2c" },
+  { u = [7.8, 8.9], v = [3.6, 4.3], out = 0.12, finish = "Paint dededa" },
+]
+blocks = [{ u = [0.0, 0.0], v = [7.2, 7.75], out = [0.0, 1.1], finish = "Paint 4b4844" }]
+lamps = [{ at = { n = 4 }, v = 3.0, color = "2b2a29", candela = 90.0 }]
