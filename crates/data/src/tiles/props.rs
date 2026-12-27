@@ -530,24 +530,28 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
             let places = places.take_while(|s| *s < most).map(|s| {
                 let (p, back) = geom::point_at(&line, &cum, s);
                 let right = geom::left(back);
-                let mast = (0..5)
+                let beside = (0..5)
                     .map(|k| p + right * (half + 1.0 + 0.5 * f64::from(k)))
-                    .find(|q| !env.on_street(*q, 0.2))
-                    .unwrap_or(p + right * (half + 1.0));
+                    .find(|q| !env.on_street(*q, 0.2));
+                let mast = beside.unwrap_or(p + right * (half + 1.0));
                 let z = env.grader.surface(p);
                 let tip = p + right * end;
                 let arm = (0..=8)
                     .map(|k| room(mast.lerp(tip, f64::from(k) / 8.0), z))
                     .fold(f64::MAX, f64::min);
                 let spare = (room(mast, z) - ROOM[0]).min(arm - ROOM[1]);
-                (spare, mast, back)
+                (spare, mast, back, beside.is_some())
             });
-            let places: Vec<(f64, DVec2, DVec2)> = places.collect();
-            let clear = places.iter().find(|q| q.0 >= 0.0);
-            let best = clear.or_else(|| places.iter().max_by(|a, b| a.0.total_cmp(&b.0)));
-            if let Some(&(spare, mast, back)) = best
-                && spare > TIGHT - ROOM[1]
-            {
+            // Another street may join right behind the crossing.  A mast in the
+            // corner, closer to the track, beats one in that street.
+            let (beside, inside): (Vec<_>, Vec<_>) =
+                places.filter(|q| q.0 > TIGHT - ROOM[1]).partition(|q| q.3);
+            let best = [beside, inside].into_iter().find_map(|places| {
+                let clear = places.iter().find(|q| q.0 >= 0.0);
+                let best = clear.or_else(|| places.iter().max_by(|a, b| a.0.total_cmp(&b.0)));
+                best.copied()
+            });
+            if let Some((_, mast, back, _)) = best {
                 let z = env.grader.surface(mast);
                 out.put(mast, z, back, PropKind::CrossingGate);
             }
