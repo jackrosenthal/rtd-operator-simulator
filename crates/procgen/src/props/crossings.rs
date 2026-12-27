@@ -191,7 +191,8 @@ fn wires(
     commuter: bool,
 ) {
     let steps = (total / 6.0).ceil().max(1.0) as usize;
-    let copper = Skin::new(s.lib.palette.paint, rgb(0x3b3531));
+    let copper = |r: f32| s.lib.palette.wire(rgb(0x3b3531), r);
+    let (cable, dropper) = (copper(0.011), copper(0.005));
     let mut path = Vec::with_capacity(steps + 1);
     for i in 0..=steps {
         let d = total * i as f32 / steps as f32;
@@ -226,12 +227,12 @@ fn wires(
         })
         .unzip();
     for (b, sides) in [(&mut s.near, 4), (&mut s.far, 3)] {
-        b.pipe(copper, &contact, 0.011, sides);
-        b.pipe(copper, &messenger, 0.011, sides);
+        b.pipe(cable, &contact, 0.011, sides);
+        b.pipe(cable, &messenger, 0.011, sides);
     }
     for i in (1..steps).step_by(2) {
         s.near
-            .tube(copper, contact[i], messenger[i], 0.005, 0.005, 3, false);
+            .tube(dropper, contact[i], messenger[i], 0.005, 0.005, 3, false);
     }
 }
 
