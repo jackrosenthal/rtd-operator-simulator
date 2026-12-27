@@ -890,6 +890,22 @@ fn shown(street: &Street, k: usize) -> (f64, f64) {
     (all[first].from(), all[last.map_or(k, |i| i + 1)].to())
 }
 
+/// Adds the painted strips and turn lanes between two halves of a street to the
+/// lanes of one half, up to a median.  Without a median, the half along the line
+/// takes them all.
+fn with_strips(lanes: &[TracedLane], mine: (usize, usize), along: bool) -> (usize, usize) {
+    let paved = |l: &&TracedLane| l.along.is_none() && l.kind != LaneKind::Median;
+    let (first, last) = mine;
+    if along {
+        let strips = lanes[..first].iter().rev().take_while(paved).count();
+        return (first - strips, last);
+    }
+    let strips = lanes[last + 1..].iter().take_while(paved).count();
+    let next = lanes.get(last + 1 + strips);
+    let ends = next.is_some_and(|l| l.kind == LaneKind::Median);
+    (first, if ends { last + strips } else { last })
+}
+
 /// A piece with lanes, before the ends are placed.
 struct Laid {
     piece: Piece,
@@ -944,6 +960,12 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
     if !sec.lanes[first..=last].iter().any(|l| travel(l.kind)) {
         return None;
     }
+    let mine = (first, last);
+    let (first, last) = if half {
+        with_strips(&sec.lanes, mine, along)
+    } else {
+        mine
+    };
     let (from, to) = piece.span;
     let n = ((to - from) / STEP).ceil().max(1.0) as usize;
     let mut s: Vec<f64> = (0..=n)
@@ -964,7 +986,7 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
     let mut lanes: Vec<Lane> = (first..=last)
         .map(|i| Lane {
             kind: sec.lanes[i].kind,
-            forward: sec.lanes[i].along.unwrap_or(true) == piece.along,
+            forward: sec.lanes[i].along.unwrap_or(!half || along) == piece.along,
             width: width(i - first),
             turns: sec.lanes[i].turns,
         })
@@ -975,13 +997,14 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
         paint.reverse();
     }
     let rows = shown(street, k);
+    let centers = |r: &Vec<f64>| middle(&r[mine.0 - first..=mine.1 + 1 - first]);
     Some(Laid {
         curbs: sec.curbs,
         open: [rows.0 - from, to - rows.1].map(|d| d.max(0.0)),
         both,
         lanes,
         paint,
-        mid: steady(&s, &at.iter().map(|r| middle(r)).collect::<Vec<_>>()),
+        mid: steady(&s, &at.iter().map(centers).collect::<Vec<_>>()),
         s,
         at,
         piece,
@@ -1368,6 +1391,20 @@ mod tests {
         ));
         let kept: Vec<usize> = shares(&s, (100.0, 300.0)).iter().map(|x| x.0).collect();
         assert_eq!(kept, [0, 1, 2, 4]);
+    }
+
+    #[test]
+    fn one_half_takes_a_painted_strip() {
+        let s = street(
+            "curb <drive yy shoulder yy >drive curb\n100 5 1 -1 -5\n200 5 1 -1 -5\n\
+             curb <drive yy shoulder curb median curb >drive curb\n\
+             200 6 3 2 -2 -6\n300 6 3 2 -2 -6\n",
+        );
+        let [a, b] = [0, 1].map(|i| &s.sections[i].lanes);
+        assert_eq!(with_strips(a, (2, 2), true), (1, 2));
+        assert_eq!(with_strips(a, (0, 0), false), (0, 0));
+        assert_eq!(with_strips(b, (3, 3), true), (3, 3));
+        assert_eq!(with_strips(b, (0, 0), false), (0, 1));
     }
 
     #[test]
