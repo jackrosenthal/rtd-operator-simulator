@@ -55,3 +55,4 @@ map 2273 2340 <drive:through+right <bus median >bus >drive:through+right
 map 2348 2360 <drive <shoulder <bus median >bus >drive:through+right
 map 2363 2408 <drive:through+right median <bus median >bus >drive:through+right
 map 2408 2529 <drive:through+right <bus median >bus >drive:through+right
+gap 0 2529 LYNX center bus lanes, stations, and their construction, which are laid apart from this area

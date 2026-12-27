@@ -2,3 +2,65 @@ street East 35th Avenue
 line 39.7656477,-104.9137589 39.7656458,-104.9141156 39.7656439,-104.9147556 39.7656400,-104.9156569 39.7656383,-104.9161928 39.7656369,-104.9168633 39.7656297,-104.9184841 39.7656218,-104.9207566 39.7656184,-104.9214361 39.7656118,-104.9224346 39.7656105,-104.9227059 39.7656088,-104.9235231 39.7656081,-104.9241684 39.7656048,-104.9248085 39.7656034,-104.9251929 39.7656014,-104.9262996 39.7655985,-104.9270515 39.7655957,-104.9282721 39.7655943,-104.9285766 39.7655901,-104.9290580 39.7655892,-104.9292458 39.7655895,-104.9294095 39.7655919,-104.9298524 39.7655919,-104.9303502 39.7655923,-104.9305228 39.7655941,-104.9308027 39.7655974,-104.9311435 39.7656004,-104.9313424 39.7656045,-104.9314938 39.7656071,-104.9315624 39.7656101,-104.9316283 39.7656140,-104.9316973 39.7656183,-104.9317646
 trips 27
 map 0 1543 <parking <drive >drive >parking
+photo esri 262 482 aligned
+photo esri 734 789 aligned
+note 262 482 rebuilt since 2022: raised medians replace the bike lanes; read from the newer photo from November 13, 2025
+note 281 342 trees hide most of the median and the crosswalks here in the newer photo; the median shows at 280, 293 to 296, and 318
+note 616 647 painted corners in the newer photo take the bike lane on the right
+note 734 775 the newer photo shows a raised median and a painted taper; a tree hides the taper from 766
+0 17 curb <bike solid@3.4 <drive ydash@0 >drive solid@-3.2 >bike curb
+38 117 curb <bike solid@3.4 <drive ydash@0/.1 >drive solid@-3.2 >bike curb
+137 216 curb <bike solid@3.4 <drive ydash@.1/0 >drive solid@-3.2 >bike curb
+236 261 curb <bike solid@3.4 <drive ydash@.05 >drive solid@-3.2 >bike curb
+261 271 curb <bike solid@3.5 <drive yy@.15 >drive solid@-3.2 >bike curb
+271 280 curb@=5.5 <drive yy@.15 >drive solid@-3.2 >bike curb
+280 318 curb <drive curb@=.8 median curb@=-.5 >drive curb
+stop > 318.4
+walk 322.7
+walk 340.8
+stop < 342.4
+343.5 357 curb <drive curb@=1.25 median curb@=-.35 >drive curb
+357 406 curb <drive curb@=1.15 median curb@=-.95 >drive curb
+406 420.5 curb <drive curb@=1.05 median curb@=-.45 >drive curb
+stop > 421.2
+walk 424.2
+walk 442.6
+stop < 445.7
+446.5 458 curb <drive curb@=1.25 median curb@=-.4 >drive curb
+458 482 curb <drive yy@.25 >drive curb
+485 522 curb <bike solid@3.55 <drive ydash@.2 >drive solid@-3.2 >bike curb
+walk 542.9/540.9
+545.5 616 curb <bike solid@3.6 <drive ydash@.2 >drive solid@-3.1 >bike curb
+walk 598.2
+616 623 curb <bike solid@3.6 <drive ydash@.2 >drive solid@-3.1 >shoulder curb
+640 647 curb <bike solid@3.6 <drive ydash@.15 >drive solid@-3.1 >shoulder curb
+647 690 curb <bike solid@3.6 <drive ydash@.1 >drive solid@-3.2 >bike curb
+690 721 curb <bike solid@3.6 <drive yy@.05 >drive solid@-3.2 >bike curb
+stop > 721.9
+walk 724.9
+walk 744.4
+746.5 752.5 curb <bike solid@=4.85 <drive curb@=1.6 median curb@=-1.3 >drive solid@=-4.85 >bike curb
+752.5 760 curb <bike solid@=4.85 <drive yy@=1.6/1.45 <shoulder yy@=-1.3 >drive solid@=-4.85 >bike curb
+760 775 curb <bike dots@=4.85/3.45 <drive yy@=1.4/.2 <shoulder yy@=-1.3/-.1 >drive dots@=-4.85/-3.25 >bike curb
+775 820 curb <parking solid@5 <bike solid@3.45 <drive ydash@.05 >drive solid@-3.25 >bike solid@-4.8 >parking curb
+841 868 curb <parking solid@5 <bike solid@3.45 <drive ydash@.05 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+890 912 curb <bike solid@3.9/3.7 <drive ydash@.15 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+912 919 curb <bike solid@3.65 <drive ydash@.15 >drive solid@-3.1 >bike solid@-4.6 >shoulder curb
+941 976 curb <bike solid@3.5 <drive ydash@.15 >drive solid@-3.2 >bike curb
+976 1010 curb <bike dots@3.45 <drive ydash@.15 >drive solid@-3.2 >bike curb
+1010 1019 curb <bike solid@3.45 <drive ydash@.15 >drive solid@-3.2 >bike curb
+1040.5 1091 curb <bike solid@3.4 <drive ydash@.1 >drive solid@-3.3 >bike curb
+1091 1118 curb <bike solid@3.4 <drive ydash@0 >drive dots@-3.4 >bike curb
+1144 1224 curb <bike solid@3.4 <drive ydash@.1 >drive solid@-3.2 >bike curb
+1245 1306 curb <bike solid@3.4/3.2 <drive ydash@.1/-.2 >drive solid@-3.2/-3.55 >bike curb
+1306 1318 curb <shoulder solid@=4.75 <bike solid@3.15 <drive ydash@-.25 >drive solid@-3.6 >bike curb
+1318 1326 curb <shoulder solid@=4.75/5.1/6.1 <bike solid@3.1 <drive ydash@-.3 >drive solid@-3.7 >bike curb
+1352.5 1362 curb <bike solid@3.3 <drive ydash@-.1 >drive solid@-3.5 >bike curb
+1362 1390 curb <bike solid@3.4/3.6 <drive ydash@0/.1 >drive dots@-3.5/-3.3 >bike curb
+1390 1424 curb <bike solid@3.6 <drive ydash@.1/.25 >drive solid@-3.3/-3 >bike curb
+1450 1511 curb <bike solid@3.75 <drive ydash@.25/-.2 >drive solid@-3/-3.7 >bike curb
+1511 1518 curb <bike solid@3.75 <drive yy@-.2/-.1 >drive solid@-3.6 >bike curb
+1518 1532 curb <bike solid@3.7 <drive yy@-.1/.3 >drive dots@-3.6/-3.1 >bike curb
+stop > 1533.7
+walk 1536.7
+good 280 280.1

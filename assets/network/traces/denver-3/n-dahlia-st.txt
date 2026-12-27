@@ -2,3 +2,11 @@ street North Dahlia Street
 line 39.7655800,-104.9318250 39.7654914,-104.9318339 39.7654075,-104.9318406 39.7653277,-104.9318450 39.7652470,-104.9318477 39.7651842,-104.9318488 39.7651124,-104.9318493 39.7647983,-104.9318488 39.7645197,-104.9318495
 trips 69
 map 0 118 <parking <drive >drive >parking
+walk 5.7/2.6
+stop < 10.8
+12 27 curb <shoulder none@4.4 <drive yy@-1/-0.3 >drive none@-4.8 >shoulder curb
+27 96 curb <parking none@4.5 <drive ydash@0/0.15 >drive none@-4.8 >parking curb
+96 109 curb <parking none@4.5 <drive yy@0.25 >drive none@-4.8 >parking curb
+note 12 109 cars park at both curbs without a painted line
+stop > 110.2/109.9
+walk 115.6/112.6

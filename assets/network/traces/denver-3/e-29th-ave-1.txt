@@ -7,3 +7,65 @@ map 442 809 <parking <drive >drive
 map 809 1187 <parking <drive >drive >parking
 map 1187 1199 <drive >drive
 map 1199 2022 <parking <drive >drive >parking
+photo esri 1141.8 1264
+shift 1141 2022 0.05
+note 0 1141 no paint but at crosswalks; cars park at both curbs, and traffic shares the middle
+note 1142 1264 new left-turn lanes at Colorado, read from the newer photo from November 13, 2025; trees hide the lines at 1148 to 1157 and 1252 to 1262
+note 1142 1173 the left lane's stop bar lies at 1170.7, and a second thin line at -2.6 runs beside the white one
+4 19 curb <parking none@2.5 <drive none@.1 >drive none@-2.3 >parking curb
+37 116 curb <parking none@2.5 <drive none@.1 >drive none@-2.3 >parking curb
+walk 126.3
+walk 140.6
+148 225 curb <parking none@2.5 <drive none@.1 >drive none@-2.3 >parking curb
+243 320 curb <parking none@2.5 <drive none@.1 >drive none@-2.3 >parking curb
+341 380 curb <parking none@2.5 <drive none@.1 >drive none@-2.3 >parking curb
+380 417 curb <parking none@2.5/1.8/.7 <drive none@.1/-.6/-1.7 >drive none@-2.3/-3/-4 >parking curb
+walk 424.5
+walk 439.5
+stop < 443
+444 480 curb <parking none@3.2/2.6 <drive none@.9/.3 >drive none@-1.5/-2.1 >parking curb
+480 508 curb <parking none@2.5 <drive none@.2 >drive none@-2.3 >parking curb
+508 514 curb <shoulder none@2.5 <drive none@.2 >drive none@-2.3 >shoulder curb
+stop > 515.1
+walk 518
+walk 533.7
+stop < 536.6
+537 543 curb <shoulder none@2.6 <drive none@.2 >drive none@-2.3 >shoulder curb
+543 611 curb <parking none@2.5 <drive none@.2 >drive none@-2.3 >parking curb
+631 706 curb <parking none@2.5 <drive none@.2 >drive none@-2.3 >parking curb
+725 799 curb <parking none@2.5 <drive none@.2 >drive none@-2.3 >parking curb
+819 892 curb <parking none@3 <drive none@.2 >drive none@-2.6 >parking curb
+914 988 curb <parking none@3 <drive none@.2 >drive none@-2.6 >parking curb
+1006 1083 curb <parking none@3 <drive none@.2 >drive none@-2.6 >parking curb
+1101 1141 curb <parking none@3 <drive none@.2 >drive none@-2.6 >parking curb
+1141.8 1173 curb <drive yy@=1.8/1.9 >drive:left solid@=-1.35 >drive curb
+stop > 1173.2
+walk 1175.8/1178.1
+walk 1207.6/1206.6
+stop < 1212.6/1212.1
+1213 1227 curb <drive solid@=2.2/1.8/1.4/.8 <drive:left yy@=-1/-1.4/-2.1/-2.8 >drive curb
+1227 1240 curb <drive none@.8/0 <drive:left yy@=-2.8/-3.1/-3.1 >drive curb
+1240 1251 curb@=3.7/4/4.6 <drive yy@=-3.1/-2.3/-1.1 >drive curb
+1251 1264 curb <drive yy@=-1.1/0/.75/1.35 >drive curb
+1264 1288 curb <drive yy@1.4/1.9/2/1.7/1 >drive curb
+1306 1335 curb <parking none@3.1 <drive yy@.1 >drive none@-3 >parking curb
+1335 1352 curb <parking none@3.1 <drive yy@.1 >drive none@-3 >shoulder curb
+1352 1380 curb <parking none@3.1 <drive yy@.1 >drive none@-3 >parking curb
+1380 1386 curb <shoulder none@3.1 <drive yy@.1 >drive none@-3 >shoulder curb
+stop > 1386.8
+walk 1388.5/1390
+walk 1407.8/1410.2
+stop < 1411/1412.2
+1412.5 1419 curb <shoulder none@3.1 <drive yy@.1 >drive none@-3 >shoulder curb
+1419 1489 curb <parking none@3.1 <drive yy@.1 >drive none@-3 >parking curb
+1508 1587 curb <parking none@3.1 <drive ydash@.1 >drive none@-3 >parking curb
+1607 1686 curb <parking none@3.5 <drive ydash@.1 >drive none@-3.3 >parking curb
+1707 1788 curb <parking none@3.5 <drive ydash@.2 >drive none@-3.3 >parking curb
+1807 1889 curb <parking none@3.5 <drive ydash@.3 >drive none@-3.3 >parking curb
+1907 1958 curb <parking none@3.5 <drive ydash@.3 >drive none@-3.3 >parking curb
+1958 1974 curb <parking none@3.5 <drive yy@.5/.7 >drive none@-3.3 >parking curb
+1974 1980.5 curb <shoulder none@3.5 <drive yy@.7/.8 >drive none@-3.3 >shoulder curb
+stop > 1981.5
+2005 2021 curb <parking none@3.5 <drive yy@.1/.3 >drive none@-3.3 >parking curb
+note 1142 1264 the newer photo lies 0.3 to 0.4 m to the right of the older one here, so the lines lie that much to the left of the paint in the newer one
+good 1264 1264.1

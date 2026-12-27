@@ -1,0 +1,186 @@
+street East 35th Avenue
+line 39.7656477,-104.9137589 39.7656458,-104.9141156 39.7656439,-104.9147556 39.7656400,-104.9156569 39.7656383,-104.9161928 39.7656369,-104.9168633 39.7656297,-104.9184841 39.7656218,-104.9207566 39.7656184,-104.9214361 39.7656118,-104.9224346 39.7656105,-104.9227059 39.7656088,-104.9235231 39.7656081,-104.9241684 39.7656048,-104.9248085 39.7656034,-104.9251929 39.7656014,-104.9262996 39.7655985,-104.9270515 39.7655957,-104.9282721 39.7655943,-104.9285766 39.7655901,-104.9290580 39.7655892,-104.9292458 39.7655895,-104.9294095 39.7655919,-104.9298524 39.7655919,-104.9303502 39.7655923,-104.9305228 39.7655941,-104.9308027 39.7655974,-104.9311435 39.7656004,-104.9313424 39.7656045,-104.9314938 39.7656071,-104.9315624 39.7656101,-104.9316283 39.7656140,-104.9316973 39.7656183,-104.9317646
+curb <bike solid <drive ydash >drive solid >bike curb
+0.0 5.48 3.32 0.02 -3.36 -5.49
+17.0 5.57 3.29 -0.06 -3.35 -5.52
+curb <bike solid <drive ydash >drive solid >bike curb
+38.0 5.59 3.32 0.05 -3.37 -5.51
+66.0 5.46 3.44 0.06 -3.37 -5.51
+82.0 5.49 3.44 0.05 -3.33 -5.62
+106.0 5.41 3.38 0.08 -3.30 -5.81
+117.0 5.50 3.45 0.06 -3.23 -5.89
+curb <bike solid <drive ydash >drive solid >bike curb
+137.0 5.50 3.30 0.11 -3.20 -5.46
+146.0 5.49 3.28 0.10 -3.24 -5.40
+159.0 5.48 3.31 0.01 -3.30 -5.45
+171.0 5.42 3.32 0.05 -3.30 -5.48
+182.0 5.51 3.39 0.04 -3.28 -5.51
+199.0 5.50 3.41 0.02 -3.30 -5.49
+216.0 5.52 3.46 0.06 -3.14 -5.34
+curb <bike solid <drive ydash >drive solid >bike curb
+236.0 5.45 3.54 0.11 -3.16 -5.49
+244.0 5.47 3.50 0.07 -3.22 -5.50
+261.0 5.45 3.54 0.23 -3.21 -5.55
+curb <bike solid <drive yy >drive solid >bike curb
+261.0 5.45 3.54 0.23 -3.21 -5.55
+271.0 5.48 3.78 0.38 -3.26 -5.60
+curb <drive yy >drive solid >bike curb
+271.0 5.48 0.38 -3.26 -5.60
+280.0 5.51 0.25 -3.20 -5.59
+unseen 2 271 280
+curb <drive curb median curb >drive curb
+280.0 5.51 0.80 -0.50 -5.59
+318.0 5.59 0.80 -0.50 -5.57
+curb <drive curb median curb >drive curb
+343.5 5.47 1.25 -0.35 -5.37
+357.0 5.44 1.20 -0.35 -5.46
+curb <drive curb median curb >drive curb
+357.0 5.44 1.20 -0.95 -5.46
+406.0 5.49 1.10 -0.95 -5.50
+curb <drive curb median curb >drive curb
+406.0 5.49 1.10 -0.45 -5.50
+420.5 5.50 1.05 -0.45 -5.60
+curb <drive curb median curb >drive curb
+446.5 5.54 1.25 -0.40 -5.47
+458.0 5.60 1.25 -0.40 -5.47
+curb <drive yy >drive curb
+458.0 5.60 0.30 -5.47
+482.0 5.70 0.25 -5.38
+curb <bike solid <drive ydash >drive solid >bike curb
+485.0 5.71 3.57 0.29 -3.19 -5.37
+492.0 5.66 3.53 0.29 -3.18 -5.28
+501.0 5.62 3.57 0.24 -3.17 -5.32
+522.0 5.72 3.55 0.28 -3.13 -5.26
+curb <bike solid <drive ydash >drive solid >bike curb
+545.5 5.62 3.72 0.33 -3.08 -5.31
+565.5 5.63 3.65 0.25 -3.16 -5.31
+593.5 5.63 3.59 0.32 -3.16 -5.36
+602.5 5.60 3.60 0.28 -3.16 -5.40
+616.0 5.64 3.60 0.24 -3.21 -5.32
+curb <bike solid <drive ydash >drive solid >shoulder curb
+616.0 5.64 3.60 0.24 -3.21 -5.32
+623.0 5.67 3.60 0.21 -3.15 -5.37
+curb <bike solid <drive ydash >drive solid >shoulder curb
+640.0 5.66 3.58 0.25 -3.13 -5.43
+647.0 5.63 3.58 0.21 -3.17 -5.24
+curb <bike solid <drive ydash >drive solid >bike curb
+647.0 5.63 3.58 0.21 -3.17 -5.24
+662.0 5.62 3.66 0.17 -3.23 -5.38
+690.0 5.65 3.61 0.15 -3.29 -5.47
+curb <bike solid <drive yy >drive solid >bike curb
+690.0 5.65 3.61 0.15 -3.29 -5.47
+714.0 5.58 3.60 0.05 -3.35 -5.45
+721.0 5.65 3.58 0.08 -3.29 -5.51
+curb <bike solid <drive curb median curb >drive solid >bike curb
+746.5 7.43 4.85 1.60 -1.30 -4.85 -7.25
+752.5 7.40 4.85 1.60 -1.30 -4.85 -7.29
+curb <bike solid <drive yy <shoulder yy >drive solid >bike curb
+752.5 7.40 4.85 1.60 -1.30 -4.85 -7.29
+760.0 7.34 4.85 1.42 -1.30 -4.85 -7.35
+curb <bike dots <drive yy <shoulder yy >drive dots >bike curb
+760.0 7.34 4.85 1.42 -1.30 -4.85 -7.35
+775.0 7.31 3.41 0.08 -0.04 -3.32 -7.36
+unseen 2 765 775
+curb <parking solid <bike solid <drive ydash >drive solid >bike solid >parking curb
+775.0 7.31 4.96 3.41 0.08 -3.32 -4.89 -7.36
+783.0 7.31 4.98 3.31 0.11 -3.31 -4.82 -7.25
+798.0 7.31 5.03 3.40 0.17 -3.27 -4.75 -7.33
+820.0 7.37 5.01 3.45 0.21 -3.28 -4.73 -7.29
+curb <parking solid <bike solid <drive ydash >drive solid >bike solid >parking curb
+841.0 7.36 5.03 3.44 0.21 -3.20 -4.66 -7.22
+855.0 7.40 4.99 3.44 0.21 -3.18 -4.68 -7.31
+868.0 7.45 5.08 3.45 0.24 -3.17 -4.61 -7.28
+curb <bike solid <drive ydash >drive solid >bike solid >parking curb
+890.0 6.07 4.01 0.28 -3.09 -4.59 -6.81
+912.0 5.72 3.62 0.22 -3.18 -4.69 -5.82
+curb <bike solid <drive ydash >drive solid >bike solid >shoulder curb
+912.0 5.72 3.62 0.22 -3.18 -4.69 -5.82
+919.0 5.61 3.56 0.19 -3.23 -4.66 -5.50
+curb <bike solid <drive ydash >drive solid >bike curb
+941.0 5.66 3.50 0.23 -3.23 -5.42
+962.0 5.66 3.46 0.17 -3.31 -5.54
+976.0 5.50 3.44 0.17 -3.31 -5.59
+curb <bike dots <drive ydash >drive solid >bike curb
+976.0 5.50 3.44 0.17 -3.31 -5.59
+997.0 5.58 3.44 0.26 -3.30 -5.58
+1010.0 5.67 3.45 0.12 -3.30 -5.56
+curb <bike solid <drive ydash >drive solid >bike curb
+1010.0 5.67 3.45 0.12 -3.30 -5.56
+1019.0 5.69 3.44 0.19 -3.28 -5.54
+curb <bike solid <drive ydash >drive solid >bike curb
+1040.5 5.61 3.47 0.16 -3.30 -5.51
+1048.5 5.56 3.43 0.16 -3.29 -5.49
+1056.5 5.39 3.43 0.15 -3.24 -5.49
+1065.5 5.25 3.43 0.13 -3.30 -5.50
+1081.5 5.33 3.47 0.13 -3.29 -5.48
+1091.0 5.49 3.44 0.12 -3.21 -5.46
+curb <bike solid <drive ydash >drive dots >bike curb
+1091.0 5.49 3.44 0.12 -3.21 -5.46
+1099.0 5.59 3.44 0.08 -3.30 -5.48
+1118.0 5.58 3.39 0.12 -3.42 -5.56
+unseen 3 1098 1118
+curb <bike solid <drive ydash >drive solid >bike curb
+1144.0 5.41 3.35 0.17 -3.20 -5.50
+1192.0 5.54 3.40 0.12 -3.29 -5.59
+1213.0 5.52 3.44 0.15 -3.25 -5.45
+1224.0 5.52 3.44 0.17 -3.24 -5.49
+curb <bike solid <drive ydash >drive solid >bike curb
+1245.0 5.58 3.42 0.16 -3.20 -5.43
+1254.0 5.52 3.43 0.06 -3.29 -5.50
+1269.0 5.58 3.41 0.08 -3.36 -5.60
+1296.0 5.33 3.24 -0.10 -3.54 -5.78
+1306.0 5.51 3.17 -0.26 -3.62 -5.84
+curb <shoulder solid <bike solid <drive ydash >drive solid >bike curb
+1306.0 5.51 4.75 3.17 -0.26 -3.62 -5.84
+1318.0 6.58 4.75 3.13 -0.25 -3.69 -5.87
+curb <shoulder solid <bike solid <drive ydash >drive solid >bike curb
+1318.0 6.58 4.75 3.13 -0.25 -3.69 -5.87
+1322.0 6.98 5.10 3.12 -0.24 -3.69 -5.88
+1326.0 7.42 6.10 3.14 -0.25 -3.69 -5.91
+curb <bike solid <drive ydash >drive solid >bike curb
+1352.5 5.27 3.23 -0.19 -3.61 -5.79
+1362.0 5.26 3.29 -0.08 -3.47 -5.72
+curb <bike solid <drive ydash >drive dots >bike curb
+1362.0 5.26 3.29 -0.08 -3.47 -5.72
+1372.0 5.39 3.41 0.05 -3.33 -5.62
+1390.0 5.47 3.54 0.22 -3.24 -5.48
+curb <bike solid <drive ydash >drive solid >bike curb
+1390.0 5.47 3.54 0.22 -3.24 -5.48
+1397.0 5.48 3.59 0.20 -3.25 -5.48
+1409.0 5.51 3.61 0.29 -3.19 -5.64
+1424.0 5.53 3.66 0.26 -3.05 -5.52
+curb <bike solid <drive ydash >drive solid >bike curb
+1450.0 5.81 3.77 0.36 -2.98 -5.48
+1461.0 5.69 3.70 0.16 -3.15 -5.68
+1478.0 5.53 3.61 0.01 -3.40 -5.87
+1497.0 5.38 3.62 -0.18 -3.60 -6.06
+1504.0 5.41 3.61 -0.20 -3.63 -6.09
+1511.0 5.60 3.70 -0.21 -3.63 -6.05
+unseen 3 1450 1461
+curb <bike solid <drive yy >drive solid >bike curb
+1511.0 5.60 3.70 -0.21 -3.63 -6.05
+1518.0 5.74 3.69 -0.11 -3.51 -6.00
+curb <bike solid <drive yy >drive dots >bike curb
+1518.0 5.74 3.69 -0.11 -3.51 -6.00
+1532.0 5.51 3.59 0.26 -3.05 -5.68
+photo esri 262 482 aligned
+photo esri 734 789 aligned
+note 262 482 rebuilt since 2022: raised medians replace the bike lanes; read from the newer photo from November 13, 2025
+note 281 342 trees hide most of the median and the crosswalks here in the newer photo; the median shows at 280, 293 to 296, and 318
+note 616 647 painted corners in the newer photo take the bike lane on the right
+note 734 775 the newer photo shows a raised median and a painted taper; a tree hides the taper from 766
+stop > 318.2/318.2 -0.5 -5.6
+walk 322.7/322.7 5.6 -5.6
+walk 340.8/340.8 5.5 -5.4
+stop < 342.2/342.2 5.5 1.2
+stop > 420.8/420.8 -0.5 -5.6
+walk 424.2/424.2 5.5 -5.6
+walk 442.6/442.6 5.5 -5.5
+stop < 445.1/445.1 5.5 1.2
+walk 542.9/540.9 5.6 -5.3
+walk 598.2/598.2 5.6 -5.4
+stop > 721.8/721.8 0.1 -5.5
+walk 724.9/724.9 5.7 -5.5
+walk 744.4/744.4 7.4 -7.3
+stop > 1533.7/1533.7 0.3 -5.7
+walk 1536.7/1536.7 5.5 -5.7

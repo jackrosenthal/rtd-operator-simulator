@@ -2,3 +2,5 @@ street East 34th Avenue
 line 39.7646868,-104.9293162 39.7646905,-104.9278822 39.7646915,-104.9270310
 trips 69
 map 0 196 <parking <drive >drive >parking
+5 193 curb <parking none@3.2 <drive none@-0.2 >drive none@-3.4 >parking curb
+note 0 196 no paint; cars park at both curbs, and traffic shares the middle

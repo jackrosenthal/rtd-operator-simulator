@@ -2,3 +2,59 @@ street East 28th Avenue
 line 39.7569590,-104.9465398 39.7569623,-104.9479702 39.7569655,-104.9489023 39.7569665,-104.9493074 39.7569665,-104.9496461 39.7569648,-104.9507267 39.7569648,-104.9510186 39.7569675,-104.9519436 39.7569700,-104.9533894 39.7569724,-104.9543128 39.7569744,-104.9560900 39.7569771,-104.9570593 39.7569772,-104.9577053 39.7569778,-104.9583553 39.7569766,-104.9591680 39.7569766,-104.9595435 39.7569784,-104.9609184 39.7569782,-104.9616111 39.7569789,-104.9629088 39.7569806,-104.9640340 39.7569814,-104.9654087 39.7569826,-104.9656740 39.7569854,-104.9658971
 trips 27
 map 0 1659 <parking <drive >drive >parking
+photo esri 1152 1659
+note 1152 1659 repaved since 2022; read from the newer photo from September 6, 2025, which shows no center line, shared-lane arrows, and painted corners
+7 43 curb <parking none@4.9 <drive ydash@.35 >drive none@-4.8 >parking curb
+43 90 curb <parking none@4.9 <drive ydash@.35 >drive none@-4.8 >parking curb
+101 189 curb <parking none@4.9 <drive ydash@.4/.5 >drive none@-4.8 >parking curb
+204 281 curb <parking none@4.9 <drive ydash@.6/.5 >drive none@-4.8 >parking curb
+304 389 curb <parking none@4.9 <drive ydash@.4/.25 >drive none@-4.8 >parking curb
+409 496 curb <parking none@4.9 <drive ydash@.2 >drive none@-4.8 >parking curb
+516 596 curb <parking none@4.9 <drive ydash@.2 >drive none@-4.8 >parking curb
+620 704 curb <parking none@4.9 <drive ydash@.2 >drive none@-4.8 >parking curb
+727 811 curb <parking none@4.9 <drive yy@.2 >drive none@-4.8 >parking curb
+stop > 811.4
+walk 830.7
+stop < 833.9
+834 905 curb <parking none@4.9 <drive yy@.2 >drive none@-4.8 >parking curb
+905 912 curb <shoulder none@4.9 <drive yy@.2 >drive none@-4.8 >shoulder curb
+stop > 913
+walk 916
+walk 936.4
+stop < 939.6
+940 1020 curb <parking none@4.9 <drive yy@.2 >drive none@-4.8 >parking curb
+1042 1100 curb <parking none@4.9 <drive ydash@.1 >drive none@-4.8 >parking curb
+1100 1112 curb <parking none@4.9 <drive yy@.05 >drive none@-4.8 >parking curb
+1112 1119 curb <shoulder none@4.9 <drive yy@.05 >drive none@-4.8 >shoulder curb
+stop > 1119.4
+walk 1122.5
+walk 1143
+stop < 1146
+1146.5 1152 curb <shoulder none@4.9 <drive yy@.1 >drive none@-4.8 >shoulder curb
+1152 1229 curb <parking none@4.9 <drive none@.1 >drive none@-4.8 >parking curb
+1251 1306 curb <parking none@4.9 <drive none@.1 >drive none@-4.8 >parking curb
+1306 1325 curb <parking none@4.9 <drive y@.4/1.8 <shoulder y@.3/-1 >drive none@-4.8 >parking curb
+1325 1331 curb <parking none@4.9 <drive y@1.8/2.2 <shoulder y@-1/-1.4 >drive solid@=-6.4/-4.6/-4.6 >shoulder curb
+stop > 1331
+walk 1336.5/1333.5
+walk 1349.8/1353
+stop < 1353.5/1354.5
+1354.7 1361 curb <shoulder solid@5.2/5.4 <drive y@2.1/2 <shoulder y@-1.6/-1.4 >drive solid@=-4.3/-4.3/-4.4/-5.7/-7 >shoulder curb
+1361 1380 curb <parking none@4.9 <drive y@2/.5 <shoulder y@-1.4/.3 >drive none@-4.8 >parking curb
+1380 1433 curb <parking none@4.9 <drive none@.1 >drive none@-4.8 >parking curb
+1433 1441 curb <shoulder solid@=7/5.1/4.1/4/4.1 <drive none@.1 >drive solid@=-6/-4.3/-3.3/-3.2/-3.3 >shoulder curb
+1456 1463 curb <shoulder solid@=4.2/4/4.2/5/6.4 <drive none@.1 >drive solid@=-3.3/-3.3/-3.6/-4.6/-5.6 >shoulder curb
+1463 1540 curb <parking none@4.9 <drive none@.1 >drive none@-4.8 >parking curb
+1540 1546.5 curb <shoulder solid@=7.29/6.45/4.2 <drive none@.1 >drive solid@=-6.2/-3.46/-3.2 >shoulder curb
+1567 1573 curb <shoulder solid@4/7 <drive none@.1 >drive none@-4.8 >parking curb
+1573 1645 curb <parking none@4.9 <drive none@.1 >drive none@-4.8 >parking curb
+1645 1651 curb <shoulder solid@7/5.1/5 <drive none@.1 >drive solid@=-6.4/-5.6/-4.5/-4.1/-4.1 >shoulder curb
+stop > 1649.2
+walk 1652.3
+good 1325 1325.1
+good 1361 1361.1
+good 1433 1433.1
+good 1463 1463.1
+good 1540 1540.1
+good 1573 1573.1
+good 1645 1645.1

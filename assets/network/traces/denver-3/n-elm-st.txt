@@ -2,3 +2,7 @@ street North Elm Street
 line 39.7647294,-104.9293720 39.7650625,-104.9293729 39.7652244,-104.9293723 39.7653770,-104.9293696 39.7655445,-104.9293641
 trips 69
 map 0 91 <parking <drive >drive >parking
+0 48 curb <parking none@4.6 <drive none@-0.2 >drive none@-5 >parking curb
+48 78 curb <shoulder none@4.6 <drive none@-0.2 >drive none@-5 >parking curb
+78 84 curb <shoulder none@4.6 <drive none@-0.2 >drive none@-5 >shoulder curb
+note 0 91 no paint; cars park at both curbs, and traffic shares the middle

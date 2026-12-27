@@ -4,3 +4,27 @@ trips 69
 map 0 11 <drive <drive:left >drive
 map 11 135 <parking <drive <drive:left >drive >parking
 map 135 979 <parking <drive >drive >parking
+walk 12.4/7.8
+stop < 15.8/13.5
+16 30 curb <drive solid@4.4/4.1 <drive:left yy@0.55/0.4 <shoulder yy@=-.3/-1.2/-1.84/-2.25/-2.56 >drive curb
+30 55 curb <drive solid@4.1/3.6 <drive:left yy@0.4/0.1 <shoulder yy@-2.56/-2.95/-3.1/-3.2/-3.26 >drive curb
+55 78 curb <drive solid@3.6/3.2 <drive:left yy@0.1/0 <shoulder yy@-3.3/-3.2/-3 >drive curb
+78 90 curb <drive solid@3.2/2.9 <drive:left yy@0/-0.1 <shoulder yy@=-3/-2.2/-0.5 >drive curb
+90 118 curb <drive solid@2.9/2.1 <drive:left yy@-0.1 >drive curb
+120 157 curb <drive dots@2/0.4 <drive:left yy@-0.1/0 >drive none@-4.6 >parking curb
+157 164 curb <parking none@4.5 <drive yy@0 >drive none@-4.6 >parking curb
+note 34 52 railroad crossing symbol in the right lane
+note 157 979 cars park at both curbs without a painted line
+164 371 curb <parking none@4.5 <drive ydash@0.1 >drive none@-4.7 >parking curb
+391 566 curb <parking none@4.5 <drive ydash@0.1/0 >drive none@-4.7 >parking curb
+stop > 567.5
+walk 572.8/570.5
+walk 592/591.6
+stop < 595.1
+597 773 curb <parking none@3.6 <drive ydash@0.6/0.35 >drive none@-3.2 >parking curb
+797 955 curb <parking none@3.6 <drive ydash@0.3/0 >drive none@-3.2 >parking curb
+955 965 curb <parking none@3.6 <drive ydash@0.1 >drive none@-3.2 >shoulder curb
+965 973 curb <parking none@3.6 <drive yy@0.2 >drive none@-3.2 >shoulder curb
+note 965 973 the double yellow line is in Esri's photo of November 13, 2025; in 2022 the line was broken
+stop > 973.6/973.4
+walk 977/976.4

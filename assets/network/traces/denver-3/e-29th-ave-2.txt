@@ -5,3 +5,43 @@ map 0 800 <parking <drive >drive >parking
 map 800 1610 <parking <drive >drive
 map 1610 1908 <parking <drive >drive >parking
 map 1908 1986 <parking <drive >drive
+note 0 1986 no paint but at Monaco; cars park at both curbs, and traffic shares the middle
+9 86 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+102 184 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+205 283 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+304 389 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+410 495 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+513 593 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+614 693 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+713 743 curb <parking none@3.4 <drive none@0 >drive none@-3.1 >parking curb
+743 750 curb <shoulder none@3.4 <drive yy@-.2 >drive none@-3.1 >shoulder curb
+stop > 751.4
+walk 754.6
+stop < 771.3
+771.5 790 curb <drive yy@.4 >drive curb
+stop > 790.4
+walk 806.5
+stop < 809.8
+810 816 curb <shoulder none@2.4 <drive yy@.1 >drive none@-2.2 >shoulder curb
+816 890 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+912 993 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+1014 1093 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+1115 1188 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+1188 1196 curb <shoulder none@2.4 <drive none@.1 >drive solid@-3 >shoulder curb
+stop > 1194.7
+walk 1196.5/1198.7
+walk 1213.7
+1217 1226 curb <shoulder solid@=2.9/2.9/2.9/3/4 <drive none@.1 >drive solid@=-3/-2.9/-2.9/-3/-3.9 >shoulder curb
+1226 1297 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+1318 1326 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+photo esri 1187 1330
+note 1187 1330 read from the newer photo from November 13, 2025: new painted corners and a crosswalk at 1200 m; the crosswalks and the stop bars at 1305 m are gone
+note 1212 1216 a tree hides this crosswalk in the newer photo; read from the older one
+good 1217 1226
+1326 1397 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+1418 1498 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+1518 1600 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb
+1619 1700 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+1721 1800 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+1820 1897 curb <parking none@3.4 <drive none@.1 >drive none@-3.1 >parking curb
+1916 1985 curb <parking none@2.4 <drive none@.1 >drive none@-2.2 >parking curb

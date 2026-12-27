@@ -19,3 +19,96 @@ map 1283 1801 <bike <drive center:left >drive >bike
 map 1801 1849 <parking <drive >drive >parking
 map 1849 1900 <drive >drive:left >drive >drive
 map 1900 1909 <drive center:left >drive
+0 18 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.1 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+39 66 curb <parking solid@5 <bike solid@3.4 <drive ydash@0.1 >drive dots@-3.1 >bus curb
+67 81 curb <parking dots@5 <bike dots@3.4 <drive ydash@0/-0.1 >drive dots@-3.1/-3.3 >bike dots@-4.8 >shoulder curb
+82 118 curb <parking solid@4.9/4.4 <bike solid@3.5/2.9 <drive ydash@0/-0.4 >drive solid@-3.3/-3.8 >bike solid@-4.8/-5.4 >parking curb
+note 0 1909 dots at a bus stop mean that buses cross the bike lane; wide strips behind dots are bus stops with a bike symbol in the same strip
+140 176 curb <parking solid@5 <bike solid@3.4 <drive ydash@-0.1/0.1 >drive solid@-3.4/-3.2 >bike solid@-4.9/-4.7 >parking curb
+176 183 curb@=7.05 <parking dots@5 <bike dots@3.5 <drive ydash@0.1 >drive dots@-3.2 >bike dots@-4.7 >parking curb@=-7.5
+183 219 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.1 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+241 258 curb <parking solid@5 <bike solid@3.5/3.6 <drive yy@0.4/0.6 >drive solid@-3.2/-3.4 >bike solid@-4.7/-5 >parking curb
+258 276 curb <parking solid@5.1/5.3/6.2 <bike solid@3.6/3.9/4.6 <drive yy@0.6/0.8 >drive:left dots@0.2/-0.4 >drive solid@-3.4/-4 >bike solid@-5/-5.6 >parking curb
+276 302 curb <bike dots@4.9/5.4 <drive yy@0.8/1.3 >drive:left dots@-0.4/-1.7 >drive dots@-4/-5.2 >bike dots@-5.6/-6.6 >shoulder curb
+302 317 curb <bike dots@5.4 <drive yy@1.3 >drive:left solid@-1.7 >drive dots@-5.2/-5.5 >bike curb
+stop > 318.2
+walk 321.3
+walk 339.3
+stop < 342.4
+344 359 curb <drive solid@1.3/1.1 <drive:left yy@-2 >drive dots@-5.3 >bike curb
+359 366 curb <drive dots@1.1/0.9 <drive:left yy@-1.9/-1.5 >drive curb
+366 372 curb <bike dots@5.4/5 <drive dots@0.9/0.8 <drive:left yy@-1.5/-1.2 >drive curb
+372 378 curb <shoulder solid@6.4/5.8 <bike dots@5/4.5 <drive dots@0.8/0.6 <drive:left yy@-1.2/-0.8 >drive curb
+378 391 curb <shoulder dots@5.8/5.4 <bike dots@4.5/3.9 <drive dots@0.6/0.3 <drive:left yy@-0.8/-0.2 >drive dots@-5.4/-4.4 >bike curb
+391 404 curb <parking solid@5.4/5 <bike solid@3.9/3.6 <drive yy@-0.2/0.1 >drive solid@-4.2/-3.5 >bike solid@-5.8/-5 >shoulder curb
+404 419 curb <parking solid@5 <bike solid@3.5 <drive yy@0.1 >drive solid@-3.4/-3.3 >bike solid@-5/-4.8 >parking curb
+note 359 378 buses stop in the lane on a concrete pad
+442 478 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.1 >drive solid@-3.3 >bike solid@-4.7 >parking curb
+478 486 curb@=7.05 <parking dots@5 <bike dots@3.5 <drive ydash@0.1 >drive dots@-3.2 >bike dots@-4.7 >parking curb@=-7.5
+486 521 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.1 >drive solid@-3.2/-3.5 >bike solid@-4.7/-4.9 >parking curb
+542 567 curb <parking solid@4.4/4.8 <bike solid@3/3.3 <drive ydash@-0.4/-0.1 >drive solid@-3.8/-3.4 >bike solid@-5.2/-4.9 >parking curb
+567 578 curb <shoulder dots@4.9 <bike dots@3.4 <drive ydash@0 >drive solid@-3.4 >bike solid@-4.9 >parking curb
+578 585 curb@=7.05 <shoulder dots@4.9 <bike dots@3.4 <drive ydash@0 >drive dots@-3.3 >bike dots@-4.9 >parking curb@=-7.5
+585 602 curb <shoulder dots@4.9 <bike dots@3.4 <drive ydash@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+602 607 curb <parking solid@4.9 <bike solid@3.4 <drive ydash@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+607 620 curb <parking solid@4.9 <bike solid@3.4 <drive yy@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+note 607 656 crosswalks, solid yellow lines, and painted corners are newer than 2022, read from Esri's photo of November 13, 2025
+walk 623.8/622.7
+walk 639.6/637.8
+642 656 curb <parking solid@5 <bike solid@3.5 <drive yy@0.05 >drive dots@-3.2 >bus curb
+656 665 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.1 >drive dots@-3.2 >bus curb
+665 680 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.1 >drive dots@-3.2 >bike none@-4.8 >parking curb
+680 687 curb <parking dots@5 <bike dots@3.5 <drive ydash@0.1 >drive dots@-3.2 >bike dots@-4.8 >parking curb
+687 720 curb <parking solid@4.9 <bike solid@3.4 <drive ydash@0.1 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+744 780 curb <parking solid@4.9 <bike solid@=3.58/3.53/3.51/3.49/3.51/3.54 <drive ydash@0.1 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+780 787 curb <parking dots@4.9 <bike dots@=3.54/3.53/3.52 <drive ydash@0.1 >drive dots@-3.2 >bike dots@-4.7 >parking curb
+787 824 curb <parking solid@4.9 <bike solid@3.4 <drive ydash@0.1 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+844 881 curb <parking solid@4.9 <bike solid@3.5 <drive yy@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+881 888 curb <parking dots@4.9 <bike dots@3.5 <drive yy@0 >drive dots@-3.3 >bike dots@-4.8 >parking curb
+888 921 curb <bus dots@3.5 <drive yy@0/0.1 >drive solid@-3.2 >bike solid@-4.8 >parking curb
+stop > 922.5
+walk 925.8
+walk 943
+stop < 946.2
+948 961 curb <shoulder dots@5 <bike dots@3.5 <drive yy@0.1 >drive solid@-3.2 >bike solid@-4.8 >shoulder curb
+961 987 curb <parking dots@5 <bike dots@3.5 <drive yy@0.2 >drive dots@-3.2 >bike dots@-4.8 >shoulder curb
+987 994 curb <parking solid@5 <bike solid@3.5 <drive yy@0.2 >drive dots@-3.2 >bike dots@-4.8 >shoulder curb
+994 1024 curb <parking solid@5 <bike solid@3.5 <drive yy@0.2 >drive solid@-3.2 >bike solid@-4.7 >parking curb
+1046 1080 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.2 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+1080 1090 curb@=7.05 <parking dots@5 <bike dots@3.5 <drive ydash@0.2 >drive dots@-3.1 >bike dots@-4.6 >parking curb@=-7.5
+1090 1126 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.2 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+1148 1190 curb <parking solid@5.1 <bike solid@3.5 <drive yy@0.2 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+1190 1212 curb <shoulder dots@5.1 <bike none@3.5 <drive yy@0.2 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+1212 1222 curb <shoulder dots@5.1 <bike none@3.5 <drive yy@0.2 >drive solid@-3.1 >bike solid@-4.6 >shoulder curb
+stop > 1223
+walk 1226.2
+walk 1242
+stop < 1245.1
+1247 1256 curb <shoulder solid@5.1 <bike solid@3.6 <drive yy@0.2 >drive none@-3.2 >bus curb
+1256 1264 curb <parking solid@5.1 <bike solid@3.6 <drive yy@0.2 >drive none@-3.2 >bus curb
+1264 1320 curb <parking solid@5.1 <bike solid@3.6 <drive yy@0.2 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+note 1246 1256 bike racks stand in the parking strip on the north side; a white line at 1.6 m is a remnant
+1338 1373 curb <parking solid@5.1 <bike solid@3.5 <drive ydash@0.3 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+1373 1380 curb <parking dots@5.1 <bike dots@3.5 <drive ydash@0.3 >drive dots@-3.1 >bike dots@-4.6 >parking curb
+1380 1413 curb <parking solid@5.1 <bike solid@3.5 <drive ydash@0.3/0.2 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+1433 1467 curb <parking solid@5.1 <bike solid@3.6 <drive ydash@0.2 >drive solid@-3 >bike solid@-4.5 >parking curb
+1467 1473 curb@=7.05 <parking dots@5.1 <bike dots@3.6 <drive ydash@0.2 >drive dots@-3 >bike dots@-4.5 >parking curb@=-7.5
+1473 1508 curb <bus dots@3.6 <drive ydash@0.2 >drive solid@-3 >bike solid@-4.5 >parking curb
+1526 1550 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.2 >drive dots@-3 >bus curb
+1550 1560 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.2 >drive dots@-3 >bike none@-4.6 >parking curb
+1560 1567 curb <parking dots@5 <bike dots@3.5 <drive ydash@0.2 >drive dots@-3 >bike none@-4.6 >parking curb
+1567 1602 curb <parking solid@5 <bike solid@3.5 <drive ydash@0.2/0.1 >drive solid@-3.1 >bike solid@-4.6 >parking curb
+1621 1656 curb <parking solid@4.9 <bike solid@3.4 <drive ydash@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+1656 1663 curb <parking dots@4.9 <bike dots@3.4 <drive ydash@0 >drive dots@-3.3 >bike dots@-4.8 >parking curb
+1663 1697 curb <parking solid@4.9 <bike solid@3.4 <drive ydash@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+1716 1751 curb <parking solid@4.9 <bike solid@3.4 <drive ydash@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+1751 1757 curb <parking dots@4.9 <bike dots@3.4 <drive ydash@0 >drive dots@-3.3 >bike dots@-4.8 >parking curb
+1757 1792 curb <parking solid@4.9 <bike solid@3.4 <drive ydash@0 >drive solid@-3.3 >bike solid@-4.8 >parking curb
+1811 1831 curb <parking none@4.6 <drive yy@0.1/0.7 >drive none@-3.6 >bus curb
+1831 1849 curb <parking none@4.9 <drive yy@0.7/1.3 >drive curb
+1849 1861 curb <parking none@4.9 <drive yy@1.3/1.45 >drive dash@-4.2 >drive curb
+1861 1868 curb <parking none@4.9 <drive yy@1.45 >drive:left none@-1.2 >drive dash@-4.2 >drive curb
+1868 1886 curb <shoulder none@4.9 <drive yy@1.5 >drive:left solid@-1.3 >drive dash@-4.2 >drive curb
+stop > 1887.7
+walk 1891/1890.5
+good 378 404

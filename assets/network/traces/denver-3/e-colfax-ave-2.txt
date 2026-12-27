@@ -53,3 +53,58 @@ map 1866 1894 <parking <drive <drive median >drive >drive >parking
 map 1894 1956 <parking <drive <drive median >shoulder >drive >drive >parking
 map 1957 2007 <parking <drive:through+right <drive:through <drive:left median >drive >drive >parking
 map 2007 2030 <parking <drive <drive median >drive >drive >parking
+0 9 curb <parking none@9.4 <drive dash@6.1/5.9 <drive curb@=-.75/-.35 median curb@=-1.9/-1.75 >drive dash@-5.9/-6.1 >drive none@-9.4 >parking curb
+9 17 curb <parking none@9.3 <drive dash@5.8 <drive curb@=-.3/.5/1.2 median curb@=-1.75/-1/-.2 >drive dash@-6.2 >drive none@-9.4 >parking curb
+17 26 curb <parking none@9.2 <drive dash@5.7 <drive curb@=1.2/1.65/1.85/1.9 median curb@=-.2/.3/.55/.6 >drive:left none@-2.5 >drive dash@-6.3 >drive none@-9.5 >parking curb
+26 41 curb <shoulder none@9.2 <drive dash@5.75 <drive curb@=1.9/1.95 median curb@=.6/.75 >drive:left solid@-2.5 >drive dash@-6.35 >drive none@-9.5 >shoulder curb
+66 85 curb <parking none@9.7 <drive dash@6.4 <drive solid@2.8/2.9 <drive:left curb@=-.55/-.3 median curb@=-1.75/-1.5 >drive dash@-5.6 >drive none@-9.2 >parking curb
+85 93 curb <parking none@9.6 <drive dash@6.5 <drive none@2.9 <drive:left curb@=-.3/-.15/.25 median curb@=-1.5/-1.4/-1 >drive dash@-5.5 >drive none@-9.2 >parking curb
+93 99 curb <parking none@9.5 <drive dash@6.2 <drive curb@=.25/.75/1.35 median curb@=-1/-.5/.15 >drive dash@-5.75 >drive none@-9.3 >parking curb
+99 112 curb <parking none@9.3 <drive dash@6.1/5.7 <drive curb@=1.35/1.75/2/1.95/1.9 median curb@=.15/.7/.95/.9/.85 >drive:left none@-2.5 >drive dash@-5.9/-6.2 >drive none@-9.4 >parking curb
+112 138.5 curb <shoulder none@9.1 <drive dash@5.65 <drive curb@=1.9/1.8 median curb@=.85/.7 >drive:left solid@-2.5/-2.7 >drive dash@-6.3 >drive none@-9.5 >shoulder curb
+163.5 212 curb <parking none@9.6 <drive dash@6.1/6.7 <drive solid@2.5/3.1/3.1 <drive:left curb@=-.85/-.4/-.2 median curb@=-1.85/-1.35/-1.25 >drive dash@-5.9/-5.2 >drive none@-9 >parking curb
+212 219 curb <parking none@9.7 <drive dash@6.7 <drive none@3.1 <drive:left curb@=-.2/.05/.35 median curb@=-1.25/-1.3 >drive dash@-5.15 >drive none@-9 >parking curb
+219 240 curb <shoulder none@9.7 <drive dash@6.7/6.5 <drive curb@=.35/.95/1.8/2.25/2.4 median curb@=-1.3/-1.6 >drive dash@-5.2/-5.5 >drive none@-9 >shoulder curb
+257 264 curb <shoulder none@9.4 <drive dash@6.05 <drive curb@=2.25 median curb@=-1.75 >drive dash@-5.85 >drive solid@-8.8 >drive:right curb
+264 299 curb <shoulder none@9.4 <drive dash@6 <drive curb@=2.2/1.9 median curb@=-1.8/-2.1 >drive dash@-5.9/-6.1 >drive dots@-8.9/-9.2 >drive:right curb
+299 305 curb <shoulder solid@11.4/9.6/9.4 <drive dash@5.85 <drive curb@=1.9 median curb@=-2.15 >drive dash@-6.2 >drive dots@-9.2 >drive:right curb
+stop > 303.9/304.1
+note 304 308 the right lane's stop bar lies at 307.3
+walk 307.4/310.5
+note 312 352 Monaco crosses in two halves with a short block between, which has painted corners with posts
+stop < 324.5
+325 340 curb@12.2 <shoulder solid@9.6 <drive dash@6.05 <drive curb@=2 median curb@=-2.1 >drive dash@-5.95 >drive solid@-9.8/-9.6 >shoulder curb@-12
+stop > 340
+walk 354/357.7
+stop < 358.2/359.7
+360 372 curb <shoulder none@9.4 <drive dash@6.1/5.9 <drive curb@=2.1/1.8 median curb@=-1.8/-1.55/-1.05/-.65 >drive dash@-6/-6.2 >drive none@-9.6 >shoulder curb
+372 378 curb <parking none@9.2 <drive dash@5.8 <drive curb@=1.8/1.7 median curb@=-.65/-.25/.05 >drive dash@-6.25 >drive none@-9.7 >shoulder curb
+378 388.5 curb <parking none@9.1 <drive dash@5.6 <drive curb@=1.7/1.5 median curb@=.05/.4/.5/.5 >drive:left none@-2.8 >drive dash@-6.3/-6.5 >drive none@-9.8 >shoulder curb
+388.5 433 curb <parking none@9.1 <drive dash@5.4/5.7 <drive curb@=1.45/1.85 median curb@=.45/.85 >drive:left solid@-2.8/-2.8/-2.55 >drive dash@-6.5/-6.1 >drive none@-9.8 >parking curb
+461.5 507 curb <parking none@9.6 <drive dash@6.1/6.5/6.4 <drive solid@2.5/2.85/2.8 <drive:left curb@=-.7/-.6/-.55 median curb@=-1.85/-1.6/-1.65 >drive dash@-5.8/-5.5/-5.6 >drive none@-9.2 >parking curb
+507 513 curb <parking none@9.6 <drive dash@6.4 <drive none@2.8 <drive:left curb@=-.55/-.45/-.2 median curb@=-1.65/-1.7 >drive dash@-5.65 >drive none@-9.2 >parking curb
+513 535 curb <shoulder none@9.6 <drive dash@6.35/6.2 <drive curb@=-.2/.45/1.25/1.9/2.25 median curb@=-1.7/-1.85 >drive dash@-5.7/-5.8 >drive none@-9.2 >shoulder curb
+556.5 565 curb <shoulder none@9.3 <drive dash@6 <drive curb@=2.15 median curb@=-1.2/-.85/-.45/.1 >drive dash@-5.85/-5.9 >drive none@-9.2 >parking curb
+565 577 curb <shoulder none@9.2 <drive dash@5.9 <drive curb@=2.15 median curb@=.1/.6/.85/.95 >drive:left none@-2.5 >drive dash@-6 >drive none@-9.3 >parking curb
+577 621 curb <shoulder none@9.2 <drive dash@5.75/5.85/6.3 <drive curb@=2.15/2.2 median curb@=.95/1.4 >drive:left solid@-2.5/-2.3/-1.9 >drive dash@-6.15/-5.9/-5.5 >drive none@-9.2 >shoulder curb
+621 628.4 curb <shoulder none@9.5 <drive dash@6.4 <drive y@2.75 <shoulder y@1.3 >drive:left solid@-1.85 >drive dash@-5.4 >drive solid@-11.7/-10/-9.4 >shoulder curb
+stop > 628.4/633
+walk 627.5/635.8
+walk 652.1/655.8
+stop < 654.9/657
+658 664 curb <shoulder solid@10.9/11.6/12.5 <drive dash@6.9 <drive solid@3.3 <drive:left y@.25 <shoulder y@-1.4 >drive dash@-5.05 >drive none@-8.6 >shoulder curb
+664 687 curb <parking none@10.2 <drive dash@6.8 <drive solid@3.3/3.2 <drive:left curb@=-.1 median curb@=-1.25 >drive dash@-5.1 >drive none@-8.6 >shoulder curb
+687 708 curb <parking none@10.2 <drive dash@6.75 <drive solid@3.2/3.05 <drive:left curb@=-.1/-.2 median curb@=-1.25/-1.35 >drive dash@-5.2 >drive none@-8.9 >parking curb
+708 714 curb <parking none@10.1 <drive dash@6.6 <drive none@3 <drive:left curb@=-.2/-.15/0 median curb@=-1.35/-1.45 >drive dash@-5.35 >drive none@-8.9 >parking curb
+714 726 curb <shoulder none@9.9 <drive dash@6.5/6.35 <drive curb@=0/.4/.95/1.6 median curb@=-1.45/-1.55 >drive dash@-5.4/-5.5 >drive none@-8.9 >parking curb
+737 744 curb <shoulder none@9.8 <drive dash@6.3 <drive curb@=2.7/2.8 median curb@=-1.75 >drive dash@-5.55 >drive none@-9 >shoulder curb
+767.5 782.5 curb <parking none@9.8 <drive dash@6.5/6.1 <drive solid@2.9/2.5 <drive:left curb@=-.35/-.75 median curb@=-1.6/-1.9 >drive dash@-5.5/-5.95 >drive none@-9.3 >parking curb
+782.5 790.5 curb <parking none@9.4 <drive dash@6 <drive none@2.5 <drive:left curb@=-.75/-.8/-.6/-.15/.45 median curb@=-1.9/-1.95/-1.85/-1.4/-.85 >drive dash@-6/-6.2 >drive none@-9.6 >parking curb
+790.5 799.5 curb <parking none@9.1 <drive dash@5.6/5.45 <drive curb@=.45/1.15/1.45/1.5/1.5 median curb@=-.85/-.15/.2/.35/.35 >drive:left none@-2.85 >drive dash@-6.3/-6.6 >drive none@-9.9 >parking curb
+799.5 812 curb <shoulder none@8.8 <drive dash@5.3 <drive curb@=1.5/1.3 median curb@=.35/.2 >drive:left solid@-2.85/-3 >drive dash@-6.65/-6.8 >drive none@-10 >parking curb
+837 852 curb <parking none@8.8 <drive dash@5.35/5.5 <drive curb@=1.25/1.4/1.55/1.6/1.6/1.6 median curb@=.5/-.75/-1.9/-2.45/-2.55/-2 >drive dash@-6.6 >drive none@-10 >shoulder curb
+866.5 907 curb <parking none@9 <drive dash@5.4/5.2 <drive curb@=1.5/1.2 median curb@=.5/.25 >drive:left solid@-2.8/-3.1 >drive dash@-6.55/-6.7 >drive none@-10.4 >parking curb
+note 0 907 the raised medians, pockets, and stops from before the LYNX work; the photo of November 13, 2025 still shows the same lanes here
+gap 907 2030 LYNX construction: the photo of November 13, 2025 shows cones, barriers, and unfinished platforms
+shift 0 660 0
+shift 660 907 0.1

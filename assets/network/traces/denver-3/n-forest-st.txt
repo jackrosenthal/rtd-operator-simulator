@@ -2,3 +2,5 @@ street North Forest Street
 line 39.7655544,-104.9269814 39.7654132,-104.9269778 39.7652700,-104.9269759 39.7651069,-104.9269754 39.7647348,-104.9269754
 trips 69
 map 0 91 <parking <drive >drive >parking
+5 88 curb <parking none@3.3 <drive none@0.2 >drive none@-3 >parking curb
+note 0 91 no paint; cars park at both curbs, and traffic shares the middle
