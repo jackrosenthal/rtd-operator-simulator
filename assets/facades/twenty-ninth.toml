@@ -23,7 +23,7 @@ side = "ConcretePanel a89f90"
 coping = "Matte cfcbc2"
 part = [
   { at = [-21890.0, 29460.0], fronts = true, height = 8.6, parapet = 0.7, outline = [[-21867.5, 29500.2], [-21874.8, 29500.2], [-21874.8, 29508.5], [-21912.5, 29508.5], [-21912.6, 29425.6], [-21909.6, 29421.0], [-21874.6, 29406.6], [-21872.8, 29407.8], [-21867.9, 29413.4], [-21867.5, 29415.9]] },
-  { at = [-21870.0, 29505.0], height = 12.55, bare = true, side = "ConcreteBlock 97594a", outline = [[-21865.5, 29500.2], [-21865.5, 29509.6], [-21874.8, 29509.6], [-21874.8, 29500.2]] },
+  { at = [-21870.0, 29505.0], height = 12.55, bare = true, side = "Stone a06e5a", outline = [[-21865.5, 29500.2], [-21865.5, 29509.6], [-21874.8, 29509.6], [-21874.8, 29500.2]] },
   { at = [-21870.0, 29505.0], from = 12.55, height = 13.16, blind = true, side = "MetalPainted cdccc6", top = "MetalPainted d0d0cc", outline = [[-21864.2, 29498.9], [-21864.2, 29510.9], [-21876.1, 29510.9], [-21876.1, 29498.9]] },
   { at = [-21908.7, 29425.6], height = 10.9, parapet = 0.4, blind = true, bare = true, side = "Stucco b3a386", outline = [[-21904.35, 29425.6], [-21904.56, 29426.94], [-21905.18, 29428.16], [-21906.14, 29429.12], [-21907.36, 29429.74], [-21908.7, 29429.95], [-21910.04, 29429.74], [-21911.26, 29429.12], [-21912.22, 29428.16], [-21912.84, 29426.94], [-21913.05, 29425.6], [-21912.84, 29424.26], [-21912.22, 29423.04], [-21911.26, 29422.08], [-21910.04, 29421.46], [-21908.7, 29421.25], [-21907.36, 29421.46], [-21906.14, 29422.08], [-21905.18, 29423.04], [-21904.56, 29424.26]] },
 ]
@@ -34,9 +34,9 @@ lines = [[[-21867.5, 29415.9], [-21867.5, 29500.2]]]
 v = [7.2, 8.6]
 walls = [[7.75, "SidingWood 74492f"], [9.0, "ConcretePanel a8a295"]]
 sheds = [
-  { at = [4.65, 23.1, 41.4], w = 9.1, wall = [7.8, 0.5], street = [8.75, 7.1], roof = "MetalCorrugated 7f98ad", soffit = "SidingWood 6b4630", timber = "SidingWood 7d4f33", joists = 9, posts = { finish = "MetalPainted 71839a", out = 6.4, inset = [0.32, 0.5], r = 0.11, mesh = 3.2 } },
-  { at = [14.0, 32.2], w = 9.1, wall = [8.0, 0.5], street = [9.0, 7.1], roof = "MetalCorrugated 7f98ad", soffit = "SidingWood 6b4630", timber = "SidingWood 7d4f33", joists = 9, posts = { finish = "MetalPainted 71839a", out = 6.4, inset = [0.32, 0.5], r = 0.11, mesh = 3.2 } },
-  { at = [50.3, 59.6, 68.65, 77.8], w = 7.9, wall = [8.1, 0.6], street = [10.25, 7.1], roof = "MetalCorrugated 7f98ad", soffit = "SidingWood 6b4630", timber = "SidingWood 7d4f33", joists = 6, struts = true, posts = { finish = "MetalPainted 71839a", out = 6.4, inset = [-0.2, 0.15], r = 0.12, mesh = 3.6 } },
+  { at = [4.65, 23.1, 41.4], w = 9.1, wall = [7.8, 0.5], street = [8.75, 7.1], roof = "MetalCorrugated 7f98ad", soffit = "SidingWood 6b4630", timber = "SidingWood 7d4f33", joists = 9, posts = { finish = "MetalPainted 6d757e", out = 6.4, inset = [0.32, 0.5], r = 0.11, mesh = 3.2 } },
+  { at = [14.0, 32.2], w = 9.1, wall = [8.0, 0.5], street = [9.0, 7.1], roof = "MetalCorrugated 7f98ad", soffit = "SidingWood 6b4630", timber = "SidingWood 7d4f33", joists = 9, posts = { finish = "MetalPainted 6d757e", out = 6.4, inset = [0.32, 0.5], r = 0.11, mesh = 3.2 } },
+  { at = [50.3, 59.6, 68.65, 77.8], w = 7.9, wall = [8.1, 0.6], street = [10.25, 7.1], roof = "MetalCorrugated 7f98ad", soffit = "SidingWood 6b4630", timber = "SidingWood 7d4f33", joists = 6, struts = true, posts = { finish = "MetalPainted 6d757e", out = 6.4, inset = [-0.2, 0.15], r = 0.12, mesh = 3.6 } },
 ]
 lanterns = [{ at = [9.3, 18.7, 27.5, 36.9, 45.9, 55.0, 64.1, 73.2], v = 5.7, out = 1.6, size = [0.36, 0.95], rod = 1.3, color = "5a3a2c" }]
 
@@ -140,8 +140,9 @@ shapes = [
 [[building.front]]
 lines = [[[-21867.5, 29466.1], [-21867.5, 29482.0]]]
 v = [0.0, 7.2]
-walls = [[7.2, "Stucco 515357"]]
-panels = [{ u = [2.2, 13.6], v = [1.0, 4.85], out = 0.05, finish = "Matte a8232f" }]
+walls = [[7.2, "Stucco 46484c"]]
+bands = [{ v = 4.72, steps = [[0.18, 0.1]], finish = "MetalPainted d0d0cc" }]
+panels = [{ u = [0.3, 1.5], v = [4.9, 6.1], out = 0.05, finish = "Matte a8232f" }]
 rows = [
   { at = [4.2, 11.6], v = 1.1, w = 3.6, h = 3.6, kind = "window", glass = "Shop", frame = "1d1f21", lights = [3, 1], recess = 0.3 },
   { at = [7.9], v = 1.1, w = 3.4, h = 3.6, kind = "door", glass = "Shop", frame = "1d1f21", lights = [4, 1], recess = 0.3 },
@@ -172,8 +173,8 @@ rows = [
 [[building.front]]
 lines = [[[-21865.5, 29500.2], [-21865.5, 29509.6]]]
 v = [0.0, 12.55]
-walls = [[0.95, "ConcreteWall 7d7a72"], [11.75, "ConcreteBlock 97594a"], [12.6, "MetalPainted 9ea3a3"]]
-piers = [{ at = [0.95, -0.95], w = 1.9, v = [0.0, 11.75], out = 0.45, finish = "ConcreteBlock 97594a", cap = 0.12 }]
+walls = [[0.95, "ConcreteWall 7d7a72"], [11.75, "Stone a06e5a"], [12.6, "MetalPainted 9ea3a3"]]
+piers = [{ at = [0.95, -0.95], w = 1.9, v = [0.0, 11.75], out = 0.45, finish = "Stone a06e5a", cap = 0.12 }]
 rows = [
   { at = [2.85, 6.55], v = 1.2, w = 1.8, h = 5.2, glass = "Shop", frame = "a9adae", lights = [1, 2], recess = 0.1 },
   { at = [4.7], v = 1.2, w = 1.8, h = 5.2, kind = "door", glass = "Shop", frame = "a9adae", lights = [2, 1], recess = 0.1 },
@@ -182,13 +183,27 @@ rows = [
 ]
 blocks = [{ u = [0.0, 12.2], v = [6.5, 7.35], out = [0.0, 2.6], finish = "MetalPainted cdccc6" }]
 rods = [{ at = [0.95, -0.95], from = [4.9, 0.5], to = [6.55, 2.2], r = 0.07, finish = "MetalPainted 9ea3a3" }]
+shapes = [
+  { finish = "Stone b98468", out = 0.47, rings = [[[0.01, 2.91], [0.94, 2.91], [0.94, 3.87], [0.01, 3.87]], [[0.01, 6.82], [0.94, 6.82], [0.94, 7.78], [0.01, 7.78]], [[0.01, 7.8], [0.94, 7.8], [0.94, 8.76], [0.01, 8.76]], [[0.01, 8.78], [0.94, 8.78], [0.94, 9.74], [0.01, 9.74]], [[0.96, 0.96], [1.89, 0.96], [1.89, 1.92], [0.96, 1.92]], [[0.96, 5.85], [1.89, 5.85], [1.89, 6.8], [0.96, 6.8]], [[0.96, 8.78], [1.89, 8.78], [1.89, 9.74], [0.96, 9.74]]] },
+  { finish = "Stone a56f5b", out = 0.47, rings = [[[0.01, 0.96], [0.94, 0.96], [0.94, 1.92], [0.01, 1.92]], [[0.01, 5.85], [0.94, 5.85], [0.94, 6.8], [0.01, 6.8]], [[0.96, 1.94], [1.89, 1.94], [1.89, 2.89], [0.96, 2.89]], [[0.96, 4.87], [1.89, 4.87], [1.89, 5.83], [0.96, 5.83]], [[0.96, 7.8], [1.89, 7.8], [1.89, 8.76], [0.96, 8.76]]] },
+  { finish = "Stone 94604f", out = 0.47, rings = [[[0.01, 1.94], [0.94, 1.94], [0.94, 2.89], [0.01, 2.89]], [[0.01, 10.73], [0.94, 10.73], [0.94, 11.69], [0.01, 11.69]], [[0.96, 2.91], [1.89, 2.91], [1.89, 3.87], [0.96, 3.87]], [[0.96, 3.89], [1.89, 3.89], [1.89, 4.85], [0.96, 4.85]], [[0.96, 6.82], [1.89, 6.82], [1.89, 7.78], [0.96, 7.78]], [[0.96, 9.76], [1.89, 9.76], [1.89, 10.71], [0.96, 10.71]], [[0.96, 10.73], [1.89, 10.73], [1.89, 11.69], [0.96, 11.69]]] },
+  { finish = "Stone c4977a", out = 0.47, rings = [[[0.01, 3.89], [0.94, 3.89], [0.94, 4.85], [0.01, 4.85]], [[0.01, 4.87], [0.94, 4.87], [0.94, 5.83], [0.01, 5.83]], [[0.01, 9.76], [0.94, 9.76], [0.94, 10.71], [0.01, 10.71]]] },
+  { finish = "Stone b98468", out = 0.47, rings = [[[7.51, 2.91], [8.44, 2.91], [8.44, 3.87], [7.51, 3.87]], [[7.51, 6.82], [8.44, 6.82], [8.44, 7.78], [7.51, 7.78]], [[7.51, 7.8], [8.44, 7.8], [8.44, 8.76], [7.51, 8.76]], [[7.51, 8.78], [8.44, 8.78], [8.44, 9.74], [7.51, 9.74]], [[8.46, 0.96], [9.39, 0.96], [9.39, 1.92], [8.46, 1.92]], [[8.46, 5.85], [9.39, 5.85], [9.39, 6.8], [8.46, 6.8]], [[8.46, 8.78], [9.39, 8.78], [9.39, 9.74], [8.46, 9.74]]] },
+  { finish = "Stone a56f5b", out = 0.47, rings = [[[7.51, 0.96], [8.44, 0.96], [8.44, 1.92], [7.51, 1.92]], [[7.51, 5.85], [8.44, 5.85], [8.44, 6.8], [7.51, 6.8]], [[8.46, 1.94], [9.39, 1.94], [9.39, 2.89], [8.46, 2.89]], [[8.46, 4.87], [9.39, 4.87], [9.39, 5.83], [8.46, 5.83]], [[8.46, 7.8], [9.39, 7.8], [9.39, 8.76], [8.46, 8.76]]] },
+  { finish = "Stone 94604f", out = 0.47, rings = [[[7.51, 1.94], [8.44, 1.94], [8.44, 2.89], [7.51, 2.89]], [[7.51, 10.73], [8.44, 10.73], [8.44, 11.69], [7.51, 11.69]], [[8.46, 2.91], [9.39, 2.91], [9.39, 3.87], [8.46, 3.87]], [[8.46, 3.89], [9.39, 3.89], [9.39, 4.85], [8.46, 4.85]], [[8.46, 6.82], [9.39, 6.82], [9.39, 7.78], [8.46, 7.78]], [[8.46, 9.76], [9.39, 9.76], [9.39, 10.71], [8.46, 10.71]], [[8.46, 10.73], [9.39, 10.73], [9.39, 11.69], [8.46, 11.69]]] },
+  { finish = "Stone c4977a", out = 0.47, rings = [[[7.51, 3.89], [8.44, 3.89], [8.44, 4.85], [7.51, 4.85]], [[7.51, 4.87], [8.44, 4.87], [8.44, 5.83], [7.51, 5.83]], [[7.51, 9.76], [8.44, 9.76], [8.44, 10.71], [7.51, 10.71]]] },
+  { finish = "Stone b98468", out = 0.03, rings = [[[3.78, 6.51], [4.69, 6.51], [4.69, 7.89], [3.78, 7.89]]] },
+  { finish = "Stone a56f5b", out = 0.03, rings = [[[1.91, 6.51], [2.82, 6.51], [2.82, 7.89], [1.91, 7.89]], [[6.58, 6.51], [7.49, 6.51], [7.49, 7.89], [6.58, 7.89]]] },
+  { finish = "Stone 94604f", out = 0.03, rings = [[[2.84, 6.51], [3.76, 6.51], [3.76, 7.89], [2.84, 7.89]]] },
+  { finish = "Stone c4977a", out = 0.03, rings = [[[4.71, 6.51], [5.62, 6.51], [5.62, 7.89], [4.71, 7.89]], [[5.64, 6.51], [6.56, 6.51], [6.56, 7.89], [5.64, 7.89]]] },
+]
 lanterns = [{ at = [0.95, -0.95], v = 3.6, out = 0.62, size = [0.3, 0.6], rod = 0.1, color = "5a3a2c" }]
 
 [[building.front]]
 lines = [[[-21865.5, 29509.6], [-21874.8, 29509.6]]]
 v = [0.0, 12.55]
-walls = [[1.1, "ConcreteWall 7d7a72"], [11.75, "ConcreteBlock 97594a"], [12.6, "MetalPainted 9ea3a3"]]
-piers = [{ at = [0.95, -0.95], w = 1.9, v = [0.0, 11.75], out = 0.45, finish = "ConcreteBlock 97594a", cap = 0.12 }]
+walls = [[1.1, "ConcreteWall 7d7a72"], [11.75, "Stone a06e5a"], [12.6, "MetalPainted 9ea3a3"]]
+piers = [{ at = [0.95, -0.95], w = 1.9, v = [0.0, 11.75], out = 0.45, finish = "Stone a06e5a", cap = 0.12 }]
 rows = [
   { at = [2.8, 6.5], v = 1.3, w = 1.8, h = 5.1, glass = "Shop", frame = "a9adae", lights = [1, 2], recess = 0.1 },
   { at = [4.65], v = 1.3, w = 1.8, h = 5.1, kind = "door", glass = "Shop", frame = "a9adae", lights = [2, 1], recess = 0.1 },
@@ -197,6 +212,20 @@ rows = [
 ]
 blocks = [{ v = [6.5, 7.35], out = [0.0, 2.6], finish = "MetalPainted cdccc6" }]
 rods = [{ at = [0.95, -0.95], from = [4.9, 0.5], to = [6.55, 2.2], r = 0.07, finish = "MetalPainted 9ea3a3" }]
+shapes = [
+  { finish = "Stone b98468", out = 0.47, rings = [[[0.01, 2.91], [0.94, 2.91], [0.94, 3.87], [0.01, 3.87]], [[0.01, 6.82], [0.94, 6.82], [0.94, 7.78], [0.01, 7.78]], [[0.01, 7.8], [0.94, 7.8], [0.94, 8.76], [0.01, 8.76]], [[0.01, 8.78], [0.94, 8.78], [0.94, 9.74], [0.01, 9.74]], [[0.96, 0.96], [1.89, 0.96], [1.89, 1.92], [0.96, 1.92]], [[0.96, 5.85], [1.89, 5.85], [1.89, 6.8], [0.96, 6.8]], [[0.96, 8.78], [1.89, 8.78], [1.89, 9.74], [0.96, 9.74]]] },
+  { finish = "Stone a56f5b", out = 0.47, rings = [[[0.01, 0.96], [0.94, 0.96], [0.94, 1.92], [0.01, 1.92]], [[0.01, 5.85], [0.94, 5.85], [0.94, 6.8], [0.01, 6.8]], [[0.96, 1.94], [1.89, 1.94], [1.89, 2.89], [0.96, 2.89]], [[0.96, 4.87], [1.89, 4.87], [1.89, 5.83], [0.96, 5.83]], [[0.96, 7.8], [1.89, 7.8], [1.89, 8.76], [0.96, 8.76]]] },
+  { finish = "Stone 94604f", out = 0.47, rings = [[[0.01, 1.94], [0.94, 1.94], [0.94, 2.89], [0.01, 2.89]], [[0.01, 10.73], [0.94, 10.73], [0.94, 11.69], [0.01, 11.69]], [[0.96, 2.91], [1.89, 2.91], [1.89, 3.87], [0.96, 3.87]], [[0.96, 3.89], [1.89, 3.89], [1.89, 4.85], [0.96, 4.85]], [[0.96, 6.82], [1.89, 6.82], [1.89, 7.78], [0.96, 7.78]], [[0.96, 9.76], [1.89, 9.76], [1.89, 10.71], [0.96, 10.71]], [[0.96, 10.73], [1.89, 10.73], [1.89, 11.69], [0.96, 11.69]]] },
+  { finish = "Stone c4977a", out = 0.47, rings = [[[0.01, 3.89], [0.94, 3.89], [0.94, 4.85], [0.01, 4.85]], [[0.01, 4.87], [0.94, 4.87], [0.94, 5.83], [0.01, 5.83]], [[0.01, 9.76], [0.94, 9.76], [0.94, 10.71], [0.01, 10.71]]] },
+  { finish = "Stone b98468", out = 0.47, rings = [[[7.41, 2.91], [8.34, 2.91], [8.34, 3.87], [7.41, 3.87]], [[7.41, 6.82], [8.34, 6.82], [8.34, 7.78], [7.41, 7.78]], [[7.41, 7.8], [8.34, 7.8], [8.34, 8.76], [7.41, 8.76]], [[7.41, 8.78], [8.34, 8.78], [8.34, 9.74], [7.41, 9.74]], [[8.36, 0.96], [9.29, 0.96], [9.29, 1.92], [8.36, 1.92]], [[8.36, 5.85], [9.29, 5.85], [9.29, 6.8], [8.36, 6.8]], [[8.36, 8.78], [9.29, 8.78], [9.29, 9.74], [8.36, 9.74]]] },
+  { finish = "Stone a56f5b", out = 0.47, rings = [[[7.41, 0.96], [8.34, 0.96], [8.34, 1.92], [7.41, 1.92]], [[7.41, 5.85], [8.34, 5.85], [8.34, 6.8], [7.41, 6.8]], [[8.36, 1.94], [9.29, 1.94], [9.29, 2.89], [8.36, 2.89]], [[8.36, 4.87], [9.29, 4.87], [9.29, 5.83], [8.36, 5.83]], [[8.36, 7.8], [9.29, 7.8], [9.29, 8.76], [8.36, 8.76]]] },
+  { finish = "Stone 94604f", out = 0.47, rings = [[[7.41, 1.94], [8.34, 1.94], [8.34, 2.89], [7.41, 2.89]], [[7.41, 10.73], [8.34, 10.73], [8.34, 11.69], [7.41, 11.69]], [[8.36, 2.91], [9.29, 2.91], [9.29, 3.87], [8.36, 3.87]], [[8.36, 3.89], [9.29, 3.89], [9.29, 4.85], [8.36, 4.85]], [[8.36, 6.82], [9.29, 6.82], [9.29, 7.78], [8.36, 7.78]], [[8.36, 9.76], [9.29, 9.76], [9.29, 10.71], [8.36, 10.71]], [[8.36, 10.73], [9.29, 10.73], [9.29, 11.69], [8.36, 11.69]]] },
+  { finish = "Stone c4977a", out = 0.47, rings = [[[7.41, 3.89], [8.34, 3.89], [8.34, 4.85], [7.41, 4.85]], [[7.41, 4.87], [8.34, 4.87], [8.34, 5.83], [7.41, 5.83]], [[7.41, 9.76], [8.34, 9.76], [8.34, 10.71], [7.41, 10.71]]] },
+  { finish = "Stone b98468", out = 0.03, rings = [[[3.74, 6.51], [4.64, 6.51], [4.64, 7.89], [3.74, 7.89]]] },
+  { finish = "Stone a56f5b", out = 0.03, rings = [[[1.91, 6.51], [2.81, 6.51], [2.81, 7.89], [1.91, 7.89]], [[6.49, 6.51], [7.39, 6.51], [7.39, 7.89], [6.49, 7.89]]] },
+  { finish = "Stone 94604f", out = 0.03, rings = [[[2.83, 6.51], [3.72, 6.51], [3.72, 7.89], [2.83, 7.89]]] },
+  { finish = "Stone c4977a", out = 0.03, rings = [[[4.66, 6.51], [5.56, 6.51], [5.56, 7.89], [4.66, 7.89]], [[5.58, 6.51], [6.47, 6.51], [6.47, 7.89], [5.58, 7.89]]] },
+]
 lanterns = [{ at = [0.95, -0.95], v = 3.7, out = 0.62, size = [0.3, 0.6], rod = 0.1, color = "5a3a2c" }]
 
 # Shops in the passage
@@ -230,7 +259,7 @@ side = "Matte 1d1f20"
 coping = "Matte 232625"
 part = [
   { at = [-21873.0, 29413.0], fronts = true, parapet = 0.4, bare = true, outline = [[-21867.55, 29412.0], [-21867.76, 29413.34], [-21868.38, 29414.56], [-21869.34, 29415.52], [-21870.56, 29416.14], [-21871.9, 29416.35], [-21873.24, 29416.14], [-21874.46, 29415.52], [-21875.42, 29414.56], [-21876.04, 29413.34], [-21876.25, 29412.0], [-21876.04, 29410.66], [-21875.42, 29409.44], [-21874.46, 29408.48], [-21873.24, 29407.86], [-21871.9, 29407.65], [-21870.56, 29407.86], [-21869.34, 29408.48], [-21868.38, 29409.44], [-21867.76, 29410.66]] },
-  { at = [-21866.0, 29406.0], from = 4.55, height = 5.8, blind = true, side = "Matte 1d1f20", top = "MetalPainted d0d0cc", outline = [[-21872.1, 29412.3], [-21872.1, 29401.95], [-21870.66, 29402.05], [-21869.25, 29402.35], [-21867.4, 29403.08], [-21865.87, 29404.03], [-21864.53, 29405.24], [-21862.88, 29407.6], [-21862.26, 29409.1], [-21861.88, 29410.68], [-21861.75, 29412.3]] },
+  { at = [-21866.0, 29406.0], from = 4.55, height = 5.8, blind = true, side = "Matte 1d1f20", top = "MetalPainted d0d0cc", outline = [[-21872.1, 29412.3], [-21872.1, 29401.95], [-21870.66, 29402.05], [-21869.6, 29402.26], [-21868.39, 29402.64], [-21866.46, 29403.62], [-21864.78, 29404.98], [-21862.96, 29407.44], [-21862.26, 29409.1], [-21861.88, 29410.68], [-21861.75, 29412.3]] },
 ]
 
 [[building.front]]
@@ -264,22 +293,22 @@ blocks = [
 ]
 
 [[building.front]]
-lines = [[[-21867.4, 29403.08], [-21865.87, 29404.03]]]
+lines = [[[-21868.39, 29402.64], [-21866.46, 29403.62]]]
 v = [4.05, 5.25]
 walls = [[5.3, "Matte 1d1f20"]]
-signs = [{ text = "TRUE", at = [0.95], v = 4.3, h = 0.7, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
+signs = [{ text = "TRUE", at = [1.15], v = 4.4, h = 0.5, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
 
 [[building.front]]
-lines = [[[-21865.87, 29404.03], [-21864.53, 29405.24]]]
+lines = [[[-21866.46, 29403.62], [-21864.78, 29404.98]]]
 v = [4.05, 5.25]
 walls = [[5.3, "Matte 1d1f20"]]
-signs = [{ text = "FOOD", at = [0.85], v = 4.3, h = 0.7, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
+signs = [{ text = "FOOD", at = [1.05], v = 4.4, h = 0.5, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
 
 [[building.front]]
-lines = [[[-21864.53, 29405.24], [-21862.88, 29407.6]]]
+lines = [[[-21864.78, 29404.98], [-21862.96, 29407.44]]]
 v = [4.05, 5.25]
 walls = [[5.3, "Matte 1d1f20"]]
-signs = [{ text = "KITCHEN", at = [1.4], v = 4.3, h = 0.7, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
+signs = [{ text = "KITCHEN", at = [1.4], v = 4.4, h = 0.5, out = 0.06, font = "Sans", color = "f1efe8", lit = true }]
 [[building]]
 name = "Twenty Ninth Street, southeast building"
 address = "1700 to 1750 29th Street"
@@ -306,7 +335,7 @@ rows = [
   { at = [1.98], v = 5.5, w = 2.6, h = 3.25, kind = "window", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
   { at = [4.93], v = 5.45, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "Altar'd State", at = [3.45], v = 8.95, h = 0.45, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -318,7 +347,7 @@ walls = [[5.45, "ConcreteWall 7d7a72"], [9.6, "SidingPainted c4b88e"]]
 rows = [
   { at = [2.2], v = 5.5, w = 3.05, h = 3.25, kind = "window", glass = "Shop", frame = "3a3430", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "Van Leeuwen", at = [2.2], v = 8.93, h = 0.5, out = 0.06, font = "Script", color = "2b2523", lit = true },
 ]
@@ -331,7 +360,7 @@ rows = [
   { at = [2.11, 5.34, 8.57, 15.03, 18.26, 21.49], v = 5.45, w = 2.88, h = 3.25, kind = "window", glass = "Shop", frame = "3a3536", lights = [2, 1], recess = 0.25 },
   { at = [11.8], v = 5.4, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "3a3536", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "J.Jill", at = [11.8], v = 8.85, h = 0.6, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -344,7 +373,7 @@ rows = [
   { at = [1.97, 7.83], v = 5.4, w = 2.58, h = 3.25, kind = "window", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
   { at = [4.9], v = 5.35, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "EVEREVE", at = [4.9], v = 8.88, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -357,7 +386,7 @@ rows = [
   { at = [1.9], v = 5.35, w = 2.45, h = 3.25, kind = "window", glass = "Shop", frame = "2f6d93", lights = [2, 1], recess = 0.25 },
   { at = [4.7], v = 5.3, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2f6d93", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "WARBY PARKER", at = [3.3], v = 8.89, h = 0.42, out = 0.06, font = "Sans", color = "2f6d93", lit = true },
 ]
@@ -370,7 +399,7 @@ rows = [
   { at = [1.9], v = 5.3, w = 2.45, h = 3.25, kind = "window", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
   { at = [4.7], v = 5.25, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "THE SHADE STORE", at = [3.3], v = 8.88, h = 0.4, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -383,7 +412,7 @@ rows = [
   { at = [2.25, 5.75, 12.75], v = 5.25, w = 3.15, h = 3.25, kind = "window", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
   { at = [9.25], v = 5.2, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "west elm", at = [7.5], v = 8.7, h = 0.7, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -396,7 +425,7 @@ rows = [
   { at = [2.04, 5.11, 11.25], v = 5.15, w = 2.72, h = 3.25, kind = "window", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
   { at = [8.18], v = 5.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building.front]]
 lines = [[[-21816.8, 29424.7], [-21791.7, 29424.7]]]
@@ -406,7 +435,7 @@ rows = [
   { at = [2.22, 5.66, 9.11, 15.99, 19.44, 22.88], v = 3.75, w = 3.09, h = 3.25, kind = "window", glass = "Shop", frame = "3a3536", lights = [2, 1], recess = 0.25 },
   { at = [12.55], v = 3.7, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "3a3536", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.0], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building.front]]
 lines = [[[-21826.2, 29506.9], [-21826.2, 29434.0]]]
@@ -505,7 +534,7 @@ rows = [
   { at = [2.2, 9.0], v = 3.75, w = 3.05, h = 3.25, kind = "window", glass = "Shop", frame = "2c3a36", lights = [2, 1], recess = 0.25 },
   { at = [5.6], v = 3.7, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2c3a36", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building.front]]
 lines = [[[-21826.0, 29556.0], [-21826.0, 29545.0]]]
@@ -515,7 +544,7 @@ rows = [
   { at = [2.17, 8.83], v = 3.7, w = 2.98, h = 3.25, kind = "window", glass = "Shop", frame = "2c3a36", lights = [2, 1], recess = 0.25 },
   { at = [5.5], v = 3.65, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2c3a36", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building.front]]
 lines = [[[-21826.0, 29545.0], [-21826.0, 29535.4]]]
@@ -525,7 +554,7 @@ rows = [
   { at = [2.65], v = 3.65, w = 3.95, h = 3.25, kind = "window", glass = "Shop", frame = "2a2b2c", lights = [2, 1], recess = 0.25 },
   { at = [6.95], v = 3.6, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2b2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "Drybar", at = [4.8], v = 6.88, h = 0.55, out = 0.06, font = "Sans", color = "e0b93a", lit = true },
 ]
@@ -538,7 +567,7 @@ rows = [
   { at = [2.42], v = 3.6, w = 3.5, h = 3.25, kind = "window", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
   { at = [6.27], v = 3.55, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "BONOBOS", at = [4.35], v = 6.9, h = 0.45, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -551,7 +580,7 @@ rows = [
   { at = [2.05, 8.25], v = 3.55, w = 2.75, h = 3.25, kind = "window", glass = "Shop", frame = "2a2b2c", lights = [2, 1], recess = 0.25 },
   { at = [5.15], v = 3.5, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2b2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.8], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "Madewell", at = [5.15], v = 6.82, h = 0.55, out = 0.06, font = "Sans", color = "2a2b2c", lit = true },
 ]
@@ -637,7 +666,7 @@ rows = [
   { at = [2.1], v = 5.15, w = 2.85, h = 3.25, kind = "window", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
   { at = [5.3], v = 5.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.1], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.1], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "Sur La Table", at = [3.7], v = 8.8, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -650,7 +679,7 @@ rows = [
   { at = [2.3, 9.5], v = 5.15, w = 3.25, h = 3.25, kind = "window", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
   { at = [5.9], v = 5.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.1], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.1], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "ORANGETHEORY FITNESS", at = [5.9], v = 8.83, h = 0.45, out = 0.06, font = "Sans", color = "d9702a", lit = true },
 ]
@@ -663,7 +692,7 @@ rows = [
   { at = [2.17, 8.83], v = 5.15, w = 2.98, h = 3.25, kind = "window", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
   { at = [5.5], v = 5.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.1], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.1], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "CYL SAUNA STUDIO", at = [5.5], v = 8.84, h = 0.42, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -676,7 +705,7 @@ rows = [
   { at = [2.42], v = 5.15, w = 3.5, h = 3.25, kind = "window", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
   { at = [6.27], v = 5.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.1], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 9.1], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building.front]]
 lines = [[[-21825.8, 29623.2], [-21825.8, 29584.3]]]
@@ -700,7 +729,7 @@ bands = [{ v = 13.8, steps = [[0.3, 0.12]], finish = "MetalPainted 45343a" }]
 [[building.front]]
 lines = [[[-21825.56, 29584.06], [-21826.2, 29582.8]], [[-21826.2, 29582.8], [-21826.42, 29581.4]], [[-21826.42, 29581.4], [-21826.2, 29580.0]], [[-21826.2, 29580.0], [-21825.56, 29578.74]], [[-21825.56, 29578.74], [-21824.56, 29577.74]], [[-21824.56, 29577.74], [-21823.3, 29577.1]], [[-21823.3, 29577.1], [-21821.9, 29576.88]], [[-21821.9, 29576.88], [-21820.5, 29577.1]], [[-21820.5, 29577.1], [-21819.24, 29577.74]]]
 v = [0.0, 15.4]
-walls = [[5.1, "ConcreteWall 7d7a72"], [9.8, "ConcreteBlock 97594a"], [15.4, "Stucco b3a386"]]
+walls = [[5.1, "ConcreteWall 7d7a72"], [9.8, "Stone a06e5a"], [15.4, "Stucco b3a386"]]
 rows = [
   { at = [0.63], v = 5.2, w = 1.1, h = 3.9, glass = "Shop", frame = "2a2426", lights = [1, 1], recess = 0.1 },
   { at = [0.63], v = 10.5, w = 1.1, h = 2.6, glass = "Office", frame = "2a2426", lights = [1, 1], recess = 0.1 },
@@ -710,7 +739,7 @@ bands = [{ v = 15.0, steps = [[0.4, 0.18]], finish = "MetalPainted 45343a" }]
 [[building.front]]
 lines = [[[-21817.6, 29577.9], [-21791.4, 29577.9]]]
 v = [0.0, 14.1]
-walls = [[5.1, "ConcreteWall 7d7a72"], [9.7, "ConcreteBlock 97594a"], [14.1, "ConcretePanel a8a295"]]
+walls = [[5.1, "ConcreteWall 7d7a72"], [9.7, "Stone a06e5a"], [14.1, "ConcretePanel a8a295"]]
 rows = [
   { at = { n = 6 }, v = 5.5, w = 3.2, h = 3.3, kind = "window", glass = "Shop", frame = "2a2426", lights = [2, 1], recess = 0.25 },
   { at = { n = 6 }, v = 10.5, w = 2.6, h = 2.0, kind = "window", glass = "Office", frame = "2a2426", lights = [2, 1], recess = 0.25 },
@@ -787,7 +816,7 @@ rows = [
   { at = [2.12], v = 1.5, w = 2.9, h = 3.25, kind = "window", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
   { at = [5.38], v = 1.45, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "1f2022", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "ANTHROPOLOGIE", at = [3.75], v = 6.07, h = 0.42, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -800,7 +829,7 @@ rows = [
   { at = [2.33, 5.97, 13.28], v = 1.53, w = 3.3, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [9.62], v = 1.48, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "VUORI", at = [7.8], v = 5.99, h = 0.6, out = 0.06, font = "Sans", color = "23262a", lit = true },
 ]
@@ -812,7 +841,7 @@ walls = [[1.52, "ConcreteWall 7d7a72"], [7.8, "ConcretePanel a8a295"]]
 rows = [
   { at = [2.25], v = 1.57, w = 3.15, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building.front]]
 lines = [[[-21861.2, 29563.0], [-21861.2, 29572.0]]]
@@ -822,7 +851,7 @@ rows = [
   { at = [2.5], v = 1.6, w = 3.65, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [6.5], v = 1.55, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "Sunglass Hut", at = [4.5], v = 6.07, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -835,7 +864,7 @@ rows = [
   { at = [2.17, 8.83], v = 1.65, w = 2.98, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [5.5], v = 1.6, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "PINK", at = [5.5], v = 5.95, h = 0.8, out = 0.06, font = "Sans", color = "e88fb0", lit = true },
 ]
@@ -847,7 +876,7 @@ walls = [[1.65, "ConcreteWall 7d7a72"], [7.8, "ConcretePanel a8a295"]]
 rows = [
   { at = [2.4], v = 1.7, w = 3.45, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building.front]]
 lines = [[[-21861.2, 29587.8], [-21865.4, 29592.2]]]
@@ -856,7 +885,7 @@ walls = [[1.7, "ConcreteWall 7d7a72"], [7.8, "ConcretePanel a8a295"]]
 rows = [
   { at = [3.04], v = 1.75, w = 4.73, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "MADISON RILEY", at = [3.04], v = 6.22, h = 0.36, out = 0.06, font = "Sans", color = "23262a", lit = true },
 ]
@@ -904,7 +933,7 @@ rows = [
   { at = [2.55], v = 0.15, w = 3.75, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [6.65], v = 0.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "MAD GREENS", at = [4.6], v = 5.35, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -917,7 +946,7 @@ rows = [
   { at = [2.0, 8.0], v = 0.15, w = 2.65, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [5.0], v = 0.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "MADISON REED", at = [5.0], v = 5.35, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -930,7 +959,7 @@ rows = [
   { at = [2.12], v = 0.15, w = 2.9, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [5.38], v = 0.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "NOPALITO'S", at = [3.75], v = 5.35, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -943,7 +972,7 @@ rows = [
   { at = [2.25], v = 0.15, w = 3.15, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [5.75], v = 0.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "DAIKON", at = [4.0], v = 5.35, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -956,7 +985,7 @@ rows = [
   { at = [2.0, 8.0], v = 0.15, w = 2.65, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [5.0], v = 0.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "CRUMBL", at = [5.0], v = 5.35, h = 0.5, out = 0.06, font = "Sans", color = "23262a", lit = true },
 ]
@@ -969,7 +998,7 @@ rows = [
   { at = [2.14, 5.41, 8.68, 15.22, 18.49, 21.76], v = 0.15, w = 2.92, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [11.95], v = 0.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 7.2], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building]]
 name = "Twenty Ninth Street, Panera building"
@@ -992,7 +1021,7 @@ rows = [
   { at = [2.48], v = 1.5, w = 3.61, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [6.44], v = 1.45, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "LensCrafters", at = [4.46], v = 5.72, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -1005,7 +1034,7 @@ rows = [
   { at = [2.4], v = 1.45, w = 3.46, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [6.21], v = 1.4, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "29th NAIL SPA", at = [4.31], v = 5.73, h = 0.45, out = 0.06, font = "Sans", color = "23262a", lit = true },
 ]
@@ -1018,7 +1047,7 @@ rows = [
   { at = [2.45], v = 1.35, w = 3.55, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [6.35], v = 1.3, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "CELL VILLE", at = [4.4], v = 5.65, h = 0.5, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -1031,7 +1060,7 @@ rows = [
   { at = [2.5, 10.5], v = 1.25, w = 3.65, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [6.5], v = 1.2, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "STRETCH ZONE", at = [6.5], v = 5.6, h = 0.5, out = 0.06, font = "Sans", color = "23262a", lit = true },
 ]
@@ -1044,7 +1073,7 @@ rows = [
   { at = [2.28, 9.42], v = 1.15, w = 3.22, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [5.85], v = 1.1, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "Panera", at = [5.85], v = 5.43, h = 0.75, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -1057,7 +1086,7 @@ rows = [
   { at = [2.15, 5.44, 8.72, 12.02, 15.3, 21.89, 25.18, 28.46, 31.75], v = 1.55, w = 2.94, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [18.59], v = 1.5, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "Stone a06e5a" }]
 
 [[building.front]]
 lines = [[[-21888.8, 29656.1], [-21918.7, 29656.1]]]
@@ -1067,7 +1096,7 @@ rows = [
   { at = [2.31, 5.92, 9.53, 13.14, 20.37, 23.98, 27.59], v = 1.05, w = 3.26, h = 3.25, kind = "window", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
   { at = [16.76], v = 1.0, w = 2.4, h = 3.3, kind = "door", glass = "Shop", frame = "2a2a2c", lights = [2, 1], recess = 0.25 },
 ]
-piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "ConcreteBlock 97594a" }]
+piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.0, 6.6], out = 0.18, finish = "Stone a06e5a" }]
 signs = [
   { text = "Panera BREAD", at = [14.95], v = 5.38, h = 0.75, out = 0.06, font = "Sans", color = "f2efe6", lit = true },
 ]
@@ -1086,9 +1115,9 @@ part = [
 [[building.front]]
 lines = [[[-21897.0, 29513.0], [-21896.2, 29513.0]], [[-21897.0, 29519.6], [-21896.2, 29519.6]], [[-21891.0, 29513.0], [-21890.2, 29513.0]], [[-21891.0, 29519.6], [-21890.2, 29519.6]], [[-21885.0, 29513.0], [-21884.2, 29513.0]], [[-21885.0, 29519.6], [-21884.2, 29519.6]], [[-21879.2, 29513.0], [-21878.4, 29513.0]], [[-21879.2, 29519.6], [-21878.4, 29519.6]]]
 v = [0.0, 3.4]
-walls = [[3.4, "ConcreteBlock 97594a"]]
+walls = [[3.4, "Stone a06e5a"]]
 blocks = [
-  { v = [-0.6, 3.4], out = [-0.8, 0.0], finish = "ConcreteBlock 97594a" },
+  { v = [-0.6, 3.4], out = [-0.8, 0.0], finish = "Stone a06e5a" },
   { u = [0.25, 0.55], v = [3.4, 5.9], out = [-0.55, -0.25], finish = "MetalPainted 71839a" },
 ]
 
@@ -1105,7 +1134,7 @@ coping = "MetalPainted 7189a3"
 part = [
   { at = [-21834.0, 29411.0], fronts = true, from = 7.3, height = 7.9, blind = true, top = "Sidewalk a39e94", outline = [[-21828.91, 29429.3], [-21831.88, 29425.56], [-21834.09, 29421.33], [-21835.44, 29416.75], [-21835.9, 29412.0], [-21835.44, 29407.25], [-21834.09, 29402.67], [-21831.88, 29398.44], [-21828.91, 29394.7], [-21825.53, 29397.97], [-21827.94, 29401.0], [-21829.73, 29404.43], [-21830.83, 29408.15], [-21831.2, 29412.0], [-21830.83, 29415.85], [-21829.73, 29419.57], [-21827.94, 29423.0], [-21825.53, 29426.03]] },
   { at = [-21834.0, 29411.0], from = 11.0, height = 11.3, blind = true, side = "MetalPainted 7189a3", top = "MetalCorrugated 8497a8", outline = [[-21829.1, 29430.1], [-21830.79, 29428.24], [-21832.29, 29426.22], [-21833.58, 29424.07], [-21834.65, 29421.8], [-21835.5, 29419.43], [-21836.11, 29416.99], [-21836.48, 29414.51], [-21836.6, 29412.0], [-21836.48, 29409.49], [-21836.11, 29407.01], [-21835.5, 29404.57], [-21834.65, 29402.2], [-21833.58, 29399.93], [-21832.29, 29397.78], [-21830.79, 29395.76], [-21829.1, 29393.9], [-21824.79, 29398.21], [-21826.07, 29399.63], [-21827.21, 29401.17], [-21828.2, 29402.81], [-21829.02, 29404.54], [-21829.66, 29406.34], [-21830.13, 29408.2], [-21830.41, 29410.09], [-21830.5, 29412.0], [-21830.41, 29413.91], [-21830.13, 29415.8], [-21829.66, 29417.66], [-21829.02, 29419.46], [-21828.2, 29421.19], [-21827.21, 29422.83], [-21826.07, 29424.37], [-21824.79, 29425.79]] },
-  { at = [-21837.5, 29411.8], height = 15.2, blind = true, bare = true, side = "ConcreteBlock 97594a", outline = [[-21838.2, 29409.9], [-21835.7, 29409.9], [-21835.7, 29413.7], [-21838.2, 29413.7]] },
+  { at = [-21837.5, 29411.8], height = 15.2, blind = true, bare = true, side = "Stone a06e5a", outline = [[-21838.2, 29409.9], [-21835.7, 29409.9], [-21835.7, 29413.7], [-21838.2, 29413.7]] },
   { at = [-21837.5, 29411.8], from = 15.2, height = 15.6, blind = true, side = "MetalPainted a9adb2", top = "MetalPainted d0d0cc", outline = [[-21839.1, 29409.0], [-21834.8, 29409.0], [-21834.8, 29414.6], [-21839.1, 29414.6]] },
   { at = [-21753.0, 29440.0], height = 8.6, bare = true, outline = [[-21757.2, 29430.8], [-21750.6, 29427.9], [-21750.7, 29452.0], [-21751.5, 29452.0], [-21751.5, 29467.9], [-21754.9, 29467.9], [-21754.9, 29452.5], [-21757.6, 29452.5]] },
 ]
@@ -1115,7 +1144,7 @@ lines = [[[-21828.91, 29429.3], [-21831.88, 29425.56]], [[-21831.88, 29425.56], 
 v = [7.3, 7.9]
 walls = [[7.9, "Stucco a8906f"]]
 blocks = [
-  { u = [0.0, 0.95], v = [0.6, 7.3], out = [-1.05, -0.1], finish = "ConcreteBlock 97594a" },
+  { u = [0.0, 0.95], v = [0.6, 7.3], out = [-1.05, -0.1], finish = "Stone a06e5a" },
   { u = [0.0, 1.05], v = [5.5, 5.75], out = [-1.15, 0.0], finish = "Stucco a8906f" },
   { u = [0.34, 0.62], v = [7.9, 11.0], out = [-0.6, -0.32], finish = "MetalPainted a9adb2" },
 ]
@@ -1127,7 +1156,7 @@ lines = [[[-21825.53, 29397.97], [-21827.94, 29401.0]], [[-21827.94, 29401.0], [
 v = [7.3, 7.9]
 walls = [[7.9, "Stucco a8906f"]]
 blocks = [
-  { u = [0.0, 0.95], v = [0.6, 7.3], out = [-1.05, -0.1], finish = "ConcreteBlock 97594a" },
+  { u = [0.0, 0.95], v = [0.6, 7.3], out = [-1.05, -0.1], finish = "Stone a06e5a" },
   { u = [0.0, 1.05], v = [5.5, 5.75], out = [-1.15, 0.0], finish = "Stucco a8906f" },
   { u = [0.34, 0.62], v = [7.9, 11.0], out = [-0.6, -0.32], finish = "MetalPainted a9adb2" },
 ]
@@ -1138,7 +1167,7 @@ lanterns = [{ at = [0.48], v = 4.2, out = 0.3, size = [0.3, 0.75], rod = 0.1, co
 [[building.front]]
 lines = [[[-21838.2, 29413.7], [-21838.2, 29409.9]]]
 v = [0.0, 15.2]
-walls = [[15.2, "ConcreteBlock 97594a"]]
+walls = [[15.2, "Stone a06e5a"]]
 rows = [
   { at = [1.9], v = 3.0, w = 1.5, h = 2.6, glass = "Office", frame = "2a2a2c", lights = [2, 2], recess = 0.1 },
   { at = [1.9], v = 8.6, w = 1.5, h = 2.9, glass = "Office", frame = "2a2a2c", lights = [2, 2], recess = 0.1 },
@@ -1162,7 +1191,7 @@ part = [
 [[building.front]]
 lines = [[[-21830.6, 29381.8], [-21826.6, 29378.8]]]
 v = [0.0, 15.4]
-walls = [[1.0, "ConcreteWall 7d7a72"], [7.2, "ConcreteBlock 97594a"], [15.4, "BrickTan a08060"]]
+walls = [[1.0, "ConcreteWall 7d7a72"], [7.2, "Stone a06e5a"], [15.4, "BrickTan a08060"]]
 rows = [
   { at = { n = 1 }, v = 1.2, w = 3.7, h = 3.6, kind = "window", glass = "Shop", frame = "2a2426", lights = [3, 1], recess = 0.25 },
   { at = { n = 1 }, v = 8.9, w = 3.1, h = 2.4, kind = "window", glass = "Office", frame = "2a2426", lights = [3, 1], recess = 0.25 },
@@ -1176,7 +1205,7 @@ bands = [
 [[building.front]]
 lines = [[[-21826.6, 29378.8], [-21822.0, 29376.4]]]
 v = [0.0, 15.4]
-walls = [[1.0, "ConcreteWall 7d7a72"], [7.2, "ConcreteBlock 97594a"], [15.4, "ConcretePanel a8a295"]]
+walls = [[1.0, "ConcreteWall 7d7a72"], [7.2, "Stone a06e5a"], [15.4, "ConcretePanel a8a295"]]
 rows = [
   { at = { n = 1 }, v = 1.2, w = 3.84, h = 3.6, kind = "window", glass = "Shop", frame = "2a2426", lights = [3, 1], recess = 0.25 },
   { at = { n = 1 }, v = 8.9, w = 3.22, h = 2.4, kind = "window", glass = "Office", frame = "2a2426", lights = [3, 1], recess = 0.25 },
@@ -1190,7 +1219,7 @@ bands = [
 [[building.front]]
 lines = [[[-21822.0, 29376.4], [-21817.0, 29374.7]]]
 v = [0.0, 15.4]
-walls = [[1.0, "ConcreteWall 7d7a72"], [7.2, "ConcreteBlock 97594a"], [15.4, "BrickTan a08060"]]
+walls = [[1.0, "ConcreteWall 7d7a72"], [7.2, "Stone a06e5a"], [15.4, "BrickTan a08060"]]
 rows = [
   { at = { n = 1 }, v = 1.2, w = 3.91, h = 3.6, kind = "window", glass = "Shop", frame = "2a2426", lights = [3, 1], recess = 0.25 },
   { at = { n = 1 }, v = 8.9, w = 3.27, h = 2.4, kind = "window", glass = "Office", frame = "2a2426", lights = [3, 1], recess = 0.25 },
@@ -1204,7 +1233,7 @@ bands = [
 [[building.front]]
 lines = [[[-21817.0, 29374.7], [-21809.0, 29373.7]]]
 v = [0.0, 15.4]
-walls = [[1.0, "ConcreteWall 7d7a72"], [7.2, "ConcreteBlock 97594a"], [15.4, "ConcretePanel a8a295"]]
+walls = [[1.0, "ConcreteWall 7d7a72"], [7.2, "Stone a06e5a"], [15.4, "ConcretePanel a8a295"]]
 rows = [
   { at = { n = 2 }, v = 1.2, w = 2.98, h = 3.6, kind = "window", glass = "Shop", frame = "2a2426", lights = [3, 1], recess = 0.25 },
   { at = { n = 2 }, v = 8.9, w = 2.5, h = 2.4, kind = "window", glass = "Office", frame = "2a2426", lights = [3, 1], recess = 0.25 },
@@ -1218,7 +1247,7 @@ bands = [
 [[building.front]]
 lines = [[[-21809.0, 29370.7], [-21788.6, 29370.7]]]
 v = [0.0, 15.4]
-walls = [[0.6, "ConcreteWall 7d7a72"], [7.2, "ConcreteBlock 97594a"], [15.4, "ConcretePanel a8a295"]]
+walls = [[0.6, "ConcreteWall 7d7a72"], [7.2, "Stone a06e5a"], [15.4, "ConcretePanel a8a295"]]
 rows = [
   { at = { n = 4 }, v = 0.8, w = 3.77, h = 3.6, kind = "window", glass = "Shop", frame = "2a2426", lights = [3, 1], recess = 0.25 },
   { at = { n = 4 }, v = 8.9, w = 3.16, h = 2.4, kind = "window", glass = "Office", frame = "2a2426", lights = [3, 1], recess = 0.25 },
@@ -1232,7 +1261,7 @@ bands = [
 [[building.front]]
 lines = [[[-21792.2, 29396.8], [-21820.4, 29397.2]]]
 v = [0.0, 15.4]
-walls = [[1.9, "ConcreteWall 7d7a72"], [7.2, "ConcreteBlock 97594a"], [15.4, "ConcretePanel a8a295"]]
+walls = [[1.9, "ConcreteWall 7d7a72"], [7.2, "Stone a06e5a"], [15.4, "ConcretePanel a8a295"]]
 rows = [
   { at = { n = 6 }, v = 2.1, w = 3.48, h = 3.6, kind = "window", glass = "Shop", frame = "2a2426", lights = [3, 1], recess = 0.25 },
   { at = { n = 6 }, v = 8.9, w = 2.91, h = 2.4, kind = "window", glass = "Office", frame = "2a2426", lights = [3, 1], recess = 0.25 },
@@ -1246,7 +1275,7 @@ bands = [
 [[building.front]]
 lines = [[[-21820.4, 29397.2], [-21827.9, 29385.9]]]
 v = [0.0, 15.4]
-walls = [[1.9, "ConcreteWall 7d7a72"], [7.2, "ConcreteBlock 97594a"], [15.4, "ConcretePanel a8a295"]]
+walls = [[1.9, "ConcreteWall 7d7a72"], [7.2, "Stone a06e5a"], [15.4, "ConcretePanel a8a295"]]
 rows = [
   { at = { n = 3 }, v = 2.1, w = 3.35, h = 3.6, kind = "window", glass = "Shop", frame = "2a2426", lights = [3, 1], recess = 0.25 },
   { at = { n = 3 }, v = 8.9, w = 2.8, h = 2.4, kind = "window", glass = "Office", frame = "2a2426", lights = [3, 1], recess = 0.25 },
@@ -1277,6 +1306,7 @@ part = [
   { at = [-21851.5, 29680.0], from = 16.0, height = 16.65, blind = true, bare = true, side = "MetalPainted 5d4a3a", top = "RoofMembrane c9c9c4", outline = [[-21856.4, 29636.6], [-21808.8, 29636.6], [-21808.8, 29705.0], [-21826.0, 29705.0], [-21826.0, 29723.6], [-21856.4, 29723.6]] },
   { at = [-21826.0, 29720.0], height = 19.6, bare = true, blind = true, side = "MetalPanel 9a938d", outline = [[-21827.0, 29705.0], [-21808.6, 29705.0], [-21808.6, 29719.6], [-21818.7, 29729.2], [-21827.0, 29721.2]] },
   { at = [-21795.0, 29690.0], height = 14.6, outline = [[-21808.5, 29640.1], [-21780.5, 29640.1], [-21780.5, 29722.0], [-21808.5, 29722.0]] },
+  { at = [-21840.0, 29636.5], height = 4.83, blind = true, bare = true, side = "ConcreteWall 86827a", top = "Pavers 8b6052", outline = [[-21864.6, 29637.0], [-21864.0, 29626.0], [-21860.0, 29618.5], [-21853.0, 29615.5], [-21829.8, 29613.5], [-21829.8, 29637.0]] },
 ]
 
 # North side: the low wing, the entrance, and the hall above
@@ -1340,7 +1370,12 @@ rows = [
   { at = [3.4, 13.9], v = 4.8, w = 6.2, h = 4.2, glass = "Shop", frame = "3a342f", lights = [5, 1], recess = 0.6 },
   { at = [8.65], v = 4.8, w = 3.4, h = 4.2, kind = "door", glass = "Shop", frame = "3a342f", lights = [4, 1], recess = 0.6 },
 ]
-blocks = [{ v = [9.1, 9.8], out = [0.0, 4.0], finish = "MetalPainted 5d4a3a" }]
+blocks = [
+  { v = [9.1, 9.8], out = [0.0, 4.0], finish = "MetalPainted 5d4a3a" },
+  { u = [-5.6, -0.6], v = [4.8, 5.4], out = [8.2, 10.4], finish = "Matte 2b2d2d" },
+  { u = [-5.0, -1.0], v = [4.8, 5.4], out = [13.4, 15.2], finish = "Matte 2b2d2d" },
+  { u = [-5.6, -0.6], v = [4.8, 5.25], out = [10.4, 11.0], finish = "SidingWood 80583a" },
+]
 curtains = [{ v = [10.0, 12.5], out = 0.02, glass = "Office", bar = "55504a", bay = 1.5, story = 2.4 }]
 
 [[building.front]]
@@ -1483,7 +1518,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22082.5, 29477.0], [-22082.5, 29502.5]]]
 v = [0.0, 17.4]
-walls = [[5.0, "BrickRed b08070"], [17.4, "MetalPanel 5a4a42"]]
+walls = [[5.0, "BrickTan a47c6a"], [17.4, "MetalPanel 5a4a42"]]
 curtains = [
   { u = [0.0, 0.0], v = [14.3, 17.0], out = 0.03, glass = "Blue", bar = "3a3c3e", bay = 1.3, story = 1.8 },
   { u = [12.2, 14.4], v = [5.2, 14.3], out = 0.25, glass = "Blue", bar = "b9bcbd", bay = 1.1, story = 1.5 },
@@ -1495,8 +1530,8 @@ rows = [
   { at = [1.7, 4.2, 6.7, 9.2, 11.1, 15.6, 18.0, 20.4, 22.8, 24.7], v = 11.75, w = 1.2, h = 2.1, kind = "window", glass = "Office", frame = "3a3c3e", lights = [1, 1], recess = 0.15 },
 ]
 piers = [
-  { at = { n = 44, inset = [0.2, 13.4] }, w = 0.09, v = [5.3, 14.1], out = 0.45, finish = "SidingWood a85a30" },
-  { at = { n = 44, inset = [14.6, 0.2] }, w = 0.09, v = [5.3, 14.1], out = 0.45, finish = "SidingWood a85a30" },
+  { at = { n = 23, inset = [0.2, 13.4] }, w = 0.08, v = [5.3, 14.1], out = 0.4, finish = "SidingWood a85a30" },
+  { at = { n = 23, inset = [14.6, 0.2] }, w = 0.08, v = [5.3, 14.1], out = 0.4, finish = "SidingWood a85a30" },
 ]
 bands = [
   { v = 5.2, steps = [[0.12, 0.42]], finish = "SidingWood a85a30" },
@@ -1509,13 +1544,13 @@ bands = [
   { v = 4.7, steps = [[0.3, 0.5]], finish = "MetalPainted 34373a" },
 ]
 signs = [
-  { text = "Hilton Garden Inn", at = [8.6], v = 4.75, h = 0.32, out = 0.54, font = "Sans", color = "f4f2ea", lit = true },
+  { text = "Hilton Garden Inn", at = [8.6], v = 3.95, h = 0.42, out = 0.2, font = "Sans", color = "f4f2ea", lit = true },
 ]
 
 [[building.front]]
 lines = [[[-22082.5, 29502.5], [-22082.5, 29512.7]]]
 v = [0.0, 17.4]
-walls = [[17.4, "BrickRed b08070"]]
+walls = [[17.4, "BrickTan a47c6a"]]
 rows = [
   { at = [2.1], v = 5.75, w = 2.4, h = 2.2, kind = "window", glass = "Office", frame = "3a3c3e", lights = [2, 1], recess = 0.2 },
   { at = [2.1], v = 8.75, w = 2.4, h = 2.2, kind = "window", glass = "Office", frame = "3a3c3e", lights = [2, 1], recess = 0.2 },
@@ -1527,7 +1562,7 @@ rows = [
 [[building.front]]
 lines = [[[-22082.5, 29512.7], [-22096.5, 29512.7]]]
 v = [0.0, 17.4]
-walls = [[17.4, "BrickRed b08070"]]
+walls = [[17.4, "BrickTan a47c6a"]]
 rows = [
   { at = [3.2, 9.0], v = 5.75, w = 2.4, h = 2.2, kind = "window", glass = "Office", frame = "3a3c3e", lights = [2, 1], recess = 0.2 },
   { at = [3.2, 9.0], v = 8.75, w = 2.4, h = 2.2, kind = "window", glass = "Office", frame = "3a3c3e", lights = [2, 1], recess = 0.2 },
@@ -3759,7 +3794,7 @@ bands = [
 [[building.front]]
 lines = [[[-22203.6, 29445.46], [-22193.0, 29445.62]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickRed b58474"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan a47c6a"], [17.6, "Stucco 7f7873"]]
 rows = [
   { at = [1.77, 5.3, 8.83], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.77, 5.3, 8.83], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -3831,7 +3866,7 @@ rows = [
 [[building.front]]
 lines = [[[-22179.7, 29445.82], [-22173.2, 29445.91]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickRed b58474"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan a47c6a"], [17.6, "Stucco 7f7873"]]
 rows = [
   { at = [1.63, 4.88], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.63, 4.88], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -3871,7 +3906,7 @@ shapes = [
 [[building.front]]
 lines = [[[-22166.7, 29446.01], [-22161.2, 29446.09]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickRed b58474"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan a47c6a"], [17.6, "Stucco 7f7873"]]
 rows = [
   { at = [1.38, 4.13], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.38, 4.13], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -3929,7 +3964,7 @@ blocks = [
 [[building.front]]
 lines = [[[-22153.92, 29454.2], [-22153.99, 29476.2]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickRed b58474"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan a47c6a"], [17.6, "Stucco 7f7873"]]
 rows = [
   { at = [1.83, 5.5, 9.17, 12.83, 16.5, 20.17], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.83, 5.5, 9.17, 12.83, 16.5, 20.17], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4009,7 +4044,7 @@ shapes = [
 [[building.front]]
 lines = [[[-22164.07, 29513.17], [-22188.0, 29513.1]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickRed b58474"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan a47c6a"], [17.6, "Stucco 7f7873"]]
 rows = [
   { at = [1.71, 5.13, 8.55, 11.97, 15.38, 18.8, 22.22], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.71, 5.13, 8.55, 11.97, 15.38, 18.8, 22.22], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4089,7 +4124,7 @@ shapes = [
 [[building.front]]
 lines = [[[-22221.5, 29501.0], [-22221.5, 29489.0]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickRed b58474"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan a47c6a"], [17.6, "Stucco 7f7873"]]
 rows = [
   { at = [2.0, 6.0, 10.0], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [2.0, 6.0, 10.0], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4122,7 +4157,7 @@ curtains = [
 [[building.front]]
 lines = [[[-22221.5, 29482.0], [-22221.5, 29464.0]]]
 v = [0.0, 17.6]
-walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickRed b58474"], [17.6, "Stucco 7f7873"]]
+walls = [[4.3, "Stucco 7f7873"], [13.3, "BrickTan a47c6a"], [17.6, "Stucco 7f7873"]]
 rows = [
   { at = [1.8, 5.4, 9.0, 12.6, 16.2], v = 4.75, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
   { at = [1.8, 5.4, 9.0, 12.6, 16.2], v = 7.65, w = 2.0, h = 1.9, kind = "window", glass = "Office", frame = "2f3133", lights = [1, 1], recess = 0.12 },
@@ -4161,6 +4196,50 @@ rows = [
 ]
 bands = [
   { v = 7.0, steps = [[0.3, 0.6]], finish = "MetalPainted 34363a" },
+]
+
+[[building]]
+name = "Stone shelter on 28th Street"
+address = "28th Street and Canyon Boulevard"
+evidence = """A photo from 28th Street shows the stone walls, the flat dark roof, and the bench."""
+sources = ["reference-images/twenty-ninth-street/pano-204.jpg"]
+side = "Stone b8a07c"
+coping = "Matte 4a4d50"
+part = [
+  { at = [-22076.2, 29473.5], fronts = true, height = 2.85, bare = true, blind = true, outline = [[-22075.8, 29471.3], [-22075.8, 29475.7], [-22076.7, 29475.7], [-22076.7, 29471.3]] },
+  { at = [-22076.2, 29473.5], from = 2.85, height = 3.1, blind = true, bare = true, side = "MetalPainted 4a4d50", top = "MetalPainted 55585b", outline = [[-22073.0, 29470.9], [-22073.0, 29476.1], [-22077.0, 29476.1], [-22077.0, 29470.9]] },
+]
+
+[[building.front]]
+lines = [[[-22075.8, 29471.3], [-22075.8, 29475.7]]]
+v = [0.0, 2.85]
+walls = [[2.85, "Stone b8a07c"]]
+blocks = [
+  { u = [0.0, 0.7], v = [0.0, 2.85], out = [0.0, 2.10], finish = "Stone b8a07c" },
+  { u = [3.70, 4.40], v = [0.0, 2.85], out = [0.0, 2.10], finish = "Stone b8a07c" },
+  { u = [0.8, 3.60], v = [0.42, 0.5], out = [0.05, 0.5], finish = "SidingWood 6d4a34" },
+]
+
+[[building]]
+name = "Stone shelter on Canyon Boulevard"
+address = "Canyon Boulevard and 28th Street"
+evidence = """A photo from 28th Street shows the stone walls, the flat dark roof, and the bench."""
+sources = ["reference-images/twenty-ninth-street/pano-204.jpg"]
+side = "Stone b8a07c"
+coping = "Matte 4a4d50"
+part = [
+  { at = [-22113.0, 29438.3], fronts = true, height = 2.85, bare = true, blind = true, outline = [[-22115.2, 29437.8], [-22110.5, 29437.8], [-22110.5, 29438.7], [-22115.2, 29438.7]] },
+  { at = [-22113.0, 29438.3], from = 2.85, height = 3.1, blind = true, bare = true, side = "MetalPainted 4a4d50", top = "MetalPainted 55585b", outline = [[-22115.6, 29435.0], [-22110.1, 29435.0], [-22110.1, 29439.0], [-22115.6, 29439.0]] },
+]
+
+[[building.front]]
+lines = [[[-22115.2, 29437.8], [-22110.5, 29437.8]]]
+v = [0.0, 2.85]
+walls = [[2.85, "Stone b8a07c"]]
+blocks = [
+  { u = [0.0, 0.7], v = [0.0, 2.85], out = [0.0, 2.10], finish = "Stone b8a07c" },
+  { u = [4.00, 4.70], v = [0.0, 2.85], out = [0.0, 2.10], finish = "Stone b8a07c" },
+  { u = [0.8, 3.90], v = [0.42, 0.5], out = [0.05, 0.5], finish = "SidingWood 6d4a34" },
 ]
 
 [[building]]
