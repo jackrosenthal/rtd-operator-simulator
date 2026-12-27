@@ -1291,6 +1291,406 @@ bands = [
 ]
 
 [[building]]
+name = "Office with white bands and a black roof"
+address = "1650 Canyon Boulevard"
+evidence = """Photos of October 2025 show the east half of the front, with white bands over
+an open ground floor, and the brick west half from afar.  The survey gives
+11.3 m.  The sides and the back are estimates."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "Paint e4e3de"
+coping = "Paint 26292d"
+part = [
+  { at = [-23320.16, 29365.44], fronts = true, height = 8.3, parapet = 0.02, bare = true, outline = [[-23339.21, 29348.9], [-23293.93, 29361.12], [-23299.66, 29382.36], [-23344.94, 29370.14]] },
+  { at = [-23338.56, 29355.29], height = 11.4, parapet = 0.02, bare = true, blind = true, side = "Paint 33363a", outline = [[-23338.45, 29350.66], [-23302.24, 29360.43], [-23306.8, 29377.33], [-23343.0, 29367.56]], from = 8.3 },
+]
+
+[[building.front]]
+lines = [[[-23299.66, 29382.36], [-23322.55, 29376.19]]]
+v = [0.0, 8.3]
+walls = [[3.2, "BrickBrown 4a3d3a"], [8.4, "Paint e4e3de"]]
+rows = [
+  { at = { n = 5, inset = [0.3, 0.3] }, v = 0.05, w = 3.62, h = 3.0, glass = "Dark", frame = "24282c", kind = "void", recess = 2.6 },
+  { at = { n = 12, inset = [0.1, 0.1] }, v = 4.5, w = 1.84, h = 2.45, glass = "Office", frame = "24282c", lights = [1, 1], recess = 0.12 },
+]
+bands = [
+  { v = 3.2, steps = [[1.25, 0.5]], finish = "Paint e4e3de" },
+  { v = 7.0, steps = [[1.25, 0.5]], finish = "Paint e4e3de" },
+]
+rails = [
+  { at = { n = 1, inset = [0.0, 0.0] }, w = 23.6, v = 8.3, out = 0.42, bar = "9fb0b4" },
+]
+
+[[building.front]]
+lines = [[[-23322.55, 29376.19], [-23344.94, 29370.14]]]
+v = [0.0, 8.3]
+walls = [[8.4, "BrickRed a34f38"]]
+rows = [
+  { at = { n = 5, inset = [0.3, 0.3] }, v = 0.8, w = 3.42, h = 2.3, glass = "Office", frame = "24282c", lights = [3, 1], sill = "Paint e4e3de" },
+  { at = { n = 5, inset = [0.3, 0.3] }, v = 4.8, w = 3.42, h = 2.3, glass = "Office", frame = "24282c", lights = [3, 1], sill = "Paint e4e3de" },
+]
+bands = [
+  { v = 8.05, steps = [[0.25, 0.08]], finish = "Paint 3a3d41" },
+]
+
+[[building.front]]
+lines = [[[-23293.93, 29361.12], [-23299.66, 29382.36]]]
+v = [0.0, 8.3]
+walls = [[3.2, "BrickBrown 4a3d3a"], [8.4, "Paint e4e3de"]]
+rows = [
+  { at = { n = 4, inset = [0.3, 0.3] }, v = 0.05, w = 4.35, h = 3.0, glass = "Dark", frame = "24282c", kind = "void", recess = 2.6 },
+  { at = { n = 12, inset = [0.1, 0.1] }, v = 4.5, w = 1.7, h = 2.45, glass = "Office", frame = "24282c", lights = [1, 1], recess = 0.12 },
+]
+bands = [
+  { v = 3.2, steps = [[1.25, 0.5]], finish = "Paint e4e3de" },
+  { v = 7.0, steps = [[1.25, 0.5]], finish = "Paint e4e3de" },
+]
+rails = [
+  { at = { n = 1, inset = [0.0, 0.0] }, w = 21.9, v = 8.3, out = 0.42, bar = "9fb0b4" },
+]
+
+[[building.front]]
+lines = [[[-23344.94, 29370.14], [-23339.21, 29348.9]]]
+v = [0.0, 8.3]
+walls = [[8.4, "BrickRed a34f38"]]
+rows = [
+  { at = { n = 5, inset = [0.3, 0.3] }, v = 0.8, w = 3.18, h = 2.3, glass = "Office", frame = "24282c", lights = [3, 1], sill = "Paint e4e3de" },
+  { at = { n = 5, inset = [0.3, 0.3] }, v = 4.8, w = 3.18, h = 2.3, glass = "Office", frame = "24282c", lights = [3, 1], sill = "Paint e4e3de" },
+]
+bands = [
+  { v = 8.05, steps = [[0.25, 0.08]], finish = "Paint 3a3d41" },
+]
+
+[[building.front]]
+lines = [[[-23339.21, 29348.9], [-23293.93, 29361.12]]]
+v = [0.0, 8.3]
+walls = [[8.4, "BrickRed a34f38"]]
+rows = [
+  { at = { n = 10, inset = [0.3, 0.3] }, v = 0.8, w = 3.53, h = 2.3, glass = "Office", frame = "24282c", lights = [3, 1], sill = "Paint e4e3de" },
+  { at = { n = 10, inset = [0.3, 0.3] }, v = 4.8, w = 3.53, h = 2.3, glass = "Office", frame = "24282c", lights = [3, 1], sill = "Paint e4e3de" },
+]
+bands = [
+  { v = 8.05, steps = [[0.25, 0.08]], finish = "Paint 3a3d41" },
+]
+
+[[building.front]]
+lines = [[[-23306.8, 29377.33], [-23343.0, 29367.56]]]
+v = [8.3, 11.4]
+walls = [[11.5, "Paint 33363a"]]
+rows = [
+  { at = { n = 14, inset = [0.6, 0.6] }, v = 9.3, w = 2.0, h = 1.7, glass = "Office", frame = "24282c", lights = [1, 1], recess = 0.12 },
+]
+blocks = [
+  { u = [0.02, -0.02], v = [11.4, 11.95], out = [-18.6, 2.0], finish = "Paint 26292d" },
+]
+
+[[building.front]]
+lines = [[[-23302.24, 29360.43], [-23306.8, 29377.33]]]
+v = [8.3, 11.4]
+walls = [[11.5, "Paint 33363a"]]
+rows = [
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 8.6, w = 2.4, h = 2.5, glass = "Office", frame = "24282c", lights = [1, 1], recess = 0.12 },
+]
+blocks = [
+  { u = [0.02, -0.02], v = [11.4, 11.95], out = [0.02, 3.6], finish = "Paint 26292d" },
+]
+
+[[building]]
+name = "Bank with a brick arch"
+address = "Canyon Boulevard, northeast corner of 16th Street"
+evidence = """A photo of October 2025 shows the east part of the front: a buff fascia on
+brick piers, and an arch over the door.  The west part repeats that part, which
+is an estimate."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "Stucco d9cba6"
+coping = "Stucco d9cba6"
+part = [
+  { at = [-23376.34, 29412.42], fronts = true, height = 4.9, parapet = 0.05 },
+]
+
+[[building.front]]
+lines = [[[-23383.43, 29400.67], [-23364.31, 29405.83]]]
+v = [0.0, 4.9]
+walls = [[3.0, "BrickRed a35a40"], [7.2, "Stucco d9cba6"]]
+rows = [
+  { at = [1.65, 4.95, 14.85, 18.15], v = 0.7, w = 1.3, h = 2.1, glass = "Office", frame = "3a342e", lights = [1, 2] },
+]
+crest = [[0.0, 4.9], [6.88, 4.9], [6.9, 5.0], [6.95, 5.47], [7.11, 5.91], [7.36, 6.31], [7.69, 6.64], [8.09, 6.89], [8.53, 7.05], [9.0, 7.1], [9.47, 7.05], [9.91, 6.89], [10.31, 6.64], [10.64, 6.31], [10.89, 5.91], [11.05, 5.47], [11.1, 5.0], [11.12, 4.9], [19.8, 4.9]]
+coping = "BrickRed a35a40"
+shapes = [
+  { finish = "BrickRed a35a40", out = 0.12, rings = [[[6.9, 0.02], [11.1, 0.02], [11.1, 5.0], [11.05, 5.47], [10.89, 5.91], [10.64, 6.31], [10.31, 6.64], [9.91, 6.89], [9.47, 7.05], [9.0, 7.1], [8.53, 7.05], [8.09, 6.89], [7.69, 6.64], [7.36, 6.31], [7.11, 5.91], [6.95, 5.47], [6.9, 5.0]]] },
+  { finish = "Stucco d9cba6", out = 0.16, rings = [[[10.3, 5.0], [10.24, 5.4], [10.05, 5.76], [9.76, 6.05], [9.4, 6.24], [9.0, 6.3], [8.6, 6.24], [8.24, 6.05], [7.95, 5.76], [7.76, 5.4], [7.7, 5.0], [7.76, 4.6], [7.95, 4.24], [8.24, 3.95], [8.6, 3.76], [9.0, 3.7], [9.4, 3.76], [9.76, 3.95], [10.05, 4.24], [10.24, 4.6]]] },
+]
+awnings = [
+  { at = [9.0], w = 2.6, v = [3.0, 4.2], out = 1.2, cloth = "6e1f2c" },
+]
+
+[[building.front]]
+lines = [[[-23364.31, 29405.83], [-23367.59, 29417.99]]]
+v = [0.0, 4.9]
+walls = [[3.0, "BrickRed a35a40"], [7.2, "Stucco d9cba6"]]
+rows = [
+  { at = [1.57, 4.72, 7.87, 11.02], v = 0.7, w = 1.3, h = 2.1, glass = "Office", frame = "3a342e", lights = [1, 2] },
+]
+bands = [
+  { v = 2.98, steps = [[0.12, 0.22]], finish = "Stucco d9cba6" },
+]
+
+[[building.front]]
+lines = [[[-23386.37, 29411.58], [-23383.43, 29400.67]]]
+v = [0.0, 4.9]
+walls = [[3.0, "BrickRed a35a40"], [7.2, "Stucco d9cba6"]]
+rows = [
+  { at = [1.41, 4.24, 7.06, 9.89], v = 0.7, w = 1.3, h = 2.1, glass = "Office", frame = "3a342e", lights = [1, 2] },
+]
+bands = [
+  { v = 2.98, steps = [[0.12, 0.22]], finish = "Stucco d9cba6" },
+]
+
+[[building]]
+name = "Brick clinic at the southeast corner of 16th and Canyon"
+address = "Canyon Boulevard, southeast corner of 16th Street"
+evidence = """A photo of October 2025 shows brown brick, narrow windows, and a blue canopy at
+the northwest corner.  The rest repeats that corner, which is an estimate."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "BrickBrown 7a4a3c"
+coping = "Paint 3a3c40"
+part = [
+  { at = [-23367.58, 29345.39], fronts = true, parapet = 0.3 },
+  { at = [-23354.06, 29349.04], height = 4.4, parapet = 0.2 },
+]
+
+[[building.front]]
+lines = [[[-23362.51, 29356.18], [-23377.29, 29352.2]]]
+v = [0.0, 7.6]
+walls = [[7.7, "BrickBrown 7a4a3c"]]
+rows = [
+  { at = { n = 6, inset = [0.5, 0.5] }, v = 0.9, w = 0.7, h = 2.3, glass = "Office", frame = "d8d6cf", lights = [1, 2], sill = "Stucco cdbfa4" },
+  { at = { n = 6, inset = [0.5, 0.5] }, v = 4.4, w = 0.7, h = 2.2, glass = "Office", frame = "d8d6cf", lights = [1, 2], sill = "Stucco cdbfa4" },
+]
+bands = [
+  { v = 7.3, steps = [[0.3, 0.08]], finish = "Paint 3a3c40" },
+]
+blocks = [
+  { u = [11.4, 14.9], v = [3.35, 3.95], out = [0.02, 1.6], finish = "Paint 2c4f8f" },
+]
+
+[[building.front]]
+lines = [[[-23377.29, 29352.2], [-23372.13, 29333.08]]]
+v = [0.0, 7.6]
+walls = [[7.7, "BrickBrown 7a4a3c"]]
+rows = [
+  { at = { n = 8, inset = [0.5, 0.5] }, v = 0.9, w = 0.7, h = 2.3, glass = "Office", frame = "d8d6cf", lights = [1, 2], sill = "Stucco cdbfa4" },
+  { at = { n = 8, inset = [0.5, 0.5] }, v = 4.4, w = 0.7, h = 2.2, glass = "Office", frame = "d8d6cf", lights = [1, 2], sill = "Stucco cdbfa4" },
+]
+bands = [
+  { v = 7.3, steps = [[0.3, 0.08]], finish = "Paint 3a3c40" },
+]
+
+[[building.front]]
+lines = [[[-23350.58, 29358.78], [-23362.38, 29355.7]]]
+v = [0.0, 4.4]
+walls = [[4.6, "BrickBrown 7a4a3c"]]
+rows = [
+  { at = { n = 5, inset = [0.4, 0.4] }, v = 0.9, w = 0.9, h = 2.3, glass = "Office", frame = "d8d6cf", lights = [1, 2] },
+]
+
+[[building]]
+name = "Gas station store"
+address = "Canyon Boulevard, southwest corner of 15th Street"
+evidence = """Photos of October 2025 show the side toward the pumps.  The signs follow only
+the colors of the chain.  The sides on Canyon Boulevard and 15th Street are estimates."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "BrickTan a08a78"
+coping = "Stucco b9ae9c"
+part = [
+  { at = [-23521.32, 29316.34], fronts = true, height = 5.2, parapet = 0.1 },
+]
+
+[[building.front]]
+lines = [[[-23528.58, 29325.98], [-23522.34, 29302.08]]]
+v = [0.0, 5.2]
+walls = [[5.3, "BrickTan a08a78"]]
+rows = [
+  { at = [2.0, 4.0, 6.0, 8.0], v = 0.7, w = 1.5, h = 2.4, glass = "Shop", frame = "26292d", lights = [1, 1] },
+  { at = [13.3, 16.6, 19.9, 22.9], v = 0.3, w = 2.7, h = 2.5, glass = "Shop", frame = "26292d", lights = [2, 1] },
+]
+piers = [
+  { at = [0.45, 10.4, 24.2], w = 0.9, v = [0, 3.4], out = 0.12, finish = "Stucco 9a968c" },
+]
+panels = [
+  { u = [11.2, 23.8], v = [3.6, 5.1], out = 0.12, finish = "Paint ecebe7" },
+  { u = [11.2, 23.8], v = [3.0, 3.6], out = 0.14, finish = "Paint a32a2c" },
+  { u = [16.4, 20.4], v = [3.62, 5.08], out = 0.2, finish = "Paint cc2229" },
+]
+
+[[building.front]]
+lines = [[[-23518.83, 29328.61], [-23528.61, 29326.08]]]
+v = [0.0, 5.2]
+walls = [[5.3, "BrickTan a08a78"]]
+rows = [
+  { at = { n = 3, inset = [0.8, 0.8] }, v = 0.7, w = 1.6, h = 2.4, glass = "Dark", frame = "26292d", lights = [1, 1] },
+]
+piers = [
+  { at = [0.45, 9.6], w = 0.9, v = [0, 3.4], out = 0.12, finish = "Stucco 9a968c" },
+]
+
+[[building.front]]
+lines = [[[-23512.56, 29304.61], [-23518.83, 29328.61]]]
+v = [0.0, 5.2]
+walls = [[5.3, "BrickTan a08a78"]]
+rows = [
+  { at = { n = 6, inset = [0.6, 0.6] }, v = 0.7, w = 2.2, h = 2.4, glass = "Dark", frame = "26292d", lights = [1, 1] },
+]
+piers = [
+  { at = { n = 7, inset = [-1.4, -1.4] }, w = 0.8, v = [0, 3.4], out = 0.12, finish = "Stucco 9a968c" },
+]
+
+[[building]]
+name = "Canopy over the pumps"
+address = "Canyon Boulevard, southwest corner of 15th Street"
+evidence = """Photos of October 2025 show a white canopy.  The number of posts is an estimate."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "Paint ecebe7"
+coping = "Paint ecebe7"
+part = [
+  { at = [-23541.7, 29303.59], fronts = true, height = 5.1, parapet = 0.02, bare = true, blind = true, top = "Paint dcdbd6", outline = [[-23543.92, 29288.8], [-23535.43, 29291.09], [-23542.96, 29318.99], [-23551.45, 29316.7]], from = 4.3 },
+]
+
+[[building.front]]
+lines = [[[-23535.43, 29291.09], [-23542.96, 29318.99]]]
+v = [4.3, 5.1]
+walls = [[5.2, "Paint ecebe7"]]
+panels = [
+  { u = [0.02, -0.02], v = [4.3, 4.5], out = 0.03, finish = "Paint cc2229" },
+]
+blocks = [
+  { u = [3.4, 3.8], v = [0.0, 4.3], out = [-4.6, -4.2], finish = "Paint d6d5d0" },
+  { u = [10.7, 11.1], v = [0.0, 4.3], out = [-4.6, -4.2], finish = "Paint d6d5d0" },
+  { u = [18.0, 18.4], v = [0.0, 4.3], out = [-4.6, -4.2], finish = "Paint d6d5d0" },
+  { u = [25.2, 25.6], v = [0.0, 4.3], out = [-4.6, -4.2], finish = "Paint d6d5d0" },
+  { u = [3.15, 4.05], v = [0.15, 1.75], out = [-3.7, -3.0], finish = "Paint 3a3d42" },
+  { u = [10.45, 11.35], v = [0.15, 1.75], out = [-3.7, -3.0], finish = "Paint 3a3d42" },
+  { u = [17.75, 18.65], v = [0.15, 1.75], out = [-3.7, -3.0], finish = "Paint 3a3d42" },
+  { u = [24.95, 25.85], v = [0.15, 1.75], out = [-3.7, -3.0], finish = "Paint 3a3d42" },
+  { u = [2.3, 4.9], v = [0.0, 0.15], out = [-5.2, -2.8], finish = "Stucco b9b6ae" },
+  { u = [9.6, 12.2], v = [0.0, 0.15], out = [-5.2, -2.8], finish = "Stucco b9b6ae" },
+  { u = [16.9, 19.5], v = [0.0, 0.15], out = [-5.2, -2.8], finish = "Stucco b9b6ae" },
+  { u = [24.1, 26.7], v = [0.0, 0.15], out = [-5.2, -2.8], finish = "Stucco b9b6ae" },
+]
+
+[[building.front]]
+lines = [[[-23542.96, 29318.99], [-23551.45, 29316.7]]]
+v = [4.3, 5.1]
+walls = [[5.2, "Paint ecebe7"]]
+panels = [
+  { u = [0.02, -0.02], v = [4.3, 4.5], out = 0.03, finish = "Paint cc2229" },
+]
+
+[[building.front]]
+lines = [[[-23551.45, 29316.7], [-23543.92, 29288.8]]]
+v = [4.3, 5.1]
+walls = [[5.2, "Paint ecebe7"]]
+panels = [
+  { u = [0.02, -0.02], v = [4.3, 4.5], out = 0.03, finish = "Paint cc2229" },
+]
+
+[[building.front]]
+lines = [[[-23543.92, 29288.8], [-23535.43, 29291.09]]]
+v = [4.3, 5.1]
+walls = [[5.2, "Paint ecebe7"]]
+panels = [
+  { u = [0.02, -0.02], v = [4.3, 4.5], out = 0.03, finish = "Paint cc2229" },
+]
+
+[[building]]
+name = "Tan building under a wide gable"
+address = "Canyon Boulevard, southeast corner of 14th Street"
+evidence = """Photos of October 2025 show the gable toward Canyon Boulevard and the glass
+below.  The ridge comes from the survey, and the back is an estimate."""
+sources = [
+  "Panoramax, Canyon Boulevard, October 15, 2025",
+  "DRAPP 2022, 3 in",
+]
+side = "Stucco b39c77"
+coping = "RoofTile a4654a"
+part = [
+  { at = [-23587.78, 29290.12], fronts = true, height = 2.9, parapet = 0.02, bare = true, blind = true, outline = [[-23596.58, 29280.5], [-23575.34, 29286.23], [-23578.72, 29298.78], [-23581.04, 29298.15], [-23582.34, 29302.98], [-23598.95, 29298.5], [-23597.65, 29293.67], [-23599.97, 29293.05]] },
+]
+
+[[building.front]]
+lines = [[[-23582.34, 29302.98], [-23598.95, 29298.5]]]
+v = [0.0, 2.9]
+walls = [[8.4, "Stucco b39c77"]]
+rows = [
+  { at = { n = 5, inset = [0.5, 0.5] }, v = 0.5, w = 2.4, h = 2.3, glass = "Shop", frame = "2e2b28", lights = [2, 1] },
+]
+crest = [[0.0, 3.75], [8.6, 8.1], [17.2, 3.75]]
+coping = "RoofTile a4654a"
+bands = [
+  { v = 2.95, steps = [[0.3, 0.1]], finish = "Paint d3c08f" },
+]
+piers = [
+  { at = { n = 6, inset = [-1.2, -1.2] }, w = 0.4, v = [0, 2.95], out = 0.12, finish = "Paint d3c08f" },
+]
+
+[[building.front]]
+lines = [[[-23575.34, 29286.23], [-23578.72, 29298.78]]]
+v = [0.0, 2.9]
+walls = [[3.0, "Stucco b39c77"]]
+rows = [
+  { at = { n = 4, inset = [0.5, 0.5] }, v = 0.5, w = 2.2, h = 2.2, glass = "Shop", frame = "2e2b28", lights = [2, 1] },
+]
+hips = [
+  { v = [2.85, 8.15], out = [-22.0, 0.0], finish = "RoofTile a4654a", gabled = true, dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23581.04, 29298.15], [-23582.5, 29303.56]]]
+v = [0.0, 2.9]
+walls = [[3.8, "Stucco b39c77"]]
+hips = [
+  { v = [3.7, 8.2], out = [-17.2, 0.0], finish = "RoofTile a4654a", gabled = true, dormers = [] },
+]
+
+[[building.front]]
+lines = [[[-23599.97, 29293.05], [-23596.58, 29280.5]]]
+v = [0.0, 2.9]
+walls = [[3.0, "Stucco b39c77"]]
+rows = [
+  { at = { n = 4, inset = [0.5, 0.5] }, v = 0.5, w = 2.2, h = 2.2, glass = "Shop", frame = "2e2b28", lights = [2, 1] },
+]
+
+[[building.front]]
+lines = [[[-23596.58, 29280.5], [-23575.34, 29286.23]]]
+v = [0.0, 2.9]
+walls = [[8.4, "Stucco b39c77"]]
+rows = [
+  { at = [4, 18], v = 0.1, w = 1.2, h = 2.3, kind = "door", glass = "Shop", frame = "24252a" },
+]
+crest = [[0.0, 2.9], [11.0, 8.1], [22.0, 2.9]]
+coping = "RoofTile a4654a"
+
+[[building.front]]
+lines = [[[-23578.72, 29298.78], [-23581.04, 29298.15]], [[-23597.65, 29293.67], [-23599.97, 29293.05]]]
+v = [0.0, 2.9]
+walls = [[3.0, "Stucco b39c77"]]
+
+[[building]]
 name = "Brick garage"
 address = "1400 block of Walnut Street"
 evidence = """Photos of October 2025 show the corner tower, the side on Canyon Boulevard,
