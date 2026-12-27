@@ -21,8 +21,9 @@ pub const ALONG: DVec2 = DVec2::new(0.642_787_609_7, 0.766_044_443_1);
 
 /// Where concrete surrounds the rails of Track 11.
 pub const SLAB: [f64; 2] = [-3.6, 119.7];
-/// The platform beside the slab goes on past the walk, this wide.
-pub const PLATFORM: [f64; 2] = [88.0, SLAB[1]];
+/// The platform beside the slab goes on past the walk, this wide, and begins
+/// before the walk's end sinks.
+pub const PLATFORM: [f64; 2] = [84.0, SLAB[1]];
 pub const PLATFORM_WIDTH: f64 = 6.4;
 /// From the center of a track to the edge of the walk beside the track.
 pub const EDGE: f64 = 1.45;
