@@ -306,7 +306,10 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     if along && style.roof != Roof::Strip {
         canopies(s, &deck, style, &name, &calls);
     } else if along && !other {
-        strip(s, whole, &calls);
+        shades.extend(strip(s, whole, &calls).map(|half| Shade {
+            middle: Vec2::new(0.0, middle),
+            half,
+        }));
     }
     Rise::center(&mut rises, spine);
     draw_rises(s, &deck, &rises);
@@ -1699,7 +1702,8 @@ fn slab(s: &mut Site, d: &Deck, frame: Color, color: Color, calls: &[Call]) {
 }
 
 /// White canopy that runs the whole platform and ends in rings.
-fn strip(s: &mut Site, d: &Deck, calls: &[Call]) {
+/// Returns half the size of the roof.
+fn strip(s: &mut Site, d: &Deck, calls: &[Call]) -> Option<Vec2> {
     let light_rail = calls
         .iter()
         .any(|c| matches!(c.route.as_str(), "C" | "E" | "W" | "L" | "D"));
@@ -1707,7 +1711,7 @@ fn strip(s: &mut Site, d: &Deck, calls: &[Call]) {
     let margin = if light_rail { 8.0 } else { 14.0 };
     let half = d.half.x - margin;
     if half < MODULE {
-        return;
+        return None;
     }
     let count = (half * 2.0 / MODULE).floor() as i32;
     let len = count as f32 * MODULE;
@@ -1752,6 +1756,13 @@ fn strip(s: &mut Site, d: &Deck, calls: &[Call]) {
         let can = f.at(u - 2.4, 0.0, 0.0) + s.origin.as_vec3();
         s.add(Item::TrashCan, can, heading);
     }
+    for i in 0..count {
+        let u = -len / 2.0 + (i as f32 + 0.5) * MODULE;
+        let at = f.at(u, h - 0.1, 0.0).as_dvec3() + s.origin;
+        let color = kelvin(4000.0);
+        s.light(Light::spot(at, Vec3::NEG_Z, color, 240.0, 10.0, 1.0, 1.5));
+    }
+    Some(Vec2::new(len / 2.0 + 2.6, wide))
 }
 
 /// Glass between two of the strip's posts.
