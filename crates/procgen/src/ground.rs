@@ -1,8 +1,11 @@
 //! Meshes of the finished ground, from the same triangles that ground queries
 //! read.
 
-use glam::{DVec2, IVec2, IVec3, Vec2, Vec3};
+use std::borrow::Cow;
+
+use glam::{DVec2, IVec2, IVec3, UVec2, Vec2, Vec3};
 use meshopt::{SimplifyOptions, simplify_with_attributes_and_locks_decoder};
+use petgraph::unionfind::UnionFind;
 use rtd_core::geo::{self, TILE_SIZE};
 use rtd_core::world::{
     AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, LaneKind, NodeIx, PropKind, RoadClass,
@@ -202,6 +205,8 @@ fn crossing(b: &SurfaceBuilder, ix: EdgeIx, node: NodeIx) -> Option<(f64, f64)> 
 pub struct Way<'a> {
     edge: &'a RoadEdge,
     line: Line,
+    /// The same without small bends, for the joints of the walks beside.
+    walk: Line,
     drift: Drift,
     ends: [End; 2],
     slabs: f64,
@@ -242,6 +247,7 @@ impl<'a> Way<'a> {
         Self {
             edge,
             line: Line::new(&edge.points),
+            walk: Line::new(&straightened(&edge.points)),
             drift,
             ends,
             slabs: slabs_from(g, ix),
@@ -284,9 +290,27 @@ impl<'a> Way<'a> {
             joint.min(crossed).clamp(0.0, 1.0)
         };
         let [from, to] = self.ends;
-        let distinct = calm(from, q.x).min(calm(to, self.line.length - q.x));
+        // Cars cross a lot in every direction, and leave no paths.
+        let distinct = match self.edge.class {
+            RoadClass::Service | RoadClass::ParkingAisle => 0.0,
+            _ => calm(from, q.x).min(calm(to, self.line.length - q.x)),
+        };
         Vec2::new((count + 0.05 + 0.9 * distinct) as f32, across as f32)
     }
+}
+
+/// Leaves out the points which the map puts a few centimeters beside a straight
+/// road.
+fn straightened(road: &[[f32; 3]]) -> Vec<[f32; 3]> {
+    use ::geo::{LineString, Simplify};
+    let line: LineString<f64> = road
+        .iter()
+        .map(|p| (f64::from(p[0]), f64::from(p[1])))
+        .collect();
+    let kept = line.simplify(0.3);
+    kept.coords()
+        .map(|p| [p.x as f32, p.y as f32, 0.0])
+        .collect()
 }
 
 /// Meters between the joints across a concrete road.
@@ -818,7 +842,8 @@ fn mesh(
             let uv = if paved {
                 way.map_or(Vec2::ZERO, |w| w.lanes(at))
             } else if let Some(w) = way {
-                let q = w.line.follow(at);
+                let walk = matches!(t.ground, Ground::Sidewalk | Ground::CurbRamp);
+                let q = if walk { &w.walk } else { &w.line }.follow(at);
                 let slabs = (w.slabs + q.x) as f32;
                 let q = q.as_vec2();
                 if poured {
@@ -1255,6 +1280,123 @@ fn pave_islands(
             }
         }
     }
+}
+
+/// Gives small scraps of walks and medians amid open land the kind of the land.
+/// The layout leaves such scraps where streets meet at odd angles, and they look
+/// like holes in a lawn.
+fn absorbed(sheets: &[Sheet]) -> Cow<'_, [Sheet]> {
+    let found: Vec<_> = sheets.iter().map(scraps).collect();
+    if found.iter().all(Vec::is_empty) {
+        return Cow::Borrowed(sheets);
+    }
+    let mut out = sheets.to_vec();
+    for (sheet, found) in out.iter_mut().zip(found) {
+        for (k, land) in found {
+            sheet.triangles[k].ground = land;
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// Triangles of the scraps in a sheet, with the land around each.
+fn scraps(sheet: &Sheet) -> Vec<(usize, Ground)> {
+    /// Square meters of the largest scrap.
+    const LARGEST: f32 = 6.0;
+    /// Meters along the sides of the squares which hold a scrap.
+    const SQUARE: f32 = 8.0;
+    const ACROSS: usize = (TILE_SIZE as f32 / SQUARE) as usize + 1;
+    if sheet.level != Level::Base {
+        return Vec::new();
+    }
+    let open = |g| match g {
+        Ground::Land(None) => true,
+        Ground::Land(Some(k)) => {
+            use AreaKind::*;
+            !matches!(
+                k,
+                Water | Plaza | Parking | GravelLot | Platform | Roadway | Driveway
+            )
+        }
+        _ => false,
+    };
+    let laid = |g| matches!(g, Ground::Sidewalk | Ground::Path | Ground::Median { .. });
+    let at = |i: u32| sheet.positions[i as usize];
+    let square = |p: Vec3| {
+        let q = (p.truncate() / SQUARE).as_uvec2();
+        let q = q.min(UVec2::splat(ACROSS as u32 - 1));
+        q.y as usize * ACROSS + q.x as usize
+    };
+    // Kinds of ground have separate corners at the same places.
+    let place = |p: Vec3| (p * 100.0).round().as_ivec3();
+    let mut groups = UnionFind::<u32>::new(sheet.positions.len());
+    let pieces = || sheet.triangles.iter().enumerate();
+    for (_, t) in pieces().filter(|(_, t)| laid(t.ground)) {
+        groups.union(t.v[0], t.v[1]);
+        groups.union(t.v[0], t.v[2]);
+    }
+    let sizes = |groups: &UnionFind<u32>, some: &[usize]| {
+        let mut sizes: HashMap<u32, f32> = HashMap::default();
+        for &k in some {
+            let v = sheet.triangles[k].v;
+            let [a, b, c] = v.map(|i| at(i).truncate());
+            *sizes.entry(groups.find(v[0])).or_default() += (b - a).perp_dot(c - a).abs() / 2.0;
+        }
+        sizes
+    };
+    let all: Vec<usize> = pieces()
+        .filter(|(_, t)| laid(t.ground))
+        .map(|(k, _)| k)
+        .collect();
+    let first = sizes(&groups, &all);
+    let small = |groups: &UnionFind<u32>, sizes: &HashMap<u32, f32>, k: usize| {
+        sizes[&groups.find(sheet.triangles[k].v[0])] < LARGEST
+    };
+    let some: Vec<usize> = (all.into_iter())
+        .filter(|&k| small(&groups, &first, k))
+        .collect();
+    if some.is_empty() {
+        return Vec::new();
+    }
+    let mut taken = vec![false; sheet.triangles.len()];
+    let mut squares = vec![false; ACROSS * ACROSS];
+    let mut corners: HashMap<IVec3, u32> = HashMap::default();
+    for &k in &some {
+        taken[k] = true;
+        for i in sheet.triangles[k].v {
+            squares[square(at(i))] = true;
+            groups.union(*corners.entry(place(at(i))).or_insert(i), i);
+        }
+    }
+    // What lies around each scrap: one kind of land, or something else.
+    let mut around: HashMap<u32, Option<Ground>> = HashMap::default();
+    for (_, t) in pieces().filter(|(k, _)| !taken[*k]) {
+        for p in t.v.map(at) {
+            if !squares[square(p)] {
+                continue;
+            }
+            if let Some(&i) = corners.get(&place(p)) {
+                let land = open(t.ground).then_some(t.ground);
+                let known = around.entry(groups.find(i)).or_insert(land);
+                *known = known.and(land);
+            }
+        }
+    }
+    // The rest of a piece at the edge of the tile lies in the neighbor.
+    for &i in corners.values() {
+        let p = at(i).truncate();
+        if p.min_element() < 0.01 || p.max_element() > TILE_SIZE as f32 - 0.01 {
+            around.insert(groups.find(i), None);
+        }
+    }
+    let last = sizes(&groups, &some);
+    (some.into_iter())
+        .filter(|&k| small(&groups, &last, k))
+        .filter_map(|k| {
+            let land = around.get(&groups.find(sheet.triangles[k].v[0]))?;
+            land.map(|g| (k, g))
+        })
+        .collect()
 }
 
 /// Lets narrow scraps of paving between a walk and a lawn take the lawn's
@@ -2246,12 +2388,13 @@ pub fn build(
         }
         merged(mesh, m)
     };
+    let [sheets, rough] = [&input.surface.sheets, &input.surface.coarse].map(|s| absorbed(s));
     let mut out = Vec::new();
     // Blocks take their farthest level closer by than a tile becomes `Middle`.
     let near = finest == Detail::Near;
     let mut chunks = Chunks::new(if near { Detail::Near } else { Detail::Far });
     {
-        let sheets = &input.surface.sheets;
+        let sheets = &sheets;
         let drapes: Vec<(u32, Drape)> = sheets.iter().map(|s| (s.part, Drape::new(s))).collect();
         rail::build(&mut chunks, builder, &drapes, origin, m);
         let areas = &input.tile.areas;
@@ -2282,15 +2425,14 @@ pub fn build(
         });
     };
     let mut coarse = MeshData::new();
-    for s in input.surface.coarse.iter().filter(shown) {
+    for s in rough.iter().filter(shown) {
         mesh(&mut coarse, input, builder, s, &setting, m, None);
     }
-    dress(&mut coarse, &input.surface.coarse, false);
+    dress(&mut coarse, &rough, false);
     let coarse = shaded(coarse);
     if finest == Detail::Near {
-        let sheets = &input.surface.sheets;
         let mut over = MeshData::new();
-        dress(&mut over, sheets, true);
+        dress(&mut over, &sheets, true);
         let mut rims = MeshData::new();
         for s in sheets.iter().filter(shown) {
             let (s, rims) = (curbs::rounded(s), Some(&mut rims));
@@ -2473,6 +2615,32 @@ mod tests {
                 p.distance(q) > 3.0 && cutter.halvings(a, b) < MOST && crosses
             })
         });
+    }
+
+    #[test]
+    fn lawns_absorb_lone_scraps_of_walk() {
+        let lawn = Ground::Land(None);
+        // Three squares in a row, `size` meters wide, with separate corners.
+        let row = |size: f32, grounds: [Ground; 3]| {
+            let mut sheet = Sheet::default();
+            for (k, ground) in grounds.into_iter().enumerate() {
+                let first = sheet.positions.len() as u32;
+                let corners = [(0, 0), (1, 0), (1, 1), (0, 1)];
+                let corners = corners.map(|(x, y)| Vec3::new((x + k) as f32, y as f32, 0.0));
+                sheet.positions.extend(corners.map(|p| p * size + 9.0));
+                for v in [[0, 1, 2], [0, 2, 3]] {
+                    let v = v.map(|i| i + first);
+                    let edge = None;
+                    sheet.triangles.push(Triangle { v, ground, edge });
+                }
+            }
+            scraps(&sheet).into_iter().map(|s| s.0).collect::<Vec<_>>()
+        };
+        assert_eq!(row(2.0, [lawn, Ground::Path, lawn]), [2, 3]);
+        assert!(row(3.0, [lawn, Ground::Path, lawn]).is_empty());
+        assert!(row(2.0, [lawn, Ground::Path, Ground::CurbTop]).is_empty());
+        let walk = [lawn, Ground::Path, Ground::Sidewalk];
+        assert_eq!(row(1.5, walk), [2, 3, 4, 5]);
     }
 
     #[test]

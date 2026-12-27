@@ -3574,6 +3574,7 @@ dependencies = [
  "fixedbitset",
  "hashbrown 0.15.5",
  "indexmap",
+ "serde",
 ]
 
 [[package]]
@@ -4378,6 +4379,7 @@ dependencies = [
  "geo",
  "glam 0.34.4",
  "meshopt",
+ "petgraph",
  "rayon",
  "resvg",
  "rtd-core",
