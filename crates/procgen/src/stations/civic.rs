@@ -968,7 +968,7 @@ fn fascia(b: &mut Builder, p: &Palette, f: &Frame, len: f32, fine: bool) {
         let count = (len / 0.6).round().max(1.0);
         for i in 0..count as i32 {
             let u = len * i as f32 / count;
-            b.rect(p.painted(rgb(0x484746)), f, u, u + 0.015, -0.15, 2.0, 0.602);
+            b.rect(p.painted(rgb(0x484746)), f, u, u + 0.035, -0.15, 2.0, 0.602);
         }
     }
 }
