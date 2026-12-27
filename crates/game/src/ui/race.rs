@@ -724,9 +724,9 @@ fn signals(p: &egui::Painter, full: Rect, run: &Run) {
 }
 
 fn results(ui: &mut Ui, race: &mut BusRace, host: bool) {
-    let Some(run) = race.client.as_ref().and_then(|c| c.run.as_ref()) else {
-        return;
-    };
+    let Some(client) = &race.client else { return };
+    let Some(run) = &client.run else { return };
+    let gone = client.end.is_some();
     let full = ui.max_rect();
     let order = run.now.order(&run.track);
     let ended = run.now.ended;
@@ -788,7 +788,12 @@ fn results(ui: &mut Ui, race: &mut BusRace, host: bool) {
             if host {
                 again = theme::primary(ui, "Race Again", true);
             } else if ended.is_some() {
-                ui.label(theme::muted("Waiting for the host"));
+                let line = if gone {
+                    "The host left"
+                } else {
+                    "Waiting for the host"
+                };
+                ui.label(theme::muted(line));
             }
             leave = theme::secondary(ui, "Leave");
         });

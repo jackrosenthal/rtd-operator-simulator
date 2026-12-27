@@ -309,7 +309,9 @@ impl BusRace {
         let Some(c) = &mut self.client else { return };
         c.update(dt, controls);
         self.paused &= c.run.is_some();
-        if let Some(end) = c.end.clone() {
+        // The results stay when the host leaves.
+        let over = c.run.as_ref().is_some_and(|r| r.now.ended.is_some());
+        if let Some(end) = c.end.clone().filter(|_| !over) {
             let raced = c.lobby.is_some();
             self.trouble = Some(why(&end, raced));
             self.leave();
