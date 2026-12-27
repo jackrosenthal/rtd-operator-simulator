@@ -61,12 +61,14 @@ const NEAR: f64 = 16.0;
 const MEDIAN: f64 = 14.0;
 /// Most that a crosswalk turns away from square, as a sine.
 const SLANT: f64 = 0.42;
+/// Most that a rounded corner widens the pavement.
+const CORNER: f64 = 9.0;
 
 /// Finds the crosswalk of every arm.  Mapped ones stay in place, and both halves
 /// of a divided street share one line.  `guess` adds crosswalks where the map shows
 /// none.
 pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Vec<Option<Walk>> {
-    let mapped: Vec<Option<f64>> = (0..legs.len()).map(|i| mapped(g, legs, i)).collect();
+    let mapped: Vec<Option<f64>> = legs.iter().map(|l| mapped(g, l)).collect();
     // A survey which found crosswalks here found all, and people do not cross
     // where a turn lane leaves a street.
     let plain = |l: &&Leg<T>| !g.edges[l.chain[0].0.ix()].link;
@@ -93,8 +95,18 @@ pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Ve
         let from = if known.is_empty() { &halves } else { &known };
         let places: Vec<(usize, f64)> = from.iter().filter_map(|&i| Some((i, at(i)?))).collect();
         let line = Line::through(legs, &places, !known.is_empty());
+        // Traced crosswalks stay in place.
+        let exact = |i: usize| mapped[i].is_some() && drawn(g, &legs[i]);
+        let line = line.map(|l| match halves.iter().any(|&i| exact(i)) {
+            true => l,
+            false => l.past_lanes(legs, &halves),
+        });
         for &i in &halves {
-            let own = at(i).map(|s| (s, legs[i].line.place(s).1.perp()));
+            let place = |s: f64| match exact(i) {
+                true => s,
+                false => past_lanes(legs, i, s),
+            };
+            let own = at(i).map(|s| (place(s), way(legs[i].line, s).perp()));
             let shared = line.as_ref();
             let shared = shared.and_then(|l| Some((l.meets(legs[i].line)?, l.across)));
             let shared = shared.filter(|&(s, _)| mapped[i].is_some() || off_lanes(legs, i, s));
@@ -117,8 +129,7 @@ impl Line {
     fn through<T: Outward>(legs: &[Leg<T>], places: &[(usize, f64)], mapped: bool) -> Option<Self> {
         let on: Vec<(DVec2, DVec2)> = places
             .iter()
-            .map(|&(i, s)| legs[i].line.place(s))
-            .map(|(p, t, _)| (p, t))
+            .map(|&(i, s)| (legs[i].line.place(s).0, way(legs[i].line, s)))
             .collect();
         let (&(p, _), &(q, _)) = (on.first()?, on.last()?);
         let out = on.iter().map(|x| x.1).sum::<DVec2>().normalize_or(on[0].1);
@@ -137,6 +148,22 @@ impl Line {
             p: far,
             across: out.perp(),
         })
+    }
+
+    /// Moves outward, off the lanes of the streets which cross.
+    fn past_lanes<T: Outward>(self, legs: &[Leg<T>], halves: &[usize]) -> Self {
+        let Self { p, across } = self;
+        let moved = |k: u32| Self {
+            p: p - across.perp() * (f64::from(k) * STEP),
+            across,
+        };
+        let off = |l: &Self| {
+            let mut met = halves
+                .iter()
+                .filter_map(|&i| Some((i, l.meets(legs[i].line)?)));
+            met.all(|(i, s)| off_lanes(legs, i, s))
+        };
+        (0..=STEPS).map(moved).find(off).unwrap_or(moved(0))
     }
 
     /// Meters along a centerline to the line.
@@ -214,28 +241,54 @@ fn drawn<T>(g: &RoadGraph, l: &Leg<T>) -> bool {
     g.edges[l.chain[0].0.ix()].traced.is_some()
 }
 
-fn mapped<T: Outward>(g: &RoadGraph, legs: &[Leg<T>], i: usize) -> Option<f64> {
-    if drawn(g, &legs[i]) {
-        return traced(g, &legs[i].chain, |t| t.crosswalks);
+/// Way outward around `s`, where the centerline itself may bend toward the
+/// middle of the intersection.
+fn way(line: &impl Outward, s: f64) -> DVec2 {
+    const SPAN: f64 = 8.0;
+    let far = (s + SPAN).min(line.long());
+    let near = (far - SPAN).max(0.0);
+    (line.place(far).0 - line.place(near).0).normalize_or(line.place(s).1)
+}
+
+/// Meters outward to the crosswalk which a survey found.
+fn mapped<T>(g: &RoadGraph, leg: &Leg<T>) -> Option<f64> {
+    if drawn(g, leg) {
+        return traced(g, &leg.chain, |t| t.crosswalks);
     }
+    let ends: Vec<(f64, NodeIx)> = leg
+        .chain
+        .iter()
+        .map(|&(e, outward)| {
+            let r = &g.edges[e.ix()];
+            (ribbon::length(r), if outward { r.to } else { r.from })
+        })
+        .collect();
+    let long: f64 = ends.iter().map(|e| e.0).sum();
+    let next = ends
+        .last()
+        .is_some_and(|e| g.nodes[e.1.ix()].junction.is_some());
     let mut s = 0.0;
-    for &(e, outward) in &legs[i].chain {
-        let r = &g.edges[e.ix()];
-        s += ribbon::length(r);
-        if s > legs[i].trim + NEAR {
+    for (len, n) in ends {
+        s += len;
+        if s > leg.trim + NEAR {
             break;
         }
-        let n = if outward { r.to } else { r.from };
-        if g.nodes[n.ix()].crosswalk {
-            let far = legs[i].line.long().min(legs[i].trim + NEAR);
-            let mut at = s;
-            while at < far && !off_lanes(legs, i, at) {
-                at += 0.5;
-            }
-            return Some(at);
+        // Between two intersections, the closer one has the crosswalk.
+        if g.nodes[n.ix()].crosswalk && !(next && long - s <= s) {
+            return Some(s);
         }
     }
     None
+}
+
+const STEP: f64 = 0.5;
+const STEPS: u32 = 32;
+
+/// Meters outward to the first place from `s` on that lies off the lanes of the
+/// streets which cross.
+fn past_lanes<T: Outward>(legs: &[Leg<T>], i: usize, s: f64) -> f64 {
+    let mut places = (0..=STEPS).map(|k| s + f64::from(k) * STEP);
+    places.find(|&s| off_lanes(legs, i, s)).unwrap_or(s)
 }
 
 /// Whether the crosswalk at `s` lies off the middle of every crossing street.
@@ -257,6 +310,8 @@ pub struct Crosswalk {
     pub along: DVec2,
     /// The road of each half.
     pub edges: Vec<EdgeIx>,
+    /// Meters past each end within which the curb may lie, and 0 at a median.
+    pub past: [f64; 2],
 }
 
 impl Crosswalk {
@@ -283,26 +338,65 @@ impl SurfaceBuilder {
             let (p, t, half) = arm.path.at(walk.at);
             let side = walk.across * walk.reach(half, t);
             let edge = arm.edge_at(self, walk.at);
+            let node = self.crossing(arm, walk.at);
+            let past = |side: DVec2| self.past(node, p + side, side);
             let last = out.last_mut().filter(|(street, c)| {
                 let step = (p - c.ends[1]).dot(walk.across.perp()).abs();
                 *street == walk.street && step < 1.0
             });
-            match last {
-                Some((_, c)) => {
-                    c.ends[1] = p + side;
-                    c.edges.push(edge);
-                }
-                None => out.push((
-                    walk.street,
-                    Crosswalk {
-                        ends: [p - side, p + side],
-                        along: t,
-                        edges: vec![edge],
-                    },
-                )),
+            if let Some((_, c)) = last {
+                c.ends[1] = p + side;
+                c.edges.push(edge);
+                c.past[1] = past(side);
+                continue;
             }
+            let right = out.last_mut().filter(|(street, _)| *street == walk.street);
+            let mut new = Crosswalk {
+                ends: [p - side, p + side],
+                along: way(&arm.path, walk.at),
+                edges: vec![edge],
+                past: [past(-side), past(side)],
+            };
+            if let Some((_, c)) = right {
+                c.past[1] = 0.0;
+                new.past[0] = 0.0;
+            }
+            out.push((walk.street, new));
         }
         out.into_iter().map(|(_, c)| c).collect()
+    }
+
+    /// The mapped node of the crosswalk `at` meters along an arm.
+    fn crossing(&self, arm: &super::junction::Arm, at: f64) -> Option<NodeIx> {
+        let g = &*self.roads;
+        let mut s = 0.0;
+        let nodes = arm.chain.iter().map(|&(e, outward)| {
+            let r = &g.edges[e.ix()];
+            s += ribbon::length(r);
+            ((s - at).abs(), if outward { r.to } else { r.from })
+        });
+        nodes
+            .filter(|(d, n)| *d < 4.0 && g.nodes[n.ix()].crosswalk)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, n)| n)
+    }
+
+    /// Meters past the end of a crosswalk to the curb at most.  Mapped paths
+    /// end there, also where the pavement goes on into a turn lane.
+    fn past(&self, node: Option<NodeIx>, end: DVec2, out: DVec2) -> f64 {
+        const ERROR: f64 = 0.7;
+        let g = &*self.roads;
+        let out = out.normalize_or_zero();
+        let edges = node.into_iter().flat_map(|n| {
+            let edges = g.nodes[n.ix()].edges.iter();
+            edges.map(move |e| (n, &g.edges[e.ix()]))
+        });
+        edges
+            .filter(|(_, r)| matches!(r.class, RoadClass::Footway | RoadClass::Cycleway))
+            .map(|(n, r)| if r.from == n { r.to } else { r.from })
+            .map(|n| (xy(g.nodes[n.ix()].pos) - end).dot(out) + ERROR)
+            .filter(|d| *d > 0.0)
+            .fold(CORNER, f64::min)
     }
 
     /// The crosswalk at a mapped node between intersections.
@@ -333,6 +427,7 @@ impl SurfaceBuilder {
             ends: [p - side, p + side],
             along,
             edges: vec![edge],
+            past: [-side, side].map(|s| self.past(Some(node), p + s, s)),
         })
     }
 
@@ -347,12 +442,13 @@ impl SurfaceBuilder {
             s += ribbon::length(r);
             at = if r.from == at { r.to } else { r.from };
             if let Some(j) = g.nodes[at.ix()].junction {
-                return self
-                    .arms(j)
-                    .iter()
-                    .filter(|a| a.node == at && a.chain[0].0 == e)
-                    .filter_map(|a| a.crosswalk)
-                    .any(|w| (w.at - s).abs() < APART);
+                let mut arms = self.arms(j).iter();
+                return arms.any(|a| {
+                    let close = a.crosswalk.is_some_and(|w| (w.at - s).abs() < APART);
+                    // A trace shows every crosswalk at an intersection.
+                    let whole = r.traced.is_some() && s < a.trim + NEAR;
+                    a.node == at && a.chain[0].0 == e && (close || whole)
+                });
             }
             match continuation(g, e, at) {
                 Some(next) if s < 60.0 && next != edge => e = next,

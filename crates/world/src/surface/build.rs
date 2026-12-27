@@ -677,20 +677,17 @@ impl Inputs<'_> {
         let ramps: Vec<Ramp> = crossings
             .iter()
             .flat_map(|c| {
-                [
-                    (c.ends[0], c.ends[1], c.along),
-                    (c.ends[1], c.ends[0], c.along),
-                ]
+                let d = (c.ends[1] - c.ends[0]).normalize_or_zero();
+                [(0, -d), (1, d)].map(|(k, d)| (c.ends[k] - self.origin, d, c.along, c.past[k]))
             })
-            .map(|(p, q, t)| (p - self.origin, (p - q).normalize_or_zero(), t))
-            .filter(|c| near(c.0, 20.0))
-            .filter_map(|(p, d, t)| {
+            .filter(|c| near(c.0, 20.0) && c.3 > 0.0)
+            .filter_map(|(p, d, t, past)| {
                 // Where a side street opens at the end, people walk to the
                 // closest corner.
                 let beside = [0.0, 1.5, -1.5, 3.0, -3.0, 5.0, -5.0, 7.0, -7.0];
                 beside
                     .iter()
-                    .find_map(|s| curb_hit(&pavement, p + t * *s, d))
+                    .find_map(|s| curb_hit(&pavement, p + t * *s, d, past + 1.0))
             })
             .filter(|r| {
                 tracks
@@ -2335,9 +2332,12 @@ impl Labels {
     }
 }
 
-/// Curb ramp where a ray across the street meets the curb.
-fn curb_hit(pavement: &Region, end: DVec2, d: DVec2) -> Option<Ramp> {
-    let start = end - d * 1.5;
+/// Curb ramp where a ray across the street meets the curb, at most `past` meters
+/// beyond the end of the crosswalk.
+fn curb_hit(pavement: &Region, end: DVec2, d: DVec2, past: f64) -> Option<Ramp> {
+    const INSIDE: f64 = 1.5;
+    let start = end - d * INSIDE;
+    let reach = past + INSIDE;
     let mut best: Option<(f64, DVec2)> = None;
     for c in &pavement.contours {
         let Some(&last) = c.last() else { continue };
@@ -2346,13 +2346,13 @@ fn curb_hit(pavement: &Region, end: DVec2, d: DVec2) -> Option<Ramp> {
             let b = unsnap(q);
             let e = b - a;
             let clear = (a.min(b) - start).max(start - a.max(b)).max_element();
-            let det = if clear > 9.0 { 0.0 } else { d.perp_dot(e) };
+            let det = if clear > reach { 0.0 } else { d.perp_dot(e) };
             // Outlines run counterclockwise, so the outside is to the right.
             if det > 1e-9 {
                 let t = (a - start).perp_dot(e) / det;
                 let u = (a - start).perp_dot(d) / det;
                 if (0.0..=1.0).contains(&u)
-                    && (0.0..9.0).contains(&t)
+                    && (0.0..reach).contains(&t)
                     && best.is_none_or(|b| t < b.0)
                 {
                     best = Some((t, -e.perp().normalize()));

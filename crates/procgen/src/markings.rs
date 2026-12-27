@@ -1086,8 +1086,6 @@ fn crosswalk(
     } else {
         1.52
     };
-    /// Most that a rounded corner widens the pavement.
-    const CORNER: f64 = 9.0;
     /// Width of the gutters, which only the full detail tells from the road.
     const GUTTER: f64 = 0.45;
     let middle = c.middle() - origin;
@@ -1111,7 +1109,7 @@ fn crosswalk(
         let first = if way > 0.0 { 0 } else { 1 };
         for k in first.. {
             let d = k as f64 * pitch;
-            if d > half + CORNER {
+            if d > half + c.past[usize::from(way > 0.0)] {
                 break;
             }
             let p = middle + across * (way * d);
