@@ -613,10 +613,11 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[Origin], osm: &Osm) {
             street.shared = typical.shared;
             street.parks &=
                 !rounds.contains(&roads.edges[i].way) && !curbs::parted(&around, &index, i);
+            let seen = parked.at(p, d);
+            street.fuller = seen.filter(|s| s[0] != s[1]).map(|s| s[1] > s[0]);
             // Leftover width of a main street is seldom a place to park.
             if a.class <= RoadClass::Tertiary {
                 let least = PARKED[usize::from(a.class < RoadClass::Tertiary)];
-                let seen = parked.at(p, d);
                 street.adds = seen.map_or([false; 2], |s| s.map(|full| full >= least));
             }
             chosen = Some(street);

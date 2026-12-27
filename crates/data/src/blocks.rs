@@ -367,6 +367,7 @@ mod tests {
             shared: false,
             parks: true,
             adds: [true; 2],
+            fuller: None,
             doubt: [0.0; 2],
             unseen: [0.0; 2],
             guarded: [false; 2],

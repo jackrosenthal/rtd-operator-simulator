@@ -24,6 +24,8 @@ pub struct Street {
     pub parks: bool,
     /// Whether the left and the right curb may get parking which the map lacks.
     pub adds: [bool; 2],
+    /// Whether more cars park on the right than on the left, where someone counted.
+    pub fuller: Option<bool>,
     /// Cost of parking on the map, left and right, where the map likely guesses.
     pub doubt: [f64; 2],
     /// Extra cost of parking which the map lacks, left and right.
@@ -44,6 +46,7 @@ impl Street {
             shared: false,
             parks: !a.link,
             adds: [true; 2],
+            fuller: None,
             doubt: [0.0; 2],
             unseen: [0.0; 2],
             turn_lane: 2.0,
@@ -687,6 +690,10 @@ pub fn options(
     let parks = |left: &[LaneKind], right: &[LaneKind]| {
         !seen && (new(&back.side, left) || new(&ahead.side, right))
     };
+    // Cars park only on the side where fewer were counted.
+    let emptier = |left: &[LaneKind], right: &[LaneKind]| {
+        parked(left) != parked(right) && street.fuller.is_some_and(|f| f != parked(right))
+    };
     let behind = |s: &[LaneKind]| s.ends_with(&[LaneKind::Shoulder, LaneKind::Bike]);
     let doubt = |side: &[LaneKind], now: &[LaneKind], left: bool| {
         let bikes = side.contains(&LaneKind::Bike) && !now.contains(&LaneKind::Bike);
@@ -773,6 +780,7 @@ pub fn options(
                             + doubt(&left, &back.side, true)
                             + doubt(&right, &ahead.side, false)
                             + if even && left != right { 1.5 } else { 0.0 }
+                            + if emptier(&left, &right) { 0.3 } else { 0.0 }
                             + if added && roomy && parks(&left, &right) {
                                 5.0
                             } else {
@@ -863,6 +871,7 @@ mod tests {
             shared: false,
             parks: true,
             adds: [true; 2],
+            fuller: None,
             doubt: [0.0; 2],
             unseen: [0.0; 2],
             turn_lane: 2.0,
@@ -941,6 +950,23 @@ mod tests {
         let (best, _) = choose(&two, 15.1, street(RoadClass::Tertiary), None).unwrap();
         use LaneKind::*;
         assert_eq!(kinds(&best), [Parking, Drive, Drive, Parking]);
+    }
+
+    #[test]
+    fn cars_park_where_more_of_them_were_counted() {
+        let two = [false, true].map(|f| lane(LaneKind::Drive, f));
+        use LaneKind::*;
+        for (fuller, lanes) in [
+            (false, [Parking, Drive, Drive]),
+            (true, [Drive, Drive, Parking]),
+        ] {
+            let street = Street {
+                fuller: Some(fuller),
+                ..street(RoadClass::Residential)
+            };
+            let (best, _) = choose(&two, 9.0, street, None).unwrap();
+            assert_eq!(kinds(&best), lanes);
+        }
     }
 
     #[test]

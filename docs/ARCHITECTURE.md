@@ -270,8 +270,8 @@ correct them, in order:
    not fit, parking or a shoulder comes or goes, and the blocks of a street
    agree on both where the pavement has room (`blocks::agree`).  Main streets
    gain no parking which the map lacks, except where `parked.csv` counts
-   parked cars.  Halves of a street with measured lanes
-   meet at the yellow line.  An entry with `rebuilt = true` keeps its widths and
+   parked cars.  With room at one curb only, cars park where the count has more
+   of them.  Halves of a street with measured lanes meet at the yellow line.  An entry with `rebuilt = true` keeps its widths and
    place, since the outlines show the old curbs.  On freeways where only paint
    parts the roads, e.g., the express lanes of US 36, the lanes stay where the
    map has them, and the shoulders reach the edges of the pavement.  Where the
