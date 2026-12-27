@@ -18,7 +18,7 @@ pub(crate) mod union;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use geo::{LineString, SimplifyIdx};
+use geo::{LineString, Simplify};
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
 use rtd_core::world::{
