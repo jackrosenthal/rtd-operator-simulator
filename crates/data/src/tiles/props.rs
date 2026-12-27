@@ -464,6 +464,8 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
     const TOGETHER: f64 = 30.0;
     /// Farthest gate from the crossing.
     const FAR: f64 = 25.0;
+    /// Junctions closer than this leave no room for a gate in between.
+    const CLOSE: f64 = 7.0;
     /// Meters from the side of a train to the mast, which the MUTCD wants 12 ft
     /// from the middle of the track, and to the arm.
     const ROOM: [f64; 2] = [2.2, 1.5];
@@ -543,6 +545,15 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
                             (true, false) => e = a,
                             (false, true) => e = b,
                             _ => break false,
+                        }
+                    }
+                    // A driveway joins where the gate would stand.
+                    _ if long < CLOSE => {
+                        let ahead = on.iter().copied().filter(|o| leads(*o).1);
+                        let ahead = ahead.max_by(|a, b| leads(*a).0.total_cmp(&leads(*b).0));
+                        match ahead.filter(|o| leads(*o).0 > 0.8) {
+                            Some(o) => e = o,
+                            None => break false,
                         }
                     }
                     _ => break false,
