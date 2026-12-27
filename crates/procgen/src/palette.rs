@@ -779,7 +779,10 @@ impl Palette {
             }),
             shingle: up.add_material(&Material::tinted(Surface::RoofShingle, srgb(PALE_ROOF))),
             membrane: up.add_material(&Material::tinted(Surface::RoofMembrane, srgb(PALE_ROOF))),
-            station: up.add_material(&Material::tinted(Surface::ConcreteWall, srgb(0x9aa19c))),
+            station: up.add_material(&Material {
+                normal_strength: 0.3,
+                ..Material::tinted(Surface::ConcreteWall, srgb(0x878c89))
+            }),
             steel: up.add_material(&Material {
                 surface: Some(Surface::MetalBrushed),
                 ..Material::metal([1.0; 3], 1.0)
