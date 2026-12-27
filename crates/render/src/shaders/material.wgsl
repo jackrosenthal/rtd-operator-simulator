@@ -909,7 +909,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, lamps: 
     if furnished { on = 1.0; }
     if office { on = f32(h2.y < lit_share * (0.35 + 1.3 * step(0.45, story)) || story > 0.94); }
     let k = h.z * h.z;
-    var lux = mix(9.0, 38.0, k);
+    var lux = mix(25.0, 110.0, k);
     var tone = mix(vec3f(1.0, 0.56, 0.25), vec3f(1.0, 0.78, 0.52), h2.z);
     if office {
         lux = mix(8.0, 26.0, k);
@@ -984,11 +984,11 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, lamps: 
         if v > 1.0 - drop {
             blind = 1.0;
             let slat = 0.75 + 0.25 * sin(o.y * 125.0);
-            c = fabric * slat / PI * (daylight * 0.3 + lamp * 0.42);
+            c = fabric * slat / PI * (daylight * 0.3 + lamp * select(0.8, 0.42, office));
         } else if min(u, 1.0 - u) < cloth {
             blind = 1.0;
             let fold = 0.7 + 0.3 * sin(o.x * 42.0 + sin(o.x * 17.0) * 1.5);
-            c = fabric * fold / PI * (daylight * 0.27 + lamp * 0.55);
+            c = fabric * fold / PI * (daylight * 0.27 + lamp * 0.85);
         }
     }
     return Room(c, blind);
