@@ -51,6 +51,20 @@ fn fs(v: Varyings) -> Targets {
     return write(v, evaluate(v, true));
 }
 
+struct Wire {
+    @location(0) color: vec4f,
+    @location(1) motion: vec2f,
+}
+
+// After lighting.
+@fragment
+fn fs_wire(v: Varyings) -> Wire {
+    let share = min(wire_radius(v.color.a) / half_pixel(v.position), 1.0);
+    let sky = max(state.sh[0].rgb * 0.282095, vec3f(0.0)) * v.sky;
+    let light = sky + key_light() * saturate(dot(normalize(v.normal), frame.key_dir)) / PI;
+    return Wire(vec4f(pow(v.color.rgb, vec3f(2.2)) * light * state.exposure, 1.0) * share, motion(v));
+}
+
 // What `cutout` needs of `Varyings`.
 struct Leaf {
     @builtin(position) @invariant clip: vec4f,

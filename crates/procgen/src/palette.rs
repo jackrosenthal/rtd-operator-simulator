@@ -432,6 +432,8 @@ pub struct Palette {
     pub shown_logo: MaterialId,
     /// White gloss paint, tinted per vertex.
     pub paint: MaterialId,
+    /// For [`Self::wire`].
+    wires: MaterialId,
     /// Painted and vinyl sign boards, tinted per vertex.
     pub satin: MaterialId,
     /// White matte finish, tinted per vertex.
@@ -705,6 +707,10 @@ impl Palette {
                 })
             }),
             paint: plain(0.4),
+            wires: up.add_material(&Material {
+                shading: Shading::Wire,
+                ..Material::default()
+            }),
             satin: plain(0.6),
             matte: plain(0.85),
             ceiling: bounced(0xf5e3cb, 0.85, 14.0),
@@ -880,6 +886,11 @@ impl Palette {
 
     pub fn painted(&self, c: Color) -> Skin {
         Skin::new(self.paint, c)
+    }
+
+    /// Skin of a pipe `r` meters in radius, up to 0.25, which hangs outdoors.
+    pub fn wire(&self, [red, green, blue, _]: Color, r: f32) -> Skin {
+        Skin::new(self.wires, [red, green, blue, (r * 1000.0).round() as u8])
     }
 
     /// Upright bars every `pitch` meters above the line from `a` to `z`.  As

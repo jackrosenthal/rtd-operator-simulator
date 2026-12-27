@@ -206,6 +206,10 @@ pub enum Shading {
     Foam {
         opacity: f32,
     },
+    /// A wire, blended over the picture and never drawn thinner than a pixel,
+    /// so that wires stay calm in motion.  The vertices' alpha holds the radius
+    /// in millimeters, up to 255, and their normals point away from the axis.
+    Wire,
     /// Blended onto the opaque surface behind; road markings, cracks,
     /// patches, and stains.  Place the geometry about 5 mm above the
     /// receiver.  `wear` in 0..1 erodes the decal.
@@ -533,16 +537,18 @@ pub(crate) enum Bucket {
     Glass,
     /// Only in shadow maps.
     Shade,
+    Wire,
 }
 
 impl Bucket {
-    pub const COUNT: usize = 5;
+    pub const COUNT: usize = 6;
     pub const ALL: [Bucket; Self::COUNT] = [
         Bucket::Opaque,
         Bucket::Cutout,
         Bucket::Decal,
         Bucket::Glass,
         Bucket::Shade,
+        Bucket::Wire,
     ];
 }
 
@@ -559,6 +565,7 @@ impl Material {
         match self.shading {
             _ if self.shadow_only => Bucket::Shade,
             Shading::Glass { .. } | Shading::Foam { .. } => Bucket::Glass,
+            Shading::Wire => Bucket::Wire,
             Shading::Decal { .. } | Shading::LanePaint { .. } | Shading::Remains { .. } => {
                 Bucket::Decal
             }
@@ -622,6 +629,7 @@ impl Material {
             Shading::Skin => (10, [0.0; 4], [0.0; 4]),
             Shading::Hair => (11, [0.0; 4], [0.0; 4]),
             Shading::Cloth { sheen } => (12, [sheen, 0.0, 0.0, 0.0], [0.0; 4]),
+            Shading::Wire => (15, [0.0; 4], [0.0; 4]),
         };
         let tile = |s: Option<Surface>| {
             let size = if self.tile > 0.0 {

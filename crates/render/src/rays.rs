@@ -17,6 +17,7 @@ use crate::pass::{Res, Slot, bind, fullscreen, layout, module, pipeline_layout};
 use crate::renderer::glass_pipeline;
 use crate::scene::Scene;
 use crate::settings::Settings;
+use crate::shadows::CASTERS;
 use crate::targets::RAY_SHADOW;
 use crate::uploader::Vertex;
 
@@ -59,7 +60,7 @@ pub(crate) struct Rays {
 }
 
 fn casts(bucket: Bucket) -> bool {
-    matches!(bucket, Bucket::Opaque | Bucket::Cutout | Bucket::Shade)
+    CASTERS.contains(&bucket)
 }
 
 fn casters(l: &MeshLod) -> impl Iterator<Item = &Part> {
@@ -334,7 +335,7 @@ fn sizes(l: &MeshLod) -> Vec<wgpu::BlasTriangleGeometrySizeDescriptor> {
             vertex_count: l.vertex_count(),
             index_format: Some(wgpu::IndexFormat::Uint32),
             index_count: Some(p.index_count),
-            flags: if p.bucket == Bucket::Opaque {
+            flags: if matches!(p.bucket, Bucket::Opaque | Bucket::Wire) {
                 GeometryFlags::OPAQUE
             } else {
                 GeometryFlags::empty()

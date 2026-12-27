@@ -771,9 +771,9 @@ fn span(s: &mut Site, a: Vec3, z: Vec3, wires: &[(f32, f32)]) {
     for (i, &(d, h)) in wires.iter().enumerate() {
         // The lowest is a thick bundle of phone and cable lines.
         let phone = i == wires.len() - 1;
-        let skin = pal.painted(rgb(if phone { 0x18191a } else { 0x4d5052 }));
         let up = side * d + Vec3::Z * h;
         let r = if phone { 0.028 } else { 0.009 };
+        let skin = pal.wire(rgb(if phone { 0x18191a } else { 0x4d5052 }), r);
         let sag = len * if phone { 0.02 } else { 0.014 };
         hang(&mut s.near, skin, a + up, z + up, sag, r, 8);
         hang(&mut s.far, skin, a + up, z + up, sag, r, 4);
