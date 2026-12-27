@@ -1,6 +1,8 @@
 //! Intersections: how far each arm's pavement belongs to the junction, corner
 //! curves, crosswalks, and stop lines.
 
+use std::f64::consts::FRAC_PI_2;
+
 use glam::DVec2;
 use rtd_core::world::*;
 
@@ -382,7 +384,7 @@ impl SurfaceBuilder {
             }
             // Corner curves start a little after the straight edges cross.
             let edge = &g.edges[a.chain[0].0.ix()];
-            a.trim = (a.trim + corner_radius(edge, edge) * 0.55).min(a.path.len() * 0.8);
+            a.trim = (a.trim + corner_radius(edge, edge, FRAC_PI_2) * 0.55).min(a.path.len() * 0.8);
         }
         if merge {
             return arms;
@@ -476,7 +478,7 @@ impl SurfaceBuilder {
             let surveyed = g.corners.get(street.ix()).map(|r| r[usize::from(!start)]);
             let mut radius = surveyed
                 .filter(|r| *r > 0.0)
-                .map_or_else(|| corner_radius(ea, eb), f64::from);
+                .map_or_else(|| corner_radius(ea, eb, turn), f64::from);
             // A wheel which leaves a deck falls.
             if part > 0 && !minor(ea.class.max(eb.class)) {
                 radius = radius.max(8.5);
@@ -566,13 +568,16 @@ impl Corner {
 }
 
 /// Curb return radius in meters where no survey tells.
-fn corner_radius(a: &RoadEdge, b: &RoadEdge) -> f64 {
+fn corner_radius(a: &RoadEdge, b: &RoadEdge, turn: f64) -> f64 {
+    /// Radians below which the ground between a turn lane and the street is the
+    /// end of an island.
+    const NOSE: f64 = 1.2;
     let (big, small) = (a.class.min(b.class), a.class.max(b.class));
     if minor(small) {
         return if small == RoadClass::Alley { 1.5 } else { 3.0 };
     }
     if a.link || b.link {
-        return 12.0;
+        return if turn < NOSE { 1.0 } else { 12.0 };
     }
     let from_downtown = xy(a.points[0]).length();
     match big {
