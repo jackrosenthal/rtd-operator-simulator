@@ -1,6 +1,8 @@
 //! Sidewalks which cross a bridge beside the lanes.  OpenStreetMap draws each
 //! as a bridge of its own, but one deck carries both.
 
+use std::collections::HashSet;
+
 use glam::DVec2;
 use rtd_core::world::NodeIx;
 use rtd_world::surface::{CROWN, CURB};
@@ -12,6 +14,9 @@ use crate::roads::{Roads, RoadsExt};
 const ASIDE: f64 = 5.0;
 /// Meters over which stairs and paths meet a sidewalk which moved.
 const RAMP: f64 = 12.0;
+/// Meters past a bridge over which the walk stays beside the lanes, where the
+/// terrain already falls to what the bridge crosses.
+const PAST: f64 = 40.0;
 
 /// Puts them a curb above the lanes, and returns how many moved.
 pub fn level(roads: &mut Roads) -> usize {
@@ -23,7 +28,7 @@ pub fn level(roads: &mut Roads) -> usize {
             .filter(|(_, e)| e.attr.class.drivable())
             .map(|(i, e)| (i as u32, &e.pts[..])),
     );
-    let beside = |p: DVec2, dir: DVec2, z: f64| {
+    let beside = |p: DVec2, dir: DVec2, z: f64, bridge: bool| {
         decks
             .locate(geom::around(p, ASIDE + 16.0))
             .filter_map(|s| {
@@ -35,7 +40,7 @@ pub fn level(roads: &mut Roads) -> usize {
                 let (gap, curb) = (d - half, top - CROWN * half + CURB);
                 let along = (s.b - s.a).normalize_or_zero().dot(dir).abs() > 0.94;
                 // The sidewalk's bridge may start before the road's.
-                let far = if e.attr.bridge { 3.0 } else { 1.0 };
+                let far = if e.attr.bridge || !bridge { 3.0 } else { 1.0 };
                 (along && gap < ASIDE && (top - z).abs() < far).then_some((gap, curb))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -50,7 +55,7 @@ pub fn level(roads: &mut Roads) -> usize {
         let mut tops: Vec<Option<f64>> = (0..n)
             .map(|k| {
                 let d = e.pts[(k + 1).min(n - 1)] - e.pts[k.saturating_sub(1)];
-                beside(e.pts[k], d.normalize_or_zero(), e.z[k])
+                beside(e.pts[k], d.normalize_or_zero(), e.z[k], true)
             })
             .collect();
         if tops.iter().flatten().count() * 10 < n * 7 {
@@ -63,6 +68,38 @@ pub fn level(roads: &mut Roads) -> usize {
             tops[k - 1] = tops[k - 1].or(tops[k]);
         }
         moved.push((i, tops.into_iter().flatten().collect()));
+    }
+    let ends = moved.iter().flat_map(|(i, _)| {
+        let a = &roads.edges[*i].attr;
+        [a.from, a.to]
+    });
+    let ends: HashSet<NodeIx> = ends.collect();
+    for (i, e) in roads.edges.iter().enumerate() {
+        if e.attr.bridge || e.attr.class.drivable() {
+            continue;
+        }
+        let cum = geom::cumulative(&e.pts);
+        let n = e.pts.len();
+        let mut z = e.z.clone();
+        for (node, back) in [(e.attr.from, false), (e.attr.to, true)] {
+            if !ends.contains(&node) {
+                continue;
+            }
+            let mut lift = 0.0;
+            let mut last = 0.0;
+            for k in (0..n).map(|k| if back { n - 1 - k } else { k }) {
+                let s = if back { cum[n - 1] - cum[k] } else { cum[k] };
+                let d = e.pts[(k + 1).min(n - 1)] - e.pts[k.saturating_sub(1)];
+                let top = beside(e.pts[k], d.normalize_or_zero(), e.z[k], false);
+                if let Some(top) = top.filter(|_| s < PAST && s - last < RAMP) {
+                    (lift, last) = (top - e.z[k], s);
+                }
+                z[k] += lift * (1.0 - (s - last) / RAMP).max(0.0);
+            }
+        }
+        if z != e.z {
+            moved.push((i, z));
+        }
     }
     // An upper level at an elevator does not meet its node.
     let meets: Vec<[bool; 2]> = roads
