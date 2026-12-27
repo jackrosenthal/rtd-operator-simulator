@@ -497,9 +497,14 @@ impl Drift {
             }
             let next = next.filter(|_| beyond.is_none())?;
             let (wa, wb) = (e.width() as f64, next.width() as f64);
-            // The narrower road meets the wider one.
-            let even = (wb - wa).abs() <= 0.02;
-            if wb < wa - 0.02 || even && !first {
+            // The road beyond a left-turn lane which ends here meets the lanes
+            // beside, and otherwise the narrower road meets the wider one.
+            let moves = match (holds(e, next, node), holds(next, e, node)) {
+                (true, false) => false,
+                (false, true) => true,
+                _ => wb > wa + 0.02 || (wb - wa).abs() <= 0.02 && first,
+            };
+            if !moves {
                 return None;
             }
             let shift = matched(e, next, node, slip);
@@ -507,7 +512,7 @@ impl Drift {
             (aside > 0.01).then(|| Taper {
                 len: taper(aside, e, len * 2.0),
                 flare: taper(aside, e, len),
-                half: wb / 2.0,
+                half: wa.max(wb) / 2.0,
                 shift,
                 straight: false,
             })
@@ -633,6 +638,31 @@ pub fn slip(g: &RoadGraph, street: [EdgeIx; 2], node: NodeIx) -> Option<Side> {
     Some(if left { Side::Left } else { Side::Right })
 }
 
+/// Whether vehicles may only turn from a lane.
+fn pocket(l: &Lane) -> bool {
+    l.turns & !GREEN != 0 && l.turns & TURN_THROUGH == 0
+}
+
+/// Whether a turn lane stops short of the next road, whose lanes `onward` go the
+/// same way.
+fn ends(l: &Lane, next: &RoadEdge, onward: bool) -> bool {
+    let mut there = next.lanes.iter().filter(|m| m.forward == onward);
+    pocket(l) && !there.any(|m| pocket(m) && m.turns & !GREEN == l.turns & !GREEN)
+}
+
+/// Whether a left-turn lane of `a` ends at `node`, where `b` goes on.  The lanes
+/// beside keep clear of the turn lane up to there.
+fn holds(a: &RoadEdge, b: &RoadEdge, node: NodeIx) -> bool {
+    let forward = a.to == node;
+    let onward = forward != turned(a, b, node);
+    let lanes = || {
+        let all = a.lanes.iter();
+        all.filter(|l| travel(l.kind) && l.forward == forward)
+    };
+    let left = |l: &&Lane| l.turns & TURN_LEFT != 0 && ends(l, b, onward);
+    !bus_by_median(a) && lanes().any(|l| left(&l)) && !lanes().all(|l| ends(l, b, onward))
+}
+
 /// Lanes of `a` and `b` which carry each other on past `node`.  Traffic both
 /// ways would move aside together, so one shift has to suit both.  Where one of
 /// them is a half of a divided street which `parts` from the other one, lanes
@@ -649,19 +679,13 @@ pub fn pairs(
     const ASTRAY: f64 = 5.0;
     let flip = turned(a, b, node);
     let a_is_half = a.lanes.iter().filter(|l| travel(l.kind)).all(|l| l.forward);
-    let pocket = |l: &Lane| l.turns & !GREEN != 0 && l.turns & TURN_THROUGH == 0;
     // Such a bus lane runs on past turn lanes which open beside it.
     let by_median = !flip && bus_by_median(a) && bus_by_median(b);
     let ahead = |(e, forward): (&RoadEdge, bool), (next, onward): (&RoadEdge, bool)| {
         let all = (usize::from(by_median)..e.lanes.len())
             .filter(|&i| travel(e.lanes[i].kind) && e.lanes[i].forward == forward);
         let arrives = forward == (e.to == node);
-        // A turn lane may go on past the joint.
-        let goes_on = |l: &Lane| {
-            let mut there = next.lanes.iter().filter(|m| m.forward == onward);
-            there.any(|m| pocket(m) && m.turns & !GREEN == l.turns & !GREEN)
-        };
-        let leaves = |i: &usize| arrives && pocket(&e.lanes[*i]) && !goes_on(&e.lanes[*i]);
+        let leaves = |i: &usize| arrives && ends(&e.lanes[*i], next, onward);
         let (turning, on): (Vec<usize>, Vec<usize>) = all.partition(leaves);
         if on.is_empty() { turning } else { on }
     };
@@ -753,19 +777,31 @@ fn matched(a: &RoadEdge, b: &RoadEdge, node: NodeIx, slip: Option<Side>) -> Vec<
             shift[i] = by;
         }
     }
-    // Lanes that end move with their neighbors, and shoulders stay on the
-    // pavement.
-    let grow = (b.width() - a.width()) as f64 / 2.0;
-    for i in 0..shift.len() {
-        if shift[i].is_nan() {
-            let near = (0..shift.len())
-                .filter(|&j| !shift[j].is_nan())
-                .min_by_key(|&j| (a.lanes[j].forward != a.lanes[i].forward, i.abs_diff(j)));
-            shift[i] = near.map_or(0.0, |j| shift[j]);
-        }
-        if !travel(a.lanes[i].kind) {
-            shift[i] = shift[i].clamp(-grow.max(0.0), grow.max(0.0));
-        }
+    // Lanes which end in the middle of the street stay beside oncoming traffic,
+    // and others move with their neighbors.
+    let met = shift.clone();
+    let known = |j: &usize| !met[*j].is_nan();
+    for (i, by) in shift.iter_mut().enumerate().filter(|(_, s)| s.is_nan()) {
+        let l = &a.lanes[i];
+        let inward: Vec<usize> = if l.forward {
+            (0..i).rev().collect()
+        } else {
+            (i + 1..met.len()).collect()
+        };
+        let beside = inward.into_iter().find(known);
+        let oncoming = beside.filter(|&j| travel(l.kind) && a.lanes[j].forward != l.forward);
+        let near = oncoming.or_else(|| {
+            let known = (0..met.len()).filter(known);
+            known.min_by_key(|&j| (a.lanes[j].forward != l.forward, i.abs_diff(j)))
+        });
+        *by = near.map_or(0.0, |j| met[j]);
+    }
+    // Lanes beside those for traffic stay on the pavement.
+    let half = f64::from(a.width().max(b.width())) / 2.0;
+    for (i, l) in a.lanes.iter().enumerate().filter(|(_, l)| !travel(l.kind)) {
+        let (at, w) = (f64::from(a.lane_offset(i)), f64::from(l.width));
+        let least = (w / 2.0 - half - at).min(0.0);
+        shift[i] = shift[i].clamp(least, (half - w / 2.0 - at).max(0.0));
     }
     shift
 }
@@ -1142,6 +1178,21 @@ mod tests {
         let b = street(2, 1, &[false, false, false, true, true]);
         let on = [(2, 2), (3, 1), (0, 4), (1, 3)];
         assert_eq!(pairs(&a, &b, NodeIx(1), false, None), on);
+    }
+
+    #[test]
+    fn a_turn_lane_opens_beside_oncoming_traffic() {
+        let near = street(0, 1, &[false, true]);
+        let mut a = street(1, 2, &[false, true, true]);
+        a.lanes[1].turns = TURN_LEFT;
+        let far = street(2, 3, &[false, true]);
+        assert!(!holds(&a, &near, NodeIx(1)));
+        let shift = matched(&a, &near, NodeIx(1), None);
+        assert_eq!(shift[0], shift[1]);
+        assert!(shift[0] > shift[2]);
+        // The turn lane keeps room up to the stop line.
+        assert!(holds(&a, &far, NodeIx(2)));
+        assert!(!holds(&far, &a, NodeIx(2)));
     }
 
     #[test]

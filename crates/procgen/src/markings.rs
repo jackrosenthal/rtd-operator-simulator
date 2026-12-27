@@ -1053,7 +1053,14 @@ fn edge(
         let paint = if yellow { yellow_paint } else { white };
         let mid = |s: f64| {
             let (a, b) = line(i, s);
-            (a + b) / 2.0
+            // A turn lane which opens still lies on the lane beside.
+            if a <= b + 0.5 {
+                (a + b) / 2.0
+            } else if e.lanes[i].forward {
+                b
+            } else {
+                a
+            }
         };
         let draw = |painter: &mut Painter, s: (f64, f64), o: f64, w: f64| {
             let left = if measured && !yellow {
