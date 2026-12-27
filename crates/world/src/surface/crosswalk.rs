@@ -63,12 +63,9 @@ const MEDIAN: f64 = 14.0;
 const SLANT: f64 = 0.42;
 
 /// Finds the crosswalk of every arm.  Mapped ones stay in place, and both halves
-/// of a divided street share one line.
-pub fn crosswalks<T: Outward>(
-    g: &RoadGraph,
-    control: Control,
-    legs: &[Leg<T>],
-) -> Vec<Option<Walk>> {
+/// of a divided street share one line.  `guess` adds crosswalks where the map shows
+/// none.
+pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Vec<Option<Walk>> {
     let mapped: Vec<Option<f64>> = (0..legs.len()).map(|i| mapped(g, legs, i)).collect();
     // A survey which found crosswalks here found all, and people do not cross
     // where a turn lane leaves a street.
@@ -77,7 +74,7 @@ pub fn crosswalks<T: Outward>(
         let mut others = legs.iter().filter(plain);
         others.any(|b| a.head.dot(b.head).abs() < 0.9)
     });
-    let guess = control == Control::Signal && crossed && mapped.iter().all(Option::is_none);
+    let guess = guess && crossed && mapped.iter().all(Option::is_none);
     let mut out = vec![None; legs.len()];
     for (street, halves) in streets(legs).into_iter().enumerate() {
         let at = |i: usize| {

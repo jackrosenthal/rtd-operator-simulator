@@ -161,6 +161,42 @@ pub fn partner(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<EdgeIx> {
         .or_else(|| straight(g, ix, node))
 }
 
+/// Where two one-way roads cross against each other, e.g., where the halves of a
+/// street change sides at a diverging diamond interchange: the road of the other
+/// way before and after `node`.
+pub fn against(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<[EdgeIx; 2]> {
+    const LOOK: f64 = 25.0;
+    let on = straight(g, ix, node)?;
+    let one_way = |e: &RoadEdge| e.lanes.iter().all(|l| l.forward);
+    let all = g.nodes[node.ix()].edges.iter().copied();
+    let streets: Vec<EdgeIx> = all.filter(|e| street(g.edges[e.ix()].class)).collect();
+    let mut others = streets.iter().copied().filter(|&e| e != ix && e != on);
+    let (a, b) = (others.next()?, others.next()?);
+    if others.next().is_some()
+        || straight(g, a, node) != Some(b)
+        || !streets.iter().all(|e| one_way(&g.edges[e.ix()]))
+    {
+        return None;
+    }
+    let [before, after] = if g.edges[a.ix()].to == node {
+        [a, b]
+    } else {
+        [b, a]
+    };
+    let mine = if g.edges[ix.ix()].to == node { ix } else { on };
+    let from = |e: EdgeIx| away(&g.edges[e.ix()], node, LOOK).normalize_or_zero();
+    (from(mine).dot(from(before)) < -0.5).then_some([before, after])
+}
+
+/// Whether the halves of a street change sides at a junction.
+pub fn crossover(g: &RoadGraph, j: &Junction) -> bool {
+    j.nodes.iter().any(|&n| {
+        let edges = g.nodes[n.ix()].edges.iter();
+        let mut streets = edges.filter(|e| street(g.edges[e.ix()].class));
+        streets.any(|&e| against(g, e, n).is_some())
+    })
+}
+
 /// Where an edge leads within `far` meters of `node`.
 pub fn away(e: &RoadEdge, node: NodeIx, far: f64) -> DVec2 {
     let mut p: Vec<DVec2> = e.points.iter().map(|&p| xy(p)).collect();

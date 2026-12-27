@@ -338,6 +338,8 @@ impl SurfaceBuilder {
             && arms
                 .iter()
                 .all(|a| a.control == Control::None || a.control == Control::Yield);
+        // People cross to and from the island in between, where the map shows.
+        let guess = j.control == Control::Signal && !ribbon::crossover(g, j);
         let ends: Vec<_> = arms.iter().map(|a| (a.node, a.chain[0].0)).collect();
         let sides: Vec<Side> = arms
             .iter()
@@ -395,7 +397,7 @@ impl SurfaceBuilder {
                 trim: a.trim,
             })
             .collect();
-        let walks = crosswalks(g, j.control, &legs);
+        let walks = crosswalks(g, guess, &legs);
         for (a, walk) in arms.iter_mut().zip(walks) {
             a.crosswalk = walk;
             if a.control != Control::None && self.arrives(a) {

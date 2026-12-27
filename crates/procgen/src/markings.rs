@@ -10,7 +10,7 @@ use rtd_core::{assets, geo};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
 use rtd_world::surface::junction::{Arm, STOP_WIDTH};
-use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, continuation, length, street, xy};
+use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, against, continuation, length, street, xy};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 use serde::Deserialize;
 
@@ -26,6 +26,9 @@ const WIDE: f64 = 0.2;
 const FAST: f64 = 0.15;
 const DASH: f64 = 3.0;
 const GAP: f64 = 9.0;
+/// Length of the dots which lead through an intersection, and between them.
+const DOT: f64 = 0.6;
+const DOT_GAP: f64 = 1.3;
 /// Colored lanes lie below the lines.
 const LIFT_LANE: f32 = 0.003;
 const LIFT_LINE: f32 = 0.006;
@@ -45,6 +48,8 @@ struct End {
     panels: bool,
     /// Lane lines turn solid within this distance.
     solid: f64,
+    /// The crosswalk's near and far side.
+    walk: Option<(f64, f64)>,
 }
 
 /// Length of a red panel, and between panels' centers.
@@ -106,6 +111,10 @@ impl Plan {
                 // An edge which is too short leaves the panels to the next.
                 end.panels |= panels;
                 panels &= len - (clear - base).max(0.0) <= PANEL_ROOM;
+                end.walk = a.crosswalk.map(|c| {
+                    let half = a.clear() + 0.3 - c.at;
+                    (c.at - half - base, c.at + half - base)
+                });
                 if let Some(s) = a.stop
                     && s >= base
                     && s < base + len
@@ -515,33 +524,56 @@ struct Beside {
     e: EdgeIx,
 }
 
-/// Roadways which may share pavement with a freeway or a ramp.
+impl Beside {
+    fn new(b: &SurfaceBuilder, e: EdgeIx, origin: DVec2) -> Option<Self> {
+        let lanes = &b.roads.edges[e.ix()].lanes;
+        let first = lanes.iter().position(|l| travel(l.kind))?;
+        let last = lanes.iter().rposition(|l| travel(l.kind))?;
+        let drift = b.drift(e);
+        Some(Self {
+            r: Ribbon::new(&b.roads, e, origin, &drift, |_| false),
+            drift,
+            lanes: (first, last),
+            e,
+        })
+    }
+}
+
+/// Roadways which may share pavement with a freeway or a ramp, and the ramps at
+/// both ends of a one-way street.
 fn beside(b: &SurfaceBuilder, ix: EdgeIx, origin: DVec2) -> Vec<Beside> {
     let g = &*b.roads;
     let fast = |e: &RoadEdge| e.class == RoadClass::Motorway || e.link;
     let e = &g.edges[ix.ix()];
+    let one_way = |e: &RoadEdge| street(e.class) && e.lanes.iter().all(|l| l.forward);
+    // A ramp and a street which meet.
+    let meet = |o: EdgeIx| {
+        let other = &g.edges[o.ix()];
+        o != ix && fast(other) != fast(e) && one_way(e) && one_way(other)
+    };
+    let mut near: Vec<EdgeIx> = [e.from, e.to]
+        .into_iter()
+        .flat_map(|n| g.nodes[n.ix()].edges.iter().copied())
+        .filter(|&o| meet(o) && b.part(o) == b.part(ix))
+        .collect();
+    near.dedup();
+    let mut out: Vec<Beside> = near
+        .into_iter()
+        .filter_map(|o| Beside::new(b, o, origin))
+        .collect();
     if !fast(e) {
-        return Vec::new();
+        return out;
     }
     let ends = || e.points.iter().map(|p| xy(*p));
     let lo = ends().reduce(DVec2::min).unwrap_or_default() - 15.0;
     let hi = ends().reduce(DVec2::max).unwrap_or_default() + 15.0;
-    b.edges_within(lo, hi)
-        .into_iter()
-        .filter(|&o| o != ix && fast(&g.edges[o.ix()]) && b.part(o) == b.part(ix))
-        .filter_map(|o| {
-            let lanes = &g.edges[o.ix()].lanes;
-            let first = lanes.iter().position(|l| travel(l.kind))?;
-            let last = lanes.iter().rposition(|l| travel(l.kind))?;
-            let drift = b.drift(o);
-            Some(Beside {
-                r: Ribbon::new(g, o, origin, &drift, |_| false),
-                drift,
-                lanes: (first, last),
-                e: o,
-            })
-        })
-        .collect()
+    let around = b.edges_within(lo, hi).into_iter();
+    out.extend(
+        around
+            .filter(|&o| o != ix && fast(&g.edges[o.ix()]) && b.part(o) == b.part(ix))
+            .filter_map(|o| Beside::new(b, o, origin)),
+    );
+    out
 }
 
 /// Meters below which a link is a turn lane past an island, rather than a ramp.
@@ -659,12 +691,17 @@ impl Beside {
     /// Edges of the traffic lanes which run along `dir` beside `p`, in meters
     /// to the right.
     fn reach(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> Option<(f64, f64)> {
+        self.across(g, p, |along| along.dot(dir) >= 0.9)
+    }
+
+    /// The same where the roadway runs a way which `fits`.
+    fn across(&self, g: &RoadGraph, p: DVec2, fits: impl Fn(DVec2) -> bool) -> Option<(f64, f64)> {
         let e = &g.edges[self.e.ix()];
         (1..self.r.p.len()).find_map(|k| {
             let (a, z) = (self.r.p[k - 1], self.r.p[k]);
             let along = (z - a).normalize_or_zero();
             let s = (p - a).dot(along);
-            if along.dot(dir) < 0.9 || !(0.0..=a.distance(z)).contains(&s) {
+            if !fits(along) || !(0.0..=a.distance(z)).contains(&s) {
                 return None;
             }
             let right = (p - a).perp_dot(along);
@@ -682,6 +719,12 @@ impl Beside {
     fn covers(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> bool {
         self.reach(g, p, dir)
             .is_some_and(|(left, right)| left <= -INSIDE && right > INSIDE)
+    }
+
+    /// Whether `p` lies on a traffic lane.
+    fn holds(&self, g: &RoadGraph, p: DVec2) -> bool {
+        self.across(g, p, |_| true)
+            .is_some_and(|(left, right)| left < 0.0 && right > 0.0)
     }
 
     /// Whether an express lane lies to the left of `p`.
@@ -762,8 +805,9 @@ pub fn paint(
         let e = &g.edges[ix.ix()];
         let (from, to) = (&g.nodes[e.from.ix()], &g.nodes[e.to.ix()]);
         let inner = from.junction.is_some() && from.junction == to.junction;
+        let crossed = || [e.from, e.to].iter().any(|&n| against(g, ix, n).is_some());
         let marked = street(e.class)
-            && !inner
+            && (!inner || crossed())
             && matches!(e.surface, Surface::Asphalt | Surface::Concrete)
             && b.part(ix) == part;
         if marked {
@@ -964,6 +1008,27 @@ fn edge(
     let ends = [plan.end(ix, true), plan.end(ix, false)];
     let start = ends[0].clear.min(len);
     let span = (start, (len - ends[1].clear).max(start));
+    // Lines lead on through lanes which cross against these.
+    let against = [e.from, e.to].map(|n| against(g, ix, n));
+    let across: Vec<Beside> = against
+        .iter()
+        .flatten()
+        .flatten()
+        .filter_map(|&o| Beside::new(b, o, plan.origin))
+        .collect();
+    let crossed = |p: DVec2| across.iter().any(|o| o.holds(g, p));
+    let mut on: Vec<(f64, f64)> = Vec::new();
+    for (k, limit) in [(0, span.0), (1, len - span.1)] {
+        if against[k].is_none() {
+            continue;
+        }
+        let (near, far) = ends[k].walk.unwrap_or((limit, limit));
+        for (a, z) in [(0.0, near.min(limit)), (far, limit)] {
+            if z - a > 0.5 {
+                on.push(if k == 0 { (a, z) } else { (len - z, len - a) });
+            }
+        }
+    }
     let center = |i: usize, s: f64| e.lane_offset(i) as f64 + drift.lane(i, s);
     // Right edge of lane `i` and left edge of the next, averaged.
     let line = |i: usize, s: f64| {
@@ -1067,7 +1132,7 @@ fn edge(
             LaneKind::Bike if full => {
                 // Green where turning traffic crosses the lane.
                 let arrive = if l.forward { ends[1] } else { ends[0] };
-                if arrive.signal {
+                if arrive.signal && against[usize::from(l.forward)].is_none() {
                     let s = if l.forward {
                         ((span.1 - 15.0).max(span.0), span.1)
                     } else {
@@ -1149,6 +1214,8 @@ fn edge(
         let draw = |painter: &mut Painter, s: (f64, f64), o: f64, w: f64| {
             let left = if measured && !yellow {
                 except(r, s, mid, |p, _| boulder::lined(p + plan.origin))
+            } else if !across.is_empty() {
+                except(r, s, mid, |p, _| crossed(p))
             } else {
                 vec![s]
             };
@@ -1189,6 +1256,21 @@ fn edge(
                 })
                 .filter(|d| d.1 - d.0 > 0.4)
         };
+        if style != Style::None && !across.is_empty() {
+            for &s in &on {
+                draw(painter, s, 0.0, width);
+            }
+            for s in on.iter().copied().chain([span]) {
+                for (from, to) in except(r, s, mid, |p, _| !crossed(p)) {
+                    let count = ((to - from) / (DOT + DOT_GAP)).round() as usize;
+                    let half = |x| (mid(x) - LINE / 2.0, mid(x) + LINE / 2.0);
+                    for k in 0..count {
+                        let a = from + (k as f64 + 0.5) * (to - from) / count as f64 - DOT / 2.0;
+                        painter.band(white, r, (a, a + DOT), half, LIFT_LINE);
+                    }
+                }
+            }
+        }
         match style {
             Style::None => {}
             Style::Solid
@@ -1211,6 +1293,20 @@ fn edge(
                     for s in except(r, s, mid, beyond) {
                         let half = |x| (mid(x) - FAST / 2.0, mid(x) + FAST / 2.0);
                         painter.band(yellow_paint, r, s, half, LIFT_LINE);
+                    }
+                }
+            }
+            Style::Solid if !fast && !others.is_empty() => {
+                // Dotted where traffic crosses to a ramp.
+                for s in open(g, &others, r, span, mid) {
+                    draw(painter, s, 0.0, width);
+                }
+                let ramp = |p, dir| others.iter().any(|o| o.covers(g, p, dir));
+                for (from, to) in except(r, span, mid, |p, dir| !ramp(p, dir)) {
+                    let mut a = from;
+                    while a + DOT < to {
+                        draw(painter, (a, a + DOT), 0.0, width);
+                        a += DOT + DOT_GAP;
                     }
                 }
             }
@@ -1355,31 +1451,11 @@ fn edge(
                     )
             })
             .collect();
-        let (Some(&a), Some(&b)) = (arriving.first(), arriving.last()) else {
+        if arriving.is_empty() {
             continue;
-        };
+        }
         // Distance from the junction's end to a position along the edge.
         let at = |d: f64| if forward { len - d } else { d };
-        if let Some(stop) = end.stop
-            && (end.signal || e.class <= RoadClass::Tertiary)
-        {
-            let (s0, s1) = (at(stop), at(stop + STOP_WIDTH));
-            painter.band(
-                white,
-                r,
-                (s0.min(s1), s0.max(s1)),
-                |s| {
-                    (
-                        center(a, s) - e.lanes[a].width as f64 / 2.0 + 0.1,
-                        center(b, s) + e.lanes[b].width as f64 / 2.0 - 0.1,
-                    )
-                },
-                LIFT_LINE,
-            );
-        }
-        if !full {
-            continue;
-        }
         let place = |i: usize, d: f64| {
             let s = at(d);
             let k = r.s.partition_point(|&x| x <= s).clamp(1, r.s.len() - 1);
@@ -1388,10 +1464,82 @@ fn edge(
             let p = r.p[k - 1].lerp(r.p[k], t) - dir.perp() * center(i, s);
             (p, if forward { dir } else { -dir })
         };
+        // Lanes which reach the crossing lanes one after the other stop one
+        // after the other.
+        let stepped = against[usize::from(forward)].is_some() && end.walk.is_none();
+        let stop_at = |i: usize| {
+            const BEFORE: f64 = 5.0;
+            let stop = end.stop?;
+            if !stepped {
+                return Some(stop);
+            }
+            let i = arriving
+                .iter()
+                .rfind(|&&k| k <= i && travel(e.lanes[k].kind))?;
+            let half = f64::from(e.lanes[*i].width) / 2.0;
+            let touches = |d: &f64| {
+                let (p, dir) = place(*i, *d);
+                [-half, half].iter().any(|o| crossed(p + dir.perp() * *o))
+            };
+            let mut near = (0..120).rev().map(|k| f64::from(k) * 0.5);
+            let first = near.find(|d| *d < len && touches(d));
+            Some(first.map_or(stop, |d| d + BEFORE))
+        };
+        let control = if forward {
+            e.control_to
+        } else {
+            e.control_from
+        };
+        if control == Control::Yield
+            && let Some(stop) = end.stop
+            && full
+        {
+            // A row of teeth which point at traffic.
+            const TOOTH: f64 = 0.5;
+            const DEEP: f64 = 0.75;
+            for &i in arriving.iter().filter(|&&i| travel(e.lanes[i].kind)) {
+                let (p, dir) = place(i, stop);
+                let count = (f64::from(e.lanes[i].width) / 0.7).floor();
+                for k in 0..count as u32 {
+                    let c = p + dir.perp() * (f64::from(k) - (count - 1.0) / 2.0) * 0.7;
+                    let side = dir.perp() * TOOTH / 2.0;
+                    painter.polygon(white, &[c - side, c + side, c - dir * DEEP], LIFT_LINE);
+                }
+            }
+        } else if let Some(stop) = end.stop
+            && (end.signal || e.class <= RoadClass::Tertiary)
+        {
+            let mut bars: Vec<(usize, usize, f64)> = Vec::new();
+            for &i in &arriving {
+                let stop = stop_at(i).unwrap_or(stop);
+                match bars.last_mut() {
+                    Some(b) if (b.2 - stop).abs() < 0.1 => b.1 = i,
+                    _ => bars.push((i, i, stop)),
+                }
+            }
+            for (a, b, stop) in bars {
+                let (s0, s1) = (at(stop), at(stop + STOP_WIDTH));
+                painter.band(
+                    white,
+                    r,
+                    (s0.min(s1), s0.max(s1)),
+                    |s| {
+                        (
+                            center(a, s) - e.lanes[a].width as f64 / 2.0 + 0.1,
+                            center(b, s) + e.lanes[b].width as f64 / 2.0 - 0.1,
+                        )
+                    },
+                    LIFT_LINE,
+                );
+            }
+        }
+        if !full {
+            continue;
+        }
         let reach = |d: f64| d < len - 1.0;
         for &i in &arriving {
             let l = &e.lanes[i];
-            let first = end.stop.unwrap_or(end.clear) + STOP_WIDTH;
+            let first = stop_at(i).unwrap_or(end.clear) + STOP_WIDTH;
             if boulder::stamped(place(i, first + 6.0).0 + plan.origin) {
                 continue;
             }
@@ -1401,13 +1549,19 @@ fn edge(
                 && e.class <= RoadClass::Tertiary
             {
                 let only = l.turns & TURN_THROUGH == 0;
-                for d in [first + 6.0, first + 27.0] {
+                let yields = control == Control::Yield && e.link;
+                if yields && reach(first + 6.0) {
+                    let (p, f) = place(i, first + 6.0);
+                    painter.stamp(white, &glyphs::word("YIELD", 2.4, 2.4), p, f);
+                }
+                let nearest = if yields { 13.0 } else { 6.0 };
+                for d in [first + nearest, first + 27.0] {
                     if reach(d) {
                         let (p, f) = place(i, d);
                         painter.stamp(white, &glyphs::arrow(l.turns), p, f);
                     }
                 }
-                if only && reach(first + 17.0) {
+                if only && !yields && reach(first + 17.0) {
                     let (p, f) = place(i, first + 17.0);
                     painter.stamp(white, &glyphs::word("ONLY", 1.9, 2.4), p, f);
                 }

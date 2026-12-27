@@ -9,7 +9,7 @@ use rtd_world::Turn;
 use rtd_world::surface::crosswalk::{Leg, Outward, Walk, crosswalks};
 use rtd_world::surface::junction::STOP_WIDTH;
 pub use rtd_world::surface::ribbon::travel;
-use rtd_world::surface::ribbon::{Drift, continuation, minor, street};
+use rtd_world::surface::ribbon::{Drift, continuation, crossover, minor, street};
 use rtd_world::surface::ways::{Side, crossed, ways_out};
 use rustc_hash::FxHashMap;
 
@@ -555,7 +555,9 @@ impl Streets {
         let walks: Vec<Option<Walk>> = if merge {
             vec![None; legs.len()]
         } else {
-            crosswalks(&g, j.control, &legs)
+            // People cross to and from the island in between, where the map shows.
+            let guess = j.control == Control::Signal && !crossover(&g, j);
+            crosswalks(&g, guess, &legs)
         };
         let mut arms = Vec::new();
         for (i, (n, e, o)) in outer.iter().enumerate() {
