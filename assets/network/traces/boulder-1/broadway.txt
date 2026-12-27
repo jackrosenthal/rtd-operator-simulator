@@ -94,8 +94,10 @@ stop < 1869/1873 1.2/-3.2
 1868 1876 curb <bus solid@10 <drive dash@5.9 <drive solid@2.2 shoulder none@-3 >drive dash@-6.8/-7.1 >drive curb@=-11.7
 1876 1897 curb <bus solid@10 <drive dash@5.9 <drive solid@2.2 <drive:left curb@-2.4/-1.1/-1.1 median curb@-3.4/-4.3 >drive dash@-7.2/-8 >drive curb
 1897 1912 curb <bus solid@9.9 <drive dash@5.9 <drive solid@2.2 <drive:left curb@-1.1/-.9 median curb@-4.3/-1.5 >drive:left none@-4.6 >drive dash@-8/-8.1 >drive curb
-1912 1937 curb <shoulder none@9.9 <drive dash@6 <drive solid@2.3 <drive:left curb@-.9/-.8 median curb@-1.4/-1.2 >drive:left solid@-4.6/-4 >drive dash@-8.1/-7.6 >drive curb
-1937 1947 curb@=10.4 <drive dash@6.1 <drive none@2.5 shoulder none@-1.2 >drive:left solid@-4/-3.8 >drive dash@-7.6/-7.2 >drive curb
+1912 1923 curb <shoulder none@9.9 <drive dash@6 <drive solid@2.3 <drive:left curb@-.9/-.8 median curb@-1.4 >drive:left solid@-4.6/-4.4 >drive dash@-8.1/-7.9 >drive curb
+1923 1928 curb <shoulder none@9.9 <drive dash@6.1 <drive solid@2.4 <drive:left curb@-.8/-.7 median curb@-1.4 >drive:left solid@-4.4/-4.3 >drive dash@-7.9/-7.8 >drive curb@=-11.9/-11.35
+1928 1937 curb <shoulder none@9.9 <drive dash@6.1 <drive solid@2.5 <drive:left curb@-.7 median curb@-1.4/-1.2 >drive:left solid@-4.3/-4 >drive dash@-7.8/-7.6 >drive curb@=-11.35/-11.2
+1937 1947 curb@=10.4 <drive dash@6.1 <drive none@2.5 shoulder none@-1.2 >drive:left solid@-4/-3.8 >drive dash@-7.6/-7.2 >drive curb@=-11.2/-11.4
 stop > 1947.8/1952.5 -1.5/-12
 1968 1976 curb <drive dash@6.9 <drive curb@2.9/2.7 median curb@.2/-1.6 >drive dash@-5.8/-5.5 >drive solid@-9.3 >bus curb
 stop < 1971.5 10.3/3.6
