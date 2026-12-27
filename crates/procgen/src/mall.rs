@@ -57,12 +57,11 @@ enum Zone {
 struct Field {
     design: Design,
     zone: Zone,
-    /// Feet per repeat along the street.
-    repeat: f64,
 }
 
-/// Feet across the street in every image.
-const ACROSS: f64 = 32.0;
+/// Feet along each side of an image, a repeat of every pattern.  The renderer
+/// repeats only square images.
+const SPAN: f64 = 32.0;
 /// Feet from the busway's center to the inner side of the walks' images.
 const WALK: f64 = 11.5;
 
@@ -70,28 +69,23 @@ const FIELDS: [Field; 5] = [
     Field {
         design: Design::Middle,
         zone: Zone::Busway,
-        repeat: 32.0,
     },
     // Both sides of the street.
     Field {
         design: Design::Middle,
         zone: Zone::Northeast,
-        repeat: 16.0,
     },
     Field {
         design: Design::End,
         zone: Zone::Busway,
-        repeat: 16.0,
     },
     Field {
         design: Design::End,
         zone: Zone::Southwest,
-        repeat: 16.0,
     },
     Field {
         design: Design::End,
         zone: Zone::Northeast,
-        repeat: 32.0,
     },
 ];
 
@@ -150,6 +144,17 @@ fn block(u: f64) -> Option<(usize, f64)> {
     let k = CROSS.partition_point(|&c| c <= u).checked_sub(1)?;
     let end = CROSS.get(k + 1).copied().unwrap_or(BROADWAY);
     (u < end).then_some((k, (CROSS[k] + end) / 2.0))
+}
+
+/// Whether `p` lies on the rebuilt street, or where another street crosses.
+pub fn rebuilt(p: DVec2) -> bool {
+    let q = along(p);
+    (-5.0..BROADWAY + 15.0).contains(&q.x) && q.y.abs() < 20.0
+}
+
+/// Whether traffic toward `dir` runs along the busway.
+pub fn follows(dir: DVec2) -> bool {
+    dir.dot(axis().1).abs() > 0.8
 }
 
 fn design(block: usize) -> Design {
@@ -281,10 +286,10 @@ impl Street {
         let (_, middle) = block(q.x)?;
         let v = q.y / FOOT;
         let across = match field.zone {
-            Zone::Busway => v / ACROSS + 0.5,
-            _ => (v.abs() - WALK) / ACROSS,
+            Zone::Busway => v / SPAN + 0.5,
+            _ => (v.abs() - WALK) / SPAN,
         };
-        let along = (q.x - middle) / (field.repeat * FOOT);
+        let along = (q.x - middle) / (SPAN * FOOT);
         Some(DVec2::new(across.clamp(0.0, 1.0), along).as_vec2())
     }
 
@@ -499,9 +504,9 @@ impl Field {
     fn image(self) -> Image {
         /// Pixels per foot.
         const FINE: f64 = 64.0;
-        let (width, height) = ((ACROSS * FINE) as u32, (self.repeat * FINE) as u32);
+        let size = (SPAN * FINE) as u32;
         let from = match self.zone {
-            Zone::Busway => -ACROSS / 2.0,
+            Zone::Busway => -SPAN / 2.0,
             _ => WALK,
         };
         let side = if self.zone == Zone::Southwest {
@@ -509,9 +514,9 @@ impl Field {
         } else {
             1.0
         };
-        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-        for y in 0..height {
-            for x in 0..width {
+        let mut rgba = Vec::with_capacity((size * size * 4) as usize);
+        for y in 0..size {
+            for x in 0..size {
                 let v = side * (from + (f64::from(x) + 0.5) / FINE);
                 let u = (f64::from(y) + 0.5) / FINE;
                 let speckle = unit((x / 2).into(), (y / 2).into(), 71) - 0.5;
@@ -522,8 +527,8 @@ impl Field {
             }
         }
         Image {
-            width,
-            height,
+            width: size,
+            height: size,
             rgba,
         }
     }
@@ -553,7 +558,7 @@ impl Field {
             let piece = u / COBBLE[1] + 0.5 * (row.floor() % 2.0);
             let away = |x: f64| x.fract().min(1.0 - x.fract());
             let d = (away(row) * COBBLE[0]).min(away(piece) * COBBLE[1]);
-            let around = (self.repeat / COBBLE[1]).round() as i64;
+            let around = (SPAN / COBBLE[1]).round() as i64;
             let k = unit((piece.floor() as i64).rem_euclid(around), row as i64, 74);
             let k = (0.86 + 0.2 * k) * (1.0 + 1.8 * coarse * grain);
             (base.map(|c| c * k), line(d, 0.013), 0.6)
@@ -563,7 +568,7 @@ impl Field {
             let (p, q) = ((u + v), (u - v));
             let [p, q] = [p, q].map(|c| c / std::f64::consts::SQRT_2 / side);
             let away = |x: f64| x.fract().abs().min(1.0 - x.fract().abs());
-            let round = COUNT * (self.repeat / 16.0) as i64;
+            let round = COUNT * (SPAN / 16.0) as i64;
             let (joint, gap, piece) = if v < inner {
                 let (i, j) = (p.floor() as i64, q.floor() as i64);
                 let d = away(p).min(away(q)) * side;
@@ -599,11 +604,11 @@ mod tests {
                 let u = f64::from(i) * 0.0137 + 0.003;
                 let across = f64::from(i % 97) * 0.33 + 0.011;
                 let v = match f.zone {
-                    Zone::Busway => across - ACROSS / 2.0,
+                    Zone::Busway => across - SPAN / 2.0,
                     Zone::Southwest => -WALK - across,
                     Zone::Northeast => WALK + across,
                 };
-                let [a, b] = [u, u + f.repeat].map(|u| f.color(u, v, 0.0, 1.0 / 64.0));
+                let [a, b] = [u, u + SPAN].map(|u| f.color(u, v, 0.0, 1.0 / 64.0));
                 let same = a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-3);
                 assert!(same, "{:?} {:?} at {u}, {v}", f.design, f.zone);
             }

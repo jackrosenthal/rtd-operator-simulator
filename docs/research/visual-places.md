@@ -531,7 +531,8 @@ finishes, which match nearby street lamps:
   cane finds more easily.  The cobbles are the answer.
 - White tiles with domes cross the ends of the walks at each cross street, and
   return about 5 m along the busway.
-- Cross streets are plain asphalt or concrete with white crosswalks.
+- Cross streets are plain asphalt or concrete with white bars where people cross.
+  The busway has no crosswalk.
 - Furniture: black box planters and ribbed dark tubs, wood benches, yellow, orange,
   and turquoise chairs, and dark slatted shade frames.  The three-post lamps with
   clear globes returned.

@@ -23,7 +23,7 @@ use crate::drape::{Corner, Drape};
 use crate::kit::Color;
 use crate::paint::GroundMaterials;
 use crate::stations::{boulder, mccaslin};
-use crate::{broadway, glyphs, ground};
+use crate::{broadway, glyphs, ground, mall};
 
 const LINE: f64 = 0.12;
 const WIDE: f64 = 0.2;
@@ -1049,6 +1049,13 @@ pub fn paint(
     if part == 0 {
         for c in &plan.crosswalks {
             if boulder::special_crosswalk(c.middle()) {
+                continue;
+            }
+            if mall::rebuilt(c.middle()) {
+                // Bars lead over the cross streets, but not over the busway.
+                if !mall::follows(c.along) {
+                    crosswalk(painter, b, c, plan.origin, full, m);
+                }
                 continue;
             }
             let p = c.middle() - plan.origin;
