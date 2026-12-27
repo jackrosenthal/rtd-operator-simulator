@@ -137,6 +137,14 @@ impl World {
         }
     }
 
+    /// The same roads and tracks with the tiles loaded now, so that other threads
+    /// can simulate traffic on the ground while this world streams.
+    pub fn snapshot(&self) -> Self {
+        let mut out = self.bare();
+        out.stream.tiles = self.stream.tiles.clone();
+        out
+    }
+
     /// Requests and drops tiles for the current focus points, and returns what
     /// changed since the last call.  Call every frame; never blocks.
     pub fn update(&mut self, focuses: &[Focus]) -> Vec<TileEvent> {

@@ -94,6 +94,7 @@ pub fn run(
     if !quick {
         p.part("settings", Player::settings);
     }
+    p.part("flying the drone", Player::explore);
     p.part("choosing work", Player::choose_work);
     if !p.game.playing() {
         // The later parts need a shift, however begun.
@@ -503,6 +504,63 @@ impl Player {
         self.click("Reset to defaults")?;
         self.expect(!bound(self), "the defaults do not come back");
         Ok(())
+    }
+
+    fn explore(&mut self) -> Result<()> {
+        self.title()?;
+        self.click("Extras")?;
+        self.click("Explore")?;
+        self.frames(3);
+        self.need("Denver Airport")?;
+        self.picture("explore");
+        if let Some(field) = self.places("Find a stop or a station").first() {
+            self.click_at(field.center());
+        }
+        self.type_text("table mesa station");
+        self.frames(3);
+        self.click("US 36 & Table Mesa Station")?;
+        self.picture("explore a stop");
+        self.click("Night")?;
+        self.click("Fly")?;
+        ensure!(
+            self.wait(300, |p| p.game.flying()),
+            "the flight never loads"
+        );
+        self.frames(20);
+        let here = |p: &Self| p.game.explore.flight().map(|f| f.drone.position);
+        for (code, way) in [(KeyCode::KeyW, "forward"), (KeyCode::KeyE, "up")] {
+            let before = here(self).context("no flight")?;
+            self.key(code, true);
+            self.frames(30);
+            self.key(code, false);
+            let after = here(self).context("no flight")?;
+            let moved = after.distance(before);
+            self.expect(moved > 2.0, &format!("the drone does not fly {way}"));
+        }
+        self.picture("in the air");
+        self.press(KeyCode::KeyH);
+        self.expect(
+            !self.sees("Hide the controls"),
+            "H does not hide the controls",
+        );
+        self.press(KeyCode::KeyH);
+        self.press(KeyCode::Escape);
+        self.need("Place, time, and weather")?;
+        self.click("Place, time, and weather")?;
+        self.frames(2);
+        self.click("Stay here")?;
+        self.click("Noon")?;
+        self.click("Go")?;
+        ensure!(self.wait(300, |p| p.game.flying()), "noon never comes");
+        self.frames(20);
+        let noon = self.game.explore.flight().map(|f| f.now() / 3600.0);
+        self.expect(
+            noon.is_some_and(|t| (12.0..12.1).contains(&t)),
+            "the clock is wrong",
+        );
+        self.press(KeyCode::Escape);
+        self.click("Main menu")?;
+        self.title()
     }
 
     fn choose_work(&mut self) -> Result<()> {
