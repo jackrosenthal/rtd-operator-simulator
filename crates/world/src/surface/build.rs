@@ -26,6 +26,10 @@ use super::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
 const GUTTER: f64 = 0.45;
 /// Largest hole, in square meters, which a bus's turn may leave.
 const SLIVER: f64 = 25.0;
+/// Largest gap between lanes, in square meters, and its width in meters, which
+/// is pavement instead of an island.
+const ISLAND: f64 = 60.0;
+const THIN: f64 = 0.8;
 const WALK: f64 = 1.7;
 /// Beyond the deck's pavement or walk, for the parapet to stand on.
 const PARAPET: f64 = 0.45;
@@ -533,6 +537,12 @@ impl Inputs<'_> {
             parts.extend(self.necks(&drawn, &nodes));
         }
         let mut pavement = seal(fill(Region::union(&parts)));
+        pavement.contours.retain(|h| {
+            let raised = Region {
+                contours: vec![h.iter().rev().copied().collect()],
+            };
+            !(-ISLAND..0.0).contains(&area(h)) || !raised.offset(-THIN / 2.0).contours.is_empty()
+        });
         let rail_strip = |half: f64, pick: &dyn Fn(&Track) -> bool| -> Vec<Contour> {
             tracks
                 .iter()
