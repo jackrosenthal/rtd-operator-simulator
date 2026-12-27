@@ -460,6 +460,12 @@ impl Plan {
             &mut room.lanes,
             strips.chain(drives.iter().map(Vec::as_slice)),
         );
+        let yards = crate::stations::garages::yards().iter();
+        let yards: Vec<_> = yards
+            .map(|y| y.map(|p| p - o))
+            .filter(|y| near.meets(y))
+            .collect();
+        fill(&mut room.lanes, yards.iter().map(|y| &y[..]));
         let (mut rows, mut bins) = (Vec::new(), Vec::new());
         for (lot, l) in lots.iter().enumerate() {
             let sides = sides(&l.rings);

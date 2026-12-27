@@ -234,7 +234,7 @@ fn plan() -> &'static Garage {
     garage("boulder").expect("Boulder is in garages.toml")
 }
 
-fn hall() -> Hall {
+pub(super) fn hall() -> Hall {
     let g = plan();
     let mut doors: Vec<Door> = g
         .doors
@@ -280,7 +280,7 @@ fn hall() -> Hall {
         floor: g.floor as f32,
         blocks: BLOCKS.to_vec(),
         wall: Skin::new(Surface::ConcreteWall.into(), PANEL),
-        inner: rgb(0xe6dfd1),
+        inner: Skin::new(Surface::MetalPainted.into(), rgb(0xe6dfd1)),
         ceiling: rgb(0x3b3833),
         trim: TRIM,
         ribs: 0.3,
@@ -387,7 +387,7 @@ struct Model<'a> {
 impl Model<'_> {
     fn inside(&self, b: &mut Builder, h: &Hall) {
         let p = self.palette;
-        let block = Skin::new(Surface::ConcreteBlock.into(), rgb(0xe9e5d8));
+        let block = Skin::new(Surface::BrickPainted.into(), rgb(0xe9e5d8));
         let steel = Skin::from(p.steel);
         for ([a, e], top) in WALLS {
             let f = Frame::wall(self.place.at(a, 0.0), self.place.at(e, 0.0));

@@ -7,7 +7,7 @@ mod civic;
 mod commuter;
 mod concourse;
 pub(crate) mod freeride;
-mod garages;
+pub(crate) mod garages;
 mod grates;
 mod high_block;
 pub(crate) mod junction;

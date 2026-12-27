@@ -51,7 +51,7 @@ pub(super) struct Hall {
     pub floor: f32,
     pub blocks: Vec<Block>,
     pub wall: Skin,
-    pub inner: Color,
+    pub inner: Skin,
     pub ceiling: Color,
     pub trim: Color,
     /// Meters between the ribs of the outer walls.
@@ -220,7 +220,6 @@ impl Hall {
     pub fn draw(&self, b: &mut Builder, p: &Palette, origin: Vec3, fine: bool) {
         let shift = origin.truncate();
         let base = self.floor - origin.z;
-        let inner = Skin::new(Surface::ConcreteWall.into(), self.inner);
         let mut edges = self.edges().into_iter();
         for block in &self.blocks {
             for (a, e, behind) in edges.by_ref().take(block.ring.len()) {
@@ -235,7 +234,7 @@ impl Hall {
                         if block.ceiling > o.ceiling {
                             let v = [o.ceiling, block.ceiling];
                             b.shaded(SKY, |b| {
-                                b.rect(inner, &f.flipped(), -len, 0.0, v[0], v[1], 0.0);
+                                b.rect(self.inner, &f.flipped(), -len, 0.0, v[0], v[1], 0.0);
                             });
                         }
                     }
@@ -276,7 +275,6 @@ impl Hall {
     ) {
         /// Deep enough for the lowest ground outside.
         const FOOT: f32 = -2.5;
-        let inner = Skin::new(Surface::ConcreteWall.into(), self.inner);
         let mut piers = Vec::new();
         let mut u = 0.0;
         for ([from, to], door) in &doors {
@@ -293,7 +291,7 @@ impl Hall {
             b.bar(self.wall, f, u0, u1, v0, v1, -WALL, 0.0, omit);
             b.shaded(SKY, |b| {
                 let v = [v0.max(0.0), v1.min(block.ceiling)];
-                b.rect(inner, &f.flipped(), -u1, -u0, v[0], v[1], WALL);
+                b.rect(self.inner, &f.flipped(), -u1, -u0, v[0], v[1], WALL);
             });
             if !fine {
                 continue;
@@ -321,7 +319,7 @@ impl Hall {
         );
         for ([from, to], door) in doors {
             if door.arched {
-                arch(b, f, [from, to], door.height, [self.wall, inner]);
+                arch(b, f, [from, to], door.height, [self.wall, self.inner]);
             }
             door.draw(b, p, f, [from, to], trim, fine);
         }

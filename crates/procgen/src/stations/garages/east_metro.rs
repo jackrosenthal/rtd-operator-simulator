@@ -250,7 +250,7 @@ fn world([x, y]: [f32; 2]) -> Vec2 {
     o + Vec2::from_angle(angle).rotate(Vec2::new(x, y))
 }
 
-fn hall() -> &'static Hall {
+pub(super) fn hall() -> &'static Hall {
     static HALL: LazyLock<Hall> = LazyLock::new(|| {
         let g = plan();
         let doors = g.doors.iter().map(|d| Door {
@@ -278,7 +278,7 @@ fn hall() -> &'static Hall {
                 ceiling: CEILING,
             }],
             wall: Skin::new(Surface::ConcreteWall.into(), rgb(0xcfc3ab)),
-            inner: rgb(0xcdc4ae),
+            inner: Skin::new(Surface::MetalPainted.into(), rgb(0xcdc4ae)),
             ceiling: rgb(0x4a4036),
             trim: rgb(0xb9ae98),
             ribs: 0.3,
@@ -365,7 +365,7 @@ fn structure(b: &mut Builder, h: &Hall, origin: Vec3, place: &Place) {
 }
 
 fn rooms(b: &mut Builder, p: &Palette, place: &Place) {
-    let block = Skin::new(Surface::ConcreteBlock.into(), rgb(0xd8d0bc));
+    let block = Skin::new(Surface::BrickPainted.into(), rgb(0xd8d0bc));
     for (line, top) in WALLS {
         place.wall(b, block, line, 0.2, top);
     }

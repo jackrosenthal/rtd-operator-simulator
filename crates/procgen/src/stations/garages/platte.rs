@@ -175,7 +175,7 @@ fn steps((first, n, step): (f32, usize, f32)) -> impl Iterator<Item = f32> {
     (0..n).map(move |i| first + step * i as f32)
 }
 
-fn hall() -> &'static Hall {
+pub(super) fn hall() -> &'static Hall {
     static HALL: LazyLock<Hall> = LazyLock::new(|| {
         /// Half of a door of a repair bay.
         const HALF: f32 = 2.1;
@@ -218,7 +218,7 @@ fn hall() -> &'static Hall {
                 ceiling: CEILING,
             }],
             wall: Skin::new(Surface::ConcreteBlock.into(), BLOCK),
-            inner: rgb(0xcbbfab),
+            inner: Skin::new(Surface::BrickPainted.into(), rgb(0xcbbfab)),
             ceiling: rgb(0x2f2c29),
             trim: rgb(0xb7a893),
             ribs: f32::INFINITY,
@@ -352,7 +352,7 @@ fn parking(b: &mut Builder, h: &Hall, origin: Vec3, p: &Palette, place: &Place) 
 }
 
 fn shop(b: &mut Builder, p: &Palette, place: &Place) {
-    let block = Skin::new(Surface::ConcreteBlock.into(), rgb(0xcbbfab));
+    let block = Skin::new(Surface::BrickPainted.into(), rgb(0xcbbfab));
     for line in WALLS {
         place.wall(b, block, line.map(at), 0.2, CEILING);
     }

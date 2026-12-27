@@ -21,6 +21,8 @@ pub struct Garage {
     /// Openings in the walls, with the hall at the left.
     pub doors: Vec<[DVec2; 2]>,
     pub rows: Vec<Row>,
+    /// The ways through the yard, without the turns into the lanes.
+    pub ways: Vec<Vec<DVec2>>,
 }
 
 /// Corners, each with the radius of the turn.
@@ -288,6 +290,7 @@ fn load() -> Result<Vec<Garage>> {
                 .into_iter()
                 .map(|[a, b, c, d]| [DVec2::new(a, b), DVec2::new(c, d)])
                 .collect(),
+            ways: ways.keys().map(|n| bend(&way(n))).collect(),
             rows: g
                 .row
                 .into_iter()
