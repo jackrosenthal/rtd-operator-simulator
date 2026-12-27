@@ -366,6 +366,7 @@ mod tests {
             fast: false,
             shared: false,
             parks: true,
+            adds: [true; 2],
         };
         let all = layout::options(&[drive(false), drive(true)], width, street);
         let choices = all.into_iter().map(|o| Choice {

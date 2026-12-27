@@ -19,6 +19,8 @@ pub struct Street {
     pub shared: bool,
     /// Whether anyone may leave a car, unlike on a ramp or in a roundabout.
     pub parks: bool,
+    /// Whether the left and the right curb may get parking which the map lacks.
+    pub adds: [bool; 2],
 }
 
 impl Street {
@@ -28,6 +30,7 @@ impl Street {
             fast: a.speed_limit > 17.0,
             shared: false,
             parks: !a.link,
+            adds: [true; 2],
         }
     }
 
@@ -260,6 +263,7 @@ struct Half {
 /// Cost of a change from what the map says.
 fn changed(from: &[LaneKind], to: &[LaneKind], street: Street) -> f64 {
     let guessed = street.guessed();
+    let curbs = !street.fast && !street.shared && street.parks && street.adds == [true; 2];
     let extra = |a: &[LaneKind], b: &[LaneKind], bike: f64| -> f64 {
         a.iter()
             .filter(|k| !b.contains(k))
@@ -268,7 +272,7 @@ fn changed(from: &[LaneKind], to: &[LaneKind], street: Street) -> f64 {
                 LaneKind::Parking if !street.parks => 6.0,
                 LaneKind::Parking if street.fast || street.shared => 2.5,
                 LaneKind::Parking => 1.0,
-                LaneKind::Shoulder if !street.fast && !street.shared && street.parks => 3.0,
+                LaneKind::Shoulder if curbs => 3.0,
                 _ => 1.2,
             })
             .sum()
@@ -409,7 +413,8 @@ fn each(
         travel: of(true),
         side: lanes[last + 1..].iter().map(|l| l.kind).collect(),
     };
-    let sides = |now: &[LaneKind]| -> Vec<Vec<LaneKind>> {
+    let parked = |s: &[LaneKind]| s.contains(&LaneKind::Parking);
+    let sides = |now: &[LaneKind], adds: bool| -> Vec<Vec<LaneKind>> {
         let mut v: Vec<Vec<LaneKind>> = SIDES.iter().map(|s| s.to_vec()).collect();
         if !v.iter().any(|s| s == now) {
             v.push(now.to_vec());
@@ -417,7 +422,7 @@ fn each(
         if stripes.is_none() {
             // Width alone cannot tell a bike lane.
             let bikes = |s: &[LaneKind]| s.iter().filter(|k| **k == LaneKind::Bike).count();
-            v.retain(|s| bikes(s) == bikes(now));
+            v.retain(|s| bikes(s) == bikes(now) && (adds || parked(now) || !parked(s)));
         }
         v
     };
@@ -431,9 +436,7 @@ fn each(
     let even = stripes.is_none() && !one_way && back.side == ahead.side;
     // Streets wide enough for a center lane seldom have parking off the map.
     let parks = |left: &[LaneKind], right: &[LaneKind]| {
-        let new = |now: &[LaneKind], side: &[LaneKind]| {
-            side.contains(&LaneKind::Parking) && !now.contains(&LaneKind::Parking)
-        };
+        let new = |now: &[LaneKind], side: &[LaneKind]| parked(side) && !parked(now);
         stripes.is_none() && (new(&back.side, left) || new(&ahead.side, right))
     };
     for a in steps {
@@ -453,13 +456,13 @@ fn each(
                 if center && one_way || center != had_center && !clear {
                     continue;
                 }
-                for left in sides(&back.side) {
+                for left in sides(&back.side, street.adds[0]) {
                     let centered = if street.shared && !left.contains(&LaneKind::Shoulder) {
                         0.5
                     } else {
                         0.0
                     };
-                    for right in sides(&ahead.side) {
+                    for right in sides(&ahead.side, street.adds[1]) {
                         let edits = f64::from(a.abs() + b.abs()) * 2.0
                             + if center == had_center { 0.0 } else { 1.0 }
                             + changed(&back.side, &left, street)
@@ -534,7 +537,23 @@ mod tests {
             fast: false,
             shared: false,
             parks: true,
+            adds: [true; 2],
         }
+    }
+
+    #[test]
+    fn leftover_width_is_parking_only_where_allowed() {
+        let list = [false, true].map(|f| lane(LaneKind::Drive, f));
+        let parked = |adds| {
+            let street = Street {
+                adds,
+                ..street(RoadClass::Secondary)
+            };
+            let (best, _) = choose(&list, 11.8, street, None).unwrap();
+            kinds(&best).contains(&LaneKind::Parking)
+        };
+        assert!(parked([true; 2]));
+        assert!(!parked([false; 2]));
     }
 
     #[test]

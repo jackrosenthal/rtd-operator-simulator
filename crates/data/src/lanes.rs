@@ -21,6 +21,7 @@ use crate::curbs::{self, Curbs, Way, cells};
 use crate::geom;
 use crate::layout::{self, Street};
 use crate::osm::Osm;
+use crate::parked::Parked;
 use crate::pavement::{self, Shapes};
 use crate::roads::{Roads, RoadsExt};
 use crate::{paving, shoulders};
@@ -38,6 +39,8 @@ const SHORT: f64 = 20.0;
 const CORNER_PIECE: f64 = 25.0;
 /// Most that the ends of a road move apart, for each meter between them.
 const SKEW: f64 = 0.2;
+/// Percent of full spaces which show that cars park at a curb.
+const PARKED: f64 = 5.0;
 /// Most times to undo the fit of roads which overlap.
 const ROUNDS: usize = 5;
 
@@ -58,6 +61,9 @@ struct Entry {
     to: [f64; 2],
     /// Left to right as seen on the way from `from` to `to`; see `parse`.
     lanes: String,
+    /// The curbs moved since DRCOG drew the outlines of the pavement.
+    #[serde(default)]
+    rebuilt: bool,
 }
 
 /// Reads lanes such as `<parking <drive:through+right center >drive >bus 3.6`.
@@ -160,6 +166,7 @@ fn entries() -> Result<Vec<Entry>> {
             from: [c[1].parse()?, c[2].parse()?],
             to: [c[3].parse()?, c[4].parse()?],
             lanes: c[5].to_owned(),
+            rebuilt: false,
         })
     });
     let mut all: Vec<Entry> = surveyed
@@ -268,12 +275,21 @@ pub fn fingerprint(data: &Path) -> Result<String> {
     Ok(format!("{text:x?} {}", pavement::key(data)?))
 }
 
-/// Applies the corrections, and returns the edges that they cover.
-pub fn correct(roads: &mut Roads) -> Result<Vec<bool>> {
+/// Where the lanes of an edge come from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Origin {
+    Map,
+    Measured,
+    /// Measured after the outlines of the pavement were drawn.
+    Rebuilt,
+}
+
+/// Applies the corrections, and returns the origin of each edge's lanes.
+pub fn correct(roads: &mut Roads) -> Result<Vec<Origin>> {
     let all = entries()?;
     let finder = Finder::new(roads);
     let mut renewed: HashMap<u32, Vec<u32>> = HashMap::new();
-    let mut done = vec![false; roads.edges.len()];
+    let mut done = vec![Origin::Map; roads.edges.len()];
     let (mut used, mut lost) = (0, 0);
     for x in &all {
         let mut lanes = parse(&x.lanes).with_context(|| format!("{} at {:?}", x.street, x.from))?;
@@ -286,12 +302,24 @@ pub fn correct(roads: &mut Roads) -> Result<Vec<bool>> {
         let find = |roads: &Roads, renewed: &HashMap<u32, Vec<u32>>, p| {
             finder.at(roads, renewed, p, along, &x.street)
         };
-        let Some(chain) = cover(roads, &mut renewed, find, a, b) else {
+        let before = roads.edges.len();
+        let chain = cover(roads, &mut renewed, find, a, b);
+        // Splitting an edge keeps the lanes of both parts.
+        done.resize(roads.edges.len(), Origin::Map);
+        let mut parts: Vec<(u32, u32)> = renewed
+            .iter()
+            .flat_map(|(&i, new)| new.iter().map(move |&j| (j, i)))
+            .filter(|p| p.0 as usize >= before)
+            .collect();
+        parts.sort_unstable();
+        for (j, i) in parts {
+            done[j as usize] = done[i as usize];
+        }
+        let Some(chain) = chain else {
             lost += 1;
             warn!("no {} from {:?} to {:?}", x.street, x.from, x.to);
             continue;
         };
-        done.resize(roads.edges.len(), false);
         for (e, ahead) in chain {
             let attr = &mut roads.edges[e as usize].attr;
             attr.lanes = if ahead {
@@ -299,7 +327,11 @@ pub fn correct(roads: &mut Roads) -> Result<Vec<bool>> {
             } else {
                 reversed(&lanes)
             };
-            done[e as usize] = true;
+            done[e as usize] = if x.rebuilt {
+                Origin::Rebuilt
+            } else {
+                Origin::Measured
+            };
         }
         used += 1;
     }
@@ -480,8 +512,9 @@ fn behind(roads: &Roads, fitted: &[Option<Fitted>], i: usize) -> Option<Fitted> 
 }
 
 /// Fits roads between the curbs: lanes fill the pavement, and the centerline
-/// moves to the middle.  Lanes in `known` keep their kinds.
-pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
+/// moves to the middle.  Measured lanes keep their kinds, and lanes of rebuilt
+/// streets stay as they are.
+pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[Origin], osm: &Osm) {
     let wanted = |a: &RoadEdge| {
         (a.class.street() || a.class == RoadClass::Busway)
             && !a.tunnel
@@ -505,10 +538,11 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         .collect();
     let rails = geom::index(tracks.iter().enumerate().map(|(i, t)| (i as u32, &t[..])));
     let rounds = roundabouts(osm);
+    let parked = Parked::new();
     // `most` limits the width.  The street comes along where the lanes are a choice.
     let fit = |i: usize, most: f64| -> Option<(Fitted, Option<Street>)> {
         let a = around[i].attr;
-        if !wanted(a) {
+        if !wanted(a) || known[i] == Origin::Rebuilt {
             return None;
         }
         let all = curbs::sections(&curbs, &around, &index, i);
@@ -548,8 +582,10 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
         }
         let width = typical.width().min(most);
         let sum: f64 = a.lanes.iter().map(|l| f64::from(l.width)).sum();
+        // The survey measured up to the line between the halves of a street.
+        let split = known[i] == Origin::Measured && typical.split;
         // Where roads share the pavement, the line between them is a guess.
-        if typical.shared && (a.class == RoadClass::Motorway || width < sum - 0.5) {
+        if !split && typical.shared && (a.class == RoadClass::Motorway || width < sum - 0.5) {
             return None;
         }
         let mut chosen = None;
@@ -558,7 +594,9 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
             (0.75..1.7)
                 .contains(&ratio)
                 .then(|| scaled(&a.lanes, ratio))?
-        } else if known[i] {
+        } else if split {
+            a.lanes.clone()
+        } else if known[i] == Origin::Measured {
             // The survey measured these, so only a little is left to fit.
             let ratio = width / sum;
             (0.8..1.25)
@@ -569,13 +607,21 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
             street.shared = typical.shared;
             street.parks &=
                 !rounds.contains(&roads.edges[i].way) && !curbs::parted(&around, &index, i);
+            // Leftover width of a main street is seldom a place to park.
+            if a.class <= RoadClass::Tertiary {
+                let seen = parked.at(p, d).filter(|_| a.class == RoadClass::Tertiary);
+                street.adds = seen.map_or([false; 2], |s| s.map(|full| full >= PARKED));
+            }
             chosen = Some(street);
             layout::choose(&a.lanes, width, street, None)?.0.lanes
         };
         let steady: Vec<(f64, f64)> = all
             .iter()
             .filter(|s| steady(&s.1))
-            .map(|(s, x)| (*s, ((x.left + x.right) / 2.0).clamp(-MOST, MOST)))
+            .map(|(s, x)| {
+                let left = if split { x.right + sum } else { x.left };
+                (*s, ((left + x.right) / 2.0).clamp(-MOST, MOST))
+            })
             .collect();
         let open = width < typical.width();
         let middles = if open { vec![] } else { smoothed(&steady) };
@@ -605,7 +651,10 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
     blocks::agree(roads, &mut fitted, &streets);
     // Bridges hide the pavement below, so roads there take after their neighbors.
     let hidden: Vec<(usize, Fitted)> = (0..around.len())
-        .filter(|&i| fitted[i].is_none() && wanted(around[i].attr) && shouldered(around[i].attr))
+        .filter(|&i| {
+            let a = around[i].attr;
+            fitted[i].is_none() && known[i] != Origin::Rebuilt && wanted(a) && shouldered(a)
+        })
         .filter_map(|i| {
             let a = around[i].attr;
             let ends = [a.from, a.to].map(|n| &roads.nodes[n.ix()].edges);
@@ -639,7 +688,7 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
     // keeps the lanes which it has behind.
     let corners: Vec<(usize, Fitted)> = (0..around.len())
         .into_par_iter()
-        .filter(|&i| fitted[i].is_none() && !known[i] && wanted(around[i].attr))
+        .filter(|&i| fitted[i].is_none() && known[i] == Origin::Map && wanted(around[i].attr))
         .filter_map(|i| {
             let f = behind(roads, &fitted, i)?;
             let width: f64 = f.0.iter().map(|l| f64::from(l.width)).sum();

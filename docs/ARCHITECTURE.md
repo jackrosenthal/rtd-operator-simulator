@@ -226,7 +226,12 @@ OpenStreetMap gives the lanes, and three later sources correct them, in order:
    the street, both ends, the photos, and the place.
 3. DRCOG's pavement outlines: `lanes::fit` widens or narrows the lanes to fill
    the pavement, and moves the centerline to the middle.  Where the lanes do
-   not fit, parking or a shoulder comes or goes.  On freeways where only paint
+   not fit, parking or a shoulder comes or goes, and the blocks of a street
+   agree on both where the pavement has room (`blocks::agree`).  Main streets
+   gain no parking which the map lacks, except tertiary ones where
+   `parked.csv` counts parked cars.  Halves of a street with measured lanes
+   meet at the yellow line.  An entry with `rebuilt = true` keeps its widths and
+   place, since the outlines show the old curbs.  On freeways where only paint
    parts the roads, e.g., the express lanes of US 36, the lanes stay where the
    map has them, and the shoulders reach the edges of the pavement.  Where the
    fit would push roads into each other, both keep the map's lanes.  Wide
@@ -234,7 +239,8 @@ OpenStreetMap gives the lanes, and three later sources correct them, in order:
 
 `whole::lay` then lays whole streets.  The lanes each way follow one smooth
 line across joints and crossings, and the street keeps to the curbs where they
-show, and to the bends which last.  Where the number of lanes changes,
+show, and to the bends which last or which both curbs follow.  A road beyond a
+left-turn lane shifts toward the lanes beside that lane.  Where the number of lanes changes,
 `ribbon::pairs` picks the side on which a lane begins, so that one sideways
 shift suits traffic both ways.  Roundabouts, freeways, tunnels, and the ways in
 `realigned-ways.toml` stay in place.

@@ -39,6 +39,7 @@ mod merges;
 mod observations;
 mod operator_signs;
 mod osm;
+mod parked;
 mod paths;
 mod pavement;
 mod paving;
