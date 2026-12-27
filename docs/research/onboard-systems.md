@@ -853,7 +853,7 @@ the route, the destination, and two safety messages.
   ([September 2014][acainno]), which was INIT's subsidiary ([INIT][initplan]).
   Neither page names RTD's buses, and "Denver" may mean another system.
 - **Floating islands**: [island_stops.toml](../../assets/service/island_stops.toml)
-  lists 33 raised islands, where the bike lane runs between the stop and the
+  lists 36 raised islands, where the bike lane runs between the stop and the
   sidewalk.  The bus says "Cross bike lane to reach sidewalk" at raised islands
   only; elsewhere, the bus crosses the bike lane to reach the stop.
   **Recollection**, December 2026: "afaik, raised islands only"
@@ -865,7 +865,6 @@ the route, the destination, and two safety messages.
 
   | Stop ids | Reason |
   |---|---|
-  | 17752, 17753, and 23222 Lawrence | The island is painted, not raised |
   | 25840 Brighton & 36th; 17750 Larimer & 19th; 20522 Larimer & 21st; 17596 Potomac & Arkansas; 35571 and 35572 Chestnut & 28th; 10829 and 25465 30th & Colorado | The bike lane runs at the curb, without an island |
   | 21374 Market & 14th | The same, but an island was planned for the end of 2026: whether the island is built is unknown |
   | 12432, 12439, 12585, 12603, 12608, 17892, and 19179 Broadway in Boulder | Paint divides one path behind the stop |
