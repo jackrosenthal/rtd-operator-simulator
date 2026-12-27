@@ -639,7 +639,8 @@ impl Renderer {
         // light out of tunnels, and stops rain and snow.
         let from_above = all || index % 8 == 1;
         if from_above {
-            self.above = Some(shadows::precipitation(camera, PRECIPITATION_RESOLUTION));
+            let height = (scene.aloft, self.growth);
+            self.above = Some(shadows::precipitation(camera, height, PRECIPITATION_RESOLUTION));
         }
         let above = &self.above;
 

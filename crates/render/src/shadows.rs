@@ -126,15 +126,21 @@ pub(crate) fn cascades(
         .collect()
 }
 
-/// Depth from above around the camera, for rain and snow.
-pub(crate) fn precipitation(camera: &Camera, resolution: u32) -> Cascade {
+/// Depth from above around the camera, for rain, snow, and the shade below
+/// roofs.  Grows like [`cascades`], and reaches the ground below the camera.
+pub(crate) fn precipitation(
+    camera: &Camera,
+    (aloft, steps): (f32, i32),
+    resolution: u32,
+) -> Cascade {
     let center = camera.position.with_z(camera.position.z.floor());
     ortho(
         camera.position,
         center,
         Vec3::Z,
-        48.0,
-        (60.0, 40.0),
+        48.0 * STEP.powi(steps),
+        // Slopes and bridges leave the ground beside the camera deeper.
+        (60.0, 40.0 + 1.5 * aloft),
         resolution,
     )
 }
