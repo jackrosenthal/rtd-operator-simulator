@@ -145,7 +145,7 @@ def _alignment(street, a, b, step=45.0, pixel=0.15, most=20):
     moves = np.median(np.stack([moves[k : len(moves) - 4 + k] for k in range(5)]), 0)
     # So does a longer one, while the photos drift apart slowly.
     usually = np.stack([np.median(moves[abs(at - c) < 500], 0) for c in at])
-    good = (abs(moves - usually) < 0.7).all(1)
+    good = (abs(moves - usually) < 0.8).all(1)
     if good.any():
         moves = np.stack([np.interp(at, at[good], m[good]) for m in moves.T], 1)
     path.parent.mkdir(parents=True, exist_ok=True)
