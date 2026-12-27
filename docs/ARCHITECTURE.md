@@ -299,7 +299,7 @@ bays along them, and slabs of other pavement which reach into a junction.
 `assets/network/signals.toml` holds signal poles measured the same way, which
 replace the guessed ones nearby.
 `assets/network/realigned-ways.toml` moves ways which the map draws in the wrong
-place, e.g., a bus lane under a roof.
+place, e.g., a bus lane under a roof, and adds ways which the map lacks.
 `assets/service/high_blocks.toml` holds the high block of each light rail stop
 outside downtown.  The pipeline moves the stop there, `rtd-procgen` draws the
 ramp and the roof over the landing, and the front of a train stops at the point.

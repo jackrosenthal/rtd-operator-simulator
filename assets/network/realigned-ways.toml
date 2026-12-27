@@ -13,6 +13,10 @@
 # A `divided` way becomes two one-way ones.  The new one, whose ID is negative,
 # runs along `line` against the way's direction, and on to the way `onto`.
 #
+# An `added` way is one which OpenStreetMap lacks, with a lane of `lane` meters
+# each way.  Both ends join the street there, and the way meets each street and
+# path which crosses the line.  The ID is negative, and no other way has the ID.
+#
 # A `gone` way is left out.
 
 [[gone]]
@@ -2461,3 +2465,34 @@ line = [
 ]
 confidence = "confirmed"
 source = "DRAPP 2022, and USGS's lidar survey CO_DRCOG_2020"
+
+[[added]]
+place = "Via Mobility Services in Boulder, from 63rd Street past the HOP's buses to the side street"
+way = -1
+class = "service"
+private = true
+lane = 3.3
+line = [
+  [40.0260877, -105.2112957],
+  [40.0260877, -105.2119703],
+  [40.0260985, -105.2120757],
+  [40.0261363, -105.2121576],
+  [40.0261904, -105.2122092],
+  [40.0262534, -105.2122513],
+  [40.0263795, -105.2123333],
+  [40.0264786, -105.2123989],
+  [40.0265957, -105.2124364],
+  [40.0267217, -105.2124504],
+  [40.0272621, -105.2124504],
+  [40.0273612, -105.2124668],
+  [40.0274512, -105.2125090],
+  [40.0275323, -105.2125558],
+  [40.0275773, -105.2125699],
+  [40.0277304, -105.2125792],
+  [40.0278385, -105.2125980],
+  [40.0279286, -105.2126191],
+  [40.0280186, -105.2126261],
+  [40.0280871, -105.2126261],
+]
+confidence = "confirmed"
+source = "Middle of the aisle between the parked vehicles in Esri World Imagery, October 22, 2025, which fits the pavement in DRAPP 2022"

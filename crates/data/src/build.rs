@@ -29,7 +29,7 @@ use crate::gtfs::{Feed, RawShape};
 use crate::lidar::{Lidar, Roadbeds};
 use crate::matching::{Leg, MatchEdge, Matcher, Params};
 use crate::measured::Measured;
-use crate::osm::{Bounds, Osm, Way};
+use crate::osm::{Bounds, Osm, Tags, Way};
 use crate::rails::{self, Rail, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::turns::{self, Bus, Done, Outcome};
@@ -2310,6 +2310,7 @@ fn realign(osm: &mut Osm) -> Result<()> {
         redrawn: Vec<Redrawn>,
         divided: Vec<Divided>,
         gone: Vec<Gone>,
+        added: Vec<Added>,
     }
     #[derive(serde::Deserialize)]
     struct Gone {
@@ -2348,6 +2349,14 @@ fn realign(osm: &mut Osm) -> Result<()> {
         line: Vec<[f64; 2]>,
         lane: f64,
     }
+    #[derive(serde::Deserialize)]
+    struct Added {
+        way: i64,
+        class: String,
+        private: bool,
+        line: Vec<[f64; 2]>,
+        lane: f64,
+    }
     let file: File = toml::from_str(REALIGNED).context("parsing realigned-ways.toml")?;
     osm.ways.retain(|w| file.gone.iter().all(|g| g.way != w.id));
     let widths = underpasses::measured().iter().flat_map(|u| &u.widths);
@@ -2368,6 +2377,16 @@ fn realign(osm: &mut Osm) -> Result<()> {
         let line = project(&d.line);
         divide(osm, d.way, d.onto, &line).with_context(|| format!("dividing way {}", d.way))?;
         one_lane(osm, -d.way, d.lane);
+    }
+    for a in file.added {
+        let mut tags = Tags::default();
+        tags.set("highway", &a.class);
+        tags.set("lanes", "2");
+        tags.set(roads::LANE_WIDTH, &a.lane.to_string());
+        if a.private {
+            tags.set("access", "private");
+        }
+        add_way(osm, a.way, project(&a.line), tags);
     }
     for r in file.redrawn {
         let line = project(&r.line);
@@ -2511,6 +2530,91 @@ fn join(osm: &mut Osm, way: i64, onto: i64, p: DVec2) {
     if let Some(last) = osm.ways[way].nodes.last_mut() {
         *last = new;
     }
+}
+
+/// Adds a way along `line`, whose ends move onto the street beside them.
+fn add_way(osm: &mut Osm, id: i64, mut line: Vec<DVec2>, tags: Tags) {
+    /// Meters from an end to the middle of the street there.
+    const REACH: f64 = 5.0;
+    let last = line.len() - 1;
+    let ends = [0, last].map(|e| {
+        let streets = osm.ways.iter().enumerate();
+        let streets = streets
+            .filter(|(_, w)| roads::classify(&w.tags).is_some_and(|(class, _)| class.drivable()));
+        let pieces = streets.flat_map(|(w, way)| (1..way.nodes.len()).map(move |i| (w, i)));
+        let near = pieces.map(|(w, i)| {
+            let [a, b] = [i - 1, i].map(|i| osm.pos[osm.ways[w].nodes[i] as usize]);
+            let (d, t) = geom::seg_dist(line[e], a, b);
+            (d, w, i, a.lerp(b, t))
+        });
+        let near = near.filter(|n| n.0 < REACH);
+        let Some((_, w, i, p)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else {
+            osm.pos.push(line[e]);
+            return osm.pos.len() as u32 - 1;
+        };
+        let node = node_at(osm, w, i, p);
+        line[e] = osm.pos[node as usize];
+        node
+    });
+    let cum = geom::cumulative(&line);
+    let inner = 1.0..cum[last] - 1.0;
+    let mut met = Vec::new();
+    for (w, way) in osm.ways.iter().enumerate() {
+        if !way.tags.has("highway") {
+            continue;
+        }
+        for i in 1..way.nodes.len() {
+            let [a, b] = [i - 1, i].map(|i| osm.pos[way.nodes[i] as usize]);
+            for (l, s) in line.windows(2).zip(&cum) {
+                if let Some(t) = crossing(l[0], l[1], a, b) {
+                    let s = s + t * l[0].distance(l[1]);
+                    if inner.contains(&s) {
+                        met.push((w, i, s, l[0].lerp(l[1], t)));
+                    }
+                }
+            }
+        }
+    }
+    let mut along = vec![(0.0, ends[0]), (cum[last], ends[1])];
+    // From the last piece of a way to the first, since new nodes move those
+    // which follow.
+    for (w, i, s, p) in met.into_iter().rev() {
+        let node = node_at(osm, w, i, p);
+        if along.iter().all(|a| a.1 != node) {
+            along.push((s, node));
+        }
+    }
+    for (p, &s) in line.iter().zip(&cum) {
+        if along.iter().all(|a| (a.0 - s).abs() > 1.0) {
+            along.push((s, osm.pos.len() as u32));
+            osm.pos.push(*p);
+        }
+    }
+    along.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let nodes = along.into_iter().map(|a| a.1).collect();
+    osm.ways.push(Way { id, nodes, tags });
+}
+
+/// The node of a way at `p`, on the piece before the way's node `i`.
+fn node_at(osm: &mut Osm, way: usize, i: usize, p: DVec2) -> u32 {
+    let nodes = &mut osm.ways[way].nodes;
+    let near = |n: &u32| osm.pos[*n as usize].distance(p) < 1.0;
+    if let Some(n) = [nodes[i - 1], nodes[i]].into_iter().find(near) {
+        return n;
+    }
+    let new = osm.pos.len() as u32;
+    osm.pos.push(p);
+    nodes.insert(i, new);
+    new
+}
+
+/// How far from `a` to `b`, from 0 to 1, the line from `c` to `d` crosses.
+fn crossing(a: DVec2, b: DVec2, c: DVec2, d: DVec2) -> Option<f64> {
+    let (u, v) = (b - a, d - c);
+    let across = u.perp_dot(v);
+    let t = (c - a).perp_dot(v) / across;
+    let s = (c - a).perp_dot(u) / across;
+    ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&s)).then_some(t)
 }
 
 /// Lays a way along `line` from end to end.
