@@ -15,7 +15,7 @@ use rtd_core::curbs::measured;
 use rtd_core::geo::{self, TILE_SIZE};
 use rtd_core::network::{Mode, Network};
 use rtd_core::pack;
-use rtd_core::world::{AreaKind, EdgeIx, LaneKind, RoadGraph, Tile};
+use rtd_core::world::{AreaKind, EdgeIx, LaneKind, RoadClass, RoadEdge, RoadGraph, Tile};
 use rtd_world::surface::ribbon::{minor, platform};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder, TileSurface};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -338,6 +338,14 @@ impl<'a> Survey<'a> {
         }
     }
 
+    /// Whether an island lies so close that lanes may miss the real place.
+    fn missed(near: &[&Outline], p: DVec2) -> bool {
+        const MISS: [f64; 3] = [1.0, 2.5, 4.0];
+        let turn = |k: i32| DVec2::from_angle(f64::from(k) * std::f64::consts::TAU / 8.0);
+        let mut around = (0..8).flat_map(|k| MISS.map(|r| p + turn(k) * r));
+        around.any(|q| Self::at(near, q) == Some(Found::Island))
+    }
+
     /// Shapes within `around` meters of the points.
     fn near(&self, at: impl Iterator<Item = DVec2>, around: f64) -> Vec<&Outline<'a>> {
         let (lo, hi) = geom::bounds(at);
@@ -373,9 +381,7 @@ impl<'a> Survey<'a> {
 pub fn painted(surface: &SurfaceBuilder, outlines: &Shapes, rebuilt: &SegIndex) -> Vec<Vec<DVec2>> {
     /// Largest gap to pave, in square meters.
     const MOST: f64 = 300.0;
-    /// Meters by which lanes may miss a real median, and the largest share of
-    /// a gap's outline which may have one so close.
-    const MISS: [f64; 3] = [1.0, 2.5, 4.0];
+    /// Largest share of a gap's outline which may have a surveyed island close.
     const SHARE: f64 = 0.3;
     /// Meters from a rebuilt street.
     const NEW: f64 = 20.0;
@@ -400,12 +406,8 @@ pub fn painted(surface: &SurfaceBuilder, outlines: &Shapes, rebuilt: &SegIndex) 
             return false;
         }
         let near = survey.near(spots.iter().map(|s| s.0), 5.0);
-        let island = |p: DVec2| {
-            let turn = |k: i32| DVec2::from_angle(f64::from(k) * std::f64::consts::TAU / 8.0);
-            let mut around = (0..8).flat_map(|k| MISS.map(|r| p + turn(k) * r));
-            around.any(|q| Survey::at(&near, q) == Some(Found::Island))
-        };
-        let missed = spots.iter().filter(|s| island(s.0)).count();
+        let missed = spots.iter().filter(|s| Survey::missed(&near, s.0));
+        let missed = missed.count();
         (missed as f64) < SHARE * spots.len() as f64
     };
     let gaps = tiles(&surface.roads)
@@ -558,10 +560,10 @@ pub fn report(data: &Path, most: f64, out: &Path) -> Result<()> {
         .flat_map(|p| p.at.iter().map(|q| q.0.floor().as_ivec2().to_array()))
         .collect();
     let thin = thin.into_iter().flatten().collect();
-    let mut false_corners: Vec<Vec<Thin>> = corners(thin)
+    let mut false_corners: Vec<(Vec<Thin>, bool)> = corners(thin)
         .into_par_iter()
         .filter_map(|c| {
-            let near = survey.near(c.iter().map(|t| t.at), 1.0);
+            let near = survey.near(c.iter().map(|t| t.at), 5.0);
             let on = |p: DVec2| Survey::at(&near, p) == Some(Found::Pavement);
             // Neither source is exact.
             let sure = |p: DVec2| {
@@ -569,10 +571,11 @@ pub fn report(data: &Path, most: f64, out: &Path) -> Result<()> {
                 on(p) && ways.iter().all(|w| on(p + w * 0.7))
             };
             let c: Vec<Thin> = c.into_iter().filter(|t| sure(t.at)).collect();
-            (c.iter().map(|t| t.area).sum::<f64>() >= LEAST).then_some(c)
+            let missed = c.iter().any(|t| Survey::missed(&near, t.at));
+            (c.iter().map(|t| t.area).sum::<f64>() >= LEAST).then_some((c, missed))
         })
         .collect();
-    false_corners.retain(|c| {
+    false_corners.retain(|(c, _)| {
         !c.iter()
             .any(|t| held.contains(&t.at.floor().as_ivec2().to_array()))
     });
@@ -599,7 +602,7 @@ pub fn report(data: &Path, most: f64, out: &Path) -> Result<()> {
             names.join(", ")
         )?;
     }
-    for c in &false_corners {
+    for (c, missed) in &false_corners {
         let area: f64 = c.iter().map(|t| t.area).sum();
         let at = c[c.len() / 2].at;
         let passed = bus(&c.iter().map(|t| (t.at, t.area)).collect::<Vec<_>>());
@@ -608,10 +611,21 @@ pub fn report(data: &Path, most: f64, out: &Path) -> Result<()> {
                 .filter_map(|t| t.road)
                 .map(|e| &graph.edges[e.ix()])
         };
+        let one_way = |e: &RoadEdge| e.lanes.iter().all(|l| l.forward);
+        let name = edges().next().and_then(|e| e.name);
+        let several = edges().any(|e| !std::ptr::eq(e, edges().next().unwrap_or(e)));
         let cause = if edges().any(|e| platform(e).is_some()) {
             "platform"
         } else if edges().any(|e| e.lanes.iter().any(|l| l.kind == LaneKind::Median)) {
             "median"
+        } else if *missed {
+            "beside an island"
+        } else if edges().any(|e| minor(e.class)) {
+            "drive"
+        } else if edges().any(|e| e.link || e.class == RoadClass::Motorway) {
+            "ramp"
+        } else if several && edges().all(|e| one_way(e) && e.name == name) {
+            "between carriageways"
         } else {
             "corner"
         };
