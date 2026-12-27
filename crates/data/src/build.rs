@@ -223,6 +223,21 @@ const CALIFORNIA: &[(f64, f64)] = &[
     (39.74854, -104.98923),
 ];
 
+/// Tracks of the R Line in Exposition and 2nd Avenues.
+const AURORA: &[&[(f64, f64)]] = &[
+    &[
+        (39.70370, -104.82840),
+        (39.70389, -104.82780),
+        (39.70389, -104.81950),
+        (39.70410, -104.81900),
+    ],
+    &[
+        (39.71625, -104.81910),
+        (39.71655, -104.81970),
+        (39.71655, -104.82450),
+    ],
+];
+
 fn along<'a>(p: DVec2, mut lines: impl Iterator<Item = &'a &'a [(f64, f64)]>) -> bool {
     lines.any(|l| {
         l.windows(2).any(|w| {
@@ -234,7 +249,7 @@ fn along<'a>(p: DVec2, mut lines: impl Iterator<Item = &'a &'a [(f64, f64)]>) ->
 
 /// Whether traffic lights, and not gates, stop the street for trains here.
 pub fn ungated(p: DVec2) -> bool {
-    along(p, PAVED.iter().chain([&CALIFORNIA]))
+    along(p, PAVED.iter().chain([&CALIFORNIA]).chain(AURORA))
 }
 
 fn paved(rail: &rails::Rail) -> bool {
