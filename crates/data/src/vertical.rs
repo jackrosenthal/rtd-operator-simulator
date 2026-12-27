@@ -320,6 +320,19 @@ fn crossings(lines: &[Line], index: &SegIndex) -> Vec<Crossing> {
         .collect()
 }
 
+/// Sidewalks under a bridge which the map calls tunnels.  These lie on the
+/// ground.
+fn passages(lines: &[Line], cross: &[Crossing]) -> Vec<bool> {
+    let mut decks = vec![[false; 2]; lines.len()];
+    for c in cross {
+        let bridge = lines[c.over.0 as usize].bridge;
+        decks[c.under.0 as usize][usize::from(!bridge)] = true;
+    }
+    let ways = lines.iter().zip(&decks);
+    ways.map(|(l, d)| l.walk && l.tunnel && *d == [true, false])
+        .collect()
+}
+
 /// Drops crossings between ways which meet so close by that a vehicle could not
 /// climb from one level to the other, e.g., where the lanes of a turn cross
 /// beside an intersection.
@@ -452,6 +465,10 @@ pub fn solve(
     drop_level(lines, nodes, &mut cross);
     // What passes under a surveyed deck fits there.
     cross.retain(|c| lines[c.over.0 as usize].deck.is_empty());
+    let passage = passages(lines, &cross);
+    for c in cross.iter_mut().filter(|c| passage[c.under.0 as usize]) {
+        c.lift_over = 1.0;
+    }
     tracing::debug!("crossings {:?}", t0.elapsed());
     let ground: Vec<Vec<f64>> = lines
         .par_iter()
@@ -476,8 +493,10 @@ pub fn solve(
     let mut share: Vec<f64> = cross.iter().map(|c| c.lift_over).collect();
     let mut weight: Vec<Vec<f64>> = lines
         .par_iter()
-        .map(|l| {
+        .zip(&passage)
+        .map(|(l, passage)| {
             let w: f64 = match l {
+                _ if *passage => 1.0,
                 _ if l.bridge || l.tunnel => 1e-4,
                 _ if l.sunk => 0.03,
                 _ => 1.0,
