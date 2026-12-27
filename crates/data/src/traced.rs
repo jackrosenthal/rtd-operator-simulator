@@ -1,7 +1,6 @@
 //! Lays streets as traced from aerial photos.  See `docs/TRACING.md` for the files.
 
 use std::borrow::Cow;
-use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
@@ -135,7 +134,8 @@ struct Street {
     sections: Vec<Section>,
     stops: Vec<Mark>,
     yields: Vec<Mark>,
-    walks: Vec<Mark>,
+    /// Those of one half also have the way of that half's lanes along the line.
+    walks: Vec<(Option<bool>, Mark)>,
     /// Corners, as meters along and to the left.
     islands: Vec<Vec<(f64, f64)>>,
 }
@@ -143,9 +143,42 @@ struct Street {
 /// Crosswalks of a street, once the junctions are known.
 #[derive(Default)]
 struct Walks {
-    /// Those on the sides of junctions, before and after along the line.
-    at: HashMap<(JunctionIx, bool), Mark>,
-    between: Vec<f64>,
+    /// Those on the sides of junctions, before and after along the line, for the
+    /// lanes against and along the line.
+    at: HashMap<(JunctionIx, bool), [Option<Mark>; 2]>,
+    between: Vec<(Option<bool>, f64)>,
+}
+
+impl Walks {
+    /// The one before or after a junction for lanes which lead `way`, or both
+    /// ways.
+    fn at(&self, j: JunctionIx, after: bool, way: Option<bool>) -> Option<Mark> {
+        let sides = self.at.get(&(j, after))?;
+        match way {
+            Some(w) => sides[usize::from(w)],
+            None => sides[0].filter(|a| sides[1].is_some_and(|b| a.s == b.s)),
+        }
+    }
+
+    /// Stations between junctions where people cross lanes which lead `way`, or
+    /// both ways.
+    fn between(&self, way: Option<bool>) -> impl Iterator<Item = f64> {
+        let here = move |half: Option<bool>| half.is_none() || half == way;
+        let all = self.between.iter().filter(move |w| here(w.0));
+        all.map(|w| w.1)
+    }
+}
+
+/// Way of an edge's lanes along the line of the trace; `None` when they lead both
+/// ways.
+fn leads(e: &Edge, along: bool) -> Option<bool> {
+    let ways = |f: bool| {
+        e.attr
+            .lanes
+            .iter()
+            .any(|l| travel(l.kind) && l.forward == f)
+    };
+    (ways(true) != ways(false)).then(|| ways(true) == along)
 }
 
 impl Street {
@@ -438,7 +471,14 @@ impl Street {
                 ensure!(corners.len() > 2, "an island needs three corners");
                 self.islands.push(corners);
             }
-            "walk" => self.walks.push(Mark::read(true, &words[1..])?),
+            "walk" => {
+                let (half, rest) = match words.get(1) {
+                    Some(&">") => (Some(true), 2),
+                    Some(&"<") => (Some(false), 2),
+                    _ => (None, 1),
+                };
+                self.walks.push((half, Mark::read(true, &words[rest..])?));
+            }
             w if paint(w).is_ok() => {
                 ensure!(
                     words.len() % 2 == 1 && words.len() > 2,
@@ -619,7 +659,8 @@ fn pieces(roads: &mut Roads, street: &Street) -> (Vec<Piece>, Walks) {
     for mut p in out {
         // Where people cross, and where the lanes change.
         let (a, b) = p.span;
-        let mut at = walks.between.clone();
+        let way = leads(&roads.edges[p.edge as usize], p.along);
+        let mut at: Vec<f64> = walks.between(way).collect();
         at.retain(|&w| w > a + NODE && w < b - NODE);
         let crossed = at.len();
         for cut in cuts(street, p.span) {
@@ -661,12 +702,13 @@ fn pieces(roads: &mut Roads, street: &Street) -> (Vec<Piece>, Walks) {
         all.push(p);
     }
     for p in &all {
+        let way = leads(&roads.edges[p.edge as usize], p.along);
         for (n, s) in ends(roads, p) {
             let node = &mut roads.nodes[n.ix()];
             if node.junction.is_some() {
                 continue;
             }
-            node.crosswalk = walks.between.iter().any(|w| (w - s).abs() <= NODE);
+            node.crosswalk = walks.between(way).any(|w| (w - s).abs() <= NODE);
             node.control = match node.control {
                 Control::None if node.crosswalk => Control::Crossing,
                 Control::Crossing if !node.crosswalk => Control::None,
@@ -688,7 +730,7 @@ fn ends(roads: &Roads, p: &Piece) -> [(NodeIx, f64); 2] {
     [(from, p.span.0), (to, p.span.1)]
 }
 
-/// Gives each side of a junction the closest crosswalk.
+/// Gives each half on each side of a junction the closest crosswalk.
 fn crossings(roads: &Roads, street: &Street, pieces: &[Piece]) -> Walks {
     let mut spans: BTreeMap<JunctionIx, (f64, f64)> = BTreeMap::new();
     for (n, s) in pieces.iter().flat_map(|p| ends(roads, p)) {
@@ -698,24 +740,30 @@ fn crossings(roads: &Roads, street: &Street, pieces: &[Piece]) -> Walks {
         }
     }
     let mut out = Walks::default();
-    let mut near: Vec<(f64, JunctionIx, bool, Mark)> = Vec::new();
-    for &w in &street.walks {
+    let mut near: Vec<(f64, JunctionIx, bool, Option<bool>, Mark)> = Vec::new();
+    for &(half, w) in &street.walks {
         let s = w.middle();
         let sides = spans.iter().map(|(&j, &(a, b))| {
             let after = s > (a + b) / 2.0;
-            (if after { s - b } else { a - s }, j, after, w)
+            (if after { s - b } else { a - s }, j, after, half, w)
         });
         match sides.min_by(|x, y| x.0.total_cmp(&y.0)) {
             Some(x) if x.0 < CROSS => near.push(x),
-            _ => out.between.push(s),
+            _ => out.between.push((half, s)),
         }
     }
     near.sort_by(|x, y| x.0.total_cmp(&y.0));
-    for (_, j, after, w) in near {
-        if let Entry::Vacant(e) = out.at.entry((j, after)) {
-            e.insert(w);
-        } else {
-            out.between.push(w.middle());
+    for (_, j, after, half, w) in near {
+        let mut taken = false;
+        let sides = out.at.entry((j, after)).or_default();
+        for (way, side) in [false, true].into_iter().zip(sides) {
+            if side.is_none() && half.is_none_or(|h| h == way) {
+                *side = Some(w);
+                taken = true;
+            }
+        }
+        if !taken {
+            out.between.push((half, w.middle()));
         }
     }
     out
@@ -1009,11 +1057,12 @@ fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
     if !along {
         open.reverse();
     }
+    let way = leads(&roads.edges[ix], along);
     let mut crosswalks = [None; 2];
     for (n, after) in ends.into_iter().zip([true, false]) {
         let j = roads.nodes[n.ix()].junction;
-        let walk = j.and_then(|j| walks.at.get(&(j, after)));
-        let walk = walk.map(|m| bar(m, after));
+        let walk = j.and_then(|j| walks.at(j, after, way));
+        let walk = walk.map(|m| bar(&m, after));
         crosswalks[usize::from(after != along)] = walk.filter(|b| b.at(0.0) > 0.0);
     }
     let e = &mut roads.edges[ix];

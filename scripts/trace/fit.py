@@ -501,13 +501,18 @@ def _jumps(rows):
 def _mark(flat, bright, text, rows):
     """Moves a stop bar onto the whitest band close by."""
     w = text.split()
-    ends = [float(v) for v in w[2 if w[0] == "stop" else 1].split("/")]
+    ends = [float(v) for v in w[2 if w[1] in "<>" else 1].split("/")]
     a, b = ends[0], ends[-1]
     mid = (a + b) / 2
     if not rows:
         return text
     r = min(rows, key=lambda r: max(r.a - mid, mid - r.b, 0))
     at = r.at[int(np.argmin(abs(r.s - mid)))]
+    if w[0] == "walk" and w[1] in "<>":
+        half = [i for i, x in enumerate(r.lanes) if x["way"] == w[1]]
+        if not half:
+            raise ValueError(f"{text!r}: no lanes lead there")
+        return f"walk {w[1]} {a:.1f}/{b:.1f} {at[half[0]]:.1f} {at[half[-1] + 1]:.1f}"
     if w[0] == "walk":
         return f"walk {a:.1f}/{b:.1f} {at[0]:.1f} {at[-1]:.1f}"
     if len(w) > 3:

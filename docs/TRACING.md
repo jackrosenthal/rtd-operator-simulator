@@ -112,6 +112,7 @@ where lines run on past a side street, run the rows on, too.
 | --- | --- |
 | `stop > 49.8` | Stop bar of the `>` lanes at 49.8 m; `231.7/228.8` gives both ends of a slanted bar, upper end first |
 | `walk 239/234.5` | Middle of a crosswalk at the upper and the lower curb |
+| `walk > 239` | The same across only the `>` lanes of a divided street |
 | `yield > 2070` | Row of white triangles before a crosswalk |
 | `island 439,-10 452,-9.9 454.5,-11.5` | Corners of a raised island beside the lanes, as meters along and to the left |
 | `photo esri 676 1628 aligned` | Uses the newer photo there.  `aligned` moves that photo onto DRAPP's, from which it lies up to 0.9 m off |

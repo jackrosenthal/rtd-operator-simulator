@@ -81,7 +81,7 @@ class Strip:
             if b - a >= 0.5:
                 im = self._row(im.copy(), r, np.unique(np.r_[np.arange(a, b), b]))
         for m in marks:
-            i = 2 if m[0] == "stop" else 1
+            i = 2 if m[1] in "<>" else 1
             s, o = [float(v) for v in m[i].split("/")], [float(v) for v in m[i + 1 : i + 3]]
             if len(o) == 2 and max(s) > self.a and min(s) < self.b:
                 ends = [(self.x(p), self.y(q)) for p, q in zip((s[0], s[-1]), o)]
