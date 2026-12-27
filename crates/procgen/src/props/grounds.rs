@@ -417,6 +417,15 @@ pub(crate) fn stands_for(outline: &[Vec2]) -> bool {
     gone.copied().any(|p| contains(outline, p.into()))
 }
 
+/// Whether known paving crosses the street along a crosswalk of the map.
+pub(crate) fn crosses([a, z]: [DVec2; 2]) -> bool {
+    let paving = KNOWN.iter().flat_map(|k| &k.paving).filter(|p| p.street);
+    paving.flat_map(|p| &p.outline).any(|o| {
+        let along = (1..8).map(|i| a.lerp(z, f64::from(i) / 8.0).as_vec2());
+        along.into_iter().any(|p| o.contains(p))
+    })
+}
+
 /// Whether a known wall runs beside a whole wall of the map.
 pub(super) fn walled(path: &[Vec3]) -> bool {
     let beside = |p: Vec2| {

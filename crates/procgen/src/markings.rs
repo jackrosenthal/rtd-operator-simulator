@@ -1071,7 +1071,9 @@ pub fn paint(
                 }
                 crosswalk(painter, b, c, plan.origin, full, m);
             } else if plan.bricks.iter().any(|b| b.distance(p) < BRICK_REACH) {
-                brick_crosswalk(painter, c, plan.origin, [m.brick, m.pad]);
+                if !crate::props::grounds::crosses(c.ends) {
+                    brick_crosswalk(painter, c, plan.origin, [m.brick, m.pad]);
+                }
             } else {
                 crosswalk(painter, b, c, plan.origin, full, m);
             }
