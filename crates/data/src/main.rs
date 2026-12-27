@@ -27,6 +27,7 @@ mod gtfs;
 mod halls;
 mod imagery;
 mod inspect;
+mod islands;
 mod landcover;
 mod lanes;
 mod layers;

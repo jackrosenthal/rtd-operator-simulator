@@ -125,6 +125,16 @@ pub enum Inspect {
         #[arg(long)]
         all: bool,
     },
+    /// List the small raised islands and the false corners in the finished
+    /// ground, in a table which tells whether DRCOG's outlines have an island
+    /// there.
+    Islands {
+        /// Largest island to list, in square meters.
+        #[arg(long, default_value_t = 60.0)]
+        most: f64,
+        #[arg(long, default_value = "islands.tsv")]
+        out: PathBuf,
+    },
     /// Read the lanes of bus streets from aerial photos into a table.
     Survey {
         #[arg(long, value_enum, default_value = "drapp")]
@@ -303,6 +313,7 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
         }
         Inspect::Shoulders => crate::shoulders::report(&pack::load(&data.join("pack/roads.bin"))?),
         Inspect::Curbs { out, all } => crate::curbs::report(data, &out, all),
+        Inspect::Islands { most, out } => crate::islands::report(data, most, &out),
         Inspect::Survey {
             source,
             trips,
