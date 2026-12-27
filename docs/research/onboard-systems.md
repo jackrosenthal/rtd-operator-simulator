@@ -825,6 +825,15 @@ the route, the destination, and two safety messages.
   taste" ([September 30, 2013][nfb]).  Riders in the National Federation of the
   Blind helped RTD tune the pronunciation, cadence, and volume.  **RTD**
   ([meeting 1230, October 2013][m1230])
+- **Voice in the clips**: A synthetic woman's voice, likely Acapela's Heather,
+  joined from separate pieces.  **RTD** (the project owner, December 26, 2026)
+  Heather is not proven.  Two speaker recognition models compared 39 public demos
+  with "Table Mesa and 40th Street".  Heather and Nuance's Allison score highest,
+  but no demo scores as high as a true match does.
+- **Speech engine**: Unknown.  Acapela wrote that its voices are "already in use
+  in" Denver ([May 2017][acametro]), and that Acapela is a provider of Initplan
+  ([September 2014][acainno]), which was INIT's subsidiary ([INIT][initplan]).
+  Neither page names RTD's buses, and "Denver" may mean another system.
 - **Floating islands**: [island_stops.toml](../../assets/service/island_stops.toml)
   lists 36 stops where the bike lane runs between the stop and the sidewalk.
   About 1,120 stops on streets with a painted bike lane were not checked from
@@ -1052,6 +1061,9 @@ so ride videos elsewhere remain unchecked.
 [bushow]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/bus
 [railhow]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/rail
 [access]: https://rtd-denver.com/how-to-ride/accessibility
+[acametro]: https://www.acapela-group.com/news/public-transport-minnesotas-largest-operator-metro-transit-uses-acapela-voices-for-passenger-information-on-its-buses/
+[acainno]: https://www.acapela-group.com/news/real-time-passenger-information-for-public-transport-acapela-group-reinforces-its-position-with-a-dedicated-organization-acapela-transport/
+[initplan]: https://www.metro-magazine.com/news/init-companies-unify-to-meet-planning-scheduling-and-driver-management-needs
 [nfb]: http://nfbnet.org/pipermail/colorado-talk_nfbnet.org/2014-February.txt.gz
 [floyd]: https://commons.wikimedia.org/wiki/File:Broadway_And_Floyd_-_The_only_RTD_stop_w_And_delimiter.webm
 [dline]: https://commons.wikimedia.org/wiki/File:SB_D_Line_announcing_and_ariving_at_10th_and_Osage.webm
