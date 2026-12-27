@@ -1536,8 +1536,8 @@ fn signal_house(s: &mut Stage) {
     let along = Vec2::new(0.504, 0.864);
     let [w, d, eave, rise]: [f32; 4] = [3.06, 2.46, 2.05, 0.35];
     let z = s.ground(o) + 0.25;
-    let metal = s.tint(Surface::MetalBrushed, 0xb6b8b9);
-    let seam = s.tint(Surface::MetalBrushed, 0x8c8f91);
+    let metal = s.tint(Surface::MetalPainted, 0xa9aaa7);
+    let seam = s.tint(Surface::MetalPainted, 0x858785);
     let dark = s.paint(0x2b2d2f);
     let (x, y) = (along * w / 2.0, along.perp() * d / 2.0);
     let ring = [o - x - y, o + x - y, o + x + y, o - x + y];
