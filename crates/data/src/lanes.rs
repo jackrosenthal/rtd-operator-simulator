@@ -405,7 +405,28 @@ fn cover(
             .max_by(|x, y| x.0.total_cmp(&y.0))?;
         chain.push(next.1);
     }
+    // Where an entry begins at the end of an edge, that edge may be found first.
+    if chain.len() > 1 && !beyond(roads, chain[0], a, true) {
+        chain.remove(0);
+    }
+    if chain.len() > 1 && !beyond(roads, chain[chain.len() - 1], b, false) {
+        chain.pop();
+    }
     Some(chain)
+}
+
+/// Whether most of an edge lies past `p` in the direction of travel, or most of
+/// the edge before `p`.
+fn beyond(roads: &Roads, (e, ahead): (u32, bool), p: DVec2, past: bool) -> bool {
+    let pts = &roads.edges[e as usize].pts;
+    let cum = geom::cumulative(pts);
+    let near = pts.windows(2).zip(&cum).map(|(w, c)| {
+        let (d, t) = geom::seg_dist(p, w[0], w[1]);
+        (d, c + t * w[0].distance(w[1]))
+    });
+    let s = near.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(0.0, |x| x.1);
+    let later = cum[cum.len() - 1] - s;
+    if past == ahead { later > s } else { s > later }
 }
 
 /// Whether an edge lies on the way from `a` to `b`, not behind `a`.
