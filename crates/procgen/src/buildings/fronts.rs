@@ -17,11 +17,13 @@ mod recess;
 mod shape;
 mod shed;
 mod steel;
+mod turret;
 
 use self::recess::{Access, Inlay, Recess};
 use self::shape::Shape;
 use self::shed::{Lantern, Shed};
 use self::steel::{Block, Canopy, Flag, Fold, Gable, Grille, Hip, Rail, Ribbon, Rod};
+use self::turret::Turret;
 use super::Ctx;
 use super::commercial;
 use super::lot::{Lot, Wall};
@@ -318,6 +320,8 @@ struct Front {
     sheds: Vec<Shed>,
     #[serde(default)]
     lanterns: Vec<Lantern>,
+    #[serde(default)]
+    turrets: Vec<Turret>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -820,6 +824,9 @@ impl Elevation<'_> {
         }
         for s in &self.s.sheds {
             self.shed(b, s);
+        }
+        for s in &self.s.turrets {
+            self.turret(b, s);
         }
         if self.d == Detail::Far {
             return;
