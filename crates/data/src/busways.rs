@@ -628,21 +628,24 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
             split(roads, i, end);
         }
         let from = |roads: &Roads, i: u32| roads.edges[i as usize].attr.from;
-        let platform = back(roads, i, LENGTH, |r, i, _| crossed(r, from(r, i)));
+        // A short piece past the place where turn lanes open would leave the
+        // lanes no room to move over.
+        let opens = |r: &Roads, i: u32| {
+            let width = |i: u32| r.edges[i as usize].attr.width();
+            next(r, i, false).is_none_or(|j| (width(j) - width(i)).abs() > 0.1)
+        };
+        let platform = back(roads, i, LENGTH, |r, i, need| {
+            crossed(r, from(r, i)) || need < SWING / 2.0 && opens(r, i)
+        });
         let last = platform[platform.len() - 1];
         let mut approach = Vec::new();
         if !crossed(roads, from(roads, last))
             && let Some(j) = next(roads, last, false)
         {
             approach = back(roads, j, SWING, |r, i, need| {
-                // Turn lanes open elsewhere, where the lanes nearly are in place.
-                let width = |i: u32| r.edges[i as usize].attr.width();
-                let other = |j| (width(j) - width(i)).abs() > 0.1;
                 let n = &r.nodes[from(r, i).ix()];
                 let signal = |j: JunctionIx| r.junctions[j.ix()].control == Control::Signal;
-                n.crosswalk
-                    || n.junction.is_some_and(signal)
-                    || need < SWING / 3.0 && next(r, i, false).is_none_or(other)
+                n.crosswalk || n.junction.is_some_and(signal) || need < SWING / 3.0 && opens(r, i)
             });
         }
         let start = roads.edges[last as usize].pts[0];
