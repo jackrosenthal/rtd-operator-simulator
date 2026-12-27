@@ -34,6 +34,7 @@ pub struct Ribbon {
     /// Meters from each end which shape the ground.
     pub reach: [f64; 2],
     pub rank: u8,
+    pub link: bool,
     pub curbed: bool,
     pub minor: bool,
     pub one_way: bool,
@@ -855,6 +856,7 @@ impl Ribbon {
             n: nn,
             caps: [cap(e.from), cap(e.to)],
             rank: rank(e),
+            link: e.link,
             curbed: drift.curbed,
             minor: minor(e.class),
             one_way: e.lanes.iter().all(|l| l.forward) || e.lanes.iter().all(|l| !l.forward),

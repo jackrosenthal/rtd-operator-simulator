@@ -614,7 +614,7 @@ impl<'a> Field<'a> {
             ..Default::default()
         };
         let (mut sum, mut total, mut curb, mut trench) = (0.0, 0.0, 0.0, 0.0);
-        let (mut free, mut best) = (1.0, f64::MAX);
+        let (mut free, mut best, mut link) = (1.0, f64::MAX, false);
         let (mut pinned, mut pins, mut pin) = (0.0, 0.0, 0.0f64);
         // Pavement at another height does not reach into a road beside, nor what
         // passes below into the end of a bridge.
@@ -678,6 +678,12 @@ impl<'a> Field<'a> {
                     best = h.m;
                     s.edge = Some(b.edge);
                     s.cap = (h.over > 0.0 && h.cap != Cap::Open).then_some((h.cap, h.over));
+                    link = b.link;
+                } else if link && !b.link && !b.minor && h.m <= 0.0 && open > 0.5 {
+                    // A turn lane or a ramp begins at the edge of the street's
+                    // lanes.
+                    s.edge = Some(b.edge);
+                    link = false;
                 }
                 k += 1;
             }

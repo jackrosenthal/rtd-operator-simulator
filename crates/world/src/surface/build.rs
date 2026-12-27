@@ -162,6 +162,8 @@ struct Layout {
     apron: Region,
     /// Pavement other than asphalt.
     surfaces: Vec<(Surface, Region)>,
+    /// Lanes of streets which links leave there.
+    merges: Region,
     drive: Region,
     walk: Region,
     cycle: Region,
@@ -644,6 +646,22 @@ impl Inputs<'_> {
             let rolled = Region::union(&rolled);
             close_seams(&pavement, &rolled, &mut surfaces);
         }
+        let ways = |link: bool| -> Vec<Contour> {
+            let some = drawn.iter().filter(|r| !r.minor && r.link == link);
+            some.flat_map(|r| {
+                let r = *r;
+                let parts = r.stretches(CLIP).into_iter();
+                parts.map(move |k| shape(r.outline(k, 0.0, [0.0; 2])))
+            })
+            .collect()
+        };
+        let links = Region::union(&ways(true));
+        let merges = if links.contours.is_empty() {
+            links
+        } else {
+            let streets = Region::union(&ways(false));
+            streets.and(&links).tidy(1.0, 0.03)
+        };
         let mut parts = outlines(true);
         parts.extend(self.joints(&drawn, &nodes, minor));
         let drive = Region::union(&parts).tidy(FINE.0, FINE.1);
@@ -905,6 +923,7 @@ impl Inputs<'_> {
             pavement,
             apron,
             surfaces,
+            merges,
             drive,
             walk,
             cycle,
@@ -1425,6 +1444,9 @@ impl Inputs<'_> {
         ];
         lines.extend(deck.iter());
         lines.extend(l.surfaces.iter().map(|s| &s.1));
+        if full {
+            lines.push(&l.merges);
+        }
         lines.push(&ramp_region);
         let shared = lines.len();
         lines.extend(l.areas.iter().map(|a| &a.0));
@@ -1611,7 +1633,9 @@ impl Inputs<'_> {
             let edge = |a: &Arm| {
                 let &(e, outward) = a.chain.first()?;
                 let surface = self.builder.pavement_at(e, outward);
-                Some((g.edges[e.ix()].class as u8, surface))
+                let e = &g.edges[e.ix()];
+                // A street runs through where ramps of a freeway end.
+                Some(((e.link, e.class as u8), surface))
             };
             let mut kinds = arms.iter().filter_map(edge).map(|e| e.1);
             let first = kinds.next();
@@ -1911,8 +1935,9 @@ impl Inputs<'_> {
             let mut edge = None;
             if matches!(ground, Ground::Road(_) | Ground::Gutter) {
                 let e = v.map(|i| samples[i as usize].edge);
-                let pick = if e[1] == e[2] { e[1] } else { e[0] };
-                edge = pick.or(e[1]).or(e[2]).map(EdgeIx);
+                let one = e[0] == e[1] && e[1] == e[2];
+                let owner = if one { e[0] } else { field.sample(c).edge };
+                edge = owner.map(EdgeIx);
             }
             triangles.push(Triangle { v, ground, edge });
         }
