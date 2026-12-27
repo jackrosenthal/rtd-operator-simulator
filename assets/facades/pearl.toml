@@ -22,7 +22,7 @@ lines = [[[-23903.8, 29527.5], [-23895.3, 29495.8]]]
 v = [0.0, 15.2]
 walls = [[4.9, "ConcretePanel b3a893"], [15.3, "BrickBrown 6f4a3c"]]
 rows = [
-  { at = { n = 8, each = 2, step = 1.3, inset = [0.3, 0.3] }, v = 0.35, w = 0.95, h = 0.6, glass = "Dark", frame = "2c2a28", recess = 0.15 },
+  { at = { centers = [2.3, 10.4, 14.4, 18.4, 22.5, 26.5, 30.4], each = 2, step = 1.3 }, v = 0.35, w = 0.95, h = 0.6, glass = "Dark", frame = "2c2a28", recess = 0.15 },
   { at = [2.3, 10.4, 14.4, 18.4, 22.5, 26.5, 30.4], v = 1.35, w = 2.5, h = 3.0, glass = "Shop", frame = "2b2724", lights = [2, 1] },
   { at = [6.35], v = 0.15, w = 1.5, h = 3.1, kind = "door", glass = "Dark", frame = "2b2724" },
   { at = { n = 8, each = 2, step = 1.12, inset = [0.3, 0.3] }, v = 5.75, w = 0.95, h = 2.1, glass = "Office", frame = "26231f", sill = "Stucco c9bda3" },
@@ -248,3 +248,237 @@ bands = [
 ]
 teeth = [{ v = 8.45, size = [0.16, 0.45, 0.5], step = 0.62, finish = "Paint 23262a" }]
 piers = [{ at = [0.3, -0.3], w = 0.6, v = [0.5, 8.3], out = 0.1, finish = "BrickTan b1a187" }]
+
+[[building]]
+name = "PearlWest"
+address = "1048 Pearl Street"
+evidence = """A photo of October 2026 shows the corner and the front on Pearl Street.
+Heights come from shadows in the aerial image: 15.9 m, and 12.2 m for the lower
+parts.  The side on 11th Street repeats the front, which is an estimate."""
+sources = [
+  "reference-images/boulder-streets/pearl-street-wb-past-11th-street-boulder.jpg, October 27, 2026",
+  "DRAPP 2022, 3 in",
+]
+side = "BrickRed 8d4a39"
+coping = "Paint 77746d"
+part = [
+  { at = [-24035.01, 29415.96], fronts = true, parapet = 0.3, height = 15.9, outline = [[-24017.11, 29399.55], [-24025.84, 29431.9], [-24029.03, 29431.04], [-24030.33, 29435.87], [-24049.35, 29430.73], [-24048.05, 29425.91], [-24083.77, 29416.27], [-24080.77, 29405.16], [-24089.46, 29402.82], [-24088.16, 29397.99], [-24092.99, 29396.69], [-24094.11, 29400.84], [-24103.86, 29398.21], [-24098.1, 29376.87], [-24016.91, 29398.78]] },
+  { at = [-24077.79, 29420.99], height = 12.2, parapet = 0.4, bare = true, outline = [[-24088.11, 29403.18], [-24080.77, 29405.16], [-24083.77, 29416.27], [-24048.05, 29425.91], [-24049.35, 29430.73], [-24092.41, 29419.12]] },
+  { at = [-24020.91, 29419.76], height = 12.2, parapet = 0.4, bare = true, outline = [[-24013.01, 29396.62], [-24024.05, 29437.56], [-24030.33, 29435.87], [-24029.03, 29431.04], [-24025.84, 29431.9], [-24016.91, 29398.78], [-24029.46, 29395.4], [-24028.65, 29392.4]] },
+]
+
+[[building.front]]
+lines = [[[-24030.33, 29435.87], [-24049.35, 29430.73]]]
+v = [0.0, 15.9]
+walls = [[16.2, "BrickRed 8d4a39"]]
+rows = [
+  { at = { n = 6, inset = [0.9, 0.9] }, v = 4.95, w = 1.75, h = 2.35, glass = "Office", frame = "55524d", lights = [2, 1], sill = "Stucco b9ae9c", hood = { finish = "Paint 6f6c67", thick = 0.35, out = 0.06 } },
+  { at = { n = 6, inset = [0.9, 0.9] }, v = 8.55, w = 1.75, h = 2.35, glass = "Office", frame = "55524d", lights = [2, 1], sill = "Stucco b9ae9c", hood = { finish = "Paint 6f6c67", thick = 0.35, out = 0.06 } },
+  { at = { n = 6, inset = [0.9, 0.9] }, v = 12.05, w = 1.75, h = 2.35, glass = "Office", frame = "55524d", lights = [2, 1], sill = "Stucco b9ae9c", hood = { finish = "Paint 6f6c67", thick = 0.35, out = 0.06 } },
+  { at = { n = 4, inset = [0.6, 0.6] }, v = 0.85, w = 3.7, h = 2.75, glass = "Shop", frame = "5a574f", lights = [3, 1] },
+]
+bands = [
+  { v = 0.0, steps = [[0.55, 0.07]], finish = "Stucco a9a093" },
+  { v = 4.35, steps = [[0.12, 0.05]], finish = "BrickRed 8d4a39" },
+  { v = 14.95, steps = [[0.12, 0.12], [0.75, 0.18], [0.14, 0.4]], finish = "Paint 6f6c67" },
+]
+awnings = [
+  { at = [2.9], w = 3.9, v = [3.0, 3.7], out = 1.5, cloth = "8a1f2a" },
+  { at = [7.6, 12.2, 16.8], w = 3.9, v = [3.05, 3.6], out = 1.4, cloth = "34363a" },
+]
+
+[[building.front]]
+lines = [[[-24024.05, 29437.56], [-24030.33, 29435.87]], [[-24021.97, 29429.84], [-24024.05, 29437.56]]]
+v = [0.0, 12.2]
+walls = [[12.3, "Paint 565a5e"]]
+rows = [
+  { at = [3.2], v = 0.1, w = 2.0, h = 2.9, kind = "door", glass = "Shop", frame = "24252a" },
+]
+curtains = [
+  { v = [0.0, 11.9], glass = "Blue", bar = "4a4e52", bay = 2.1, story = 1.85 },
+]
+rails = [
+  { at = { n = 1, inset = [0.0, 0.0] }, w = 6.2, v = 12.2, out = -0.1, bar = "c9d4d8" },
+]
+
+[[building.front]]
+lines = [[[-24049.35, 29430.73], [-24092.41, 29419.12]]]
+v = [0.0, 12.2]
+walls = [[12.5, "BrickRed 8d4a39"]]
+rows = [
+  { at = [14.5, 18.4, 22.3, 26.2, 30.1, 34.0, 37.9, 41.8], v = 4.95, w = 1.8, h = 1.95, glass = "Office", frame = "55524d", lights = [2, 1], sill = "Stucco b9ae9c", hood = { finish = "Paint 6f6c67", thick = 0.35, out = 0.06 } },
+  { at = [14.5, 18.4, 22.3, 26.2, 30.1, 34.0, 37.9, 41.8], v = 8.7, w = 1.8, h = 1.95, glass = "Office", frame = "55524d", lights = [2, 1], sill = "Stucco b9ae9c", hood = { finish = "Paint 6f6c67", thick = 0.35, out = 0.06 } },
+  { at = [15.4, 20.4, 25.4, 30.4, 35.4, 40.4], v = 0.7, w = 3.9, h = 2.9, glass = "Shop", frame = "5a574f", lights = [3, 1] },
+]
+curtains = [
+  { u = [0.4, 11.6], v = [0.2, 11.6], glass = "Dark", bar = "34363a", bay = 1.6, story = 3.7 },
+]
+bands = [
+  { v = 4.35, steps = [[0.12, 0.05]], finish = "BrickRed 8d4a39", u = [12, 0] },
+  { v = 11.5, steps = [[0.12, 0.1], [0.4, 0.14], [0.12, 0.3]], finish = "Paint 6f6c67" },
+]
+awnings = [
+  { at = [15.4, 20.4, 25.4, 30.4, 35.4, 40.4], w = 4.1, v = [3.2, 3.7], out = 1.3, cloth = "34363a" },
+]
+
+[[building.front]]
+lines = [[[-24013.01, 29396.62], [-24021.97, 29429.84]]]
+v = [0.0, 12.2]
+walls = [[12.5, "BrickRed 8d4a39"]]
+rows = [
+  { at = { n = 9, inset = [0.8, 0.8] }, v = 4.95, w = 1.75, h = 2.2, glass = "Office", frame = "55524d", lights = [2, 1], sill = "Stucco b9ae9c", hood = { finish = "Paint 6f6c67", thick = 0.35, out = 0.06 } },
+  { at = { n = 9, inset = [0.8, 0.8] }, v = 8.6, w = 1.75, h = 2.2, glass = "Office", frame = "55524d", lights = [2, 1], sill = "Stucco b9ae9c", hood = { finish = "Paint 6f6c67", thick = 0.35, out = 0.06 } },
+  { at = { n = 7, inset = [0.6, 0.6] }, v = 0.75, w = 3.9, h = 2.8, glass = "Shop", frame = "5a574f", lights = [3, 1] },
+]
+bands = [
+  { v = 4.35, steps = [[0.12, 0.05]], finish = "BrickRed 8d4a39" },
+  { v = 11.5, steps = [[0.12, 0.1], [0.4, 0.14], [0.12, 0.3]], finish = "Paint 6f6c67" },
+]
+awnings = [
+  { at = [20.4, 29.4], w = 7.6, v = [2.9, 3.8], out = 1.2, cloth = "b0483a" },
+  { at = [3.1, 8, 12.9], w = 4.1, v = [3.1, 3.7], out = 1.2, cloth = "34363a" },
+]
+
+[[building]]
+name = "Brick block at the northwest corner of 11th and Pearl"
+address = "1043 to 1055 Pearl Street"
+evidence = """A photo of October 2026 shows the front on Pearl Street, the cut corner,
+and the start of the side on 11th Street, which goes on with the same windows
+as an estimate.  The survey gives 10.4 m."""
+sources = [
+  "reference-images/boulder-streets/pearl-street-wb-past-11th-street-boulder.jpg, October 27, 2026",
+  "DRAPP 2022, 3 in",
+]
+side = "BrickRed 9c5a40"
+coping = "Paint 8f8a6d"
+part = [
+  { at = [-24045.81, 29475.19], fronts = true, parapet = 0.2, outline = [[-24052.53, 29455.56], [-24031.98, 29460.8], [-24030.25, 29462.82], [-24037.8, 29490.82], [-24045.48, 29493.92], [-24061.5, 29489.6]] },
+  { at = [-24030.69, 29470.98], height = 3.3, parapet = 0.05, bare = true, blind = true, side = "Paint e4e2dc", outline = [[-24030.8, 29464.84], [-24027.61, 29465.7], [-24030.76, 29477.39], [-24033.95, 29476.53]] },
+]
+
+[[building.front]]
+lines = [[[-24045.16, 29457.45], [-24031.98, 29460.8]]]
+v = [0.0, 10.1]
+walls = [[4.3, "Paint 3a322c"], [10.2, "BrickRed 9c5a40"]]
+rows = [
+  { at = [1.2, 3.9, 6.6, 9.4, 12.2], v = 5.15, w = 0.95, h = 2.75, glass = "Office", frame = "3a2d27", rise = 0.42, hood = { finish = "BrickRed 8c4f38", thick = 0.3, out = 0.06 }, sill = "Stucco a08468" },
+  { at = [1.9, 5.2, 8.6, 11.8], v = 0.5, w = 2.6, h = 2.9, glass = "Shop", frame = "4a3a30", lights = [2, 1] },
+]
+piers = [
+  { at = [0.2, 3.5, 6.9, 10.2, -0.2], w = 0.24, v = [0.0, 3.75], out = 0.16, finish = "Paint e8e6e0" },
+]
+bands = [
+  { v = 3.75, steps = [[0.12, 0.16], [0.3, 0.1], [0.12, 0.22]], finish = "Paint 2f2a27" },
+  { v = 8.55, steps = [[0.1, 0.08], [0.1, 0.16]], finish = "Paint 3a322c" },
+  { v = 8.75, steps = [[0.95, 0.12], [0.12, 0.75], [0.2, 0.85], [0.1, 0.95]], finish = "Paint 8f8a6d" },
+]
+teeth = [
+  { v = 8.85, size = [0.26, 0.85, 0.62], step = 1.7, finish = "Paint a39d7f" },
+]
+awnings = [
+  { at = [1.9, 5.2], w = 3.2, v = [2.7, 4.0], out = 1.6, cloth = "cbbfa4" },
+]
+
+[[building.front]]
+lines = [[[-24031.98, 29460.8], [-24030.25, 29462.82]]]
+v = [0.0, 10.1]
+walls = [[4.3, "Paint 3a322c"], [10.2, "BrickRed 9c5a40"]]
+rows = [
+  { at = { n = 1, inset = [0.0, 0.0] }, v = 5.15, w = 0.95, h = 2.75, glass = "Office", frame = "3a2d27", rise = 0.42, hood = { finish = "BrickRed 8c4f38", thick = 0.3, out = 0.06 }, sill = "Stucco a08468" },
+  { at = { n = 1, inset = [0.0, 0.0] }, v = 0.1, w = 1.4, h = 2.9, kind = "door", glass = "Shop", frame = "3a322c" },
+]
+piers = [
+  { at = [0.2, -0.2], w = 0.24, v = [0.0, 3.75], out = 0.16, finish = "Paint e8e6e0" },
+]
+bands = [
+  { v = 3.75, steps = [[0.12, 0.16], [0.3, 0.1], [0.12, 0.22]], finish = "Paint 2f2a27" },
+  { v = 8.55, steps = [[0.1, 0.08], [0.1, 0.16]], finish = "Paint 3a322c" },
+  { v = 8.75, steps = [[0.95, 0.12], [0.12, 0.75], [0.2, 0.85], [0.1, 0.95]], finish = "Paint 8f8a6d" },
+]
+teeth = [
+  { v = 8.85, size = [0.26, 0.85, 0.62], step = 1.3, finish = "Paint a39d7f" },
+]
+gables = [
+  { at = { n = 1, inset = [0.0, 0.0] }, w = 2.9, v = 10.1, rise = 1.1, out = 0.9, finish = "Paint 8f8a6d" },
+]
+
+[[building.front]]
+lines = [[[-24030.25, 29462.82], [-24037.8, 29490.82]]]
+v = [0.0, 10.1]
+walls = [[10.2, "BrickRed 9c5a40"]]
+rows = [
+  { at = { n = 10, inset = [0.6, 0.6] }, v = 5.15, w = 0.95, h = 2.75, glass = "Office", frame = "3a2d27", rise = 0.42, hood = { finish = "BrickRed 8c4f38", thick = 0.3, out = 0.06 }, sill = "Stucco a08468" },
+  { at = [1.6], v = 0.5, w = 2.4, h = 2.9, glass = "Shop", frame = "4a3a30", lights = [2, 1] },
+  { at = [17.5, 20.5, 23.5, 26.5], v = 1.0, w = 1.1, h = 2.1, glass = "Office", frame = "3a2d27" },
+]
+bands = [
+  { v = 8.55, steps = [[0.1, 0.08], [0.1, 0.16]], finish = "Paint 3a322c" },
+  { v = 8.75, steps = [[0.95, 0.12], [0.12, 0.75], [0.2, 0.85], [0.1, 0.95]], finish = "Paint 8f8a6d" },
+]
+teeth = [
+  { v = 8.85, size = [0.26, 0.85, 0.62], step = 1.7, finish = "Paint a39d7f" },
+]
+
+[[building.front]]
+lines = [[[-24052.53, 29455.56], [-24045.16, 29457.45]]]
+v = [0.0, 9.6]
+walls = [[4.1, "Paint 4a3b35"], [10.2, "BrickBrown 93604f"]]
+rows = [
+  { at = { n = 2, inset = [0.45, 0.45] }, v = 4.95, w = 2.5, h = 4.1, glass = "Office", frame = "4a4d50", rise = 1.25, lights = [3, 2], hood = { finish = "BrickBrown 7f4f41", thick = 0.42, out = 0.1 }, sill = "BrickBrown 7f4f41" },
+  { at = { n = 2, inset = [0.45, 0.45] }, v = 0.5, w = 2.9, h = 2.7, glass = "Shop", frame = "3c4044", lights = [3, 1] },
+]
+piers = [
+  { at = [0.3, 3.8, -0.3], w = 0.55, v = [4.1, 7.4], out = 0.12, finish = "BrickBrown 87574a" },
+]
+bands = [
+  { v = 4.1, steps = [[0.2, 0.1], [0.12, 0.2]], finish = "BrickBrown 7f4f41" },
+  { v = 9.2, steps = [[0.14, 0.12], [0.16, 0.3], [0.14, 0.45]], finish = "Paint 4c332b" },
+]
+teeth = [
+  { v = 9.0, size = [0.16, 0.22, 0.2], step = 0.36, finish = "Paint 4c332b" },
+]
+
+[[building]]
+name = "Sloped brick offices"
+address = "1035 Pearl Street"
+evidence = """A photo of October 2026 shows the front from the side: two floors stand
+upright, and brick leans back above in three steps with dark slots between.
+The survey gives 19.5 m.  The windows of the lower floors are an estimate."""
+sources = [
+  "reference-images/boulder-streets/pearl-street-wb-past-11th-street-boulder.jpg, October 27, 2026",
+  "DRAPP 2022, 3 in",
+]
+side = "BrickRed 87463a"
+coping = "BrickRed 87463a"
+part = [
+  { at = [-24066.3, 29455.16], height = 8.2, parapet = 0.05, bare = true, fronts = true, outline = [[-24077.13, 29449.24], [-24052.72, 29455.51], [-24054.03, 29460.75], [-24078.46, 29454.16]] },
+  { at = [-24071.25, 29473.51], height = 18.6, parapet = 0.3, outline = [[-24078.46, 29454.16], [-24054.03, 29460.75], [-24062.25, 29491.99], [-24086.49, 29485.45]] },
+]
+
+[[building.front]]
+lines = [[[-24077.13, 29449.24], [-24052.72, 29455.51]]]
+v = [0.0, 8.2]
+walls = [[8.4, "BrickRed 87463a"]]
+rows = [
+  { at = { n = 6, inset = [0.8, 0.8] }, v = 4.6, w = 3.0, h = 1.9, glass = "Blue", frame = "3a3230", lights = [2, 1] },
+  { at = { n = 6, inset = [0.8, 0.8] }, v = 0.5, w = 3.2, h = 2.9, glass = "Shop", frame = "3a3230", lights = [2, 1] },
+]
+folds = [
+  { from = [8.2, 0.0], to = [18.5, -5.0], finish = "Paint 2a211e", wedge = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [0.3, 7.7], from = [8.2, 0.25], to = [10.4, -0.82], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [0.3, 7.7], from = [11.5, -1.35], to = [14.0, -2.57], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [0.3, 7.7], from = [15.0, -3.05], to = [18.6, -4.8], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [17.4, -0.3], from = [8.2, 0.25], to = [10.4, -0.82], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [17.4, -0.3], from = [11.5, -1.35], to = [14.0, -2.57], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [17.4, -0.3], from = [15.0, -3.05], to = [18.6, -4.8], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [7.7, 17.4], from = [8.2, 0.12], to = [9.0, -0.27], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [7.7, 17.4], from = [12.2, -1.82], to = [13.0, -2.21], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+  { u = [7.7, 17.4], from = [16.4, -3.86], to = [18.6, -4.93], finish = "BrickRed 87463a", bays = 1, rib = [0.02, 0.02], bar = "5a2f27" },
+]
+awnings = [
+  { at = [19.8], w = 3.4, v = [2.8, 3.7], out = 1.5, cloth = "2f8f98" },
+  { at = [23.3], w = 3.0, v = [2.8, 3.7], out = 1.5, cloth = "c25a7c" },
+]
+rails = [
+  { at = [12.5], w = 9.4, v = 8.25, out = -0.1, bar = "c9c6c0" },
+]
