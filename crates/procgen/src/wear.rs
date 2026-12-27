@@ -1,12 +1,13 @@
 //! What years of traffic, weather, and utility crews leave on pavement:
 //! joints, cracks, patches, manholes, drains, and oil.
 
+use std::collections::{BTreeSet, HashMap};
 use std::f64::consts::TAU;
 
 use glam::{DVec2, Vec2};
-use rtd_core::world::{EdgeIx, LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
+use rtd_core::world::{Control, EdgeIx, LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
-use rtd_world::surface::ribbon::{Drift, Ribbon, street, xy};
+use rtd_world::surface::ribbon::{Drift, Ribbon, length, street, xy};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
 use crate::buildings::district::{District, district};
@@ -195,6 +196,7 @@ pub fn build(
             }
         }
     }
+    let queues = queues(b, plan);
     for &ix in &plan.edges {
         let e = &b.roads.edges[ix.ix()];
         let bare = matches!(e.surface, Surface::Gravel | Surface::Dirt);
@@ -246,7 +248,13 @@ pub fn build(
         if markings::rebuilt(e) {
             anew(&mut brush, &road, plan.taken(ix), m);
         }
-        oil(&mut brush, &road, yards, m);
+        oil(
+            &mut brush,
+            &road,
+            [true, false].map(|at_from| queues.get(&(ix, at_from)).copied()),
+            yards,
+            m,
+        );
         if e.class == RoadClass::Motorway {
             // Ramps begin and end on the lanes of a street.
             brush.only = (!ground::freeway(&b.roads, ix)).then_some(ix);
@@ -644,9 +652,45 @@ fn repairs(
     }
 }
 
-/// Dark streaks in the middle of lanes, strongest where traffic waits, and
-/// polished wheel paths.
-fn oil(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
+/// Meters before a stop line which waiting traffic darkens, and past the line.
+const QUEUE: f64 = 45.0;
+const PAST: f64 = 4.0;
+
+/// Meters from the start (`true`) or the end of an edge to the line where
+/// traffic toward that end waits.  A line on the next edge counts as negative.
+fn queues(b: &SurfaceBuilder, plan: &markings::Plan) -> HashMap<(EdgeIx, bool), f64> {
+    let g = &b.roads;
+    let nodes = plan.edges.iter().flat_map(|e| {
+        let e = &g.edges[e.ix()];
+        [e.from, e.to]
+    });
+    let junctions: BTreeSet<_> = nodes.filter_map(|n| g.nodes[n.ix()].junction).collect();
+    let mut found = HashMap::new();
+    for arm in junctions.into_iter().flat_map(|j| b.arms(j)) {
+        if arm.control == Control::None {
+            continue;
+        }
+        let mut line = arm.stop.unwrap_or(arm.trim);
+        for &(e, outward) in &arm.chain {
+            found.entry((e, outward)).or_insert(line);
+            line -= length(&g.edges[e.ix()]);
+            if line < -QUEUE {
+                break;
+            }
+        }
+    }
+    found
+}
+
+/// Dark streaks in the middle of lanes, strongest where traffic waits: `lines`
+/// are meters from the start and from the end of the road.
+fn oil(
+    brush: &mut Brush,
+    road: &Road,
+    lines: [Option<f64>; 2],
+    yards: &Yards,
+    m: &GroundMaterials,
+) {
     let len = road.r.len();
     let traffic = match road.e.class {
         RoadClass::Motorway | RoadClass::Trunk | RoadClass::Primary => 1.0,
@@ -658,16 +702,24 @@ fn oil(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
         if !matches!(l.kind, LaneKind::Drive | LaneKind::Bus | LaneKind::Express) {
             continue;
         }
-        let to = if l.forward {
-            road.e.control_to
+        let (line, control) = if l.forward {
+            (lines[1], road.e.control_to)
         } else {
-            road.e.control_from
+            (lines[0], road.e.control_from)
         };
-        let waits = to != rtd_core::world::Control::None;
+        let line = line.or((control != Control::None).then_some(PAST));
         let center = |s: f64| road.e.lane_offset(i) as f64 + road.drift.lane(i, s);
         let n = (len / 9.0).ceil().max(1.0) as usize;
-        for k in 0..n {
-            let (s0, s1) = (len * k as f64 / n as f64, len * (k + 1) as f64 / n as f64);
+        let mut stations: Vec<f64> = (0..=n).map(|k| len * k as f64 / n as f64).collect();
+        for back in line.into_iter().flat_map(|x| [x, x - PAST]) {
+            let s = if l.forward { len - back } else { back };
+            if stations.iter().all(|x| (x - s).abs() > 0.5) && (0.0..len).contains(&s) {
+                stations.push(s);
+            }
+        }
+        stations.sort_by(f64::total_cmp);
+        for w in stations.windows(2) {
+            let (s0, s1) = (w[0], w[1]);
             let (a, da) = road.at(s0, center(s0));
             let (b, db) = road.at(s1, center(s1));
             if !near(a) && !near(b) || yards.poured(brush.drape, a) && yards.poured(brush.drape, b)
@@ -676,11 +728,15 @@ fn oil(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
             }
             let strength = |s: f64, p: DVec2| {
                 let from = if l.forward { len - s } else { s };
-                let queue = if waits {
-                    (1.0 - from / 45.0).clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
+                let queue = line.map_or(0.0, |line| {
+                    let back = from - line;
+                    let gone = if back < 0.0 {
+                        -back / PAST
+                    } else {
+                        back / QUEUE
+                    };
+                    (1.0 - gone).max(0.0)
+                });
                 let patchy = 0.55 + 0.9 * value(brush.world(p), 11.0, 41);
                 (0.05 + 0.20 * queue as f32) * traffic * patchy
             };
