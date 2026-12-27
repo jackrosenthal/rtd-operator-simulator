@@ -44,7 +44,11 @@ fn main() -> Result<()> {
         tiles.entry(TileId::containing(p)).or_default().push(s);
     }
     let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build()?;
-    let tiles: Vec<_> = tiles.into_iter().collect();
+    // The tracks reach beyond the map of a small area.
+    let tiles: Vec<_> = tiles
+        .into_iter()
+        .filter(|(id, _)| pack::tile_path(&dir, *id).exists())
+        .collect();
     let list = |(id, signs): &(TileId, Vec<&RailSpeedSign>)| -> Result<Vec<String>> {
         let mut tile: Tile = pack::load(&pack::tile_path(&dir, *id))?;
         rtd_world::correct(&mut tile);

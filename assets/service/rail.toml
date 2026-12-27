@@ -1979,6 +1979,14 @@ source = "game"
 confidence = "assumed"
 
 [[speed_sign]]
+near = "Union Station, Track 1"
+travel = "north"
+lat = 39.755088
+lon = -104.998454
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
 near = "York Street"
 travel = "east"
 lat = 39.772959
