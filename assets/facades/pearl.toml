@@ -15,7 +15,7 @@ sources = [
 ]
 side = "BrickRed 7d4c3c"
 coping = "Stucco c9bda3"
-part = [{ at = [-23894.0, 29512.0], fronts = true, parapet = 0.4 }]
+part = [{ at = [-23894.0, 29512.0], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.4 }]
 
 [[building.front]]
 lines = [[[-23903.8, 29527.5], [-23895.3, 29495.8]]]
@@ -83,7 +83,7 @@ windows along Broadway counts from two photos, and may be one off."""
 sources = ["Panoramax, Broadway, October 5 and 8, 2025"]
 side = "BrickRed 9a5140"
 coping = "Stucco bdb3a2"
-part = [{ at = [-23877.0, 29454.0], fronts = true, parapet = 0.3 }]
+part = [{ at = [-23877.0, 29454.0], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.3 }]
 
 [[building.front]]
 lines = [[[-23888.9, 29473.5], [-23877.7, 29432.3]]]
@@ -164,8 +164,8 @@ sources = ["Panoramax, Broadway, October 5 and 8, 2025"]
 side = "BrickRed 8c4b3b"
 coping = "BrickRed 6f3a2d"
 part = [
-  { at = [-23914.32, 29448.52], fronts = true, parapet = 0.4, outline = [[-23911.91, 29466.06], [-23913.57, 29466.85], [-23926.44, 29463.48], [-23918.61, 29434.11], [-23904.08, 29437.82], [-23911.29, 29465.71]] },
-  { at = [-23912.0, 29434.5], side = "BrickPainted b98a8d" },
+  { at = [-23914.32, 29448.52], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.4, outline = [[-23911.91, 29466.06], [-23913.57, 29466.85], [-23926.44, 29463.48], [-23918.61, 29434.11], [-23904.08, 29437.82], [-23911.29, 29465.71]] },
+  { at = [-23912.0, 29434.5], deck = "RoofMembrane 6c6f72", side = "BrickPainted b98a8d" },
 ]
 
 [[building.front]]
@@ -228,7 +228,7 @@ survey gives 9.8 m."""
 sources = ["Panoramax, Broadway, October 5 and 8, 2025"]
 side = "BrickTan a39077"
 coping = "Paint 23262a"
-part = [{ at = [-23938.0, 29502.0], fronts = true, parapet = 0.2 }]
+part = [{ at = [-23938.0, 29502.0], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.2 }]
 
 [[building.front]]
 lines = [
@@ -278,9 +278,9 @@ sources = [
 side = "BrickRed 8d4a39"
 coping = "Paint 77746d"
 part = [
-  { at = [-24035.01, 29415.96], fronts = true, parapet = 0.3, height = 15.9, outline = [[-24017.11, 29399.55], [-24025.84, 29431.9], [-24029.03, 29431.04], [-24030.33, 29435.87], [-24049.35, 29430.73], [-24048.05, 29425.91], [-24083.77, 29416.27], [-24080.77, 29405.16], [-24089.46, 29402.82], [-24088.16, 29397.99], [-24092.99, 29396.69], [-24094.11, 29400.84], [-24103.86, 29398.21], [-24098.1, 29376.87], [-24016.91, 29398.78]] },
-  { at = [-24077.79, 29420.99], height = 12.2, parapet = 0.4, bare = true, outline = [[-24088.11, 29403.18], [-24080.77, 29405.16], [-24083.77, 29416.27], [-24048.05, 29425.91], [-24049.35, 29430.73], [-24092.41, 29419.12]] },
-  { at = [-24020.91, 29419.76], height = 12.2, parapet = 0.4, bare = true, outline = [[-24013.01, 29396.62], [-24024.05, 29437.56], [-24030.33, 29435.87], [-24029.03, 29431.04], [-24025.84, 29431.9], [-24016.91, 29398.78], [-24029.46, 29395.4], [-24028.65, 29392.4]] },
+  { at = [-24035.01, 29415.96], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.3, height = 15.9, outline = [[-24017.11, 29399.55], [-24025.84, 29431.9], [-24029.03, 29431.04], [-24030.33, 29435.87], [-24049.35, 29430.73], [-24048.05, 29425.91], [-24083.77, 29416.27], [-24080.77, 29405.16], [-24089.46, 29402.82], [-24088.16, 29397.99], [-24092.99, 29396.69], [-24094.11, 29400.84], [-24103.86, 29398.21], [-24098.1, 29376.87], [-24016.91, 29398.78]] },
+  { at = [-24077.79, 29420.99], deck = "RoofMembrane 4c5055", height = 12.2, parapet = 0.4, bare = true, outline = [[-24088.11, 29403.18], [-24080.77, 29405.16], [-24083.77, 29416.27], [-24048.05, 29425.91], [-24049.35, 29430.73], [-24092.41, 29419.12]] },
+  { at = [-24020.91, 29419.76], deck = "RoofMembrane b9bab6", height = 12.2, parapet = 0.4, bare = true, outline = [[-24013.01, 29396.62], [-24024.05, 29437.56], [-24030.33, 29435.87], [-24029.03, 29431.04], [-24025.84, 29431.9], [-24016.91, 29398.78], [-24029.46, 29395.4], [-24028.65, 29392.4]] },
 ]
 
 [[building.front]]
@@ -368,8 +368,8 @@ sources = [
 side = "BrickRed 9c5a40"
 coping = "Paint 8f8a6d"
 part = [
-  { at = [-24045.81, 29475.19], fronts = true, parapet = 0.2, outline = [[-24052.53, 29455.56], [-24031.98, 29460.8], [-24030.25, 29462.82], [-24037.8, 29490.82], [-24045.48, 29493.92], [-24061.5, 29489.6]] },
-  { at = [-24030.69, 29470.98], height = 3.3, parapet = 0.05, bare = true, blind = true, side = "Paint e4e2dc", outline = [[-24030.8, 29464.84], [-24027.61, 29465.7], [-24030.76, 29477.39], [-24033.95, 29476.53]] },
+  { at = [-24045.81, 29475.19], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.2, outline = [[-24052.53, 29455.56], [-24031.98, 29460.8], [-24030.25, 29462.82], [-24037.8, 29490.82], [-24045.48, 29493.92], [-24061.5, 29489.6]] },
+  { at = [-24030.69, 29470.98], deck = "RoofMembrane dcdbd5", height = 3.3, parapet = 0.05, bare = true, blind = true, side = "Paint e4e2dc", outline = [[-24030.8, 29464.84], [-24027.61, 29465.7], [-24030.76, 29477.39], [-24033.95, 29476.53]] },
 ]
 
 [[building.front]]
@@ -467,8 +467,8 @@ sources = [
 side = "BrickRed 87463a"
 coping = "BrickRed 87463a"
 part = [
-  { at = [-24066.3, 29455.16], height = 8.2, parapet = 0.05, bare = true, fronts = true, outline = [[-24077.13, 29449.24], [-24052.72, 29455.51], [-24054.03, 29460.75], [-24078.46, 29454.16]] },
-  { at = [-24071.25, 29473.51], height = 18.6, parapet = 0.3, outline = [[-24078.46, 29454.16], [-24054.03, 29460.75], [-24062.25, 29491.99], [-24086.49, 29485.45]] },
+  { at = [-24066.3, 29455.16], deck = "RoofMembrane b9bab6", height = 8.2, parapet = 0.05, bare = true, fronts = true, outline = [[-24077.13, 29449.24], [-24052.72, 29455.51], [-24054.03, 29460.75], [-24078.46, 29454.16]] },
+  { at = [-24071.25, 29473.51], deck = "RoofMembrane b9bab6", height = 18.6, parapet = 0.3, outline = [[-24078.46, 29454.16], [-24054.03, 29460.75], [-24062.25, 29491.99], [-24086.49, 29485.45]] },
 ]
 
 [[building.front]]
@@ -510,7 +510,7 @@ sources = [
 side = "BrickRed 8e4d42"
 coping = "BrickRed 7a4338"
 part = [
-  { at = [-23912.76, 29573.24], fronts = true, parapet = 0.3 },
+  { at = [-23912.76, 29573.24], deck = "RoofGravel 8f8a82", fronts = true, parapet = 0.3 },
 ]
 
 [[building.front]]
@@ -604,7 +604,7 @@ sources = [
 side = "BrickRed 94503f"
 coping = "BrickRed 7b4137"
 part = [
-  { at = [-23893.4, 29562.92], fronts = true, parapet = 0.4 },
+  { at = [-23893.4, 29562.92], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.4 },
 ]
 
 [[building.front]]
@@ -680,7 +680,7 @@ sources = [
 side = "BrickTan a39a8c"
 coping = "Paint d9d8d2"
 part = [
-  { at = [-23900.85, 29532.95], fronts = true, parapet = 0.2 },
+  { at = [-23900.85, 29532.95], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.2 },
 ]
 
 [[building.front]]
@@ -709,7 +709,7 @@ sources = [
 side = "BrickRed 85493a"
 coping = "Paint 33474c"
 part = [
-  { at = [-23931.48, 29523.65], fronts = true, parapet = 0.2 },
+  { at = [-23931.48, 29523.65], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.2 },
 ]
 
 [[building.front]]
@@ -748,9 +748,9 @@ sources = [
 side = "BrickRed 74373a"
 coping = "BrickRed 74373a"
 part = [
-  { at = [-23939.85, 29543.14], height = 8.8, parapet = 0.1, bare = true, fronts = true, blind = true, outline = [[-23960.12, 29530.73], [-23930.67, 29538.68], [-23934.32, 29552.19], [-23963.67, 29544.27]] },
-  { at = [-23939.64, 29557.7], height = 8.2, parapet = 0.2, side = "BrickRed 85493a", outline = [[-23942.43, 29550.01], [-23934.32, 29552.19], [-23937.89, 29565.42], [-23946.0, 29563.23]] },
-  { at = [-23944.77, 29572.89], height = 8.4, parapet = 0.25, side = "BrickRed a5503a", outline = [[-23973.64, 29565.1], [-23966.25, 29565.74], [-23958.57, 29563.36], [-23957.89, 29560.85], [-23946.21, 29564.0], [-23946.0, 29563.23], [-23937.89, 29565.42], [-23941.01, 29577.01], [-23942.71, 29579.45], [-23975.15, 29570.7]] },
+  { at = [-23939.85, 29543.14], deck = "RoofMembrane 6c6f72", height = 8.8, parapet = 0.1, bare = true, fronts = true, blind = true, outline = [[-23960.12, 29530.73], [-23930.67, 29538.68], [-23934.32, 29552.19], [-23963.67, 29544.27]] },
+  { at = [-23939.64, 29557.7], deck = "RoofMembrane dcdbd5", height = 8.2, parapet = 0.2, side = "BrickRed 85493a", outline = [[-23942.43, 29550.01], [-23934.32, 29552.19], [-23937.89, 29565.42], [-23946.0, 29563.23]] },
+  { at = [-23944.77, 29572.89], deck = "RoofMembrane 6c6f72", height = 8.4, parapet = 0.25, side = "BrickRed a5503a", outline = [[-23973.64, 29565.1], [-23966.25, 29565.74], [-23958.57, 29563.36], [-23957.89, 29560.85], [-23946.21, 29564.0], [-23946.0, 29563.23], [-23937.89, 29565.42], [-23941.01, 29577.01], [-23942.71, 29579.45], [-23975.15, 29570.7]] },
 ]
 
 [[building.front]]
@@ -848,9 +848,9 @@ sources = [
 side = "BrickRed a06b50"
 coping = "Paint 6b4a3c"
 part = [
-  { at = [-23904.56, 29393.15], fronts = true, parapet = 0.3, blind = true },
-  { at = [-23901.7, 29382.53], parapet = 0.3 },
-  { at = [-23908.21, 29406.67], parapet = 0.3 },
+  { at = [-23904.56, 29393.15], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.3, blind = true },
+  { at = [-23901.7, 29382.53], deck = "RoofMembrane 6c6f72", parapet = 0.3 },
+  { at = [-23908.21, 29406.67], deck = "RoofGravel 8f8a82", parapet = 0.3 },
 ]
 
 [[building.front]]
@@ -987,13 +987,13 @@ sources = [
 side = "BrickRed 8a4636"
 coping = "Stucco c3b28f"
 part = [
-  { at = [-23869.74, 29294.83], height = 12.4, parapet = 0.4, bare = true, fronts = true, outline = [[-23948.87, 29262.19], [-23903.08, 29274.44], [-23901.83, 29269.81], [-23869.37, 29278.46], [-23870.54, 29282.81], [-23864.17, 29284.53], [-23870.52, 29308.08], [-23954.87, 29284.81]] },
-  { at = [-23906.43, 29284.93], from = 12.4, height = 15.5, parapet = 0.05, bare = true, side = "Paint 3c3f43", outline = [[-23946.57, 29264.78], [-23870.12, 29281.26], [-23867.35, 29283.67], [-23873.06, 29304.81], [-23951.52, 29283.12]] },
+  { at = [-23869.74, 29294.83], deck = "RoofMembrane dcdbd5", height = 12.4, parapet = 0.4, bare = true, fronts = true, outline = [[-23948.87, 29262.19], [-23903.08, 29274.44], [-23901.83, 29269.81], [-23869.37, 29278.46], [-23870.54, 29282.81], [-23864.17, 29284.53], [-23870.52, 29308.08], [-23954.87, 29284.81]] },
+  { at = [-23906.43, 29284.93], deck = "RoofMembrane dcdbd5", from = 12.4, height = 15.5, parapet = 0.05, bare = true, side = "Paint 3c3f43", outline = [[-23946.57, 29264.78], [-23870.12, 29281.26], [-23867.35, 29283.67], [-23873.06, 29304.81], [-23951.52, 29283.12]] },
   { at = [-23907.4, 29284.67], from = 15.5, height = 15.8, blind = true, side = "Paint 34373b", top = "Paint 4a4d51", outline = [[-23946.49, 29260.66], [-23869.47, 29278.85], [-23865.24, 29284.65], [-23871.39, 29307.44], [-23953.0, 29284.79]] },
-  { at = [-23866.54, 29279.12], height = 15.9, parapet = 0.02, bare = true, blind = true, side = "Paint c9ced1", outline = [[-23867.94, 29273.15], [-23863.98, 29274.63], [-23863.17, 29276.61], [-23862.83, 29279.19], [-23863.06, 29280.79], [-23863.69, 29284.66], [-23870.54, 29282.81]] },
+  { at = [-23866.54, 29279.12], deck = "RoofMembrane dcdbd5", height = 15.9, parapet = 0.02, bare = true, blind = true, side = "Paint c9ced1", outline = [[-23867.94, 29273.15], [-23863.98, 29274.63], [-23863.17, 29276.61], [-23862.83, 29279.19], [-23863.06, 29280.79], [-23863.69, 29284.66], [-23870.54, 29282.81]] },
   { at = [-23867.02, 29278.99], from = 15.9, height = 16.35, blind = true, side = "Paint dfe2e2", top = "Paint c9ced1", outline = [[-23869.69, 29270.82], [-23862.65, 29273.13], [-23861.39, 29276.16], [-23861.04, 29279.47], [-23861.27, 29281.47], [-23862.35, 29286.99], [-23873.26, 29284.04]] },
   { at = [-23882.69, 29273.73], height = 12.4, parapet = 0.4, bare = true, outline = [[-23902.08, 29267.25], [-23868.77, 29276.24], [-23869.37, 29278.46], [-23901.83, 29269.81]] },
-  { at = [-23922.23, 29266.69], height = 12.4, parapet = 0.4, bare = true, outline = [[-23949.62, 29253.81], [-23940.13, 29256.26], [-23940.91, 29259.16], [-23902.68, 29269.47], [-23903.08, 29274.44], [-23948.87, 29262.19], [-23954.87, 29284.81], [-23957.67, 29284.05]] },
+  { at = [-23922.23, 29266.69], deck = "RoofMembrane b9bab6", height = 12.4, parapet = 0.4, bare = true, outline = [[-23949.62, 29253.81], [-23940.13, 29256.26], [-23940.91, 29259.16], [-23902.68, 29269.47], [-23903.08, 29274.44], [-23948.87, 29262.19], [-23954.87, 29284.81], [-23957.67, 29284.05]] },
 ]
 
 [[building.front]]
@@ -1095,12 +1095,12 @@ sources = [
 side = "BrickRed 99503d"
 coping = "Stucco c0b394"
 part = [
-  { at = [-23833.69, 29299.38], height = 11.6, parapet = 0.02, bare = true, blind = true, fronts = true, outline = [[-23841.15, 29308.03], [-23836.24, 29289.84], [-23835.07, 29287.22], [-23833.15, 29285.1], [-23830.67, 29283.67], [-23827.87, 29283.08], [-23825.02, 29283.39], [-23822.9, 29283.96], [-23830.19, 29310.99]] },
+  { at = [-23833.69, 29299.38], deck = "RoofMembrane 6c6f72", height = 11.6, parapet = 0.02, bare = true, blind = true, fronts = true, outline = [[-23841.15, 29308.03], [-23836.24, 29289.84], [-23835.07, 29287.22], [-23833.15, 29285.1], [-23830.67, 29283.67], [-23827.87, 29283.08], [-23825.02, 29283.39], [-23822.9, 29283.96], [-23830.19, 29310.99]] },
   { at = [-23839.28, 29297.87], from = 3.75, height = 4.3, blind = true, side = "Paint cdbfa2", top = "Paint cdbfa2", outline = [[-23841.07, 29307.75], [-23842.76, 29307.29], [-23837.93, 29289.38], [-23837.17, 29287.38], [-23836.04, 29285.57], [-23834.57, 29284.01], [-23832.84, 29282.77], [-23830.89, 29281.89], [-23828.81, 29281.41], [-23826.67, 29281.34], [-23824.56, 29281.7], [-23822.44, 29282.27], [-23822.9, 29283.96], [-23825.02, 29283.39], [-23827.87, 29283.08], [-23830.67, 29283.67], [-23833.15, 29285.1], [-23835.07, 29287.22], [-23836.24, 29289.84]] },
   { at = [-23839.28, 29297.87], from = 7.9, height = 9.0, blind = true, side = "Stucco c0b394", top = "Stucco c0b394", outline = [[-23841.07, 29307.75], [-23842.47, 29307.37], [-23837.64, 29289.46], [-23836.9, 29287.51], [-23835.8, 29285.75], [-23834.37, 29284.24], [-23832.69, 29283.02], [-23830.79, 29282.18], [-23828.77, 29281.71], [-23826.69, 29281.64], [-23824.64, 29281.99], [-23822.52, 29282.56], [-23822.9, 29283.96], [-23825.02, 29283.39], [-23827.87, 29283.08], [-23830.67, 29283.67], [-23833.15, 29285.1], [-23835.07, 29287.22], [-23836.24, 29289.84]] },
   { at = [-23839.5, 29298.85], from = 11.5, height = 11.8, blind = true, side = "Paint a9a79f", top = "Paint a9a79f", outline = [[-23841.07, 29307.75], [-23843.53, 29307.08], [-23838.7, 29289.17], [-23837.89, 29287.03], [-23836.67, 29285.08], [-23835.1, 29283.41], [-23833.23, 29282.08], [-23831.14, 29281.13], [-23828.91, 29280.62], [-23826.61, 29280.54], [-23824.35, 29280.92], [-23822.23, 29281.5], [-23822.9, 29283.96], [-23825.02, 29283.39], [-23827.87, 29283.08], [-23830.67, 29283.67], [-23833.15, 29285.1], [-23835.07, 29287.22], [-23836.24, 29289.84]] },
   { at = [-23839.28, 29297.87], from = 11.8, height = 12.6, blind = true, side = "Paint 9a5341", top = "Paint 9a5341", outline = [[-23841.07, 29307.75], [-23842.76, 29307.29], [-23837.93, 29289.38], [-23837.17, 29287.38], [-23836.04, 29285.57], [-23834.57, 29284.01], [-23832.84, 29282.77], [-23830.89, 29281.89], [-23828.81, 29281.41], [-23826.67, 29281.34], [-23824.56, 29281.7], [-23822.44, 29282.27], [-23822.9, 29283.96], [-23825.02, 29283.39], [-23827.87, 29283.08], [-23830.67, 29283.67], [-23833.15, 29285.1], [-23835.07, 29287.22], [-23836.24, 29289.84]] },
-  { at = [-23816.93, 29298.72], height = 13.6, parapet = 0.2, side = "Stucco c0b394", outline = [[-23822.71, 29283.28], [-23804.37, 29288.23], [-23807.21, 29298.76], [-23804.02, 29299.62], [-23808.66, 29316.8], [-23830.19, 29310.99]] },
+  { at = [-23816.93, 29298.72], deck = "RoofMembrane 6c6f72", height = 13.6, parapet = 0.2, side = "Stucco c0b394", outline = [[-23822.71, 29283.28], [-23804.37, 29288.23], [-23807.21, 29298.76], [-23804.02, 29299.62], [-23808.66, 29316.8], [-23830.19, 29310.99]] },
   { at = [-23827.36, 29337.34], height = 13.0, parapet = 0.3, side = "Stucco c0b394", outline = [[-23832.41, 29310.39], [-23808.66, 29316.8], [-23812.7, 29331.77], [-23809.9, 29332.52], [-23818.81, 29365.54], [-23840.24, 29359.76], [-23844.25, 29353.5]] },
   { at = [-23842.8, 29333.17], height = 8.2, parapet = 0.25, bare = true, outline = [[-23840.04, 29308.33], [-23832.41, 29310.39], [-23844.25, 29353.5], [-23840.24, 29359.76], [-23818.81, 29365.54], [-23820.08, 29370.27], [-23846.82, 29364.2], [-23848.5, 29363.44], [-23849.88, 29362.2], [-23850.8, 29360.61], [-23851.18, 29358.79], [-23850.98, 29356.96], [-23851.59, 29351.52]] },
 ]
@@ -1208,8 +1208,8 @@ sources = [
 side = "BrickRed 96543f"
 coping = "Stucco cdb884"
 part = [
-  { at = [-23786.13, 29338.1], height = 11.6, parapet = 0.5, bare = true, fronts = true, outline = [[-23785.91, 29294.66], [-23751.73, 29303.89], [-23754.62, 29314.6], [-23752.3, 29315.23], [-23753.66, 29320.25], [-23762.35, 29317.9], [-23769.39, 29324.81], [-23775.03, 29336.13], [-23776.08, 29349.62], [-23773.4, 29359.25], [-23764.54, 29361.33], [-23766.0, 29366.74], [-23768.31, 29366.11], [-23772.56, 29381.85], [-23776.54, 29383.16], [-23807.61, 29375.09]] },
-  { at = [-23785.17, 29338.37], from = 11.6, height = 15.0, parapet = 0.3, side = "Stucco cdb884", outline = [[-23784.45, 29297.33], [-23754.52, 29305.41], [-23757.6, 29316.8], [-23763.39, 29315.24], [-23773.98, 29323.78], [-23780.75, 29348.88], [-23775.76, 29361.1], [-23769.97, 29362.66], [-23774.53, 29379.56], [-23777.87, 29380.42], [-23804.98, 29373.41]] },
+  { at = [-23786.13, 29338.1], deck = "RoofMembrane dcdbd5", height = 11.6, parapet = 0.5, bare = true, fronts = true, outline = [[-23785.91, 29294.66], [-23751.73, 29303.89], [-23754.62, 29314.6], [-23752.3, 29315.23], [-23753.66, 29320.25], [-23762.35, 29317.9], [-23769.39, 29324.81], [-23775.03, 29336.13], [-23776.08, 29349.62], [-23773.4, 29359.25], [-23764.54, 29361.33], [-23766.0, 29366.74], [-23768.31, 29366.11], [-23772.56, 29381.85], [-23776.54, 29383.16], [-23807.61, 29375.09]] },
+  { at = [-23785.17, 29338.37], deck = "RoofMembrane dcdbd5", from = 11.6, height = 15.0, parapet = 0.3, side = "Stucco cdb884", outline = [[-23784.45, 29297.33], [-23754.52, 29305.41], [-23757.6, 29316.8], [-23763.39, 29315.24], [-23773.98, 29323.78], [-23780.75, 29348.88], [-23775.76, 29361.1], [-23769.97, 29362.66], [-23774.53, 29379.56], [-23777.87, 29380.42], [-23804.98, 29373.41]] },
   { at = [-23778.69, 29295.16], height = 11.6, parapet = 0.4, bare = true },
   { at = [-23760.34, 29300.11], height = 15.2, parapet = 0.3, bare = true, side = "Stucco cdb884" },
   { at = [-23804.3, 29374.74], height = 11.6, parapet = 0.4, bare = true, side = "BrickRed 96543f", outline = [[-23803.56, 29360.85], [-23802.11, 29361.24], [-23804.57, 29370.73], [-23802.35, 29374.43], [-23797.98, 29375.51], [-23798.46, 29377.66], [-23807.44, 29375.24]] },
@@ -1303,8 +1303,8 @@ sources = [
 side = "Paint e4e3de"
 coping = "Paint 26292d"
 part = [
-  { at = [-23320.16, 29365.44], fronts = true, height = 8.3, parapet = 0.02, bare = true, outline = [[-23339.21, 29348.9], [-23293.93, 29361.12], [-23299.66, 29382.36], [-23344.94, 29370.14]] },
-  { at = [-23338.56, 29355.29], height = 11.4, parapet = 0.02, bare = true, blind = true, side = "Paint 33363a", outline = [[-23338.45, 29350.66], [-23302.24, 29360.43], [-23306.8, 29377.33], [-23343.0, 29367.56]], from = 8.3 },
+  { at = [-23320.16, 29365.44], deck = "RoofMembrane dcdbd5", fronts = true, height = 8.3, parapet = 0.02, bare = true, outline = [[-23339.21, 29348.9], [-23293.93, 29361.12], [-23299.66, 29382.36], [-23344.94, 29370.14]] },
+  { at = [-23338.56, 29355.29], deck = "RoofMembrane dcdbd5", height = 11.4, parapet = 0.02, bare = true, blind = true, side = "Paint 33363a", outline = [[-23338.45, 29350.66], [-23302.24, 29360.43], [-23306.8, 29377.33], [-23343.0, 29367.56]], from = 8.3 },
 ]
 
 [[building.front]]
@@ -1410,7 +1410,7 @@ sources = [
 side = "Stucco d9cba6"
 coping = "Stucco d9cba6"
 part = [
-  { at = [-23376.34, 29412.42], fronts = true, height = 4.9, parapet = 0.05 },
+  { at = [-23376.34, 29412.42], deck = "RoofMembrane b9bab6", fronts = true, height = 4.9, parapet = 0.05 },
 ]
 
 [[building.front]]
@@ -1464,8 +1464,8 @@ sources = [
 side = "BrickBrown 7a4a3c"
 coping = "Paint 3a3c40"
 part = [
-  { at = [-23367.58, 29345.39], fronts = true, parapet = 0.3 },
-  { at = [-23354.06, 29349.04], height = 4.4, parapet = 0.2 },
+  { at = [-23367.58, 29345.39], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.3 },
+  { at = [-23354.06, 29349.04], deck = "RoofMembrane dcdbd5", height = 4.4, parapet = 0.2 },
 ]
 
 [[building.front]]
@@ -1515,7 +1515,7 @@ sources = [
 side = "BrickTan a08a78"
 coping = "Stucco b9ae9c"
 part = [
-  { at = [-23521.32, 29316.34], fronts = true, height = 5.2, parapet = 0.1 },
+  { at = [-23521.32, 29316.34], deck = "RoofMembrane dcdbd5", fronts = true, height = 5.2, parapet = 0.1 },
 ]
 
 [[building.front]]
@@ -1629,7 +1629,7 @@ sources = [
 side = "Stucco b39c77"
 coping = "RoofTile a4654a"
 part = [
-  { at = [-23587.78, 29290.12], fronts = true, height = 2.9, parapet = 0.02, bare = true, blind = true, outline = [[-23596.58, 29280.5], [-23575.34, 29286.23], [-23578.72, 29298.78], [-23581.04, 29298.15], [-23582.34, 29302.98], [-23598.95, 29298.5], [-23597.65, 29293.67], [-23599.97, 29293.05]] },
+  { at = [-23587.78, 29290.12], deck = "RoofMembrane b9bab6", fronts = true, height = 2.9, parapet = 0.02, bare = true, blind = true, outline = [[-23596.58, 29280.5], [-23575.34, 29286.23], [-23578.72, 29298.78], [-23581.04, 29298.15], [-23582.34, 29302.98], [-23598.95, 29298.5], [-23597.65, 29293.67], [-23599.97, 29293.05]] },
 ]
 
 [[building.front]]
@@ -1703,7 +1703,7 @@ sources = [
 side = "BrickRed a5523a"
 coping = "Stucco c9a57c"
 part = [
-  { at = [-23606.55, 29386.56], fronts = true, parapet = 0.05, bare = true, blind = true },
+  { at = [-23606.55, 29386.56], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.05, bare = true, blind = true },
 ]
 
 [[building.front]]
@@ -1864,7 +1864,7 @@ sources = [
 side = "Paint 3a332f"
 coping = "Paint 5b4b47"
 part = [
-  { at = [-23693.91, 29257.34], fronts = true, height = 3.7, parapet = 0.02, bare = true, blind = true, outline = [[-23704.18, 29240.9], [-23676.66, 29248.32], [-23683.2, 29272.56], [-23710.72, 29265.13]] },
+  { at = [-23693.91, 29257.34], deck = "RoofMembrane 6c6f72", fronts = true, height = 3.7, parapet = 0.02, bare = true, blind = true, outline = [[-23704.18, 29240.9], [-23676.66, 29248.32], [-23683.2, 29272.56], [-23710.72, 29265.13]] },
 ]
 
 [[building.front]]
@@ -1974,7 +1974,7 @@ sources = [
 side = "BrickRed 99503c"
 coping = "Paint 4b4d52"
 part = [
-  { at = [-23545.35, 29382.36], fronts = true, parapet = 0.3 },
+  { at = [-23545.35, 29382.36], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.3 },
 ]
 
 [[building.front]]
@@ -2051,9 +2051,9 @@ sources = [
 side = "BrickRed a5583f"
 coping = "Paint 6e5f50"
 part = [
-  { at = [-23462.32, 29404.76], fronts = true, height = 8.3, parapet = 0.1, side = "Paint 6e5f50", outline = [[-23503.24, 29377.56], [-23417.7, 29400.64], [-23423.62, 29422.97], [-23427.32, 29422.08], [-23427.6, 29423.14], [-23422.1, 29424.62], [-23423.99, 29430.85], [-23432.41, 29428.68], [-23432.85, 29429.91], [-23487.98, 29415.44], [-23483.75, 29398.98], [-23507.29, 29392.94]] },
-  { at = [-23492.38, 29378.01], height = 4.6, parapet = 0.02, bare = true, blind = true, outline = [[-23502.0, 29372.2], [-23442.64, 29387.9], [-23444.16, 29393.5], [-23503.24, 29377.56]] },
-  { at = [-23430.59, 29394.68], height = 6.2, parapet = 0.1, bare = true, blind = true, outline = [[-23442.64, 29387.9], [-23416.26, 29394.92], [-23417.7, 29400.64], [-23444.16, 29393.5]] },
+  { at = [-23462.32, 29404.76], deck = "RoofGravel 8f8a82", fronts = true, height = 8.3, parapet = 0.1, side = "Paint 6e5f50", outline = [[-23503.24, 29377.56], [-23417.7, 29400.64], [-23423.62, 29422.97], [-23427.32, 29422.08], [-23427.6, 29423.14], [-23422.1, 29424.62], [-23423.99, 29430.85], [-23432.41, 29428.68], [-23432.85, 29429.91], [-23487.98, 29415.44], [-23483.75, 29398.98], [-23507.29, 29392.94]] },
+  { at = [-23492.38, 29378.01], deck = "RoofGravel 8f8a82", height = 4.6, parapet = 0.02, bare = true, blind = true, outline = [[-23502.0, 29372.2], [-23442.64, 29387.9], [-23444.16, 29393.5], [-23503.24, 29377.56]] },
+  { at = [-23430.59, 29394.68], deck = "RoofMembrane 6c6f72", height = 6.2, parapet = 0.1, bare = true, blind = true, outline = [[-23442.64, 29387.9], [-23416.26, 29394.92], [-23417.7, 29400.64], [-23444.16, 29393.5]] },
 ]
 
 [[building.front]]
@@ -2162,7 +2162,7 @@ sources = [
 side = "Paint 2f3439"
 coping = "Paint 2f3439"
 part = [
-  { at = [-23438.87, 29317.87], fronts = true, height = 11.9, parapet = 0.3, outline = [[-23473.95, 29307.37], [-23464.29, 29269.68], [-23461.01, 29262.49], [-23443.74, 29266.84], [-23444.07, 29271.51], [-23392.07, 29307.19], [-23393.29, 29314.01], [-23394.0, 29322.41], [-23403.17, 29336.41], [-23400.92, 29346.13], [-23403.17, 29354.85], [-23414.85, 29351.69], [-23417.28, 29349.17], [-23417.75, 29350.91], [-23421.61, 29349.87], [-23421.14, 29348.13], [-23424.04, 29347.35], [-23424.51, 29349.09], [-23428.37, 29348.05], [-23427.9, 29346.31], [-23430.8, 29345.53], [-23431.26, 29347.27], [-23435.13, 29346.22], [-23434.66, 29344.49], [-23437.55, 29343.7], [-23438.02, 29345.44], [-23441.89, 29344.4], [-23441.42, 29342.66], [-23444.31, 29341.88], [-23444.78, 29343.62], [-23448.64, 29342.58], [-23448.17, 29340.84], [-23451.07, 29340.06], [-23451.54, 29341.79], [-23455.4, 29340.75], [-23454.93, 29339.02], [-23457.83, 29338.23], [-23458.3, 29339.97], [-23462.16, 29338.93], [-23461.69, 29337.19], [-23464.59, 29336.41], [-23465.06, 29338.15], [-23468.92, 29337.11], [-23468.92, 29337.11], [-23488.81, 29331.74], [-23485.24, 29318.51], [-23476.19, 29315.67]] },
+  { at = [-23438.87, 29317.87], deck = "RoofGravel 8f8a82", fronts = true, height = 11.9, parapet = 0.3, outline = [[-23473.95, 29307.37], [-23464.29, 29269.68], [-23461.01, 29262.49], [-23443.74, 29266.84], [-23444.07, 29271.51], [-23392.07, 29307.19], [-23393.29, 29314.01], [-23394.0, 29322.41], [-23403.17, 29336.41], [-23400.92, 29346.13], [-23403.17, 29354.85], [-23414.85, 29351.69], [-23417.28, 29349.17], [-23417.75, 29350.91], [-23421.61, 29349.87], [-23421.14, 29348.13], [-23424.04, 29347.35], [-23424.51, 29349.09], [-23428.37, 29348.05], [-23427.9, 29346.31], [-23430.8, 29345.53], [-23431.26, 29347.27], [-23435.13, 29346.22], [-23434.66, 29344.49], [-23437.55, 29343.7], [-23438.02, 29345.44], [-23441.89, 29344.4], [-23441.42, 29342.66], [-23444.31, 29341.88], [-23444.78, 29343.62], [-23448.64, 29342.58], [-23448.17, 29340.84], [-23451.07, 29340.06], [-23451.54, 29341.79], [-23455.4, 29340.75], [-23454.93, 29339.02], [-23457.83, 29338.23], [-23458.3, 29339.97], [-23462.16, 29338.93], [-23461.69, 29337.19], [-23464.59, 29336.41], [-23465.06, 29338.15], [-23468.92, 29337.11], [-23468.92, 29337.11], [-23488.81, 29331.74], [-23485.24, 29318.51], [-23476.19, 29315.67]] },
 ]
 
 [[building.front]]
@@ -2264,7 +2264,7 @@ sources = [
 side = "Paint e6e6e2"
 coping = "Paint d8d6cf"
 part = [
-  { at = [-23338.31, 29666.09], height = 5.3, parapet = 0.05, bare = true, fronts = true },
+  { at = [-23338.31, 29666.09], deck = "RoofMembrane b9bab6", height = 5.3, parapet = 0.05, bare = true, fronts = true },
 ]
 
 [[building.front]]
@@ -2350,7 +2350,7 @@ sources = [
 side = "Stucco aca68f"
 coping = "Paint c9c2ad"
 part = [
-  { at = [-23331.36, 29667.96], height = 8.9, parapet = 0.1, fronts = true, outline = [[-23340.2, 29676.56], [-23334.6, 29654.66], [-23328.97, 29651.42], [-23320.37, 29653.73], [-23327.27, 29680.05]] },
+  { at = [-23331.36, 29667.96], deck = "RoofMembrane 6c6f72", height = 8.9, parapet = 0.1, fronts = true, outline = [[-23340.2, 29676.56], [-23334.6, 29654.66], [-23328.97, 29651.42], [-23320.37, 29653.73], [-23327.27, 29680.05]] },
   { at = [-23334.88, 29681.0], height = 8.2, parapet = 0.25, bare = true, side = "Stucco aca68f", outline = [[-23341.84, 29676.11], [-23327.27, 29680.05], [-23328.88, 29686.03], [-23343.39, 29682.22]] },
   { at = [-23316.88, 29671.87], height = 11.6, parapet = 0.1, side = "Stucco c58d76", outline = [[-23321.81, 29665.57], [-23320.73, 29656.23], [-23310.57, 29658.87], [-23305.91, 29660.02], [-23308.29, 29669.22], [-23309.83, 29668.8], [-23312.54, 29678.84], [-23316.49, 29681.19], [-23322.31, 29679.73], [-23321.48, 29676.64], [-23324.5, 29675.93]] },
 ]
@@ -2454,7 +2454,7 @@ sources = [
 side = "Paint e6e6e2"
 coping = "Paint d8d6cf"
 part = [
-  { at = [-23367.37, 29647.89], fronts = true, parapet = 0.05 },
+  { at = [-23367.37, 29647.89], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.05 },
 ]
 
 [[building.front]]
@@ -2507,7 +2507,7 @@ sources = [
 side = "Stucco 97907a"
 coping = "Paint 6f6c62"
 part = [
-  { at = [-23380.89, 29644.24], height = 12.6, parapet = 0.3, blind = true, fronts = true },
+  { at = [-23380.89, 29644.24], deck = "RoofMembrane 6c6f72", height = 12.6, parapet = 0.3, blind = true, fronts = true },
 ]
 
 [[building.front]]
@@ -2531,7 +2531,7 @@ sources = [
 side = "BrickRed 6d3230"
 coping = "Paint 5b2a29"
 part = [
-  { at = [-23356.43, 29607.34], height = 5.2, fronts = true, parapet = 0.1 },
+  { at = [-23356.43, 29607.34], deck = "RoofMembrane dcdbd5", height = 5.2, fronts = true, parapet = 0.1 },
 ]
 
 [[building.front]]
@@ -2669,7 +2669,7 @@ sources = [
 side = "Stucco cdb48a"
 coping = "Paint 8a7a62"
 part = [
-  { at = [-24104.06, 29241.96], fronts = true, height = 13.0, parapet = 0.05 },
+  { at = [-24104.06, 29241.96], deck = "RoofMembrane b9bab6", fronts = true, height = 13.0, parapet = 0.05 },
 ]
 
 [[building.front]]
@@ -3518,7 +3518,7 @@ sources = [
 side = "Stucco cdb48a"
 coping = "Paint 8a7a62"
 part = [
-  { at = [-24122.74, 29242.1], fronts = true, parapet = 0.2 },
+  { at = [-24122.74, 29242.1], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.2 },
 ]
 
 [[building.front]]
@@ -3576,7 +3576,7 @@ sources = [
 side = "Stucco cdb48a"
 coping = "Paint 8a7a62"
 part = [
-  { at = [-24097.69, 29264.4], fronts = true, parapet = 0.2 },
+  { at = [-24097.69, 29264.4], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.2 },
 ]
 
 [[building.front]]
@@ -3634,7 +3634,7 @@ sources = [
 side = "Stucco cdb48a"
 coping = "Paint 8a7a62"
 part = [
-  { at = [-24167.95, 29259.94], fronts = true, parapet = 0.2 },
+  { at = [-24167.95, 29259.94], deck = "RoofMembrane 4c5055", fronts = true, parapet = 0.2 },
 ]
 
 [[building.front]]
@@ -3692,7 +3692,7 @@ sources = [
 side = "Stucco cdb48a"
 coping = "Paint 8a7a62"
 part = [
-  { at = [-24161.23, 29263.82], fronts = true, parapet = 0.3, blind = true },
+  { at = [-24161.23, 29263.82], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.3, blind = true },
 ]
 
 [[building.front]]
@@ -3750,7 +3750,7 @@ sources = [
 side = "Stucco cdb48a"
 coping = "Paint 8a7a62"
 part = [
-  { at = [-24119.19, 29259.63], fronts = true, parapet = 0.3, blind = true },
+  { at = [-24119.19, 29259.63], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.3, blind = true },
 ]
 
 [[building.front]]
@@ -3809,7 +3809,7 @@ sources = [
 side = "BrickRed a2624e"
 coping = "Stucco d2bd92"
 part = [
-  { at = [-24020.99, 29248.84], fronts = true, height = 16.0, parapet = 0.4 },
+  { at = [-24020.99, 29248.84], deck = "RoofMembrane 6c6f72", fronts = true, height = 16.0, parapet = 0.4 },
 ]
 
 [[building.front]]
@@ -4418,7 +4418,7 @@ sources = [
 side = "BrickRed 9a4f3c"
 coping = "Paint dcd8cc"
 part = [
-  { at = [-23992.71, 29489.52], fronts = true, parapet = 0.25 },
+  { at = [-23992.71, 29489.52], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -4481,7 +4481,7 @@ sources = [
 side = "Paint 5f918b"
 coping = "Paint 4c7772"
 part = [
-  { at = [-23999.84, 29469.88], fronts = true, parapet = 0.25 },
+  { at = [-23999.84, 29469.88], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -4513,7 +4513,7 @@ sources = [
 side = "BrickTan a98a66"
 coping = "Paint 6b5a48"
 part = [
-  { at = [-23967.38, 29483.92], fronts = true, parapet = 0.25 },
+  { at = [-23967.38, 29483.92], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -4585,7 +4585,7 @@ sources = [
 side = "BrickTan 9a8258"
 coping = "BrickTan 86704a"
 part = [
-  { at = [-23879.26, 29506.67], fronts = true, parapet = 0.25 },
+  { at = [-23879.26, 29506.67], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -4623,7 +4623,7 @@ sources = [
 side = "BrickTan b28d5e"
 coping = "Paint 6b5a48"
 part = [
-  { at = [-23864.3, 29524.17], fronts = true, parapet = 0.25 },
+  { at = [-23864.3, 29524.17], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -4700,7 +4700,7 @@ sources = [
 side = "BrickBrown 6d3a30"
 coping = "Paint 4a3a36"
 part = [
-  { at = [-23846.25, 29518.68], fronts = true, parapet = 0.25 },
+  { at = [-23846.25, 29518.68], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -4735,7 +4735,7 @@ sources = [
 side = "Stucco d2cbbb"
 coping = "Paint 41506b"
 part = [
-  { at = [-23833.7, 29522.07], fronts = true, parapet = 0.25 },
+  { at = [-23833.7, 29522.07], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -4786,7 +4786,7 @@ sources = [
 side = "BrickBrown 7c4632"
 coping = "Paint 4a3a36"
 part = [
-  { at = [-23818.92, 29536.41], fronts = true, parapet = 0.25 },
+  { at = [-23818.92, 29536.41], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -4825,7 +4825,7 @@ sources = [
 side = "BrickBrown 855243"
 coping = "Paint 4a3f38"
 part = [
-  { at = [-23851.57, 29465.46], fronts = true, parapet = 0.2 },
+  { at = [-23851.57, 29465.46], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.2 },
 ]
 
 [[building.front]]
@@ -4938,7 +4938,7 @@ sources = [
 side = "BrickRed 8d4a39"
 coping = "Paint 8a7a66"
 part = [
-  { at = [-23814.88, 29475.36], fronts = true, parapet = 0.25 },
+  { at = [-23814.88, 29475.36], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5013,7 +5013,7 @@ sources = [
 side = "BrickTan 98764f"
 coping = "BrickTan 7f6240"
 part = [
-  { at = [-23764.67, 29488.9], fronts = true, parapet = 0.25 },
+  { at = [-23764.67, 29488.9], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5065,7 +5065,7 @@ sources = [
 side = "BrickPainted c2bdb0"
 coping = "Paint 8f8a7e"
 part = [
-  { at = [-23748.26, 29493.33], fronts = true, parapet = 0.25 },
+  { at = [-23748.26, 29493.33], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5113,7 +5113,7 @@ sources = [
 side = "BrickRed 7d4030"
 coping = "BrickRed 6b3528"
 part = [
-  { at = [-23734.74, 29496.98], fronts = true, parapet = 0.25 },
+  { at = [-23734.74, 29496.98], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5145,7 +5145,7 @@ sources = [
 side = "BrickPainted 8f9398"
 coping = "Paint 5f7f93"
 part = [
-  { at = [-23726.73, 29509.5], fronts = true, parapet = 0.25 },
+  { at = [-23726.73, 29509.5], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5175,7 +5175,7 @@ sources = [
 side = "BrickRed 9c4334"
 coping = "BrickRed 84382b"
 part = [
-  { at = [-23720.94, 29511.06], fronts = true, parapet = 0.25 },
+  { at = [-23720.94, 29511.06], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5207,7 +5207,7 @@ sources = [
 side = "BrickBrown 7a5a55"
 coping = "Paint 4a3f3c"
 part = [
-  { at = [-23705.78, 29504.79], fronts = true, parapet = 0.25 },
+  { at = [-23705.78, 29504.79], deck = "RoofGravel 8f8a82", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5268,7 +5268,7 @@ sources = [
 side = "BrickPainted c4c3c0"
 coping = "Paint 4a4c50"
 part = [
-  { at = [-23690.18, 29500.72], fronts = true, parapet = 0.25 },
+  { at = [-23690.18, 29500.72], deck = "RoofGravel 8f8a82", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5338,7 +5338,7 @@ sources = [
 side = "BrickRed 9a5140"
 coping = "Paint 4b4742"
 part = [
-  { at = [-23928.8, 29444.62], fronts = true, parapet = 0.2, outline = [[-23941.19, 29460.18], [-23932.92, 29428.38], [-23923.53, 29430.81], [-23922.82, 29428.21], [-23918.09, 29429.48], [-23919.29, 29433.92], [-23918.61, 29434.11], [-23926.58, 29464.01]] },
+  { at = [-23928.8, 29444.62], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.2, outline = [[-23941.19, 29460.18], [-23932.92, 29428.38], [-23923.53, 29430.81], [-23922.82, 29428.21], [-23918.09, 29429.48], [-23919.29, 29433.92], [-23918.61, 29434.11], [-23926.58, 29464.01]] },
 ]
 
 [[building.front]]
@@ -5376,7 +5376,7 @@ sources = [
 side = "BrickTan a08a62"
 coping = "Paint 4a463f"
 part = [
-  { at = [-23944.25, 29440.45], fronts = true, parapet = 0.25 },
+  { at = [-23944.25, 29440.45], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5411,7 +5411,7 @@ sources = [
 side = "BrickPainted b9c0c2"
 coping = "Paint 4f8f80"
 part = [
-  { at = [-23959.04, 29453.03], fronts = true, parapet = 0.25 },
+  { at = [-23959.04, 29453.03], deck = "RoofGravel 8f8a82", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5447,7 +5447,7 @@ sources = [
 side = "BrickRed 8f4a3c"
 coping = "Paint 4a4742"
 part = [
-  { at = [-23967.42, 29434.2], fronts = true, parapet = 0.25 },
+  { at = [-23967.42, 29434.2], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5504,8 +5504,8 @@ sources = [
 side = "BrickRed 97513d"
 coping = "Paint d5cdb8"
 part = [
-  { at = [-23992.96, 29444.39], fronts = true, parapet = 0.25 },
-  { at = [-23984.13, 29419.33], parapet = 0.25 },
+  { at = [-23992.96, 29444.39], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
+  { at = [-23984.13, 29419.33], deck = "RoofMembrane dcdbd5", parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5577,8 +5577,8 @@ sources = [
 side = "BrickTan a88f76"
 coping = "Paint 3f4442"
 part = [
-  { at = [-23646.21, 29510.51], height = 9.4, parapet = 0.2, fronts = true, outline = [[-23641.45, 29539.7], [-23665.12, 29533.37], [-23653.65, 29491.62], [-23630.55, 29497.75]] },
-  { at = [-23630.7, 29537.48], height = 13.4, parapet = 0.3, outline = [[-23620.78, 29545.23], [-23641.45, 29539.7], [-23638.53, 29529.26], [-23627.72, 29532.17], [-23627.18, 29530.56], [-23617.28, 29533.02]] },
+  { at = [-23646.21, 29510.51], deck = "RoofMembrane b9bab6", height = 9.4, parapet = 0.2, fronts = true, outline = [[-23641.45, 29539.7], [-23665.12, 29533.37], [-23653.65, 29491.62], [-23630.55, 29497.75]] },
+  { at = [-23630.7, 29537.48], deck = "RoofMembrane dcdbd5", height = 13.4, parapet = 0.3, outline = [[-23620.78, 29545.23], [-23641.45, 29539.7], [-23638.53, 29529.26], [-23627.72, 29532.17], [-23627.18, 29530.56], [-23617.28, 29533.02]] },
 ]
 
 [[building.front]]
@@ -5680,7 +5680,7 @@ sources = [
 side = "BrickRed a1583c"
 coping = "Paint 4a3a34"
 part = [
-  { at = [-23610.87, 29540.76], fronts = true, parapet = 0.25 },
+  { at = [-23610.87, 29540.76], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5712,7 +5712,7 @@ sources = [
 side = "BrickBrown 84594a"
 coping = "Paint 4a3a34"
 part = [
-  { at = [-23598.61, 29533.71], fronts = true, parapet = 0.25 },
+  { at = [-23598.61, 29533.71], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5744,7 +5744,7 @@ sources = [
 side = "BrickPainted c0b8a6"
 coping = "Paint 8a8272"
 part = [
-  { at = [-23592.82, 29535.27], fronts = true, parapet = 0.25 },
+  { at = [-23592.82, 29535.27], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5775,7 +5775,7 @@ sources = [
 side = "BrickRed 7f4238"
 coping = "Paint 33373a"
 part = [
-  { at = [-23580.27, 29538.66], fronts = true, parapet = 0.25 },
+  { at = [-23580.27, 29538.66], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5812,9 +5812,9 @@ sources = [
 side = "BrickRed 94503c"
 coping = "Paint 3b3f44"
 part = [
-  { at = [-23654.25, 29559.5], height = 12.0, parapet = 0.3, fronts = true, side = "BrickRed 94503c", outline = [[-23665.67, 29556.53], [-23644.98, 29561.59], [-23643.75, 29563.58], [-23647.37, 29578.14], [-23658.83, 29559.2], [-23665.15, 29562.26], [-23668.05, 29557.65]] },
-  { at = [-23659.62, 29579.39], height = 15.6, parapet = 0.3, side = "BrickRed 94503c" },
-  { at = [-23673.81, 29565.21], height = 12.0, parapet = 0.3, side = "BrickRed 94503c" },
+  { at = [-23654.25, 29559.5], deck = "RoofMembrane dcdbd5", height = 12.0, parapet = 0.3, fronts = true, side = "BrickRed 94503c", outline = [[-23665.67, 29556.53], [-23644.98, 29561.59], [-23643.75, 29563.58], [-23647.37, 29578.14], [-23658.83, 29559.2], [-23665.15, 29562.26], [-23668.05, 29557.65]] },
+  { at = [-23659.62, 29579.39], deck = "RoofMembrane dcdbd5", height = 15.6, parapet = 0.3, side = "BrickRed 94503c" },
+  { at = [-23673.81, 29565.21], deck = "RoofMembrane 4c5055", height = 12.0, parapet = 0.3, side = "BrickRed 94503c" },
 ]
 
 [[building.front]]
@@ -5852,7 +5852,7 @@ sources = [
 side = "BrickPainted d3cec0"
 coping = "Paint d8d3c4"
 part = [
-  { at = [-23642.24, 29584.08], fronts = true, parapet = 0.25 },
+  { at = [-23642.24, 29584.08], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5885,7 +5885,7 @@ sources = [
 side = "BrickRed 9c4a34"
 coping = "Paint 5b7a78"
 part = [
-  { at = [-23625.83, 29588.51], fronts = true, parapet = 0.25 },
+  { at = [-23625.83, 29588.51], deck = "RoofGravel 8f8a82", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5918,7 +5918,7 @@ sources = [
 side = "BrickPainted 8a6d66"
 coping = "Paint 8d9ba0"
 part = [
-  { at = [-23607.78, 29583.02], fronts = true, parapet = 0.25 },
+  { at = [-23607.78, 29583.02], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5955,7 +5955,7 @@ sources = [
 side = "BrickRed 8c4a37"
 coping = "BrickRed 74392b"
 part = [
-  { at = [-23593.29, 29586.93], fronts = true, parapet = 0.25 },
+  { at = [-23593.29, 29586.93], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -5993,7 +5993,7 @@ sources = [
 side = "BrickBrown 5f3d33"
 coping = "Paint 3b3430"
 part = [
-  { at = [-23534.11, 29613.26], fronts = true, parapet = 0.25, height = 12.8 },
+  { at = [-23534.11, 29613.26], deck = "RoofMembrane 4c5055", fronts = true, parapet = 0.25, height = 12.8 },
 ]
 
 [[building.front]]
@@ -6038,7 +6038,7 @@ sources = [
 side = "BrickRed 9d5943"
 coping = "BrickRed 84452f"
 part = [
-  { at = [-23531.5, 29603.6], fronts = true, parapet = 0.25 },
+  { at = [-23531.5, 29603.6], deck = "RoofMembrane 4c5055", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6085,7 +6085,7 @@ sources = [
 side = "Stucco b5ad9e"
 coping = "Paint 4a4642"
 part = [
-  { at = [-23511.9, 29619.25], fronts = true, parapet = 0.25 },
+  { at = [-23511.9, 29619.25], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6113,7 +6113,7 @@ sources = [
 side = "Stucco b5ad9e"
 coping = "Paint 8a8d88"
 part = [
-  { at = [-23497.42, 29623.16], fronts = true, parapet = 0.25 },
+  { at = [-23497.42, 29623.16], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6168,7 +6168,7 @@ sources = [
 side = "BrickRed 9a4634"
 coping = "Paint d8d4c8"
 part = [
-  { at = [-23480.33, 29617.41], fronts = true, parapet = 0.25 },
+  { at = [-23480.33, 29617.41], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6224,7 +6224,7 @@ sources = [
 side = "Paint d3d0c5"
 coping = "Paint bdbab0"
 part = [
-  { at = [-23444.32, 29637.49], fronts = true, parapet = 0.25, height = 9.2 },
+  { at = [-23444.32, 29637.49], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25, height = 9.2 },
 ]
 
 [[building.front]]
@@ -6275,7 +6275,7 @@ sources = [
 side = "BrickBrown 7a4f40"
 coping = "Paint 4a3a34"
 part = [
-  { at = [-23433.7, 29640.35], fronts = true, parapet = 0.25 },
+  { at = [-23433.7, 29640.35], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6308,7 +6308,7 @@ sources = [
 side = "BrickRed 95523f"
 coping = "BrickRed 7a4031"
 part = [
-  { at = [-23425.01, 29642.7], fronts = true, parapet = 0.25 },
+  { at = [-23425.01, 29642.7], deck = "RoofGravel 8f8a82", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6343,7 +6343,7 @@ sources = [
 side = "BrickTan a98c68"
 coping = "Paint 5d5548"
 part = [
-  { at = [-23406.67, 29647.65], fronts = true, parapet = 0.25 },
+  { at = [-23406.67, 29647.65], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6375,7 +6375,7 @@ sources = [
 side = "BrickRed 8f4d3c"
 coping = "Paint 4a3a34"
 part = [
-  { at = [-23400.54, 29644.12], fronts = true, parapet = 0.25 },
+  { at = [-23400.54, 29644.12], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6406,7 +6406,7 @@ sources = [
 side = "BrickRed a8604e"
 coping = "Paint d6d0c4"
 part = [
-  { at = [-23505.3, 29564.06], fronts = true, parapet = 0.25 },
+  { at = [-23505.3, 29564.06], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6516,8 +6516,8 @@ sources = [
 side = "BrickRed 8d4f3e"
 coping = "Paint cfc8b8"
 part = [
-  { at = [-23424.15, 29570.42], fronts = true, parapet = 0.25 },
-  { at = [-23410.84, 29597.84], side = "BrickRed 8d4f3e", parapet = 0.4 },
+  { at = [-23424.15, 29570.42], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
+  { at = [-23410.84, 29597.84], deck = "RoofMembrane dcdbd5", side = "BrickRed 8d4f3e", parapet = 0.4 },
 ]
 
 [[building.front]]
@@ -6567,7 +6567,7 @@ sources = [
 side = "BrickTan a88d6c"
 coping = "Paint 5d5548"
 part = [
-  { at = [-23383.54, 29604.17], fronts = true, parapet = 0.25 },
+  { at = [-23383.54, 29604.17], deck = "RoofMembrane 4c5055", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6630,7 +6630,7 @@ sources = [
 side = "BrickRed 91503e"
 coping = "Paint 4a3a34"
 part = [
-  { at = [-23368.54, 29606.14], fronts = true, parapet = 0.25 },
+  { at = [-23368.54, 29606.14], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -6664,7 +6664,7 @@ sources = [
 side = "BrickPainted a8a095"
 coping = "Paint 6a6058"
 part = [
-  { at = [-24124.5, 29402.17], fronts = true, parapet = 0.1 },
+  { at = [-24124.5, 29402.17], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.1 },
 ]
 
 [[building.front]]
@@ -6770,7 +6770,7 @@ sources = [
 side = "BrickRed 9a4a38"
 coping = "BrickRed 7d3a2b"
 part = [
-  { at = [-24164.38, 29381.05], fronts = true, parapet = 0.25, height = 7.6 },
+  { at = [-24164.38, 29381.05], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25, height = 7.6 },
 ]
 
 [[building.front]]
@@ -6811,12 +6811,12 @@ sources = [
 side = "Stone b99a78"
 coping = "Paint 7d7a76"
 part = [
-  { at = [-23979.07, 29669.28], fronts = true, height = 5.6, parapet = 0.02, blind = true, bare = true, outline = [[-23984.59, 29653.29], [-23969.34, 29657.4], [-23974.73, 29677.39], [-23978.3, 29676.43], [-23979.79, 29681.93], [-23991.47, 29678.78]] },
-  { at = [-23971.22, 29651.72], height = 6.4, parapet = 0.02, blind = true, bare = true, outline = [[-23978.38, 29646.0], [-23962.05, 29650.36], [-23964.34, 29658.86], [-23965.69, 29658.49], [-23966.6, 29661.87], [-23970.27, 29660.88], [-23969.34, 29657.4], [-23980.63, 29654.36]] },
-  { at = [-23975.88, 29680.5], height = 17.1, parapet = 0.1, blind = true, bare = true, outline = [[-23978.3, 29676.43], [-23972.22, 29678.07], [-23973.63, 29683.69], [-23979.81, 29682.03]] },
+  { at = [-23979.07, 29669.28], deck = "RoofMembrane 6c6f72", fronts = true, height = 5.6, parapet = 0.02, blind = true, bare = true, outline = [[-23984.59, 29653.29], [-23969.34, 29657.4], [-23974.73, 29677.39], [-23978.3, 29676.43], [-23979.79, 29681.93], [-23991.47, 29678.78]] },
+  { at = [-23971.22, 29651.72], deck = "RoofGravel 8f8a82", height = 6.4, parapet = 0.02, blind = true, bare = true, outline = [[-23978.38, 29646.0], [-23962.05, 29650.36], [-23964.34, 29658.86], [-23965.69, 29658.49], [-23966.6, 29661.87], [-23970.27, 29660.88], [-23969.34, 29657.4], [-23980.63, 29654.36]] },
+  { at = [-23975.88, 29680.5], deck = "RoofMembrane 6c6f72", height = 17.1, parapet = 0.1, blind = true, bare = true, outline = [[-23978.3, 29676.43], [-23972.22, 29678.07], [-23973.63, 29683.69], [-23979.81, 29682.03]] },
   { at = [-23993.03, 29676.9], height = 16.8, parapet = 0.1, blind = true, bare = true, outline = [[-23994.4, 29674.67], [-23990.83, 29675.63], [-23991.71, 29678.92], [-23995.28, 29677.95]] },
-  { at = [-23997.75, 29669.42], height = 4.6, parapet = 0.2, outline = [[-24000.13, 29659.45], [-23989.99, 29672.55], [-23990.83, 29675.63], [-24003.57, 29672.2]] },
-  { at = [-24009.96, 29660.94], height = 6.2, parapet = 0.05, bare = true, outline = [[-24016.61, 29646.05], [-23998.37, 29651.02], [-24005.49, 29678.93], [-24024.08, 29674.12]] },
+  { at = [-23997.75, 29669.42], deck = "RoofMembrane 6c6f72", height = 4.6, parapet = 0.2, outline = [[-24000.13, 29659.45], [-23989.99, 29672.55], [-23990.83, 29675.63], [-24003.57, 29672.2]] },
+  { at = [-24009.96, 29660.94], deck = "RoofMembrane b9bab6", height = 6.2, parapet = 0.05, bare = true, outline = [[-24016.61, 29646.05], [-23998.37, 29651.02], [-24005.49, 29678.93], [-24024.08, 29674.12]] },
 ]
 
 [[building.front]]
@@ -7020,7 +7020,7 @@ sources = [
 side = "BrickTan 8f6f58"
 coping = "Paint 1f2123"
 part = [
-  { at = [-23926.27, 29634.84], fronts = true, height = 6.6, parapet = 0.1 },
+  { at = [-23926.27, 29634.84], deck = "RoofMembrane 6c6f72", fronts = true, height = 6.6, parapet = 0.1 },
 ]
 
 [[building.front]]
@@ -7073,7 +7073,7 @@ sources = [
 side = "BrickTan 8f6f58"
 coping = "Paint 1f2123"
 part = [
-  { at = [-23922.3, 29643.16], fronts = true, parapet = 0.2 },
+  { at = [-23922.3, 29643.16], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.2 },
 ]
 
 [[building.front]]
@@ -7114,7 +7114,7 @@ sources = [
 side = "Stucco 9d6d5c"
 coping = "Stucco 9d6d5c"
 part = [
-  { at = [-23907.15, 29636.9], fronts = true, parapet = 0.3 },
+  { at = [-23907.15, 29636.9], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.3 },
 ]
 
 [[building.front]]
@@ -7161,7 +7161,7 @@ sources = [
 side = "BrickRed 8c4537"
 coping = "Paint 3f524c"
 part = [
-  { at = [-23933.69, 29681.52], fronts = true, height = 10.6, parapet = 0.1 },
+  { at = [-23933.69, 29681.52], deck = "RoofMembrane b9bab6", fronts = true, height = 10.6, parapet = 0.1 },
 ]
 
 [[building.front]]
@@ -7319,7 +7319,7 @@ sources = [
 side = "BrickRed 9a5240"
 coping = "BrickRed 7d3f30"
 part = [
-  { at = [-24179.2, 29382.23], fronts = true, parapet = 0.25 },
+  { at = [-24179.2, 29382.23], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7353,7 +7353,7 @@ sources = [
 side = "Stucco c0a988"
 coping = "Paint 8a745a"
 part = [
-  { at = [-24203.3, 29387.12], fronts = true, parapet = 0.25 },
+  { at = [-24203.3, 29387.12], deck = "RoofMembrane 4c5055", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7406,7 +7406,7 @@ sources = [
 side = "BrickRed 91523f"
 coping = "Paint 4a3a34"
 part = [
-  { at = [-24158.77, 29444.71], fronts = true, parapet = 0.25 },
+  { at = [-24158.77, 29444.71], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7467,7 +7467,7 @@ sources = [
 side = "BrickPainted c6beac"
 coping = "Paint 8a8272"
 part = [
-  { at = [-24155.2, 29435.32], fronts = true, parapet = 0.25 },
+  { at = [-24155.2, 29435.32], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7500,7 +7500,7 @@ sources = [
 side = "BrickBrown 7d5443"
 coping = "Paint 4a3a34"
 part = [
-  { at = [-24177.93, 29431.26], fronts = true, parapet = 0.25 },
+  { at = [-24177.93, 29431.26], deck = "RoofMembrane 4c5055", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7566,7 +7566,7 @@ sources = [
 side = "BrickRed 8d4c3b"
 coping = "Paint cfc8b8"
 part = [
-  { at = [-24203.4, 29418.17], fronts = true, parapet = 0.25 },
+  { at = [-24203.4, 29418.17], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7613,7 +7613,7 @@ sources = [
 side = "BrickRed 99584a"
 coping = "Paint cfc8b8"
 part = [
-  { at = [-24258.21, 29417.88], fronts = true, parapet = 0.25 },
+  { at = [-24258.21, 29417.88], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7662,7 +7662,7 @@ sources = [
 side = "BrickRed 93503d"
 coping = "BrickRed 753c2d"
 part = [
-  { at = [-23942.77, 29373.52], fronts = true, parapet = 0.25 },
+  { at = [-23942.77, 29373.52], deck = "RoofMembrane dcdbd5", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7697,7 +7697,7 @@ sources = [
 side = "BrickBrown 7f5a48"
 coping = "Paint 4a4038"
 part = [
-  { at = [-23953.23, 29362.41], fronts = true, parapet = 0.25 },
+  { at = [-23953.23, 29362.41], deck = "RoofMembrane 6c6f72", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]
@@ -7803,7 +7803,7 @@ sources = [
 side = "BrickRed 8d4a3a"
 coping = "Paint cfc8b8"
 part = [
-  { at = [-24023.05, 29294.89], fronts = true, parapet = 0.25 },
+  { at = [-24023.05, 29294.89], deck = "RoofMembrane b9bab6", fronts = true, parapet = 0.25 },
 ]
 
 [[building.front]]

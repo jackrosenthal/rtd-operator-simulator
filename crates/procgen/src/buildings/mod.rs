@@ -528,7 +528,7 @@ fn raised_story(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         b.floor(stone, &l.poly, l.base + l.height, true);
         return;
     }
-    commercial::roof(c, b, l, [stone, stone], 1.0, true, d);
+    commercial::roof(c, b, l, [stone, stone], None, 1.0, true, d);
     let below: Vec<Vec<Vec2>> = c
         .tile
         .buildings

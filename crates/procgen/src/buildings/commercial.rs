@@ -120,15 +120,18 @@ pub struct Block {
 
 /// Roof deck, parapet, and machines for any flat-roofed building.
 pub fn top(c: &Ctx, b: &mut Builder, l: &Lot, wall: Skin, cap: Skin, rise: f32, d: Detail) {
-    roof(c, b, l, [wall, cap], rise, false, d);
+    roof(c, b, l, [wall, cap], None, rise, false, d);
 }
 
-/// Roof with a parapet of `[wall, cap]`; `bare` leaves out the machines.
+/// Roof with a parapet of `[wall, cap]`; `bare` leaves out the machines, and
+/// `floor` is the deck where known.
+#[allow(clippy::too_many_arguments)]
 pub fn roof(
     c: &Ctx,
     b: &mut Builder,
     l: &Lot,
     [wall, cap]: [Skin; 2],
+    floor: Option<Skin>,
     rise: f32,
     bare: bool,
     d: Detail,
@@ -167,10 +170,10 @@ pub fn roof(
         &l.poly,
         z,
         &Flat {
-            deck: l.roofed(
+            deck: floor.unwrap_or(l.roofed(
                 c.palette.membrane,
                 Skin::from(deck).shaded(rng.range(0.7, 1.0)),
-            ),
+            )),
             parapet: wall.bare().shaded(0.9),
             cap,
             rise,

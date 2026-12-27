@@ -88,6 +88,8 @@ pub struct Part {
     side: Option<Finish>,
     /// Covers the roof without a parapet, e.g., for a canopy or a deck.
     top: Option<Finish>,
+    /// Of the roof behind the parapet.
+    deck: Option<Finish>,
     /// Whether walls away from the street have no windows.
     #[serde(default)]
     blind: bool,
@@ -646,7 +648,10 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) -> bool {
     let coping = known.coping.skin(c.palette);
     match part.top {
         Some(top) => b.floor(top.skin(c.palette), &l.poly, l.base + l.height, true),
-        None => commercial::roof(c, b, l, [side, coping], part.parapet, part.bare, d),
+        None => {
+            let deck = part.deck.map(|k| k.skin(c.palette));
+            commercial::roof(c, b, l, [side, coping], deck, part.parapet, part.bare, d);
+        }
     }
     if part.fronts {
         for f in &known.front {
