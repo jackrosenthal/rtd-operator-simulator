@@ -544,6 +544,12 @@ impl Rail {
                     ((line - BARS).max(stop + PAST_MARK).max(1.0), k)
                 })
                 .collect();
+            // A train which waits at a signal stands at the platform's mark.
+            let past_platform = |line: f64, end: f64| {
+                let stops = pattern.stops.iter().map(|s| f64::from(s.dist));
+                let stop = stops.rfind(|s| *s < end).unwrap_or(f64::NEG_INFINITY);
+                line.max((stop + PAST_MARK).min((stop + end) / 2.0))
+            };
             // Bars do the work of wayside signals along the streets.
             let barred = |d: f64| street(d) && bars.iter().any(|b| (b.0 - d).abs() < 250.0);
             let mut wanted: Vec<(f64, RailSignalKind)> = Vec::new();
@@ -562,7 +568,8 @@ impl Rail {
                 let enters = !self.single.contains_key(&a) && self.single.contains_key(&b);
                 if self.contested.contains(&node.0) && !barred(w[0].2 - 1.0) || enters {
                     if w[0].2 - last > 150.0 {
-                        wanted.push((w[0].2 - 35.0, RailSignalKind::Wayside));
+                        let d = past_platform(w[0].2 - 35.0, w[0].2);
+                        wanted.push((d, RailSignalKind::Wayside));
                     }
                     last = w[0].2;
                 }
