@@ -12,6 +12,7 @@ use rtd_ops::output::{Notice, NoticeKind};
 use rtd_passengers::{self as people, EventKind, Gender};
 use rtd_physics::RoadCondition;
 use rtd_render::Camera;
+use rtd_traffic::Traffic;
 
 use crate::config;
 use crate::sim::{PLAYER, Player, Sim};
@@ -76,6 +77,64 @@ fn still(spec: &VehicleSpec, position: DVec3, heading: f64, speed: f64) -> Vehic
     }
 }
 
+/// A scheduled vehicle within earshot.
+struct Passing<'a> {
+    id: VehicleId,
+    spec: &'a VehicleSpec,
+    state: VehicleState,
+}
+
+impl Passing<'_> {
+    fn input(&self) -> VehicleInput<'_> {
+        VehicleInput {
+            id: self.id,
+            spec: self.spec,
+            state: &self.state,
+            controls: None,
+            details: Details::default(),
+        }
+    }
+}
+
+fn scheduled<'a>(
+    specs: &'a [VehicleSpec],
+    traffic: Option<&Traffic>,
+    ear: DVec3,
+) -> Vec<Passing<'a>> {
+    let all = traffic.into_iter().flat_map(Traffic::vehicles);
+    all.filter_map(|v| {
+        let pose = &v.sections[0].pose;
+        if pose.position.distance(ear) > EARSHOT {
+            return None;
+        }
+        let spec = &specs[v.service.as_ref()?.spec?.0 as usize];
+        let mut state = still(spec, pose.position, pose.heading, v.speed);
+        state.doors.fill(v.doors as f32);
+        Some(Passing {
+            id: VehicleId(1000 + u64::from(v.id.0)),
+            spec,
+            state,
+        })
+    })
+    .collect()
+}
+
+/// The bells of the grade crossings which ring.
+fn bells(traffic: &Traffic) -> impl Iterator<Item = Fixture> {
+    let ringing = traffic.crossings().iter().filter(|c| c.bell);
+    ringing.map(|c| Fixture {
+        id: 1000 + u64::from(c.id),
+        position: c.position + DVec3::Z * 3.0,
+        kind: FixtureKind::CrossingBell { ringing: true },
+    })
+}
+
+fn cars_near(traffic: &Traffic, ear: DVec3, pavement: Pavement) -> impl Iterator<Item = CarInput> {
+    let all = traffic.vehicles().iter();
+    let near = all.filter(move |v| v.service.is_none() && v.front().distance(ear) < EARSHOT);
+    near.filter_map(move |v| car_input(v, pavement))
+}
+
 impl Sounds {
     pub fn new(dir: &std::path::Path, sound: &config::Sound) -> Self {
         Self {
@@ -102,20 +161,8 @@ impl Sounds {
             passengers: aboard / states.len().max(1) as u16,
             ..Details::default()
         };
-        let mut near: Vec<(VehicleId, &VehicleSpec, VehicleState)> = Vec::new();
-        let traffic = sim.street.iter().flat_map(|s| s.traffic.vehicles());
-        for v in traffic {
-            let pose = &v.sections[0].pose;
-            if pose.position.distance(camera.position) > EARSHOT {
-                continue;
-            }
-            if let Some(s) = v.service.as_ref().and_then(|s| s.spec) {
-                let spec = &sim.schedule.curated.specs[s.0 as usize];
-                let mut state = still(spec, pose.position, pose.heading, v.speed);
-                state.doors.fill(v.doors as f32);
-                near.push((VehicleId(1000 + u64::from(v.id.0)), spec, state));
-            }
-        }
+        let traffic = sim.street.as_ref().map(|s| &s.traffic);
+        let near = scheduled(&sim.schedule.curated.specs, traffic, camera.position);
         let mut vehicles: Vec<VehicleInput> = states
             .iter()
             .enumerate()
@@ -137,29 +184,13 @@ impl Sounds {
                 },
             })
             .collect();
-        vehicles.extend(near.iter().map(|(id, spec, state)| VehicleInput {
-            id: *id,
-            spec,
-            state,
-            controls: None,
-            details: Details::default(),
-        }));
+        vehicles.extend(near.iter().map(Passing::input));
         let sky = sim.weather.sky(sim.time);
         let mut fixtures: Vec<Fixture> = crowd(sim, camera.position).into_iter().collect();
         let mut cars = Vec::new();
-        if let Some(street) = &sim.street {
-            let crossings = street.traffic.crossings().iter();
-            fixtures.extend(crossings.filter(|c| c.bell).map(|c| Fixture {
-                id: 1000 + u64::from(c.id),
-                position: c.position + DVec3::Z * 3.0,
-                kind: FixtureKind::CrossingBell { ringing: true },
-            }));
-            let pavement = pavement(sim.road());
-            let near =
-                street.traffic.vehicles().iter().filter(|v| {
-                    v.service.is_none() && v.front().distance(camera.position) < EARSHOT
-                });
-            cars.extend(near.filter_map(|v| car_input(v, pavement)));
+        if let Some(traffic) = traffic {
+            fixtures.extend(bells(traffic));
+            cars.extend(cars_near(traffic, camera.position, pavement(sim.road())));
         }
         self.engine.update(&Scene {
             dt,
