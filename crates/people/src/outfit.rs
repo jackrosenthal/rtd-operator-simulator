@@ -1033,10 +1033,11 @@ fn coat_trims(mesh: &mut Mesh, t: &Trim, m: &Materials, a: &Appearance, d: &Dres
     }
 }
 
-/// A pack on the back, with straps over the shoulders of `t`'s garment.
+/// A pack on the back to be dyed, with straps over the shoulders of `t`'s
+/// garment.
 fn backpack(t: &Trim, m: &Materials, sk: &Skeleton, seed: u32) -> Mesh {
     let mut mesh = Mesh::default();
-    let nylon = m.cloth(slot::ACCENT, Fabric::Nylon);
+    let nylon = m.fabric(Fabric::Nylon);
     t.patch(&mut mesh, nylon, [200; 3], 0.007, |c| {
         let y = c.base.y.abs();
         let center = lerp(0.092, 0.080, smoothstep(0.25, 0.5, c.base.z));

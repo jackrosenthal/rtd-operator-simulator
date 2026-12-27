@@ -1,0 +1,73 @@
+# Number 25: photo, June 2025 (confirmed)
+# Maker and length: from the shape in that photo (inferred)
+# Overhangs, wheelbase, doors, seats, turning radius: https://eldorado-ca.com/e-z-rider-ii (confirmed for the type)
+# Height: https://en.wikipedia.org/wiki/ElDorado_National_E-Z_Rider (confirmed for the type)
+# Rear door position, model years, weights, power: assumed
+id = "enc-ezr35-hop"
+name = "ENC E-Z Rider II 35-foot (HOP)"
+manufacturer = "ElDorado National"
+model = "E-Z Rider II 35'"
+model_years = "2010s"
+class = "transit-bus"
+fleet_numbers = ["25"]
+length = 10.83
+width = 2.59
+height = 3.25
+floor_height = 0.36
+curb_mass = 11900.0
+gross_mass = 17200.0
+seats = 33
+standees = 30
+wheelchair_positions = 2
+
+[[axles]]
+offset = 2.32
+track = 2.17
+wheel_radius = 0.48
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 7.91
+track = 1.94
+wheel_radius = 0.48
+steered = false
+driven = true
+dual = true
+
+[[doors]]
+offset = 1.1
+width = 1.0
+right_side = true
+kind = "swing-in"
+mobility_aid = "ramp"
+
+[[doors]]
+offset = 6.3
+width = 0.98
+right_side = true
+kind = "swing-out"
+
+[powertrain]
+type = "diesel"
+engine = "Cummins B6.7"
+power = 209000.0
+peak_torque = 1085.0
+idle_rpm = 750.0
+max_rpm = 2600.0
+transmission = "Allison B400R, 6-speed automatic with retarder"
+# confirmed for the Allison 3000 family
+gears = [3.49, 1.86, 1.41, 1.0, 0.75, 0.65]
+# assumed: longer than behind slower engines
+final_drive = 4.88
+
+[performance]
+# assumed
+top_speed = 29.0
+acceleration = 1.8
+# inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
+service_brake = 4.2
+# assumed: ABS-limited stop on dry pavement.
+emergency_brake = 5.8
+turning_radius = 11.1

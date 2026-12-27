@@ -143,6 +143,7 @@ struct Pipelines {
     cover: wgpu::RenderPipeline,
     deferred: wgpu::RenderPipeline,
     glass: wgpu::RenderPipeline,
+    wire: wgpu::RenderPipeline,
     weather: wgpu::RenderPipeline,
     fog: wgpu::ComputePipeline,
     windshield: wgpu::ComputePipeline,
@@ -216,6 +217,8 @@ pub struct Renderer {
     mirror: Option<Surfaces>,
     /// Sun cascades and the view from above, kept until their turn.
     cascades: Vec<Cascade>,
+    /// See [`shadows::growth`].
+    growth: i32,
     above: Option<Cascade>,
     lamps: [Option<Kept>; SHADOWS],
     lamp_map: LampMap,
@@ -302,6 +305,7 @@ impl Renderer {
             pretended: None,
             mirror: None,
             cascades: Vec::new(),
+            growth: 0,
             above: None,
             lamps: [None; SHADOWS],
             lamp_map: LampMap::new(&gpu),
@@ -608,12 +612,15 @@ impl Renderer {
         if scene.environment.weather.wetness > 0.1 && sky.sun.z < 0.08 {
             lights::add_glints(&mut lights, scene, camera.position, s.glints as usize);
         }
+        let kept = self.growth;
+        self.growth = shadows::growth(kept, scene.aloft);
         let now = if w.closed() {
             Vec::new()
         } else {
-            shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution)
+            let (far, size) = (s.shadow_distance, s.shadow_resolution);
+            shadows::cascades(camera, (scene.aloft, self.growth), key_dir, far, size)
         };
-        let new = self.cascades.len() != now.len();
+        let new = self.cascades.len() != now.len() || self.growth != kept;
         // Still things take turns in the wide maps.  Moving things join them
         // every frame, or a vehicle would stand in the shade of the place
         // where the vehicle was before.
@@ -657,7 +664,13 @@ impl Renderer {
         let mut culls = vec![CullView::new(
             camera.position,
             &camera.planes(aspect),
-            &[Bucket::Opaque, Bucket::Cutout, Bucket::Decal, Bucket::Glass],
+            &[
+                Bucket::Opaque,
+                Bucket::Cutout,
+                Bucket::Decal,
+                Bucket::Glass,
+                Bucket::Wire,
+            ],
             camera.position,
             lod,
         )];
@@ -670,7 +683,10 @@ impl Renderer {
             // Wide cascades are too coarse to show fine models, and cheaper
             // settings blur the rest.
             let near = if s.lod_bias > 1.0 { 0.5 } else { 1.0 };
-            let detail = [near, 0.75, 0.45, 0.25][i.min(3)] / s.lod_bias.max(1.0);
+            let detail = match self.gpu.first_shadow_detail {
+                Some(share) if i == 0 => share.clamp(0.05, 1.0),
+                _ => [near, 0.75, 0.45, 0.25][i.min(3)] / s.lod_bias.max(1.0),
+            };
             let mut cull = c
                 .cull(camera, 0.004 + 0.004 * i as f32, lod)
                 .coarser(detail);
@@ -783,7 +799,7 @@ impl Renderer {
                 let lod = detail / (c.fov_y * 0.5).tan() / s.lod_bias;
                 let mut planes = c.planes(v.aspect).to_vec();
                 planes.push((-c.forward()).extend(v.distance));
-                let buckets = [Bucket::Opaque, Bucket::Cutout, Bucket::Decal];
+                let buckets = [Bucket::Opaque, Bucket::Cutout, Bucket::Decal, Bucket::Wire];
                 let mut cull = CullView::new(c.position, &planes, &buckets, c.position, lod);
                 // The land goes on past the range.
                 cull.part_planes = planes.len() as u32 - 1;
@@ -1042,7 +1058,7 @@ impl Renderer {
                 let [solid, holed] = &self.pipelines.depth;
                 pass.set_pipeline(match bucket {
                     _ if cover.is_some() => &self.pipelines.cover,
-                    Bucket::Opaque => solid,
+                    Bucket::Opaque | Bucket::Wire => solid,
                     Bucket::Shade if !self.settings.fine_shading => solid,
                     _ => holed,
                 });
@@ -1170,6 +1186,7 @@ impl Renderer {
                 pass.set_pipeline(&self.pipelines.deferred);
                 pass.draw(0..3, 0..1);
                 drop(pass);
+                batches += self.wires(gpu, encoder, &frame, &views, &tables, &targets, size, view);
                 encoder.copy_texture_to_texture(
                     targets.hdr_texture.as_image_copy(),
                     wgpu::TexelCopyTextureInfo {
@@ -1267,6 +1284,7 @@ impl Renderer {
             pass.draw(0..3, 0..1);
         }
         encoder.mark("glass");
+        batches += self.wires(gpu, encoder, &frame, &views, &tables, s, drawn, 0);
         self.clear_windshield(gpu, encoder, &frame);
         let (rain, snow) = plan.drops;
         if rain + snow > 0 {
@@ -1411,6 +1429,34 @@ impl Renderer {
             self.draws.draw(gpu, &mut pass, index, bucket);
         }
         buckets.len() as u32 + if main { 2 } else { 0 }
+    }
+
+    /// Draws wires over the lit picture.
+    #[allow(clippy::too_many_arguments)]
+    fn wires(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut Recorder,
+        frame: &wgpu::BindGroup,
+        views: &wgpu::BindGroup,
+        tables: &wgpu::BindGroup,
+        s: &Surfaces,
+        area: (u32, u32),
+        index: usize,
+    ) -> u32 {
+        // With depth and motion, or upscaling takes a wire for a mark on what
+        // lies behind.
+        let mut pass = begin(
+            encoder,
+            "wires",
+            &[color(&s.hdr, None), color(&s.motion, None)],
+            depth_again(&s.depth),
+        );
+        fit(&mut pass, area);
+        self.geometry_pass(&mut pass, frame, views, tables, index);
+        pass.set_pipeline(&self.pipelines.wire);
+        self.draws.draw(gpu, &mut pass, index, Bucket::Wire);
+        1
     }
 
     fn scene_group(&self, gpu: &Gpu, views: &wgpu::TextureView) -> wgpu::BindGroup {
@@ -1972,7 +2018,7 @@ fn build_all<const N: usize>(
 }
 
 /// Pipelines which run the shaders of the materials.
-fn mesh_pipelines(gpu: &Gpu, layout: &wgpu::PipelineLayout) -> [wgpu::RenderPipeline; 10] {
+fn mesh_pipelines(gpu: &Gpu, layout: &wgpu::PipelineLayout) -> [wgpu::RenderPipeline; 11] {
     let code = module(
         gpu,
         &[
@@ -2052,6 +2098,15 @@ fn mesh_pipelines(gpu: &Gpu, layout: &wgpu::PipelineLayout) -> [wgpu::RenderPipe
     };
     let covers = [Some(covers)];
     let hdr = [Some(HDR.into())];
+    let wire = [
+        Some(wgpu::ColorTargetState {
+            format: HDR,
+            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            // Alpha tells upscaling of drops and glass.
+            write_mask: wgpu::ColorWrites::COLOR,
+        }),
+        Some(MOTION.into()),
+    ];
     let none = wgpu::DepthBiasState::default();
     build_all(
         gpu,
@@ -2083,6 +2138,7 @@ fn mesh_pipelines(gpu: &Gpu, layout: &wgpu::PipelineLayout) -> [wgpu::RenderPipe
                 "cover",
             ),
             (mesh("fs_relief", &hdr, None, true, none), "relief"),
+            (mesh("fs_wire", &wire, back, true, none), "wire"),
         ],
     )
 }
@@ -2195,6 +2251,7 @@ impl Pipelines {
                 holed,
                 cover,
                 relief,
+                wire,
             ] = meshes.join().unwrap();
             Self {
                 first: [front, leaves],
@@ -2205,6 +2262,7 @@ impl Pipelines {
                 cover,
                 deferred: deferred.join().unwrap(),
                 glass: glass.join().unwrap(),
+                wire,
                 weather: weather.join().unwrap(),
                 fog: fog.join().unwrap(),
                 windshield,

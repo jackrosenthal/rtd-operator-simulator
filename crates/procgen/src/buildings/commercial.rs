@@ -120,15 +120,18 @@ pub struct Block {
 
 /// Roof deck, parapet, and machines for any flat-roofed building.
 pub fn top(c: &Ctx, b: &mut Builder, l: &Lot, wall: Skin, cap: Skin, rise: f32, d: Detail) {
-    roof(c, b, l, [wall, cap], rise, false, d);
+    roof(c, b, l, [wall, cap], None, rise, false, d);
 }
 
-/// Roof with a parapet of `[wall, cap]`; `bare` leaves out the machines.
+/// Roof with a parapet of `[wall, cap]`; `bare` leaves out the machines, and
+/// `floor` is the deck where known.
+#[allow(clippy::too_many_arguments)]
 pub fn roof(
     c: &Ctx,
     b: &mut Builder,
     l: &Lot,
     [wall, cap]: [Skin; 2],
+    floor: Option<Skin>,
     rise: f32,
     bare: bool,
     d: Detail,
@@ -167,10 +170,10 @@ pub fn roof(
         &l.poly,
         z,
         &Flat {
-            deck: l.roofed(
+            deck: floor.unwrap_or(l.roofed(
                 c.palette.membrane,
                 Skin::from(deck).shaded(rng.range(0.7, 1.0)),
-            ),
+            )),
             parapet: wall.bare().shaded(0.9),
             cap,
             rise,
@@ -457,8 +460,10 @@ fn back(
         return;
     }
     let sign = tenant.and_then(|(t, left)| alley::painted(c, b, w, skin, &t, left, [at, v1], &o));
+    if w.len > 3.0 {
+        alley::fittings(c, b, w, skin, [at, v1], &o, sign, *rng, d);
+    }
     if d == Detail::Near && w.len > 3.0 {
-        alley::fittings(c, b, w, skin, [at, v1], &o, sign, *rng);
         for o in o.iter().filter(|o| matches!(o.fill, Fill::Door { .. })) {
             let ground = w.ground_at((o.u0 + o.u1) / 2.0);
             facades::steps(b, &w.f, [o.u0, o.u1], at, ground);
@@ -1590,10 +1595,7 @@ pub fn suburban_office(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
 /// The University of Colorado: Lyons sandstone under red tile.
 pub fn sandstone(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
-    let wall = Skin::new(
-        Surface::Stone.into(),
-        rng.pick(&[rgb(0xffd9bc), rgb(0xf8cfae), rgb(0xffe2c8)]),
-    );
+    let wall = Skin::from(c.palette.sandstone).shaded(rng.range(0.92, 1.0));
     let stone = Skin::new(Surface::ConcretePanel.into(), LIMESTONE);
     let mut grid = Grid::new(wall, 3.4, 3.7);
     grid.pier = 1.9;
@@ -1658,7 +1660,7 @@ pub fn sandstone(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let z = l.base + eave;
     match cover {
         Some(rects) => {
-            let tile = Skin::new(Surface::RoofTile.into(), rgb(0xffe6da));
+            let tile = Skin::from(c.palette.tile);
             for (i, r) in rects.iter().enumerate() {
                 let s = roofs::Pitched {
                     roof: tile,

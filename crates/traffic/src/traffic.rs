@@ -2215,7 +2215,9 @@ impl Traffic {
                     Decision::Stop(s) => Some(s),
                 };
                 // Keep the intersection clear when traffic stands beyond.
-                let wait = if me.ahead > 0.3 {
+                // Whoever stands at the line may be a few inches closer.
+                let line = if speed < 1.0 { 0.0 } else { 0.3 };
+                let wait = if me.ahead > line {
                     Some((me.ahead - 0.3 - d.setback).max(0.01))
                 } else {
                     waiting_point(g, me)

@@ -29,6 +29,8 @@ pub struct Saved {
     /// Curated id of a vehicle type which replaces the schedule's.
     vehicle: Option<String>,
     livery: Option<String>,
+    #[serde(default)]
+    numbers: Vec<u32>,
     weather: weather::Choice,
     seed: u64,
     /// The record until the save.
@@ -74,6 +76,7 @@ impl Saved {
             stop,
             vehicle: sim.job.spec.map(|_| sim.spec.id.clone()),
             livery: sim.job.livery.clone(),
+            numbers: sim.numbers.clone(),
             weather: sim.job.weather,
             seed: sim.job.seed,
             earned: Some(merge(earlier, record)),
@@ -89,6 +92,7 @@ impl Saved {
             headsign: None,
             vehicle: self.vehicle.clone(),
             livery: self.livery.clone(),
+            number: self.numbers.clone(),
             weather: self.weather,
             report: false,
             seed: Some(self.seed),

@@ -7,7 +7,7 @@ use glam::{DVec2, Vec2};
 use rtd_core::world::{EdgeIx, LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::ribbon::{Drift, Ribbon, street, xy};
-use rtd_world::surface::{Ground, SurfaceBuilder};
+use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
 use crate::buildings::district::{District, district};
 use crate::drape::{Corner, Drape};
@@ -40,7 +40,9 @@ impl Road<'_> {
 struct Brush<'a> {
     out: &'a mut MeshData,
     drape: &'a Drape<'a>,
+    plan: &'a markings::Plan,
     origin: DVec2,
+    on: fn(&Triangle) -> bool,
 }
 
 /// Point at `t`, 0 to 1, between the middle two points of a smooth curve
@@ -51,8 +53,16 @@ fn bend([a, b, c, d]: [DVec2; 4], t: f64) -> DVec2 {
     b + ((rest * t + turn) * t + c - a) * t / 2.0
 }
 
-fn on_road(t: &rtd_world::surface::Triangle) -> bool {
+fn on_road(t: &Triangle) -> bool {
     matches!(t.ground, Ground::Road(_) | Ground::BusPad)
+}
+
+fn on_slabs(t: &Triangle) -> bool {
+    matches!(t.ground, Ground::Road(Surface::Concrete) | Ground::BusPad)
+}
+
+fn off_slabs(t: &Triangle) -> bool {
+    on_road(t) && t.ground != Ground::Road(Surface::Concrete)
 }
 
 impl Brush<'_> {
@@ -60,7 +70,7 @@ impl Brush<'_> {
         let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
         glyphs::orient(&mut q);
         let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, p, color)).collect();
-        self.drape.polygon(self.out, m, &c, lift, on_road);
+        self.drape.polygon(self.out, m, &c, lift, self.on);
     }
 
     /// Strip through `points`, each with the width and the opacity there.  The
@@ -83,9 +93,10 @@ impl Brush<'_> {
             })
             .collect();
         for (i, w) in sides.windows(2).enumerate() {
-            if near(points[i].0) || near(points[i + 1].0) {
+            let [a, b] = [points[i].0, points[i + 1].0];
+            if (near(a) || near(b)) && !self.plan.renewed((a + b) / 2.0) {
                 let q = [w[0][0], w[1][0], w[1][1], w[0][1]];
-                self.drape.polygon(self.out, m, &q, LIFT, on_road);
+                self.drape.polygon(self.out, m, &q, LIFT, self.on);
             }
         }
     }
@@ -160,7 +171,13 @@ pub fn build(
         .map(|p| DVec2::new(p.pos[0] as f64, p.pos[1] as f64) - origin)
         .collect();
     if part == 0 {
-        let mut brush = Brush { out, drape, origin };
+        let mut brush = Brush {
+            out,
+            drape,
+            plan,
+            origin,
+            on: on_road,
+        };
         for [a, b] in boulder::joints() {
             let (a, b) = (a - origin, b - origin);
             if near(a) || near(b) {
@@ -180,22 +197,42 @@ pub fn build(
             r: markings::rounded(Ribbon::new(&b.roads, ix, origin, &drift, |_| false), e),
             drift,
         };
-        let mut brush = Brush { out, drape, origin };
+        let mut brush = Brush {
+            out,
+            drape,
+            plan,
+            origin,
+            on: on_road,
+        };
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
         let slab = crate::stations::poured(e);
         let within = |q: &[f32; 3]| crate::stations::opens(Vec2::new(q[0], q[1]));
         match e.surface {
-            // The station's floor has the joints.
+            // The station floor has the joints.
             _ if slab && e.points.iter().all(within) => {}
             s if slab || s == Surface::Concrete => {
+                if !slab {
+                    brush.on = on_slabs;
+                }
                 let slabs = ground::slabs_from(&b.roads, ix);
                 joints(&mut brush, &road, slabs, yards, m);
             }
             Surface::Asphalt => {
                 let name = e.name.map(|n| b.roads.names[n as usize].as_str());
+                brush.on = off_slabs;
                 asphalt(&mut brush, &road, name, plan.taken(ix), &mut dice, m);
+                if e.link {
+                    // Turn lanes begin on the slabs of their street.
+                    brush.on = on_slabs;
+                    let slabs = ground::slabs_from(&b.roads, ix);
+                    joints(&mut brush, &road, slabs, yards, m);
+                }
             }
             _ => {}
+        }
+        brush.on = on_road;
+        if markings::rebuilt(e) {
+            anew(&mut brush, &road, plan.taken(ix), m);
         }
         oil(&mut brush, &road, yards, m);
         if e.class == RoadClass::Motorway {
@@ -210,7 +247,13 @@ pub fn build(
             grates(&mut brush, b, &road, plan, m);
         }
     }
-    let mut brush = Brush { out, drape, origin };
+    let mut brush = Brush {
+        out,
+        drape,
+        plan,
+        origin,
+        on: on_road,
+    };
     for line in median::feet(b, part, origin) {
         swept(&mut brush, &line, m);
     }
@@ -456,6 +499,85 @@ fn between(
     }
 }
 
+/// What a year leaves on new asphalt: the seam between two passes of the paver,
+/// and streaks where crews ground off lines which they moved.
+fn anew(brush: &mut Brush, road: &Road, taken: [f64; 2], m: &GroundMaterials) {
+    const GROUND_OFF: [f32; 4] = [0.5, 0.5, 0.48, 0.4];
+    let e = road.e;
+    let (from, to) = (taken[0], road.r.len() - taken[1]);
+    if to - from < 4.0 {
+        return;
+    }
+    let n = ((to - from) / 1.5).ceil() as usize;
+    let at = |k: usize| from + (to - from) * k as f64 / n as f64;
+    for forward in [true, false] {
+        // The innermost line with a lane for cars on the outside.
+        let outer = |i: usize| if forward { i + 1 } else { i };
+        let mut lines = 0..e.lanes.len().saturating_sub(1);
+        let line = |&i: &usize| {
+            let moving = |l: LaneKind| matches!(l, LaneKind::Drive | LaneKind::Bus);
+            let pair = [&e.lanes[i], &e.lanes[i + 1]];
+            pair.iter().all(|l| l.forward == forward && moving(l.kind))
+                && e.lanes[outer(i)].kind == LaneKind::Drive
+        };
+        let found = if forward {
+            lines.find(line)
+        } else {
+            lines.rfind(line)
+        };
+        let Some(i) = found else {
+            continue;
+        };
+        let out = if forward { 1.0 } else { -1.0 };
+        let middle = |s: f64| {
+            let edge = f64::from(e.lane_offset(i)) + f64::from(e.lanes[i].width) / 2.0;
+            edge + road.drift.lane(i, s)
+        };
+        let place = |s: f64, o: f64| road.at(s, middle(s) + out * o).0;
+        // Noise over the ground continues from one edge to the next.
+        let seam: Vec<_> = (0..=n)
+            .map(|k| {
+                let s = at(k);
+                let w = brush.world(place(s, 0.5));
+                let sway = value(w, 9.0, 61) - 0.5 + 0.3 * (value(w, 2.5, 62) - 0.5);
+                let open = 0.35 + 0.65 * value(w, 5.0, 63);
+                (place(s, 0.5 + 0.3 * f64::from(sway)), 0.025, open)
+            })
+            .collect();
+        brush.strip(m.sealant, &seam, [1.0, 1.0, 1.0, 0.8]);
+
+        // Crews moved lines in some blocks only.
+        let faint = |p: DVec2| {
+            let w = brush.world(p);
+            let block = ((value(w, 140.0, 64) - 0.5) / 0.15).clamp(0.0, 1.0);
+            block * (0.25 + 0.75 * value(w, 1.7, 65))
+        };
+        let streak = |s: f64, o: f64, width: f64| {
+            let p = place(s, o);
+            (p, width, faint(p))
+        };
+        let beside: Vec<_> = (0..=n).map(|k| streak(at(k), -0.24, 0.12)).collect();
+        let mut old = vec![beside];
+        let mut s = from + 5.0;
+        while s + 3.0 < to {
+            old.push(
+                [0.0, 1.0, 2.0, 3.0]
+                    .map(|d| streak(s + d, 1.5, 0.1))
+                    .to_vec(),
+            );
+            s += 12.2;
+        }
+        for line in old {
+            // Ends the strips where no paint lay.
+            for run in line.chunk_by(|a, b| a.2 > 0.0 && b.2 > 0.0) {
+                if run.len() > 1 {
+                    brush.strip(m.stain, run, GROUND_OFF);
+                }
+            }
+        }
+    }
+}
+
 /// Trenches to a building's pipes, and lanes milled and filled again, outside
 /// of the ends which junctions have `taken`.
 fn repairs(
@@ -499,7 +621,9 @@ fn repairs(
         let at = |k: usize, o: f64| road.at(a + (b - a) * k as f64 / n as f64, o).0;
         for k in 0..n {
             let q = [at(k, from), at(k + 1, from), at(k + 1, to), at(k, to)];
-            if q.iter().any(|p| near(*p)) {
+            let middle = q.iter().sum::<DVec2>() / 4.0;
+            let renewed = q.iter().chain([&middle]).any(|p| brush.plan.renewed(*p));
+            if q.iter().any(|p| near(*p)) && !renewed {
                 brush.polygon(m.patch, &q, [shade, shade, shade, 0.95], LIFT);
             }
         }
@@ -544,7 +668,7 @@ fn oil(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
                     0.0
                 };
                 let patchy = 0.55 + 0.9 * value(brush.world(p), 11.0, 41);
-                (0.10 + 0.20 * queue as f32) * traffic * patchy
+                (0.05 + 0.20 * queue as f32) * traffic * patchy
             };
             let (sa, sb) = (strength(s0, a), strength(s1, b));
             // Soft across: clear at the sides, dark in the middle.
@@ -766,7 +890,14 @@ fn covers(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials) 
                 .map(|k| p + DVec2::from_angle(k as f64 / 14.0 * TAU) * r)
                 .collect()
         };
-        if big {
+        if big && markings::rebuilt(road.e) {
+            // Crews cut a wide circle to raise the frame to the new surface.
+            const CUT: f64 = 0.85;
+            let mut cut: Vec<_> = ring(CUT).iter().map(|&p| (p, 0.07, 1.0)).collect();
+            cut.push(cut[0]);
+            brush.polygon(m.stain, &ring(CUT), [0.4, 0.4, 0.39, 0.08], LIFT);
+            brush.strip(m.stain, &cut, [0.45, 0.45, 0.44, 0.35]);
+        } else if big {
             // Collar of newer asphalt around the frame.
             brush.polygon(m.patch, &ring(radius + 0.26), [0.9, 0.9, 0.9, 0.9], LIFT);
         }

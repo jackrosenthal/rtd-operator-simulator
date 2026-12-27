@@ -162,8 +162,8 @@ impl Open {
         if self.benchmark.is_some() {
             return 0;
         }
-        let away = !self.game.playing() && !self.game.flying();
-        if !self.focused && away && !self.game.opening() {
+        let busy = self.game.playing() || self.game.flying() || self.game.racing();
+        if !self.focused && !busy && !self.game.opening() {
             return 5;
         }
         let limit = self.game.frame_limit();

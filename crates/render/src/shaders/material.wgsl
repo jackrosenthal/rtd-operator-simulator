@@ -34,6 +34,22 @@ struct Mapped {
     planar: bool,
 }
 
+// Samples ground which reaches the horizon.  Pixels there are up to a hundred
+// times longer than wide, and the sampler alone would blur them both ways.
+fn sample_far(id: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
+    let upright = dot(dy, dy) > dot(dx, dx);
+    let long = select(dx, dy, upright);
+    let short = select(dy, dx, upright);
+    let taps = clamp(ceil(length(long) / max(length(short), 1e-9) / 3.0), 1.0, 12.0);
+    var sum = vec4f(0.0);
+    for (var i = 0.5; i < taps; i += 1.0) {
+        // Images which fill a layer would repeat past the edge.
+        let at = clamp(uv + long * view.footprint * (i / taps - 0.5), vec2f(0.0), vec2f(1.0));
+        sum += sample_image(id, at, short, long / taps, true);
+    }
+    return sum / taps;
+}
+
 // Geometric mean of a pixel's sides on the surface, where `p` lies.
 fn pixel_size(p: vec3f) -> f32 {
     return sqrt(length(dpdx(p)) * length(dpdy(p))) * view.footprint;
@@ -193,7 +209,7 @@ fn unevenness(s: ptr<function, Surf>, layer: u32, flags: u32, uv: vec2f, blot: v
 // the road, where whole numbers are the middles of lanes.  `stones` is the
 // height above the texture's mean.  `slope` tells how the place
 // across the road changes along `dx` and `dy`.
-fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f, slope: vec2f) {
+fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place: vec3f, old: f32, fast: bool, blot: vec4f, fine: vec4f, pixel: f32, dx: vec2f, dy: vec2f, slope: vec2f) {
     // Averages over larger pixels vary less, but the eye still sees the grain.
     // Fresh binder covers the stones, so that new asphalt soon looks smooth.
     let worn_grain = mix(4.5, 7.0, smoothstep(0.004, 0.03, pixel)) * saturate(1.5 - pixel * 14.0) * 0.85;
@@ -231,10 +247,10 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
             // Oil and rubber darken long patches elsewhere.
             (*s).albedo *= 1.0 - 0.07 * smoothstep(0.5, 0.68, long.g * 0.6 + broad.g * 0.4) * (1.0 - scuff) * on;
         } else {
-            (*s).albedo *= 1.0 + path * mix(0.1, 0.18, old);
+            (*s).albedo *= 1.0 + path * mix(0.07, 0.13, old);
             // Engines drip between the paths.
             let oil = exp(-pow(x / 0.13, 2.0)) * on * distinct;
-            (*s).albedo *= 1.0 - oil * (0.12 + 0.36 * streak.b);
+            (*s).albedo *= 1.0 - oil * 0.34 * smoothstep(0.3, 0.75, streak.b);
         }
         (*s).roughness *= 1.0 - 0.16 * path;
         (*s).normal = normalize(mix((*s).normal, (*s).geometric, 0.5 * path));
@@ -269,9 +285,11 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
         // Beyond the lanes, grit collects, and parked cars drip.
         let beyond = max(-0.5 - lanes.y, lanes.y - count + 0.5) * meter;
         // In a crossing, that place is the other street.
-        let calm = smoothstep(-0.4, 0.7, beyond) * smoothstep(0.0, 0.6, distinct);
+        let calm = smoothstep(0.08, 0.8, beyond) * smoothstep(0.55, 0.95, distinct);
         let grit = calm * smoothstep(0.3, 0.62, streak.b * 0.6 + fine.r * 0.4);
-        (*s).albedo = mix((*s).albedo, vec3f(0.2, 0.18, 0.15) * (0.75 + 0.5 * height), select(0.6, 0.15, old < 0.0) * grit);
+        // Sweepers and fast traffic keep the shoulders of freeways cleaner.
+        let dust = select(vec3f(0.2, 0.18, 0.15), vec3f(0.18, 0.176, 0.168), fast);
+        (*s).albedo = mix((*s).albedo, dust * (0.75 + 0.5 * height), select(select(0.6, 0.2, fast), 0.15, old < 0.0) * grit);
         (*s).roughness = mix((*s).roughness, 1.0, grit);
         let drip = calm * smoothstep(0.6, 0.72, fine.g * 0.7 + blot.a * 0.35);
         (*s).albedo *= 1.0 - 0.28 * drip;
@@ -327,6 +345,43 @@ fn joints(s: ptr<function, Surf>, c: vec4f, uv: vec2f, t: vec3f, b: vec3f, pixel
         let shade = step(0.0, -drop) * (1.0 - smoothstep(0.0, wide * 0.6, -drop)) * (0.03 / wide);
         (*s).albedo *= 1.0 - 0.45 * shade;
     }
+}
+
+// Wear of a curb, of the edge of a platform, or of a gutter, whose `uv.y` is 0
+// at the foot of the curb, and at the top of the edge.
+fn curbs(s: ptr<function, Surf>, kind: u32, uv: vec2f, place: vec3f, blot: vec4f, pixel: f32) {
+    let near = 1.0 - smoothstep(0.03, 0.12, pixel);
+    let spots = tile_noise(place / 2.0 + 0.31, pixel / 2.0);
+    // The round edge belongs to the face, too.
+    let face = 1.0 - smoothstep(0.75, 1.0, (*s).geometric.z);
+    // Water leaves dirt at the joints.
+    let off = abs(uv.x - round(uv.x / 3.0) * 3.0);
+    var grime = 0.75 * near * (1.0 - smoothstep(0.02, 0.06 + 0.3 * spots.g, off));
+    if kind == 114u {
+        let far = -uv.y / 0.45;
+        let silt = 1.0 - smoothstep(0.1, 0.75, far + (spots.r - 0.45) * 1.3 + (blot.g - 0.45) * 0.9);
+        (*s).albedo = mix((*s).albedo, (*s).albedo * 0.42 + vec3f(0.03, 0.022, 0.013), 0.75 * silt);
+        (*s).roughness = mix((*s).roughness, 1.0, silt);
+    } else if kind == 107u {
+        let down = saturate(-uv.y / 0.3);
+        let run = tile_noise(vec3f(uv.x / 1.3, uv.y / 4.0, 0.37), pixel / 1.3);
+        let blotch = smoothstep(0.36, 0.62, 0.55 * run.r + 0.3 * spots.g + 0.3 * blot.b);
+        grime = max(grime, saturate(0.12 + 0.55 * blotch + 0.45 * down * down));
+        // Broken stone is rough, and catches light on the lower rim.
+        let bite = 0.045 * smoothstep(0.52, 0.7, spots.a) + 0.012 * spots.b;
+        let chip = near * (1.0 - smoothstep(bite * 0.7, bite + 0.004, -uv.y)) * step(0.02, bite);
+        (*s).albedo *= 1.0 - 0.45 * chip;
+        (*s).normal = normalize((*s).normal + vec3f(0.0, 0.0, 0.5) * chip);
+    } else {
+        // Tires rub along the face and the round edge.
+        let rub = tile_noise(vec3f(uv.x / 2.6, place.z / 0.35, 0.61), pixel / 0.7);
+        let scuff = smoothstep(0.46, 0.62, rub.g) * smoothstep(0.35, 0.5, blot.a) * smoothstep(0.0, 0.3, face);
+        grime = max(grime, 0.7 * near * scuff);
+        // The face stays dirtier than the top, which feet and rain clean.
+        grime = max(grime, (0.05 + 0.4 * smoothstep(0.42, 0.66, spots.r)) * mix(0.4, 1.0, face));
+    }
+    (*s).albedo *= 1.0 - vec3f(0.62, 0.64, 0.68) * grime;
+    (*s).roughness = mix((*s).roughness, 1.0, grime);
 }
 
 // Dirt which rain splashes up from the ground, and paint of nearly the same
@@ -1060,13 +1115,15 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         var layer = m.surfaces.x;
         var scale = m.scales.x;
         let upright = abs(n.z) < 0.3;
-        // `CURB` in `kit.rs`.
-        let is_curb = layer == 6u && abs(v.color.a * 255.0 - 106.0) < 0.5;
+        // `CURB`, `EDGE`, and `GUTTER` in `kit.rs`.
+        let curb = u32(v.color.a * 255.0 + 0.5);
+        let is_curb = layer == 6u && (curb == 106u || curb == 107u || curb == 114u);
         let is_clad = m.kind == KIND_STANDARD && m.surfaces.y == NONE && (m.flags & (MAT_WORLD | MAT_OBJECT)) == 0u
             && layer >= 6u && layer <= 22u && v.color.a > 0.39 && v.color.a < 0.95 && (upright || is_curb);
         var clad = vec4f(0.0);
         if is_clad {
             clad = cladding(v.color.a);
+            if is_curb { clad.z = 0.0; }
             if uv.y < clad.z {
                 if clad.w > 0.5 {
                     s.albedo *= 0.42;
@@ -1201,9 +1258,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 // Below 0 for asphalt from this year.
                 let known = m.surfaces.y != NONE || v.color.a < 0.995;
                 let old = select(select(0.7, 1.0 - v.color.a, known), -1.0, fresh);
-                traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
+                traffic(&s, height, height - STONES, select(vec2f(0.0), uv, laned), place, old, !known, blot, fine, pixel, dpdx(v.wrapped.xy) * view.footprint, dpdy(v.wrapped.xy) * view.footprint, vec2f(dpdx(v.uv.y), dpdy(v.uv.y)) * view.footprint);
             }
             if is_clad { joints(&s, clad, uv, t, b, pixel); }
+            if is_curb { curbs(&s, curb, uv, place, blot, pixel); }
             if is_clad && !is_curb {
                 splashes(&s, clad, uv, place, fine, blot, pixel);
                 // The left end of the wall tells buildings apart.
@@ -1243,7 +1301,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     // Color without the surface's texture, which `m.color` makes up for.
     var dye = vertex_tint * tint;
     if m.maps.x != NONE {
-        let c = sample_image(m.maps.x, uv, uv_dx, uv_dy, true);
+        var c: vec4f;
+        if (m.flags & MAT_LIT_BY_ALPHA) != 0u {
+            c = sample_far(m.maps.x, uv, uv_dx, uv_dy);
+        } else {
+            c = sample_image(m.maps.x, uv, uv_dx, uv_dy, true);
+        }
         if (m.flags & MAT_SECOND_TINT) != 0u {
             s.albedo = m.color * vertex_tint * mix(second_tint(inst, m.flags), tint, c.a);
             if m.kind == KIND_SKIN { scalp = c.a; }
@@ -1277,6 +1340,13 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         s.roughness = mix(s.roughness, select(0.3, 0.6, m.maps.x != NONE), polish);
     }
     s.emissive = m.emissive * inst.emissive;
+    if (m.flags & MAT_LIT_BY_ALPHA) != 0u {
+        // Lamps shine to the side as brightly as down, while the ground which they
+        // stand on narrows.  Trees and houses hide some of them at a low angle.
+        let sine = abs(v.position.z) / max(length(v.position), 1.0);
+        s.emissive *= s.alpha / clamp(sine, 0.33, 1.0);
+        s.alpha = 1.0;
+    }
     if m.maps.w != NONE {
         s.emissive *= sample_image(m.maps.w, uv, uv_dx, uv_dy, true).rgb;
         // Dash lights dim in the dark.
@@ -1692,14 +1762,9 @@ fn is_road(surface: u32) -> bool { return surface < 5u; }
 // Mean height of asphalt in the textures; see `STONES` in `surfaces.rs`.
 const STONES: f32 = 0.6;
 
-// Stains, and winter cracks, most of them sealed with tar.
-fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32, cracked: bool, spots: f32) {
-    let stain = tile_noise(vec3f(p / 4.0, 0.27 + blot.r * 1.3), size / 4.0);
-    (*t).albedo *= 1.0 + (0.4 * stain.r - 0.2) * spots;
-    if !cracked || (frame.features & FEATURE_FULL) == 0u || distance > 60.0 { return; }
-    // Cracks part the pavement into slabs, and follow edges between cells.
-    let bend = tile_noise(vec3f(p / 8.0, 0.13), size / 8.0).rg - 0.5;
-    let q = p / 8.0 + bend * 0.2;
+// The nearest edge between cells of size 1, which repeat after `wrap`: the
+// direction across the edge, the distance, and a random number of the edge.
+fn crack(q: vec2f, wrap: f32) -> vec4f {
     let i = floor(q);
     var first = 9.0;
     var second = 9.0;
@@ -1709,8 +1774,7 @@ fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, di
     var to_b = vec2f(0.0);
     for (var k = 0; k < 9; k++) {
         let c = i + vec2f(f32(k % 3 - 1), f32(k / 3 - 1));
-        // Positions wrap every 256 m.
-        let to = c + 0.15 + 0.7 * hash22(c - floor(c / 32.0) * 32.0) - q;
+        let to = c + 0.15 + 0.7 * hash22(c - floor(c / wrap) * wrap) - q;
         let d = dot(to, to);
         if d < first {
             second = first; b = a; to_b = to_a;
@@ -1720,13 +1784,58 @@ fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, di
         }
     }
     let across = normalize(to_b - to_a);
-    let line = dot((to_a + to_b) * 0.5, across) * 8.0;
     let pair = a + b;
-    let kept = step(0.66, hash21(pair - floor(pair / 64.0) * 64.0));
+    let chance = hash21(pair - floor(pair / (2.0 * wrap)) * 2.0 * wrap);
+    return vec4f(across, dot((to_a + to_b) * 0.5, across), chance);
+}
+
+// Newer asphalt in rectangles which crews cut out of a lot, with tar along the
+// cuts.  Returns how much of the pixel lies on a patch.
+fn patched(t: ptr<function, Texel>, p: vec2f, size: f32) -> f32 {
+    // Positions wrap every 256 m.
+    let q = p / 12.8;
+    let cell = floor(q) - floor(q / 20.0) * 20.0;
+    let h = hash33(vec3f(cell + 0.5, 7.0));
+    if h.x > 0.6 { return 0.0; }
+    let g = hash33(vec3f(cell + 0.5, 11.0));
+    let half_size = vec2f(0.7, 0.6) + vec2f(4.2, 3.2) * g.xy * g.xy;
+    let center = mix(half_size + 0.2, 12.6 - half_size, vec2f(g.z, h.y));
+    let beyond = abs(fract(q) * 12.8 - center) - half_size;
+    let outside = max(beyond.x, beyond.y);
+    let soft = max(0.015, size);
+    let inside = 1.0 - smoothstep(-soft, soft, outside);
+    let tar = (1.0 - smoothstep(0.03, 0.03 + soft, abs(outside))) * min(0.07 / soft, 1.0);
+    (*t).albedo *= mix(1.0, mix(0.6, 0.9, h.z), inside) * (1.0 - 0.55 * tar);
+    return inside;
+}
+
+// Stains, and winter cracks, most of them sealed with tar.
+fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32, cracked: bool, spots: f32) {
+    let stain = tile_noise(vec3f(p / 4.0, 0.27 + blot.r * 1.3), size / 4.0);
+    (*t).albedo *= 1.0 + (0.4 * stain.r - 0.2) * spots;
+    if !cracked || (frame.features & FEATURE_FULL) == 0u { return; }
+    let whole = 1.0 - patched(t, p, size);
+    if distance > 60.0 { return; }
+    let bend = tile_noise(vec3f(p / 8.0, 0.13), size / 8.0).rg - 0.5;
+    // Old asphalt breaks up into small pieces in places.
+    let broken = smoothstep(0.5, 0.68, blot.g) * whole * smoothstep(30.0, 18.0, distance);
+    if broken > 0.0 {
+        let jag = tile_noise(vec3f(p, 0.71), size).rg - 0.5;
+        let piece = crack(p / 0.32 + bend * 1.5 + jag * 0.3, 800.0);
+        let thin = max(0.006, size);
+        let hair = step(0.25, piece.w) * (1.0 - smoothstep(0.002, 0.002 + thin, piece.z * 0.32)) * min(0.008 / thin, 1.0) * broken;
+        (*t).albedo *= 1.0 - 0.6 * hair;
+        (*t).height -= 0.3 * hair;
+    }
+    // Cracks part the pavement into slabs.
+    let slab = crack(p / 8.0 + bend * 0.2, 32.0);
+    let across = slab.xy;
+    let line = slab.z * 8.0;
+    let kept = step(0.66, slab.w);
     // A line thinner than a pixel covers a share of the pixel.
     let pixel = length(vec2f(dot(dx, across), dot(dy, across)));
     let soft = max(0.02, pixel);
-    let tar = kept * (1.0 - smoothstep(0.014, 0.014 + soft, line)) * min(0.05 / soft, 1.0) * smoothstep(60.0, 40.0, distance);
+    let tar = kept * (1.0 - smoothstep(0.014, 0.014 + soft, line)) * min(0.05 / soft, 1.0) * whole * smoothstep(60.0, 40.0, distance);
     (*t).albedo = mix((*t).albedo, vec3f(0.026), tar * 0.8);
     (*t).orm.g = mix((*t).orm.g, 0.72, tar);
     (*t).height = mix((*t).height, 1.0, tar);

@@ -432,32 +432,14 @@ fn outside(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
 
 /// Black panels between the windows.
 fn band(b: &mut Builder, p: &Plan) {
-    let shell = &p.skin.shell;
     let d = &p.doors;
-    let left = [[1.70, 12.94]];
+    window_band(b, &p.skin, false, BAND, &[[1.70, 12.94]]);
     let right = [
         [1.66, d[0][0] - 0.16],
         [d[0][1] + 0.12, d[1][0] - 0.12],
         [d[1][1] + 0.12, d[2][0] - 0.12],
     ];
-    for (side, runs) in [(false, &left[..]), (true, &right[..])] {
-        let mut r = Region::default();
-        for &[a, c] in runs {
-            let q = Region::rounded(v2(a, BAND[0]), v2(c, BAND[1]), 0.02, 2);
-            r.shapes.extend(q.shapes);
-        }
-        let mut holes = Region::default();
-        for w in &p.skin.layout(side).windows {
-            holes.shapes.extend(w.opening(b.segs(6, 1)).shapes);
-        }
-        b.set(Mat::Gloss, 0x0b0c0d);
-        b.sheet(
-            &shell.side_patch(side),
-            &r.minus(&holes),
-            0.002,
-            rim(0.0, 0.0),
-        );
-    }
+    window_band(b, &p.skin, true, BAND, &right);
 }
 
 fn bumpers(b: &mut Builder, shell: &Shell) {

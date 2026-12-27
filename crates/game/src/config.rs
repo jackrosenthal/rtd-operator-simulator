@@ -1,5 +1,6 @@
 //! Settings which the player changes, saved as TOML.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
@@ -16,6 +17,7 @@ pub struct Config {
     pub graphics: Graphics,
     pub sound: Sound,
     pub play: Play,
+    pub race: Race,
     pub assists: Assists,
     pub steering: Steering,
     pub bindings: Bindings,
@@ -37,8 +39,67 @@ pub struct Flags {
     /// Read the places for --places from this file.
     #[arg(long, value_name = "FILE", help_heading = "Development")]
     pub flights: Option<PathBuf>,
+    /// Read where vehicles stand while the player picks one from this file.
+    #[arg(long, value_name = "FILE", help_heading = "Development")]
+    pub stands: Option<PathBuf>,
+    #[command(flatten)]
+    pub net: Net,
     #[command(flatten)]
     pub gpu: GpuArgs,
+}
+
+/// The local network of a bus race.
+#[derive(clap::Args, Clone, Copy, Debug, PartialEq)]
+pub struct Net {
+    /// UDP port at which this game hosts a bus race.
+    #[arg(long, value_name = "PORT", default_value_t = rtd_race::net::PORT)]
+    pub race_port: u16,
+    /// Milliseconds by which bus races send everything late, to try a slow
+    /// network.
+    #[arg(
+        long,
+        value_name = "MS",
+        default_value_t = 0.0,
+        help_heading = "Development"
+    )]
+    pub race_delay: f32,
+    /// Milliseconds by which that delay varies.
+    #[arg(
+        long,
+        value_name = "MS",
+        default_value_t = 0.0,
+        help_heading = "Development"
+    )]
+    pub race_jitter: f32,
+    /// Percent of the packets which bus races lose.
+    #[arg(
+        long,
+        value_name = "PERCENT",
+        default_value_t = 0.0,
+        help_heading = "Development"
+    )]
+    pub race_loss: f32,
+}
+
+impl Default for Net {
+    fn default() -> Self {
+        Self {
+            race_port: rtd_race::net::PORT,
+            race_delay: 0.0,
+            race_jitter: 0.0,
+            race_loss: 0.0,
+        }
+    }
+}
+
+impl Net {
+    pub fn rough(&self) -> rtd_race::net::Rough {
+        rtd_race::net::Rough {
+            delay: self.race_delay,
+            jitter: self.race_jitter,
+            loss: self.race_loss,
+        }
+    }
 }
 
 impl Default for Flags {
@@ -47,6 +108,8 @@ impl Default for Flags {
             folder: files::config_dir(),
             shots: None,
             flights: None,
+            stands: None,
+            net: Net::default(),
             gpu: GpuArgs::default(),
         }
     }
@@ -260,6 +323,17 @@ pub struct Play {
     pub lessons: Vec<String>,
     /// The game has offered the training.
     pub training_offered: bool,
+    /// What the player drives instead of the schedule's vehicle, by the route's
+    /// short name.
+    pub picks: BTreeMap<String, Pick>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pick {
+    /// Id of the vehicle type.
+    pub vehicle: String,
+    /// Id of the livery.
+    pub livery: String,
 }
 
 impl Default for Play {
@@ -276,8 +350,20 @@ impl Default for Play {
             drone_departures: false,
             lessons: Vec::new(),
             training_offered: false,
+            picks: BTreeMap::new(),
         }
     }
+}
+
+/// What the player chose for the last bus race.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Race {
+    /// How the others see the player.
+    pub name: String,
+    /// Address of a host, as the player typed that.
+    pub address: String,
+    pub pick: Option<Pick>,
 }
 
 /// What the game does for the operator.  Everything off is the real job.

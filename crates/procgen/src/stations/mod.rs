@@ -16,7 +16,6 @@ mod lynx;
 pub(crate) mod mccaslin;
 mod platforms;
 pub(crate) mod plaza;
-mod shell;
 mod signs;
 mod stops;
 pub(crate) mod table_mesa;
@@ -28,7 +27,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use geo::{LineString, Simplify};
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
-use rtd_core::world::{AreaKind, Building, Prop, PropKind, RoadClass, RoadEdge, Tile};
+use rtd_core::world::{
+    AreaKind, Building, Prop, PropKind, RailSpeedSign, RoadClass, RoadEdge, Tile,
+};
 use rtd_world::surface::{Ground, TileSurface};
 use rtd_world::{Fixed, Obstacle, ObstacleKind};
 use serde::Deserialize;
@@ -39,7 +40,6 @@ use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
 use crate::streets::{Streets, Track};
 pub(crate) use concourse::door_leaf;
-pub use garages::{Stall, stalls};
 pub(crate) use stops::title;
 
 /// What riders and signs need to know of every stop.
@@ -49,7 +49,9 @@ pub struct Service {
     /// Ids of rail stops, by 256 m cell.
     rail: HashMap<(i32, i32), Vec<String>>,
     /// Pieces of the paths of buses, by 256 m cell.
-    buses: HashMap<(i32, i32), Vec<[Vec2; 2]>>,
+    buses: HashMap<(i32, i32), Vec<[Vec3; 2]>>,
+    /// Limits to post beside the tracks.
+    pub limits: Vec<RailSpeedSign>,
     /// Canopies of commuter rail platforms.
     canopies: Vec<commuter::Canopy>,
 }
@@ -198,16 +200,28 @@ impl Service {
         // Many routes share streets.
         let mut seen = HashSet::new();
         for i in shapes {
-            /// Meters by which a piece may miss the path.
-            const MISS: f32 = 0.1;
-            let path = net.shapes[i].path.iter().map(|p| (p[0], p[1]));
-            let path = LineString::from_iter(path).simplify(MISS);
-            for w in path.0.windows(2) {
-                let piece = [w[0], w[1]].map(|c| Vec2::new(c.x, c.y));
-                if !seen.insert(piece.map(|p| (p * 10.0).round().as_ivec2())) {
+            /// Meters by which a piece may miss the path, across and in height.
+            const MISS: [f32; 2] = [0.1, 1.0];
+            let path = &net.shapes[i].path;
+            let plan = LineString::from_iter(path.iter().map(|p| (p[0], p[1])));
+            let mut gone = 0.0;
+            let heights = path.iter().enumerate().map(|(i, p)| {
+                let last = Vec3::from(path[i.saturating_sub(1)]);
+                gone += last.distance(Vec3::from(*p));
+                (gone, p[2])
+            });
+            let heights = LineString::from_iter(heights);
+            let kept: BTreeSet<usize> = [plan.simplify_idx(MISS[0]), heights.simplify_idx(MISS[1])]
+                .into_iter()
+                .flatten()
+                .collect();
+            let kept: Vec<Vec3> = kept.into_iter().map(|i| path[i].into()).collect();
+            for w in kept.windows(2) {
+                let piece = [w[0], w[1]];
+                if !seen.insert(piece.map(|p| (p * 10.0).round().as_ivec3())) {
                     continue;
                 }
-                let [a, b] = piece;
+                let [a, b] = piece.map(Vec3::truncate);
                 for c in cells(a.min(b), a.max(b)) {
                     out.buses.entry(c).or_default().push(piece);
                 }
@@ -218,12 +232,24 @@ impl Service {
 
     /// Meters from `p` to the middle of the closest bus which passes, up to
     /// `reach`.
-    pub(crate) fn bus(&self, p: Vec2, reach: f32) -> f32 {
+    pub(crate) fn bus(&self, p: Vec3, reach: f32) -> f32 {
+        self.buses(p, reach).map(Vec2::length).fold(reach, f32::min)
+    }
+
+    /// Ways from `p` to the pieces of the paths of buses within `reach`.  Buses
+    /// on a bridge over `p` or on a street below do not count.
+    pub(crate) fn buses(&self, p: Vec3, reach: f32) -> impl Iterator<Item = Vec2> {
+        /// Meters from one level to the next.
+        const LEVEL: f32 = 4.0;
+        let (p, z) = (p.truncate(), p.z);
         cells(p - reach, p + reach)
-            .filter_map(|c| self.buses.get(&c))
+            .filter_map(move |c| self.buses.get(&c))
             .flatten()
-            .map(|[a, b]| segment(p, *a, *b).0)
-            .fold(reach, f32::min)
+            .filter_map(move |[a, b]| {
+                let (far, t) = segment(p, a.truncate(), b.truncate());
+                let q = a.lerp(*b, t);
+                (far < reach && (q.z - z).abs() < LEVEL).then_some(q.truncate() - p)
+            })
     }
 
     pub(crate) fn stop(&self, id: &str) -> Option<&Stop> {
@@ -371,7 +397,8 @@ pub(crate) fn raised(b: &Building) -> bool {
 
 /// Share of the sky which the ground at `p` sees, when a hall stands above.
 pub(crate) fn sky(p: Vec3) -> Option<u8> {
-    airport::sky(p).or_else(|| civic::sky(p))
+    let halls = [airport::sky, civic::sky, garages::sky];
+    halls.iter().find_map(|sky| sky(p))
 }
 
 /// Whether the curb at `p` has yellow paint.
@@ -437,6 +464,7 @@ pub(crate) fn solids(
     out.extend(boulder::solids(tile.id));
     out.extend(airport::solids(tile.id));
     out.extend(grates::solids(tile.id, surface));
+    out.extend(garages::solids(tile.id));
     let decks = surface.decks.iter();
     out.extend(decks.flat_map(|d| platforms::solids(tile, d, streets, service)));
     out.extend(mccaslin::solids(tile.id, surface));

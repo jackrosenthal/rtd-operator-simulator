@@ -633,7 +633,7 @@ pub fn norlin(s: &mut Stage) {
         window: [1.5, 2.7],
         frame: "e4dac6".into(),
         lights: 2,
-        ..solid("Stone", "cfae94", "9c5a42")
+        ..solid("Sandstone", "ffffff", "9c5a42")
     };
     let wing = |a: [f32; 2], z: [f32; 2]| points(&[a, [z[0], a[1]], z, [a[0], z[1]]]);
     // Klauder's library to the west, with a round reading room behind, and the

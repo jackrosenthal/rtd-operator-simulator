@@ -26,6 +26,7 @@ mod glide;
 mod ground;
 mod gtfs;
 mod halls;
+mod hop;
 mod imagery;
 mod inspect;
 mod islands;

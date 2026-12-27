@@ -5,7 +5,8 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use glam::{DVec3, Vec2, Vec3};
 use rtd_render::{MaterialId, Surface};
 
-use super::{Rest, RestKind, transit};
+use super::plaza::{Animal, Kiosk};
+use super::{Rest, RestKind, pearl, plaza, transit};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
 
@@ -21,8 +22,15 @@ pub enum Item {
     Cobra {
         tall: bool,
     },
+    /// Black post which bends into the arm, on the large streets of Boulder;
+    /// a pair stands in a median and lights both sides.
+    Swept {
+        pair: bool,
+    },
     /// Near-black post with a straight arm, along East Colfax.
     Slim,
+    /// The same with a very short arm: Broadway in downtown Boulder.
+    Stub,
     /// Tall light beside a freeway, in black near Boulder.
     HighwayLight {
         black: bool,
@@ -45,7 +53,58 @@ pub enum Item {
     Mall,
     /// Downtown Boulder's globes on stone piers.
     Globe,
+    /// Pearl Street's post with five globes, or three and banners.
+    Globes {
+        banners: bool,
+    },
+    /// The courthouse lawn's post with one globe.
+    SingleGlobe,
+    /// Four pipes on a stone pier, with flowerpots or banners.
+    Column {
+        tall: bool,
+        pots: bool,
+    },
+    /// Wood bench, with room for people on both sides without a back.
+    Slats {
+        back: bool,
+    },
+    SlatChair,
+    /// Column of posters.
+    Posters,
+    /// Bars around the trunk of a young tree.
+    Guard,
+    Urn {
+        dark: bool,
+    },
+    /// Trash and recycling in one case.
+    Bins,
+    StreetClock,
+    BoxClock,
+    Kiosk(Kiosk),
+    Animal(Animal),
+    Elk,
+    Monolith,
+    Soldier,
+    /// Tapered memorial stone.
+    Stele,
+    Fountain,
+    Bandshell,
+    /// Seat before the bandshell.
+    Plank,
+    /// Black flagpole.
+    Pole {
+        nation: bool,
+    },
     PostTop,
+    /// The University of Colorado's: a wide cone on the arm of a black post.
+    Cone,
+    /// University Hill's: a glass cup on a black post.
+    Tulip,
+    /// Twenty Ninth Street's: a bell on the arm of a rust-brown post, with a
+    /// banner on the other side.
+    Bell {
+        banner: bool,
+    },
     StopSign {
         all_way: bool,
     },
@@ -83,9 +142,21 @@ pub enum Item {
     Bin {
         blue: bool,
     },
+    /// Drum of dark slats with a dome.
+    SlatBin,
     Hydrant,
     Bollard,
+    /// Fir around the post of a lamp, with a red bow.
+    Garland,
+    /// Tower of a bridge with a globe on top.
+    Pylon,
+    /// String of lights around a trunk; `pearl::TRUNK` is the radius.
+    TreeLights,
     BikeRack,
+    /// Black arch for two bikes.
+    BikeHoop,
+    /// Yellow post at the end of a median.
+    MedianPost,
     /// Points along +x.  White; tint the instance.
     Bike,
     /// Thin post with rules for the curb.
@@ -95,6 +166,12 @@ pub enum Item {
         green: bool,
     },
     Flagpole,
+    /// Before Folsom Field.
+    BannerPole,
+    /// Bronze statue before Folsom Field.
+    Bison,
+    /// Over the stairs to the underpass at College Avenue.
+    StairVault,
     ParkingMeter,
     NewsBox(u8),
     Planter,
@@ -134,6 +211,15 @@ pub enum Item {
     /// 0 is the horizontal bar, 1 the triangle, and 2 the vertical bar.
     Bar(u8),
     CabinetTall,
+    /// Speed limit for trains.
+    RailLimit {
+        mph: u8,
+        /// Limit of the track which leaves the straight one at a switch, and
+        /// whether to the left.
+        branch: Option<(bool, u8)>,
+        mount: Mount,
+        commuter: bool,
+    },
     GateMast,
     GateFlashers,
     /// One side's lamp of a flashing pair: 0 or 1.
@@ -154,6 +240,10 @@ pub enum Item {
     ShelterVault(Option<u8>),
     /// Boulder's.
     ShelterBlue,
+    /// The University of Colorado's.
+    ShelterHip,
+    /// Steep pyramid on four posts, turned so that a corner points along +x.
+    Pyramid,
     /// Downtown's; the number picks the poster.
     ShelterGlass(u8),
     /// West Colfax's.
@@ -168,6 +258,19 @@ pub enum Item {
         color: u32,
         head: PlatformHead,
     },
+}
+
+/// What holds up a sign beside the tracks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Mount {
+    /// A pole of the overhead wires, on the origin.  The sign hangs toward
+    /// the track, which may lie to the left of a viewer.
+    Pole {
+        left: bool,
+    },
+    Post,
+    /// A post over a sidewalk, with room to walk below.
+    Walk,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -207,6 +310,108 @@ pub fn galvanized() -> Skin {
     Skin::new(Surface::MetalGalvanized.into(), GALVANIZED)
 }
 
+/// Steel of Twenty Ninth Street.
+const RUST: Color = rgb(0x5f3a30);
+
+fn bell(b: &mut Builder, p: &Palette, banner: bool, fine: bool) {
+    const TOP: f32 = 5.6;
+    const ARM: f32 = 4.75;
+    const REACH: f32 = 0.55;
+    let rust = p.painted(RUST);
+    let sides = if fine { 12 } else { 5 };
+    let base = Skin::new(Surface::ConcreteWall.into(), rgb(0xe0a860));
+    b.tube(
+        base,
+        -Vec3::Z * 0.2,
+        Vec3::Z * 0.75,
+        0.24,
+        0.24,
+        sides,
+        true,
+    );
+    b.tube(
+        rust,
+        Vec3::Z * 0.75,
+        Vec3::Z * 0.83,
+        0.15,
+        0.13,
+        sides,
+        true,
+    );
+    b.tube(rust, Vec3::Z * 0.8, Vec3::Z * TOP, 0.07, 0.07, sides, true);
+    for up in [ARM, ARM + 0.3] {
+        let from = Vec3::new(0.0, 0.0, up);
+        b.tube(rust, from, from + Vec3::X * REACH, 0.025, 0.025, 6, true);
+    }
+    let end = Vec3::new(REACH, 0.0, ARM + 0.34);
+    b.tube(rust, end, end - Vec3::Z * 0.62, 0.035, 0.035, 6, true);
+    let lens = Vec3::new(REACH, 0.0, 4.2);
+    b.lathe(
+        rust,
+        lens,
+        &[
+            (0.33, 0.0),
+            (0.33, 0.03),
+            (0.24, 0.12),
+            (0.12, 0.24),
+            (0.1, 0.36),
+        ],
+        if fine { 16 } else { 8 },
+    );
+    b.disc(
+        p.lamp(Lamp::Street),
+        lens + Vec3::Z * 0.01,
+        -Vec3::Z,
+        0.3,
+        sides,
+    );
+    if banner {
+        let cloth = p.flat(rgb(0x7f3b46));
+        let f = Frame::wall(Vec3::ZERO, Vec3::X);
+        b.rect(cloth, &f, -0.72, -0.1, 2.9, 4.4, 0.004);
+        b.rect(cloth, &f.flipped(), 0.1, 0.72, 2.9, 4.4, 0.004);
+        for up in [2.9, 4.4] {
+            let from = Vec3::new(0.0, 0.0, up);
+            b.tube(rust, from, from - Vec3::X * 0.75, 0.015, 0.015, 4, true);
+        }
+    }
+}
+
+fn slat_bin(b: &mut Builder, p: &Palette, fine: bool) {
+    const R: f32 = 0.3;
+    let black = p.painted(BLACK);
+    let n = if fine { 24 } else { 8 };
+    let dark = p.flat(rgb(0x121314));
+    b.tube(
+        dark,
+        Vec3::Z * 0.06,
+        Vec3::Z * 0.86,
+        R - 0.03,
+        R - 0.03,
+        n,
+        true,
+    );
+    if fine {
+        for i in 0..n {
+            let out = Vec2::from_angle(i as f32 * TAU / n as f32);
+            let f = Frame::facing((out * R).extend(0.0), out.to_angle());
+            b.rect(black, &f, -0.028, 0.028, 0.05, 0.88, 0.0);
+        }
+    }
+    b.lathe(
+        black,
+        Vec3::Z * 0.86,
+        &[
+            (R + 0.02, 0.0),
+            (R + 0.02, 0.05),
+            (0.24, 0.16),
+            (0.12, 0.22),
+            (0.0, 0.23),
+        ],
+        n,
+    );
+}
+
 /// Height of the bottom of a transit head.
 const BARS: f32 = 2.6;
 
@@ -223,14 +428,22 @@ impl Item {
         let (ahead, benches, walls): (f64, &[(f64, f64)], Option<f64>) = match self {
             Item::Bench => (0.07, &[(0.0, 0.9)], None),
             Item::Settee { .. } => (0.07, &[(0.0, SETTEE)], None),
+            Item::Slats { .. } => (0.05, &[(0.0, 1.0)], None),
+            Item::SlatChair => (0.05, &[(0.0, 0.35)], None),
             Item::ShelterVault(_) => (-0.43, &[(-0.35, 1.15)], Some(1.85)),
             Item::ShelterBlue => (-0.4, &[(-0.4, 1.0)], Some(2.0)),
+            Item::Pyramid => (0.07, &[(0.0, 0.9)], None),
+            Item::ShelterHip => (
+                -0.58,
+                &[(0.0, 1.2)],
+                Some(f64::from(super::campus::SHELTER)),
+            ),
             Item::ShelterGlass(_) => (-0.4, &[(-0.5, 1.0)], Some(2.1)),
             Item::ShelterRed => (-0.43, &[(0.0, 1.2)], Some(1.95)),
             Item::ShelterOrange => (-0.45, &[(0.0, 1.2)], Some(1.8)),
             Item::ShelterLong(_) => (-0.48, &[(-2.6, 0.85), (2.6, 0.85)], None),
             Item::ShelterMaroon => (-2.45, &[(-6.6, 0.95), (0.0, 0.95), (6.6, 0.95)], None),
-            Item::TrashCan | Item::Bin { .. } => {
+            Item::TrashCan | Item::Bin { .. } | Item::SlatBin => {
                 return vec![Rest {
                     kind: RestKind::Can,
                     pos: DVec3::ZERO,
@@ -269,26 +482,43 @@ impl Item {
             Item::Hand | Item::Person | Item::Countdown(_) => &[0.004],
             Item::Cobra { .. }
             | Item::Slim
+            | Item::Stub
+            | Item::Swept { .. }
             | Item::HighwayLight { .. }
             | Item::HighMast
             | Item::Shoebox
             | Item::Pendant => &[0.16, 0.012],
-            Item::Delineator | Item::EdgePost => &[0.03, 0.01],
+            Item::Bandshell | Item::Kiosk(_) | Item::Fountain | Item::Pole { .. } => &[0.12, 0.008],
+            Item::Delineator | Item::EdgePost | Item::MedianPost => &[0.03, 0.01],
+            Item::TreeLights => &[0.14, 0.006],
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
-            Item::Acorn | Item::Mall | Item::Globe | Item::PostTop | Item::Platform { .. } => {
-                &[0.1, 0.01]
-            }
+            Item::Acorn
+            | Item::Bell { .. }
+            | Item::Cone
+            | Item::Tulip
+            | Item::Mall
+            | Item::Globe
+            | Item::Globes { .. }
+            | Item::Pylon
+            | Item::SingleGlobe
+            | Item::Column { .. }
+            | Item::PostTop
+            | Item::Platform { .. } => &[0.1, 0.01],
             Item::Lantern { .. } => &[0.14, 0.02],
             Item::ShelterVault(_)
             | Item::ShelterBlue
+            | Item::ShelterHip
+            | Item::Pyramid
             | Item::ShelterGlass(_)
             | Item::ShelterLong(_)
             | Item::ShelterMaroon
             | Item::ShelterRed
             | Item::ShelterOrange => &[0.12, 0.012],
+            Item::BannerPole | Item::Bison | Item::StairVault => &[0.08, 0.008],
             Item::StopSign { .. }
             | Item::YieldSign { .. }
             | Item::SpeedLimit(_)
+            | Item::RailLimit { .. }
             | Item::OneWay
             | Item::ParkingSign(_)
             | Item::BusShoulder
@@ -311,6 +541,7 @@ impl Item {
                 | Item::Person
                 | Item::Countdown(_)
                 | Item::TreeBed { .. }
+                | Item::TreeLights
                 | Item::WheelStop
         )
     }
@@ -330,6 +561,8 @@ impl Item {
             Item::Cobra { tall: true } => [2.6, 9.1],
             Item::Cobra { tall: false } => [1.9, 7.3],
             Item::Slim => [2.7, 9.4],
+            Item::Stub => [0.5, 9.1],
+            Item::Swept { .. } => [2.6, 9.1],
             Item::HighwayLight { .. } => [3.6, 12.2],
             Item::HighMast => [0.0, 18.3],
             Item::Shoebox => [0.7, 7.4],
@@ -338,7 +571,14 @@ impl Item {
             Item::Lantern { .. } => [0.0, 3.75],
             Item::Mall => [0.0, 3.75],
             Item::Globe => [0.0, 4.35],
+            Item::Globes { .. } => [0.0, 5.0],
+            Item::Pylon => [0.0, 3.68],
+            Item::SingleGlobe => [0.0, 3.6],
+            Item::Column { .. } => [0.0, 4.3],
             Item::PostTop => [0.0, 3.9],
+            Item::Bell { .. } => [0.55, 4.2],
+            Item::Cone => [0.8, 4.5],
+            Item::Tulip => [0.0, 3.9],
             Item::Platform { .. } => [0.0, 4.6],
             _ => return None,
         })
@@ -357,13 +597,17 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             };
             cobra(b, p, s, out, up, sides, fine);
         }
-        Item::Slim => {
+        Item::Slim | Item::Stub => {
             let [out, up] = item.lamp().unwrap();
             let s = p.painted(COLFAX);
             b.tube(s, Vec3::ZERO, Vec3::Z * 0.05, 0.2, 0.2, 4, true);
             b.tube(s, Vec3::Z * 0.04, Vec3::Z * 0.3, 0.14, 0.11, sides, false);
             b.tube(s, Vec3::Z * 0.3, Vec3::Z * up, 0.1, 0.07, sides, true);
             slim_arm(b, p, Vec3::Z * (up - 0.18), Vec3::X, out, fine);
+        }
+        Item::Swept { pair } => {
+            let [out, up] = item.lamp().unwrap();
+            swept(b, p, [out, up], pair, sides, fine);
         }
         Item::HighwayLight { black } => {
             let [out, up] = item.lamp().unwrap();
@@ -660,6 +904,32 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 .collect();
             b.lathe(p.lamp(Lamp::Warm), Vec3::Z * 4.26, &globe, sides.max(8));
         }
+        Item::Globes { banners } => pearl::globes(b, p, banners, fine),
+        Item::SingleGlobe => pearl::single(b, p, fine),
+        Item::Column { tall, pots } => pearl::column(b, p, tall, pots, fine),
+        Item::Slats { back } => pearl::slats(b, p, 1.2, back, fine),
+        Item::SlatChair => pearl::slats(b, p, 0.45, true, fine),
+        Item::Posters => pearl::posters(b, p, fine),
+        Item::Guard => pearl::guard(b, p),
+        Item::Urn { dark } => pearl::urn(b, p, dark, fine),
+        Item::Bins => pearl::bins(b, p, fine),
+        Item::StreetClock => pearl::clock(b, p, fine),
+        Item::BoxClock => pearl::box_clock(b, p, fine),
+        Item::Kiosk(kind) => plaza::kiosk(b, p, kind, fine),
+        Item::Animal(kind) => plaza::animal(b, p, kind, fine),
+        Item::Elk => plaza::elk(b, p, fine),
+        Item::Monolith => plaza::monolith(b, p, fine),
+        Item::Pylon => plaza::pylon(b, p, fine),
+        Item::Soldier => plaza::soldier(b, p, fine),
+        Item::Stele => plaza::stele(b),
+        Item::Fountain => plaza::fountain(b, p, fine),
+        Item::Bandshell => plaza::bandshell(b, fine),
+        Item::Plank => plaza::plank(b, p),
+        Item::BikeHoop => pearl::hoop(b, p, fine),
+        Item::MedianPost => pearl::median_post(b, p, fine),
+        Item::Garland => pearl::garland(b, p, fine),
+        Item::TreeLights => pearl::lights(b, p, fine),
+        Item::Pole { nation } => plaza::pole(b, p, nation, fine),
         Item::PostTop => {
             let s = p.painted(BLACK);
             b.tube(s, Vec3::ZERO, Vec3::Z * 0.12, 0.15, 0.13, sides, true);
@@ -677,6 +947,10 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 sides.max(8),
             );
         }
+        Item::Bell { banner } => bell(b, p, banner, fine),
+        Item::Cone => super::campus::cone(b, p, item.lamp().unwrap(), fine),
+        Item::Tulip => super::campus::tulip(b, p, sides),
+        Item::SlatBin => slat_bin(b, p, fine),
         Item::StopSign { all_way } => {
             post(b, 3.0, fine);
             let f = Frame::facing(Vec3::new(0.045, 0.0, 2.55), 0.0);
@@ -751,6 +1025,12 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             let big = Text::new(Font::Highway, 0.27, BLACK).align(Align::Center);
             p.label(b, &f.moved(0.0, 0.08, 0.004), &mph.to_string(), &big);
         }
+        Item::RailLimit {
+            mph,
+            branch,
+            mount,
+            commuter,
+        } => rail_limit(b, p, mph, branch, mount, commuter, fine),
         Item::Chevron { left } => {
             post(b, 1.95, fine);
             let f = Frame::facing(Vec3::new(0.045, 0.0, 1.55), 0.0);
@@ -858,6 +1138,8 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::Validator => transit::validator(b, p, fine),
         Item::ShelterVault(ad) => transit::vault(b, p, ad, fine),
         Item::ShelterBlue => transit::blue(b, p, fine),
+        Item::ShelterHip => super::campus::shelter(b, p, fine),
+        Item::Pyramid => super::campus::pyramid(b, p, fine),
         Item::ShelterGlass(ad) => transit::glass(b, p, ad, fine),
         Item::ShelterOrange => transit::orange(b, p, fine),
         Item::ShelterLong(ad) => transit::long(b, p, ad, fine),
@@ -1029,6 +1311,9 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             b.sphere(p.gold, Vec3::Z * 10.08, 0.09, sides.max(6));
             flag(b, p, fine);
         }
+        Item::BannerPole => super::campus::banner_pole(b, p, sides),
+        Item::Bison => super::campus::bison(b, p, fine),
+        Item::StairVault => super::campus::stair_vault(b, p, fine),
         Item::ParkingMeter => {
             let s = p.painted(rgb(0x55585a));
             b.tube(
@@ -1476,6 +1761,40 @@ fn cobra(b: &mut Builder, p: &Palette, s: Skin, out: f32, up: f32, sides: u32, f
     }
 }
 
+fn swept(b: &mut Builder, p: &Palette, [out, up]: [f32; 2], pair: bool, sides: u32, fine: bool) {
+    const BEND: f32 = 1.1;
+    let s = p.painted(BLACK);
+    let low = up - 0.35 - BEND;
+    b.tube(s, Vec3::ZERO, Vec3::Z * 0.05, 0.2, 0.2, 4, true);
+    b.tube(s, Vec3::Z * 0.04, Vec3::Z * low, 0.11, 0.075, sides, false);
+    let n = if fine { 6 } else { 2 };
+    for side in if pair { &[1.0f32, -1.0][..] } else { &[1.0] } {
+        let mut path: Vec<Vec3> = (0..=n)
+            .map(|i| {
+                let (sin, cos) = (i as f32 / n as f32 * FRAC_PI_2 * 0.92).sin_cos();
+                Vec3::new(side * BEND * (1.0 - cos), 0.0, low + BEND * sin)
+            })
+            .collect();
+        path.push(Vec3::new(side * (out - 0.3), 0.0, up + 0.03));
+        b.pipe(s, &path, 0.05, if fine { 8 } else { 3 });
+        let span = |a: f32, z: f32| [(side * a).min(side * z), (side * a).max(side * z)];
+        let head = span(out - 0.38, out + 0.3);
+        b.cuboid(
+            s,
+            Vec3::new(head[0], -0.13, up),
+            Vec3::new(head[1], 0.13, up + 0.09),
+        );
+        lamp_panel(
+            b,
+            p.lamp(Lamp::Street),
+            span(out - 0.2, out + 0.27),
+            0.11,
+            up - 0.004,
+            fine,
+        );
+    }
+}
+
 /// Straight arm of East Colfax's lamps from `at` on a post toward the unit
 /// vector `to`, with a flat LED head whose middle is `out` meters away.
 pub(super) fn slim_arm(b: &mut Builder, p: &Palette, at: Vec3, to: Vec3, out: f32, fine: bool) {
@@ -1540,25 +1859,7 @@ fn bend(b: &mut Builder, p: &Palette, [left, winding]: [bool; 2], mph: u8, fine:
         &[[0.09, -0.3], [0.09, -0.05], [0.04, 0.07], [-0.07, 0.17]]
     };
     let path: Vec<Vec2> = path.iter().map(|q| Vec2::new(q[0] * k, q[1])).collect();
-    let ink = f.moved(0.0, 0.0, 0.003);
-    let side = |i: usize| {
-        let a = path[i.saturating_sub(1)];
-        let z = path[(i + 1).min(path.len() - 1)];
-        (z - a).normalize_or(Vec2::Y).perp() * 0.036
-    };
-    for i in 1..path.len() {
-        let (a, z) = (path[i - 1], path[i]);
-        let quad = [a - side(i - 1), z - side(i), z + side(i), a + side(i - 1)];
-        face(b, p.sheeted(BLACK), &ink, &quad);
-    }
-    let tip = path[path.len() - 1];
-    let on = (tip - path[path.len() - 2]).normalize_or(Vec2::Y);
-    let head = [
-        tip - on.perp() * 0.1,
-        tip + on * 0.16,
-        tip + on.perp() * 0.1,
-    ];
-    face(b, p.sheeted(BLACK), &ink, &head);
+    arrow(b, p, &f.moved(0.0, 0.0, 0.003), &path, 1.0);
     let f = f.moved(0.0, -0.95, 0.0);
     plate(
         b,
@@ -1571,6 +1872,108 @@ fn bend(b: &mut Builder, p: &Palette, [left, winding]: [bool; 2], mph: u8, fine:
     p.label(b, &f.moved(0.0, 0.2, 0.004), &mph.to_string(), &t);
     let t = Text::new(Font::Highway, 0.075, BLACK).align(Align::Center);
     p.label(b, &f.moved(0.0, 0.07, 0.004), "M.P.H.", &t);
+}
+
+/// Black arrow along a path, with a line 72 mm wide at a `scale` of 1.
+fn arrow(b: &mut Builder, p: &Palette, f: &Frame, path: &[Vec2], scale: f32) {
+    let side = |i: usize| {
+        let a = path[i.saturating_sub(1)];
+        let z = path[(i + 1).min(path.len() - 1)];
+        (z - a).normalize_or(Vec2::Y).perp() * 0.036 * scale
+    };
+    for i in 1..path.len() {
+        let (a, z) = (path[i - 1], path[i]);
+        let quad = [a - side(i - 1), z - side(i), z + side(i), a + side(i - 1)];
+        face(b, p.sheeted(BLACK), f, &quad);
+    }
+    let tip = path[path.len() - 1];
+    let on = (tip - path[path.len() - 2]).normalize_or(Vec2::Y) * scale;
+    let head = [
+        tip - on.perp() * 0.1,
+        tip + on * 0.16,
+        tip + on.perp() * 0.1,
+    ];
+    face(b, p.sheeted(BLACK), f, &head);
+}
+
+/// Size of a plate with a limit for trains.
+pub(super) fn rail_plate(commuter: bool) -> Vec2 {
+    // Judged from photos: 18 by 24 inches at County Line, Garrison, Knox, and
+    // Perry stations, and 18 inches square on the N Line at East 124th Avenue.
+    Vec2::new(0.457, if commuter { 0.457 } else { 0.61 })
+}
+
+fn rail_limit(
+    b: &mut Builder,
+    p: &Palette,
+    mph: u8,
+    branch: Option<(bool, u8)>,
+    mount: Mount,
+    commuter: bool,
+    fine: bool,
+) {
+    let size = rail_plate(commuter);
+    let foot = if commuter || mount == Mount::Walk {
+        2.15
+    } else {
+        1.9
+    };
+    let (ahead, aside) = match mount {
+        Mount::Pole { left } => (0.18, if left { -0.1 } else { 0.1 }),
+        _ => {
+            post(b, foot + size.y, fine);
+            (0.045, 0.0)
+        }
+    };
+    let mut plate_at = |u: f32, mph: u8, way: Option<(f32, bool)>| {
+        let f = Frame::facing(Vec3::new(ahead, 0.0, foot), 0.0).moved(u + aside, 0.0, 0.0);
+        let w = size.x / 2.0;
+        // Only the light rail sign has a border.
+        let e = if commuter { 0.0 } else { 0.009 };
+        let edge = if commuter { WHITE } else { BLACK };
+        plate(b, p, &f, &rounded([-w, 0.0, w, size.y], [0.045; 4]), edge);
+        let white = rounded([-w + e, e, w - e, size.y - e], [0.045 - e; 4]);
+        face(b, p.sheeted(WHITE), &f.moved(0.0, 0.0, 0.002), &white);
+        let mut line = |u: f32, v: f32, height: f32, text: &str| {
+            let t = Text::new(Font::Highway, height, BLACK).align(Align::Center);
+            p.label(b, &f.moved(u, v, 0.004), text, &t);
+        };
+        if !commuter {
+            line(0.0, 0.505, 0.066, "SPEED");
+            line(0.0, 0.415, 0.066, "LIMIT");
+            line(0.0, 0.055, 0.055, "MPH");
+        }
+        let Some((side, turns)) = way else {
+            let (v, height) = if commuter {
+                (0.107, 0.243)
+            } else {
+                (0.155, 0.215)
+            };
+            line(0.0, v, height, &mph.to_string());
+            return;
+        };
+        let low = if commuter { 0.021 } else { 0.0 };
+        line(-0.055 * side, 0.165 - low, 0.17, &mph.to_string());
+        let path: &[[f32; 2]] = if turns {
+            &[[-0.02, 0.15], [-0.02, 0.22], [0.0, 0.265], [0.03, 0.285]]
+        } else {
+            &[[0.0, 0.15], [0.0, 0.3]]
+        };
+        let path: Vec<Vec2> = path
+            .iter()
+            .map(|q| Vec2::new(side * (0.16 + q[0]), q[1] - low))
+            .collect();
+        arrow(b, p, &f.moved(0.0, 0.0, 0.004), &path, 0.3);
+    };
+    match branch {
+        None => plate_at(0.0, mph, None),
+        Some((left, slow)) => {
+            let side = if left { -1.0 } else { 1.0 };
+            let u = size.x / 2.0 + 0.005;
+            plate_at(-side * u, mph, Some((-side, false)));
+            plate_at(side * u, slow, Some((side, true)));
+        }
+    }
 }
 
 /// Regular polygon, counterclockwise.
@@ -2455,8 +2858,13 @@ mod tests {
             Item::Bench,
             Item::Settee { back: true },
             Item::Settee { back: false },
+            Item::Slats { back: true },
+            Item::Slats { back: false },
+            Item::SlatChair,
             Item::ShelterVault(None),
             Item::ShelterBlue,
+            Item::ShelterHip,
+            Item::Pyramid,
             Item::ShelterGlass(0),
             Item::ShelterOrange,
             Item::ShelterLong(0),

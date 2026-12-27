@@ -9,7 +9,7 @@ use rtd_passengers::{
 
 use super::Detail;
 use super::common::{cabin_lights, windshield_trim};
-use super::gillig::{FLOOR, GLASS, Plan, VENT};
+use super::gillig::{FLOOR, Plan, VENT};
 use crate::build::{Builder, rim};
 use crate::interior::*;
 use crate::model::{Level, VehicleModel};
@@ -55,11 +55,13 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
     });
     let deck = door[1][1] + 0.10;
     let rear = spec.length - 0.86;
-    let style = if spec.id.contains("6300") || spec.id.contains("3000") {
-        SeatStyle::Molded
-    } else {
-        SeatStyle::Stainless
+    let style = match &*spec.id {
+        "gillig-lf40-6300" | "gillig-lf29-3000" => SeatStyle::Molded,
+        "gillig-lf29-hop" | "enc-ezr35-hop" => SeatStyle::Blue,
+        _ if p.electric => SeatStyle::Plastic,
+        _ => SeatStyle::Stainless,
     };
+    let housing = spec.axles[0].offset + 0.69;
     let mut st = Seating::default();
     let mut barriers = Vec::new();
     let securements;
@@ -80,16 +82,30 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
         st.bench(deck + 1.58, 1, -1.0, DECK, WALL, style, reg);
         st.rear_row(rear - 0.32, 5, DECK + 0.15, WALL, style);
     } else {
-        st.bench(3.05, 3, -1.0, FLOOR, WALL, style, SeatKind::Flip(0));
-        st.bench(3.05, 3, 1.0, FLOOR, WALL, style, SeatKind::Flip(1));
-        barriers = vec![(4.56, -1.0), (4.56, 1.0)];
-        securements = vec![(3.72, -1.0), (3.72, 1.0)];
-        for k in 0..2 {
-            st.pair(5.10 + 0.76 * k as f32, -1.0, FLOOR, WALL, style, reg, false);
+        let first = housing + 0.12;
+        st.bench(first, 3, -1.0, FLOOR, WALL, style, SeatKind::Flip(0));
+        st.bench(first, 3, 1.0, FLOOR, WALL, style, SeatKind::Flip(1));
+        securements = vec![(first + 0.67, -1.0), (first + 0.67, 1.0)];
+        barriers = vec![(first + 1.51, 1.0)];
+        let bench = spec.id.starts_with("proterra");
+        if bench {
+            // Seen in HOP 30: seats along the wall up to the rear door.
+            st.bench(first + 1.38, 4, -1.0, FLOOR, WALL, style, reg);
+        } else {
+            barriers.insert(0, (first + 1.51, -1.0));
         }
-        for k in 0..4 {
-            st.pair(5.10 + 0.76 * k as f32, 1.0, FLOOR, WALL, style, reg, false);
+        let row = first + 2.05;
+        let rows = |end: f32| ((end - 0.30 - row) / 0.76 + 1.0).max(0.0) as u32;
+        for (side, n) in [
+            (-1.0, if bench { 0 } else { rows(door[1][0]) }),
+            (1.0, if bench { 3 } else { rows(deck) }),
+        ] {
+            for k in 0..n {
+                st.pair(row + 0.76 * k as f32, side, FLOOR, WALL, style, reg, false);
+            }
         }
+        // Seats which fit along the wall ahead of the last row.
+        let along = ((rear - 0.52 - deck - 1.76) / 0.46).max(0.0) as u32;
         for side in [-1.0, 1.0] {
             for k in 0..2 {
                 st.pair(
@@ -102,14 +118,14 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
                     false,
                 );
             }
-            st.bench(deck + 1.76, 3, side, DECK, WALL, style, reg);
+            st.bench(deck + 1.76, along, side, DECK, WALL, style, reg);
         }
         st.rear_row(rear - 0.32, 5, DECK + 0.15, WALL, style);
     }
     Room {
         deck,
         rear,
-        wheels: [door[0][1] + 0.05, 2.93],
+        wheels: [door[0][1] + 0.05, housing],
         door,
         style,
         seating: st,
@@ -149,7 +165,7 @@ pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: 
 
 /// Walls, floor, ceiling, and ends.
 fn shell(b: &mut Builder, p: &Plan, r: &Room, ceiling: &Ceiling) {
-    let panel = if r.style == SeatStyle::Molded {
+    let panel = if matches!(r.style, SeatStyle::Molded | SeatStyle::Blue) {
         0x9d9a94
     } else {
         0xa9a9a6
@@ -166,7 +182,8 @@ fn shell(b: &mut Builder, p: &Plan, r: &Room, ceiling: &Ceiling) {
     let black = [(Mat::Satin, 0x1f2022); 2];
     p.skin
         .lining(b, 0.060, [0.37, 1.50], FLOOR, SPLIT, 2.53, black);
-    windshield_trim(b, &p.skin.shell, GLASS);
+    let shell = &p.skin.shell;
+    windshield_trim(b, shell, p.glass, 0.045 - shell.front.reach);
     ceiling.build(b, 0);
     let flat = |s0: f32, s1: f32, y: f32| Region::rect(v2(-s1, -y), v2(-s0, y));
     let gray = 0x9a9e9f;
@@ -372,14 +389,25 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     if !near {
         return;
     }
+    // Yellow around the rear door of HOP 30.
+    let post = if r.style == SeatStyle::Plastic {
+        yellow_pole
+    } else {
+        pole
+    };
     let rail_end = r.deck + if p.short { 1.6 } else { 2.9 };
     let first = 2.75;
     for side in [-1.0f32, 1.0] {
-        overhead_rail(b, [-first, -r.deck + 0.12], side * 0.46, 2.28, 2.74);
-        overhead_rail(b, [-r.deck - 0.35, -rail_end], side * 0.46, 2.34, 2.74);
+        for (x, z) in [
+            ([-first, -r.deck + 0.12], 2.28),
+            ([-r.deck - 0.35, -rail_end], 2.34),
+        ] {
+            overhead_rail(b, x, side * 0.46, z, 2.74);
+            rail_hangers(b, x, side * 0.46, z, 2.74);
+        }
         // Poles at the steps and at the end of the front housings.
         let s = r.deck - 0.03;
-        pole(
+        post(
             b,
             &[v3(-s, side * 0.49, FLOOR), v3(-s, side * 0.49, 2.72)],
             0.0,
@@ -411,7 +439,7 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         v3(-d0 + 0.032, -0.52, 1.34),
         panel,
     );
-    pole(
+    post(
         b,
         &[v3(-d0 + 0.026, -0.50, FLOOR), v3(-d0 + 0.026, -0.50, 2.72)],
         0.0,

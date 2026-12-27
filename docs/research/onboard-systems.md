@@ -788,16 +788,20 @@ cord or presses a strip or button.  **RTD** [How to ride][bushow]
 
 The automatic system started in [September 2013][asa].  Inside, the bus speaks
 the name of the next stop.  When the front door opens, an outside speaker gives
-the route, the destination, and the stroller message.
+the route, the destination, and two safety messages.
 
 | When | Where | Words | Tag |
 |---|---|---|---|
 | Shortly before the stop | Inside, and on the sign | The stop, e.g., "Prince and Alamo", without "next stop" | **RTD** (the project owner, December 23, 2026; [RTD staff, October 2, 2013][nfb]) |
 | A customer pulls the cord | Inside, and on the sign | "Stop requested", after a ding | **RTD** (the project owner's clip; [a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
-| The door opens | Outside | Route, then destination | **RTD** ([a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
-| The door opens | Outside, after the route | "Strollers must be collapsed prior to boarding" | **RTD** (the project owner; [meeting 2350, September 8, 2015][m2350]) |
+| Right after the name of a raised island stop | Inside | "Cross bike lane to reach sidewalk" | **RTD** (the project owner, December 26, 2026) |
+| The door opens | Outside | "RTD.  Route JUMP.  Lafayette Park and Ride via Sir Galahad.  Please watch your step, surfaces may be slippery.  Attention passengers: strollers must be collapsed prior to boarding, thank you!" | **RTD** (the project owner, December 26, 2026; stroller line in [meeting 2350, September 8, 2015][m2350]) |
 | The doors close on 16th Street | Inside | "Doors are closing" | **RTD** [A59][tb] |
 
+- **Outside words**: The outside voice plays in the owner's clip
+  `TappingCard1.MOV`, but too faintly under the engine to read, so the clip
+  confirms neither the words nor their order.  The day was dry, and the owner
+  heard the line about slippery surfaces, so the line is not only for winter.
 - **Transfers**: The bus does not announce connecting routes.  RTD called the
   feature "still in the development process" in [January 2016][m2428], and was
   "evaluating the technologies necessary" in [July 2022][m3348].  RTD's
@@ -821,6 +825,54 @@ the route, the destination, and the stroller message.
   taste" ([September 30, 2013][nfb]).  Riders in the National Federation of the
   Blind helped RTD tune the pronunciation, cadence, and volume.  **RTD**
   ([meeting 1230, October 2013][m1230])
+- **Stop names**: The owner's clip `204.MOV`, August 12, 2026, holds "Table Mesa
+  and 40th Street", without a chime.  **RTD**  The feed calls the stop "Table
+  Mesa Dr & 40th St".  The clip agrees with the owner's account of separate
+  pieces: the pitch falls to the end of "Table Mesa", and starts over at
+  "Street".
+
+  | Piece | Seconds in the clip | Quiet before | Pitch |
+  |---|---|---|---|
+  | "Table Mesa" | 30.74 to 31.50 | | 209 Hz, falling to about 140 Hz |
+  | "and" | 32.09 to 32.37 | 0.59 s | 181 to 170 Hz |
+  | "40th" | 32.79 to 33.12 | 0.42 s | 176 to 162 Hz |
+  | "Street" | 33.46 to 33.96 | 0.34 s, less the soft end of "40th" | 216 to 199 Hz |
+
+  The game joins an intersection from the same pieces and pauses, with about
+  0.27 s before "Street".  **Assumed**: the bus drops street types except after a
+  number or a letter, from this name and "Prince and Alamo"; other stop names,
+  each destination, and each fixed sentence are one piece; and sentences are
+  about 0.4 s apart.
+- **Voice in the clips**: A synthetic woman's voice, likely Acapela's Heather,
+  joined from separate pieces.  **RTD** (the project owner, December 26, 2026)
+  Heather is not proven.  Two speaker recognition models compared 39 public demos
+  with "Table Mesa and 40th Street".  Heather and Nuance's Allison score highest,
+  but no demo scores as high as a true match does.
+- **Speech engine**: Unknown.  Acapela wrote that its voices are "already in use
+  in" Denver ([May 2017][acametro]), and that Acapela is a provider of Initplan
+  ([September 2014][acainno]), which was INIT's subsidiary ([INIT][initplan]).
+  Neither page names RTD's buses, and "Denver" may mean another system.
+- **Floating islands**: [island_stops.toml](../../assets/service/island_stops.toml)
+  lists 33 raised islands, where the bike lane runs between the stop and the
+  sidewalk.  The bus says "Cross bike lane to reach sidewalk" at raised islands
+  only; elsewhere, the bus crosses the bike lane to reach the stop.
+  **Recollection**, December 2026: "afaik, raised islands only"
+
+  A second look at 148 stops beside protected bike lanes, in photos of 2022 and
+  2025, found no more raised islands.  About 1,120 stops on streets with a
+  painted bike lane were not checked from the air.  The game stays silent at the
+  stops below.
+
+  | Stop ids | Reason |
+  |---|---|
+  | 17752, 17753, and 23222 Lawrence | The island is painted, not raised |
+  | 25840 Brighton & 36th; 17750 Larimer & 19th; 20522 Larimer & 21st; 17596 Potomac & Arkansas; 35571 and 35572 Chestnut & 28th; 10829 and 25465 30th & Colorado | The bike lane runs at the curb, without an island |
+  | 21374 Market & 14th | The same, but an island was planned for the end of 2026: whether the island is built is unknown |
+  | 12432, 12439, 12585, 12603, 12608, 17892, and 19179 Broadway in Boulder | Paint divides one path behind the stop |
+  | 12346, 19694, 19819, 22807, and 22880 Baseline | Not in the city's plan for floating stops; the plan removes 12346, which trees hide in the images |
+  | 35373 Brighton & 47th; 17756 Market & 16th; 10228 W 14th & Galapago; 26073 Central Park & Verbena | Whether there is an island is unknown: too small, or shaded |
+  | 16962, 16964, 16966, 16967, 16970, 16972, and 17084 Wadsworth; 17169 Washington & 47th; 24426 Uvalda & Tulsa; 12922 Colfax & Krameria | Whether there is an island is unknown: under construction in the images |
+
 - **Length**: RTD shortened the announcements in [August 2013][m1203] to finish
   before the next stop.
 - **Strollers**: The line started in March 2014.  Auditors did not hear the
@@ -964,7 +1016,8 @@ layouts.
 - A photo of the operator's side of an RTD farebox.  [Commons][gfi] has one of a
   similar GFI farebox in Seattle
 - The name of the bus voice, and how far before the stop the bus speaks
-- Whether the bus reads street types, e.g., "Colfax Avenue" or "Colfax"
+- Whether the bus ever reads street types and directions, e.g., "East Colfax
+  Avenue"
 - Special bus lines for the first or last stop, express segments, detours,
   coaches, or Flatiron Flyers
 - Light rail messages away from the D Line's central stations, commuter rail
@@ -1034,6 +1087,9 @@ so ride videos elsewhere remain unchecked.
 [bushow]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/bus
 [railhow]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/rail
 [access]: https://rtd-denver.com/how-to-ride/accessibility
+[acametro]: https://www.acapela-group.com/news/public-transport-minnesotas-largest-operator-metro-transit-uses-acapela-voices-for-passenger-information-on-its-buses/
+[acainno]: https://www.acapela-group.com/news/real-time-passenger-information-for-public-transport-acapela-group-reinforces-its-position-with-a-dedicated-organization-acapela-transport/
+[initplan]: https://www.metro-magazine.com/news/init-companies-unify-to-meet-planning-scheduling-and-driver-management-needs
 [nfb]: http://nfbnet.org/pipermail/colorado-talk_nfbnet.org/2014-February.txt.gz
 [floyd]: https://commons.wikimedia.org/wiki/File:Broadway_And_Floyd_-_The_only_RTD_stop_w_And_delimiter.webm
 [dline]: https://commons.wikimedia.org/wiki/File:SB_D_Line_announcing_and_ariving_at_10th_and_Osage.webm

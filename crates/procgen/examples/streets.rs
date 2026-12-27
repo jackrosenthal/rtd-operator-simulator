@@ -294,9 +294,15 @@ fn main() -> Result<()> {
             fresh: winter.map_or(0.0, |c| (c.snow * 9.0).min(0.9)),
             ..SnowLine::typical(if winter.is_some() { 363 } else { 264 })
         };
-        let loaded = (args.radius * 0.7 / TILE_SIZE) as u32;
+        let r = (args.radius * 0.7 / TILE_SIZE) as i32;
+        let hole = (-r..=r).flat_map(|y| (-r..=r).map(move |x| (x, y)));
+        let hole = hole.map(|(x, y)| TileId {
+            x: c.x + x,
+            y: c.y + y,
+        });
+        let hole = hole.collect();
         let dress = Arc::new(backdrop.dress(&line));
-        let far = backdrop.build(c, loaded, None, &dress, Budget::new(1.0), &materials);
+        let far = backdrop.build(c, &hole, None, &dress, Budget::new(1.0), &materials);
         let mesh = up.upload_lods(&far.lods);
         meshes.push(mesh);
         scene.add(Instance {

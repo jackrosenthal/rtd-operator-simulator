@@ -7,7 +7,7 @@ use meshopt::{SimplifyOptions, VertexDataAdapter, simplify_with_attributes_and_l
 use rtd_passengers::Interior;
 use rtd_render::{
     Bounds, Image, Lod, Material, MaterialId, MeshData, MeshHandle, Model, Pattern, Room,
-    TextureId, Uploader, kelvin,
+    TextureId, kelvin,
 };
 
 use crate::animate::{Drive, Input, Path};
@@ -17,6 +17,7 @@ use crate::palette::{self, Mat};
 use crate::patch::{Backward, Patch, Roof, Shell};
 use crate::rail::hull::Hull;
 use crate::skin::{Area, Chart, Sheet};
+use crate::stock::Stock;
 
 /// Detail of one build pass.  The player's bus gets all four, and traffic
 /// skips `Cab`.
@@ -452,13 +453,10 @@ impl VehicleModel {
     }
 
     /// Uploads meshes, sharing `materials` from [`palette::register`].
-    pub fn upload(&self, up: &Uploader, materials: &[MaterialId]) -> Model {
+    pub(crate) fn upload(&self, up: &Stock, materials: &[MaterialId]) -> Model {
         let radius = self.radius();
         let mut out = Model::default();
-        let panorama = self
-            .cabin
-            .as_ref()
-            .map(|c| up.create_image(c.image.clone()));
+        let panorama = self.cabin.as_ref().map(|c| up.image(c.image.clone()));
         for (i, n) in self.nodes.iter().enumerate() {
             let windows = panorama.and_then(|image| self.windows(up, image, i));
             let mesh = (!n.meshes.is_empty()).then(|| {
@@ -491,7 +489,7 @@ impl VehicleModel {
 
     /// Materials of the side windows and the windshield in one node, which
     /// reflect the cabin.  `None` where the node's axes are not the body's.
-    fn windows(&self, up: &Uploader, image: TextureId, node: usize) -> Option<[MaterialId; 2]> {
+    fn windows(&self, up: &Stock, image: TextureId, node: usize) -> Option<[MaterialId; 2]> {
         let cabin = self.cabin.as_ref()?;
         let rest = self.rest(node);
         let turned = !rest.matrix3.abs_diff_eq(glam::Mat3A::IDENTITY, 1e-3);
@@ -508,7 +506,7 @@ impl VehicleModel {
         };
         let all = palette::entries();
         Some([Mat::Glass, Mat::Windshield].map(|m| {
-            up.add_material(&Material {
+            up.material(&Material {
                 emissive_map: Some(image),
                 // Eyes focus on the road, past the reflection.
                 emissive: [Cabin::WHITE * 0.2; 3],
@@ -519,7 +517,7 @@ impl VehicleModel {
     }
 
     /// Uploads the images and materials that only this vehicle type uses.
-    pub fn materials(&self, up: &Uploader) -> Vec<MaterialId> {
+    pub(crate) fn materials(&self, up: &Stock) -> Vec<MaterialId> {
         palette::register(up, &self.images)
     }
 
@@ -534,7 +532,7 @@ impl VehicleModel {
 pub(crate) fn upload_levels(
     meshes: &[(Level, MeshData)],
     radius: f32,
-    up: &Uploader,
+    up: &Stock,
     finish: impl Fn(Level, &MeshData) -> MeshData,
 ) -> MeshHandle {
     // Parts switch detail together with the whole vehicle, although each is
@@ -562,7 +560,7 @@ pub(crate) fn upload_levels(
     }
     // What mirrors and shadows show of a cab fits the next level.
     let close = meshes.iter().filter(|(l, _)| *l == Level::Cab).count();
-    up.upload_close_lods(&lods, close as u32)
+    up.mesh(&lods, close as u32)
 }
 
 /// Merges sections that share a material.

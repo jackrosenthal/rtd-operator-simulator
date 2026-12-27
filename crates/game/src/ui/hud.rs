@@ -16,7 +16,7 @@ use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
 use crate::config::Config;
 use crate::devices::{Devices, Screen};
 use crate::input::{Bindings, Command};
-use crate::sim::leg::LegKind;
+use crate::sim::leg::{LegKind, Line};
 use crate::sim::printer::{Change, Fault, TestTicket};
 use crate::sim::{PLAYER, Sim, shoulder};
 
@@ -55,7 +55,13 @@ pub fn toast(kind: &NoticeKind, text: &str, now: f64) -> Option<Toast> {
     })
 }
 
-fn area(ctx: &Context, name: &str, anchor: Align2, offset: egui::Vec2, add: impl FnOnce(&mut Ui)) {
+pub fn area(
+    ctx: &Context,
+    name: &str,
+    anchor: Align2,
+    offset: egui::Vec2,
+    add: impl FnOnce(&mut Ui),
+) {
     egui::Area::new(Id::unique(name))
         .anchor(anchor, offset)
         .interactable(false)
@@ -486,6 +492,18 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     }
     if let Some(h) = ticket(sim, b) {
         return Some(h);
+    }
+    /// Meters before the yard.
+    const SOON: f64 = 80.0;
+    if status.phase == Phase::PullIn
+        && let Line::Road(course) = &sim.leg.line
+        && let (Some([from, _]), Some(yard)) = (course.yard(), &sim.yard)
+        && sim.dist > from - SOON
+    {
+        return Some(format!(
+            "Park at the front of lane {}, and set the parking brake.",
+            yard.lane
+        ));
     }
     let boarding = sim.riders.awaited(PLAYER) > 0;
     Some(match status.phase {

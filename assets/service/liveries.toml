@@ -22,6 +22,7 @@ gdt_cutaway = { title = "Greater Denver Transit, cutaway buses", url = "https://
 gdt_sd100 = { title = "Greater Denver Transit, SD-100", url = "https://www.greaterdenvertransit.com/sd100/" }
 gdt_sd160 = { title = "Greater Denver Transit, SD-160", url = "https://www.greaterdenvertransit.com/sd160/" }
 gdt_crv = { title = "Greater Denver Transit, commuter rail vehicles", url = "https://www.greaterdenvertransit.com/rtdcomrailvehicles/" }
+retro_9061 = { title = "Slide of RTD 9061, a MAN articulated bus, 1992", url = "https://www.ebay.com/itm/117416399077" }
 boulder_graphics = { title = "Boulder Bus Graphics Vectorization Project, README", url = "https://github.com/jackrosenthal/boulder-bus-graphics" }
 
 # Brand colors are confirmed (source: brand).  The rest are estimates.
@@ -210,7 +211,15 @@ use = [{ vehicle = "gillig-lf40-6000", only = ["6217-6221"] }]
 confidence = "confirmed"
 source = "boulder_graphics"
 
-# Retired wraps.  No bus wears these today.
+# Retired designs.  No bus or train wears these today.
+
+[[retired]]
+id = "retro"
+name = "Retro"
+base = "white"
+look = "Yellow, orange, and red bands under the windows, which step down ahead of the front wheel and cross the front, and a black \"TheRide\"."
+confidence = "confirmed"
+source = "retro_9061"
 
 [[retired]]
 id = "boulder-jump"

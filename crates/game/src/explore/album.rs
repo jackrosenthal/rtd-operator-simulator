@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, ensure};
 use rtd_render::{Capture, Gpu};
 
-use super::places::{Entry, list};
+use super::flight::PACES;
+use super::places::{Entry, Leg, list};
 use super::{Place, Plan, Wish};
 use crate::app::Game;
 use crate::config::Config;
@@ -77,6 +78,10 @@ pub fn draw(mut config: Config, dir: PathBuf, order: &Order) -> Result<()> {
             e.id,
             flight.height()
         );
+        if order.film && order.costs {
+            race(&mut game, &capture, e)?;
+            continue;
+        }
         if order.film {
             film(&mut game, &gpu, &capture, e, &order.folder)?;
             continue;
@@ -85,7 +90,7 @@ pub fn draw(mut config: Config, dir: PathBuf, order: &Order) -> Result<()> {
         capture.save_png(&gpu, &path)?;
         println!("{}", path.display());
         if order.costs {
-            costs(&mut game, &capture)?;
+            costs(&mut game, &capture, e.script.first())?;
         }
     }
     Ok(())
@@ -113,6 +118,7 @@ fn film(game: &mut Game, gpu: &Gpu, capture: &Capture, e: &Entry, folder: &Path)
     let mut n = 0;
     for leg in &e.script {
         game.explore.script = Some(leg.wish());
+        game.explore.pace = leg.pace.min(PACES.len() - 1);
         for _ in 0..(leg.seconds * RATE).round() as u32 {
             // The game draws twice as often.
             for _ in 0..2 {
@@ -122,19 +128,67 @@ fn film(game: &mut Game, gpu: &Gpu, capture: &Capture, e: &Entry, folder: &Path)
             n += 1;
         }
     }
+    game.explore.pace = 0;
     println!("{}: {n} frames, {RATE} per second", e.id);
     Ok(())
 }
 
-fn costs(game: &mut Game, capture: &Capture) -> Result<()> {
-    const COUNTED: u32 = 8;
+/// Flies the script in real time without pictures, and prints how well the city
+/// keeps up.
+fn race(game: &mut Game, capture: &Capture, e: &Entry) -> Result<()> {
+    const FRAME: Duration = Duration::from_micros(16_667);
+    let reach = game.config.graphics.menu_distance();
+    game.draw_world = false;
+    let (start, mut last, mut told) = (Instant::now(), Instant::now(), 0);
+    let mut worst = Duration::ZERO;
+    for leg in &e.script {
+        game.explore.script = Some(leg.wish());
+        let end = Instant::now() + Duration::from_secs_f64(leg.seconds);
+        while Instant::now() < end {
+            let began = Instant::now();
+            let dt = (began - last).as_secs_f64();
+            last = began;
+            frame(game, capture, dt);
+            game.view_mut().renderer.trickle_uploads();
+            worst = worst.max(began.elapsed());
+            let passed = start.elapsed().as_secs();
+            if passed > told {
+                told = passed;
+                let f = game.explore.flight().context("no flight")?;
+                println!(
+                    "{passed:>4} s  {:>4.0} m/s  {:>4.0} m up  all there within {:>4.0} m  \
+                     slowest frame {:>3.0} ms",
+                    f.drone.velocity().length(),
+                    f.height(),
+                    f.clear_to(reach),
+                    worst.as_secs_f64() * 1e3,
+                );
+                worst = Duration::ZERO;
+            }
+            std::thread::sleep(FRAME.saturating_sub(began.elapsed()));
+        }
+    }
+    game.draw_world = true;
+    Ok(())
+}
+
+/// Counts what the drone's view costs, at rest or during a leg.
+fn costs(game: &mut Game, capture: &Capture, leg: Option<&Leg>) -> Result<()> {
+    // Some maps are only drawn anew now and then in motion.
+    let counted = if leg.is_some() { 48 } else { 8 };
+    if let Some(leg) = leg {
+        game.explore.script = Some(leg.wish());
+        for _ in 0..(leg.seconds * RATE) as u32 {
+            frame(game, capture, 1.0 / RATE);
+        }
+    }
     game.view_mut().renderer.set_counting(true);
     let mut all = Vec::new();
-    for _ in 0..COUNTED {
+    for _ in 0..counted {
         frame(game, capture, 0.016);
         all.extend(game.with_flight(|v| v.renderer.costs(&v.scene)));
     }
     game.view_mut().renderer.set_counting(false);
-    print_costs(&all.concat(), COUNTED);
+    print_costs(&all.concat(), counted);
     game.with_flight(|v| print_memory(v)).context("no flight")
 }

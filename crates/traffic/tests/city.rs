@@ -214,7 +214,7 @@ fn union_station() {
     );
 }
 
-/// The HOP serves stops near the station, too.
+/// Buses of another operator serve stops at the station, too.
 #[test]
 fn boulder() {
     let mut served = HashSet::new();
@@ -222,13 +222,13 @@ fn boulder() {
         Place {
             lat: 40.0168,
             lon: -105.2767,
-            time: 8.0,
+            time: 8.5,
             minutes: 12.0,
         },
         |t| {
             let boarding = |v: &&Vehicle| v.activity == Activity::Boarding;
             for v in t.vehicles().iter().filter(boarding) {
-                if let Some(o) = v.visitor.as_ref().filter(|o| o.operator == "hop") {
+                if let Some(o) = v.visitor.as_ref().filter(|o| o.operator == "flex") {
                     served.insert((v.id, o.next_stop.clone()));
                 }
             }
@@ -236,7 +236,7 @@ fn boulder() {
     );
     if data().is_some() {
         println!("{served:?}");
-        assert!(served.len() >= 6, "the HOP missed stops: {served:?}");
+        assert!(!served.is_empty(), "the FLEX missed the station");
     }
 }
 

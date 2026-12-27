@@ -13,7 +13,7 @@ use rtd_world::surface::ribbon::{Drift, continuation, crossover, minor, street};
 use rtd_world::surface::ways::{Side, crossed, ways_out};
 use rustc_hash::FxHashMap;
 
-use crate::curbs::used;
+use crate::curbs::{Fill, fill};
 use crate::geom::{Line, angle, apart, connect, xy};
 
 /// One direction of a road edge.  Distances run in the travel direction.
@@ -87,8 +87,10 @@ pub struct Street {
     pub onward: Vec<Link>,
     /// Center of the parking lane at the right curb.
     pub parking: Option<Line>,
-    /// Whether people park there.  A broken-down car stops there anyway.
-    pub parks: bool,
+    /// Center of the parking lane at the left curb of a one-way street.
+    pub left_parking: Option<Line>,
+    /// How full the right and the left curb are.
+    pub full: [Fill; 2],
     /// Where cyclists ride, in meters left of the center of the last lane.
     pub ride: f64,
     pub one_way: bool,
@@ -777,6 +779,11 @@ impl Streets {
         }
         let curb = if road.forward() { e.lanes.len() - 1 } else { 0 };
         let ride = ride(e, road.forward());
+        let one_way = (e.lanes.iter()).all(|l| !travel(l.kind) || l.forward == road.forward());
+        let parking = |i: usize| {
+            (e.lanes[i].kind == LaneKind::Parking)
+                .then(|| lane_line(e, i, &drift, road.forward(), start..end))
+        };
         let mut s = Street {
             road,
             lanes,
@@ -785,14 +792,11 @@ impl Streets {
             speed: e.speed_limit as f64,
             next,
             onward: vec![],
-            parking: (e.lanes[curb].kind == LaneKind::Parking)
-                .then(|| lane_line(e, curb, &drift, road.forward(), start..end)),
-            parks: used(&g, e),
+            parking: parking(curb),
+            left_parking: one_way.then(|| parking(e.lanes.len() - 1 - curb)).flatten(),
+            full: fill(e, road.forward()),
             ride,
-            one_way: e
-                .lanes
-                .iter()
-                .all(|l| !travel(l.kind) || l.forward == road.forward()),
+            one_way,
         };
         if let Next::Road(n) = s.next {
             // Only the lanes' shapes matter here, so the next street's own
@@ -845,7 +849,8 @@ impl Streets {
             next: Next::End,
             onward: vec![],
             parking: None,
-            parks: false,
+            left_parking: None,
+            full: Default::default(),
             ride: 0.0,
             one_way: false,
         }))

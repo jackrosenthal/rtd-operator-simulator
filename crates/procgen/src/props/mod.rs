@@ -1,15 +1,20 @@
 //! Street furniture: shared meshes, and where each tile puts them.
 
 pub(crate) mod billboards;
+mod campus;
 pub(crate) mod canyon;
 mod crossings;
 mod gantries;
+pub(crate) mod grounds;
 mod growth;
 mod items;
 pub(crate) mod lines;
 pub(crate) mod lots;
 pub(crate) mod mountain;
+mod pearl;
+mod plaza;
 mod posts;
+mod rail_limits;
 pub(crate) mod regulatory;
 mod screen;
 pub(crate) mod signals;
@@ -44,7 +49,7 @@ use crate::trees::mass::{Form, Spire};
 use crate::trees::undergrowth::Undergrowth;
 use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
-pub use items::{Item, PlatformHead};
+pub use items::{Item, Mount, PlatformHead};
 pub(crate) use items::{face, galvanized, rounded};
 pub use screen::Screen;
 
@@ -359,14 +364,19 @@ impl<'a> Site<'a> {
         service: &'a Service,
         input: &'a TileInput<'a>,
     ) -> Self {
+        let walls = || {
+            let mut b = Builder::new();
+            lib.palette.tile_images(&mut b);
+            b
+        };
         Self {
             origin: crate::buildings::origin(input.tile),
             lib,
             input,
             streets,
             service,
-            near: Builder::new(),
-            far: Builder::new(),
+            near: walls(),
+            far: walls(),
             out: Furniture::default(),
             fine: true,
             distant: false,
@@ -379,6 +389,20 @@ impl<'a> Site<'a> {
             roofs: Vec::new(),
             beds: Vec::new(),
         }
+    }
+
+    /// Whether open ground borders the [`STAND`] at `p`, as far as the tile
+    /// shows.
+    fn edge(&self, p: Vec2) -> bool {
+        let origin = self.input.tile.id.origin().as_vec2();
+        [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y]
+            .into_iter()
+            .map(|d| p + d * STAND)
+            .filter(|q| {
+                let q = q - origin;
+                q.cmpge(Vec2::ZERO).all() && q.cmplt(Vec2::splat(TILE_SIZE as f32)).all()
+            })
+            .any(|q| !self.crowds.contains_key(&square(q)))
     }
 
     pub fn local(&self, p: Vec3) -> Vec3 {
@@ -592,7 +616,9 @@ pub fn build(
     s.distant = finest == Detail::Far;
     for p in &input.tile.props {
         if matches!(p.kind, PropKind::Tree { conifer: true, .. }) {
-            *s.crowds.entry(stand(p.pos)).or_default() += 1;
+            *s.crowds
+                .entry(square(Vec2::new(p.pos[0], p.pos[1])))
+                .or_default() += 1;
         }
     }
     let water: Vec<Vec<Vec2>> = input
@@ -628,6 +654,7 @@ pub fn build(
             || crate::stations::junction::replaces(p)
             || crate::stations::roofed(p)
             || crate::buildings::fells(p)
+            || grounds::replaces(p)
         {
             continue;
         }
@@ -729,9 +756,11 @@ pub fn build(
     lines::curbs(&mut s);
     lines::lanterns(&mut s);
     walks::build(&mut s, &plan);
-    crossings::catenary(&mut s);
+    let poles = crossings::catenary(&mut s);
+    rail_limits::build(&mut s, &poles);
     delineators(&mut s);
     billboards::build(&mut s);
+    grounds::build(&mut s);
     growth::build(&mut s);
     s.finish()
 }
@@ -782,8 +811,8 @@ fn slope(input: &TileInput, pos: [f32; 3]) -> Vec2 {
 /// Meters of a square whose conifers count as neighbors.
 const STAND: f32 = 16.0;
 
-fn stand(pos: [f32; 3]) -> IVec2 {
-    (Vec2::new(pos[0], pos[1]) / STAND).floor().as_ivec2()
+fn square(p: Vec2) -> IVec2 {
+    (p / STAND).floor().as_ivec2()
 }
 
 fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
@@ -806,7 +835,7 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     let near = |s: &Site, d: f32| s.streets.nearest(at, d, |_| true).is_some();
     // Leaves cost several times more to draw than pictures, which only pass for
     // trees in a crowd.
-    let crowd = s.crowds.get(&stand(pos)).copied().unwrap_or(0);
+    let crowd = s.crowds.get(&square(at)).copied().unwrap_or(0);
     let alone = crowd <= 3;
     let modeled = match (s.lib.yard_trees, s.fine) {
         (..0.5, true) if thin => 60.0,
@@ -819,9 +848,11 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     };
     if forest && !near(s, modeled) {
         let species = mountain(s.input, pos, r.below(10));
-        // Dry slopes with pines stay open.
+        // Dry slopes with pines stay open, and the straight foot of a group would
+        // show at the edge of a forest.
         let form = match (crowd, species) {
             (0..=2, _) | (3, Species::Ponderosa) => Form::Single,
+            _ if s.edge(at) => Form::Single,
             _ => Form::Group,
         };
         // Fewer, wider groups fill a hillside far away.
@@ -976,7 +1007,8 @@ fn bed(s: &mut Site, at: Vec3, street: &crate::streets::Hit) {
     }
 }
 
-/// Plants a tree with a crown `spread` times as wide as the species has.
+/// Plants a tree with a crown `spread` times as wide as the species has.  The
+/// branches keep clear of passing buses.
 pub(crate) fn plant(
     s: &mut Site,
     ground: Vec3,
@@ -985,14 +1017,36 @@ pub(crate) fn plant(
     species: Species,
     r: &mut Rng,
 ) {
+    /// From the middle of a bus to the sides of the lane, with the mirrors.
+    const LANE: f32 = 2.0;
+    /// Meters above the ground.
+    const TOP: f32 = 4.3;
+    /// Room for the trunk itself.
+    const TRUNK: f32 = 0.5;
     let shape = r.below(crate::trees::SHAPES);
-    let (mesh, natural) = s.lib.trees.mesh(species, shape);
+    let (mut mesh, natural) = s.lib.trees.mesh(species, shape);
     let k = height.clamp(2.5, 32.0) / natural;
-    let wide = k * spread * r.range(0.95, 1.05);
-    let mut t = Transform::heading(
-        (ground - Vec3::Z * 0.05).as_dvec3(),
-        r.range(0.0, std::f32::consts::TAU),
-    );
+    let mut wide = k * spread * r.range(0.95, 1.05);
+    // Some twigs reach past the outline.
+    let reach = 1.6 * natural * wide * species.spread() + LANE;
+    let mut heading = r.range(0.0, std::f32::consts::TAU);
+    let buses: Vec<Vec2> = s.service.buses(ground, reach).collect();
+    let closest = |a: &&Vec2, b: &&Vec2| a.length().total_cmp(&b.length());
+    if let Some(&bus) = buses.iter().min_by(closest) {
+        let room = (bus.length() - LANE).max(TRUNK);
+        // Paths which bend around the tree would meet the uncut sides.
+        let aside = buses
+            .iter()
+            .all(|w| w.dot(bus) > 0.8 * bus.length_squared());
+        let trees = &s.lib.trees;
+        let tree = trees.beside(species, shape, room / wide, TOP / k, aside);
+        mesh = tree.mesh;
+        wide *= tree.fit;
+        if tree.open {
+            heading = bus.to_angle();
+        }
+    }
+    let mut t = Transform::heading((ground - Vec3::Z * 0.05).as_dvec3(), heading);
     t.scale = Vec3::new(wide, wide, k);
     let mut i = Instance::new(mesh, t);
     i.seed = r.unit();
@@ -1017,18 +1071,27 @@ fn on_colfax(s: &Site, street: EdgeIx, at: Vec2) -> bool {
 fn street_light(s: &Site, q: Vec2) -> Item {
     let road = s.streets.nearest(q, 30.0, |_| true);
     let class = road.map_or(RoadClass::Service, |r| r.class);
+    let name = road.and_then(|r| s.input.roads.edges[r.edge.ix()].name);
+    let name = name.map_or("", |n| s.input.roads.names[n as usize].as_str());
     match (district(q), class) {
-        (_, RoadClass::Motorway) if s.streets.in_median(q, 8.0) => Item::HighMast,
+        (_, RoadClass::Motorway) if s.streets.in_median(q, 8.0, class) => Item::HighMast,
         (_, RoadClass::Motorway | RoadClass::Trunk) => Item::HighwayLight {
             black: in_boulder(q),
         },
         (District::LoDo | District::UnionStation, _) => Item::Pendant,
         (District::Downtown, RoadClass::Pedestrian | RoadClass::Busway) => Item::Acorn,
-        (District::BoulderCore, _) => Item::Globe,
+        (District::BoulderCore, _) if name.contains("Broadway") => Item::Stub,
+        (District::BoulderCore, _) if !name.starts_with("Canyon") => Item::Globe,
         (_, RoadClass::Pedestrian | RoadClass::Footway | RoadClass::Cycleway) => Item::PostTop,
         (_, RoadClass::Service | RoadClass::ParkingAisle) => Item::Shoebox,
+        (District::Campus, RoadClass::Secondary | RoadClass::Tertiary | RoadClass::Residential) => {
+            Item::Shoebox
+        }
         (_, RoadClass::Residential | RoadClass::Alley) => Item::Cobra { tall: false },
         _ if road.is_some_and(|r| on_colfax(s, r.edge, q)) => Item::Slim,
+        _ if in_boulder(q) => Item::Swept {
+            pair: s.streets.in_median(q, 5.0, class),
+        },
         _ => Item::Cobra { tall: true },
     }
 }
@@ -1089,7 +1152,7 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let (candela, range) = match item {
         Item::HighwayLight { .. } => (5200.0, 64.0),
         Item::HighMast => (11_000.0, 80.0),
-        Item::Cobra { tall: true } | Item::Slim => (3400.0, 50.0),
+        Item::Cobra { tall: true } | Item::Slim | Item::Stub | Item::Swept { .. } => (3400.0, 50.0),
         Item::Cobra { tall: false } => (1200.0, 38.0),
         Item::Pendant => (2200.0, 40.0),
         Item::Shoebox => (2000.0, 40.0),
@@ -1105,6 +1168,18 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     } else {
         road_light(p, up, heading, tone(at.truncate(), item), candela, range)
     });
+    if item == (Item::Swept { pair: true }) {
+        let p = at + Vec3::new(-cos * out, -sin * out, up);
+        let color = tone(at.truncate(), item);
+        s.light(road_light(
+            p,
+            up,
+            heading + std::f32::consts::PI,
+            color,
+            candela,
+            range,
+        ));
+    }
 }
 
 /// Lamp whose optics spread light along the road.  `toward` is the angle from
@@ -1133,7 +1208,16 @@ pub(crate) fn tone(at: Vec2, item: Item) -> [f32; 3] {
     let kelvin = |k: f32| rtd_render::kelvin(k * 1.4);
     if matches!(
         item,
-        Item::Acorn | Item::Lantern { .. } | Item::Mall | Item::Globe | Item::PostTop
+        Item::Acorn
+            | Item::Bell { .. }
+            | Item::Cone
+            | Item::Tulip
+            | Item::Lantern { .. }
+            | Item::Mall
+            | Item::Globe
+            | Item::Globes { .. }
+            | Item::Column { .. }
+            | Item::PostTop
     ) {
         return kelvin(3000.0);
     }

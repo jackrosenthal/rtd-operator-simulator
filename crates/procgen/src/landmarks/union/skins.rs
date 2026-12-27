@@ -7,6 +7,7 @@ use super::super::style::Materials;
 use crate::kit::{Rng, Skin, rgb};
 use crate::noise::unit;
 use crate::palette::{ROOM, SHOP_ROOM, windows};
+use crate::texels::{Texel, paint, rough, smooth, wave};
 
 /// Materials of the station.  Texture coordinates are meters until
 /// [`Skins::scale`] turns them into repeats.
@@ -90,79 +91,6 @@ pub const COURSE: f32 = 0.46;
 /// The first joint above the plaza.
 pub const FIRST: f32 = 0.08;
 
-struct Texel {
-    color: Vec3,
-    /// Meters.
-    height: f32,
-}
-
-/// Noise that repeats after `period` cells.
-fn wave(p: Vec2, period: i64, salt: u64) -> f32 {
-    let i = p.floor();
-    let f = p - i;
-    let f = f * f * (Vec2::splat(3.0) - 2.0 * f);
-    let (x, y) = (i.x as i64, i.y as i64);
-    let at = |a: i64, b: i64| unit((x + a).rem_euclid(period), (y + b).rem_euclid(period), salt);
-    let low = at(0, 0) + (at(1, 0) - at(0, 0)) * f.x;
-    let high = at(0, 1) + (at(1, 1) - at(0, 1)) * f.x;
-    low + (high - low) * f.y
-}
-
-fn rough(uv: Vec2, cells: i64, octaves: u32, salt: u64) -> f32 {
-    let (mut sum, mut weight, mut k) = (0.0, 0.5, cells);
-    for o in 0..octaves {
-        sum += weight * wave(uv * k as f32, k, salt + o as u64);
-        weight *= 0.5;
-        k *= 2;
-    }
-    sum / (1.0 - weight * 2.0)
-}
-
-/// Paints a square of `size` meters: color, and normals from the height.
-fn paint(n: u32, size: f32, f: impl Fn(Vec2) -> Texel + Sync) -> [Image; 2] {
-    let texel =
-        |i: u32| f(Vec2::new((i % n) as f32 + 0.5, n as f32 - (i / n) as f32 - 0.5) / n as f32);
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get() / 2);
-    let rows = n.div_ceil(threads.clamp(1, 8) as u32);
-    // No parallel iterator: a worker which waits for one may start on another
-    // landmark, and wait there for this picture.
-    let texels: Vec<Texel> = std::thread::scope(|s| {
-        let texel = &texel;
-        let parts: Vec<_> = (0..n)
-            .step_by(rows as usize)
-            .map(|y| {
-                let part = y * n..(y + rows).min(n) * n;
-                s.spawn(move || part.map(texel).collect::<Vec<_>>())
-            })
-            .collect();
-        parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
-    });
-    let at = |x: u32, y: u32| texels[((y % n) * n + x % n) as usize].height;
-    let step = size / n as f32;
-    let (mut color, mut normal) = (Vec::new(), Vec::new());
-    for y in 0..n {
-        for x in 0..n {
-            let t = &texels[(y * n + x) as usize];
-            color.extend(
-                t.color
-                    .to_array()
-                    .map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8),
-            );
-            color.push(255);
-            let dx = (at(x + 1, y) - at(x + n - 1, y)) / (2.0 * step);
-            let dy = (at(x, y + n - 1) - at(x, y + 1)) / (2.0 * step);
-            let v = Vec3::new(-dx, -dy, 1.0).normalize() * 0.5 + 0.5;
-            normal.extend(v.to_array().map(|c| (c * 255.0) as u8));
-            normal.push(255);
-        }
-    }
-    [color, normal].map(|rgba| Image {
-        width: n,
-        height: n,
-        rgba,
-    })
-}
-
 /// Column and distance to the closest joint in a course of units about
 /// `width` wide.  `lengths` in units of the repeat.
 fn units(uv: Vec2, rows: i64, across: i64, salt: u64) -> (i64, i64, Vec2) {
@@ -186,11 +114,6 @@ fn units(uv: Vec2, rows: i64, across: i64, salt: u64) -> (i64, i64, Vec2) {
 fn hex(c: u32) -> Vec3 {
     let [r, g, b, _] = rgb(c);
     Vec3::new(r as f32, g as f32, b as f32) / 255.0
-}
-
-fn smooth(lo: f32, hi: f32, x: f32) -> f32 {
-    let t = ((x - lo) / (hi - lo)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 const ASHLAR: f32 = COURSE * 10.0;

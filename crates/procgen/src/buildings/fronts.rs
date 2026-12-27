@@ -10,19 +10,27 @@ use std::sync::LazyLock;
 
 use glam::{Vec2, Vec3};
 use rtd_core::world::{Building, Prop, PropKind, Roof};
-use rtd_render::Surface;
+use rtd_render::{MaterialId, Surface};
 use serde::Deserialize;
 
+mod gambrel;
 mod recess;
+mod shape;
+mod shed;
 mod steel;
+mod turret;
 
+use self::gambrel::Gambrel;
 use self::recess::{Access, Inlay, Recess};
+use self::shape::Shape;
+use self::shed::{Lantern, Shed};
 use self::steel::{Block, Canopy, Flag, Fold, Gable, Grille, Hip, Rail, Ribbon, Rod};
+use self::turret::Turret;
 use super::Ctx;
 use super::commercial;
 use super::lot::{Lot, Wall};
 use crate::facades::{self, Curtain, Detail, Grid, Window};
-use crate::kit::{Builder, Color, Frame, Skin, contains, rgb, ring, skip};
+use crate::kit::{Builder, Color, Frame, Skin, contains, polygon, rgb, ring, skip};
 use crate::letters;
 use crate::palette::{Font, Glass, Ink, Lamp, Palette, Text};
 
@@ -58,12 +66,18 @@ struct Known {
     passage: Option<[f32; 2]>,
 }
 
-/// One of the map's footprints.
+/// One of the map's footprints, or a piece of one.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Part {
     /// A point inside the footprint, in meters from Union Station.
     at: [f32; 2],
+    /// Counterclockwise outline which replaces the footprint.  Several parts
+    /// with outlines split the footprint which holds their points.
+    outline: Option<Vec<[f32; 2]>>,
+    /// Bottom of the walls above the base, e.g., of a bridge.
+    #[serde(default)]
+    from: f32,
     /// Top of the walls above the base, where the survey is wrong.
     height: Option<f32>,
     #[serde(default = "parapet")]
@@ -72,6 +86,10 @@ pub struct Part {
     #[serde(default)]
     fronts: bool,
     side: Option<Finish>,
+    /// Covers the roof without a parapet, e.g., for a canopy or a deck.
+    top: Option<Finish>,
+    /// Of the roof behind the parapet.
+    deck: Option<Finish>,
     /// Whether walls away from the street have no windows.
     #[serde(default)]
     blind: bool,
@@ -84,48 +102,68 @@ fn parapet() -> f32 {
     0.9
 }
 
+/// Materials of the palette which finishes name, and the average color of each.
+type Named = (&'static str, fn(&Palette) -> MaterialId, u32);
+const NAMED: [Named; 3] = [
+    ("Paint", |p| p.paint, 0xffffff),
+    ("Matte", |p| p.matte, 0xffffff),
+    ("Sandstone", |p| p.sandstone, crate::sandstone::AVERAGE),
+];
+
 /// A surface and the color which the wall should have, e.g.,
 /// `"BrickTan a84a34"`.  `Paint` and `Matte` have no texture.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(try_from = "String")]
-struct Finish {
-    surface: Option<Surface>,
-    gloss: bool,
+pub(crate) struct Finish {
+    coat: Coat,
     tint: Color,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Coat {
+    Surface(Surface),
+    Named(fn(&Palette) -> MaterialId),
 }
 
 impl TryFrom<String> for Finish {
     type Error = String;
 
     fn try_from(s: String) -> Result<Self, String> {
-        let (name, color) = s.split_once(' ').ok_or("expected a surface and a color")?;
-        let Tone(color) = color.to_owned().try_into()?;
-        if matches!(name, "Paint" | "Matte") {
-            return Ok(Self {
-                surface: None,
-                gloss: name == "Paint",
-                tint: color,
-            });
-        }
-        let surface = Surface::ALL.iter().copied().find(|s| s.name() == name);
-        let surface = surface.ok_or(format!("no surface {name}"))?;
-        // Tints only darken a texture.
-        let base = rgb(surface.average());
-        let tint = |i: usize| (u32::from(color[i]) * 255 / u32::from(base[i])).min(255) as u8;
+        let (name, color) = split(&s)?;
+        let named = NAMED.iter().find(|n| n.0 == name);
+        let named = named.map(|n| (Coat::Named(n.1), n.2));
+        let surface = || Surface::ALL.iter().copied().find(|s| s.name() == name);
+        let (coat, average) = named
+            .or_else(|| surface().map(|s| (Coat::Surface(s), s.average())))
+            .ok_or(format!("no surface {name}"))?;
         Ok(Self {
-            surface: Some(surface),
-            gloss: false,
-            tint: [tint(0), tint(1), tint(2), 255],
+            coat,
+            tint: tint(color, average),
         })
     }
 }
 
+/// Name and color of a finish.
+pub(crate) fn split(finish: &str) -> Result<(&str, Color), String> {
+    let (name, color) = finish
+        .split_once(' ')
+        .ok_or("expected a surface and a color")?;
+    let Tone(color) = color.to_owned().try_into()?;
+    Ok((name, color))
+}
+
+/// Tint which gives a texture the color.  Tints only darken.
+pub(crate) fn tint(color: Color, average: u32) -> Color {
+    let base = rgb(average);
+    let tint = |i: usize| (u32::from(color[i]) * 255 / u32::from(base[i])).min(255) as u8;
+    [tint(0), tint(1), tint(2), 255]
+}
+
 impl Finish {
-    fn skin(self, p: &Palette) -> Skin {
-        let mat = match self.surface {
-            Some(s) => s.into(),
-            None if self.gloss => p.paint,
-            None => p.matte,
+    pub(crate) fn skin(self, p: &Palette) -> Skin {
+        let mat = match self.coat {
+            Coat::Surface(s) => s.into(),
+            Coat::Named(of) => of(p),
         };
         Skin::new(mat, self.tint)
     }
@@ -134,7 +172,7 @@ impl Finish {
 /// sRGB as six hexadecimal digits.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(try_from = "String")]
-struct Tone(Color);
+pub(crate) struct Tone(pub(crate) Color);
 
 impl TryFrom<String> for Tone {
     type Error = String;
@@ -280,7 +318,17 @@ struct Front {
     #[serde(default)]
     hips: Vec<Hip>,
     #[serde(default)]
+    gambrels: Vec<Gambrel>,
+    #[serde(default)]
     gables: Vec<Gable>,
+    #[serde(default)]
+    shapes: Vec<Shape>,
+    #[serde(default)]
+    sheds: Vec<Shed>,
+    #[serde(default)]
+    lanterns: Vec<Lantern>,
+    #[serde(default)]
+    turrets: Vec<Turret>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -402,7 +450,8 @@ struct Panel {
     holes: [u32; 2],
 }
 
-/// Rain screen of level boards in mixed colors, with dark gaps between.
+/// Rain screen of level boards, or courses of long bricks, in mixed colors with
+/// gaps between.  Around openings and piers, the wall shows in the gaps.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Boards {
@@ -509,30 +558,51 @@ struct Gate {
     color: Tone,
 }
 
-fn find(b: &Building) -> Option<(&'static Known, &'static Part)> {
+fn parts(b: &Building) -> impl Iterator<Item = (&'static Known, &'static Part)> {
     let outer = ring(&b.footprint.outer);
-    let first = *outer.first()?;
-    KNOWN.iter().find_map(|k| {
-        let part = k.part.iter().find(|p| {
-            let at = Vec2::from(p.at);
-            at.distance(first) < 150.0 && contains(&outer, at)
-        })?;
-        Some((k, part))
+    let parts = KNOWN
+        .iter()
+        .flat_map(|k| k.part.iter().map(move |p| (k, p)));
+    parts.filter(move |(_, p)| {
+        let at = Vec2::from(p.at);
+        let near = outer.first().is_some_and(|q| at.distance(*q) < 150.0);
+        near && contains(&outer, at)
     })
+}
+
+fn find(b: &Building) -> Option<(&'static Known, &'static Part)> {
+    // One part of a building which the list splits lies inside another, e.g.,
+    // a post below a canopy.
+    let same = |p: &Part| {
+        let first = p.outline.as_ref().and_then(|o| o.first());
+        first == b.footprint.outer.first() && p.from == b.min_height
+    };
+    parts(b).find(|(_, p)| same(p)).or_else(|| parts(b).next())
 }
 
 pub fn covers(b: &Building) -> bool {
     find(b).is_some()
 }
 
-/// The building with corrections from photos, or `None` where the map is right.
-pub fn corrected(b: &Building) -> Option<Building> {
-    let (_, part) = find(b)?;
-    let mut b = b.clone();
-    b.height = part.height.unwrap_or(b.height);
-    b.roof = Roof::Flat;
-    b.color = None;
-    Some(b)
+/// The building with corrections from photos, in one or more parts, or nothing
+/// where the map is right.
+pub fn corrected(b: &Building) -> Vec<Building> {
+    let parts: Vec<&Part> = parts(b).map(|p| p.1).collect();
+    let split = parts.iter().any(|p| p.outline.is_some());
+    let used = parts.into_iter().enumerate();
+    used.filter(|(i, p)| if split { p.outline.is_some() } else { *i == 0 })
+        .map(|(_, part)| {
+            let mut b = b.clone();
+            if let Some(o) = &part.outline {
+                b.footprint = polygon(&ring(o));
+                b.min_height = part.from;
+            }
+            b.height = part.height.unwrap_or(b.height);
+            b.roof = Roof::Flat;
+            b.color = None;
+            b
+        })
+        .collect()
 }
 
 /// Room beside and above a street through the building, where photos show it.
@@ -567,7 +637,7 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) -> bool {
     };
     let side = part.side.unwrap_or(known.side).skin(c.palette);
     for w in &l.walls {
-        if known.front.iter().any(|f| f.covers(c, w)) {
+        if known.fronted(c, w) {
             continue;
         }
         plain(c, b, l, w, side, part.blind, w.detail(d));
@@ -576,7 +646,13 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) -> bool {
         b.floor(side, &l.poly, l.base + l.src.min_height, false);
     }
     let coping = known.coping.skin(c.palette);
-    commercial::roof(c, b, l, [side, coping], part.parapet, part.bare, d);
+    match part.top {
+        Some(top) => b.floor(top.skin(c.palette), &l.poly, l.base + l.height, true),
+        None => {
+            let deck = part.deck.map(|k| k.skin(c.palette));
+            commercial::roof(c, b, l, [side, coping], deck, part.parapet, part.bare, d);
+        }
+    }
     if part.fronts {
         for f in &known.front {
             for line in &f.lines {
@@ -622,20 +698,33 @@ fn plain(c: &Ctx, b: &mut Builder, l: &Lot, w: &Wall, s: Skin, blind: bool, d: D
     facades::grid(b, c.palette, &w.f, span, [from, h], floors as u32, &g, d);
 }
 
-impl Front {
-    /// Whether a wall of the map lies along one of the lines.
-    fn covers(&self, c: &Ctx, w: &Wall) -> bool {
-        self.lines.iter().any(|line| {
-            let [a, z] = line.map(|p| c.local(Vec2::from(p)));
-            let r = (z - a).normalize();
-            let start = w.f.o.truncate() - a;
-            let end = start + w.f.r.truncate() * w.len;
-            let off = |p: Vec2| p.perp_dot(r).abs();
-            let (u0, u1) = (start.dot(r), end.dot(r));
-            let shared = u1.min(a.distance(z)) - u0.max(0.0);
-            // The front turns the same way as the wall when both run right.
-            u1 > u0 && off(start).max(off(end)) < 1.3 && shared > (u1 - u0) * 0.5
-        })
+impl Known {
+    /// Whether the fronts cover more than half of a wall of the map.
+    fn fronted(&self, c: &Ctx, w: &Wall) -> bool {
+        let lines = self.front.iter().flat_map(|f| &f.lines);
+        let mut shared: Vec<[f32; 2]> = lines
+            .filter_map(|line| {
+                let [a, z] = line.map(|p| c.local(Vec2::from(p)));
+                let r = (z - a).normalize();
+                let start = w.f.o.truncate() - a;
+                let end = start + w.f.r.truncate() * w.len;
+                let off = |p: Vec2| p.perp_dot(r).abs();
+                let (u0, u1) = (start.dot(r), end.dot(r));
+                // The front turns the same way as the wall when both run right.
+                let along = u1 > u0 && off(start).max(off(end)) < 1.3;
+                let from = u0.max(0.0) - u0;
+                let to = u1.min(a.distance(z)) - u0;
+                (along && to > from).then(|| [from, to].map(|u| u / (u1 - u0)))
+            })
+            .collect();
+        shared.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let mut reach = 0.0f32;
+        let mut sum = 0.0;
+        for [from, to] in shared {
+            sum += (to - from.max(reach)).max(0.0);
+            reach = reach.max(to);
+        }
+        sum > 0.5
     }
 }
 
@@ -744,8 +833,20 @@ impl Elevation<'_> {
         for s in &self.s.hips {
             self.hip(b, s);
         }
+        for s in &self.s.gambrels {
+            self.gambrel(b, s);
+        }
+        for s in &self.s.sheds {
+            self.shed(b, s);
+        }
+        for s in &self.s.turrets {
+            self.turret(b, s);
+        }
         if self.d == Detail::Far {
             return;
+        }
+        for s in &self.s.shapes {
+            self.shape(b, s);
         }
         for s in &self.s.signs {
             self.sign(b, s);
@@ -777,6 +878,9 @@ impl Elevation<'_> {
             }
             for l in &self.s.lamps {
                 self.lamps(b, l);
+            }
+            for l in &self.s.lanterns {
+                self.lantern(b, l);
             }
         }
     }
@@ -854,7 +958,10 @@ impl Elevation<'_> {
 
     fn boards(&self, b: &mut Builder, s: &Boards) {
         let ([u0, u1], [v0, v1]) = (s.u.on(self.len), s.v);
-        b.rect(self.paint(s.gap), &self.f, u0, u1, v0, v1, 0.03);
+        let taken = self.taken([u0, u1, v0, v1]);
+        if taken.is_empty() {
+            b.rect(self.paint(s.gap), &self.f, u0, u1, v0, v1, 0.03);
+        }
         // Boards far away blend into broad stripes.
         let (merged, out) = match self.d {
             Detail::Near => (1.0, 0.06),
@@ -872,9 +979,35 @@ impl Elevation<'_> {
             let pick = (row * 7 + bay * 5 + row * row * (bay + 3)) as usize % s.colors.len();
             let (u, v) = (u0 + w * bay as f32, v0 + h * row as f32);
             let skin = self.paint(s.colors[pick]);
-            let (top, end) = (v + h * 0.86, u + w - 0.05);
-            b.rect(skin, &self.f, u + 0.05, end, v + h * 0.06, top, out);
+            let (foot, top) = (v + h * 0.06, v + h * 0.86);
+            let (mut from, end) = (u + 0.05, u + w - 0.05);
+            for t in taken.iter().filter(|t| t[2] < top && t[3] > foot) {
+                if t[0].min(end) > from + 0.05 {
+                    b.rect(skin, &self.f, from, t[0].min(end), foot, top, out);
+                }
+                from = from.max(t[1]);
+            }
+            if end > from + 0.05 {
+                b.rect(skin, &self.f, from, end, foot, top, out);
+            }
         }
+    }
+
+    /// Openings and piers within a field, from left to right.
+    fn taken(&self, [u0, u1, v0, v1]: [f32; 4]) -> Vec<[f32; 4]> {
+        let rows = self.s.rows.iter().map(|r| (&r.at, r.w, [r.v, r.v + r.h]));
+        let piers = self.s.piers.iter().map(|p| (&p.at, p.w, p.v));
+        let mut all: Vec<[f32; 4]> = rows
+            .chain(piers)
+            .flat_map(|(at, w, [a, z])| {
+                let half = w / 2.0;
+                let near = at.centers(self.len).into_iter();
+                near.map(move |u| [u - half, u + half, a, z])
+            })
+            .filter(|t| t[0] < u1 && t[1] > u0 && t[2] < v1 && t[3] > v0)
+            .collect();
+        all.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        all
     }
 
     fn crest(&self, b: &mut Builder) {
@@ -1337,7 +1470,9 @@ impl Elevation<'_> {
             b.disc(lens, head + Vec3::Z * 0.01, -Vec3::Z, 0.13, 8);
             if self.d == self.c.finest {
                 let to = -Vec3::Z - f.n * 0.35;
-                self.c.spot(head, to, [1.0, 0.8, 0.56], s.candela, 9.0);
+                let color = [1.0, 0.8, 0.56];
+                self.c.spot(head, to, color, s.candela, 9.0);
+                self.c.wash(head, f.n + Vec3::Z * 0.75, color, s.candela);
             }
         }
     }

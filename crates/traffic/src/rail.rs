@@ -88,11 +88,6 @@ pub enum RailSignalKind {
 /// Middle and radius of the streets where light rail runs by sight: the
 /// downtown loop, Colfax Avenue, and Welton Street.
 const BY_SIGHT: ((f64, f64), f64) = ((39.7497, -104.988), 1720.0);
-/// Top speeds there in m/s, on straight track and in curves.
-const SIGHT_SPEED: f64 = 8.9;
-const SIGHT_CURVE: f64 = 4.4;
-/// 1/m from which track counts as a curve.
-pub const TRACK_CURVE: f64 = 1.0 / 600.0;
 
 /// Whether trains run by sight on a point of an edge.
 pub fn by_sight(edge: &RailEdge, p: DVec2) -> bool {
@@ -101,15 +96,6 @@ pub fn by_sight(edge: &RailEdge, p: DVec2) -> bool {
         && !edge.yard
         && edge.kind == RailKind::LightRail
         && p.distance(geo::project(lat, lon)) < radius
-}
-
-/// Top speed by sight.
-pub fn sight_speed(curvature: f64) -> f64 {
-    if curvature.abs() > TRACK_CURVE {
-        SIGHT_CURVE
-    } else {
-        SIGHT_SPEED
-    }
 }
 
 /// A signal beside the track.  Positions are derived, not surveyed.
@@ -901,29 +887,15 @@ impl Rail {
         }
         stretches.sort_by(|a, b| a.start.total_cmp(&b.start));
 
-        let commuter = net.routes[net.patterns[p.ix()].route.ix()].mode == Mode::CommuterRail;
         let cells = (path.length / GRID).ceil() as usize + 1;
-        let zones = schedule.speed_zones(p);
+        let limits = schedule.limits(p, Some(&self.graph));
         let mut pace: Vec<f64> = (0..cells)
             .map(|i| {
                 let d = i as f64 * GRID;
-                let edge = path.edge_at(d).map(|e| &self.graph.edges[e.ix()]);
-                let posted = zones
-                    .iter()
-                    .filter(|z| z.start <= d && d <= z.end)
-                    .map(|z| z.speed)
-                    .fold(f64::INFINITY, f64::min);
-                let tagged = edge
-                    .and_then(|e| e.speed_limit)
-                    .map_or(if commuter { 35.3 } else { 24.6 }, f64::from);
-                let limit = if posted.is_finite() { posted } else { tagged };
                 let at = path.at(d);
                 let side = 0.75 + 9.8 * at.cant.sin().abs();
                 let curve = (side / at.curvature.abs().max(1e-6)).sqrt();
-                let sight = edge
-                    .filter(|e| by_sight(e, at.pos.truncate()))
-                    .map_or(f64::INFINITY, |_| sight_speed(at.curvature));
-                limit.min(curve.max(4.4)).min(sight)
+                limits.at(d).min(curve.max(4.4))
             })
             .collect();
         for i in (0..pace.len() - 1).rev() {

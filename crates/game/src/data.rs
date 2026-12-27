@@ -13,7 +13,7 @@ use rtd_procgen::stations::Service;
 use rtd_schedule::{Curated, Schedule};
 use rtd_world::{StreamConfig, World};
 
-use crate::shopper;
+use crate::{hop, shopper};
 
 /// A value which another thread computes.
 pub struct Pending<T>(Receiver<T>);
@@ -54,14 +54,17 @@ impl Catalog {
         let mut net: Network = pack::load(&dir.join("pack/network.bin"))?;
         let mut curated = Curated::load()?;
         // The counts cover the trips of the pack.
-        let ridership = rtd_passengers::demand::load(dir, &net).map(Arc::new);
+        let mut ridership = rtd_passengers::demand::load(dir, &net);
+        if let Err(e) = hop::join(dir, &mut net, ridership.as_mut()) {
+            tracing::warn!("no HOP trips: {e:#}");
+        }
         if let Err(e) = shopper::join(dir, &mut net, &mut curated) {
             tracing::warn!("no SeniorShopper trips: {e:#}");
         }
         Ok(Self {
             dir: dir.to_owned(),
             schedule: Schedule::new(net, curated),
-            ridership,
+            ridership: ridership.map(Arc::new),
         })
     }
 }

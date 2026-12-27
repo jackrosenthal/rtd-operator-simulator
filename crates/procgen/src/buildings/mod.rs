@@ -2,9 +2,10 @@
 
 pub(crate) mod airport;
 mod alley;
+mod campus;
 mod commercial;
 pub mod district;
-mod fronts;
+pub(crate) mod fronts;
 mod homes;
 mod industrial;
 mod lot;
@@ -80,6 +81,12 @@ impl Ctx<'_> {
         self.lights.borrow_mut().push(l);
     }
 
+    /// Light of a lamp against `n`, onto the wall behind.  Lamps which reach
+    /// 4 meters or more light only the ground; see [`crate::lamplight`].
+    pub fn wash(&self, at: Vec3, n: Vec3, color: [f32; 3], candela: f32) {
+        self.spot(at, -n, color, candela, 3.9);
+    }
+
     /// Lamp on the ceiling of a garage or a passage.
     pub fn ceiling(&self, at: Vec3, power: f32) {
         let at = self.origin + at.as_dvec3();
@@ -140,7 +147,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         chunks[k.y as usize * CHUNKS + k.x as usize].push(i);
     }
     let mut b = Builder::new();
-    palette.layer_letters(&mut b);
+    palette.prepare(&mut b);
     let meshes = chunks
         .iter()
         .filter(|l| !l.is_empty())
@@ -181,14 +188,19 @@ fn shown<'a>(tile: &'a Tile, streets: &Streets) -> Vec<Cow<'a, Building>> {
         .filter(|b| {
             let ring = crate::kit::ring(&b.footprint.outer);
             !crate::stations::replaces(tile, streets, b)
+                && !crate::props::grounds::stands_for(&ring)
+                && !campus::absorbs(b)
                 && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
         })
         .flat_map(|b| {
             if let Some(known) = airport::corrected(b) {
                 return known.into_iter().map(Cow::Owned).collect();
             }
-            let known = crate::stations::above(b).or_else(|| fronts::corrected(b));
-            vec![known.map_or(Cow::Borrowed(b), Cow::Owned)]
+            let known = crate::stations::above(b).map_or_else(|| fronts::corrected(b), |b| vec![b]);
+            if known.is_empty() {
+                return vec![Cow::Borrowed(b)];
+            }
+            known.into_iter().map(Cow::Owned).collect()
         })
         .collect()
 }
@@ -292,7 +304,7 @@ pub fn terrain(tile: &Tile, p: Vec2) -> f32 {
 }
 
 fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
-    if fronts::draw(c, b, l, d) || airport::draw(c, b, l, d) {
+    if fronts::draw(c, b, l, d) || airport::draw(c, b, l, d) || campus::draw(c, b, l, d) {
         return;
     }
     if l.src.min_height > 0.5 {
@@ -516,7 +528,7 @@ fn raised_story(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         b.floor(stone, &l.poly, l.base + l.height, true);
         return;
     }
-    commercial::roof(c, b, l, [stone, stone], 1.0, true, d);
+    commercial::roof(c, b, l, [stone, stone], None, 1.0, true, d);
     let below: Vec<Vec<Vec2>> = c
         .tile
         .buildings

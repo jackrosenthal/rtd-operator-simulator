@@ -169,6 +169,22 @@ fn everybody_aboard_a_full_bus_has_a_place() {
 }
 
 #[test]
+fn a_crowd_leaves_a_held_seat_alone() {
+    const SEAT: usize = 5;
+    let mut begun = false;
+    let mut fullest = Fullness::Seats;
+    crush().go(|w| {
+        if !begun {
+            begun = w.hold_seat(BUS, Some((0, SEAT)));
+            assert!(begun);
+        }
+        fullest = fullest.max(w.fullness(BUS).unwrap_or(Fullness::Seats));
+        assert!(w.aboard(BUS).all(|r| r.seat != Some(SEAT as u16)));
+    });
+    assert_eq!(fullest, Fullness::Full);
+}
+
+#[test]
 fn standees_move_back_when_asked() {
     let asked = |automatic_operator| {
         let mut run = crush();

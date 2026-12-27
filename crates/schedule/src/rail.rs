@@ -50,7 +50,7 @@ impl Schedule {
 }
 
 /// Distance along the shape of the point closest to `p`.
-fn nearest(shape: &Shape, p: DVec2) -> Option<f64> {
+pub(crate) fn nearest(shape: &Shape, p: DVec2) -> Option<f64> {
     let point = |i: usize| DVec2::new(shape.path[i][0] as f64, shape.path[i][1] as f64);
     let (gap, dist) = (1..shape.path.len())
         .map(|i| {

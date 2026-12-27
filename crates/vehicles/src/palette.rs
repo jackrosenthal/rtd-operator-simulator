@@ -2,9 +2,10 @@
 //! tint, so a whole vehicle needs only a few.
 
 use glam::Vec2;
-use rtd_render::{GlassRain, Image, Mapping, Material, Shading, Surface, Uploader, srgb};
+use rtd_render::{GlassRain, Image, Mapping, Material, Shading, Surface, srgb};
 
 use crate::canvas::{Atlas, image_of};
+use crate::stock::Stock;
 
 /// Index into the palette.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -181,7 +182,7 @@ pub fn entries() -> Vec<Entry> {
                     coat()
                 }
                 Gloss => coat(),
-                Satin => grained(0.45, 0.6),
+                Satin => grained(0.58, 0.6),
                 Matte => grained(0.72, 1.0),
                 Rubber => Material {
                     grime: 0.3,
@@ -266,20 +267,17 @@ pub fn entries() -> Vec<Entry> {
 }
 
 /// Registers the palette; the result is indexed by [`Mat`].
-pub fn register(up: &Uploader, images: &[Image]) -> Vec<rtd_render::MaterialId> {
+pub(crate) fn register(up: &Stock, images: &[Image]) -> Vec<rtd_render::MaterialId> {
     let maps: Vec<_> = images
         .iter()
         .enumerate()
         .map(|(k, i)| match k {
             // Block artifacts would show on small letters of the dash.
-            IMAGE_DASH | IMAGE_DASH_GLOW if i.width <= 1024 => up.share_image(i, false),
-            _ => up.share_image(i, true),
+            IMAGE_DASH | IMAGE_DASH_GLOW if i.width <= 1024 => up.share(i, false),
+            _ => up.share(i, true),
         })
         .collect();
-    let (holes, scuffs) = (
-        up.share_image(&holes(), false),
-        up.share_image(&scuffs(), false),
-    );
+    let (holes, scuffs) = (up.share(&holes(), false), up.share(&scuffs(), false));
     entries()
         .into_iter()
         .enumerate()
@@ -293,7 +291,7 @@ pub fn register(up: &Uploader, images: &[Image]) -> Vec<rtd_render::MaterialId> 
                 m.color_map = Some(scuffs);
             }
             m.emissive_map = e.emissive_map.map(|i| maps[i]);
-            up.add_material(&m)
+            up.material(&m)
         })
         .collect()
 }

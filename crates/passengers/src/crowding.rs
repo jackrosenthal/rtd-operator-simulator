@@ -183,7 +183,7 @@ impl World {
             _ => true,
         };
         let seats = interior.seats.iter().filter(|s| usable(&s.kind)).count();
-        (seats + interior.standing.len()) as i32 - riders
+        (seats + interior.standing.len()) as i32 - riders - cabin.held(car) as i32
     }
 
     /// Parties at the stop which are sure to have places, because one of them

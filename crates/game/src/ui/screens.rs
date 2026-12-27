@@ -28,15 +28,20 @@ pub fn page<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
 
 /// A new press of Escape, without the repeats of a held key.
 pub fn escape(ui: &Ui) -> bool {
+    pressed(ui, egui::Key::Escape)
+}
+
+/// A new press of a key, without the repeats of a held one.
+pub fn pressed(ui: &Ui, wanted: egui::Key) -> bool {
     let new = |e: &egui::Event| {
         matches!(
             e,
             egui::Event::Key {
-                key: egui::Key::Escape,
+                key,
                 pressed: true,
                 repeat: false,
                 ..
-            }
+            } if *key == wanted
         )
     };
     ui.input(|i| i.events.iter().any(new))
@@ -70,14 +75,28 @@ pub enum TitleChoice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExtrasChoice {
     Explore,
+    Race,
+    Ride,
 }
 
 /// The entries of the extras, each with a line about what the player does there.
-const EXTRAS: &[(&str, &str, ExtrasChoice)] = &[(
-    "Explore",
-    "Fly a drone over the city, on any day and in any weather.",
-    ExtrasChoice::Explore,
-)];
+const EXTRAS: &[(&str, &str, ExtrasChoice)] = &[
+    (
+        "Explore",
+        "Fly a drone over the city, on any day and in any weather.",
+        ExtrasChoice::Explore,
+    ),
+    (
+        "Bus Race",
+        "Race buses through the city, alone or on your local network.",
+        ExtrasChoice::Race,
+    ),
+    (
+        "Ride Along",
+        "Sit in any seat while the computer drives.",
+        ExtrasChoice::Ride,
+    ),
+];
 
 /// The picture behind the title, the welcome, the lessons, and the extras.
 pub struct Scenic<'a> {

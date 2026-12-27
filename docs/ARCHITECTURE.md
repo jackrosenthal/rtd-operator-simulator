@@ -22,6 +22,7 @@ simulates service, and renders.
 | `rtd-ops` | Operator duties: sign-on, adherence, fares, announcements, dispatch, rail signals, evaluation |
 | `rtd-cabui` | Cab displays drawn to RGBA images: INIT operator terminal, Justride validator, farebox, destination signs, train cab screens |
 | `rtd-audio` | Engine, road, door, bell, horn, and announcement sound |
+| `rtd-race` | Bus Race: courses, handling, computer drivers, rules, and the local network |
 | `rtd-game` | The `rtd-sim` binary: window, input, menus, game loop, headless capture |
 
 Dependencies point down the table's layers, never up: `core` <- `world`,
@@ -158,6 +159,24 @@ which one leads to a train.
 `cargo run --release -p rtd-procgen --example solids` lists the places where
 these stand closest to the lines which buses drive.
 
+## Garages
+
+`assets/network/garages.toml` holds the walls, doors, and lanes of a garage, and
+the ways between the lanes and the street.  `rtd_core::garages` reads the file.
+A garage in the file gets:
+
+- a level floor in the hall, laid as a tile loads, so that the packs stay as they
+  are; outdoor lanes keep the ground of the map
+- the building in `crates/procgen/src/stations/garages/`, with the walls and
+  columns as solids in place of the map's building
+- a line for the player from a lane to the street, and back
+  (`leg::out_of` and `leg::into`)
+- the buses which the schedule leaves there at each hour (`sim/yard.rs` gives
+  each a spot, and `view/garaged.rs` shows them)
+
+Platte, East Metro, and Boulder are in the file.  At other garages, a shift starts
+and ends at the garage's point in the road graph.
+
 ## Curated data
 
 Facts missing from public feeds live in version control as TOML, compiled from
@@ -165,11 +184,16 @@ research:
 
 - `assets/service/`: divisions, route-to-division and route-to-vehicle
   assignments, station layouts, fares, and rail operating limits
+- `assets/campus/buildings.toml`: roofs, doors, and chimneys of the University
+  of Colorado Boulder, measured from lidar
 - `assets/facades/<district>.toml`: street fronts of buildings which people
   recognize, described from photos: rows of windows, bands, piers, awnings, and
   signs.  A front follows a wall of the map's building, and an entry corrects
   that building's height and roof.  Debug builds read the files when the game
   starts, so a change or a new file needs no build.
+- `assets/grounds/<place>.toml`: paving, beds, trees, and furniture of a place
+  which people recognize, and outlines where the map's trees and furniture give
+  way.  Debug builds read these files too.
 - `assets/vehicles/<id>.toml`: one `VehicleSpec` per vehicle type
 
 Mark each entry's `confidence` as `confirmed` (an authoritative source states
@@ -179,8 +203,11 @@ as real.
 
 RTD's timetable feed leaves out SeniorShopper trips.  `crates/game/src/shopper.rs`
 adds the trips of `assets/service/senior_shopper.toml` to the schedule when the
-game loads.  The first launch after a change to the roads or the table computes the
-ways between stops, and keeps them in the cache directory.
+game loads.  `crates/game/src/hop.rs` adds the HOP, which Via Mobility Services
+runs for the City of Boulder, from `assets/service/hop.toml`, and
+`assets/service/via.toml` lists Via's garage and buses.  The first launch after a
+change to the roads or a table computes the ways between stops, and keeps them in
+the cache directory.
 
 `rtd_core::assets` reads the files.  Release builds embed them in the binary,
 and debug builds read them from the source tree.
@@ -304,6 +331,11 @@ lanes which overlap or leave the pavement, run `rtd-data inspect curbs`.  To
 list the places where bus paths run against traffic, run
 `rtd-data inspect against`.
 
+`assets/traffic/parked.csv` has the share of full spaces along each curb at noon,
+and `assets/traffic/parking.toml` the change through the day.
+[The counts](research/curb-parking.md) come from aerial photos, whatever lanes
+the map has: a parking lane where nobody parks stays empty.
+
 `assets/network/stall-marks.toml` lists the rows of T marks between parking stalls.
 Parking lanes elsewhere have no marks.
 
@@ -353,7 +385,11 @@ holds what outlasts the weather, a `Dress` the colors for a day and its fresh
 snow, and `build` shapes the land around the camera's tile, with smaller
 triangles where the land is near or rough.
 
-The mountains behind Boulder come from `assets/front`, which
+An image of the land cover, in cells of 8 m, stands for the city.  The image
+holds kinds of ground instead of colors, so that `Dress` can turn lawns to straw
+and lay snow.  The alpha channel holds the light of lamps along the roads.
+
+The city and the mountains behind Boulder come from `assets/front`, which
 `scripts/front-range.py` compiles; see [The
 Flatirons](research/landmarks.md#the-flatirons).  `Backdrop::claims` names the
 tiles of rock faces without a street, e.g., the First Flatiron's.  Leave
@@ -383,6 +419,15 @@ Motion comes in two layers.  Recorded clips stand, sit, walk, and gesture, and
 a plan for the current `ActivityKind` moves hands to rails, cards, bags, and
 wheels with inverse kinematics.  `Arm::free` tells how far the clips drive an
 arm.
+
+## Rail speed limits
+
+`assets/service/rail.toml` lists limits by zone.  `Schedule::posted` maps the
+zones onto the tracks, and derives the signs.  The display, the cab, train
+control, scoring, other trains, and the signs all read `Schedule::limits`, so
+change limits only in rail.toml.  Rows of `speed_sign` there give the places of
+real signs, which override the computed ones.  `cargo run -p rtd-procgen
+--example rail_limits` lists the signs, and those without a place to stand.
 
 ## Luggage
 
@@ -504,6 +549,17 @@ mouse, writes a picture of every step, and lists the time and the key presses
 of each.  `--lessons 2,3` picks lessons, and `--reaction 0.4` makes the player
 slower.
 
+`--ride-check` takes a trip as a rider: changes seats, asks for a stop, and gets
+off and back on.  The report lists jolts, long waits, and whatever a rider would
+see go wrong, and the run fails when there is a fault.  `--ride-film folder`
+writes the pictures of a film from a seat, for as many seconds as `--after`
+says, and `--seat 0,-7.5` picks the seat: the car from 0, and meters behind the
+front, below 0 on the left side.
+
+```sh
+rtd-sim --ride-check --route FreeRide --time 12:00
+```
+
 ## Views behind the menu
 
 `crates/game/src/show` draws the city behind the title.  `assets/menu/shots.toml`
@@ -557,9 +613,75 @@ picture in `assets/menu/places`.  To draw the pictures again, run:
 rtd-sim --places pictures --size 960x540 --quality high
 ```
 
-`--only` picks places, `--costs` adds the draws, triangles, and memory, and
+`--only` picks places, `--costs` adds the draws, triangles, and memory (for a
+place with a script, while the drone flies on after the first leg), and
 `--flights` replaces the list.  With `--fly`, the drone follows the `script` of
-each place, and the game writes 30 pictures for every second.
+each place, and the game writes 30 pictures for every second.  A leg's `pace`
+is a position in `PACES`, e.g., 3 for a clock 10 times as fast.  With both
+`--fly` and `--costs`, the game flies the script in real time without pictures,
+and prints each second how far around the drone the city is complete.
+
+## Picking a vehicle
+
+After a trip, the player picks a vehicle in the yard of the garage which runs
+the block.  `ui/pick.rs` is the menu, `show/garage.rs` the scene, `show/orbit.rs`
+the camera, and `view/exhibit.rs` the vehicle, whose `Outfit` goes unchanged into
+the `Job`.  A plain model appears first, and the player's model follows once the
+choice rests.  `Shop::tidy` frees vehicles which nobody shows.
+
+`assets/menu/stands.toml` lists where the vehicle stands in each yard.  To try
+other places without a build, point `--stands` at a copy:
+
+```sh
+rtd-sim --screenshot pick.png --screen pick --route JUMP --stands stands.toml
+```
+
+The cards show pictures from `assets/menu/vehicles`.  Draw them again when a model
+or a livery changes:
+
+```sh
+rtd-sim --vehicle-pictures assets/menu/vehicles --only newflyer-xd60-9300-colfax --quality high
+```
+
+`--film 480` films the menu instead.
+
+## Bus Race
+
+`rtd-race` holds the whole race without a renderer, and shares no code with the
+simulation: `bus.rs` is an arcade model of a bus, `race.rs` the rules, and
+`driver.rs` the computer drivers.  A race goes 60 steps per second and depends
+only on the state and on each racer's `Controls`.  Changes to handling, rules,
+or messages need the same version of the game on every machine, which the host
+checks when somebody joins.
+
+- **Host.**  `host.rs` runs on a thread in the host's game and decides
+  everything.  Even a player alone talks to a host, through a channel instead of
+  a socket, so that both ways share their code.
+- **Player.**  `client.rs` sends controls, and guesses ahead of the host with the
+  same rules.  Each snapshot replaces the guess: the client repeats the steps
+  since then, and what the picture was off by fades within a moment.
+- **Network.**  `net.rs` speaks UDP port 39752 through renet, and only with
+  private, link-local, and loopback addresses.  `find.rs` tells the local network
+  about a race by multicast DNS, only while a race is open or the list of races is
+  on the screen.  `wire.rs` checks everything which arrives, since other machines
+  send that: sizes, finite numbers, ranges, and names.
+- **Courses.**  `assets/race/*.toml` hold the middle and the edges of each course
+  in world coordinates.  `rtd-sim --race-check` lists what the map has in the way.
+  Run that after a change to the streets there.
+- **Picture.**  `crates/game/src/race/arena.rs` loads the streets around a course
+  without traffic or riders, and `view/circuit.rs` adds the walls and the start.
+
+Check changes with
+
+```sh
+cargo test -p rtd-race -- --nocapture
+cargo run --release -p rtd-race --example mob -- --players 8 --delay 20 --jitter 10 --loss 1
+rtd-sim --race-pictures out --race-scene lodo,night,snow
+rtd-sim --race-host 2 & rtd-sim --race-join 127.0.0.1
+```
+
+`mob` races one process per player over the loopback address, and reports how far
+the players' guesses were off.  The last line does the same with the whole game.
 
 ## Frame time
 

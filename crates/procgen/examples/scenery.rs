@@ -152,7 +152,9 @@ fn main() -> Result<()> {
     let mut renderer = Renderer::new(Gpu::headless(&args.gpu)?, settings.clone(), &args.data.dir);
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.dir.join("pack/roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.dir.join("pack/rails.bin"))?);
-    let network: rtd_core::network::Network = pack::load(&args.data.dir.join("pack/network.bin"))?;
+    let schedule = Schedule::load(&args.data.dir)?;
+    let mut service = Service::new(&schedule.net);
+    service.limits.clone_from(&schedule.posted(&rails).signs);
     let horizon = Arc::new(pack::load::<Horizon>(
         &args.data.dir.join("pack/horizon.bin"),
     )?);
@@ -162,7 +164,7 @@ fn main() -> Result<()> {
     let palette = Palette::new(renderer.uploader());
     let materials = landmarks::Materials::new(renderer.uploader(), &palette);
     let mut world = World {
-        service: Service::new(&network),
+        service,
         paint: GroundMaterials::new(renderer.uploader()),
         landmarks: materials,
         streets: Streets::new(&roads, &rails),
@@ -564,7 +566,8 @@ fn populate(
     let painted = start.elapsed();
     let ground = f64::from(world.backdrop.ground(center));
     let above = (eye.z - ground).max(30.0);
-    let far = (world.backdrop).build(mid, reach as u32, Some(above), &dress, budget, &world.paint);
+    let hole = ids.iter().copied().collect();
+    let far = (world.backdrop).build(mid, &hole, Some(above), &dress, budget, &world.paint);
     let shape = &far.lods[0].mesh;
     println!(
         "distant land: {:.2} M triangles, {} k vertices, painted in {painted:.1?}, shaped in {:.1?}",

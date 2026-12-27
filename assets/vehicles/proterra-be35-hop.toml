@@ -1,0 +1,66 @@
+# Maker, count, and 450 kWh: Via's RFP-25-01, October 2025 (confirmed)
+# Number 30: photos, 2025 (confirmed).  31 and 32: https://www.driveelectricusa.org, 2023, and the count of three (inferred)
+# Size, seats, weights, motor, speed, turning radius, doors: ZX5 35-foot sheet on https://californiahvip.org (confirmed for the type)
+# Front overhang and doors: measured from photos of 30 (inferred, +-0.1 m)
+id = "proterra-be35-hop"
+name = "Proterra 35-foot electric (HOP)"
+manufacturer = "Proterra"
+model = "ZX5 35'"
+model_years = "2022"
+class = "transit-bus"
+fleet_numbers = ["30-32"]
+length = 11.25
+width = 2.59
+height = 3.29
+floor_height = 0.38
+curb_mass = 13630.0
+gross_mass = 19800.0
+seats = 29
+standees = 35
+wheelchair_positions = 2
+
+[[axles]]
+offset = 2.4
+track = 2.17
+wheel_radius = 0.5
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 8.57
+track = 1.94
+wheel_radius = 0.5
+steered = false
+driven = true
+dual = true
+
+[[doors]]
+offset = 1.2
+width = 1.1
+right_side = true
+kind = "swing-in"
+mobility_aid = "ramp"
+
+[[doors]]
+offset = 7.04
+width = 1.28
+right_side = true
+kind = "swing-out"
+
+[powertrain]
+type = "battery-electric"
+motor_power = 250000.0
+# assumed
+peak_torque = 1800.0
+battery_kwh = 450.0
+
+[performance]
+top_speed = 29.0
+# assumed
+acceleration = 1.8
+# inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
+service_brake = 4.2
+# assumed: ABS-limited stop on dry pavement.
+emergency_brake = 5.8
+turning_radius = 10.7

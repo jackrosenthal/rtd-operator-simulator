@@ -5,13 +5,13 @@ use glam::DVec3;
 use jiff::civil::Date;
 use rtd_core::network::*;
 use rtd_core::time::ServiceTime;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::calendar::{self, DayType};
-use crate::curated::GarageIx;
+use crate::curated::{GarageIx, SpecIx};
 use crate::fleet::{self, Equipment};
 use crate::motion::{self, Placement};
-use crate::{Schedule, Timeline};
+use crate::{Schedule, Timeline, seeded};
 
 /// Index into [`Day::vehicles`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -84,6 +84,23 @@ pub struct Call {
     pub trip: u16,
     /// Position in [`Pattern::stops`].
     pub seq: u16,
+}
+
+/// A bus which a garage keeps.
+#[derive(Clone, Debug)]
+pub struct Kept {
+    pub number: u32,
+    pub spec: SpecIx,
+    /// The day's pull-outs, each with the pull-in.
+    pub work: Vec<[ServiceTime; 2]>,
+}
+
+impl Kept {
+    /// Whether the bus stands in the garage at `t`.
+    pub fn home(&self, t: f64) -> bool {
+        let out = |w: &[ServiceTime; 2]| (f64::from(w[0].0)..f64::from(w[1].0)).contains(&t);
+        !self.work.iter().any(out)
+    }
 }
 
 pub(crate) struct CallTable {
@@ -170,17 +187,60 @@ impl Day {
         &self.vehicles[v.ix()]
     }
 
-    /// The fleet number of a vehicle of the same type which stays in the garage
-    /// all day, e.g., for a trade.
-    pub fn spare(&self, v: VehicleIx) -> Option<u32> {
+    /// Fleet numbers of a type, best first for the work of `v`: the number which
+    /// the schedule gives `v`, then vehicles which stay in the garage all day,
+    /// and then those out on other work, each from the garage of `v` first.
+    pub fn fleet(&self, v: VehicleIx, spec: SpecIx) -> Vec<u32> {
         let vehicle = self.vehicle(v);
-        let key = (vehicle.garage?, vehicle.equipment.spec?);
-        let out = |n| {
-            let mut all = self.vehicles.iter();
-            all.any(|v| v.equipment.fleet_numbers.contains(&n))
-        };
-        let roster = self.schedule.curated.rosters.get(&key)?;
-        roster.iter().copied().find(|&n| !out(n))
+        let curated = &self.schedule.curated;
+        let given = vehicle.equipment.fleet_numbers.first();
+        let given = given.filter(|_| vehicle.equipment.spec == Some(spec));
+        let others = self.vehicles.iter();
+        let out: FxHashSet<u32> = others
+            .flat_map(|v| v.equipment.fleet_numbers.iter().copied())
+            .collect();
+        let home = vehicle
+            .garage
+            .and_then(|g| curated.rosters.get(&(g, spec)))
+            .map_or(&[][..], Vec::as_slice);
+        let day = calendar::ymd(self.date);
+        let mut all = curated.kept(spec);
+        all.sort_by_key(|n| {
+            (
+                Some(n) != given,
+                out.contains(n),
+                !home.contains(n),
+                seeded::hash((*n, day)),
+            )
+        });
+        all
+    }
+
+    /// The buses which a garage keeps, the next to leave after midnight first,
+    /// and the spares last.
+    pub fn kept(&self, garage: GarageIx) -> Vec<Kept> {
+        let mut work: FxHashMap<u32, Vec<[ServiceTime; 2]>> = FxHashMap::default();
+        for v in self.vehicles.iter().filter(|v| v.mode == Mode::Bus) {
+            for &n in &v.equipment.fleet_numbers {
+                let spans = work.entry(n).or_default();
+                spans.push([v.pull_out(), v.pull_in()]);
+            }
+        }
+        let rosters = self.schedule.curated.rosters.iter();
+        let mut out: Vec<Kept> = rosters
+            .filter(|((g, _), _)| *g == garage)
+            .flat_map(|((_, spec), numbers)| numbers.iter().map(move |n| (*spec, *n)))
+            .map(|(spec, number)| Kept {
+                number,
+                spec,
+                work: work.remove(&number).unwrap_or_default(),
+            })
+            .collect();
+        out.sort_by_key(|k| {
+            let leaves = k.work.iter().map(|w| w[0].0).filter(|t| *t >= 0).min();
+            (leaves.unwrap_or(i32::MAX), k.number)
+        });
+        out
     }
 
     /// The vehicle working a block, e.g., to follow a vehicle from one `Day`

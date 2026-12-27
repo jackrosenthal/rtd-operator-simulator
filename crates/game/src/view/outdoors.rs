@@ -5,6 +5,8 @@ use rtd_schedule::{Day, Schedule};
 use rtd_traffic::{Traffic, Walker};
 use rtd_world::World;
 
+use crate::sim::leg::LegKind;
+use crate::sim::yard::Yard;
 use crate::sim::{Progress, Sim};
 use crate::weather;
 
@@ -28,6 +30,15 @@ pub struct Outdoors<'a> {
     /// Fraction of the way from the last step of traffic to the next.
     pub tick: f64,
     pub own: Option<Progress>,
+    pub home: Option<Home<'a>>,
+}
+
+/// The garage of the player's bus.
+#[derive(Clone, Copy)]
+pub struct Home<'a> {
+    pub yard: &'a Yard,
+    /// Whether the shift has yet to leave the garage.
+    pub leaving: bool,
 }
 
 impl<'a> Outdoors<'a> {
@@ -56,6 +67,10 @@ impl<'a> Outdoors<'a> {
             patrons: &[],
             tick: sim.tick_fraction(f),
             own: Some(sim.progress()),
+            home: sim.yard.as_ref().map(|yard| Home {
+                yard,
+                leaving: matches!(sim.leg.kind, LegKind::PullOut),
+            }),
         }
     }
 }

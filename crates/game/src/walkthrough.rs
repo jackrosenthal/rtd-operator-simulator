@@ -15,6 +15,8 @@ use crate::app::Game;
 use crate::config::{Config, Preset};
 use crate::input::{Bindings, Button, Command};
 use crate::play::Play;
+use crate::ride::{Ride, Stance};
+use crate::show::orbit::Angle;
 use crate::window;
 
 /// Text on the screen, in the order of drawing.
@@ -93,6 +95,7 @@ pub fn run(
     p.part("the title and its pages", Player::menus);
     if !quick {
         p.part("settings", Player::settings);
+        p.part("a bus race", Player::race);
     }
     p.part("flying the drone", Player::explore);
     p.part("choosing work", Player::choose_work);
@@ -120,6 +123,7 @@ pub fn run(
         p.part("resuming a saved shift", |p| p.resuming(&saved));
     }
     p.part("ending a shift", Player::ending);
+    p.part("riding along", Player::riding);
     if !quick {
         p.part("the lesson", Player::lesson);
     }
@@ -421,6 +425,40 @@ impl Player {
         Ok(())
     }
 
+    fn race(&mut self) -> Result<()> {
+        self.title()?;
+        self.click("Extras")?;
+        self.click("Bus Race")?;
+        self.click("Join a Race")?;
+        self.frames(3);
+        self.need("Looking for races on your local network")?;
+        self.picture("races on the network");
+        self.press(KeyCode::Escape);
+        self.click("Race Alone")?;
+        ensure!(
+            self.wait(20, |p| p.sees("Start")),
+            "the lobby does not open"
+        );
+        self.picture("the lobby");
+        self.click("Start")?;
+        let begun = self.wait(300, |p| p.sees("Lap 1 of") && !p.game.busy());
+        ensure!(begun, "the race does not begin");
+        self.key(KeyCode::ArrowUp, true);
+        let moves = self.wait(30, |p| p.game.race_speed().is_some_and(|v| v > 8.0));
+        self.expect(moves, "the bus does not drive");
+        self.picture("racing");
+        self.key(KeyCode::ArrowUp, false);
+        self.press(KeyCode::Escape);
+        self.need("Paused")?;
+        self.click("Leave")?;
+        self.frames(3);
+        self.need("Host a Race")?;
+        self.press(KeyCode::Escape);
+        self.need("Explore")?;
+        self.press(KeyCode::Escape);
+        self.title()
+    }
+
     fn settings(&mut self) -> Result<()> {
         self.click("Settings")?;
         for (tab, shows) in [
@@ -633,7 +671,7 @@ impl Player {
             t.ends_with(" am") || t.ends_with(" pm")
         })?;
         self.frames(3);
-        self.need("Start shift")?;
+        self.need("Pick your bus")?;
         self.picture("work");
         self.scroll_details("Weather")?;
         let list = self.weather_list().context("no list of weather")?;
@@ -645,11 +683,15 @@ impl Player {
         ] {
             self.scroll_details(start)?;
             self.click(start)?;
+            self.click("Pick your bus")?;
             self.expect(
                 self.sees(button),
                 &format!("{start} does not offer {button}"),
             );
+            self.press(KeyCode::Escape);
+            self.need("Pick your bus")?;
         }
+        self.pick_bus()?;
         self.click("Start shift")?;
         self.frames(2);
         self.expect(
@@ -658,6 +700,48 @@ impl Player {
         );
         self.picture("loading");
         self.wait_for_shift()?;
+        Ok(())
+    }
+
+    /// Tries the views, the doors, and the choice with the pointer and keys.
+    fn pick_bus(&mut self) -> Result<()> {
+        self.click("Pick your bus")?;
+        ensure!(
+            self.wait(300, |p| !p.game.arranging()),
+            "the yard never loads"
+        );
+        self.picture("pick your bus");
+        let chosen = |p: &mut Self| p.game.yard_mut().map(|(_, s)| s.choice());
+        let first = chosen(self);
+        self.press(KeyCode::ArrowDown);
+        let second = chosen(self);
+        self.expect(first != second, "the down arrow picks no other bus");
+        self.press(KeyCode::ArrowRight);
+        let third = chosen(self);
+        self.expect(second != third, "the right arrow picks no other livery");
+        if self.sees("Doors") {
+            self.click("Doors")?;
+            let open = self
+                .game
+                .yard_mut()
+                .is_some_and(|y| y.0.exhibit.tries.doors);
+            self.expect(open, "the button does not open the doors");
+        }
+        self.press(KeyCode::Digit4);
+        let angle = self.game.yard_mut().map(|y| y.0.orbit.angle);
+        self.expect(
+            angle == Some(Angle::Rear),
+            "the 4 key does not show the rear",
+        );
+        ensure!(
+            self.wait(300, |p| !p.game.arranging()),
+            "another bus never comes"
+        );
+        self.frames(60);
+        self.picture("another bus");
+        self.press(KeyCode::ArrowUp);
+        let last = chosen(self);
+        self.expect(first == last, "the up arrow does not go back");
         Ok(())
     }
 
@@ -703,11 +787,7 @@ impl Player {
     }
 
     fn scroll_details(&mut self, text: &str) -> Result<()> {
-        let at = self
-            .places("Start shift")
-            .first()
-            .or(self.places("Drive").first())
-            .copied();
+        let at = self.places("Pick your bus").first().copied();
         let at = at.context("no button to start")?.center() - vec2(-60.0, 90.0);
         self.scroll_to(text, at)
     }
@@ -1328,6 +1408,82 @@ impl Player {
         self.frames(3);
         self.need("Go and stop")?;
         self.click("Back")?;
+        self.title()
+    }
+
+    fn ride(&mut self) -> Result<&Ride> {
+        self.play()?.ride.as_ref().context("nobody rides")
+    }
+
+    /// Waits until the rider sits, stands, or is outside.
+    fn settles(&mut self, what: &str, on: impl Fn(Stance) -> bool) -> Result<()> {
+        for _ in 0..300 {
+            self.frame();
+            let r = self.ride()?;
+            if !r.walks() && on(r.stance) {
+                return Ok(());
+            }
+        }
+        self.problem(what);
+        Ok(())
+    }
+
+    fn riding(&mut self) -> Result<()> {
+        self.title()?;
+        self.click("Extras")?;
+        self.frames(3);
+        self.click("Ride Along")?;
+        ensure!(self.wait(60, |p| p.sees(" min")), "no rides are listed");
+        self.click("Find a route or a street")?;
+        self.route("24")?;
+        self.click_where("a departure", |_, t| {
+            t.ends_with(" am") || t.ends_with(" pm")
+        })?;
+        self.frames(3);
+        self.picture("rides");
+        self.click("Get on")?;
+        self.wait_for_shift()?;
+        self.frames(30);
+        self.need("Get off")?;
+        self.picture("riding");
+        let first = self.ride()?.stance;
+        let size = self.game.ctx.content_rect().size();
+        let spots = (0..180).map(|i| {
+            let share = vec2(0.05 + 0.1 * (i % 10) as f32, 0.95 - 0.05 * (i / 10) as f32);
+            (size * share).to_pos2()
+        });
+        for at in spots {
+            self.events.push(Event::PointerMoved(at));
+            self.frames(2);
+            if self.ride()?.aimed.is_some() {
+                self.picture("a free seat");
+                self.click_at(at);
+                break;
+            }
+        }
+        let other = |s| s != first && matches!(s, Stance::Seat { .. });
+        self.settles("a click on a free seat does not lead there", other)?;
+        self.tap(Command::Walk)?;
+        let stands = |s| matches!(s, Stance::Aisle { .. });
+        self.settles("the rider does not stand up", stands)?;
+        let before = self.ride()?.stance;
+        self.hold(Command::Accelerate, 40)?;
+        let moved = self.ride()?.stance != before;
+        self.expect(moved, "the rider does not walk through the aisle");
+        self.tap(Command::RearDoor)?;
+        let out = |s| matches!(s, Stance::Ground { .. });
+        self.settles("the rider does not get off at the first stop", out)?;
+        self.frames(5);
+        self.picture("off the bus");
+        self.tap(Command::FrontDoor)?;
+        self.settles("the rider does not get back on", stands)?;
+        self.press(KeyCode::Escape);
+        self.frames(3);
+        self.picture("pause on a ride");
+        self.click("Continue")?;
+        self.expect(self.game.playing(), "the ride does not go on");
+        self.press(KeyCode::Escape);
+        self.click("End the ride")?;
         self.title()
     }
 

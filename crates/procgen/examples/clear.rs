@@ -10,7 +10,7 @@ use clap::Parser;
 use glam::{DVec2, DVec3, Quat, Vec2, Vec3};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TileId};
-use rtd_core::network::{Mode, Network};
+use rtd_core::network::Mode;
 use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{RailGraph, RoadGraph, Tile};
 use rtd_procgen::facades::Detail;
@@ -22,6 +22,7 @@ use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{TileInput, buildings, ground, landmarks, parking};
 use rtd_render::{MeshData, MeshHandle, Surface, Uploader};
+use rtd_schedule::Schedule;
 use rtd_traffic::Curbs;
 use rtd_world::surface::{Ground, SurfaceBuilder, TileSurface};
 
@@ -144,7 +145,8 @@ fn main() -> Result<()> {
     let load = |name: &str| args.data.dir.join("pack").join(name);
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&load("roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&load("rails.bin"))?);
-    let net: Network = pack::load(&load("network.bin"))?;
+    let schedule = Schedule::load(&args.data.dir)?;
+    let net = &schedule.net;
     let center = match args.at[..] {
         [lat, lon] => Some(geo::project(lat, lon)),
         _ => None,
@@ -191,7 +193,7 @@ fn main() -> Result<()> {
     }
     if args.trains {
         let near = |p: DVec2| center.is_none_or(|c| c.distance(p) < args.radius);
-        tiles = trains::samples(&net, &rails, near);
+        tiles = trains::samples(net, &rails, near);
     }
     let up = Uploader::default();
     let paint = GroundMaterials::new(&up);
@@ -199,10 +201,11 @@ fn main() -> Result<()> {
     let materials = landmarks::Materials::new(&up, &palette);
     let library = Library::new(palette, 172);
     let streets = Streets::new(&roads, &rails);
-    let service = Service::new(&net);
+    let mut service = Service::new(net);
+    service.limits.clone_from(&schedule.posted(&rails).signs);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone()).with_stored(&args.data.dir);
     let surfaces = surfaces.with_horizon(Arc::new(pack::load(&load("horizon.bin"))?));
-    let curbs = Curbs::new(roads.clone(), &net);
+    let curbs = Curbs::new(roads.clone(), net);
     let models = Models::default();
     let model = |mesh| {
         let mut m = models.lock().unwrap();
@@ -243,8 +246,28 @@ fn main() -> Result<()> {
                     solid.add(&m.0, &m.1, place);
                 }
                 for &i in &props.trees {
-                    let at = props.instances[i].transform.position;
+                    let tree = &props.instances[i];
+                    let (at, scale) = (tree.transform.position, tree.transform.scale);
                     solid.add("tree", &trunk, |v| at + v.as_dvec3());
+                    let mut crown = Builder::new();
+                    for z in HEIGHTS.map(|h| h as f32) {
+                        let width = library.trees.width(tree.mesh, z / scale.z);
+                        let [r, x] = width.unwrap_or_default().map(|w| w * scale.x);
+                        let [a, b] = [z - 0.1, z + 0.1];
+                        // Thicker than a trunk.
+                        if r < 0.5 {
+                            continue;
+                        }
+                        if x < 0.6 * r {
+                            let [low, high] = [Vec3::new(-r, -r, a), Vec3::new(x, r, b)];
+                            crown.cuboid(Surface::Bark, low, high);
+                        } else {
+                            let [a, b] = [a, b].map(|z| Vec3::Z * z);
+                            crown.tube(Surface::Bark, a, b, r, r, 12, false);
+                        }
+                    }
+                    let turn = tree.transform.rotation;
+                    solid.add("branches", &crown.finish(), |v| at + (turn * v).as_dvec3());
                 }
                 let mut car = Builder::new();
                 car.cuboid(
@@ -254,7 +277,7 @@ fn main() -> Result<()> {
                 );
                 let car = car.finish();
                 let low = id.origin();
-                let off_routes = curbs.off_routes(&net, low, low + geo::TILE_SIZE, parking::ASIDE);
+                let off_routes = curbs.off_routes(net, low, low + geo::TILE_SIZE, parking::ASIDE);
                 for s in parking::stalls(&input, &surfaces, &service, off_routes) {
                     let turn = Quat::from_rotation_z(s.heading);
                     solid.add("parked car", &car, |v| (s.at + turn * v).as_dvec3());

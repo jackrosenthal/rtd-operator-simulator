@@ -306,7 +306,8 @@ fn wish(input: &Input, config: &Config, mouse: glam::Vec2, notches: f32, dt: f64
         stick(Axis::RightStickX, Axis::RightStickY),
     );
     let gain = 0.0025 * f64::from(config.steering.look_sensitivity);
-    let rise = f64::from(input.trigger(Pad::RightTrigger2) - input.trigger(Pad::LeftTrigger2));
+    let trigger = |b| f64::from(input.trigger(b));
+    let rise = pad(Pad::RightTrigger) - pad(Pad::LeftTrigger);
     // The pad's cross zooms by ten steps a second.
     let zoom = (pad(Pad::DPadUp) - pad(Pad::DPadDown)) * 10.0 * dt;
     let held = |c| f64::from(u8::from(input.held(&config.bindings, c)));
@@ -323,8 +324,8 @@ fn wish(input: &Input, config: &Config, mouse: glam::Vec2, notches: f32, dt: f64
             limit(key(Key::ArrowUp) - key(Key::ArrowDown) + right.y),
         ),
         aim: -mouse.as_dvec2() * gain,
-        fast: key(Key::ShiftLeft) + key(Key::ShiftRight) + pad(Pad::RightTrigger) > 0.0,
-        slow: key(Key::ControlLeft) + key(Key::ControlRight) + pad(Pad::LeftTrigger) > 0.0,
+        fast: limit(key(Key::ShiftLeft) + key(Key::ShiftRight) + trigger(Pad::RightTrigger2)),
+        slow: limit(key(Key::ControlLeft) + key(Key::ControlRight) + trigger(Pad::LeftTrigger2)),
         zoom: f64::from(notches) + zoom + keys,
     }
 }

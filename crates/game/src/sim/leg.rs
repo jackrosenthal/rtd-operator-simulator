@@ -3,17 +3,19 @@
 use std::sync::Arc;
 
 use glam::{DVec2, DVec3};
-use rtd_core::network::{Network, PatternIx, Shape};
+use rtd_core::garages::Garage;
+use rtd_core::network::{Network, PathLeg, PatternIx, Shape};
 use rtd_core::world::{RailGraph, RoadGraph};
-use rtd_schedule::Schedule;
 use rtd_schedule::directions::Routing;
-use rtd_traffic::{TRACK_CURVE, by_sight, sight_speed};
+use rtd_schedule::{Limits, Schedule};
+use rtd_traffic::by_sight;
 use rtd_world::{Driver, RailPath, RoadPath, World};
 
 use rtd_ops::input::Track as Kind;
 
 use super::course::{Course, angle_between};
 use super::written;
+use super::yard::Yard;
 
 /// Of a bus, in meters.
 const HALF_WIDTH: f64 = 1.3;
@@ -68,46 +70,42 @@ const STEP: f64 = 5.0;
 
 pub struct Track {
     pub path: Arc<RailPath>,
-    limits: Vec<f32>,
+    limits: Limits,
+    /// Greatest speed which leaves riders comfortable in curves, every
+    /// [`STEP`].
+    easy: Vec<f64>,
     kinds: Vec<Kind>,
 }
 
 impl Track {
-    fn new(schedule: &Schedule, rails: &RailGraph, pattern: PatternIx, shape: &Shape) -> Self {
-        let path = RailPath::from_shape(rails, shape);
-        let zones = schedule.speed_zones(pattern);
-        let commuter = schedule.net.routes[schedule.net.patterns[pattern.ix()].route.ix()].mode
-            == rtd_core::network::Mode::CommuterRail;
-        let (limits, kinds) = (0..(path.length / STEP) as usize + 2)
+    fn new(schedule: &Schedule, rails: Option<&RailGraph>, pattern: PatternIx) -> Self {
+        let none = RailGraph::default();
+        let graph = rails.unwrap_or(&none);
+        let mut shape = schedule.net.shapes[schedule.net.patterns[pattern.ix()].shape.ix()].clone();
+        if rails.is_none() {
+            shape.legs.clear();
+        }
+        let path = RailPath::from_shape(graph, &shape);
+        let limits = schedule.limits(pattern, rails);
+        let (easy, kinds) = (0..(path.length / STEP) as usize + 2)
             .map(|i| {
                 let s = i as f64 * STEP;
                 let p = path.at(s);
                 // Three inches of unbalance, as on the real lines.
                 let side = 0.5 + 9.81 * p.cant.abs();
                 let curve = (side / p.curvature.abs().max(1e-6)).sqrt();
-                let edge = path.edge_at(s).map(|e| &rails.edges[e.ix()]);
-                let kind = match edge {
+                let kind = match path.edge_at(s).map(|e| &graph.edges[e.ix()]) {
                     Some(e) if e.yard => Kind::Yard,
                     Some(e) if by_sight(e, p.pos.truncate()) => Kind::Downtown,
                     _ => Kind::Main,
                 };
-                let edge = edge.and_then(|e| e.speed_limit).map(f64::from);
-                let zone = zones
-                    .iter()
-                    .filter(|z| (z.start..=z.end).contains(&s))
-                    .map(|z| z.speed)
-                    .reduce(f64::min);
-                let limit = zone.or(edge).unwrap_or(if commuter { 35.3 } else { 24.6 });
-                let sight = match kind {
-                    Kind::Downtown => sight_speed(p.curvature),
-                    _ => f64::INFINITY,
-                };
-                (limit.min(curve).min(sight).max(4.0) as f32, kind)
+                (curve.max(4.0), kind)
             })
             .unzip();
         Self {
             path: Arc::new(path),
             limits,
+            easy,
             kinds,
         }
     }
@@ -117,26 +115,40 @@ impl Track {
         self.kinds[i.min(self.kinds.len() - 1)]
     }
 
+    /// Whether signs post the 10 mph of curves downtown.
     pub fn curves(&self, dist: f64) -> bool {
-        self.path.at(dist).curvature.abs() > TRACK_CURVE
+        self.limit(dist) < 5.0
     }
 
     pub fn limit(&self, dist: f64) -> f64 {
-        let i = (dist.max(0.0) / STEP) as usize;
-        f64::from(self.limits[i.min(self.limits.len() - 1)])
+        self.limits.at(dist)
     }
 
-    /// Highest speed now which still allows slowing at `brake`.  The whole
-    /// train must clear a slow zone before speeding up.
-    pub fn speed_ahead(&self, dist: f64, train: f64, brake: f64) -> f64 {
-        let first = ((dist - train).max(0.0) / STEP) as usize;
-        let last = ((dist.max(0.0) + 900.0) / STEP) as usize;
-        (first..=last.min(self.limits.len() - 1))
-            .map(|i| {
-                let gap = (i as f64 * STEP - dist).max(0.0);
-                let v = f64::from(self.limits[i]);
-                (v * v + 2.0 * brake * gap).sqrt()
-            })
+    /// Highest speed now which still allows slowing at `brake` for each limit.
+    pub fn speed_ahead(&self, dist: f64, brake: f64) -> f64 {
+        self.slowing(dist + STEP, dist, brake, |s| self.limit(s))
+    }
+
+    /// Like `speed_ahead`, but also slows for curves, and waits for the whole
+    /// train to clear a slow zone before speeding up.
+    pub fn cruise(&self, dist: f64, train: f64, brake: f64) -> f64 {
+        self.slowing(dist - train, dist, brake, |s| {
+            let i = (s / STEP) as usize;
+            self.limit(s).min(self.easy[i.min(self.easy.len() - 1)])
+        })
+    }
+
+    fn slowing(&self, from: f64, dist: f64, brake: f64, limit: impl Fn(f64) -> f64) -> f64 {
+        let end = (dist + 900.0).min(self.path.length);
+        let steps = (from.max(0.0) / STEP) as usize..=(end.max(0.0) / STEP) as usize;
+        let ahead = steps.map(|i| {
+            let s = i as f64 * STEP;
+            // A limit may start up to a step before `s`.
+            (s - STEP, limit(s))
+        });
+        ahead
+            .chain([(dist, limit(dist.max(0.0)))])
+            .map(|(s, v)| (v * v + 2.0 * brake * (s - dist).max(0.0)).sqrt())
             .fold(f64::INFINITY, f64::min)
     }
 }
@@ -152,15 +164,7 @@ pub fn trip(schedule: &Schedule, world: Option<&World>, pattern: PatternIx) -> L
         course.widen(&shape.swings);
         Line::Road(course)
     } else {
-        let line = match world {
-            Some(w) => Track::new(schedule, &w.rails, pattern, shape),
-            None => {
-                let mut bare = shape.clone();
-                bare.legs.clear();
-                Track::new(schedule, &RailGraph::default(), pattern, &bare)
-            }
-        };
-        Line::Rail(line)
+        Line::Rail(Track::new(schedule, world.map(|w| &*w.rails), pattern))
     }
 }
 
@@ -187,6 +191,128 @@ pub fn between(
     facing: Option<f64>,
     routings: &[&Routing],
 ) -> Option<Line> {
+    let mut path = way(world, from, heading, to, facing, routings)?;
+    if let Some(h) = facing {
+        path = pull_up(&world.roads, path, at_curb(world, to, h), h);
+    }
+    let end = path.length();
+    Some(Line::Road(Course::new(
+        Some(&world.roads),
+        path,
+        &[0.0, end],
+    )))
+}
+
+/// From a lane of a garage to a stop, as [`between`] goes there.  The line begins
+/// `behind` meters behind the front of the lane.
+pub fn out_of(
+    world: &World,
+    yard: &Yard,
+    behind: f64,
+    to: DVec3,
+    facing: f64,
+    routings: &[&Routing],
+) -> Option<Line> {
+    let lane = yard.garage.way_out(yard.lane, behind)?;
+    let [.., before, gate] = lane[..] else {
+        return None;
+    };
+    let heading = (gate - before).to_angle();
+    let gate = gate.extend(yard.garage.floor);
+    let street = way(world, gate, Some(heading), to, Some(facing), routings)?;
+    let street = pull_up(&world.roads, street, at_curb(world, to, facing), facing);
+    let lane = indoors(yard.garage, &lane, street.points[0].z);
+    let within = lane.length();
+    let path = chain(&world.roads, lane, street);
+    let end = path.length();
+    let mut course = Course::new(Some(&world.roads), path, &[0.0, end]);
+    course.enclose(0.0, within);
+    Some(Line::Road(course))
+}
+
+/// Over the streets to a garage, and into a lane.
+pub fn into(
+    world: &World,
+    from: DVec3,
+    heading: Option<f64>,
+    yard: &Yard,
+    routings: &[&Routing],
+) -> Option<Line> {
+    let lane = yard.garage.way_home(yard.lane)?;
+    let [gate, after, ..] = lane[..] else {
+        return None;
+    };
+    let facing = (after - gate).to_angle();
+    let gate = gate.extend(yard.garage.floor);
+    let street = way(world, from, heading, gate, Some(facing), routings)?;
+    let street = pull_up(&world.roads, street, gate, facing);
+    let mut back = lane;
+    back.reverse();
+    let mut lane = indoors(yard.garage, &back, street.points[street.points.len() - 1].z);
+    lane.points.reverse();
+    let start = street.length();
+    let path = chain(&world.roads, street, lane);
+    let end = path.length();
+    let mut course = Course::new(Some(&world.roads), path, &[0.0, end]);
+    course.enclose(start, end);
+    Some(Line::Road(course))
+}
+
+/// The way through a garage's yard, from the hall.  The ground between the hall
+/// and the gate, at `z`, slopes evenly.
+fn indoors(garage: &Garage, way: &[DVec2], z: f64) -> RoadPath {
+    let mut dist = vec![0.0];
+    for w in way.windows(2) {
+        dist.push(dist[dist.len() - 1] + w[0].distance(w[1]));
+    }
+    let end = dist[dist.len() - 1];
+    let door = way.iter().rposition(|p| garage.indoors(*p));
+    let door = door.map_or(0.0, |i| dist[i]);
+    let points = way.iter().zip(&dist).map(|(p, s)| {
+        let t = ((s - door) / (end - door).max(0.1)).clamp(0.0, 1.0);
+        p.extend(garage.floor + (z - garage.floor) * t)
+    });
+    RoadPath {
+        points: points.collect(),
+        dist,
+        legs: vec![PathLeg {
+            edge: None,
+            forward: true,
+            start: 0.0,
+            end: end as f32,
+        }],
+        controls: Vec::new(),
+    }
+}
+
+/// One path after the other.
+fn chain(roads: &RoadGraph, first: RoadPath, then: RoadPath) -> RoadPath {
+    let (mut points, mut dist) = (first.points, vec![0.0]);
+    points.extend(then.points);
+    points.dedup_by(|b, a| a.truncate().distance(b.truncate()) < 0.05);
+    for w in points.windows(2) {
+        dist.push(dist[dist.len() - 1] + w[0].distance(w[1]));
+    }
+    let length = first.dist[first.dist.len() - 1] as f32;
+    let mut legs = first.legs;
+    legs.extend(then.legs.into_iter().map(|mut l| {
+        l.start += length;
+        l.end += length;
+        l
+    }));
+    RoadPath::new(roads, points, dist, legs)
+}
+
+/// A drive over the streets, onto the line from the start, and in the lane to the
+/// end.
+fn way(
+    world: &World,
+    from: DVec3,
+    heading: Option<f64>,
+    to: DVec3,
+    facing: Option<f64>,
+    routings: &[&Routing],
+) -> Option<RoadPath> {
     let route = [(heading, facing), (heading, None), (None, None)]
         .into_iter()
         .find_map(|(h, f)| world.route_between(from, h, to, f, Driver::Bus))?;
@@ -212,13 +338,7 @@ pub fn between(
         Some(h) => join(&world.roads, path, from, h),
         None => path,
     };
-    let path = match facing {
-        Some(h) => pull_up(&world.roads, path, at_curb(world, to, h), h),
-        None => path,
-    };
-    let end = path.length();
-    (path.points.len() > 1 && end > 5.0)
-        .then(|| Line::Road(Course::new(Some(&world.roads), path, &[0.0, end])))
+    (path.points.len() > 1 && path.length() > 5.0).then_some(path)
 }
 
 /// A line across open ground.

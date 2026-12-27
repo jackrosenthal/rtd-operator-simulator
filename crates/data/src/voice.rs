@@ -15,12 +15,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use anyhow::{Context, Result, ensure};
 use rtd_core::network::{Mode, Network};
 use rtd_core::voice::{
-    self, Part, RiderVoice, VoiceClip, VoiceIndex, announced_stop, next_station, template_parts,
+    self, Part, RiderVoice, VoiceClip, VoiceIndex, announced_stop, next_station, sentences,
+    stop_pieces, template_parts,
 };
 use rtd_core::{assets, pack};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tracing::info;
+
+use crate::hop;
 
 const SCRIPT: &str = include_str!("voice.py");
 /// Bump when `voice.py` or the model changes how clips sound.
@@ -87,7 +90,8 @@ pub fn build(data: &Path) -> Result<()> {
     let speech: Speech = assets::load("service/speech.toml")?;
     let announcements: Announcements = assets::load("service/announcements.toml")?;
     let speaker = Speaker::new(assets::load("service/pronunciation.toml")?);
-    let scripts = scripts(&network, &speech, &announcements);
+    let hop = hop::Table::load()?;
+    let scripts = scripts(&network, &speech, &announcements, &hop);
 
     let cache = data.join("sources/voice");
     fs::create_dir_all(&cache)?;
@@ -141,6 +145,7 @@ fn scripts<'a>(
     network: &Network,
     speech: &'a Speech,
     announcements: &'a Announcements,
+    hop: &hop::Table,
 ) -> HashMap<&'a str, BTreeSet<String>> {
     let mut scripts: HashMap<&str, BTreeSet<String>> = HashMap::new();
     let mut add = |voice: &'a str, text: &str| {
@@ -158,7 +163,9 @@ fn scripts<'a>(
             })
     }
     for a in &announcements.announcements {
-        literals(&a.text).for_each(|t| add(&a.service, t));
+        literals(&a.text)
+            .flat_map(|t| sentences(&a.service, t))
+            .for_each(|t| add(&a.service, t));
     }
     for p in &announcements.operator_phrases {
         literals(&p.text).for_each(|t| add("operator", t));
@@ -194,6 +201,8 @@ fn scripts<'a>(
                 let name = announcements.station_names.get(&name).unwrap_or(&name);
                 add(voice, name);
                 add(voice, next_station(name));
+            } else if route.mode == Mode::Bus {
+                stop_pieces(&name).into_iter().for_each(|p| add(voice, p));
             } else {
                 add(voice, &name);
             }
@@ -203,6 +212,14 @@ fn scripts<'a>(
             add(voice, &route.short_name);
         } else {
             add(voice, &format!("{} Line", route.short_name));
+        }
+    }
+    // The game adds the HOP's trips.
+    add("bus", "HOP");
+    for line in &hop.line {
+        add("bus", &line.sign);
+        for call in &line.stops {
+            add("bus", &announced_stop(&call.name));
         }
     }
     scripts
@@ -374,7 +391,7 @@ impl Speaker {
                 out.push(spoken);
             }
         }
-        while out.last().is_some_and(|w| w == "and") {
+        while out.len() > 1 && out.last().is_some_and(|w| w == "and") {
             out.pop();
         }
         let mut text = out.join(" ");
@@ -670,6 +687,7 @@ mod tests {
                 "U S thirty-six and Broomfield Station via one hundred twentieth Avenue.",
             ),
             ("Next stop,", "Next stop,"),
+            ("and", "and."),
         ] {
             assert_eq!(speaker.expand(text), expect, "{text}");
         }

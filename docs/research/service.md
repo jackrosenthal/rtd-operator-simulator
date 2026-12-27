@@ -57,6 +57,8 @@ short blocks in a day.  Addresses: [RTD's list][addr].
   60-foot buses, and 36 FreeRide buses.  East Metro had 118, 30, and 58, and no
   FreeRide buses.  Boulder had 42 40-foot buses, 73 coaches, and no 60-foot buses
   ([Blueprint][blue]).
+- **Via Mobility Services** runs the HOP for the City of Boulder from 2855 63rd St,
+  Boulder.  Via is not one of RTD's divisions.  See [hop.md](hop.md).
 - **District Shops**, 1900 31st St, does heavy repair, and runs no service.
 - **Longmont** now has 61 buses in the contract which began 2026-01-10 (meeting
   3841, 2025-09-30).  RTD's older Longmont garage at 815 S Main St is closed

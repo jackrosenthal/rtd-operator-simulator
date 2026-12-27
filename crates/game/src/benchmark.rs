@@ -88,6 +88,7 @@ impl Scene {
             headsign: headsign.map(Into::into),
             vehicle: None,
             livery: None,
+            number: Vec::new(),
             weather: self.weather,
             report: false,
             seed: Some(1),

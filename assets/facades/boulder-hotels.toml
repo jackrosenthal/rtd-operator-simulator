@@ -1,0 +1,524 @@
+[[building]]
+name = "Limelight Boulder"
+address = "1295 University Avenue"
+evidence = """Photos from a car in October 2025 show the sides toward Broadway,
+University Avenue, and the courtyard.  An aerial of the same month gives the
+plan.  Heights are measured in the photos.  The east and north sides, the ground
+floor along Broadway, and the shops east of the book store are assumed.  The
+umbrellas are left out."""
+sources = [
+  "reference-images/cu-boulder-broadway/broadway-122.jpg",
+  "reference-images/cu-boulder-broadway/broadway-124.jpg",
+  "reference-images/cu-boulder-broadway/broadway-126.jpg",
+  "reference-images/cu-boulder-broadway/broadway-128.jpg",
+  "aerial/Esri World Imagery, October 22, 2025",
+]
+side = "Paint dcd9d4"
+coping = "Paint 3a3b3d"
+part = [
+  { at = [-23585.0, 28720.0], fronts = true, blind = true, height = 21.2, top = "Paint 3a3b3d", outline = [[-23638.4, 28750.6], [-23593.3, 28750.6], [-23593.3, 28684.7], [-23575.5, 28684.7], [-23575.5, 28767.8], [-23638.4, 28767.7]] },
+  # Dark top floor, and the roof.
+  { at = [-23585.0, 28721.0], blind = true, from = 21.2, height = 23.9, side = "Paint 2e2f31", top = "Paint 3a3b3d", outline = [[-23638.1, 28750.9], [-23593.0, 28750.9], [-23593.0, 28685.0], [-23575.8, 28685.0], [-23575.8, 28767.5], [-23638.1, 28767.4]] },
+  { at = [-23585.0, 28722.0], blind = true, from = 23.9, height = 24.4, side = "Paint 332c28", top = "Paint d6d5d1", outline = [[-23640.0, 28749.0], [-23594.9, 28749.0], [-23594.9, 28683.1], [-23573.9, 28683.1], [-23573.9, 28769.4], [-23640.0, 28769.3]] },
+  # Low wing along Broadway and the courtyard.
+  { at = [-23645.0, 28740.0], blind = true, bare = true, height = 9.1, parapet = 0.4, outline = [[-23655.5, 28729.5], [-23650.1, 28729.6], [-23650.1, 28723.1], [-23593.3, 28723.1], [-23593.3, 28750.6], [-23638.4, 28750.6], [-23638.4, 28767.7], [-23646.2, 28767.6], [-23646.1, 28761.7], [-23655.8, 28761.7]] },
+  # Shops below the terrace.
+  { at = [-23620.0, 28685.0], blind = true, height = 10.9, top = "Pavers 8b8075", outline = [[-23626.4, 28679.5], [-23575.5, 28679.5], [-23575.5, 28684.7], [-23593.3, 28684.7], [-23593.3, 28693.8], [-23626.4, 28693.8]] },
+]
+
+# The north wing, over the courtyard.
+[[building.front]]
+lines = [[[-23638.4, 28750.6], [-23593.3, 28750.6]]]
+v = [9.0, 21.2]
+walls = [[22.0, "Matte bdbab4"]]
+rows = [
+  { at = [1.25, 5.95, 10.65, 15.35, 20.05, 24.75, 29.45, 34.15, 38.85, 43.55], v = 17.75, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = [1.25, 5.95, 10.65, 15.35, 20.05, 24.75, 29.45, 34.15, 38.85, 43.55], v = 14.7, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = [1.25, 5.95, 10.65, 15.35, 20.05, 24.75, 29.45, 34.15, 38.85, 43.55], v = 11.65, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+]
+piers = [
+  { at = [1.25, 5.95, 10.65, 15.35, 20.05, 24.75, 29.45, 34.15, 38.85, 43.55], w = 2.3, v = [19.7, 20.35], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = [1.25, 5.95, 10.65, 15.35, 20.05, 24.75, 29.45, 34.15, 38.85, 43.55], w = 2.3, v = [16.65, 17.75], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = [1.25, 5.95, 10.65, 15.35, 20.05, 24.75, 29.45, 34.15, 38.85, 43.55], w = 2.3, v = [13.6, 14.7], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = [1.25, 5.95, 10.65, 15.35, 20.05, 24.75, 29.45, 34.15, 38.85, 43.55], w = 2.3, v = [9.0, 11.65], out = 0.02, finish = "Paint 2a2c2e" },
+]
+boards = [{ v = [9.0, 21.1], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+
+# The west end of the north wing.
+[[building.front]]
+lines = [[[-23638.4, 28767.7], [-23638.4, 28750.6]]]
+v = [9.0, 21.2]
+walls = [[22.0, "Matte bdbab4"]]
+rows = [
+  { at = [4.6, 10.2, 15.85], v = 17.75, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = [4.6, 10.2, 15.85], v = 14.7, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = [4.6, 10.2, 15.85], v = 11.65, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+]
+piers = [
+  { at = [4.6, 10.2, 15.85], w = 2.3, v = [19.7, 20.35], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = [4.6, 10.2, 15.85], w = 2.3, v = [16.65, 17.75], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = [4.6, 10.2, 15.85], w = 2.3, v = [13.6, 14.7], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = [4.6, 10.2, 15.85], w = 2.3, v = [9.0, 11.65], out = 0.02, finish = "Paint 2a2c2e" },
+]
+boards = [{ v = [9.0, 21.1], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+
+# The east wing, over the courtyard.
+[[building.front]]
+lines = [[[-23593.3, 28750.6], [-23593.3, 28684.7]]]
+v = [0.0, 21.2]
+walls = [[7.3, "Paint 2e3033"], [22.0, "Matte bdbab4"]]
+rows = [
+  { at = { n = 14 }, v = 17.75, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 14 }, v = 14.7, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 14 }, v = 11.65, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { centers = [42.4], each = 5, step = 5.6 }, v = 3.8, w = 4.6, h = 2.6, glass = "Shop", frame = "2a2c2e", lights = [3, 1], recess = 0.15 },
+]
+piers = [
+  { at = { n = 14 }, w = 2.3, v = [19.7, 20.35], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 14 }, w = 2.3, v = [16.65, 17.75], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 14 }, w = 2.3, v = [13.6, 14.7], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 14 }, w = 2.3, v = [9.0, 11.65], out = 0.02, finish = "Paint 2a2c2e" },
+]
+boards = [{ v = [7.3, 21.1], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+
+# The dark south end.
+[[building.front]]
+lines = [[[-23593.3, 28684.7], [-23575.5, 28684.7]]]
+v = [10.0, 21.2]
+walls = [[22.0, "SidingPainted 34363a"]]
+rows = [
+  { at = [3.2, 8.9, 14.6], v = 17.75, w = 2.1, h = 1.95, frame = "aeb1b3", lights = [3, 1], recess = 0.08 },
+  { at = [3.2, 8.9, 14.6], v = 14.7, w = 2.1, h = 1.95, frame = "aeb1b3", lights = [3, 1], recess = 0.08 },
+  { at = [3.2, 8.9, 14.6], v = 11.65, w = 2.1, h = 1.95, frame = "aeb1b3", lights = [3, 1], recess = 0.08 },
+]
+
+# Along the alley.
+[[building.front]]
+lines = [[[-23575.5, 28684.7], [-23575.5, 28767.8]]]
+v = [0.0, 21.2]
+walls = [[7.3, "Paint 2e3033"], [22.0, "Matte bdbab4"]]
+rows = [
+  { at = { n = 17 }, v = 17.75, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 17 }, v = 14.7, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 17 }, v = 11.65, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 17 }, v = 8.6, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 8, inset = [2.0, 2.0] }, v = 4.0, w = 3.4, h = 2.4, glass = "Office", lights = [3, 1], recess = 0.12 },
+]
+piers = [
+  { at = { n = 17 }, w = 2.3, v = [19.7, 20.35], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 17 }, w = 2.3, v = [16.65, 17.75], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 17 }, w = 2.3, v = [13.6, 14.7], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 17 }, w = 2.3, v = [10.55, 11.65], out = 0.02, finish = "Paint 2a2c2e" },
+]
+boards = [{ v = [7.3, 21.1], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+
+# The north side.
+[[building.front]]
+lines = [[[-23575.5, 28767.8], [-23638.4, 28767.7]]]
+v = [0.0, 21.2]
+walls = [[7.3, "Paint 2e3033"], [22.0, "Matte bdbab4"]]
+rows = [
+  { at = { n = 13 }, v = 17.75, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 13 }, v = 14.7, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 13 }, v = 11.65, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 13 }, v = 8.6, w = 2.3, h = 1.95, frame = "2a2c2e", lights = [3, 1], recess = 0.08 },
+  { at = { n = 7, inset = [2.0, 2.0] }, v = 2.2, w = 3.8, h = 3.4, glass = "Office", lights = [3, 2], recess = 0.12 },
+]
+piers = [
+  { at = { n = 13 }, w = 2.3, v = [19.7, 20.35], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 13 }, w = 2.3, v = [16.65, 17.75], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 13 }, w = 2.3, v = [13.6, 14.7], out = 0.02, finish = "Paint 2a2c2e" },
+  { at = { n = 13 }, w = 2.3, v = [10.55, 11.65], out = 0.02, finish = "Paint 2a2c2e" },
+]
+boards = [{ v = [7.3, 21.1], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+
+# The top floor's band of windows.
+[[building.front]]
+lines = [[[-23638.1, 28750.9], [-23593.0, 28750.9]]]
+v = [21.2, 23.9]
+walls = [[24.0, "Paint 2e2f31"]]
+rows = [{ at = { n = 10 }, v = 21.3, w = 3.9, h = 1.5, frame = "b9bcbe", lights = [5, 1], recess = 0.08 }]
+
+[[building.front]]
+lines = [[[-23593.0, 28750.9], [-23593.0, 28685.0]]]
+v = [21.2, 23.9]
+walls = [[24.0, "Paint 2e2f31"]]
+rows = [{ at = { n = 14 }, v = 21.3, w = 4.0, h = 1.5, frame = "b9bcbe", lights = [5, 1], recess = 0.08 }]
+
+[[building.front]]
+lines = [[[-23593.0, 28685.0], [-23575.8, 28685.0]], [[-23638.1, 28767.4], [-23638.1, 28750.9]]]
+v = [21.2, 23.9]
+walls = [[24.0, "Paint 2e2f31"]]
+rows = [{ at = { n = 4 }, v = 21.3, w = 3.4, h = 1.5, frame = "b9bcbe", lights = [4, 1], recess = 0.08 }]
+
+[[building.front]]
+lines = [[[-23575.8, 28685.0], [-23575.8, 28767.5]], [[-23575.8, 28767.5], [-23638.1, 28767.4]]]
+v = [21.2, 23.9]
+walls = [[24.0, "Paint 2e2f31"]]
+rows = [{ at = { n = 16 }, v = 21.3, w = 3.1, h = 1.5, frame = "b9bcbe", lights = [4, 1], recess = 0.08 }]
+
+# The low wing's wooden corner toward the courtyard.
+[[building.front]]
+lines = [[[-23655.5, 28729.5], [-23650.1, 28729.6]]]
+v = [0.0, 9.1]
+walls = [[7.3, "SidingWood 74482f"], [10.0, "Matte bdbab4"]]
+rows = [{ at = [2.6], v = 2.2, w = 4.2, h = 4.4, glass = "Shop", frame = "2a2c2e", lights = [4, 3], recess = 0.12 }]
+boards = [{ v = [7.3, 9.0], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+
+[[building.front]]
+lines = [[[-23650.1, 28729.6], [-23650.1, 28723.1]]]
+v = [0.0, 9.1]
+walls = [[7.3, "Paint 2e3033"], [10.0, "Matte bdbab4"]]
+teeth = [{ v = 5.85, size = [0.06, 1.4, 0.05], step = 0.42, finish = "Paint 3a3d41" }]
+boards = [{ v = [7.3, 9.0], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+
+# The low wing along the courtyard, and the wooden poles at the way in.
+[[building.front]]
+lines = [[[-23650.1, 28723.1], [-23593.3, 28723.1]]]
+v = [0.0, 9.1]
+walls = [[7.3, "Paint 2e3033"], [10.0, "Matte bdbab4"]]
+rows = [
+  { at = [3.4], v = 3.2, w = 5.2, h = 2.5, glass = "Shop", frame = "2a2c2e", lights = [2, 1], recess = 0.12 },
+  { at = { n = 7, inset = [8.0, 0.6] }, v = 3.4, w = 6.4, h = 2.35, glass = "Shop", frame = "2a2c2e", lights = [4, 1], recess = 0.12 },
+]
+teeth = [{ v = 5.85, size = [0.06, 1.4, 0.05], step = 0.42, finish = "Paint 3a3d41" }]
+boards = [{ v = [7.3, 9.0], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+rods = [
+  { at = [18.9, 19.7, 20.5], from = [3.0, 20.0], to = [9.6, 20.0], r = 0.14, finish = "Matte a8683a" },
+  { at = [14.6], from = [3.0, 23.0], to = [9.6, 23.0], r = 0.14, finish = "Matte a8683a" },
+]
+
+# Along Broadway.
+[[building.front]]
+lines = [[[-23655.8, 28761.7], [-23655.5, 28729.5]]]
+v = [0.0, 9.1]
+walls = [[7.3, "Paint 2e3033"], [10.0, "Matte bdbab4"]]
+rows = [{ at = { n = 5, inset = [1.0, 4.4] }, v = 1.7, w = 4.6, h = 4.0, glass = "Shop", frame = "2a2c2e", lights = [3, 2], recess = 0.12 }]
+panels = [{ u = [-4.0, 0.0], v = [0.0, 7.3], finish = "SidingWood 74482f" }]
+teeth = [{ u = [0.0, -4.0], v = 5.85, size = [0.06, 1.4, 0.05], step = 0.42, finish = "Paint 3a3d41" }]
+boards = [{ v = [7.3, 9.0], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+
+# Along University Avenue: the book store, the shops, and the terrace.
+[[building.front]]
+lines = [[[-23626.4, 28679.5], [-23575.5, 28679.5]]]
+v = [0.0, 10.9]
+walls = [[11.0, "Matte bdbab4"]]
+rows = [
+  { at = [8.0], v = 4.6, w = 10.2, h = 3.3, glass = "Shop", frame = "2a2c2e", lights = [6, 2], recess = 0.2 },
+  { at = [19.6, 28.0], v = 4.7, w = 5.6, h = 3.1, glass = "Shop", frame = "2a2c2e", lights = [4, 2], recess = 0.2 },
+  { at = [36.0, 40.3, 44.6, 48.7], v = 4.6, w = 3.5, h = 3.0, glass = "Shop", frame = "2a2c2e", lights = [2, 2], recess = 0.2 },
+]
+boards = [{ v = [3.6, 10.8], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+panels = [
+  { u = [1.9, 14.1], v = [7.9, 9.05], out = 0.2, finish = "SidingWood 65412f" },
+  { u = [1.9, 2.9], v = [3.6, 7.9], out = 0.2, finish = "SidingWood 65412f" },
+  { u = [13.1, 14.1], v = [3.6, 7.9], out = 0.2, finish = "SidingWood 65412f" },
+  { u = [6.85, 9.85], v = [8.05, 8.85], out = 0.28, finish = "Paint cbc6a4" },
+]
+signs = [{ text = "BOOK STORE", at = [8.35], v = 8.26, h = 0.4, out = 0.3, font = "Narrow", color = "2b2b29" }]
+awnings = [{ at = [36.0, 40.3, 44.6, 48.7], w = 3.3, v = [7.0, 7.9], out = 1.6, cloth = "d5d3cd" }]
+rails = [
+  { at = [16.6], w = 32.8, v = 10.9, out = -0.25, bar = "3a3c3e", glass = true },
+  { at = [42.0], w = 17.6, v = 10.9, out = -0.25, bar = "3a3c3e", glass = true },
+]
+blocks = [
+  # Pergola over the west end of the terrace.
+  { u = [0.7, 7.8], v = [13.5, 13.7], out = [-13.4, -0.8], finish = "SidingWood 5a3826" },
+  { u = [0.6, 7.9], v = [13.4, 13.8], out = [-0.95, -0.7], finish = "Paint 2a2c2e" },
+  { u = [0.6, 0.85], v = [13.4, 13.8], out = [-13.5, -0.7], finish = "Paint 2a2c2e" },
+  { u = [7.65, 7.9], v = [13.4, 13.8], out = [-13.5, -0.7], finish = "Paint 2a2c2e" },
+  { u = [0.6, 0.85], v = [10.9, 13.4], out = [-0.95, -0.7], finish = "Paint 2a2c2e" },
+  { u = [7.65, 7.9], v = [10.9, 13.4], out = [-0.95, -0.7], finish = "Paint 2a2c2e" },
+  { u = [0.6, 0.85], v = [10.9, 13.4], out = [-7.2, -6.95], finish = "Paint 2a2c2e" },
+  { u = [7.65, 7.9], v = [10.9, 13.4], out = [-7.2, -6.95], finish = "Paint 2a2c2e" },
+  { u = [0.6, 7.9], v = [10.9, 13.4], out = [-13.5, -13.3], finish = "Paint 34363a" },
+]
+
+# The book store's side toward Broadway.
+[[building.front]]
+lines = [[[-23626.4, 28693.8], [-23626.4, 28679.5]]]
+v = [0.0, 10.9]
+walls = [[11.0, "Matte bdbab4"]]
+rows = [{ at = [7.2], v = 4.4, w = 7.6, h = 3.5, glass = "Shop", frame = "2a2c2e", lights = [4, 2], recess = 0.2 }]
+boards = [{ v = [3.4, 10.8], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+panels = [
+  { u = [2.7, 11.7], v = [7.9, 8.8], out = 0.2, finish = "SidingWood 65412f" },
+  { u = [2.7, 3.4], v = [3.4, 7.9], out = 0.2, finish = "SidingWood 65412f" },
+  { u = [11.0, 11.7], v = [3.4, 7.9], out = 0.2, finish = "SidingWood 65412f" },
+]
+blocks = [{ u = [2.2, 12.2], v = [7.75, 7.95], out = [0.0, 1.9], finish = "Paint 34363a" }]
+rails = [{ at = [7.15], w = 14.0, v = 10.9, out = -0.25, bar = "3a3c3e", glass = true }]
+
+# The shops' side toward the courtyard.
+[[building.front]]
+lines = [[[-23593.3, 28693.8], [-23626.4, 28693.8]]]
+v = [0.0, 10.9]
+walls = [[11.0, "Matte bdbab4"]]
+rows = [{ at = { n = 4, inset = [1.0, 1.0] }, v = 4.7, w = 5.0, h = 2.9, glass = "Shop", frame = "2a2c2e", lights = [3, 1], recess = 0.2 }]
+boards = [{ v = [3.4, 10.8], board = 0.3, bay = 1.6, gap = "bdbab4", colors = ["e2e0dc", "e2e0dc", "dad6d0", "e6e4e1", "cec7be", "e2e0dc", "dedbd6"] }]
+rails = [{ at = [16.55], w = 32.8, v = 10.9, out = -0.25, bar = "3a3c3e", glass = true }]
+
+[[building]]
+name = "Moxy Boulder, upper floors"
+address = "1247 Pleasant Street"
+evidence = """Photos from a car in October 2025 show the sides toward Broadway and
+Pleasant Street.  Heights and the places of windows are measured in the photos.
+The sides toward the courtyard and the north and west ends are assumed."""
+sources = [
+  "reference-images/cu-boulder-broadway/broadway-114.jpg",
+  "reference-images/cu-boulder-broadway/broadway-116.jpg",
+  "reference-images/cu-boulder-broadway/broadway-118.jpg",
+  "reference-images/cu-boulder-broadway/broadway-120.jpg",
+  "aerial/Esri World Imagery, October 22, 2025",
+]
+side = "BrickRed 7a4c42"
+coping = "Paint 3a3b3d"
+part = [
+  { at = [-23612.6, 28556.7], fronts = true, blind = true, bare = true, from = 5.6, height = 13.8, side = "BrickPainted a59e97", outline = [[-23626.7, 28556.3], [-23610.7, 28556.3], [-23638.2, 28609.7], [-23650.9, 28603.1]] },
+  { at = [-23612.7, 28556.7], blind = true, bare = true, from = 13.0, height = 15.2, side = "MetalPanel 9c9fa1", outline = [[-23625.3, 28563.0], [-23617.6, 28563.0], [-23637.7, 28602.0], [-23645.5, 28598.0]] },
+  # The glass bridge.
+  { at = [-23653.0, 28592.9], blind = true, bare = true, from = 5.6, height = 9.0, parapet = 0.2, side = "Paint 34363a", outline = [[-23658.3, 28587.7], [-23647.0, 28595.6], [-23648.2, 28597.8], [-23658.3, 28590.6]] },
+  # The red wing.
+  { at = [-23665.0, 28600.0], bare = true, height = 15.3, outline = [[-23658.4, 28635.2], [-23675.4, 28635.2], [-23675.6, 28631.6], [-23677.4, 28631.6], [-23677.4, 28627.1], [-23673.6, 28627.1], [-23673.5, 28586.7], [-23700.0, 28586.6], [-23700.0, 28564.4], [-23706.1, 28564.4], [-23706.1, 28559.0], [-23700.0, 28559.0], [-23700.0, 28554.3], [-23685.5, 28554.3], [-23685.5, 28572.1], [-23672.5, 28572.1], [-23672.5, 28556.5], [-23657.8, 28556.5], [-23657.9, 28584.5], [-23658.3, 28587.7]] },
+  { at = [-23665.0, 28601.0], blind = true, bare = true, from = 14.4, height = 17.2, side = "MetalPanel 9c9fa1", outline = [[-23670.5, 28592.0], [-23661.5, 28592.0], [-23661.5, 28626.0], [-23670.5, 28626.0]] },
+]
+
+# The gray block toward Pleasant Street, with the window around the corner.
+[[building.front]]
+lines = [[[-23626.7, 28556.3], [-23610.7, 28556.3]]]
+v = [5.6, 13.8]
+walls = [[14.0, "BrickPainted a59e97"]]
+rows = [
+  { at = [1.9, 4.8, 7.7, 10.6], v = 10.0, w = 1.9, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.18, sill = "Paint 2e3033", hood = { finish = "Paint 2e3033", thick = 0.12, out = 0.16 } },
+  { at = [1.9, 4.8, 7.7, 10.6], v = 7.0, w = 1.9, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.18, sill = "Paint 2e3033", hood = { finish = "Paint 2e3033", thick = 0.12, out = 0.16 } },
+]
+piers = [
+  { at = [0.88, 3.78, 6.68, 9.58], w = 0.16, v = [10.0, 12.2], out = 0.16, finish = "Paint 2e3033" },
+  { at = [0.88, 3.78, 6.68, 9.58], w = 0.16, v = [7.0, 9.2], out = 0.16, finish = "Paint 2e3033" },
+]
+curtains = [
+  { u = [12.9, 16.25], v = [10.0, 12.1], out = 0.2, glass = "Office", bar = "2e3033", bay = 1.6, story = 2.1 },
+  { u = [12.9, 16.25], v = [7.0, 9.1], out = 0.2, glass = "Office", bar = "2e3033", bay = 1.6, story = 2.1 },
+]
+blocks = [
+  { u = [12.8, 16.35], v = [12.1, 12.4], out = [-0.1, 0.35], finish = "Paint 2e3033" },
+  { u = [12.8, 16.35], v = [9.7, 10.0], out = [-0.1, 0.35], finish = "Paint 2e3033" },
+  { u = [12.8, 16.35], v = [9.1, 9.4], out = [-0.1, 0.35], finish = "Paint 2e3033" },
+  { u = [12.8, 16.35], v = [6.7, 7.0], out = [-0.1, 0.35], finish = "Paint 2e3033" },
+]
+bands = [{ v = 13.5, steps = [[0.3, 0.05]], finish = "Paint 3a3b3d" }]
+signs = [{ text = "moxy", at = [14.5], v = 5.85, h = 0.75, out = 0.2, font = "Script", color = "ff9d45", lit = true }]
+
+# The gray block along Broadway.
+[[building.front]]
+lines = [[[-23610.7, 28556.3], [-23638.2, 28609.7]]]
+v = [5.6, 13.8]
+walls = [[14.0, "BrickPainted a59e97"]]
+rows = [
+  { at = [8.0, 11.1, 25.0, 28.1, 31.8, 34.9, 38.6, 41.7, 45.4, 48.5, 52.2], v = 10.0, w = 1.4, h = 2.3, frame = "2e3033", lights = [2, 1], recess = 0.16 },
+  { at = [8.0, 11.1, 25.0, 28.1, 31.8, 34.9, 38.6, 41.7, 45.4, 48.5, 52.2], v = 6.9, w = 1.4, h = 2.2, frame = "2e3033", lights = [2, 1], recess = 0.16 },
+]
+piers = [{ at = [8.0, 11.1, 25.0, 28.1, 31.8, 34.9, 38.6, 41.7, 45.4, 48.5, 52.2], w = 1.4, v = [9.1, 10.0], out = 0.02, finish = "Paint 34363a" }]
+panels = [{ u = [14.9, 17.2], v = [5.6, 14.4], out = 0.18, finish = "Paint 4a4d51" }]
+curtains = [
+  { u = [17.2, 21.4], v = [5.6, 13.0], out = 0.05, glass = "Office", bar = "34363a", bay = 1.4, story = 2.45 },
+  { u = [-0.25, 1.7], v = [10.0, 12.1], out = 0.2, glass = "Office", bar = "2e3033", bay = 1.9, story = 2.1 },
+  { u = [-0.25, 1.7], v = [7.0, 9.1], out = 0.2, glass = "Office", bar = "2e3033", bay = 1.9, story = 2.1 },
+]
+blocks = [
+  { u = [0.0, 1.8], v = [12.1, 12.4], out = [0.0, 0.35], finish = "Paint 2e3033" },
+  { u = [0.0, 1.8], v = [9.7, 10.0], out = [0.0, 0.35], finish = "Paint 2e3033" },
+  { u = [0.0, 1.8], v = [9.1, 9.4], out = [0.0, 0.35], finish = "Paint 2e3033" },
+  { u = [0.0, 1.8], v = [6.7, 7.0], out = [0.0, 0.35], finish = "Paint 2e3033" },
+]
+bands = [{ v = 13.5, steps = [[0.3, 0.05]], finish = "Paint 3a3b3d" }]
+
+# The gray block toward the courtyard.
+[[building.front]]
+lines = [[[-23650.9, 28603.1], [-23626.7, 28556.3]]]
+v = [5.6, 13.8]
+walls = [[14.0, "BrickPainted a59e97"]]
+rows = [
+  { at = { n = 14, inset = [2.0, 1.0] }, v = 10.0, w = 1.8, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.16 },
+  { at = { n = 14, inset = [2.0, 1.0] }, v = 7.0, w = 1.8, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.16 },
+]
+bands = [{ v = 13.5, steps = [[0.3, 0.05]], finish = "Paint 3a3b3d" }]
+
+[[building.front]]
+lines = [[[-23658.3, 28587.7], [-23647.0, 28595.6]], [[-23648.2, 28597.8], [-23658.3, 28590.6]]]
+v = [5.6, 9.0]
+walls = [[9.2, "Paint 34363a"]]
+curtains = [{ v = [5.9, 8.6], out = 0.02, glass = "Office", bar = "34363a", bay = 1.5, story = 2.7 }]
+
+# The red wing along Broadway, behind the terrace.
+[[building.front]]
+lines = [[[-23658.3, 28587.7], [-23658.4, 28635.2]]]
+v = [0.0, 15.3]
+walls = [[8.2, "Paint 3b3d41"], [15.4, "BrickRed 7a4c42"]]
+rows = [
+  { at = [8.0, 11.0, 15.0, 18.0, 22.0, 25.0, 29.0, 32.0, 36.0, 39.0, 43.0, 46.0], v = 12.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
+  { at = [8.0, 11.0, 15.0, 18.0, 22.0, 25.0, 29.0, 32.0, 36.0, 39.0, 43.0, 46.0], v = 9.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
+  { at = { n = 4, inset = [2.0, 24.5] }, v = 0.6, w = 3.8, h = 2.9, glass = "Shop", frame = "2e3033", lights = [2, 1], recess = 0.14 },
+]
+bands = [{ v = 15.0, steps = [[0.3, 0.06]], finish = "Paint 3a3b3d" }]
+
+[[building.front]]
+lines = [[[-23657.8, 28556.5], [-23657.9, 28584.5]]]
+v = [0.0, 15.3]
+walls = [[8.2, "Paint 3b3d41"], [15.4, "BrickRed 7a4c42"]]
+rows = [
+  { at = { n = 4, each = 2, step = 3.0 }, v = 12.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
+  { at = { n = 4, each = 2, step = 3.0 }, v = 9.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
+]
+bands = [{ v = 15.0, steps = [[0.3, 0.06]], finish = "Paint 3a3b3d" }]
+
+# The red wing along Pleasant Street.
+[[building.front]]
+lines = [[[-23672.5, 28556.5], [-23657.8, 28556.5]], [[-23700.0, 28554.3], [-23685.5, 28554.3]]]
+v = [0.0, 15.3]
+walls = [[7.6, "Paint 3b3d41"], [15.4, "BrickRed 7a4c42"]]
+rows = [
+  { at = { n = 2, each = 2, step = 3.0 }, v = 12.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
+  { at = { n = 2, each = 2, step = 3.0 }, v = 9.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
+  { at = { n = 3 }, v = 4.2, w = 4.2, h = 2.9, glass = "Shop", frame = "2e3033", lights = [3, 1], recess = 0.14 },
+]
+bands = [{ v = 15.0, steps = [[0.3, 0.06]], finish = "Paint 3a3b3d" }]
+
+[[building]]
+name = "Moxy Boulder, shops below the gray block"
+address = "1247 Pleasant Street"
+evidence = """The same photos as for the upper floors.  The glass stands under the
+overhang; how far back is an estimate."""
+sources = [
+  "reference-images/cu-boulder-broadway/broadway-116.jpg",
+  "reference-images/cu-boulder-broadway/broadway-118.jpg",
+]
+side = "Paint 34363a"
+coping = "Paint 34363a"
+part = [{ at = [-23646.2, 28592.0], fronts = true, blind = true, height = 5.0, top = "Paint 34363a", outline = [[-23626.0, 28558.0], [-23613.3, 28558.0], [-23639.6, 28608.4], [-23649.8, 28603.0]] }]
+
+[[building.front]]
+lines = [[[-23626.0, 28558.0], [-23613.3, 28558.0]]]
+v = [0.0, 5.0]
+walls = [[5.1, "Paint 34363a"]]
+rows = [{ at = { n = 4 }, v = 1.8, w = 3.0, h = 3.0, glass = "Shop", frame = "2a2c2e", lights = [2, 2], recess = 0.08 }]
+rods = [{ at = [12.6], from = [0.5, 0.8], to = [5.0, 0.8], r = 0.3, finish = "ConcreteWall 98948c" }]
+
+[[building.front]]
+lines = [[[-23613.3, 28558.0], [-23639.6, 28608.4]]]
+v = [0.0, 5.0]
+walls = [[5.1, "Paint 34363a"]]
+rows = [{ at = { n = 14 }, v = 1.3, w = 3.7, h = 3.4, glass = "Shop", frame = "2a2c2e", lights = [2, 2], recess = 0.08 }]
+rods = [{ at = [55.8], from = [-0.8, 0.8], to = [5.0, 0.8], r = 0.3, finish = "ConcreteWall 98948c" }]
+curtains = [{ u = [14.5, 18.7], v = [-0.3, 5.0], out = 1.55, glass = "Office", bar = "34363a", bay = 1.4, story = 2.6 }]
+blocks = [
+  { u = [3.0, 9.5], v = [3.8, 3.95], out = [0.0, 2.4], finish = "Paint 2a2c2e" },
+  { u = [25.0, 31.5], v = [3.8, 3.95], out = [0.0, 2.4], finish = "Paint 2a2c2e" },
+  { u = [38.0, 43.0], v = [3.8, 3.95], out = [0.0, 2.4], finish = "Paint 2a2c2e" },
+]
+
+[[building.front]]
+lines = [[[-23639.6, 28608.4], [-23649.8, 28603.0]], [[-23649.8, 28603.0], [-23626.0, 28558.0]]]
+v = [0.0, 5.0]
+walls = [[5.1, "Paint 34363a"]]
+rows = [{ at = { n = 6 }, v = 1.3, w = 1.5, h = 3.4, glass = "Shop", frame = "2a2c2e", lights = [1, 2], recess = 0.08 }]
+
+[[building]]
+name = "Moxy Boulder, glass box"
+address = "1247 Pleasant Street"
+evidence = "A photo from Broadway shows the front.  The sides are assumed."
+sources = ["reference-images/cu-boulder-broadway/broadway-120.jpg"]
+side = "Paint 3b3d41"
+coping = "Paint 34363a"
+part = [{ at = [-23653.0, 28616.0], fronts = true, blind = true, bare = true, height = 9.6, parapet = 0.3 }]
+
+[[building.front]]
+lines = [
+  [[-23648.6, 28611.3], [-23648.6, 28621.6]],
+  [[-23658.3, 28611.3], [-23648.6, 28611.3]],
+  [[-23648.6, 28621.6], [-23658.3, 28621.6]],
+]
+v = [0.0, 9.6]
+walls = [[9.7, "Paint 3b3d41"]]
+rows = [{ at = { n = 3 }, v = 0.3, w = 3.0, h = 2.7, glass = "Shop", frame = "2a2c2e", lights = [2, 1], recess = 0.14 }]
+curtains = [{ u = [0.25, -0.25], v = [4.3, 8.6], out = 0.05, glass = "Office", bar = "2e3033", bay = 2.45, story = 4.3 }]
+
+[[building]]
+name = "Moxy Boulder, terrace"
+address = "1247 Pleasant Street"
+evidence = "A photo from Broadway shows the parapet and the pergola."
+sources = ["reference-images/cu-boulder-broadway/broadway-120.jpg"]
+side = "Paint 3b3d41"
+coping = "Paint 34363a"
+part = [{ at = [-23654.0, 28628.0], fronts = true, blind = true, bare = true, height = 5.2, parapet = 1.0 }]
+
+[[building.front]]
+lines = [[[-23650.6, 28621.6], [-23650.6, 28635.2]]]
+v = [0.0, 5.2]
+walls = [[5.3, "Paint 3b3d41"]]
+rows = [{ at = { n = 4 }, v = 0.2, w = 2.9, h = 2.8, glass = "Shop", frame = "2a2c2e", lights = [2, 1], recess = 0.5 }]
+grilles = [{ u = [0.2, 13.4], v = [7.45, 7.6], out = [-7.0, -0.5], step = 0.55, bar = 0.05, finish = "Paint 2a2c2e" }]
+rods = [
+  { at = [0.4, 4.7, 9.0, 13.2], from = [4.2, -0.6], to = [7.5, -0.6], r = 0.05, finish = "Paint 2a2c2e" },
+  { at = [0.4, 4.7, 9.0, 13.2], from = [4.2, -6.8], to = [7.5, -6.8], r = 0.05, finish = "Paint 2a2c2e" },
+]
+
+[[building]]
+name = "Moxy Boulder, north end"
+address = "1247 Pleasant Street"
+evidence = """A photo from Broadway shows the blank wall with the raised pattern and
+the sign.  The windows toward the north are assumed."""
+sources = ["reference-images/cu-boulder-broadway/broadway-120.jpg"]
+side = "BrickRed 7a4c42"
+coping = "Paint 3a3b3d"
+part = [{ at = [-23666.0, 28640.0], fronts = true, bare = true, height = 13.4, parapet = 0.3 }]
+
+[[building.front]]
+lines = [[[-23657.8, 28635.2], [-23657.8, 28644.7]]]
+v = [0.0, 13.4]
+walls = [[13.5, "BrickRed 7a4c42"]]
+panels = [{ u = [0.0, 1.2], v = [0.0, 13.4], out = 0.06, finish = "Paint 4a4d51" }]
+rods = [
+  { at = [3.6, 4.7, 5.8, 6.9], from = [7.9, 0.02], to = [9.65, 0.02], lean = 1.1, r = 0.06, finish = "BrickRed 5c3a33" },
+  { at = [4.7, 5.8, 6.9, 8.0], from = [7.9, 0.02], to = [9.65, 0.02], lean = -1.1, r = 0.06, finish = "BrickRed 5c3a33" },
+  { at = [3.6, 4.7, 5.8, 6.9], from = [9.65, 0.02], to = [11.4, 0.02], lean = 1.1, r = 0.06, finish = "BrickRed 5c3a33" },
+  { at = [4.7, 5.8, 6.9, 8.0], from = [9.65, 0.02], to = [11.4, 0.02], lean = -1.1, r = 0.06, finish = "BrickRed 5c3a33" },
+]
+signs = [{ text = "moxy", at = [6.1], v = 6.6, h = 1.0, out = 0.2, font = "Script", color = "ff9d45", lit = true }]
+rails = [{ at = [4.75], w = 9.4, v = 13.4, out = -0.3, bar = "3a3c3e", glass = true }]
+
+[[building.front]]
+lines = [[[-23657.8, 28644.7], [-23675.4, 28644.7]]]
+v = [0.0, 13.4]
+walls = [[13.5, "BrickRed 7a4c42"]]
+rows = [
+  { at = { n = 5 }, v = 9.8, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14 },
+  { at = { n = 5 }, v = 6.8, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14 },
+  { at = { n = 4 }, v = 0.8, w = 3.0, h = 2.8, glass = "Shop", frame = "2e3033", lights = [2, 1], recess = 0.14 },
+]
+
+[[building]]
+name = "Moxy Boulder, restaurant"
+address = "1247 Pleasant Street"
+evidence = """Photos from Broadway show lights behind glass below the red wing.  The
+aerial of October 2025 gives the plan; the height is an estimate."""
+sources = ["reference-images/cu-boulder-broadway/broadway-116.jpg"]
+side = "Paint 3b3d41"
+coping = "Paint 34363a"
+part = [
+  { at = [-23655.0, 28570.0], fronts = true, blind = true, bare = true, height = 4.4, parapet = 0.2 },
+  { at = [-23675.0, 28556.0], blind = true, bare = true, height = 4.4, parapet = 0.2 },
+  { at = [-23675.6, 28600.0], blind = true, bare = true, side = "BrickRed 7a4c42" },
+]
+
+[[building.front]]
+lines = [[[-23652.9, 28558.8], [-23652.9, 28579.2]]]
+v = [0.0, 4.4]
+walls = [[4.5, "Paint 3b3d41"]]
+rows = [{ at = { n = 6 }, v = 0.3, w = 3.0, h = 3.1, glass = "Shop", frame = "2a2c2e", lights = [2, 2], recess = 0.1 }]
+
+[[building.front]]
+lines = [[[-23657.8, 28558.8], [-23652.9, 28558.8]]]
+v = [0.0, 4.4]
+walls = [[4.5, "Paint 3b3d41"]]
+rows = [{ at = [2.45], v = 0.3, w = 3.8, h = 3.1, glass = "Shop", frame = "2a2c2e", lights = [3, 2], recess = 0.1 }]

@@ -12,9 +12,11 @@ mod art;
 mod cheesman;
 mod civic;
 pub(crate) mod convention;
+mod courthouse;
 mod culture;
 mod depot_square;
 mod elitch;
+mod folsom;
 mod forms;
 mod halls;
 mod heritage;
@@ -46,6 +48,7 @@ pub(crate) use depot_square::lobby::{HALL as DEPOT_HALL, screens as depot_screen
 pub(crate) use depot_square::plaza as depot_plaza;
 pub use elitch::program as elitch_program;
 pub use massing::Massing;
+pub(crate) use massing::clip;
 pub use show::{Now, Program, Show, Stand};
 pub use stage::Stage;
 pub use style::{Finish, Glow, Materials};
@@ -97,6 +100,13 @@ pub struct Entry {
     #[serde(default)]
     pub level: bool,
     pub height: f32,
+    /// Height that decides from how far away the landmark shows, for one which
+    /// stands out more than `height` says.
+    pub stature: Option<f32>,
+    /// Rise of a hillside for each meter east and north, where no terrain is
+    /// loaded.
+    #[serde(default)]
+    pub slope: [f32; 2],
     /// Width east to west, and depth north to south.
     pub size: [f32; 2],
     pub materials: String,
@@ -116,6 +126,14 @@ impl Entry {
     /// World plan position.
     pub fn plan(&self) -> DVec2 {
         geo::project(self.position[0], self.position[1])
+    }
+
+    pub fn stature(&self) -> f64 {
+        self.stature.unwrap_or(self.height).into()
+    }
+
+    fn hillside(&self, p: Vec2) -> f32 {
+        Vec2::from(self.slope).dot(p)
     }
 }
 
@@ -249,7 +267,10 @@ pub fn build(
         (Detail::Far, 0.0025),
     ]
     .map(|(detail, screen_size)| {
-        let below = |p: Vec2| ground(at + p.as_dvec2()).map_or(0.0, |g| g - origin.z as f32);
+        let below = |p: Vec2| {
+            let z = ground(at + p.as_dvec2());
+            z.map_or_else(|| entry.hillside(p), |g| g - origin.z as f32)
+        };
         let mut stage = Stage::new(entry, massing, palette, materials, detail, &below);
         stage.relief = relief;
         stage.day = day;
@@ -324,11 +345,11 @@ pub fn skyline<'a>(
     materials: &Materials,
     day: u32,
 ) -> MeshData {
-    let flat = |_: Vec2| 0.0;
     let mut all = MeshData::new();
     for entry in entries {
+        let land = |p: Vec2| entry.hillside(p);
         let (massing, relief) = survey(entry);
-        let mut stage = Stage::new(entry, massing, palette, materials, Detail::Far, &flat);
+        let mut stage = Stage::new(entry, massing, palette, materials, Detail::Far, &land);
         stage.relief = relief;
         stage.day = day;
         draw(&mut stage);
@@ -412,7 +433,8 @@ fn draw(s: &mut Stage) {
         "voorhies-memorial" | "greek-theater" => civic::colonnade_memorial(s),
         "paramount" => civic::paramount(s),
         "tivoli" => civic::tivoli(s),
-        "boulder-courthouse" => civic::boulder_courthouse(s),
+        "boulder-courthouse" => courthouse::build(s),
+        "folsom-field" => folsom::draw(s),
         "macky" => civic::macky(s),
         "old-main" => civic::old_main(s),
         "dushanbe" => civic::dushanbe(s),

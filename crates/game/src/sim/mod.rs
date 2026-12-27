@@ -21,6 +21,7 @@ pub mod surface;
 mod trouble;
 pub mod turns;
 pub mod written;
+pub mod yard;
 pub mod yield_light;
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
@@ -76,6 +77,7 @@ use crate::sim::printer::Printer;
 use crate::sim::shoulder::Shoulders;
 use crate::sim::street::{Here, Street};
 use crate::sim::surface::{Floor, Grip, Lift, Pad, Rails};
+use crate::sim::yard::Yard;
 use crate::weather;
 
 /// Physics steps per tick of riders, operations, and other vehicles.
@@ -250,6 +252,8 @@ pub struct Sim {
     /// The bus shoulder which the bus is on or beside.
     pub shoulder: Option<shoulder::Beside>,
     pub leg: Leg,
+    /// The player's lane in the garage, when the lanes are known.
+    pub yard: Option<Yard>,
     /// Every turn of the leg, in order.
     pub turns: Vec<Step>,
     /// Front of the vehicle along the leg.
@@ -262,6 +266,8 @@ pub struct Sim {
     riding: Option<usize>,
     pub street: Option<Street>,
     pub autopilot: Option<Box<Autopilot>>,
+    /// The player gets on or off as a rider, so the computer waits.
+    pub holds_doors: bool,
     pub foot: Option<Foot>,
     pub tips: Vec<Tip>,
     /// The reflectors which the operator set out.
@@ -346,12 +352,17 @@ impl Sim {
         let mut assignment = Planner::new(&day)
             .assignment(vehicle, &piece, "21070")
             .context("the block has no work")?;
-        if job.spec.is_some() {
-            let car = &mut assignment.pieces[0].vehicle;
-            let (number, cars) = (std::mem::take(&mut car.number), car.cars);
-            *car = rtd_ops::plan::Vehicle::new(number, &spec);
-            car.cars = cars;
-        }
+        let numbers = if job.numbers.is_empty() {
+            equipment.fleet_numbers.clone()
+        } else {
+            job.numbers.clone()
+        };
+        let car = &mut assignment.pieces[0].vehicle;
+        let number = numbers.first().map_or_else(String::new, u32::to_string);
+        *car = rtd_ops::plan::Vehicle {
+            cars: car.cars,
+            ..rtd_ops::plan::Vehicle::new(number, &spec)
+        };
         let cars = usize::from(assignment.pieces[0].vehicle.cars);
         let report = f64::from(assignment.pieces[0].starts_at().0) - REPORT_EARLY;
         let mut rates = rtd_ops::incidents::Rates::default();
@@ -417,7 +428,10 @@ impl Sim {
         } else {
             Player::Bus(Box::new(Bus::new(&spec)))
         };
-        let numbers = day.vehicle(vehicle).equipment.fleet_numbers.clone();
+        let yard = day.vehicle(vehicle).garage.and_then(|g| {
+            let garage = &schedule.curated.garages[g.0 as usize];
+            Yard::new(&garage.id, &spec, *numbers.first()?)
+        });
         let cabins = cabin::cabins(&spec, &numbers, player.states().len());
         let controls = cab::at_rest(&spec);
         let density = f64::from(realism.traffic);
@@ -454,6 +468,7 @@ impl Sim {
                 kind: LegKind::Trip(trip),
                 line,
             },
+            yard,
             turns: Vec::new(),
             dist,
             aside: 0.0,
@@ -462,6 +477,7 @@ impl Sim {
             riding: None,
             street,
             autopilot: autopilot.then(Box::default),
+            holds_doors: false,
             foot: None,
             tips: Vec::new(),
             warnings: Vec::new(),
@@ -657,7 +673,7 @@ impl Sim {
         let emptying = matches!(self.leg.kind, LegKind::Trip(_))
             && !matches!(self.ops.phase(), Phase::InService { .. })
             && self.riding.is_some()
-            && self.riders.aboard(PLAYER).next().is_some();
+            && (self.holds_doors || self.riders.aboard(PLAYER).next().is_some());
         if emptying {
             return;
         }
@@ -682,14 +698,20 @@ impl Sim {
                     0
                 };
                 let (to, facing) = self.first_place(t);
-                self.world
-                    .as_ref()
-                    .and_then(|w| leg::between(w, front, heading, to, Some(facing), &out))
+                let inside = |y: &&Yard| y.garage.within(front.truncate());
+                let yard = self.yard.as_ref().filter(inside);
+                self.world.as_ref().and_then(|w| match yard {
+                    Some(y) => {
+                        let ahead = f64::from(self.spec.length) + 1.0;
+                        leg::out_of(w, y, ahead, to, facing, &out)
+                    }
+                    None => leg::between(w, front, heading, to, Some(facing), &out),
+                })
             }
-            LegKind::PullIn => self.garage().and_then(|to| {
-                self.world
-                    .as_ref()
-                    .and_then(|w| leg::between(w, front, heading, to, None, &home))
+            LegKind::PullIn => self.world.as_ref().and_then(|w| {
+                let yard = self.yard.as_ref();
+                let lane = yard.and_then(|y| leg::into(w, front, heading, y, &home));
+                lane.or_else(|| leg::between(w, front, heading, self.garage()?, None, &home))
             }),
         };
         self.end_riding();
@@ -812,12 +834,19 @@ impl Sim {
             Phase::Report | Phase::PreTrip | Phase::PullOut if !self.rail() => {
                 let (to, facing) = self.first_place(0);
                 let out = self.routings(&self.schedule, RoutingKind::PullOut);
-                let line = garage
-                    .zip(self.world.as_ref())
-                    .and_then(|(g, w)| leg::between(w, g, None, to, Some(facing), &out));
+                // Meters from the start of the line to the front.
+                let ahead = f64::from(self.spec.length) + 1.0;
+                let world = self.world.as_ref();
+                let lane = world
+                    .zip(self.yard.as_ref())
+                    .and_then(|(w, y)| leg::out_of(w, y, ahead, to, facing, &out));
+                let line = lane.or_else(|| {
+                    let (w, g) = world.zip(garage)?;
+                    leg::between(w, g, None, to, Some(facing), &out)
+                });
                 if let Some(line) = line {
                     self.set_leg(LegKind::PullOut, line);
-                    self.appear(f64::from(self.spec.length) + 1.0);
+                    self.appear(ahead);
                     return;
                 }
                 self.appear(self.first_stop(0));
@@ -1881,18 +1910,35 @@ impl Sim {
             ..Surroundings::default()
         };
         let place = &mut around.place;
-        place.division = self.garage().is_some_and(|g| {
-            let out = matches!(self.ops.phase(), Phase::Report | Phase::PreTrip);
-            let reach = if self.leg.kind == LegKind::PullIn {
-                120.0
-            } else {
-                60.0
-            };
-            let on_leg = matches!(self.leg.kind, LegKind::PullOut) && self.dist < 60.0
-                || matches!(self.leg.kind, LegKind::PullIn)
-                    && self.leg.line.length() - self.dist < 60.0;
-            on_leg || (g.truncate().distance(front.truncate()) < reach && (out || on_leg))
-        });
+        let berthed = match (&self.leg.line, &self.yard) {
+            (Line::Road(c), Some(y)) => c.yard().map(|[from, to]| match self.leg.kind {
+                LegKind::PullIn => {
+                    let there = self.dist > to - 4.0 && self.dist > from;
+                    let lane = y.garage.parks(front.truncate());
+                    let braked = self.controls.parking_brake && lane;
+                    let back = self.ops.phase() == Phase::PostTrip;
+                    (there || braked) && self.speed().abs() < 0.3
+                        || back && y.garage.within(front.truncate())
+                }
+                _ => self.dist < to,
+            }),
+            _ => None,
+        };
+        let near = || {
+            self.garage().is_some_and(|g| {
+                let out = matches!(self.ops.phase(), Phase::Report | Phase::PreTrip);
+                let reach = if self.leg.kind == LegKind::PullIn {
+                    120.0
+                } else {
+                    60.0
+                };
+                let on_leg = matches!(self.leg.kind, LegKind::PullOut) && self.dist < 60.0
+                    || matches!(self.leg.kind, LegKind::PullIn)
+                        && self.leg.line.length() - self.dist < 60.0;
+                on_leg || (g.truncate().distance(front.truncate()) < reach && (out || on_leg))
+            })
+        };
+        place.division = berthed.unwrap_or_else(near);
         if self.rail() && matches!(self.ops.phase(), Phase::Report | Phase::PreTrip) {
             place.division = true;
         }
@@ -2110,8 +2156,7 @@ impl Sim {
         let Line::Rail(track) = &self.leg.line else {
             return;
         };
-        let length = self.player.length(&self.spec);
-        let mut allowed = track.speed_ahead(self.dist, length, enforcer::CURVE);
+        let mut allowed = track.speed_ahead(self.dist, enforcer::CURVE);
         let signal = self.street.as_ref().and_then(Street::block_signal);
         if let Some(s) = signal.filter(|s| s.aspect == RailAspect::Stop) {
             let gap = f64::from(s.distance).max(0.0);
@@ -2159,7 +2204,9 @@ impl Sim {
         let (at, turn) = self.section_at((state.position, state.orientation), 0, -offset);
         let from = at + turn * DVec3::new(-f64::from(offset), -half, 0.0);
         let out = (turn * DVec3::NEG_Y).truncate();
-        curb(world, from, out, reach).map(|d| d as f32)
+        let ramp = |g: Ground| matches!(g, Ground::CurbRamp | Ground::Tactile);
+        let ends = |g: Ground| raised(g) || ramp(g);
+        street_edge(world, from, out, reach, ends).map(|d| d as f32)
     }
 
     /// Meters from the course to the curbs at the left and the right.
@@ -2421,8 +2468,59 @@ impl Sim {
 
     /// Moves the vehicle along the current leg.
     pub fn jump(&mut self, dist: f64) {
+        /// Meters past the first stop at which the trip is under way.
+        const LEFT: f64 = 100.0;
         self.end_riding();
-        self.appear(dist.clamp(0.0, self.leg.line.length()));
+        let dist = dist.clamp(0.0, self.leg.line.length());
+        if let LegKind::Trip(t) = self.leg.kind
+            && dist > self.ops.trip_plan(t).stops[0].dist + LEFT
+        {
+            self.ops.resume(dist, self.time);
+        }
+        self.appear(dist);
+    }
+
+    /// Goes on along the trip, to shortly before a stop farther ahead, with
+    /// everybody on board.  At a stop, passes the time until departure instead.
+    /// With `passes`, stops on the way may pass by.  Returns whether anything
+    /// was left to skip.
+    pub fn skip_ahead(&mut self, passes: bool) -> bool {
+        /// Seconds left before departure.
+        const LEFT: f64 = 10.0;
+        // Meters before the stop, and at least that many to gain.
+        let before = match self.spec.class {
+            VehicleClass::CommuterRail => 900.0,
+            VehicleClass::LightRail => 450.0,
+            _ => 260.0,
+        };
+        let gains = 80.0;
+        let LegKind::Trip(trip) = self.leg.kind else {
+            return false;
+        };
+        let cabin = self.riders.cabin(PLAYER);
+        let (berthed, due) = cabin.map_or((None, 0), |c| (c.berthed, c.next_stop));
+        let plan = self.ops.trip_plan(trip);
+        if let Some(b) = berthed {
+            let leaves = f64::from(plan.stops[b].departure.0) - LEFT;
+            let waits = leaves > self.time;
+            self.time = self.time.max(leaves);
+            return waits;
+        }
+        let far = |s: &rtd_ops::plan::StopPlan| s.dist > self.dist + before + gains;
+        let stop = plan.stops.iter().position(far);
+        let Some(stop) = stop.filter(|s| passes || *s == due) else {
+            return false;
+        };
+        let to = plan.stops[stop].dist - before;
+        let planned = plan.scheduled_at(to) - plan.scheduled_at(self.dist);
+        self.time += planned.max((to - self.dist) / 30.0);
+        // Riders whose stop passes by meanwhile got off there.
+        if stop > due {
+            self.end_riding();
+        }
+        self.ops.resume(to, self.time);
+        self.appear(to);
+        true
     }
 
     pub fn complete(&self) -> bool {
@@ -2545,8 +2643,19 @@ fn misplaced(world: &World, o: &Obstacle) -> bool {
 /// `reach`.  Lawn, a gravel strip, or flush paving where people walk ends the
 /// room for a bus sooner.
 fn curb(world: &World, from: DVec3, out: DVec2, reach: f64) -> Option<f64> {
+    street_edge(world, from, out, reach, raised)
+}
+
+/// The same, up to ground for which `ends` is true.
+fn street_edge(
+    world: &World,
+    from: DVec3,
+    out: DVec2,
+    reach: f64,
+    ends: impl Fn(Ground) -> bool,
+) -> Option<f64> {
     let soft = |g: Ground| matches!(g, Ground::Land(_) | Ground::Shoulder);
-    let curb = |g: Ground| raised(g) || g == Ground::Paving;
+    let curb = |g: Ground| ends(g) || g == Ground::Paving;
     let start = world.ground(from.truncate(), from.z)?;
     let mut z = start.z;
     let mut edge = soft(start.ground).then_some(0.0);

@@ -543,9 +543,9 @@ fn keys(r: &Readout) -> Vec<(String, &'static str)> {
     } else {
         &[
             ("Left stick", "Fly"),
-            ("Right, left trigger", "Climb, sink"),
+            ("Right, left bumper", "Climb, sink"),
             ("Right stick", "Look around"),
-            ("Right, left bumper", "Faster, slower"),
+            ("Right, left trigger", "Faster, slower"),
             ("D-pad up, down", "Zoom"),
             ("D-pad left, right", "Slower, faster clock"),
             ("View", "Departures"),

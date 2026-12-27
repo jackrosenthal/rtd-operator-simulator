@@ -206,6 +206,10 @@ pub enum Shading {
     Foam {
         opacity: f32,
     },
+    /// A wire, blended over the picture and never drawn thinner than a pixel,
+    /// so that wires stay calm in motion.  The vertices' alpha holds the radius
+    /// in millimeters, up to 255, and their normals point away from the axis.
+    Wire,
     /// Blended onto the opaque surface behind; road markings, cracks,
     /// patches, and stains.  Place the geometry about 5 mm above the
     /// receiver.  `wear` in 0..1 erodes the decal.
@@ -352,6 +356,9 @@ pub struct Material {
     /// Whether the material covers steep rock, whose coarse shape stays behind the
     /// fine shape in shadow maps.  Large cracks from the maps show from afar.
     pub land: bool,
+    /// Whether the alpha of `color_map` scales `emissive` instead of cutting out,
+    /// e.g., for the lights of a city seen from afar.
+    pub lit_by_alpha: bool,
     /// Shows a decal only where a pixel covers a good part of the image's
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
     /// which would flicker as they come close to the size of a pixel.
@@ -398,6 +405,7 @@ impl Default for Material {
             shadow_only: false,
             dusty: false,
             land: false,
+            lit_by_alpha: false,
             distant: false,
             under: None,
             cast: 0.0,
@@ -533,16 +541,18 @@ pub(crate) enum Bucket {
     Glass,
     /// Only in shadow maps.
     Shade,
+    Wire,
 }
 
 impl Bucket {
-    pub const COUNT: usize = 5;
+    pub const COUNT: usize = 6;
     pub const ALL: [Bucket; Self::COUNT] = [
         Bucket::Opaque,
         Bucket::Cutout,
         Bucket::Decal,
         Bucket::Glass,
         Bucket::Shade,
+        Bucket::Wire,
     ];
 }
 
@@ -559,6 +569,7 @@ impl Material {
         match self.shading {
             _ if self.shadow_only => Bucket::Shade,
             Shading::Glass { .. } | Shading::Foam { .. } => Bucket::Glass,
+            Shading::Wire => Bucket::Wire,
             Shading::Decal { .. } | Shading::LanePaint { .. } | Shading::Remains { .. } => {
                 Bucket::Decal
             }
@@ -622,6 +633,7 @@ impl Material {
             Shading::Skin => (10, [0.0; 4], [0.0; 4]),
             Shading::Hair => (11, [0.0; 4], [0.0; 4]),
             Shading::Cloth { sheen } => (12, [sheen, 0.0, 0.0, 0.0], [0.0; 4]),
+            Shading::Wire => (15, [0.0; 4], [0.0; 4]),
         };
         let tile = |s: Option<Surface>| {
             let size = if self.tile > 0.0 {
@@ -653,6 +665,7 @@ impl Material {
             (1 << 21, self.shadow_only),
             (1 << 22, self.dusty),
             (1 << 23, self.land),
+            (1 << 24, self.lit_by_alpha),
         ] {
             if on {
                 flags |= bit;

@@ -20,6 +20,8 @@ use crate::data::{Catalog, load_world};
 use crate::devices::Devices;
 use crate::job::{Begin, Job, seed_for};
 use crate::play::Play;
+use crate::ride::Ride;
+use crate::ride::trial::{self, Near};
 use crate::sim::autopilot::Autopilot;
 use crate::sim::cost::PARTS;
 use crate::sim::foot::curb_bays;
@@ -50,9 +52,12 @@ pub struct WorkArgs {
     /// Drive this vehicle type instead of the schedule's, e.g., gillig-lf40-6300.
     #[arg(long)]
     pub vehicle: Option<String>,
-    /// Wear a retired livery, e.g., boulder-bolt on a 40-foot Gillig.
+    /// Wear this livery, e.g., boulder-bolt on a 40-foot Gillig of 2014.
     #[arg(long)]
     pub livery: Option<String>,
+    /// Drive the vehicle with this fleet number; once per car of a train.
+    #[arg(long)]
+    pub number: Vec<u32>,
     #[arg(long, value_enum, default_value = "climate")]
     pub weather: weather::Choice,
     /// Report at the garage instead of starting at the first stop.
@@ -150,17 +155,22 @@ impl WorkArgs {
                     .with_context(|| format!("no vehicle type is called {id}"))
             })
             .transpose()?;
-        if let Some(livery) = &self.livery {
-            let worn = spec.or(vehicle.equipment.spec);
-            let choices = worn.map_or_else(Vec::new, |s| {
-                rtd_vehicles::Scheme::retired(&specs[s.0 as usize].id)
-            });
+        let kind = spec.or(vehicle.equipment.spec);
+        if let (Some(livery), Some(s)) = (&self.livery, kind) {
+            let all = rtd_vehicles::Livery::all(&specs[s.0 as usize].id);
+            let choices: Vec<_> = all.iter().map(|l| l.id).collect();
             anyhow::ensure!(
                 choices.contains(&livery.as_str()),
-                "the vehicle cannot wear {livery}; choices: {}",
+                "the vehicle never wore {livery}; choices: {}",
                 choices.join(", ")
             );
         }
+        let numbers = match kind {
+            Some(s) if self.number.is_empty() => {
+                crate::fleet::numbers(&day, v, s, self.livery.as_deref())
+            }
+            _ => self.number.clone(),
+        };
         Ok(Job {
             date,
             block: vehicle.block,
@@ -174,6 +184,7 @@ impl WorkArgs {
             },
             spec,
             livery: self.livery.clone(),
+            numbers,
             weather: self.weather,
             seed: self.seed.unwrap_or_else(|| seed_for(date, vehicle.block)),
         })
@@ -194,6 +205,8 @@ pub struct Shot {
     pub after: f64,
     /// Meters along the trip where the vehicle appears.
     pub at: Option<f64>,
+    /// The seat of a rider who looks.
+    pub seat: Option<Near>,
     pub trouble: Option<Kind>,
     /// Whether to list what each source costs.
     pub costs: bool,
@@ -237,6 +250,10 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         traffic: config.play.traffic,
     };
     let mut sim = Sim::new(catalog, world, job, realism, true)?;
+    let mut ride = shot.seat.map(|s| {
+        let seat = s.seat(&sim);
+        Ride::new(&mut sim, seat)
+    });
     sim.riders.settings.rates.mobility_aids = work.mobility_aids;
     let mut view = View::new(
         Gpu::headless(&config.flags.gpu)?,
@@ -256,6 +273,9 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     view.rig.field_of_view = config.graphics.field_of_view;
     view.rig
         .select(shot.camera, &crate::view::subject(&sim, 1.0));
+    if let Some(r) = &mut ride {
+        r.follow(&sim, 1.0, &mut view.rig, 0.0);
+    }
     // Riders need the benches before they come to the stop.
     view.update(&sim, &devices, 1.0, 1.0, std::mem::take(&mut events));
     view.finish(&sim);
@@ -283,6 +303,9 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     view.update(&sim, &devices, 1.0, 1.0, events);
     view.rig
         .select(shot.camera, &crate::view::subject(&sim, 1.0));
+    if let Some(r) = &mut ride {
+        r.follow(&sim, 1.0, &mut view.rig, 0.0);
+    }
     view.rig.face(shot.look);
     let (at, facing) = sim.poses(1.0)[0];
     let back = facing * DVec3::NEG_X;
@@ -332,6 +355,10 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
             view.rig.turn((shot.turning * dt).to_radians(), 0.0);
             if let Some(speed) = shot.walking {
                 view.rig.free.0 += back * speed * f64::from(dt);
+            }
+            if let Some(r) = &mut ride {
+                r.step(&mut sim, glam::Vec2::ZERO, view.rig.turned(), dt);
+                r.follow(&sim, 1.0, &mut view.rig, dt);
             }
         }
         let start = Instant::now();
@@ -497,6 +524,9 @@ pub fn screen(
     (width, height): (u32, u32),
     after: f64,
     costs: bool,
+    at: Option<f64>,
+    seat: Option<Near>,
+    look: (f32, f32, f32),
 ) -> Result<()> {
     crate::files::protect();
     let catalog = catalog(&dir)?;
@@ -512,11 +542,19 @@ pub fn screen(
     game.open(name, &work.route, Some(job))?;
     // The city behind the menu starts with the first frame.
     frame(&mut game, 0.02);
-    while game.busy() {
+    while game.busy() || game.arranging() {
         frame(&mut game, 0.02);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    if let Some(p) = game.play_mut() {
+    if name.starts_with("ride-") || name == "ride" {
+        if let Some(s) = seat {
+            game.take_seat(s);
+        }
+        trial::pose(&mut game, name, after, at)?;
+        if name == "ride" {
+            game.view_mut().rig.face(look);
+        }
+    } else if let Some(p) = game.play_mut() {
         p.sim.autopilot = Some(Box::new(Autopilot::taking_over(&p.sim)));
         // Drawing every frame would take too long in software.
         let mut events = Vec::new();

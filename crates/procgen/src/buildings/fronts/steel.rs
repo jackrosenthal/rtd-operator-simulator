@@ -48,6 +48,8 @@ pub struct Fold {
     bar: Tone,
     /// Closes the notch between the fold and the wall at both ends.
     ends: Option<Finish>,
+    /// Closes both ends of the wedge behind a fold which leans back.
+    wedge: Option<Finish>,
 }
 
 /// Round bars or poles from one height and distance out to another.
@@ -82,7 +84,7 @@ fn single() -> [u32; 2] {
     [1, 1]
 }
 
-/// Railing with wire mesh, e.g., on a balcony.
+/// Railing with wire mesh or glass, e.g., on a balcony.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rail {
@@ -92,6 +94,8 @@ pub struct Rail {
     #[serde(default)]
     out: f32,
     bar: Tone,
+    #[serde(default)]
+    glass: bool,
 }
 
 /// Flag of the United States on a pole.
@@ -104,7 +108,7 @@ pub struct Flag {
     out: f32,
 }
 
-/// Hipped roof behind a parapet.
+/// Hipped or gabled roof.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Hip {
@@ -114,6 +118,9 @@ pub struct Hip {
     v: [f32; 2],
     out: [f32; 2],
     finish: Finish,
+    /// Whether the ends stand upright, for walls with gables.
+    #[serde(default)]
+    gabled: bool,
     /// Round dormers on the front.
     dormers: Along,
 }
@@ -233,6 +240,13 @@ impl Elevation<'_> {
             b.quad(ends, left);
             b.quad(ends, [right[3], right[2], right[1], right[0]]);
         }
+        if let Some(wedge) = s.wedge {
+            let wedge = self.skin(wedge);
+            let at = |u: f32| [[v0, d0], [v0, d1], [v1, d1]].map(|[v, d]| self.f.at(u, v, d));
+            let ([a, z, top], [c, d, up]) = (at(u0), at(u1));
+            b.tri(wedge, [z, a, top]);
+            b.tri(wedge, [c, d, up]);
+        }
         if self.d == Detail::Far {
             return;
         }
@@ -289,7 +303,9 @@ impl Elevation<'_> {
                 continue;
             }
             b.bar(bar, &f, a, z, 0.08, 0.12, 0.0, 0.05, 0);
-            b.rect(self.c.palette.chain_link, &f, a, z, 0.12, 1.0, 0.025);
+            let p = self.c.palette;
+            let fill = if s.glass { p.clear } else { p.chain_link };
+            b.rect(fill, &f, a, z, 0.12, 1.0, 0.025);
             let n = (s.w / 1.1).ceil();
             for i in 0..=n as u32 {
                 let u = a + (s.w - 0.04) * i as f32 / n;
@@ -341,7 +357,8 @@ impl Elevation<'_> {
         let run = (d1 - d0) / 2.0;
         let ridge = (d0 + d1) / 2.0;
         let at = |u: f32, v: f32, d: f32| self.f.at(u, v, d);
-        let (a, z) = (at(u0 + run, top, ridge), at(u1 - run, top, ridge));
+        let end = if s.gabled { 0.0 } else { run };
+        let (a, z) = (at(u0 + end, top, ridge), at(u1 - end, top, ridge));
         let [sw, se] = [u0, u1].map(|u| at(u, low, d1));
         let [nw, ne] = [u0, u1].map(|u| at(u, low, d0));
         b.quad(skin, [sw, se, z, a]);

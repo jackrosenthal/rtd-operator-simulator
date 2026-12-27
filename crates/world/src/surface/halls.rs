@@ -1,6 +1,7 @@
 //! Station halls which buses drive through under a roof.
 
 use glam::{DVec2, Vec2, Vec3};
+use rtd_core::garages::garages;
 use rtd_core::world::Surface;
 
 use super::{Ground, Hit, Level};
@@ -389,6 +390,9 @@ pub fn indoors(p: DVec2) -> bool {
             let first = DVec2::new(f64::from(h[0][0]), f64::from(h[0][1]));
             p.distance_squared(first) < 4e4 && contains(h, p.as_vec2().to_array())
         })
+        || garages()
+            .iter()
+            .any(|g| p.distance_squared(g.hall[0]) < 2e5 && g.indoors(p))
 }
 
 fn contains(ring: Outline, [x, y]: [f32; 2]) -> bool {

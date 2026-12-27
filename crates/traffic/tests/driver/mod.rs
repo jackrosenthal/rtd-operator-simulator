@@ -24,6 +24,9 @@ pub struct Touch {
     pub speed: f64,
     /// Whether the other came from the side, or head on.
     pub across: bool,
+    /// Speed of the bus, in m/s.
+    #[allow(dead_code, reason = "only the right-of-way test reads the speed")]
+    pub bus: f64,
     pub text: String,
 }
 
@@ -388,6 +391,7 @@ impl Drive<'_> {
                     kind: o.kind,
                     speed: most,
                     across: o.heading().dot(axis) < 0.8,
+                    bus: v,
                     text,
                 });
             }

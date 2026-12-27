@@ -1,0 +1,74 @@
+# Via Mobility Services, which runs the HOP for the City of Boulder.
+# docs/research/hop.md describes the service.  Via is not one of RTD's divisions.
+
+[sources]
+photos = "Project owner's photos, March 2025 to March 2026"
+rfp = "Via Mobility Services, RFP-25-01, October 2025"
+aerial = "NAIP, September 2023, and Esri World Imagery, 2025"
+
+[[division]]
+id = "via"
+name = "Via Mobility Services"
+operator = "via"
+address = "2855 63rd St, Boulder, CO 80301"
+lat = 40.0274
+lon = -105.2121
+# West of the building, where HOP buses stand at an angle.
+parking = [40.02707, -105.21238]
+buses = { total = 16, forty_foot = 16, as_of = "2025-10" }
+layout = "HOP buses park at an angle along the west side of the building, and vans fill the south part of the lot.  Employees park in a separate lot on the east side."
+confidence = "confirmed"
+source = ["rfp", "aerial"]
+
+[[division.access]]
+street = "63rd Street"
+lat = 40.0261
+lon = -105.2114
+confidence = "inferred"
+source = ["aerial"]
+note = "The driveway runs west along the south side of the lot, and the aisle turns north past the buses."
+
+[[division.access]]
+street = "Side street north of the lot"
+lat = 40.02802
+lon = -105.21265
+confidence = "inferred"
+source = ["aerial"]
+
+[[route]]
+id = "HOP"
+division = "via"
+vehicles = ["gillig-lf35ev-hop", "proterra-be35-hop"]
+alternates = ["gillig-lf29-hop", "enc-ezr35-hop"]
+confidence = "confirmed"
+vehicle_confidence = "inferred"
+source = ["rfp", "photos"]
+note = "Eleven electric buses, of which eight run each day, and five diesel buses in reserve."
+
+[[roster]]
+garage = "via"
+vehicle = "gillig-lf35ev-hop"
+numbers = ["33-40"]
+confidence = "inferred"
+source = ["rfp", "photos"]
+
+[[roster]]
+garage = "via"
+vehicle = "proterra-be35-hop"
+numbers = ["30-32"]
+confidence = "inferred"
+source = ["rfp", "photos"]
+
+[[roster]]
+garage = "via"
+vehicle = "gillig-lf29-hop"
+numbers = ["16", "20-21", "29"]
+confidence = "confirmed"
+source = ["photos"]
+
+[[roster]]
+garage = "via"
+vehicle = "enc-ezr35-hop"
+numbers = ["25"]
+confidence = "confirmed"
+source = ["photos"]

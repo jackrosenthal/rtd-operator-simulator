@@ -1,8 +1,5 @@
 # Buses of other operators at stops which RTD shares.
 #
-# HOP: stops, timepoints, and trips from Via Mobility Services' public GTFS
-# feed (Passio, version 20260917); the city's page is
-# https://bouldercolorado.gov/services/hop-bus.
 # FLEX: times from Transfort's public timetable,
 # https://ridetransfort.com/wp-content/uploads/FLEX.pdf, south of 8th and
 # Coffman in Longmont.  Stops are RTD's nearest ones.
@@ -11,103 +8,10 @@
 # assumed: FLEX leaves the map toward Fort Collins there.
 
 [[operator]]
-id = "hop"
-name = "Via Mobility Services for the City of Boulder"
-night = [40.0283, -105.2060]
-confidence = "assumed"
-# Weekdays on which the Saturday trips run, in the feed: breaks at CU.  First
-# and last month and day.
-breaks = [["11-23", "11-27"], ["12-14", "12-31"], ["01-01", "01-06"], ["03-16", "03-20"], ["05-04", "08-14"]]
-
-[[operator]]
 id = "flex"
 name = "Transfort"
 night = [40.2200, -105.1025]
 confidence = "assumed"
-
-[[line]]
-id = "hop-cw"
-operator = "hop"
-route = "HOP"
-sign = "HOP Clockwise"
-color = [206, 85, 4]
-confidence = "confirmed"
-# Latitude, longitude, and minutes after the start at timepoints.
-stops = [
-    { name = "29th Street and Walnut Street", at = [40.019070, -105.256150], minute = 0 },
-    { name = "Canyon Boulevard and 28th Street WB", at = [40.017546, -105.258840] },
-    { name = "Folsom Street and Goss Street", at = [40.017121, -105.263244] },
-    { name = "Folsom Street and Arapahoe Avenue SB", at = [40.014166, -105.263229], minute = 5 },
-    { name = "Folsom Street and Taft Drive SB", at = [40.011621, -105.263382] },
-    { name = "Colorado Avenue and Folsom Street WB", at = [40.008367, -105.264476] },
-    { name = "Buffalo Folsom Field Plaza", at = [40.008295, -105.267616] },
-    { name = "18th Street and Euclid Avenue (Telcom)", at = [40.006859, -105.269644], minute = 10 },
-    { name = "UMC", at = [40.006488, -105.272951] },
-    { name = "College Avenue and 13th Street WB", at = [40.007380, -105.275559] },
-    { name = "College Avenue and 11th Street WB", at = [40.007367, -105.278510] },
-    { name = "College Avenue and 9th Street WB", at = [40.007363, -105.281865], minute = 16 },
-    { name = "9th Street and University Avenue NB", at = [40.010072, -105.281962] },
-    { name = "9th Street and Boulder Creek", at = [40.013992, -105.283363] },
-    { name = "9th Street and Walnut Street NB", at = [40.016380, -105.283508] },
-    { name = "Pearl Street and 10th Street EB", at = [40.017271, -105.282323] },
-    { name = "Walnut St & 11th St", at = [40.016652, -105.280439] },
-    { name = "Walnut St & 14th St (Boulder Station)", at = [40.017380, -105.276862], minute = 24 },
-    { name = "Pearl Street and 15th Street EB", at = [40.018767, -105.275447] },
-    { name = "Pearl Street and 18th Street EB", at = [40.019471, -105.272001] },
-    { name = "Pearl Street and 20th Street EB", at = [40.020053, -105.269267] },
-    { name = "Pearl Street and 23rd Street EB", at = [40.020757, -105.265688] },
-    { name = "Pearl Street and Folsom Street EB", at = [40.021374, -105.262543], minute = 29 },
-    { name = "Pearl Street and 28th Street EB", at = [40.022006, -105.259402] },
-    { name = "Pearl Street and 29th Street EB", at = [40.022632, -105.256351] },
-    { name = "Pearl Street and 30th Street EB", at = [40.023333, -105.253188] },
-    { name = "Junction Place & Pearl Street SB", at = [40.022495, -105.251818] },
-    { name = "32nd Street & Walnut Street SB", at = [40.020299, -105.251520] },
-    { name = "Walnut Street and 30th Street WB", at = [40.020164, -105.254390] },
-    { name = "29th Street and Walnut Street", at = [40.019070, -105.256150], minute = 36 },
-]
-
-[[line]]
-id = "hop-ccw"
-operator = "hop"
-route = "HOP"
-sign = "HOP Counterclockwise"
-color = [78, 9, 99]
-confidence = "confirmed"
-# Latitude, longitude, and minutes after the start at timepoints.
-stops = [
-    { name = "29th Street and Canyon Boulevard", at = [40.018842, -105.255840], minute = 0 },
-    { name = "Walnut Street and 30th Street EB", at = [40.020023, -105.254451] },
-    { name = "32nd Street & Walnut Street NB", at = [40.020345, -105.251349] },
-    { name = "Junction Place & Pearl Street NB", at = [40.022618, -105.251695] },
-    { name = "Pearl Street & Junction Place", at = [40.023669, -105.252532] },
-    { name = "Pearl Street and 30th Street WB", at = [40.023308, -105.254298] },
-    { name = "Pearl Street and 29th Street WB", at = [40.022965, -105.255986] },
-    { name = "Pearl Street East of 26th Street WB", at = [40.022094, -105.260108] },
-    { name = "Pearl Street West of 26th Street WB", at = [40.021823, -105.261334], minute = 5 },
-    { name = "Pearl Street and 23rd Street WB", at = [40.020848, -105.265796] },
-    { name = "Pearl Street and 20th Street", at = [40.020062, -105.269755] },
-    { name = "Pearl Street and 18th Street WB", at = [40.019640, -105.271783] },
-    { name = "Pearl Street and 15th Street WB", at = [40.018854, -105.275618] },
-    { name = "Spruce St & Broadway", at = [40.019045, -105.280031], minute = 12 },
-    { name = "Pearl Street and 10th Street WB", at = [40.017477, -105.282291] },
-    { name = "9th Street and Walnut Street SB", at = [40.016148, -105.283722] },
-    { name = "9th Street and Arapahoe Road SB", at = [40.013489, -105.283578] },
-    { name = "9th Street and University Avenue SB", at = [40.009968, -105.282122] },
-    { name = "College Avenue and 9th Street EB", at = [40.007229, -105.281761], minute = 17 },
-    { name = "College Avenue and 11th Street EB", at = [40.007254, -105.278452] },
-    { name = "14th Street and College Avenue", at = [40.007087, -105.275072] },
-    { name = "Euclid Avenue and 14th Street", at = [40.005406, -105.274767] },
-    { name = "16th and Broadway", at = [40.005630, -105.272470] },
-    { name = "Euclid Avenue and 18th Street", at = [40.005892, -105.269872], minute = 23 },
-    { name = "Colorado Avenue and 18th Street", at = [40.008188, -105.268995] },
-    { name = "Colorado Avenue and Folsom Street EB", at = [40.008172, -105.265813] },
-    { name = "Folsom Street and Colorado Avenue", at = [40.008849, -105.264048] },
-    { name = "Folsom Street and Taft Drive NB", at = [40.011279, -105.263298] },
-    { name = "Folsom Street and Arapahoe Avenue NB", at = [40.014201, -105.262955], minute = 31 },
-    { name = "Folsom Street and Canyon Boulevard", at = [40.016340, -105.262939] },
-    { name = "Canyon Boulevard and 28th Street EB", at = [40.017323, -105.260602] },
-    { name = "29th Street and Canyon Boulevard", at = [40.018842, -105.255840], minute = 36 },
-]
 
 [[line]]
 id = "flex-south"
@@ -140,78 +44,6 @@ stops = [
     { name = "Hover St & Village at The Peaks Mall", at = [40.147403, -105.130611], minute = 25 },
     { name = "8th & Coffman PnR Gate D", at = [40.172492, -105.103923], minute = 35 },
 ]
-
-[[block]]
-days = "weekday"
-trips = ["hop-ccw 07:24", "hop-ccw 08:12", "hop-ccw 09:00", "hop-ccw 09:48", "hop-ccw 10:36", "hop-ccw 11:24", "hop-ccw 12:12", "hop-ccw 13:00", "hop-ccw 13:48", "hop-ccw 14:36", "hop-ccw 15:24", "hop-ccw 16:12", "hop-ccw 17:00", "hop-ccw 17:48", "hop-ccw 18:36"]
-
-[[block]]
-days = "weekday"
-trips = ["hop-ccw 07:00", "hop-ccw 07:48", "hop-ccw 08:36", "hop-ccw 09:24", "hop-ccw 10:12", "hop-ccw 11:00", "hop-ccw 11:48", "hop-ccw 12:36", "hop-ccw 13:24", "hop-ccw 14:12", "hop-ccw 15:00", "hop-ccw 15:48", "hop-ccw 16:36", "hop-ccw 17:24", "hop-ccw 18:12"]
-
-[[block]]
-days = "weekday"
-trips = ["hop-ccw 07:36", "hop-ccw 08:24", "hop-ccw 09:12", "hop-ccw 10:00", "hop-ccw 10:48", "hop-ccw 11:36", "hop-ccw 12:24", "hop-ccw 13:12", "hop-ccw 14:00", "hop-ccw 14:48", "hop-ccw 15:36", "hop-ccw 16:24", "hop-ccw 17:12", "hop-ccw 18:00", "hop-ccw 18:48", "hop-ccw 19:32", "hop-ccw 20:16", "hop-ccw 21:00"]
-
-[[block]]
-days = "weekday"
-trips = ["hop-ccw 07:12", "hop-ccw 08:00", "hop-ccw 08:48", "hop-ccw 09:36", "hop-ccw 10:24", "hop-ccw 11:12", "hop-ccw 12:00", "hop-ccw 12:48", "hop-ccw 13:36", "hop-ccw 14:24", "hop-ccw 15:12", "hop-ccw 16:00", "hop-ccw 16:48", "hop-ccw 17:36", "hop-ccw 18:24", "hop-ccw 19:10", "hop-ccw 19:54", "hop-ccw 20:38", "hop-ccw 21:22"]
-
-[[block]]
-days = "weekday"
-trips = ["hop-cw 07:00", "hop-cw 07:48", "hop-cw 08:36", "hop-cw 09:24", "hop-cw 10:12", "hop-cw 11:00", "hop-cw 11:48", "hop-cw 12:36", "hop-cw 13:24", "hop-cw 14:12", "hop-cw 15:00", "hop-cw 15:48", "hop-cw 16:36", "hop-cw 17:24", "hop-cw 18:12"]
-
-[[block]]
-days = "weekday"
-trips = ["hop-cw 07:12", "hop-cw 08:00", "hop-cw 08:48", "hop-cw 09:36", "hop-cw 10:24", "hop-cw 11:12", "hop-cw 12:00", "hop-cw 12:48", "hop-cw 13:36", "hop-cw 14:24", "hop-cw 15:12", "hop-cw 16:00", "hop-cw 16:48", "hop-cw 17:36", "hop-cw 18:24", "hop-cw 19:10", "hop-cw 19:54", "hop-cw 20:38", "hop-cw 21:22"]
-
-[[block]]
-days = "weekday"
-trips = ["hop-cw 07:36", "hop-cw 08:24", "hop-cw 09:12", "hop-cw 10:00", "hop-cw 10:48", "hop-cw 11:36", "hop-cw 12:24", "hop-cw 13:12", "hop-cw 14:00", "hop-cw 14:48", "hop-cw 15:36", "hop-cw 16:24", "hop-cw 17:12", "hop-cw 18:00", "hop-cw 18:48", "hop-cw 19:32", "hop-cw 20:16", "hop-cw 21:00"]
-
-[[block]]
-days = "weekday"
-trips = ["hop-cw 07:24", "hop-cw 08:12", "hop-cw 09:00", "hop-cw 09:48", "hop-cw 10:36", "hop-cw 11:24", "hop-cw 12:12", "hop-cw 13:00", "hop-cw 13:48", "hop-cw 14:36", "hop-cw 15:24", "hop-cw 16:12", "hop-cw 17:00", "hop-cw 17:48", "hop-cw 18:36"]
-
-[[block]]
-days = "saturday"
-trips = ["hop-ccw 07:30", "hop-ccw 08:15", "hop-ccw 09:00", "hop-ccw 09:45", "hop-ccw 10:30", "hop-ccw 11:15", "hop-ccw 12:00", "hop-ccw 12:45", "hop-ccw 13:30", "hop-ccw 14:15", "hop-ccw 15:00", "hop-ccw 15:45", "hop-ccw 16:30", "hop-ccw 17:15", "hop-ccw 18:00", "hop-ccw 18:45", "hop-ccw 19:32", "hop-ccw 20:16", "hop-ccw 21:00"]
-
-[[block]]
-days = "saturday"
-trips = ["hop-ccw 07:15", "hop-ccw 08:00", "hop-ccw 08:45", "hop-ccw 09:30", "hop-ccw 10:15", "hop-ccw 11:00", "hop-ccw 11:45", "hop-ccw 12:30", "hop-ccw 13:15", "hop-ccw 14:00", "hop-ccw 14:45", "hop-ccw 15:30", "hop-ccw 16:15", "hop-ccw 17:00", "hop-ccw 17:45", "hop-ccw 18:30", "hop-ccw 19:10", "hop-ccw 19:54", "hop-ccw 20:38", "hop-ccw 21:22"]
-
-[[block]]
-days = "saturday"
-trips = ["hop-ccw 07:00", "hop-ccw 07:45", "hop-ccw 08:30", "hop-ccw 09:15", "hop-ccw 10:00", "hop-ccw 10:45", "hop-ccw 11:30", "hop-ccw 12:15", "hop-ccw 13:00", "hop-ccw 13:45", "hop-ccw 14:30", "hop-ccw 15:15", "hop-ccw 16:00", "hop-ccw 16:45", "hop-ccw 17:30", "hop-ccw 18:15", "hop-ccw 19:00"]
-
-[[block]]
-days = "saturday"
-trips = ["hop-cw 07:15", "hop-cw 08:00", "hop-cw 08:45", "hop-cw 09:30", "hop-cw 10:15", "hop-cw 11:00", "hop-cw 11:45", "hop-cw 12:30", "hop-cw 13:15", "hop-cw 14:00", "hop-cw 14:45", "hop-cw 15:30", "hop-cw 16:15", "hop-cw 17:00", "hop-cw 17:45", "hop-cw 18:30", "hop-cw 19:10", "hop-cw 19:54", "hop-cw 20:38", "hop-cw 21:22"]
-
-[[block]]
-days = "saturday"
-trips = ["hop-cw 07:30", "hop-cw 08:15", "hop-cw 09:00", "hop-cw 09:45", "hop-cw 10:30", "hop-cw 11:15", "hop-cw 12:00", "hop-cw 12:45", "hop-cw 13:30", "hop-cw 14:15", "hop-cw 15:00", "hop-cw 15:45", "hop-cw 16:30", "hop-cw 17:15", "hop-cw 18:00", "hop-cw 18:45", "hop-cw 19:32", "hop-cw 20:16", "hop-cw 21:00"]
-
-[[block]]
-days = "saturday"
-trips = ["hop-cw 07:00", "hop-cw 07:45", "hop-cw 08:30", "hop-cw 09:15", "hop-cw 10:00", "hop-cw 10:45", "hop-cw 11:30", "hop-cw 12:15", "hop-cw 13:00", "hop-cw 13:45", "hop-cw 14:30", "hop-cw 15:15", "hop-cw 16:00", "hop-cw 16:45", "hop-cw 17:30", "hop-cw 18:15", "hop-cw 19:00"]
-
-[[block]]
-days = "sunday"
-trips = ["hop-cw 07:20", "hop-cw 08:00", "hop-cw 08:40", "hop-cw 09:20", "hop-cw 10:00", "hop-cw 10:40", "hop-cw 11:20", "hop-cw 12:00", "hop-cw 12:40", "hop-cw 13:20", "hop-cw 14:00", "hop-cw 14:40", "hop-cw 15:20", "hop-cw 16:00", "hop-cw 16:40", "hop-cw 17:20", "hop-cw 18:00", "hop-cw 18:40", "hop-cw 19:20", "hop-cw 20:00", "hop-cw 20:40", "hop-cw 21:20"]
-
-[[block]]
-days = "sunday"
-trips = ["hop-cw 07:00", "hop-cw 07:40", "hop-cw 08:20", "hop-cw 09:00", "hop-cw 09:40", "hop-cw 10:20", "hop-cw 11:00", "hop-cw 11:40", "hop-cw 12:20", "hop-cw 13:00", "hop-cw 13:40", "hop-cw 14:20", "hop-cw 15:00", "hop-cw 15:40", "hop-cw 16:20", "hop-cw 17:00", "hop-cw 17:40", "hop-cw 18:20", "hop-cw 19:00", "hop-cw 19:40", "hop-cw 20:20", "hop-cw 21:00"]
-
-[[block]]
-days = "sunday"
-trips = ["hop-ccw 07:00", "hop-ccw 07:40", "hop-ccw 08:20", "hop-ccw 09:00", "hop-ccw 09:40", "hop-ccw 10:20", "hop-ccw 11:00", "hop-ccw 11:40", "hop-ccw 12:20", "hop-ccw 13:00", "hop-ccw 13:40", "hop-ccw 14:20", "hop-ccw 15:00", "hop-ccw 15:40", "hop-ccw 16:20", "hop-ccw 17:00", "hop-ccw 17:40", "hop-ccw 18:20", "hop-ccw 19:00"]
-
-[[block]]
-days = "sunday"
-trips = ["hop-ccw 07:20", "hop-ccw 08:00", "hop-ccw 08:40", "hop-ccw 09:20", "hop-ccw 10:00", "hop-ccw 10:40", "hop-ccw 11:20", "hop-ccw 12:00", "hop-ccw 12:40", "hop-ccw 13:20", "hop-ccw 14:00", "hop-ccw 14:40", "hop-ccw 15:20", "hop-ccw 16:00", "hop-ccw 16:40", "hop-ccw 17:20", "hop-ccw 18:00", "hop-ccw 18:40", "hop-ccw 19:20"]
 
 [[block]]
 days = "weekday"

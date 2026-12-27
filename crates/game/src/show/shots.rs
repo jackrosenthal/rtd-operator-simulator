@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 
 use anyhow::{Context, Result, ensure};
-use glam::{DQuat, DVec2, DVec3, Quat};
+use glam::{DQuat, DVec2, DVec3};
 use jiff::civil::Date;
 use rtd_core::geo::project;
 use rtd_core::network::PatternIx;
@@ -363,7 +363,7 @@ impl Plan {
         let pitch = to.z.atan2(to.truncate().length()) - (y * half).atan();
         Camera {
             position: eye,
-            rotation: heading(yaw, pitch),
+            rotation: heading(yaw, pitch).as_quat(),
             fov_y: (2.0 * half.atan()) as f32,
             near: 0.3,
             ..Camera::default()
@@ -404,9 +404,9 @@ impl Plan {
     }
 }
 
-/// Looks along a direction, given in radians left of east and above the horizon.
-pub fn heading(yaw: f64, pitch: f64) -> Quat {
-    (DQuat::from_rotation_z(yaw) * DQuat::from_rotation_y(-pitch)).as_quat()
+/// Looks to the left of x, and up.
+pub fn heading(yaw: f64, pitch: f64) -> DQuat {
+    DQuat::from_rotation_z(yaw) * DQuat::from_rotation_y(-pitch)
 }
 
 /// Share of the path covered after `t` seconds.  The camera starts at full
@@ -510,7 +510,7 @@ mod tests {
     #[test]
     fn the_subject_stands_where_the_frame_says() {
         let c = Camera {
-            rotation: heading(0.7, -0.2),
+            rotation: heading(0.7, -0.2).as_quat(),
             ..Camera::default()
         };
         let f = c.forward();

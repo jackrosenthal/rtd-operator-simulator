@@ -64,6 +64,9 @@ const LIFT_REACH: f32 = 0.78;
 /// Height of a lift's platform above the ground that it rests on.
 const PLATFORM: f32 = 0.06;
 
+/// Whoever keeps a seat with [`World::hold_seat`].
+pub(crate) const HOLDER: RiderId = RiderId(u64::MAX);
+
 /// One vehicle's service, as riders use it.
 #[derive(Clone, Debug)]
 pub struct VehicleCabin {
@@ -141,6 +144,19 @@ impl VehicleCabin {
         *self.seats.get(car)?.get(seat)?
     }
 
+    /// Whether a seat is up to make room for a mobility aid.
+    pub fn folded(&self, car: usize, seat: usize) -> bool {
+        let kind = self
+            .cars
+            .get(car)
+            .and_then(|c| Some(c.seats.get(seat)?.kind));
+        let Some(SeatKind::Flip(area)) = kind else {
+            return false;
+        };
+        let taken = self.areas[car].get(usize::from(area));
+        taken.is_some_and(Option::is_some)
+    }
+
     pub fn bikes(&self) -> &[RiderId] {
         &self.bikes
     }
@@ -148,6 +164,17 @@ impl VehicleCabin {
     /// Trains and the Free MallRide stop at every stop, so nobody asks.
     pub fn serves_every_stop(&self) -> bool {
         !self.bus() || self.plan.route == "FreeRide"
+    }
+
+    /// Whether the cord does anything now.
+    pub fn may_ring(&self) -> bool {
+        !self.serves_every_stop() && !self.stop_requested && self.berthed.is_none()
+    }
+
+    /// Seats in a car which [`World::hold_seat`] keeps.
+    pub(crate) fn held(&self, car: usize) -> usize {
+        let seats = self.seats[car].iter();
+        seats.filter(|s| **s == Some(HOLDER)).count()
     }
 
     pub(crate) fn bus(&self) -> bool {
@@ -535,6 +562,8 @@ pub struct World {
     /// Shoppers of the day, between trips too.
     pub(crate) neighbors: Vec<Neighbor>,
     pub(crate) solids: Vec<Solid>,
+    /// Vehicle, car, and seat which riders leave alone.
+    held: Option<(VehicleId, usize, usize)>,
     /// Every ramp that `set_ramp` named.
     pub(crate) ramps: Vec<Vec<DVec3>>,
 }
@@ -560,8 +589,48 @@ impl World {
             fixtures: Vec::new(),
             neighbors: Vec::new(),
             solids: Vec::new(),
+            held: None,
             ramps: Vec::new(),
         }
+    }
+
+    /// Keeps the seat `(car, seat)` free of riders, on this trip and later
+    /// ones, and lets go of the seat held before.  Returns whether the seat was
+    /// free; otherwise, the seat held before stays.
+    pub fn hold_seat(&mut self, vehicle: VehicleId, place: Option<(usize, usize)>) -> bool {
+        if let Some(cabin) = self.cabins.iter_mut().find(|c| c.id == vehicle) {
+            if let Some((car, seat)) = place
+                && (cabin.folded(car, seat)
+                    || cabin.seat_of(car, seat).is_some_and(|r| r != HOLDER))
+            {
+                return false;
+            }
+            for seat in cabin.seats.iter_mut().flatten() {
+                seat.take_if(|r| *r == HOLDER);
+            }
+            if let Some((car, seat)) = place {
+                cabin.seats[car][seat] = Some(HOLDER);
+            }
+        }
+        self.held = place.map(|(car, seat)| (vehicle, car, seat));
+        true
+    }
+
+    /// Somebody other than a rider pulls the cord.  Returns whether that
+    /// requested the stop.
+    pub fn ring(&mut self, vehicle: VehicleId) -> bool {
+        let cabin = self.cabins.iter_mut().find(|c| c.id == vehicle);
+        let Some(cabin) = cabin.filter(|c| c.may_ring()) else {
+            return false;
+        };
+        cabin.stop_requested = true;
+        self.events.push(Event {
+            time: self.clock,
+            rider: HOLDER,
+            vehicle: Some(vehicle),
+            kind: EventKind::StopRequest,
+        });
+        true
     }
 
     /// Everybody, in order of id.
@@ -824,6 +893,15 @@ impl World {
             plan,
         });
         let c = self.cabins.len() - 1;
+        if let Some((v, car, seat)) = self.held
+            && v == id
+            && let Some(s) = self.cabins[c]
+                .seats
+                .get_mut(car)
+                .and_then(|s| s.get_mut(seat))
+        {
+            *s = Some(HOLDER);
+        }
         self.seat_earlier_riders(c, &counts, from);
     }
 
@@ -1613,11 +1691,7 @@ impl World {
             if taken[s].is_some() {
                 continue;
             }
-            if let SeatKind::Flip(n) = seat.kind
-                && cabin.areas[car]
-                    .get(usize::from(n))
-                    .is_some_and(Option::is_some)
-            {
+            if cabin.folded(car, s) {
                 continue;
             }
             let distance = (seat.pos.x - from.x).abs();

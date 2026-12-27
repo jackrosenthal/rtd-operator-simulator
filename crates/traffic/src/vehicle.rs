@@ -31,7 +31,7 @@ pub enum Kind {
     Bus,
     /// An RTD train; one section per car.
     Train,
-    /// A bus of another operator, e.g., the HOP.
+    /// A bus of another operator, e.g., Transfort's FLEX.
     OtherBus,
 }
 

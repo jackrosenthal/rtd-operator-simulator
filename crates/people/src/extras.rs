@@ -7,7 +7,7 @@ use glam::{Vec2, Vec3};
 use rtd_render::MaterialId;
 
 use crate::bones::{Bone, Side, Skeleton};
-use crate::materials::{Fabric, Materials, slot};
+use crate::materials::{Fabric, Materials};
 use crate::mesh::{Mesh, Vertex, quantize};
 use crate::noise::{lerp, noise, smoothstep};
 
@@ -122,10 +122,10 @@ impl Shell {
     }
 }
 
-/// A backpack, with straps over the shoulders.
+/// A backpack to be dyed, with straps over the shoulders.
 pub(crate) fn backpack(shell: &Shell, m: &Materials, sk: &Skeleton, seed: u32) -> Mesh {
     let mut mesh = Mesh::default();
-    let nylon = m.cloth(slot::ACCENT, Fabric::Nylon);
+    let nylon = m.fabric(Fabric::Nylon);
     let at = |b: Bone| sk.rest[b as usize];
     let scale = lerp(1.0, sk.height / 1.7, 0.7);
     let shoulder = at(Bone::UpperArmL).z;

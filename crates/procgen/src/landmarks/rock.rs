@@ -6,10 +6,9 @@ use glam::{Vec2, Vec3, Vec4};
 use rtd_render::Surface;
 use serde::Deserialize;
 
-use super::forms::bulbs;
 use super::stage::Stage;
 use super::style::Glow;
-use crate::kit::{Rng, Skin};
+use crate::kit::{Rng, Skin, contains, polygon};
 
 /// Rows of samples from the elevation model where the ground is bare rock.
 #[derive(Clone, Debug, Deserialize)]
@@ -85,58 +84,98 @@ pub fn castle_rock(s: &mut Stage) {
     }
 }
 
-/// Whitewashed stones on the hillside, with bulbs at night.
+/// Outline of the letter in meters east and north, from the aerial photos of
+/// 2022.  The letter's top points up the slope, to the southwest.
+const MINES_M: [[f32; 2]; 26] = [
+    [-25.6, -0.5],
+    [-21.4, -5.8],
+    [-4.0, -4.7],
+    [-9.9, -17.2],
+    [-11.5, -19.8],
+    [-7.2, -25.0],
+    [-4.0, -23.0],
+    [-3.8, -20.5],
+    [11.4, -10.1],
+    [13.2, -11.9],
+    [17.6, -9.5],
+    [10.9, -1.6],
+    [7.5, -3.9],
+    [8.9, -6.6],
+    [-2.1, -13.2],
+    [3.9, -1.1],
+    [3.9, 1.2],
+    [-12.0, -0.2],
+    [-0.9, 7.8],
+    [0.8, 5.9],
+    [4.2, 8.1],
+    [-1.0, 15.9],
+    [-4.6, 13.2],
+    [-3.6, 10.9],
+    [-20.9, 0.1],
+    [-22.5, 1.8],
+];
+
+/// Whitewashed stones on the hillside above Golden, with a string of lamps
+/// around the letter.
 pub fn mines_m(s: &mut Stage) {
-    // Lies on the slope that faces east over Golden, 104 by 107 feet.
-    let (w, h) = (31.7, 32.6);
-    let g = |p: Vec2| s.ground(p);
-    // Height rises to the west, so the letter's top points west.
-    let at = |u: f32, v: f32| {
-        let p = Vec2::new(-(v - 0.5) * h, (u - 0.5) * w);
-        p.extend(g(p) + 0.45)
-    };
-    let strokes = [
-        [[0.06, 0.0], [0.06, 1.0]],
-        [[0.06, 1.0], [0.5, 0.3]],
-        [[0.5, 0.3], [0.94, 1.0]],
-        [[0.94, 1.0], [0.94, 0.0]],
-    ];
-    let quads: Vec<[Vec3; 4]> = strokes
-        .iter()
-        .flat_map(|[a, z]| {
-            let (a, z) = (Vec2::from(*a), Vec2::from(*z));
-            let side = (z - a).perp().normalize() * 0.075;
-            let n = if s.far() { 1 } else { 8 };
-            (0..n).map(move |i| {
-                let (p, q) = (
-                    a.lerp(z, i as f32 / n as f32),
-                    a.lerp(z, (i + 1) as f32 / n as f32),
-                );
-                [p - side, q - side, q + side, p + side].map(|c| (c.x, c.y))
-            })
-        })
-        .map(|q| q.map(|(u, v)| at(u, v)))
-        .collect();
-    let paths: Vec<[Vec3; 2]> = strokes
-        .iter()
-        .map(|[a, z]| [at(a[0], a[1]), at(z[0], z[1])].map(|p| p + Vec3::Z * 0.4))
-        .collect();
-    let white = s.matte(0xf4f3ee);
-    for q in quads {
-        let n = (q[1] - q[0]).cross(q[2] - q[0]);
-        let q = if n.z < 0.0 {
-            [q[3], q[2], q[1], q[0]]
-        } else {
-            q
-        };
-        s.b.quad(white, q);
+    let ring = MINES_M.map(Vec2::from);
+    let next = ring.iter().cycle().skip(1);
+    let sides: Vec<(Vec2, Vec2)> = ring.iter().copied().zip(next.copied()).collect();
+    let ground = s.surface();
+    // Distant land misses the slope by up to 1.8 m.
+    let lift = if s.far() { 2.2 } else { 0.25 };
+    let at = |p: Vec2, z: f32| p.extend(ground(p) + lift + z);
+    let white = s.tint(Surface::Gravel, 0xeeece6);
+    let mut edge = Vec::new();
+    for &(a, z) in &sides {
+        let n = if s.far() { 1 } else { a.distance(z) as u32 };
+        for i in 0..n.max(1) {
+            let p = a.lerp(z, i as f32 / n.max(1) as f32);
+            let mut rng = Rng::at(p.x, p.y);
+            let stray = Vec2::new(rng.range(-0.25, 0.25), rng.range(-0.25, 0.25));
+            edge.push(if s.far() { p } else { p + stray });
+        }
     }
-    for [a, z] in paths {
+    s.b.sloped(white, &polygon(&edge), |p| ground(p) + lift, true);
+    if s.near() {
+        let mut stone = |p: Vec2| {
+            let mut rng = Rng::at(p.x * 3.0, p.y * 3.0);
+            let p = p + Vec2::new(rng.range(-0.4, 0.4), rng.range(-0.4, 0.4));
+            let (r, h) = (rng.range(0.16, 0.38), rng.range(0.1, 0.24));
+            let skin = white.shaded(rng.range(0.82, 1.0));
+            let shape = [(r, -0.3), (r * 0.8, h * 0.7), (0.0, h)];
+            s.b.lathe(skin, at(p, 0.0), &shape, 5);
+        };
+        for &(a, z) in &sides {
+            let n = (a.distance(z) / 0.6) as u32;
+            (0..n).for_each(|i| stone(a.lerp(z, i as f32 / n as f32)));
+        }
+        for i in 0..44 * 41 {
+            let p = Vec2::new((i % 44) as f32 - 25.5, (i / 44) as f32 - 24.5);
+            if contains(&ring, p) {
+                stone(p);
+            }
+        }
+    }
+    // Red on Valentine's Day and Christmas.
+    let red = matches!(s.day, 45 | 359);
+    let glow = match (red, s.far()) {
+        (false, false) => Glow::White,
+        (false, true) => Glow::WhiteString,
+        (true, false) => Glow::Red,
+        (true, true) => Glow::RedString,
+    };
+    for &(a, z) in &sides {
+        let (a, z) = (at(a, 0.4), at(z, 0.4));
         if s.far() {
-            // Wide enough to read across the valley.
-            s.b.tube(s.m.glow(Glow::Bulb), a, z, 0.12, 0.12, 4, false);
-        } else {
-            bulbs(s, a, z, 1.2, 0.12, Glow::Bulb);
+            s.b.tube(s.m.glow(glow), a, z, 0.5, 0.5, 4, false);
+            continue;
+        }
+        let n = (a.distance(z) / 0.65).round() as u32;
+        for i in 0..n {
+            let c = a.lerp(z, i as f32 / n as f32);
+            let shape = [(0.0, -0.1), (0.1, 0.0), (0.0, 0.1)];
+            s.b.lathe(s.m.glow(glow), c, &shape, 4);
         }
     }
 }

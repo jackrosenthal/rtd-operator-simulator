@@ -200,6 +200,9 @@ pub struct Scene {
     pub views: Vec<SecondaryView>,
     /// Water thrown up from wet roads.  Set anew every frame.
     pub spray: Vec<Spray>,
+    /// Meters from the ground to a flying camera, which sees shadows farther
+    /// away.  0 suits every camera at a street.
+    pub aloft: f32,
     pub(crate) slots: Vec<Slot>,
     free: Vec<u32>,
     pub(crate) dirty: Vec<u32>,

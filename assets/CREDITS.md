@@ -29,9 +29,9 @@
   registrar's [Standard Meeting Patterns](https://www.colorado.edu/registrar/media/877).
 - `traffic/activity.csv`: average weekday boardings and alightings by cell of
   about 250 m, summed from the September 2024 ridership above.
-- `traffic/others.toml`: HOP stops and times from Via Mobility Services' public
-  GTFS feed, for the [City of Boulder](https://bouldercolorado.gov/services/hop-bus),
-  and FLEX times from Transfort's
+- `service/hop.toml`: stops and times from Via Mobility Services' public GTFS
+  feed, for the [City of Boulder](https://bouldercolorado.gov/services/hop-bus).
+- `traffic/others.toml`: FLEX times from Transfort's
   [timetable](https://ridetransfort.com/wp-content/uploads/FLEX.pdf).
 
 ## Lettering on signs and buildings
@@ -97,7 +97,7 @@ Mono (SIL Open Font License), and TeX Gyre Heros (GUST Font License).
 | `bound/` | Traced; corrected by us: shadows and gradients that did not render |
 | `bolt/wordmark.svg` | From a file in the traced archive |
 | Other files in `bolt/` | Drawn by us after a sticker |
-| `hop/` | Drawn by us from photos |
+| `hop/` | Drawn by us from photos; two slogans are set in Rokkitt, copyright 2016 The Rokkitt Project Authors, and the lettering of `drive-with-us.svg` and `electric-slip.svg` in Liberation Sans, under the SIL Open Font License |
 | `rtd/current-*.svg`, `../icon.svg` | RTD's logo, from the files on RTD's [brand page](https://www.rtd-denver.com/about-rtd/media-resources/brand-elements), in the brand book's red; the letters of `current-badge-vehicle.svg` enlarged by us to match a photo |
 | `rtd/older-*.svg` | The older form of RTD's logo, drawn by us from photos |
 | `rtd/lynx.svg` | The cat and the word on signs at LYNX stations, drawn by us from photos |
@@ -153,9 +153,9 @@ downloads the sources, and `rtd-data build` compiles derived packs.
 | Denver's [Colfax BRT project](https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/Colfax-BRT) page | Layout of the center bus lanes on East Colfax Avenue | Facts only | City and County of Denver |
 | Denver's [16th Street Mall project](https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/16th-Street-Mall) page | Center-running bus lanes on 16th Street | Facts only | City and County of Denver |
 | CDOT's [Central 70 fact sheet](https://codot.gov/projects/archived-project-sites/i70east/assets/collateral/fact-sheets/design/english-current/lowered-section-fact-sheet_1-2022_eng.pdf) | Depth of I-70 between York Street and Colorado Boulevard | Facts only | Colorado Department of Transportation |
-| "Building Roofprints 2024", "Parking 2024", "Driveways 2024", and "Land Cover 2020", [Regional Data Catalog](https://data.drcog.org). DRCOG, 2024. Web. 23 Dec. 2026 | Shapes, heights, and uses of buildings; parking lots; driveways; lawns; and trees which no inventory covers | CC BY 3.0 | Denver Regional Council of Governments (DRCOG) |
+| "Building Roofprints 2024", "Parking 2024", "Driveways 2024", and "Land Cover 2020", [Regional Data Catalog](https://data.drcog.org). DRCOG, 2024. Web. 23 Dec. 2026 | Shapes, heights, and uses of buildings; parking lots; driveways; lawns; trees which no inventory covers; and land cover of the metro area in `front/` | CC BY 3.0 | Denver Regional Council of Governments (DRCOG) |
 | [NAIP](https://planetarycomputer.microsoft.com/dataset/naip) aerial photos, September 2023 | Colors and pitches of roofs, land cover in `front/`, leaves of trees, surfaces of freeways, and some lanes, measured; the photos are not bundled | Public domain | USDA Farm Service Agency |
-| [USGS 3D Elevation Program](https://registry.opendata.aws/usgs-lidar/) lidar, `CO_DRCOG_1_2020` through `CO_DRCOG_3_2020`, May and June 2020 | Places, heights, and widths of trees; decks of bridges and ramps; and some landmarks, measured; the points are not bundled | Public domain | U.S. Geological Survey |
+| [USGS 3D Elevation Program](https://registry.opendata.aws/usgs-lidar/) lidar, `CO_DRCOG_1_2020` through `CO_DRCOG_3_2020`, May and June 2020 | Places, heights, and widths of trees; decks of bridges and ramps; and some landmarks and the roofs of the University of Colorado, measured; the points are not bundled | Public domain | U.S. Geological Survey |
 | [Denver Regional Aerial Photography Project](https://registry.opendata.aws/colorado-imagery/) photos, 2022 | Evergreen trees, told from bare ones; and lanes, curbs, signals, and buildings, measured; the photos are not bundled | CC0 | DRCOG |
 | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9), 2025 | Lanes, curbs, and buildings changed since the other photos; the photos are not bundled | Facts only | Esri, Vantor |
 | CDOT's [Noise Barriers](https://dtdapps.codot.gov/server/rest/services/Webapps/open_data_sde/FeatureServer/35) | Places, heights, and materials of sound walls, which stay under this license in the packs | CC BY-SA 4.0 | Colorado Department of Transportation |

@@ -35,7 +35,7 @@ pub use incidents::{Prop, PropKind, Scene, SceneKind};
 pub use others::Visitor;
 pub use rail::{
     Crossing, CrossingAhead, RailAspect, RailSignal, RailSignalAhead, RailSignalKind, SignalIx,
-    TRACK_CURVE, by_sight, sight_speed,
+    by_sight,
 };
 pub use signals::{Aspect, BusAspect, Period, WalkSign};
 pub use traffic::{

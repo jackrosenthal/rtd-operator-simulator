@@ -29,6 +29,7 @@ owner = { title = "The project owner, who rides RTD: the automatic voice does no
 owner_terminal = { title = "The project owner: when the terminal beeps (December 26, 2026), and a clip of the beep (October 10, 2024)", url = "" }
 owner_tap = { title = "The project owner's clip of two taps on bus 6614L (August 12, 2026)", url = "" }
 owner_ding = { title = "The project owner's clip of the stop request ding and voice on a bus (August 12, 2026)", url = "" }
+owner_outside = { title = "The project owner, who rides RTD: the words outside at the open door, and the bike lane line at floating island stops (December 26, 2026)", url = "" }
 nfb_rider = { title = "Colorado-talk mailing list, September 30, 2013: a blind rider describes the bus announcements (quoted in the February 2014 archive)", url = "http://nfbnet.org/pipermail/colorado-talk_nfbnet.org/2014-February.txt.gz" }
 dline_video = { title = "Wikimedia Commons: eight videos on a southbound D Line train by EnokiPPT, April 28, 2021 (CC BY-SA 4.0)", url = "https://commons.wikimedia.org/wiki/File:SB_D_Line_announcing_and_ariving_at_10th_and_Osage.webm" }
 floyd_video = { title = "Wikimedia Commons: interior sign of a northbound route 0 bus by EnokiPPT, April 28, 2021 (CC BY-SA 4.0)", url = "https://commons.wikimedia.org/wiki/File:Broadway_And_Floyd_-_The_only_RTD_stop_w_And_delimiter.webm" }
@@ -78,35 +79,48 @@ trigger = "approaching-stop"
 where = "interior"
 text = "{stop}."
 sign = "{street}+{cross_street}"
-note = "RTD shortened the announcements in August 2013, because they ran past short blocks.  In July 2022, RTD was still evaluating announcements of transfers (meeting 3348).  The distance before the stop is assumed, and so is reading the street types, e.g., \"Avenue\"."
+note = "RTD shortened the announcements in August 2013, because they ran past short blocks.  In July 2022, RTD was still evaluating announcements of transfers (meeting 3348).  The distance before the stop is assumed."
 trigger_confidence = "confirmed"
 trigger_source = "accessibility"
 confidence = "confirmed"
 source = "owner"
+
+# Follows bus-stop at the stops in island_stops.toml.
+[[announcements]]
+id = "bus-cross-bike-lane"
+service = "bus"
+trigger = "approaching-stop"
+where = "interior"
+text = "Cross bike lane to reach sidewalk."
+trigger_confidence = "confirmed"
+trigger_source = "owner_outside"
+confidence = "confirmed"
+source = "owner_outside"
 
 [[announcements]]
 id = "bus-door-open"
 service = "bus"
 trigger = "door-opened"
 where = "exterior"
-text = "Route {route}, {destination}."
-note = "The order is confirmed, but not the word \"Route\""
+text = "RTD.  Route {route}.  {destination}.  Please watch your step, surfaces may be slippery.  Attention passengers: strollers must be collapsed prior to boarding, thank you!"
+note = "The destination is the whole headsign, with \"via\".  The place of \"Attention passengers\" is the owner's best memory.  RTD added the stroller line in March 2014 (meeting 2350), and a rider mentioned the line in June 2026 (meeting 3955).  In 2013, a rider heard the destination after the route (nfb_rider)."
 trigger_confidence = "confirmed"
 trigger_source = "meeting_1225"
-confidence = "inferred"
-source = "nfb_rider"
+confidence = "confirmed"
+source = "owner_outside"
 
 [[announcements]]
-id = "bus-strollers"
+id = "mall-door-open"
 service = "bus"
+gtfs_route_ids = ["FREE"]
 trigger = "door-opened"
 where = "exterior"
-text = "Strollers must be collapsed prior to boarding."
-note = "Follows bus-door-open.  RTD added the line in March 2014 (meeting 2350), and a rider mentioned the announcement in June 2026 (meeting 3955)."
-trigger_confidence = "confirmed"
-trigger_source = "owner"
-confidence = "confirmed"
-source = "meeting_2350"
+text = "RTD.  Free Ride.  Please watch your step, surfaces may be slippery.  Attention passengers: strollers must be collapsed prior to boarding, thank you!"
+note = "\"Route FreeRide\" would be wrong, but nobody has reported what the FreeRide says."
+trigger_confidence = "assumed"
+trigger_source = "game"
+confidence = "assumed"
+source = "game"
 
 [[announcements]]
 id = "bus-rear-exit"

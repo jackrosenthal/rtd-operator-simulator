@@ -1,0 +1,70 @@
+# Maker and 490 kWh: Via's RFP-25-01, October 2025 (confirmed)
+# Number 34: photo, March 2026 (confirmed).  The other numbers follow the Proterras' 30 to 32 and the count of eight (inferred)
+# Wheelbase 235 in: https://en.wikipedia.org/wiki/Gillig_Low_Floor (confirmed)
+# Length: the 40-foot bus less the wheelbase difference of 44 in, and less rear overhang (inferred)
+# Height, seats, riders, gross weight, motor: Gillig's sheets on https://californiahvip.org (confirmed for the type)
+# Curb weight: assumed
+# Rear door: measured from a photo of 34 (inferred, +-0.2 m)
+id = "gillig-lf35ev-hop"
+name = "Gillig Battery Electric 35-foot (HOP)"
+manufacturer = "Gillig"
+model = "Low Floor Plus Battery Electric 35'"
+model_years = "2025"
+class = "transit-bus"
+fleet_numbers = ["33-40"]
+length = 10.87
+width = 2.59
+height = 3.43
+floor_height = 0.38
+curb_mass = 15000.0
+gross_mass = 20412.0
+seats = 31
+standees = 31
+wheelchair_positions = 2
+
+[[axles]]
+offset = 2.24
+track = 2.17
+wheel_radius = 0.48
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 8.21
+track = 1.94
+wheel_radius = 0.48
+steered = false
+driven = true
+dual = true
+
+[[doors]]
+offset = 0.95
+width = 1.1
+right_side = true
+kind = "swing-in"
+mobility_aid = "ramp"
+
+[[doors]]
+offset = 5.52
+width = 0.98
+right_side = true
+kind = "swing-out"
+
+[powertrain]
+type = "battery-electric"
+motor_power = 350000.0
+# assumed: at the wheels' side of a direct-drive motor
+peak_torque = 3500.0
+battery_kwh = 490.0
+
+[performance]
+# assumed
+top_speed = 29.0
+acceleration = 1.7
+# inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
+service_brake = 4.2
+# assumed: ABS-limited stop on dry pavement.
+emergency_brake = 5.8
+# inferred from the wheelbase ratio to the 40-foot bus
+turning_radius = 11.0

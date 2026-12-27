@@ -16,6 +16,7 @@ mod track;
 mod train;
 
 pub use air::{AirBrakes, LOW_AIR_PSI};
+pub use body::DoorLeaf;
 pub use bus::{Bus, BusConfig, BusTelemetry};
 pub use comfort::{Comfort, HarshEvent};
 pub use ground::{Footing, Ground, GroundSample, Plane, RoadCondition, road_friction};

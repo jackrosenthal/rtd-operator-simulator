@@ -211,6 +211,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
     var diffuse = vec3f(0.0);
     var specular = vec3f(0.0);
     var sunlit = Lit(vec3f(0.0), vec3f(0.0));
+    // Reflections from the last picture, where the eye has adapted already.
+    var mirrored = vec3f(0.0);
     // Other light on the surface, whatever the surface returns.
     var arrived = 0.0;
     if s.model != MODEL_UNLIT {
@@ -389,14 +391,16 @@ fn fs(in: Screen) -> @location(0) vec4f {
         if (frame.features & (FEATURE_SSR | FEATURE_RAY_REFLECTIONS)) != 0u && view.kind == 0u {
             hit = coarse_smooth(reflection_map, in.uv);
         }
-        let reflected = env * (1.0 - hit.a) + hit.rgb / state.exposure;
         if coated {
             let fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * s.param;
             let coat = coat_env * (1.0 - hit.a) + hit.rgb / state.exposure;
             specular += coat * fc + env * env_brdf(s.f0, s.roughness, nv) * (1.0 - fc) * under_coat(s);
             diffuse *= 1.0 - fc;
         } else {
-            specular += reflected * env_brdf(s.f0, s.roughness, nv);
+            let share = env_brdf(s.f0, s.roughness, nv);
+            let image = hit.rgb / state.exposure * share;
+            specular += env * (1.0 - hit.a) * share + image;
+            if (frame.features & FEATURE_RAY_REFLECTIONS) == 0u { mirrored = image; }
         }
         if s.model == MODEL_CLOTH {
             diffuse += irradiance * mix(tint, vec3f(luminance(tint)), 0.4) * pow(1.0 - nv, 3.0) * s.param * ao * sky;
@@ -410,13 +414,13 @@ fn fs(in: Screen) -> @location(0) vec4f {
         // Surfaces in the sun need no help.  Judge the rest by the light
         // rather than by the surface, so that black stays black.
         let sun = sunlit.diffuse + sunlit.specular;
-        let lit = max(luminance(specular - sunlit.specular) * 0.3, arrived * 0.3) / max(state.average, 1e-3);
+        let lit = max(luminance(specular - sunlit.specular - mirrored) * 0.3, arrived * 0.3) / max(state.average, 1e-3);
         // Tinted glass takes much of the light which slants through, and eyes
         // adapt to the sun in the cab where the street lies in shade.
         let through = 0.55 * pow(max(luminance(key_light()) / (35.0 * max(state.average, 1e-3)), 1.0), -0.8);
         // Grain breaks up the wide highlight on plastic.
         let shine = sunlit.specular * mix(0.4, 1.0, s.metallic);
-        color = (color - sun) * (1.0 + (state.indoor - 1.0) / (1.0 + 5.0 * lit)) + (sunlit.diffuse + shine) * through;
+        color = (color - sun - mirrored) * (1.0 + (state.indoor - 1.0) / (1.0 + 5.0 * lit)) + (sunlit.diffuse + shine) * through + mirrored;
         // Eyes adapt to a patch of sun on the dash as well.
         let bright = luminance(color) / max(state.average, 1e-3);
         let day = smoothstep(4.0, 8.0, log2(state.average));

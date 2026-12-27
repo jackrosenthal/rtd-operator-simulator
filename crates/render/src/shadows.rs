@@ -6,7 +6,11 @@ use crate::camera::Camera;
 use crate::draws::{CullView, FLAG_SHADOW};
 use crate::material::Bucket;
 
-pub(crate) const CASTERS: [Bucket; 3] = [Bucket::Opaque, Bucket::Cutout, Bucket::Shade];
+pub(crate) const CASTERS: [Bucket; 4] =
+    [Bucket::Opaque, Bucket::Cutout, Bucket::Shade, Bucket::Wire];
+
+/// Factor by which the maps grow in each step.
+const STEP: f32 = 1.2;
 
 pub(crate) struct Cascade {
     /// Camera-relative position to clip space.
@@ -76,18 +80,40 @@ pub(crate) fn ortho(
     }
 }
 
+/// Steps by which the sun's shadow maps grow for a camera `aloft` meters over
+/// the ground, after `kept` steps in the last frame.  Texels only stay fixed in
+/// the world while the size of a map stays.
+pub(crate) fn growth(kept: i32, aloft: f32) -> i32 {
+    let wanted = (1.0 + (aloft - 10.0).max(0.0) / 40.0).min(4.0).log(STEP);
+    // Hovering near a limit must not switch back and forth.
+    if (wanted - kept as f32).abs() > 0.7 {
+        wanted.round() as i32
+    } else {
+        kept
+    }
+}
+
+/// The sun's shadow maps, from narrow to wide.  They reach `distance` meters,
+/// and farther after steps of [`growth`].
 pub(crate) fn cascades(
     camera: &Camera,
+    (aloft, steps): (f32, i32),
     toward: Vec3,
     distance: f32,
     resolution: u32,
 ) -> Vec<Cascade> {
     let ahead = camera.forward().with_z(0.0).normalize_or_zero();
-    let ratio = (distance / 9.0).powf(1.0 / 3.0);
+    let more = STEP.powi(steps);
+    let first = 9.0 + 16.0 * (more - 1.0);
+    let ratio = (distance * more / first).powf(1.0 / 3.0);
+    let lift = (aloft - 10.0).max(0.0);
     (0..4)
         .map(|i| {
-            let radius = 9.0 * ratio.powi(i) * 0.62;
-            let center = camera.position + (ahead * radius * 0.62).as_dvec3();
+            let radius = first * ratio.powi(i) * 0.62;
+            // The narrow maps serve the roofs beside the camera, and the wide
+            // ones the ground far below.
+            let down = Vec3::Z * lift * (i as f32 / 2.0).min(1.0);
+            let center = camera.position + (ahead * radius * 0.62 - down).as_dvec3();
             ortho(
                 camera.position,
                 center,
@@ -158,7 +184,7 @@ mod tests {
                 position: DVec3::new(x, -5_000.0, 1_601.0),
                 ..Default::default()
             };
-            let c = &cascades(&camera, toward, 300.0, 2048)[2];
+            let c = &cascades(&camera, (0.0, 0), toward, 300.0, 2048)[2];
             let p = c.sample.project_point3((world - camera.position).as_vec3());
             (p.truncate() * 2048.0).fract()
         };
@@ -171,10 +197,22 @@ mod tests {
     }
 
     #[test]
+    fn hovering_changes_the_maps_at_most_once() {
+        let mut steps = 0;
+        for height in (0..150).chain((0..150).rev()) {
+            let height = height as f32;
+            let up = growth(growth(steps, height), height + 1.0);
+            assert_eq!(growth(up, height), up);
+            steps = up;
+        }
+        assert_eq!(growth(steps, 0.0), 0);
+    }
+
+    #[test]
     fn depth_grows_toward_the_light() {
         let camera = Camera::default();
         let toward = Vec3::new(0.6, 0.0, 0.8);
-        let c = &cascades(&camera, toward, 300.0, 1024)[0];
+        let c = &cascades(&camera, (0.0, 0), toward, 300.0, 1024)[0];
         let near = c.sample.project_point3(toward * 5.0);
         let far = c.sample.project_point3(-toward * 5.0);
         assert!(near.z > far.z && near.z < 1.0 && far.z > 0.0);

@@ -5,13 +5,18 @@ use rtd_render::Camera;
 
 use crate::show::shots::heading;
 
-/// Meters per second beside the ground, more per meter of height, and the most.
+/// Meters per second beside the ground, and what comes on top at `KNEE` meters
+/// of height.  From there on, the speed grows more slowly.
 const SLOWEST: f64 = 6.0;
-const FASTER: f64 = 0.16;
-const TOP: f64 = 40.0;
-/// Multiplies the speed on demand.
-const FAST: f64 = 2.5;
-const SLOW: f64 = 0.3;
+const FASTER: f64 = 39.0;
+const KNEE: f64 = 60.0;
+/// The most, however high and for however long.
+const TOP: f64 = 350.0;
+/// Multiplies the speed on demand, at once, and after `BUILD` seconds.
+const FAST: f64 = 5.5;
+const FASTEST: f64 = 9.0;
+const BUILD: f64 = 6.0;
+const SLOW: f64 = 0.15;
 /// Share of the speed at which the drone climbs and sinks.
 const CLIMB: f64 = 0.6;
 /// How quickly the speed follows the sticks, per second.
@@ -24,7 +29,7 @@ const AIM: f64 = 16.0;
 /// Radians which the camera tilts down and up.
 const TILT: (f64, f64) = (-1.5, 0.7);
 /// Speed at which the drone may approach a limit, per meter of the gap.
-const YIELD: f64 = 1.6;
+pub const YIELD: f64 = 1.6;
 /// Strongest lens.
 pub const LENS: f64 = 4.0;
 
@@ -37,8 +42,9 @@ pub struct Wish {
     pub turn: DVec2,
     /// Radians left and up.
     pub aim: DVec2,
-    pub fast: bool,
-    pub slow: bool,
+    /// From 0 to 1.
+    pub fast: f64,
+    pub slow: f64,
     /// Steps of the lens, positive to come closer.
     pub zoom: f64,
 }
@@ -50,6 +56,8 @@ pub struct Limit {
     pub away: DVec3,
     /// Meters left; negative on the wrong side.
     pub gap: f64,
+    /// Speed at which the drone may come closer, per meter of the gap.
+    pub rate: f64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -61,6 +69,9 @@ pub struct Drone {
     velocity: DVec3,
     /// What the velocity follows, which starts and stops the drone gently.
     push: DVec3,
+    /// What the wish to be fast adds to a factor of 1, and seconds since then.
+    rush: f64,
+    held: f64,
     spin: DVec2,
     /// What is left to turn for the mouse.
     aim: DVec2,
@@ -94,6 +105,7 @@ impl Drone {
     /// Stops at once.
     pub fn halt(&mut self) {
         (self.velocity, self.push) = (DVec3::ZERO, DVec3::ZERO);
+        (self.rush, self.held) = (0.0, 0.0);
         (self.spin, self.aim) = (DVec2::ZERO, DVec2::ZERO);
     }
 
@@ -112,12 +124,14 @@ impl Drone {
         self.lens.1 = (self.lens.1 + wish.zoom * 0.1).clamp(0.0, LENS.ln());
         self.lens.0 += (self.lens.1 - self.lens.0) * ease(8.0);
 
-        let pace = match (wish.fast, wish.slow) {
-            (true, false) => FAST,
-            (false, true) => SLOW,
-            _ => 1.0,
-        };
-        let speed = (SLOWEST + FASTER * height.max(0.0)).min(TOP) * pace;
+        let moving = wish.fast > 0.0 && wish.go != DVec3::ZERO;
+        self.held = if moving { self.held + dt } else { 0.0 };
+        let most = FAST + (FASTEST - FAST) * (self.held / BUILD).min(1.0);
+        let rush = wish.fast * (most - 1.0);
+        let rate = if rush > self.rush { 2.0 } else { 4.0 };
+        self.rush += (rush - self.rush) * ease(rate);
+        let pace = (1.0 + self.rush) * (1.0 - wish.slow * (1.0 - SLOW));
+        let speed = (cruise(height) * pace).min(TOP);
         let ahead = DVec2::from_angle(self.yaw);
         let level = (ahead * wish.go.x + ahead.perp() * wish.go.y).clamp_length_max(1.0);
         let goal = level.extend(wish.go.z * CLIMB) * speed;
@@ -125,7 +139,7 @@ impl Drone {
         self.velocity += (self.push - self.velocity) * ease(EASE);
         for l in limits {
             let toward = -self.velocity.dot(l.away);
-            let most = l.gap * YIELD;
+            let most = l.gap * l.rate;
             if toward > most {
                 self.velocity += l.away * (toward - most);
             }
@@ -138,7 +152,7 @@ impl Drone {
         let half = (f64::from(field_of_view).to_radians() / 2.0).tan() / self.lens.0.exp();
         Camera {
             position: self.position,
-            rotation: heading(self.yaw, self.pitch),
+            rotation: heading(self.yaw, self.pitch).as_quat(),
             fov_y: (2.0 * half.atan()) as f32,
             near: 0.3,
             ..Camera::default()
@@ -146,8 +160,15 @@ impl Drone {
     }
 }
 
+/// Meters per second at `height`, when the player asks for no other speed.
+fn cruise(height: f64) -> f64 {
+    let x = height.max(0.0) / KNEE;
+    SLOWEST + FASTER * if x < 1.0 { x } else { x.sqrt() }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::super::limits;
     use super::*;
 
     const DT: f64 = 1.0 / 60.0;
@@ -167,10 +188,11 @@ mod tests {
             let wish = if i < 300 { forward() } else { Wish::default() };
             d.step(&wish, 100.0, &[], DT);
             let gain = (d.velocity().length() - last) / DT;
-            assert!((gain - rate).abs() / DT < 260.0, "jerk at step {i}");
+            let jerk = (gain - rate).abs() / DT;
+            assert!(jerk < cruise(100.0) * 11.0, "jerk at step {i}");
             (last, rate) = (d.velocity().length(), gain);
         }
-        assert!(last < 0.05);
+        assert!(last < 0.1);
     }
 
     #[test]
@@ -178,18 +200,23 @@ mod tests {
         let mut d = Drone::default();
         let fast = Wish {
             go: DVec3::new(1.0, 0.5, 0.0),
-            fast: true,
+            fast: 1.0,
             ..Wish::default()
         };
-        for _ in 0..1200 {
+        for _ in 0..1800 {
+            let gap = 2000.0 - d.position.x;
             let wall = Limit {
                 away: DVec3::NEG_X,
-                gap: 100.0 - d.position.x,
+                gap,
+                rate: YIELD,
             };
-            d.step(&fast, 200.0, &[wall], DT);
-            assert!(d.position.x < 100.0);
+            // Walls farther away do not count.
+            let near = gap < limits::walls(d.velocity());
+            let walls = if near { &[wall][..] } else { &[] };
+            d.step(&fast, 200.0, walls, DT);
+            assert!(d.position.x < 2000.0);
         }
-        assert!(d.position.x > 99.0 && d.position.y > 100.0);
+        assert!(d.position.x > 1999.0 && d.position.y > 2000.0);
     }
 
     #[test]
@@ -201,10 +228,31 @@ mod tests {
             let floor = Limit {
                 away: DVec3::Z,
                 gap: d.position.z - ground - 1.6,
+                rate: YIELD,
             };
             d.step(&forward(), 1.6, &[floor], DT);
             assert!(d.position.z > ground + 0.9);
         }
         assert!(d.position.x > 100.0);
+    }
+
+    #[test]
+    fn climbs_over_the_foothills_at_top_speed() {
+        // Level for 3 km, and then as steep as the Flatirons.
+        let land = |p: DVec2| ((p.x - 3000.0) * 0.8).clamp(0.0, 900.0);
+        let mut d = Drone::new(DVec3::Z * 60.0, 0.0, 0.0);
+        let fast = Wish {
+            fast: 1.0,
+            ..forward()
+        };
+        let mut most = 0.0f64;
+        for _ in 0..1800 {
+            let height = d.position.z - land(d.position.truncate());
+            most = most.max(d.velocity().length());
+            let ahead = limits::rising(d.position, d.velocity(), land);
+            d.step(&fast, height, &ahead.collect::<Vec<_>>(), DT);
+            assert!(d.position.z > land(d.position.truncate()) + 1.0);
+        }
+        assert!(most > 0.9 * TOP && d.position.x > 4500.0);
     }
 }

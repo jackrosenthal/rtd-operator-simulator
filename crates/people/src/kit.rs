@@ -1,6 +1,6 @@
 //! Shapes for things people carry and ride.  x is ahead, y left, and z up.
 
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI, TAU};
 
 use glam::{Quat, Vec2, Vec3};
 use rtd_render::MaterialId;
@@ -168,6 +168,39 @@ impl Kit<'_> {
             material,
             [first + 3 * step, first + 2 * step, first + step, first],
         );
+    }
+
+    /// Piped seams around the two large faces of a `block`, which look along
+    /// x if `ahead`, and otherwise along y.
+    pub fn piping(
+        &mut self,
+        material: MaterialId,
+        tint: [u8; 3],
+        center: Vec3,
+        half: Vec3,
+        round: f32,
+        ahead: bool,
+    ) {
+        let r = round.min(half.min_element() * 0.98);
+        let core = half - r;
+        let out = r * FRAC_1_SQRT_2;
+        for s in [1.0, -1.0f32] {
+            let line: Vec<Vec3> = (0..16)
+                .map(|i| {
+                    let (up, side) = ((i as f32 + 0.5) / 16.0 * TAU).sin_cos();
+                    let wide = if ahead { core.y } else { core.x };
+                    let u = side * out + wide * side.signum();
+                    let z = up * out + core.z * up.signum();
+                    center
+                        + if ahead {
+                            v(s * (core.x + out), u, z)
+                        } else {
+                            v(u, s * (core.y + out), z)
+                        }
+                })
+                .collect();
+            self.ring(material, tint, &line, 0.0024);
+        }
     }
 
     /// Ellipses of half sizes `(side, height)` swept along a path, closed at

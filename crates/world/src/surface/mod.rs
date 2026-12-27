@@ -13,6 +13,7 @@ mod field;
 pub mod freeride;
 pub mod halls;
 pub mod junction;
+mod lay;
 mod links;
 pub mod paved;
 mod plan;
@@ -22,6 +23,7 @@ mod relief;
 pub mod ribbon;
 mod stored;
 pub mod ways;
+mod yards;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -33,6 +35,7 @@ use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{AreaKind, EdgeIx, Horizon, RailEdgeIx, RailGraph, RoadGraph, Surface, Tile};
 use rustc_hash::FxHashMap;
 
+pub use build::GUTTER;
 pub use creek::{Creek, DEPTH as CREEK_DEPTH, creeks};
 pub use field::{BALLAST, CROWN, CURB};
 
@@ -235,7 +238,7 @@ impl SurfaceBuilder {
             let (sheets, coarse) = build::sheets(self, tile, None);
             TileSurface::new(tile.id, sheets, coarse)
         });
-        let surface = self.regrade(surface);
+        let surface = yards::level_halls(self.lay_walk(surface));
         TileSurface {
             decks: self.decks(tile),
             raised: self.raised(tile),

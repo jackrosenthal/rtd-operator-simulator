@@ -5,12 +5,11 @@ use std::sync::Arc;
 use egui::{Color32, RichText, ScrollArea, Sense, Stroke, Ui, vec2};
 use jiff::civil::Date;
 use jiff::{Span, ToSpan};
-use rtd_core::network::{Mode, RouteIx};
+use rtd_core::network::{Mode, PatternIx, RouteIx};
 use rtd_core::time::ServiceTime;
 use rtd_core::vehicle::VehicleClass;
 use rtd_passengers::TripPlan;
-use rtd_schedule::{Confidence, Day, DayType, GarageIx, Piece, SpecIx, TripQuery, VehicleIx};
-use rtd_vehicles::Scheme;
+use rtd_schedule::{Day, DayType, GarageIx, Piece, TripQuery, VehicleIx};
 
 use super::map::RouteMap;
 use super::theme::{AMBER, LINE, MUTED, RAISED, TEXT};
@@ -39,11 +38,11 @@ struct Row {
 struct Detail {
     vehicle: VehicleIx,
     trip: usize,
+    pattern: PatternIx,
     piece: Piece,
     pieces: usize,
     riders: TripPlan,
     map: RouteMap,
-    specs: Vec<(SpecIx, Confidence)>,
 }
 
 pub struct WorkScreen {
@@ -59,15 +58,18 @@ pub struct WorkScreen {
     rows: Vec<Row>,
     scroll: bool,
     detail: Option<Detail>,
-    spec: Option<SpecIx>,
-    livery: Option<&'static str>,
     begin: Begin,
     weather: weather::Choice,
+    /// The player looks for a trip to ride along on.
+    riding: bool,
+    /// Where a rider gets on.
+    stop: usize,
 }
 
 pub enum Outcome {
     Stay,
     Back,
+    /// With the schedule's vehicle; the player picks one next.
     Drive(Box<Job>),
 }
 
@@ -79,8 +81,8 @@ fn clock(t: ServiceTime) -> String {
 
 pub fn mode_name(class: VehicleClass) -> &'static str {
     match class {
-        VehicleClass::TransitBus => "40-foot bus",
-        VehicleClass::ArticulatedBus => "60-foot articulated bus",
+        VehicleClass::TransitBus => "Bus",
+        VehicleClass::ArticulatedBus => "Articulated bus",
         VehicleClass::Coach => "Intercity coach",
         VehicleClass::ShuttleBus => "Shuttle bus",
         VehicleClass::Cutaway => "Cutaway",
@@ -108,13 +110,21 @@ impl WorkScreen {
             rows: Vec::new(),
             scroll: false,
             detail: None,
-            spec: None,
-            livery: None,
             begin: Begin::FirstStop,
             weather: weather::Choice::Climate,
+            riding: false,
+            stop: 0,
         };
         out.set_date(catalog, date);
         out
+    }
+
+    /// For somebody who rides along.
+    pub fn ride(catalog: &Catalog, today: Date) -> Self {
+        Self {
+            riding: true,
+            ..Self::new(catalog, today)
+        }
     }
 
     fn set_date(&mut self, catalog: &Catalog, date: Date) {
@@ -136,6 +146,11 @@ impl WorkScreen {
             self.select(catalog, v, t);
             self.scroll = true;
         }
+    }
+
+    /// The day, and the vehicle of the trip which the player looks at.
+    pub fn chosen(&self) -> Option<(Arc<Day>, VehicleIx)> {
+        Some((self.day.clone()?, self.detail.as_ref()?.vehicle))
     }
 
     fn poll(&mut self, catalog: &Catalog) {
@@ -220,26 +235,19 @@ impl WorkScreen {
             TripPlan::from_network(net, catalog.ridership.as_deref(), v.trips[trip], |_| None);
         let pattern = &net.patterns[net.trips[v.trips[trip].ix()].pattern.ix()];
         let map = RouteMap::new(net, pattern);
-        let route = &net.routes[pattern.route.ix()];
-        let mut specs = Vec::new();
-        if let Some(a) = catalog.schedule.curated.routes.get(&route.id) {
-            specs.extend(a.vehicles.iter().map(|&s| (s, a.confidence)));
-            specs.extend(a.alternates.iter().map(|&s| (s, a.confidence)));
-        }
-        if let Some(s) = v.equipment.spec
-            && !specs.iter().any(|x| x.0 == s)
-        {
-            specs.insert(0, (s, v.equipment.confidence));
-        }
-        self.spec = v.equipment.spec;
+        // The same stop on another trip of the pattern.
+        self.stop = match &self.detail {
+            Some(d) if d.pattern == net.trips[v.trips[trip].ix()].pattern => self.stop,
+            _ => 0,
+        };
         self.detail = Some(Detail {
             vehicle,
             trip,
+            pattern: net.trips[v.trips[trip].ix()].pattern,
             pieces: pieces.len(),
             piece,
             riders,
             map,
-            specs,
         });
     }
 
@@ -256,7 +264,14 @@ impl WorkScreen {
             })
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    theme::title(ui, "Pick a Route");
+                    theme::title(
+                        ui,
+                        if self.riding {
+                            "Ride Along"
+                        } else {
+                            "Pick a Route"
+                        },
+                    );
                     ui.add_space(24.0);
                     self.date_picker(ui, catalog);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -344,15 +359,17 @@ impl WorkScreen {
         let garages = &catalog.schedule.curated.garages;
         let name =
             |g: Option<GarageIx>| g.map_or("All garages", |g| garages[g.0 as usize].name.as_str());
-        egui::ComboBox::from_id_salt("garage")
-            .selected_text(name(self.garage))
-            .width(ui.available_width())
-            .show_ui(ui, |ui| {
-                let all = (0..garages.len() as u16).map(|i| Some(GarageIx(i)));
-                for g in std::iter::once(None).chain(all) {
-                    changed |= ui.selectable_value(&mut self.garage, g, name(g)).changed();
-                }
-            });
+        if !self.riding {
+            egui::ComboBox::from_id_salt("garage")
+                .selected_text(name(self.garage))
+                .width(ui.available_width())
+                .show_ui(ui, |ui| {
+                    let all = (0..garages.len() as u16).map(|i| Some(GarageIx(i)));
+                    for g in std::iter::once(None).chain(all) {
+                        changed |= ui.selectable_value(&mut self.garage, g, name(g)).changed();
+                    }
+                });
+        }
         changed |= ui
             .add(
                 egui::TextEdit::singleline(&mut self.search)
@@ -483,6 +500,7 @@ impl WorkScreen {
         let net = &catalog.schedule.net;
         let curated = &catalog.schedule.curated;
         let v = day.vehicle(d.vehicle);
+        let kind = v.equipment.spec.map(|s| &curated.specs[s.0 as usize]);
         let line = day.timeline(d.vehicle, d.trip);
         let route = &net.routes[line.pattern.route.ix()];
         ui.horizontal(|ui| {
@@ -516,6 +534,29 @@ impl WorkScreen {
             .auto_shrink([false, false])
             .max_height((ui.available_height() - 62.0).max(60.0))
             .show(ui, |ui| {
+                if self.riding {
+                    theme::field(ui, "Vehicle", |ui| {
+                        ui.label(kind.map_or("Unknown", |s| mode_name(s.class)))
+                    });
+                    sky(ui, &mut self.weather);
+                    theme::field(ui, "Get on", |ui| {
+                        // Nobody gets on at the end of the line.
+                        let stops = &line.pattern.stops[..line.pattern.stops.len() - 1];
+                        let label = |i: usize| {
+                            let name = &net.stops[stops[i].stop.ix()].name;
+                            format!("{}  {name}", clock(line.departure(i)))
+                        };
+                        egui::ComboBox::from_id_salt("stop")
+                            .width(360.0)
+                            .selected_text(label(self.stop))
+                            .show_ui(ui, |ui| {
+                                for i in (0..stops.len()).filter(|&i| stops[i].pickup) {
+                                    ui.selectable_value(&mut self.stop, i, label(i));
+                                }
+                            });
+                    });
+                    return;
+                }
                 let garage = v
                     .garage
                     .map_or("an unknown garage", |g| &curated.garages[g.0 as usize].name);
@@ -535,68 +576,12 @@ impl WorkScreen {
                 }
                 theme::field(ui, "Garage", |ui| ui.label(garage));
                 theme::field(ui, "Vehicle", |ui| {
-                    if d.specs.is_empty() {
-                        ui.label("Unknown");
-                    }
-                    let mut chosen = self.spec;
-                    let label = |s: SpecIx| {
-                        let spec = &curated.specs[s.0 as usize];
-                        format!("{} {}", spec.manufacturer, spec.model)
-                    };
-                    egui::ComboBox::from_id_salt("vehicle")
-                        .width(260.0)
-                        .selected_text(chosen.map_or_else(String::new, label))
-                        .show_ui(ui, |ui| {
-                            for (s, _) in &d.specs {
-                                ui.selectable_value(&mut chosen, Some(*s), label(*s));
-                            }
-                        });
-                    self.spec = chosen;
+                    ui.label(kind.map_or_else(
+                        || "Unknown".into(),
+                        |s| format!("{} {}", s.manufacturer, s.model),
+                    ))
                 });
-                if let Some((s, c)) = d.specs.iter().find(|s| Some(s.0) == self.spec) {
-                    let class = mode_name(curated.specs[s.0 as usize].class);
-                    let text = match c {
-                        Confidence::Confirmed => "RTD uses this vehicle on this route.",
-                        Confidence::Inferred => "Based on vehicles seen on this route.",
-                        Confidence::Assumed => {
-                            "A good guess: RTD does not say which vehicles run here."
-                        }
-                    };
-                    theme::field(ui, "", |ui| theme::note(ui, format!("{class}.  {text}")));
-                }
-                let retired = self
-                    .spec
-                    .map(|s| Scheme::retired(&curated.specs[s.0 as usize].id))
-                    .unwrap_or_default();
-                self.livery = self.livery.filter(|l| retired.contains(l));
-                if !retired.is_empty() {
-                    theme::field(ui, "Livery", |ui| {
-                        egui::ComboBox::from_id_salt("livery")
-                            .width(260.0)
-                            .selected_text(livery_name(self.livery))
-                            .show_ui(ui, |ui| {
-                                for l in std::iter::once(None).chain(retired.into_iter().map(Some))
-                                {
-                                    ui.selectable_value(&mut self.livery, l, livery_name(l));
-                                }
-                            });
-                    });
-                }
-                theme::field(ui, "Weather", |ui| {
-                    egui::ComboBox::from_id_salt("weather")
-                        .width(260.0)
-                        .selected_text(
-                            weather::Choice::ALL
-                                .iter()
-                                .find(|w| w.0 == self.weather)
-                                .map_or("", |w| w.1),
-                        )
-                        .show_ui(ui, |ui| {
-                            for (w, label) in weather::Choice::ALL {
-                                ui.selectable_value(&mut self.weather, w, label);
-                            }
-                        });
-                });
+                sky(ui, &mut self.weather);
                 theme::field(ui, "Start", |ui| {
                     let report = if d.piece.relieves {
                         "At the relief point"
@@ -620,39 +605,44 @@ impl WorkScreen {
                 }
             });
         ui.add_space(6.0);
-        let go = theme::primary(
-            ui,
-            if self.begin == Begin::Free {
-                "Drive"
-            } else {
-                "Start shift"
-            },
-            self.spec.is_some(),
-        );
-        go.then(|| Job {
+        let go = if self.riding {
+            "Get on"
+        } else if v.mode == Mode::Bus {
+            "Pick your bus"
+        } else {
+            "Pick your train"
+        };
+        theme::primary(ui, go, kind.is_some()).then(|| Job {
             date: day.date,
             block: v.block,
             block_date: v.date,
             trip: d.trip,
-            stop: 0,
+            stop: self.stop,
             begin: self.begin,
-            spec: self.spec,
-            livery: self.livery.map(str::to_owned),
+            spec: v.equipment.spec,
+            livery: None,
+            numbers: Vec::new(),
             weather: self.weather,
             seed: crate::job::seed_for(day.date, v.block),
         })
     }
 }
 
-/// Retired liveries belong to Boulder's named routes, e.g., `boulder-bolt`.
-fn livery_name(id: Option<&str>) -> String {
-    id.map_or_else(
-        || "Current".into(),
-        |id| {
-            let name = id.trim_start_matches("boulder-").to_uppercase();
-            format!("{name}, retired")
-        },
-    )
+fn sky(ui: &mut Ui, weather: &mut weather::Choice) {
+    let name = |w: weather::Choice| {
+        let known = weather::Choice::ALL.iter().find(|k| k.0 == w);
+        known.map_or("", |k| k.1)
+    };
+    theme::field(ui, "Weather", |ui| {
+        egui::ComboBox::from_id_salt("weather")
+            .width(260.0)
+            .selected_text(name(*weather))
+            .show_ui(ui, |ui| {
+                for (w, label) in weather::Choice::ALL {
+                    ui.selectable_value(weather, w, label);
+                }
+            });
+    });
 }
 
 /// A selectable line, painted by `paint`.

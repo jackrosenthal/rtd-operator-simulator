@@ -215,13 +215,11 @@ const HOME: VehicleId = VehicleId(1);
 
 /// What the outside speaker says when the front door opens.
 fn doors_speak(audio: &mut AudioEngine, route: &str, destination: &str) {
-    for id in ["bus-door-open", "bus-strollers"] {
-        audio.play(Event::Announce {
-            vehicle: HOME,
-            id,
-            variables: &[("route", route), ("destination", destination)],
-        });
-    }
+    audio.play(Event::Announce {
+        vehicle: HOME,
+        id: "bus-door-open",
+        variables: &[("route", route), ("destination", destination)],
+    });
 }
 
 /// Coming to a stop: the bus names the stop, a rider pulls the cord, and the

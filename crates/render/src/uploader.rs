@@ -29,11 +29,14 @@ pub struct Uploader(Arc<Shared>);
 struct Shared {
     materials: RwLock<Vec<((Bucket, i8), GpuMaterial)>>,
     materials_changed: AtomicBool,
+    /// Slots of freed materials.
+    spare_materials: Mutex<Vec<u32>>,
     next_mesh: AtomicU32,
     next_image: AtomicU32,
     compresses: AtomicBool,
-    /// By a hash of the pixels, and whether to compress them.
-    common: Mutex<HashMap<(u64, bool), TextureId>>,
+    /// By a hash of the pixels, and whether to compress them, with the number
+    /// of users.
+    common: Mutex<HashMap<(u64, bool), (TextureId, u32)>>,
     /// Images which other threads still draw.
     drawing: Mutex<HashSet<u32>>,
     queue: Mutex<Queue>,
@@ -150,10 +153,27 @@ impl Default for Uploader {
 
 impl Uploader {
     pub fn add_material(&self, m: &Material) -> MaterialId {
+        let spare = self.0.spare_materials.lock().unwrap().pop();
         let mut table = self.0.materials.write().unwrap();
-        table.push((m.queue(), m.pack()));
+        let entry = (m.queue(), m.pack());
+        let id = match spare {
+            Some(i) => {
+                table[i as usize] = entry;
+                i
+            }
+            None => {
+                table.push(entry);
+                table.len() as u32 - 1
+            }
+        };
         self.0.materials_changed.store(true, Ordering::Release);
-        MaterialId(table.len() as u32 - 1)
+        MaterialId(id)
+    }
+
+    /// Lets another material take the slot.  Remove instances and meshes with
+    /// the material first.
+    pub fn free_material(&self, id: MaterialId) {
+        self.0.spare_materials.lock().unwrap().push(id.0);
     }
 
     /// Replaces a material in place.  Meshes keep the draw order chosen at
@@ -236,16 +256,36 @@ impl Uploader {
     }
 
     /// Like `create_image`, or `create_compressed_image` for colors, but equal
-    /// images share one texture.  Do not update or free the texture.
+    /// images share one texture.  Do not update the texture, and give the
+    /// texture back with `release_image` instead of `free_image`.
     pub fn share_image(&self, image: &Image, compress: bool) -> TextureId {
         let mut hasher = DefaultHasher::new();
         (image.width, image.height, &image.rgba).hash(&mut hasher);
         let mut common = self.0.common.lock().unwrap();
         let entry = common.entry((hasher.finish(), compress));
-        *entry.or_insert_with(|| match compress {
-            true => self.create_compressed_image(image.clone(), false),
-            false => self.create_image(image.clone()),
-        })
+        let (id, users) = entry.or_insert_with(|| {
+            let id = match compress {
+                true => self.create_compressed_image(image.clone(), false),
+                false => self.create_image(image.clone()),
+            };
+            (id, 0)
+        });
+        *users += 1;
+        *id
+    }
+
+    /// Gives back a texture of `share_image`, once per call there.  The last
+    /// user frees the texture.
+    pub fn release_image(&self, id: TextureId) {
+        let mut common = self.0.common.lock().unwrap();
+        let Some((_, users)) = common.values_mut().find(|e| e.0 == id) else {
+            return;
+        };
+        *users -= 1;
+        if *users == 0 {
+            common.retain(|_, e| e.0 != id);
+            self.free_image(id);
+        }
     }
 
     /// Whether the graphics card reads compressed images.
@@ -605,6 +645,27 @@ mod tests {
             [((Bucket::Opaque, 0), 0, 3), ((Bucket::Decal, 0), 3, 3)]
         );
         assert_eq!(p.vertices[0].material & 0xffff, Surface::Asphalt as u32);
+    }
+
+    #[test]
+    fn the_last_user_frees_a_shared_image() {
+        let up = Uploader::default();
+        let image = Image {
+            width: 1,
+            height: 1,
+            rgba: vec![9; 4],
+        };
+        let (a, b) = (up.share_image(&image, false), up.share_image(&image, false));
+        assert_eq!(a, b);
+        let freed = || {
+            let all = up.take(u64::MAX);
+            all.iter().any(|c| matches!(c, Command::FreeImage(_)))
+        };
+        up.release_image(a);
+        assert!(!freed());
+        up.release_image(a);
+        assert!(freed());
+        assert_ne!(up.share_image(&image, false), a);
     }
 
     #[test]

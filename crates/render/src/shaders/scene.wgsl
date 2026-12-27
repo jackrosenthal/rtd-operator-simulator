@@ -70,6 +70,7 @@ const KIND_HAIR = 11u;
 const KIND_CLOTH = 12u;
 const KIND_OLD_PAINT = 13u;
 const KIND_CAST = 14u;
+const KIND_WIRE = 15u;
 
 const MAT_WORLD = 1u;
 const MAT_OBJECT = 2u;
@@ -87,6 +88,7 @@ const MAT_WIRES = 1048576u;
 const MAT_SHADOW_ONLY = 2097152u;
 const MAT_DUSTY = 4194304u;
 const MAT_LAND = 8388608u;
+const MAT_LIT_BY_ALPHA = 16777216u;
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
 @group(2) @binding(1) var<storage, read> lods: array<Lod>;
@@ -289,6 +291,16 @@ fn sway(p: vec3f, amount: f32, reach: f32, time: f32) -> vec3f {
     return (lean * 0.6 + flutter * 0.4) * amount * reach * min(speed / 10.0, 2.0);
 }
 
+fn wire_radius(alpha: f32) -> f32 {
+    return alpha * 0.255;
+}
+
+// Slightly more than half of a pixel in meters at `p`, so that a wire this wide
+// covers a sample in every frame.
+fn half_pixel(p: vec3f) -> f32 {
+    return 1.2 * length(p) * view.tan_half_fov / view.size.y;
+}
+
 fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
     let ids = visible[draw];
     let inst = instances[ids.x];
@@ -312,6 +324,11 @@ fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
         let slide = (n * facing - frame.key_dir) / max(facing, 0.2) * materials[id].params.x;
         out.position += slide;
         before += slide;
+    } else if kind == KIND_WIRE {
+        let r = wire_radius(v.color.a);
+        let more = rotate_normal(inst, s.normal) * (max(r, half_pixel(out.position)) - r);
+        out.position += more;
+        before += more;
     }
     out.clip = view.view_proj * vec4f(out.position, 1.0);
     out.object = s.position;
@@ -321,7 +338,8 @@ fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
     out.uv = v.uv;
     out.color = v.color;
     out.sky = f32(v.material >> 16u & 255u) / 255.0;
-    out.indoor = f32(v.material >> 25u);
+    // Interpolation may round down, and pixels below 1 are outdoors.
+    out.indoor = f32(v.material >> 25u) * 1.01;
     if inst.figure != NONE && figures[inst.figure].sky < 1.0 {
         out.sky *= figures[inst.figure].sky;
         // The whole of every lamp, as nobody bakes a moving figure.

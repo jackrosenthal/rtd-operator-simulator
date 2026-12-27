@@ -16,7 +16,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 
 use crate::course::{Course, Place, leads_on};
-use crate::curbs::{CELL, Rides, STOP, Way, apart, cell, curb, home, stall, touched};
+use crate::curbs::{CELL, Rides, STOP, Way, apart, cell, curbs, stall, touched};
 use crate::drive::Temper;
 use crate::fleet::chain;
 use crate::geom::{Line, Rect, xy};
@@ -88,7 +88,7 @@ pub struct Flow {
     pub(crate) parked: FxHashMap<u64, VehicleId>,
     rides: Rides,
     /// Curb spaces by road, and whether scheduled buses leave room there.
-    stalls: FxHashMap<Road, Arc<[bool]>>,
+    stalls: FxHashMap<(Road, usize), Arc<[bool]>>,
     /// Meters before the stop line where drivers stop, by road and lane.
     setbacks: FxHashMap<(Road, u8), f64>,
     /// How much of each road slow traffic fills, from 0 to 1.
@@ -1028,10 +1028,10 @@ impl Traffic {
         out
     }
 
-    /// Where cars may park along a road.
-    pub(crate) fn stalls(&mut self, road: Road, curb: &Line) -> Arc<[bool]> {
+    /// Where cars may park along a road; `first` tells the curbs apart.
+    pub(crate) fn stalls(&mut self, road: Road, first: usize, curb: &Line) -> Arc<[bool]> {
         let (rides, net) = (&self.flow.rides, &self.day.schedule.net);
-        let known = self.flow.stalls.entry(road);
+        let known = self.flow.stalls.entry((road, first));
         known
             .or_insert_with(|| rides.stalls(net, curb).into())
             .clone()
@@ -1125,11 +1125,10 @@ impl Traffic {
             if p.truncate().distance(center) > 160.0 + s.lanes[0].line.len() / 2.0 {
                 continue;
             }
-            if let Some(curb) = curb(&s).filter(|_| s.parks) {
-                let home = home(&s);
-                let stalls = self.stalls(s.road, curb);
+            for (first, curb, full) in curbs(&s) {
+                let stalls = self.stalls(s.road, first, curb);
                 for k in (0..stalls.len()).filter(|&k| stalls[k]) {
-                    let slot = self.slot(s.road, k);
+                    let slot = self.slot(s.road, first + k);
                     if count >= PARKED || self.flow.parked.contains_key(&slot) {
                         continue;
                     }
@@ -1142,7 +1141,7 @@ impl Traffic {
                     {
                         continue;
                     }
-                    let Some(o) = self.parks(slot, home) else {
+                    let Some(o) = self.parks(slot, full) else {
                         continue;
                     };
                     let mut rng = self.rng((slot, "temper"));

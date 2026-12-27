@@ -15,6 +15,27 @@
 
 # Read from photos.  These replace the wiki's entries.
 [[photo]]
+number = 16
+plate = "257-MQC"
+date = "2025-04-16"
+confidence = "confirmed"
+note = "Via's bus on the HOP, from the rear."
+
+[[photo]]
+number = 20
+plate = "261-MQC"
+date = "2025-07-01"
+confidence = "confirmed"
+note = "Via's bus on the HOP, from the front."
+
+[[photo]]
+number = 30
+plate = "BYF-M65"
+date = "2025-04-21"
+confidence = "confirmed"
+note = "Via's bus on the HOP, from the front."
+
+[[photo]]
 number = 6223
 plate = "OHM-553"
 date = "2025-03-05"

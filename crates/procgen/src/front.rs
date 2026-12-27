@@ -1,22 +1,40 @@
 //! Measured heights and land cover of Boulder and the mountains behind, and
-//! the land cover of the high country.
+//! the land cover of the high country and of the metro area.
 //!
 //! `scripts/front-range.py` writes `assets/front`.  Each file is zstd over the
 //! number of columns and rows, the southwest corner, and the cell, all in 4
 //! bytes, and then the cells, row by row from the south.  Heights are the
 //! differences from the plane through the three neighbors to the south and west,
 //! folded to positive numbers: all low bytes, then all high bytes, and last the
-//! step in centimeters.  Land cover takes 2 bits per cell.
+//! step in centimeters.  Land cover takes 2 bits per cell, and 4 bits in the
+//! metro area.
 
 use std::sync::LazyLock;
 
 use glam::{DVec2, Vec2, Vec3};
+use rayon::prelude::*;
 use rtd_core::geo::{TILE_SIZE, TileId};
 
 /// What covers the ground; 0 is grass.
 pub const FOREST: u8 = 1;
 pub const ROCK: u8 = 2;
 pub const BUILT: u8 = 3;
+
+/// What covers the ground in the metro area; 0 is prairie.
+pub mod metro {
+    pub const TURF: u8 = 1;
+    pub const TREES: u8 = 2;
+    pub const SOIL: u8 = 3;
+    pub const WATER: u8 = 4;
+    pub const CROPS: u8 = 5;
+    pub const BRUSH: u8 = 6;
+    pub const ASPHALT: u8 = 7;
+    pub const CONCRETE: u8 = 8;
+    pub const DARK_ROOF: u8 = 9;
+    pub const ROOF: u8 = 10;
+    pub const PALE_ROOF: u8 = 11;
+    pub const KINDS: usize = 12;
+}
 
 /// Regular samples from the southwest corner, row by row.
 pub struct Grid<T> {
@@ -69,6 +87,35 @@ pub static FRONT: LazyLock<Front> = LazyLock::new(|| Front {
     ),
     range: cover(include_bytes!("../../../assets/front/range-cover.zst")),
 });
+
+/// Squares of the metro area.  Each call reads them again.
+pub fn metro() -> Vec<Grid<u8>> {
+    let files: [&[u8]; 12] = [
+        include_bytes!("../../../assets/front/metro-40-56.zst"),
+        include_bytes!("../../../assets/front/metro-8-56.zst"),
+        include_bytes!("../../../assets/front/metro+24-56.zst"),
+        include_bytes!("../../../assets/front/metro-40-24.zst"),
+        include_bytes!("../../../assets/front/metro-8-24.zst"),
+        include_bytes!("../../../assets/front/metro+24-24.zst"),
+        include_bytes!("../../../assets/front/metro-40+8.zst"),
+        include_bytes!("../../../assets/front/metro-8+8.zst"),
+        include_bytes!("../../../assets/front/metro+24+8.zst"),
+        include_bytes!("../../../assets/front/metro-32+40.zst"),
+        include_bytes!("../../../assets/front/metro+0+40.zst"),
+        include_bytes!("../../../assets/front/metro-32+72.zst"),
+    ];
+    let square = |file: &&[u8]| {
+        let (head, body) = open(file);
+        Grid {
+            values: body.iter().flat_map(|b| [b & 15, b >> 4]).collect(),
+            corner: head.corner,
+            cell: head.cell,
+            width: head.width * 2,
+            height: head.height,
+        }
+    };
+    files.par_iter().map(square).collect()
+}
 
 fn open(file: &[u8]) -> (Grid<()>, Vec<u8>) {
     let mut raw = zstd::decode_all(file).expect("assets/front");

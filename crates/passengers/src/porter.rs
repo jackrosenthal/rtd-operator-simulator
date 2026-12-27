@@ -10,7 +10,7 @@ use crate::activity::{Activity, ActivityKind, Place};
 use crate::baggage::{BagPlace, CLEAR_OF_DOOR, STANDOFF, at_work};
 use crate::event::EventKind;
 use crate::speech::Act;
-use crate::world::{Phase, World};
+use crate::world::{HOLDER, Phase, World};
 use crate::{RiderId, VehicleId};
 
 /// A rider, and an index into `Rider::bags`.
@@ -624,7 +624,8 @@ impl World {
         let cabin = &self.cabins[c];
         let stays = |id: &RiderId| {
             let r = self.index(*id).map(|i| &self.riders[i].journey);
-            r.is_some_and(|j| cabin.berthed.is_none_or(|b| usize::from(j.destination) > b))
+            *id == HOLDER
+                || r.is_some_and(|j| cabin.berthed.is_none_or(|b| usize::from(j.destination) > b))
         };
         let taken = cabin.seats.iter().flatten().flatten();
         cabin.seat_count() - taken.filter(|id| stays(id)).count()

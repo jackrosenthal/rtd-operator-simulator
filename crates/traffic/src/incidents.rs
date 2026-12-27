@@ -898,17 +898,16 @@ impl Traffic {
             return None;
         }
         let (street, x, length) = (street.clone(), d.x, v.length());
-        let curb = curbs::curb(&street)?;
+        let (_, curb, full) = curbs::curbs(&street).find(|c| c.0 == 0)?;
         let line = &street.lanes[lane].line;
         let here = line.len() - left;
-        let stalls = self.stalls(street.road, curb);
-        let home = curbs::home(&street);
+        let stalls = self.stalls(street.road, 0, curb);
         let me = Owner::Vehicle(i as u32);
         (1..stalls.len()).find_map(|k| {
             let (p, t) = curb.at(curbs::stall(k));
             let (at, side) = line.project(p.truncate(), 0.0..line.len());
             let ahead = at - here;
-            let empty = |k| self.parks(self.slot(street.road, k), home).is_none();
+            let empty = |k| self.parks(self.slot(street.road, k), full).is_none();
             let stops = &self.day.schedule.net.stops;
             let near = |s: &rtd_core::network::Stop| {
                 DVec2::new(s.pos[0].into(), s.pos[1].into()).distance(p.truncate()) < curbs::STOP

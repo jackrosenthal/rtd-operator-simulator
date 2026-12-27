@@ -1,0 +1,262 @@
+# University Hill, along 13th Street and College Avenue.
+#
+# Lines and points are meters east and north of Union Station.  A line runs
+# from left to right as seen from the street.  Heights count from the base of
+# the map's building.
+
+[[building]]
+name = "Fox Theatre"
+address = "1135 13th Street"
+evidence = """A photo of 2006 shows the lower front, the marquee, and the sign.
+The width comes from the map, and the height from the survey.  The top of the
+front and the words on the marquee are a guess."""
+sources = ["reference-images/cu-boulder/foxboulder.jpg"]
+side = "Stucco cfcac0"
+coping = "Paint d8d8d6"
+part = [{ at = [-23615.0, 28387.0], fronts = true, blind = true, parapet = 0.4 }]
+
+[[building.front]]
+lines = [[[-23596.3, 28379.2], [-23596.3, 28394.4]]]
+v = [0.0, 11.2]
+walls = [[4.1, "Stucco 5d6166"], [11.3, "Paint dfe2e4"]]
+rows = [
+  { at = [2.0], v = 0.9, w = 2.6, h = 2.2, glass = "Shop", frame = "d6d6d4", lights = [2, 1], recess = 0.1 },
+  { at = [13.4], v = 1.5, w = 1.0, h = 1.4, glass = "Dark", frame = "2a2b2d", lights = [1, 1], recess = 0.08 },
+]
+recesses = [{ at = [7.6], v = 0.0, w = 6.0, h = 3.0, depth = 2.6, lining = "Paint 4a4d51", soffit = "1e1f21", glass = "Shop", frame = "c9b98e", panes = 4, lamps = [3, 1] }]
+blocks = [
+  { u = [0.5, 14.7], v = [3.9, 5.9], out = [0.0, 1.3], finish = "Paint e9e7e0" },
+  { u = [2.6, 12.6], v = [3.9, 5.9], out = [1.3, 2.0], finish = "Paint e9e7e0" },
+  { u = [0.4, 14.8], v = [5.9, 6.4], out = [0.0, 1.45], finish = "Paint f2f1ec" },
+  { u = [2.5, 12.7], v = [5.9, 6.4], out = [1.45, 2.15], finish = "Paint f2f1ec" },
+]
+signs = [
+  { text = "Fox", at = [6.6], v = 7.5, h = 2.3, out = 0.3, font = "Sans", color = "e8eef0", lit = true, solid = "1d2126" },
+  { text = "LIVE MUSIC TONIGHT", at = [7.6], v = 5.05, h = 0.6, out = 2.03, font = "Poster", color = "9c2a26" },
+  { text = "DOORS AT 8", at = [7.6], v = 4.2, h = 0.45, out = 2.03, font = "Poster", color = "9c2a26" },
+]
+
+[[building]]
+name = "Corner of 13th and College"
+address = "1129 13th Street"
+evidence = """A photo from the corner across the street shows both fronts, the cut
+corner, the awnings, and the windows upstairs.  The photo is some years old, so
+the awnings have no name."""
+sources = ["reference-images/cu-boulder/the-hill-in-boulder-colorado-shot-2.jpg"]
+side = "BrickTan c0a888"
+coping = "Matte a89478"
+part = [
+  { at = [-23570.0, 28326.0], fronts = true, blind = true, parapet = 0.8 },
+  { at = [-23559.0, 28325.0], blind = true, height = 8.6, parapet = 0.6 },
+]
+
+# Along 13th Street.
+[[building.front]]
+lines = [[[-23573.7, 28333.7], [-23573.5, 28320.1]]]
+v = [0.0, 10.2]
+walls = [[10.3, "BrickTan c0a888"]]
+rows = [
+  { at = [2.4, 6.4, 10.2], v = 5.7, w = 1.0, h = 1.7, frame = "e8e4da", lights = [1, 2], sill = "Paint d8ccb6" },
+  { at = [2.6, 6.8, 11.0], v = 0.8, w = 3.0, h = 2.0, glass = "Shop", frame = "2a2421", lights = [3, 1] },
+]
+bands = [{ v = 4.95, steps = [[0.12, 0.05]], finish = "BrickTan b49a78" }]
+awnings = [{ at = [6.8], w = 13.0, v = [3.0, 4.5], out = 1.1, cloth = "d2571f" }]
+
+# The cut corner.
+[[building.front]]
+lines = [[[-23573.5, 28320.1], [-23571.8, 28318.5]]]
+v = [0.0, 10.2]
+walls = [[10.3, "BrickTan c0a888"]]
+rows = [
+  { at = [1.17], v = 5.7, w = 1.0, h = 1.7, frame = "e8e4da", lights = [1, 2], sill = "Paint d8ccb6" },
+  { at = [1.17], v = 0.1, w = 1.2, h = 2.4, glass = "Shop", frame = "e4e2dc", lights = [1, 1] },
+]
+bands = [{ v = 4.95, steps = [[0.12, 0.05]], finish = "BrickTan b49a78" }]
+awnings = [{ at = [1.17], w = 2.3, v = [3.0, 4.5], out = 0.9, cloth = "d2571f" }]
+
+# Along College Avenue.
+[[building.front]]
+lines = [[[-23571.8, 28318.5], [-23566.2, 28318.5]]]
+v = [0.0, 10.2]
+walls = [[10.3, "BrickTan c0a888"]]
+rows = [
+  { at = [1.5, 4.1], v = 5.7, w = 1.0, h = 1.7, frame = "e8e4da", lights = [1, 2], sill = "Paint d8ccb6" },
+  { at = [1.6, 4.1], v = 0.4, w = 2.0, h = 2.4, glass = "Shop", frame = "2a2421", lights = [2, 1] },
+]
+bands = [{ v = 4.95, steps = [[0.12, 0.05]], finish = "BrickTan b49a78" }]
+awnings = [{ at = [2.8], w = 5.4, v = [3.0, 4.5], out = 1.1, cloth = "d2571f" }]
+
+[[building.front]]
+lines = [[[-23561.9, 28318.6], [-23553.6, 28318.5]]]
+v = [0.0, 8.6]
+walls = [[8.7, "BrickTan c0a888"]]
+rows = [
+  { at = [2.6, 5.4], v = 5.4, w = 1.0, h = 1.7, frame = "e8e4da", lights = [1, 2], sill = "Paint d8ccb6" },
+  { at = [2.3, 5.9], v = 0.4, w = 3.0, h = 2.4, glass = "Shop", frame = "3f6fa8", lights = [3, 1] },
+]
+awnings = [{ at = [4.1], w = 8.0, v = [2.9, 4.2], out = 1.5, cloth = "e4e4e0" }]
+
+[[building]]
+name = "Walgreens"
+address = "1111 Broadway"
+evidence = """Photos from a car in October 2025 show the front on Broadway: a deep
+eave with lamps, wood posts, plaster, and the red sign.  The side on College
+Avenue shows at an angle, so the windows there are a guess."""
+sources = ["reference-images/cu-boulder-broadway/broadway-094.jpg"]
+side = "Stucco 8c7f70"
+coping = "Paint cfc9bb"
+part = [{ at = [-23507.0, 28326.0], fronts = true, blind = true, height = 5.9, parapet = 0.3 }]
+
+# Along Broadway.
+[[building.front]]
+lines = [[[-23489.2, 28315.8], [-23489.2, 28337.4]]]
+v = [0.0, 5.9]
+walls = [[6.0, "Stucco 8c7f70"]]
+rows = [{ at = [2.0, 5.6], v = 0.8, w = 3.1, h = 3.9, glass = "Shop", frame = "3a332c", lights = [2, 3] }]
+piers = [{ at = { n = 7 }, w = 0.42, v = [0.0, 5.0], out = 0.14, finish = "Matte 8f5c33" }]
+panels = [{ u = [18.4, 0.0], v = [0.0, 5.0], finish = "Stucco 3f3d3b" }]
+blocks = [{ u = [0.0, 23.2], v = [5.0, 5.75], out = [0.0, 1.8], finish = "Paint cfc9bb" }]
+signs = [{ text = "Walgreens", at = [15.6], v = 3.35, h = 0.5, out = 0.12, font = "Script", color = "ff3524", lit = true }]
+lamps = [{ at = { n = 6 }, v = 4.85, color = "4a4640", candela = 140.0 }]
+
+# Along College Avenue.
+[[building.front]]
+lines = [[[-23525.6, 28315.8], [-23489.2, 28315.8]]]
+v = [0.0, 5.9]
+walls = [[6.0, "Stucco 8c7f70"]]
+rows = [{ at = { n = 5, inset = [9.0, 1.0] }, v = 0.5, w = 3.6, h = 4.1, glass = "Shop", frame = "3a332c", lights = [3, 2] }]
+piers = [{ at = { n = 9 }, w = 0.42, v = [0.0, 5.0], out = 0.14, finish = "Matte 8f5c33" }]
+blocks = [{ u = [0.0, 38.2], v = [5.0, 5.75], out = [0.0, 1.8], finish = "Paint cfc9bb" }]
+lamps = [{ at = { n = 9 }, v = 4.85, color = "4a4640", candela = 140.0 }]
+
+[[building]]
+name = "Shops north of College Avenue"
+address = "1121 Broadway"
+evidence = """Photos from a car in October 2025 show the dark front and the blue
+side with the wood relief.  The boards of the shops carry pictures, so they are
+left plain."""
+sources = ["reference-images/cu-boulder-broadway/broadway-096.jpg"]
+side = "Paint 8f8f8c"
+coping = "Paint 3b3a39"
+part = [{ at = [-23512.0, 28356.0], fronts = true, blind = true, parapet = 0.2 }]
+
+# The blue side.
+[[building.front]]
+lines = [[[-23523.9, 28348.5], [-23496.0, 28348.5]]]
+v = [0.0, 7.9]
+walls = [[8.0, "Paint 5a9bd0"]]
+panels = [
+  { u = [18.6, 25.0], v = [0.0, 7.2], finish = "Paint a19a92" },
+  { u = [25.0, 0.0], v = [0.0, 7.2], out = 0.1, finish = "Sandstone ae937e" },
+  { u = [25.3, 27.6], v = [3.7, 6.6], out = 0.22, finish = "Paint d9dad4" },
+]
+boards = [{ u = [19.0, 24.6], v = [3.1, 6.9], board = 0.3, bay = 0.8, gap = "a19a92", colors = ["7b5a3c", "a19a92", "4f3a2a", "b08a62", "a19a92", "5d5249"] }]
+blocks = [{ u = [8.0, 29.0], v = [7.2, 7.75], out = [0.0, 1.1], finish = "Paint 4b4844" }]
+
+# Along Broadway.
+[[building.front]]
+lines = [[[-23496.0, 28348.5], [-23502.9, 28360.6]]]
+v = [0.0, 7.9]
+walls = [[8.0, "Paint 5d5b58"]]
+rows = [
+  { at = { n = 8, inset = [2.6, 0.6] }, v = 4.9, w = 1.2, h = 1.6, glass = "Office", frame = "2b2a29", lights = [1, 1] },
+  { at = [4.0, 7.6, 11.4], v = 0.3, w = 3.2, h = 2.5, glass = "Shop", frame = "6b4a2c", lights = [3, 1] },
+]
+panels = [
+  { u = [0.3, 1.7], v = [2.0, 3.0], out = 0.12, finish = "Paint 2f8f92" },
+  { u = [0.3, 1.7], v = [0.9, 1.9], out = 0.12, finish = "Paint d0b33a" },
+  { u = [3.4, 5.0], v = [3.1, 4.6], out = 0.12, finish = "Paint 1f2124" },
+  { u = [5.6, 7.8], v = [3.6, 4.3], out = 0.12, finish = "Paint 8d1f2c" },
+  { u = [7.8, 8.9], v = [3.6, 4.3], out = 0.12, finish = "Paint dededa" },
+]
+blocks = [{ u = [0.0, 0.0], v = [7.2, 7.75], out = [0.0, 1.1], finish = "Paint 4b4844" }]
+lamps = [{ at = { n = 4 }, v = 3.0, color = "2b2a29", candela = 90.0 }]
+
+[[building]]
+name = "Student house at Broadway and 16th Street"
+address = "1550 Broadway"
+evidence = """Photos of October 2025 from Broadway show the side along Broadway and
+the side toward the lawn.  The rear is assumed to be plain."""
+sources = [
+  "reference-images/cu-boulder-broadway/broadway-066.jpg",
+  "reference-images/cu-boulder-broadway/broadway-070.jpg",
+  "reference-images/cu-boulder-broadway/broadway-072.jpg",
+]
+side = "BrickTan b8a27c"
+coping = "Paint b5a68a"
+part = [{ at = [-23307.0, 28166.0], fronts = true, parapet = 0.7 }]
+
+# Along Broadway.
+[[building.front]]
+lines = [[[-23295.6, 28163.7], [-23312.3, 28176.1]]]
+v = [0.0, 10.3]
+walls = [[10.4, "BrickTan b8a27c"]]
+rows = [
+  { at = { centers = [10.4], each = 10, step = 1.35 }, v = 7.0, w = 0.95, h = 1.45, glass = "Home", frame = "ebe7dc", lights = [2, 3], recess = 0.1 },
+  { at = [1.9, 5.2, 8.4, 10.4, 12.4, 15.6, 18.9], v = 4.2, w = 0.8, h = 1.3, frame = "ebe7dc", lights = [2, 3], recess = 0.12, sill = "ConcretePanel c9bfa8" },
+  { at = [3.4, 16.9], v = 0.6, w = 1.7, h = 2.5, rise = 0.85, frame = "ebe7dc", lights = [3, 3], recess = 0.18, hood = { finish = "BrickTan c9b792", thick = 0.3, key = 0.15 } },
+  { at = [10.4], v = 0.2, w = 1.8, h = 2.9, rise = 0.9, kind = "door", frame = "7d2a2c", recess = 0.25, hood = { finish = "BrickTan c9b792", thick = 0.3, key = 0.15 } },
+]
+bands = [{ v = 9.0, steps = [[0.14, 0.12], [0.12, 0.22]], finish = "Paint b5a68a" }]
+lamps = [{ at = [12.6], v = 2.2, out = 0.25, color = "2a2421" }]
+
+# Toward the lawn.
+[[building.front]]
+lines = [[[-23301.9, 28155.3], [-23295.6, 28163.7]]]
+v = [0.0, 10.3]
+walls = [[10.4, "BrickTan b8a27c"]]
+rows = [
+  { at = [1.6, 5.2, 8.8], v = 7.0, w = 1.3, h = 1.4, frame = "ebe7dc", lights = [2, 3], recess = 0.12, sill = "ConcretePanel c9bfa8" },
+  { at = [1.6, 5.2, 8.8], v = 4.2, w = 1.3, h = 1.3, frame = "ebe7dc", lights = [2, 3], recess = 0.12, sill = "ConcretePanel c9bfa8" },
+  { at = [2.0, 8.4], v = 0.6, w = 2.2, h = 2.6, rise = 1.1, frame = "ebe7dc", lights = [3, 3], recess = 0.18, hood = { finish = "BrickTan c9b792", thick = 0.3, key = 0.15 } },
+]
+bands = [{ v = 9.0, steps = [[0.14, 0.12], [0.12, 0.22]], finish = "Paint b5a68a" }]
+
+[[building]]
+name = "Student house with a gambrel roof"
+address = "1500 block of Broadway"
+evidence = """Photos of October 2025 from Broadway show the roof, the dormers, the
+stucco, and the stone at the north end.  Trees hide the middle, where the windows
+are assumed to repeat.  The aerial of 2022 gives the plan."""
+sources = [
+  "reference-images/cu-boulder-broadway/broadway-074.jpg",
+  "reference-images/cu-boulder-broadway/broadway-076.jpg",
+  "aerial/DRAPP 2022",
+]
+side = "Stucco 746c67"
+coping = "Paint 5a5450"
+part = [
+  { at = [-23346.0, 28197.0], fronts = true, parapet = 0.0, height = 7.2, bare = true, outline = [[-23323.6, 28190.2], [-23354.9, 28213.0], [-23362.6, 28202.5], [-23331.3, 28179.7]] },
+]
+
+# Along Broadway.
+[[building.front]]
+lines = [[[-23323.6, 28190.2], [-23346.7, 28207.0]]]
+v = [0.0, 7.2]
+walls = [[1.0, "Stone 8a6a60"], [7.3, "Stucco 746c67"]]
+rows = [
+  { at = { n = 7, inset = [1.0, 1.9] }, v = 4.5, w = 1.05, h = 1.6, frame = "eceae4", sill = "Stone 9a7468", hood = { finish = "Stone 9a7468", thick = 0.25 } },
+  { at = { n = 7, inset = [1.0, 1.9] }, v = 1.5, w = 1.05, h = 1.6, frame = "eceae4", sill = "Stone 9a7468", hood = { finish = "Stone 9a7468", thick = 0.25 } },
+]
+gambrels = [{ u = [0.0, 38.7], v = [7.2, 11.0, 14.0], out = [-13.0, 0.0], run = 1.9, finish = "RoofShingle 4c4645", side = "SidingPainted 94796c", dormers = [2.8, 6.5, 10.2, 13.8, 17.5, 21.2, 24.9, 28.5, 32.2, 35.9], window = [1.05, 1.5], trim = "eceae4" }]
+
+# The stone end.
+[[building.front]]
+lines = [[[-23346.7, 28207.0], [-23354.9, 28213.0]]]
+v = [0.0, 7.2]
+walls = [[7.3, "Stone 8a6a60"]]
+rows = [
+  { at = { n = 3 }, v = 4.5, w = 1.05, h = 1.6, frame = "eceae4", sill = "Paint d8ccb8" },
+  { at = [2.6, 7.4], v = 1.3, w = 1.9, h = 1.7, frame = "eceae4", lights = [3, 2], sill = "Paint d8ccb8" },
+]
+lamps = [{ at = [0.6], v = 2.6, out = 0.25, color = "2a2421" }]
+
+# The south end.
+[[building.front]]
+lines = [[[-23331.3, 28179.7], [-23323.6, 28190.2]]]
+v = [0.0, 7.2]
+walls = [[7.3, "Stucco 746c67"]]
+rows = [
+  { at = [2.6, 4.0, 9.0, 10.4], v = 4.5, w = 1.05, h = 1.6, frame = "eceae4", sill = "Stone 9a7468" },
+  { at = [2.6, 4.0, 9.0, 10.4], v = 1.5, w = 1.05, h = 1.6, frame = "eceae4", sill = "Stone 9a7468", hood = { finish = "Stone 9a7468", thick = 0.25 } },
+]

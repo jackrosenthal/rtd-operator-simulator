@@ -241,9 +241,13 @@ impl Member {
                     scale: Vec3::ONE,
                 };
                 scene.set_transform(id, chain(body, chain(local, joint)));
-                if piece.colors.is_some()
-                    && let Some(f) = &mut scene.instance_mut(id).figure
-                {
+                let figure = &mut scene.instance_mut(id).figure;
+                if piece.colors.is_none() {
+                    // Only figures can have less light than the open air.
+                    let pose = self.pose;
+                    *figure = (sky < 1.0).then(|| Figure::new(pose));
+                }
+                if let Some(f) = figure {
                     f.sky = sky;
                 }
             }

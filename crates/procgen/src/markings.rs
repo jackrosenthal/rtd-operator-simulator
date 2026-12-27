@@ -4,7 +4,9 @@ use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use geo::{ConvexHull, MultiPoint};
 use glam::{DVec2, Vec2};
+use rtd_core::geo::project;
 use rtd_core::world::*;
 use rtd_core::{assets, geo};
 use rtd_render::{MaterialId, MeshData};
@@ -67,7 +69,17 @@ pub struct Plan {
     /// other legs of the same intersection.
     bricks: Vec<DVec2>,
     pub edges: Vec<EdgeIx>,
+    squares: Vec<Square>,
     origin: DVec2,
+}
+
+/// New asphalt where a rebuilt street meets others.
+struct Square {
+    /// One of the rebuilt roads, and the direction of that road.
+    road: EdgeIx,
+    along: DVec2,
+    /// Counterclockwise, in tile coordinates.
+    outline: Vec<DVec2>,
 }
 
 /// Meters out along the arm where the markings begin.
@@ -90,6 +102,31 @@ impl Plan {
         js.sort();
         js.dedup();
         let signalized = |arms: &[Arm]| arms.iter().any(|a| a.control == Control::Signal);
+        // New asphalt covers a junction from curb to curb, and stops in a
+        // straight cut across the side streets.
+        let square = |&j: &JunctionIx| {
+            let arms = b.arms(j).iter();
+            let arms: Vec<&Arm> = arms
+                .filter(|a| rebuilt(&g.edges[a.chain[0].0.ix()]))
+                .collect();
+            let corners: MultiPoint = arms
+                .iter()
+                .flat_map(|a| {
+                    let (p, t, half) = a.path.at(if a.breaks { clear(a) } else { 0.0 });
+                    [-half, half].map(|h| p - origin + t.perp() * h)
+                })
+                .map(|p| (p.x, p.y))
+                .collect();
+            let hull = corners.convex_hull();
+            let ring = hull.exterior().0.iter().skip(1);
+            let outline: Vec<DVec2> = ring.map(|c| DVec2::new(c.x, c.y)).collect();
+            (arms.len() > 1 && outline.len() > 2).then(|| Square {
+                road: arms[0].chain[0].0,
+                along: arms[0].path.at(0.0).1,
+                outline,
+            })
+        };
+        let squares = js.iter().filter_map(square).collect();
         let arms: Vec<(&Arm, bool)> = js
             .iter()
             .map(|&j| b.arms(j))
@@ -168,8 +205,18 @@ impl Plan {
             crosswalks,
             bricks,
             edges,
+            squares,
             origin,
         }
+    }
+
+    /// Whether new asphalt covers this place in a junction.
+    pub fn renewed(&self, p: DVec2) -> bool {
+        self.squares.iter().any(|s| {
+            let next = s.outline.iter().cycle().skip(1);
+            let mut sides = s.outline.iter().zip(next);
+            sides.all(|(&a, &b)| (b - a).perp_dot(p - a) >= 0.0)
+        })
     }
 
     /// Meters at the start and the end of an edge which junctions take.
@@ -193,6 +240,11 @@ pub struct Painter<'a> {
     pub out: &'a mut MeshData,
 }
 
+/// Gutters stay bare concrete.
+fn resurfaced(t: &Triangle) -> bool {
+    paved(t) && t.ground != Ground::Gutter
+}
+
 pub fn paved(t: &Triangle) -> bool {
     matches!(
         t.ground,
@@ -202,7 +254,7 @@ pub fn paved(t: &Triangle) -> bool {
 
 impl Painter<'_> {
     pub fn polygon(&mut self, m: MaterialId, p: &[DVec2], lift: f32) {
-        self.mapped(m, p, lift, &|p| p);
+        self.mapped(m, p, lift, &|p| p, paved);
     }
 
     /// Polygon of road paint which tires have worn by a share from 0 to 1.
@@ -239,11 +291,18 @@ impl Painter<'_> {
     }
 
     /// Polygon with the texture coordinates which `uv` finds for a corner.
-    fn mapped(&mut self, m: MaterialId, p: &[DVec2], lift: f32, uv: &dyn Fn(Vec2) -> Vec2) {
+    fn mapped(
+        &mut self,
+        m: MaterialId,
+        p: &[DVec2],
+        lift: f32,
+        uv: &dyn Fn(Vec2) -> Vec2,
+        on: fn(&Triangle) -> bool,
+    ) {
         let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
         glyphs::orient(&mut q);
         let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, uv(p), [1.0; 4])).collect();
-        self.drape.polygon(self.out, m, &c, lift, paved);
+        self.drape.polygon(self.out, m, &c, lift, on);
     }
 
     /// Band between two lateral offsets along a ribbon, both to the right of
@@ -256,7 +315,7 @@ impl Painter<'_> {
         offset: impl Fn(f64) -> (f64, f64),
         lift: f32,
     ) {
-        self.mapped_band(m, r, s, offset, lift, &|p| p);
+        self.mapped_band(m, r, s, offset, lift, &|p| p, paved);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -268,6 +327,7 @@ impl Painter<'_> {
         offset: impl Fn(f64) -> (f64, f64),
         lift: f32,
         uv: &dyn Fn(Vec2) -> Vec2,
+        on: fn(&Triangle) -> bool,
     ) {
         if s.1 - s.0 < 0.05 {
             return;
@@ -290,7 +350,7 @@ impl Painter<'_> {
         let mut prev = at(cuts[0]);
         for &x in &cuts[1..] {
             let next = at(x);
-            self.mapped(m, &[prev.0, prev.1, next.1, next.0], lift, uv);
+            self.mapped(m, &[prev.0, prev.1, next.1, next.0], lift, uv, on);
             prev = next;
         }
     }
@@ -386,9 +446,26 @@ pub fn middle_bus(e: &RoadEdge, i: usize) -> bool {
         }
 }
 
-/// Whether the street was repaved for center bus lanes in 2026.
-pub fn rebuilt(e: &RoadEdge) -> bool {
+fn has_middle_bus(e: &RoadEdge) -> bool {
     (0..e.lanes.len()).any(|i| middle_bus(e, i))
+}
+
+/// Whether the street was repaved for center bus lanes in 2026.  Includes the
+/// places on the open part of Colfax where the bus lane leaves the middle.
+pub fn rebuilt(e: &RoadEdge) -> bool {
+    // Broadway, and Albion Street behind the station at Colorado Boulevard;
+    // see docs/research/east-colfax.md.
+    const COLFAX: [(f64, f64); 2] = [(39.74008, -104.98740), (39.74013, -104.93952)];
+    let on_colfax = || {
+        let [a, b] = COLFAX.map(|(lat, lon)| project(lat, lon));
+        let along = (b - a).normalize();
+        let [p, q] = [e.points[0], e.points[e.points.len() - 1]].map(xy);
+        let mid = (p + q) / 2.0 - a;
+        (0.0..a.distance(b)).contains(&mid.dot(along))
+            && mid.perp_dot(along).abs() < 25.0
+            && (q - p).normalize_or_zero().dot(along).abs() > 0.9
+    };
+    has_middle_bus(e) || e.class == RoadClass::Primary && on_colfax()
 }
 
 /// Whether lane `i` or the next is an island that parts a bike lane from
@@ -852,6 +929,21 @@ pub fn paint(
             edge(painter, b, ix, &r, &drift, plan, full, m);
         }
     }
+    for q in plan.squares.iter().filter(|q| b.part(q.road) == part) {
+        // One lane without paths of tires, which cross in every direction here.
+        let uv = |_: Vec2| Vec2::new(1.05, 0.0);
+        painter.mapped(m.fresh, &q.outline, LIFT_LANE / 2.0, &uv, resurfaced);
+        // Tar seals the cuts across the side streets.
+        const TAR: f64 = 0.07;
+        let next = q.outline.iter().cycle().skip(1);
+        for (&a, &z) in q.outline.iter().zip(next) {
+            let d = (z - a).normalize_or_zero();
+            if d.dot(q.along).abs() > 0.7 {
+                let out = -d.perp() * TAR;
+                painter.polygon(m.sealant, &[a, z, z + out, a + out], LIFT_LANE / 2.0);
+            }
+        }
+    }
     if part == 0 {
         for c in &plan.crosswalks {
             if boulder::special_crosswalk(c.middle()) {
@@ -1113,6 +1205,7 @@ fn edge(
             let mut edges = g.nodes[n.ix()].edges.iter();
             edges.any(|&x| x != ix && rebuilt(&g.edges[x.ix()]))
         };
+        let on = |n: NodeIx| g.nodes[n.ix()].junction.is_none() && on(n);
         // Past the ends, to fill the wedge which opens where a street bends,
         // and past the middle, to meet the other direction.
         const PAST: f64 = 0.6;
@@ -1139,6 +1232,7 @@ fn edge(
                 |s| (-half(s) - past[0], half(s) + past[1]),
                 LIFT_LANE / 2.0,
                 &uv,
+                resurfaced,
             );
         }
     }
@@ -1156,6 +1250,7 @@ fn edge(
                         |s| (center(i, s) - w + 0.12, center(i, s) + w - 0.12),
                         LIFT_LANE,
                         &uv,
+                        paved,
                     );
                 }
             }
@@ -1167,6 +1262,7 @@ fn edge(
                     |s| (center(i, s) - w, center(i, s) + w),
                     LIFT_LANE,
                     &uv,
+                    paved,
                 );
             }
             LaneKind::Bike if l.turns & GREEN != 0 => {
@@ -1460,7 +1556,7 @@ fn edge(
     }
 
     // Half of the double yellow line between bus lanes in the middle.
-    if r.one_way && rebuilt(e) {
+    if r.one_way && has_middle_bus(e) {
         let i = if e.lanes[0].forward {
             0
         } else {

@@ -36,7 +36,7 @@ use crate::turns::{self, Bus, Done, Outcome};
 use crate::vertical::{self, Line};
 use crate::{
     abutments, apart, bends, boarding, busways, corners, curbing, ends, folds, geom, glide, ground,
-    halls, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
+    halls, hop, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
     strands, tiles, underpass, whole,
 };
 
@@ -47,7 +47,7 @@ const FEED_VERSION: u32 = 2;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 72;
+const GRAPH_VERSION: u32 = 73;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -2203,7 +2203,8 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let grader = tiles::Grader::new(&dem, &roads, &rails);
     grader.drape_footways(&mut roads, &mask);
     let grader = tiles::Grader::new(&dem, &roads, &rails);
-    let served = tiles::place_stops(&mut feed, &flats, &roads, &grader);
+    let added = hop::add_stops(&mut feed)?;
+    let served = tiles::place_stops(&mut feed, &flats, &roads, &grader, &added);
     pack::save(&pack_dir.join("network.bin"), &feed.network)?;
     let (riders, text) = ridership::build(&feed.network)?;
     pack::save(&pack_dir.join("ridership.bin"), &riders)?;

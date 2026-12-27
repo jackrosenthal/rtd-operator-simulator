@@ -253,6 +253,21 @@ pub struct RailEdge {
     pub speed_limit: Option<f32>,
 }
 
+/// Speed limit for trains, where the limit takes effect.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RailSpeedSign {
+    /// Track centerline at top of rail.
+    pub pos: [f32; 3],
+    /// Direction of travel, in radians counterclockwise from east.
+    pub heading: f32,
+    pub mph: u8,
+    /// Side and limit of the track which leaves the straight one at a switch.
+    pub branch: Option<(Side, u8)>,
+    pub commuter: bool,
+    /// Hangs on a pole of the wires between the tracks.
+    pub pole: bool,
+}
+
 pub const TERRAIN_CELLS: usize = 64;
 /// Cells of [`Tile::cover`] along a side.
 pub const COVER_CELLS: usize = 128;

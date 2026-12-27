@@ -64,6 +64,8 @@ pub struct Leg {
     turn: [f64; 2],
     fast: bool,
     slow: bool,
+    /// See [`super::Explore::pace`].
+    pub pace: usize,
 }
 
 impl Leg {
@@ -71,8 +73,8 @@ impl Leg {
         Wish {
             go: self.go.into(),
             turn: self.turn.into(),
-            fast: self.fast,
-            slow: self.slow,
+            fast: self.fast.into(),
+            slow: self.slow.into(),
             ..Wish::default()
         }
     }

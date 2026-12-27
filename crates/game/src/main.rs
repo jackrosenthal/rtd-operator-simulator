@@ -1,6 +1,7 @@
 //! Drive the buses and trains of the Regional Transportation District.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod added;
 mod app;
 mod benchmark;
 mod config;
@@ -8,11 +9,15 @@ mod data;
 mod devices;
 mod explore;
 mod files;
+mod fleet;
 mod headless;
+mod hop;
 mod input;
 mod job;
 mod log;
 mod play;
+mod race;
+mod ride;
 mod save;
 mod scenario;
 mod shopper;
@@ -102,7 +107,7 @@ struct Cli {
     reaction: f64,
     /// Write pictures of each shot behind the menu into a folder: the start, the
     /// middle, and the end.
-    #[arg(long, value_name = "FOLDER")]
+    #[arg(long, value_name = "FOLDER", group = "filmed")]
     menu_shots: Option<PathBuf>,
     /// Write a picture of each place where a drone flight can start into a folder.
     #[arg(long, value_name = "FOLDER")]
@@ -111,23 +116,32 @@ struct Cli {
     /// second.
     #[arg(long, requires = "places")]
     fly: bool,
-    /// With --menu-shots or --places, only these.
+    /// Write a picture of each vehicle type in each livery into a folder, for
+    /// the screen where the player picks one.
+    #[arg(long, value_name = "FOLDER", group = "filmed")]
+    vehicle_pictures: Option<PathBuf>,
+    /// With --menu-shots or --places, only these.  With --vehicle-pictures, only
+    /// these vehicle types.
     #[arg(long, value_delimiter = ',')]
     only: Vec<String>,
     /// With --menu-shots, write this many frames in a row instead, 60 to the
-    /// second, to look for flicker.  The resolution changes as in the game.
-    #[arg(long, value_name = "FRAMES", requires = "menu_shots")]
+    /// second, to look for flicker.  The resolution changes as in the game.  With
+    /// --vehicle-pictures, film that screen instead, at 30 frames to the second,
+    /// while the vehicle turns and changes the livery.
+    #[arg(long, value_name = "FRAMES", requires = "filmed")]
     film: Option<u32>,
     /// Draw the picture which the title shows while the city loads.
     #[arg(long, value_name = "FILE")]
     poster: Option<PathBuf>,
-    /// With --menu-shots, --places, or --poster, the quality.
+    /// With --menu-shots, --places, --vehicle-pictures, or --poster, the quality.
     #[arg(long, value_enum)]
     quality: Option<config::Preset>,
     /// With --screenshot, draw a screen of the game instead of the bare scene:
-    /// title, welcome, lessons, work, suggested, extras, explore, flight,
-    /// career, settings, controls, missing, play, pause, terminal, riders, duties, walk, bags, debrief, or a rider's ticket:
-    /// ticket-request, -screen, -printer, -reach, -aisle, -front, -taken, or -unhappy.
+    /// title, welcome, lessons, work, pick, suggested, extras, explore, flight,
+    /// race, rides, ride, ride-off, ride-end, career, settings, controls, missing,
+    /// play, pause, terminal, riders, duties, walk, bags, debrief, or a rider's
+    /// ticket: ticket-request, -screen, -printer, -reach, -aisle, -front, -taken,
+    /// or -unhappy.
     #[arg(long)]
     screen: Option<String>,
     /// Trips to drive on autopilot.
@@ -148,6 +162,8 @@ struct Cli {
     #[arg(long, value_name = "FILE", help_heading = "Development")]
     benchmark_part: Option<PathBuf>,
     #[command(flatten)]
+    race: race::film::FilmArgs,
+    #[command(flatten)]
     work: WorkArgs,
     /// Try every menu and key without a window, and save pictures to a folder.
     #[arg(long, value_name = "FOLDER")]
@@ -167,6 +183,17 @@ struct Cli {
     /// Meters along the trip where the vehicle appears.
     #[arg(long)]
     at: Option<f64>,
+    /// Look from a rider's window seat, close to a place in the vehicle: the car
+    /// from 0, and meters behind the front, below 0 on the left side.
+    #[arg(long, value_name = "CAR,METERS", value_parser = ride::trial::near, allow_hyphen_values = true)]
+    seat: Option<ride::trial::Near>,
+    /// Ride a trip from end to end without pictures, and report faults.
+    #[arg(long, help_heading = "Development")]
+    ride_check: bool,
+    /// Film a ride into a folder, 30 pictures to the second, for as long as
+    /// --after says.
+    #[arg(long, value_name = "FOLDER", help_heading = "Development")]
+    ride_film: Option<PathBuf>,
     /// Bring an incident about after a minute: low-air, flat-tire, blood, or
     /// spill.
     #[arg(long, value_parser = headless::trouble, help_heading = "Development")]
@@ -218,9 +245,15 @@ fn main() -> Result<()> {
         && cli.strip.is_none()
         && cli.rehearse.is_none()
         && cli.menu_shots.is_none()
+        && cli.vehicle_pictures.is_none()
+        && cli.race.race_pictures.is_none()
+        && !cli.race.race_check
+        && !cli.race.takes_part()
         && cli.poster.is_none()
         && cli.places.is_none()
         && !cli.autopilot
+        && !cli.ride_check
+        && cli.ride_film.is_none()
         && cli.walkthrough.is_none()
     {
         log::Copy::New
@@ -235,7 +268,8 @@ fn main() -> Result<()> {
     let dir = cli.data.dir;
     if let (Some(path), Some(screen)) = (&cli.screenshot, &cli.screen) {
         return headless::screen(
-            config, dir, &cli.work, screen, path, cli.size, cli.after, cli.costs,
+            config, dir, &cli.work, screen, path, cli.size, cli.after, cli.costs, cli.at, cli.seat,
+            cli.look,
         );
     }
     if let Some(folder) = cli.walkthrough {
@@ -273,6 +307,22 @@ fn main() -> Result<()> {
         };
         return explore::album::draw(config, dir, &order);
     }
+    if let Some(folder) = &cli.vehicle_pictures {
+        use show::portraits;
+        return match cli.film {
+            Some(n) => portraits::film(config, &dir, &cli.work, folder, n, cli.size),
+            None => portraits::draw(&config, &dir, &cli.work, folder, &cli.only),
+        };
+    }
+    if cli.race.race_check {
+        return race::film::check(&dir);
+    }
+    if cli.race.takes_part() {
+        return race::film::take_part(config, dir, &cli.race, cli.size);
+    }
+    if let Some(folder) = &cli.race.race_pictures {
+        return race::film::run(config, dir, folder, &cli.race, cli.film, cli.size);
+    }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);
     }
@@ -287,6 +337,7 @@ fn main() -> Result<()> {
             distance: cli.distance,
             after: cli.after,
             at: cli.at,
+            seat: cli.seat,
             trouble: cli.trouble,
             costs: cli.costs,
             frames: cli.frames,
@@ -297,6 +348,14 @@ fn main() -> Result<()> {
             strain: cli.strain,
         };
         return headless::screenshot(&catalog, &config, &cli.work, &shot);
+    }
+    if let Some(folder) = &cli.ride_film {
+        return ride::trial::film(
+            config, dir, &cli.work, folder, cli.size, cli.at, cli.seat, cli.after,
+        );
+    }
+    if cli.ride_check {
+        return ride::trial::check(&headless::catalog(&dir)?, &cli.work, cli.seat);
     }
     if cli.autopilot {
         let catalog = headless::catalog(&dir)?;

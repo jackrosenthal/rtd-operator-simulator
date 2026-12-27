@@ -1,0 +1,236 @@
+//! Low walls and railings along a line.
+
+use glam::{Vec2, Vec3};
+use serde::Deserialize;
+
+use super::super::Site;
+use super::foot;
+use crate::buildings::fronts::{Finish, Tone};
+use crate::kit::Skin;
+
+/// Meters between corners, so that long lines follow the ground.
+const STEP: f32 = 2.5;
+
+/// Wall whose middle follows a line, above the higher of the grounds beside.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Wall {
+    line: Vec<[f32; 2]>,
+    height: f32,
+    #[serde(default = "thick")]
+    thick: f32,
+    finish: Finish,
+    /// Flat stones on top, a little wider than the wall.
+    cap: Option<Finish>,
+    /// Height of a railing on top.
+    rail: Option<f32>,
+}
+
+fn thick() -> f32 {
+    0.45
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Rail {
+    line: Vec<[f32; 2]>,
+    #[serde(default = "waist")]
+    height: f32,
+    /// Level bars below the top one.
+    #[serde(default = "bars")]
+    bars: u32,
+    #[serde(default = "black")]
+    color: Tone,
+}
+
+fn waist() -> f32 {
+    1.07
+}
+
+fn bars() -> u32 {
+    2
+}
+
+fn black() -> Tone {
+    "1f2022".to_owned().try_into().unwrap()
+}
+
+/// A corner of the line, and the way left along the miter.
+struct Joint {
+    at: Vec2,
+    side: Vec2,
+    /// Meters from the start.
+    u: f32,
+}
+
+fn joints(line: &[[f32; 2]]) -> Vec<Joint> {
+    let line: Vec<Vec2> = line.iter().copied().map(Vec2::from).collect();
+    let mut points: Vec<Vec2> = line
+        .windows(2)
+        .flat_map(|w| {
+            let n = (w[0].distance(w[1]) / STEP).ceil().max(1.0) as usize;
+            let (a, z) = (w[0], w[1]);
+            (0..n).map(move |i| a.lerp(z, i as f32 / n as f32))
+        })
+        .collect();
+    points.extend(line.last());
+    let mut u = 0.0;
+    (0..points.len())
+        .map(|i| {
+            let at = points[i];
+            let before = at - points[i.saturating_sub(1)];
+            let after = points[(i + 1).min(points.len() - 1)] - at;
+            u += before.length();
+            let (p, q) = (before.normalize_or_zero(), after.normalize_or_zero());
+            let along = (p + q).normalize_or(Vec2::X);
+            let turn = along.dot(if q == Vec2::ZERO { p } else { q }).max(0.5);
+            Joint {
+                at,
+                side: along.perp() / turn,
+                u,
+            }
+        })
+        .collect()
+}
+
+fn start(line: &[[f32; 2]]) -> Vec2 {
+    line.first().copied().unwrap_or_default().into()
+}
+
+impl Wall {
+    pub(super) fn distance(&self, p: Vec2) -> f32 {
+        let pieces = self.line.windows(2);
+        let far = pieces.map(|w| crate::kit::segment(p, w[0].into(), w[1].into()).0);
+        far.fold(f32::MAX, f32::min)
+    }
+
+    pub(super) fn start(&self) -> Vec2 {
+        start(&self.line)
+    }
+
+    pub(super) fn draw(&self, s: &mut Site) {
+        /// How far a cap stands out, and the height.
+        const LIP: f32 = 0.05;
+        const SLAB: f32 = 0.09;
+        let half = self.thick / 2.0;
+        // Left foot, right foot, and top of the middle.
+        let cuts: Vec<(Joint, [f32; 2], f32)> = joints(&self.line)
+            .into_iter()
+            .map(|j| {
+                let ground = [1.0, -1.0].map(|k| {
+                    let p = foot(s, j.at + j.side * k * (half + 0.4));
+                    s.local(p).z
+                });
+                let top = ground[0].max(ground[1]) + self.height;
+                (j, ground.map(|z| z - 0.25), top)
+            })
+            .collect();
+        let origin = s.local(Vec3::ZERO).truncate();
+        let palette = &*s.lib.palette;
+        let wall = self.finish.skin(palette);
+        let cap = self.cap.unwrap_or(self.finish).skin(palette);
+        let (lip, slab) = if self.cap.is_some() {
+            (LIP, SLAB)
+        } else {
+            (0.0, 0.0)
+        };
+        let at = |j: &Joint, side: f32, z: f32| (origin + j.at + j.side * side).extend(z);
+        for out in [&mut s.near, &mut s.far] {
+            for w in cuts.windows(2) {
+                let [(a, fa, ta), (z, fz, tz)] = [&w[0], &w[1]];
+                for (i, side) in [half, -half].into_iter().enumerate() {
+                    // Ends from left to right as seen from this side.
+                    let mut ends = [(z, fz[i], *tz), (a, fa[i], *ta)];
+                    if side < 0.0 {
+                        ends.reverse();
+                    }
+                    let [(l, lf, lt), (r, rf, rt)] = ends;
+                    let step = if side > 0.0 { -1.0 } else { 1.0 };
+                    let uv = |j: &Joint, z: f32| Vec2::new(j.u * step, z);
+                    out.quad_uv(
+                        wall,
+                        [
+                            at(l, side, lf),
+                            at(r, side, rf),
+                            at(r, side, rt - slab),
+                            at(l, side, lt - slab),
+                        ],
+                        [uv(l, lf), uv(r, rf), uv(r, rt - slab), uv(l, lt - slab)],
+                    );
+                    if self.cap.is_some() {
+                        let wide = side + lip * side.signum();
+                        let edge = [
+                            at(l, wide, lt - slab),
+                            at(r, wide, rt - slab),
+                            at(r, wide, rt),
+                            at(l, wide, lt),
+                        ];
+                        out.quad(cap, edge);
+                    }
+                }
+                let wide = half + lip;
+                let top = [
+                    at(a, -wide, *ta),
+                    at(z, -wide, *tz),
+                    at(z, wide, *tz),
+                    at(a, wide, *ta),
+                ];
+                out.quad(cap, top);
+            }
+            if start(&self.line).distance(cuts[cuts.len() - 1].0.at) > 0.1 {
+                for (cut, side) in [(&cuts[0], half), (&cuts[cuts.len() - 1], -half)] {
+                    let (j, feet, top) = cut;
+                    let low = feet[0].min(feet[1]);
+                    out.quad(
+                        wall,
+                        [
+                            at(j, side, low),
+                            at(j, -side, low),
+                            at(j, -side, *top),
+                            at(j, side, *top),
+                        ],
+                    );
+                }
+            }
+        }
+        if let Some(height) = self.rail {
+            let feet: Vec<Vec3> = cuts.iter().map(|(j, _, top)| at(j, 0.0, *top)).collect();
+            rail(s, &feet, height, 1, black());
+        }
+    }
+}
+
+impl Rail {
+    pub(super) fn start(&self) -> Vec2 {
+        start(&self.line)
+    }
+
+    pub(super) fn draw(&self, s: &mut Site) {
+        let feet: Vec<Vec3> = joints(&self.line)
+            .iter()
+            .map(|j| s.local(foot(s, j.at)))
+            .collect();
+        rail(s, &feet, self.height, self.bars, self.color);
+    }
+}
+
+/// Posts at the feet, and level bars between.
+fn rail(s: &mut Site, feet: &[Vec3], height: f32, bars: u32, Tone(color): Tone) {
+    let skin = Skin::new(s.lib.palette.paint, color);
+    let up = Vec3::Z * height;
+    for w in feet.windows(2) {
+        s.near
+            .tube(skin, w[0] + up, w[1] + up, 0.026, 0.026, 6, false);
+        s.far
+            .tube(skin, w[0] + up, w[1] + up, 0.026, 0.026, 3, false);
+        for i in 1..=bars {
+            let v = up * (i as f32 / (bars + 1) as f32);
+            s.near
+                .tube(skin, w[0] + v, w[1] + v, 0.016, 0.016, 5, false);
+        }
+    }
+    for p in feet {
+        let low = *p - Vec3::Z * 0.1;
+        s.near.tube(skin, low, *p + up, 0.026, 0.026, 6, false);
+    }
+}

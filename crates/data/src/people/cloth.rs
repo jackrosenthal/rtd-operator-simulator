@@ -157,6 +157,39 @@ impl Pixels {
         }
     }
 
+    /// Lightens painted shadows at `spots` to the cloth around them.
+    pub fn lift(&mut self, spots: &[[f32; 4]]) {
+        for s in spots {
+            let inside = |p: &usize| within(s, uv(*p));
+            let area: Vec<usize> = (0..self.rgb.len()).filter(inside).collect();
+            let goal = luminance(median(area.iter().map(|&p| self.rgb[p]).collect()));
+            let mut share = vec![0.0; self.rgb.len()];
+            let mut low = share.clone();
+            for &p in &area {
+                (share[p], low[p]) = (1.0, luminance(self.rgb[p]));
+            }
+            blur(&mut share, 6);
+            blur(&mut low, 6);
+            for p in area {
+                self.rgb[p] *= (goal * share[p] / low[p].max(1e-3)).clamp(1.0, 10.0);
+            }
+        }
+    }
+
+    /// Paints skin over dark cloth at `spots`, which begin above that cloth.
+    pub fn undress(&mut self, spots: &[[f32; 4]]) {
+        for s in spots {
+            let inside = |r: [f32; 4]| (0..N).filter(move |&p| within(&r, uv(p)));
+            let top = inside([s[0], s[1], s[2], s[1] + 0.02]);
+            let skin = median(top.map(|p| self.rgb[p]).collect());
+            for p in inside(*s) {
+                if luminance(self.rgb[p]) < 0.7 * luminance(skin) {
+                    self.rgb[p] = skin;
+                }
+            }
+        }
+    }
+
     pub fn bytes(&self) -> Vec<u8> {
         self.rgb
             .iter()
@@ -398,7 +431,13 @@ pub fn dye(
                 let m = mean(plan.second[p]).lerp(mean(plan.first[p]), plan.mix[p]);
                 // Undertones of the old dye would spoil the new one.
                 let dyed = plan.first[p] != NONE && sheet == Sheet::Body && plan.first[p] != 0;
-                let keep = if dyed { 1.0 - 0.75 * plan.mix[p] } else { 1.0 };
+                let keep = if sheet == Sheet::Cards {
+                    0.3
+                } else if dyed {
+                    1.0 - 0.75 * plan.mix[p]
+                } else {
+                    1.0
+                };
                 let c = Vec3::splat(luminance(c) / luminance(m)).lerp(c / m, keep);
                 match sheet {
                     Sheet::Cards => shoulder(c),
@@ -567,6 +606,55 @@ fn areas(inside: impl Fn(usize) -> bool) -> Vec<Vec<usize>> {
 
 const FACE: Vec2 = Vec2::new(0.5, 0.30);
 
+/// Where hair ends on the layout which every head shares: the distance from
+/// the middle of the face, and the height, from the forehead to the nape.
+const HAIRLINE: [[f32; 2]; 13] = [
+    [0.0, 0.130],
+    [0.07, 0.135],
+    [0.11, 0.155],
+    [0.14, 0.200],
+    [0.165, 0.250],
+    [0.19, 0.295],
+    [0.22, 0.310],
+    [0.26, 0.315],
+    [0.30, 0.355],
+    [0.325, 0.410],
+    [0.38, 0.445],
+    [0.44, 0.460],
+    [0.5, 0.464],
+];
+
+/// 1 inside the hairline and 0 outside, with a soft edge.
+fn hairline(clipped: bool) -> Vec<f32> {
+    let nape = |p: usize| {
+        let x = (uv(p)[0] - 0.5).abs();
+        if clipped {
+            smoothstep(0.27, 0.34, x)
+        } else {
+            0.0
+        }
+    };
+    let mut near: Vec<f32> = (0..N)
+        .map(|p| {
+            let [u, v] = uv(p);
+            let x = (u - 0.5).abs();
+            let k = HAIRLINE.partition_point(|l| l[0] <= x).clamp(1, 12);
+            let ([x0, y0], [x1, y1]) = (HAIRLINE[k - 1], HAIRLINE[k]);
+            let line = y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+            f32::from(u8::from(v + 0.045 * nape(p) < line))
+        })
+        .collect();
+    let mut far = near.clone();
+    blur(&mut near, 14);
+    if clipped {
+        blur(&mut far, 30);
+        for (p, (n, f)) in near.iter_mut().zip(far).enumerate() {
+            *n += (f - *n) * nape(p);
+        }
+    }
+    near
+}
+
 fn head(
     list: &mut [Island],
     image: &mut Pixels,
@@ -659,8 +747,16 @@ fn head(
     let gap = ((luminance(hair) + 0.004) / (luminance(skin) + 0.004))
         .ln()
         .abs();
+    // Blond hair and fair skin look alike.
+    let alike = gap < 0.7;
+    let short = matches!(&*about.hair, "Short" | "Buzzed");
+    let within_line = hairline(short && !about.woman);
     let mut mix: Vec<f32> = (0..N)
         .map(|p| {
+            let light = (to(rgb[p], skin, 0.5) - to(rgb[p], hair, 0.6)).clamp(-14.0, 14.0);
+            if alike {
+                return light * 0.5;
+            }
             let uv = Vec2::new((p % SIZE) as f32, (p / SIZE) as f32) / SIZE as f32;
             // Hair never grows on the middle of the face, nor low on the
             // neck, and always on the crown.
@@ -668,18 +764,25 @@ fn head(
             let crown = smoothstep(0.17, 0.06, uv.y);
             let neck = smoothstep(0.50, 0.58, uv.y);
             let prior = 2.6 * smoothstep(0.75, 1.5, mid) - 1.6 + 3.0 * crown - 5.0 * neck;
-            let c = rgb[p];
-            let light = (to(c, skin, 0.5) - to(c, hair, 0.6)).clamp(-14.0, 14.0);
             light * 0.5 + prior
         })
         .collect();
-    blur(&mut mix, 2);
-    let sharp = if gap > 0.7 { 1.0 } else { 0.7 };
+    blur(&mut mix, if alike { 4 } else { 2 });
+    if alike {
+        // The picture only moves the line a little, and frays the edge.
+        let light: Vec<f32> = rgb.iter().map(|&c| (luminance(c) + 0.004).ln()).collect();
+        let mut low = light.clone();
+        blur(&mut low, 6);
+        for (p, m) in mix.iter_mut().enumerate() {
+            let strand = (8.0 * (light[p] - low[p])).clamp(-2.0, 2.0);
+            *m = 7.0 * (2.0 * within_line[p] - 1.0) + m.clamp(-2.0, 2.0) + strand;
+        }
+    }
     // Skin shows through shaved hair.
-    let shaved = gap > 0.7 && matches!(&*about.hair, "Short" | "Buzzed" | "Bald");
+    let shaved = !alike && (short || about.hair == "Bald");
     for (p, m) in mix.iter_mut().enumerate() {
         let uv = Vec2::new((p % SIZE) as f32, (p / SIZE) as f32) / SIZE as f32;
-        *m = 1.0 / (1.0 + (-*m * sharp).exp());
+        *m = 1.0 / (1.0 + (-*m).exp());
         // Lids, nostrils, and lips are dark, but are skin.
         let lips = ((uv - Vec2::new(0.5, 0.405)) / Vec2::new(0.055, 0.03)).length();
         let eyes = ((Vec2::new((uv.x - 0.5).abs(), uv.y) - Vec2::new(0.072, 0.285))
@@ -693,6 +796,14 @@ fn head(
                 (luminance(rgb[p]) - luminance(hair)) / (luminance(skin) - luminance(hair));
             *m = m.min(smoothstep(0.90, 0.20, through));
         }
+        // Bright strands deep in the hair are not skin.
+        let deep = smoothstep(0.9, 1.0, within_line[p]);
+        if short {
+            let crown = smoothstep(0.18, 0.15, uv.y) * smoothstep(0.17, 0.20, (uv.x - 0.5).abs());
+            *m += (1.0 - *m) * deep * crown;
+        } else {
+            *m += (smoothstep(0.05, 0.35, *m) - *m) * deep;
+        }
         if !haired {
             *m = 0.0;
         }
@@ -701,7 +812,8 @@ fn head(
     // 0 is skin, and 1 is hair.
     let mut first = vec![1u16; N];
     let mut second = vec![0u16; N];
-    // Scarves and ribbons in the hair are not dyed.
+    // Scarves and ribbons in the hair are not dyed.  Blond hair in the shade
+    // has the color of a ribbon.
     let mut ribbon: Vec<f32> = rgb
         .iter()
         .map(|&c| {
@@ -713,7 +825,7 @@ fn head(
     blur(&mut ribbon, 3);
     for p in 0..N {
         let y = (p / SIZE) as f32 / SIZE as f32;
-        if haired && (y < 0.2 || mix[p] > 0.5) {
+        if haired && !alike && (y < 0.2 || mix[p] > 0.5) {
             mix[p] *= smoothstep(0.7, 0.3, ribbon[p]);
         }
     }
@@ -899,12 +1011,34 @@ fn torso(list: &mut [Island], image: &Pixels, about: &About, dyes: &Dyes) -> Pla
                     // Prints and buttons keep their color.
                     let l = ((luminance(c) + 0.004) / (luminance(mean) + 0.004)).ln();
                     let dark = smoothstep(0.04, 0.004, luminance(c).min(luminance(mean)));
-                    let d = chroma(c).distance(chroma(mean)) / (0.10 + 0.16 * dark);
+                    let mut off = chroma(c) - chroma(mean);
+                    // Folds of bright cloth are deeper in color, and dark.
+                    let hue = chroma(mean) - 1.0 / 3.0;
+                    let hue = hue / hue.length().max(0.03);
+                    off -= hue * off.dot(hue).max(0.0) * smoothstep(0.0, -0.4, l);
+                    let d = off.length() / (0.10 + 0.16 * dark);
                     let l = (l / 2.4).max(-l / 3.4);
                     1.0 - smoothstep(0.8, 1.25, d.max(l))
                 }
                 _ => 0.0,
             };
+        }
+    }
+    // Where a top and trousers touch, a texel goes with the cloth it looks like.
+    let garment = |k: u16| k == 1 || k == 3;
+    for _ in 0..8 {
+        let was = first.clone();
+        for p in SIZE..N - SIZE {
+            let own = was[p];
+            let fits = |k: u16| near(rgb[p], means[k as usize]);
+            if !garment(own) || fits(own) {
+                continue;
+            }
+            let around = [p - 1, p + 1, p - SIZE, p + SIZE];
+            let other = |&q: &usize| was[q] != own && garment(was[q]) && fits(was[q]);
+            if let Some(q) = around.into_iter().find(other) {
+                (first[p], second[p], mix[p]) = (was[q], second[q], mix[q]);
+            }
         }
     }
     let mut print = vec![false; N];

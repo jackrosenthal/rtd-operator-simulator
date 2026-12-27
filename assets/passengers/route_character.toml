@@ -92,6 +92,8 @@ ridership_2024 = { title = "RTD stop-level ridership, September 2024 weekday sch
 ridership_2025 = { title = "RTD monthly boardings by route, January-September 2025, captured from the RTD dashboard", url = "https://joe-for-rtd.pages.dev/data.html" }
 gtfs = { title = "RTD GTFS, version Sep26-37508-26-27-20261222-123606", url = "https://www.rtd-denver.com/files/gtfs/google_transit.zip" }
 acs = { title = "American Community Survey 2019-2023, tables C16001 and B16001", url = "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/" }
+hop_city = { title = "City of Boulder, HOP bus", url = "https://bouldercolorado.gov/services/hop-bus" }
+hop_feed = { title = "Via Mobility Services, public GTFS feed of the HOP, version 20260917", url = "https://passio3.com/viaboulder/passioTransit/gtfs/google_transit.zip" }
 osm = { title = "OpenStreetMap places within 260 m of the stop", url = "https://www.openstreetmap.org/copyright" }
 owner_account = { title = "Project owner's account" }
 judgment = { title = "Researcher's estimate, without a direct source" }
@@ -4815,6 +4817,51 @@ events = [
 ]
 remarks = [
   { text = "Feel that?  That's just a breeze up here.", near = "Washington", confidence = "assumed", source = "judgment" },
+]
+
+[[route]]
+route = "HOP"
+id = "HOP"
+summary = "The HOP, a loop through CU, the Hill, Pearl Street, and Twenty Ninth Street.  Students ride a few stops to class, shoppers and diners ride between the two shopping streets, and few stay on for long."
+confidence = "inferred"
+source = "hop_feed, hop_city, osm"
+regulars = 1.0
+chattiness = 1.0
+crowd_noise = 1.1
+ages = { young-adult = 2.4 }
+belongings = { backpack = 1.6, laptop = 2.2, bicycle = 1.2, skateboard = 3.0, suitcase = 0.3 }
+purposes = { work-commute = 0.8, night-shift = 0.3, school = 0.6, college = 4.6, shopping = 1.8, leisure = 2.0, airport-departure = 0.1, airport-arrival = 0.1, airport-work = 0.1, shelter = 0.5 }
+destinations = [
+  { stop = "161578", name = "UMC", share = 0.13, am_share = 0.22, places = ["University Memorial Center"], draws = ["college", "leisure"], confidence = "assumed", source = "hop_feed, osm" },
+  { stop = "25127", name = "18th St & Euclid Ave", share = 0.12, am_share = 0.22, places = ["University of Colorado Boulder (Main Campus)"], draws = ["college"], confidence = "assumed", source = "hop_feed, osm" },
+  { stop = "19825", name = "Downtown Boulder Station Gate J", share = 0.11, am_share = 0.10, places = ["Pearl Street Mall"], draws = ["transfer", "shopping", "leisure"], confidence = "assumed", source = "hop_city, osm" },
+  { stop = "16632", name = "Spruce St & Broadway", share = 0.10, am_share = 0.08, places = ["Pearl Street Mall", "Hotel Boulderado"], draws = ["shopping", "leisure", "work-commute"], confidence = "assumed", source = "hop_feed, osm" },
+  { stop = "33087", name = "29th St & Walnut St", share = 0.10, am_share = 0.06, places = ["Twenty Ninth Street"], draws = ["shopping", "leisure"], confidence = "assumed", source = "hop_feed, osm" },
+  { stop = "33079", name = "College Ave & 13th St", share = 0.08, am_share = 0.05, places = ["The Hill"], draws = ["leisure", "college"], confidence = "assumed", source = "hop_feed, osm" },
+]
+moods = [
+  { bands = ["am-peak", "midday"], text = "Full at the change of classes, and half empty a few stops later.", confidence = "assumed", source = "judgment" },
+  { bands = ["evening", "late"], text = "Friends ride between the Hill and Pearl Street for dinner and shows.", confidence = "assumed", source = "judgment" },
+]
+situations = [
+  { kind = "standing-load", bands = ["am-peak", "midday", "pm-peak"], rate = 1.6, evidence = "The buses are 29 to 37 feet long, and boardings double during a semester.", confidence = "inferred", source = "hop_city" },
+  { kind = "connecting-riders", rate = 1.0, evidence = "The clockwise bus stops inside Downtown Boulder Station.", confidence = "inferred", source = "hop_city" },
+  { kind = "thanks-operator", rate = 1.2, evidence = "Students thank their bus operators.", confidence = "assumed", source = "judgment" },
+  { kind = "bike-on-rack", rate = 1.2, evidence = "Boulder riders bring bicycles.", confidence = "assumed", source = "judgment" },
+]
+topics = [
+  { text = "Clockwise or counterclockwise", confidence = "assumed", source = "hop_feed" },
+  { text = "The quiet electric buses", confidence = "assumed", source = "hop_city" },
+  { text = "Dinner on Pearl Street", confidence = "assumed", source = "judgment" },
+]
+events = [
+  { event = "cu-football", boardings = 1.4, note = "The route stops beside Folsom Field.", confidence = "assumed", source = "hop_feed" },
+]
+remarks = [
+  { text = "Wrong way around.  Oh well, it's a loop.", confidence = "assumed", source = "hop_feed" },
+  { text = "I can hear myself think on this one.", confidence = "assumed", source = "hop_city" },
+  { text = "Class in eight minutes.  We'll make it.", near = "Euclid", confidence = "assumed", source = "judgment" },
+  { text = "Next stop, tacos.", near = "Pearl", confidence = "assumed", source = "judgment" },
 ]
 
 [[route]]

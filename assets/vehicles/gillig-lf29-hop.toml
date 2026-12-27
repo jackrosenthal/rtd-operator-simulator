@@ -1,0 +1,77 @@
+# Fleet numbers: photos, 2025 (confirmed)
+# Maker: photos, and https://www.greaterdenvertransit.com/boulder-hop/ (confirmed)
+# Model years: assumed
+# Size, seats, weight, engine: as gillig-lf29-3000.toml, the same body (inferred)
+id = "gillig-lf29-hop"
+name = "Gillig Low Floor 29-foot (HOP)"
+manufacturer = "Gillig"
+model = "Low Floor 29'"
+model_years = "2010s"
+class = "transit-bus"
+fleet_numbers = ["16", "20-21", "29"]
+length = 9.45
+width = 2.59
+height = 2.92
+floor_height = 0.38
+curb_mass = 9700.0
+gross_mass = 14000.0
+seats = 26
+standees = 20
+wheelchair_positions = 2
+
+[[axles]]
+offset = 2.24
+track = 2.17
+wheel_radius = 0.48
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 6.38
+track = 1.94
+wheel_radius = 0.48
+steered = false
+driven = true
+dual = true
+
+[[doors]]
+offset = 0.95
+width = 1.1
+right_side = true
+kind = "swing-in"
+mobility_aid = "ramp"
+
+[[doors]]
+offset = 5.24
+width = 0.98
+right_side = true
+kind = "swing-out"
+
+[powertrain]
+type = "diesel"
+engine = "Cummins L9"
+# inferred: common 280 hp, 900 lb-ft transit rating
+power = 209000.0
+peak_torque = 1220.0
+idle_rpm = 700.0
+max_rpm = 2200.0
+# assumed
+transmission = "ZF EcoLife 6AP1400B, 6-speed automatic with retarder"
+# confirmed for the EcoLife 1: https://en.wikipedia.org/wiki/ZF_EcoLife
+gears = [3.364, 1.909, 1.421, 1.0, 0.72, 0.615]
+# assumed
+final_drive = 5.38
+
+[performance]
+# assumed
+top_speed = 29.0
+# Peak launch at full throttle with every seat taken.  A 12 m city bus peaked
+# at 1.9 to 2.2 m/s2: https://pmc.ncbi.nlm.nih.gov/articles/PMC10058401/
+acceleration = 1.9
+# inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
+service_brake = 4.2
+# assumed: ABS-limited stop on dry pavement.
+emergency_brake = 5.8
+# inferred from the wheelbase ratio to the 40-foot bus
+turning_radius = 9.5

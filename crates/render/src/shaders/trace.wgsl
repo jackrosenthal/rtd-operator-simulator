@@ -92,8 +92,12 @@ fn shade_hit(hit: RayIntersection, o: vec3f, d: vec3f, noise: f32) -> vec3f {
     if m.surfaces.x != NONE {
         albedo *= flat_color(m.surfaces.x);
     }
-    if m.maps.x != NONE { albedo *= sample_image(m.maps.x, t.uv, lod.x * vec2f(1.0, 0.0), lod.y * vec2f(0.0, 1.0), true).rgb; }
     var emissive = m.emissive * inst.emissive;
+    if m.maps.x != NONE {
+        let c = sample_image(m.maps.x, t.uv, lod.x * vec2f(1.0, 0.0), lod.y * vec2f(0.0, 1.0), true);
+        albedo *= c.rgb;
+        if (m.flags & MAT_LIT_BY_ALPHA) != 0u { emissive *= c.a; }
+    }
     if m.maps.w != NONE { emissive *= sample_image(m.maps.w, t.uv, lod.x * vec2f(1.0, 0.0), lod.y * vec2f(0.0, 1.0), true).rgb; }
     if m.kind == KIND_WINDOW || m.kind == KIND_FACADE {
         var glass = 1.0;

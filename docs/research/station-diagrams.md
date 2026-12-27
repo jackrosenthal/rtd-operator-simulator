@@ -32,10 +32,10 @@ No drawing gives a speed limit, a bus length, or a rule on passing.
 | Union Station gates B1, B12, B20, and B21 | Yes: all four are separate marked gates in the ring's sequence.  The drawing gives their places, and no routes or bus lengths. |
 | Civic Center's name on signs | No.  The drawing says "Civic Center Station" and "CCS", and shows no signs.  See [visual-places.md](visual-places.md) for the renaming. |
 | Airport bus circulation | Yes: in at Terminal West, east on T-1 Road past gates 6 to 10, right, and out at Terminal East.  Buses recover in the Commercial Vehicle Holding Area. |
-| Boulder garage interior | Mostly: doors, direction of travel, and work areas.  Lanes have no numbers. |
+| Boulder garage interior | Mostly: doors, direction of travel, columns, and work areas.  The drawing has no lanes: the Blueprint's site plan numbers 22, and three fit between two columns. |
 | Downtown Boulder interior | In plan: a one-way busway from Walnut St to Canyon Blvd, and the break room.  No finishes or heights. |
 | Boulder Junction interior | In plan: six gates around an island, clockwise, and a two-way ramp from Junction Pl. |
-| Garage yard layouts | Three of seven.  East Metro and Boulder show the way buses move.  Platte shows the layout without arrows.  The four Transdev garages are not among the 26. |
+| Garage yard layouts | Three of seven.  East Metro and Boulder show the way buses move, and the Blueprint's site plans show the buses in each lane.  Platte shows the layout without arrows: the Blueprint's plan adds the lanes and the way the buses face, and tire marks on aerial photos show the turns.  The four Transdev garages are not among the 26. |
 
 ## What each drawing settles
 
@@ -57,9 +57,9 @@ No drawing gives a speed limit, a bus length, or a rule on passing.
 | I-25 & Broadway Station, gates and access | Eight gates which the feed lacks, direction, four staging spots, and restroom |
 | Nine Mile Station | Gate E, direction, ramp to southbound I-225, and two restrooms |
 | Auraria Layover Area | Layover on 11th St for 6 and 43 |
-| Platte Garage | Six driveways, outdoor row, and the two relief lots |
-| East Metro Garage | One-way path around the lanes, and layover at Row 38 |
-| Boulder Garage | One-way path, and entrance and exit doors |
+| Platte Garage | Six driveways, outdoor rows, shop, and the two relief lots; built in [garages.toml](../../assets/network/garages.toml) |
+| East Metro Garage | One-way path around the lanes, columns, wash, repair bays, and layover at Row 38; built in [garages.toml](../../assets/network/garages.toml) |
+| Boulder Garage | One-way path, entrance and exit doors, wash, pits, repair bays, administration, and lots; built in [garages.toml](../../assets/network/garages.toml) |
 | HOV Lanes | Hours by direction |
 | Downtown Denver: North I-25 Bus/HOV Lane | Old bus entrances and exits near 58th Ave and 70th Ave |
 
@@ -107,7 +107,13 @@ and PD.  Take their paths from GTFS.
 ## Still unknown
 
 - Longest bus at each gate, apart from the April 2025 guide's notes
-- Lane numbers and arrows at Platte, and lane direction at East Metro
+- At Platte, the numbers of the outdoor lanes, how buses reach the back of the hall's
+  lanes, and how buses leave lanes 27 to 40, which face a wall without doors on the
+  plan.  The game parks buses there, and starts no shift.
+- Number of the northernmost lane at East Metro: the Blueprint's plan starts at 2, with
+  one more lane beside
+- Where Row 38 lies at East Metro: the drawing puts layovers along the south wall, where
+  the Blueprint's plan has lanes 39 and 40
 - Yards of the four Transdev garages
 - Where S-1 stands at Boulder Junction: the drawing puts the gate north of Pearl St,
   and the feed's stop is about 115 m south

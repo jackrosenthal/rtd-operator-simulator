@@ -121,10 +121,14 @@ const TRAINING: Scenario = Scenario {
 pub fn training(catalog: &Catalog, today: Date, lot: bool) -> Result<Job> {
     let specs = &catalog.schedule.curated.specs;
     let spec = specs.iter().position(|s| s.id == "gillig-lf40-6300");
+    let spec = spec.map(|i| SpecIx(i as u16));
     let job = TRAINING.job(catalog, today)?;
+    let day = catalog.schedule.day(job.date);
+    let work = spec.zip(day.find(job.block, job.block_date));
     Ok(Job {
         begin: if lot { Begin::Lot } else { job.begin },
-        spec: spec.map(|i| SpecIx(i as u16)),
+        spec,
+        numbers: work.map_or_else(Vec::new, |(s, v)| crate::fleet::numbers(&day, v, s, None)),
         ..job
     })
 }
@@ -144,6 +148,7 @@ impl Scenario {
             headsign: headsign.map(Into::into),
             vehicle: None,
             livery: None,
+            number: Vec::new(),
             weather: self.weather,
             report: false,
             seed: None,

@@ -374,12 +374,15 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
                 at(s, y, BENCH),
                 at(s, y, 1.55),
                 at(s, 0.48, 1.85),
-                at(s, 0.48, 2.12),
+                at(s, 0.48, TOP),
             ],
             0.10,
         );
     }
     pole(b, &[at(6.34, -0.48, FLOOR), at(6.34, -0.48, TOP)], 0.0);
+    for (s, y) in [(4.75, 0.48), (5.95, 0.48), (7.05, 0.48), (6.34, -0.48)] {
+        fitting(b, at(s - 0.035, y, 2.12), at(s + 0.035, y, 2.12), 0.026);
+    }
     // Heater under the rear wall, and grilles along the ceiling.
     b.set(Mat::Alloy, 0xb9b8b2);
     b.block(

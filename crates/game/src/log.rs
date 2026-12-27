@@ -44,7 +44,7 @@ pub fn start(copy: Copy, folder: &Path, messages: Option<&str>) {
     let filter = |usual| EnvFilter::new(messages.unwrap_or(usual));
     let console = fmt::layer()
         .with_writer(std::io::stderr)
-        .with_filter(filter("warn,rtd_sim=info"));
+        .with_filter(filter("warn,renet=off,renetcode=off,rtd_sim=info"));
     let file = (copy != Copy::Off).then(|| create(folder, copy == Copy::New));
     let (file, failure) = match file {
         Some(Ok(f)) => (Some(f), None),
@@ -56,7 +56,9 @@ pub fn start(copy: Copy, folder: &Path, messages: Option<&str>) {
         fmt::layer()
             .with_ansi(false)
             .with_writer(Mutex::new(f))
-            .with_filter(filter("warn,rtd_sim=info,rtd_render=info,rtd_audio=info"))
+            .with_filter(filter(
+                "warn,renet=off,renetcode=off,rtd_sim=info,rtd_render=info,rtd_audio=info",
+            ))
     });
     tracing_subscriber::registry()
         .with(console)
