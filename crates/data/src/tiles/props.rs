@@ -473,7 +473,7 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
     let roads = env.input.roads;
     let drivable = |e: u32| {
         let a = &roads.edges[e as usize].attr;
-        a.class.drivable() && !a.tunnel && !a.bridge
+        a.class.drivable() && !a.tunnel
     };
     let track = |n: usize| matches!(roads.nodes[n].control, Control::RailCrossing { .. });
     for (i, n) in roads.nodes.iter().enumerate() {
@@ -488,16 +488,23 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
             }
             // Back along the street, to the next junction.
             let mut line = vec![n.p];
+            let mut heights: Vec<f64> = Vec::new();
+            // Where each piece begins, and whether the piece leads away.
+            let mut pieces: Vec<(f64, u32, bool)> = Vec::new();
             let (mut e, mut at) = (first, i);
             let mut long = 0.0;
             let between = loop {
                 let next = &roads.edges[e as usize];
                 let forward = next.attr.from.ix() == at;
                 let more = next.pts.len() - 1;
+                pieces.push((long, e, forward));
+                heights.pop();
                 if forward {
                     line.extend(&next.pts[1..]);
+                    heights.extend(&next.z);
                 } else {
                     line.extend(next.pts[..more].iter().rev());
+                    heights.extend(next.z.iter().rev());
                 }
                 at = if forward {
                     next.attr.to
@@ -511,18 +518,37 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
                 }
                 let on = roads.nodes[at].edges.iter().copied();
                 let on: Vec<u32> = on.filter(|o| *o != e && drivable(*o)).collect();
+                let back = line[line.len() - 1] - line[line.len() - 2];
+                let leads = |o: u32| {
+                    let e = &roads.edges[o as usize];
+                    let (n, away) = (e.pts.len(), e.attr.from.ix() == at);
+                    let ahead = if away {
+                        e.pts[1] - e.pts[0]
+                    } else {
+                        e.pts[n - 2] - e.pts[n - 1]
+                    };
+                    let comes = e.attr.lanes.iter().any(|l| l.forward != away);
+                    (
+                        ahead.normalize_or_zero().dot(back.normalize_or_zero()),
+                        comes,
+                    )
+                };
                 match on[..] {
                     [o] if long < TOGETHER => e = o,
+                    // A median begins.
+                    [a, b] if long < TOGETHER && leads(a).0.min(leads(b).0) > 0.8 => {
+                        match (leads(a).1, leads(b).1) {
+                            (true, false) => e = a,
+                            (false, true) => e = b,
+                            _ => break false,
+                        }
+                    }
                     _ => break false,
                 }
             };
             if between {
                 continue;
             }
-            let half = edge.attr.width() as f64 / 2.0;
-            let two_way = edge.attr.lanes.iter().any(|l| l.forward == away);
-            // Meters from the middle of the street to the arm's end.
-            let end = if two_way { 0.4 } else { 0.6 - half };
             let cum = geom::cumulative(&line);
             let room = |p: DVec2, z: f64| env.beside_train(p, z, 8.0).map_or(8.0, |t| t.0);
             let most = FAR.min(long - 1.0);
@@ -530,17 +556,28 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
             let places = places.take_while(|s| *s < most).map(|s| {
                 let (p, back) = geom::point_at(&line, &cum, s);
                 let right = geom::left(back);
+                let piece = pieces.iter().rfind(|q| q.0 <= s).unwrap_or(&pieces[0]);
+                let street = &roads.edges[piece.1 as usize].attr;
+                let half = street.width() as f64 / 2.0;
+                let two_way = street.lanes.iter().any(|l| l.forward == piece.2);
+                // Meters from the middle of the street to the arm's end.
+                let end = if two_way { 0.4 } else { 0.6 - half };
+                // Under a bridge, the surface lies far below the street.
+                let level = |p: DVec2| match street.bridge {
+                    true => geom::lerp_at(&cum, &heights, s),
+                    false => env.grader.surface(p),
+                };
                 let beside = (0..5)
                     .map(|k| p + right * (half + 1.0 + 0.5 * f64::from(k)))
                     .find(|q| !env.on_street(*q, 0.2));
                 let mast = beside.unwrap_or(p + right * (half + 1.0));
-                let z = env.grader.surface(p);
+                let z = level(p);
                 let tip = p + right * end;
                 let arm = (0..=8)
                     .map(|k| room(mast.lerp(tip, f64::from(k) / 8.0), z))
                     .fold(f64::MAX, f64::min);
                 let spare = (room(mast, z) - ROOM[0]).min(arm - ROOM[1]);
-                (spare, mast, back, beside.is_some())
+                (spare, mast, back, beside.is_some(), level(mast))
             });
             // Another street may join right behind the crossing.  A mast in the
             // corner, closer to the track, beats one in that street.
@@ -551,8 +588,7 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
                 let best = clear.or_else(|| places.iter().max_by(|a, b| a.0.total_cmp(&b.0)));
                 best.copied()
             });
-            if let Some((_, mast, back, _)) = best {
-                let z = env.grader.surface(mast);
+            if let Some((_, mast, back, _, z)) = best {
                 out.put(mast, z, back, PropKind::CrossingGate);
             }
         }
