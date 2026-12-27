@@ -791,6 +791,14 @@ pub fn pairs(
         .collect()
 }
 
+/// 1 for a lane right of all traffic, -1 for one to the left, and 0 for one in
+/// between.  `flip` looks against the edge.
+fn curb(e: &RoadEdge, lane: usize, flip: bool) -> i32 {
+    let any = |lanes: &[Lane]| i32::from(lanes.iter().any(|l| travel(l.kind)));
+    let side = any(&e.lanes[..lane]) - any(&e.lanes[lane + 1..]);
+    if flip { -side } else { side }
+}
+
 /// Shift that takes each lane of `a` to the lane of `b` past `node`.
 fn matched(a: &RoadEdge, b: &RoadEdge, node: NodeIx, slip: Option<Side>) -> Vec<f64> {
     /// Farthest that a lane moves, in meters.
@@ -807,6 +815,7 @@ fn matched(a: &RoadEdge, b: &RoadEdge, node: NodeIx, slip: Option<Side>) -> Vec<
         }
         let same = (0..b.lanes.len())
             .filter(|&j| b.lanes[j].kind == l.kind && (b.lanes[j].forward != flip) == l.forward)
+            .filter(|&j| curb(a, i, false) * curb(b, j, flip) >= 0)
             .map(|j| aside(i, j))
             .min_by(|x, y| x.abs().total_cmp(&y.abs()));
         if let Some(by) = same {
@@ -1255,6 +1264,17 @@ mod tests {
         (c.from, c.to) = (NodeIx(2), NodeIx(3));
         let on = [(0, 0), (1, 1), (2, 2), (3, 3)];
         assert_eq!(pairs(&b, &c, NodeIx(2), false, None), on);
+    }
+
+    #[test]
+    fn a_shoulder_stays_at_the_curb() {
+        // Canyon Boulevard at Broadway in Boulder, westbound.
+        let mut before = street(0, 1, &[true, true, true]);
+        let mut beyond = street(1, 2, &[true, true, true]);
+        before.lanes[0].kind = LaneKind::Shoulder;
+        beyond.lanes[2].kind = LaneKind::Shoulder;
+        let shift = matched(&beyond, &before, NodeIx(1), None);
+        assert!(shift[2].abs() < 0.1, "{shift:?}");
     }
 
     #[test]
