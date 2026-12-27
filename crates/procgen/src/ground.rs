@@ -602,7 +602,7 @@ fn mesh(
         if ground == Ground::Shoulder {
             if cliffs.is_some() {
                 (material, look) = (m.scree, Look::Grit);
-            } else if tile.cover_at(center.x, center.y).is_some_and(|v| v > 0.8) {
+            } else if cover == Cover::Lush {
                 (material, look) = (m.grass, Look::GreenVerge);
             }
         }
@@ -934,10 +934,13 @@ fn mesh(
                 }
                 Look::Verge | Look::GreenVerge => {
                     let inner = pavement[place(i) as usize];
-                    let green = look == Look::GreenVerge;
-                    let [r, g, b, a] = tint(if green { Look::Turf } else { Look::Dry }, at);
-                    let k = if green { 1.0 } else { VERGE_SHADE };
-                    let [r, g, b] = [r, g, b].map(|v| (v as f32 * k) as u8);
+                    let [r, g, b, a] = if look == Look::GreenVerge {
+                        turf(tile, Look::Field, origin, p.truncate())
+                    } else {
+                        let [r, g, b, a] = tint(Look::Dry, at);
+                        let [r, g, b] = [r, g, b].map(|v| (v as f32 * VERGE_SHADE) as u8);
+                        [r, g, b, a]
+                    };
                     [r, g, b, if inner { 0 } else { a }]
                 }
                 // Darker than old city streets in photos.
@@ -2014,6 +2017,8 @@ fn cut(
         let t = &t;
         if fine && abreast.fast(t) {
             abreast.part(&mut cutter, *t, &mut out);
+        } else if t.ground == Ground::Shoulder {
+            open.push(*t);
         } else if !matches!(t.ground, Ground::Land(k) if surveyed(k)) {
             out.push((*t, Cover::Dry));
         } else if fine {
@@ -2054,7 +2059,7 @@ fn cut(
     levels.clear();
     for t in open {
         let spots = t.v.map(|i| cutter.positions[i as usize].truncate());
-        if built(spots.iter().sum::<Vec2>() / 3.0) {
+        if t.ground != Ground::Shoulder && built(spots.iter().sum::<Vec2>() / 3.0) {
             out.push((t, Cover::Dry));
             continue;
         }
