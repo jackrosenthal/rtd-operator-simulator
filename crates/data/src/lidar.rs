@@ -18,8 +18,12 @@ use crate::dem::dam_crest;
 use crate::geom;
 use crate::imagery::project::utm;
 
-/// Blocks of 10 km with the canyons that buses climb.
-const BLOCKS: [&str; 5] = ["x45y443", "x46y443", "x47y443", "x46y444", "x47y444"];
+/// Blocks of 10 km: first those with the canyons that buses climb, and then those
+/// with underpasses for paths alone.
+const BLOCKS: [&str; 7] = [
+    "x45y443", "x46y443", "x47y443", "x46y444", "x47y444", "x48y443", "x48y444",
+];
+const CANYONS: usize = 5;
 const FOLDER: &str = "dem/1m";
 const URL: &str =
     "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CO_DRCOG_2020_B20/TIFF";
@@ -69,6 +73,17 @@ fn pixel(b: &Block, p: DVec2) -> DVec2 {
     DVec2::new(q.x, -q.y)
 }
 
+fn holds(blocks: &[Block], id: TileId) -> bool {
+    let o = id.origin();
+    let corners = [DVec2::ZERO, DVec2::X, DVec2::Y, DVec2::ONE].map(|c| o + c * TILE_SIZE);
+    corners.iter().all(|&c| {
+        blocks.iter().any(|b| {
+            let q = pixel(b, c);
+            q.cmpge(DVec2::splat(2.0)).all() && q.cmple(b.size.as_dvec2() - 3.0).all()
+        })
+    })
+}
+
 impl Lidar {
     pub fn open(sources: &Path) -> Result<Self> {
         let mut blocks = Vec::new();
@@ -102,21 +117,14 @@ impl Lidar {
             ends(f32::max, f32::MIN) - ends(f32::min, f32::MAX) > RUGGED
         };
         let covered: HashSet<TileId> = tiles
-            .filter(|t| rugged(t) && self.holds(t.id))
+            .filter(|t| rugged(t) && holds(&self.blocks[..CANYONS], t.id))
             .map(|t| t.id)
             .collect();
         self.covered = covered;
     }
 
     pub fn holds(&self, id: TileId) -> bool {
-        let o = id.origin();
-        let corners = [DVec2::ZERO, DVec2::X, DVec2::Y, DVec2::ONE].map(|c| o + c * TILE_SIZE);
-        corners.iter().all(|&c| {
-            self.blocks.iter().any(|b| {
-                let q = pixel(b, c);
-                q.cmpge(DVec2::splat(2.0)).all() && q.cmple(b.size.as_dvec2() - 3.0).all()
-            })
-        })
+        holds(&self.blocks, id)
     }
 
     /// Heights for a tile, which meet the terrain of neighbors without any.

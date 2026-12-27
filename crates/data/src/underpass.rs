@@ -18,6 +18,11 @@ const FAR: f64 = 45.0;
 /// Least depth of a floor below the street, in meters.  Tunnels built after the
 /// survey show less.
 const DEPTH: f64 = 2.2;
+/// Depth below the street which a tunnel gets that the survey does not show yet.
+/// Assumed, from those around, most of which lie 3 to 3.6 m deep.
+const USUAL: f64 = 3.3;
+/// Rise for each meter of the way up from there, also assumed.
+const RAMP: f64 = 0.08;
 
 fn tunnel(l: &Line) -> bool {
     l.walk && l.tunnel
@@ -35,7 +40,7 @@ const STREETS: (f64, f64) = (40.0, 20.0);
 /// instead of the street above.
 const HOLE: f64 = 9.0;
 
-/// Tunnels for paths which the survey shows.
+/// Tunnels for paths with a floor below the street.
 #[derive(Default)]
 pub struct Surveyed {
     pub mouths: Vec<DVec2>,
@@ -84,8 +89,13 @@ pub fn places<'a>(lines: &'a [Line], far: &'a [f64]) -> impl Iterator<Item = DVe
     })
 }
 
-/// Meters through tunnels from a node, by node.
-fn through(lines: &[Line], at: &HashMap<u32, Vec<usize>>, from: u32) -> HashMap<u32, f64> {
+/// Meters along the lines `at` nodes from one node, by node.
+fn through(
+    lines: &[Line],
+    at: &HashMap<u32, Vec<usize>>,
+    from: u32,
+    most: f64,
+) -> HashMap<u32, f64> {
     let mut out = HashMap::from([(from, 0.0)]);
     let mut queue = vec![from];
     while let Some(n) = queue.pop() {
@@ -93,7 +103,7 @@ fn through(lines: &[Line], at: &HashMap<u32, Vec<usize>>, from: u32) -> HashMap<
             let l = &lines[i];
             let next = if l.from == n { l.to } else { l.from };
             let far = out[&n] + geom::length(&l.pts);
-            if out.get(&next).is_none_or(|d| far < *d) {
+            if far < most && out.get(&next).is_none_or(|d| far < *d) {
                 out.insert(next, far);
                 queue.push(next);
             }
@@ -118,6 +128,59 @@ fn street(l: &Line, beds: &Roadbeds) -> Option<f64> {
     z.get(z.len() / 2).copied()
 }
 
+/// Floors by node of the tunnels below a street which are newer than the survey.
+fn newer(
+    lines: &[Line],
+    dark: &HashMap<u32, Vec<usize>>,
+    light: &HashMap<u32, Vec<usize>>,
+    known: &HashMap<u32, f64>,
+    beds: &Roadbeds,
+) -> HashMap<u32, f64> {
+    let bounds = |l: &Line| {
+        let (low, high) = (DVec2::MAX, DVec2::MIN);
+        l.pts
+            .iter()
+            .fold((low, high), |(a, b), p| (a.min(*p), b.max(*p)))
+    };
+    let crosses = |a: &[DVec2], b: &[DVec2]| {
+        a.windows(2).any(|p| {
+            b.windows(2).any(|q| {
+                let (d, e) = (p[1] - p[0], q[1] - q[0]);
+                d.perp_dot(q[0] - p[0]) * d.perp_dot(q[1] - p[0]) < 0.0
+                    && e.perp_dot(p[0] - q[0]) * e.perp_dot(p[1] - q[0]) < 0.0
+            })
+        })
+    };
+    let streets = lines.iter();
+    let streets: Vec<_> = streets
+        .filter(|l| !l.walk && l.track.is_none() && !l.tunnel)
+        .map(|l| (l, bounds(l)))
+        .collect();
+    let mut out = HashMap::new();
+    for l in lines.iter().filter(|l| tunnel(l)) {
+        let ends = [l.from, l.to];
+        let alone = ends
+            .iter()
+            .all(|n| dark[n].len() == 1 && light.contains_key(n));
+        if !alone || ends.iter().any(|n| known.contains_key(n)) {
+            continue;
+        }
+        let (low, high) = bounds(l);
+        let above = streets.iter().filter(|(s, (a, b))| {
+            a.cmple(high).all() && b.cmpge(low).all() && crosses(&l.pts, &s.pts)
+        });
+        let above: Vec<&Line> = above.map(|(s, _)| *s).collect();
+        // Below a bridge, paths lie on the ground.
+        if above.is_empty() || above.iter().any(|s| s.bridge) {
+            continue;
+        }
+        if let Some(z) = street(l, beds) {
+            out.extend(ends.map(|n| (n, z - USUAL)));
+        }
+    }
+    out
+}
+
 /// Gives tunnels for paths, and the paths which lead there, their surveyed
 /// heights.  `far` holds the meters from the closest mouth by node.
 pub fn survey(
@@ -138,6 +201,7 @@ pub fn survey(
             }
         }
     }
+    // Surveyed ones first, and then those with an assumed floor.
     let mut mouths: HashMap<u32, f64> = HashMap::new();
     for (&n, tunnels) in &dark {
         let outside = light.get(&n).into_iter().flatten().filter_map(|&i| {
@@ -156,10 +220,20 @@ pub fn survey(
             mouths.insert(n, floor);
         }
     }
+    let assumed = newer(lines, &dark, &light, &mouths, beds);
+    let mut ramps: HashMap<u32, f64> = HashMap::new();
+    for (&n, &floor) in &assumed {
+        mouths.insert(n, floor);
+        for (n, far) in through(lines, &light, n, FAR) {
+            let z = floor + RAMP * far;
+            let low = ramps.entry(n).or_insert(z);
+            *low = low.min(z);
+        }
+    }
     let ways: Vec<(HashMap<u32, f64>, f64)> = {
         let mut known: Vec<_> = mouths.iter().map(|(n, z)| (*n, *z)).collect();
         known.sort_by_key(|k| k.0);
-        let way = |(n, z)| (through(lines, &dark, n), z);
+        let way = |(n, z)| (through(lines, &dark, n, f64::MAX), z);
         known.into_iter().map(way).collect()
     };
     // Even slopes from mouth to mouth.
@@ -197,6 +271,13 @@ pub fn survey(
                     if let Some(z) = mouths.get(&n).filter(|_| d < CLEAR) {
                         return *z;
                     }
+                }
+                let ramp = [(l.from, *s), (l.to, len - s)]
+                    .into_iter()
+                    .filter_map(|(n, d)| ramps.get(&n).map(|z| z + RAMP * d))
+                    .reduce(f64::min);
+                if let Some(ramp) = ramp {
+                    return beds.at(*p).filter(|z| ramp < *z).map_or(f64::NAN, |_| ramp);
                 }
                 let far = (near[0] + s).min(near[1] + len - s);
                 let z = (far < FAR).then(|| beds.floor(*p)).flatten();

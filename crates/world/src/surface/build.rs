@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use glam::{DVec2, Vec3};
+use glam::{DVec2, DVec3, Vec3};
 use rtd_core::curbs::Curb;
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::*;
@@ -338,6 +338,16 @@ fn blocked_stretches(t: &Track, blocked: impl Fn(DVec2, DVec2, f64) -> bool) -> 
         start += len;
     }
     out
+}
+
+/// Whether a triangle of the ground beside a path to a tunnel is a wall.
+fn upright([a, b, c]: [DVec3; 3]) -> bool {
+    /// Rise for each meter, and in all.
+    const STEEP: f64 = 1.6;
+    const LEAST: f64 = 0.12;
+    let n = (b - a).cross(c - a);
+    let rise = a.z.max(b.z).max(c.z) - a.z.min(b.z).min(c.z);
+    rise > LEAST && n.truncate().length() > STEEP * n.z.abs()
 }
 
 /// Outline of the stretch `s` of a track, `half` wide on each side.
@@ -1102,7 +1112,8 @@ impl Inputs<'_> {
         const APRON: f64 = 20.0;
         let (lo, hi) = (self.origin - 9.0, self.origin + TILE_SIZE + 9.0);
         let (b, graph, tracks) = (self.builder, &self.builder.roads, &self.builder.rails);
-        let roads = b.edges_within(lo, hi).into_iter().map(|e| {
+        let roads = b.edges_within(lo, hi).into_iter();
+        let roads = roads.filter(|e| !b.sunken.deep(*e)).map(|e| {
             let r = &graph.edges[e.ix()];
             let half = r.width() as f64 / 2.0 + 1.4;
             let part = drivable(r.class).then(|| b.part(e));
@@ -1968,6 +1979,10 @@ impl Inputs<'_> {
         let mut water = vec![f32::NAN; count];
         let mut used = vec![false; count];
         let mut triangles = Vec::with_capacity(faces);
+        let corner = |i: u32| {
+            let i = i as usize;
+            at[i].extend(field.beside(at[i], &samples[i]))
+        };
         for f in cdt.inner_faces() {
             let Some((mut ground, paved)) = kinds[patch[f.fix().index()] as usize] else {
                 continue;
@@ -1986,14 +2001,14 @@ impl Inputs<'_> {
                 if field.cut.is_some_and(|cut| cut.opens(c)) {
                     continue;
                 }
-                let z = v.map(|i| field.beside(at[i as usize], &samples[i as usize]));
-                let [low, high] = [f64::min, f64::max].map(|f| z.into_iter().fold(z[0], f));
-                ground = match high - low < 0.2 {
-                    false => Ground::Wall,
-                    true if labels.walk.contains(c) => Ground::Sidewalk,
-                    true if labels.cycle.contains(c) => Ground::Path,
-                    true => Ground::Land(None),
+                ground = match upright(v.map(corner)) {
+                    true => Ground::Wall,
+                    false if labels.walk.contains(c) => Ground::Sidewalk,
+                    false if labels.cycle.contains(c) => Ground::Path,
+                    false => Ground::Land(None),
                 };
+            } else if labels.cut[0].contains(c) && upright(v.map(corner)) {
+                ground = Ground::Wall;
             } else if matches!(
                 ground,
                 Ground::CurbFace

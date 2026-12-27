@@ -25,6 +25,8 @@ const BANK: f64 = 14.0;
 const STREET: f64 = 2.0;
 const OTHER: f64 = 0.4;
 const TRACK: f64 = 4.0;
+/// Meters around a court within which the court's measured heights hold.
+const BESIDE: f64 = 0.25;
 /// Meters by which a path which leads down lies below the street, at the least.
 const DEEP: f64 = 1.5;
 
@@ -99,6 +101,8 @@ struct Way {
 pub(super) struct Sunken {
     ways: Vec<Way>,
     mouths: Vec<Mouth>,
+    /// Tunnels with a street well above, sorted.
+    deep: Vec<EdgeIx>,
 }
 
 fn length(e: &RoadEdge) -> f64 {
@@ -130,6 +134,8 @@ impl Sunken {
     pub fn new(g: &RoadGraph, near: impl Fn(DVec2, DVec2) -> Vec<u32>) -> Self {
         /// Depth of a floor below what stands above, where no street does.
         const DROP: f64 = 3.5;
+        /// The least depth of a floor below a street which leaves room for people.
+        const ROOF: f64 = 2.2;
         let path = |e: &RoadEdge| !drivable(e.class) && !e.bridge && e.points.len() > 1;
         let paths: Vec<(u32, u32, f64, bool)> = g
             .edges
@@ -146,17 +152,23 @@ impl Sunken {
         };
         let mut out = Self::default();
         let mut taken = vec![false; g.edges.len()];
-        for e in g.edges.iter().filter(|e| e.tunnel && path(e)) {
+        for (i, e) in g.edges.iter().enumerate() {
+            if !e.tunnel || !path(e) {
+                continue;
+            }
             let ends = e.points.iter().map(|p| xy(*p));
             let (lo, hi) = ends.fold((DVec2::MAX, DVec2::MIN), |b, p| (b.0.min(p), b.1.max(p)));
             let street = above(g, &near(lo, hi), e);
+            let floor = |i: usize| f64::from(e.points[i][2]);
             let last = e.points.len() - 1;
+            if street.is_some_and(|z| z - floor(0).max(floor(last)) > ROOF) {
+                out.deep.push(EdgeIx(i as u32));
+            }
             for (node, at, next) in [(e.from, 0, 1), (e.to, last, last - 1)] {
                 if open(node).is_empty() {
                     continue;
                 }
-                let floor = f64::from(e.points[at][2]);
-                let level = street.unwrap_or(floor + DROP);
+                let level = street.unwrap_or(floor(at) + DROP);
                 let (p, q) = (xy(e.points[at]), xy(e.points[next]));
                 out.mouths.push(Mouth {
                     at: p,
@@ -185,6 +197,11 @@ impl Sunken {
         }
         out.ways.sort_by_key(|w| w.edge);
         out
+    }
+
+    /// Whether a tunnel for paths needs no opening besides the cuts at the ends.
+    pub fn deep(&self, e: EdgeIx) -> bool {
+        self.deep.binary_search(&e).is_ok()
     }
 
     fn holds(&self, e: EdgeIx) -> bool {
@@ -231,6 +248,14 @@ fn lift(t: &Bed, p: DVec2) -> (f64, f64) {
     sides.map(edge).into_iter().fold((f64::MAX, 0.0), nearer)
 }
 
+impl Floor {
+    /// Whether piece `i` is of stairs, which do not set the ground beside them.
+    fn stairs(&self, i: usize) -> bool {
+        const RAMP: f64 = 0.35;
+        (self.z[i + 1] - self.z[i]).abs() > RAMP * self.p[i].distance(self.p[i + 1])
+    }
+}
+
 /// Closest point of a line, as the piece, the fraction, and the distance.
 fn closest(line: &[DVec2], p: DVec2) -> (usize, f64, f64) {
     let near = line.windows(2).enumerate().map(|(i, w)| {
@@ -251,6 +276,8 @@ pub(super) struct Cut {
     /// Outlines of the bottom.
     sides: Vec<[DVec2; 2]>,
     floors: Vec<Floor>,
+    /// Courts with walls, and the floors which run through each.
+    rooms: Vec<(Lookup, Vec<usize>)>,
     beds: Vec<Bed>,
     /// Paths which stay up, with half of their width.
     upper: Vec<(Vec<DVec2>, f64)>,
@@ -280,7 +307,7 @@ impl Cut {
     ) -> Option<Self> {
         /// Past the curb and its back.
         const CLEAR: f64 = 0.35;
-        /// Half of the widest gap between courts with measured heights.
+        /// Half of the widest gap between courts.
         const GAP: f64 = 0.25;
         const AROUND: f64 = 30.0;
         /// Meters from the mouth in which the opening narrows to the path.
@@ -358,18 +385,16 @@ impl Cut {
             parts.push(quad(m, [m.half, m.half.min(2.0)], [FLARE.0, FLARE.1]));
         }
         let ring = |c: &Court| shape(c.ring.iter().map(|p| *p - origin));
-        let (measured, low): (Vec<&Court>, Vec<&Court>) =
-            courts.iter().copied().partition(|c| !c.z.is_empty());
-        parts.extend(low.into_iter().map(ring));
-        // The gap below a wall between two of them belongs to the bottom.
-        let measured: Vec<_> = measured.into_iter().map(ring).collect();
-        parts.extend(Region::union(&measured).offset(GAP).offset(-GAP).contours);
+        parts.extend(courts.iter().copied().map(ring));
         // The street and the tunnel's roof go on behind the mouth.
         let behind: Vec<_> = mouths
             .iter()
             .map(|m| quad(m, [m.half + 1.5; 2], [0.0, -3.0]))
             .collect();
+        // The gap below a wall between two courts belongs to the bottom.
         let open = Region::union(&parts)
+            .offset(GAP)
+            .offset(-GAP)
             .minus(&pavement.offset(CLEAR))
             .minus(&Region::union(&behind))
             .offset(-0.2)
@@ -379,6 +404,20 @@ impl Cut {
             return None;
         }
         let paved: Vec<_> = courts.iter().filter(|c| c.paved).map(|c| ring(c)).collect();
+        let rooms = courts.iter().filter(|c| c.walled && c.z.is_empty());
+        let rooms = rooms.map(|c| {
+            // With the outline.
+            let inside = Lookup::new(&Region::union(&[ring(c)]).offset(0.1));
+            let enters = |f: &Floor| {
+                f.p.windows(2).any(|w| {
+                    let n = w[0].distance(w[1]).ceil().max(1.0);
+                    (0..=n as usize).any(|i| inside.contains(w[0].lerp(w[1], i as f64 / n)))
+                })
+            };
+            let within = (0..floors.len()).filter(|&k| enters(&floors[k])).collect();
+            (inside, within)
+        });
+        let rooms: Vec<(Lookup, Vec<usize>)> = rooms.filter(|r| !r.1.is_empty()).collect();
         let around = |c: &Court| {
             let mut line: Vec<DVec2> = c.ring.iter().map(|p| *p - origin).collect();
             line.extend(line.first().copied());
@@ -409,6 +448,7 @@ impl Cut {
                 .collect(),
             open,
             floors,
+            rooms,
             beds,
             upper,
             mouths,
@@ -422,7 +462,6 @@ impl Cut {
 
     /// Measured height at `p`, on or right beside such ground.
     fn bed(&self, p: DVec2) -> Option<f64> {
-        const BESIDE: f64 = 0.3;
         let near = self.beds.iter().map(|t| lift(t, p));
         let (d, z) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
         (d < BESIDE || self.floors.is_empty()).then_some(z)
@@ -433,11 +472,24 @@ impl Cut {
         if let Some(z) = self.bed(p) {
             return z;
         }
+        /// Meters from stairs within which only the stairs count.
+        const STAIRS: f64 = 0.05;
+        // Paths beyond the wall of a court do not set the floor inside.
+        let room = self.rooms.iter().find(|r| r.0.contains(p));
         let (mut sum, mut total) = (0.0, 0.0);
-        for f in &self.floors {
+        for (k, f) in self.floors.iter().enumerate() {
+            if room.is_some_and(|r| !r.1.contains(&k)) {
+                continue;
+            }
             let (i, t, d) = closest(&f.p, p);
-            let w = 1.0 / (0.05 + (d - f.half).max(0.0)).powi(3);
-            sum += (f.z[i] + (f.z[i + 1] - f.z[i]) * t) * w;
+            let away = (d - f.half).max(0.0);
+            let z = f.z[i] + (f.z[i + 1] - f.z[i]) * t;
+            let w = match f.stairs(i) {
+                true if away < STAIRS => return z,
+                true => 1e-6,
+                false => 1.0 / (0.05 + away).powi(3),
+            };
+            sum += z * w;
             total += w;
         }
         sum / total
@@ -493,6 +545,8 @@ impl Cut {
     /// Points where the ground bends.
     pub fn points(&self) -> Vec<DVec2> {
         const STEP: f64 = 2.0;
+        /// Past the end of a court's height, for an upright step.
+        const PAST: f64 = BESIDE + 0.02;
         let mut out = Vec::new();
         for [a, b] in &self.sides {
             let n = (a.distance(*b) / STEP).ceil().max(1.0);
@@ -505,16 +559,23 @@ impl Cut {
         }
         out.retain(|p| !self.inside.contains(*p));
         for f in &self.floors {
-            for w in f.p.windows(2) {
+            for (i, w) in f.p.windows(2).enumerate() {
                 let n = (w[0].distance(w[1]) / STEP).ceil().max(1.0);
-                out.extend((0..n as usize).map(|i| w[0].lerp(w[1], i as f64 / n)));
+                let on = (0..n as usize).map(|i| w[0].lerp(w[1], i as f64 / n));
+                if f.stairs(i) {
+                    let side = (w[1] - w[0]).normalize_or_zero().perp() * (f.half + 0.12);
+                    out.extend(on.clone().flat_map(|q| [q + side, q - side]));
+                }
+                out.extend(on);
             }
         }
         for t in &self.beds {
             for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
                 let (a, b) = (a.truncate(), b.truncate());
                 let n = a.distance(b).ceil().max(1.0);
+                let side = (b - a).normalize_or_zero().perp() * PAST;
                 let on = (0..n as usize).map(|i| a.lerp(b, i as f64 / n));
+                let on = on.flat_map(|q| [q, q + side, q - side]);
                 out.extend(on.filter(|p| self.inside.contains(*p)));
             }
         }
@@ -545,6 +606,7 @@ mod tests {
                 z: vec![-3.0, 0.0],
                 half: 1.5,
             }],
+            rooms: vec![],
             beds: vec![],
             upper: vec![],
             mouths: vec![Mouth {

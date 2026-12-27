@@ -10,6 +10,7 @@ use rayon::prelude::*;
 use rstar::RTree;
 use rstar::primitives::Rectangle;
 use rtd_core::geo::{TILE_SIZE, TileId, project};
+use rtd_core::underpasses;
 use rtd_core::world::*;
 use serde::Deserialize;
 use tracing::info;
@@ -795,6 +796,21 @@ fn doubles(line: &[DVec2], others: &SegIndex) -> bool {
     near * 5 >= (n + 1) * 4
 }
 
+/// Outlines of the measured courts at underpasses.
+fn courts() -> SegIndex {
+    let courts = underpasses::measured().iter().flat_map(|u| &u.courts);
+    let rings: Vec<Vec<DVec2>> = courts
+        .map(|c| c.ring.iter().chain(c.ring.first()).copied().collect())
+        .collect();
+    geom::index(rings.iter().map(|r| (0, &r[..])))
+}
+
+/// Whether a line of the map is a wall or a railing of a measured court, which has
+/// a model.
+fn surrounds(courts: &SegIndex, line: &[DVec2]) -> bool {
+    line.iter().all(|p| super::within(courts, *p, 5.0))
+}
+
 pub fn lines(input: &Inputs, grader: &Grader) -> Result<HashMap<TileId, Vec<Line>>> {
     let mut found: Vec<(Vec<DVec2>, LineKind)> = Vec::new();
     for w in &input.osm.ways {
@@ -835,6 +851,11 @@ pub fn lines(input: &Inputs, grader: &Grader) -> Result<HashMap<TileId, Vec<Line
         }
         found.push((input.osm.points(w), kind));
     }
+    let courts = courts();
+    found.retain(|(l, k)| {
+        use LineKind::*;
+        !matches!(k, Fence | Wall | RetainingWall | GuardRail) || !surrounds(&courts, l)
+    });
     let known = found
         .iter()
         .filter(|(_, k)| matches!(k, LineKind::SoundWall { .. }));

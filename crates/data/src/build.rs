@@ -837,7 +837,7 @@ fn profiles(
         .collect();
     let surveyed = underpass::survey(&mut lines, &far, &beds, |l| steps.contains(&(l.from, l.to)));
     info!(
-        "{} mouths of tunnels for paths with a surveyed floor",
+        "{} mouths of tunnels for paths below a street",
         surveyed.mouths.len()
     );
     for l in lines.iter_mut().filter(|l| l.walk && l.rank != STAIRS_RANK) {
