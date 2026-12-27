@@ -2228,7 +2228,7 @@ fn has_median(e: &RoadEdge) -> bool {
 
 /// Gives pavement outside the strips of the roads, e.g., wedges at bends and
 /// rounded corners, the surface which borders most of the outline.
-fn close_seams(pavement: &Region, asphalt: &Region, surfaces: &mut Vec<(Surface, Region)>) {
+fn close_seams(pavement: &Region, asphalt: &Region, surfaces: &mut [(Surface, Region)]) {
     const BESIDE: f64 = 0.1;
     const STEP: f64 = 0.5;
     let mut known = asphalt.contours.clone();
