@@ -55,7 +55,7 @@ const AREA: f64 = 5000.0;
 const APART: f64 = 1.15;
 /// Landmarks farther away glow, but cast no light.
 const LIT: f64 = 2000.0;
-/// Meters from which on tiles take turns to light their lamps, and tiles per frame.
+/// Meters from which on tiles take turns to switch their lamps, and tiles per frame.
 const TURNS: (f64, usize) = (1000.0, 2);
 /// Radius of the blocks that small detail on the ground comes in.
 const BLOCK: f64 = 90.0;
@@ -1299,10 +1299,14 @@ impl Tiles {
                 }
             }
             let away = away(*id, eye);
-            let mut on = dark && away < lit;
-            if on && away > TURNS.0 && s.shining.len() < s.lights.len() {
-                on = turns > 0;
-                self.dim |= !on;
+            // Hills below a level flight move the edge back and forth.
+            let shines = !s.shining.is_empty();
+            let mut on = dark && away < lit + if shines { 300.0 } else { 0.0 };
+            if on != shines && !s.lights.is_empty() && away > TURNS.0 {
+                if turns == 0 {
+                    on = shines;
+                    self.dim = true;
+                }
                 turns = turns.saturating_sub(1);
             }
             shine(scene, &s.lights, &mut s.shining, on);

@@ -148,8 +148,9 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     wanted = clamp(mix(wanted, min(wanted, kept * pow(wanted / kept, 0.45)), day), 1e-6, 5.0) * exp2(frame.exposure_offset);
     // From a flying camera, dark land fills most of the view of a city at night.
     // Expose for the streets, or the light of lamps burns out.
-    let aloft = smoothstep(800.0, 2400.0, f32(frame.lamps));
-    wanted = mix(wanted, min(wanted, 0.2 / exp2(high / max(high_weight, 1.0))), aloft);
+    let aloft = smoothstep(800.0, 2400.0, f32(frame.lamps)) * smoothstep(20.0, 2.0, level_light);
+    let streets = 0.2 * exp2(frame.exposure_offset - high / max(high_weight, 1.0));
+    wanted = mix(wanted, min(wanted, streets), aloft);
     let slow = select(exp(-frame.dt * 2.0), 0.0, frame.reset != 0u || state.exposure <= 0.0);
     out_state.exposure = exp2(mix(log2(wanted), log2(max(state.exposure, 1e-6)), slow));
 }
