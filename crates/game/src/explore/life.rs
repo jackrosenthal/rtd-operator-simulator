@@ -6,10 +6,12 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, bounded};
 use glam::DVec3;
+use rtd_core::ridership::Ridership;
 use rtd_schedule::Day;
-use rtd_traffic::{Config, DT, Player, Traffic};
+use rtd_traffic::{Config, DT, Player, Traffic, Walker};
 use rtd_world::World;
 
+use super::patrons::Patrons;
 use crate::sim::street;
 use crate::weather;
 
@@ -28,18 +30,27 @@ const TRAINS: f64 = 5000.0;
 #[derive(Clone)]
 pub struct Scene {
     pub day: Arc<Day>,
+    pub ridership: Option<Arc<Ridership>>,
     pub world: Arc<World>,
     pub weather: weather::Day,
     /// Traffic lives around this point.
     pub focus: DVec3,
     /// See [`Config::span`].
     pub span: f64,
+    /// Whether the camera can tell people apart at the stops.
+    pub close: bool,
+}
+
+/// Whoever moves below.
+pub struct Town {
+    traffic: Traffic,
+    patrons: Patrons,
 }
 
 struct Errand {
     scene: Scene,
     /// Made anew when missing.
-    traffic: Option<Box<Traffic>>,
+    town: Option<Box<Town>>,
     /// Seconds of the service day at the last step.
     time: f64,
     steps: u32,
@@ -51,12 +62,14 @@ impl Errand {
     fn run(&mut self, stop: &AtomicBool) {
         let Scene {
             day,
+            ridership,
             world,
             weather,
             focus,
             span,
+            close,
         } = &self.scene;
-        let traffic = self.traffic.get_or_insert_with(|| {
+        let town = self.town.get_or_insert_with(|| {
             let config = Config {
                 incidents: 0.0,
                 walkers: 400,
@@ -64,8 +77,12 @@ impl Errand {
                 trains: TRAINS,
                 ..Config::default()
             };
-            Box::new(Traffic::new(world, day.clone(), config))
+            Box::new(Town {
+                traffic: Traffic::new(world, day.clone(), config),
+                patrons: Patrons::default(),
+            })
         });
+        let Town { traffic, patrons } = &mut **town;
         traffic.resize(*span, (600.0 * span - 300.0) as usize);
         let watcher = Player::observer(*focus);
         let began = Instant::now();
@@ -77,6 +94,12 @@ impl Errand {
             self.time += DT;
             let sky = street::sky(weather, self.time);
             traffic.step(world, self.time, &sky, &watcher);
+            if *close {
+                let counts = ridership.as_deref();
+                patrons.step(world, day, counts, traffic, *focus, self.time);
+            } else {
+                patrons.clear(traffic);
+            }
         }
     }
 }
@@ -86,7 +109,7 @@ pub struct Life {
     back: Receiver<Errand>,
     stop: Arc<AtomicBool>,
     /// `None` while the other thread has the traffic.
-    here: Option<Box<Traffic>>,
+    here: Option<Box<Town>>,
     away: bool,
     /// Seconds of the service day at the last step.
     time: f64,
@@ -97,7 +120,7 @@ pub struct Life {
 impl Life {
     /// Prepares traffic for `start` on another thread.  `old` is traffic of the
     /// same day, which saves time.
-    pub fn new(scene: Scene, start: f64, old: Option<Box<Traffic>>) -> Self {
+    pub fn new(scene: Scene, start: f64, old: Option<Box<Town>>) -> Self {
         let (orders, jobs) = bounded::<Errand>(1);
         let (done, back) = bounded(1);
         let stop = Arc::new(AtomicBool::new(false));
@@ -115,7 +138,7 @@ impl Life {
         let away = orders
             .send(Errand {
                 scene,
-                traffic: old,
+                town: old,
                 time,
                 steps,
                 limit: None,
@@ -137,7 +160,7 @@ impl Life {
         self.away = false;
         self.time = e.time;
         self.owed -= f64::from(e.steps) * DT;
-        self.here = e.traffic;
+        self.here = e.town;
     }
 
     /// Waits for the other thread.
@@ -157,7 +180,7 @@ impl Life {
     pub fn relight(&mut self, weather: &weather::Day, time: f64) {
         self.collect();
         if let Some(t) = &mut self.here {
-            t.relight(&street::sky(weather, time));
+            t.traffic.relight(&street::sky(weather, time));
         }
     }
 
@@ -172,7 +195,12 @@ impl Life {
     }
 
     pub fn traffic(&self) -> Option<&Traffic> {
-        self.here.as_deref()
+        self.here.as_deref().map(|t| &t.traffic)
+    }
+
+    /// Riders at the stops below.
+    pub fn patrons(&self) -> &[Walker] {
+        self.here.as_deref().map_or(&[], |t| t.patrons.walkers())
     }
 
     /// Seconds of the service day.
@@ -209,10 +237,10 @@ impl Life {
     /// The steps in `owed` seconds, if any.
     fn errand(&mut self, scene: &Scene, owed: f64, limit: Option<Duration>) -> Option<Errand> {
         let steps = (owed / DT).floor() as u32;
-        let traffic = Some(self.here.take_if(|_| steps > 0)?);
+        let town = Some(self.here.take_if(|_| steps > 0)?);
         Some(Errand {
             scene: scene.clone(),
-            traffic,
+            town,
             time: self.time,
             steps,
             limit,
@@ -220,7 +248,7 @@ impl Life {
     }
 
     /// Gives the traffic away, unless the other thread is still at work.
-    pub fn release(&mut self) -> Option<Box<Traffic>> {
+    pub fn release(&mut self) -> Option<Box<Town>> {
         self.ready();
         self.here.take()
     }

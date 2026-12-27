@@ -6,6 +6,7 @@ mod drone;
 mod flight;
 mod life;
 mod limits;
+mod patrons;
 pub mod places;
 
 use std::sync::Arc;
