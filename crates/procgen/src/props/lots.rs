@@ -126,7 +126,9 @@ fn lamps(s: &mut Site, plan: &Plan) {
                 .copied()
                 .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
             let at = head.filter(|h| h.distance(at) < NEAR).unwrap_or(at);
-            if let Some(foot) = s.beside(at.extend(terrain(input.tile, at)).into(), 0.0) {
+            if let Some(foot) = s.beside(at.extend(terrain(input.tile, at)).into(), 0.0)
+                && !crate::stations::mccaslin_lots::staged(foot.truncate())
+            {
                 lamp_post(s, Item::Shoebox, foot, axis.y.atan2(axis.x));
             }
         }

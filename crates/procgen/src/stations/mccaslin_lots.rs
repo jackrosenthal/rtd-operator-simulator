@@ -324,13 +324,19 @@ pub(super) fn covers(b: &Building) -> bool {
     b.height < 7.0 && BUILT.iter().any(|&p| PLAN.world(p).distance(c) < 1.5)
 }
 
+/// Whether the model furnishes the ground at `p`.
+pub(crate) fn staged(p: Vec2) -> bool {
+    let q = PLAN.plan(p);
+    let inside =
+        |[lo, hi]: &[[f32; 2]; 2]| q.cmpge(Vec2::from(*lo)).all() && q.cmple(Vec2::from(*hi)).all();
+    STAGES.iter().any(inside)
+}
+
 /// Whether the model has what the map put in the station.
 pub(crate) fn replaces(p: &Prop) -> bool {
     let at = Vec2::new(p.pos[0], p.pos[1]);
     let q = PLAN.plan(at);
-    let staged = STAGES
-        .iter()
-        .any(|[lo, hi]| q.cmpge(Vec2::from(*lo)).all() && q.cmple(Vec2::from(*hi)).all());
+    let staged = staged(at);
     match p.kind {
         // The feed has Gate C at an island of the lot.
         PropKind::BusShelter => staged || q.distance(Vec2::new(-84.0, 34.8)) < 4.0,

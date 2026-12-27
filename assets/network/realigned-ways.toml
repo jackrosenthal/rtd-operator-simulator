@@ -310,6 +310,62 @@ confidence = "inferred"
 source = "Middle of the pavement between the planted island and the median in DRAPP 2022, and then the open pavement north of the median; the gates are on the right of buses toward the way out"
 
 [[realigned]]
+place = "US 36 & McCaslin Station, bus lane past Gates B and A"
+ways = [632723388]
+part = true
+line = [
+  [39.9584952, -105.1683540],
+  [39.9584269, -105.1682894],
+  [39.9583657, -105.1682401],
+  [39.9582874, -105.1681779],
+  [39.9582110, -105.1681181],
+  [39.9581336, -105.1680570],
+  [39.9580598, -105.1679936],
+  [39.9579753, -105.1679150],
+  [39.9579024, -105.1678505],
+  [39.9578287, -105.1677859],
+  [39.9577522, -105.1677225],
+  [39.9577144, -105.1676908],
+  [39.9576794, -105.1676580],
+  [39.9576470, -105.1676240],
+  [39.9576155, -105.1675853],
+  [39.9575859, -105.1675431],
+]
+confidence = "confirmed"
+source = "Middle between the curb, the wall, and the yellow line in DRAPP 2022"
+
+[[realigned]]
+place = "US 36 & McCaslin Station, bus lane from the ramp to Gate E"
+ways = [1575922381]
+part = true
+line = [
+  [39.9586420, -105.1665157],
+  [39.9586942, -105.1665557],
+  [39.9587373, -105.1665979],
+  [39.9587733, -105.1666425],
+  [39.9588038, -105.1666964],
+  [39.9588290, -105.1667573],
+  [39.9588487, -105.1668252],
+  [39.9588612, -105.1668767],
+]
+confidence = "confirmed"
+source = "Middle of the concrete in DRAPP 2022"
+
+[[realigned]]
+place = "US 36 & McCaslin Station, drive west of the lot at Gate C"
+ways = [61602522]
+part = true
+line = [
+  [39.9584049, -105.1691554],
+  [39.9575628, -105.1691534],
+  [39.9571485, -105.1691512],
+  [39.9564370, -105.1691506],
+  [39.9563019, -105.1691573],
+]
+confidence = "confirmed"
+source = "Middle between the curbs in DRAPP 2022"
+
+[[realigned]]
 place = "Lafayette Park-n-Ride, road beside the planted island"
 ways = [647528703]
 line = [
