@@ -5,3 +5,58 @@ map 0 57 <bike <drive:right <drive:left >drive >bike
 map 57 77 <parking <bike <drive >drive >bike >parking
 map 77 88 <bike <drive >drive >bike >parking
 map 88 792 <bike <drive >drive >bike
+walk 7.5
+stop < 10.3 7/-.6
+11.5 23 curb@7.3 <drive:right solid@4/3.9 <bike solid@2.5/2.4 <drive yy@-.6/-.7 >drive none@-4/-4.2 >bike solid@-5.5 >shoulder curb@=-7/-7.8
+23 40 curb@7.2/6.9 <drive:right solid@3.9/3.5 <bike solid@2.4/1.9 <drive yy@-.7/-1.1 >drive solid@-4.2/-4.5 >bike none@-5.6/-6 >parking curb@=-8.1/-8.4
+40 58.5 curb@6.9/6.4 <drive:right solid@3.5/2.8 <bike solid@1.9/1.3 <drive yy@-1.1/-1.7 >drive solid@-4.6/-4.9 >bike none@-6/-6.3 >parking curb@=-8.4
+note 12 72 parked cars and shade hide the line between the lower bike lane and the parked cars, except at 12 to 17 and at 35
+58.5 70 curb@6.3 <drive:right dots@3/4.1 <bike:green dots@1.4/2.5 <drive yy@-1.8/-1.4 >drive solid@-4.9/-4.8 >bike none@-6.3 >parking curb@=-8.4
+70 72 curb@=6.3 <drive:right dots@4.1/4.3 <bike:green dots@2.5/2.8 <drive yy@-1.4/-1.3 >drive solid@-4.8 >bike curb@=-6.4
+72 80 curb@=6.3 <bike:green dots@2.8/3.7 <drive yy@-1.3/-1 >drive dots@-4.7/-4.5 >bike curb@=-6.4
+80 91 curb@=6.3 <bike:green dots@3.7/4.7 <drive none@-1/-.8 >drive none@-4.5/-4.1 >bike curb@=-6.4/-6
+91 100.5 curb@6.2/5.8 <bike solid@4.7/4.4 <drive none@-.8/-.7 >drive none@-4.1/-3.9 >bike curb@=-6/-5.8
+100.5 125 curb@5.8/5 <bike solid@4.4/3.9/3.5 <drive yy@-.7/-.5 >drive solid@-3.9 >bike curb@-5.8
+125 168 curb@5/4.8 <bike solid@3.5/3.2/3.2 <drive yy@-.5/-.2/-.1 >drive solid@-3.9/-3.7/-3.6 >bike curb@-5.7/-5.4
+168 173 curb@=4.8 <bike none@3.2 <drive yy@-.1 >drive none@-3.6 >bike curb@=-5.3
+173 183.5 curb@=4.8 <bike none@3.2 <drive none@-.1 >drive none@-3.6 >bike curb@=-5.3
+183.5 190 curb@=4.8 <bike none@3.2 <drive yy@-.1 >drive none@-3.5 >bike curb@=-5.2
+190 198 curb@=4.8 <bike none@3.2 <drive none@-.1/-.2 >drive solid@-3.5 >bike curb@-5.2
+198 203.5 curb@=4.8 <bike dots@3.2 <drive none@-.2 >drive solid@-3.5 >bike curb@-5.2
+203.5 211.5 curb@=4.8 <bike dots@3.2 <drive yy@-.2 >drive solid@-3.5 >bike curb@-5.3
+211.5 260 curb@4.7 <bike solid@3.2/3.1 <drive yy@-.2/-.3 >drive solid@-3.5/-3.7 >bike curb@-5.4
+260 296 curb@4.6/4.3 <bike solid@3.1/2.8 <drive yy@-.3/-.6 >drive solid@-3.7/-3.9 >bike curb@-5.4/-5.5
+296 299 curb@=4.3 <bike none@2.8 <drive yy@-.6 >drive solid@-3.9 >bike curb@-5.5
+299 312.5 curb@=4.3 <bike none@2.8 <drive none@-.6 >drive solid@-3.9 >bike curb@-5.6
+312.5 319 curb@=4.3 <bike dots@2.8 <drive none@-.5 >drive solid@-3.9 >bike curb@-5.6
+319 327 curb@=4.4 <bike dots@2.8 <drive yy@-.5 >drive solid@-3.9 >bike curb@-5.7
+327 378 curb@4.4/4.3 <bike solid@2.9/2.7 <drive yy@-.5/-.6 >drive solid@-3.9 >bike curb@-5.8/-6
+378 380.5 curb@=4.3 <bike none@2.7 <drive yy@-.6 >drive solid@-4 >bike curb@-6
+380.5 399 curb@=4.3 <bike none@2.8 <drive none@-.6 >drive solid@-4 >bike curb@-6
+walk 400.7
+402.5 410 curb@4.4 <bike dots@2.8 <drive yy@-.6/-.4 >drive solid@-3.9/-3.7 >bike curb@-6
+410 440 curb@4.5/5.1 <bike solid@2.9/3.4 <drive yy@-.4/-.2 >drive solid@-3.7/-3.6 >bike curb@-6.1
+440 446 curb@5.2/5.5 <bike solid@3.5/3.8 <drive yy@-.3 >drive solid@-3.6 >bike curb@-6.1
+446 465 curb@5.6/6 <bike solid@3.8/4.4 <shoulder solid@3.1/3 <drive yy@-.3/-.5 >drive solid@-3.7/-3.8 >bike curb@-6.2/-6.4
+465 480 curb@6 <bike solid@4.4/4.3 <shoulder solid@3/2.8 <drive yy@-.5/-.8 >drive solid@-3.8/-4 >bike curb@-6.4/-6.5
+480 498 curb@=6 <bike none@4.3/4 <shoulder none@2.8/2.4 <drive none@-.8/-1 >drive none@-4/-4.2 >bike curb@=-6.5/-6.4
+498 506.5 curb@=6 <bike dots@4 <shoulder solid@2.4 <drive yy@-1 >drive none@-4.2/-4.3 >bike curb@=-6.3/-6.1
+506.5 512.5 curb@=5.9 <bike dots@4 <shoulder solid@2.4 <drive yy@-1 >drive solid@-4.3 >bike curb@-6
+512.5 526 curb@5.8/5.6 <bike solid@4/3.9 <shoulder solid@2.4/2.5 <drive yy@-1/-.9 >drive solid@-4.3/-4.2 >bike curb@-6
+526 543 curb@5.6/4.9 <bike solid@3.9/3.2 <shoulder solid@2.5/2.7 <drive yy@-.9/-.8 >drive solid@-4.2/-4.1 >bike curb@-5.9
+543 552 curb@4.9/4.6 <bike solid@3.1/2.8 <drive yy@-.8/-.6 >drive solid@-4.1/-3.9 >bike curb@-5.8/-5.6
+552 580 curb@4.6 <bike solid@2.9/3 <drive yy@-.6/-.3 >drive solid@-3.9/-3.7 >bike curb@-5.5/-5.3
+580 583.5 curb@=4.6 <bike none@3 <drive yy@-.3 >drive solid@-3.7 >bike curb@-5.3
+583.5 600.5 curb@=4.6 <bike none@3.1 <drive none@-.3 >drive solid@-3.7 >bike curb@-5.3
+600.5 606 curb@=4.6 <bike dots@3.1 <drive none@-.3 >drive solid@-3.7 >bike curb@-5.3
+606 614.5 curb@=4.7 <bike dots@3.1 <drive yy@-.3 >drive solid@-3.6 >bike curb@-5.3
+614.5 660 curb@4.7 <bike solid@3.1 <drive yy@-.3/-.2 >drive solid@-3.6 >bike curb@-5.2
+660 684.5 curb@4.7 <bike solid@3.1 <drive yy@-.2/-.3 >drive solid@-3.6 >bike curb@-5.2
+684.5 687.5 curb@=4.6 <bike none@3 <drive yy@-.3 >drive solid@-3.6 >bike curb@-5.2
+687.5 703 curb@=4.6 <bike none@3 <drive none@-.4 >drive solid@-3.6/-3.7 >bike curb@-5.2
+703 709 curb@=4.6 <bike dots@3 <drive none@-.4 >drive solid@-3.7 >bike curb@-5.2
+709 718 curb@=4.6 <bike dots@3 <drive yy@-.4 >drive solid@-3.7/-3.8 >bike curb@-5.2
+718 740 curb@4.5 <bike solid@2.9/2.7/2.8 <drive yy@-.4/-.7/-.5 >drive solid@-3.8/-4/-3.8 >bike curb@-5.3
+740 765 curb@4.6/5 <bike solid@2.8/3.3/3.4 <drive yy@-.5/-.1/0 >drive solid@-3.8/-3.5/-3.5 >bike curb@-5.2/-5
+765 783.5 curb@4.9/4.7 <bike solid@3.4/3 <drive yy@0/-.4 >drive solid@-3.5/-3.8 >bike curb@-5/-5.2
+walk 786.3

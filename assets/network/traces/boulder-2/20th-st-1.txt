@@ -2,3 +2,55 @@ street 20th Street
 line 40.0190520,-105.2693175 40.0191024,-105.2693393 40.0191620,-105.2693635 40.0192201,-105.2693858 40.0192889,-105.2694110 40.0194194,-105.2694572 40.0200951,-105.2696936 40.0202974,-105.2697633 40.0206572,-105.2698848 40.0208237,-105.2699418 40.0215160,-105.2701840 40.0228258,-105.2706370 40.0238005,-105.2709794 40.0240015,-105.2710484 40.0242903,-105.2711450 40.0243950,-105.2711817 40.0244644,-105.2712079 40.0245332,-105.2712363 40.0245928,-105.2712636 40.0246431,-105.2712891 40.0246680,-105.2713025 40.0247006,-105.2713212 40.0247245,-105.2713355 40.0247554,-105.2713550 40.0247846,-105.2713743 40.0248114,-105.2713928 40.0248630,-105.2714306
 trips 82
 map 8 671 <parking <bike <drive >drive >bike
+shift -.3
+walk 5.7
+stop < 8.8 4/-1.1
+10 25 curb@5.9 <parking dots@3.5 <bike dots@2 <drive yy@-1.2 >drive solid@-4.1/-4.3 >bike curb@-5.9
+25 50 curb@5.9 <parking solid@3.4/3.2 <bike solid@1.8/1.7 <drive yy@-1.2/-1.4 >drive solid@-4.3/-4.6 >bike curb@-6
+50 56 curb@=5.9 <parking none@3.2 <bike solid@1.7 <drive yy@-1.4 >drive solid@-4.6 >bike curb@-6
+56 82 curb@5.9 <parking solid@3.2/3.1 <bike solid@1.6 <drive yy@-1.4 >drive solid@-4.6 >bike curb@-6
+82 92 curb@5.7 <parking solid@3.1 <bike solid@1.6/1.5 <drive yy@-1.4 >drive none@-4.6 >bike curb@-6
+stop > 97 -1.5/-6
+walk 99.9
+walk 122
+stop < 124.9 5.5/-1.6
+126 140 curb@6.1 <parking dots@3.7 <bike dots@2.1 <drive yy@-1.6 >drive solid@-4.7 >bike curb@-6.6
+140 157 curb@6.1 <parking solid@3.6 <bike solid@2.1 <drive yy@-1.6/-1.5 >drive solid@-4.7 >bike curb@-6.6
+157 175 curb@=6.1 <parking none@3.7 <bike solid@2.1/2.2 <drive yy@-1.5/-1.4 >drive solid@-4.7 >bike curb@-6.6
+175 205 curb@6.1 <parking solid@3.7 <bike solid@2.2 <drive yy@-1.4/-1.3 >drive solid@-4.6 >bike curb@-6.5
+205 211 curb@6.1 <parking none@3.7 <bike solid@2.2 <drive yy@-1.3 >drive dots@-4.6 >bike curb@-6.5
+stop > 212.8 -1.4/-6.2
+walk 215.9
+walk 237.9
+stop < 241.1 5.9/-1.6
+242.5 257 curb@6.1 <parking dots@3.7 <bike dots@2.1 <drive yy@-1.6 >drive solid@-4.8 >bike curb@-6.6
+257 300 curb@6.1 <parking solid@3.7 <bike solid@2.1 <drive yy@-1.6 >drive solid@-4.8 >bike curb@-6.6
+300 314 curb@6.1 <parking solid@3.7 <bike solid@2.1 <drive yy@-1.6 >drive solid@-4.8 >bike curb@-6.6
+314 325 curb@6.1 <parking solid@3.7 <bike solid@2.1 <drive yy@-1.6 >drive dots@-4.8 >bike curb@-6.6
+stop > 328.8 -1.6/-6.7
+walk 331.8
+walk 354.3
+stop < 357.1 5.5/-1.6
+358.5 365 curb@5.9 <parking none@3.8 <bike dots@1.9 <drive yy@-1.4 >drive solid@-4.8 >bike curb@-6.5
+365 397 curb@6 <parking solid@3.8 <bike solid@1.9 <drive yy@-1.4 >drive solid@-4.8 >bike curb@-6.4
+397 405 curb@=6 <parking none@3.8 <bike solid@1.9 <drive yy@-1.4 >drive solid@-4.8 >bike curb@-6.4
+405 440 curb@6 <parking solid@3.7 <bike solid@1.9 <drive yy@-1.4 >drive solid@-4.8 >bike curb@-6.4
+440 446 curb@6 <parking none@3.7 <bike none@1.9 <drive yy@-1.4 >drive dots@-4.8 >bike curb@-6.4
+walk 448
+walk 466.8
+468.5 474 curb@5.8 <parking none@3.7 <bike dots@1.9 <drive yy@-1.5 >drive solid@-4.9 >bike curb@-6.6
+474 479 curb@5.8 <parking solid@3.7 <bike dots@1.9 <drive yy@-1.5 >drive solid@-4.9 >bike curb@-6.6
+479 520 curb@5.8 <parking solid@3.7/3.6 <bike solid@1.9/1.7 <drive yy@-1.5/-1.7 >drive solid@-4.9/-5 >bike curb@-6.6
+520 545 curb@5.7 <parking solid@3.6/3.4 <bike solid@1.7/1.6 <drive yy@-1.7 >drive solid@-5 >bike curb@-6.7
+545 555 curb@=5.7 <parking none@3.4 <bike solid@1.6 <drive yy@-1.7 >drive solid@-5 >bike curb@-6.7
+555 559 curb@=5.6 <parking none@3.4 <bike none@1.6 <drive yy@-1.7 >drive none@-5 >bike curb@-6.7
+yield > 560
+walk 563.5
+island 569,-1.8 569.7,0 571.5,.8 573.3,0 574,-1.8 573.3,-3.6 571.5,-4.4 569.7,-3.6
+note 565 578 a traffic circle: each direction passes to the right of the round island
+walk 580
+yield < 583
+584 590 curb@=4.4/5.4 <parking none@3.6 <bike none@1.5 <drive yy@-1.5/-1.6 >drive solid@-4.8 >bike curb@-6.4
+590 620 curb@5.6/5.2 <parking solid@3.6/3.3 <bike solid@1.5/1.2 <drive yy@-1.6/-1.8 >drive solid@-4.8/-5.1 >bike curb@-6.5
+620 655 curb@5.2/5 <parking solid@3.3/2.8 <bike solid@1.2/1 <drive yy@-1.8/-2 >drive solid@-5.1/-5 >bike curb@-6.6/-6.4
+655 669 curb@5/5.2 <parking solid@2.9/3.2 <bike solid@1.1/1.4 <drive yy@-2/-1.7 >drive none@-5 >bike curb@-6.4/-6.2

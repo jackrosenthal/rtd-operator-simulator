@@ -1,0 +1,25 @@
+street Lee Hill Drive
+line 40.0618293,-105.2821767 40.0617837,-105.2830089 40.0617755,-105.2831821 40.0617690,-105.2833535
+curb <drive:right solid <bike solid <drive yy >drive solid >bike curb
+13.0 6.66 3.65 2.23 -1.02 -4.39 -6.35
+21.0 6.58 3.59 2.16 -1.06 -4.52 -6.31
+39.0 6.59 3.53 2.08 -1.10 -4.60 -6.26
+54.0 6.52 3.71 2.14 -1.09 -4.58 -6.32
+curb <drive:right dots <bike:green dots <drive yy >drive solid >bike curb
+54.0 6.52 3.71 2.14 -1.09 -4.58 -6.32
+60.0 6.50 4.23 2.75 -0.96 -4.59 -6.31
+66.0 6.51 4.86 3.29 -0.79 -4.60 -6.29
+curb <bike:green dots <drive yy >shoulder yy >drive solid >bike curb
+66.0 6.51 3.29 -0.79 -1.15 -4.60 -6.29
+78.0 6.60 4.59 0.61 -1.07 -4.51 -6.30
+curb <bike solid <drive yy >shoulder yy >drive dots >bike curb
+78.0 6.60 4.59 0.61 -1.07 -4.51 -6.30
+88.0 6.60 5.02 2.35 -1.07 -4.47 -6.30
+curb <bike solid <drive yy >shoulder yy >drive dots >bike curb
+88.0 6.60 5.02 2.35 -1.07 -4.47 -6.30
+94.0 6.60 5.13 0.29 -0.97 -4.31 -6.25
+curb <bike solid <drive none >drive none >bike curb
+94.0 6.60 5.13 -0.97 -4.31 -6.25
+100.1 6.60 5.16 -1.00 -4.40 -6.20
+stop < 13.8/13.5 6.4 -0.3
+note 13 16 the stop bar is from the photo of October 22, 2025

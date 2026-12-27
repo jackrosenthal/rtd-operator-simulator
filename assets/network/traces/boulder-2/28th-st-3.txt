@@ -2,3 +2,11 @@ street 28th Street
 line 40.0509997,-105.2601372 40.0509745,-105.2601087 40.0509531,-105.2600861 40.0509287,-105.2600617 40.0509018,-105.2600365 40.0508733,-105.2600112 40.0508436,-105.2599862 40.0508056,-105.2599554 40.0507671,-105.2599250 40.0506817,-105.2598590 40.0504968,-105.2597179 40.0504444,-105.2596769 40.0503476,-105.2595998 40.0503023,-105.2595655 40.0502647,-105.2595392 40.0502283,-105.2595163 40.0501951,-105.2594976 40.0501576,-105.2594793
 trips 32
 map 5 102 <drive:through <drive:left median >drive >drive >shoulder
+shift -.3
+stop < 13.5/9.8 7/1.8
+walk 13.5/3.5
+14 37 curb@=12.6 <shoulder solid@9.7/9 <bike solid@8.3/7.7 <drive solid@4.7/4.1 <drive:left curb@=1.1/.6 median curb@=.5/-.4 >drive none@-4.2 >drive solid@-9.6/-7.8/-7.5 >shoulder edge@=-11/-9.8
+37 49 curb@=14/12.7 <drive:right solid@9/8.9 <bike solid@7.7/7.4 <drive solid@4.1/3.8 <drive:left curb@=.6/.4 median curb@=-.4/-.6 >drive none@-4.2 >drive solid@-7.5/-7.7 >shoulder edge@=-9.8
+49 75 edge@=12.8/10.9 <shoulder solid@12.2/10.3 <drive:right solid@8.9/8.4/7.2 <bike solid@7.4/6.9/5.7 <drive curb@=.4/.5 median curb@=-.6/-2.1 >drive none@-4.2/-5.7 >drive solid@-7.7/-8.1/-9 >shoulder edge@=-9.8/-11.2
+75 103 edge@=10.9/9.9 <shoulder solid@10.3/9.3 <drive:right solid@7.2/6/6 <bike solid@5.7/4.6/4.5 <drive curb@=.5/.7 median curb@=-2.1/-3.4 >drive solid@-9/-10.4/-11.1 >shoulder edge@=-11.2/-12.6
+103 109 edge@=9.9/10.1 <shoulder solid@9.3/9.6 <drive:right dots@6/6.4 <bike dots@4.5/4.9 <drive yy@.9/1.2 >shoulder yy@-3.8/-3.6 >drive solid@-11.1/-10.9 >shoulder edge@=-12.6/-12.3

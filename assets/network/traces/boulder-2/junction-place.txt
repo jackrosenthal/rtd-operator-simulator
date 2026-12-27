@@ -3,3 +3,14 @@ line 40.0236417,-105.2520482 40.0239514,-105.2520900 40.0240417,-105.2521017 40.
 trips 41
 map 7 60 <parking <bike <drive:through+right <drive:left >drive >bike >parking
 map 60 94 <parking <bike <drive >drive >bike >parking
+walk 16.5/18.8
+22 27 curb@=6.7/7.4 <bike dots@4.7 <drive solid@1.5 <drive:left yy@-1.7 >drive solid@-5.1 >bike curb@-7
+27 35 curb@=8.6/8.8 <parking solid@6.1 <bike dots@4.7 <drive solid@1.5 <drive:left yy@-1.7 >drive solid@-5.1 >bike curb@-7
+35 44 curb@8.8 <parking solid@6.1 <bike solid@4.7/4.8 <drive solid@1.5 <drive:left yy@-1.7 >drive solid@-5.1 >bike curb@=-7
+44 48 curb@8.8 <parking solid@6.1/6.2 <bike solid@4.8 <drive solid@1.5 <drive:left yy@-1.7 >drive solid@-5.1/-5 >bike solid@-6.5 >parking curb@=-7.4/-9.8
+48 52 curb@8.8 <parking solid@6.2 <bike solid@4.8/4.9 <drive none@1.5 <drive:left yy@-1.7/-1.5 >drive solid@-5/-4.9 >bike solid@-6.4 >parking curb@=-9.8
+52 72.5 curb@8.9/9.1 <parking solid@6.3/6.8 <bike solid@4.9/5.2 <drive yy@-1.4/.4/1.9 >shoulder yy@-1.6/-1.2 >drive solid@-4.9/-4.4 >bike solid@-6.4/-6 >parking curb@=-9.8
+72.5 84 curb@=9/8.6 <parking solid@6.8/6.3 <bike solid@5.1/4.6 <drive yy@1.9/1.2 >shoulder yy@-1.2/-1.8 >drive dots@-4.4/-5.1 >bike solid@-6/-6.6 >parking curb@=-9.8
+note 44 84 the back edge of the lower parking bay lies in shade
+stop < =19.2/20.5 6.5/-1.9
+note 19 22 the stop bar is from the photo of October 22, 2025

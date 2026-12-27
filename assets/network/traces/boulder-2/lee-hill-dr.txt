@@ -3,3 +3,11 @@ line 40.0618293,-105.2821767 40.0617837,-105.2830089 40.0617755,-105.2831821 40.
 trips 147
 map 0 65 <bike <drive:through+right <drive:left >drive >bike
 map 65 98 <bike <drive >drive >bike >parking
+13 54 curb@6.6 <drive:right solid@3.6 <bike solid@2.1 <drive yy@-1.2 >drive solid@-4.5/-4.6 >bike curb@-6.3
+54 66 curb@6.6 <drive:right dots@3.7/4.9 <bike:green dots@2/3.3 <drive yy@-1/-.7 >drive solid@-4.6 >bike curb@-6.3
+66 78 curb@=6.6 <bike:green dots@3.3/4.5 <drive yy@-.7/-.1/.5 >shoulder yy@-1.1 >drive solid@-4.6 >bike curb@-6.3
+78 88 curb@=6.6 <bike solid@4.5/4.9 <drive yy@.5/1.3/2.2 >shoulder yy@-1.1 >drive dots@-4.5 >bike curb@-6.3
+88 94 curb@=6.6 <bike solid@4.9/5 <drive yy@2.2/1.4/-.2 >shoulder yy@-1.1 >drive dots@-4.5/-4.4 >bike curb@=-6.3
+94 101 curb@=6.6 <bike solid@5/5.1 <drive none@-1 >drive none@-4.4 >bike curb@=-6.2
+stop < =13.8/13.5 6.4/-.3
+note 13 16 the stop bar is from the photo of October 22, 2025
