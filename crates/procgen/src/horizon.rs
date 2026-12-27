@@ -1091,9 +1091,12 @@ const LAMPLIGHT: [f32; 3] = [1.6, 1.2, 0.75];
 /// Variants of each color of the city.
 const GRAINS: usize = 16;
 
+/// Kind of a cell which holds a road cut into a slope, after those of `metro`.
+const BANK: u8 = metro::KINDS as u8;
+
 /// Colors of what covers the metro area, in sRGB, as seen from far above.  From
 /// a camera in the air, trees take the colors of those near by, and walls show.
-fn city_colors(snow: &SnowLine, high: bool) -> [[[u8; 3]; GRAINS]; metro::KINDS] {
+fn city_colors(snow: &SnowLine, high: bool) -> [[[u8; 3]; GRAINS]; metro::KINDS + 1] {
     // Lawns fade after the leaves, and turn green again in April.
     let winter = ramp(3300.0, 2900.0, snow.elevation);
     let grass = PRAIRIE[0].lerp(PRAIRIE[1], snow.straw);
@@ -1116,6 +1119,7 @@ fn city_colors(snow: &SnowLine, high: bool) -> [[[u8; 3]; GRAINS]; metro::KINDS]
             metro::WATER => (hex(0x34434b), 0.0),
             metro::CROPS => (hex(0x6b6a42).lerp(hex(0x8a7c58), snow.straw), 1.0),
             metro::BRUSH => (grass * (0.72 + 0.16 * k), 0.8),
+            BANK => ((grass * 0.8).lerp(hex(0x85775f), 0.3), 0.8),
             // Plows and tires clear the streets.
             metro::ASPHALT => (hex(0x5c5c5a).lerp(hex(0x72716e), k), 0.3),
             metro::CONCRETE => (hex(0x8c8982).lerp(hex(0xa6a29a), k), 0.3),
@@ -1125,7 +1129,7 @@ fn city_colors(snow: &SnowLine, high: bool) -> [[[u8; 3]; GRAINS]; metro::KINDS]
             metro::PALE_ROOF => (hex(0xb7b3ab).lerp(hex(0xd1cec7), k), 0.55),
             _ => (grass * (1.0 - 0.14 * k), 1.0),
         };
-        let land = if high && kind >= metro::DARK_ROOF {
+        let land = if high && (metro::DARK_ROOF..BANK).contains(&kind) {
             const WALLS: [u32; 4] = [0x7a4c3c, 0x9c8769, 0x8f8b84, 0x6f6257];
             land.lerp(hex(WALLS[(k * 15.0) as usize % 4]), 0.5)
         } else {
@@ -1166,8 +1170,7 @@ fn standing(g: &Grid<u8>, i: i64, j: i64) -> u8 {
         ];
         let brush = |&&(x, y): &&(i64, i64)| g.at(i + x, j + y) & 15 == metro::BRUSH;
         if RING.iter().filter(brush).count() >= 5 {
-            let bank = unit(i, j, 104) < 0.5;
-            return if bank { metro::SOIL } else { metro::BRUSH };
+            return BANK;
         }
     }
     found.into_iter().find(|&k| stands(k)).unwrap_or(kind)
