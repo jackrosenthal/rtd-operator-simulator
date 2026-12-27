@@ -48,6 +48,7 @@ pub struct Urban {
     settled: Vec<u16>,
     /// Around paved aisles.
     aisles: Vec<bool>,
+    mountains: bool,
     streets: Streets,
 }
 
@@ -121,6 +122,7 @@ impl Urban {
             cells,
             settled,
             aisles,
+            mountains: district((origin + TILE_SIZE / 2.0).as_vec2()) == District::Foothills,
             streets: Streets::around(surface, origin),
         }
     }
@@ -140,8 +142,9 @@ impl Urban {
         self.settled[Self::cell(p)] > 5
     }
 
+    /// Aerials show that only trailheads and the like are gravel.
     fn paved_lot(&self, p: Vec2) -> bool {
-        self.settled(p) || self.at(p) || self.aisles[Self::cell(p)]
+        !self.mountains || self.settled(p) || self.at(p) || self.aisles[Self::cell(p)]
     }
 }
 
