@@ -263,6 +263,68 @@ fn distance(line: &[DVec2], p: DVec2) -> f64 {
         .fold(f64::MAX, f64::min)
 }
 
+/// Meters beside a track which pavement leaves free, except at crossings.
+const CLEAR: f64 = 2.3;
+/// Streets this far below a track pass under a bridge.
+const BELOW: f64 = 2.0;
+/// Farthest edge of a sidewalk from the pavement of the street.
+const BESIDE: f64 = 6.5;
+
+/// Whether the middle of a street or path meets a track.
+fn crosses(road: &[DVec2], track: &[DVec2]) -> bool {
+    /// Streets split at the track, a rounding error away.
+    const MEETS: f64 = 0.3;
+    let (lo, hi) = track.iter().fold((DVec2::MAX, DVec2::MIN), |(lo, hi), p| {
+        (lo.min(*p - MEETS), hi.max(*p + MEETS))
+    });
+    road.windows(2).any(|w| {
+        let (a, b) = (w[0], w[1]);
+        if a.max(b).cmplt(lo).any() || a.min(b).cmpgt(hi).any() {
+            return false;
+        }
+        let across = |t: &[DVec2]| {
+            let (d, e) = (b - a, t[1] - t[0]);
+            d.perp_dot(t[0] - a) * d.perp_dot(t[1] - a) < 0.0
+                && e.perp_dot(a - t[0]) * e.perp_dot(b - t[0]) < 0.0
+        };
+        [a, b].iter().any(|p| distance(track, *p) < MEETS) || track.windows(2).any(across)
+    })
+}
+
+/// Whether `p` lies within `room` meters of a road's pavement.
+fn reaches(roads: &[&Ribbon], p: DVec2, room: f64) -> bool {
+    roads.iter().any(|r| {
+        let half = r.half.iter().copied().fold(0.0, f64::max);
+        distance(&r.p, p) < half + room
+    })
+}
+
+/// Stretches of a track where `blocked` holds, given a point, the way to the
+/// left, and the height of the rails.
+fn blocked_stretches(t: &Track, blocked: impl Fn(DVec2, DVec2, f64) -> bool) -> Vec<(f64, f64)> {
+    const STEP: f64 = 1.0;
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    let mut start = 0.0;
+    for (w, z) in t.p.windows(2).zip(t.z.windows(2)) {
+        let len = w[0].distance(w[1]);
+        let side = (w[1] - w[0]).normalize_or_zero().perp();
+        let n = (len / STEP).ceil().max(1.0);
+        for i in 0..n as usize {
+            let k = (i as f64 + 0.5) / n;
+            if blocked(w[0].lerp(w[1], k), side, z[0] + (z[1] - z[0]) * k) {
+                let (a, b) = (i as f64 / n, (i + 1) as f64 / n);
+                let (a, b) = (start + len * a, start + len * b);
+                match out.last_mut() {
+                    Some(l) if a - l.1 < 1e-6 => l.1 = b,
+                    _ => out.push((a, b)),
+                }
+            }
+        }
+        start += len;
+    }
+    out
+}
+
 /// Outline of the stretch `s` of a track, `half` wide on each side.
 fn along(p: &[DVec2], s: (f64, f64), half: f64) -> Vec<DVec2> {
     let mut mid: Vec<DVec2> = Vec::new();
@@ -357,6 +419,7 @@ impl Inputs<'_> {
                     z: e.points.iter().map(|q| q[2] as f64).collect(),
                     in_street: e.in_street,
                     panels: vec![],
+                    clear: vec![],
                 }
             })
             .collect();
@@ -643,6 +706,48 @@ impl Inputs<'_> {
             }
         }
 
+        // Pavement beside a track ends at the ballast.
+        let mut clear = vec![vec![]; tracks.len()];
+        let mut open = Region::default();
+        let crossers: Vec<Vec<&Ribbon>> = tracks
+            .iter()
+            .map(|t| {
+                let all = drawn.iter().copied().chain(&paths);
+                all.filter(|r| base && !t.in_street && crosses(&r.p, &t.p))
+                    .collect()
+            })
+            .collect();
+        if base {
+            let mut parts = pavement.contours.clone();
+            parts.extend(drive.contours.iter().cloned());
+            let paved = Lookup::new(&Region { contours: parts });
+            let mut parts = Vec::new();
+            for ((t, over), list) in tracks.iter().zip(&crossers).zip(&mut clear) {
+                if t.in_street {
+                    continue;
+                }
+                let blocked = |p: DVec2, side: DVec2, z: f64| {
+                    let sides = [-CLEAR, 0.0, CLEAR].map(|k| p + side * k);
+                    near(p, CLIP)
+                        && sides.iter().any(|q| paved.contains(*q))
+                        && !reaches(over, p, 3.5)
+                        && !drawn.iter().any(|r| {
+                            let below = |i: usize| r.z[i] < z - BELOW;
+                            (0..r.p.len()).any(below) && reaches(&[*r], p, CLEAR)
+                        })
+                };
+                *list = blocked_stretches(t, blocked);
+                parts.extend(list.iter().map(|&s| shape(along(&t.p, s, CLEAR))));
+            }
+            open = Region::union(&parts);
+        }
+        let (pavement, drive) = if open.contours.is_empty() {
+            (pavement, drive)
+        } else {
+            let cut = |r: Region| r.minus(&open).tidy(FINE.0, FINE.1);
+            (cut(pavement), cut(drive))
+        };
+
         let mut parts = rail_strip(SLAB_HALF, &|_| true);
         parts.extend(trackway);
         let slab = Region::union(&parts).tidy(FINE.0, FINE.1);
@@ -660,9 +765,11 @@ impl Inputs<'_> {
             }
             let crossed = Lookup::new(&Region { contours: parts });
             let mut parts = Vec::new();
-            for (t, list) in tracks.iter().zip(&mut panels) {
+            for ((t, over), list) in tracks.iter().zip(&crossers).zip(&mut panels) {
                 if !t.in_street {
-                    *list = crossed_stretches(&t.p, |p| near(p, CLIP) && crossed.contains(p));
+                    *list = crossed_stretches(&t.p, |p| {
+                        near(p, CLIP) && crossed.contains(p) && reaches(over, p, BESIDE)
+                    });
                     parts.extend(list.iter().map(|&s| shape(along(&t.p, s, PANEL_HALF))));
                 }
             }
@@ -758,7 +865,8 @@ impl Inputs<'_> {
         let tracks = tracks
             .into_iter()
             .zip(panels)
-            .map(|(t, panels)| Track { panels, ..t })
+            .zip(clear)
+            .map(|((t, panels), clear)| Track { panels, clear, ..t })
             .collect();
         Layout {
             drawn,
@@ -1852,6 +1960,13 @@ impl Inputs<'_> {
         }
         if l.panel.contains(p) {
             return Some((Ground::TrackSlab, false));
+        }
+        if let Some(r) = s.rail
+            && r.clear > 0.0
+            && (BALLAST_HALF..CLEAR).contains(&r.distance)
+            && s.road - r.z > 0.4
+        {
+            return Some((Ground::Wall, false));
         }
         if full && l.face.contains(p) {
             return Some((Ground::CurbFace, false));

@@ -63,21 +63,28 @@ pub struct Track {
     pub in_street: bool,
     /// Stretches paved for a crossing, in meters along the track.
     pub panels: Vec<(f64, f64)>,
+    /// Stretches where pavement beside the track ends at the ballast.
+    pub clear: Vec<(f64, f64)>,
 }
+
+/// Meters from the ballast to the top of the wall which holds the pavement
+/// beside the track.
+const WALL: f64 = 0.35;
 
 /// Meters over which the ballast falls away from the end of a panel.
 pub const PANEL_END: f64 = 0.6;
 
 impl Track {
-    /// Paving at fraction `t` of the segment that ends at point `i`.
-    fn panel(&self, i: usize, t: f64) -> f64 {
-        if self.panels.is_empty() {
+    /// From 1 on one of the `stretches` to 0 past its end, at fraction `t` of
+    /// the segment that ends at point `i`.
+    fn on(&self, stretches: &[(f64, f64)], i: usize, t: f64) -> f64 {
+        if stretches.is_empty() {
             return 0.0;
         }
         let len = |w: &[DVec2]| w[0].distance(w[1]);
         let s = self.p[..i].windows(2).map(len).sum::<f64>() + len(&self.p[i - 1..=i]) * t;
         let past = |&(a, b): &(f64, f64)| (a - s).max(s - b).max(0.0);
-        let near = self.panels.iter().map(past).fold(f64::MAX, f64::min);
+        let near = stretches.iter().map(past).fold(f64::MAX, f64::min);
         smooth(1.0 - near / PANEL_END)
     }
 }
@@ -94,6 +101,8 @@ pub struct Rail {
     pub in_street: bool,
     /// From 0 in ballast to 1 on the paving of a crossing.
     pub panel: f64,
+    /// Up to 1 where pavement beside the track ends at the ballast.
+    pub clear: f64,
 }
 
 /// Where a point lies relative to the nearest roads and tracks.
@@ -486,7 +495,7 @@ impl<'a> Field<'a> {
     /// Blends the heights of parallel tracks.
     fn rail(&self, p: DVec2) -> Option<Rail> {
         let list = &self.rail_cells[index(p)];
-        let (mut near, mut sum, mut total) = ((f64::MAX, false, 0.0), 0.0, 0.0);
+        let (mut near, mut sum, mut total) = ((f64::MAX, false, 0.0, 0.0), 0.0, 0.0);
         let mut k = 0;
         while k < list.len() {
             let r = list[k].0;
@@ -508,7 +517,8 @@ impl<'a> Field<'a> {
                 sum += best.1 * w;
                 total += w;
                 if best.0 < near.0 {
-                    near = (best.0, b.in_street, b.panel(best.2, best.3));
+                    let on = |s: &[(f64, f64)]| b.on(s, best.2, best.3);
+                    near = (best.0, b.in_street, on(&b.panels), on(&b.clear));
                 }
             }
         }
@@ -517,6 +527,7 @@ impl<'a> Field<'a> {
             z: sum / total,
             in_street: near.1,
             panel: near.2,
+            clear: near.3,
         })
     }
 
@@ -797,15 +808,19 @@ impl<'a> Field<'a> {
             .iter()
             .filter_map(|d| d.below(p))
             .fold(z, f64::min);
+        let open = s.street > 0.3 && s.minor > 0.3;
         if let Some(r) = s.rail
             && !r.in_street
-            && s.street > 0.3
-            && s.minor > 0.3
+            && (open || r.clear > 0.0)
         {
             let d = r.distance;
             let sunk = BALLAST + 0.38 * smooth((d - BALLAST_HALF) / 0.75);
             let bed = r.z - sunk * (1.0 - r.panel);
-            let w = smooth(1.0 - (d - BALLAST_HALF - 0.75) / 4.0);
+            let w = if open {
+                smooth(1.0 - (d - BALLAST_HALF - 0.75) / 4.0)
+            } else {
+                r.clear * smooth(1.0 - (d - BALLAST_HALF) / WALL)
+            };
             z = if z.is_nan() { bed } else { z + (bed - z) * w };
         }
         z
