@@ -51,6 +51,50 @@ pub struct Grader<'a> {
     deck_index: SegIndex,
     /// Open cuts beside tunnel portals: points, elevations, and half width.
     trenches: Vec<(Vec<DVec2>, Vec<f64>, f64)>,
+    /// Land over tunnels which the survey smoothed away, by its height.
+    lids: Vec<f64>,
+    lid_index: SegIndex,
+}
+
+/// Points over rail tunnels where the land over the track beside is higher.
+/// Next to a wall or a cut, the survey blends the roof of the tunnel with the
+/// low ground outside.
+fn lids(dem: &Raster, rails: &Rails) -> Vec<(DVec2, f64)> {
+    /// Meters between points, and to a track of the same tunnel.
+    const STEP: f64 = 2.0;
+    const BESIDE: f64 = 16.0;
+    /// Land which covers a train and the ceiling.
+    const COVER: f64 = 5.5;
+    let tunnels: Vec<_> = rails.edges.iter().filter(|e| e.attr.tunnel).collect();
+    let index = segments(tunnels.iter().map(|e| &e.pts[..]));
+    let mut out = Vec::new();
+    for (i, e) in tunnels.iter().enumerate() {
+        for (w, z) in e.pts.windows(2).zip(e.z.windows(2)) {
+            let n = (w[0].distance(w[1]) / STEP).ceil().max(1.0);
+            for k in 0..=n as usize {
+                let t = k as f64 / n;
+                let (p, floor) = (w[0].lerp(w[1], t), z[0] + (z[1] - z[0]) * t);
+                if dem.at(p) - floor > COVER {
+                    continue;
+                }
+                let top = index
+                    .locate(geom::around(p, BESIDE))
+                    .filter(|s| s.id as usize != i)
+                    .filter_map(|s| {
+                        let o = tunnels[s.id as usize];
+                        let (d, t) = geom::seg_dist(p, s.a, s.b);
+                        let j = s.i as usize;
+                        let rail = o.z[j] + (o.z[j + 1] - o.z[j]) * t;
+                        let land = dem.at(s.a.lerp(s.b, t));
+                        let same = d < BESIDE && (rail - floor).abs() < 1.5;
+                        (same && land - rail > COVER).then_some((d, land))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0));
+                out.extend(top.map(|(_, land)| (p, land)));
+            }
+        }
+    }
+    out
 }
 
 fn segments<'a>(it: impl Iterator<Item = &'a [DVec2]>) -> SegIndex {
@@ -116,8 +160,14 @@ impl<'a> Grader<'a> {
                 });
             }
         }
+        let (at, lids): (Vec<_>, Vec<_>) = lids(dem, rails)
+            .into_iter()
+            .map(|l| ([l.0; 2], l.1))
+            .unzip();
         Self {
             dem,
+            lid_index: segments(at.iter().map(|p| &p[..])),
+            lids,
             index: segments(lines.into_iter()),
             corridors,
             deck_index: segments(deck_lines.into_iter()),
@@ -154,9 +204,19 @@ impl<'a> Grader<'a> {
         v
     }
 
+    /// The survey's height, with the roofs of tunnels.
+    fn land(&self, p: DVec2) -> f64 {
+        /// The terrain's cells must lie on the roof with all corners.
+        const REACH: f64 = 10.0;
+        let near = self.lid_index.locate(geom::around(p, REACH));
+        near.filter(|s| s.a.distance(p) < REACH)
+            .map(|s| self.lids[s.id as usize])
+            .fold(self.dem.at(p), f64::max)
+    }
+
     /// Finished terrain elevation.
     pub fn graded(&self, p: DVec2) -> f64 {
-        let base = self.dem.at(p);
+        let base = self.land(p);
         let (mut sum, mut total, mut reach) = (0.0, 0.0, 0.0f64);
         let mut lowest = f64::MAX;
         for (id, e, z) in self.nearby(p, 45.0) {
