@@ -159,7 +159,20 @@ pub(super) fn guide(s: &mut Site, at: Vec3, heading: f32, text: &str, exit: Opti
     let q = at.truncate();
     let pal = &s.lib.palette;
     let road = s.streets.nearest(q, 40.0, |c| c <= RoadClass::Secondary);
-    let fast = road.is_none_or(|r| r.class <= RoadClass::Trunk);
+    let face = Vec2::from_angle(heading);
+    // A cantilever reaches from the shoulder over the right lanes.
+    let arm = road.map(|r| {
+        let toward = (r.point - q).normalize_or(face.perp());
+        (toward, (r.distance - r.half + 5.0).clamp(3.0, 14.0))
+    });
+    let under_train = arm.is_some_and(|(toward, reach)| {
+        (0..=4).any(|k| {
+            let p = q + toward * (reach * k as f32 / 4.0);
+            let mut tracks = s.streets.tracks(p, 6.0).into_iter();
+            tracks.any(|t| (3.5..9.0).contains(&(t.point.z - at.z)))
+        })
+    });
+    let fast = road.is_none_or(|r| r.class <= RoadClass::Trunk) && !under_train;
     let letters = if fast { 0.4 } else { 0.2 };
     let rows = lines(text);
     let widest = rows
@@ -170,16 +183,12 @@ pub(super) fn guide(s: &mut Site, at: Vec3, heading: f32, text: &str, exit: Opti
         widest + letters * 1.6,
         rows.len() as f32 * letters * 1.55 + letters * 0.9,
     );
-    let face = Vec2::from_angle(heading);
     let o = s.local(at);
     let steel = galvanized();
     let mut center = o;
     let bottom;
-    match road {
-        Some(r) if fast => {
-            // Cantilever from the shoulder over the right lanes.
-            let toward = (r.point - q).normalize_or(face.perp());
-            let reach = (r.distance - r.half + 5.0).clamp(3.0, 14.0);
+    match arm {
+        Some((toward, reach)) if fast => {
             center += toward.extend(0.0) * reach;
             bottom = 5.4;
             let mid = bottom + h / 2.0;
