@@ -2,3 +2,8 @@ street Laurel Avenue
 line 40.0043113,-105.2312098 40.0042735,-105.2316080 40.0042402,-105.2319453 40.0041998,-105.2323405 40.0041545,-105.2327583 40.0041423,-105.2328743 40.0041288,-105.2330135 40.0041191,-105.2331297 40.0041125,-105.2332228 40.0041077,-105.2333044 40.0041035,-105.2333978 40.0041004,-105.2334912 40.0040983,-105.2335847 40.0040968,-105.2336897 40.0040959,-105.2338158 40.0040953,-105.2339965
 trips 40
 map 0 239 <parking <drive >drive >parking
+note 0 239 no center line is painted; paved anew since DRAPP 2022 with the same lines on Esri's photo of October 22, 2025
+3 45 curb <drive none@-.2 >drive curb
+47 118 curb <shoulder solid@3.3 <drive none@.2 >drive solid@-3/-2.9 >shoulder curb
+143 190 curb <shoulder solid@3.4/3.8 <drive none@-.1/0 >drive solid@-3.8/-3.7 >shoulder curb
+190 236 curb <drive none@0/-.1/-.2 >drive curb

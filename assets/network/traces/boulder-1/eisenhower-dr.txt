@@ -5,3 +5,37 @@ map 0 857 <parking <drive >drive >parking
 map 857 886 <parking <drive >drive
 map 886 930 <parking <drive >drive >parking
 map 930 1023 <drive >drive
+note 30 385 the parking along both curbs has no lines, and follows from the parked cars; no photo shows a parked car from 400 to 1023
+note 0 1023 parts were paved anew since DRAPP 2022 with the same marks on Esri's photo of October 22, 2025
+walk 21 4.2/-4.3
+stop < 24/24 5.4/-.7
+25 36 curb <drive:right solid@2.6 <drive:left yy@-.4 >drive curb
+36 71 curb <drive:right solid@2.7/2.8 <drive:left yy@-.4 >drive none@-3.7 >parking curb
+71 100 curb <parking none@3.9 <drive yy@-.4 >drive none@-3.7 >parking curb
+113 142 curb <parking none@4/4.2 <drive yy@-.3/.4 >drive none@-3.5/-3 >parking curb@=-5.5/-5.4
+142 219 curb <parking none@4.2/4.6/4.7 <drive yy@.4/.8/.8 >drive none@-3/-2.9/-2.9 >parking curb
+242 289 curb <parking none@4.4 <drive yy@.7/.8 >drive none@-3 >parking curb
+289 316 curb@=6.6/6.4 <parking none@4.4 <drive none@.8/.5 >drive none@-3/-3.1 >parking curb
+316 360 curb <parking none@4.4/4 <drive yy@.4/.1 >drive none@-3.2/-3.6 >parking curb
+360 385 curb <parking none@4/3.3 <drive yy@.1/-.8 >drive none@-3.6/-4.6 >parking curb
+385 413 curb <drive yy@-.8/-1/-.4 >drive curb
+446 481 curb <drive yy@-.7/-1.2/-.2 >drive curb
+481 510 curb@=5.7/5.9 <drive none@-.2/-.1 >drive curb@=-6.2/-6
+511 570 curb <drive yy@-.1 >drive curb
+570 598 curb@=6.1/6.1 <drive none@-.1 >drive curb@=-6/-6
+598 658 curb <drive yy@0/-.1 >drive curb
+658 688 curb@=6.1/6.1 <drive none@0 >drive curb@=-6/-6
+688 749 curb <drive yy@0 >drive curb
+749 776 curb <drive none@0 >drive curb
+776 827 curb <drive yy@-.1/.4 >drive curb
+828 833 curb@=6.5/4.6 <drive yy@.5/.6 >drive curb
+stop > 833.8/833.8 .9/-4.6
+walk 837 3.5/-3.5
+walk 857.8 4/-3
+stop < 860.8/860.8 4.5/1.4
+861 912 curb <drive yy@1.5/1 >drive curb
+912 935 curb <drive none@1/.6 >drive curb@=-4.9/-5.2
+945 991 curb <drive yy@.5/0/-.9 >drive curb
+walk 995.8 1.8/-4.3
+999 1003 curb <drive yy@-1.3 >drive curb
+1003 1017 curb <drive yy@-1.3/-1.4 >drive curb

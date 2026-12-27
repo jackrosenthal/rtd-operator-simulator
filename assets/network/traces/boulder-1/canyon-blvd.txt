@@ -18,3 +18,34 @@ map 683 692 <drive <drive <shoulder median >drive >drive
 map 692 755 <drive:through <drive:through <drive:left median >drive >drive
 map 755 934 <parking <drive <drive median >drive >drive
 map 934 993 <parking <drive <drive median >drive >drive >parking
+note 0 62 laid by boulder/canyon
+note 62 993 paved anew since DRAPP 2022 with the same lanes on Esri's photo of October 22, 2025; new concrete noses on the medians at 457, 577, 600, 678, and 704
+62 90 curb <drive dash@6.6/6.4 <drive curb@2.6/2.4 median curb@-1.4/-1.5 >drive dash@-4.7/-4.8 >drive curb
+90 290 curb <drive dash@6.4/5.9/5.7/5.8/5.3 <drive curb@2.4/2.2/2/2/1.8 median curb@-1.5/-1.9/-2/-2/-2.1 >drive dash@-4.8/-5.6/-5.6/-5.6/-6.1 >drive curb
+290 306 curb <drive dash@5.3/4.7 <drive curb@1.8/1.1 median curb@-2.1/-.8 >drive dash@-6.1/-6.5 >drive curb
+306 316 curb <drive dash@4.7/4.5 <drive curb@1.1/.9 median curb@-.8/-.4 >drive:left none@-3.1 >drive dash@-6.5/-6.7 >drive curb
+316 337 curb <drive dash@4.5/4.8 <drive curb@.9/.9 median curb@-.4/0 >drive:left solid@-3.2/-3 >drive dash@-6.7/-6.5 >drive curb
+stop > 341/343.5 -.3/-10
+walk 341/345 11/-9.8
+walk 363.5/367 10.5/-10
+stop < 365.6/368 10.8/.3
+369 389 curb <drive dash@6.4 <drive solid@3 <drive:left curb@-.3/-.2 median curb@-1.4 >drive dash@-4.9 >drive curb
+389 400 curb <drive dash@6.4 <drive none@3 <drive:left curb@-.2/.1 median curb@-1.4 >drive dash@-4.9 >drive curb
+400 418 curb <drive dash@6.4/6.7 <drive curb@.1/2.5 median curb@-1.4/-1.1 >drive dash@-4.9/-4.7 >drive curb
+418 457 curb <drive dash@6.7/7.1 <drive curb@2.5/3.3/3.1 median curb@-1.1/-.6/-.9 >drive dash@-4.7/-4.3/-4.5 >drive curb
+484 505 curb <drive dash@6.8/6.3 <drive solid@3/2.6 <drive:left none@-.7/-1 >drive dash@-4.6/-5.1 >drive curb
+505 512 curb <drive dash@6.3/6.1 <drive none@2.6/2.5 <drive:left curb@-.4/0 median curb@-1.8/-1.9 >drive dash@-5.1/-5.2 >drive curb
+512 526 curb <drive dash@6.1/5.8 <drive curb@0/1.6 median curb@-1.9/-2 >drive dash@-5.2/-5.4 >drive curb
+526 540 curb <drive dash@5.8/5.7 <drive curb@1.6/1.8 median curb@-2/-1.3 >drive dash@-5.4/-5.6 >drive curb
+540 561 curb <drive dash@5.7/5.6 <drive curb@1.8 median curb@-1.3/.6 >drive none@-2.7/-2.4 >drive dash@-5.6/-5.8 >drive curb
+561 577 curb <drive dash@5.6/5.5 <drive curb@1.8/1.7 median curb@.6/.7 >drive:left solid@-2.4 >drive dash@-5.8 >drive curb
+598 622 curb <drive dash@6 <drive solid@2.2/2.8 <drive:left curb@-.7/-.4 median curb@-1.9/-1.6 >drive dash@-5.4/-5 >drive curb
+622 634 curb <drive dash@6.2/6.5 <drive none@2.9/3 <drive:left curb@-.4/.4 median curb@-1.6/-1.4 >drive dash@-4.9 >drive curb
+634 648 curb <drive dash@6.5/6.7 <drive curb@.4/2.6 median curb@-1.4/-1.2 >drive dash@-4.7/-4.6 >drive curb
+648 678 curb <drive dash@6.7/6.9 <drive curb@2.6/3/3.1 median curb@-1.2/-1.2 >drive dash@-4.6 >drive curb
+702 729 curb <drive dash@6.9/6.7 <drive solid@3.2 <drive:left curb@.1/.1 median curb@-1.1/-1.3 >drive dash@-4.5/-4.7 >drive curb
+729 737 curb <drive dash@6.7/6.6 <drive none@3.2 <drive:left curb@.1/.7 median curb@-1.3 >drive dash@-4.7 >drive curb
+737 752 curb <drive dash@6.6 <drive curb@.7/2.8 median curb@-1.3 >drive dash@-4.7/-4.8 >drive curb
+752 838 curb <drive dash@6.6/6.2/5.9 <drive curb@2.9/2.6/2.4 median curb@-1.4/-1.6/-1.9 >drive dash@-4.8/-5.1/-5.4 >drive curb
+840 975 curb <shoulder solid@9.6/9.3/9.4/9.6 <drive dash@5.9/5.6/5.7/6 <drive curb@2.3/2.2/2.1/2.4 median curb@-1.9/-2.2/-2.1/-1.7 >drive dash@-5.4/-5.7/-5.6/-5.4 >drive curb
+975 986 curb <shoulder solid@9.6/10.3 <drive dash@6/6.6 <drive curb@2.4/2.2 median curb@-1.7/-1.2 >drive dash@-5.4/-4.9 >drive curb@=-10.2/-11.2

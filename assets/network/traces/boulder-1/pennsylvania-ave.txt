@@ -2,3 +2,8 @@ street Pennsylvania Avenue
 line 40.0065692,-105.2340375 40.0065854,-105.2340827 40.0066010,-105.2341235 40.0066195,-105.2341688 40.0066361,-105.2342068 40.0066542,-105.2342452 40.0066686,-105.2342738 40.0066889,-105.2343114 40.0067049,-105.2343390 40.0067215,-105.2343659 40.0067444,-105.2344005 40.0067621,-105.2344254 40.0067861,-105.2344569 40.0068100,-105.2344860 40.0068329,-105.2345123 40.0068590,-105.2345402 40.0068844,-105.2345655
 trips 40
 map 0 58 <parking <drive >drive >parking
+0 6 curb <parking none@4.5 <drive none@1 >drive none@-4.5
+6 33 curb <parking none@4.6 <drive yy@.9/1 >drive none@-4.6
+35 51 curb <parking none@4.6 <drive yy@.9/.7 >drive curb
+51 57 curb <parking none@4.4 <drive none@.7 >drive curb
+note 0 57 the parking along the upper curb has no lines, and follows from the parked cars

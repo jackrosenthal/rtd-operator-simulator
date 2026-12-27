@@ -3,3 +3,16 @@ line 40.0042736,-105.2311478 40.0042001,-105.2311355 40.0041270,-105.2311215 40.
 trips 40
 map 0 452 <parking <drive >drive >parking
 map 452 479 <drive >drive:left >drive:through+right
+note 4 426 no lines are painted; the parking along both curbs follows from the parked cars
+note 126 130 a speed hump with white marks; another at 253 257
+note 0 426 paved anew since DRAPP 2022 on Esri's photo of October 22, 2025
+4 195 curb <parking none@2.4/2.4/2.5 <drive none@-.1/0/.1 >drive none@-2.6/-2.4/-2.4 >parking curb
+195 225 curb <parking none@2.5 <drive none@.1 >drive none@-2.4 >parking curb@=-4.4/-4.4
+225 300 curb <parking none@2.6/3/3.5 <drive none@.2/.4/.8 >drive none@-2.4/-2.1/-1.8 >parking curb
+300 330 curb@=6/5.7 <parking none@3.5/3.2 <drive none@.8/.4 >drive none@-1.8/-2.2 >parking curb
+330 425 curb <drive none@.5/-1/-1.8/0/2/2.2/1.8 >drive curb
+427 437 curb <drive none@1.8 >drive curb
+437 454 curb <drive yy@1.8/1.6 >drive:left none@-1.6 >drive curb
+454 474 curb <drive yy@1.6/2.2 >drive:left solid@-1.7/-1.2 >drive curb
+stop > 476.2/476.2 2.4/-4.4
+walk 479.2 4.5/-4.6

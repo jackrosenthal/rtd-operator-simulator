@@ -2,3 +2,7 @@ street McIntire Street
 line 40.0041381,-105.2340527 40.0045080,-105.2340545 40.0051185,-105.2340532 40.0054342,-105.2340535 40.0056422,-105.2340546 40.0059406,-105.2340586 40.0060040,-105.2340586 40.0060673,-105.2340577 40.0061307,-105.2340554 40.0061850,-105.2340522 40.0062391,-105.2340475 40.0062929,-105.2340411 40.0063460,-105.2340332 40.0063971,-105.2340238 40.0064513,-105.2340123 40.0065098,-105.2339980
 trips 40
 map 0 264 <parking <drive >drive >parking
+note 4 262 no lines are painted; the parking along both curbs follows from the parked cars
+4 20 curb <drive none@-.4 >drive none@-3.5 >parking curb
+56 230 curb <parking none@2.8/2.8/2.7/2.6 <drive none@-.3/-.3/-.4/-.4 >drive none@-3.5/-3.5/-3.5/-3.2 >parking curb
+230 256 curb <parking none@2.7/3.3/2.7 <drive none@-.3/.2/-.4 >drive none@-3.1/-2.8/-3.3 >parking curb
