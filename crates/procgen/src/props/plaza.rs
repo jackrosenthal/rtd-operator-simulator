@@ -661,7 +661,7 @@ pub(super) fn pylon(b: &mut Builder, p: &Palette, fine: bool) {
     let ring = [(0.3, 0.0), (0.66, 0.04), (0.66, 0.1), (0.3, 0.12)];
     b.lathe(dark, Vec3::Z * 3.3, &ring, n);
     b.sphere(p.lamp(Lamp::PanelWhite), Vec3::Z * 3.68, 0.31, n);
-    b.tube(dark, Vec3::Z * 3.62, Vec3::Z * 3.67, 0.318, 0.318, n, false);
+    b.tube(dark, Vec3::Z * 3.62, Vec3::Z * 3.67, 0.32, 0.32, n, false);
 }
 
 /// Points of half an ellipse from right to left, `r` wide and `k` times as high.

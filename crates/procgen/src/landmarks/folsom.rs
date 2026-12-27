@@ -14,8 +14,6 @@ use crate::roofs::{self, Flat, Rect, Sides};
 /// first row.
 const CENTER: Vec2 = Vec2::new(-18.4, -36.5);
 const RADIUS: f32 = 30.0;
-/// North ends of the west and the east stands.
-const ENDS: [f32; 2] = [93.5, 57.5];
 /// Height of the walkway between the decks above the field.
 const WALK: f32 = 12.6;
 
