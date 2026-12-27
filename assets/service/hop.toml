@@ -69,7 +69,8 @@ stops = [
     { name = "Pearl St & 28th St", stop = "33129", at = [40.022006, -105.259402], bearing = 71, near = "shops" },
     { name = "Pearl St & 29th St", stop = "23924", at = [40.022632, -105.256351], bearing = 74, near = "shops", busy = 1.5 },
     { name = "Pearl St & 30th St", stop = "23022", at = [40.023333, -105.253188], lane = [40.023359, -105.253140], bearing = 76, near = "shops" },
-    { name = "Junction Pl & Pearl St", stop = "206772", at = [40.022495, -105.251818], bearing = 153, near = "homes" },
+    # 12 m before the feed's place, where the map's bridge is narrower than the street.
+    { name = "Junction Pl & Pearl St", stop = "206772", at = [40.022591, -105.251882], bearing = 153, near = "homes" },
     { name = "32nd St & Walnut St", stop = "206773", at = [40.020299, -105.251520], bearing = 180, near = "homes" },
     { name = "Walnut St & 30th St", stop = "33130", at = [40.020164, -105.254390], bearing = 256, near = "shops" },
     { name = "29th St & Walnut St", stop = "33087", at = [40.019070, -105.256150], bearing = 141, minute = 36, near = "shops", busy = 1.5 },
