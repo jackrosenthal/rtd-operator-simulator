@@ -1,14 +1,15 @@
 # The places where a drone flight can start, in the order of the menu.
 # `crates/game/src/explore/places.rs` describes the fields.  To draw the pictures
 # again: `rtd-sim --places <folder> --size 960x540 --quality high`.
+# The schedule must cover the dates: others move to its first or last day.
 
 [[place]]
 id = "union-station"
 name = "Union Station"
 from = { at = [39.7516, -104.9985], height = 60 }
 look = { at = [39.7533, -105.0006], height = 8 }
-time = "sunset-90"
-date = [6, 14]
+time = "sunset+10"
+date = [9, 28]
 weather = "clear"
 
 [[place]]
@@ -17,7 +18,7 @@ name = "Civic Center"
 from = { at = [39.7381, -104.9908], height = 75 }
 look = { at = [39.7401, -104.9866], height = 12 }
 time = "9:30"
-date = [5, 20]
+date = [9, 28]
 weather = "cloudy"
 
 [[place]]
@@ -25,17 +26,17 @@ id = "colfax"
 name = "East Colfax"
 from = { at = [39.7397, -104.9790], height = 50 }
 look = { at = [39.7403, -104.9862], height = 10 }
-time = "sunset-60"
-date = [9, 18]
+time = "sunset-45"
+date = [9, 29]
 weather = "clear"
 
 [[place]]
 id = "elitch-gardens"
 name = "Elitch Gardens"
-from = { at = [39.7472, -105.0062], height = 85 }
-look = { at = [39.7502, -105.0112], height = 10 }
-time = "sunset-75"
-date = [7, 11]
+from = { at = [39.7516, -105.0152], height = 60 }
+look = { at = [39.7497, -105.0095], height = 8 }
+time = "sunset-45"
+date = [10, 3]
 weather = "clear"
 
 [[place]]
@@ -53,7 +54,7 @@ name = "Jeffco Government Center"
 from = { at = [39.7246, -105.1982], height = 65 }
 look = { at = [39.7272, -105.2022], height = 5 }
 time = "10:00"
-date = [6, 3]
+date = [9, 30]
 weather = "cloudy"
 
 [[place]]
@@ -62,7 +63,7 @@ name = "US 36 & Table Mesa"
 from = { at = [39.9888, -105.2290], height = 70 }
 look = { at = [39.9862, -105.2345], height = 5 }
 time = "9:00"
-date = [5, 27]
+date = [9, 30]
 weather = "clear"
 
 [[place]]
