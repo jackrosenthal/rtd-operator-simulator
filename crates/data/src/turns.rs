@@ -38,6 +38,8 @@ const CROSSING: f64 = 1000.0;
 const TURN: f64 = 0.95;
 /// Radians by which headings of a straight road differ.
 const AGREE: f64 = 0.09;
+/// Radians by which another road leads aside.
+const ASIDE: f64 = 0.3;
 /// Radians which the front wheels turn at most.
 const LOCK: f64 = 0.65;
 /// Meters into the oncoming lane which are worse than a path that is a little
@@ -354,12 +356,18 @@ pub fn redraw(
             let next = stops.iter().find(|&&s| s >= turn.apex);
             let base = buses.iter().map(|b| b.base).fold(0.0, f64::max);
             let radius = buses.iter().map(|b| b.radius).fold(0.0, f64::max);
+            let mut limits = limits(turn, &room, [&old, &new]);
+            for (limit, room) in limits.iter_mut().zip([&old, &new]) {
+                if !line.follows(room) {
+                    limit.clear();
+                }
+            }
             let corner = Corner {
                 line: &line,
                 turn,
                 curb,
                 buses,
-                limits: limits(turn, &room, [&old, &new]),
+                limits,
                 island: &island,
                 rooms: [old.1, new.1],
                 free: (last.map_or(from, |s| from.max(s + 1.0)), to),
@@ -456,13 +464,15 @@ impl<'a> Line<'a> {
     /// The room at `s`, or farther on by `step` where the road at `s` leads aside,
     /// e.g., to where a divided street begins, and the place of that room.
     fn beside(&self, s: f64, step: f64, room: impl Fn(f64) -> Option<Room>) -> Option<(f64, Room)> {
-        /// Radians.
-        const ASIDE: f64 = 0.3;
         let first = room(s)?;
-        let along = |(at, r): &(f64, Room)| self.at(*at).1.angle_to(r.edge.1).abs() < ASIDE;
         let places = (0..16).map(|i| s + step * f64::from(i));
         let mut rooms = places.filter_map(|at| Some((at, room(at)?)));
-        rooms.find(along).or(Some((s, first)))
+        rooms.find(|r| self.follows(r)).or(Some((s, first)))
+    }
+
+    /// Whether the path goes the same way as the road beside.
+    fn follows(&self, (at, room): &(f64, Room)) -> bool {
+        self.at(*at).1.angle_to(room.edge.1).abs() < ASIDE
     }
 
     fn places(&self, from: f64, to: f64) -> Vec<DVec2> {
@@ -724,6 +734,16 @@ fn limits(
             .map(move |i| from + step * f64::from(i))
             .take_while(|s| *s > 0.0)
     };
+    // The path may turn into another street soon.
+    let edges = |from: f64, step: f64, mut way: DVec2| {
+        let edges = along(from, step).filter_map(|s| Some(room(s)?.edge));
+        let same = edges.take_while(move |(_, d)| {
+            let turned = way.angle_to(*d).abs();
+            way = *d;
+            turned < ASIDE
+        });
+        same.map(|e| e.0).collect::<Vec<_>>()
+    };
     let mut before = vec![];
     match &turn.lane[..] {
         [] => before.push(old.edge.0 + old.edge.1 * ON),
@@ -734,10 +754,10 @@ fn limits(
         }
     }
     before.push(old.edge.0);
-    before.extend(along(*before_at, -2.0).filter_map(|s| Some(room(s)?.edge.0)));
+    before.extend(edges(*before_at, -2.0, old.edge.1));
     before.reverse();
     let mut after = vec![new.edge.0 - new.edge.1 * ON, new.edge.0];
-    after.extend(along(*after_at, 2.0).filter_map(|s| Some(room(s)?.edge.0)));
+    after.extend(edges(*after_at, 2.0, new.edge.1));
     [before, after]
 }
 
