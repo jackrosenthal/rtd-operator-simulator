@@ -464,15 +464,16 @@ fn furnish(site: &mut Site) {
 /// Lamps over the bus lanes, as places along the hall and across: a row over
 /// each curb, and a row with wider gaps near the outer wall.
 fn pendants() -> impl Iterator<Item = (f32, f32)> {
+    let [first, last] = [FAR[0][0] + 4.0, FAR[0][1] - 6.0];
     [(0usize, -1.0f32), (1, 1.0)]
         .into_iter()
-        .flat_map(|(k, out)| {
+        .flat_map(move |(k, out)| {
             [(0.3, 8.7), (6.5, 13.0)]
                 .into_iter()
                 .flat_map(move |(away, step)| {
-                    let n = ((ENDS[1] - ENDS[0]) / step) as usize;
-                    let gap = (ENDS[1] - ENDS[0]) / n as f32;
-                    (0..n).map(move |i| (ENDS[0] + gap * (i as f32 + 0.5), KERBS[k] + out * away))
+                    let n = ((last - first) / step) as usize;
+                    let gap = (last - first) / n as f32;
+                    (0..n).map(move |i| (first + gap * (i as f32 + 0.5), KERBS[k] + out * away))
                 })
         })
 }
