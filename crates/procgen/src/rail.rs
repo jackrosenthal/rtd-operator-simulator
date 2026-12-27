@@ -51,6 +51,8 @@ const SIDE: [(f32, f32); 6] = [
 struct Line {
     p: Vec<Vec2>,
     z: Vec<f32>,
+    /// Heights of the left and the right rail.
+    heads: Vec<[f32; 2]>,
     /// Unit left normals.
     n: Vec<Vec2>,
     kind: RailKind,
@@ -73,6 +75,7 @@ impl Line {
         Self {
             p: p.iter().map(|v| v.as_vec2()).collect(),
             n: n.iter().map(|v| v.as_vec2()).collect(),
+            heads: vec![],
             z,
             kind: e.kind,
             part,
@@ -89,6 +92,9 @@ impl Line {
     /// rails on the pavement in between.
     fn split(&mut self, drape: &Drape) {
         const STEP: f32 = 0.4;
+        /// Between a rail and the pavement around, where tracks at two heights
+        /// share a slab.
+        const APART: f32 = 0.15;
         let mut i = 1;
         while i < self.p.len() {
             let (a, b) = (self.p[i - 1], self.p[i]);
@@ -110,16 +116,17 @@ impl Line {
             }
             i += 1;
         }
+        self.heads = self.z.iter().map(|&z| [z; 2]).collect();
         let paved: Vec<bool> = (1..self.p.len())
             .map(|i| inside((self.p[i - 1] + self.p[i]) / 2.0) && !self.open(drape, i, 0.5))
             .collect();
-        for i in 0..self.p.len() {
+        for (i, heads) in self.heads.iter_mut().enumerate() {
             if paved.get(i) == Some(&true) || i > 0 && paved[i - 1] {
-                for side in [RAIL, -RAIL] {
+                for (head, side) in heads.iter_mut().zip([RAIL, -RAIL]) {
                     if let Some((g, _)) = drape.ground(self.p[i] + self.n[i] * side)
-                        && g - self.z[i] < EMBEDDED
+                        && (g - *head).abs() < APART
                     {
-                        self.z[i] = self.z[i].max(g);
+                        *head = g;
                     }
                 }
             }
@@ -196,14 +203,14 @@ pub fn build(
 fn rails(chunks: &mut Chunks, l: &Line, i: usize, s: f32, open: bool, m: &GroundMaterials) {
     let len = l.p[i - 1].distance(l.p[i]);
     let mid = (l.p[i - 1] + l.p[i]) / 2.0;
-    let at = |k: usize, o: f32, dz: f32| (l.p[k] + l.n[k] * o).extend(l.z[k] + dz);
     let across = |k: usize, o: f32, up: f32| (l.n[k] * o).extend(up).normalize();
     let (head, side_mat) = if open {
         (m.rail_head, m.rail_side)
     } else {
         (m.rail_inlay, m.rubber)
     };
-    for rail in [RAIL, -RAIL] {
+    for (side, rail) in [RAIL, -RAIL].into_iter().enumerate() {
+        let at = |k: usize, o: f32, dz: f32| (l.p[k] + l.n[k] * o).extend(l.heads[k][side] + dz);
         // Slightly proud of the slab where the track is embedded.
         let lift = if open { 0.0 } else { 0.007 };
         // Traffic polishes the running band; the rest of the head stays dull.
