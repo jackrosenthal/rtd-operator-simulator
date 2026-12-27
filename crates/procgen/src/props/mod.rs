@@ -1009,7 +1009,7 @@ fn bed(s: &mut Site, at: Vec3, street: &crate::streets::Hit) {
 }
 
 /// Plants a tree with a crown `spread` times as wide as the species has.  The
-/// branches keep clear of passing buses.
+/// branches keep clear of passing buses and trains.
 pub(crate) fn plant(
     s: &mut Site,
     ground: Vec3,
@@ -1018,7 +1018,8 @@ pub(crate) fn plant(
     species: Species,
     r: &mut Rng,
 ) {
-    /// From the middle of a bus to the sides of the lane, with the mirrors.
+    /// From the middle of a bus or a train to the sides of the lane, with the
+    /// mirrors.
     const LANE: f32 = 2.0;
     /// Meters above the ground.
     const TOP: f32 = 4.3;
@@ -1031,7 +1032,10 @@ pub(crate) fn plant(
     // Some twigs reach past the outline.
     let reach = 1.6 * natural * wide * species.spread() + LANE;
     let mut heading = r.range(0.0, std::f32::consts::TAU);
-    let buses: Vec<Vec2> = s.service.buses(ground, reach).collect();
+    let mut buses: Vec<Vec2> = s.service.buses(ground, reach).collect();
+    let tracks = s.streets.tracks(ground.truncate(), reach).into_iter();
+    let level = tracks.filter(|t| (t.point.z - ground.z).abs() < TOP);
+    buses.extend(level.map(|t| (t.point - ground).truncate()));
     let closest = |a: &&Vec2, b: &&Vec2| a.length().total_cmp(&b.length());
     if let Some(&bus) = buses.iter().min_by(closest) {
         let room = (bus.length() - LANE).max(TRUNK);
