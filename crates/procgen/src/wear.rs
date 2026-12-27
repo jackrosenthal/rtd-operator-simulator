@@ -183,7 +183,10 @@ pub fn build(
         let mut brush = Brush { out, drape, origin };
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
         let slab = crate::stations::poured(e);
+        let within = |q: &[f32; 3]| crate::stations::opens(Vec2::new(q[0], q[1]));
         match e.surface {
+            // The station's floor has the joints.
+            _ if slab && e.points.iter().all(within) => {}
             s if slab || s == Surface::Concrete => {
                 let slabs = ground::slabs_from(&b.roads, ix);
                 joints(&mut brush, &road, slabs, yards, m);

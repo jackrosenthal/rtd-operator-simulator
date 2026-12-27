@@ -7,6 +7,7 @@ use rtd_core::geo::TileId;
 use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::Obstacle;
+use rtd_world::surface::halls::{BusLevel, UNION_STATION};
 
 use super::concourse;
 use super::signs::{self, Symbol};
@@ -22,39 +23,70 @@ pub(super) const NORTHEAST: Vec2 = Vec2::new(0.70911, 0.70509);
 
 pub(super) const FLOOR: f32 = 1575.3;
 /// Inner faces of the walls between the hall and the bus lanes.
-pub(super) const WALLS: [f32; 2] = [21.0, 36.0];
+pub(super) const WALLS: [f32; 2] = [21.9, 35.3];
 pub(super) const ENDS: [f32; 2] = [90.0, 350.0];
-/// Edges of the bus lanes in the map, 3.5 m from the ways.
-pub(super) const CURBS: [f32; 2] = [15.5, 41.7];
+/// The bus lanes around the hall, and the walks where riders board.
+pub(super) const LEVEL: BusLevel = UNION_STATION;
+/// Where the walls behind the bus lanes start and end along the hall, and across.
+pub(super) const FAR: [[f32; 2]; 2] = [[73.0, 371.1], [7.8, 52.3]];
 /// Wewatta Street, which crosses above.
 pub(super) const STREET: f32 = 1581.6;
 
 /// Gates and how far along the hall their doors stand.
 pub(super) const WEST: [(u8, f32); 11] = [
-    (1, 98.5),
-    (2, 119.0),
-    (3, 140.0),
-    (4, 169.5),
-    (5, 191.0),
-    (6, 218.0),
-    (7, 241.0),
-    (8, 262.0),
-    (9, 289.0),
-    (10, 317.0),
-    (11, 340.0),
+    (1, 103.3),
+    (2, 119.1),
+    (3, 144.2),
+    (4, 171.8),
+    (5, 190.6),
+    (6, 219.7),
+    (7, 239.4),
+    (8, 271.3),
+    (9, 289.1),
+    (10, 319.2),
+    (11, 335.1),
 ];
 pub(super) const EAST: [(u8, f32); 11] = [
-    (22, 99.0),
-    (21, 121.0),
-    (20, 144.0),
-    (19, 167.0),
-    (18, 187.0),
-    (17, 219.0),
-    (16, 241.0),
-    (15, 265.0),
-    (14, 289.0),
-    (13, 321.0),
-    (12, 342.0),
+    (22, 103.4),
+    (21, 119.2),
+    (20, 144.4),
+    (19, 172.0),
+    (18, 190.6),
+    (17, 214.2),
+    (16, 239.5),
+    (15, 271.3),
+    (14, 299.0),
+    (13, 319.2),
+    (12, 335.2),
+];
+/// Places on the curb beside the gates' signs, in the order of the gates above.
+pub(super) const POSTS: [[[f32; 2]; 11]; 2] = [
+    [
+        [105.4, 18.34],
+        [124.8, 18.27],
+        [148.1, 18.76],
+        [174.0, 18.81],
+        [195.5, 18.75],
+        [219.8, 18.97],
+        [243.6, 18.90],
+        [266.2, 18.93],
+        [293.1, 19.06],
+        [318.3, 18.96],
+        [345.2, 19.15],
+    ],
+    [
+        [91.1, 39.90],
+        [118.6, 37.83],
+        [143.2, 37.76],
+        [166.3, 37.75],
+        [190.6, 37.81],
+        [214.8, 37.76],
+        [241.8, 37.73],
+        [268.2, 37.84],
+        [293.8, 37.82],
+        [320.1, 38.64],
+        [339.0, 38.71],
+    ],
 ];
 
 /// Middle and half size of the train hall's roof.
@@ -83,18 +115,13 @@ fn along(p: Vec2) -> Vec2 {
 /// In the bus concourse, or the bus lanes on either side.
 pub(super) fn inside(p: Vec2) -> bool {
     let q = along(p);
-    (ENDS[0] - 8.0..ENDS[1] + 8.0).contains(&q.x) && (6.0..51.0).contains(&q.y)
+    (FAR[0][0]..FAR[0][1]).contains(&q.x) && (FAR[1][0]..FAR[1][1]).contains(&q.y)
 }
 
 /// Near the bus lanes, with the passages to the ramps.
 pub(super) fn around(p: Vec2) -> bool {
     let q = along(p);
     (ENDS[0] - 35.0..ENDS[1] + 45.0).contains(&q.x) && (0.0..90.0).contains(&q.y)
-}
-
-/// Whether the concourse's lamps hang over the lane there.
-pub(super) fn lamps(p: Vec2) -> bool {
-    inside(p) && (ENDS[0]..ENDS[1]).contains(&along(p).x)
 }
 
 /// On the floor of the bus concourse or of the bus lanes, below the street.
@@ -111,11 +138,9 @@ pub(super) fn street(at: Vec3) -> Vec3 {
     }
 }
 
-/// Whether the hall opens onto the bus lane there, so that no tunnel wall
-/// belongs between them.
+/// Whether the station has the floor and the walls there, in place of the tunnel's.
 pub(super) fn opens(p: Vec2) -> bool {
-    let q = along(p);
-    (ENDS[0]..ENDS[1]).contains(&q.x) && (CURBS[0] - 1.0..CURBS[1] + 1.0).contains(&q.y)
+    LEVEL.covers(p.as_dvec2())
 }
 
 /// Top of the concourse's ceiling, if a platform crosses above.
@@ -124,7 +149,8 @@ pub(super) fn roof(outline: &[Vec2]) -> Option<f32> {
         .iter()
         .map(|&p| along(p))
         .fold((Vec2::MAX, Vec2::MIN), |(lo, hi), q| (lo.min(q), hi.max(q)));
-    let over = lo.x < ENDS[1] + 8.0 && hi.x > ENDS[0] - 8.0 && lo.y < 48.0 && hi.y > 10.0;
+    let [s, n] = FAR;
+    let over = lo.x < s[1] && hi.x > s[0] && lo.y < n[1] && hi.y > n[0];
     over.then_some(FLOOR + 5.4)
 }
 
@@ -178,7 +204,7 @@ pub(super) fn build(site: &mut Site) {
         sheets: std::mem::take(&mut site.sheets),
     });
     vents(site);
-    for wide in [[6.9, 18.1], [39.9, 51.1]] {
+    for wide in [[FAR[1][0], 20.0], [37.0, FAR[1][1]]] {
         lids(site, wide);
     }
     endings(site);
@@ -938,7 +964,7 @@ fn lids(site: &mut Site, wide: [f32; 2]) {
         })
     };
     let mut runs: Vec<[i32; 2]> = Vec::new();
-    for s in (ENDS[0] as i32..ENDS[1] as i32).filter(|&s| open(s)) {
+    for s in (FAR[0][0] as i32..FAR[0][1] as i32).filter(|&s| open(s)) {
         match runs.last_mut() {
             Some(r) if r[1] + 1 >= s => r[1] = s + 1,
             _ => runs.push([s - 1, s + 1]),

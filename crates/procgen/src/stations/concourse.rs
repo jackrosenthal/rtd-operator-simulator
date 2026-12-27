@@ -4,19 +4,20 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Quat, Vec2, Vec3};
+use rtd_core::world::Polygon;
 use rtd_render::{Instance, Light, MeshHandle, Surface, Transform, kelvin};
 use rtd_world::Obstacle;
 
 use super::signs::{self, Symbol};
 use super::union::{
-    ALUMINUM, BLACK, CURBS, EAST, ENDS, FLOOR, GRAY, NORTHEAST, Plan, RIVER, SKYLIGHT_WIDTH,
-    SKYLIGHTS, STREET, WALLS, WEST,
+    ALUMINUM, BLACK, EAST, ENDS, FAR, FLOOR, GRAY, LEVEL, NORTHEAST, POSTS, Plan, RIVER,
+    SKYLIGHT_WIDTH, SKYLIGHTS, STREET, WALLS, WEST,
 };
 use crate::boards::Sheet;
 use crate::bystanders::{Bystander, QUEUE, Role};
 use crate::clocks::{Digits, Style};
 use crate::finishes::{MOSAIC, PANEL, TERRAZZO};
-use crate::kit::{Builder, Frame, Skin, WHITE, rgb, skip};
+use crate::kit::{Builder, Frame, Skin, WHITE, inset, polygon, rgb, skip};
 use crate::letters::raised;
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
 use crate::props::{Door, Item, Rest, RestKind, Site};
@@ -34,8 +35,17 @@ const MIDDLE: f32 = (WALLS[0] + WALLS[1]) / 2.0;
 /// over the glass at street level, so the coves end there.
 const ROUND: [f32; 2] = [1.5, 1.2];
 const GLASS: f32 = STREET - FLOOR;
-/// Ceiling over the walk where buses board.
+/// Pavement of the bus lanes.
+const LANE: f32 = (LEVEL.lanes - LEVEL.walk) as f32;
+/// Lines above the curbs, where the ceiling steps up and most ducts and lamps hang.
+const KERBS: [f32; 2] = [17.4, 39.6];
+/// Ceiling over the walk where buses board, over the ways around the ends of the
+/// hall, and over the lanes.
 const LANES: f32 = 4.75;
+const LOW: f32 = 4.85;
+const ROOF: f32 = 5.3;
+/// Where the street lies high enough above the lanes for the highest ceiling.
+const SPAN: [f32; 2] = [ENDS[0] + 18.0, ENDS[1] - 3.0];
 /// Lamps which hang over the bus lanes.
 const BOWL: f32 = 3.9;
 
@@ -102,17 +112,17 @@ const TOP: f32 = 3.62;
 /// Middles of the groups of benches between gates, along the southwest wall and
 /// the northeast wall.
 const BENCHES: [(f32, &[f32]); 2] = [
-    (22.6, &[129.5, 154.5, 204.5, 229.5, 275.5, 303.0]),
-    (34.4, &[132.5, 155.5, 203.0, 230.0, 277.0]),
+    (23.5, &[131.0, 156.5, 205.0, 229.5, 280.0, 304.0]),
+    (33.7, &[132.0, 158.0, 202.5, 227.0, 285.0]),
 ];
 
 const BINS: [Vec2; 6] = [
-    Vec2::new(124.5, 34.9),
+    Vec2::new(124.5, 34.2),
     Vec2::new(184.0, 25.6),
-    Vec2::new(213.5, 22.1),
-    Vec2::new(235.5, 22.1),
-    Vec2::new(293.5, 22.1),
-    Vec2::new(313.0, 34.9),
+    Vec2::new(213.5, 23.0),
+    Vec2::new(235.5, 23.0),
+    Vec2::new(293.5, 23.0),
+    Vec2::new(313.0, 34.2),
 ];
 
 const MACHINES: [f32; 2] = [247.0, 248.7];
@@ -254,12 +264,15 @@ const SIGNS: [Board; 5] = [
 
 pub(super) fn build(site: &mut Site) {
     let plan = Plan::new(site, FLOOR);
+    let gaps = gaps(site);
     let lib = site.lib;
     let p = &lib.palette;
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
         let sky = std::mem::replace(&mut b.sky, 30);
         floor(b, p, &plan, fine);
+        bed(b, p, &plan, fine);
+        shell(b, p, &plan, &gaps);
         ceiling(b, p, &plan, fine);
         for (s, half) in SKYLIGHTS {
             cove(b, p, &plan, s, half, fine);
@@ -454,12 +467,12 @@ fn pendants() -> impl Iterator<Item = (f32, f32)> {
     [(0usize, -1.0f32), (1, 1.0)]
         .into_iter()
         .flat_map(|(k, out)| {
-            [(0.3, 8.7), (5.2, 13.0)]
+            [(0.3, 8.7), (6.5, 13.0)]
                 .into_iter()
                 .flat_map(move |(away, step)| {
                     let n = ((ENDS[1] - ENDS[0]) / step) as usize;
                     let gap = (ENDS[1] - ENDS[0]) / n as f32;
-                    (0..n).map(move |i| (ENDS[0] + gap * (i as f32 + 0.5), CURBS[k] + out * away))
+                    (0..n).map(move |i| (ENDS[0] + gap * (i as f32 + 0.5), KERBS[k] + out * away))
                 })
         })
 }
@@ -601,17 +614,6 @@ fn floor(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
     }
     b.map_uvs(stone, |uv| uv / TERRAZZO);
     for (k, sign) in [(0, 1.0f32), (1, -1.0)] {
-        // Sidewalk where riders board, with a yellow edge.
-        let (wall, curb) = (WALLS[k], CURBS[k]);
-        let concrete = Skin::from(Surface::Sidewalk).shaded(0.8);
-        let span = |a: f32, z: f32| [a.min(z), a.max(z)];
-        plan.sheet(b, concrete, ENDS, span(curb, wall), 0.0, true);
-        let paint = p.painted(rgb(0xe2b22c));
-        plan.sheet(b, paint, ENDS, span(curb, curb + 0.16 * sign), 0.004, true);
-        let face = plan.wall(if k == 0 { ENDS[1] } else { ENDS[0] }, curb, k == 1);
-        b.rect(paint, &face, 0.0, ENDS[1] - ENDS[0], -0.4, 0.0, 0.0);
-        let over = Skin::from(p.lining).shaded(0.9);
-        plan.sheet(b, over, ENDS, span(curb, wall), LANES, false);
         // Soffit over the doors, and yellow glass tile above.
         let inner = WALLS[k] + LEDGE * sign;
         let white = Skin::new(p.panels, rgb(0xdcdcd8));
@@ -639,6 +641,152 @@ fn floor(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
             );
         }
     }
+}
+
+/// Place of the curb across the hall, southwest or northeast.  The middle past the
+/// ends of the island.
+fn curb(k: usize, s: f32) -> f32 {
+    let ring = LEVEL.island.iter();
+    let sides = ring.clone().zip(ring.cycle().skip(1));
+    let crossed = sides.filter(|(a, z)| (a[0] <= s) != (z[0] <= s));
+    let at = crossed.map(|(a, z)| a[1] + (z[1] - a[1]) * (s - a[0]) / (z[0] - a[0]));
+    if k == 0 {
+        at.fold(MIDDLE, f32::min)
+    } else {
+        at.fold(MIDDLE, f32::max)
+    }
+}
+
+/// The walks with their yellow curb, and the lanes around them.
+fn bed(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
+    let corners = |r: &[[f32; 2]]| -> Vec<Vec2> {
+        let at = r.iter().map(|q| plan.at(q[0], q[1], 0.0).truncate());
+        at.collect()
+    };
+    let (hall, island) = (corners(LEVEL.hall), corners(LEVEL.island));
+    // Below the floor of the hall.
+    let concrete = Skin::from(Surface::Sidewalk).shaded(0.8);
+    b.floor(concrete, &polygon(&island), plan.z - 0.012, true);
+    let paint = p.painted(rgb(0xe2b22c));
+    b.band(paint, &island, plan.z + LANE - 0.3, plan.z);
+    let inner = inset(&island, 0.16);
+    for i in 0..island.len() {
+        let j = (i + 1) % island.len();
+        let q = [island[i], island[j], inner[j], inner[i]];
+        b.quad(paint, q.map(|c| c.extend(plan.z)));
+    }
+    let lanes = Polygon {
+        holes: vec![island.iter().rev().map(|c| c.to_array()).collect()],
+        ..polygon(&hall)
+    };
+    let slab = Skin::from(Surface::ConcreteRoad);
+    b.floor(slab, &lanes, plan.z + LANE - 0.01, true);
+    if !fine {
+        return;
+    }
+    let joint = p.painted(rgb(0x4d4b47));
+    let [s, n] = FAR;
+    let mut at = s[0] + 4.6;
+    while at < 362.0 {
+        for (k, far) in n.into_iter().enumerate() {
+            let near = curb(k, at);
+            let across = [far.min(near), far.max(near)];
+            plan.sheet(b, joint, [at, at + 0.014], across, LANE - 0.005, true);
+        }
+        at += 4.6;
+    }
+    for at in [n[0] + 4.7, n[1] - 4.7] {
+        plan.sheet(
+            b,
+            joint,
+            [s[0], 362.0],
+            [at, at + 0.014],
+            LANE - 0.005,
+            true,
+        );
+    }
+}
+
+/// Walls behind the lanes, each from the first to the second corner, and whether the
+/// ways to the ramps pass through.
+fn walls() -> impl Iterator<Item = ([Vec2; 2], bool)> {
+    let ring = LEVEL.hall.iter();
+    let sides = ring.clone().zip(ring.cycle().skip(1));
+    sides.flat_map(|(a, z)| {
+        let [a, z] = [*a, *z].map(Vec2::from);
+        // The ramp to Wynkoop Street leaves at the station's end.
+        let door = Vec2::new(90.6, FAR[1][1]);
+        if a.y == z.y && a.y == FAR[1][1] {
+            return vec![([a, door], false), ([door, z], true)];
+        }
+        vec![([a, z], a.x != z.x && a.y != z.y)]
+    })
+}
+
+/// Parts of the openings to the ramps where the map has no road behind.
+fn gaps(site: &Site) -> Vec<[Vec2; 2]> {
+    const STEP: f32 = 0.5;
+    let mut out = Vec::new();
+    for ([a, z], _) in walls().filter(|w| w.1) {
+        let way = (z - a).normalize();
+        let away = Vec2::new(way.y, -way.x) * 0.6;
+        let count = (a.distance(z) / STEP).ceil();
+        for i in 0..count as i32 {
+            let q = [i, i + 1].map(|i| a.lerp(z, i as f32 / count));
+            let at = (q[0] + q[1]) / 2.0 + away;
+            let hit =
+                site.input
+                    .surface
+                    .at(place(at.x, at.y).truncate().as_dvec2(), FLOOR.into(), 1.2);
+            if hit.is_none() {
+                out.push(q);
+            }
+        }
+    }
+    out
+}
+
+/// The concrete box around the lanes: walls with a low curb at the foot, and the
+/// ceiling.
+fn shell(b: &mut Builder, p: &Palette, plan: &Plan, gaps: &[[Vec2; 2]]) {
+    let concrete = Skin::from(p.lining);
+    let foot = Skin::from(Surface::Sidewalk);
+    let shut = walls().filter(|w| !w.1).map(|w| w.0);
+    for [a, z] in shut.chain(gaps.iter().copied()) {
+        let f = Frame::wall(plan.at(a.x, a.y, 0.0), plan.at(z.x, z.y, 0.0));
+        let len = a.distance(z);
+        b.rect(concrete, &f, 0.0, len, LANE - 0.3, ROOF, 0.0);
+        let omit = skip::BACK | skip::ENDS;
+        b.bar(foot, &f, 0.0, len, LANE - 0.3, LANE + 0.15, 0.0, 0.3, omit);
+    }
+    let over = concrete.shaded(0.9);
+    let [s, n] = FAR;
+    for (k, far) in n.into_iter().enumerate() {
+        let across = |a: f32, z: f32| [a.min(z), a.max(z)];
+        let (wall, kerb) = (WALLS[k], KERBS[k]);
+        plan.sheet(b, over, SPAN, across(wall, kerb), LANES, false);
+        plan.sheet(b, over, SPAN, across(kerb, far), ROOF, false);
+        for s in [[ENDS[0], SPAN[0]], [SPAN[1], ENDS[1]]] {
+            plan.sheet(b, over, s, across(wall, far), LOW, false);
+        }
+        let step = plan.wall(0.0, kerb, k == 1);
+        let [u0, u1] = if k == 1 { SPAN } else { [-SPAN[1], -SPAN[0]] };
+        b.rect(over, &step, u0, u1, LANES, ROOF, 0.0);
+        // Steps down to the ceiling around the ends.
+        let middle = (kerb + far) / 2.0;
+        let half = (far - kerb).abs() / 2.0;
+        for (s, faces) in [(SPAN[0], 1.0), (SPAN[1], -1.0)] {
+            let f = plan.across(s, middle, faces);
+            b.rect(over, &f, -half, half, LOW, ROOF, 0.0);
+        }
+    }
+    plan.sheet(b, over, [s[0], ENDS[0]], n, LOW, false);
+    let river = LEVEL
+        .hall
+        .iter()
+        .map(|q| Vec2::new(q[0].max(ENDS[1]), q[1]));
+    let river: Vec<Vec2> = river.map(|q| plan.at(q.x, q.y, 0.0).truncate()).collect();
+    b.floor(over, &polygon(&river), plan.z + LOW, false);
 }
 
 /// Holes in the ceiling, as ranges along the hall and across.
@@ -1225,10 +1373,8 @@ fn sign(b: &mut Builder, p: &Palette, f: &Frame, board: &Board) {
 /// What hangs over the bus lane and the walk on one side: beams, ducts, pipes,
 /// lamps, and the gates' signs.
 fn lanes(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize, fine: bool) {
-    // Where the ceiling is high enough.
-    const SPAN: [f32; 2] = [ENDS[0] + 18.0, ENDS[1] - 3.0];
     let out = if k == 0 { -1.0f32 } else { 1.0 };
-    let curb = CURBS[k];
+    let curb = KERBS[k];
     // `u` runs along the hall, and depth from the curb over the lane.
     let f = plan.wall(0.0, curb, k == 1);
     let along = |s: [f32; 2]| if k == 1 { s } else { [-s[1], -s[0]] };
@@ -1246,9 +1392,9 @@ fn lanes(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usiz
             a,
             z,
             4.32,
-            5.5,
+            ROOF,
             0.0,
-            9.0,
+            (FAR[1][k] - curb).abs(),
             skip::TOP | skip::FRONT,
         );
     }
@@ -1275,9 +1421,9 @@ fn lanes(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usiz
     }
     let housing = p.painted(rgb(0xb9bcbc));
     let bowl = Skin::from(p.lamp(Lamp::Ceiling));
-    for (s, n) in pendants().filter(|q| (q.1 - curb).abs() < 6.0) {
+    for (s, n) in pendants().filter(|q| (q.1 - curb).abs() < 7.0) {
         let at = |up: f32| plan.at(s, n, up);
-        b.tube(zinc, at(BOWL + 0.2), at(LANES), 0.012, 0.012, 5, false);
+        b.tube(zinc, at(BOWL + 0.2), at(ROOF), 0.012, 0.012, 5, false);
         b.tube(
             housing,
             at(BOWL + 0.06),
@@ -1289,10 +1435,8 @@ fn lanes(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usiz
         );
         b.tube(bowl, at(BOWL - 0.09), at(BOWL + 0.06), 0.13, 0.21, 12, true);
     }
-    for (g, s) in gates {
-        let f = plan
-            .across(*s, curb - 0.95 * out, 1.0)
-            .moved(0.0, 3.05, 0.0);
+    for ((g, _), [s, n]) in gates.iter().zip(POSTS[k]) {
+        let f = plan.across(s, n - 0.95 * out, 1.0).moved(0.0, 3.05, 0.0);
         signs::lane_gate(b, p, &f, &format!("B{g}"));
         for x in [-0.3, 0.3] {
             b.tube(
@@ -1315,15 +1459,10 @@ fn ends(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
     for (s, k) in [(ENDS[0], 1.0f32), (ENDS[1], -1.0)] {
         let f = plan.across(s, MIDDLE, k);
         b.rect(p.painted(GRAY), &f, -half, half, 0.0, top, 0.0);
-        // The back faces buses which turn past the end of the hall.  The tunnel's
-        // floor and ceiling leave gaps up to there.
+        // The back faces buses which turn past the end of the hall.
         let back = f.flipped().moved(0.0, 0.0, 0.25);
         let wall = Skin::from(p.lining).shaded(0.9);
         b.rect(wall, &back, -half, half, -0.1, top, 0.0);
-        let gap = [s.min(s - 5.8 * k), s.max(s - 5.8 * k)];
-        let concrete = Skin::from(Surface::Sidewalk).shaded(0.8);
-        plan.sheet(b, concrete, gap, CURBS, -0.03, true);
-        plan.sheet(b, wall, gap, CURBS, LANES + 0.1, false);
     }
     let black = p.painted(BLACK);
     let frame = p.painted(ALUMINUM);
@@ -1453,6 +1592,9 @@ pub(super) fn solids() -> Vec<Obstacle> {
     }
     for s in ENDS {
         add([s, WALLS[0]], [s, WALLS[1]], 0.2);
+    }
+    for ([a, z], _) in walls().filter(|w| !w.1) {
+        add(a.to_array(), z.to_array(), 0.0);
     }
     out
 }

@@ -24,7 +24,7 @@ use crate::landmarks::depot_plaza;
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::{GroundMaterials, VERGE_SHADE};
-use crate::stations::{freeride, junction, mccaslin, plaza, union};
+use crate::stations::{self, freeride, junction, mccaslin, plaza, union};
 use crate::streets::Streets;
 use crate::yards::Yards;
 use crate::{
@@ -649,7 +649,7 @@ fn mesh(
             continue;
         }
         let corners = t.v.map(|i| positions[i as usize].truncate());
-        if sheet.level == Level::Tunnel && junction::floors(corners, origin.as_vec2()) {
+        if sheet.level == Level::Tunnel && stations::floors(corners, origin.as_vec2()) {
             continue;
         }
         if sheet.part == 0

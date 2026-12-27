@@ -88,7 +88,7 @@ the hall.  `s` and `n` are as above, and the floor stands at 1575.3 m.
 
 | Part | Place | Look | Mark |
 |---|---|---|---|
-| Glass walls | `n` 21.0 and 36.0 | Hall 15 m wide | P, I |
+| Glass walls | `n` 21.9 and 35.3 | Hall 13.4 m wide | C |
 | Middle | `n` 24.6 to 32.4 | As wide as the skylights, with yellow tile on both sides | M, P |
 | Doors toward the train hall | `s` 90 | Glass, an amber clock above, yellow glass tile | P |
 | Stairs to the train hall | foot at `s` 106, along the northeast tile | Open, mesh railings, round white stringers | P |
@@ -108,11 +108,9 @@ the hall.  `s` and `n` are as above, and the floor stands at 1575.3 m.
   From the photos, a group between two gates is a flat bench, two pairs with backs
   together, and another flat bench, about 2.8 m apart (**P**).  Which bays have a
   group is partly **I**; the model has 11 groups.
-- Width: the glass walls' distance follows from the section by the landscape architects
-  (`hargreaves-associates-denver-union-station-10.jpg`), scaled by the skylights.
-  Photos give 14 to 16 m, scaled by the stairs and by the height of the soffit.  The
-  section also puts the curbs near `n` 17.7 and 39.3, while the map has them at 15.5 and
-  41.7, so the walks in the game are about 2 m too wide.
+- Width: from RTD's floor plan below.  The section by the landscape architects
+  (`hargreaves-associates-denver-union-station-10.jpg`), scaled by the skylights, gives
+  15 m, and photos give 14 to 16 m.
 - Gate doors: two hinged leaves of aluminum, each with a wide rail between two panes
   and a D handle, which open into the hall.  A brown mat lies in front, and a steel
   rail 1 m tall guards the swing on one side.  A gray column almost touches the frame on
@@ -176,8 +174,8 @@ From `concourse-2014-07.jpg`, `colorado-p1040829k-34256866110.jpg`,
 
 ## Bus concourse on RTD's floor plan
 
-Measured from the floor plan listed in [station-diagrams.md](station-diagrams.md), for a
-later version of the map and the model.  The plan has no scale.  The elevators, whose
+Measured from the floor plan listed in [station-diagrams.md](station-diagrams.md).  The
+plan has no scale.  The elevators, whose
 places are known, give 0.0845 m per pixel at a width of 1764 px.  Places along the hall
 are within about 2.5 m, and distances between parts of the plan within about 0.5 m.
 
@@ -185,7 +183,11 @@ The width agrees with [ENR][box], which gives the bus facility as 150 ft wide wi
 walls 2 ft thick (**C**), so 44.5 m inside.  From curb to far wall, the lanes are 9.2 to
 11.5 m wide on the southwest side, and 12.3 to 14.8 m on the northeast side.  Three buses
 fit side by side: one at the gate, one passing, and one along the far wall.  The plan shows
-staged buses on the northeast side only.  The map's lanes are still about 7 m wide.
+staged buses on the northeast side only.
+
+`UNION_STATION` in `surface/halls.rs` has the walls and the curb, and takes the place of
+the map's lanes there.  The hall's ends still stand at `s` 90 and 350, and the ticketing
+block and the number of doors per gate do not follow the plan yet.
 
 | Part | Place |
 |---|---|

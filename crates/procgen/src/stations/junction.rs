@@ -208,12 +208,6 @@ pub(crate) fn opens(p: Vec2) -> bool {
     builds(p) && (p - ORIGIN).x > PORTAL - 0.05
 }
 
-/// Whether the station's floor takes the place of a triangle of the lanes, or
-/// the walls hide the triangle.
-pub(crate) fn floors(corners: [Vec2; 3], world: Vec2) -> bool {
-    corners.iter().all(|c| opens(c + world))
-}
-
 /// Whether the station builds the walls and the roof around a tunnel at `p`.
 pub(crate) fn builds(p: Vec2) -> bool {
     let q = p - ORIGIN;

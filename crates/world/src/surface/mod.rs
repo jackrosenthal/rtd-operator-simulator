@@ -590,11 +590,11 @@ impl TileSurface {
             });
         }
         if mapped.as_ref().is_none_or(tunnel)
-            && let Some(q) = halls::BOULDER_JUNCTION.lane(p)
+            && let Some(q) = halls::BUS_LEVELS.iter().find_map(|l| l.lane(p))
         {
             return at(q).filter(tunnel).or(mapped);
         }
-        let floor = halls::BOULDER_JUNCTION.at(p);
+        let floor = halls::BUS_LEVELS.iter().find_map(|l| l.at(p));
         let Some(floor) = floor.filter(|f| f.z <= near + reach) else {
             return mapped;
         };

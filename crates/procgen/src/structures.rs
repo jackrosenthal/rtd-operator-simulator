@@ -493,7 +493,7 @@ pub fn build(
         let edges = works.edges.iter().filter(|e| b.part(**e) == s.part);
         let edges: Vec<&RoadEdge> = edges.map(|e| &b.roads.edges[e.ix()]).collect();
         if s.level == Level::Tunnel {
-            let hall = |p: Vec3| crate::stations::lamps(p.truncate() + origin.as_vec2());
+            let hall = |p: Vec3| crate::stations::opens(p.truncate() + origin.as_vec2());
             let covered =
                 |p: Vec3| inside(p.truncate().as_dvec2()) && buried(p, ground) && !hall(p);
             for &e in &edges {
@@ -559,8 +559,7 @@ pub fn build(
                 let (rim, gaps) = works.walls(&ways, rim);
                 open.extend(gaps);
                 let covered = |p: Vec3| works.covered(&ways, p);
-                let hall =
-                    |p: Vec3| crate::stations::junction::opens(p.truncate() + origin.as_vec2());
+                let hall = |p: Vec3| crate::stations::opens(p.truncate() + origin.as_vec2());
                 let ceiling = |p| covered(p) && !hall(p);
                 let poured = edges.iter().any(|e| crate::stations::poured(e));
                 let wall = if poured { m.lining } else { m.wall };

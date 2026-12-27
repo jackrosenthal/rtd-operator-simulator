@@ -413,14 +413,14 @@ pub(crate) fn poured(e: &RoadEdge) -> bool {
             .any(|p| union::around(Vec2::new(p[0], p[1])))
 }
 
-/// Whether a station has lamps over the tunnel road at `p`.
-pub(crate) fn lamps(p: Vec2) -> bool {
-    opens(p) || union::lamps(p)
-}
-
 /// Whether a station's hall opens onto the tunnel road at `p`.
 pub(crate) fn opens(p: Vec2) -> bool {
     union::opens(p) || junction::opens(p)
+}
+
+/// Whether a station's floor takes the place of a triangle of the tunnel road.
+pub(crate) fn floors(corners: [Vec2; 3], world: Vec2) -> bool {
+    corners.iter().all(|c| opens(c + world))
 }
 
 /// Walls and columns of the halls and stations, and high blocks with the ways

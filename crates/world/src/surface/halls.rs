@@ -1,6 +1,6 @@
 //! Station halls which buses drive through under a roof.
 
-use glam::{DVec2, Vec3};
+use glam::{DVec2, Vec2, Vec3};
 use rtd_core::world::Surface;
 
 use super::{Ground, Hit, Level};
@@ -74,15 +74,18 @@ const LINCOLN_WALK: Outline = &[
 /// Flat floor below ground, which takes the place of the map's lanes around a
 /// raised island.
 pub struct BusLevel {
-    /// The outlines count meters east and north from here.
+    /// The outlines count meters from here, along both axes.
     pub origin: [f32; 2],
-    /// The walls, counterclockwise.
+    pub axes: [[f32; 2]; 2],
+    /// Meters from the hall's first corner which hold the outlines.
+    pub reach: f32,
+    /// The walls, in order.
     pub hall: Outline,
     /// Between the hall and the doors, where the lanes start to climb.
     pub mouth: Outline,
     /// Middle of the lanes through the mouth, which run east and west.
     pub through: [f64; 2],
-    /// Curb of the island, counterclockwise.
+    /// Curb of the island, in order.
     pub island: Outline,
     /// Elevations.
     pub lanes: f64,
@@ -91,6 +94,8 @@ pub struct BusLevel {
 
 pub const BOULDER_JUNCTION: BusLevel = BusLevel {
     origin: [-21456.2, 30237.8],
+    axes: [[1.0, 0.0], [0.0, 1.0]],
+    reach: 100.0,
     hall: &[
         [0.0, -78.0],
         [54.8, -78.0],
@@ -142,43 +147,211 @@ pub const BOULDER_JUNCTION: BusLevel = BusLevel {
     walk: 1601.35,
 };
 
+/// The bus concourse below 17th Street, toward the river and northeast, from
+/// RTD's floor plan; see `docs/research/union-station.md`.  The hall opens at its
+/// northeast corners to the ramps.
+pub const UNION_STATION: BusLevel = BusLevel {
+    origin: [0.0, 0.0],
+    axes: [[-0.70509, 0.70911], [0.70911, 0.70509]],
+    reach: 305.0,
+    hall: &[
+        [73.0, 7.8],
+        [371.1, 7.8],
+        [371.1, 42.5],
+        [362.1, 52.3],
+        [73.0, 52.3],
+    ],
+    mouth: &[],
+    through: [0.0, 0.0],
+    island: &[
+        [83.9, 28.63],
+        [84.0, 33.28],
+        [84.3, 34.78],
+        [84.9, 36.20],
+        [85.9, 37.64],
+        [87.6, 38.98],
+        [89.2, 39.70],
+        [90.6, 39.89],
+        [96.4, 40.00],
+        [108.8, 39.94],
+        [110.7, 39.62],
+        [113.7, 38.44],
+        [115.4, 37.93],
+        [117.1, 37.71],
+        [119.3, 37.93],
+        [130.8, 39.71],
+        [133.8, 39.69],
+        [135.8, 39.35],
+        [139.5, 37.94],
+        [140.7, 37.66],
+        [141.5, 37.62],
+        [143.9, 37.86],
+        [155.2, 39.64],
+        [156.9, 39.63],
+        [158.2, 39.48],
+        [163.1, 37.79],
+        [165.1, 37.59],
+        [178.1, 39.53],
+        [180.6, 39.57],
+        [181.6, 39.47],
+        [182.8, 39.13],
+        [186.7, 37.66],
+        [188.4, 37.49],
+        [200.7, 39.46],
+        [202.1, 39.62],
+        [204.9, 39.68],
+        [206.9, 39.51],
+        [208.1, 39.15],
+        [211.0, 37.88],
+        [213.2, 37.60],
+        [225.6, 39.16],
+        [232.0, 39.74],
+        [234.5, 39.48],
+        [237.9, 38.04],
+        [239.1, 37.74],
+        [240.4, 37.62],
+        [258.4, 39.71],
+        [260.3, 39.46],
+        [261.5, 39.06],
+        [263.5, 38.11],
+        [265.5, 37.70],
+        [267.5, 37.74],
+        [284.0, 39.70],
+        [286.0, 39.49],
+        [289.7, 38.02],
+        [290.9, 37.73],
+        [292.1, 37.65],
+        [310.1, 39.78],
+        [313.0, 39.91],
+        [314.8, 39.61],
+        [316.4, 39.00],
+        [318.8, 38.65],
+        [351.9, 38.72],
+        [354.3, 38.54],
+        [355.4, 38.22],
+        [356.6, 37.68],
+        [358.3, 36.31],
+        [359.4, 34.73],
+        [359.9, 33.38],
+        [360.2, 31.67],
+        [360.2, 24.54],
+        [360.2, 23.55],
+        [359.9, 22.09],
+        [359.4, 20.95],
+        [358.4, 19.53],
+        [357.1, 18.38],
+        [356.5, 17.98],
+        [355.8, 17.65],
+        [354.4, 17.31],
+        [352.9, 17.48],
+        [349.3, 19.02],
+        [347.2, 19.33],
+        [329.2, 17.24],
+        [327.2, 17.50],
+        [324.5, 18.69],
+        [323.1, 19.14],
+        [321.4, 19.32],
+        [303.4, 17.25],
+        [301.4, 17.54],
+        [297.9, 18.94],
+        [296.7, 19.21],
+        [295.2, 19.30],
+        [277.5, 17.22],
+        [276.5, 17.27],
+        [275.0, 17.60],
+        [271.3, 18.96],
+        [269.4, 19.28],
+        [267.9, 19.18],
+        [256.6, 17.42],
+        [254.6, 17.27],
+        [252.6, 17.51],
+        [248.4, 19.01],
+        [246.7, 19.28],
+        [245.5, 19.22],
+        [233.2, 17.30],
+        [230.7, 17.22],
+        [228.8, 17.47],
+        [224.3, 19.10],
+        [222.3, 19.31],
+        [220.4, 19.08],
+        [209.8, 17.30],
+        [208.6, 17.20],
+        [207.1, 17.17],
+        [205.3, 17.34],
+        [200.4, 18.98],
+        [198.4, 19.17],
+        [185.7, 17.17],
+        [184.4, 17.11],
+        [182.8, 17.38],
+        [178.5, 18.90],
+        [176.6, 19.16],
+        [163.8, 17.24],
+        [159.8, 17.12],
+        [157.4, 17.47],
+        [154.4, 18.61],
+        [152.7, 19.09],
+        [151.5, 19.21],
+        [150.5, 19.16],
+        [137.1, 17.10],
+        [135.3, 16.98],
+        [131.2, 17.12],
+        [127.8, 18.14],
+        [126.1, 18.29],
+        [90.5, 18.41],
+        [88.8, 18.84],
+        [87.5, 19.42],
+        [86.2, 20.47],
+        [85.0, 21.98],
+        [84.5, 22.85],
+        [84.2, 23.97],
+    ],
+    lanes: 1575.15,
+    walk: 1575.3,
+};
+
+pub(super) const BUS_LEVELS: [BusLevel; 2] = [BOULDER_JUNCTION, UNION_STATION];
+
 impl BusLevel {
+    /// Where `p` lies in the outlines, or `None` far away.
+    fn local(&self, p: DVec2) -> Option<[f32; 2]> {
+        let q = p - DVec2::from(self.origin.map(f64::from));
+        let q = self
+            .axes
+            .map(|a| q.dot(DVec2::from(a.map(f64::from))) as f32);
+        let away = Vec2::from(q).distance(Vec2::from(self.hall[0]));
+        (away < self.reach).then_some(q)
+    }
+
+    fn world(&self, q: [f64; 2]) -> DVec2 {
+        let [a, b] = self.axes.map(|a| DVec2::from(a.map(f64::from)));
+        DVec2::from(self.origin.map(f64::from)) + a * q[0] + b * q[1]
+    }
+
     /// For `p` in the mouth, the middle of the nearer lane beside `p`.
     pub(super) fn lane(&self, p: DVec2) -> Option<DVec2> {
-        let origin = DVec2::from(self.origin.map(f64::from));
-        let q = p - origin;
-        if q.length_squared() > 1e4 || !contains(self.mouth, q.as_vec2().to_array()) {
-            return None;
-        }
-        let apart = |y: &f64| (y - q.y).abs();
+        let q = self.local(p).filter(|q| contains(self.mouth, *q))?;
+        let [x, y] = q.map(f64::from);
+        let apart = |a: &f64| (a - y).abs();
         let nearer = |a: &f64, b: &f64| apart(a).total_cmp(&apart(b));
         let y = self.through.into_iter().min_by(nearer)?;
-        Some(origin + DVec2::new(q.x, y))
+        Some(self.world([x, y]))
     }
 
     /// Whether `p` lies in the hall or the mouth.
-    pub(super) fn covers(&self, p: DVec2) -> bool {
-        let q = p - DVec2::from(self.origin.map(f64::from));
-        let q = q.as_vec2().to_array();
-        contains(self.hall, q) || contains(self.mouth, q)
+    pub fn covers(&self, p: DVec2) -> bool {
+        self.local(p)
+            .is_some_and(|q| contains(self.hall, q) || contains(self.mouth, q))
     }
 
     /// Corners of the hall and the mouth in the world.
     pub(super) fn outline(&self) -> Vec<DVec2> {
-        let origin = DVec2::from(self.origin.map(f64::from));
         let corners = self.hall.iter().chain(self.mouth);
-        corners
-            .map(|c| origin + DVec2::from(c.map(f64::from)))
-            .collect()
+        corners.map(|c| self.world(c.map(f64::from))).collect()
     }
 
     /// The floor at `p` within the hall.
     pub(super) fn at(&self, p: DVec2) -> Option<Hit> {
-        let q = p - DVec2::from(self.origin.map(f64::from));
-        if q.length_squared() > 1e4 {
-            return None;
-        }
-        let q = q.as_vec2().to_array();
+        let q = self.local(p)?;
         let (z, ground) = if contains(self.island, q) {
             (self.walk, Ground::Sidewalk)
         } else if contains(self.hall, q) {
@@ -220,7 +393,9 @@ pub fn indoors(p: DVec2) -> bool {
 
 fn contains(ring: Outline, [x, y]: [f32; 2]) -> bool {
     let mut inside = false;
-    let mut b = ring[ring.len() - 1];
+    let Some(&(mut b)) = ring.last() else {
+        return false;
+    };
     for &a in ring {
         if (a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0] {
             inside = !inside;
