@@ -317,12 +317,13 @@ impl Backdrop {
         let mut spare = self.spare.lock().expect("no panic");
         let mut materials = images.iter().enumerate().map(|(k, &c)| {
             let normal_map = self.normals.get(k).copied();
+            let city = normal_map.is_none();
             let look = Material {
                 weathered: false,
                 roughness: 1.0,
                 normal_map,
-                lit_by_alpha: normal_map.is_none(),
-                emissive: LAMPLIGHT,
+                lit_by_alpha: city,
+                emissive: if city { LAMPLIGHT } else { [0.0; 3] },
                 ..Material::image(c)
             };
             match spare.pop() {
