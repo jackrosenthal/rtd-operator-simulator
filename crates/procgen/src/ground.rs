@@ -641,13 +641,14 @@ fn mesh(
         if material == m.pavers && mall(t) {
             material = m.mall;
         }
-        if material == m.sidewalk && plaza::paved(origin + center.as_dvec2()) {
+        let outdoors = sheet.level != Level::Tunnel;
+        if outdoors && material == m.sidewalk && plaza::paved(origin + center.as_dvec2()) {
             material = m.station;
         }
         let walk = material == m.sidewalk
             || material == m.slabs
             || material == m.concrete_road && matches!(t.ground, Ground::Path | Ground::Land(_));
-        if walk && union::paved(origin + center.as_dvec2()) {
+        if outdoors && walk && union::paved(origin + center.as_dvec2()) {
             material = m.banded;
         }
         (material, look)
