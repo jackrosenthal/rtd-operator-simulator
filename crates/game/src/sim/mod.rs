@@ -733,7 +733,11 @@ impl Sim {
                         self.appear(self.first_stop(t));
                     }
                 } else {
-                    let reach = 0.0..self.leg.line.length().min(400.0);
+                    let start = match kind {
+                        LegKind::Trip(t) => self.first_stop(t),
+                        _ => 0.0,
+                    };
+                    let reach = 0.0..self.leg.line.length().min(start + 400.0);
                     self.project(reach);
                 }
             }
