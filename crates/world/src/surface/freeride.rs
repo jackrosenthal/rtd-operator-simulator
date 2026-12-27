@@ -1,9 +1,11 @@
 //! Ground northwest of Chestnut Place, where the FreeRide starts.
 //!
-//! The survey's terrain drops into a ditch beside the light rail, and the map
-//! knows the drive as one lane.  Photos show a level walk from the drive's
-//! curb to the edge of Track 11, a track in concrete, and a drive which is
-//! paved up to the tower across from the canopy.
+//! The coarse terrain drops into a ditch beside the light rail, slopes from the
+//! plaza down to the ramp of the bus concourse, and the map knows the drive as
+//! one lane.  Photos and the survey of 2020 show a level walk from the drive's
+//! curb to the edge of Track 11, a track in concrete, a level plaza up to the
+//! ramp's walls, and a drive which is paved up to the tower across from the
+//! canopy.
 //!
 //! Places are in meters along `a`, northeast beside the drive, and `v`, away
 //! from the drive toward the tracks.
@@ -21,9 +23,6 @@ pub const ALONG: DVec2 = DVec2::new(0.642_787_609_7, 0.766_044_443_1);
 
 /// Where concrete surrounds the rails of Track 11.
 pub const SLAB: [f64; 2] = [-3.6, 119.7];
-/// The platform beside the slab goes on past the walk, this wide, and begins
-/// before the walk's end sinks.
-pub const PLATFORM: [f64; 2] = [84.0, SLAB[1]];
 pub const PLATFORM_WIDTH: f64 = 6.4;
 /// From the center of a track to the edge of the walk beside the track.
 pub const EDGE: f64 = 1.45;
@@ -48,6 +47,21 @@ pub const WALL: [[f64; 2]; 5] = [
     [-2.6, 9.6],
 ];
 
+/// Middle of the walls on both sides of the bus concourse's ramp, from the roof
+/// over the ramp's mouth: beside the plaza, and across.
+pub const RAMP: [&[[f64; 2]]; 2] = [
+    &[
+        [109.6, 6.2],
+        [131.0, 15.5],
+        [145.2, 21.7],
+        [153.0, 23.9],
+        [161.0, 25.2],
+    ],
+    &[[113.5, -3.1], [145.2, 10.6], [153.0, 13.5]],
+];
+/// From the center of Track 11 to the plaza's wall, past the platform.
+pub const PARAPET: f64 = 2.45;
+
 /// Faces of the tower across the drive.
 const TOWER: [[f64; 2]; 6] = [
     [-60.0, -6.7],
@@ -58,7 +72,12 @@ const TOWER: [[f64; 2]; 6] = [
     [34.4, -16.2],
 ];
 
-fn along(line: &[[f64; 2]], a: f64) -> f64 {
+fn smooth(k: f64) -> f64 {
+    let k = k.clamp(0.0, 1.0);
+    k * k * (3.0 - 2.0 * k)
+}
+
+pub fn along(line: &[[f64; 2]], a: f64) -> f64 {
     let i = line.partition_point(|p| p[0] <= a).clamp(1, line.len() - 1);
     let (p, q) = (line[i - 1], line[i]);
     let t = ((a - p[0]) / (q[0] - p[0])).clamp(0.0, 1.0);
@@ -136,9 +155,34 @@ impl SurfaceBuilder {
         TileSurface::new(s.id, s.sheets, s.coarse)
     }
 
+    /// Height of the plaza beside Track 11, from the survey of 2020.  The map's
+    /// rails lie about a quarter of a meter lower than the survey's.
+    fn plaza(&self, q: DVec2) -> Option<f64> {
+        /// Where the plaza stops rising from the track.
+        const LEVEL: f64 = 24.2;
+        /// Above a platform's height, past the platform's end.
+        const RISE: [[f64; 2]; 6] = [
+            [SLAB[1], 0.0],
+            [124.0, 0.07],
+            [136.0, 0.07],
+            [144.0, -0.06],
+            [152.0, -0.24],
+            [161.0, -0.4],
+        ];
+        let (v, rail) = self.track_11(q.x)?;
+        let back = v - EDGE - q.y;
+        let slope = along(&[[107.0, 0.025], [120.0, 0.012]], q.x);
+        Some(
+            rail + STEP
+                + along(&RISE, q.x)
+                + slope * back.min(LEVEL)
+                + 0.01 * (back - LEVEL).max(0.0),
+        )
+    }
+
     #[allow(clippy::type_complexity)]
     fn strips(&self) -> Option<Vec<(Strip, Box<dyn Fn(DVec2, f64) -> f64 + '_>)>> {
-        const WALK: [f64; 2] = [-66.0, 97.0];
+        const WALK: [f64; 2] = [-66.0, 88.0];
         /// Southwest of here, the drive turns under the tower.
         const TURN: f64 = -44.0;
         let steps = |from: f64, to: f64, pitch: f64| {
@@ -202,38 +246,55 @@ impl SurfaceBuilder {
             let curb = self.lane(q.x.min(35.0)).map_or(1581.2, |l| l.1) + 0.13;
             let t = ((q.y - lo) / (hi - lo)).clamp(0.0, 1.0);
             let z = curb + (rail + STEP - curb) * t;
-            // The ends run into the ground beyond.
-            let end = (q.x - WALK[0]).min(WALK[1] - q.x) / 9.0;
-            let k = end.clamp(0.0, 1.0);
-            old + (z - old) * k * k * (3.0 - 2.0 * k)
+            // The start runs into the ground beyond.
+            old + (z - old) * smooth((q.x - WALK[0]) / 9.0)
         };
-        // The plaza lies lower than the platform's far end.
-        const DROP: f64 = 104.0;
-        const BLEND: f64 = 4.0;
-        let platform = |from: f64, to: f64, wide: f64| -> Option<Vec<[f64; 3]>> {
+        // Beyond the walk, a plaza reaches to the ramp's roof and walls.
+        const PLAZA: [f64; 2] = [84.0, 161.0];
+        /// The plaza's side away from the track, beside a garage's ramp.
+        const BACK: f64 = -10.6;
+        /// Edge of the plaza below the roof over the ramp's mouth.
+        const ROOF: [[f64; 2]; 2] = [[106.6, 5.6], [110.9, -4.1]];
+        let plaza = |from: f64, to: f64, low: fn(f64) -> f64, reach: f64| {
             steps(from, to, 3.0)
-                .map(|a| {
-                    let v = self.track_11(a)?.0 - EDGE;
-                    Some([a, v - wide, v])
-                })
-                .collect()
+                .map(|a| Some([a, low(a), self.track_11(a)?.0 - reach]))
+                .collect::<Option<Vec<[f64; 3]>>>()
         };
-        let near = platform(PLATFORM[0], DROP, PLATFORM_WIDTH + BLEND)?;
-        let end = platform(DROP, PLATFORM[1], PLATFORM_WIDTH)?;
-        let platform_height = move |q: DVec2, old: f64| {
-            let Some((v, rail)) = self.track_11(q.x) else {
-                return old;
-            };
-            let back = v - EDGE - q.y;
-            // Water runs to the track.
-            let z = rail + STEP + 0.022 * back;
-            let smooth = |k: f64| {
-                let k = k.clamp(0.0, 1.0);
-                k * k * (3.0 - 2.0 * k)
-            };
-            let k =
-                smooth((PLATFORM_WIDTH + BLEND - back) / BLEND) * smooth((q.x - PLATFORM[0]) / 3.0);
-            old + (z - old) * k
+        let ramp = |a: f64| match a < RAMP[0][0][0] {
+            true => along(&[[ROOF[0][0], 4.9], RAMP[0][0]], a),
+            false => along(RAMP[0], a),
+        };
+        let wide = plaza(PLAZA[0], ROOF[0][0], |_| BACK, EDGE)?;
+        let narrow = plaza(ROOF[0][0], SLAB[1], ramp, EDGE)?;
+        let end = plaza(SLAB[1], PLAZA[1], ramp, PARAPET)?;
+        let behind = ROOF.map(|[a, v]| [a, BACK, v]).to_vec();
+        let plaza_height = move |q: DVec2, old: f64| {
+            let Some(z) = self.plaza(q) else { return old };
+            // The garage's ramp lies higher than the plaza from here on.
+            let side = smooth((q.y - BACK) / 3.0).max(smooth((q.x - 93.0) / 3.0));
+            let ends = smooth((q.x - PLAZA[0]) / 3.0) * smooth((PLAZA[1] - q.x) / 7.0);
+            old + (z - old) * side * ends
+        };
+        const ACROSS: [f64; 2] = [ROOF[1][0], 137.6];
+        let across = steps(ACROSS[0], ACROSS[1], 3.0)
+            .map(|a| {
+                let wall = match a < RAMP[1][0][0] {
+                    true => along(&[[ACROSS[0], -4.5], RAMP[1][0]], a),
+                    false => along(RAMP[1], a),
+                };
+                [a, BACK, wall]
+            })
+            .collect();
+        let across_height = |q: DVec2, old: f64| {
+            const HEIGHT: [[f64; 2]; 4] = [
+                [ACROSS[0], 1581.22],
+                [120.0, 1580.92],
+                [132.0, 1580.55],
+                [ACROSS[1], 1580.42],
+            ];
+            let ends = (q.x - ACROSS[0]).min(ACROSS[1] - q.x) / 2.0;
+            let k = smooth((q.y - BACK) / 3.0) * smooth(ends);
+            old + (along(&HEIGHT, q.x) - old) * k
         };
         let slab_height = |q: DVec2, old: f64| self.track_11(q.x).map_or(old, |t| t.1);
         let drive_height = |q: DVec2, old: f64| {
@@ -250,6 +311,10 @@ impl SurfaceBuilder {
             faces,
             ends: false,
         };
+        let paved = |cuts, rows, faces| Strip {
+            rows,
+            ..strip(cuts, Ground::Sidewalk, faces)
+        };
         Some(vec![
             (
                 strip(pan, Ground::Gutter, [false; 2]),
@@ -263,36 +328,18 @@ impl SurfaceBuilder {
                 strip(stone, Ground::CurbTop, [true, false]),
                 Box::new(above(0.13)),
             ),
+            (paved(walk, 5, [false, true]), Box::new(walk_height)),
+            (paved(wide, 12, [true, true]), Box::new(plaza_height)),
+            (paved(behind, 6, [false; 2]), Box::new(plaza_height)),
             (
                 Strip {
-                    cuts: walk,
-                    rows: 5,
-                    ground: Ground::Sidewalk,
-                    faces: [false, true],
-                    ends: false,
-                },
-                Box::new(walk_height),
-            ),
-            (
-                Strip {
-                    cuts: near,
-                    rows: 8,
-                    ground: Ground::Sidewalk,
-                    faces: [false, true],
                     ends: true,
+                    ..paved(narrow, 6, [false, true])
                 },
-                Box::new(platform_height),
+                Box::new(plaza_height),
             ),
-            (
-                Strip {
-                    cuts: end,
-                    rows: 4,
-                    ground: Ground::Sidewalk,
-                    faces: [true, true],
-                    ends: true,
-                },
-                Box::new(platform_height),
-            ),
+            (paved(end, 5, [false, true]), Box::new(plaza_height)),
+            (paved(across, 5, [false; 2]), Box::new(across_height)),
             (
                 Strip {
                     cuts: slab,

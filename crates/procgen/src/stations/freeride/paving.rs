@@ -4,7 +4,7 @@
 use glam::{DVec2, Vec2};
 use rtd_core::geo::TileId;
 use rtd_render::{MaterialId, MeshData};
-use rtd_world::surface::freeride::{EDGE, ORIGIN, PLATFORM, PLATFORM_WIDTH, SLAB, world};
+use rtd_world::surface::freeride::{self as ground, EDGE, ORIGIN, SLAB, world};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
 use crate::drape::{Corner, Drape};
@@ -25,7 +25,7 @@ const TAN: Color = rgb(0xb19d82);
 const MAUVE: Color = rgb(0x93878a);
 
 /// Fields of pavers, by color.  Later fields cover earlier ones.
-const FIELDS: [(Color, &[[f64; 2]]); 11] = [
+const FIELDS: [(Color, &[[f64; 2]]); 20] = [
     (
         GRAY,
         &[
@@ -65,7 +65,7 @@ const FIELDS: [(Color, &[[f64; 2]]); 11] = [
             [12.0, -6.5],
             [36.0, -9.0],
             [43.0, -6.0],
-            [43.0, 9.2],
+            [43.0, 9.5],
             [17.0, 5.95],
             [12.0, 5.3],
         ],
@@ -94,7 +94,7 @@ const FIELDS: [(Color, &[[f64; 2]]); 11] = [
             [31.6, -4.4],
             [36.0, -6.0],
             [43.0, -7.0],
-            [43.0, 9.2],
+            [43.0, 9.5],
             [29.2, 7.5],
             [31.4, 4.6],
             [32.0, 1.4],
@@ -109,13 +109,13 @@ const FIELDS: [(Color, &[[f64; 2]]); 11] = [
             [56.0, -5.0],
             [56.0, 2.0],
             [53.0, 6.0],
-            [50.0, 10.1],
-            [43.0, 9.2],
+            [50.0, 10.4],
+            [43.0, 9.5],
         ],
     ),
     (
         GRAY,
-        &[[56.0, 2.0], [56.0, 10.9], [50.0, 10.1], [53.0, 6.0]],
+        &[[56.0, 2.0], [56.0, 11.2], [50.0, 10.4], [53.0, 6.0]],
     ),
     (
         TAN,
@@ -126,8 +126,8 @@ const FIELDS: [(Color, &[[f64; 2]]); 11] = [
             [66.0, -10.0],
             [63.0, -2.0],
             [62.7, 4.0],
-            [63.5, 11.8],
-            [56.0, 10.9],
+            [63.5, 12.2],
+            [56.0, 11.2],
         ],
     ),
     (
@@ -136,8 +136,8 @@ const FIELDS: [(Color, &[[f64; 2]]); 11] = [
             [66.0, -10.0],
             [72.0, -5.0],
             [74.0, 5.0],
-            [76.0, 13.4],
-            [63.5, 11.8],
+            [76.0, 13.9],
+            [63.5, 12.2],
             [62.7, 4.0],
             [63.0, -2.0],
         ],
@@ -151,26 +151,175 @@ const FIELDS: [(Color, &[[f64; 2]]); 11] = [
             [78.0, -12.0],
             [76.0, -5.0],
             [76.6, 4.0],
-            [76.0, 13.4],
+            [76.0, 13.9],
             [74.0, 5.0],
+        ],
+    ),
+    (
+        PURPLE,
+        &[
+            [77.8, -11.8],
+            [85.0, -11.4],
+            [90.6, -11.4],
+            [91.9, -9.4],
+            [93.4, -5.4],
+            [89.8, -8.2],
+            [85.0, -10.6],
         ],
     ),
     (
         PINK,
         &[
-            [78.0, -12.0],
-            [84.0, -8.0],
-            [91.0, 0.0],
-            [91.0, 15.3],
-            [76.0, 13.4],
+            [77.8, -11.8],
+            [85.0, -10.6],
+            [89.8, -8.2],
+            [93.4, -5.3],
+            [97.8, 0.0],
+            [100.0, 5.6],
+            [98.9, 5.6],
+            [90.9, 3.6],
+            [87.9, 2.8],
+            [87.4, 6.8],
+            [86.9, 11.0],
+            [86.8, 15.4],
+            [76.0, 14.0],
             [76.6, 4.0],
             [76.0, -5.0],
+        ],
+    ),
+    (
+        PURPLE,
+        &[
+            [87.9, 4.5],
+            [88.8, 7.4],
+            [91.0, 12.1],
+            [94.2, 16.4],
+            [86.8, 15.4],
+            [86.9, 11.0],
+            [87.4, 6.8],
+        ],
+    ),
+    (
+        GRAY,
+        &[
+            [87.9, 2.7],
+            [87.9, 4.5],
+            [87.4, 6.8],
+            [86.4, 9.6],
+            [85.5, 11.5],
+            [85.2, 8.0],
+            [86.4, 4.6],
+        ],
+    ),
+    (
+        TAN,
+        &[
+            [87.9, 2.8],
+            [90.9, 3.6],
+            [98.9, 5.6],
+            [100.7, 5.5],
+            [101.6, 3.9],
+            [104.8, 7.7],
+            [106.7, 8.9],
+            [108.4, 11.5],
+            [111.1, 15.9],
+            [112.7, 19.0],
+            [94.2, 16.5],
+            [91.0, 12.1],
+            [88.8, 7.4],
+            [87.9, 4.5],
+        ],
+    ),
+    (
+        GRAY,
+        &[
+            [90.6, -11.4],
+            [97.0, -11.4],
+            [96.9, -9.4],
+            [98.1, -5.5],
+            [99.7, -2.0],
+            [101.6, 1.1],
+            [103.2, 2.6],
+            [101.6, 3.9],
+            [100.7, 5.5],
+            [100.0, 5.6],
+            [97.8, 0.0],
+            [93.4, -5.4],
+            [91.9, -9.4],
+        ],
+    ),
+    (
+        PURPLE,
+        &[
+            [97.0, -11.4],
+            [107.3, -11.4],
+            [107.5, -7.2],
+            [111.2, -5.0],
+            [107.0, 5.4],
+            [103.2, 2.6],
+            [101.6, 1.1],
+            [99.7, -2.0],
+            [98.1, -5.5],
+            [96.9, -9.4],
+        ],
+    ),
+    (
+        PINK,
+        &[
+            [106.7, 8.7],
+            [111.5, 10.2],
+            [115.0, 11.2],
+            [117.8, 12.9],
+            [121.4, 15.8],
+            [125.3, 19.7],
+            [128.1, 23.2],
+            [129.4, 26.6],
+            [119.7, 25.4],
+            [119.7, 19.9],
+            [112.7, 19.0],
+            [111.1, 15.9],
+            [108.4, 11.5],
+        ],
+    ),
+    (
+        PURPLE,
+        &[
+            [109.6, 6.2],
+            [131.0, 15.5],
+            [138.6, 18.8],
+            [138.9, 22.0],
+            [142.8, 25.6],
+            [150.3, 29.4],
+            [129.4, 26.6],
+            [128.1, 23.2],
+            [125.3, 19.7],
+            [121.4, 15.8],
+            [117.8, 12.9],
+            [115.0, 11.2],
+            [111.5, 10.2],
+        ],
+    ),
+    (
+        TAN,
+        &[
+            [138.6, 18.8],
+            [145.2, 21.7],
+            [153.0, 23.9],
+            [161.0, 25.2],
+            [161.0, 30.9],
+            [150.3, 29.4],
+            [142.8, 25.6],
+            [138.9, 22.0],
         ],
     ),
 ];
 
 /// The grate between the pavers and the concrete beside the track.
-const GRATE: [[f64; 2]; 2] = [[17.0, 5.95], [90.5, 15.3]];
+const GRATE: [[f64; 2]; 2] = [[17.0, 5.95], [119.7, 19.95]];
+
+fn grate(a: f64) -> f64 {
+    ground::along(&GRATE, a)
+}
 
 struct Layer<'a> {
     drape: &'a Drape<'a>,
@@ -260,7 +409,7 @@ fn warning(l: &mut Layer, m: MaterialId, b: &SurfaceBuilder) {
     /// The block at the far end interrupts the strip.
     const BLOCK: [f64; 2] = [104.6, 114.7];
     let tile = f64::from(paving::TILE);
-    let count = ((PLATFORM[1] - 7.9) / tile) as i32;
+    let count = ((SLAB[1] - 7.9) / tile) as i32;
     let tiles = (0..count).map(|i| (7.9 + tile * f64::from(i), tile, [0.0, tile]));
     // Doors stand about as far apart as on the cars.
     let pads = (0..14).flat_map(|i| {
@@ -323,11 +472,11 @@ pub(crate) fn lay(
     let all = [[-46.0, -14.0], [92.0, -22.0], [92.0, 24.0], [-46.0, 6.0]];
     l.shape(m.pad, super::CONCRETE, &all, LIFT / 2.0, walk);
     let edge = |a: f64| Some(b.track_11(a)?.0 - EDGE);
-    if let (Some(p), Some(q)) = (edge(92.0), edge(PLATFORM[1])) {
+    if let (Some(p), Some(q)) = (edge(92.0), edge(SLAB[1])) {
         let platform = [
-            [92.0, p - PLATFORM_WIDTH],
-            [PLATFORM[1], q - PLATFORM_WIDTH],
-            [PLATFORM[1], q],
+            [92.0, grate(92.0)],
+            [SLAB[1], grate(SLAB[1])],
+            [SLAB[1], q],
             [92.0, p],
         ];
         l.shape(m.pad, super::CONCRETE, &platform, LIFT / 2.0, walk);
@@ -378,13 +527,13 @@ pub(crate) fn lay(
         joint(&mut l, [q.x, q.y - 1.4], [q.x - 0.2, q.y + 1.6]);
     }
     // Panels of the walk beside Track 11.
-    for w in 0..29 {
+    for w in 0..39 {
         let q = 1.5 + 3.05 * f64::from(w);
-        let grate = GRATE[0][1] + (q - GRATE[0][0]) * 0.127;
-        let from = if q < 17.0 { grate + 2.6 } else { grate + 0.2 };
-        joint(&mut l, [q, from], [q - 0.9, grate + 7.1]);
+        let v = grate(q);
+        let from = if q < 17.0 { v + 2.6 } else { v + 0.2 };
+        joint(&mut l, [q, from], [q - 0.9, v + 7.1]);
     }
-    let middle = [[1.5, 7.4], [90.5, 18.7]].map(DVec2::from);
+    let middle = [[1.5, 7.4], [119.7, 23.4]].map(DVec2::from);
     joint(&mut l, middle[0].into(), middle[1].into());
     // Slats across the grate.
     let n = (a.distance(e) / 0.12) as usize;
@@ -427,8 +576,7 @@ pub(crate) fn lay(
     for i in 0..130 {
         let r = |k| f64::from(crate::noise::unit(i, k, 58));
         let a = -4.0 + 94.0 * r(1);
-        let grate = GRATE[0][1] + (a - GRATE[0][0]) * 0.127;
-        let c = DVec2::new(a, grate + 0.4 + 6.0 * r(2));
+        let c = DVec2::new(a, grate(a) + 0.4 + 6.0 * r(2));
         spots.push((
             c,
             0.08 + 0.75 * r(3).powi(3),

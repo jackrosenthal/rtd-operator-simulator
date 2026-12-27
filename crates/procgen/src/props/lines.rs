@@ -41,8 +41,13 @@ pub(super) fn build(s: &mut Site) {
             power_line(s, &l.points);
             continue;
         }
+        let ramp = |p: &Vec3| {
+            l.kind == LineKind::RetainingWall && crate::stations::freeride::ramp_wall(p.truncate())
+        };
         for path in off_streets(s.streets, s.input.surface, l.kind, &path) {
-            line(s, l.kind, &path);
+            for path in path.split(ramp).filter(|p| p.len() > 1) {
+                line(s, l.kind, path);
+            }
         }
     }
 }

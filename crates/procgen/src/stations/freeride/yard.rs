@@ -1,13 +1,15 @@
 //! What stands around the canopy: the starter's booth, walls, planters,
 //! signs, seats, and shafts.
 
+use glam::DVec2;
+
 use super::*;
 use crate::kit::{WHITE, centroid, inset, mix, polygon, shade};
 use crate::palette::{Align, Font, Lamp, Logo, Text};
 use crate::stations::signs;
 
 /// Teardrop beds behind stone seat walls: the outer edge, counterclockwise.
-pub(super) const BEDS: [&[[f32; 2]]; 6] = [
+pub(super) const BEDS: [&[[f32; 2]]; 8] = [
     &[
         [27.0, 0.3],
         [27.2, 1.0],
@@ -89,9 +91,44 @@ pub(super) const BEDS: [&[[f32; 2]]; 6] = [
         [76.8, -6.8],
         [77.5, -8.1],
     ],
+    &[
+        [92.6, 2.9],
+        [94.5, 3.9],
+        [97.0, 5.9],
+        [99.6, 8.3],
+        [101.3, 10.3],
+        [102.1, 12.3],
+        [101.9, 14.0],
+        [100.8, 15.4],
+        [99.2, 16.0],
+        [97.4, 15.7],
+        [96.0, 14.9],
+        [93.6, 10.9],
+        [92.2, 7.7],
+        [91.0, 5.0],
+        [91.0, 3.7],
+        [91.6, 3.0],
+    ],
+    &[
+        [102.3, 2.7],
+        [104.5, 3.2],
+        [106.9, 4.1],
+        [107.0, 5.2],
+        [109.9, 6.5],
+        [112.1, 7.5],
+        [112.5, 8.5],
+        [111.9, 9.8],
+        [111.0, 10.5],
+        [109.9, 10.8],
+        [107.8, 10.2],
+        [104.8, 7.7],
+        [102.6, 5.3],
+        [101.6, 4.0],
+        [101.7, 3.1],
+    ],
 ];
 /// Trees in the beds: place, height, and whether a pine.
-const TREES: [([f32; 2], f32, bool); 9] = [
+const TREES: [([f32; 2], f32, bool); 14] = [
     ([22.2, 3.6], 5.2, false),
     ([35.2, 4.6], 6.4, false),
     ([38.4, 1.6], 6.8, true),
@@ -101,6 +138,11 @@ const TREES: [([f32; 2], f32, bool); 9] = [
     ([69.4, 1.6], 5.6, false),
     ([81.4, 11.6], 5.4, false),
     ([84.2, 2.2], 5.8, true),
+    ([99.8, 14.0], 4.9, true),
+    ([100.4, 11.0], 4.2, true),
+    ([96.6, 9.4], 5.2, false),
+    ([93.6, 6.0], 5.8, false),
+    ([109.4, 9.0], 5.6, false),
 ];
 /// Carved concrete shafts over the ventilation of the garage: place, radius,
 /// height, and whether the top is white.
@@ -110,13 +152,17 @@ pub(super) const SHAFTS: [([f32; 2], f32, f32, bool); 3] = [
     ([59.0, -2.6], 2.6, 5.2, true),
 ];
 /// Tall slim lights with a glowing band.
-const COLUMNS: [[f32; 2]; 6] = [
+const COLUMNS: [[f32; 2]; 10] = [
     [44.7, 1.2],
     [53.7, 0.2],
     [64.0, 3.8],
     [74.2, -1.1],
     [73.6, -8.8],
     [88.0, -2.5],
+    [88.5, 9.2],
+    [98.1, 4.1],
+    [105.1, 11.3],
+    [100.2, -7.4],
 ];
 const BOLLARDS: [[f32; 2]; 3] = [[29.4, 3.3], [30.6, 3.7], [46.2, 5.3]];
 /// Tall plain pole beside the bollards.
@@ -152,6 +198,7 @@ pub(super) fn build(s: &mut Site, y: &mut Yard, ground: Ground) {
         y.draw(3, z, |b, p, level| shed(b, p, q, size, h, level));
     }
     signs(s, y, ground);
+    parapets(s, y, ground);
     for (i, bed) in BEDS.iter().enumerate() {
         let edge: Vec<Vec2> = bed.iter().map(|q| (*q).into()).collect();
         let z = ground(s, centroid(&edge));
@@ -327,6 +374,99 @@ fn booth(b: &mut Builder, p: &Palette, level: usize) {
             0.08,
             0,
         );
+    }
+}
+
+/// Concrete walls with cable fences on top: on both sides of the ramp to the
+/// bus concourse, and between the plaza and Track 11.
+fn parapets(s: &mut Site, y: &mut Yard, ground: Ground) {
+    /// Meters along a wall between heights taken from the plaza.
+    const STEP: f32 = 4.0;
+    /// The coarse terrain sinks beside the ramp's far end.
+    const LOWEST: f32 = 1580.2;
+    let base = s.ground(world(Vec2::new(2.0, 3.0)), 1581.0);
+    let line = |w: &[[f64; 2]]| -> Vec<Vec2> {
+        let q = |p: [f64; 2]| DVec2::from(p).as_vec2();
+        let mut out = vec![q(w[0])];
+        for w in w.windows(2) {
+            let n = ((w[1][0] - w[0][0]) as f32 / STEP).ceil();
+            out.extend((1..=n as usize).map(|i| q(w[0]).lerp(q(w[1]), i as f32 / n)));
+        }
+        out
+    };
+    let track = |a: f32| {
+        let q = world(Vec2::new(a, rail_side(a)));
+        let t = *s.streets.tracks(q, 5.0).first()?;
+        let v = place(t.point.truncate()).y;
+        Some(Vec2::new(a, v - ground::PARAPET as f32 + 0.1))
+    };
+    let from = ground::SLAB[1] as f32;
+    let beside: Vec<Vec2> = (0..=10)
+        .filter_map(|i| track(from + STEP * i as f32))
+        .collect();
+    let [near, far] = ground::RAMP.map(line);
+    // The side of the plaza, the top above the plaza, the depth below, and the
+    // posts: how tall, and how far apart.
+    for (path, side, high, deep, fence, pitch) in [
+        (near, 0.4, 1.2, 5.0, 1.2, 1.25),
+        (far, -0.4, 1.15, 5.0, 1.35, 1.25),
+        (beside, -0.4, 0.65, 1.2, 0.45, 1.8),
+    ] {
+        let plaza: Vec<[f64; 2]> = path
+            .iter()
+            .map(|&q| {
+                let z = ground(s, q + Vec2::Y * side).max(LOWEST - base);
+                [q.x.into(), z.into()]
+            })
+            .collect();
+        y.draw(3, 0.0, |b, p, level| {
+            let from = b.mark();
+            for w in path.windows(2) {
+                let f = Frame::wall(w[0].extend(0.0), w[1].extend(0.0));
+                let len = w[0].distance(w[1]);
+                parapet(b, p, &f, len, [high, deep, fence, pitch], level);
+            }
+            b.raise(from, |q| ground::along(&plaza, q.x.into()) as f32);
+        });
+    }
+}
+
+fn parapet(
+    b: &mut Builder,
+    p: &Palette,
+    f: &Frame,
+    len: f32,
+    [high, deep, fence, pitch]: [f32; 4],
+    level: usize,
+) {
+    let stone = Skin::new(Surface::ConcreteWall.into(), rgb(0xc9c1b1));
+    let steel = p.painted(WHITE_STEEL);
+    let caps = crate::kit::skip::BOTTOM;
+    b.bar(stone, f, 0.0, len, -deep, high, -0.17, 0.17, caps);
+    let top = high + fence;
+    b.bar(steel, f, 0.0, len, top - 0.05, top, -0.03, 0.03, 0);
+    if level == 2 {
+        return;
+    }
+    let n = (len / pitch).round().max(1.0);
+    for i in 0..n as usize {
+        let u = len * (i as f32 + 0.5) / n;
+        b.bar(steel, f, u - 0.012, u + 0.012, high, top, -0.05, 0.05, 0);
+    }
+    if level == 0 {
+        let cables = (fence / 0.1) as usize;
+        for i in 1..cables {
+            let v = high + fence * i as f32 / cables as f32;
+            b.tube(
+                steel,
+                f.at(0.0, v, 0.0),
+                f.at(len, v, 0.0),
+                0.004,
+                0.004,
+                3,
+                false,
+            );
+        }
     }
 }
 

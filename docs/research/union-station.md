@@ -312,7 +312,10 @@ drive, and `v` runs from the drive toward the tracks.  The origin is 281 m west 
 | Walk | Red-brown brick and gray pavers with sweeping edges, and concrete by the tracks; the walk slopes down to Track 11; southwest of the canopy, brick reaches the foot of the bridge, behind a low wall | Edges **M**, bond **P** |
 | Starter's booth | White drum 2.9 m wide and 3.2 m tall, with a brim 3.6 m wide, a dark window all around, and a door to the southwest | Place **M**, rest **P** |
 | Ventilation | Three carved concrete shafts, 5 m tall, northeast of the canopy | Place **M**, relief **P** |
-| Beds | Six teardrops behind stone seat walls | Edges **M**, plants **P** |
+| Beds | Eight teardrops behind stone seat walls | Edges **M**, plants **P** |
+| Plaza to 18th Street | Level: about 1581.4 m at `v` -9, 1581.1 m at `v` 12, and 1580.95 m beside Track 11; falls to 18th Street from `a` 140.  The coarse terrain sinks up to 4.5 m there | Point cloud **M** |
+| Walls of the bus ramp | Concrete, straight down to the ramp from the plaza's level, up to 4.5 m deep; 1.2 m above the plaza, with a white cable fence of 1.2 m on top; roof over the mouth at `a` 107 to 114 | **M**, fence **P** |
+| Wall beside Track 11 | From the platform's end at `a` 119.7, 2.45 m from the middle of the track; 0.65 m above the plaza, with a white cable fence of 0.45 m | **M**, fence **P** (`union-station/bike-racks-union-station-light-rail.jpg`) |
 | Track 11 | In a concrete slab, with black rubber beside the rails; faded yellow strip 0.6 m wide, with pads 1.1 m deep and 1.2 m long every 6.6 m | Two pads **P**, the rest **A** |
 | Track 12 | Aerials of 2022 show open ballast on the far track | **M** |
 | Building across the drive | 16 Chestnut, 2001 16th Street, by Gensler, 2018: striped boards at the bottom, rippled gray concrete around seven floors of parking, and blue glass above | Heights **M** and **P**, places of the garage's openings **A** |

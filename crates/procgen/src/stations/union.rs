@@ -7,6 +7,7 @@ use rtd_core::geo::TileId;
 use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::Obstacle;
+use rtd_world::surface::elevation;
 use rtd_world::surface::halls::{BusLevel, UNION_STATION};
 
 use super::concourse;
@@ -1013,27 +1014,15 @@ fn ramp_roof(site: &mut Site, building: &Building) {
     let floor = hit.map_or(1576.0, |h| h.z as f32);
     let plaza = 1581.6;
     let top = (floor + building.height).clamp(plaza + 2.4, plaza + 4.5);
-    // The plaza covers the ramp from here to the point where the tunnel starts,
-    // and joins the ground on both sides.
+    // The tunnel has no ceiling from here to the point where the terrain lies
+    // high enough above.
     const STEP: f32 = 2.0;
-    let ground = |p: Vec2| {
-        let hit = site.input.surface.at(p.as_dvec2(), 1582.0, 1.5);
-        hit.map_or(floor, |h| h.z as f32)
+    let covered = |k: &usize| {
+        let p = (c - out * (half.y + STEP * *k as f32)).as_dvec2();
+        let tile = site.input.tile;
+        elevation(&tile.terrain, p - tile.id.origin()) as f32 > plaza - 0.7
     };
-    let mut rows: Vec<[(f32, f32); 4]> = Vec::new();
-    for k in 0..12 {
-        let row = |x: f32| c + across * x - out * (half.y + STEP * k as f32);
-        let edge = |side: f32| {
-            let reach = (0..28).map(|i| half.x + i as f32 * 0.5);
-            let far = reach.clone().find(|x| ground(row(x * side)) > plaza - 0.7);
-            let x = far.unwrap_or(half.x) * side;
-            (x, far.map_or(plaza, |_| ground(row(x)) + 0.02))
-        };
-        rows.push([edge(-1.0), (-half.x, plaza), (half.x, plaza), edge(1.0)]);
-        if ground(row(0.0)) > plaza - 0.7 {
-            break;
-        }
-    }
+    let bare = (0..12).find(covered).unwrap_or(11);
     let origin = site.origin.as_vec3();
     for b in [&mut site.near, &mut site.far] {
         let wall = Skin::from(Surface::ConcretePanel).shaded(1.1);
@@ -1090,13 +1079,8 @@ fn ramp_roof(site: &mut Site, building: &Building) {
             true => q,
             false => [q[1], q[0], q[3], q[2]],
         };
-        for (k, w) in rows.windows(2).enumerate() {
+        for k in 0..bare {
             let y = |k: usize| -half.y - STEP * k as f32;
-            for i in 0..3 {
-                let [a, z] = [w[1][i], w[1][i + 1]].map(|(x, z)| corner(x, y(k + 1), z));
-                let [d, e] = [w[0][i], w[0][i + 1]].map(|(x, z)| corner(x, y(k), z));
-                b.quad(Surface::Sidewalk, side([a, z, e, d]));
-            }
             let x = half.x - 0.5;
             let under = [(-x, k + 1), (x, k + 1), (x, k), (-x, k)];
             let q = under.map(|(x, k)| corner(x, y(k), floor + CLEAR));

@@ -37,7 +37,7 @@ use rustc_hash::FxHashMap;
 
 pub use build::GUTTER;
 pub use creek::{Creek, DEPTH as CREEK_DEPTH, creeks};
-pub use field::{BALLAST, CROWN, CURB};
+pub use field::{BALLAST, CROWN, CURB, elevation};
 
 pub use query::Hit;
 pub use relief::{Relief, SIDE as RELIEF_SIDE};
