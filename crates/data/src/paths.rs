@@ -464,6 +464,8 @@ fn gate_lane(e: &RoadEdge) -> bool {
 enum Way {
     /// Along the curb for this many meters.
     Curb(f64),
+    /// Along the line of a bay beside the lane for this many meters.
+    Beside(f64),
     /// Straight in along the line of a bay, at an angle with this slope.
     /// In a hall for coaches, also the place along the road where the turn into
     /// the hall ends.
@@ -506,8 +508,10 @@ impl Bump {
     fn offset(&self, s: f64, p: DVec2, dir: DVec2) -> f64 {
         let d = s - self.at;
         match &self.way {
-            Way::Curb(near) if d < -near => self.shift * ease((d + self.far) / (self.far - near)),
-            Way::Curb(_) => self.shift * ease(1.0 - (d - 1.0) / 16.0),
+            Way::Curb(near) | Way::Beside(near) if d < -near => {
+                self.shift * ease((d + self.far) / (self.far - near))
+            }
+            Way::Curb(_) | Way::Beside(_) => self.shift * ease(1.0 - (d - 1.0) / 16.0),
             Way::Bay(slope, bay, hall) => {
                 let across = -geom::left(dir).perp_dot(bay.along);
                 if d < -self.far - 10.0 || across < 0.7 {
@@ -826,7 +830,7 @@ pub fn bus_path(
                 let shift = right - lane;
                 if slope < SLIGHT {
                     let (far, near) = to_curb(36.0, 14.0);
-                    bumps.push(Bump::new(s, s, shift.max(0.0), far, Way::Curb(near)));
+                    bumps.push(Bump::new(s, s, shift.max(0.0), far, Way::Beside(near)));
                     continue;
                 }
                 if shift > 0.1 {
@@ -884,16 +888,31 @@ pub fn bus_path(
         bumps[from..].iter().take_while(move |b| b.at < s + 45.0)
     };
     // Only for stops on the same street, between the corners at `s0` and `s1`.
-    let bump_at = |s: f64, p: DVec2, dir: DVec2, (s0, s1): (f64, f64)| {
-        let here = bumps_near(s).filter(|b| (s0..=s1).contains(&b.stop));
-        here.map(|b| b.offset(s, p, dir)).fold(0.0, f64::max)
+    // `over` tells how far an offset leads past the curb.
+    let bump_at =
+        |s: f64, p: DVec2, dir: DVec2, (s0, s1): (f64, f64), over: &dyn Fn(f64) -> f64| {
+            let here = bumps_near(s).filter(|b| (s0..=s1).contains(&b.stop));
+            let by = here.map(|b| {
+                let by = b.offset(s, p, dir);
+                match b.way {
+                    Way::Curb(_) => by - over(by).clamp(0.0, by),
+                    _ => by,
+                }
+            });
+            by.fold(0.0, f64::max)
+        };
+    // Meters from the line of a leg to a bus which stands at the curb.
+    let curb = |i: usize, s: f64| {
+        let (e, _) = attr(i)?;
+        let drift = &drifts[&g[i].edge?.0];
+        Some(drift.half(e, along(i, s)) - CURB_GAP)
     };
     let in_bay = |s: f64| {
         bumps_near(s).any(|b| match b.way {
             Way::Bay(.., hall) => {
                 (-12.0..if hall.is_some() { 20.0 } else { 10.0 }).contains(&(s - b.at))
             }
-            Way::Curb(_) => false,
+            Way::Curb(_) | Way::Beside(_) => false,
         })
     };
 
@@ -985,6 +1004,17 @@ pub fn bus_path(
             };
             steps.push((a, b.max(a + 4.0), d, past));
         }
+        // Where the curb steps aside, a path along the curb would, too.
+        let mut breaks: Vec<(f64, f64)> = jogs.iter().map(|j| (j.from, j.to + ROUNDING)).collect();
+        breaks.extend((i..j).filter_map(|k| {
+            let ends = curb(k, g[k].len).zip(curb(k + 1, 0.0));
+            let even = ends.is_some_and(|(a, b)| (a - b).abs() < 0.3);
+            (!even).then_some((leg_start[k + 1], leg_start[k + 1]))
+        }));
+        let from_break = |at: f64| {
+            let far = breaks.iter().map(|&(a, b)| (a - at).max(at - b).max(0.0));
+            far.fold(f64::INFINITY, f64::min)
+        };
         let mut run = Vec::new();
         for leg in i..=j {
             let l = &g[leg];
@@ -1022,8 +1052,13 @@ pub fn bus_path(
                         })
                         .sum::<f64>();
                 let p = p - geom::left(d) * lane;
+                // The lane may lead away from the curb just before the stop.
+                let over = |by: f64| {
+                    let past = curb(leg, s).map_or(0.0, |c| lane + by - c);
+                    past * ease(from_break(at) / 8.0)
+                };
                 run.push(Control {
-                    p: p - geom::left(d) * bump_at(at, p, d, (s0, s1)),
+                    p: p - geom::left(d) * bump_at(at, p, d, (s0, s1), &over),
                     z: geom::lerp_at(&cum, &zs, s),
                     leg,
                     corner: 0.0,
