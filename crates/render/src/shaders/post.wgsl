@@ -470,6 +470,8 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     // Follow the nearest surface, so edges move with the foreground.
     var nearest = pixel;
     var best = -1.0;
+    var back = pixel;
+    var farthest = 1e9;
     var m1 = vec3f(0.0);
     var m2 = vec3f(0.0);
     var lo = vec3f(1e9);
@@ -490,6 +492,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
             let d = textureLoad(depth_map, q, 0);
             depths[y * 3 + x + 4] = d;
             if d > best { best = d; nearest = q; }
+            if d < farthest { farthest = d; back = q; }
             let raw = textureLoad(tex0, q, 0);
             let c = to_ycocg(squash(raw.rgb));
             around[y * 3 + x + 4] = c.x;
@@ -578,7 +581,25 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     // which counts down to 8 on the ground behind, or the range would keep the
     // color of a passing car.
     var line = 15.0;
-    let still = saturate(2.0 - 2.0 * speed);
+    var still = saturate(2.0 - 2.0 * speed);
+    var drift = 0.0;
+    // The memory stays at its place on the screen, where a line which drifts
+    // before its background would leave copies.
+    if still > 0.0 && farthest < 0.8 * best {
+        var behind = moved(vec4f(ray(in.uv), 0.0), view.prev_view_proj);
+        if farthest > 0.0 { behind = textureLoad(tex3, back, 0).xy; }
+        drift = smoothstep(0.03, 0.12, length((behind - velocity) * view.size));
+        if drift > 0.0 && hi.x - lo.x > 0.04 {
+            // While in sight, a line which drifts still counts.
+            let contrast = thin_lines(around, pixel, size);
+            let strong = contrast * smoothstep(0.04, 0.08, contrast);
+            let kept = max(ceil(sqrt(saturate(2.0 * strong)) * 7.0) - 2.0, 0.0);
+            let wider = kept * kept / 50.0 * still * drift * vec3f(1.0, 0.5, 0.5);
+            a -= wider;
+            b += wider;
+        }
+        still *= 1.0 - drift;
+    }
     if still > 0.0 {
         let reach = vec2f(textureDimensions(tex1));
         // The edge of a passing shadow changes the neighbors on a smooth surface
