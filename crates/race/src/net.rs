@@ -25,7 +25,10 @@ const GAME: u64 = 0x5254_4452_4143_4531;
 /// Bytes behind each packet of the library, which show that the packet is whole.
 const SEAL: usize = 16;
 /// Seconds without a packet after which a player is gone.
-const SILENCE: Duration = Duration::from_secs(6);
+const SILENCE: Duration = Duration::from_secs(12);
+/// Most time to count between two looks at the network.  While this machine
+/// stands still, e.g., as a course loads, the others may well have spoken.
+const PAUSE: Duration = Duration::from_millis(500);
 /// Packets per second from one machine, and how many may come at once.
 const PACE: f32 = 2400.0;
 const BURST: f32 = 1200.0;
@@ -328,7 +331,7 @@ impl Server {
 
     /// Reads everything which arrived.
     pub fn poll(&mut self) -> Vec<Event> {
-        let passed = self.last.elapsed();
+        let passed = self.last.elapsed().min(PAUSE);
         self.last = Instant::now();
         self.codes.update(passed);
         self.messages.update(passed);
@@ -510,7 +513,7 @@ impl Link {
 
     /// Reads everything which arrived, and sends what waits.
     pub fn poll(&mut self, inbox: &mut Vec<Vec<u8>>) -> Result<(), Lost> {
-        let passed = self.last.elapsed();
+        let passed = self.last.elapsed().min(PAUSE);
         self.last = Instant::now();
         self.messages.update(passed);
         let mut buffer = [0; 2048];

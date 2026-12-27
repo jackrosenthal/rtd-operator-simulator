@@ -70,6 +70,7 @@ pub fn join(to: SocketAddr, me: &Hello, rough: Rough, roster: Roster) -> Result<
                     }
                 }
                 if let Err(lost) = state {
+                    tracing::info!(?lost, "the race link ended");
                     // Nobody may be left to hear this.
                     let _ = news.send(News::Lost(lost));
                     link.close();

@@ -27,6 +27,9 @@ const PATIENCE: Duration = Duration::from_secs(120);
 const EVERY: u32 = 2;
 /// Steps into the future for which the host keeps controls.
 const AHEAD: u32 = 60;
+/// Steps without controls after which the computer drives until a player is
+/// heard again.
+const ABSENT: u32 = 60;
 /// The host's place among the seats.
 const HOST: usize = 0;
 
@@ -279,6 +282,7 @@ impl Host {
 
     /// The computer takes over from a player who left.
     fn leave(&mut self, seat: usize) {
+        tracing::info!(seat, "a player left");
         self.seats[seat] = None;
         self.changed = true;
         if let Some(run) = &mut self.run {
@@ -417,7 +421,7 @@ impl Host {
             let seat = seat.and_then(|s| self.seats[s].as_mut());
             let done = run.race.finish(&run.track, i).is_some();
             let controls = match seat {
-                Some(s) if !done => {
+                Some(s) if !done && step <= s.newest + ABSENT => {
                     let given = s.controls.remove(&step);
                     s.controls = s.controls.split_off(&step);
                     given.unwrap_or(run.race.racers[i].controls)
