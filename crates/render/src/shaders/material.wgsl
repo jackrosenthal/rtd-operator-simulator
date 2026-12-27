@@ -192,6 +192,10 @@ fn unevenness(s: ptr<function, Surf>, layer: u32, flags: u32, uv: vec2f, blot: v
         // A low sun leaves occluded spots in full shadow, so joints darken by
         // color.
         (*s).albedo *= 1.0 - 0.4 * joint;
+        // Sand fills stretches of the joints.
+        let filled = 1.0 - smoothstep(0.006, 0.012 + pixel, min(edge.x, edge.y));
+        let sand = filled * smoothstep(0.42, 0.58, blot.b) * saturate(1.5 - pixel * 100.0);
+        (*s).albedo = mix((*s).albedo, vec3f(0.27, 0.245, 0.205), 0.6 * sand);
         // Spills, and the gray of many feet and tires.
         let spill = smoothstep(0.56, 0.72, fine.g * 0.7 + blot.a * 0.35);
         (*s).albedo *= 1.0 - 0.1 * spill;
@@ -240,10 +244,10 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, place
             // Distance within which the closest of scattered points lies for
             // this share of all places, in the units of the noise.
             let grown = 1.0 - pow(-log(1.0 - share) / 4.2, 1.0 / 3.0);
-            let flecks = tile_noise(vec3f(place.xy * 1.5, blot.g * 2.0), pixel * 1.5).a + (height - 0.5) * 0.2;
-            let soft = 0.05 + pixel * 7.0;
+            let flecks = tile_noise(vec3f(place.xy / 2.0, lanes.y * meter * 1.5), pixel * 1.5).a + (height - 0.5) * 0.2;
+            let soft = 0.1 + pixel * 7.0;
             let scuff = mix(smoothstep(grown - soft, grown + soft, flecks), share, smoothstep(0.012, 0.035, pixel));
-            (*s).albedo = mix((*s).albedo, vec3f(0.15, 0.141, 0.126), 0.4 * scuff);
+            (*s).albedo = mix((*s).albedo, vec3f(0.15, 0.141, 0.126), 0.2 * scuff);
             // Oil and rubber darken long patches elsewhere.
             (*s).albedo *= 1.0 - 0.07 * smoothstep(0.5, 0.68, long.g * 0.6 + broad.g * 0.4) * (1.0 - scuff) * on;
         } else {

@@ -20,7 +20,7 @@ use crate::pass::view_of;
 use crate::procedural;
 
 /// Bump when the cooked bytes change for the same source.
-const VERSION: u32 = 10;
+const VERSION: u32 = 11;
 /// Mean height of asphalt.  Shaders color the stones which stand above.
 const STONES: f32 = 0.6;
 
@@ -279,6 +279,8 @@ fn photographed(dir: &Path, s: Surface, size: u32) -> Result<SurfaceImages> {
         Surface::ConcreteWall => 0.4,
         // The photo shows whitewash, and paint is nearly one color.
         Surface::BrickPainted => 0.35,
+        // Trowels leave walks evener than the photo.
+        Surface::Sidewalk => 0.55,
         Surface::Asphalt | Surface::AsphaltWorn => 0.85,
         _ => 1.0,
     };
