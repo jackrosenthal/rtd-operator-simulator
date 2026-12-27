@@ -9,7 +9,7 @@ use glam::DVec2;
 use rayon::prelude::*;
 use rtd_core::geo::{self, TileId};
 use rtd_core::pack::{self, DataArgs};
-use rtd_core::world::{EdgeIx, RailGraph, RoadClass, RoadGraph, Tile};
+use rtd_core::world::{EdgeIx, RailGraph, RoadClass, RoadEdge, RoadGraph, Tile};
 use rtd_procgen::drape::Drape;
 use rtd_procgen::markings::{self, Painter, Plan};
 use rtd_procgen::paint::GroundMaterials;
@@ -59,7 +59,12 @@ impl Near {
     }
 }
 
-/// Links between streets, without those of freeways.
+/// Streets which a turn lane or a ramp joins at an intersection.
+fn joins(e: &RoadEdge) -> bool {
+    street(e.class) && !e.link && e.class != RoadClass::Motorway
+}
+
+/// Paint of the links on a tile.
 fn links(b: &SurfaceBuilder, id: TileId, m: &GroundMaterials, tile: &Tile) -> Vec<(u32, Lines)> {
     let g = &*b.roads;
     let origin = id.origin();
@@ -68,7 +73,7 @@ fn links(b: &SurfaceBuilder, id: TileId, m: &GroundMaterials, tile: &Tile) -> Ve
     let link = |e: &EdgeIx| {
         let e = &g.edges[e.ix()];
         let one_way = e.lanes.iter().all(|l| l.forward == e.lanes[0].forward);
-        e.link && one_way && street(e.class) && e.class != RoadClass::Motorway
+        e.link && one_way && street(e.class)
     };
     if !edges.iter().any(link) {
         return Vec::new();
@@ -105,7 +110,7 @@ fn links(b: &SurfaceBuilder, id: TileId, m: &GroundMaterials, tile: &Tile) -> Ve
                 .into_iter()
                 .filter(|&o| {
                     let e = &g.edges[o.ix()];
-                    street(e.class) && !e.link && b.part(o) == sheet.part
+                    joins(e) && b.part(o) == sheet.part
                 })
                 .map(|e| {
                     let drift = b.drift(e);
@@ -181,10 +186,18 @@ fn main() -> Result<()> {
     let meters = |area: f64| area / 0.12;
     let astray = all.values().filter(|l| meters(l.astray) > 1.0).count();
     let sum: f64 = all.values().map(|l| meters(l.astray)).sum();
-    let yellow = all.values().filter(|l| meters(l.yellow) > 1.0).count();
-    println!("{} links between streets with lines", all.len());
+    let meets = |e: &u32| {
+        let e = &roads.edges[*e as usize];
+        [e.from, e.to].iter().any(|n| {
+            let mut edges = roads.nodes[n.ix()].edges.iter();
+            edges.any(|o| joins(&roads.edges[o.ix()]))
+        })
+    };
+    let yellow = |(e, l): &(&u32, &Lines)| meets(e) && meters(l.yellow) > 1.0;
+    let yellow = all.iter().filter(yellow).count();
+    println!("{} links with lines", all.len());
     println!("{astray} with lines out in a street, {sum:.0} m in all");
-    println!("{yellow} with a yellow line");
+    println!("{yellow} which meet a street with a yellow line");
     let mut worst: Vec<_> = all.iter().collect();
     worst.sort_by(|a, b| b.1.astray.total_cmp(&a.1.astray));
     for (e, l) in worst.into_iter().take(args.list) {

@@ -502,39 +502,67 @@ fn beside(b: &SurfaceBuilder, ix: EdgeIx, origin: DVec2) -> Vec<Beside> {
         .collect()
 }
 
-/// Meters below which a link between streets is a turn lane past an island,
-/// rather than a ramp.
+/// Meters below which a link is a turn lane past an island, rather than a ramp.
 const TURN_LANE: f64 = 150.0;
 
+/// Whether a link runs past an island at an intersection.  Of the branches of a
+/// ramp, the leftmost is the ramp itself.
 fn turn_lane(g: &RoadGraph, ix: EdgeIx) -> bool {
     let link = |e: EdgeIx| {
         let e = &g.edges[e.ix()];
-        let one_way = e.lanes.iter().all(|l| l.forward == e.lanes[0].forward);
-        e.link && one_way && street(e.class) && e.class != RoadClass::Motorway
+        e.link && street(e.class) && e.lanes.iter().all(|l| l.forward == e.lanes[0].forward)
     };
-    let e = &g.edges[ix.ix()];
-    let mut len = length(e);
-    let streets = |node: NodeIx| {
-        let mut edges = g.nodes[node.ix()].edges.iter();
-        edges.all(|e| g.edges[e.ix()].class != RoadClass::Motorway)
-    };
-    link(ix)
-        && [e.from, e.to].into_iter().all(|mut node| {
-            let mut at = ix;
-            while len < TURN_LANE
-                && let Some(next) = continuation(g, at, node).filter(|&n| n != ix && link(n))
-            {
-                let e = &g.edges[next.ix()];
-                len += length(e);
-                node = if e.from == node { e.to } else { e.from };
-                at = next;
+    if !link(ix) {
+        return false;
+    }
+    let mut len = length(&g.edges[ix.ix()]);
+    let (mut ramp, mut right) = (false, false);
+    for mut node in [g.edges[ix.ix()].from, g.edges[ix.ix()].to] {
+        let mut at = ix;
+        while len < TURN_LANE
+            && let Some(next) = continuation(g, at, node).filter(|&n| n != ix && link(n))
+        {
+            let e = &g.edges[next.ix()];
+            len += length(e);
+            node = if e.from == node { e.to } else { e.from };
+            at = next;
+        }
+        let leaves = |e: EdgeIx| g.edges[e.ix()].from == node;
+        let way = |e: EdgeIx| {
+            let points = &g.edges[e.ix()].points;
+            let last = points.len() - 1;
+            let point = |i: usize| xy(points[if leaves(e) { i } else { last - i }]);
+            let far = (1..last).find(|&i| point(i).distance(point(0)) > 10.0);
+            point(far.unwrap_or(last)) - point(0)
+        };
+        let others = || {
+            let edges = g.nodes[node.ix()].edges.iter().copied();
+            edges.filter(|&o| o != at && street(g.edges[o.ix()].class))
+        };
+        let streets = others().map(|o| &g.edges[o.ix()]).filter(|e| !e.link);
+        let [mut meets, mut freeway] = [false; 2];
+        for e in streets {
+            meets = true;
+            freeway |= e.class == RoadClass::Motorway;
+        }
+        if freeway {
+            return false;
+        }
+        if meets {
+            continue;
+        }
+        for o in others() {
+            ramp = true;
+            if leaves(o) == leaves(at) {
+                let left = way(at).perp_dot(way(o));
+                right |= if leaves(at) { left > 0.0 } else { left < 0.0 };
             }
-            streets(node)
-        })
-        && len < TURN_LANE
+        }
+    }
+    len < TURN_LANE && (right || !ramp)
 }
 
-/// A street whose pavement a turn lane shares.
+/// A street whose pavement a link shares.
 struct Joined<'a> {
     r: Ribbon,
     drift: Drift,
@@ -544,7 +572,7 @@ struct Joined<'a> {
 fn joined<'a>(b: &'a SurfaceBuilder, r: &Ribbon, origin: DVec2) -> Vec<Joined<'a>> {
     let g = &*b.roads;
     let ix = EdgeIx(r.edge);
-    if !turn_lane(g, ix) {
+    if !g.edges[ix.ix()].link {
         return Vec::new();
     }
     let lo = r.p.iter().copied().reduce(DVec2::min).unwrap_or_default() - 20.0;
@@ -553,7 +581,8 @@ fn joined<'a>(b: &'a SurfaceBuilder, r: &Ribbon, origin: DVec2) -> Vec<Joined<'a
         .into_iter()
         .filter(|&o| {
             let e = &g.edges[o.ix()];
-            street(e.class) && !e.link && b.part(o) == b.part(ix)
+            let joins = street(e.class) && !e.link && e.class != RoadClass::Motorway;
+            joins && b.part(o) == b.part(ix)
         })
         .map(|o| {
             let drift = b.drift(o);
@@ -1010,7 +1039,7 @@ fn edge(
     let others = beside(b, ix, plan.origin);
     let turns = turn_lane(g, ix);
     let streets = joined(b, r, plan.origin);
-    // Stretches of a line outside the street which a turn lane joins.
+    // Stretches of a line outside the street which a link joins.
     let outside = |s: (f64, f64), offset: &dyn Fn(f64) -> f64| {
         if streets.is_empty() {
             return vec![s];
