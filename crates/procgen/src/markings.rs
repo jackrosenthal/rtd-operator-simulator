@@ -11,7 +11,7 @@ use rtd_world::surface::junction::{Arm, STOP_WIDTH};
 use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, continuation, length, street, xy};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
-use crate::buildings::district::{District, district};
+use crate::buildings::district::{District, district, in_boulder};
 use crate::drape::{Corner, Drape};
 use crate::paint::GroundMaterials;
 use crate::stations::boulder;
@@ -752,9 +752,14 @@ fn crosswalk(
     full: bool,
     m: &GroundMaterials,
 ) {
-    /// Stripes 2 ft wide with 4 ft between, as measured in aerials of Boulder.
+    /// Stripes 2 ft wide with 4 ft between in Boulder, and 3 ft elsewhere, as
+    /// measured in aerials of 26 crosswalks.
     const BAR: f64 = 0.61;
-    const PITCH: f64 = 1.83;
+    let pitch = if in_boulder(c.middle().as_vec2()) {
+        1.83
+    } else {
+        1.52
+    };
     /// Most that a rounded corner widens the pavement.
     const CORNER: f64 = 9.0;
     /// Width of the gutters, which only the full detail tells from the road.
@@ -779,7 +784,7 @@ fn crosswalk(
     for way in [1.0, -1.0] {
         let first = if way > 0.0 { 0 } else { 1 };
         for k in first.. {
-            let d = k as f64 * PITCH;
+            let d = k as f64 * pitch;
             if d > half + CORNER {
                 break;
             }

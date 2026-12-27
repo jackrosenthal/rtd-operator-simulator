@@ -70,14 +70,21 @@ pub fn crosswalks<T: Outward>(
     legs: &[Leg<T>],
 ) -> Vec<Option<Walk>> {
     let mapped: Vec<Option<f64>> = (0..legs.len()).map(|i| mapped(g, legs, i)).collect();
+    // A survey which found crosswalks here found all, and people do not cross
+    // where a turn lane leaves a street.
+    let plain = |l: &&Leg<T>| !g.edges[l.chain[0].0.ix()].link;
+    let crossed = legs.iter().filter(plain).any(|a| {
+        let mut others = legs.iter().filter(plain);
+        others.any(|b| a.head.dot(b.head).abs() < 0.9)
+    });
+    let guess = control == Control::Signal && crossed && mapped.iter().all(Option::is_none);
     let mut out = vec![None; legs.len()];
     for (street, halves) in streets(legs).into_iter().enumerate() {
         let at = |i: usize| {
             let l = &legs[i];
             let r = &g.edges[l.chain[0].0.ix()];
             let urban = r.class > RoadClass::Trunk && !r.link && r.speed_limit < 20.5;
-            let computed = control == Control::Signal && urban;
-            mapped[i].or(computed.then_some(l.trim + CROSSWALK_WIDTH / 2.0 + 0.3))
+            mapped[i].or((guess && urban).then_some(l.trim + CROSSWALK_WIDTH / 2.0 + 0.3))
         };
         // Mapped places settle the line for the halves without one.
         let known: Vec<usize> = halves
