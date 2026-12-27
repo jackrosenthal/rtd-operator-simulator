@@ -331,6 +331,12 @@ fn shares(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> {
     if !class.drivable() {
         let w = t
             .num("width")
+            // Boulder's paths have a width of 10, which means feet.
+            .map(|w| match class {
+                Pedestrian => w,
+                _ if (8.0..16.0).contains(&w) => w * 0.3048,
+                _ => w,
+            })
             .unwrap_or(match class {
                 Cycleway => 3.0,
                 Pedestrian => 6.0,
