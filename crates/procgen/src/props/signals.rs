@@ -342,14 +342,14 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         let height = 0.46;
         let pal = &s.lib.palette;
         let w = pal.text_width(Font::Highway, 0.24, &name) + 0.3;
-        let first = heads.first().map_or(arm, |h| h.0);
-        let d = match bars {
-            // The bars take the place beside the pole.
-            Some(_) => first + 0.3 + w / 2.0,
-            None => (first - 0.6 - w / 2.0).max(w / 2.0 + 0.4),
-        };
-        if d + w / 2.0 < arm + 0.5 {
-            let c = o + out * d + facing * 0.14 + Vec3::Z * (up - 0.32);
+        let mut hung: Vec<(f32, f32)> = heads.iter().map(|h| (h.0 - 0.45, h.0 + 0.45)).collect();
+        // With their sign.
+        hung.extend(bars.map(|d| (d - 1.0, d + 0.4)));
+        let d = beside(hung, w, arm + 0.5);
+        // Where the arm has no room, the pole carries the sign.
+        if d.is_some() || top > up + 1.0 {
+            let (d, z) = d.map_or((0.0, up + 0.5), |d| (d, up - 0.32));
+            let c = o + out * d + facing * 0.18 + Vec3::Z * z;
             let f = Frame::facing(c, heading);
             signs::blade(&mut s.near, pal, &f, &name, w, height, 0.24, blue);
             s.far.panel(
@@ -372,6 +372,20 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
             s.add(Item::CabinetTall, g, heading + std::f32::consts::PI);
         }
     }
+}
+
+/// Middle of a sign `w` wide on an arm, in the free stretch closest to the pole
+/// and next to what hangs there.
+fn beside(mut hung: Vec<(f32, f32)>, w: f32, end: f32) -> Option<f32> {
+    hung.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut from = 0.3;
+    for (a, b) in hung {
+        if a - from >= w {
+            return Some(a - w / 2.0);
+        }
+        from = b.max(from);
+    }
+    (end - from >= w).then_some(from + w / 2.0)
 }
 
 /// An approach that crosses `travel`.
