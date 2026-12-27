@@ -1059,6 +1059,10 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
                 let inside = collar
                     .as_ref()
                     .map_or(Vec3::ZERO, |c| c.tuck(q + shift, neck));
+                // Normals of a rolled edge may face the neck, and would push the
+                // skin out.
+                let out = (q + shift - neck).truncate().normalize_or_zero();
+                let n = n - (out * n.truncate().dot(out).min(0.0)).extend(0.0);
                 p + inside - n * deep.max(0.016 * smoothstep(0.035, 0.0, above))
             } else if part.region == Region::Mouth {
                 // Lips drawn tight would let the teeth through.
