@@ -759,12 +759,14 @@ fn blade(b: &mut Builder, p: &Palette, f: &Place, x: f32, name: &str, fine: bool
         }
         let h = g.moved((u0 + u1) / 2.0, v0, 0.053);
         lynx(b, p, &h.moved(0.0, 1.22, 0.0), 0.66);
-        let t = Text::new(Font::Sans, 0.21, NAVY).align(Align::Left);
-        let w = p.label_within(b, &h.moved(-0.35, 0.9, 0.0), "LYN", &t, 0.5);
+        let t = Text::new(Font::Black, 0.2, NAVY)
+            .align(Align::Left)
+            .oblique();
+        let w = p.label_within(b, &h.moved(-0.37, 0.92, 0.0), "LYN", &t, 0.5);
         let t = Text { color: ORANGE, ..t };
-        p.label_within(b, &h.moved(-0.34 + w, 0.9, 0.0), "X", &t, 0.22);
-        b.rect(p.sheeted(ORANGE), &h, -0.34, 0.02, 0.8, 0.815, 0.0);
-        b.rect(p.sheeted(rgb(0x2f8f9a)), &h, 0.02, 0.34, 0.8, 0.815, 0.0);
+        p.label_within(b, &h.moved(-0.37 + w, 0.92, 0.0), "X", &t, 0.2);
+        b.rect(p.sheeted(ORANGE), &h, -0.2, 0.39, 0.815, 0.83, 0.0);
+        b.rect(p.sheeted(rgb(0x2f8f9a)), &h, -0.34, 0.36, 0.765, 0.78, 0.0);
         let t = Text::new(Font::Sans, 0.095, NAVY).align(Align::Center);
         let cross = name.trim_start_matches("Colfax & ");
         p.label(b, &h.moved(0.0, 0.62, 0.0), "Colfax &", &t);
@@ -975,7 +977,7 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
         0.03,
         0,
     );
-    let t = Text::new(Font::Sans, 0.09, NAVY).align(Align::Left);
+    let t = Text::new(Font::Nova, 0.09, NAVY).align(Align::Left);
     p.label_within(b, &m.moved(-0.48, 2.08, 0.033), name, &t, 0.95);
     b.rect(p.sheeted(rgb(0xb98a5a)), &m, -0.45, 0.42, 1.74, 1.75, 0.033);
     for i in 0..9 {

@@ -20,10 +20,31 @@ static CONDENSED: LazyLock<FontRef<'static>> = LazyLock::new(|| {
     .expect("bundled font")
 });
 
+static SIGN: LazyLock<FontRef<'static>> = LazyLock::new(|| {
+    FontRef::try_from_slice(include_bytes!("../../procgen/fonts/SignSans.ttf"))
+        .expect("bundled font")
+});
+static NARROW: LazyLock<FontRef<'static>> = LazyLock::new(|| {
+    FontRef::try_from_slice(include_bytes!("../../procgen/fonts/SignSansNarrow.ttf"))
+        .expect("bundled font")
+});
+static PRINT: LazyLock<FontRef<'static>> = LazyLock::new(|| {
+    FontRef::try_from_slice(include_bytes!(
+        "../../procgen/fonts/Metropolis-SemiBold.ttf"
+    ))
+    .expect("bundled font")
+});
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Face {
     Regular,
     Condensed,
+    /// Helvetica Bold's shapes, as on RTD's warnings.
+    Sign,
+    /// Helvetica Bold Condensed's shapes.
+    Narrow,
+    /// Close to Proxima Nova, as on RTD's newer stickers.
+    Print,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,13 +57,17 @@ pub enum Align {
 /// Outline of one line of text with capitals `height` tall.  The baseline
 /// starts at the origin, and y runs down.  Returns the width as well.
 pub fn text_path(face: Face, text: &str, height: f32) -> (Option<Path>, f32) {
-    let font: &FontRef = match face {
-        Face::Regular => &REGULAR,
-        Face::Condensed => &CONDENSED,
+    // Each font with the height of the capitals in ems.
+    let (font, capital): (&FontRef, f32) = match face {
+        Face::Regular => (&REGULAR, 0.7),
+        Face::Condensed => (&CONDENSED, 0.7),
+        Face::Sign => (&SIGN, 0.729),
+        Face::Narrow => (&NARROW, 0.718),
+        Face::Print => (&PRINT, 0.687),
     };
-    // Barlow's capitals are 0.7 em tall.
-    let scaled = font
-        .as_scaled(height / 0.7 * font.height_unscaled() / font.units_per_em().unwrap_or(1000.0));
+    let scaled = font.as_scaled(
+        height / capital * font.height_unscaled() / font.units_per_em().unwrap_or(1000.0),
+    );
     let k = scaled.h_scale_factor();
     let mut b = PathBuilder::new();
     let mut x = 0.0;
@@ -222,10 +247,23 @@ impl Art<'_> {
 
     /// Text shrunk to fit `width`, centered on `center` in both directions.
     pub fn label(&mut self, center: Vec2, width: f32, height: f32, color: u32, text: &str) {
-        let (_, w) = text_path(Face::Condensed, text, height);
+        self.label_in(Face::Condensed, center, width, height, color, text);
+    }
+
+    /// Like [`Art::label`], in another face.
+    pub fn label_in(
+        &mut self,
+        face: Face,
+        center: Vec2,
+        width: f32,
+        height: f32,
+        color: u32,
+        text: &str,
+    ) {
+        let (_, w) = text_path(face, text, height);
         let h = height * (width / w.max(1e-6)).min(1.0);
         self.text(
-            Face::Condensed,
+            face,
             center + Vec2::new(0.0, h * 0.5),
             Align::Center,
             h,
