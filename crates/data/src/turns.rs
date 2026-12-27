@@ -238,6 +238,8 @@ pub struct Room {
     /// Edge of the last lane which leads the same way, or of a center turn lane:
     /// the place beside the path, and the way of the road there.
     pub edge: (DVec2, DVec2),
+    /// Whether the road is a ramp or a slip lane.
+    pub link: bool,
 }
 
 /// The room at `p`, where a path goes toward `dir` along a road.
@@ -280,6 +282,7 @@ pub fn room(road: &Edge, forward: bool, p: DVec2, dir: DVec2) -> Room {
         lane,
         all,
         edge: (middle + left(way) * (same - at), way),
+        link: e.link,
     }
 }
 
@@ -367,6 +370,7 @@ pub fn redraw(
     let mut parts: Vec<Part> = Vec::new();
     let turns = line.right_turns().into_iter();
     let turns: Vec<Turn> = turns
+        .map(|t| line.without_curve(t, &room))
         .map(|t| line.in_lane(line.along_street(t, &room), &room))
         .collect();
     let whole = line.cum[line.cum.len() - 1];
@@ -675,24 +679,47 @@ impl<'a> Line<'a> {
             if h[start] - h[end + 1] < TURN {
                 continue;
             }
-            let half = (h[start] + h[end + 1]) / 2.0;
-            let apex = (start..=end).find(|&k| h[k] < half).unwrap_or(start);
-            let straight = [
-                self.straight((0..start).rev(), h[start]),
-                self.straight(end + 1..h.len(), h[end + 1]),
-            ];
-            out.push(Turn {
-                start: start as f64 * STEP,
-                lane: vec![],
-                meets: start as f64 * STEP,
-                apex: apex as f64 * STEP,
-                end: (end + 1) as f64 * STEP,
-                from: self.mean(start, true),
-                to: self.mean(end + 1, false),
-                straight,
-            });
+            out.push(self.turn(start, end + 1));
         }
         out
+    }
+
+    fn turn(&self, start: usize, end: usize) -> Turn {
+        let h = &self.heading;
+        let half = (h[start] + h[end]) / 2.0;
+        let apex = (start..end).find(|&k| h[k] < half).unwrap_or(start);
+        Turn {
+            start: start as f64 * STEP,
+            lane: vec![],
+            meets: start as f64 * STEP,
+            apex: apex as f64 * STEP,
+            end: end as f64 * STEP,
+            from: self.mean(start, true),
+            to: self.mean(end, false),
+            straight: [
+                self.straight((0..start).rev(), h[start]),
+                self.straight(end..h.len(), h[end]),
+            ],
+        }
+    }
+
+    /// The same turn without the curve behind, where the new street itself bends
+    /// on to the right.
+    fn without_curve(&self, turn: Turn, room: impl Fn(f64) -> Option<Room>) -> Turn {
+        const CURVE: f64 = 0.35;
+        const ALONG: f64 = 0.12;
+        let h = &self.heading;
+        let [start, end] = [turn.start, turn.end].map(|s| (s / STEP) as usize);
+        let on_street = |k: usize| {
+            room(k as f64 * STEP).is_some_and(|r| {
+                !r.link && DVec2::from_angle(h[k]).angle_to(r.edge.1).abs() < ALONG
+            })
+        };
+        let corner = (start..end).rfind(|&k| !on_street(k)).map(|k| k + 1);
+        match corner {
+            Some(k) if h[k] - h[end] > CURVE && h[start] - h[k] >= TURN => self.turn(start, k),
+            _ => turn,
+        }
     }
 }
 
@@ -1326,6 +1353,8 @@ fn splice(path: &mut Path, parts: &[Part]) -> Vec<Swing> {
 
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::FRAC_PI_2;
+
     use super::*;
 
     /// North along `x = 0`, and then east along `y = 0`, on the lanes' centers,
@@ -1375,6 +1404,7 @@ mod tests {
             lane: 1.8,
             all: 9.0,
             edge,
+            link: false,
         }
     }
 
@@ -1559,6 +1589,7 @@ mod tests {
                 lane: 1.8,
                 all: 9.0,
                 edge,
+                link: false,
             })
         };
         let paved = |_, _| Some(paved(&outlines));
@@ -1592,6 +1623,41 @@ mod tests {
         };
         let (even, aside) = (before(turn(false)), before(turn(true)));
         assert!((even - aside).abs() < 0.5, "{even} {aside}");
+    }
+
+    #[test]
+    fn a_turn_ends_where_the_new_street_curves_on() {
+        const R: f64 = 13.0;
+        const CURVE: f64 = 80.0;
+        let arc = |center: DVec2, r: f64, a: f64| center + DVec2::new(a.sin(), a.cos()) * r;
+        let mut p: Vec<DVec2> = (0..24)
+            .map(|i| DVec2::new(0.0, -R - 47.0 + 2.0 * f64::from(i)))
+            .collect();
+        p.extend((-20..0).map(|i| arc(DVec2::new(R, -R), R, FRAC_PI_2 * f64::from(i) / 20.0)));
+        p.extend((0..60).map(|i| arc(DVec2::new(R, -CURVE), CURVE, 0.025 * f64::from(i))));
+        let cum = geom::cumulative(&p);
+        let corner = 47.0 + FRAC_PI_2 * R;
+        let room = |s: f64| {
+            let turned = ((s - corner) / CURVE).max(0.0);
+            let way = if s < corner - R {
+                DVec2::Y
+            } else {
+                DVec2::from_angle(-turned)
+            };
+            let (p, _) = point_at(&p, &cum, s);
+            Some(Room {
+                lane: 1.8,
+                all: 9.0,
+                edge: (p, way),
+                link: false,
+            })
+        };
+        let line = Line::new(&p, &cum);
+        let turn = line.right_turns().remove(0);
+        assert!(turn.end > corner + 50.0);
+        let turn = line.without_curve(turn, room);
+        assert!((turn.end - corner).abs() < 4.0, "{} {corner}", turn.end);
+        assert!((turn.apex - corner + FRAC_PI_2 * R / 2.0).abs() < 4.0);
     }
 
     #[test]
