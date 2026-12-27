@@ -420,6 +420,10 @@ pub fn dye(
         Some(&m) => floor(m),
         None => Vec3::ONE,
     };
+    let mut around = plan.mix.clone();
+    if sheet == Sheet::Head {
+        blur(&mut around, 8);
+    }
     let mut color: Vec<Vec3> = (0..N)
         .map(|p| {
             // The game multiplies by the same mix of the new colors, so that
@@ -441,7 +445,12 @@ pub fn dye(
                 let c = Vec3::splat(luminance(c) / luminance(m)).lerp(c / m, keep);
                 match sheet {
                     Sheet::Cards => shoulder(c),
-                    Sheet::Head if plan.first[p] == 1 => c.lerp(shoulder(c), plan.mix[p]),
+                    Sheet::Head if plan.first[p] == 1 => {
+                        let c = c.lerp(shoulder(c), plan.mix[p]);
+                        // Skin between dark strands would shine in light hair.
+                        let edge = smoothstep(0.99, 0.9, around[p]) * plan.mix[p];
+                        c * (1.0 + (1.0 / luminance(c).max(1.0) - 1.0) * edge)
+                    }
                     _ => c,
                 }
             }
