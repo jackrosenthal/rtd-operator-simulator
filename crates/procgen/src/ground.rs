@@ -470,6 +470,7 @@ fn mesh(
     // Edges of grass and of pavement.
     let mut soft = Vec::new();
     let mut firm = HashSet::default();
+    let mut lots = HashSet::default();
     let hard = [
         m.sidewalk,
         m.slabs,
@@ -733,6 +734,9 @@ fn mesh(
                 }
             } else if hard.contains(&material) {
                 firm.extend(sides.map(|s| s.map(place)));
+                if look == Look::Lot {
+                    lots.extend(sides.map(|s| s.map(place)));
+                }
             }
         }
         // Joints run along and across the street.
@@ -866,11 +870,18 @@ fn mesh(
         let [a, z] = side.map(place);
         if wide > 0.1 && firm.contains(&[z, a]) {
             let line = side.map(|i| lowered(positions[i as usize]));
+            let broken = lots.contains(&[z, a]);
+            // Soil shows only between dry grass.
+            let (material, look) = if broken {
+                (m.prairie, Look::Dry)
+            } else {
+                (material, look)
+            };
             let color = |p: Vec2| match look {
                 Look::Lawn | Look::Turf | Look::Field | Look::Dry => turf(tile, look, origin, p),
                 _ => tint(look, origin + p.as_dvec2()),
             };
-            let list = rim(rims, line, wide, origin, color);
+            let list = rim(rims, line, wide, origin, broken, color);
             edges.entry(material).or_default().extend(list);
         }
     }
@@ -1200,25 +1211,33 @@ fn pave_islands(
 }
 
 /// Grass which stands higher than the pavement beside `line` and hangs over
-/// the edge a little.  The grass lies to the left, and is `wide` there.
+/// the edge a little.  The grass lies to the left, and is `wide` there.  Soil
+/// spreads over the crumbled edge of `broken` pavement.
 fn rim(
     out: &mut MeshData,
     [a, z]: [Vec3; 2],
     wide: f32,
     origin: DVec2,
+    broken: bool,
     color: impl Fn(Vec2) -> [u8; 4],
 ) -> Vec<u32> {
-    /// Meters between changes along the edge.
-    const STEP: f32 = 3.0;
+    // Meters between changes along the edge.
+    let step = if broken { 1.0 } else { 3.0 };
     let into = Vec3::Z.cross(z - a).normalize_or_zero();
-    let count = ((z - a).length() / STEP).round().max(1.0);
+    let count = ((z - a).length() / step).round().max(1.0);
     let mut indices = Vec::new();
     let mut last: Option<[u32; 3]> = None;
     for k in 0..=count as u32 {
         let at = a.lerp(z, k as f32 / count);
         let world = origin + at.truncate().as_dvec2();
         let high = 0.03 + 0.04 * value(world, 2.7, 33);
-        let over = 0.01 + 0.06 * value(world, 1.9, 34);
+        let crumbled = if broken && k > 0 && k < count as u32 {
+            let bad = value(world, 7.0, 36);
+            bad * (value(world, 1.3, 37) - 0.25).max(0.0)
+        } else {
+            0.0
+        };
+        let over = 0.01 + 0.06 * value(world, 1.9, 34) + 0.8 * crumbled;
         let deep = (0.2 + 0.25 * value(world, 4.1, 35)).min(wide * 0.9);
         let color = color(at.truncate());
         let now = [
@@ -1231,6 +1250,9 @@ fn rim(
             out.colors[i as usize] = color;
             i
         });
+        if broken {
+            out.colors[now[0] as usize][3] = 0;
+        }
         if let Some(l) = last {
             for k in 0..2 {
                 indices.extend([l[k], now[k], now[k + 1], l[k], now[k + 1], l[k + 1]]);

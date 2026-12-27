@@ -1757,11 +1757,40 @@ fn is_road(surface: u32) -> bool { return surface < 5u; }
 // Mean height of asphalt in the textures; see `STONES` in `surfaces.rs`.
 const STONES: f32 = 0.6;
 
+// Newer asphalt in rectangles which crews cut out of a lot, with tar along the
+// cuts.  Returns how much of the pixel lies on a patch.
+fn patched(t: ptr<function, Texel>, p: vec2f, size: f32) -> f32 {
+    // Positions wrap every 256 m.
+    let q = p / 16.0;
+    let cell = floor(q) - floor(q / 16.0) * 16.0;
+    let h = hash33(vec3f(cell + 0.5, 7.0));
+    if h.x > 0.45 { return 0.0; }
+    let g = hash33(vec3f(cell + 0.5, 11.0));
+    let half_size = vec2f(0.6, 0.5) + vec2f(3.4, 2.6) * g.xy * g.xy;
+    let center = mix(half_size + 0.2, 15.8 - half_size, vec2f(g.z, h.y));
+    let beyond = abs(fract(q) * 16.0 - center) - half_size;
+    let outside = max(beyond.x, beyond.y);
+    let soft = max(0.015, size);
+    let inside = 1.0 - smoothstep(-soft, soft, outside);
+    let tar = (1.0 - smoothstep(0.03, 0.03 + soft, abs(outside))) * min(0.07 / soft, 1.0);
+    (*t).albedo *= mix(1.0, mix(0.6, 0.9, h.z), inside) * (1.0 - 0.55 * tar);
+    return inside;
+}
+
 // Stains, and winter cracks, most of them sealed with tar.
 fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32, cracked: bool, spots: f32) {
     let stain = tile_noise(vec3f(p / 4.0, 0.27 + blot.r * 1.3), size / 4.0);
     (*t).albedo *= 1.0 + (0.4 * stain.r - 0.2) * spots;
-    if !cracked || (frame.features & FEATURE_FULL) == 0u || distance > 60.0 { return; }
+    if !cracked || (frame.features & FEATURE_FULL) == 0u { return; }
+    let whole = 1.0 - patched(t, p, size);
+    if distance > 60.0 { return; }
+    // Old asphalt breaks up into a web of thin cracks in places.
+    let web = tile_noise(vec3f(p / 4.0, 0.71), size / 4.0);
+    let thin = max(0.012, size);
+    let hair = (1.0 - smoothstep(0.004, 0.004 + thin, abs(web.g - 0.5))) * min(0.02 / thin, 1.0)
+        * smoothstep(0.5, 0.68, blot.g) * whole * smoothstep(60.0, 40.0, distance);
+    (*t).albedo *= 1.0 - 0.6 * hair;
+    (*t).height -= 0.3 * hair;
     // Cracks part the pavement into slabs, and follow edges between cells.
     let bend = tile_noise(vec3f(p / 8.0, 0.13), size / 8.0).rg - 0.5;
     let q = p / 8.0 + bend * 0.2;
@@ -1791,7 +1820,7 @@ fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, di
     // A line thinner than a pixel covers a share of the pixel.
     let pixel = length(vec2f(dot(dx, across), dot(dy, across)));
     let soft = max(0.02, pixel);
-    let tar = kept * (1.0 - smoothstep(0.014, 0.014 + soft, line)) * min(0.05 / soft, 1.0) * smoothstep(60.0, 40.0, distance);
+    let tar = kept * (1.0 - smoothstep(0.014, 0.014 + soft, line)) * min(0.05 / soft, 1.0) * whole * smoothstep(60.0, 40.0, distance);
     (*t).albedo = mix((*t).albedo, vec3f(0.026), tar * 0.8);
     (*t).orm.g = mix((*t).orm.g, 0.72, tar);
     (*t).height = mix((*t).height, 1.0, tar);
