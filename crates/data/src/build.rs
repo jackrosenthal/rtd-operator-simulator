@@ -31,8 +31,9 @@ use crate::rails::{self, Rail, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, apart, bends, boarding, busways, curbing, folds, geom, glide, ground, halls, lanes,
-    layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
+    abutments, apart, bends, boarding, busways, curbing, folds, geom, glide, ground, halls, hop,
+    lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks, strands,
+    tiles,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -1925,7 +1926,8 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let grader = tiles::Grader::new(&dem, &roads, &rails);
     grader.drape_footways(&mut roads, &mask);
     let grader = tiles::Grader::new(&dem, &roads, &rails);
-    let served = tiles::place_stops(&mut feed, &flats, &roads, &grader);
+    let added = hop::add_stops(&mut feed)?;
+    let served = tiles::place_stops(&mut feed, &flats, &roads, &grader, &added);
     pack::save(&pack_dir.join("network.bin"), &feed.network)?;
     let (riders, text) = ridership::build(&feed.network)?;
     pack::save(&pack_dir.join("ridership.bin"), &riders)?;

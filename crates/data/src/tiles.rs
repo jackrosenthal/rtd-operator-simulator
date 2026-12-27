@@ -17,7 +17,7 @@ use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{RTree, RTreeObject};
 use rtd_core::curbs::measured;
 use rtd_core::geo::{TILE_SIZE, TileId};
-use rtd_core::network::Mode;
+use rtd_core::network::{Mode, StopIx};
 use rtd_core::pack;
 use rtd_core::world::*;
 use tracing::info;
@@ -27,6 +27,7 @@ use crate::busways;
 use crate::canopy::Canopy;
 use crate::geom::{self, SegIndex};
 use crate::gtfs::Feed;
+use crate::hop;
 use crate::landcover::{LandCover, Window, class};
 use crate::osm::Osm;
 use crate::rails::Rails;
@@ -238,6 +239,7 @@ pub fn place_stops(
     paths: &[Vec<DVec2>],
     roads: &Roads,
     grader: &Grader,
+    unserved: &[StopIx],
 ) -> Vec<Option<Site>> {
     let mut raised: HashMap<usize, f64> = HashMap::new();
     let mut sites: Vec<Option<Site>> = vec![None; feed.network.stops.len()];
@@ -292,6 +294,15 @@ pub fn place_stops(
                 mode,
             });
         }
+    }
+    for s in unserved {
+        let place = hop::beside_street(roads, feed.stop_pos[s.ix()]);
+        sites[s.ix()] = place.map(|(p, z, dir)| Site {
+            p,
+            z: z + 0.15,
+            dir,
+            mode: Mode::Bus,
+        });
     }
     // A gate without service still belongs to the busway beside it, which may
     // run below the ground.

@@ -22,6 +22,8 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tracing::info;
 
+use crate::hop;
+
 const SCRIPT: &str = include_str!("voice.py");
 /// Bump when `voice.py` or the model changes how clips sound.
 const REVISION: u32 = 1;
@@ -87,7 +89,8 @@ pub fn build(data: &Path) -> Result<()> {
     let speech: Speech = assets::load("service/speech.toml")?;
     let announcements: Announcements = assets::load("service/announcements.toml")?;
     let speaker = Speaker::new(assets::load("service/pronunciation.toml")?);
-    let scripts = scripts(&network, &speech, &announcements);
+    let hop = hop::Table::load()?;
+    let scripts = scripts(&network, &speech, &announcements, &hop);
 
     let cache = data.join("sources/voice");
     fs::create_dir_all(&cache)?;
@@ -141,6 +144,7 @@ fn scripts<'a>(
     network: &Network,
     speech: &'a Speech,
     announcements: &'a Announcements,
+    hop: &hop::Table,
 ) -> HashMap<&'a str, BTreeSet<String>> {
     let mut scripts: HashMap<&str, BTreeSet<String>> = HashMap::new();
     let mut add = |voice: &'a str, text: &str| {
@@ -203,6 +207,14 @@ fn scripts<'a>(
             add(voice, &route.short_name);
         } else {
             add(voice, &format!("{} Line", route.short_name));
+        }
+    }
+    // The game adds the HOP's trips.
+    add("bus", "HOP");
+    for line in &hop.line {
+        add("bus", &line.sign);
+        for call in &line.stops {
+            add("bus", &announced_stop(&call.name));
         }
     }
     scripts
