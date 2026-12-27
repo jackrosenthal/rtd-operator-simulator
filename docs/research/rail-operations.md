@@ -188,14 +188,14 @@ the train, a few steps past the platform:
 | [Perry][perry] | East | Looks like 35 | May 21, 2013 |
 | [Knox][knox] | East | Not legible | May 21, 2013 |
 
-**C** for the places, and for the limits at County Line and Garrison, which
-match the guide.  East of Perry the guide of 2025 says 25 mph, and the game
-follows the guide.  The guide changes limits at stations, so the game starts the
-limits east of Perry and Knox at these signs.  **I**  The plates are slightly
-wider than the poles, about 18 by 24 inches, with the middle about 7 feet above
-the rail.  **I**  Each hangs toward the track which the sign governs, and one
-pole can hold a sign for each direction.  The limit does not change at Garrison,
-so RTD repeats the limit past stations.  **I**
+**C** for the places, and for the limit at Garrison, which matches the guide.
+The guide of 2025 says 45 mph north of County Line and 25 mph east of Perry, and
+the game follows the guide.  The guide changes limits at stations, so the game
+starts the limits east of Perry and Knox at these signs.  **I**  The plates are
+slightly wider than the poles, about 18 by 24 inches, with the middle about 7
+feet above the rail.  **I**  Each hangs toward the track which the sign governs,
+and one pole can hold a sign for each direction.  The limit does not change at
+Garrison, so RTD repeats the limit past stations.  **I**
 
 Commuter rail has a different sign.  A Google Street View picture from East 124th
 Avenue in Thornton, July 2026, looks south along the N Line and shows a pair:

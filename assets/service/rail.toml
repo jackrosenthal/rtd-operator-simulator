@@ -1883,16 +1883,18 @@ limits = [
 ]
 
 # ------------------------------------------- Surveyed speed limit signs ----
-# Photos show these signs, and `lat` and `lon` come from the poles, posts, and
+# Photos show the confirmed signs, and their `lat` and `lon` come from the poles, posts, and
 # shadows on DRAPP's aerial photos of 2022.  The closest change of the limit
 # within 200 m moves to the sign.  `mph` is what the photo shows, where that is
-# legible and agrees with the limits above.
+# legible and agrees with the limits above.  `pole` puts the sign on a pole of the
+# wires between the tracks.
 [[speed_sign]]
 near = "Garrison"
 travel = "west"
 mph = 35
 lat = 39.736557
 lon = -105.100445
+pole = true
 source = "station_photos"
 confidence = "confirmed"
 
@@ -1901,6 +1903,7 @@ near = "Perry"
 travel = "east"
 lat = 39.734727
 lon = -105.038665
+pole = true
 source = "station_photos"
 confidence = "confirmed"
 
@@ -1909,15 +1912,16 @@ near = "Knox"
 travel = "east"
 lat = 39.735676
 lon = -105.031249
+pole = true
 source = "station_photos"
 confidence = "confirmed"
 
 [[speed_sign]]
 near = "County Line"
 travel = "north"
-mph = 55
 lat = 39.562326
 lon = -104.872235
+pole = true
 source = "station_photos"
 confidence = "confirmed"
 
@@ -1939,6 +1943,56 @@ lat = 39.921014
 lon = -104.960931
 source = "crossing_photo"
 confidence = "confirmed"
+
+# The computed places of these signs lie on a platform, on a road, or between
+# close tracks.
+[[speed_sign]]
+near = "Empower Field at Mile High"
+travel = "north"
+lat = 39.742991
+lon = -105.011613
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Auraria West"
+travel = "south"
+lat = 39.742339
+lon = -105.01124
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "10th & Osage"
+travel = "north"
+lat = 39.73113
+lon = -105.005341
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Union Station yard"
+travel = "north"
+lat = 39.758186
+lon = -104.994796
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "York Street"
+travel = "east"
+lat = 39.772959
+lon = -104.959764
+source = "game"
+confidence = "assumed"
+
+[[speed_sign]]
+near = "Iliff"
+travel = "north"
+lat = 39.672541
+lon = -104.827516
+source = "game"
+confidence = "assumed"
 
 # ------------------------------------------------------- Single track ----
 # Extents come from OpenStreetMap.  RTD confirms long single track segments on

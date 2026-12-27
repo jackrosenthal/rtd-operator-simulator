@@ -97,7 +97,7 @@ pub struct SpeedLimit {
     pub confidence: Confidence,
 }
 
-/// Where a sign with a speed limit stands, as seen on photos.
+/// Where a sign with a speed limit stands, in place of the computed place.
 #[derive(Clone, Debug, Deserialize)]
 pub struct SurveyedSign {
     pub lat: f64,
@@ -106,6 +106,9 @@ pub struct SurveyedSign {
     /// Read from the photo.  A sign shows the limit of the trips which pass, so
     /// this counts only on a track which no trip takes that way.
     pub mph: Option<u8>,
+    /// On a pole of the wires between the tracks.
+    #[serde(default)]
+    pub pole: bool,
     #[serde(default)]
     pub confidence: Confidence,
 }

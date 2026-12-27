@@ -260,6 +260,8 @@ pub struct RailSpeedSign {
     /// Side and limit of the track which leaves the straight one at a switch.
     pub branch: Option<(Side, u8)>,
     pub commuter: bool,
+    /// Hangs on a pole of the wires between the tracks.
+    pub pole: bool,
 }
 
 pub const TERRAIN_CELLS: usize = 64;

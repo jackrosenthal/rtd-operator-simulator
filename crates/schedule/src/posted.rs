@@ -206,6 +206,7 @@ impl Run<'_> {
             mph,
             branch,
             commuter: self.train.is_some(),
+            pole: false,
         }
     }
 }
@@ -404,6 +405,14 @@ impl Posted {
             sign.heading += PI as f32;
             Some(sign)
         }));
+        for s in schedule.curated.speed_signs.iter().filter(|s| s.pole) {
+            let p = geo::project(s.lat, s.lon);
+            for sign in &mut signs {
+                let at = DVec3::from(sign.pos.map(f64::from)).truncate();
+                let ahead = DVec2::from_angle(sign.heading.into());
+                sign.pole |= at.distance(p) < 5.5 && ahead.dot(s.travel.direction()) > 0.0;
+            }
+        }
         Self { signs, ways: cab }
     }
 }

@@ -7,7 +7,7 @@ use rtd_core::world::{PropKind, RailKind, RoadClass};
 use rtd_render::Transform;
 
 use super::items::{CONTACT, Item, REACH};
-use super::{CrossingGate, Site};
+use super::{CrossingGate, Site, rail_limits};
 use crate::buildings::skyway::decks;
 use crate::kit::{Builder, Skin, rgb};
 use crate::stations::{self, freeride};
@@ -76,6 +76,11 @@ pub(super) fn catenary(s: &mut Site) -> Vec<Vec3> {
                 .first()
                 .is_some_and(|t| t.kind == RailKind::CommuterRail),
         ));
+    }
+    for p in rail_limits::poles(s) {
+        if poles.iter().all(|q| q.0.distance(p) > 6.0) {
+            poles.push((p, false));
+        }
     }
     let decks = decks(s.input.roads, s.origin, 512.0);
     let rails = s.input.rails;

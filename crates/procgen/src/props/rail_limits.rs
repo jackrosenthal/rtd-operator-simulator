@@ -43,6 +43,24 @@ pub(super) fn build(s: &mut Site, poles: &[Vec3]) {
     }
 }
 
+/// Poles of the wires, between the tracks, which hold signs.
+pub(super) fn poles(s: &Site) -> Vec<Vec3> {
+    let signs = s.service.limits.iter().filter(|l| l.pole);
+    let signs = signs.map(|l| (Vec3::from(l.pos), Vec2::from_angle(l.heading).perp()));
+    signs
+        .filter(|(at, _)| TileId::containing(at.truncate().as_dvec2()) == s.input.tile.id)
+        .map(|(at, left)| {
+            let gap = |t: &crate::streets::Track| (t.point - at).truncate().dot(left);
+            let tracks = s.streets.tracks(at.truncate() + left * 5.0, 4.0);
+            let gaps = tracks.iter().map(gap).filter(|g| *g > 3.0);
+            // Tracks far apart have a pole each.
+            let side = gaps.min_by(f32::total_cmp).map_or(2.3, |g| g / 2.0);
+            let p = at.truncate() + left * side;
+            p.extend(s.ground(p, at.z))
+        })
+        .collect()
+}
+
 /// Light rail hangs signs on the poles of the wires, or else on posts, to the
 /// right of the track where room allows.  Commuter rail stands posts outside
 /// both tracks.
@@ -79,7 +97,8 @@ fn place(s: &Site, poles: &[Vec3], sign: &RailSpeedSign) -> Option<(Vec3, Mount)
         let hung = p.truncate() - right * (0.1 * side.signum());
         (!sign.commuter && fits && !platform && clear(hung)).then_some((off.abs(), side < 0.0, *p))
     });
-    let pole = near.min_by(|a, b| (a.1, a.0).partial_cmp(&(b.1, b.0)).expect("finite"));
+    let order = |a: &(f32, bool, Vec3)| (a.1 && !sign.pole, a.0);
+    let pole = near.min_by(|a, b| order(a).partial_cmp(&order(b)).expect("finite"));
     if let Some((_, beyond, p)) = pole {
         // A pole on the right has the track on the left.
         let mount = Mount::Pole { left: !beyond };
