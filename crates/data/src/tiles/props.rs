@@ -1172,7 +1172,7 @@ pub fn clear_curbs(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
         let p = DVec2::new(q.pos[0].into(), q.pos[1].into());
         let back = |aside| env.set_back(p, radius, env.setback(p), aside + radius);
         let low =
-            matches!(q.kind, PropKind::Tree { height, conifer, .. } if conifer || height < 6.0);
+            matches!(q.kind, PropKind::Tree { height, conifer, .. } if conifer || height < 7.0);
         let Some(to) = low.then(|| back(LOW)).flatten().or_else(|| back(ASIDE)) else {
             // A wrong path leaves no room where the photo shows a tree.
             if env.set_back(p, radius, env.setback(p), 0.0).is_some() {
