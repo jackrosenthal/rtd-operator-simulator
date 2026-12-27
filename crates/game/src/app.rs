@@ -31,7 +31,7 @@ use crate::training::menu::{self, Paused};
 use crate::training::panel::Choice;
 use crate::ui::paint::Painter;
 use crate::ui::poster::{self, Poster};
-use crate::ui::screens::{self, PauseChoice, Scenic, TitleChoice};
+use crate::ui::screens::{self, ExtrasChoice, PauseChoice, Scenic, TitleChoice};
 use crate::ui::settings::SettingsScreen;
 use crate::ui::work::{Outcome, WorkScreen};
 use crate::ui::{overlay, theme};
@@ -43,6 +43,7 @@ enum Screen {
     Missing(Missing),
     Work,
     Suggested,
+    Extras,
     Career,
     Settings,
     Loading(Loading),
@@ -199,6 +200,7 @@ impl Game {
                 Screen::Work
             }
             "suggested" => Screen::Suggested,
+            "extras" => Screen::Extras,
             "career" => Screen::Career,
             "settings" => Screen::Settings,
             "controls" => {
@@ -486,7 +488,7 @@ impl Game {
     /// Whether the city belongs behind the screen.
     fn scenic(&self) -> bool {
         match self.screen {
-            Screen::Title | Screen::Welcome => true,
+            Screen::Title | Screen::Welcome | Screen::Extras => true,
             // The lot stays loaded for the next lesson.
             Screen::Lessons => self.play.is_none(),
             _ => false,
@@ -787,6 +789,14 @@ impl Game {
                     None => back.then_some(Screen::Title),
                 }
             }
+            Screen::Extras => {
+                let scenic = scenery(&self.show, &self.still, poster);
+                let (back, pick) = screens::extras(ui, &scenic);
+                match pick {
+                    Some(ExtrasChoice::Explore) => None,
+                    None => back.then_some(Screen::Title),
+                }
+            }
             Screen::Career => screens::career(ui, &self.career).then_some(Screen::Title),
             Screen::Settings | Screen::PauseSettings => {
                 let back = self.settings.show(ui, &mut self.config, &mut self.input);
@@ -882,6 +892,7 @@ impl Game {
             }
             TitleChoice::Suggested => Some(Screen::Suggested),
             TitleChoice::Tutorial => Some(Screen::Lessons),
+            TitleChoice::Extras => Some(Screen::Extras),
             TitleChoice::Career => Some(Screen::Career),
             TitleChoice::Settings => Some(Screen::Settings),
             TitleChoice::Quit => {
