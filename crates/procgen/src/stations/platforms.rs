@@ -2333,11 +2333,11 @@ fn high_blocks(d: &Deck, style: Style, surface: &TileSurface) -> Vec<Standing> {
         )
     };
     let ends: Vec<(f32, f32, f32, f32, HighBlock)> = if style.roof == Roof::Strip {
-        // Trains keep right, so the leading end is on the left of a rider who
-        // faces the track.
+        // Trains keep right of the island, so the leading end is on the left of
+        // a rider who faces the track.
         let sides: &[f32] = if d.both { &[1.0, -1.0] } else { &[1.0] };
         let end = |&side: &f32| {
-            let sign = (-(d.toward * side).perp()).dot(d.axis).signum();
+            let sign = (d.toward * side).perp().dot(d.axis).signum();
             (side, d.half.y, sign, sign * (d.half.x - 3.0), block)
         };
         sides.iter().map(end).collect()
