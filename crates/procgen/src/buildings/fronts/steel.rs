@@ -48,6 +48,8 @@ pub struct Fold {
     bar: Tone,
     /// Closes the notch between the fold and the wall at both ends.
     ends: Option<Finish>,
+    /// Closes both ends of the wedge behind a fold which leans back.
+    wedge: Option<Finish>,
 }
 
 /// Round bars or poles from one height and distance out to another.
@@ -232,6 +234,13 @@ impl Elevation<'_> {
             let right = notch.map(|[v, d]| self.f.at(u1, v, d));
             b.quad(ends, left);
             b.quad(ends, [right[3], right[2], right[1], right[0]]);
+        }
+        if let Some(wedge) = s.wedge {
+            let wedge = self.skin(wedge);
+            let at = |u: f32| [[v0, d0], [v0, d1], [v1, d1]].map(|[v, d]| self.f.at(u, v, d));
+            let ([a, z, top], [c, d, up]) = (at(u0), at(u1));
+            b.tri(wedge, [z, a, top]);
+            b.tri(wedge, [c, d, up]);
         }
         if self.d == Detail::Far {
             return;
