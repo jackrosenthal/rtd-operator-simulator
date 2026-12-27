@@ -417,13 +417,28 @@ pub(crate) fn stands_for(outline: &[Vec2]) -> bool {
     gone.copied().any(|p| contains(outline, p.into()))
 }
 
+fn street_paving() -> impl Iterator<Item = &'static Outline> {
+    let paving = KNOWN.iter().flat_map(|k| &k.paving).filter(|p| p.street);
+    paving.flat_map(|p| &p.outline)
+}
+
 /// Whether known paving crosses the street along a crosswalk of the map.
 pub(crate) fn crosses([a, z]: [DVec2; 2]) -> bool {
-    let paving = KNOWN.iter().flat_map(|k| &k.paving).filter(|p| p.street);
-    paving.flat_map(|p| &p.outline).any(|o| {
+    street_paving().any(|o| {
         let along = (1..8).map(|i| a.lerp(z, f64::from(i) / 8.0).as_vec2());
         along.into_iter().any(|p| o.contains(p))
     })
+}
+
+/// Whether a strip of known paving stands for a crosswalk of the map.
+pub(crate) fn crossing([a, z]: [DVec2; 2]) -> bool {
+    /// Paving which is longer covers the street itself.
+    const LONGEST: f32 = 35.0;
+    // The ends may touch the crossing of the next street.
+    let middle = [0.25, 0.375, 0.5, 0.625, 0.75].map(|t| a.lerp(z, t).as_vec2());
+    street_paving()
+        .filter(|o| o.low.distance(o.high) < LONGEST)
+        .any(|o| middle.iter().any(|p| o.contains(*p)))
 }
 
 /// Whether a known wall runs beside a whole wall of the map.

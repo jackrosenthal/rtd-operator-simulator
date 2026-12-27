@@ -1114,15 +1114,10 @@ pub fn paint(
                 continue;
             }
             let p = c.middle() - plan.origin;
-            if boulder::red_crosswalk(c.middle()) {
-                let side = c.along * (CROSSWALK_WIDTH / 2.0);
-                let [a, b] = c.ends.map(|p| p - plan.origin);
-                painter.polygon(
-                    m.brick,
-                    &[a - side, a + side, b + side, b - side],
-                    LIFT_LANE,
-                );
-            } else if mccaslin::brick(c.middle()) {
+            if crate::props::grounds::crossing(c.ends) {
+                continue;
+            }
+            if mccaslin::brick(c.middle()) {
                 brick_crosswalk(painter, c, plan.origin, [m.brick, m.white]);
             } else if broadway::covers(c.middle()) {
                 if c.ends[0].distance(c.ends[1]) < SLIP {
