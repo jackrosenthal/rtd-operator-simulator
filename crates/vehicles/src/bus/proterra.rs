@@ -23,10 +23,11 @@ const HEAD: f32 = 2.50;
 const BAND: [f32; 2] = [SILL - 0.02, HEAD + 0.02];
 
 /// One curved pane covers the front, with the sign at the top.
-const GLASS: [Vec2; 2] = [Vec2::new(-1.24, 1.06), Vec2::new(1.24, 2.37)];
+const GLASS: [Vec2; 2] = [Vec2::new(-1.24, 1.15), Vec2::new(1.24, 2.37)];
+const PANE: [Vec2; 2] = [GLASS[0], SIGN[1]];
 const GLAZING: Glazing = Glazing {
-    glass: GLASS,
-    radii: [0.24, 0.24, 0.02, 0.02],
+    glass: PANE,
+    radii: [0.34, 0.34, 0.16, 0.16],
     gasket: 0.05,
     divided: false,
     shade: 0.0,
@@ -133,7 +134,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
             ends: [0.42, l - 0.43],
             right: side(right, vec![opening(d0, d1), opening(r0, r1)]),
             left: side(left, vec![]),
-            front_cuts: vec![ends([GLASS[0], SIGN[1]], [0.24, 0.24, 0.16, 0.16])],
+            front_cuts: vec![ends(PANE, GLAZING.radii)],
             front_seams: vec![],
             front_bottom: 0.60,
             rear_cuts: vec![ends(SLOT, [0.03; 4])],
@@ -234,9 +235,9 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         outside_mirror(&mut m, detail, name, root, mount);
     }
     let front = shell.front_patch();
-    for (name, y, sweep) in [("right", -0.50, [1.45, 0.20]), ("left", 0.42, [1.45, 0.20])] {
-        let at = v2(y, 1.00);
-        front_wiper(&mut m, detail, name, &front, GLASS, at, 0.70, 0.84, sweep);
+    for (name, y, sweep) in [("right", -0.77, [2.86, 1.45]), ("left", 0.95, [0.16, 1.60])] {
+        let at = v2(y, 1.14);
+        front_wiper(&mut m, detail, name, &front, PANE, at, 0.72, 0.90, sweep);
     }
     m
 }
@@ -249,28 +250,25 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     let rear = shell.rear_patch();
     GLAZING.build(b, &front);
     let segs = b.segs(6, 1);
-    let sign = rounded_rect(SIGN[0], SIGN[1], [0.02, 0.02, 0.16, 0.16], segs);
-    let slot = rounded_rect(SLOT[0], SLOT[1], [0.03; 4], segs);
-    for (patch, r, back) in [
-        (&front as &dyn Patch, &sign, -0.085),
-        (&rear as &dyn Patch, &slot, 0.0),
-    ] {
-        if b.detail < 0.2 {
-            b.set(Mat::Satin, 0x101214);
-            b.sheet(patch, &Region::polygon(r.clone()), 0.0, rim(0.0, 0.0));
-            continue;
-        }
-        b.set(Mat::Rubber, RUBBER);
-        gasket(b, patch, r, 0.03, 0.006);
-        b.set(Mat::Glass, 0xffffff);
-        b.sheet(patch, &Region::polygon(r.clone()), -0.006, rim(0.0, 0.0));
+    let sign = Region::polygon(rounded_rect(
+        SIGN[0],
+        SIGN[1],
+        [0.02, 0.02, 0.16, 0.16],
+        segs,
+    ));
+    let outline = rounded_rect(SLOT[0], SLOT[1], [0.03; 4], segs);
+    let slot = Region::polygon(outline.clone());
+    if b.detail < 0.2 {
+        b.set(Mat::Satin, 0x101214);
+        b.sheet(&rear, &slot, 0.0, rim(0.0, 0.0));
+    } else {
         b.set(Mat::Matte, 0x0a0a0b);
-        b.sheet(
-            patch,
-            &Region::polygon(r.clone()),
-            back - 0.012,
-            rim(0.0, 0.0),
-        );
+        b.sheet(&front, &sign, -0.097, rim(0.0, 0.0));
+        b.sheet(&rear, &slot, -0.012, rim(0.0, 0.0));
+        b.set(Mat::Rubber, RUBBER);
+        gasket(b, &rear, &outline, 0.03, 0.006);
+        b.set(Mat::Glass, 0xffffff);
+        b.sheet(&rear, &slot, -0.006, rim(0.0, 0.0));
     }
     bumpers(b, shell);
     // Dark strip which holds the headlamps.

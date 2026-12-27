@@ -54,6 +54,11 @@ pub fn pages(route: &str, headsign: &str) -> Vec<SignPage> {
         let ride = &headsign[..headsign.len() - place.len() - 1];
         return vec![SignPage::text(ride), SignPage::text(place)];
     }
+    // Photos: `HOP/COUNTERCLOCKWISE`.
+    if route == "HOP" {
+        let direction = headsign.to_uppercase();
+        return vec![SignPage::text(&format!("{route}/{direction}"))];
+    }
     // The sign list has one sign for every SeniorShopper trip, 055A.
     if route == "Shopper" {
         return vec![SignPage::text("Shopper Special")];
@@ -253,6 +258,11 @@ pub fn front(page: &SignPage) -> Dots {
             left,
             h - tight.height(),
         );
+        return panel;
+    }
+    let one = DotFont::Dash;
+    if !page.text.contains(' ') && one.width(&page.text) <= room {
+        center(&mut panel, &one.render(&page.text), left, 2);
         return panel;
     }
     for font in [DotFont::TextBold, DotFont::Text] {
@@ -568,6 +578,7 @@ mod tests {
                 &["RX|Civic Center", "RX|via US 85"],
             ),
             ("72", "72nd Ave", &["72|72nd Ave"]),
+            ("HOP", "Clockwise", &["|HOP/CLOCKWISE"]),
             (
                 "FF1",
                 "Union Station All-Station",

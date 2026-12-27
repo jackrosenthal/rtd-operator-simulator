@@ -279,7 +279,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
             rear_cuts: if electric {
                 vec![trough(l).notch()]
             } else {
-                rear_openings()
+                rear_openings(spec)
             },
             rear_seams: vec![
                 [v2(-1.6, 1.42), v2(1.6, 1.42)],
@@ -303,7 +303,15 @@ fn plan(spec: &VehicleSpec) -> Plan {
     }
 }
 
-fn rear_openings() -> Vec<Region> {
+/// Whether the bus came with one wide grille on the rear, and without a sign.
+fn plain_rear(spec: &VehicleSpec) -> bool {
+    spec.id == "gillig-lf29-hop"
+}
+
+fn rear_openings(spec: &VehicleSpec) -> Vec<Region> {
+    if plain_rear(spec) {
+        return vec![Region::rect(v2(-0.81, 2.04), v2(0.85, 2.55))];
+    }
     vec![
         Region::rect(v2(0.03, 2.055), v2(0.82, 2.54)),
         Region::rect(v2(-0.78, 2.055), v2(-0.03, 2.54)),
@@ -352,7 +360,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     }
     let sill = v3(-spec.doors[0].offset, -1.262, FLOOR);
     ramp_at(&mut m, detail, sill, 0.82, 1.18);
-    signs(&mut m, &p, detail);
+    signs(&mut m, spec, &p, detail);
     front_rack(&mut m, detail, v3(0.13, 0.0, 0.50), (Mat::Steel, 0xc9c8c4));
     for (name, side) in [("right", -1.0f32), ("left", 1.0)] {
         // The arm leaves the front corner above the windshield.
@@ -401,9 +409,9 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     );
     bumpers(b, shell);
     if p.electric {
-        pods(b, shell);
+        pods(b, shell, (Mat::Paint, 0xffffff));
     } else {
-        rear(b, shell, spec.id != "gillig-lf29-hop");
+        rear(b, spec, shell);
     }
     // Post between the windshield and the front door, and the door's header.
     let right = shell.side_patch(true);
@@ -590,9 +598,9 @@ pub(super) fn bumpers(b: &mut Builder, shell: &Shell) {
 }
 
 /// Pods that hold the tail lamps.
-fn pods(b: &mut Builder, shell: &Shell) {
+fn pods(b: &mut Builder, shell: &Shell, (mat, color): (Mat, u32)) {
     let p = shell.rear_patch();
-    b.set(Mat::Paint, 0xffffff);
+    b.set(mat, color);
     for y in [-1.0, 1.0] {
         let r = Region::rounded(
             v2(y * 1.17 - 0.12, 0.66),
@@ -631,25 +639,39 @@ fn batteries(b: &mut Builder, l: f32) {
     }
 }
 
-fn rear(b: &mut Builder, shell: &Shell, ads: bool) {
+fn rear(b: &mut Builder, spec: &VehicleSpec, shell: &Shell) {
     let p = shell.rear_patch();
-    let mesh = (Mat::Paint, 0xffffff);
-    for r in rear_openings() {
+    let plain = plain_rear(spec);
+    let mesh = if plain {
+        (Mat::Satin, 0xc6c4ba)
+    } else {
+        (Mat::Paint, 0xffffff)
+    };
+    for r in rear_openings(spec) {
         grille(b, &p, &r, mesh);
     }
-    pods(b, shell);
+    if plain {
+        pods(b, shell, (Mat::Satin, 0x3b3d40));
+        if b.detail > 0.35 {
+            b.set(Mat::Satin, 0xc6c4ba);
+            for z in [2.13, 2.24, 2.35, 2.46] {
+                let slat = Region::rect(v2(-0.80, z - 0.022), v2(0.84, z + 0.022));
+                b.sheet(&p, &slat, 0.012, rim(0.004, 0.012));
+            }
+        }
+        return;
+    }
+    pods(b, shell, (Mat::Paint, 0xffffff));
     if b.detail < 0.35 {
         return;
     }
-    if ads {
-        // Advertising frame.
-        b.set(Mat::Satin, BLACK);
-        let outer = Region::rounded(v2(-0.93, 0.68), v2(0.93, 1.19), 0.03, 3);
-        let inner = Region::rect(v2(-0.885, 0.72), v2(0.885, 1.15));
-        b.sheet(&p, &outer.minus(&inner), 0.014, rim(0.003, 0.014));
-        b.set(Mat::Paint, 0xffffff);
-        b.sheet(&p, &inner, 0.004, rim(0.0, 0.0));
-    }
+    // Advertising frame.
+    b.set(Mat::Satin, BLACK);
+    let outer = Region::rounded(v2(-0.93, 0.68), v2(0.93, 1.19), 0.03, 3);
+    let inner = Region::rect(v2(-0.885, 0.72), v2(0.885, 1.15));
+    b.sheet(&p, &outer.minus(&inner), 0.014, rim(0.003, 0.014));
+    b.set(Mat::Paint, 0xffffff);
+    b.sheet(&p, &inner, 0.004, rim(0.0, 0.0));
     // Route sign housing.
     b.set(Mat::Satin, BLACK);
     let sign = Region::rounded(v2(-0.935, 1.69), v2(-0.315, 2.03), 0.05, 4);
@@ -984,13 +1006,19 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
             (Mat::LampAmber, 0xc06818),
         );
     });
+    if plain_rear(spec) {
+        return;
+    }
+    if p.electric {
+        // Dark unless lit.
+        lamp(m, detail, "lamp.yield", Mat::LampRed, 0x20262a, |b| {
+            let sign = Region::points(&[(0.866, 2.07), (0.997, 2.29), (0.735, 2.29)]);
+            b.sheet(&rear, &sign, 0.004, rim(0.0, 0.004));
+        });
+        return;
+    }
     lamp(m, detail, "lamp.yield", Mat::LampRed, 0x8a1014, |b| {
         let q = v2(0.93, 2.10);
-        if p.electric {
-            let sign = Region::points(&[(0.93, 1.97), (1.07, 2.21), (0.79, 2.21)]);
-            b.sheet(&rear, &sign, 0.004, rim(0.0, 0.004));
-            return;
-        }
         round_lamp(
             b,
             rear.at(q),
@@ -1023,18 +1051,18 @@ pub(super) fn destination(m: &mut VehicleModel, p: &Plan, detail: Detail, z: f32
         "sign.side",
         side.above(q, -0.05),
         side.normal(q),
-        v2(1.02, 0.17),
+        v2((w.max.x - w.min.x - 0.08).min(1.02), 0.17),
         [96, 8],
         true,
     );
 }
 
-fn signs(m: &mut VehicleModel, p: &Plan, detail: Detail) {
+fn signs(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
     let shell = &p.skin.shell;
     let front = shell.front_patch();
     let z = (SIGN[0].y + SIGN[1].y) * 0.5;
     destination(m, p, detail, z, v2(1.72, 0.19));
-    if !p.electric {
+    if !p.electric && !plain_rear(spec) {
         let rear = shell.rear_patch();
         let q = v2(-0.625, 1.86);
         screen(
