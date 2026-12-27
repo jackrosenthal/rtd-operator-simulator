@@ -684,6 +684,8 @@ impl Joined<'_> {
     }
 }
 
+/// Meters between a road and a ramp where the nose of the gore stands.
+const GORE: f64 = 4.0;
 /// Lines this close to the edge of a lane are the edge line.
 const INSIDE: f64 = 0.3;
 
@@ -719,6 +721,13 @@ impl Beside {
     fn covers(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> bool {
         self.reach(g, p, dir)
             .is_some_and(|(left, right)| left <= -INSIDE && right > INSIDE)
+    }
+
+    /// Whether `p` is within some meters of the traffic lanes which run along
+    /// `dir`.
+    fn near(&self, g: &RoadGraph, p: DVec2, dir: DVec2, meters: f64) -> bool {
+        self.reach(g, p, dir)
+            .is_some_and(|(left, right)| left < meters && right > -meters)
     }
 
     /// Whether `p` lies on a traffic lane.
@@ -1294,6 +1303,18 @@ fn edge(
                 let right = (e.lanes[i + 1].kind == LaneKind::Shoulder) == e.lanes[i].forward;
                 let beyond = |p, dir| others.iter().any(|o| o.express(g, p, dir));
                 for s in open(g, &others, r, span, mid) {
+                    if yellow && e.link {
+                        // White up to the nose, as the line across the gore.
+                        let gore = |p, dir| others.iter().any(|o| o.near(g, p, dir, GORE));
+                        for s in except(r, s, mid, gore) {
+                            draw(painter, s, 0.0, rim(right));
+                        }
+                        for s in except(r, s, mid, |p, dir| !gore(p, dir)) {
+                            let half = |x| (mid(x) - width / 2.0, mid(x) + width / 2.0);
+                            painter.band(white, r, s, half, LIFT_LINE);
+                        }
+                        continue;
+                    }
                     if !buffer {
                         draw(painter, s, 0.0, rim(right));
                         continue;
