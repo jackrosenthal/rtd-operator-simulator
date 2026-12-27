@@ -618,7 +618,8 @@ fn floor(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
         let inner = WALLS[k] + LEDGE * sign;
         let white = Skin::new(p.panels, rgb(0xdcdcd8));
         let mark = b.mark();
-        plan.sheet(b, white, ENDS, span(WALLS[k], inner), SOFFIT, false);
+        let across = [WALLS[k].min(inner), WALLS[k].max(inner)];
+        plan.sheet(b, white, ENDS, across, SOFFIT, false);
         b.map_uvs(mark, |uv| uv / Vec2::from(PANEL));
         let f = plan.wall(0.0, inner, k == 0);
         let ways = |s: [f32; 2]| if k == 0 { s } else { [-s[1], -s[0]] };

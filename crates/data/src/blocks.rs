@@ -369,6 +369,7 @@ mod tests {
             adds: [true; 2],
             doubt: [0.0; 2],
             unseen: [0.0; 2],
+            guarded: [false; 2],
             turn_lane: 2.0,
             parted: false,
         };
