@@ -63,7 +63,6 @@ fn post(kind: &PropKind) -> Option<f64> {
             | PowerPole
             | GuideSign { .. }
             | Flagpole
-            | CrossingGate
             | Hydrant
             | StopSign
             | YieldSign
@@ -84,10 +83,11 @@ fn prop(p: DVec2, z: f64, facing: DVec2, kind: PropKind) -> Prop {
 }
 
 pub fn collect(env: &Env) -> Result<Props> {
-    let stages: [fn(&mut Placer) -> Result<()>; 8] = [
+    let stages: [fn(&mut Placer) -> Result<()>; 9] = [
         mapped,
         trees,
         intersections,
+        crossing_gates,
         street_lamps,
         along_streets,
         sign_bridges,
@@ -449,24 +449,109 @@ fn intersections(out: &mut Placer) -> Result<()> {
                     posts.push((q, -d, PropKind::TrafficSignal));
                 }
             }
-            Control::RailCrossing { gated: true } => {
-                for &e in &n.edges {
-                    let e = &roads.edges[e as usize];
-                    let at_to = roads.nodes[e.attr.to.ix()].osm == n.osm;
-                    let arrives = at_to || e.attr.lanes.iter().any(|l| !l.forward);
-                    if !e.attr.class.drivable() || !arrives {
-                        continue;
-                    }
-                    let d = arrival(e, at_to);
-                    let q = n.p - d * 5.0 - geom::left(d) * (half(e) + 1.0);
-                    posts.push((q, -d, PropKind::CrossingGate));
-                }
-            }
             _ => {}
         }
     }
     for (q, facing, kind) in survey(merge(posts), measured()) {
         out.ground(q, facing, kind);
+    }
+    Ok(())
+}
+
+/// Gates where streets come to a track, on the right of the traffic.
+fn crossing_gates(out: &mut Placer) -> Result<()> {
+    /// Tracks which lie closer together share the gates.
+    const TOGETHER: f64 = 30.0;
+    /// Farthest gate from the crossing.
+    const FAR: f64 = 25.0;
+    /// Meters from the side of a train to the mast, which the MUTCD wants 12 ft
+    /// from the middle of the track, and to the arm.
+    const ROOM: [f64; 2] = [2.2, 1.5];
+    /// Least room where a street joins right beside the track.
+    const TIGHT: f64 = 0.8;
+    let env = out.env;
+    let roads = env.input.roads;
+    let drivable = |e: u32| {
+        let a = &roads.edges[e as usize].attr;
+        a.class.drivable() && !a.tunnel && !a.bridge
+    };
+    let track = |n: usize| matches!(roads.nodes[n].control, Control::RailCrossing { .. });
+    for (i, n) in roads.nodes.iter().enumerate() {
+        if !matches!(n.control, Control::RailCrossing { gated: true }) {
+            continue;
+        }
+        for &first in n.edges.iter().filter(|e| drivable(**e)) {
+            let edge = &roads.edges[first as usize];
+            let away = edge.attr.from.ix() == i;
+            if !edge.attr.lanes.iter().any(|l| l.forward != away) {
+                continue;
+            }
+            // Back along the street, to the next junction.
+            let mut line = vec![n.p];
+            let (mut e, mut at) = (first, i);
+            let mut long = 0.0;
+            let between = loop {
+                let next = &roads.edges[e as usize];
+                let forward = next.attr.from.ix() == at;
+                let more = next.pts.len() - 1;
+                if forward {
+                    line.extend(&next.pts[1..]);
+                } else {
+                    line.extend(next.pts[..more].iter().rev());
+                }
+                at = if forward {
+                    next.attr.to
+                } else {
+                    next.attr.from
+                }
+                .ix();
+                long += geom::length(&next.pts);
+                if track(at) {
+                    break long < TOGETHER;
+                }
+                let on = roads.nodes[at].edges.iter().copied();
+                let on: Vec<u32> = on.filter(|o| *o != e && drivable(*o)).collect();
+                match on[..] {
+                    [o] if long < TOGETHER => e = o,
+                    _ => break false,
+                }
+            };
+            if between {
+                continue;
+            }
+            let half = edge.attr.width() as f64 / 2.0;
+            let two_way = edge.attr.lanes.iter().any(|l| l.forward == away);
+            // Meters from the middle of the street to the arm's end.
+            let end = if two_way { 0.4 } else { 0.6 - half };
+            let cum = geom::cumulative(&line);
+            let room = |p: DVec2, z: f64| env.beside_train(p, z, 8.0).map_or(8.0, |t| t.0);
+            let most = FAR.min(long - 1.0);
+            let places = (0..).map(|k| 3.0 + 0.5 * f64::from(k));
+            let places = places.take_while(|s| *s < most).map(|s| {
+                let (p, back) = geom::point_at(&line, &cum, s);
+                let right = geom::left(back);
+                let mast = (0..5)
+                    .map(|k| p + right * (half + 1.0 + 0.5 * f64::from(k)))
+                    .find(|q| !env.on_street(*q, 0.2))
+                    .unwrap_or(p + right * (half + 1.0));
+                let z = env.grader.surface(p);
+                let tip = p + right * end;
+                let arm = (0..=8)
+                    .map(|k| room(mast.lerp(tip, f64::from(k) / 8.0), z))
+                    .fold(f64::MAX, f64::min);
+                let spare = (room(mast, z) - ROOM[0]).min(arm - ROOM[1]);
+                (spare, mast, back)
+            });
+            let places: Vec<(f64, DVec2, DVec2)> = places.collect();
+            let clear = places.iter().find(|q| q.0 >= 0.0);
+            let best = clear.or_else(|| places.iter().max_by(|a, b| a.0.total_cmp(&b.0)));
+            if let Some(&(spare, mast, back)) = best
+                && spare > TIGHT - ROOM[1]
+            {
+                let z = env.grader.surface(mast);
+                out.put(mast, z, back, PropKind::CrossingGate);
+            }
+        }
     }
     Ok(())
 }
@@ -1020,6 +1105,76 @@ pub fn clear_curbs(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
             q.pos = [to.x as f32, to.y as f32, z as f32];
         }
         moved += usize::from(to != p);
+        true
+    });
+    [moved, all - props.len()]
+}
+
+/// Meters which a prop needs from the side of a train.
+fn room_beside_train(kind: &PropKind) -> Option<f64> {
+    use PropKind::*;
+    let radius = prop_size(kind)?.0;
+    let more = match kind {
+        // These stand where the track or the platform puts them.
+        CatenaryPole | CrossingGate | SignBridge(_) => return None,
+        Tree { crown, .. } => (0.75 * f64::from(*crown)).clamp(1.2, 2.5),
+        Bench
+        | TrashCan
+        | TicketMachine
+        | FareValidator
+        | Bollard
+        | BikeRack
+        | BusStopSign { .. }
+        | BusShelter
+        | PublicArt { .. } => 0.4,
+        _ => 0.9,
+    };
+    Some(radius + more)
+}
+
+/// Moves what stands in the way of trains aside, and drops what finds no room.
+/// Returns how many it moved and dropped.
+pub fn clear_tracks(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
+    /// Lidar takes wires and masts over a track for crowns.
+    const WIRES: f64 = 1.5;
+    /// Farthest move of a tree, and of anything else.
+    const FAR: [f64; 2] = [3.0, 9.0];
+    let (all, mut moved) = (props.len(), 0);
+    props.retain_mut(|q| {
+        let Some(need) = room_beside_train(&q.kind) else {
+            return true;
+        };
+        let [x, y, z] = q.pos.map(f64::from);
+        let p = DVec2::new(x, y);
+        let Some((room, _)) = env.beside_train(p, z, need) else {
+            return true;
+        };
+        let tree = matches!(q.kind, PropKind::Tree { .. });
+        // Trees in the sidewalks downtown stand close to the trams.
+        if tree && env.on_street(p, 6.0) && room > 0.9 {
+            return true;
+        }
+        if tree && room < WIRES {
+            return false;
+        }
+        let radius = prop_size(&q.kind).map_or(0.2, |s| s.0);
+        let free = |p: DVec2| {
+            env.beside_train(p, z, need).is_none()
+                && !env.on_street(p, 0.3 + radius)
+                && !env.in_building(p, radius)
+        };
+        let rings = (1..=(FAR[usize::from(!tree)] / 0.5) as u32).flat_map(|r| {
+            (0..16).map(move |k| {
+                let turn = f64::from(k) * std::f64::consts::TAU / 16.0;
+                DVec2::from_angle(turn) * 0.5 * f64::from(r)
+            })
+        });
+        let Some(to) = rings.map(|by| p + by).find(|q| free(*q)) else {
+            return false;
+        };
+        let rise = env.grader.surface(to) - env.grader.surface(p);
+        q.pos = [to.x as f32, to.y as f32, (z + rise) as f32];
+        moved += 1;
         true
     });
     [moved, all - props.len()]

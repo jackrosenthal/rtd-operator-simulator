@@ -325,6 +325,38 @@ impl Streets {
         best
     }
 
+    /// The closest street or driveway which a line from `p` along `dir` meets
+    /// nearly square, with the distance along the line.
+    pub fn across(&self, p: Vec2, dir: Vec2, reach: f32) -> Option<Hit> {
+        let end = p + dir * reach;
+        let (lo, hi) = (cell(p.min(end)), cell(p.max(end)));
+        let mut best: Option<Hit> = None;
+        for c in (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y))) {
+            for s in self.cells.get(&c).into_iter().flatten() {
+                let d = s.b - s.a;
+                let cut = dir.perp_dot(d);
+                if cut.abs() < 0.6 * d.length().max(1e-3) {
+                    continue;
+                }
+                let t = (s.a - p).perp_dot(d) / cut;
+                let u = (s.a - p).perp_dot(dir) / cut;
+                let first = best.is_none_or(|b| t < b.distance);
+                if (0.0..=1.0).contains(&u) && (0.0..=reach).contains(&t) && first {
+                    best = Some(Hit {
+                        edge: s.edge,
+                        class: s.class,
+                        point: p + dir * t,
+                        z: s.z[0] + (s.z[1] - s.z[0]) * u,
+                        dir: d.normalize_or(Vec2::X),
+                        distance: t,
+                        half: s.half,
+                    });
+                }
+            }
+        }
+        best
+    }
+
     /// Streets with a piece near the box, in order.
     pub fn edges(&self, [lo, hi]: [Vec2; 2]) -> Vec<EdgeIx> {
         let (lo, hi) = (cell(lo), cell(hi));

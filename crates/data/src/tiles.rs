@@ -87,6 +87,8 @@ struct Env<'a> {
     trees: Trees,
     /// Paths that buses and trains drive.
     driven: SegIndex,
+    /// Every track outside of tunnels.
+    tracks: SegIndex,
 }
 
 impl Env<'_> {
@@ -204,6 +206,31 @@ impl Env<'_> {
             let floor = e.z[i] + (e.z[i + 1] - e.z[i]) * t;
             d < e.attr.width() as f64 / 2.0 + 3.0 && (e.attr.bridge || z < floor + CEILING)
         })
+    }
+
+    /// Meters from the side of the closest train to `p`, on ground at `z`, and
+    /// the way out from the track.
+    fn beside_train(&self, p: DVec2, z: f64, reach: f64) -> Option<(f64, DVec2)> {
+        /// Tracks farther up or down run over or under the place.
+        const LEVEL: f64 = 3.5;
+        const WIDEST: f64 = 1.6;
+        self.tracks
+            .locate(geom::around(p, reach + WIDEST))
+            .filter_map(|s| {
+                let e = &self.input.rails.edges[s.id as usize];
+                let (d, t) = geom::seg_dist(p, s.a, s.b);
+                let i = s.i as usize;
+                let rail = e.z[i] + (e.z[i + 1] - e.z[i]) * t;
+                let half = match e.attr.kind {
+                    RailKind::LightRail => 1.33,
+                    _ => WIDEST,
+                };
+                let side = geom::left(s.b - s.a).normalize_or(DVec2::X);
+                let out = (p - s.a.lerp(s.b, t)).normalize_or(side);
+                let near = d - half < reach && (z - rail).abs() < LEVEL;
+                near.then_some((d - half, out))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
     }
 
     /// Whether an operator passes within `r` of `p`.
@@ -433,6 +460,15 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         roofs: Roofs::load(input.sources)?,
         trees: Trees::load(input.sources)?,
         driven,
+        tracks: geom::index(
+            input
+                .rails
+                .edges
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| !e.attr.tunnel)
+                .map(|(i, e)| (i as u32, &e.pts[..])),
+        ),
     };
     info!("{} areas", env.zones.len());
 
@@ -506,6 +542,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         .collect();
     let data_dir = input.pack_dir.parent().unwrap_or(input.pack_dir);
     let [moved, dropped] = [(); 2].map(|()| AtomicUsize::new(0));
+    let [aside, gone] = [(); 2].map(|()| AtomicUsize::new(0));
     jobs.into_par_iter().try_for_each(
         |(id, buildings, roads, rails, lines, mut props, holes)| {
             let n = TERRAIN_CELLS as i32;
@@ -521,6 +558,9 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             let [m, d] = props::clear_curbs(&env, &mut props);
             moved.fetch_add(m, Relaxed);
             dropped.fetch_add(d, Relaxed);
+            let [m, d] = props::clear_tracks(&env, &mut props);
+            aside.fetch_add(m, Relaxed);
+            gone.fetch_add(d, Relaxed);
             let cover = env.landcover.as_ref().map_or(vec![], |l| {
                 let mut w = l.window(id.origin(), TILE_SIZE / COVER_SIDE as f64, COVER_SIDE);
                 env.hide_streets(&mut w);
@@ -546,6 +586,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         },
     )?;
     info!("curbs: {moved:?} trees moved back, and {dropped:?} without room dropped");
+    info!("tracks: {aside:?} props moved aside, and {gone:?} without room dropped");
     Ok(())
 }
 

@@ -1,9 +1,7 @@
 //! Grade crossing gates, and the overhead wires of the electric lines.
 
-use std::f32::consts::FRAC_PI_2;
-
 use glam::{Quat, Vec2, Vec3};
-use rtd_core::world::{PropKind, RailKind, RoadClass};
+use rtd_core::world::{PropKind, RailKind};
 use rtd_render::Transform;
 
 use super::items::{CONTACT, Item, REACH};
@@ -15,13 +13,10 @@ use crate::structures::BEAM;
 
 pub(super) fn gate(s: &mut Site, at: Vec3, heading: f32) {
     let q = at.truncate();
-    let road = s.streets.nearest(q, 25.0, |c| c <= RoadClass::Busway);
-    let toward = road.map_or(Vec2::from_angle(heading + FRAC_PI_2), |r| {
-        (r.point - q).normalize_or(Vec2::X)
-    });
-    // The gate stands to the right of the traffic that it stops.
-    let facing = -Vec2::new(toward.y, -toward.x);
-    let face = facing.y.atan2(facing.x);
+    // The gate stands to the right of the traffic that it faces.
+    let facing = Vec2::from_angle(heading);
+    let toward = -facing.perp();
+    let road = s.streets.across(q, toward, 25.0);
     let reach = road.map_or(5.0, |r| {
         let oneway = {
             let lanes = &s.input.roads.edges[r.edge.ix()].lanes;
@@ -29,10 +24,10 @@ pub(super) fn gate(s: &mut Site, at: Vec3, heading: f32) {
         };
         r.distance + if oneway { r.half - 0.6 } else { -0.4 }
     });
-    s.add(Item::GateMast, at, face);
-    s.add(Item::GateFlashers, at, face);
+    s.add(Item::GateMast, at, heading);
+    s.add(Item::GateFlashers, at, heading);
     let flashers = [0, 1].map(|side| {
-        let i = s.add(Item::Flasher(side), at, face);
+        let i = s.add(Item::Flasher(side), at, heading);
         s.out.instances[i].visible = false;
         vec![i]
     });
