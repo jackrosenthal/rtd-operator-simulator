@@ -1254,9 +1254,18 @@ fn rules(b: &mut Builder, p: &Palette, f: &Place, x: f32, fine: bool) {
     ] {
         b.rect(ink, &g, -w, w, v, v + 0.018, 0.103);
     }
-    let t = Text::new(Font::Sans, 0.105, rgb(0xb8322c));
-    for (u, v) in [(-0.09, 0.64), (0.09, 0.64), (-0.09, 0.47), (0.09, 0.47)] {
-        p.label(b, &g.moved(u, v, 0.103), "\u{d8}", &t);
+    let red = p.sheeted(rgb(0xb8322c));
+    for (u, v) in [(-0.09, 0.7), (0.09, 0.7), (-0.09, 0.52), (0.09, 0.52)] {
+        b.rect(ink, &g, u - 0.035, u + 0.035, v - 0.012, v + 0.02, 0.102);
+        let at = |i: u32, r: f32| {
+            let (sin, cos) = (PI * i as f32 / 8.0).sin_cos();
+            g.at(u + r * cos, v + r * sin, 0.104)
+        };
+        for i in 0..16 {
+            let q = [at(i, 0.058), at(i, 0.07), at(i + 1, 0.07), at(i + 1, 0.058)];
+            b.quad(red, q);
+        }
+        b.quad(red, [at(5, 0.06), at(6, 0.06), at(13, 0.06), at(14, 0.06)]);
     }
 }
 
