@@ -8693,8 +8693,8 @@ evidence = "assumed; no photo shows the rear of a bus"
 [[livery.graphic]]
 view = "street"
 file = "retro/xd60-street.svg"
-anchor = [7.924, 0.985]
-size = [15.847, 0.65]
+anchor = [8.019, 0.985]
+size = [16.037, 0.65]
 layer = 10
 uncertainty = 0.05
 confidence = "inferred"
@@ -8703,8 +8703,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "street"
 file = "retro/the-ride.svg"
-anchor = [16.449, 1.19]
-size = [1.297, 0.243]
+anchor = [16.551, 1.19]
+size = [1.116, 0.209]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
@@ -8723,8 +8723,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "retro/xd60-curb.svg"
-anchor = [7.924, 0.985]
-size = [15.847, 0.65]
+anchor = [8.014, 0.985]
+size = [16.027, 0.65]
 layer = 10
 uncertainty = 0.05
 confidence = "inferred"
@@ -8733,8 +8733,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "retro/the-ride.svg"
-anchor = [16.464, 1.19]
-size = [1.297, 0.243]
+anchor = [16.554, 1.19]
+size = [1.116, 0.209]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
@@ -9033,8 +9033,8 @@ evidence = "assumed; no photo shows the rear of a bus"
 [[livery.graphic]]
 view = "street"
 file = "retro/xd60-1800-street.svg"
-anchor = [7.916, 0.965]
-size = [15.831, 0.61]
+anchor = [8.011, 0.965]
+size = [16.021, 0.61]
 layer = 10
 uncertainty = 0.05
 confidence = "inferred"
@@ -9043,8 +9043,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "street"
 file = "retro/the-ride.svg"
-anchor = [16.358, 1.165]
-size = [1.135, 0.213]
+anchor = [16.515, 1.165]
+size = [1.067, 0.2]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
@@ -9063,8 +9063,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "retro/xd60-1800-curb.svg"
-anchor = [7.916, 0.965]
-size = [15.831, 0.61]
+anchor = [8.006, 0.965]
+size = [16.011, 0.61]
 layer = 10
 uncertainty = 0.05
 confidence = "inferred"
@@ -9073,8 +9073,8 @@ evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
 [[livery.graphic]]
 view = "curb"
 file = "retro/the-ride.svg"
-anchor = [16.371, 1.165]
-size = [1.135, 0.213]
+anchor = [16.517, 1.165]
+size = [1.067, 0.2]
 layer = 20
 uncertainty = 0.05
 confidence = "inferred"
