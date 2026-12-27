@@ -1487,6 +1487,37 @@ mod tests {
     }
 
     #[test]
+    fn a_narrow_street_lets_the_bus_pass_the_far_curb_a_little() {
+        let mut passed = 0;
+        for width in [5.0, 4.5, 4.0, 3.5, 3.0, 2.5] {
+            let (mut path, mut outlines) = street(13.0, 4.6, 1.6);
+            for p in outlines.iter_mut().flatten() {
+                p.y = p.y.min(width);
+            }
+            let room = |s| {
+                Some(Room {
+                    all: width,
+                    ..lanes(s, 1.8)
+                })
+            };
+            let (_, seen) = redraw(
+                &mut path,
+                &[FORTY_FOOT],
+                &[],
+                room,
+                |_, _| Some(paved(&outlines)),
+                |_, _| vec![],
+            );
+            let saved = -seen[0].before.unwrap();
+            if let Done::Drawn { beyond, .. } = seen[0].done {
+                assert!(beyond < saved.min(FAR), "{beyond} {saved} {width}");
+                passed += usize::from(beyond > 0.0);
+            }
+        }
+        assert!(passed > 0);
+    }
+
+    #[test]
     fn a_stop_right_after_the_corner_keeps_the_turn() {
         let (mut path, outlines) = street(13.0, 4.6, 2.0);
         let stop = 92.0;
