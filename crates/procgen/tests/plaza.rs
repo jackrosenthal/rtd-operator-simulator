@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use rtd_core::{geo, pack};
+use rtd_procgen::solids::solids;
+use rtd_procgen::stations::Service;
 use rtd_schedule::Schedule;
 use rtd_traffic::{Config, DT, Player, Traffic, Weather};
 use rtd_world::{Focus, ObstacleKind, StreamConfig, World};
@@ -16,8 +18,9 @@ fn people_stay_out_of_union_stations_patios() {
         eprintln!("skipped: no packs in {}", dir.display());
         return;
     }
+    let service = Service::new(&pack::load(&dir.join("pack/network.bin")).unwrap());
     let config = StreamConfig {
-        solids: rtd_procgen::solids::solids,
+        solids: Arc::new(move |tile, surface, builder| solids(tile, surface, builder, &service)),
         ..StreamConfig::default()
     };
     let mut world = World::load(&dir, config).unwrap();

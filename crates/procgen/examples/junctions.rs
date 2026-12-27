@@ -404,7 +404,10 @@ fn main() -> Result<()> {
     for (kind, places) in &kinds {
         // Junctions within 60 m.
         let near = |p: &DVec2| {
-            let at = |j: usize| DVec2::from(roads.junctions[j].center.map(f64::from));
+            let at = |j: usize| {
+                let [x, y, _] = roads.junctions[j].center.map(f64::from);
+                DVec2::new(x, y)
+            };
             let all = 0..roads.junctions.len();
             all.min_by(|&a, &b| at(a).distance(*p).total_cmp(&at(b).distance(*p)))
                 .filter(|&j| at(j).distance(*p) < 60.0)
