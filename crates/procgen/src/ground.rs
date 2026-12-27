@@ -1259,7 +1259,8 @@ fn pave_islands(
 
 /// Lets narrow scraps of paving between a walk and a lawn take the lawn's
 /// cover.  The survey sees a walk a meter or two beside the mapped place, or
-/// wider, and the rest shows as another gray with a ragged edge.
+/// wider, and the rest shows as another gray with a ragged edge.  Lone scraps
+/// amid grass take the grass, too.
 fn trim_walks(
     pieces: &[(Triangle, Cover)],
     positions: &[Vec3],
@@ -1272,6 +1273,8 @@ fn trim_walks(
     /// Share of the outline along something other than lawn.  Less marks a
     /// path across the lawn.
     const BESIDE: f32 = 0.3;
+    /// Square meters of the largest lone scrap.
+    const LONE: f32 = 8.0;
     let place = |i: u32| places[i as usize];
     let sides = |k: usize| {
         let v = pieces[k].0.v;
@@ -1296,7 +1299,8 @@ fn trim_walks(
     }
     let mut lawns: HashMap<[u32; 2], (MaterialId, Look)> = HashMap::default();
     for (k, d) in dressed.iter().enumerate() {
-        if matches!(d.1, Look::Lawn | Look::Turf | Look::Dry) {
+        use Look::*;
+        if matches!(d.1, Lawn | Turf | Dry | Prairie | Verge | GreenVerge) {
             for (side, _) in sides(k) {
                 if side.iter().all(|&p| touched[p as usize]) {
                     lawns.insert(side, *d);
@@ -1332,8 +1336,9 @@ fn trim_walks(
                 }
             }
         }
-        if area < NARROW * round / 2.0
-            && round - green > BESIDE * round
+        let beside = area < NARROW * round / 2.0 && round - green > BESIDE * round;
+        let lone = area < LONE && round - green < 0.01 * round;
+        if (beside || lone)
             && let Some(d) = lawn
         {
             for k in patch {
