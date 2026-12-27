@@ -4,7 +4,8 @@ trips 32
 map 14 46 <drive median >drive
 map 48 89 <parking <drive >drive >parking
 yield < 10/7.7
-walk 15/10.6
+walk < 14.9/12.2
+walk > 10.7
 island 3.4,.3 6.8,6.6 9,5.8 14,2.3 16,1.7 16,-2.1 10,-1.9
 16.5 21.5 curb@8.2/7.8 <drive curb@1.7/1 median curb@-2.1/-1.8 >drive curb@-7.1
 21.5 55 curb@7.8/7/6.5 <drive yy@1.1/1.8/1.2 <shoulder yy@-2.1/-1.3/-1.9 >drive curb@=-7.1/-6.7/-6.6/-6.9

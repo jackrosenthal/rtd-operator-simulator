@@ -74,7 +74,8 @@ walk 99.4/102.5
 511 524 curb@12.9 <drive dash@10.1 <drive dash@6.7 <drive none@3.5/3 <drive:left curb@=.2/1.5/2.8 median curb@-3 >drive dash@-6.5 >drive dash@-9.8 >drive curb@-12.9
 524 540 curb@12.9 <drive dash@10.1 <drive dash@6.7 <drive curb@2.9 median curb@-3.1 >drive dash@-6.6 >drive dash@-9.9 >drive curb@-12.9
 stop > 530.4
-walk 553.8/543.8
+walk < 553.8
+walk > 543.8
 557 570 curb@12.4 <drive dash@9.6 <drive dash@6.2 <drive curb@2.5 median curb@-3.6/-3.2 >drive dash@-7 >drive dash@-10.2 >drive curb@-13.3
 stop < 567.2
 570 587 curb@12.4/12.1 <drive dash@9.4/9 <drive dash@6/5.6 <drive curb@2.4/2.1 median curb@=-3/-1.6/-.9 >drive:left none@-3.6/-4.1 >drive dash@-7.1/-7.5 >drive dash@-10.4/-10.8 >drive curb@-13.4/-13.8
@@ -149,4 +150,4 @@ good 250 265
 good 445 460
 good 960 980
 good 1725 1740
-note 545 555 The crosswalk crosses the median at a slant: the lower half lies at 543.8, the upper half at 553.8
+note 545 555 The crosswalk is offset at the median, and people walk along the median between the halves
