@@ -279,9 +279,14 @@ fn direction_lanes(t: &Tags, n: usize, suffix: &str, width: f32, forward: bool) 
 
 /// Tag for the lanes of ways which `realigned-ways.toml` measures.
 pub const LANE_WIDTH: &str = "rtd-sim:lane_width";
+/// The same for ways whose lanes differ, as [`crate::lanes::parse`] reads them.
+pub const LANES: &str = "rtd-sim:lanes";
 
 pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> {
     use RoadClass::*;
+    if let Some(lanes) = t.get(LANES).and_then(|l| crate::lanes::parse(l).ok()) {
+        return lanes;
+    }
     let flat = |kind, forward, width| Lane {
         kind,
         forward,

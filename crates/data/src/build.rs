@@ -26,6 +26,7 @@ use crate::dem::{self, Raster};
 use crate::gtfs::{Feed, RawShape};
 use crate::lidar::{Lidar, Roadbeds};
 use crate::matching::{Leg, MatchEdge, Matcher, Params};
+use crate::measured::Measured;
 use crate::osm::{Bounds, Osm, Way};
 use crate::rails::{self, Rail, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
@@ -2107,6 +2108,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         let repaved = paving::correct(&mut roads)?;
         info!("{repaved} roads with a surface from aerial photos");
         let known = lanes::correct(&mut roads)?;
+        let measured = Measured::new(&roads, &measured_ways()?);
         let outlines = pavement::load(data)?;
         lanes::fit(&mut roads, &outlines, &known, &osm);
         let (lines, walks) = (pavement::lines(data)?, pavement::walks(data)?);
@@ -2130,6 +2132,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             "{} roads of freeways moved off the one beside them",
             apart::part_lanes(&mut roads, &graph)
         );
+        measured.restore(&mut roads);
         let graph = pack_roads(&roads);
         whole::lay(&mut roads, &graph, &outlines, &osm, &placed()?);
         info!(
@@ -2224,6 +2227,22 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     Ok(())
 }
 
+/// Ways whose lanes `realigned-ways.toml` measures.
+fn measured_ways() -> Result<HashSet<i64>> {
+    #[derive(serde::Deserialize)]
+    struct File {
+        redrawn: Vec<Entry>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        way: i64,
+        lanes: Option<String>,
+    }
+    let file: File = toml::from_str(REALIGNED).context("parsing realigned-ways.toml")?;
+    let ways = file.redrawn.into_iter().filter(|e| e.lanes.is_some());
+    Ok(ways.map(|e| e.way).collect())
+}
+
 /// Ways which `realigned-ways.toml` places by hand.
 fn placed() -> Result<HashSet<i64>> {
     #[derive(serde::Deserialize)]
@@ -2291,6 +2310,9 @@ fn realign(osm: &mut Osm) -> Result<()> {
         line: Vec<[f64; 2]>,
         onto: Option<i64>,
         lane: Option<f64>,
+        lanes: Option<String>,
+        #[serde(default)]
+        signal: bool,
     }
     #[derive(serde::Deserialize)]
     struct Divided {
@@ -2316,6 +2338,30 @@ fn realign(osm: &mut Osm) -> Result<()> {
         redraw_way(osm, r.way, &line).with_context(|| format!("redrawing way {}", r.way))?;
         if let Some(width) = r.lane {
             one_lane(osm, r.way, width);
+        }
+        if let Some(text) = r.lanes {
+            lanes::parse(&text).with_context(|| format!("lanes of way {}", r.way))?;
+            for w in osm.ways.iter_mut().filter(|w| w.id == r.way) {
+                w.tags.set(roads::LANES, &text);
+            }
+        }
+        if r.signal {
+            let mine = osm.ways.iter().filter(|w| w.id == r.way);
+            for n in mine.flat_map(|w| &w.nodes) {
+                if let Some(t) = osm
+                    .node_tags
+                    .get_mut(n)
+                    .filter(|t| t.is("highway", "crossing"))
+                {
+                    t.set("crossing", "traffic_signals");
+                }
+            }
+            // The street which the way joins has the same signal.
+            let last = osm.ways.iter().find(|w| w.id == r.way);
+            if let Some(&n) = last.and_then(|w| w.nodes.last()) {
+                let t = osm.node_tags.entry(n).or_default();
+                t.set("highway", "traffic_signals");
+            }
         }
     }
     for r in file.realigned {

@@ -73,7 +73,7 @@ struct Entry {
 /// Reads lanes such as `<parking <drive:through+right center >drive >bus 3.6`.
 /// `<` marks lanes toward the reader, and `>` lanes ahead.  A number gives the
 /// width of the lane before the number, in meters.
-fn parse(text: &str) -> Result<Vec<Lane>> {
+pub fn parse(text: &str) -> Result<Vec<Lane>> {
     let mut out: Vec<Lane> = Vec::new();
     for word in text.split_whitespace() {
         if let Ok(width) = word.parse() {
