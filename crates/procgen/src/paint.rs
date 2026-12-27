@@ -70,6 +70,9 @@ pub struct GroundMaterials {
     pub girder: MaterialId,
     pub chain_link: MaterialId,
     pub rail_head: MaterialId,
+    /// Heads of rails in pavement, a decal, since other decals would cover steel
+    /// which stands only millimeters above.
+    pub rail_inlay: MaterialId,
     pub rail_side: MaterialId,
     pub tie: MaterialId,
     pub wood_tie: MaterialId,
@@ -126,7 +129,7 @@ const TIE_WOOD: u32 = 0x4f4338;
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 29] {
+    pub fn decals(&self) -> [MaterialId; 30] {
         [
             self.ties,
             self.wood_ties,
@@ -153,6 +156,7 @@ impl GroundMaterials {
             self.yellow,
             self.new_white,
             self.new_yellow,
+            self.rail_inlay,
             self.sand,
             self.slush,
             self.snow,
@@ -197,6 +201,12 @@ impl GroundMaterials {
                 roughness: if s == Surface::RoadPaint { BEADS } else { 1.0 },
                 ..Material::tinted(s, srgb(hex)).mapped(Mapping::World)
             })
+        };
+        // Wheels brush the steel, so that a blue sky blurs into gray.
+        let steel = Material {
+            metallic: 0.65,
+            weathered: false,
+            ..Material::metal([0.5, 0.49, 0.475], 0.45)
         };
         let flat = |s: Surface| {
             up.add_material(&Material {
@@ -306,11 +316,11 @@ impl GroundMaterials {
             }),
             chain_link: crate::palette::chain_link(up),
             girder: tinted(Surface::ConcretePanel, 0x9c968b, 1.0),
-            // Wheels brush the steel, so that a blue sky blurs into gray.
-            rail_head: up.add_material(&Material {
-                metallic: 0.65,
-                weathered: false,
-                ..Material::metal([0.5, 0.49, 0.475], 0.45)
+            rail_head: up.add_material(&steel),
+            rail_inlay: up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                order: 1,
+                ..steel
             }),
             rail_side: up.add_material(
                 &Material::tinted(Surface::MetalRusty, srgb(0x3b312b)).mapped(Mapping::Object),

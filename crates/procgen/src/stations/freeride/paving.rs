@@ -317,8 +317,11 @@ pub(crate) fn lay(
     ];
     l.shape(m.pad, rgb(0xa9b2c0), &drive, LIFT, street);
     let all = [[-46.0, -14.0], [92.0, -22.0], [92.0, 24.0], [-46.0, 6.0]];
-    let concrete = |t: &Triangle| walk(t) || t.ground == Ground::TrackSlab;
-    l.shape(m.pad, super::CONCRETE, &all, LIFT / 2.0, concrete);
+    l.shape(m.pad, super::CONCRETE, &all, LIFT / 2.0, walk);
+    let slab = [[-46.0, 0.0], [120.0, 20.0], [120.0, 32.0], [-46.0, 12.0]];
+    l.shape(m.pad, super::CONCRETE, &slab, LIFT / 2.0, |t| {
+        t.ground == Ground::TrackSlab
+    });
     for (color, field) in FIELDS {
         l.shape(m.unit, color, field, LIFT, walk);
     }
@@ -333,7 +336,7 @@ pub(crate) fn lay(
     for w in tracks.windows(2) {
         for rail in [-0.753, 0.753] {
             let o = DVec2::Y * rail;
-            l.line(m.sealant, white, w[0] + o, w[1] + o, 0.36, LINE - 0.001);
+            l.line(m.sealant, white, w[0] + o, w[1] + o, 0.28, LINE - 0.001);
         }
     }
     if !full {

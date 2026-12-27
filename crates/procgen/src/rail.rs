@@ -198,7 +198,11 @@ fn rails(chunks: &mut Chunks, l: &Line, i: usize, s: f32, open: bool, m: &Ground
     let mid = (l.p[i - 1] + l.p[i]) / 2.0;
     let at = |k: usize, o: f32, dz: f32| (l.p[k] + l.n[k] * o).extend(l.z[k] + dz);
     let across = |k: usize, o: f32, up: f32| (l.n[k] * o).extend(up).normalize();
-    let side_mat = if open { m.rail_side } else { m.rubber };
+    let (head, side_mat) = if open {
+        (m.rail_head, m.rail_side)
+    } else {
+        (m.rail_inlay, m.rubber)
+    };
     for rail in [RAIL, -RAIL] {
         // Slightly proud of the slab where the track is embedded.
         let lift = if open { 0.0 } else { 0.007 };
@@ -207,7 +211,7 @@ fn rails(chunks: &mut Chunks, l: &Line, i: usize, s: f32, open: bool, m: &Ground
             let (a, b) = (rail + half, rail - half);
             quad(
                 out,
-                m.rail_head,
+                head,
                 [
                     at(i - 1, b, lift),
                     at(i, b, lift),
