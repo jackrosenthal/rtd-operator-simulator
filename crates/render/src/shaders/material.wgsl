@@ -1478,7 +1478,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         case KIND_DECAL: {
             var wear = m.params.x;
             var worn = fine.r * 0.6 + fine.a * 0.4 + (height - 0.5) * 0.5;
-            if m.surfaces.x != NONE && s.retro > 0.0 {
+            let lines = m.surfaces.x != NONE && s.retro > 0.0;
+            if lines {
                 // Crews repaint some blocks each year, and tires thin the rest
                 // until the asphalt shows through.
                 let old = step(0.2, wear)
@@ -1488,12 +1489,11 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 let spot = smoothstep(0.4, 0.68, tile_noise(place / 40.0 + 0.23, pixel / 40.0).r);
                 // Gray paint lies in the path of wheels.
                 let rubbed = saturate((1.0 - v.color.g) / 0.3);
-                let used = old * mix(0.04, 0.12, spot) + 0.55 * rubbed * mix(0.6, 1.0, old);
+                let used = (old * mix(0.04, 0.12, spot) + 0.55 * rubbed * mix(0.6, 1.0, old)) * (1.0 + 1.5 * (thin - 0.64));
                 wear += select(0.42 * smoothstep(0.58, 0.76, thin), used, m.params.x >= 0.2);
-                // Paint leaves the tops of the stones first, so wear is grainy.
-                let grain = tile_noise(place * 2.0, pixel * 2.0);
-                worn = 0.5 + (grain.r * 0.6 + grain.a * 0.4 - 0.5) * 0.9 + (fine.r - 0.5) * 0.12
-                    + (0.5 - height) * 0.5 * saturate(1.6 - pixel * 60.0);
+                // Paint leaves the tops of the stones first, so wear is a fine speckle.
+                worn = 0.5 + (tile_noise(place * 2.0, pixel * 2.0).a - 0.48) * 0.8
+                    + (0.5 - height) * saturate(1.6 - pixel * 60.0);
                 s.alpha *= mix(0.94, mix(0.86, 0.7, spot), old) * (1.0 - 0.35 * rubbed);
                 s.albedo *= mix(1.0, 0.82, old * blot.g);
             }
@@ -1527,7 +1527,14 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 s.normal = normalize(n + vec3f((fine.gb - 0.5) * 0.7 + (lump.gb - 0.5) * 1.1, 0.0));
                 break;
             }
-            s.alpha *= v.color.a * mix(1.0, smoothstep(wear - 0.18, wear + 0.1, worn), step(0.001, wear));
+            var left = smoothstep(wear - 0.18, wear + 0.1, worn);
+            if lines {
+                // Straight in the noise, so that paint far away fades as much on
+                // average, and keeps its edges.
+                let share = 1.0 - smoothstep(0.3, 1.4, wear);
+                left = saturate(share + (worn - 0.5) * 5.0 * share * (1.0 - share));
+            }
+            s.alpha *= v.color.a * mix(1.0, left, step(0.001, wear));
             // Loose dirt lies under the snow.
             if m.surfaces.x == NONE && wear > 0.3 { s.alpha *= 1.0 - frame.snow_cover; }
         }
