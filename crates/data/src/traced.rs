@@ -2,6 +2,7 @@
 //! `docs/ARCHITECTURE.md` for the files.
 
 use std::borrow::Cow;
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
@@ -655,10 +656,10 @@ fn crossings(roads: &Roads, street: &Street, pieces: &[Piece]) -> Walks {
     }
     near.sort_by(|x, y| x.0.total_cmp(&y.0));
     for (_, j, after, s) in near {
-        if out.at.contains_key(&(j, after)) {
-            out.between.push(s);
+        if let Entry::Vacant(e) = out.at.entry((j, after)) {
+            e.insert(s);
         } else {
-            out.at.insert((j, after), s);
+            out.between.push(s);
         }
     }
     out
