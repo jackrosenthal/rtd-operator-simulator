@@ -624,8 +624,16 @@ impl World {
             } else {
                 0.0
             };
-            let right = lanes[i].map_or(0.0, |l| edge.lane_offset(l) as f64);
-            let mut line = slice(edge, start, end, right);
+            let flat = lanes[i].map_or(0.0, |l| edge.lane_offset(l) as f64);
+            let mut line = match lanes[i].zip(self.lanes.drift(e)) {
+                Some((lane, drift)) => slice(&finer(edge), start, end, |s| {
+                    // Evens out unsteady paint, and still meets the next edge.
+                    let reach = s.min(whole - s).clamp(0.0, EVEN);
+                    let near = [-1.0, -0.5, 0.0, 0.5, 1.0].map(|f| drift.lane(lane, s + f * reach));
+                    flat + near.iter().sum::<f64>() / near.len() as f64
+                }),
+                None => slice(&points(edge), start, end, |_| flat),
+            };
             line.dedup_by(|b, a| a.distance(*b) < 1e-3);
             lines.push(corners(line));
         }
@@ -734,6 +742,12 @@ fn corners(line: Vec<DVec3>) -> Vec<DVec3> {
     out
 }
 
+/// Meters between points where the lanes shift.
+const STEP: f64 = 4.0;
+
+/// Meters to each side over which to average the shift of a lane.
+const EVEN: f64 = 8.0;
+
 /// Edges at most this long may lie within an intersection.
 const SHORT: f64 = 20.0;
 
@@ -841,21 +855,37 @@ fn bend(a: &mut Vec<DVec3>, b: &mut Vec<DVec3>, room: [f64; 2]) -> Vec<DVec3> {
         .collect()
 }
 
-/// Points of an edge from one distance to another, in either order, shifted
-/// `right` meters to the right of the edge's own direction.
-fn slice(edge: &RoadEdge, start: f64, end: f64, right: f64) -> Vec<DVec3> {
-    let p = |i: usize| DVec3::from(edge.points[i].map(f64::from));
+fn points(edge: &RoadEdge) -> Vec<DVec3> {
+    let points = edge.points.iter();
+    points.map(|p| DVec3::from(p.map(f64::from))).collect()
+}
+
+/// The points of an edge, with more between those far apart.
+fn finer(edge: &RoadEdge) -> Vec<DVec3> {
+    let points = points(edge);
+    let mut out: Vec<DVec3> = points.first().copied().into_iter().collect();
+    for w in points.windows(2) {
+        let n = (w[0].distance(w[1]) / STEP).ceil().max(1.0) as usize;
+        out.extend((1..=n).map(|k| w[0].lerp(w[1], k as f64 / n as f64)));
+    }
+    out
+}
+
+/// Part of a line from one distance to another, in either order, shifted to the
+/// right of the line by the meters which `right` gives for a distance.
+fn slice(line: &[DVec3], start: f64, end: f64, right: impl Fn(f64) -> f64) -> Vec<DVec3> {
     let (lo, hi) = (start.min(end), start.max(end));
     let mut out = Vec::new();
     let mut last: Option<DVec2> = None;
     let mut at = 0.0;
-    for i in 1..edge.points.len() {
-        let (a, d) = (p(i - 1), p(i) - p(i - 1));
+    for w in line.windows(2) {
+        let (a, d) = (w[0], w[1] - w[0]);
         let length = d.truncate().length();
         if length < 1e-6 {
             continue;
         }
         let (f0, f1) = ((lo - at) / length, (hi - at) / length);
+        let gone = at;
         at += length;
         if f0 > 1.0 || f1 < 0.0 {
             continue;
@@ -865,12 +895,13 @@ fn slice(edge: &RoadEdge, start: f64, end: f64, right: f64) -> Vec<DVec3> {
             continue;
         }
         let side = DVec2::new(d.y, -d.x) / length;
+        let [here, there] = [f0, f1].map(|f| right(gone + f * length));
         let from = match last.replace(side) {
             // The shifted lines meet at one point.
             Some(before) if before.angle_to(side).abs() < 2.0 => {
                 out.pop();
                 let corner = (before + side) / (1.0 + before.dot(side));
-                let meet = (a + d * f0).truncate() + corner * right;
+                let meet = (a + d * f0).truncate() + corner * here;
                 // Inside a bend, the shift may turn short segments around.
                 let backward = |q: &DVec3| {
                     let step = meet - q.truncate();
@@ -883,8 +914,8 @@ fn slice(edge: &RoadEdge, start: f64, end: f64, right: f64) -> Vec<DVec3> {
             }
             _ => side,
         };
-        out.push(a + d * f0 + (from * right).extend(0.0));
-        out.push(a + d * f1 + (side * right).extend(0.0));
+        out.push(a + d * f0 + (from * here).extend(0.0));
+        out.push(a + d * f1 + (side * there).extend(0.0));
     }
     if start > end {
         out.reverse();

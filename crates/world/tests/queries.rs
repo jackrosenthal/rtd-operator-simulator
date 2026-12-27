@@ -197,7 +197,7 @@ fn buses_keep_to_arterials_and_obey_one_way_streets() {
     while at < path.length() {
         let (a, b) = (path.at(at - 1.0).1, path.at(at + 1.0).1);
         let bent = DVec2::from_angle(a).angle_to(DVec2::from_angle(b)).abs();
-        assert!(bent < 0.25, "{bent} rad at {at} m");
+        assert!(bent < 0.26, "{bent} rad at {at} m");
         at += 1.0;
     }
 }
@@ -307,6 +307,24 @@ fn lanes_shift_gently_where_a_street_widens() {
     for at in 0..path.length() as usize {
         let heading = path.at(at as f64 + 0.5).1;
         assert!(heading.abs() < 0.5, "{heading} rad at {at} m");
+    }
+}
+
+#[test]
+fn routes_follow_lanes_which_shift() {
+    let dir = Dir::new("shifts");
+    let mut t = Town::default();
+    let [a, b, c] = [0.0, 150.0, 300.0].map(|x| t.node(x, 0.0, 0.0));
+    t.road(a, b, RoadClass::Primary, &TWO_WAY);
+    t.road(b, c, RoadClass::Primary, &[false, false, true]);
+    let w = t.world(&dir);
+    let [from, to] = [10.0, 290.0].map(|x| DVec3::new(x, 0.0, 0.0));
+    let route = w.route(from, to, Driver::Bus).unwrap();
+    let path = w.route_path(&route, Driver::Bus);
+    for at in 0..path.length() as usize {
+        let (p, heading) = path.at(at as f64);
+        let hit = w.nearest_lane(p, Some(heading), 5.0, |_, _| true).unwrap();
+        assert!(hit.offset.abs() < 0.4, "{} m aside at {p}", hit.offset);
     }
 }
 

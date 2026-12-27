@@ -11,13 +11,14 @@ use jiff::civil::Date;
 use rtd_core::network::*;
 use rtd_core::{files, pack};
 use rtd_schedule::calendar;
+use rtd_world::surface::ribbon::Drift;
 use rtd_world::{Driver, RoadPath, StreamConfig, World};
 use rustc_hash::FxHasher;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 /// Bump when the same places and roads give other ways.
-const VERSION: u32 = 16;
+const VERSION: u32 = 17;
 /// Meters between the lane's center and a stop: the least leaves the bus clear
 /// of whoever waits, and the most is how far a bus pulls over.
 const ASIDE: (f64, f64) = (1.95, 4.5);
@@ -86,10 +87,15 @@ fn curb(world: &World, path: &RoadPath, dist: f64, place: DVec3) -> DVec3 {
         .lane_for(p, Some(heading), Driver::Bus)
         .map_or(3.0, |hit| {
             let edge = &world.roads.edges[hit.edge.ix()];
-            let half = f64::from(edge.width()) / 2.0;
-            let lane = f64::from(edge.lane_offset(hit.lane));
-            let forward = edge.lanes[hit.lane].forward;
-            half - if forward { lane } else { -lane }
+            let drift = Drift::new(&world.roads, hit.edge);
+            let sides = |lane| drift.sides(edge, lane, hit.dist);
+            let (left, right) = sides(hit.lane);
+            let middle = (left + right) / 2.0;
+            if edge.lanes[hit.lane].forward {
+                sides(edge.lanes.len() - 1).1 - middle
+            } else {
+                middle - sides(0).0
+            }
         });
     let left = DVec2::from_angle(heading).perp();
     let aside = (p - place).truncate().dot(left);

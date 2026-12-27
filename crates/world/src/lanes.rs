@@ -45,7 +45,7 @@ struct Segment {
 pub(crate) struct LaneIndex {
     segments: Vec<Segment>,
     grid: Grid,
-    /// Edges whose lanes taper to meet a wider road.
+    /// Edges whose lanes are traced, or taper to meet a wider road.
     drifts: FxHashMap<u32, Drift>,
 }
 
@@ -97,6 +97,11 @@ impl LaneIndex {
             segments,
             drifts,
         }
+    }
+
+    /// How the lanes of an edge shift, where they do.
+    pub fn drift(&self, edge: EdgeIx) -> Option<&Drift> {
+        self.drifts.get(&edge.0)
     }
 
     pub fn nearest(
