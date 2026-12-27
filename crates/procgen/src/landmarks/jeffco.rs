@@ -859,6 +859,7 @@ pub fn garage(s: &mut Stage) {
     if !s.far() {
         shelter(s);
         cabinets(s);
+        signal_house(s);
     }
 }
 
@@ -1488,11 +1489,10 @@ fn shelter(s: &mut Stage) {
 /// Steel cabinets for signals, painted with hills in purple and green.
 fn cabinets(s: &mut Stage) {
     let along = Vec2::new(0.84, -0.54);
-    for (at, size, painted) in [
-        ([-65.9, -7.1], [5.6, 2.9, 3.0], true),
-        ([-71.1, -4.8], [1.9, 2.0, 2.1], true),
-        ([-74.0, -2.2], [3.2, 2.4, 2.5], true),
-        ([-75.6, -16.5], [4.0, 2.9, 2.8], false),
+    for (at, size) in [
+        ([-65.9, -7.1], [5.6, 2.9, 3.0]),
+        ([-71.1, -4.8], [1.9, 2.0, 2.1]),
+        ([-74.0, -2.2], [3.2, 2.4, 2.5]),
     ] {
         let o = Vec2::from(at);
         let z = s.ground(o);
@@ -1500,14 +1500,14 @@ fn cabinets(s: &mut Stage) {
         let (x, y) = (along * w / 2.0, along.perp() * d / 2.0);
         let ring = [o - x - y, o + x - y, o + x + y, o - x + y];
         let gray = s.paint(0xa9adb0);
-        let sky = if painted { s.paint(0xb4c8ea) } else { gray };
+        let sky = s.paint(0xb4c8ea);
         s.b.floor(gray, &polygon(&ring), z + h, true);
         for i in 0..4 {
             let (a, e) = (ring[i], ring[(i + 1) % 4]);
             let f = upright(a, e).moved(0.0, z, 0.0);
             let len = a.distance(e);
             s.b.rect(sky, &f, 0.0, len, -0.3, h, 0.0);
-            if !painted || !s.near() {
+            if !s.near() {
                 continue;
             }
             for (color, base, swing, out) in
@@ -1526,6 +1526,65 @@ fn cabinets(s: &mut Stage) {
                 }
             }
         }
+    }
+}
+
+/// Aluminum house for signal equipment between the tracks, its long side
+/// across them.
+fn signal_house(s: &mut Stage) {
+    let o = Vec2::new(-75.0, -17.0);
+    let along = Vec2::new(0.504, 0.864);
+    let [w, d, eave, rise]: [f32; 4] = [3.06, 2.46, 2.05, 0.35];
+    let z = s.ground(o) + 0.25;
+    let metal = s.tint(Surface::MetalBrushed, 0xb6b8b9);
+    let seam = s.tint(Surface::MetalBrushed, 0x8c8f91);
+    let dark = s.paint(0x2b2d2f);
+    let (x, y) = (along * w / 2.0, along.perp() * d / 2.0);
+    let ring = [o - x - y, o + x - y, o + x + y, o - x + y];
+    let [east, north, west, south] = std::array::from_fn(|i| {
+        let f = upright(ring[i], ring[(i + 1) % 4]);
+        f.moved(0.0, z, 0.0)
+    });
+    s.b.floor(dark, &polygon(&ring), z, false);
+    for (f, len) in [(&east, w), (&north, d), (&west, w), (&south, d)] {
+        // Skids
+        s.b.bar(dark, f, 0.1, len - 0.1, -0.5, 0.0, -0.2, -0.1, 0);
+        s.b.rect(metal, f, 0.0, len, 0.0, eave, 0.0);
+        if s.near() {
+            let n = (len / 0.44).round() as usize;
+            for i in 1..n {
+                let u = len * i as f32 / n as f32;
+                s.b.bar(seam, f, u - 0.012, u + 0.012, 0.0, eave, 0.0, 0.012, 0);
+            }
+        }
+    }
+    for f in [&north, &south] {
+        let gable = [
+            f.at(0.0, eave, 0.0),
+            f.at(d, eave, 0.0),
+            f.at(d / 2.0, eave + rise, 0.0),
+        ];
+        s.b.tri(metal, gable);
+    }
+    let drop = 0.06 * rise / (d / 2.0);
+    for f in [&east, &west] {
+        let roof = [
+            f.at(-0.05, eave - drop, 0.06),
+            f.at(w + 0.05, eave - drop, 0.06),
+            f.at(w + 0.05, eave + rise, -d / 2.0),
+            f.at(-0.05, eave + rise, -d / 2.0),
+        ];
+        s.b.quad(metal, roof);
+    }
+    if s.near() {
+        for u in [d / 2.0 - 0.2, d / 2.0 + 0.2] {
+            let v = eave + 0.03;
+            s.b.bar(metal, &north, u - 0.12, u + 0.12, v, v + 0.16, 0.0, 0.1, 0);
+        }
+        let [l, r] = [d / 2.0 - 0.45, d / 2.0 + 0.45];
+        s.b.bar(seam, &south, l - 0.04, r + 0.04, 0.02, 1.96, 0.0, 0.02, 0);
+        s.b.bar(metal, &south, l, r, 0.06, 1.92, 0.0, 0.035, 0);
+        s.b.bar(dark, &south, r - 0.12, r - 0.08, 0.9, 1.1, 0.03, 0.08, 0);
     }
 }
 
