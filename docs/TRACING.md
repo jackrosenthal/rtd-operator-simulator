@@ -70,7 +70,9 @@ Lanes are `drive`, `bus`, `bike`, `parking`, `center` (two-way left turns),
 `express`, `median` (raised), and `shoulder` (painted medians, buffers, and
 paved strips).  Write `>` before a lane whose traffic runs to the right on the
 sheet, and `<` before one which runs to the left.  `median` and `center` have
-neither.  Painted buffers take the direction of the lanes beside them.
+neither.  Painted buffers take the direction of the lanes beside them.  The game
+paints slanted bars into a `shoulder` between a traffic lane and a bike lane, so
+count unpainted pavement there as part of the bike lane.
 
 Turns follow the lane as the arrows show them: `>drive:left`,
 `<drive:through+right`.  A lane without arrows gets no turns, except one which
