@@ -73,9 +73,17 @@ sheet, and `<` before one which runs to the left.  `median` and `center` have
 neither.  Painted buffers take the direction of the lanes beside them.
 
 Turns follow the lane as the arrows show them: `>drive:left`,
-`<drive:through+right`.  A lane without arrows gets no turns.  `green` and `red` in
-the same place mark a bike lane or a bus lane with that color from end to end:
-`>bike:green`, `>bus:left+red`.
+`<drive:through+right`.  A lane without arrows gets no turns, except one which
+leads only to a turn, e.g., a pocket before the first arrow: write `:left` or
+`:right` there.
+
+`green` and `red` in the same place mark a bike lane or a bus lane with that color
+from end to end: `>bike:green`, `>bus:left+red`.  A green lane with `dots` on a
+side gets green bars instead, as where cars cross the lane.
+
+At the curb, write `parking` where cars may park, and `shoulder` at bus stops and
+near corners.  `bus` is for lanes which paint or signs give to buses, and for bays
+at least 3 m wide.
 
 ### Places by hand
 

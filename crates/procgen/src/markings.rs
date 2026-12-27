@@ -34,6 +34,9 @@ const GAP: f64 = 9.0;
 /// Length of the dots which lead through an intersection, and between them.
 const DOT: f64 = 0.6;
 const DOT_GAP: f64 = 1.3;
+/// Green bars of a bike lane which cars cross.
+const BAR: f64 = 0.6;
+const BAR_GAP: f64 = 1.8;
 /// Colored lanes lie below the lines.
 const LIFT_LANE: f32 = 0.003;
 const LIFT_LINE: f32 = 0.006;
@@ -1405,7 +1408,17 @@ fn edge(
             }
             LaneKind::Bike if l.turns & GREEN != 0 => {
                 let half = |s| sides(i, s);
-                painter.band(m.green_lane, r, span, half, LIFT_LANE);
+                // Bars where cars cross the lane.
+                let crossed =
+                    (e.traced.as_ref()).is_some_and(|t| t.paint[i..=i + 1].contains(&Paint::Dots));
+                let mut s = span.0;
+                while crossed && s + BAR < span.1 {
+                    painter.band(m.green_lane, r, (s, s + BAR), half, LIFT_LANE);
+                    s += BAR + BAR_GAP;
+                }
+                if !crossed {
+                    painter.band(m.green_lane, r, span, half, LIFT_LANE);
+                }
                 // Dashes lead through an intersection.
                 for (n, from, to) in [(e.from, 0.0, span.0), (e.to, span.1, len)] {
                     let on = continuation(g, ix, n).is_some_and(|o| {
