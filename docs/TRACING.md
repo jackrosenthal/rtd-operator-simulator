@@ -103,6 +103,8 @@ e.g., below a bridge, add `=`: `dash@=-3.4`, `curb@=-9.2/-11`.
 
 End the rows at the stop bars or where the curbs turn away, and begin again on
 the other side.  The lanes cross a break of up to 45 m by themselves.
+The game draws paint and medians only where rows run, and leaves out crosswalks:
+where lines run on past a side street, run the rows on, too.
 
 ### Other lines
 
@@ -111,7 +113,7 @@ the other side.  The lanes cross a break of up to 45 m by themselves.
 | `stop > 49.8` | Stop bar of the `>` lanes at 49.8 m; `231.7/228.8` gives both ends of a slanted bar, upper end first |
 | `walk 239/234.5` | Middle of a crosswalk at the upper and the lower curb |
 | `yield > 2070` | Row of white triangles before a crosswalk |
-| `island 439,-10 452,-9.9 454.5,-11.5` | Corners of an island beside the lanes, as meters along and to the left |
+| `island 439,-10 452,-9.9 454.5,-11.5` | Corners of a raised island beside the lanes, as meters along and to the left |
 | `photo esri 676 1628 aligned` | Uses the newer photo there.  `aligned` moves that photo onto DRAPP's, from which it lies up to 0.9 m off |
 | `shift -0.35`, `shift 0 800 -0.35` | How far the curbs of the survey lie from those in the photo, to the left, where the program finds a wrong value |
 | `half 26` | Meters to look at on each side, 20 unless given |

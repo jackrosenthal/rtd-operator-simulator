@@ -7,7 +7,7 @@ use glam::DVec2;
 use rtd_core::world::*;
 
 use super::SurfaceBuilder;
-use super::crosswalk::{Leg, Outward, Walk, crosswalks, traced_stop, way};
+use super::crosswalk::{Leg, Outward, Stripes, Walk, crosswalks, traced_stop, way};
 use super::ribbon::{self, continuation, minor, smooth, street, xy};
 use super::ways::{Side, crossed};
 
@@ -211,6 +211,18 @@ impl Arm {
         self.crosswalk.map_or(self.trim, |w| {
             let (_, t, half) = self.path.at(w.at);
             w.clear(half, t)
+        })
+    }
+
+    /// The crosswalk as seen from the closer end of an edge of the chain, which
+    /// begins `base` meters outward.
+    pub fn stripes(&self, outward: bool, base: f64) -> Option<Stripes> {
+        let w = self.crosswalk?;
+        let (_, t, _) = self.path.at(w.at);
+        let left = w.across.dot(t) / w.across.dot(t.perp()).max(0.5);
+        Some(Stripes {
+            at: w.at - base,
+            slope: if outward { -left } else { left },
         })
     }
 

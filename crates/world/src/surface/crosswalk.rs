@@ -55,6 +55,41 @@ impl Walk {
     }
 }
 
+/// Stripes as seen from one end of an edge.
+#[derive(Clone, Copy, Debug)]
+pub struct Stripes {
+    /// Meters from the end to the middle, on the centerline.
+    pub at: f64,
+    /// Meters farther from the end for each meter to the right.
+    pub slope: f64,
+}
+
+impl Stripes {
+    /// Parts of `span`, on an edge of length `len`, which leave out the stripes
+    /// `x` meters right of the centerline.  `ends` are those near `from` and `to`.
+    pub fn leave(
+        ends: [Option<Self>; 2],
+        len: f64,
+        span: (f64, f64),
+        x: impl Fn(f64) -> f64,
+    ) -> Vec<(f64, f64)> {
+        const BESIDE: f64 = 0.4;
+        let mut out = vec![span];
+        for (k, w) in ends.into_iter().enumerate() {
+            let Some(w) = w else { continue };
+            let place = |d: f64| if k == 0 { d } else { len - d };
+            let at = place(w.at + w.slope * x(place(w.at).clamp(0.0, len)));
+            let half = (CROSSWALK_WIDTH / 2.0 + BESIDE) * w.slope.hypot(1.0);
+            out = out
+                .into_iter()
+                .flat_map(|(a, b)| [(a, b.min(at - half)), (a.max(at + half), b)])
+                .filter(|(a, b)| b > a)
+                .collect();
+        }
+        out
+    }
+}
+
 /// Meters past the shared pavement within which a mapped crosswalk belongs to
 /// the intersection.
 const NEAR: f64 = 16.0;

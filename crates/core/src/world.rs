@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::geo::TileId;
@@ -195,7 +196,14 @@ pub struct Traced {
     pub borders: Vec<f32>,
     /// Near `from` and near `to`.
     pub stops: [Vec<Bar>; 2],
+    /// Rows of triangles where traffic yields.
+    pub yields: [Vec<Bar>; 2],
     pub crosswalks: [Option<Bar>; 2],
+    /// Meters from both ends which the trace leaves without paint and medians,
+    /// e.g., inside an intersection.
+    pub open: [f32; 2],
+    /// Corners of raised islands beside the lanes, in world meters.
+    pub islands: Vec<Vec<Vec2>>,
 }
 
 /// A stop bar or a crosswalk, traced from aerial photos.
@@ -224,6 +232,13 @@ impl Bar {
 }
 
 impl Traced {
+    /// The part of an edge of length `len` for which the trace shows lanes.
+    pub fn shown(&self, len: f64) -> (f64, f64) {
+        let [a, b] = self.open.map(f64::from);
+        let a = a.min(len);
+        (a, (len - b).max(a))
+    }
+
     /// Where traffic stops near both ends of the edge.
     pub fn stop(&self) -> [Option<f64>; 2] {
         let far = |b: &Vec<Bar>| b.iter().map(Bar::middle).max_by(f64::total_cmp);

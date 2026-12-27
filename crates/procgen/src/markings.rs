@@ -11,7 +11,7 @@ use rtd_core::geo::project;
 use rtd_core::world::*;
 use rtd_core::{assets, geo};
 use rtd_render::{MaterialId, MeshData};
-use rtd_world::surface::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
+use rtd_world::surface::crosswalk::{CROSSWALK_WIDTH, Crosswalk, Stripes};
 use rtd_world::surface::junction::{Arm, STOP_WIDTH};
 use rtd_world::surface::ribbon::{
     self, Drift, Ribbon, VERGE, against, continuation, length, street, xy,
@@ -67,6 +67,8 @@ struct End {
     solid: f64,
     /// The crosswalk's near and far side.
     walk: Option<(f64, f64)>,
+    /// The same crosswalk, which may lie at an angle.
+    stripes: Option<Stripes>,
 }
 
 /// Length of a red panel, and between panels' centers.
@@ -201,6 +203,7 @@ impl Plan {
                     let half = a.clear() + 0.3 - c.at;
                     (c.at - half - base, c.at + half - base)
                 });
+                end.stripes = a.stripes(outward, base);
                 match a.stop {
                     Some(s) if s < base => end.past = Some(s - base),
                     Some(s) if s < base + len => end.stop = Some(s - base),
@@ -237,6 +240,10 @@ impl Plan {
                     if street(r.class) && if at_from { r.from } else { r.to } == n {
                         let k = ends.entry((e, at_from)).or_default();
                         k.clear = k.clear.max(CROSSWALK_WIDTH / 2.0 + 0.6);
+                        k.stripes = Some(Stripes {
+                            at: 0.0,
+                            slope: 0.0,
+                        });
                         let stops = r.traced.as_ref().map(|t| t.stop());
                         if let Some(s) = stops.and_then(|s| s[usize::from(!at_from)]) {
                             k.stop = Some(s - STOP_WIDTH / 2.0);
@@ -1081,8 +1088,9 @@ pub fn paint(
         let inner = from.junction.is_some() && from.junction == to.junction;
         let crossed = || [e.from, e.to].iter().any(|&n| against(g, ix, n).is_some());
         let on = || rebuilt(e) && (!signaled(g, e) || offset(g, &plan.platforms, ix));
+        let shown = || e.traced.is_some() && !rebuilt(e);
         let marked = street(e.class)
-            && (!inner || crossed() || on())
+            && (!inner || crossed() || on() || shown())
             && matches!(e.surface, Surface::Asphalt | Surface::Concrete)
             && b.part(ix) == part;
         if marked {
@@ -1372,6 +1380,22 @@ fn beside_platform(
     }
 }
 
+/// A row of triangles from one point to the other, which point at the traffic
+/// that comes along `dir`.
+fn teeth(painter: &mut Painter, paint: MaterialId, ends: [DVec2; 2], dir: DVec2) {
+    const PITCH: f64 = 0.7;
+    const TOOTH: f64 = 0.5;
+    const DEEP: f64 = 0.75;
+    let middle = ends[0].midpoint(ends[1]);
+    let along = (ends[1] - ends[0]).normalize_or_zero();
+    let count = (ends[0].distance(ends[1]) / PITCH).floor();
+    for k in 0..count as u32 {
+        let c = middle + along * (f64::from(k) - (count - 1.0) / 2.0) * PITCH;
+        let side = dir.perp() * TOOTH / 2.0;
+        painter.polygon(paint, &[c - side, c + side, c - dir * DEEP], LIFT_LINE);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn edge(
     painter: &mut Painter,
@@ -1394,11 +1418,18 @@ fn edge(
     if !(0..=(len / 60.0) as usize + 1).any(|k| near(k as f64 * 60.0)) {
         return;
     }
+    // Leads through an intersection, where only the trace shows the paint.
+    let junction = |n: NodeIx| g.nodes[n.ix()].junction;
+    let inner =
+        e.traced.is_some() && junction(e.from).is_some() && junction(e.from) == junction(e.to);
     let ends = [plan.end(ix, true), plan.end(ix, false)];
     let start = ends[0].clear.min(len);
     let span = (start, (len - ends[1].clear).max(start));
     // Lines lead on through lanes which cross against these.
-    let against = [e.from, e.to].map(|n| against(g, ix, n));
+    let against = match e.traced {
+        Some(_) => [None, None],
+        None => [e.from, e.to].map(|n| against(g, ix, n)),
+    };
     let across: Vec<Beside> = against
         .iter()
         .flatten()
@@ -1474,6 +1505,7 @@ fn edge(
             );
         }
     }
+    let span = e.traced.as_ref().map_or(span, |t| t.shown(len));
     let concrete = broadway::concrete(xy(e.points[e.points.len() / 2]));
     // Colored lanes first, below the lines.
     for (i, l) in e.lanes.iter().enumerate() {
@@ -1495,7 +1527,7 @@ fn edge(
                     );
                 }
             }
-            LaneKind::Bus if painted(e) && denver || l.turns & RED != 0 => {
+            LaneKind::Bus if painted(e) && denver && e.traced.is_none() || l.turns & RED != 0 => {
                 painter.mapped_band(m.red_lane, r, span, |s| sides(i, s), LIFT_LANE, &uv, paved);
             }
             LaneKind::Bike if l.turns & GREEN != 0 => {
@@ -1513,7 +1545,7 @@ fn edge(
                 }
                 // Dashes lead through an intersection.
                 for (n, from, to) in [(e.from, 0.0, span.0), (e.to, span.1, len)] {
-                    let on = continuation(g, ix, n).is_some_and(|o| {
+                    let on = continuation(g, ix, n).filter(|_| !inner).is_some_and(|o| {
                         g.edges[o.ix()].lanes.iter().any(|l| l.turns & GREEN != 0)
                     });
                     let mut s = from + 0.6;
@@ -1523,7 +1555,7 @@ fn edge(
                     }
                 }
             }
-            LaneKind::Bike if full => {
+            LaneKind::Bike if full && e.traced.is_none() => {
                 // Green where turning traffic crosses the lane.
                 let arrive = if l.forward { ends[1] } else { ends[0] };
                 if arrive.signal && against[usize::from(l.forward)].is_none() {
@@ -1588,27 +1620,38 @@ fn edge(
         _ => FAST,
     };
     let measured = r.p.iter().any(|p| boulder::lined(p + plan.origin));
-    // Traced lines end at the stop bars, which may lie at an angle.
-    let up_to_bars = |border: usize| {
-        let Some(t) = &e.traced else { return span };
+    // Traced lines leave out crosswalks, and end at the stop bars, which may lie
+    // at an angle.
+    let parts = |border: usize| {
+        const SLANT: f64 = 8.0;
+        let Some(t) = &e.traced else {
+            return vec![span];
+        };
+        if span.1 <= span.0 {
+            return vec![];
+        }
         let [a, b] = [(0, span.0), (1, len - span.1)].map(|(k, clear)| {
             let x = t.border(border, if k == 0 { clear } else { len - clear });
-            let over = |b: &&Bar| b.x[0] - 0.4 < x as f32 && b.x[1] + 0.4 > x as f32;
+            let over = |b: &&Bar| {
+                let ends = clear > 0.5 && (b.middle() - clear).abs() < SLANT;
+                ends && b.x[0] - 0.4 < x as f32 && b.x[1] + 0.4 > x as f32
+            };
             let bar = t.stops[k].iter().find(over);
             bar.map_or(clear, |b| (b.at(x) + STOP_WIDTH / 2.0).clamp(0.0, len))
         });
-        (a, (len - b).max(a))
+        let crossed = ends.map(|e| e.stripes);
+        Stripes::leave(crossed, len, (a, (len - b).max(a)), |s| t.border(border, s))
     };
     let strip = ribbon::spread(e).is_some() && middle_bus(e, 0);
     if strip {
         let panels = panels(len, ends, true);
         beside_platform(painter, g, ix, r, drift, span, &panels, white);
     }
-    for i in 0..e.lanes.len().saturating_sub(1) {
+    let borders = 0..e.lanes.len().saturating_sub(1);
+    for (i, span) in borders.flat_map(|i| parts(i + 1).into_iter().map(move |s| (i, s))) {
         if strip && i < 2 {
             continue;
         }
-        let span = up_to_bars(i + 1);
         let (style, yellow) = between(e, i);
         if turns && yellow {
             continue;
@@ -1840,7 +1883,6 @@ fn edge(
         .flat_map(|t| [(0, 0), (t.paint.len() - 1, t.paint.len() - 2)])
     {
         let t = e.traced.as_ref().expect("filtered");
-        let span = up_to_bars(border);
         let (style, yellow) = traced(e, t, border);
         let paint = if yellow { yellow_paint } else { white };
         let at = |s: f64| {
@@ -1854,8 +1896,10 @@ fn edge(
         };
         let w = if style == Style::Wide { WIDE } else { width };
         for o in offsets {
-            let line = |s: f64| (at(s) + o - w / 2.0, at(s) + o + w / 2.0);
-            painter.band(paint, r, span, line, LIFT_LINE);
+            for span in parts(border) {
+                let line = |s: f64| (at(s) + o - w / 2.0, at(s) + o + w / 2.0);
+                painter.band(paint, r, span, line, LIFT_LINE);
+            }
         }
     }
 
@@ -1974,21 +2018,18 @@ fn edge(
                 let corners = corners.map(|((x, s), w)| spot(x, s + w).0);
                 painter.polygon(white, &corners, LIFT_LINE);
             }
+            for bar in t.yields[usize::from(forward)].iter().filter(|_| full) {
+                let [a, b] = [0, 1].map(|k| spot(f64::from(bar.x[k]), f64::from(bar.s[k])));
+                teeth(painter, white, [a.0, b.0], a.1);
+            }
         } else if control == Control::Yield
             && let Some(stop) = end.stop
             && full
         {
-            // A row of teeth which point at traffic.
-            const TOOTH: f64 = 0.5;
-            const DEEP: f64 = 0.75;
             for &i in arriving.iter().filter(|&&i| travel(e.lanes[i].kind)) {
                 let (p, dir) = place(i, stop);
-                let count = (f64::from(e.lanes[i].width) / 0.7).floor();
-                for k in 0..count as u32 {
-                    let c = p + dir.perp() * (f64::from(k) - (count - 1.0) / 2.0) * 0.7;
-                    let side = dir.perp() * TOOTH / 2.0;
-                    painter.polygon(white, &[c - side, c + side, c - dir * DEEP], LIFT_LINE);
-                }
+                let side = dir.perp() * f64::from(e.lanes[i].width) / 2.0;
+                teeth(painter, white, [p - side, p + side], dir);
             }
         } else if let Some(stop) = end.stop
             && (end.signal || e.class <= RoadClass::Tertiary)
@@ -2015,7 +2056,10 @@ fn edge(
         if !full {
             continue;
         }
-        let reach = |d: f64| (-1.0..len - 1.0).contains(&d);
+        let reach = |d: f64| {
+            let shown = e.traced.is_none() || (span.0..span.1).contains(&at(d));
+            (-1.0..len - 1.0).contains(&d) && shown
+        };
         for &i in &arriving {
             let l = &e.lanes[i];
             let first = stop_at(i).unwrap_or(end.clear) + STOP_WIDTH;
@@ -2060,7 +2104,7 @@ fn edge(
                 for k in 0..=count {
                     // Traffic reads the nearer word first.
                     let d = len - 14.0 - k as f64 * 75.0;
-                    if d > first + 40.0 || (k == 0 && d > first + 12.0) {
+                    if (d > first + 40.0 || (k == 0 && d > first + 12.0)) && reach(d) {
                         let (p, f) = place(i, d);
                         painter.stamp(white, &glyphs::word("BUS", 1.8, 2.4), p, f);
                         painter.stamp(white, &glyphs::word("ONLY", 2.0, 2.4), p + f * 5.0, f);
@@ -2077,7 +2121,7 @@ fn edge(
                     let (p, f) = place(i, d);
                     let walled = mccaslin::walled((p + plan.origin).as_vec2());
                     let clear = [0.0, 2.5, 5.0].iter().all(|k| !crossed(p + f * *k));
-                    if d > first + 4.0 && !walled && clear {
+                    if d > first + 4.0 && !walled && clear && reach(d) {
                         painter.stamp(white, &glyphs::bicycle(), p, f);
                         let head = glyphs::arrow(TURN_THROUGH);
                         painter.stamp(white, &head, p + f * 2.6, f);

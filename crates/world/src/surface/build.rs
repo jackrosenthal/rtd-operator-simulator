@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use glam::{DVec2, DVec3, Vec3};
+use glam::{DVec2, DVec3, Vec2, Vec3};
 use rtd_core::curbs::Curb;
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::underpasses::Cover;
@@ -11,7 +11,7 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
-use super::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
+use super::crosswalk::{CROSSWALK_WIDTH, Crosswalk, Stripes};
 use super::cut::{self, Cut};
 use super::field::{
     Apron, BALLAST, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, Span, TRACKWAY, Track,
@@ -1751,6 +1751,7 @@ impl Inputs<'_> {
         // Meters to leave open at the ends of edges, and whether the end is
         // the start of the edge.
         let mut open: HashMap<(EdgeIx, bool), f64> = HashMap::new();
+        let mut stripes: HashMap<(EdgeIx, bool), Stripes> = HashMap::new();
         let mut js: Vec<JunctionIx> = nodes
             .iter()
             .filter_map(|n| g.nodes[n.ix()].junction)
@@ -1759,6 +1760,14 @@ impl Inputs<'_> {
         js.dedup();
         for arm in js.iter().flat_map(|&j| self.builder.arms(j)) {
             let mut clear = platform::clear(arm);
+            let mut base = 0.0;
+            for &(e, outward) in &arm.chain {
+                let len = super::ribbon::length(&g.edges[e.ix()]);
+                if let Some(w) = arm.stripes(outward, base).filter(|w| w.at < len) {
+                    stripes.entry((e, outward)).or_insert(w);
+                }
+                base += len;
+            }
             for &(e, outward) in &arm.chain {
                 if clear <= 0.0 {
                     break;
@@ -1780,7 +1789,11 @@ impl Inputs<'_> {
             };
             let junction = |n: NodeIx| g.nodes[n.ix()].junction;
             let inner = junction(e.from).is_some() && junction(e.from) == junction(e.to);
-            if inner || super::ribbon::platform(e).is_some() {
+            if inner && e.traced.is_none() || super::ribbon::platform(e).is_some() {
+                continue;
+            }
+            if let Some(t) = &e.traced {
+                self.traced_islands(ix, r, t, &stripes, &mut out, &mut slim);
                 continue;
             }
             let clear = |node, start| {
@@ -1788,39 +1801,13 @@ impl Inputs<'_> {
                 open.get(&(ix, start)).map_or(least, |d| d.max(least))
             };
             let (from, to) = (clear(e.from, true), clear(e.to, false));
-            if let Some(t) = &e.traced
-                && t.paint[0] == Paint::Curb
-                && r.one_way
-                && e.lanes[0].forward
-            {
-                const WIDTH: f64 = 0.42;
-                let clear = |node: NodeIx, start| {
-                    let crossed = g.nodes[node.ix()].crosswalk;
-                    let least = if crossed { CROSSWALK_WIDTH / 2.0 } else { -1.0 };
-                    open.get(&(ix, start)).copied().unwrap_or(least)
-                };
-                let (from, to) = (clear(e.from, true), clear(e.to, false));
-                let on = (0..r.p.len()).filter(|&k| r.s[k] > from && r.s[k] < r.len() - to);
-                let side = |past: f64| {
-                    let at = |k: usize| r.center(k) - r.n[k] * (t.border(0, r.s[k]) - past);
-                    on.clone().map(at).collect::<Vec<_>>()
-                };
-                let (near, far) = (side(0.0), side(WIDTH));
-                if near.len() > 1 {
-                    slim.push(shape(far.into_iter().chain(near.into_iter().rev())));
-                }
-            }
             for (i, l) in e.lanes.iter().enumerate() {
                 if l.kind != LaneKind::Median {
                     continue;
                 }
                 // Meters of pavement left on each side; a slim island only
                 // parts a bike lane from the street.
-                let inset = match () {
-                    _ if e.traced.is_some() => 0.0,
-                    _ if l.width < 1.2 => 0.1,
-                    _ => 0.3,
-                };
+                let inset = if l.width < 1.2 { 0.1 } else { 0.3 };
                 // The lanes on both sides leave the room.
                 let side = |j: Option<usize>, sign: f64, s: f64| {
                     let (j, sign) = match j.filter(|&j| j < e.lanes.len()) {
@@ -1846,6 +1833,70 @@ impl Inputs<'_> {
             }
         }
         (out, slim)
+    }
+
+    /// Medians and islands of one edge, from where the trace shows them to where
+    /// the trace ends them.
+    fn traced_islands(
+        &self,
+        ix: EdgeIx,
+        r: &Ribbon,
+        t: &Traced,
+        stripes: &HashMap<(EdgeIx, bool), Stripes>,
+        out: &mut Vec<Contour>,
+        slim: &mut Vec<Contour>,
+    ) {
+        /// Width of the strip on the left of a half.
+        const WIDTH: f64 = 0.42;
+        /// Narrowest median with curbs, in meters.
+        const LEAST: f64 = 0.3;
+        let e = &self.builder.roads.edges[ix.ix()];
+        let len = r.len();
+        let ends = [(e.from, true), (e.to, false)].map(|(node, start)| {
+            let crossed = self.builder.midblock(node).is_some();
+            let here = crossed.then_some(Stripes {
+                at: 0.0,
+                slope: 0.0,
+            });
+            here.or(stripes.get(&(ix, start)).copied())
+        });
+        let strip = |sides: &dyn Fn(f64) -> (f64, f64)| -> Vec<Contour> {
+            let middle = |s: f64| {
+                let (a, b) = sides(s);
+                f64::midpoint(a, b)
+            };
+            let mut found = Vec::new();
+            for (a, b) in Stripes::leave(ends, len, t.shown(len), middle) {
+                let inside = r.s.iter().copied().filter(|&s| s > a + 0.1 && s < b - 0.1);
+                let at = |s: f64| {
+                    let k = r.s.partition_point(|&x| x < s).clamp(1, r.s.len() - 1);
+                    let part = (s - r.s[k - 1]) / (r.s[k] - r.s[k - 1]).max(1e-6);
+                    let part = part.clamp(0.0, 1.0);
+                    let p = r.center(k - 1).lerp(r.center(k), part);
+                    let n = r.n[k - 1].lerp(r.n[k], part);
+                    let (x, y) = sides(s);
+                    (y - x > LEAST).then(|| (p - n * x, p - n * y))
+                };
+                let all = std::iter::once(a).chain(inside).chain([b]);
+                let line: Vec<(DVec2, DVec2)> = all.filter_map(at).collect();
+                if line.len() > 1 {
+                    let left = line.iter().map(|p| p.0);
+                    found.push(shape(left.chain(line.iter().rev().map(|p| p.1))));
+                }
+            }
+            found
+        };
+        if t.paint[0] == Paint::Curb && r.one_way && e.lanes[0].forward {
+            let left = |s: f64| t.border(0, s);
+            slim.extend(strip(&|s| (left(s) - WIDTH, left(s))));
+        }
+        for (i, l) in e.lanes.iter().enumerate() {
+            if l.kind == LaneKind::Median {
+                out.extend(strip(&|s| (t.border(i, s), t.border(i + 1, s))));
+            }
+        }
+        let corners = |c: &Vec<Vec2>| shape(c.iter().map(|p| p.as_dvec2() - self.origin));
+        out.extend(t.islands.iter().map(corners));
     }
 
     /// Meters of grass between the curb and the walk, as in Denver's older

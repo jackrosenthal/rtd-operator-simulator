@@ -134,7 +134,10 @@ struct Street {
     dir: Vec<DVec2>,
     sections: Vec<Section>,
     stops: Vec<Mark>,
+    yields: Vec<Mark>,
     walks: Vec<Mark>,
+    /// Corners, as meters along and to the left.
+    islands: Vec<Vec<(f64, f64)>>,
 }
 
 /// Crosswalks of a street, once the junctions are known.
@@ -156,7 +159,9 @@ impl Street {
             dir: vec![],
             sections: vec![],
             stops: vec![],
+            yields: vec![],
             walks: vec![],
+            islands: vec![],
         }
     }
 
@@ -242,6 +247,21 @@ impl Street {
             k -= 1;
         }
         row
+    }
+
+    /// Offsets of the left and the right side of the lanes which lead one way.
+    fn reach(&self, s: f64, along: bool) -> Result<[f64; 2]> {
+        const NEAR: f64 = 12.0;
+        let away = |x: &Section| (x.from() - s).max(s - x.to()).max(0.0);
+        let near = self.sections.iter().filter(|x| x.s.len() > 1);
+        let near = near.min_by(|a, b| away(a).total_cmp(&away(b)));
+        let sec = near.filter(|x| away(x) < NEAR).context("no lanes there")?;
+        let goes = |l: &TracedLane| travel(l.kind) && l.along == Some(along);
+        let first = sec.lanes.iter().position(goes);
+        let last = sec.lanes.iter().rposition(goes);
+        let (first, last) = first.zip(last).context("no lanes lead that way")?;
+        let row = sec.row(s);
+        Ok([row[first], row[last + 1]])
     }
 
     /// Whether the lanes at `s` are traced, or cross a junction.
@@ -395,6 +415,29 @@ impl Street {
                 let mark = Mark::read(words[1] == ">", &words[2..])?;
                 self.stops.push(mark);
             }
+            "yield" if words.len() > 2 => {
+                let along = words[1] == ">";
+                let (s, at) = (words[2], &words[3..]);
+                if at.is_empty() {
+                    let (a, b) = s.split_once('/').unwrap_or((s, s));
+                    let s = [number(a)?, number(b)?];
+                    match self.reach(f64::midpoint(s[0], s[1]), along) {
+                        Ok(at) => self.yields.push(Mark { along, s, at }),
+                        Err(e) => warn!("{}: yield at {}: {e}", self.file, s[0]),
+                    }
+                } else {
+                    self.yields.push(Mark::read(along, &words[2..])?);
+                }
+            }
+            "island" => {
+                let corner = |w: &&str| {
+                    let (s, o) = w.split_once(',').context("a corner is ALONG,LEFT")?;
+                    Ok((number(s)?, number(o)?))
+                };
+                let corners = words[1..].iter().map(corner).collect::<Result<Vec<_>>>()?;
+                ensure!(corners.len() > 2, "an island needs three corners");
+                self.islands.push(corners);
+            }
             "walk" => self.walks.push(Mark::read(true, &words[1..])?),
             w if paint(w).is_ok() => {
                 ensure!(
@@ -427,7 +470,7 @@ impl Street {
                 sec.at.push(v[1..].to_vec());
             }
             // For readers.
-            "photo" | "unseen" | "open" | "note" | "gap" | "yield" | "island" => {}
+            "photo" | "unseen" | "open" | "note" | "gap" => {}
             w => bail!("no line begins with {w:?}"),
         }
         Ok(())
@@ -713,12 +756,24 @@ fn cuts(street: &Street, span: (f64, f64)) -> Vec<f64> {
     parts.windows(2).map(|w| (w[0].2 + w[1].1) / 2.0).collect()
 }
 
+/// Stations between which the rows go on without a break around section `k`.
+fn shown(street: &Street, k: usize) -> (f64, f64) {
+    const BREAK: f64 = 1.0;
+    let all = &street.sections;
+    let joins = |i: usize| all[i + 1].from() - all[i].to() < BREAK;
+    let first = (0..k).rev().take_while(|&i| joins(i)).last().unwrap_or(k);
+    let last = (k..all.len() - 1).take_while(|&i| joins(i)).last();
+    (all[first].from(), all[last.map_or(k, |i| i + 1)].to())
+}
+
 /// A piece with lanes, before the ends are placed.
 struct Laid {
     piece: Piece,
     lanes: Vec<Lane>,
     paint: Vec<Paint>,
     curbs: bool,
+    /// Meters without rows at the first and the last station.
+    open: [f64; 2],
     /// Carries both directions.
     both: bool,
     /// Stations, and the borders there from left to right along the line.
@@ -793,8 +848,10 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
         lanes.reverse();
         paint.reverse();
     }
+    let rows = shown(street, k);
     Some(Laid {
         curbs: sec.curbs,
+        open: [rows.0 - from, to - rows.1].map(|d| d.max(0.0)),
         both,
         lanes,
         paint,
@@ -924,14 +981,33 @@ fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
         }
     };
     // Traffic stops at the end of an edge.
-    let mut stops = [vec![], vec![]];
-    for m in &street.stops {
-        let goes = |x: &Lane| travel(x.kind) && (x.forward == along) == m.along;
-        let inside = (l.s[0]..l.s[last]).contains(&m.middle());
-        let bar = bar(m, !m.along);
-        if inside && bar.middle() < MARK && l.lanes.iter().any(goes) {
-            stops[usize::from(m.along == along)].push(bar);
+    let here = |s: f64| (l.s[0]..l.s[last]).contains(&s);
+    let bars = |marks: &[Mark]| {
+        let mut out = [vec![], vec![]];
+        for m in marks {
+            let goes = |x: &Lane| travel(x.kind) && (x.forward == along) == m.along;
+            let bar = bar(m, !m.along);
+            if here(m.middle()) && bar.middle() < MARK && l.lanes.iter().any(goes) {
+                out[usize::from(m.along == along)].push(bar);
+            }
         }
+        out
+    };
+    let (stops, yields) = (bars(&street.stops), bars(&street.yields));
+    let islands = street.islands.iter().filter(|c| {
+        let sum: f64 = c.iter().map(|p| p.0).sum();
+        here(sum / c.len() as f64)
+    });
+    let islands = islands
+        .map(|c| {
+            c.iter()
+                .map(|&(s, o)| street.place(s, o).as_vec2())
+                .collect()
+        })
+        .collect();
+    let mut open = l.open.map(|d| d as f32);
+    if !along {
+        open.reverse();
     }
     let mut crosswalks = [None; 2];
     for (n, after) in ends.into_iter().zip([true, false]) {
@@ -949,7 +1025,10 @@ fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
         s: cum.iter().map(|&s| s as f32).collect(),
         borders: rows.concat(),
         stops,
+        yields,
         crosswalks,
+        open,
+        islands,
     }));
 }
 
