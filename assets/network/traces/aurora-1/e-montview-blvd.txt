@@ -1,0 +1,24 @@
+street East Montview Boulevard
+line 39.7474198,-104.8731722 39.7474187,-104.8728935 39.7474188,-104.8727187 39.7474198,-104.8725668 39.7474233,-104.8722146 39.7474238,-104.8720146 39.7474233,-104.8719089 39.7474221,-104.8717914 39.7474204,-104.8716737 39.7474161,-104.8714399 39.7474153,-104.8713251 39.7474158,-104.8712679 39.7474171,-104.8712106 39.7474238,-104.8709898 39.7474249,-104.8709313 39.7474253,-104.8708612 39.7474246,-104.8707562 39.7474203,-104.8704637 39.7474192,-104.8702880 39.7474206,-104.8699164 39.7474197,-104.8696420 39.7474197,-104.8693983 39.7474190,-104.8690037 39.7474202,-104.8684830 39.7474203,-104.8682489 39.7474193,-104.8675436 39.7474184,-104.8661754 39.7474188,-104.8652691 39.7474173,-104.8641880 39.7474162,-104.8628268 39.7474163,-104.8611738 39.7474149,-104.8599172 39.7474139,-104.8570786 39.7474125,-104.8553186 39.7474128,-104.8538766 39.7474125,-104.8530152 39.7474107,-104.8518213 39.7474103,-104.8505281 39.7474109,-104.8499426 39.7474120,-104.8494854 39.7474114,-104.8490752 39.7474126,-104.8481967 39.7474124,-104.8476632 39.7474130,-104.8474777 39.7474141,-104.8473370 39.7474157,-104.8472309 39.7474184,-104.8471248 39.7474256,-104.8469246 39.7474287,-104.8468185 39.7474312,-104.8466775 39.7474321,-104.8465493 39.7474317,-104.8464446 39.7474300,-104.8463281 39.7474211,-104.8459771 39.7474181,-104.8458131 39.7474160,-104.8455670 39.7474158,-104.8453328 39.7474172,-104.8451699 39.7474201,-104.8450312 39.7474247,-104.8448958 39.7474324,-104.8447285
+trips 106
+map 0 25 <bike <drive <drive median >drive:left >drive >drive >bike
+map 26 74 <bike <drive <drive <drive:left median >drive >drive >bike
+map 76 125 <bike <drive <drive median >drive:left >drive >drive >bike
+map 125 175 <bike <drive <drive <drive:left median >drive >drive >bike
+map 176 226 <bike <drive <drive median >drive:left >drive >drive >bike
+map 227 254 <bike <drive <drive <drive:left median >drive >drive >bike
+map 254 275 <bike <drive <drive <parking median >drive >drive >bike
+map 278 297 <bike <drive <drive median >parking >drive >drive >bike
+map 297 325 <bike <drive <drive median >drive:left >drive >drive >bike
+map 326 597 <bike <drive <drive center:left >drive >drive >bike
+map 597 632 <bike <drive <drive >drive:left >drive:through >drive:through+right >bike
+map 632 675 <bike <drive:through+right <drive:through <drive:left >drive >drive >bike
+map 675 1608 <bike <drive <drive center:left >drive >drive >bike
+map 1608 1637 <bike <drive <drive >drive:left >drive:through >drive:through+right >bike
+map 1637 2040 <parking <drive <drive center:left >drive >drive >bike
+map 2040 2141 <bike <drive <drive center:left >drive >drive >bike
+map 2141 2191 <bike <drive <drive <drive:left >drive >drive >parking
+map 2191 2250 <bike <drive <drive >drive:left >drive:left+through >drive:right >bike
+map 2250 2300 <drive:right <drive:through <drive:left+through <drive:left >drive >drive >bike
+map 2300 2394 <drive <drive center:left >drive >drive
+map 2394 2438 <parking <drive <drive >drive >drive >parking

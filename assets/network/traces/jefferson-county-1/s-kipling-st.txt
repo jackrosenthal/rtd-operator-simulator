@@ -1,0 +1,31 @@
+street South Kipling Street
+line 39.6224343,-105.1099163 39.6224440,-105.1099245 39.6224549,-105.1099327 39.6224732,-105.1099445 39.6224938,-105.1099553 39.6225161,-105.1099644 39.6225399,-105.1099718 39.6225648,-105.1099773 39.6225989,-105.1099822 39.6226338,-105.1099850 39.6226691,-105.1099866 39.6227136,-105.1099878 39.6231530,-105.1099956 39.6232502,-105.1099984 39.6234829,-105.1100065 39.6236195,-105.1100101 39.6238654,-105.1100149 39.6239745,-105.1100159 39.6240563,-105.1100146 39.6240927,-105.1100130 39.6241382,-105.1100104 39.6242109,-105.1100046 39.6243932,-105.1099880 39.6245117,-105.1099786 39.6248265,-105.1099559 39.6248977,-105.1099517 39.6249598,-105.1099492 39.6250042,-105.1099481 39.6250574,-105.1099477 39.6252896,-105.1099495 39.6254333,-105.1099485 39.6256402,-105.1099447 39.6263153,-105.1099302 39.6267294,-105.1099244 39.6270446,-105.1099187 39.6271887,-105.1099170 39.6277472,-105.1099143 39.6294502,-105.1099031 39.6296937,-105.1099007 39.6302707,-105.1098934 39.6304691,-105.1098918 39.6306765,-105.1098908 39.6314248,-105.1098900 39.6317946,-105.1098908 39.6321101,-105.1098882 39.6322273,-105.1098879 39.6325703,-105.1098903 39.6329114,-105.1098904 39.6333163,-105.1098960 39.6335134,-105.1098975 39.6336387,-105.1098973 39.6338449,-105.1098947 39.6339901,-105.1098915 39.6340810,-105.1098884 39.6342776,-105.1098797 39.6346906,-105.1098673 39.6349525,-105.1098617 39.6351426,-105.1098599 39.6355446,-105.1098621 39.6364918,-105.1098599 39.6366345,-105.1098609 39.6367696,-105.1098642 39.6369800,-105.1098705 39.6370611,-105.1098735 39.6371500,-105.1098782 39.6373573,-105.1098916 39.6374478,-105.1098961 39.6375383,-105.1098997
+trips 61
+map 2 64 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 64 111 <shoulder <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >shoulder
+map 111 125 <shoulder <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >drive
+map 125 193 <drive <drive <drive median >shoulder >drive >drive >drive >drive
+map 194 203 <drive <drive <drive <drive median >drive >drive >drive >drive
+map 203 213 <drive <drive <drive:left <drive:left median >shoulder >drive >drive >shoulder
+map 213 267 <drive <drive <drive:left <drive:left <shoulder median >drive >drive
+map 267 276 <shoulder <drive <drive <drive:left <drive:left <shoulder median >drive >drive
+map 276 295 <shoulder <drive <drive <shoulder median >drive >drive
+map 295 326 <shoulder <drive <drive <shoulder median >drive >drive >drive:right >shoulder
+map 326 410 <drive <drive median >drive >drive >drive:right >shoulder
+map 410 485 <drive <drive median >drive >drive >drive >shoulder
+map 485 709 <shoulder <drive <drive median >drive >drive >drive >shoulder
+map 709 830 <shoulder <drive <drive median >drive >drive >drive:right >shoulder
+map 830 1062 <shoulder <drive <drive median >drive >drive >drive >shoulder
+map 1062 1157 <drive <drive <drive median >drive >drive >drive >shoulder
+map 1157 1217 <drive <drive <drive median >drive >drive >drive:right >shoulder
+map 1217 1240 <drive <drive <drive median >shoulder >drive >drive >drive:right >shoulder
+map 1240 1315 <drive <drive <drive median >drive >drive >drive >drive:right >shoulder
+map 1316 1394 <shoulder <drive:right <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 1394 1415 <shoulder <drive:right <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 1415 1439 <shoulder <drive:right <drive <drive median >drive >drive >drive >shoulder
+map 1447 1566 <shoulder <drive <drive <drive median >drive >drive >drive >drive:right >shoulder
+map 1566 1604 <shoulder <drive <drive <drive median >drive >drive >drive
+map 1604 1615 <shoulder <drive <drive <drive <drive:left median >drive >drive >drive
+map 1615 1630 <shoulder <drive <drive <drive <drive:left median >shoulder >drive >drive >drive >shoulder
+map 1630 1649 <shoulder <drive <drive <drive <drive:left median >shoulder >drive >drive >drive:right >shoulder
+map 1655 1678 <shoulder <drive <drive <shoulder median >shoulder >drive:left >drive >drive >drive:right >shoulder

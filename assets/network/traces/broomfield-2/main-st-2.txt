@@ -1,0 +1,31 @@
+street Main Street
+line 39.9116380,-105.0718323 39.9117904,-105.0718347 39.9118621,-105.0718352 39.9120606,-105.0718331 39.9122233,-105.0718333 39.9122956,-105.0718325 39.9123500,-105.0718306 39.9123952,-105.0718279 39.9125293,-105.0718165 39.9125822,-105.0718128 39.9126437,-105.0718102 39.9127047,-105.0718096 39.9127740,-105.0718110 39.9129316,-105.0718174 39.9130035,-105.0718188 39.9130939,-105.0718182 39.9132831,-105.0718142 39.9133646,-105.0718146 39.9134192,-105.0718165 39.9135285,-105.0718222 39.9135826,-105.0718243 39.9137609,-105.0718269 39.9138416,-105.0718291 39.9139226,-105.0718326 39.9140799,-105.0718411 39.9141219,-105.0718425 39.9141640,-105.0718427 39.9141981,-105.0718420 39.9142329,-105.0718405 39.9143673,-105.0718326 39.9144491,-105.0718286 39.9145590,-105.0718241 39.9146598,-105.0718207 39.9147511,-105.0718186 39.9148422,-105.0718176 39.9151873,-105.0718184 39.9153049,-105.0718174 39.9153592,-105.0718158 39.9154135,-105.0718133 39.9155948,-105.0718015 39.9156673,-105.0717978 39.9157576,-105.0717953 39.9158657,-105.0717945 39.9161986,-105.0717962 39.9165589,-105.0717997 39.9170677,-105.0718004 39.9178451,-105.0718030 39.9182203,-105.0718028 39.9183003,-105.0718038 39.9184334,-105.0718077 39.9184955,-105.0718087 39.9185576,-105.0718084 39.9186911,-105.0718058 39.9187537,-105.0718055 39.9190400,-105.0718089 39.9192813,-105.0718104 39.9203006,-105.0718124 39.9215756,-105.0718162 39.9224578,-105.0718212 39.9237805,-105.0718267 39.9241254,-105.0718271 39.9242072,-105.0718262 39.9243709,-105.0718235 39.9244435,-105.0718230 39.9245252,-105.0718235 39.9246879,-105.0718259 39.9247780,-105.0718262 39.9248932,-105.0718244 39.9250392,-105.0718194
+trips 30
+map 0 28 <bike <drive:right <drive median >shoulder >drive >bike
+map 28 57 <bike <drive <shoulder median >shoulder >drive >bike
+map 57 97 <bike <drive <shoulder median >drive:left >drive >bike
+map 97 107 <bike <drive <drive:left <parking median >shoulder >drive >bike >parking
+map 107 135 <bike <drive <drive:left <parking median >shoulder >drive >bike
+map 135 156 <bike <drive <shoulder median >shoulder >drive >bike
+map 159 199 <parking <bike <drive center:left >drive >bike >parking
+map 201 227 <bike <drive median >shoulder >drive >shoulder
+map 227 249 <bike <drive median >drive:left >drive:left >drive >drive:right
+map 254 276 <bike <drive <shoulder median >drive:left >drive:left >drive
+map 289 303 <drive <drive:left <drive:left >drive:left >drive:left >drive
+map 303 317 <parking <drive:right <drive <drive:left <drive:left >drive >drive >parking
+map 317 353 <drive:right <drive <drive:left <drive:left >drive >drive
+map 353 394 <parking <drive:right <drive >drive:left >drive >drive >parking
+map 394 409 <drive:right <drive <drive <drive:left >drive >drive
+map 409 450 <drive <drive <drive:left >drive >drive
+map 450 485 <drive <drive >drive:left >drive:through >drive:right
+map 485 539 <drive:right <drive <drive:left >drive >bike >parking
+map 539 703 <parking <bike <drive center:left >drive >bike >parking
+map 703 747 <parking <bike <drive >drive:left >drive >bike >parking
+map 747 782 <bike <drive:right <drive <drive:left >drive >bike
+map 782 1062 <parking <bike <drive center:left >drive >bike >parking
+map 1062 1113 <parking <bike <drive >drive:left >drive >bike >parking
+map 1113 1177 <parking <bike <drive <drive:left >drive >bike >parking
+map 1177 1345 <parking <bike <drive center:left >drive >bike >parking
+map 1345 1382 <parking <bike <drive >drive:left >drive >bike >parking
+map 1382 1433 <shoulder <drive center:left >drive >shoulder
+map 1433 1488 <parking <drive >drive:left >drive >drive:right >parking

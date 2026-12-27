@@ -1,0 +1,22 @@
+street South 112th Street
+line 39.9431847,-105.0904192 39.9435098,-105.0903980 39.9437433,-105.0903842 39.9443094,-105.0903535 39.9444800,-105.0903451 39.9446325,-105.0903385 39.9447581,-105.0903338 39.9449016,-105.0903292 39.9454954,-105.0903127 39.9457924,-105.0903066 39.9460709,-105.0903030 39.9463407,-105.0903012 39.9467825,-105.0902993 39.9473505,-105.0902951 39.9475753,-105.0902943 39.9477457,-105.0902946 39.9479792,-105.0902966 39.9484125,-105.0903020 39.9485932,-105.0903059 39.9489351,-105.0903157 39.9490250,-105.0903171 39.9491064,-105.0903172 39.9491699,-105.0903164 39.9492428,-105.0903146 39.9495430,-105.0903033 39.9496333,-105.0903007 39.9497144,-105.0902990 39.9498133,-105.0902979 39.9499122,-105.0902979 39.9500021,-105.0902989 39.9502360,-105.0903033 39.9503081,-105.0903037 39.9503711,-105.0903033 39.9504432,-105.0903021 39.9505242,-105.0903000 39.9509024,-105.0902872 39.9510013,-105.0902850 39.9511094,-105.0902834 39.9514786,-105.0902809 39.9518569,-105.0902799 39.9521724,-105.0902800 39.9525682,-105.0902823 39.9527210,-105.0902819 39.9528468,-105.0902803 39.9529903,-105.0902775 39.9531609,-105.0902733 39.9534579,-105.0902647 39.9536377,-105.0902614 39.9538900,-105.0902596 39.9547199,-105.0902575 39.9548745,-105.0902558 39.9551741,-105.0902504 39.9553266,-105.0902493 39.9554336,-105.0902496 39.9555315,-105.0902507 39.9558284,-105.0902573 39.9559565,-105.0902592 39.9560933,-105.0902599 39.9564259,-105.0902596 39.9566490,-105.0902616 39.9568273,-105.0902649 39.9572410,-105.0902746 39.9575188,-105.0902791 39.9576842,-105.0902832 39.9577384,-105.0902837 39.9577852,-105.0902828 39.9578234,-105.0902809 39.9578718,-105.0902775 39.9580134,-105.0902655 39.9580675,-105.0902624 39.9581209,-105.0902606 39.9582539,-105.0902590 39.9586300,-105.0902579 39.9589896,-105.0902560 39.9591602,-105.0902546 39.9592861,-105.0902529 39.9593767,-105.0902510 39.9594504,-105.0902487 39.9595251,-105.0902452 39.9597080,-105.0902345 39.9597699,-105.0902324 39.9598312,-105.0902317 39.9599005,-105.0902321 39.9599778,-105.0902333 39.9602047,-105.0902388 39.9603656,-105.0902446 39.9606490,-105.0902566 39.9607694,-105.0902603
+trips 64
+map 0 571 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 571 664 <shoulder <drive <drive <shoulder median >drive:left >drive >drive >drive
+map 664 678 <shoulder <drive <drive <shoulder median >shoulder >drive:left >drive >drive >drive >shoulder
+map 679 772 <shoulder <drive:right <drive <drive median >shoulder >drive >drive >shoulder
+map 772 1003 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 1003 1128 <drive <drive median >shoulder >drive >drive >shoulder
+map 1128 1159 <drive <drive median >drive >drive >drive >shoulder
+map 1159 1317 <shoulder <drive <drive <drive:through <shoulder median >drive >drive >drive >shoulder
+map 1318 1395 <shoulder <drive <drive <drive:left <shoulder median >shoulder >drive >drive >drive >shoulder
+map 1395 1469 <shoulder <drive <drive <drive:left <shoulder median >drive >drive >drive >shoulder
+map 1469 1540 <shoulder <drive:through <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 1540 1565 <shoulder <drive:through <drive <drive <shoulder median >shoulder >drive >drive >drive >drive:right >shoulder
+map 1565 1601 <shoulder <drive:through <drive <drive <shoulder median >shoulder >drive:left >drive >drive >drive:right >shoulder
+map 1601 1617 <shoulder <drive:through <drive <drive <shoulder median >shoulder >drive:left >drive:left >drive >drive
+map 1617 1643 <drive <drive median >shoulder >drive:left >drive:left >drive >drive
+map 1646 1820 <shoulder <drive <drive <drive:left <drive:left <shoulder median >shoulder >drive:left >drive:left >drive >drive >shoulder
+map 1820 1866 <shoulder <drive <drive <drive:left <drive:left <shoulder median >shoulder >drive >drive
+map 1870 1905 <shoulder <drive:right <drive <drive <drive:left <shoulder median >shoulder >drive >drive >drive:through >shoulder
+map 1905 1953 <drive:right <drive <drive median >shoulder >drive >drive >drive:through >shoulder

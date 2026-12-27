@@ -1,0 +1,15 @@
+street South Monaco Street Parkway
+line 39.7161672,-104.9127652 39.7159202,-104.9127734 39.7157768,-104.9127765 39.7156332,-104.9127775 39.7152986,-104.9127768 39.7151532,-104.9127784 39.7150258,-104.9127824 39.7147540,-104.9127950 39.7146822,-104.9127972 39.7146107,-104.9127987 39.7143425,-104.9128008 39.7140658,-104.9128040 39.7139681,-104.9128041 39.7137077,-104.9128026 39.7136259,-104.9128031 39.7135437,-104.9128044 39.7134614,-104.9128069 39.7133789,-104.9128108 39.7133150,-104.9128149 39.7131708,-104.9128259 39.7130903,-104.9128305 39.7128121,-104.9128400 39.7126884,-104.9128431 39.7125825,-104.9128442 39.7124947,-104.9128436 39.7124165,-104.9128414 39.7122771,-104.9128351 39.7122415,-104.9128345 39.7122145,-104.9128349 39.7121783,-104.9128367 39.7121326,-104.9128412 39.7120959,-104.9128463 39.7120135,-104.9128591 39.7119589,-104.9128659 39.7119045,-104.9128702 39.7118500,-104.9128720 39.7118047,-104.9128721 39.7117595,-104.9128714 39.7115708,-104.9128644 39.7114810,-104.9128626 39.7111647,-104.9128633 39.7110746,-104.9128622 39.7109134,-104.9128593 39.7108428,-104.9128587 39.7107603,-104.9128595 39.7106860,-104.9128619
+trips 122
+map 0 64 <drive:right <drive <drive median >drive:through >drive >drive
+map 64 97 <drive <drive <drive median >drive:through >drive >drive
+map 97 155 <drive <drive <drive median >drive >drive >drive
+map 161 282 <drive <drive <drive median >drive:through >drive:through >drive:through
+map 282 329 <drive <drive <drive median >drive:left >drive:through >drive >drive
+map 329 340 <drive <drive <drive <shoulder median >drive:left >drive:through >drive >drive
+map 341 388 <drive <drive <drive <drive:left median >drive:left >drive >drive
+map 388 459 <drive <drive <drive median >drive:left >drive >drive
+map 459 484 <drive <drive <drive >drive:left >drive:left >drive >drive >drive:right
+map 484 534 <drive <drive <drive >drive:left >drive:left >drive >drive
+map 534 548 <drive <drive:through <drive:through <drive:left >drive:left >drive:left >drive:through >drive:through
+map 548 609 <shoulder <drive <drive <drive <drive:left >drive >drive >shoulder

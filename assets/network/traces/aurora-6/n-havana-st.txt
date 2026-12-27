@@ -1,0 +1,26 @@
+street North Havana Street
+line 39.7161090,-104.8659826 39.7175609,-104.8659760 39.7176961,-104.8659768 39.7179492,-104.8659820 39.7180391,-104.8659824 39.7180928,-104.8659812 39.7181463,-104.8659783 39.7181908,-104.8659746 39.7182970,-104.8659632 39.7183413,-104.8659591 39.7183947,-104.8659557 39.7184575,-104.8659536 39.7186023,-104.8659521 39.7190193,-104.8659518 39.7195601,-104.8659494 39.7196680,-104.8659496 39.7197489,-104.8659508 39.7198297,-104.8659533 39.7200182,-104.8659606 39.7200810,-104.8659622 39.7201438,-104.8659632 39.7202695,-104.8659635 39.7207870,-104.8659618 39.7210923,-104.8659595 39.7211737,-104.8659606 39.7213280,-104.8659655 39.7214005,-104.8659667 39.7214458,-104.8659665 39.7215000,-104.8659656 39.7216979,-104.8659596 39.7218059,-104.8659572 39.7219232,-104.8659558 39.7220227,-104.8659558 39.7220862,-104.8659567 39.7221406,-104.8659583 39.7223128,-104.8659668 39.7223672,-104.8659690 39.7224307,-104.8659704 39.7224941,-104.8659708 39.7230084,-104.8659687 39.7231792,-104.8659670 39.7233413,-104.8659634 39.7236460,-104.8659536 39.7237628,-104.8659516 39.7238350,-104.8659517 39.7238984,-104.8659527 39.7241362,-104.8659603 39.7241912,-104.8659610 39.7242550,-104.8659609 39.7244354,-104.8659586 39.7245254,-104.8659563 39.7245975,-104.8659529 39.7247962,-104.8659407 39.7248593,-104.8659378 39.7249221,-104.8659356 39.7250116,-104.8659336 39.7252189,-104.8659309 39.7253003,-104.8659293 39.7253815,-104.8659268 39.7255718,-104.8659193 39.7257720,-104.8659160 39.7259880,-104.8659093 39.7261044,-104.8659070 39.7262391,-104.8659059 39.7265459,-104.8659053 39.7267535,-104.8659043 39.7303948,-104.8658813
+trips 155
+map 0 168 <drive <drive <drive <drive:left >drive:left >drive >drive >drive
+map 168 218 <drive <drive <drive >drive:left >drive:through >drive:through >drive:through+right >parking
+map 221 232 <drive <drive <drive >drive:left >drive:through >drive:through >drive:through+right
+map 232 244 <drive:through+right <drive:through <drive:left >drive >drive >drive
+map 244 284 <drive:through+right <drive:through <drive:left >drive >drive >drive >parking
+map 284 447 <drive <drive <drive:left >drive:left >drive >drive >drive:right
+map 447 522 <drive:right <drive <drive <drive:left >drive:left >drive >drive >drive:right
+map 522 555 <parking <drive <drive >drive:left >drive >drive >drive:right >parking
+map 555 591 <drive <drive >drive:left >drive >drive >drive:right
+map 591 644 <parking <drive <drive <drive:left >drive >drive >parking
+map 644 697 <drive <drive <drive:left >drive:left >drive >drive
+map 697 813 <drive:right <drive <drive <drive:left >drive:left >drive >drive
+map 813 839 <drive <drive >drive:left >drive >drive
+map 839 870 <parking <drive <drive >drive:left >drive >drive >parking
+map 870 887 <drive:right <drive <drive <drive:left >drive >drive
+map 887 920 <drive:right <drive <drive <drive:left >drive >drive >parking
+map 920 934 <drive <drive <drive:left >drive:left >drive >drive >parking
+map 934 988 <parking <drive <drive <drive:left >drive:left >drive >drive >parking
+map 988 1038 <parking <drive <drive >drive:left >drive >drive >drive:right >parking
+map 1038 1053 <drive <drive >drive:left >drive >drive >drive:right
+map 1053 1103 <drive <drive <drive:left >drive >drive
+map 1103 1127 <drive <drive >drive:left >drive >drive
+map 1127 1586 <drive <drive >drive >drive

@@ -1,0 +1,5 @@
+street Lookout Road
+line 40.0728054,-105.2021152 40.0727930,-105.2006737 40.0727909,-105.2003685 40.0727901,-105.2000522 40.0727894,-105.1988570 40.0727880,-105.1983010
+trips 30
+map 0 280 <bike <drive <drive:left >drive >bike
+map 280 325 <bike <drive >drive:left >drive >bike

@@ -1,0 +1,4 @@
+street Federal Boulevard
+line 39.8621720,-105.0250134 39.8622950,-105.0250153 39.8625550,-105.0250234
+trips 20
+map 0 43 >drive:left >drive >drive >drive

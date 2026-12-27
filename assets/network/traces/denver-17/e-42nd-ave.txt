@@ -1,0 +1,4 @@
+street East 42nd Avenue
+line 39.7751111,-104.9435707 39.7751104,-104.9429524 39.7751085,-104.9425441
+trips 191
+map 0 88 <parking <drive >drive >parking

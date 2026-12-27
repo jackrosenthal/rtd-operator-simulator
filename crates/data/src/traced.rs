@@ -77,6 +77,8 @@ struct Mark {
 struct Street {
     file: String,
     names: Vec<String>,
+    /// OpenStreetMap's ways, for slip lanes, which have no names.
+    ways: Vec<i64>,
     /// Points a meter apart, meters along, and directions.
     pts: Vec<DVec2>,
     cum: Vec<f64>,
@@ -91,6 +93,7 @@ impl Street {
         Self {
             file: file.into(),
             names: vec![],
+            ways: vec![],
             pts: vec![],
             cum: vec![],
             dir: vec![],
@@ -321,6 +324,11 @@ impl Street {
         let words: Vec<&str> = text.split_whitespace().collect();
         match words[0] {
             "street" => self.names.push(text["street".len()..].trim().into()),
+            "way" => {
+                let id = words.get(1).context("which?")?;
+                self.ways
+                    .push(id.parse().with_context(|| format!("way {id:?}"))?);
+            }
             "line" => {
                 let points = words[1..].iter().map(|w| {
                     let (lat, lon) = w.split_once(',').context("a point is LAT,LON")?;
@@ -392,7 +400,7 @@ fn read(text: &str) -> Result<Vec<Street>> {
     }
     for s in &mut out {
         ensure!(
-            !s.names.is_empty() && !s.pts.is_empty(),
+            !(s.names.is_empty() && s.ways.is_empty() || s.pts.is_empty()),
             "{}: a street and a line",
             s.file
         );
@@ -423,12 +431,15 @@ fn pieces(roads: &mut Roads, street: &Street) -> Vec<Piece> {
         .filter(|(_, n)| street.names.contains(n))
         .map(|(i, _)| i)
         .collect();
-    let named = |e: &Edge| e.attr.name.map(|n| names.contains(&n));
+    let named = |e: &Edge| e.attr.name.or(e.attr.ref_).map(|n| names.contains(&n));
     let (low, high) = geom::bounds(street.pts.iter().copied());
     let mut out = Vec::new();
     for i in 0..roads.edges.len() {
         let e = &roads.edges[i];
-        if !is_street(e.attr.class) || e.attr.link || named(e) == Some(false) {
+        let chosen = street.ways.contains(&e.way);
+        // Pieces inside a crossing may lack the name.
+        let name = named(e).unwrap_or(!street.names.is_empty());
+        if !chosen && !(is_street(e.attr.class) && !e.attr.link && name) {
             continue;
         }
         let near = |p: DVec2| (p.cmpge(low - 40.0) & p.cmple(high + 40.0)).all();
@@ -437,7 +448,7 @@ fn pieces(roads: &mut Roads, street: &Street) -> Vec<Piece> {
         }
         let cum = geom::cumulative(&e.pts);
         let len = cum[cum.len() - 1];
-        if named(e).is_none() && len > GAP {
+        if !chosen && named(e).is_none() && len > GAP {
             continue;
         }
         let n = (len / 2.0).ceil().max(2.0) as usize;
@@ -693,8 +704,9 @@ fn lay_all(roads: &mut Roads, streets: &[Street]) -> Result<f64> {
     // Where two streets both have an edge, the first one keeps it.
     let mut seen = HashSet::new();
     laid.retain(|(_, l)| seen.insert(l.piece.edge));
-    // Whole streets place a node before halves of divided ones.
-    let mut wants: HashMap<NodeIx, [Vec<DVec2>; 2]> = HashMap::new();
+    // Whole streets place a node before halves of divided ones, and slip lanes
+    // come last.
+    let mut wants: HashMap<NodeIx, [Vec<DVec2>; 3]> = HashMap::new();
     for (i, l) in &laid {
         let e = &roads.edges[l.piece.edge as usize].attr;
         let ends = if l.piece.along {
@@ -704,16 +716,15 @@ fn lay_all(roads: &mut Roads, streets: &[Street]) -> Result<f64> {
         };
         for (n, k) in ends.into_iter().zip([0, l.s.len() - 1]) {
             let p = streets[*i].place(l.s[k], middle(&l.at[k]));
-            wants.entry(n).or_default()[usize::from(!l.both)].push(p);
+            let rank = if e.link { 2 } else { usize::from(!l.both) };
+            wants.entry(n).or_default()[rank].push(p);
         }
     }
     let mut total = 0.0;
     let mut places: Vec<(NodeIx, DVec2)> = wants
         .into_iter()
-        .map(|(n, [whole, half])| {
-            let all = if whole.is_empty() { half } else { whole };
-            (n, all.iter().sum::<DVec2>() / all.len() as f64)
-        })
+        .filter_map(|(n, by_rank)| Some((n, by_rank.into_iter().find(|v| !v.is_empty())?)))
+        .map(|(n, all)| (n, all.iter().sum::<DVec2>() / all.len() as f64))
         .collect();
     places.sort_by_key(|p| p.0);
     for (n, p) in places {

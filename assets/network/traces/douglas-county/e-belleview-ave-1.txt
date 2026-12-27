@@ -1,0 +1,9 @@
+street East Belleview Avenue
+line 39.6241252,-104.9088532 39.6241228,-104.9087790 39.6241213,-104.9087108 39.6241205,-104.9086353 39.6241203,-104.9085562 39.6241231,-104.9079956 39.6241249,-104.9070734 39.6241258,-104.9068868 39.6241278,-104.9066290 39.6241280,-104.9065347 39.6241276,-104.9064517 39.6241265,-104.9063804 39.6241248,-104.9063091 39.6241223,-104.9062378 39.6241181,-104.9061431 39.6241123,-104.9060374 39.6240875,-104.9056460 39.6240756,-104.9054719 39.6240649,-104.9053420 39.6240543,-104.9052350 39.6240422,-104.9051284 39.6240306,-104.9050343 39.6239967,-104.9047673 39.6239774,-104.9046065 39.6239617,-104.9044634 39.6239480,-104.9043251
+trips 65
+map 0 42 <drive <drive <drive <drive:left median >drive >drive >drive
+map 42 163 <drive:through+right <drive <drive <drive:left median >drive >drive >drive
+map 163 260 <drive <drive <drive median >drive >drive >drive
+map 260 316 <drive <drive <drive median >drive >drive >drive >drive:right
+map 316 366 <drive <drive <drive median >drive:left >drive:through >drive >drive >drive >drive:right
+map 366 390 <drive <drive <drive median >drive:left >drive:through >drive >drive >drive >drive:right >shoulder

@@ -1,0 +1,13 @@
+street North University Boulevard
+line 39.7155934,-104.9591905 39.7159296,-104.9591899 39.7160284,-104.9591888 39.7161188,-104.9591860 39.7163004,-104.9591773 39.7163899,-104.9591737 39.7164791,-104.9591713 39.7165599,-104.9591708 39.7166408,-104.9591726 39.7168191,-104.9591805 39.7169352,-104.9591839 39.7172086,-104.9591874 39.7174440,-104.9591891 39.7175329,-104.9591907 39.7178132,-104.9591988 39.7180351,-104.9592072 39.7181415,-104.9592095
+trips 120
+map 0 28 <drive <drive <drive <drive:left median >drive >drive >drive >drive:right
+map 28 52 <parking <drive <drive <drive <parking median >drive >drive >drive >drive:right
+map 55 66 <drive <drive <drive <drive:left median >shoulder >drive >drive >drive >drive >shoulder
+map 66 83 <drive <drive <drive <drive:left median >drive >drive >drive >drive >parking
+map 83 109 <drive <drive <drive <drive:left median >drive >drive >drive >drive:right >parking
+map 109 136 <parking <drive <drive <drive median >drive >drive >drive >drive:right >parking
+map 138 190 <drive <drive <drive median >drive >drive >drive >drive:right
+map 190 205 <drive <drive <drive median >drive:left >drive >drive >drive >drive:right >parking
+map 205 245 <drive <drive <drive median >drive:left >drive:left >drive >drive >drive >drive:right
+map 245 276 <drive <drive <drive median >drive:left >drive:left >drive >drive >drive

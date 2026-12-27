@@ -1,0 +1,4 @@
+street Teller Street
+line 39.8560619,-105.0766643 39.8561820,-105.0766731 39.8563893,-105.0766865 39.8564959,-105.0766942
+trips 28
+map 2 39 <shoulder <drive <shoulder median >drive >shoulder

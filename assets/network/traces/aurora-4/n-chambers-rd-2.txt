@@ -1,0 +1,8 @@
+street North Chambers Road
+line 39.7619778,-104.8100250 39.7622966,-104.8100217 39.7624412,-104.8100190 39.7625501,-104.8100149 39.7627410,-104.8100048 39.7628312,-104.8100007 39.7629208,-104.8099976 39.7630193,-104.8099955 39.7631632,-104.8099943 39.7634704,-104.8099943 39.7637760,-104.8099906 39.7640473,-104.8099920 39.7641845,-104.8099906 39.7642663,-104.8099885 39.7643569,-104.8099852 39.7646038,-104.8099731
+trips 45
+map 0 46 <drive <drive <drive <drive:left median >drive:left >drive >drive >drive
+map 46 64 <drive <drive <drive <drive median >drive:left >drive >drive >drive
+map 65 119 <drive <drive <drive <drive:left median >drive >drive >drive
+map 119 235 <drive <drive <drive median >drive >drive >drive
+map 235 292 <drive <drive <drive median >drive:left >drive >drive >drive

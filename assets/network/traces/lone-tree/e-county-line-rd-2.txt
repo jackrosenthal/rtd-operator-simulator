@@ -1,0 +1,16 @@
+street East County Line Road
+line 39.5659856,-104.8854163 39.5659830,-104.8853217 39.5659810,-104.8852275 39.5659796,-104.8851260 39.5659786,-104.8850226 39.5659743,-104.8839651 39.5659742,-104.8837929 39.5659753,-104.8836204 39.5659794,-104.8832914 39.5659825,-104.8829694 39.5659920,-104.8824157 39.5659963,-104.8821154 39.5659971,-104.8819983 39.5659975,-104.8818692 39.5659966,-104.8815650 39.5659926,-104.8808662 39.5659888,-104.8803871 39.5659874,-104.8803175 39.5659856,-104.8802595 39.5659776,-104.8800738 39.5659746,-104.8799922 39.5659685,-104.8797584 39.5659587,-104.8794596 39.5659551,-104.8793103 39.5659528,-104.8791485 39.5659513,-104.8789514 39.5659504,-104.8786611 39.5659506,-104.8784179 39.5659519,-104.8781990 39.5659537,-104.8780380 39.5659568,-104.8778883 39.5659613,-104.8777381 39.5659700,-104.8775064 39.5659825,-104.8772062 39.5660174,-104.8764529
+trips 16
+map 0 134 <shoulder <drive:right <drive <drive <drive <drive:left <drive:left median >drive >drive >drive >drive >shoulder
+map 134 159 <shoulder <drive:right <drive <drive <drive <drive:left <drive:left median >drive >drive >drive >drive:right >shoulder
+map 159 204 <shoulder <drive:right <drive <drive <drive <drive:left <shoulder median >drive >drive >drive >drive:right >shoulder
+map 204 213 <shoulder <drive:right <drive <drive <drive <drive:left <shoulder median >shoulder >drive >drive >drive >shoulder
+map 213 228 <shoulder <drive <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 228 276 <shoulder <drive <drive <drive <drive median >shoulder >drive >drive >drive >drive >shoulder
+map 276 459 <shoulder <drive <drive <drive <drive median >drive:left >drive:left >drive >drive >drive >drive:right >shoulder
+map 460 480 <drive <drive <drive <drive <drive:left <drive:left median >drive >drive >drive >drive >shoulder
+map 480 629 <shoulder <drive <drive <drive <drive <drive:left <drive:left median >drive >drive >drive >drive >shoulder
+map 629 644 <shoulder <drive <drive <drive <drive <drive:left <shoulder median >drive >drive >drive >drive >shoulder
+map 644 653 <shoulder <drive <drive <drive <drive <drive <shoulder median >drive >drive >drive >drive >shoulder
+map 653 694 <drive <drive <drive <drive median >drive >drive >drive >drive >shoulder
+map 694 771 <drive <drive <drive <drive median >drive >drive >drive >drive

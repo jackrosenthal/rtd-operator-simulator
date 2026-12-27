@@ -1,0 +1,24 @@
+street South Boston Street
+line 39.5951829,-104.8808582 39.5954094,-104.8808508 39.5954982,-104.8808487 39.5955870,-104.8808481 39.5956757,-104.8808497 39.5957380,-104.8808523 39.5958093,-104.8808566 39.5960710,-104.8808766 39.5964285,-104.8809013 39.5964740,-104.8809036 39.5965198,-104.8809051 39.5966117,-104.8809058 39.5967570,-104.8809035 39.5968111,-104.8809017 39.5968651,-104.8808991 39.5969372,-104.8808941 39.5971087,-104.8808795 39.5972349,-104.8808698 39.5973423,-104.8808629 39.5974403,-104.8808586 39.5975294,-104.8808567 39.5976366,-104.8808565 39.5978422,-104.8808585 39.5980298,-104.8808617 39.5981024,-104.8808623 39.5981934,-104.8808615 39.5983734,-104.8808582 39.5984540,-104.8808562 39.5985258,-104.8808530 39.5985798,-104.8808495 39.5987151,-104.8808389 39.5988044,-104.8808337 39.5989024,-104.8808304 39.5990378,-104.8808279 39.5991558,-104.8808264 39.5992467,-104.8808260 39.5993195,-104.8808265 39.5993924,-104.8808283 39.5994561,-104.8808309 39.5995194,-104.8808348 39.5996893,-104.8808485 39.5997523,-104.8808529 39.5998160,-104.8808555 39.5998710,-104.8808562 39.5999260,-104.8808555 39.5999810,-104.8808538 39.6001807,-104.8808450 39.6002615,-104.8808419 39.6004939,-104.8808357 39.6007108,-104.8808287 39.6008111,-104.8808265 39.6011812,-104.8808198 39.6012877,-104.8808192 39.6013667,-104.8808207 39.6014368,-104.8808241 39.6015523,-104.8808320 39.6016066,-104.8808352 39.6016703,-104.8808375 39.6017340,-104.8808382 39.6017972,-104.8808376 39.6018691,-104.8808357 39.6020655,-104.8808282 39.6023095,-104.8808198
+trips 189
+map 0 100 <drive:right <drive <drive <drive:left <drive:left median >drive >drive
+map 100 127 <drive <drive median >drive >drive
+map 132 149 <drive <drive <drive:left median >drive >drive >parking
+map 149 157 <drive <drive <drive:left median >drive:left >drive >drive
+map 157 193 <drive <drive median >drive:left >drive >drive
+map 193 201 <drive median >drive:left >drive >drive
+map 205 244 <drive <drive <drive:left median >drive >drive
+map 244 305 <drive <drive median >drive >drive
+map 305 323 <drive <drive median >parking >drive >drive >parking
+map 323 384 <drive <drive median >drive:left >drive >drive
+map 384 393 <drive <drive <drive:left <drive:left median >drive:left >drive >drive
+map 393 460 <drive <drive <drive:left <drive:left median >shoulder >drive >drive
+map 463 488 <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 488 517 <drive <drive <shoulder median >shoulder >drive:left >drive >drive
+map 518 580 <drive:right <drive <drive <drive:left median >drive >drive
+map 580 620 <drive <drive median >drive >drive
+map 629 682 <drive <drive <drive:left median >drive >drive
+map 682 692 <drive <drive median >drive >drive
+map 692 721 <drive <drive median >drive >drive >parking
+map 721 739 <drive <drive median >drive:left >drive:left >drive:through+right
+map 739 785 <shoulder <drive median >drive:left >drive:left >drive:through+right

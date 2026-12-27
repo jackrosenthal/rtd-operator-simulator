@@ -1,0 +1,19 @@
+street US 287
+line 40.1132551,-105.1026764 40.1136877,-105.1026687 40.1144619,-105.1026531 40.1149994,-105.1026436 40.1158925,-105.1026264 40.1161631,-105.1026221 40.1163523,-105.1026206 40.1166404,-105.1026205 40.1173877,-105.1026221 40.1182797,-105.1026222 40.1199206,-105.1026247 40.1222003,-105.1026237 40.1233935,-105.1026265 40.1242124,-105.1026274 40.1244912,-105.1026273 40.1252183,-105.1026248 40.1257022,-105.1026278 40.1259271,-105.1026285 40.1270525,-105.1026303 40.1274468,-105.1026302 40.1275996,-105.1026296 40.1277983,-105.1026267 40.1282672,-105.1026168 40.1303400,-105.1025667 40.1320260,-105.1025266 40.1322583,-105.1025226 40.1326294,-105.1025203 40.1331457,-105.1025129
+trips 84
+map 0 49 <drive <drive center:left >drive >drive
+map 49 139 <drive:through <drive <drive center:left >drive >drive
+map 139 188 <drive:through <drive <drive >drive >drive
+map 188 331 <drive <drive <drive >drive:left >drive >drive >drive:right
+map 331 461 <drive:right <drive <drive <drive:left >drive >drive
+map 461 512 <drive <drive <drive center:left >drive >drive
+map 512 615 <drive <drive <drive >drive:left >drive >drive
+map 615 739 <drive:right <drive <drive center:left >drive >drive
+map 739 939 <drive <drive center:left >drive >drive
+map 939 994 <drive <drive >drive >drive
+map 994 1127 <drive <drive >drive:left >drive >drive
+map 1127 1246 <drive:right <drive <drive center:left >drive >drive
+map 1246 2015 <drive <drive center:left >drive >drive
+map 2015 2091 <drive <drive >drive >drive
+map 2091 2123 <drive <drive >drive:left >drive >drive
+map 2123 2209 <shoulder <drive <drive >drive:left >drive >drive >shoulder

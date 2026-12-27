@@ -1,0 +1,6 @@
+street South Syracuse Street
+line 39.6238701,-104.8992881 39.6239616,-104.8993054 39.6239949,-104.8993111 39.6240383,-104.8993168 39.6240825,-104.8993204 39.6241179,-104.8993217 39.6241621,-104.8993219 39.6243783,-104.8993182
+trips 65
+map 0 11 >drive:left >drive:through >drive:through
+map 12 26 <drive:through <drive:left median >drive >drive
+map 26 57 <drive:through <drive:left <shoulder median >drive >drive

@@ -1,0 +1,4 @@
+street North Race Street
+line 39.7838112,-104.9634818 39.7845632,-104.9634876 39.7851667,-104.9634880
+trips 68
+map 0 151 <parking <drive >drive >parking

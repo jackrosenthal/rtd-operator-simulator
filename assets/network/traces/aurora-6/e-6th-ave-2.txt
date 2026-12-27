@@ -1,0 +1,14 @@
+street East 6th Avenue
+line 39.7257127,-104.8432078 39.7257154,-104.8433454 39.7257173,-104.8434800 39.7257186,-104.8436192 39.7257194,-104.8437704 39.7257283,-104.8467734 39.7257285,-104.8470528 39.7257276,-104.8473100 39.7257247,-104.8476256 39.7257014,-104.8495833 39.7256988,-104.8498389 39.7256965,-104.8501408 39.7256948,-104.8502453 39.7256907,-104.8504308 39.7256893,-104.8505235 39.7256882,-104.8507092 39.7256877,-104.8510577 39.7256866,-104.8511972 39.7256843,-104.8513367 39.7256765,-104.8516978 39.7256717,-104.8520125 39.7256519,-104.8536561 39.7256326,-104.8551832 39.7256179,-104.8564886 39.7256160,-104.8567439 39.7256153,-104.8569856 39.7256149,-104.8580948 39.7256153,-104.8586902 39.7256152,-104.8594258
+trips 82
+map 0 103 <parking <drive:through+right <drive <drive:left >drive >drive >parking
+map 103 251 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 251 344 <parking <drive <drive >drive:left >drive >drive:through+right >parking
+map 344 405 <parking <drive <drive <drive:left >drive >drive >parking
+map 405 544 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 544 615 <parking <drive <drive >drive:left >drive >drive:through+right >parking
+map 615 697 <parking <drive:right <drive <drive <drive:left >drive >drive >parking
+map 697 1121 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 1121 1176 <parking <drive <drive >drive:left >drive >drive:through+right >parking
+map 1176 1238 <parking <drive:right <drive <drive:left >drive >drive >parking
+map 1238 1391 <shoulder <drive <drive center:left >drive >drive >shoulder

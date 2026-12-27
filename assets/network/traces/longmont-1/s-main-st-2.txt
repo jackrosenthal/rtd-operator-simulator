@@ -1,0 +1,26 @@
+street South Main Street
+line 40.1601892,-105.1025283 40.1599177,-105.1025205 40.1598729,-105.1025197 40.1598281,-105.1025197 40.1596230,-105.1025242 40.1593823,-105.1025238 40.1592211,-105.1025252 40.1590783,-105.1025279 40.1587992,-105.1025350 40.1586705,-105.1025377 40.1585141,-105.1025398 40.1583771,-105.1025403 40.1582592,-105.1025392 40.1581337,-105.1025364 40.1580087,-105.1025319 40.1577924,-105.1025221 40.1577020,-105.1025185 40.1576031,-105.1025157 40.1574951,-105.1025141 40.1573413,-105.1025137 40.1568706,-105.1025154 40.1564590,-105.1025156 40.1557666,-105.1025174 40.1556407,-105.1025192 40.1555326,-105.1025227 40.1554236,-105.1025282 40.1551853,-105.1025438 40.1550762,-105.1025497 40.1549583,-105.1025537 40.1547577,-105.1025572 40.1546848,-105.1025592 40.1546122,-105.1025625 40.1544591,-105.1025716 40.1543785,-105.1025747 40.1543159,-105.1025758 40.1542263,-105.1025761 40.1539079,-105.1025757 40.1536190,-105.1025744 40.1533816,-105.1025769 40.1533179,-105.1025762 40.1532451,-105.1025740 40.1529097,-105.1025588 40.1526564,-105.1025483 40.1520202,-105.1025254 40.1518780,-105.1025199 40.1518069,-105.1025183 40.1517354,-105.1025187 40.1515645,-105.1025240 40.1514745,-105.1025249 40.1513846,-105.1025239 40.1511062,-105.1025178 40.1509262,-105.1025155 40.1507026,-105.1025143 40.1501956,-105.1025130 40.1498470,-105.1025110 40.1496858,-105.1025109 40.1491982,-105.1025122 40.1480011,-105.1025106 40.1476302,-105.1025093 40.1470904,-105.1025061 40.1467190,-105.1025079
+trips 174
+map 0 47 <drive:right <drive <drive <drive:left >drive >drive
+map 47 89 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 89 262 <parking <drive <drive >drive >drive >parking
+map 262 440 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 440 538 <parking <drive <drive >drive >drive >parking
+map 538 549 <parking <drive <drive center:left >drive >drive >parking
+map 549 593 <drive <drive center:left >drive >drive
+map 593 641 <drive <drive <drive:left >drive >drive
+map 641 691 <drive <drive center:left >drive >drive >drive:right
+map 691 703 <parking <drive <drive center:left >drive >drive >parking
+map 703 733 <drive <drive center:left >drive >drive >drive:through+right
+map 733 762 <parking <drive <drive >drive >drive >drive:through+right >parking
+map 762 807 <drive <drive >drive:left >drive >drive >drive:through+right
+map 807 851 <drive <drive >drive:left >drive >drive >drive
+map 851 865 <drive <drive >drive >drive
+map 865 897 <parking <drive <drive <drive:left >drive >drive >drive
+map 897 920 <parking <drive:right <drive <drive <drive:left >drive >drive >drive >parking
+map 920 969 <parking <drive:right <drive <drive <drive:left >drive >drive >drive
+map 969 1167 <drive <drive <drive center:left >drive >drive >drive >bike
+map 1167 1220 <bike <drive <drive <drive center:left >drive >drive >drive >bike
+map 1220 1357 <bike <drive <drive <drive center:left >drive >drive >drive:right >bike
+map 1357 1450 <bike <drive:right <drive <drive center:left >drive >drive >drive >bike
+map 1450 1496 <drive <drive <drive center:left >drive >drive >drive >bike

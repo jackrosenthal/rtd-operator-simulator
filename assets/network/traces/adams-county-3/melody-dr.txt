@@ -1,0 +1,7 @@
+street Melody Drive
+line 39.8885212,-104.9932661 39.8881954,-104.9932653 39.8874791,-104.9932654 39.8869678,-104.9932644 39.8864265,-104.9932652 39.8858977,-104.9932637 39.8856158,-104.9932647 39.8853026,-104.9932682 39.8852221,-104.9932671 39.8851559,-104.9932638
+trips 71
+map 0 41 <drive <drive <drive:left >drive >drive
+map 41 306 <parking <drive <drive >drive >drive >parking
+map 306 358 <drive <drive >drive:left >drive:left+through >drive:through+right
+map 358 374 <drive <drive >drive >drive

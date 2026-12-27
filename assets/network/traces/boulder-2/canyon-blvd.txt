@@ -1,0 +1,20 @@
+street Canyon Boulevard
+line 40.0173987,-105.2583459 40.0174008,-105.2584050 40.0174022,-105.2584623 40.0174050,-105.2586651 40.0174072,-105.2587717 40.0174114,-105.2589143 40.0174221,-105.2592418 40.0174242,-105.2593223 40.0174254,-105.2593910 40.0174261,-105.2594596 40.0174260,-105.2595400 40.0174227,-105.2597970 40.0174221,-105.2599035 40.0174227,-105.2600451 40.0174246,-105.2601861 40.0174266,-105.2602686 40.0174292,-105.2603397 40.0174325,-105.2604109 40.0174430,-105.2606096 40.0174459,-105.2606782 40.0174482,-105.2607465 40.0174507,-105.2608496 40.0174520,-105.2609420 40.0174524,-105.2610233 40.0174517,-105.2611050 40.0174503,-105.2611752 40.0174479,-105.2612572 40.0174364,-105.2615379 40.0174328,-105.2616559 40.0174317,-105.2617151 40.0174311,-105.2617861 40.0174317,-105.2620903 40.0174313,-105.2621714 40.0174302,-105.2622527 40.0174279,-105.2623573 40.0174243,-105.2624737 40.0174196,-105.2626019 40.0174140,-105.2627300 40.0174062,-105.2628817 40.0173978,-105.2630113 40.0173903,-105.2631059 40.0173722,-105.2633145 40.0173647,-105.2634062 40.0173584,-105.2634989 40.0173489,-105.2636627 40.0173432,-105.2637447 40.0173373,-105.2638148 40.0173203,-105.2640030 40.0173121,-105.2641097 40.0173075,-105.2641808 40.0173028,-105.2642632 40.0172982,-105.2643568 40.0172954,-105.2644265 40.0172929,-105.2645193 40.0172924,-105.2646122 40.0172932,-105.2647057 40.0172993,-105.2651279 40.0172998,-105.2652356 40.0172990,-105.2653407
+trips 111
+map 0 11 <drive:through <drive:left <drive:left <shoulder median >drive:left >drive:left >drive:through
+map 11 20 <drive:through <drive:left <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 22 40 <parking <drive:through <drive:left <drive:left median >drive >drive
+map 40 91 <drive:right <drive:through <drive:left <drive:left median >drive >drive
+map 97 135 <parking <drive:right <drive median >drive >drive >parking
+map 135 181 <parking <drive:right <drive median >drive:left >drive:through >drive:through+right
+map 184 196 <parking <drive:through+right <drive:through <drive:left median >drive >drive
+map 196 226 <drive:through+right <drive:through <drive:left median >drive >drive
+map 226 300 <parking <drive <drive <parking median >drive >drive
+map 300 316 <parking <drive <drive <parking median >drive:left >drive:through >drive:through
+map 316 400 <parking <drive <drive median >drive:left >drive:through >drive:through
+map 400 410 <drive:right <drive:through <drive:through <drive:left median >drive:left >drive:through >drive:through
+map 412 427 <parking <drive:right <drive:through <drive:through <drive:left median >drive >drive
+map 427 444 <drive:right <drive:through <drive:through <drive:left median >drive >drive
+map 450 499 <drive:through+right <drive:through <drive:left median >drive >drive
+map 505 540 <drive <drive median >drive:left >drive:through >drive:through+right
+map 541 591 <drive:through+right <drive:through <drive:left median >drive >drive

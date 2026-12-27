@@ -1,0 +1,24 @@
+street North Sable Boulevard
+line 39.7255630,-104.8193957 39.7254813,-104.8194091 39.7254100,-104.8194185 39.7253771,-104.8194218 39.7253438,-104.8194245 39.7252761,-104.8194279 39.7252066,-104.8194295 39.7251091,-104.8194306 39.7247954,-104.8194320 39.7246958,-104.8194330 39.7245781,-104.8194354 39.7242826,-104.8194435 39.7241940,-104.8194448 39.7241057,-104.8194450 39.7239639,-104.8194431 39.7236215,-104.8194337 39.7235211,-104.8194317 39.7234209,-104.8194305 39.7232216,-104.8194295 39.7219954,-104.8194271 39.7218795,-104.8194259 39.7216367,-104.8194213 39.7215095,-104.8194196 39.7213916,-104.8194189 39.7210970,-104.8194186 39.7208295,-104.8194161 39.7207494,-104.8194146 39.7206695,-104.8194122 39.7204360,-104.8194016 39.7203352,-104.8193979 39.7202435,-104.8193960 39.7200528,-104.8193938 39.7199632,-104.8193921 39.7196845,-104.8193835 39.7192503,-104.8193720 39.7191051,-104.8193699 39.7188263,-104.8193688 39.7186248,-104.8193650 39.7185254,-104.8193646 39.7183071,-104.8193679 39.7181006,-104.8193703 39.7179665,-104.8193733 39.7178236,-104.8193784 39.7172565,-104.8194024 39.7171483,-104.8194080 39.7170583,-104.8194144 39.7169773,-104.8194217 39.7167974,-104.8194402 39.7167083,-104.8194477 39.7166154,-104.8194531 39.7165641,-104.8194549 39.7165194,-104.8194558
+trips 123
+map 2 31 <drive:right <drive:left+through <drive:left median >parking >drive >drive >parking
+map 31 83 <drive:right <drive:left+through <drive:left median >drive >drive >parking
+map 83 128 <drive <drive <drive median >drive >drive >parking
+map 128 191 <drive <drive <drive median >shoulder >drive >drive
+map 191 395 <drive <drive <drive median >drive >drive >parking
+map 395 468 <drive <drive <drive median >drive >drive
+map 468 514 <drive <drive <drive median >shoulder >drive >drive
+map 514 586 <drive <drive <drive median >drive >drive
+map 586 632 <drive <drive <drive median >drive:left >drive >drive
+map 632 644 <drive <drive <drive median >drive:left >drive >drive >parking
+map 645 653 <drive <drive median >drive >drive >parking
+map 653 689 <drive:right <drive <drive median >drive >drive >parking
+map 689 742 <drive <drive median >drive >drive >parking
+map 742 755 <drive <drive median >drive >drive
+map 755 794 <parking <drive <drive median >drive >drive
+map 797 830 <parking <drive <drive >drive:left >drive:through >drive:through
+map 830 869 <parking <drive <drive >drive >drive >parking
+map 869 935 <drive:through <drive:through <drive:left >drive >drive
+map 935 984 <drive <drive >drive:left >drive:through >drive:through+right
+map 984 993 <drive <drive >drive:left >drive:through >drive:through+right >parking
+map 993 1005 <parking <drive:through <drive:through <drive:left >drive:left >drive:through >drive:through >parking

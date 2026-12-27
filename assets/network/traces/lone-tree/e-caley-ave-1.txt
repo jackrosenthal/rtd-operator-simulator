@@ -1,0 +1,5 @@
+street East Caley Avenue
+line 39.6023135,-104.8883791 39.6023124,-104.8883043 39.6023117,-104.8882135 39.6023119,-104.8880552 39.6023132,-104.8879514 39.6023171,-104.8877538 39.6023187,-104.8876484 39.6023235,-104.8870844
+trips 143
+map 0 57 <parking <drive median >drive >drive >parking
+map 57 111 <parking <drive median >parking >drive >drive >parking

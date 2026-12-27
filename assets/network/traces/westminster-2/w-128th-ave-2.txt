@@ -1,0 +1,5 @@
+street West 128th Avenue
+line 39.9286088,-104.9972570 39.9286108,-104.9970743 39.9286106,-104.9969703 39.9286098,-104.9969248 39.9286081,-104.9968711 39.9286058,-104.9968240 39.9286030,-104.9967796
+trips 16
+map 0 25 <drive <drive median >drive:left >drive:left >drive >drive
+map 32 41 <drive <drive <shoulder median >shoulder >drive >drive >shoulder

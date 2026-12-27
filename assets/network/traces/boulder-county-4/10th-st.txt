@@ -1,0 +1,10 @@
+street 10th Street
+line 39.7575080,-105.2234084 39.7575614,-105.2233058 39.7576192,-105.2231979 39.7578592,-105.2227609 39.7579889,-105.2225220 39.7580362,-105.2224372 39.7581271,-105.2222796 39.7581688,-105.2222046 39.7582246,-105.2221002 39.7583154,-105.2219282 39.7584012,-105.2217641 39.7584372,-105.2216970 39.7584795,-105.2216215 39.7585552,-105.2214910 39.7585924,-105.2214258 39.7586373,-105.2213452 39.7586900,-105.2212484
+trips 127
+map 0 9 <parking <drive >drive >parking
+map 9 96 <parking <drive >drive >bike >parking
+map 96 121 <drive >drive:left >drive >bike
+map 121 165 <drive:right <drive <drive:left >drive >bike
+map 165 176 <parking <drive:right <drive >drive >bike >parking
+map 176 205 <parking <drive >drive >bike >parking
+map 205 227 <shoulder <drive >drive >shoulder

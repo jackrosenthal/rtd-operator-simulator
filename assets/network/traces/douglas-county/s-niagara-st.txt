@@ -1,0 +1,12 @@
+street South Niagara Street
+line 39.6265229,-104.9088721 39.6263570,-104.9088795 39.6262691,-104.9088827 39.6261899,-104.9088844 39.6261107,-104.9088843 39.6260401,-104.9088825 39.6259688,-104.9088792 39.6257519,-104.9088648 39.6256787,-104.9088608 39.6256057,-104.9088584 39.6255332,-104.9088580 39.6254793,-104.9088594 39.6254165,-104.9088626 39.6253624,-104.9088666 39.6252079,-104.9088792 39.6251276,-104.9088846 39.6250664,-104.9088872 39.6250060,-104.9088878 39.6249453,-104.9088858 39.6248841,-104.9088813 39.6248310,-104.9088759 39.6247053,-104.9088614 39.6246507,-104.9088564 39.6246140,-104.9088540 39.6245864,-104.9088529 39.6245310,-104.9088522 39.6244849,-104.9088533 39.6244300,-104.9088562 39.6243756,-104.9088602 39.6243131,-104.9088659 39.6242610,-104.9088715 39.6242113,-104.9088779 39.6241596,-104.9088858 39.6241142,-104.9088939
+trips 65
+map 6 52 <parking <drive <drive <drive:left <parking median >drive >drive >parking
+map 52 67 <parking <drive <drive median >drive >drive >parking
+map 67 119 <parking <drive <drive median >drive:left >drive >drive >drive >parking
+map 119 132 <parking <drive <drive median >drive:left >drive >drive >drive
+map 133 144 <parking <drive <drive <drive:left <parking median >shoulder >drive >drive >drive
+map 144 169 <parking <drive <drive <drive:left <parking median >drive >drive >drive
+map 174 187 <parking <drive <drive median >drive:left >drive:left >drive >drive:right
+map 187 210 <parking <drive <drive median >drive:left >drive:left >drive
+map 210 260 <drive <shoulder median >drive:left >drive:left >drive

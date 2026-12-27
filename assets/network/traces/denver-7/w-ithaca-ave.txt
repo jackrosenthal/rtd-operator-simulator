@@ -1,0 +1,4 @@
+street West Ithaca Avenue
+line 39.6519146,-104.9935991 39.6519152,-104.9941579 39.6519171,-104.9948184 39.6519191,-104.9958235
+trips 66
+map 0 191 <parking <drive >drive >parking

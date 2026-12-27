@@ -1,0 +1,6 @@
+street 17th Street
+line 40.0181797,-105.2730644 40.0180924,-105.2730354 40.0178005,-105.2729350 40.0177216,-105.2729087 40.0176338,-105.2728812 40.0172983,-105.2727796
+trips 40
+map 0 52 <bike <drive >drive >bike >parking
+map 52 80 <parking <bike <drive >drive >bike >parking
+map 80 91 <bike <drive:through+right <drive:left >drive >bike >parking

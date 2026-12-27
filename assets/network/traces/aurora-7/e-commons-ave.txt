@@ -1,0 +1,14 @@
+street East Commons Avenue
+line 39.6046326,-104.7029163 39.6046254,-104.7029346 39.6046180,-104.7029563 39.6046110,-104.7029812 39.6046047,-104.7030089 39.6046010,-104.7030286 39.6045962,-104.7030599 39.6045925,-104.7030925 39.6045897,-104.7031261 39.6045871,-104.7031718 39.6045853,-104.7032180 39.6045801,-104.7034268 39.6045720,-104.7036840 39.6045694,-104.7038012 39.6045678,-104.7039523 39.6045681,-104.7041029 39.6045698,-104.7042429 39.6045748,-104.7045018 39.6045757,-104.7046179 39.6045754,-104.7046755 39.6045744,-104.7047443 39.6045701,-104.7049291 39.6045686,-104.7050110 39.6045679,-104.7050934 39.6045679,-104.7051644 39.6045686,-104.7052353 39.6045700,-104.7053179 39.6045770,-104.7056089 39.6045779,-104.7056778 39.6045781,-104.7057583 39.6045768,-104.7058856 39.6045736,-104.7060605 39.6045705,-104.7061879 39.6045632,-104.7064413 39.6045602,-104.7065925 39.6045583,-104.7068024 39.6045578,-104.7071414 39.6045562,-104.7072630
+trips 36
+map 2 16 <bike <drive:through <drive:left median >drive:left >drive:through >bike
+map 17 68 <bike <drive:right <drive:through <drive:left median >drive >drive >bike
+map 68 76 <bike <drive <drive median >drive >drive >bike
+map 76 113 <bike <drive <drive median >drive:left >drive:through >drive:through+right >bike
+map 113 161 <bike <drive:right <drive:through <drive:left median >drive >drive >bike
+map 161 170 <bike <drive <drive median >drive >drive >bike
+map 170 218 <bike <drive <drive median >drive >drive >drive >bike
+map 218 229 <bike <drive <drive <shoulder median >drive >drive >drive >bike
+map 230 287 <bike <drive <drive <drive median >drive >drive >bike
+map 287 299 <bike <drive <drive median >drive >drive >bike
+map 299 367 <bike <drive <drive median >drive >drive >drive >bike

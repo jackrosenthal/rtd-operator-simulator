@@ -1,0 +1,4 @@
+street West 9th Avenue
+line 39.7312539,-105.0462772 39.7312444,-105.0452046
+trips 27
+map 0 92 <parking <drive >drive >parking

@@ -1,0 +1,27 @@
+street US 287;CO 7
+line 40.0002068,-105.1028541 40.0002279,-105.1028622 40.0002532,-105.1028696 40.0002744,-105.1028742 40.0003049,-105.1028789 40.0003370,-105.1028821 40.0003701,-105.1028843 40.0004822,-105.1028885 40.0005539,-105.1028894 40.0006266,-105.1028884 40.0006995,-105.1028859 40.0009255,-105.1028764 40.0010506,-105.1028718 40.0011481,-105.1028694 40.0012360,-105.1028691 40.0012972,-105.1028703 40.0013672,-105.1028731 40.0016934,-105.1028926 40.0017832,-105.1028972 40.0018559,-105.1029001 40.0019379,-105.1029026 40.0020379,-105.1029045 40.0023176,-105.1029074 40.0025063,-105.1029073 40.0027945,-105.1029046 40.0029386,-105.1029037 40.0033355,-105.1029043 40.0034442,-105.1029038 40.0035440,-105.1029022 40.0037424,-105.1028971 40.0039667,-105.1028935 40.0041730,-105.1028867 40.0042625,-105.1028845 40.0043881,-105.1028833 40.0045959,-105.1028836 40.0048035,-105.1028847 40.0048752,-105.1028858 40.0049468,-105.1028876 40.0050720,-105.1028925 40.0053154,-105.1029051 40.0054152,-105.1029097 40.0055245,-105.1029132 40.0056427,-105.1029153 40.0062025,-105.1029191 40.0064641,-105.1029198 40.0066444,-105.1029185 40.0069239,-105.1029134 40.0070589,-105.1029129 40.0074167,-105.1029161 40.0074855,-105.1029177 40.0075944,-105.1029216 40.0076457,-105.1029223 40.0076897,-105.1029215 40.0077347,-105.1029194 40.0079614,-105.1029023 40.0080334,-105.1028984 40.0081053,-105.1028958 40.0081952,-105.1028941 40.0084917,-105.1028906 40.0088960,-105.1028839 40.0089948,-105.1028830 40.0090937,-105.1028828 40.0092643,-105.1028840 40.0095965,-105.1028885 40.0097490,-105.1028917 40.0099913,-105.1028985 40.0100898,-105.1029001 40.0101789,-105.1029001 40.0106927,-105.1028961 40.0107922,-105.1028962 40.0109093,-105.1028971 40.0110442,-105.1028991 40.0114933,-105.1029083 40.0118896,-105.1029152 40.0122330,-105.1029198 40.0127016,-105.1029236 40.0128367,-105.1029238 40.0129537,-105.1029227 40.0130618,-105.1029202 40.0133229,-105.1029121 40.0133950,-105.1029108 40.0134670,-105.1029104 40.0135301,-105.1029111 40.0136022,-105.1029127 40.0138366,-105.1029214 40.0139449,-105.1029246 40.0140533,-105.1029263 40.0141617,-105.1029265 40.0142341,-105.1029256 40.0143155,-105.1029235 40.0145870,-105.1029127 40.0146323,-105.1029118 40.0146775,-105.1029117 40.0147402,-105.1029133 40.0147920,-105.1029166 40.0148471,-105.1029220 40.0149067,-105.1029298
+trips 86
+map 6 19 <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 19 31 <drive:through <drive:through <drive:left median >shoulder >drive >drive >shoulder
+map 31 43 <shoulder <drive:right <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 43 106 <shoulder <drive:right <drive:through <drive:through <drive:left <shoulder median >drive:through >drive:through >drive:through+right >shoulder
+map 106 140 <shoulder <drive:right <drive <drive <shoulder median >drive:through >drive:through >drive:through+right >shoulder
+map 140 156 <shoulder <drive:right <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 160 264 <drive:right <drive <drive median >drive:left >drive:through >drive:through >drive:right >shoulder
+map 264 391 <shoulder <drive:through <drive:through <drive:through median >drive:left >drive:through >drive:through >drive:right >shoulder
+map 402 412 <drive <drive <drive:left median >drive:left >drive:through >drive:through
+map 420 540 <shoulder <drive:right <drive <drive <drive:left median >drive >drive >drive:through >shoulder
+map 541 598 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 598 735 <shoulder <drive <drive <shoulder median >drive:left >drive >drive >shoulder
+map 735 762 <shoulder <drive <drive median >drive:left >drive >drive >shoulder
+map 762 783 <shoulder <drive <drive median >drive >drive >shoulder
+map 783 818 <drive:right <drive <drive median >drive >drive >shoulder
+map 818 826 <drive:right <drive <drive median >shoulder >drive >drive >shoulder
+map 835 874 <shoulder <drive:right <drive <drive center:left >drive >drive >shoulder
+map 874 1007 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 1007 1128 <shoulder <drive <drive center:left >drive >drive >drive:right >shoulder
+map 1128 1235 <shoulder <drive <drive:through <drive:left >drive >drive >drive:through >shoulder
+map 1235 1327 <shoulder <drive <drive <drive center:left >drive >drive >drive >shoulder
+map 1327 1493 <drive <drive <drive <drive center:left >drive >drive >drive >drive
+map 1493 1546 <shoulder <drive <drive <drive >drive:left >drive:left >drive >drive >drive:right >shoulder
+map 1546 1633 <shoulder <drive <drive >drive:left >drive:left >drive >drive >drive:right >shoulder

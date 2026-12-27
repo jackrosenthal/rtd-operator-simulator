@@ -1,0 +1,16 @@
+street 28th Street
+line 40.0120273,-105.2586720 40.0119299,-105.2586757 40.0118358,-105.2586782 40.0117016,-105.2586805 40.0116029,-105.2586811 40.0115400,-105.2586804 40.0114861,-105.2586787 40.0113238,-105.2586695 40.0112513,-105.2586663 40.0111695,-105.2586642 40.0110696,-105.2586630 40.0109336,-105.2586631 40.0106799,-105.2586670 40.0105442,-105.2586680 40.0099859,-105.2586693 40.0097612,-105.2586682 40.0096358,-105.2586659 40.0095201,-105.2586619 40.0094224,-105.2586569 40.0091981,-105.2586433 40.0090802,-105.2586378 40.0089618,-105.2586347 40.0088172,-105.2586338 40.0084854,-105.2586350 40.0084052,-105.2586362 40.0083518,-105.2586379 40.0082982,-105.2586410 40.0082535,-105.2586449 40.0082090,-105.2586498 40.0081218,-105.2586606 40.0080708,-105.2586658 40.0080200,-105.2586695 40.0079596,-105.2586721 40.0077710,-105.2586758 40.0073216,-105.2586822 40.0070703,-105.2586881 40.0069894,-105.2586893 40.0069265,-105.2586890 40.0068637,-105.2586877 40.0066483,-105.2586786 40.0065494,-105.2586755 40.0064683,-105.2586742 40.0062065,-105.2586718 40.0059718,-105.2586657 40.0058906,-105.2586644 40.0058274,-105.2586643 40.0057642,-105.2586650 40.0055295,-105.2586705 40.0054301,-105.2586721 40.0053128,-105.2586730 40.0051413,-105.2586732 40.0049608,-105.2586728 40.0047984,-105.2586716 40.0042663,-105.2586647 40.0040226,-105.2586624 40.0037969,-105.2586618 40.0035687,-105.2586633
+trips 29
+map 0 16 <drive <drive median >drive >drive >drive
+map 16 58 <drive <drive <drive:left median >drive >drive >drive
+map 58 109 <parking <drive <drive median >drive >drive >drive
+map 109 342 <drive <drive median >drive >drive >drive
+map 342 418 <drive <drive median >drive:left >drive:left >drive >drive >drive
+map 418 428 <shoulder <drive <drive <shoulder median >drive:left >drive:left >drive >drive >drive
+map 430 439 <shoulder <drive:through <drive:through <drive:left <drive:left <shoulder median >drive >drive
+map 439 479 <shoulder <drive:through <drive:through <drive:left <drive:left <shoulder median >drive >drive >drive
+map 479 558 <shoulder <drive:through <drive:through <drive:left <drive:left <shoulder median >shoulder >drive >drive >drive >shoulder
+map 558 645 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >drive >shoulder
+map 645 684 <shoulder <drive:right <drive <drive <shoulder median >shoulder >drive >drive >drive >shoulder
+map 684 726 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >drive >shoulder
+map 726 939 <shoulder <drive <drive <shoulder median >shoulder >drive:through >drive:through >drive:right >shoulder

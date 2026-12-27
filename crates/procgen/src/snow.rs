@@ -438,7 +438,7 @@ impl Road<'_> {
     /// lane.
     fn offsets(&self, s: f64, half: f64) -> Vec<f64> {
         let mut out = vec![-half + 0.02];
-        for (i, l) in self.e.lanes.iter().enumerate() {
+        for i in 0..self.e.lanes.len() {
             let (left, right) = self.drift.sides(self.e, i, s);
             let (c, w) = ((left + right) / 2.0, (right - left).max(0.0) / 2.0);
             for o in [-w, -TRACK - 0.32, -TRACK, -TRACK + 0.32] {

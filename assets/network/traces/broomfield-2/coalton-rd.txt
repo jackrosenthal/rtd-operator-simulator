@@ -1,0 +1,17 @@
+street Coalton Road
+line 39.9289203,-105.1370004 39.9288899,-105.1371508 39.9288824,-105.1371948 39.9288776,-105.1372283 39.9288737,-105.1372620 39.9288699,-105.1373070 39.9288675,-105.1373520 39.9288659,-105.1374086 39.9288652,-105.1374888 39.9288655,-105.1375821 39.9288669,-105.1376997 39.9288720,-105.1380250 39.9288727,-105.1381159 39.9288726,-105.1382060 39.9288718,-105.1382732 39.9288704,-105.1383405 39.9288630,-105.1385821 39.9288604,-105.1386892 39.9288586,-105.1388088 39.9288556,-105.1390811 39.9288544,-105.1392221 39.9288542,-105.1393509 39.9288569,-105.1398748 39.9288571,-105.1400024 39.9288566,-105.1401299 39.9288543,-105.1403624 39.9288451,-105.1409146 39.9288431,-105.1411161 39.9288430,-105.1412699 39.9288452,-105.1416194 39.9288450,-105.1417229 39.9288433,-105.1419564 39.9288437,-105.1420757 39.9288453,-105.1421717 39.9288503,-105.1423734 39.9288537,-105.1425823 39.9288589,-105.1428087 39.9288615,-105.1429460 39.9288637,-105.1431312 39.9288653,-105.1434571 39.9288668,-105.1435503 39.9288712,-105.1437371 39.9288723,-105.1438306 39.9288720,-105.1439359 39.9288684,-105.1442169 39.9288675,-105.1443691 39.9288694,-105.1448142 39.9288682,-105.1452822 39.9288683,-105.1461334 39.9288711,-105.1467198 39.9288708,-105.1468546 39.9288697,-105.1469916
+trips 27
+map 0 10 >drive:left >drive:left >drive >drive >bike
+map 11 29 <bike <drive <drive <drive:left <parking median >parking >drive >drive >bike >parking
+map 29 109 <bike <drive <drive <drive:left median >parking >drive >drive >bike >parking
+map 109 151 <bike <drive <drive <drive:left median >drive >drive >drive:right >bike
+map 153 447 <bike <drive <drive median >drive:left >drive:left >drive >drive >drive:right >bike
+map 447 460 <bike <drive <drive median >shoulder >drive:left >drive:left >drive >drive >drive:right >bike
+map 460 474 <bike <drive <drive <drive:left median >drive:left >drive:left >drive >drive >bike
+map 475 487 <parking <bike <drive:right <drive <drive <drive:left median >drive >drive >drive >bike
+map 487 552 <bike <drive:right <drive <drive <drive:left median >drive >drive >drive >bike
+map 552 561 <parking <bike <drive <drive <drive:left median >drive >drive >drive >bike
+map 561 582 <bike <drive <drive <drive:left <parking median >drive >drive >drive >bike
+map 582 657 <bike <drive <drive <parking median >drive >drive >drive >bike
+map 657 788 <bike <drive <drive median >drive >drive >drive >bike
+map 788 855 <bike <drive <drive median >parking >drive:left >drive >drive >drive:right >bike

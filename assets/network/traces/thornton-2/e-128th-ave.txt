@@ -1,0 +1,34 @@
+street East 128th Avenue
+line 39.9283782,-104.9402018 39.9283904,-104.9399554 39.9283946,-104.9398511 39.9283977,-104.9397573 39.9283997,-104.9396749 39.9284013,-104.9395807 39.9284038,-104.9392860 39.9284037,-104.9392037 39.9284025,-104.9391219 39.9283963,-104.9389030 39.9283906,-104.9386477 39.9283840,-104.9384123 39.9283828,-104.9383419 39.9283825,-104.9382834 39.9283835,-104.9382019 39.9283883,-104.9380276 39.9283901,-104.9379229 39.9283923,-104.9373598 39.9283938,-104.9371130 39.9283954,-104.9369482 39.9283987,-104.9367389 39.9284060,-104.9363904 39.9284075,-104.9362622 39.9284075,-104.9361804 39.9284067,-104.9360985 39.9284008,-104.9357822 39.9283978,-104.9355479 39.9283964,-104.9353489 39.9283963,-104.9351499 39.9283979,-104.9347634 39.9284105,-104.9325703 39.9284154,-104.9318166 39.9284174,-104.9314402 39.9284221,-104.9303135 39.9284223,-104.9300905 39.9284218,-104.9295183 39.9284230,-104.9290540 39.9284250,-104.9285996 39.9284322,-104.9273269 39.9284340,-104.9269299 39.9284342,-104.9267430 39.9284332,-104.9266028 39.9284309,-104.9264858 39.9284245,-104.9262518 39.9284234,-104.9261816 39.9284232,-104.9261114 39.9284237,-104.9260412 39.9284251,-104.9259594 39.9284348,-104.9256090 39.9284362,-104.9255390 39.9284370,-104.9254691 39.9284370,-104.9254108 39.9284363,-104.9253525 39.9284299,-104.9251191 39.9284289,-104.9250606 39.9284284,-104.9249902 39.9284288,-104.9248727 39.9284314,-104.9245437 39.9284328,-104.9242041 39.9284340,-104.9240526 39.9284356,-104.9239365 39.9284379,-104.9238323 39.9284411,-104.9237167 39.9284516,-104.9233919 39.9284539,-104.9232874 39.9284553,-104.9231829 39.9284555,-104.9231017 39.9284551,-104.9230090 39.9284510,-104.9226489 39.9284499,-104.9224390 39.9284507,-104.9221944 39.9284520,-104.9220489 39.9284536,-104.9219218
+trips 28
+map 0 23 <bike <drive:right <drive:through <drive:through <drive:left >drive >drive >bike
+map 23 81 <bike <drive:right <drive:through <drive:through <drive:left >drive >drive >bike >parking
+map 88 100 <parking <bike <drive <drive center:left >drive >drive >bike >parking
+map 100 126 <parking <bike <drive <drive >drive >drive >bike >parking
+map 126 161 <bike <drive <drive >drive:left >drive >drive >bike >parking
+map 161 199 <bike <drive:right <drive <drive <drive:left >drive >drive >bike
+map 199 223 <bike <drive:right <drive <drive >drive >drive >bike
+map 223 277 <bike <drive <drive <drive >drive:left >drive:through >drive:through+right >bike
+map 277 335 <bike <drive:right <drive:through <drive:through <drive:left >drive >drive >bike
+map 335 373 <bike <drive <drive <drive:left >drive >drive >bike
+map 373 403 <bike <drive <drive >drive >drive >bike >parking
+map 403 458 <bike <drive <drive >drive:left >drive >drive >bike
+map 458 501 <bike <drive:through+right <drive:through <drive:left >drive >drive >bike
+map 501 555 <bike <drive <drive >drive >drive >bike
+map 555 620 <bike <drive:through <drive:through <drive:left >drive >drive >bike
+map 620 657 <bike <drive <drive >drive >drive >bike
+map 657 717 <bike <drive <drive >drive:left >drive >drive >bike
+map 717 798 <bike <drive <drive <drive:left >drive >drive >bike
+map 798 858 <bike <drive <drive >drive >drive >bike
+map 858 912 <bike <drive <drive >drive:left >drive:through >drive:through+right >bike
+map 912 971 <bike <drive <drive <drive:left >drive >drive >bike
+map 971 1164 <bike <drive <drive >drive >drive >bike
+map 1164 1204 <bike <drive:through <drive:through <drive:left >drive >drive >shoulder
+map 1204 1240 <shoulder <drive:through <drive:through <drive:left >drive:through >drive:through >drive:right >shoulder
+map 1240 1271 <shoulder <drive <drive >drive >drive >shoulder
+map 1271 1290 <shoulder <drive <drive >drive:left >drive:through >drive:through+right >shoulder
+map 1290 1345 <shoulder <drive <drive >drive:left >drive:through >drive:through >drive:right >shoulder
+map 1345 1384 <shoulder <drive:through+right <drive:through <drive:left >drive >drive >shoulder
+map 1384 1415 <drive:through+right <drive:through <drive:left >drive:through >drive:through >drive:right
+map 1415 1489 <shoulder <drive <drive >drive >drive >shoulder
+map 1489 1563 <shoulder <drive <drive >drive:left >drive:through >drive:through >drive:right >shoulder

@@ -1,0 +1,6 @@
+street East 120th Avenue
+line 39.9143488,-104.7810778 39.9143483,-104.7811620 39.9143470,-104.7812653 39.9143396,-104.7816573 39.9143374,-104.7818338 39.9143367,-104.7820335 39.9143365,-104.7826291 39.9143356,-104.7827807 39.9143325,-104.7831286 39.9143320,-104.7833423
+trips 2
+map 0 65 <parking <drive <drive:left median >shoulder >drive >shoulder
+map 65 133 <parking <drive <drive:left median >drive:left >drive >parking
+map 133 192 <drive median >drive:left >drive >parking

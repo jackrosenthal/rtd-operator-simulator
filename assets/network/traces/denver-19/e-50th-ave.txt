@@ -1,0 +1,4 @@
+street East 50th Avenue
+line 39.7874064,-104.9858512 39.7874070,-104.9863454
+trips 29
+map 0 42 <parking <drive >drive >parking

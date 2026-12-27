@@ -1,0 +1,29 @@
+street East Yale Avenue
+line 39.6675486,-104.8472841 39.6675497,-104.8471690 39.6675498,-104.8470598 39.6675492,-104.8469563 39.6675468,-104.8467367 39.6675467,-104.8466212 39.6675479,-104.8465058 39.6675530,-104.8462054 39.6675550,-104.8460076 39.6675563,-104.8457506 39.6675582,-104.8450379 39.6675580,-104.8447458 39.6675550,-104.8443955 39.6675548,-104.8442790 39.6675559,-104.8441859 39.6675597,-104.8439882 39.6675610,-104.8438718 39.6675623,-104.8434031 39.6675670,-104.8422570 39.6675688,-104.8421051 39.6675743,-104.8418013 39.6675756,-104.8416611 39.6675751,-104.8415091 39.6675716,-104.8411931 39.6675662,-104.8405844 39.6675657,-104.8404090 39.6675668,-104.8402688 39.6675715,-104.8399300 39.6675729,-104.8397313 39.6675750,-104.8389231 39.6675783,-104.8381787 39.6675806,-104.8374788 39.6675843,-104.8366933 39.6675847,-104.8359241 39.6675863,-104.8354625 39.6675887,-104.8351273 39.6675904,-104.8349642 39.6675923,-104.8348474 39.6675982,-104.8345785 39.6675998,-104.8344382 39.6675997,-104.8343680 39.6675991,-104.8342861 39.6675938,-104.8339699 39.6675921,-104.8338058 39.6675918,-104.8336652 39.6675927,-104.8333836 39.6675920,-104.8331241 39.6675926,-104.8330179 39.6675956,-104.8327122 39.6675968,-104.8324777 39.6675988,-104.8314246 39.6676015,-104.8305127 39.6676032,-104.8302806 39.6676086,-104.8298514 39.6676090,-104.8297239 39.6676084,-104.8295849
+trips 135
+map 0 11 <drive:through <drive:through <drive:left >drive:left >drive:through >drive:through
+map 11 65 <drive:right <drive:through <drive:through <drive:left >drive >drive
+map 65 95 <shoulder <drive:through <drive:through <drive:left >drive >drive >shoulder
+map 95 251 <shoulder <drive <drive >drive >drive >shoulder
+map 251 309 <shoulder <drive:through <drive:through <drive:through >drive >drive >shoulder
+map 309 350 <drive:through <drive:through <drive:through >drive:left >drive:through >drive:through+right
+map 350 390 <drive:through+right <drive:through <drive:left >drive:through >drive:through >drive:through
+map 390 496 <shoulder <drive <drive >drive:through >drive:through >drive:through >shoulder
+map 496 577 <shoulder <drive <drive >drive >drive >shoulder
+map 577 693 <shoulder <drive:through <drive:through <drive:through >drive >drive >shoulder
+map 693 705 <shoulder <drive:through <drive:through <drive:left >drive >drive >shoulder
+map 705 732 <bike <drive:through <drive:through <drive:left >drive >drive >bike
+map 732 769 <bike <drive <drive >drive:left >drive:through >drive:through >bike
+map 769 852 <bike <drive:through+right <drive:through >drive:through >drive:through >drive:through >bike
+map 852 908 <shoulder <drive <drive >drive:left >drive:through >drive:through >bike
+map 908 948 <shoulder <drive:through+right <drive:through >drive:through >drive:through >drive:through >bike
+map 948 998 <bike <drive:through <drive:through <drive:through >drive:through >drive:through+right >bike
+map 998 1043 <bike <drive:through <drive:through <drive:left >drive >drive >shoulder
+map 1043 1120 <bike <drive <drive >drive >drive >bike >parking
+map 1120 1199 <bike <drive:through <drive:through <drive:through >drive:left >drive:through >drive:through+right >bike
+map 1199 1244 <bike <drive:through+right <drive:through <drive:left >drive >drive >bike
+map 1244 1282 <bike <drive <drive >drive >drive >bike >parking
+map 1282 1320 <bike <drive <drive >drive:left >drive:through >drive:through >bike
+map 1320 1356 <bike <drive <drive >drive >drive >bike >parking
+map 1356 1379 <bike <drive <drive >drive:left >drive:through >drive:through >bike
+map 1379 1511 <bike <drive <drive >drive >drive >bike >parking

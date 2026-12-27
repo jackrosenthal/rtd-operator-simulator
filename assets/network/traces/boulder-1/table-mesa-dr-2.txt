@@ -1,0 +1,25 @@
+street Table Mesa Drive
+line 39.9858212,-105.2459485 39.9858224,-105.2454546 39.9858231,-105.2445042 39.9858251,-105.2435581 39.9858275,-105.2418783 39.9858285,-105.2416072 39.9858315,-105.2411342 39.9858318,-105.2409787 39.9858312,-105.2408596 39.9858299,-105.2407426 39.9858161,-105.2399653 39.9858122,-105.2396870 39.9858077,-105.2394380 39.9858067,-105.2392969 39.9858074,-105.2391686 39.9858124,-105.2386295 39.9858147,-105.2384655 39.9858208,-105.2381249 39.9858227,-105.2379474 39.9858228,-105.2378638 39.9858222,-105.2377803 39.9858181,-105.2374994 39.9858167,-105.2373720 39.9858162,-105.2372797 39.9858164,-105.2372110 39.9858174,-105.2371428 39.9858192,-105.2370751 39.9858220,-105.2370075 39.9858252,-105.2369513 39.9858309,-105.2368726 39.9858369,-105.2368052 39.9858440,-105.2367381 39.9858523,-105.2366712 39.9858601,-105.2366158 39.9858707,-105.2365493 39.9858824,-105.2364826 39.9858971,-105.2364042 39.9859258,-105.2362573 39.9859441,-105.2361666 39.9859609,-105.2360878 39.9859762,-105.2360210 39.9859955,-105.2359442 39.9860161,-105.2358685 39.9860380,-105.2357937 39.9860644,-105.2357090 39.9860993,-105.2356040 39.9861212,-105.2355416 39.9861399,-105.2354900 39.9861590,-105.2354388 39.9861786,-105.2353880 39.9862153,-105.2352976 39.9862407,-105.2352377 39.9862714,-105.2351679 39.9864370,-105.2348028 39.9865373,-105.2345775 39.9865956,-105.2344445 39.9866441,-105.2343311 39.9866916,-105.2342170 39.9867508,-105.2340715 39.9868007,-105.2339459 39.9868375,-105.2338505 39.9868693,-105.2337645 39.9868961,-105.2336879 39.9869179,-105.2336209 39.9869382,-105.2335524 39.9869536,-105.2334938 39.9869674,-105.2334340 39.9869791,-105.2333736 39.9869871,-105.2333253 39.9869939,-105.2332775 39.9870013,-105.2332186 39.9870088,-105.2331486 39.9870143,-105.2330900 39.9870191,-105.2330306 39.9870229,-105.2329703 39.9870248,-105.2329214 39.9870257,-105.2328723 39.9870256,-105.2328354 39.9870243,-105.2327863 39.9870224,-105.2327497 39.9870197,-105.2327132 39.9870151,-105.2326650 39.9870108,-105.2326290 39.9870042,-105.2325814 39.9869927,-105.2325105 39.9869799,-105.2324399 39.9869635,-105.2323576 39.9869482,-105.2322873 39.9869315,-105.2322175 39.9869165,-105.2321601 39.9869003,-105.2321037 39.9868831,-105.2320485 39.9868684,-105.2320053 39.9868528,-105.2319632 39.9868360,-105.2319227 39.9868180,-105.2318843 39.9867990,-105.2318490 39.9867797,-105.2318173 39.9867612,-105.2317902 39.9867371,-105.2317586
+trips 366
+map 0 417 <bike <drive <drive >drive >drive >bike
+map 422 501 <bike <drive <drive median >drive >drive >bike
+map 501 543 <bike <drive <drive median >drive:left >drive:through >drive:through+right >bike
+map 543 551 <bike <drive <drive median >drive:left >drive:through >drive:through >bike
+map 554 635 <bike <drive:through+right <drive:through <drive:left median >shoulder >drive >drive >bike
+map 635 658 <bike <drive <drive median >shoulder >drive >drive >bike
+map 658 707 <bike <drive <drive median >drive:left >drive:through >drive:through+right >bike
+map 708 767 <shoulder <drive:right <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 767 795 <shoulder <drive:right <drive:through <drive:through <drive:left <shoulder median >shoulder >drive:through >drive:through >drive:right >shoulder
+map 798 828 <shoulder <drive <drive median >drive >drive >bike >shoulder
+map 841 858 <shoulder <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 858 905 <shoulder <drive:through <drive:through <drive:left median >shoulder >drive >drive >shoulder
+map 905 925 <drive <drive median >shoulder >drive >drive >shoulder
+map 925 952 <drive <drive median >drive >drive >shoulder
+map 952 967 <shoulder <drive <drive <shoulder median >drive >drive >shoulder
+map 967 1013 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 1013 1111 <shoulder <drive <drive median >shoulder >drive >drive >shoulder
+map 1115 1151 <shoulder <drive:right <drive:through <drive:through median >drive:through >drive:through >drive:right >shoulder
+map 1151 1171 <shoulder <drive <drive <shoulder median >drive:through >drive:through >drive:right >shoulder
+map 1171 1180 <shoulder <drive <drive <shoulder median >shoulder >drive:through >drive:through >drive:right >shoulder
+map 1182 1201 <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 1201 1244 <shoulder <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >shoulder

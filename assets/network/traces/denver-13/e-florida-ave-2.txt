@@ -1,0 +1,23 @@
+street East Florida Avenue
+line 39.6893189,-104.8895677 39.6893161,-104.8892836 39.6893156,-104.8890024 39.6893149,-104.8889207 39.6893130,-104.8888277 39.6893062,-104.8886199 39.6893049,-104.8885508 39.6893045,-104.8884818 39.6893048,-104.8883900 39.6893057,-104.8883100 39.6893073,-104.8882301 39.6893118,-104.8880579 39.6893127,-104.8880000 39.6893130,-104.8879419 39.6893125,-104.8878603 39.6893099,-104.8876146 39.6893089,-104.8874387 39.6893075,-104.8866383 39.6893029,-104.8853297 39.6893034,-104.8851563 39.6893071,-104.8848657 39.6893077,-104.8847270 39.6893073,-104.8845878 39.6893038,-104.8840611 39.6893028,-104.8838276 39.6893010,-104.8822207 39.6893017,-104.8804501 39.6893014,-104.8794233 39.6893033,-104.8785886 39.6893033,-104.8782732 39.6893027,-104.8780625 39.6893014,-104.8778993 39.6892962,-104.8775852 39.6892933,-104.8773409 39.6892899,-104.8771354 39.6892889,-104.8769870 39.6892894,-104.8768599 39.6892935,-104.8763736 39.6892978,-104.8760636 39.6892990,-104.8759117 39.6893005,-104.8754879 39.6892996,-104.8753998 39.6892975,-104.8753335
+trips 76
+map 0 12 <drive:through <drive:left >drive:left >drive:through >drive:through
+map 12 25 <drive:right <drive:through <drive:left >drive >drive
+map 25 63 <shoulder <drive:right <drive:through <drive:left >drive >drive >shoulder
+map 63 93 <drive:right <drive <drive >drive >drive >drive:right
+map 93 120 <drive <drive >drive:left >drive >drive >drive:right
+map 120 157 <shoulder <drive <drive <drive:left >drive >drive >shoulder
+map 157 172 <shoulder <drive <drive >drive >drive >shoulder
+map 172 374 <drive <drive center:left >drive >drive >parking
+map 374 533 <drive <drive center:left >drive >drive
+map 533 572 <drive <drive >drive >drive
+map 572 669 <drive <drive <drive:left >drive >drive
+map 669 725 <drive <drive >drive >drive
+map 725 755 <drive <drive <drive:left >drive >drive
+map 755 789 <drive <drive >drive >drive
+map 789 949 <drive <drive center:left >drive >drive
+map 949 984 <drive <drive >drive >drive
+map 984 1025 <drive <drive >drive:left >drive >drive
+map 1029 1070 <drive <drive <drive:left median >drive >drive
+map 1070 1161 <drive <drive median >drive >drive
+map 1161 1221 <drive <drive median >drive:left >drive >drive

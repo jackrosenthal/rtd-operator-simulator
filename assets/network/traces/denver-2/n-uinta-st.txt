@@ -1,0 +1,6 @@
+street North Uinta Street
+line 39.7690383,-104.8924855 39.7680135,-104.8924930 39.7678243,-104.8924924 39.7675196,-104.8924890 39.7673807,-104.8924895
+trips 365
+map 0 30 <bike <drive <drive:left >drive >bike
+map 30 115 <bike <drive >drive >bike
+map 115 184 <parking <bike <drive >drive:left >drive >bike >parking

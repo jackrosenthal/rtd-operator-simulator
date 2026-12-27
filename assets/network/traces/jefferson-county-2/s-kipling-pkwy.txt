@@ -1,0 +1,23 @@
+street South Kipling Parkway
+line 39.6115469,-105.1099454 39.6113915,-105.1099424 39.6111402,-105.1099413 39.6108807,-105.1099355 39.6107618,-105.1099342 39.6106522,-105.1099347 39.6104279,-105.1099380 39.6101599,-105.1099407 39.6100597,-105.1099437 39.6099679,-105.1099488 39.6098863,-105.1099552 39.6096823,-105.1099732 39.6095844,-105.1099802 39.6094951,-105.1099845 39.6094056,-105.1099865 39.6092983,-105.1099860 39.6090684,-105.1099812 39.6086177,-105.1099742 39.6085175,-105.1099731 39.6084263,-105.1099730 39.6083442,-105.1099739 39.6082528,-105.1099762 39.6079192,-105.1099887 39.6077592,-105.1099932 39.6075713,-105.1099961 39.6069870,-105.1100031 39.6053795,-105.1100137 39.6052122,-105.1100128 39.6049121,-105.1100070 39.6048486,-105.1100067 39.6047936,-105.1100072 39.6046912,-105.1100101 39.6045693,-105.1100164 39.6044569,-105.1100241 39.6042655,-105.1100391 39.6041863,-105.1100443 39.6041081,-105.1100477 39.6040389,-105.1100491 39.6039343,-105.1100485 39.6036922,-105.1100433 39.6035380,-105.1100412 39.6028894,-105.1100369 39.6025027,-105.1100370 39.6023774,-105.1100365 39.6022350,-105.1100347 39.6019850,-105.1100294 39.6018764,-105.1100276 39.6017671,-105.1100269 39.6016576,-105.1100275 39.6015214,-105.1100303 39.6013585,-105.1100355 39.6011869,-105.1100424 39.6008728,-105.1100571 39.6007927,-105.1100600 39.6007217,-105.1100617 39.6006417,-105.1100624 39.6005616,-105.1100616 39.6004902,-105.1100597 39.6003467,-105.1100546 39.6002838,-105.1100531 39.6002298,-105.1100530 39.6001849,-105.1100540 39.6001311,-105.1100567 39.6000683,-105.1100619 39.6000055,-105.1100688 39.5998351,-105.1100897 39.5997813,-105.1100949 39.5997276,-105.1100990 39.5996738,-105.1101019 39.5996111,-105.1101043 39.5992882,-105.1101128 39.5990642,-105.1101178 39.5988850,-105.1101200 39.5987325,-105.1101199 39.5984360,-105.1101170 39.5983103,-105.1101164 39.5981783,-105.1101171 39.5980554,-105.1101196
+trips 19
+map 0 27 <shoulder <drive <drive <drive median >drive >drive >drive
+map 27 38 <shoulder <drive <drive <drive median >drive:left >drive:left >drive >drive >drive
+map 38 105 <shoulder <drive <drive <drive median >drive:left >drive:left >drive >drive >drive >shoulder
+map 105 114 <shoulder <drive <drive <drive median >shoulder >drive:left >drive:left >drive >drive >drive >shoulder
+map 114 147 <shoulder <drive <drive <drive median >shoulder >drive:left >drive:left >drive >drive >drive
+map 147 182 <drive <drive <drive median >shoulder >drive:left >drive:left >drive >drive >drive
+map 182 197 <drive <drive <drive median >drive:left >drive:left >drive >drive >drive
+map 198 211 <drive <drive <drive <drive <drive median >drive >drive >drive >drive >drive
+map 216 228 <drive <drive <drive <drive:left <drive:left <shoulder median >drive >drive >drive
+map 228 281 <drive <drive <drive <drive:left <drive:left median >drive >drive >drive
+map 288 354 <drive <drive <drive median >drive:left >drive >drive >drive
+map 354 691 <shoulder <drive <drive <drive median >drive >drive >drive
+map 691 759 <shoulder <drive <drive <drive median >shoulder >drive >drive
+map 774 844 <drive <drive <drive median >shoulder >drive >drive
+map 844 1099 <drive <drive <drive median >drive >drive >drive >shoulder
+map 1099 1145 <drive <drive <drive median >drive >drive >drive >drive >shoulder
+map 1145 1261 <drive <drive <drive median >drive >drive >drive
+map 1261 1318 <drive <drive <drive <shoulder median >drive >drive >drive
+map 1318 1444 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive
+map 1444 1498 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive >drive >drive >shoulder

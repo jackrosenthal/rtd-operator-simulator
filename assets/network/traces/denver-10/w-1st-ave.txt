@@ -1,0 +1,4 @@
+street West 1st Avenue
+line 39.7183828,-104.9908837 39.7183851,-104.9914850 39.7183894,-104.9921021
+trips 62
+map 0 104 <parking <drive >drive >parking

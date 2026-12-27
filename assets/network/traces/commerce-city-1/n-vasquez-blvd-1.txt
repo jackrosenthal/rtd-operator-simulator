@@ -1,0 +1,8 @@
+street North Vasquez Boulevard
+line 39.7908764,-104.9415647 39.7909985,-104.9414517 39.7912313,-104.9412327 39.7915388,-104.9409452 39.7916188,-104.9408715 39.7918103,-104.9406969 39.7920329,-104.9404915 39.7921438,-104.9403899 39.7922918,-104.9402568 39.7925600,-104.9400200 39.7926862,-104.9399073 39.7927895,-104.9398136 39.7933419,-104.9393100 39.7935486,-104.9391233 39.7937631,-104.9389309 39.7939853,-104.9387328 39.7942153,-104.9385287 39.7946327,-104.9381605 39.7948275,-104.9379897 39.7948806,-104.9379424 39.7949414,-104.9378864 39.7949936,-104.9378363 39.7950432,-104.9377870 39.7951447,-104.9376842
+trips 68
+map 0 26 <shoulder <drive:right <drive <drive <drive:left <shoulder median >shoulder >drive:through >drive >drive >shoulder
+map 26 58 <shoulder <drive <drive <drive:left <shoulder median >shoulder >drive:through >drive >drive >shoulder
+map 58 125 <shoulder <drive <drive <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 125 513 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 513 579 <shoulder <drive <drive <shoulder median >shoulder >drive >drive

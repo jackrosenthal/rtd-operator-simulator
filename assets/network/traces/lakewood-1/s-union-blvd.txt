@@ -1,0 +1,17 @@
+street South Union Boulevard
+line 39.7145919,-105.1333051 39.7143928,-105.1333009 39.7142767,-105.1332974 39.7139978,-105.1332866 39.7138358,-105.1332786 39.7135764,-105.1332622 39.7131663,-105.1332395 39.7129431,-105.1332262 39.7127916,-105.1332165 39.7126761,-105.1332082 39.7125609,-105.1331990 39.7122510,-105.1331708 39.7121607,-105.1331644 39.7120699,-105.1331594 39.7119700,-105.1331557 39.7118792,-105.1331544 39.7117976,-105.1331551 39.7116441,-105.1331586 39.7115731,-105.1331596 39.7114936,-105.1331595 39.7114051,-105.1331580 39.7113072,-105.1331547 39.7111999,-105.1331494 39.7109838,-105.1331366 39.7108569,-105.1331282 39.7107753,-105.1331216 39.7106939,-105.1331138 39.7102901,-105.1330700 39.7100420,-105.1330468 39.7099900,-105.1330407 39.7099469,-105.1330347 39.7099040,-105.1330277 39.7098618,-105.1330197 39.7098204,-105.1330105 39.7097799,-105.1330002 39.7097401,-105.1329888 39.7096935,-105.1329740 39.7096433,-105.1329566 39.7095928,-105.1329377
+trips 119
+map 0 16 <shoulder <drive <drive <shoulder median >drive >drive >drive
+map 16 61 <drive <drive <shoulder median >drive >drive >drive
+map 61 106 <shoulder <drive <drive median >drive >drive >drive
+map 106 246 <drive <drive median >drive >drive >drive
+map 254 317 <drive <drive median >drive >drive >drive >drive >shoulder
+map 318 335 <shoulder <drive <drive <drive:left median >shoulder >drive >drive >drive >shoulder
+map 335 370 <shoulder <drive <drive <drive:left median >drive:left >drive:through >drive:right
+map 370 422 <shoulder <drive <drive <drive:left median >drive:left >drive:through >drive:right >shoulder
+map 422 446 <drive <drive median >drive:left >drive:through >drive:right >shoulder
+map 446 461 <shoulder <drive <drive <shoulder median >drive:left >drive:through >drive:right >shoulder
+map 468 485 <shoulder <drive <drive <drive median >shoulder >drive:left >drive:through >drive:right >shoulder
+map 485 505 <shoulder <drive <drive <drive median >drive:left >drive:left >drive:through >drive:right >shoulder
+map 509 542 <shoulder <drive <drive median >drive:left >drive:left >drive:through
+map 548 557 <shoulder <drive center:left >drive >shoulder

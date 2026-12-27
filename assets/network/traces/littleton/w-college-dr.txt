@@ -1,0 +1,4 @@
+street West College Drive
+line 39.6090307,-105.0207801 39.6090201,-105.0174044
+trips 61
+map 0 290 <parking <drive >drive >parking

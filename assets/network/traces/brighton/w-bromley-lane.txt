@@ -1,0 +1,9 @@
+street West Bromley Lane
+line 39.9723296,-104.8261053 39.9723330,-104.8261931 39.9723352,-104.8262662 39.9723367,-104.8263451 39.9723371,-104.8264143 39.9723368,-104.8264835 39.9723358,-104.8265637 39.9723305,-104.8268251 39.9723301,-104.8268840 39.9723303,-104.8269437 39.9723312,-104.8270034 39.9723330,-104.8270737 39.9723403,-104.8272879
+trips 6
+map 0 11 <drive <drive <drive:left median >drive:left >drive:through+right
+map 11 35 <parking <drive <drive median >drive:left >drive:through+right
+map 35 49 <parking <drive <drive median >drive:left >drive:left >drive >drive >drive:right >parking
+map 50 75 <drive <drive median >shoulder >drive:left >drive:left >drive:through >drive:through
+map 82 93 <shoulder <drive <drive <shoulder median >drive:left >drive:left >drive:through >drive:through
+map 93 101 <drive:through <drive:through <drive:left median >drive:left >drive:left >drive:through >drive:through

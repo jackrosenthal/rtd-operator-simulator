@@ -1,0 +1,36 @@
+street Lowell Boulevard
+line 39.9287913,-105.0343943 39.9289385,-105.0343920 39.9291417,-105.0343913 39.9295992,-105.0343915 39.9302229,-105.0343942 39.9305209,-105.0343930 39.9307836,-105.0343933 39.9309306,-105.0343929 39.9310132,-105.0343919 39.9310771,-105.0343902 39.9311408,-105.0343876 39.9312844,-105.0343806 39.9313724,-105.0343776 39.9314781,-105.0343758 39.9317378,-105.0343734 39.9318004,-105.0343740 39.9318539,-105.0343752 39.9320323,-105.0343819 39.9321131,-105.0343843 39.9323841,-105.0343879 39.9326117,-105.0343928 39.9327033,-105.0343941 39.9328310,-105.0343939 39.9331094,-105.0343892 39.9332789,-105.0343878 39.9338166,-105.0343866 39.9341311,-105.0343888 39.9343468,-105.0343890 39.9345177,-105.0343887 39.9348222,-105.0343871 39.9348841,-105.0343877 39.9349459,-105.0343890 39.9351520,-105.0343963 39.9352431,-105.0343987 39.9353346,-105.0344000 39.9355540,-105.0344010 39.9357535,-105.0344058 39.9358262,-105.0344067 39.9359172,-105.0344061 39.9360989,-105.0344019 39.9361802,-105.0344009 39.9362611,-105.0344012 39.9364586,-105.0344039 39.9365758,-105.0344037 39.9367026,-105.0344015 39.9369745,-105.0343940 39.9371092,-105.0343913 39.9372345,-105.0343902 39.9375482,-105.0343895 39.9376464,-105.0343902 39.9378459,-105.0343939 39.9379557,-105.0343950 39.9384146,-105.0343943 39.9385942,-105.0343948 39.9387024,-105.0343963 39.9388921,-105.0344010 39.9389735,-105.0344024 39.9393067,-105.0344030 39.9395770,-105.0344062 39.9399195,-105.0344087 39.9400366,-105.0344087 39.9402616,-105.0344061 39.9403601,-105.0344063 39.9404764,-105.0344086 39.9407110,-105.0344161 39.9408288,-105.0344193 39.9409561,-105.0344219 39.9410658,-105.0344231 39.9412845,-105.0344226 39.9413749,-105.0344215 39.9414382,-105.0344200 39.9414926,-105.0344180 39.9415380,-105.0344156 39.9416993,-105.0344044 39.9417519,-105.0344012 39.9418128,-105.0343988 39.9418735,-105.0343979 39.9419608,-105.0343991 39.9421573,-105.0344054 39.9422832,-105.0344081 39.9426524,-105.0344113 39.9429322,-105.0344177 39.9430482,-105.0344196 39.9431390,-105.0344200 39.9432130,-105.0344187
+trips 32
+map 2 97 <bike <drive <drive <drive <drive median >shoulder >drive >drive >bike
+map 97 211 <bike <drive <drive median >shoulder >drive >drive >bike
+map 211 224 <bike <drive <drive <drive median >shoulder >drive >drive >bike
+map 224 239 <bike <drive <drive <drive median >shoulder >drive >drive:through+right >bike
+map 240 254 <bike <drive <drive <shoulder median >drive:left >drive >drive:through+right >bike
+map 254 265 <bike <drive <drive median >drive:left >drive >drive:through+right >bike
+map 266 275 <bike <drive <drive <drive:left median >drive:left >drive >drive:through >bike
+map 278 287 <bike <drive:through <drive:left <shoulder median >shoulder >drive >drive >bike
+map 287 328 <bike <drive:through <drive:left <shoulder median >drive >drive >bike
+map 332 394 <bike <drive median >drive:through >drive:through >bike
+map 394 412 <bike <drive median >shoulder >drive >drive >bike
+map 412 448 <bike <drive <shoulder median >shoulder >drive >drive >bike
+map 448 550 <bike <drive <shoulder median >drive >bike
+map 550 693 <bike <drive median >drive >bike
+map 693 724 <bike <drive median >drive >drive >bike
+map 724 760 <bike <drive median >drive:left >drive:through >bike
+map 760 769 <bike <drive <shoulder median >drive:left >drive:through >bike
+map 772 784 <bike <drive:right <drive:through <drive:left median >shoulder >drive >bike
+map 784 808 <bike <drive:right <drive:through <drive:left median >drive >bike
+map 808 847 <bike <drive:right <drive:left+through median >drive >bike
+map 847 936 <bike <drive median >drive >bike
+map 936 971 <bike <drive median >drive:through >drive:right >bike
+map 971 1016 <bike <drive median >drive >bike
+map 1016 1094 <bike <drive <drive median >shoulder >drive >bike
+map 1095 1143 <bike <drive median >drive:left >drive:through >drive:right >bike
+map 1145 1196 <bike <drive:right <drive <drive:left median >drive >bike
+map 1196 1226 <bike <drive <drive median >drive >bike
+map 1226 1340 <bike <drive median >drive >bike
+map 1340 1360 <bike <drive median >drive:left >drive >bike
+map 1361 1428 <bike <drive:through <drive <shoulder median >shoulder >drive >drive >bike
+map 1430 1487 <bike <drive:through <drive <drive:left median >drive >drive >bike
+map 1487 1513 <bike <drive:through <drive <drive:left median >shoulder >drive >drive >bike
+map 1516 1594 <bike <drive <drive median >drive:left >drive >drive:right >bike

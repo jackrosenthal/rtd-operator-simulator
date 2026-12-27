@@ -1,0 +1,4 @@
+street Williams Street
+line 39.7570304,-104.9659520 39.7574585,-104.9659518 39.7581921,-104.9659524
+trips 27
+map 0 129 <parking <drive >drive >parking

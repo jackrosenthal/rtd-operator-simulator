@@ -1,0 +1,15 @@
+street North Havana Street
+line 39.7685446,-104.8657478 39.7686150,-104.8657453 39.7687560,-104.8657426 39.7689540,-104.8657377 39.7690436,-104.8657375 39.7691242,-104.8657394 39.7691957,-104.8657430 39.7692672,-104.8657485 39.7693299,-104.8657546 39.7695287,-104.8657757 39.7696106,-104.8657832 39.7696833,-104.8657890 39.7697560,-104.8657937 39.7698195,-104.8657969 39.7698830,-104.8657990 39.7699555,-104.8658003 39.7700460,-104.8658009 39.7701547,-104.8658005 39.7704787,-104.8657957 39.7706044,-104.8657948 39.7707392,-104.8657954 39.7710542,-104.8657985 39.7712262,-104.8657997 39.7713626,-104.8657997 39.7716159,-104.8657985 39.7717238,-104.8657987 39.7718134,-104.8657996 39.7719030,-104.8658013 39.7719925,-104.8658039 39.7722003,-104.8658113 39.7722735,-104.8658128 39.7723375,-104.8658132 39.7724557,-104.8658121 39.7726799,-104.8658081 39.7727815,-104.8658052 39.7728707,-104.8658014
+trips 43
+map 0 15 <drive:right <drive <drive <drive:left <shoulder median >drive >drive
+map 20 35 <drive:right <drive <drive <drive:left median >drive >drive
+map 35 47 <drive:right <drive <drive <drive:left median >shoulder >drive >drive
+map 47 90 <drive:right <drive <drive <drive:left median >drive >drive
+map 90 127 <drive:right <drive <drive <drive:left median >shoulder >drive >drive
+map 127 136 <drive <drive <drive <shoulder median >shoulder >drive >drive
+map 136 145 <parking <drive <drive median >shoulder >drive >drive
+map 145 187 <parking <drive <drive median >drive >drive >drive
+map 187 373 <drive <drive median >drive >drive
+map 373 423 <drive <drive median >drive:left >drive >drive >drive >parking
+map 423 451 <drive <drive median >parking >drive:left >drive >drive >drive >parking
+map 451 478 <drive <drive <shoulder median >parking >drive:left >drive >drive >drive >parking

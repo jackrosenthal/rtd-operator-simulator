@@ -1,0 +1,24 @@
+street Huron Street
+line 39.8826078,-104.9966657 39.8835146,-104.9966658 39.8837038,-104.9966665 39.8839833,-104.9966685 39.8841007,-104.9966683 39.8842726,-104.9966659 39.8843809,-104.9966634 39.8844526,-104.9966604 39.8846214,-104.9966504 39.8846747,-104.9966488 39.8847371,-104.9966482 39.8847996,-104.9966487 39.8848800,-104.9966502 39.8852243,-104.9966592 39.8853569,-104.9966621 39.8855003,-104.9966641 39.8856633,-104.9966650 39.8865252,-104.9966657 39.8871457,-104.9966673 39.8880138,-104.9966672 39.8892333,-104.9966690 39.8910703,-104.9966696 39.8919199,-104.9966711 39.8925531,-104.9966711 39.8926968,-104.9966716 39.8929123,-104.9966735 39.8929846,-104.9966729 39.8931211,-104.9966693 39.8931944,-104.9966685 39.8932584,-104.9966690 39.8934774,-104.9966726 39.8936677,-104.9966737 39.8946866,-104.9966733 39.8958758,-104.9966763 39.8963097,-104.9966752 39.8965218,-104.9966767 39.8967072,-104.9966760 39.8968817,-104.9966775 39.8970896,-104.9966752 39.8971977,-104.9966748 39.8978784,-104.9966772 39.8984077,-104.9966774 39.8989739,-104.9966789 39.8997435,-104.9966798
+trips 45
+map 0 159 <parking <drive <drive center:left >drive >drive
+map 159 206 <drive <drive center:left >drive >drive
+map 206 223 <parking <drive <drive >drive:left >drive >drive:through+right >parking
+map 223 279 <drive <drive >drive:left >drive >drive >drive:right
+map 279 297 <drive <drive >drive >drive
+map 297 456 <shoulder <drive <drive >drive >drive >shoulder
+map 456 510 <drive <drive >drive:left >drive >drive
+map 510 694 <shoulder <drive <drive >drive >drive >shoulder
+map 694 787 <drive <drive <drive:left >drive >drive
+map 787 839 <shoulder <drive <drive >drive >drive >shoulder
+map 839 859 <drive <drive center:left >drive >drive
+map 859 950 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 950 1035 <drive <drive center:left >drive >drive
+map 1035 1092 <shoulder <drive <drive >drive >drive >shoulder
+map 1092 1165 <drive <drive >drive:left >drive >drive
+map 1165 1193 <shoulder <drive:through <drive:left >drive >drive >shoulder
+map 1193 1544 <shoulder <drive <drive >drive >drive >shoulder
+map 1552 1604 <shoulder <drive <drive median >drive >drive >shoulder
+map 1607 1661 <shoulder <drive <drive >drive:left >drive:through >drive:through >shoulder
+map 1661 1824 <drive <drive center:left >drive >drive
+map 1824 1903 <shoulder <drive <drive >drive:left >drive:through >drive:through+right >shoulder

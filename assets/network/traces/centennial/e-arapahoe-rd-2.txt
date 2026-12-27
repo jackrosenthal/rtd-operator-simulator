@@ -1,0 +1,38 @@
+street East Arapahoe Road
+line 39.5950437,-104.9372514 39.5950444,-104.9376007 39.5950458,-104.9377753 39.5950486,-104.9379149 39.5950576,-104.9382291 39.5950590,-104.9383107 39.5950599,-104.9384042 39.5950601,-104.9385330 39.5950589,-104.9391510 39.5950581,-104.9392435 39.5950552,-104.9394403 39.5950554,-104.9394984 39.5950563,-104.9395450 39.5950582,-104.9396034 39.5950610,-104.9396617 39.5950645,-104.9397200 39.5950695,-104.9397897 39.5950761,-104.9398707 39.5950833,-104.9399512 39.5951146,-104.9402727 39.5951270,-104.9404116 39.5951333,-104.9404929 39.5951381,-104.9405628 39.5951427,-104.9406444 39.5951460,-104.9407144 39.5951482,-104.9407728 39.5951502,-104.9408428 39.5951517,-104.9409130 39.5951527,-104.9409948 39.5951534,-104.9411351 39.5951529,-104.9414395 39.5951531,-104.9415920 39.5951543,-104.9417446 39.5951564,-104.9418853 39.5951588,-104.9419905 39.5951618,-104.9420835 39.5951657,-104.9421760 39.5951780,-104.9424290 39.5951808,-104.9425095 39.5951826,-104.9425900 39.5951833,-104.9426591 39.5951835,-104.9427398 39.5951824,-104.9429592 39.5951804,-104.9431101 39.5951741,-104.9434127 39.5951731,-104.9435175 39.5951732,-104.9436223 39.5951752,-104.9438785 39.5951910,-104.9454972 39.5951946,-104.9459980 39.5952013,-104.9471276 39.5952012,-104.9473023 39.5951993,-104.9474537 39.5951974,-104.9475351 39.5951953,-104.9476049 39.5951926,-104.9476745 39.5951893,-104.9477440 39.5951842,-104.9478248 39.5951777,-104.9479052 39.5951709,-104.9479740 39.5951512,-104.9481572 39.5951399,-104.9482722 39.5951211,-104.9484798 39.5951153,-104.9485492 39.5951101,-104.9486187 39.5951038,-104.9487233 39.5951001,-104.9488166 39.5950979,-104.9489218 39.5950967,-104.9490738 39.5950963,-104.9492609 39.5950975,-104.9495995 39.5950974,-104.9497619 39.5950963,-104.9499237 39.5950924,-104.9502943 39.5950914,-104.9505155 39.5950922,-104.9507380 39.5950972,-104.9512540 39.5950986,-104.9515220 39.5950983,-104.9517434 39.5950956,-104.9521977 39.5950947,-104.9524307 39.5950944,-104.9526870 39.5950948,-104.9529200 39.5950957,-104.9531064 39.5950973,-104.9532928 39.5951050,-104.9538987 39.5951083,-104.9542605 39.5951085,-104.9544462 39.5951061,-104.9547350 39.5951065,-104.9548622 39.5951086,-104.9549899 39.5951169,-104.9553293 39.5951206,-104.9555635 39.5951228,-104.9557856 39.5951279,-104.9564052 39.5951277,-104.9565223 39.5951251,-104.9567449 39.5951253,-104.9568498 39.5951263,-104.9569311 39.5951321,-104.9572667 39.5951376,-104.9574997 39.5951390,-104.9575933 39.5951390,-104.9576517 39.5951381,-104.9577219 39.5951363,-104.9578038 39.5951287,-104.9580740 39.5951275,-104.9581572 39.5951274,-104.9582290 39.5951287,-104.9583131 39.5951322,-104.9584082 39.5951374,-104.9585005 39.5951497,-104.9586855 39.5951522,-104.9587377 39.5951535,-104.9587790 39.5951540,-104.9588202 39.5951537,-104.9588619 39.5951495,-104.9590291 39.5951483,-104.9591244 39.5951484,-104.9591959 39.5951501,-104.9594407 39.5951499,-104.9595336 39.5951486,-104.9597214 39.5951489,-104.9598162 39.5951498,-104.9598635 39.5951517,-104.9599222 39.5951626,-104.9601524 39.5951731,-104.9604376 39.5951759,-104.9605498 39.5951768,-104.9606643 39.5951763,-104.9608991 39.5951744,-104.9610738 39.5951704,-104.9612603 39.5951588,-104.9616705 39.5951547,-104.9618460 39.5951526,-104.9619974 39.5951521,-104.9622129 39.5951512,-104.9622892 39.5951482,-104.9623867 39.5951343,-104.9626972 39.5951294,-104.9628260 39.5951279,-104.9628843 39.5951270,-104.9629426 39.5951266,-104.9630008 39.5951269,-104.9630707
+trips 54
+map 0 96 <parking <drive <drive >drive >drive >parking
+map 96 140 <parking <drive <drive >drive >drive >drive:right >parking
+map 140 178 <drive <drive >drive:left >drive >drive >drive:right >parking
+map 178 221 <drive <drive <drive:left >drive >drive >parking
+map 221 257 <parking <drive <drive >drive >drive >parking
+map 257 355 <drive <drive >drive:left >drive >drive >parking
+map 355 414 <drive:right <drive:through <drive:through <drive:left >drive:through >drive:through >drive:right >parking
+map 414 447 <parking <drive:through <drive:through <drive:left >drive:through >drive:through >drive:right >parking
+map 447 490 <parking <drive <drive >drive >drive >drive >parking
+map 490 901 <parking <drive <drive >drive >drive >parking
+map 901 943 <drive <drive >drive:left >drive:through >drive:through
+map 943 982 <shoulder <drive:right <drive:through <drive:through center:left >drive >drive >shoulder
+map 982 1020 <parking <drive <drive <drive >drive:left >drive:through >drive:through >drive:right >parking
+map 1020 1068 <parking <drive:right <drive:through <drive:through <drive:left >drive:through >drive:through >drive:through >parking
+map 1068 1104 <parking <drive <drive <drive >drive:left >drive:through >drive:through >drive:through >parking
+map 1104 1145 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 1145 1194 <parking <drive <drive >drive:left >drive:through >drive:through >parking
+map 1194 1428 <drive <drive >drive >drive
+map 1428 1468 <parking <drive:through <drive:through <drive:through >drive:through >drive:through >drive:right >parking
+map 1468 1524 <parking <drive:through <drive:through <drive:left >drive:through >drive:through >drive:through >parking
+map 1524 1654 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 1654 1681 <shoulder <drive <drive >drive:left >drive >drive >shoulder
+map 1681 1727 <shoulder <drive:right <drive:through <drive:through center:left >drive >drive >shoulder
+map 1727 1805 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 1808 1833 <parking <drive <drive median >drive:left >drive >drive >drive >parking
+map 1835 1858 <drive:through <drive:through <drive:through median >parking >drive:left >drive >drive >drive >parking
+map 1858 1873 <drive:through <drive:through <drive:through median >drive:left >drive:through >drive:through >drive:through >drive:right >parking
+map 1873 1889 <drive:through <drive:through <drive:through median >drive:left >drive:left >drive:through >drive:through >drive:through >drive:right
+map 1894 1947 <drive <drive <drive median >shoulder >drive:left >drive:left >drive:through >drive:through >drive:through+right
+map 1947 1963 <drive <drive <drive median >drive:left >drive:left >drive:through >drive:through >drive:through+right
+map 1965 1979 <drive:through <drive:through <drive:through <drive:left <drive:left median >drive:left >drive:left >drive:through >drive:through >drive:through
+map 1982 2081 <drive:right <drive:through <drive:through <drive:through <drive:left <drive:left median >drive >drive >drive
+map 2083 2181 <drive <drive <drive <drive median >drive:left >drive:through >drive:through >drive:through+right
+map 2182 2198 <parking <drive <drive <drive <drive >drive >drive >drive >parking
+map 2198 2219 <drive:through <drive <drive <drive >drive:left >drive >drive >drive

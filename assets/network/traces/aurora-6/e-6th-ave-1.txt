@@ -1,0 +1,28 @@
+street East 6th Avenue
+line 39.7256152,-104.8594258 39.7256152,-104.8599396 39.7256146,-104.8606985 39.7256156,-104.8618579 39.7256148,-104.8633887 39.7256150,-104.8644286 39.7256147,-104.8647200 39.7256136,-104.8649516 39.7256122,-104.8651134 39.7256101,-104.8652631 39.7256075,-104.8654011 39.7256043,-104.8655278 39.7256009,-104.8656321 39.7255969,-104.8657370 39.7255827,-104.8660402 39.7255808,-104.8660982 39.7255797,-104.8661446 39.7255789,-104.8662144 39.7255788,-104.8664012 39.7255779,-104.8665183 39.7255603,-104.8676280 39.7255579,-104.8678475 39.7255568,-104.8680577 39.7255574,-104.8704726 39.7255589,-104.8727820 39.7255585,-104.8736352 39.7255594,-104.8738107 39.7255613,-104.8739512 39.7255639,-104.8740685 39.7255717,-104.8743619 39.7255737,-104.8744672 39.7255748,-104.8745606 39.7255755,-104.8746773 39.7255756,-104.8749117 39.7255762,-104.8751318 39.7255758,-104.8752264 39.7255745,-104.8753130
+trips 69
+map 0 152 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 152 204 <parking <drive <drive >drive:left >drive >drive >parking
+map 204 451 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 451 496 <parking <drive <drive >drive >drive >drive >parking
+map 496 556 <parking <drive <drive >drive:left >drive:left >drive >drive >drive:right
+map 556 598 <parking <drive:right <drive <drive <drive:left >drive >drive >parking
+map 598 622 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 622 656 <parking <drive <drive >drive:left >drive >drive >parking
+map 656 695 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 695 758 <parking <drive <drive >drive:left >drive >drive >parking
+map 758 816 <parking <drive <drive >drive >drive >parking
+map 816 859 <parking <drive <drive >drive:left >drive >drive
+map 859 898 <parking <drive <drive >drive >drive >parking
+map 898 961 <parking <drive <drive >drive:left >drive >drive
+map 961 1003 <parking <drive <drive <drive:left >drive >drive
+map 1003 1046 <parking <drive <drive >drive:left >drive >drive
+map 1046 1084 <parking <drive <drive >drive >drive >parking
+map 1084 1125 <parking <drive <drive >drive:left >drive >drive
+map 1125 1163 <parking <drive <drive >drive >drive >parking
+map 1163 1204 <parking <drive <drive >drive:left >drive >drive
+map 1204 1244 <parking <drive <drive >drive >drive >parking
+map 1244 1286 <parking <drive <drive >drive:left >drive >drive >parking
+map 1286 1315 <parking <drive <drive >drive >drive >drive:right >parking
+map 1315 1352 <parking <drive <drive >drive:left >drive >drive >drive:right
+map 1352 1362 <parking <drive <drive >drive:left >drive >drive >drive:right >parking

@@ -1,0 +1,22 @@
+street East 36th Avenue
+line 39.7674496,-104.9033760 39.7674374,-104.9032144 39.7674103,-104.9028935 39.7674044,-104.9028134 39.7673996,-104.9027329 39.7673965,-104.9026636 39.7673945,-104.9025941 39.7673914,-104.9024232 39.7673878,-104.9022605 39.7673865,-104.9021727 39.7673833,-104.9017011 39.7673831,-104.9015638 39.7673838,-104.9014723 39.7673853,-104.9013690 39.7673912,-104.9010782 39.7673917,-104.9010187 39.7673917,-104.9009708 39.7673900,-104.9008755 39.7673834,-104.9006792 39.7673811,-104.9005776 39.7673802,-104.9004408 39.7673806,-104.9000690 39.7673799,-104.8999292 39.7673777,-104.8998127 39.7673703,-104.8995683 39.7673689,-104.8994874 39.7673681,-104.8994065 39.7673670,-104.8990004 39.7673674,-104.8988727 39.7673691,-104.8986286 39.7673691,-104.8984889 39.7673675,-104.8983491 39.7673611,-104.8980103 39.7673600,-104.8979048 39.7673595,-104.8977876 39.7673603,-104.8975898 39.7673616,-104.8974871 39.7673648,-104.8972951 39.7673654,-104.8972263 39.7673654,-104.8971681 39.7673646,-104.8970855 39.7673615,-104.8968731 39.7673601,-104.8966992 39.7673574,-104.8961266 39.7673530,-104.8953374 39.7673490,-104.8943643 39.7673377,-104.8924481 39.7673366,-104.8923222 39.7673351,-104.8922080 39.7673279,-104.8918717 39.7673259,-104.8917207 39.7673256,-104.8916052 39.7673263,-104.8913057 39.7673259,-104.8910967 39.7673239,-104.8906901 39.7673213,-104.8903987
+trips 351
+map 0 29 <drive <drive:left >drive >drive
+map 29 42 <parking <drive <drive >drive >drive >parking
+map 42 75 <drive <drive >drive:left >drive:through >drive:through+right
+map 75 85 >drive >drive
+map 85 161 <drive <drive median >drive >drive
+map 161 220 <drive <drive median >drive >drive >parking
+map 221 302 <parking <drive <drive median >parking >drive >drive >parking
+map 302 315 <parking <drive <drive median >shoulder >drive >drive >shoulder
+map 316 328 <shoulder <drive <drive <shoulder median >drive >drive >parking
+map 328 378 <parking <drive <drive <parking median >drive >drive >parking
+map 378 459 <parking <drive <drive median >drive >drive >parking
+map 459 549 <parking <drive <drive <parking median >drive >drive >parking
+map 553 685 <parking <drive <drive >drive >drive >parking
+map 685 773 <parking <drive <drive >drive:left >drive >drive >parking
+map 773 855 <parking <drive <drive <drive:left >drive >drive >parking
+map 855 933 <parking <drive <drive >drive:left >drive >drive >parking
+map 933 1007 <parking <drive <drive <drive:left >drive >drive >parking
+map 1007 1101 <drive <drive >drive:left >drive:left >drive >drive:right
+map 1101 1112 <drive:left >drive:left >drive:left >drive:through

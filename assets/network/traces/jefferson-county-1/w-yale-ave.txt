@@ -1,0 +1,9 @@
+street West Yale Avenue
+line 39.6677338,-105.0787543 39.6677286,-105.0797251 39.6677272,-105.0798772 39.6677241,-105.0800968 39.6677234,-105.0801774 39.6677239,-105.0802808 39.6677282,-105.0804765 39.6677290,-105.0805687 39.6677284,-105.0806497 39.6677240,-105.0808936 39.6677226,-105.0810331 39.6677225,-105.0812296 39.6677241,-105.0814805
+trips 63
+map 0 127 <parking <bike <drive >drive >bike >parking
+map 127 160 <bike <drive <drive:through >drive >bike
+map 160 183 <bike <drive <drive:through >drive >drive >drive:right >bike
+map 183 197 <bike <drive <drive:through >drive:left >drive:left >drive >drive:right >bike
+map 197 226 <bike <drive <drive >drive:left >drive:left >drive >drive:right >bike
+map 226 234 <drive >drive

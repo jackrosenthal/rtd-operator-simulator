@@ -1,0 +1,7 @@
+street North Sable Boulevard
+line 39.7663998,-104.8192783 39.7633829,-104.8193189 39.7632378,-104.8193193 39.7629648,-104.8193170 39.7627736,-104.8193165 39.7626738,-104.8193178 39.7624940,-104.8193228 39.7624228,-104.8193235 39.7623425,-104.8193223 39.7621737,-104.8193165 39.7620967,-104.8193152 39.7620332,-104.8193163 39.7619987,-104.8193180 39.7619656,-104.8193203
+trips 45
+map 0 378 <parking <drive >drive >parking
+map 384 410 <parking <drive median >parking >drive >drive >parking
+map 410 451 <parking <drive median >drive:left >drive >parking
+map 453 491 <parking <drive <parking median >parking >drive:left >drive >parking

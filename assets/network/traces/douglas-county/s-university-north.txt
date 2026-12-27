@@ -1,0 +1,5 @@
+street South University North
+line 39.5651042,-104.9604392 39.5653586,-104.9604281 39.5654576,-104.9604249 39.5657457,-104.9604171 39.5658446,-104.9604131 39.5660579,-104.9604028 39.5661217,-104.9604006 39.5661877,-104.9603994
+trips 20
+map 0 110 >drive:left >drive:left >drive >drive >drive
+map 110 120 >drive:left >drive:left >drive:through >drive:through >drive:through

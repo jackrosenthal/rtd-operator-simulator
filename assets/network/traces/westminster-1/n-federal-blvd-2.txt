@@ -1,0 +1,6 @@
+street North Federal Boulevard
+line 39.8334175,-105.0248978 39.8340138,-105.0249022 39.8344816,-105.0249035 39.8345809,-105.0249050 39.8347538,-105.0249091 39.8348447,-105.0249108 39.8349516,-105.0249118 39.8350989,-105.0249123
+trips 37
+map 0 97 <drive <drive <drive <drive:left <drive:left <shoulder median >drive >drive >drive
+map 97 127 >drive >drive >drive
+map 127 187 <shoulder <drive <drive <drive median >drive >drive >drive

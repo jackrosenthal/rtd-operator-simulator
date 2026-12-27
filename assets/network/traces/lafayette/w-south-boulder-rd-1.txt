@@ -1,0 +1,20 @@
+street West South Boulder Road
+line 39.9869275,-105.1231362 39.9869244,-105.1226889 39.9869244,-105.1225730 39.9869250,-105.1224452 39.9869312,-105.1217794 39.9869367,-105.1210200 39.9869390,-105.1208462 39.9869455,-105.1205312 39.9869478,-105.1203782 39.9869510,-105.1200043 39.9869531,-105.1196312 39.9869534,-105.1194436 39.9869526,-105.1192782 39.9869500,-105.1190668 39.9869448,-105.1187899 39.9869443,-105.1187206 39.9869444,-105.1186391 39.9869490,-105.1181696 39.9869536,-105.1178516 39.9869546,-105.1177568 39.9869549,-105.1176389 39.9869543,-105.1172540 39.9869550,-105.1170913 39.9869572,-105.1169521 39.9869655,-105.1166476 39.9869672,-105.1165651 39.9869686,-105.1164708 39.9869698,-105.1162942 39.9869697,-105.1159548 39.9869704,-105.1157801 39.9869719,-105.1156284 39.9869765,-105.1153106 39.9869782,-105.1151102 39.9869784,-105.1149927 39.9869777,-105.1148987 39.9869724,-105.1146155 39.9869706,-105.1144741 39.9869699,-105.1143568 39.9869702,-105.1142516 39.9869714,-105.1141346 39.9869750,-105.1138885 39.9869771,-105.1137713 39.9869822,-105.1135257 39.9869842,-105.1133622 39.9869991,-105.1112359 39.9870085,-105.1099719 39.9870122,-105.1092822 39.9870136,-105.1091428 39.9870178,-105.1088267 39.9870185,-105.1087206 39.9870187,-105.1086029
+trips 64
+map 0 61 <bike <drive:right <drive <drive median >drive >drive >bike
+map 61 236 <parking <bike <drive <drive median >drive >drive >bike
+map 236 316 <parking <bike <drive <drive median >drive:left >drive >drive >bike
+map 318 363 <bike <drive:right <drive <drive median >drive >drive >bike
+map 363 372 <bike <drive <drive median >drive >drive >bike
+map 372 383 <bike <drive <drive <shoulder median >drive >drive >bike
+map 383 466 <bike <drive <drive <shoulder median >shoulder >drive >drive >bike
+map 466 490 <bike <drive <drive <shoulder median >drive:left >drive:through >drive:through+right >bike
+map 492 522 <bike <drive <drive <drive:left median >drive >drive >bike
+map 522 554 <bike <drive <drive median >drive >drive >bike
+map 554 584 <bike <drive <drive median >drive:left >drive >drive >bike
+map 584 632 <bike <drive <drive median >drive >drive >bike
+map 632 669 <bike <drive <drive median >parking >drive >drive >bike
+map 669 714 <bike <drive <drive median >drive:left >drive:through >drive:through+right >bike
+map 715 754 <bike <drive <drive <drive:left median >drive >drive >bike
+map 754 808 <bike <drive <drive <parking median >drive >drive >bike
+map 808 1235 <bike <drive <drive median >drive >drive >bike

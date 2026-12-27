@@ -1,0 +1,4 @@
+street North Grove Street
+line 39.8237273,-105.0266213 39.8228873,-105.0273129
+trips 176
+map 0 110 <parking <drive >drive >parking

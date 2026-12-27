@@ -1,0 +1,6 @@
+street West 64th Avenue
+line 39.8128945,-105.0813721 39.8128963,-105.0813206 39.8128972,-105.0812736 39.8128975,-105.0812208 39.8128972,-105.0811531 39.8128905,-105.0806895 39.8128850,-105.0804188
+trips 46
+map 6 30 <drive <drive <drive >drive >drive
+map 30 73 <drive <drive >drive:left >drive >drive
+map 73 82 <drive <drive:left >drive:left >drive >drive

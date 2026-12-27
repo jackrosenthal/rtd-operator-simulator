@@ -1,0 +1,6 @@
+street North Westminster Boulevard
+line 39.8636204,-105.0626029 39.8634907,-105.0626034 39.8633224,-105.0626052 39.8627259,-105.0626144
+trips 36
+map 0 12 <drive:through <drive:left >drive:left >drive:through
+map 12 48 <drive:right <drive:through <drive:left >drive:left+through >drive:right
+map 48 99 <drive:right <drive:through <drive:left >drive:left >drive:through

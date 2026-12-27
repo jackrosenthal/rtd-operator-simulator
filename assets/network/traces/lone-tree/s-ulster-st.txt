@@ -1,0 +1,11 @@
+street South Ulster Street
+line 39.6298922,-104.8954653 39.6299383,-104.8954958 39.6299851,-104.8955276 39.6300293,-104.8955584 39.6300750,-104.8955911 39.6301593,-104.8956539 39.6302584,-104.8957311 39.6303341,-104.8957916 39.6304094,-104.8958527 39.6304769,-104.8959083 39.6305367,-104.8959584 39.6305886,-104.8960029 39.6306397,-104.8960478 39.6306825,-104.8960867 39.6307174,-104.8961197 39.6307518,-104.8961533 39.6307859,-104.8961878 39.6308199,-104.8962232 39.6308538,-104.8962595 39.6308875,-104.8962965 39.6309275,-104.8963414 39.6310066,-104.8964333 39.6310982,-104.8965435 39.6311750,-104.8966390 39.6312119,-104.8966863 39.6312469,-104.8967323 39.6312836,-104.8967815 39.6313228,-104.8968353
+trips 91
+map 4 31 <parking <bike <drive <drive <drive:left <parking median >drive >drive >bike
+map 31 52 <bike <drive <drive <drive median >drive >drive >bike
+map 52 68 <drive <drive <drive median >drive >drive >bike
+map 68 126 <drive <drive <drive median >drive >drive >parking
+map 126 146 <drive <drive <drive median >parking >drive >drive >parking
+map 146 167 <bike <drive <drive <drive median >parking >drive >drive >parking
+map 167 188 <bike <drive <drive <drive median >parking >drive:left >drive >drive >parking
+map 188 199 <bike <drive <drive <drive median >drive:left >drive:left >drive >drive >drive:right

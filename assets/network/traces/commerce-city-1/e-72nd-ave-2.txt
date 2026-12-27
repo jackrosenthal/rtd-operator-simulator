@@ -1,0 +1,34 @@
+street East 72nd Avenue
+line 39.8272348,-104.9209777 39.8272345,-104.9207531 39.8272363,-104.9204792 39.8272365,-104.9203612 39.8272338,-104.9198134 39.8272336,-104.9196373 39.8272344,-104.9194839 39.8272381,-104.9191779 39.8272389,-104.9190374 39.8272385,-104.9189440 39.8272363,-104.9186999 39.8272355,-104.9185059 39.8272354,-104.9179181 39.8272362,-104.9177654 39.8272400,-104.9175180 39.8272408,-104.9174236 39.8272403,-104.9173058 39.8272374,-104.9170474 39.8272370,-104.9168944 39.8272378,-104.9166358 39.8272413,-104.9162612 39.8272414,-104.9160834 39.8272382,-104.9157725 39.8272361,-104.9156734 39.8272343,-104.9156287 39.8272318,-104.9155831 39.8272199,-104.9154180 39.8272151,-104.9153342 39.8272111,-104.9152266 39.8272081,-104.9150956 39.8272064,-104.9149767 39.8272054,-104.9148572 39.8272045,-104.9143210 39.8272013,-104.9139324 39.8272009,-104.9138275 39.8272012,-104.9137342 39.8272021,-104.9136523 39.8272087,-104.9133243 39.8272101,-104.9131852 39.8272098,-104.9131156 39.8272088,-104.9130457 39.8272069,-104.9129640 39.8272010,-104.9127668 39.8272000,-104.9127094 39.8271997,-104.9126520 39.8272010,-104.9125483 39.8272056,-104.9123622 39.8272076,-104.9122573 39.8272087,-104.9121523 39.8272093,-104.9120243 39.8272095,-104.9115931 39.8272105,-104.9111291 39.8272114,-104.9101636 39.8272144,-104.9089537 39.8272164,-104.9080254 39.8272171,-104.9074734 39.8272186,-104.9069744 39.8272206,-104.9059260 39.8272201,-104.9056226 39.8272170,-104.9052490
+trips 100
+map 0 15 <drive <drive <drive:left >drive >drive
+map 15 41 <drive <drive center:left >drive >drive
+map 41 103 <parking <drive <drive >drive:left >drive >drive
+map 103 163 <parking <drive <drive <drive:left >drive >drive
+map 163 202 <drive <drive center:left >drive >drive
+map 206 262 <drive <drive <shoulder median >shoulder >drive:through >drive:through+right
+map 262 291 <parking <drive <drive median >shoulder >drive:through >drive:through+right
+map 291 307 <parking <drive <drive median >drive:through >drive:through+right
+map 307 416 <drive <drive median >drive:through >drive:through+right
+map 416 428 <drive <drive median >shoulder >drive:through >drive:through+right
+map 428 463 <drive <drive median >drive:left >drive:through >drive:through
+map 466 483 <drive <drive <drive:left >drive:left >drive >drive
+map 483 533 <bike <drive:through <drive:through <drive:left >drive >drive >bike
+map 533 568 <bike <drive <drive <drive:left >drive >drive >bike
+map 568 617 <bike <drive <drive center:left >drive >drive >bike
+map 617 626 <parking <bike <drive <drive center:left >drive >drive >bike >parking
+map 626 651 <bike <drive <drive center:left >drive >drive >bike
+map 651 704 <parking <bike <drive <drive center:left >drive >drive >bike >parking
+map 712 765 <parking <bike <drive <drive <drive:left >drive >drive >bike >parking
+map 765 785 <bike <drive <drive <drive:left >drive >drive >bike
+map 785 809 <bike <drive <drive center:left >drive >drive >bike
+map 809 877 <bike <drive <drive >drive:left >drive >drive >bike
+map 877 928 <bike <drive <drive <drive:left >drive >drive >bike
+map 928 962 <bike <drive <drive center:left >drive >drive >bike
+map 962 1031 <bike <drive <drive <drive:left >drive >drive >bike
+map 1031 1165 <bike <drive <drive center:left >drive >drive >bike
+map 1165 1191 <bike <drive <drive <drive:left >drive >drive >bike
+map 1191 1215 <bike <drive <drive >drive:left >drive >drive >bike
+map 1215 1267 <parking <bike <drive center:left >drive >bike >parking
+map 1267 1321 <bike <drive <drive <drive:left >drive >drive >bike
+map 1321 1347 <bike <drive <drive center:left >drive >drive >bike

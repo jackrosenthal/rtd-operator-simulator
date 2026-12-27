@@ -1,0 +1,17 @@
+street Pearl Street
+line 40.0236611,-105.2521056 40.0236537,-105.2521239 40.0236458,-105.2521457 40.0236322,-105.2521888 40.0236190,-105.2522386 40.0236115,-105.2522707 40.0236042,-105.2523040 40.0235951,-105.2523494 40.0235819,-105.2524185 40.0235360,-105.2526728 40.0235149,-105.2527863 40.0234884,-105.2529214 40.0234564,-105.2530785 40.0234352,-105.2531787 40.0233889,-105.2533918 40.0233673,-105.2534936 40.0233419,-105.2536170 40.0232992,-105.2538309 40.0232806,-105.2539206 40.0232147,-105.2542251 40.0231048,-105.2547444 40.0229630,-105.2554323 40.0229346,-105.2555675 40.0229102,-105.2556795 40.0228851,-105.2557913 40.0228047,-105.2561372 40.0227740,-105.2562714 40.0227440,-105.2564064 40.0227172,-105.2565309 40.0226466,-105.2568735 40.0226282,-105.2569668 40.0225907,-105.2571623 40.0225659,-105.2572852 40.0224767,-105.2577100 40.0224151,-105.2579926 40.0223957,-105.2580843 40.0223777,-105.2581750 40.0223367,-105.2583925
+trips 42
+map 2 47 <drive <drive <shoulder median >shoulder >drive >drive
+map 47 58 <drive <drive median >shoulder >drive >drive
+map 64 92 <drive <drive median >drive:left >drive:left >drive:through >drive:through >drive:right
+map 92 119 <drive <drive median >drive:left >drive:left >drive:through >drive:through
+map 119 131 <drive <drive <shoulder median >drive:left >drive:left >drive:through >drive:through
+map 134 145 <bike <drive:through <drive:through <drive:left median >drive:left >drive:left >drive:through >drive:through >bike
+map 145 206 <bike <drive:through <drive:through <drive:left median >shoulder >drive >drive >bike
+map 206 299 <bike <drive <drive <shoulder median >shoulder >drive >drive >bike
+map 299 331 <bike <drive:through <drive:through <drive:left median >shoulder >drive >drive >bike
+map 331 396 <bike <drive <drive <shoulder median >shoulder >drive >drive >bike
+map 396 432 <bike <drive <drive <shoulder median >drive:left >drive:through >drive:through >bike
+map 432 451 <bike <drive <drive <shoulder median >shoulder >drive >drive >drive >bike
+map 451 500 <bike <drive <drive <shoulder median >drive:left >drive:left >drive:through >drive:through >drive:right >bike
+map 500 541 <bike <drive <drive <shoulder median >drive:left >drive:left >drive:through >drive:through >bike

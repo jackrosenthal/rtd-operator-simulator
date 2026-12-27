@@ -1,0 +1,28 @@
+street Washington Street
+line 39.8261751,-104.9779650 39.8246981,-104.9779746 39.8245091,-104.9779746 39.8241622,-104.9779719 39.8240086,-104.9779719 39.8238643,-104.9779740 39.8236346,-104.9779806 39.8235459,-104.9779822 39.8232577,-104.9779822 39.8227523,-104.9779875 39.8224454,-104.9779914 39.8223266,-104.9779914 39.8221075,-104.9779901 39.8220168,-104.9779904 39.8216120,-104.9779966 39.8212347,-104.9780000 39.8210909,-104.9780003 39.8208125,-104.9779996 39.8204178,-104.9780034 39.8201571,-104.9780044 39.8192104,-104.9780008 39.8191387,-104.9780019 39.8189977,-104.9780071 39.8189191,-104.9780087 39.8186898,-104.9780087 39.8185551,-104.9780092 39.8176249,-104.9780167 39.8163928,-104.9780287 39.8158706,-104.9780329 39.8152677,-104.9780387 39.8144534,-104.9780445 39.8139059,-104.9780466 39.8136176,-104.9780485 39.8132917,-104.9780516 39.8128443,-104.9780580 39.8126298,-104.9780603 39.8118117,-104.9780629 39.8105706,-104.9780697 39.8098492,-104.9780731 39.8096154,-104.9780736
+trips 72
+map 0 80 <drive <drive <drive >drive:left >drive >drive >drive
+map 80 191 <drive <drive <drive center:left >drive >drive >drive
+map 191 226 <drive <drive <drive >drive:left >drive >drive >drive:right
+map 226 269 <shoulder <drive <drive >drive:left >drive >drive >shoulder
+map 269 281 <drive >drive
+map 281 319 <drive <drive <drive:left >drive >drive
+map 319 356 <parking <drive:through+right <drive <drive:left >drive >drive
+map 356 380 <parking <drive <drive <drive:left >drive >drive
+map 380 414 <parking <drive <drive <drive >drive >drive
+map 414 462 <drive <drive center:left >drive >drive
+map 462 595 <parking <drive <drive center:left >drive >drive
+map 595 654 <drive:through <drive <drive >drive:left >drive >drive
+map 654 690 <drive <drive >drive:left >drive >drive
+map 690 744 <shoulder <drive:right <drive <drive center:left >drive >drive >shoulder
+map 744 786 <parking <drive <drive <drive <drive:left >drive >drive >parking
+map 786 810 <drive <drive <drive <drive:left >drive >drive >drive
+map 810 1038 <drive <drive <drive center:left >drive >drive >drive
+map 1038 1088 <drive <drive <drive >drive:left >drive >drive >drive:right
+map 1088 1191 <drive:right <drive <drive <drive:left >drive >drive >drive
+map 1191 1433 <drive <drive <drive center:left >drive >drive >drive
+map 1433 1489 <drive <drive <drive >drive:left >drive >drive >drive:right
+map 1489 1500 <parking <drive:right <drive <drive <drive:left >drive >drive >drive >parking
+map 1500 1578 <drive:right <drive <drive <drive:left >drive >drive >drive
+map 1578 1789 <drive <drive <drive center:left >drive >drive >drive
+map 1789 1839 <drive <drive <drive >drive:left >drive >drive >drive:right

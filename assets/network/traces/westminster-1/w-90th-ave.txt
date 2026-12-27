@@ -1,0 +1,13 @@
+street West 90th Avenue
+line 39.8594438,-105.0816344 39.8594467,-105.0814962 39.8594493,-105.0812583 39.8594512,-105.0811659 39.8594545,-105.0810732 39.8594624,-105.0809102 39.8594658,-105.0808284 39.8594683,-105.0807465 39.8594705,-105.0806409 39.8594747,-105.0803718 39.8594784,-105.0800452 39.8594853,-105.0796268 39.8594864,-105.0795108 39.8594874,-105.0793021 39.8594890,-105.0791859 39.8594914,-105.0790691 39.8595044,-105.0785174 39.8595129,-105.0781932 39.8595149,-105.0780884 39.8595158,-105.0779831 39.8595153,-105.0777721 39.8595158,-105.0776551 39.8595241,-105.0770482
+trips 50
+map 0 13 <parking <drive <drive >drive >drive >parking
+map 13 69 <drive <drive >drive >drive
+map 69 86 <parking <bike <drive <drive >drive >drive
+map 86 129 <bike <drive <drive >drive:left >drive:through >drive:through+right
+map 129 173 <bike <drive:through+right <drive:through <drive:left >drive >drive >bike
+map 173 219 <bike <drive <drive >drive >drive >bike
+map 219 257 <parking <bike <drive >drive >drive >bike >parking
+map 257 298 <parking <bike <drive:through <drive:left >drive >bike >parking
+map 298 345 <bike <drive <drive >drive >drive >bike
+map 345 393 <bike <drive <drive >drive:left >drive:through >drive:through >bike

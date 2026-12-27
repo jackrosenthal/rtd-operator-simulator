@@ -1,0 +1,37 @@
+street North Potomac Street
+line 39.7188402,-104.8282843 39.7196082,-104.8282827 39.7208816,-104.8282782 39.7236525,-104.8282701 39.7246116,-104.8282670 39.7251195,-104.8282643 39.7252466,-104.8282656 39.7253652,-104.8282691 39.7254748,-104.8282743 39.7257119,-104.8282880 39.7257753,-104.8282907 39.7258296,-104.8282923 39.7258840,-104.8282929 39.7259475,-104.8282926 39.7261380,-104.8282881 39.7262103,-104.8282870 39.7262824,-104.8282871 39.7263543,-104.8282887 39.7264171,-104.8282913 39.7264889,-104.8282955 39.7265607,-104.8283007 39.7267492,-104.8283158 39.7268120,-104.8283201 39.7268749,-104.8283237 39.7269469,-104.8283268 39.7270189,-104.8283290 39.7271003,-104.8283305 39.7271908,-104.8283313 39.7273271,-104.8283316 39.7289371,-104.8283285 39.7303285,-104.8283268 39.7311567,-104.8283250 39.7317480,-104.8283245 39.7328722,-104.8283220 39.7343156,-104.8283175
+trips 69
+map 0 45 <parking <drive <drive <drive:left >drive >drive
+map 45 89 <parking <drive <drive >drive >drive >parking
+map 89 134 <parking <drive <drive <drive:left >drive >drive
+map 134 228 <parking <drive <drive >drive >drive >parking
+map 228 254 <parking <drive <drive <drive:left >drive >drive >parking
+map 254 279 <parking <drive <drive >drive >drive >parking
+map 279 351 <parking <drive <drive >drive:left >drive >drive
+map 351 435 <parking <drive <drive >drive >drive >parking
+map 435 479 <parking <drive <drive <drive:left >drive >drive
+map 479 562 <parking <drive <drive >drive >drive >parking
+map 562 595 <parking <drive <drive <drive:left >drive >drive
+map 595 639 <parking <drive <drive >drive >drive >parking
+map 639 658 <parking <drive <drive >drive:left >drive >drive
+map 658 753 <parking <drive <drive >drive >drive >parking
+map 753 818 <drive:right <drive <drive <drive:left <drive:left >drive >drive
+map 818 860 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 860 908 <drive <drive >drive >drive >parking
+map 908 945 <drive <drive >drive:left >drive >drive
+map 945 984 <drive <drive <drive:left >drive >drive
+map 984 1000 <drive <drive >drive >drive
+map 1000 1041 <drive <drive <drive:left >drive >drive
+map 1041 1064 <drive <drive >drive >drive
+map 1064 1105 <drive <drive <drive:left >drive >drive
+map 1105 1148 <drive <drive >drive >drive
+map 1148 1175 <drive <drive >drive:left >drive >drive
+map 1175 1280 <drive <drive >drive >drive
+map 1280 1329 <drive <drive <drive:left >drive >drive
+map 1329 1380 <drive <drive >drive >drive
+map 1380 1444 <drive <drive >drive:left >drive >drive
+map 1444 1510 <drive <drive <drive:left >drive >drive
+map 1510 1572 <drive <drive >drive >drive
+map 1572 1617 <drive <drive <drive:left >drive >drive
+map 1617 1670 <drive <drive >drive >drive
+map 1670 1718 <drive <drive >drive:left >drive >drive

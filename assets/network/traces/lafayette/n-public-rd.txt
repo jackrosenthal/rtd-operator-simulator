@@ -1,0 +1,10 @@
+street North Public Road
+line 40.0001843,-105.0904876 40.0000582,-105.0904782 39.9999425,-105.0904714 39.9998343,-105.0904673 39.9997088,-105.0904649 39.9995651,-105.0904635 39.9994564,-105.0904631 39.9992120,-105.0904659 39.9989696,-105.0904634 39.9982793,-105.0904631
+trips 147
+map 0 9 <parking <drive:through+right <drive:left >drive >parking
+map 9 47 <drive:through+right <drive:left >drive
+map 47 96 <parking <drive >drive >parking
+map 96 107 <drive >drive >parking
+map 107 115 <drive >drive
+map 115 178 <parking <drive >drive >parking
+map 178 212 <drive >drive:left >drive:through+right

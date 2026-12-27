@@ -1,0 +1,4 @@
+street West 120th Avenue
+line 39.9141618,-104.9892274 39.9141600,-104.9894189 39.9141565,-104.9896033 39.9141505,-104.9898248 39.9141382,-104.9902238
+trips 16
+map 0 85 >drive:left >drive:left >drive:through >drive:through >drive:through

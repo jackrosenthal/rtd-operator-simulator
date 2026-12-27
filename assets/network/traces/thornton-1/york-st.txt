@@ -1,0 +1,14 @@
+street York Street
+line 39.8777483,-104.9588960 39.8775376,-104.9588989 39.8773591,-104.9589005 39.8755856,-104.9589108 39.8741818,-104.9589206 39.8729846,-104.9589282 39.8723778,-104.9589313 39.8713944,-104.9589377 39.8710588,-104.9589392 39.8709597,-104.9589402 39.8706550,-104.9589448
+trips 28
+map 0 63 <bike <drive:right <drive:through <drive:left >drive >bike
+map 63 177 <parking <bike <drive >drive >bike >parking
+map 177 231 <bike <drive:through <drive:left >drive >bike
+map 231 348 <parking <bike <drive >drive >bike >parking
+map 348 393 <bike <drive >drive:left >drive:through >bike
+map 393 499 <parking <bike <drive >drive >bike >parking
+map 499 549 <bike <drive >drive:left >drive:through >bike
+map 549 594 <bike <drive:through <drive:left >drive >bike
+map 594 713 <parking <bike <drive >drive >bike >parking
+map 713 746 <parking <drive >drive >parking
+map 746 788 <drive >drive:left >drive:through >drive:right

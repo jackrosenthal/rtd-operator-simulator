@@ -1,0 +1,10 @@
+street South Santa Fe Drive
+line 39.6127152,-105.0209629 39.6125161,-105.0210005 39.6123116,-105.0210406 39.6122586,-105.0210501 39.6122146,-105.0210571 39.6121704,-105.0210631 39.6121260,-105.0210683 39.6119194,-105.0210887 39.6117040,-105.0211133 39.6116595,-105.0211175 39.6116062,-105.0211215 39.6114260,-105.0211316 39.6113440,-105.0211370 39.6110917,-105.0211578 39.6109842,-105.0211657 39.6108768,-105.0211718 39.6106971,-105.0211788 39.6106340,-105.0211819 39.6105619,-105.0211866 39.6104056,-105.0211984 39.6103144,-105.0212040
+trips 178
+map 0 31 <shoulder <drive:right <drive <drive <drive:left <drive:left median >drive >drive >drive >drive:through
+map 31 58 <drive <drive <drive <drive:left <drive:left median >drive >drive >drive >drive:through
+map 58 94 <shoulder <drive <drive <drive <drive median >drive >drive >drive >shoulder
+map 94 148 <drive <drive <drive <drive median >drive >drive >drive >shoulder
+map 150 229 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive
+map 229 251 <drive <drive <shoulder median >drive:left >drive >drive >drive
+map 251 267 <drive <drive <shoulder median >shoulder >drive:left >drive >drive >drive

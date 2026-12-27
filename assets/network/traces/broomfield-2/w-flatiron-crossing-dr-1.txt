@@ -1,0 +1,9 @@
+street West Flatiron Crossing Drive
+line 39.9288345,-105.1334909 39.9288381,-105.1335591 39.9288412,-105.1336278 39.9288439,-105.1337038 39.9288462,-105.1337833 39.9288503,-105.1339921 39.9288523,-105.1341896 39.9288526,-105.1343061 39.9288521,-105.1344112 39.9288481,-105.1348074 39.9288436,-105.1353900 39.9288420,-105.1356936 39.9288423,-105.1357881 39.9288431,-105.1358828 39.9288507,-105.1364221 39.9288520,-105.1365385 39.9288522,-105.1366538 39.9288509,-105.1368855
+trips 27
+map 2 13 <bike <drive <drive <drive:left median >parking >drive >drive >bike
+map 13 70 <bike <drive <drive <drive:left median >drive >drive >bike
+map 70 167 <bike <drive <drive median >drive >drive >bike
+map 167 204 <bike <drive <drive median >drive:left >drive >drive >bike >parking
+map 204 277 <bike <drive <drive median >drive:left >drive:left >drive >drive >drive:right >bike
+map 279 290 <bike <drive <drive <parking median >parking >drive:left >drive:left >drive >drive >drive:right >bike

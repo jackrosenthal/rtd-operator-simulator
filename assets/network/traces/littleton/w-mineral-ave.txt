@@ -1,0 +1,9 @@
+street West Mineral Avenue
+line 39.5793111,-105.0260018 39.5793588,-105.0261456 39.5794022,-105.0262817 39.5794515,-105.0264416 39.5794948,-105.0265888 39.5795335,-105.0267269 39.5795681,-105.0268570 39.5795930,-105.0269565 39.5796392,-105.0271488 39.5796535,-105.0272053 39.5796685,-105.0272613 39.5796840,-105.0273164 39.5797031,-105.0273819 39.5797809,-105.0276431 39.5798161,-105.0277632 39.5798532,-105.0278921 39.5798990,-105.0280537
+trips 29
+map 0 13 <drive:through <drive:through <drive:left <drive:left median >shoulder >drive >drive >shoulder
+map 13 46 <drive:through <drive:through <drive:left <drive:left median >shoulder >drive >drive
+map 50 90 <drive <drive <drive <drive:left <drive:left median >drive >drive >drive >parking
+map 90 108 <parking <drive <drive <drive <drive:left median >drive >drive >drive >parking
+map 111 119 <drive <drive <drive <drive median >drive:left >drive >drive >drive
+map 119 188 <drive <drive <drive <drive median >drive:left >drive >drive >drive >parking

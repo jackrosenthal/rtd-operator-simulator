@@ -1,0 +1,29 @@
+street West 92nd Avenue
+line 39.8634878,-105.0320106 39.8634890,-105.0313844 39.8634887,-105.0304322 39.8634903,-105.0296508 39.8634903,-105.0293377 39.8634884,-105.0289054 39.8634889,-105.0286698 39.8634886,-105.0285873 39.8634874,-105.0284936 39.8634815,-105.0282024 39.8634802,-105.0280861 39.8634793,-105.0279581 39.8634789,-105.0272603 39.8634801,-105.0268638 39.8634784,-105.0266099 39.8634795,-105.0265421 39.8634821,-105.0264750 39.8634863,-105.0264079 39.8634962,-105.0262721 39.8635009,-105.0262030 39.8635054,-105.0261214 39.8635085,-105.0260504 39.8635116,-105.0259547 39.8635137,-105.0258587 39.8635150,-105.0257515 39.8635155,-105.0256456 39.8635150,-105.0255521 39.8635134,-105.0254589 39.8635111,-105.0253892 39.8635048,-105.0252388 39.8635027,-105.0251684 39.8634982,-105.0248362 39.8634975,-105.0246866 39.8634990,-105.0243134 39.8634999,-105.0242114 39.8635022,-105.0240655 39.8635024,-105.0240082 39.8635008,-105.0239260 39.8634949,-105.0237827 39.8634929,-105.0237232 39.8634917,-105.0236642 39.8634914,-105.0236055 39.8634920,-105.0235003 39.8634964,-105.0231510 39.8634979,-105.0229288 39.8634985,-105.0222733 39.8635013,-105.0216478 39.8635049,-105.0203625 39.8635077,-105.0197245 39.8635076,-105.0194813 39.8635057,-105.0193075 39.8635022,-105.0191456 39.8634976,-105.0189956 39.8634848,-105.0186357 39.8634796,-105.0184471 39.8634778,-105.0183527 39.8634763,-105.0182467 39.8634751,-105.0180232 39.8634754,-105.0177619 39.8634825,-105.0154389 39.8634840,-105.0147719 39.8634856,-105.0119987 39.8634872,-105.0109515 39.8634868,-105.0096004 39.8634880,-105.0086003 39.8634880,-105.0079235 39.8634903,-105.0069554 39.8634899,-105.0065886 39.8634884,-105.0060983
+trips 54
+map 0 291 <drive <drive center:left >drive >drive >parking
+map 291 447 <parking <drive <drive center:left >drive >drive >parking
+map 451 474 <parking <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 474 485 <parking <drive <drive median >parking >drive >drive >drive
+map 485 501 <parking <drive <drive median >drive:left >drive:through >drive:through >drive:right >parking
+map 501 522 <drive <drive median >drive:left >drive:through >drive:through >drive:right >parking
+map 522 547 <drive <drive median >drive:left >drive:left >drive:through >drive:through >drive:right
+map 547 583 <parking <drive <drive median >drive:left >drive:left >drive:through >drive:through >drive:right
+map 586 599 <drive:through <drive:through <drive:left <drive:left median >drive:left >drive:left >drive:through >drive:through
+map 601 684 <drive:right <drive:through <drive:through <drive:left <drive:left median >drive >drive
+map 687 699 <parking <drive <drive median >drive >drive
+map 701 728 <drive <drive <drive:left >drive >drive
+map 728 755 <drive <drive center:left >drive >drive
+map 755 798 <drive <drive >drive:left >drive >drive
+map 798 839 <drive <drive <drive:left >drive >drive
+map 839 914 <drive <drive center:left >drive >drive
+map 914 953 <drive <drive >drive:left >drive >drive
+map 953 1052 <drive <drive center:left >drive >drive
+map 1052 1090 <drive <drive <drive:left >drive >drive
+map 1090 1163 <drive <drive center:left >drive >drive
+map 1163 1204 <drive <drive >drive:left >drive >drive
+map 1204 1818 <drive <drive center:left >drive >drive
+map 1818 1865 <drive <drive <drive:left >drive >drive
+map 1865 2156 <drive <drive center:left >drive >drive
+map 2156 2188 <drive <drive >drive:left >drive >drive
+map 2188 2217 <drive <drive >drive:left >drive:through >drive:through+right

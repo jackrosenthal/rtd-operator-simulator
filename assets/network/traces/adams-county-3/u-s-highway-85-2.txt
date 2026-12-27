@@ -1,0 +1,21 @@
+street U.S. Highway 85
+line 39.9415171,-104.8416204 39.9419251,-104.8413970 39.9420399,-104.8413333 39.9421541,-104.8412691 39.9424352,-104.8411090 39.9427587,-104.8409206 39.9430391,-104.8407595 39.9431304,-104.8407053 39.9432138,-104.8406534 39.9432887,-104.8406043 39.9434087,-104.8405224 39.9434469,-104.8404969 39.9434923,-104.8404680 39.9435458,-104.8404362 39.9435929,-104.8404100 39.9436414,-104.8403840 39.9438855,-104.8402565 39.9439450,-104.8402242 39.9439957,-104.8401958 39.9440461,-104.8401668 39.9440960,-104.8401372 39.9443167,-104.8400026 39.9444308,-104.8399348 39.9446197,-104.8398254 39.9449243,-104.8396509 39.9451058,-104.8395478 39.9452216,-104.8394830 39.9453295,-104.8394238 39.9455788,-104.8392888 39.9457361,-104.8392015 39.9462810,-104.8388937 39.9468594,-104.8385661 39.9470657,-104.8384483 39.9474937,-104.8382023 39.9480217,-104.8379017 39.9485077,-104.8376232 39.9487553,-104.8374824 39.9494158,-104.8371081 39.9505120,-104.8364805 39.9509746,-104.8362185 39.9515186,-104.8359082 39.9524676,-104.8353681 39.9529543,-104.8350900 39.9539184,-104.8345377 39.9546193,-104.8341392 39.9553197,-104.8337381 39.9554015,-104.8336921 39.9554751,-104.8336514 39.9556992,-104.8335303 39.9557831,-104.8334844 39.9560909,-104.8333126 39.9561737,-104.8332677 39.9563832,-104.8331556 39.9564423,-104.8331232 39.9565014,-104.8330900 39.9565853,-104.8330414 39.9566686,-104.8329915 39.9569624,-104.8328102 39.9570917,-104.8327314 39.9571885,-104.8326739 39.9572857,-104.8326179 39.9575812,-104.8324523 39.9576378,-104.8324211 39.9576775,-104.8323999 39.9577168,-104.8323800 39.9577483,-104.8323650 39.9578638,-104.8323141 39.9579074,-104.8322938 39.9579513,-104.8322717 39.9580035,-104.8322431 39.9580547,-104.8322132 39.9581300,-104.8321673 39.9584966,-104.8319378 39.9587617,-104.8317747 39.9589969,-104.8316320 39.9590870,-104.8315784 39.9591692,-104.8315303 39.9592930,-104.8314594 39.9596073,-104.8312832 39.9599372,-104.8310965 39.9600450,-104.8310367 39.9602939,-104.8309002 39.9604756,-104.8307986 39.9607978,-104.8306164 39.9614576,-104.8302409
+trips 12
+map 0 35 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 35 82 <shoulder <drive <drive <shoulder median >shoulder >drive:left >drive:through >drive:through >shoulder
+map 82 96 <shoulder <drive:through <drive <drive <shoulder median >shoulder >drive:left >drive:through >drive:through >shoulder
+map 96 218 <shoulder <drive:through <drive <drive <shoulder median >shoulder >drive:left >drive:through >drive:through >drive:right >shoulder
+map 218 229 <shoulder <drive:right <drive:through <drive:through <drive:left <shoulder median >shoulder >drive:left >drive:through >drive:through >drive:right >shoulder
+map 229 283 <shoulder <drive:right <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >drive:through >shoulder
+map 289 439 <shoulder <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 439 1745 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 1745 1796 <shoulder <drive <drive <shoulder median >shoulder >drive:left >drive >drive >shoulder
+map 1796 1898 <shoulder <drive <drive <shoulder median >drive >drive >shoulder
+map 1898 1918 <drive <drive <shoulder median >drive >drive >shoulder
+map 1918 1974 <drive <drive <shoulder median >drive >drive >drive:right >shoulder
+map 1974 1986 <drive <drive <shoulder median >shoulder >drive >drive
+map 1986 2014 <shoulder <drive:right <drive <drive <shoulder median >shoulder >drive >drive
+map 2014 2057 <shoulder <drive <drive median >shoulder >drive >drive
+map 2057 2161 <shoulder <drive <drive median >shoulder >drive >drive >shoulder
+map 2161 2227 <shoulder <drive <drive <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 2227 2419 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder

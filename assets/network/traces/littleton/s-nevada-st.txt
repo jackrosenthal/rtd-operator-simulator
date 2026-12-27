@@ -1,0 +1,4 @@
+street South Nevada Street
+line 39.6102377,-105.0173251 39.6097180,-105.0173348 39.6090633,-105.0173491
+trips 31
+map 0 130 <parking <drive >drive >parking

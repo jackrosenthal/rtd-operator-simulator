@@ -1,0 +1,8 @@
+street Northwest Parkway
+line 39.9341571,-105.1274465 39.9341787,-105.1274516 39.9341912,-105.1274536 39.9342046,-105.1274550 39.9342190,-105.1274557 39.9342341,-105.1274556 39.9342580,-105.1274541 39.9342829,-105.1274509 39.9343171,-105.1274445 39.9343519,-105.1274360 39.9343869,-105.1274263 39.9344396,-105.1274105 39.9346756,-105.1273374 39.9349741,-105.1272498 39.9351239,-105.1272038 39.9353419,-105.1271343 39.9354723,-105.1270920 39.9355762,-105.1270575 39.9357395,-105.1270021 39.9358080,-105.1269795 39.9361218,-105.1268795 39.9362361,-105.1268435 39.9363325,-105.1268143 39.9364185,-105.1267895 39.9364975,-105.1267685 39.9365675,-105.1267513
+trips 49
+map 2 68 <shoulder <drive <drive <drive:left <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 68 115 <shoulder <drive <drive <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 119 167 <shoulder <drive <drive <drive median >drive:left >drive >drive >shoulder
+map 167 178 <shoulder <drive <drive <drive median >shoulder >drive:left >drive >drive >shoulder
+map 178 275 <shoulder <drive <drive <drive:left <shoulder median >shoulder >drive >drive >shoulder

@@ -1,0 +1,5 @@
+street North Salida Street
+line 39.7645450,-104.7742859 39.7645421,-104.7740611 39.7645409,-104.7738878 39.7645411,-104.7737132 39.7645431,-104.7734104 39.7645435,-104.7732939 39.7645430,-104.7731890 39.7645403,-104.7728511 39.7645393,-104.7723738
+trips 246
+map 2 79 <shoulder <drive <drive <shoulder median >shoulder >drive >drive
+map 79 164 <drive <drive <shoulder median >shoulder >drive >drive

@@ -1,0 +1,4 @@
+street North Espana Street
+line 39.7433974,-104.7595956 39.7435526,-104.7593984 39.7437849,-104.7591049
+trips 41
+map 0 60 <parking <bike <drive >drive >bike >parking

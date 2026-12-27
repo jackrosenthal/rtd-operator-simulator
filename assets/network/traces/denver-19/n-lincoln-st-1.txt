@@ -1,0 +1,4 @@
+street North Lincoln Street
+line 39.7891824,-104.9863884 39.7887011,-104.9863910 39.7874495,-104.9863993
+trips 29
+map 0 192 <parking <drive >drive >parking

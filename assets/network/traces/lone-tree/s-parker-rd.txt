@@ -1,0 +1,16 @@
+street South Parker Road
+line 39.4774094,-104.7580997 39.4771490,-104.7581270 39.4770229,-104.7581391 39.4766175,-104.7581716 39.4763477,-104.7581909 39.4762490,-104.7581986 39.4761236,-104.7582099 39.4758201,-104.7582399 39.4757223,-104.7582484 39.4756334,-104.7582550 39.4754552,-104.7582658 39.4752133,-104.7582777 39.4747539,-104.7582977 39.4744026,-104.7583115 39.4742941,-104.7583166 39.4742038,-104.7583222 39.4740181,-104.7583359 39.4738134,-104.7583472 39.4735967,-104.7583638 39.4734626,-104.7583720 39.4732558,-104.7583814 39.4728320,-104.7583982 39.4726428,-104.7584046 39.4722552,-104.7584162 39.4720390,-104.7584242 39.4714089,-104.7584526 39.4709313,-104.7584734 39.4704900,-104.7584939 39.4688151,-104.7585779 39.4679056,-104.7586227 39.4672483,-104.7586562 39.4664830,-104.7586933 39.4658257,-104.7587263 39.4653036,-104.7587510 39.4638267,-104.7588222 39.4608282,-104.7589726 39.4605308,-104.7589877 39.4603321,-104.7589985 39.4596121,-104.7590415 39.4587759,-104.7590879 39.4586153,-104.7590956 39.4583001,-104.7591079 39.4581546,-104.7591144 39.4571463,-104.7591672 39.4569435,-104.7591769 39.4568898,-104.7591811 39.4568536,-104.7591859 39.4568354,-104.7591893 39.4568172,-104.7591933 39.4567991,-104.7591981 39.4567811,-104.7592038 39.4567633,-104.7592102 39.4567459,-104.7592174 39.4567123,-104.7592334 39.4566814,-104.7592504 39.4566217,-104.7592863
+trips 4
+map 0 9 <shoulder <drive <drive <drive <drive <drive <drive median >shoulder >drive >drive >drive >drive >shoulder
+map 9 45 <shoulder <drive <drive <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >drive >shoulder
+map 45 63 <shoulder <drive <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >drive >shoulder
+map 63 114 <drive <drive <drive <drive median >shoulder >drive >drive >drive >drive >shoulder
+map 114 380 <shoulder <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >drive >shoulder
+map 383 398 <drive <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 398 506 <shoulder <drive <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 506 1907 <shoulder <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >shoulder
+map 1907 2074 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive
+map 2074 2143 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive >drive >drive:right
+map 2143 2266 <shoulder <drive <drive <drive <shoulder median >drive:left >drive:left >drive >drive >drive >drive:right
+map 2266 2303 <shoulder <drive <drive <drive <shoulder median >drive:left >drive:left >drive >drive >drive
+map 2303 2312 >drive:left >drive:left >drive >drive >drive

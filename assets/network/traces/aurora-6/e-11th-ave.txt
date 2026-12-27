@@ -1,0 +1,30 @@
+street East 11th Avenue
+line 39.7328568,-104.8685459 39.7328559,-104.8694547 39.7328557,-104.8710574 39.7328541,-104.8722509 39.7328558,-104.8733846 39.7328554,-104.8736636 39.7328531,-104.8743933 39.7328533,-104.8753080 39.7328526,-104.8755263 39.7328511,-104.8757241 39.7328489,-104.8759106 39.7328408,-104.8764690 39.7328391,-104.8766560 39.7328383,-104.8768433 39.7328384,-104.8776148 39.7328376,-104.8784107 39.7328367,-104.8805733 39.7328371,-104.8819077 39.7328359,-104.8829517 39.7328342,-104.8835903 39.7328346,-104.8837519 39.7328358,-104.8839026 39.7328379,-104.8840542 39.7328439,-104.8843909 39.7328450,-104.8844958 39.7328456,-104.8846257 39.7328456,-104.8847450 39.7328449,-104.8848282 39.7328430,-104.8849108 39.7328382,-104.8850621 39.7328365,-104.8851313 39.7328353,-104.8852236 39.7328350,-104.8853276 39.7328389,-104.8861930 39.7328411,-104.8869468 39.7328422,-104.8878381 39.7328441,-104.8885027 39.7328439,-104.8892477 39.7328454,-104.8897713 39.7328465,-104.8900050 39.7328479,-104.8901924 39.7328538,-104.8906587 39.7328554,-104.8908313 39.7328565,-104.8910392 39.7328570,-104.8913293
+trips 38
+map 0 540 <parking <drive >drive >parking
+map 540 578 <drive >drive:left >drive
+map 578 630 <drive <drive:left >drive
+map 630 679 <drive >drive
+map 679 730 <parking <drive <drive:left >drive >parking
+map 730 780 <parking <drive >drive >parking
+map 780 832 <parking <drive <drive:left >drive >parking
+map 832 882 <parking <drive >drive >parking
+map 882 934 <parking <drive <drive:left >drive >parking
+map 934 984 <parking <drive >drive >parking
+map 984 1032 <parking <drive <drive:left >drive >parking
+map 1032 1084 <parking <drive >drive >parking
+map 1084 1136 <parking <drive <drive:left >drive >parking
+map 1136 1185 <parking <drive >drive >parking
+map 1185 1233 <parking <drive <drive:left >drive >parking
+map 1233 1285 <parking <drive >drive >parking
+map 1285 1314 <parking <drive <drive:left >drive >parking
+map 1314 1336 <parking <drive >drive >parking
+map 1339 1375 <drive >drive:left >drive
+map 1375 1387 <parking <drive >drive:left >drive >parking
+map 1387 1418 <drive:through <drive:left >drive >bike
+map 1418 1437 <drive:right <drive <drive:left >drive >bike
+map 1437 1486 <drive:right <drive >drive >bike >parking
+map 1486 1523 <drive <drive:left >drive >bike
+map 1523 1891 <bike <drive >drive >bike
+map 1891 1933 <bike <drive <drive:left >drive >bike
+map 1933 1953 <bike <drive center:left >drive >bike

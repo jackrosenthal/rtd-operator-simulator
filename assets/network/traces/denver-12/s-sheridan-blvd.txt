@@ -1,0 +1,25 @@
+street South Sheridan Boulevard
+line 39.6505595,-105.0530047 39.6505896,-105.0530033 39.6506287,-105.0530023 39.6507077,-105.0530023 39.6507857,-105.0530041 39.6508658,-105.0530081 39.6509286,-105.0530130 39.6509919,-105.0530193 39.6511474,-105.0530365 39.6513467,-105.0530575 39.6515333,-105.0530797 39.6515967,-105.0530856 39.6516614,-105.0530890 39.6517917,-105.0530915 39.6518556,-105.0530940 39.6519098,-105.0530974 39.6520913,-105.0531104 39.6522201,-105.0531176 39.6523031,-105.0531205 39.6524739,-105.0531243 39.6525613,-105.0531283 39.6526228,-105.0531325 39.6526936,-105.0531385 39.6529893,-105.0531665 39.6531062,-105.0531768 39.6532063,-105.0531840 39.6533073,-105.0531890 39.6533717,-105.0531909 39.6534359,-105.0531921 39.6537353,-105.0531942 39.6539637,-105.0531989 39.6540272,-105.0531984 39.6541673,-105.0531948 39.6542541,-105.0531950 39.6548518,-105.0532070 39.6549186,-105.0532091 39.6550213,-105.0532139 39.6550697,-105.0532151 39.6551032,-105.0532150 39.6551465,-105.0532140 39.6552893,-105.0532084 39.6553607,-105.0532062 39.6554231,-105.0532053 39.6554767,-105.0532056 39.6555395,-105.0532072 39.6557021,-105.0532138 39.6557928,-105.0532164 39.6558836,-105.0532175 39.6560470,-105.0532173 39.6561103,-105.0532177 39.6561734,-105.0532191 39.6563343,-105.0532245 39.6564962,-105.0532260 39.6565506,-105.0532270 39.6566321,-105.0532305 39.6567669,-105.0532397 39.6568207,-105.0532427 39.6568834,-105.0532450 39.6569640,-105.0532466 39.6570626,-105.0532472 39.6571974,-105.0532471 39.6576117,-105.0532443 39.6577829,-105.0532414 39.6580531,-105.0532342 39.6581612,-105.0532319 39.6582872,-105.0532303 39.6584313,-105.0532299 39.6589806,-105.0532325 39.6598630,-105.0532322 39.6605024,-105.0532359 39.6610607,-105.0532364 39.6621144,-105.0532397 39.6623305,-105.0532411 39.6627892,-105.0532473 39.6630417,-105.0532494 39.6642685,-105.0532515 39.6651944,-105.0532559 39.6659475,-105.0532544 39.6675971,-105.0532581 39.6701051,-105.0532546 39.6715302,-105.0532537 39.6718263,-105.0532555 39.6727600,-105.0532662
+trips 108
+map 0 26 <drive <drive <drive:left median >drive:left+through >drive:through+right >shoulder
+map 33 74 <shoulder <drive <drive median >drive:left+through >drive:through
+map 74 130 <shoulder <drive <drive median >shoulder >drive:left >drive:through >drive:through
+map 130 141 <drive:through <drive:through <drive:left <drive:left <shoulder median >drive:left >drive:through >drive:through
+map 141 151 <drive:through <drive:through <drive:left <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 154 197 <parking <drive:through <drive:through <drive:left <drive:left median >drive >drive >shoulder
+map 204 238 <parking <drive:right <drive:through <drive:through <drive:left <drive:left median >shoulder >drive >drive >shoulder
+map 238 264 <drive <drive <drive median >shoulder >drive >drive >shoulder
+map 264 349 <drive <drive <drive median >drive:left >drive:through >drive:through
+map 350 359 <shoulder <drive <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 362 390 <parking <drive <drive <drive median >drive >drive
+map 394 429 <drive <drive <drive median >drive >drive >drive
+map 429 466 <drive <drive <drive median >shoulder >drive >drive >drive
+map 466 502 <drive <drive <drive median >drive:left >drive:through >drive:through >drive:through
+map 502 516 <parking <drive:through <drive:through <drive:through <drive:left >drive >drive >drive
+map 516 549 <drive:through <drive:through <drive:through <drive:left >drive >drive >drive
+map 549 580 <shoulder <drive <drive center:left >drive >drive >drive:right >shoulder
+map 580 623 <parking <drive <drive >drive:left >drive:through >drive:through >drive:right >parking
+map 623 673 <drive <drive center:left >drive >drive
+map 673 691 <drive <drive center:left >drive >drive >parking
+map 691 817 <parking <drive <drive center:left >drive >drive >parking
+map 817 2466 <drive <drive center:left >drive >drive

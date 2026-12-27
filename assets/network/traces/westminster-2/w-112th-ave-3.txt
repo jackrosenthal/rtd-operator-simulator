@@ -1,0 +1,35 @@
+street West 112th Avenue
+line 39.8997848,-104.9967359 39.8997773,-104.9969839 39.8997730,-104.9971803 39.8997652,-104.9977210 39.8997308,-104.9996921 39.8997271,-104.9999597 39.8997249,-105.0002049 39.8997241,-105.0004287 39.8997240,-105.0010864 39.8997232,-105.0014366 39.8997213,-105.0019734 39.8997167,-105.0029995 39.8997159,-105.0033028 39.8997164,-105.0036548 39.8997202,-105.0045797 39.8997204,-105.0047895 39.8997198,-105.0049877 39.8997165,-105.0054538 39.8997032,-105.0069146 39.8996973,-105.0076297 39.8996908,-105.0082259 39.8996900,-105.0083893 39.8996895,-105.0087727 39.8996885,-105.0089585 39.8996866,-105.0091327 39.8996807,-105.0095505 39.8996783,-105.0098284 39.8996776,-105.0100023 39.8996778,-105.0101655 39.8996823,-105.0107522 39.8996827,-105.0109748 39.8996813,-105.0111613 39.8996739,-105.0116731 39.8996719,-105.0118942 39.8996716,-105.0121154 39.8996734,-105.0127912 39.8996735,-105.0132709 39.8996724,-105.0134587 39.8996674,-105.0138571 39.8996649,-105.0141700 39.8996637,-105.0144147 39.8996620,-105.0151119 39.8996612,-105.0152983 39.8996599,-105.0154265 39.8996581,-105.0155431 39.8996495,-105.0158926 39.8996460,-105.0160685 39.8996432,-105.0162688 39.8996419,-105.0164457 39.8996424,-105.0165751 39.8996447,-105.0166924 39.8996484,-105.0167977 39.8996580,-105.0170081 39.8996617,-105.0171016 39.8996647,-105.0172068 39.8996662,-105.0173005 39.8996665,-105.0174292 39.8996649,-105.0176751 39.8996646,-105.0178038 39.8996663,-105.0183424 39.8996661,-105.0189629 39.8996680,-105.0192321 39.8996747,-105.0197581 39.8996754,-105.0198866 39.8996753,-105.0200151 39.8996744,-105.0201319 39.8996727,-105.0202605 39.8996635,-105.0207519 39.8996603,-105.0209626 39.8996584,-105.0211850 39.8996561,-105.0216516 39.8996535,-105.0218618 39.8996512,-105.0219673 39.8996477,-105.0220847 39.8996350,-105.0224136 39.8996313,-105.0225194 39.8996288,-105.0226134 39.8996268,-105.0227192 39.8996257,-105.0228133 39.8996250,-105.0229310 39.8996237,-105.0234924
+trips 22
+map 0 70 <drive:right <drive:through <drive:through <drive:left <drive:left >drive >drive
+map 77 101 <drive:through+right <drive:through >drive >drive
+map 101 196 <drive:through+right <drive:through center:left >drive >drive
+map 196 268 <drive <drive center:left >drive >drive
+map 268 303 <drive <drive >drive:left >drive:through >drive:through
+map 303 333 <drive <drive center:left >drive >drive
+map 333 375 <drive:through <drive:through <drive:left >drive >drive
+map 375 501 <drive <drive center:left >drive >drive
+map 501 569 <drive <drive >drive:through >drive:through+right
+map 569 627 <drive:through <drive:through <drive:left >drive >drive
+map 627 741 <drive <drive >drive >drive
+map 741 801 <drive <drive >drive:left >drive:through >drive:through
+map 801 882 <drive:through+right <drive:through <drive:left >drive >drive
+map 882 1044 <drive <drive >drive >drive
+map 1044 1095 <drive <drive >drive:through >drive:through >drive:right
+map 1095 1142 <drive:through <drive:through <drive:left center:left >drive >drive >drive:through
+map 1142 1218 <drive <drive >drive >drive
+map 1218 1293 <drive <drive >drive:left >drive:through >drive:through >drive:right
+map 1293 1367 <bike <drive:right <drive:through <drive:through <drive:left >drive >drive >bike
+map 1367 1454 <bike <drive <drive >drive:through >drive:through >drive:right >bike
+map 1454 1561 <bike <drive <drive center:left >drive:through >drive:through+right >bike
+map 1561 1601 <bike <drive <drive >drive >drive >bike
+map 1601 1644 <bike <drive <drive >drive:left >drive:through >drive:through >bike
+map 1644 1696 <bike <drive:right <drive:through <drive:through >drive >drive >bike
+map 1696 1773 <parking <bike <drive <drive >drive >drive >bike
+map 1773 1941 <bike <drive <drive >drive:through >drive:through >drive:right >bike
+map 1941 2008 <bike <drive <drive >drive:left >drive:through >drive:through >drive:right >bike
+map 2008 2103 <bike <drive:through+right <drive:through <drive:left >drive >drive >drive >bike
+map 2103 2147 <bike <drive <drive center:left >drive >drive >drive >bike
+map 2147 2222 <bike <drive <drive >drive:left >drive:through >drive:through >drive:right >bike
+map 2222 2276 <bike <drive:right <drive:through <drive:through <drive:left >drive >drive >drive >bike
+map 2276 2289 <shoulder <drive:right <drive:through <drive:through <drive:left >drive >drive >drive >shoulder

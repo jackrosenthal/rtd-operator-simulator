@@ -1,0 +1,10 @@
+street Thornton Parkway
+line 39.8706154,-104.9617618 39.8706196,-104.9614308 39.8706203,-104.9613147 39.8706204,-104.9611875 39.8706195,-104.9609904 39.8706082,-104.9593460 39.8706080,-104.9592408 39.8706083,-104.9591505 39.8706092,-104.9590698 39.8706107,-104.9590016
+trips 28
+map 0 35 <drive <drive <drive:left >drive >drive
+map 35 48 <shoulder <drive <drive >drive >drive >shoulder
+map 48 103 <drive <drive center:left >drive >drive
+map 103 114 <shoulder <drive <drive >drive >drive >shoulder
+map 114 134 <drive <drive <drive:left >drive >drive
+map 134 173 <shoulder <drive <drive >drive >drive >shoulder
+map 173 236 <drive <drive >drive:left >drive:through >drive:through+right

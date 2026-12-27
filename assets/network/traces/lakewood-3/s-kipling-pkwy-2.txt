@@ -1,0 +1,9 @@
+street South Kipling Parkway
+line 39.6821239,-105.1201833 39.6819475,-105.1201890 39.6819035,-105.1201896 39.6818593,-105.1201892 39.6818152,-105.1201879 39.6817710,-105.1201858 39.6815640,-105.1201729 39.6815173,-105.1201711 39.6814700,-105.1201704 39.6814320,-105.1201708 39.6813848,-105.1201723 39.6812593,-105.1201793 39.6812078,-105.1201817 39.6811128,-105.1201836 39.6809976,-105.1201833 39.6805239,-105.1201774
+trips 33
+map 0 10 <shoulder <drive <drive <shoulder median >drive >drive
+map 11 80 <drive <drive <drive:left <drive:left <shoulder median >shoulder >drive >drive
+map 80 92 <drive <drive <drive:left <drive:left <shoulder median >shoulder >drive:left >drive >drive
+map 95 118 <shoulder <drive:right <drive <drive <drive:left <drive:left median >drive:left >drive >drive >drive >shoulder
+map 118 137 <shoulder <drive:right <drive <drive <drive:left <shoulder median >drive:left >drive >drive >drive >shoulder
+map 145 178 <shoulder <drive <drive <drive <drive <shoulder median >drive:left >drive >drive >drive:right >shoulder

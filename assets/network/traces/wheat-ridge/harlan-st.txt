@@ -1,0 +1,24 @@
+street Harlan Street
+line 39.7837801,-105.0626515 39.7834884,-105.0626352 39.7832472,-105.0626198 39.7831476,-105.0626148 39.7830928,-105.0626129 39.7830380,-105.0626118 39.7828582,-105.0626110 39.7827788,-105.0626097 39.7826996,-105.0626071 39.7825221,-105.0625986 39.7824681,-105.0625969 39.7824142,-105.0625962 39.7823425,-105.0625964 39.7822709,-105.0625977 39.7819574,-105.0626083 39.7818934,-105.0626097 39.7818383,-105.0626100 39.7817560,-105.0626088 39.7815846,-105.0626028 39.7814946,-105.0626010 39.7812664,-105.0625998 39.7809842,-105.0626012 39.7808237,-105.0626006 39.7806914,-105.0625985 39.7804511,-105.0625913 39.7803782,-105.0625903 39.7802959,-105.0625902 39.7802046,-105.0625912 39.7799681,-105.0625955 39.7796584,-105.0625998 39.7795583,-105.0626024 39.7793327,-105.0626100 39.7792519,-105.0626116 39.7791712,-105.0626121 39.7790908,-105.0626114 39.7789375,-105.0626076 39.7788731,-105.0626067 39.7787995,-105.0626069 39.7786009,-105.0626091 39.7785212,-105.0626091 39.7784507,-105.0626084 39.7783805,-105.0626069 39.7782206,-105.0626021 39.7780579,-105.0625984 39.7779041,-105.0625934 39.7778313,-105.0625925 39.7777860,-105.0625932 39.7777411,-105.0625949 39.7775398,-105.0626080 39.7774874,-105.0626104 39.7774348,-105.0626118 39.7773907,-105.0626121 39.7773464,-105.0626117 39.7771568,-105.0626060 39.7770478,-105.0626046 39.7769582,-105.0626054 39.7767761,-105.0626100 39.7766618,-105.0626105
+trips 121
+map 11 34 <drive <drive median >drive >drive
+map 34 83 <drive:right <drive:left+through <drive:left median >drive >drive
+map 85 138 <drive <drive <drive median >drive >drive >parking
+map 138 148 <drive <drive <drive median >drive:left >drive:through >drive:through >drive:right
+map 154 196 <drive <drive <drive median >drive:left >drive:through >drive:through >drive:right
+map 211 250 <parking <drive <drive <drive:left median >drive >drive
+map 250 276 <drive <drive <drive median >drive >drive
+map 286 314 <parking <drive <drive <drive <parking median >drive >drive
+map 314 373 <parking <drive <drive median >drive >drive
+map 373 433 <parking <drive <drive median >drive:left >drive >drive
+map 433 458 <shoulder <drive <drive <shoulder median >shoulder >drive >drive
+map 458 497 <parking <drive <drive <drive:left <parking median >drive >drive
+map 497 540 <parking <drive <drive median >drive >drive
+map 545 566 <parking <drive <drive <drive:left <parking median >drive >drive
+map 566 596 <parking <drive <drive <parking median >drive >drive
+map 596 622 <parking <drive <drive <drive:left <parking median >drive >drive
+map 622 631 <parking <drive <drive <drive:left <parking median >drive:left >drive >drive
+map 631 667 <parking <drive <drive median >drive:left >drive >drive
+map 667 715 <parking <drive <drive median >drive >drive
+map 715 738 <parking <drive <drive <drive:left <parking median >drive >drive
+map 745 789 <parking <drive <drive median >drive:left >drive:through >drive

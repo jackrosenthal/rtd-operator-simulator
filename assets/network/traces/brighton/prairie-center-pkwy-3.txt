@@ -1,0 +1,15 @@
+street Prairie Center Parkway
+line 39.9660135,-104.7710074 39.9661190,-104.7710052 39.9662317,-104.7710039 39.9664023,-104.7710030 39.9665281,-104.7710031 39.9666627,-104.7710051 39.9668969,-104.7710125 39.9670053,-104.7710148 39.9671315,-104.7710159 39.9674106,-104.7710163 39.9675730,-104.7710157 39.9677175,-104.7710138 39.9678438,-104.7710108 39.9681771,-104.7710011 39.9682762,-104.7709992 39.9683663,-104.7709983 39.9684745,-104.7709983 39.9687904,-104.7710014 39.9691055,-104.7710027 39.9694304,-104.7710063 39.9695849,-104.7710059 39.9698538,-104.7710016 39.9701477,-104.7709994 39.9702377,-104.7709976 39.9704093,-104.7709930 39.9705352,-104.7709886 39.9707293,-104.7709775 39.9708452,-104.7709721 39.9709352,-104.7709688 39.9711348,-104.7709627 39.9713886,-104.7709527 39.9715142,-104.7709490 39.9716938,-104.7709447 39.9718064,-104.7709427 39.9719114,-104.7709416
+trips 28
+map 0 14 <drive <drive median >drive >drive
+map 14 61 <drive <drive <drive:left median >drive >drive
+map 61 235 <drive <drive median >drive >drive
+map 235 262 <parking <drive <drive <drive:left median >drive >drive
+map 262 380 <drive <drive median >drive >drive
+map 380 414 <drive <drive median >parking >drive >drive >parking
+map 414 490 <drive <drive median >drive:left >drive >drive
+map 490 502 <drive <drive <shoulder median >shoulder >drive:left >drive >drive
+map 502 514 <drive:right <drive <drive <drive:left median >shoulder >drive >drive
+map 514 547 <drive:right <drive <drive <drive:left median >drive >drive
+map 547 574 <drive:right <drive <drive <parking median >drive >drive
+map 579 655 <drive <drive <drive median >parking >drive:left >drive >drive:right >parking

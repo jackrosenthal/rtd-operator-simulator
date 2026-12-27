@@ -1,0 +1,31 @@
+street East Bromley Lane
+line 39.9723388,-104.7704901 39.9723442,-104.7700100 39.9723445,-104.7699055 39.9723440,-104.7696738 39.9723450,-104.7695463 39.9723477,-104.7693951 39.9723559,-104.7690675 39.9723582,-104.7689147 39.9723586,-104.7687620 39.9723566,-104.7684223 39.9723569,-104.7683287 39.9723579,-104.7682350 39.9723604,-104.7680943 39.9723641,-104.7679419 39.9723788,-104.7674520 39.9723840,-104.7672529 39.9723877,-104.7670644 39.9723894,-104.7668757 39.9723895,-104.7667115 39.9723879,-104.7663865 39.9723882,-104.7660711 39.9723853,-104.7657398 39.9723847,-104.7656238 39.9723872,-104.7650530 39.9723877,-104.7647365 39.9723876,-104.7645257 39.9723863,-104.7643150 39.9723815,-104.7638819 39.9723807,-104.7636829 39.9723814,-104.7635075 39.9723830,-104.7633210 39.9723849,-104.7631814 39.9723896,-104.7628895 39.9723911,-104.7627722 39.9723919,-104.7626430 39.9723918,-104.7625141 39.9723905,-104.7623154 39.9723880,-104.7621167 39.9723818,-104.7617768 39.9723748,-104.7614990 39.9723738,-104.7614305 39.9723735,-104.7613619 39.9723751,-104.7610843 39.9723769,-104.7606392 39.9723796,-104.7602165 39.9723794,-104.7597940 39.9723803,-104.7591297 39.9723832,-104.7584056 39.9723851,-104.7582174 39.9723881,-104.7580414 39.9723913,-104.7579138 39.9723999,-104.7576582 39.9724014,-104.7575872 39.9724021,-104.7575162 39.9724020,-104.7574220 39.9723993,-104.7569874 39.9723978,-104.7568693 39.9723940,-104.7566594 39.9723923,-104.7565324 39.9723895,-104.7562657 39.9723886,-104.7560909 39.9723887,-104.7559509 39.9723896,-104.7558341 39.9723911,-104.7557288 39.9723965,-104.7554358 39.9723975,-104.7553296 39.9723976,-104.7552347 39.9723972,-104.7551629 39.9723963,-104.7551026 39.9723949,-104.7550541 39.9723933,-104.7550175 39.9723908,-104.7549810 39.9723885,-104.7549568 39.9723839,-104.7549210 39.9723800,-104.7548977 39.9723724,-104.7548640 39.9723663,-104.7548427 39.9723593,-104.7548225 39.9723555,-104.7548129 39.9723474,-104.7547946 39.9723387,-104.7547779 39.9723251,-104.7547559 39.9723114,-104.7547375 39.9722985,-104.7547228
+trips 28
+map 0 43 <shoulder <drive:right <drive <drive <drive:left <shoulder median >drive >drive >drive >shoulder
+map 43 73 <shoulder <drive <drive <drive:left <shoulder median >drive >drive >drive >shoulder
+map 73 187 <shoulder <drive <drive median >drive >drive >drive >shoulder
+map 187 259 <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 259 304 <shoulder <drive <drive <drive median >drive >drive >drive >shoulder
+map 304 352 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive >shoulder
+map 352 372 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive
+map 373 388 <shoulder <drive:right <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 388 586 <shoulder <drive:right <drive <drive median >drive >drive >drive >shoulder
+map 586 645 <shoulder <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 645 667 <shoulder <drive median >drive >drive >drive >shoulder
+map 667 753 <shoulder <drive median >shoulder >drive >drive >drive:right >shoulder
+map 753 767 <shoulder <drive <shoulder median >shoulder >drive >drive >drive >shoulder
+map 768 780 <drive <drive:left median >drive >drive >drive >shoulder
+map 780 891 <shoulder <drive <drive:left median >drive >drive >drive >shoulder
+map 891 915 <shoulder <drive <shoulder median >drive >drive >drive >shoulder
+map 915 956 <shoulder <drive <shoulder median >drive >drive >drive:right >shoulder
+map 956 978 <shoulder <drive <shoulder median >drive >drive >drive >shoulder
+map 978 1028 <shoulder <drive <drive:left median >drive >drive >drive >shoulder
+map 1028 1079 <shoulder <drive median >drive >drive >drive >shoulder
+map 1079 1093 <shoulder <drive median >drive >drive >drive:right >shoulder
+map 1093 1103 <shoulder <drive median >shoulder >drive >drive >drive:right >shoulder
+map 1103 1160 <shoulder <drive median >drive:left >drive >drive >drive:right >shoulder
+map 1160 1176 <shoulder <drive median >shoulder >drive:left >drive >drive >drive:right
+map 1176 1191 <drive <drive:left median >shoulder >drive >drive >shoulder
+map 1191 1247 <shoulder <drive <drive:left median >shoulder >drive >drive >shoulder
+map 1250 1327 <shoulder <drive median >shoulder >drive:left+through >drive:through+right >shoulder
+map 1327 1346 <shoulder <drive median >drive:left+through >drive:through

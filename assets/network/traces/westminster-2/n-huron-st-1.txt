@@ -1,0 +1,15 @@
+street North Huron Street
+line 39.8998291,-104.9966800 39.8999021,-104.9966805 39.8999666,-104.9966817 39.9002143,-104.9966905 39.9002767,-104.9966919 39.9003390,-104.9966924 39.9008870,-104.9966911 39.9010037,-104.9966899 39.9012902,-104.9966857 39.9014605,-104.9966846 39.9016041,-104.9966849 39.9020351,-104.9966875 39.9022243,-104.9966880 39.9038468,-104.9966867 39.9054051,-104.9966863 39.9056399,-104.9966868 39.9058662,-104.9966881 39.9066409,-104.9966965 39.9068648,-104.9966979 39.9069723,-104.9966975 39.9070620,-104.9966961 39.9071517,-104.9966939 39.9074120,-104.9966861 39.9075022,-104.9966844 39.9075927,-104.9966836 39.9081733,-104.9966858 39.9100035,-104.9966843 39.9108067,-104.9966847 39.9109241,-104.9966855 39.9110231,-104.9966874 39.9111040,-104.9966900 39.9113281,-104.9966988 39.9114805,-104.9967032 39.9115881,-104.9967049 39.9119109,-104.9967080 39.9123191,-104.9967171
+trips 29
+map 0 54 <drive:through <drive:through <drive:left >drive >drive
+map 54 114 <drive:right <drive:through <drive:through <drive:left >drive >drive
+map 114 174 <drive:through <drive:through >drive:left >drive:through >drive:through+right
+map 174 385 <drive <drive center:left >drive >drive
+map 385 444 <drive:through <drive:through <drive:left >drive >drive
+map 444 644 <drive <drive center:left >drive >drive
+map 644 717 <drive:through <drive:through <drive:left center:left >drive >drive
+map 717 796 <drive <drive <drive >drive:left >drive:through >drive:through+right
+map 796 851 <drive:through+right <drive:through <drive:left >drive >drive
+map 851 1241 <drive <drive center:left >drive >drive
+map 1241 1289 <drive:through <drive:through <drive:left >drive >drive >drive
+map 1289 1387 <shoulder <drive <drive >drive:left >drive:through >drive:through >drive:right >shoulder

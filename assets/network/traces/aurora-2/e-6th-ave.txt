@@ -1,0 +1,7 @@
+street East 6th Avenue
+line 39.7256069,-104.8193316 39.7256049,-104.8192817 39.7256016,-104.8192160 39.7255901,-104.8190256 39.7255857,-104.8189439 39.7255823,-104.8188621 39.7255803,-104.8187804 39.7255795,-104.8186873 39.7255790,-104.8181850 39.7255778,-104.8178335 39.7255781,-104.8177260 39.7255790,-104.8176299
+trips 123
+map 0 43 <drive <drive <drive:left <drive:left >drive >drive >parking
+map 43 66 <drive <drive <drive >drive >drive >drive
+map 66 98 <parking <drive <drive >drive >drive >parking
+map 98 146 <drive <drive >drive:left >drive >drive >drive

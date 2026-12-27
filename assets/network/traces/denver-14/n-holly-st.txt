@@ -1,0 +1,4 @@
+street North Holly Street
+line 39.7305284,-104.9223120 39.7310224,-104.9223122
+trips 38
+map 0 55 <parking <drive >drive >parking

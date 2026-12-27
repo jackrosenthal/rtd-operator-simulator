@@ -1,0 +1,5 @@
+street East Bayaud Avenue
+line 39.7146616,-104.9486530 39.7146616,-104.9487993 39.7146607,-104.9490956 39.7146615,-104.9493646 39.7146614,-104.9494699 39.7146600,-104.9496048 39.7146566,-104.9497495
+trips 25
+map 0 48 <parking <bike <drive >drive >bike >parking
+map 48 94 <parking <bike <drive >drive >parking

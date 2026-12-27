@@ -1,0 +1,5 @@
+street Highway 2
+line 39.8218872,-104.9217392 39.8216730,-104.9219919 39.8215461,-104.9221400 39.8206823,-104.9231391 39.8202538,-104.9236334 39.8199581,-104.9239763
+trips 70
+map 0 206 <drive <drive center:left >drive >drive
+map 206 287 <drive <drive >drive:left >drive >drive

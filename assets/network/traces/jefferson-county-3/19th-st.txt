@@ -1,0 +1,7 @@
+street 19th Street
+line 39.7508376,-105.2139224 39.7507406,-105.2140949 39.7506625,-105.2142359 39.7505899,-105.2143698 39.7504304,-105.2146685 39.7503524,-105.2148128 39.7502792,-105.2149457 39.7500661,-105.2153272 39.7499661,-105.2155075 39.7498723,-105.2156792 39.7497151,-105.2159701
+trips 71
+map 0 50 <drive:through <drive:left center:left >drive
+map 50 108 <drive center:left >drive:left >drive:through
+map 108 163 <drive:right <drive:through center:left >drive
+map 163 215 <drive center:left >drive:left >drive

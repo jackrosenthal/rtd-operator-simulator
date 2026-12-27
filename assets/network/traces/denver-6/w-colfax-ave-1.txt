@@ -1,0 +1,18 @@
+street West Colfax Avenue
+line 39.7402451,-105.0075893 39.7402543,-105.0079272 39.7402658,-105.0084171 39.7402775,-105.0089417 39.7402873,-105.0094553 39.7402993,-105.0099352 39.7403091,-105.0103792 39.7403169,-105.0107763 39.7403274,-105.0114302 39.7403358,-105.0118858 39.7403406,-105.0120843 39.7403495,-105.0123523 39.7403526,-105.0124684 39.7403568,-105.0127611 39.7403595,-105.0129021 39.7403731,-105.0135208 39.7403864,-105.0141745 39.7403962,-105.0145948 39.7404122,-105.0153290 39.7404157,-105.0155157 39.7404204,-105.0158309 39.7404233,-105.0159827 39.7404293,-105.0162280 39.7404455,-105.0168464 39.7404601,-105.0174759 39.7404734,-105.0182231 39.7404867,-105.0188066 39.7404964,-105.0192735 39.7405013,-105.0195651 39.7405042,-105.0198217 39.7405055,-105.0199966 39.7405062,-105.0201949 39.7405063,-105.0206969 39.7405050,-105.0215258 39.7405041,-105.0216770 39.7405009,-105.0220504 39.7405002,-105.0222145 39.7405004,-105.0223790 39.7405031,-105.0227422 39.7405037,-105.0229409 39.7405029,-105.0231625 39.7405005,-105.0233602 39.7404976,-105.0234995 39.7404934,-105.0236504 39.7404864,-105.0238595 39.7404797,-105.0240333 39.7404751,-105.0241375 39.7404692,-105.0242536 39.7404454,-105.0246637 39.7404370,-105.0248283 39.7404315,-105.0249577 39.7404214,-105.0252257 39.7404101,-105.0254984 39.7404051,-105.0256350
+trips 250
+map 0 152 <drive <drive <drive <shoulder median >shoulder >drive >drive >drive:through+right
+map 152 293 <drive <drive <drive <shoulder median >drive >drive >drive
+map 293 383 <shoulder <drive:through <drive <drive <drive <shoulder median >drive >drive >drive
+map 383 441 <drive <drive <drive median >drive >drive >drive
+map 441 612 <drive <drive <drive median >shoulder >drive >drive >drive
+map 612 672 <drive:through+right <drive <drive <shoulder median >shoulder >drive >drive >drive
+map 672 864 <drive:through+right <drive <drive median >shoulder >drive >drive >drive
+map 864 1223 <drive:through+right <drive <drive <shoulder median >shoulder >drive >drive >drive
+map 1224 1239 <drive <drive <drive <shoulder median >shoulder >drive >drive >drive:through+right
+map 1239 1253 <drive <drive median >shoulder >drive >drive >drive:through+right
+map 1253 1371 <drive <drive median >drive >drive >drive
+map 1371 1423 <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 1423 1480 <drive <drive median >shoulder >drive >drive >drive >drive
+map 1482 1533 <drive:right <drive <drive median >drive >drive >drive >drive:right
+map 1533 1548 <drive <drive median >drive >drive >drive >drive:right

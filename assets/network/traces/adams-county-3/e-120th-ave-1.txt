@@ -1,0 +1,4 @@
+street East 120th Avenue
+line 39.9139529,-104.9903107 39.9139618,-104.9900026 39.9139824,-104.9893190
+trips 17
+map 0 85 >drive:left >drive:left >drive:through >drive:through >drive:through >shoulder

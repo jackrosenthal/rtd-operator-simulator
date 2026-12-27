@@ -1,0 +1,32 @@
+street West 44th Avenue
+line 39.7766239,-105.0899741 39.7766242,-105.0885520 39.7766254,-105.0878356 39.7766267,-105.0860766 39.7766263,-105.0850425 39.7766274,-105.0844011 39.7766253,-105.0836370 39.7766261,-105.0835098 39.7766291,-105.0832423 39.7766336,-105.0827585 39.7766343,-105.0823617 39.7766340,-105.0821260 39.7766343,-105.0820334 39.7766357,-105.0819180 39.7766398,-105.0816940 39.7766404,-105.0816089 39.7766392,-105.0815352 39.7766368,-105.0814740 39.7766341,-105.0814256 39.7766253,-105.0812960 39.7766211,-105.0812266 39.7766045,-105.0809012 39.7766009,-105.0808209 39.7765980,-105.0807411 39.7765961,-105.0806616 39.7765950,-105.0805820 39.7765947,-105.0805023 39.7765956,-105.0803887 39.7765981,-105.0802872 39.7766017,-105.0801976 39.7766123,-105.0799940 39.7766168,-105.0798897 39.7766211,-105.0797500 39.7766235,-105.0796110 39.7766241,-105.0795184 39.7766237,-105.0794139 39.7766225,-105.0793088 39.7766178,-105.0790029 39.7766169,-105.0788855 39.7766168,-105.0787802 39.7766182,-105.0786055 39.7766238,-105.0782563 39.7766259,-105.0780799 39.7766272,-105.0778589 39.7766282,-105.0774783 39.7766291,-105.0760942 39.7766314,-105.0753088 39.7766323,-105.0745585 39.7766325,-105.0731085 39.7766302,-105.0727380 39.7766321,-105.0723069 39.7766323,-105.0719588 39.7766315,-105.0717355 39.7766293,-105.0714107 39.7766294,-105.0713174 39.7766306,-105.0711281 39.7766306,-105.0710327 39.7766258,-105.0697989 39.7766235,-105.0689508 39.7766185,-105.0681504 39.7766145,-105.0673486 39.7766115,-105.0663258 39.7766117,-105.0661279 39.7766131,-105.0657542 39.7766130,-105.0655795 39.7766083,-105.0648281 39.7766049,-105.0639948 39.7766031,-105.0632680 39.7766037,-105.0631044 39.7766060,-105.0629516 39.7766103,-105.0627986 39.7766195,-105.0625535 39.7766226,-105.0624609 39.7766248,-105.0623571 39.7766255,-105.0622533 39.7766246,-105.0621492 39.7766222,-105.0620446 39.7766187,-105.0619399 39.7766085,-105.0616720 39.7766036,-105.0614997 39.7766003,-105.0613053 39.7765981,-105.0610372
+trips 49
+map 0 528 <drive <drive >drive >drive
+map 534 567 <drive <drive median >drive >drive
+map 567 604 <drive <drive <shoulder median >drive >drive
+map 604 628 <drive <drive <shoulder median >drive >drive >parking
+map 636 667 <parking <drive <drive median >drive >drive
+map 667 684 <parking <drive <drive median >drive:left >drive:left >drive:through >drive:through+right >parking
+map 684 710 <drive <drive median >drive:left >drive:left >drive:through >drive:through+right >parking
+map 710 719 <drive <drive median >shoulder >drive:left >drive:left >drive:through >drive:through+right >shoulder
+map 719 729 <drive <drive median >drive:left >drive:left >drive:through >drive:through+right
+map 729 743 <drive <drive median >drive >drive
+map 743 757 <drive:through+right <drive:through <drive:left <drive:left median >drive >drive
+map 757 791 <parking <drive:through+right <drive:through <drive:left <drive:left median >drive >drive
+map 791 805 <parking <drive:through+right <drive:through <drive:left <drive:left median >drive >drive >parking
+map 805 840 <parking <drive <drive <drive:left <parking median >drive >drive >parking
+map 840 878 <parking <drive <drive <drive:left median >drive >drive >parking
+map 879 930 <shoulder <drive <drive center:left >drive >drive >shoulder
+map 930 968 <drive <drive <drive:left >drive >drive
+map 968 1456 <drive <drive >drive >drive
+map 1456 1470 <drive <drive >drive:through >drive:through+right
+map 1470 1499 <drive <drive >drive:through >drive:through+right >parking
+map 1499 1534 <drive <drive >drive:left >drive:through >drive:through+right
+map 1534 1567 <drive:through+right <drive:through <drive:left >drive >drive
+map 1567 1600 <drive:through+right <drive:through >drive >drive >parking
+map 1600 1611 <drive:through+right <drive:through >drive >drive
+map 1611 2270 <drive <drive >drive >drive
+map 2270 2345 <drive <drive >drive:left >drive:through >drive:through+right
+map 2345 2386 <parking <drive <drive <drive:left >drive >drive >parking
+map 2386 2402 <parking <drive <drive center:left >drive >drive >parking
+map 2402 2479 <drive <drive center:left >drive >drive

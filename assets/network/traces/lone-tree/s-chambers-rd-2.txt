@@ -1,0 +1,6 @@
+street South Chambers Road
+line 39.5524969,-104.8081187 39.5525547,-104.8081052 39.5526162,-104.8080900 39.5528157,-104.8080386 39.5529829,-104.8079944 39.5532107,-104.8079323 39.5532978,-104.8079097 39.5533937,-104.8078872 39.5536365,-104.8078346
+trips 3
+map 0 55 <shoulder <drive <drive <drive:left median >drive:left >drive >drive >shoulder
+map 55 108 <shoulder <drive <drive <drive median >drive:left >drive >drive >shoulder
+map 113 129 <drive <drive <drive <shoulder median >shoulder >drive:left >drive >drive >shoulder

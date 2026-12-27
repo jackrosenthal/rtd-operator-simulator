@@ -1,0 +1,8 @@
+street East Colfax Avenue
+line 39.7401769,-104.7393722 39.7401836,-104.7396907 39.7401847,-104.7397835 39.7401851,-104.7398763 39.7401847,-104.7399692 39.7401834,-104.7400736 39.7401767,-104.7404105 39.7401742,-104.7405617 39.7401727,-104.7407014 39.7401718,-104.7408529 39.7401719,-104.7410742 39.7401734,-104.7416207 39.7401738,-104.7421797 39.7401759,-104.7426346 39.7401761,-104.7427740 39.7401735,-104.7433916 39.7401697,-104.7448370 39.7401695,-104.7451397 39.7401702,-104.7455034
+trips 7
+map 2 11 <drive <drive <drive median >parking >drive >drive >parking
+map 11 21 <parking <drive <drive median >parking >drive >drive >parking
+map 25 88 <drive <drive median >drive >drive
+map 88 187 <shoulder <drive <drive <drive <shoulder median >drive >drive
+map 187 526 <shoulder <drive <drive <drive <shoulder median >shoulder >drive >drive >shoulder

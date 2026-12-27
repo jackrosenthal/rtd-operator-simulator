@@ -246,7 +246,14 @@ in world meters, and `Photo::sample` gives red, green, blue, and infrared.
 
 ## Lanes
 
-OpenStreetMap gives the lanes, and three later sources correct them, in order:
+Streets with a trace in `assets/network/traces` follow the trace alone; see
+[TRACING.md](TRACING.md).  `traced::lay` in `rtd-data` lays the traces last, over
+the results of the steps below.  `RoadEdge::traced` carries the borders of the
+lanes in the pack, and `ribbon::Drift` takes every lane from there, so that
+traffic, paint, curbs, and snow agree.
+
+For all other streets, OpenStreetMap gives the lanes, and three later sources
+correct them, in order:
 
 1. `assets/network/lanes-surveyed.tsv`: paint in aerial photos from 2022, along
    the streets that buses use, except freeways.  `rtd-data inspect survey` reads

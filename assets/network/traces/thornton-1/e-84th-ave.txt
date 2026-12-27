@@ -1,0 +1,19 @@
+street East 84th Avenue
+line 39.8490225,-104.9780733 39.8490263,-104.9781289 39.8490298,-104.9781934 39.8490330,-104.9782673 39.8490356,-104.9783461 39.8490395,-104.9784855 39.8490424,-104.9786138 39.8490440,-104.9787069 39.8490446,-104.9787882 39.8490443,-104.9788696 39.8490432,-104.9789510 39.8490356,-104.9792652 39.8490313,-104.9794991 39.8490297,-104.9796523 39.8490286,-104.9799096 39.8490272,-104.9800132 39.8490246,-104.9801282 39.8490143,-104.9805024 39.8490125,-104.9805978 39.8490117,-104.9806821 39.8490119,-104.9807786 39.8490141,-104.9809925 39.8490143,-104.9811800 39.8490147,-104.9812504 39.8490161,-104.9813326 39.8490213,-104.9815455 39.8490292,-104.9819957 39.8490308,-104.9821923 39.8490308,-104.9824012 39.8490289,-104.9825635 39.8490271,-104.9826446 39.8490247,-104.9827256 39.8490200,-104.9828530 39.8490031,-104.9832591 39.8489981,-104.9833988 39.8489942,-104.9835271 39.8489916,-104.9836323 39.8489900,-104.9837261 39.8489894,-104.9838084 39.8489897,-104.9838791 39.8489912,-104.9839619 39.8489934,-104.9840331 39.8489970,-104.9841162 39.8490064,-104.9842926 39.8490101,-104.9843739 39.8490134,-104.9844669 39.8490183,-104.9846447 39.8490215,-104.9847290 39.8490255,-104.9848132 39.8490385,-104.9850474 39.8490421,-104.9851280 39.8490476,-104.9852665 39.8490506,-104.9853239 39.8490540,-104.9853692 39.8490575,-104.9854024 39.8490620,-104.9854346 39.8490675,-104.9854653 39.8490741,-104.9854940 39.8490814,-104.9855203 39.8490892,-104.9855437 39.8490995,-104.9855698
+trips 28
+map 0 9 <drive:right <drive:through <drive:left <drive:left median >drive >drive
+map 9 58 <drive:right <drive:through <drive:left <drive:left median >drive >drive >parking
+map 63 96 <parking <drive:right <drive:through <drive:left <parking median >drive:through >drive:through >drive:right
+map 96 105 <drive:through <drive:left median >drive:through >drive:through >drive:right
+map 105 194 <drive:through <drive:left median >drive >drive >parking
+map 194 235 <drive:through <drive:left median >parking >drive >drive >parking
+map 235 256 <drive:through <drive:left median >drive:left >drive:left >drive >drive >parking
+map 256 280 <drive:through <drive:left median >drive:left >drive:left >drive >drive >drive:right
+map 286 299 <drive:through <drive:left <shoulder median >drive:left >drive:left >drive >drive >drive:right
+map 301 311 <drive:through <drive:through <drive:left median >drive:left >drive:through >drive:through
+map 314 385 <drive:right <drive:through <drive:through <drive:left <drive:left median >drive >drive
+map 385 415 <parking <drive <drive <drive <parking median >drive >drive
+map 415 484 <drive <drive <drive median >drive >drive
+map 484 575 <drive <drive median >drive >drive
+map 578 609 <drive:through <drive <drive:left <drive:left <shoulder median >shoulder >drive:left >drive:left >drive >drive
+map 614 641 <drive <drive <drive:left <drive:left median >drive:left >drive:left >drive >drive >parking

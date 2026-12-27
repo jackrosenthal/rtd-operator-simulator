@@ -1,0 +1,10 @@
+street Nelson Road
+line 40.1524354,-105.1350313 40.1524401,-105.1349713 40.1524437,-105.1349026 40.1524454,-105.1348365 40.1524456,-105.1347558 40.1524444,-105.1346621 40.1524375,-105.1343700 40.1524347,-105.1342063 40.1524333,-105.1340302 40.1524327,-105.1336659 40.1524318,-105.1335014 40.1524301,-105.1333608 40.1524250,-105.1330454 40.1524235,-105.1329172 40.1524230,-105.1328242 40.1524231,-105.1327315 40.1524270,-105.1322775 40.1524275,-105.1321233 40.1524273,-105.1319916 40.1524261,-105.1318366 40.1524197,-105.1312725 40.1524138,-105.1308014
+trips 12
+map 2 97 <shoulder <drive:right <drive:through <drive:left <shoulder median >shoulder >drive >shoulder
+map 97 130 <drive <drive <drive median >shoulder >drive >shoulder
+map 130 178 <drive:right <drive <drive <shoulder median >shoulder >drive >shoulder
+map 178 202 <drive <drive <drive <shoulder median >shoulder >drive >shoulder
+map 202 238 <drive <drive <drive <shoulder median >drive:left >drive:left >drive:through >drive:through >drive:right
+map 238 250 <parking <drive <drive <drive median >drive:left >drive:left >drive:through >drive:through >drive:right
+map 250 360 <drive <drive <drive median >drive:left >drive:left >drive:through >drive:through >drive:right

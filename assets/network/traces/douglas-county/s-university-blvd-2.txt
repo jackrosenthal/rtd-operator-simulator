@@ -1,0 +1,12 @@
+street South University Boulevard
+line 39.5607633,-104.9597033 39.5610007,-104.9598320 39.5614059,-104.9600499 39.5615062,-104.9601031 39.5615828,-104.9601424 39.5616604,-104.9601806 39.5617300,-104.9602132 39.5618001,-104.9602444 39.5618883,-104.9602815 39.5619686,-104.9603128 39.5620496,-104.9603418 39.5621221,-104.9603651 39.5621859,-104.9603832 39.5622587,-104.9604009 39.5623310,-104.9604163 39.5624565,-104.9604412 39.5625460,-104.9604579 39.5626182,-104.9604703 39.5626908,-104.9604813 39.5627640,-104.9604906 39.5628373,-104.9604983 39.5629196,-104.9605049 39.5630017,-104.9605098 39.5630836,-104.9605131 39.5631923,-104.9605157 39.5633097,-104.9605167 39.5634269,-104.9605166 39.5636525,-104.9605153 39.5638662,-104.9605152 39.5639726,-104.9605134 39.5641805,-104.9605074 39.5642808,-104.9605052 39.5645106,-104.9605021 39.5646094,-104.9605017 39.5646535,-104.9605023 39.5647061,-104.9605039 39.5648111,-104.9605090 39.5649037,-104.9605157 39.5650088,-104.9605256
+trips 38
+map 0 83 <shoulder <drive <drive <drive median >drive >drive >drive >shoulder
+map 83 114 <shoulder <drive <drive <drive median >drive >drive >drive >drive:right
+map 114 184 <shoulder <drive <drive <drive median >drive >drive >drive
+map 187 239 <parking <drive:through <drive:through <drive:through <drive:left median >shoulder >drive >drive >drive >shoulder
+map 239 341 <parking <drive:through <drive:through <drive:through <drive:left median >drive:left >drive:through >drive:through >drive:through >shoulder
+map 341 353 <shoulder <drive <drive <drive median >drive >drive >drive
+map 353 440 <drive <drive <drive median >drive >drive >drive
+map 440 470 <drive <drive <drive median >drive >drive >drive >shoulder
+map 470 483 <drive <drive <drive median >shoulder >drive >drive >drive >shoulder

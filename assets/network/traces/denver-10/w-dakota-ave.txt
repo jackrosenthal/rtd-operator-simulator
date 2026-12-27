@@ -1,0 +1,5 @@
+street West Dakota Avenue
+line 39.7093543,-104.9900611 39.7093583,-104.9909777 39.7093602,-104.9911037 39.7093659,-104.9913323 39.7093672,-104.9914357 39.7093679,-104.9918856 39.7093705,-104.9923533
+trips 65
+map 0 93 <parking <bike <drive >drive >bike >parking
+map 93 197 <parking <drive >drive >bike >parking

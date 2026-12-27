@@ -1,0 +1,26 @@
+street Ken Pratt Boulevard
+line 40.1500250,-105.1200007 40.1496354,-105.1203971 40.1494660,-105.1205712 40.1490581,-105.1209962 40.1488117,-105.1212486 40.1487487,-105.1213154 40.1486167,-105.1214589 40.1485674,-105.1215103 40.1485105,-105.1215678 40.1484171,-105.1216593 40.1483368,-105.1217350 40.1482701,-105.1217956 40.1481131,-105.1219352 40.1480170,-105.1220238 40.1475695,-105.1224478 40.1474964,-105.1225177 40.1474311,-105.1225817 40.1473665,-105.1226469 40.1473097,-105.1227059 40.1471472,-105.1228767 40.1470974,-105.1229278 40.1470400,-105.1229854 40.1469823,-105.1230423 40.1469099,-105.1231126 40.1466481,-105.1233636 40.1465175,-105.1234898 40.1464022,-105.1236030 40.1462948,-105.1237107 40.1462027,-105.1238054 40.1461255,-105.1238869 40.1460493,-105.1239699 40.1459811,-105.1240468 40.1459138,-105.1241251 40.1458409,-105.1242129 40.1457691,-105.1243020 40.1456920,-105.1244009 40.1456287,-105.1244845 40.1455724,-105.1245607 40.1455107,-105.1246466 40.1454558,-105.1247251 40.1454016,-105.1248048 40.1453482,-105.1248855 40.1452956,-105.1249670 40.1452384,-105.1250583 40.1451601,-105.1251868 40.1450781,-105.1253255 40.1448677,-105.1256892 40.1444979,-105.1263261 40.1444480,-105.1264092 40.1443404,-105.1265816 40.1443123,-105.1266277 40.1442845,-105.1266744 40.1442462,-105.1267404 40.1441923,-105.1268352 40.1439001,-105.1273536 40.1438263,-105.1274859 40.1437586,-105.1276096 40.1436809,-105.1277533 40.1434659,-105.1281568 40.1434161,-105.1282479 40.1433649,-105.1283395 40.1433226,-105.1284139 40.1432794,-105.1284886 40.1431419,-105.1287214 40.1430874,-105.1288150 40.1430501,-105.1288808 40.1429720,-105.1290205 40.1429300,-105.1290947 40.1427573,-105.1293941 40.1425759,-105.1297123 40.1425110,-105.1298232 40.1424503,-105.1299235 40.1424111,-105.1299862 40.1423770,-105.1300391 40.1423425,-105.1300911 40.1423133,-105.1301334 40.1422778,-105.1301831 40.1422477,-105.1302235 40.1422169,-105.1302630 40.1421856,-105.1303018 40.1421600,-105.1303324 40.1421274,-105.1303701 40.1420604,-105.1304444 40.1419983,-105.1305108 40.1418530,-105.1306641 40.1417551,-105.1307688
+trips 56
+map 0 105 <drive <drive >drive >drive
+map 105 136 <parking <drive <drive >drive:left >drive >drive:through+right >parking
+map 136 173 <parking <drive <drive >drive:left >drive >drive >parking
+map 173 201 <drive <drive >drive:left >drive >drive
+map 201 236 <drive <drive <drive:left >drive >drive >drive
+map 236 273 <shoulder <drive <drive <drive:left >drive >drive >drive >shoulder
+map 273 289 <shoulder <drive:right <drive <drive center:left >drive >drive >drive >shoulder
+map 289 354 <shoulder <drive:right <drive <drive center:left >drive >drive >drive:right >shoulder
+map 354 413 <shoulder <drive <drive <drive:left >drive >drive >drive >shoulder
+map 413 581 <shoulder <drive <drive center:left >drive >drive >drive >shoulder
+map 581 644 <shoulder <drive <drive center:left >drive >drive >drive:right >shoulder
+map 644 685 <shoulder <drive <drive <drive:left >drive >drive >drive >shoulder
+map 685 750 <shoulder <drive <drive center:left >drive >drive >drive >shoulder
+map 750 832 <shoulder <drive <drive >drive:left >drive >drive >drive:right >shoulder
+map 832 850 <drive <drive >drive:left >drive >drive >drive:right
+map 850 979 <shoulder <drive:right <drive <drive <drive:left >drive >drive >drive >shoulder
+map 984 1046 <shoulder <drive <drive <drive:left median >drive >drive >drive
+map 1046 1076 <drive <drive <drive:left median >drive >drive >drive
+map 1076 1091 <shoulder <drive:right <drive <drive <drive:left median >drive >drive >drive
+map 1099 1136 <shoulder <drive:right <drive <drive <shoulder median >drive >drive >drive:right >shoulder
+map 1136 1228 <shoulder <drive <drive <shoulder median >drive >drive >drive:right >shoulder
+map 1228 1274 <shoulder <drive <drive <shoulder median >drive:left >drive:through >drive:through >shoulder
+map 1274 1309 <drive <drive median >drive:left >drive:through >drive:through >shoulder

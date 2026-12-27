@@ -1,0 +1,13 @@
+street Parkway Drive
+line 39.8090817,-104.9268958 39.8090080,-104.9269752 39.8089373,-104.9270549 39.8088712,-104.9271327 39.8087997,-104.9272201 39.8087357,-104.9273005 39.8086720,-104.9273822 39.8086148,-104.9274570 39.8084625,-104.9276581 39.8083602,-104.9277902 39.8082762,-104.9278956 39.8081121,-104.9280965 39.8080220,-104.9282106 39.8077860,-104.9285161 39.8075735,-104.9287896 39.8073900,-104.9290292 39.8073138,-104.9291278 39.8067362,-104.9298678 39.8063833,-104.9303232 39.8061952,-104.9305621 39.8058986,-104.9309453 39.8057970,-104.9310793 39.8057531,-104.9311387 39.8057098,-104.9311984 39.8056674,-104.9312580 39.8056266,-104.9313164 39.8055842,-104.9313783 39.8055409,-104.9314430
+trips 34
+map 7 52 <parking <drive:right <drive:through <drive:left >drive >drive >parking
+map 52 114 <parking <drive <drive >drive >drive >parking
+map 114 151 <drive <drive >drive:left >drive >drive >parking
+map 151 161 <parking <drive <drive >drive:left >drive >drive >parking
+map 161 203 <drive <drive center:left >drive >drive >parking
+map 203 225 <parking <drive <drive center:left >drive >drive >parking
+map 225 358 <drive <drive center:left >drive >drive >parking
+map 358 398 <parking <drive <drive >drive >drive >parking
+map 398 438 <drive <drive <drive:left >drive >drive >parking
+map 438 553 <drive <drive >drive:left >drive:left >drive:through+right

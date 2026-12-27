@@ -1,0 +1,7 @@
+street North Salida Court
+line 39.7637746,-104.7759016 39.7637723,-104.7756758 39.7637705,-104.7753957 39.7637703,-104.7752796 39.7637741,-104.7748311 39.7637801,-104.7744114
+trips 248
+map 0 70 <drive >drive >parking
+map 70 98 <parking <drive >drive >parking
+map 98 114 <drive >drive >parking
+map 114 128 <parking <drive >drive >parking

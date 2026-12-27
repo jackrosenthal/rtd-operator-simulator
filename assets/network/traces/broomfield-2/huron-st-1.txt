@@ -1,0 +1,26 @@
+street Huron Street
+line 39.8655566,-104.9966453 39.8656470,-104.9966430 39.8657283,-104.9966420 39.8660873,-104.9966419 39.8667062,-104.9966433 39.8675366,-104.9966443 39.8705938,-104.9966530 39.8714711,-104.9966527 39.8718113,-104.9966508 39.8722392,-104.9966555 39.8723213,-104.9966575 39.8724940,-104.9966635 39.8725939,-104.9966650 39.8726845,-104.9966639 39.8729102,-104.9966570 39.8730456,-104.9966543 39.8731629,-104.9966534 39.8733983,-104.9966534 39.8736148,-104.9966517 39.8740354,-104.9966549 39.8745114,-104.9966566 39.8756433,-104.9966579 39.8764062,-104.9966577 39.8775066,-104.9966595 39.8776866,-104.9966592 39.8780727,-104.9966574 39.8786093,-104.9966590 39.8789138,-104.9966609 39.8792103,-104.9966600 39.8795347,-104.9966608 39.8798232,-104.9966608 39.8801299,-104.9966632 39.8804344,-104.9966626 39.8806743,-104.9966628 39.8808619,-104.9966634 39.8811584,-104.9966654 39.8814464,-104.9966643 39.8817335,-104.9966647 39.8821211,-104.9966675 39.8826078,-104.9966657
+trips 29
+map 0 32 <bike <drive <drive >drive >drive >bike
+map 32 109 <bike <drive <drive >drive:left >drive >drive >bike
+map 109 173 <bike <drive <drive <drive:left >drive >drive >bike
+map 173 214 <bike <drive <drive >drive:left >drive >drive >bike
+map 214 288 <bike <drive <drive >drive >drive >bike
+map 288 331 <bike <drive <drive >drive:left >drive >drive >bike
+map 331 376 <bike <drive <drive >drive >drive >bike
+map 376 466 <bike <drive <drive <drive:left >drive >drive >bike
+map 466 577 <bike <drive <drive >drive >drive >bike
+map 577 658 <bike <drive <drive center:left >drive >drive >bike
+map 658 705 <bike <drive <drive >drive:left >drive >drive >bike
+map 705 719 <drive <drive >drive >drive >bike >parking
+map 719 789 <drive <drive >drive:left >drive >drive >parking
+map 789 869 <parking <drive <drive <drive:left >drive >drive
+map 869 880 <parking <drive <drive center:left >drive >drive
+map 880 1376 <drive <drive center:left >drive >drive
+map 1376 1430 <parking <drive <drive >drive:left >drive >drive:through+right
+map 1430 1483 <parking <drive:through+right <drive <drive:left >drive >drive
+map 1483 1614 <drive <drive center:left >drive >drive
+map 1614 1678 <parking <drive <drive >drive:left >drive >drive:through+right
+map 1678 1733 <parking <drive:through+right <drive <drive:left >drive >drive
+map 1733 1841 <drive <drive center:left >drive >drive
+map 1841 1893 <parking <drive <drive center:left >drive >drive

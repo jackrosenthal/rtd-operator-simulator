@@ -1,0 +1,20 @@
+street West 88th Avenue
+line 39.8562856,-104.9872182 39.8562861,-104.9878704 39.8562834,-104.9884889 39.8562830,-104.9887341 39.8562864,-104.9899373 39.8562887,-104.9902609 39.8562953,-104.9908437 39.8562973,-104.9911002 39.8562983,-104.9913801 39.8562995,-104.9922563 39.8563003,-104.9924657 39.8563023,-104.9926401 39.8563083,-104.9929422 39.8563102,-104.9930819 39.8563112,-104.9932570 39.8563117,-104.9936558 39.8563107,-104.9937967 39.8563083,-104.9939375 39.8563047,-104.9940782 39.8562956,-104.9943713 39.8562920,-104.9945002 39.8562889,-104.9946526 39.8562873,-104.9947933 39.8562870,-104.9949808 39.8562883,-104.9951796 39.8562911,-104.9953785 39.8562981,-104.9957185 39.8563003,-104.9958475 39.8563017,-104.9960118 39.8563015,-104.9961760 39.8563003,-104.9963051 39.8562982,-104.9964459 39.8562860,-104.9969980 39.8562803,-104.9973267 39.8562691,-104.9982240 39.8562640,-104.9987513 39.8562608,-104.9992791 39.8562582,-104.9999789 39.8562559,-105.0010882 39.8562514,-105.0019023 39.8562440,-105.0034347 39.8562399,-105.0040290 39.8562385,-105.0045679 39.8562368,-105.0050350 39.8562335,-105.0054904 39.8562275,-105.0059482
+trips 54
+map 0 162 <bike <drive <drive >drive >drive >bike
+map 162 245 <bike <drive <drive >drive:left >drive >drive >bike
+map 245 373 <bike <drive <drive >drive >drive >bike
+map 373 425 <bike <drive <drive >drive:left >drive >drive >bike
+map 425 511 <bike <drive <drive >drive >drive >bike
+map 511 585 <bike <drive <drive >drive >drive >drive:right >bike
+map 585 665 <bike <drive <drive <drive:left >drive >drive >bike
+map 665 803 <bike <drive <drive >drive:left >drive >drive >bike
+map 803 886 <bike <drive <drive <drive:left >drive >drive >bike
+map 886 941 <bike <drive <drive >drive >drive >bike
+map 941 992 <bike <drive <drive >drive:left >drive >drive >bike
+map 992 1178 <bike <drive <drive center:left >drive >drive >bike
+map 1178 1226 <bike <drive <drive <drive:left >drive >drive >bike
+map 1226 1281 <bike <drive <drive >drive:left >drive >drive >bike
+map 1281 1448 <bike <drive <drive center:left >drive >drive >bike
+map 1448 1468 <bike <drive <drive center:left >drive >drive
+map 1468 1603 <bike <drive <drive >drive:left >drive >drive:right

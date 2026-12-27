@@ -1,0 +1,4 @@
+street South Clay Street
+line 39.6750579,-105.0203815 39.6754922,-105.0203809 39.6781427,-105.0203716 39.6804894,-105.0203643
+trips 69
+map 0 603 <parking <drive >drive >parking

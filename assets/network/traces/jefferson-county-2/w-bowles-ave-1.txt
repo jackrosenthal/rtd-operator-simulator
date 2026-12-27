@@ -1,0 +1,29 @@
+street West Bowles Avenue
+line 39.6096288,-105.1470052 39.6096255,-105.1468804 39.6096237,-105.1467714 39.6096231,-105.1466691 39.6096238,-105.1465664 39.6096252,-105.1464868 39.6096277,-105.1463959 39.6096388,-105.1461089 39.6096425,-105.1459919 39.6096447,-105.1458745 39.6096454,-105.1457456 39.6096447,-105.1456290 39.6096429,-105.1455128 39.6096400,-105.1453853 39.6096318,-105.1450961 39.6096287,-105.1449690 39.6096262,-105.1448301 39.6096246,-105.1446674 39.6096229,-105.1442701 39.6096211,-105.1435223 39.6096217,-105.1433145 39.6096248,-105.1427920 39.6096275,-105.1424906 39.6096294,-105.1423640 39.6096317,-105.1422492 39.6096396,-105.1419599 39.6096591,-105.1413501 39.6096642,-105.1411747 39.6096687,-105.1409750 39.6096714,-105.1407752 39.6096730,-105.1404601 39.6096738,-105.1399502 39.6096775,-105.1395581 39.6096817,-105.1388350 39.6096879,-105.1383223 39.6096890,-105.1379517 39.6096905,-105.1376708 39.6096902,-105.1372218 39.6096924,-105.1369193 39.6096927,-105.1368135 39.6096922,-105.1367078 39.6096899,-105.1364524 39.6096897,-105.1362785 39.6096919,-105.1357062 39.6096987,-105.1350225 39.6096995,-105.1348580 39.6096989,-105.1346926 39.6096950,-105.1343432 39.6096948,-105.1341594 39.6097004,-105.1334616 39.6097024,-105.1333231 39.6097076,-105.1330326 39.6097093,-105.1328561 39.6097093,-105.1327499 39.6097086,-105.1326438 39.6097043,-105.1323403 39.6097031,-105.1322251 39.6097027,-105.1321101 39.6097032,-105.1319832 39.6097078,-105.1314701 39.6097124,-105.1311434 39.6097245,-105.1304806 39.6097380,-105.1299243 39.6097399,-105.1298067 39.6097409,-105.1296887 39.6097407,-105.1295706 39.6097394,-105.1294525 39.6097369,-105.1293346 39.6097336,-105.1292286 39.6097291,-105.1291230 39.6097229,-105.1290063 39.6097164,-105.1289020 39.6097038,-105.1287179 39.6096974,-105.1286025 39.6096940,-105.1285216 39.6096910,-105.1284292 39.6096884,-105.1283252 39.6096862,-105.1282095 39.6096850,-105.1281168 39.6096844,-105.1280240 39.6096845,-105.1279312 39.6096850,-105.1278384 39.6096870,-105.1276877 39.6096937,-105.1272829 39.6096983,-105.1269126
+trips 15
+map 0 34 <drive <drive <drive <drive <drive <drive median >drive >drive >drive >drive >shoulder
+map 34 63 <shoulder <drive <drive <drive <drive <shoulder median >drive >drive >drive >drive >shoulder
+map 63 72 <drive <drive <drive <drive median >drive >drive >drive >drive >shoulder
+map 72 161 <drive <drive <drive <drive median >drive >drive >drive >drive >drive >shoulder
+map 162 231 <shoulder <drive <drive <drive <drive <drive median >drive >drive >drive
+map 231 287 <drive <drive <drive <drive median >drive >drive >drive
+map 287 399 <drive <drive <drive <drive median >drive >drive >drive >drive >shoulder
+map 402 550 <shoulder <drive <drive <drive median >drive >drive >drive >shoulder
+map 550 618 <shoulder <drive <drive <drive median >drive >drive >drive >drive >drive
+map 620 699 <shoulder <drive <drive <drive <drive <drive median >drive >drive >drive
+map 699 798 <drive <drive <drive <drive median >drive >drive >drive
+map 798 824 <drive <drive <drive <drive median >drive >drive >drive >drive
+map 824 873 <drive <drive <drive <drive median >drive >drive >drive
+map 873 924 <drive <drive <drive median >drive >drive >drive
+map 924 961 <drive <drive <drive median >drive >drive >drive >drive
+map 961 1027 <drive <drive <drive median >drive >drive >drive >shoulder
+map 1027 1077 <drive <drive <drive median >drive >drive >drive >drive
+map 1078 1164 <drive <drive <drive <drive <drive median >drive >drive >drive
+map 1164 1194 <drive <drive <drive median >drive >drive >drive
+map 1194 1255 <drive <drive <drive median >drive >drive >drive >drive
+map 1255 1480 <drive <drive <drive median >drive >drive >drive
+map 1480 1549 <drive <drive <drive median >drive >drive >drive >drive >drive
+map 1549 1561 <drive <drive <drive <shoulder median >drive >drive >drive >drive >drive
+map 1561 1573 <drive <drive median >drive >drive >drive >drive >drive
+map 1573 1639 <drive <drive <drive <drive <drive median >drive >drive >drive
+map 1639 1726 <drive <drive <drive median >drive >drive >drive

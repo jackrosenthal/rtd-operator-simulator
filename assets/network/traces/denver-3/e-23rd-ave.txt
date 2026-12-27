@@ -1,0 +1,21 @@
+street East 23rd Avenue
+line 39.7510783,-104.9184326 39.7510767,-104.9193062 39.7510755,-104.9194464 39.7510717,-104.9197050 39.7510708,-104.9198100 39.7510713,-104.9199026 39.7510746,-104.9201102 39.7510755,-104.9202258 39.7510748,-104.9209656 39.7510707,-104.9228973 39.7510691,-104.9243002 39.7510681,-104.9244505 39.7510640,-104.9246820 39.7510630,-104.9247864 39.7510633,-104.9248794 39.7510661,-104.9251128 39.7510669,-104.9252650 39.7510664,-104.9258484 39.7510665,-104.9264387 39.7510648,-104.9270518 39.7510639,-104.9276618 39.7510616,-104.9286940 39.7510597,-104.9298225 39.7510589,-104.9305803 39.7510559,-104.9318600 39.7510491,-104.9366430 39.7510480,-104.9369899 39.7510450,-104.9376379 39.7510441,-104.9384266 39.7510421,-104.9395410 39.7510424,-104.9399263 39.7510404,-104.9403008 39.7510403,-104.9405753 39.7510388,-104.9407030
+trips 66
+map 0 121 <bike <drive center:left >drive >bike
+map 121 130 <parking <bike <drive center:left >drive >bike
+map 130 280 <bike <drive center:left >drive >bike
+map 280 322 <bike <drive >drive:left >drive:through+right >bike
+map 322 331 <parking <bike <drive >drive:left >drive:through+right >bike >parking
+map 331 382 <bike <drive:through+right <drive:left >drive >bike
+map 382 533 <bike <drive center:left >drive >bike
+map 533 542 <parking <bike <drive center:left >drive >bike
+map 542 885 <bike <drive center:left >drive >bike
+map 885 935 <bike <drive >drive:left >drive:through+right >bike
+map 935 985 <bike <drive:through+right <drive:left >drive >bike
+map 985 1188 <bike <drive center:left >drive >bike
+map 1188 1235 <bike <drive >drive:left >drive:through+right >bike
+map 1235 1283 <bike <drive:through+right <drive:left >drive >bike
+map 1283 1801 <bike <drive center:left >drive >bike
+map 1801 1849 <parking <drive >drive >parking
+map 1849 1900 <drive >drive:left >drive >drive
+map 1900 1909 <drive center:left >drive

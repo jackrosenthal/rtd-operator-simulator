@@ -1,0 +1,17 @@
+street East Belleview Avenue
+line 39.6238707,-104.8998297 39.6238341,-104.9002195 39.6238236,-104.9003356 39.6237995,-104.9006260 39.6237924,-104.9007187 39.6237875,-104.9007886 39.6237832,-104.9008588 39.6237802,-104.9009175 39.6237778,-104.9009762 39.6237759,-104.9010349 39.6237747,-104.9010936 39.6237740,-104.9011523 39.6237739,-104.9012228 39.6237743,-104.9012932 39.6237759,-104.9014106 39.6237787,-104.9015516 39.6237931,-104.9021367 39.6237969,-104.9022655 39.6238016,-104.9023717 39.6238066,-104.9024548 39.6238127,-104.9025376 39.6238396,-104.9028468 39.6238564,-104.9030539 39.6238634,-104.9031467 39.6238679,-104.9032161 39.6238716,-104.9032856 39.6238810,-104.9035209 39.6238864,-104.9036275 39.6238903,-104.9036859 39.6238954,-104.9037541 39.6239112,-104.9039330
+trips 131
+map 0 8 <drive <drive <drive <drive:left <drive:left median >drive >drive >drive:right >parking
+map 8 19 <shoulder <drive:through+right <drive <drive <drive:left <drive:left median >drive >drive >drive:right >parking
+map 19 31 <shoulder <drive:through+right <drive <drive <drive:left <drive:left median >drive >drive
+map 31 49 <drive <drive <drive:left <drive:left median >drive >drive
+map 50 94 <shoulder <drive <drive <drive <shoulder median >shoulder >drive:through >drive >drive
+map 95 182 <drive <drive <drive:left <drive:left median >shoulder >drive:left >drive:left >drive >drive >shoulder
+map 182 212 <drive <drive <drive <drive median >shoulder >drive:left >drive:left >drive >drive >shoulder
+map 212 220 <drive:right <drive <drive <drive:through <drive:through <shoulder median >shoulder >drive:left >drive:left >drive >drive >shoulder
+map 220 260 <drive:right <drive <drive <drive:through <drive:through <shoulder median >shoulder >drive >drive >shoulder
+map 260 269 <drive:right <drive <drive <drive:through <drive:through <shoulder median >shoulder >drive >drive >drive
+map 269 281 <drive:right <drive <drive <drive:through <drive:through <shoulder median >drive:left >drive:left >drive >drive
+map 281 296 <shoulder <drive:right <drive <drive <drive <shoulder median >drive:left >drive:left >drive >drive
+map 296 332 <shoulder <drive:right <drive <drive <drive <shoulder median >drive:left >drive:left >drive >drive >drive:through+right
+map 332 352 <drive <drive <drive <drive <shoulder median >drive:left >drive:left >drive >drive >drive:through+right

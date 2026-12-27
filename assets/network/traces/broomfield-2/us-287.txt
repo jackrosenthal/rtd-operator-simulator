@@ -1,0 +1,32 @@
+street US 287
+line 39.9221752,-105.0906709 39.9221844,-105.0906785 39.9221947,-105.0906862 39.9222124,-105.0906975 39.9222256,-105.0907044 39.9222397,-105.0907107 39.9222625,-105.0907188 39.9222868,-105.0907251 39.9223123,-105.0907297 39.9223473,-105.0907334 39.9223830,-105.0907351 39.9224372,-105.0907355 39.9225636,-105.0907339 39.9226176,-105.0907344 39.9226715,-105.0907359 39.9228410,-105.0907423 39.9231328,-105.0907491 39.9232405,-105.0907509 39.9233941,-105.0907514 39.9236534,-105.0907490 39.9237678,-105.0907487 39.9242419,-105.0907532 39.9247184,-105.0907548 39.9248520,-105.0907570 39.9251115,-105.0907648 39.9251932,-105.0907662 39.9252755,-105.0907670 39.9253490,-105.0907669 39.9254224,-105.0907660 39.9256480,-105.0907601 39.9257574,-105.0907563 39.9259658,-105.0907464 39.9260276,-105.0907447 39.9260978,-105.0907439 39.9262212,-105.0907451 39.9264819,-105.0907518 39.9266086,-105.0907540 39.9267440,-105.0907548 39.9270954,-105.0907544 39.9272395,-105.0907550 39.9276534,-105.0907613 39.9280123,-105.0907678 39.9281653,-105.0907692 39.9283370,-105.0907697 39.9284457,-105.0907692 39.9285363,-105.0907681 39.9288048,-105.0907607 39.9291479,-105.0907551 39.9293090,-105.0907546 39.9295785,-105.0907572 39.9296685,-105.0907573 39.9297585,-105.0907559 39.9299476,-105.0907502 39.9300376,-105.0907488 39.9301097,-105.0907494 39.9302628,-105.0907531 39.9303349,-105.0907543 39.9304339,-105.0907548 39.9305959,-105.0907547 39.9309289,-105.0907533 39.9314240,-105.0907488 39.9326385,-105.0907437 39.9327621,-105.0907452 39.9329514,-105.0907510 39.9330435,-105.0907531 39.9331633,-105.0907544 39.9332917,-105.0907547 39.9336178,-105.0907525 39.9339972,-105.0907512 39.9344197,-105.0907473 39.9345228,-105.0907452 39.9347497,-105.0907377 39.9348749,-105.0907344 39.9350270,-105.0907317 39.9351972,-105.0907303 39.9353406,-105.0907301 39.9354571,-105.0907308 39.9355736,-105.0907327 39.9358795,-105.0907392 39.9359792,-105.0907404 39.9360970,-105.0907408 39.9375023,-105.0907363 39.9377997,-105.0907344 39.9380523,-105.0907314 39.9383500,-105.0907258 39.9386656,-105.0907172 39.9392684,-105.0906982 39.9394309,-105.0906923 39.9396292,-105.0906841 39.9401774,-105.0906599 39.9404033,-105.0906485 39.9405569,-105.0906395 39.9407733,-105.0906258 39.9410615,-105.0906070 39.9412508,-105.0905939 39.9414400,-105.0905791 39.9416290,-105.0905621 39.9425700,-105.0904698 39.9428553,-105.0904432 39.9429084,-105.0904374 39.9429432,-105.0904323 39.9429688,-105.0904274 39.9429935,-105.0904212 39.9430170,-105.0904135 39.9430390,-105.0904041 39.9430591,-105.0903933 39.9430768,-105.0903812 39.9430872,-105.0903728 39.9430965,-105.0903643
+trips 61
+map 2 11 <shoulder <drive <drive <drive:left <shoulder median >drive >drive
+map 11 56 <drive <drive <drive:left median >drive >drive
+map 65 78 <parking <drive <drive <drive median >drive >drive
+map 78 149 <parking <drive <drive <drive median >shoulder >drive >drive >shoulder
+map 149 198 <parking <drive <drive <drive median >shoulder >drive >drive
+map 198 253 <shoulder <drive:right <drive <drive median >shoulder >drive >drive >shoulder
+map 253 300 <shoulder <drive <drive <drive median >shoulder >drive >drive >shoulder
+map 300 312 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 312 329 <shoulder <drive <drive <drive median >shoulder >drive >drive >shoulder
+map 329 384 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive:right >shoulder
+map 400 444 <shoulder <drive:right <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 451 507 <drive <drive <drive median >shoulder >drive >drive >shoulder
+map 507 588 <drive <drive median >shoulder >drive >drive >shoulder
+map 588 657 <drive <drive <drive median >shoulder >drive >drive >shoulder
+map 657 673 <shoulder <drive <drive <drive median >shoulder >drive >drive >shoulder
+map 673 740 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive:right
+map 741 750 <drive:right <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 750 828 <shoulder <drive:right <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 828 876 <shoulder <drive <drive <drive:left <shoulder median >drive >drive >drive >shoulder
+map 876 900 <drive:right <drive <drive <drive median >drive >drive >drive >shoulder
+map 900 1172 <shoulder <drive <drive median >drive >drive >drive >shoulder
+map 1172 1215 <shoulder <drive <drive median >drive >drive >drive:right >shoulder
+map 1215 1239 <shoulder <drive <drive median >shoulder >drive >drive >drive:right >shoulder
+map 1239 1347 <shoulder <drive <drive median >drive:left >drive >drive >drive:right >shoulder
+map 1347 1361 <shoulder <drive <drive median >drive:left >drive >drive >drive:right
+map 1364 1373 <drive <drive median >drive >drive >drive >shoulder
+map 1373 1490 <shoulder <drive:right <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 1490 1518 <shoulder <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 1518 2326 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder

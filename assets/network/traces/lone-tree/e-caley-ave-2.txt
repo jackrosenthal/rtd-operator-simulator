@@ -1,0 +1,17 @@
+street East Caley Avenue
+line 39.6023104,-104.8808754 39.6023167,-104.8810789 39.6023196,-104.8811936 39.6023210,-104.8812978 39.6023211,-104.8814018 39.6023202,-104.8814828 39.6023185,-104.8815639 39.6023085,-104.8819234 39.6023034,-104.8821425 39.6023011,-104.8823166 39.6023006,-104.8824922 39.6023018,-104.8826672 39.6023050,-104.8828760 39.6023088,-104.8830625 39.6023155,-104.8833077 39.6023171,-104.8834000 39.6023180,-104.8835856 39.6023175,-104.8839236 39.6023163,-104.8840744 39.6023139,-104.8841897 39.6023100,-104.8842930 39.6022994,-104.8844912 39.6022953,-104.8845868 39.6022935,-104.8846469 39.6022925,-104.8847069 39.6022921,-104.8847667 39.6022923,-104.8848260 39.6022934,-104.8849317 39.6022961,-104.8850828 39.6022983,-104.8851752 39.6023010,-104.8852557 39.6023037,-104.8853131 39.6023078,-104.8853820 39.6023127,-104.8854513 39.6023269,-104.8856353 39.6023313,-104.8857031 39.6023344,-104.8857594 39.6023383,-104.8858497 39.6023411,-104.8859407 39.6023430,-104.8860320 39.6023435,-104.8861118 39.6023426,-104.8862142 39.6023397,-104.8863168 39.6023362,-104.8863969 39.6023245,-104.8866240 39.6023185,-104.8867744
+trips 211
+map 4 37 <drive <drive:left median >drive >drive
+map 37 121 <drive <shoulder median >drive >drive
+map 121 145 <drive <drive median >drive >drive
+map 145 202 <drive <drive median >drive:left >drive >drive
+map 202 274 <drive <drive <drive:left median >drive >drive
+map 274 292 <drive <drive median >drive >drive
+map 292 320 <drive <drive median >shoulder >drive
+map 320 333 <drive <drive median >drive >drive
+map 333 378 <drive <drive median >drive:left >drive:left >drive
+map 378 397 <drive <drive median >shoulder >drive:left >drive:left >drive
+map 400 418 <parking <drive:through+right <drive <drive:left <drive:left <parking median >parking >drive >drive >parking
+map 418 440 <parking <drive:through+right <drive <drive:left <drive:left median >parking >drive >drive >parking
+map 440 468 <parking <drive:through+right <drive <drive:left <drive:left median >parking >drive:left >drive:through+right >parking
+map 468 507 <parking <drive <drive <parking median >parking >drive:left >drive:through+right >parking

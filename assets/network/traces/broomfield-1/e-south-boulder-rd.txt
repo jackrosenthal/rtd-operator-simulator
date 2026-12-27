@@ -1,0 +1,30 @@
+street East South Boulder Road
+line 39.9869355,-105.1379722 39.9869341,-105.1377949 39.9869342,-105.1376931 39.9869347,-105.1376003 39.9869365,-105.1374720 39.9869412,-105.1372382 39.9869429,-105.1371330 39.9869456,-105.1368323 39.9869488,-105.1365784 39.9869494,-105.1364732 39.9869490,-105.1363563 39.9869465,-105.1360532 39.9869446,-105.1357262 39.9869398,-105.1352587 39.9869394,-105.1351418 39.9869394,-105.1348008 39.9869349,-105.1341093 39.9869349,-105.1340163 39.9869357,-105.1339240 39.9869402,-105.1336461 39.9869416,-105.1335289 39.9869423,-105.1334224 39.9869421,-105.1333271 39.9869413,-105.1332434 39.9869397,-105.1331596 39.9869373,-105.1330759 39.9869341,-105.1329926 39.9869304,-105.1329098 39.9869260,-105.1328278 39.9869094,-105.1325516 39.9869038,-105.1324491 39.9868995,-105.1323470 39.9868980,-105.1322907 39.9868973,-105.1322459 39.9868970,-105.1321559 39.9868980,-105.1319836 39.9868993,-105.1315496 39.9868989,-105.1312560 39.9868981,-105.1310689 39.9868944,-105.1308152 39.9868938,-105.1307136 39.9868942,-105.1306111 39.9868964,-105.1303654 39.9868965,-105.1302349 39.9868954,-105.1301169 39.9868900,-105.1296636 39.9868873,-105.1295108 39.9868824,-105.1293001 39.9868815,-105.1292225 39.9868821,-105.1291691 39.9868838,-105.1291167 39.9868868,-105.1290640 39.9868949,-105.1289414 39.9868984,-105.1288702 39.9869002,-105.1287975 39.9869005,-105.1287249 39.9868987,-105.1286173 39.9868925,-105.1283941 39.9868903,-105.1283009 39.9868865,-105.1280349 39.9868850,-105.1279649 39.9868818,-105.1278703 39.9868736,-105.1276944 39.9868713,-105.1276146 39.9868707,-105.1275351 39.9868711,-105.1272810 39.9868693,-105.1269785 39.9868701,-105.1268744 39.9868724,-105.1267936 39.9868766,-105.1267127 39.9868870,-105.1265616 39.9868910,-105.1264915 39.9868946,-105.1263978 39.9868971,-105.1262808 39.9869064,-105.1255806 39.9869074,-105.1254155 39.9869073,-105.1251457 39.9869078,-105.1250417 39.9869093,-105.1249263 39.9869139,-105.1246808 39.9869156,-105.1245511 39.9869271,-105.1232495
+trips 57
+map 0 31 <bike <drive <drive <drive:left median >drive >drive >bike
+map 31 128 <bike <drive <drive median >drive >drive >bike
+map 128 178 <bike <drive <drive median >drive:left >drive >drive >bike
+map 180 214 <bike <drive <drive <drive:left median >drive >drive >bike
+map 214 231 <bike <drive <drive <drive:left median >drive:left >drive >drive >bike
+map 231 258 <bike <drive <drive median >drive:left >drive >drive >bike
+map 259 321 <bike <drive <drive <drive:left median >drive >drive >bike
+map 321 332 <bike <drive <drive median >drive >drive >bike
+map 332 397 <bike <drive <drive median >drive:left >drive >drive >bike
+map 397 496 <bike <drive <drive median >drive >drive >drive:right >bike
+map 497 515 <bike <drive:through <drive:through <drive:left <parking median >drive >drive >bike
+map 515 566 <bike <drive:through <drive:through <drive:left median >drive >drive >bike
+map 570 595 <bike <drive <drive <parking median >drive:left >drive >drive >drive:right >bike
+map 595 613 <bike <drive <drive <parking median >drive >drive >drive:right >bike
+map 614 670 <bike <drive <drive <drive:left median >drive >drive >bike >parking
+map 670 727 <bike <drive <drive median >parking >drive:left >drive >drive >bike
+map 730 775 <bike <drive <drive <drive:left median >drive >drive >bike >parking
+map 782 830 <bike <drive:right <drive <drive median >drive:left >drive:left >drive:through >drive:through+right >bike
+map 830 855 <bike <drive <drive <shoulder median >drive:left >drive:left >drive:through >drive:through+right >bike
+map 855 869 <bike <drive <drive <shoulder median >drive:left >drive:left >drive:through >drive:through >bike
+map 870 899 <bike <drive:through <drive:through <drive:left <drive:left median >drive >drive >bike
+map 899 961 <bike <drive:right <drive:through <drive:through <drive:left <drive:left median >drive >drive >bike
+map 961 976 <parking <bike <drive:right <drive <drive median >drive >drive >bike
+map 976 992 <bike <drive:right <drive <drive median >drive >drive >bike
+map 992 1068 <bike <drive:right <drive <drive median >drive:left >drive >drive >bike
+map 1068 1145 <bike <drive:right <drive <drive median >drive >drive >bike
+map 1145 1258 <bike <drive:right <drive <drive median >drive:left >drive >drive >bike

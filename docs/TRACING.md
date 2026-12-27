@@ -1,0 +1,138 @@
+# Tracing streets
+
+A trace holds the lanes of a street as aerial photos show them: the kind of each
+lane, and where each painted line, curb, and median lies along the street.  The
+map lays a traced street exactly as traced.  For streets without a trace, the
+map computes the lanes.
+
+You read each block and name the lanes.  The program finds the paint and the
+curbs within a few centimeters.
+
+Each folder in `assets/network/traces` is an area, and each street of up to
+2.5 km has two files:
+
+- `<street>.txt`: what you write
+- `<street>.fit`: what the program writes from the photo, and the map reads
+
+Commit both.  Photos stay out of git.
+
+## Steps
+
+Run the program from the top of the repository:
+
+```sh
+uv run scripts/trace/trace.py status denver-1
+uv run scripts/trace/trace.py propose denver-1/15th-st-1
+uv run scripts/trace/trace.py sheet denver-1/15th-st-1 0 440 /tmp/a.jpg --photo used --photo esri
+uv run scripts/trace/trace.py fit denver-1/15th-st-1
+uv run scripts/trace/trace.py sheet denver-1/15th-st-1 0 440 /tmp/a.jpg --fit
+```
+
+1. `propose` downloads the photos, and adds rows to the file.  The rows are a
+   first draft: borders are mostly right, and names of lanes often wrong.
+2. Look at the photos in a sheet, 440 m at a time.  Compare DRAPP's photo from
+   2022 (`used`) with Esri's newest one (`esri`).
+3. Correct the rows.
+4. `fit` finds the lines, and lists the rows which fit poorly.
+5. Look at a sheet with `--fit`.  Repair what does not lie on the paint, and
+   repeat from step 4.  The program fits only rows which changed.
+
+A sheet lays the street flat, and the street runs from left to right.  Numbers
+on top are meters along the street.  Numbers on the side are meters from the
+line of the street, positive to the left, i.e., up.  Use `--each 55` for a
+closer look.
+
+## Rows
+
+```
+FROM TO curb <bike solid <drive dash <drive yy >drive dash >drive curb
+```
+
+A row covers a stretch with the same lanes, from meter `FROM` to meter `TO`.
+Borders and lanes alternate from the top of the sheet to the bottom.  Begin a new
+row where a lane begins, ends, or changes its use, and where a line changes,
+e.g., from dashes to solid.
+
+| Border | |
+| --- | --- |
+| `curb` | Curb, also of a median |
+| `edge` | Edge of the pavement without a curb |
+| `none` | No line, e.g., where a turn lane opens |
+| `dash`, `solid`, `wide`, `dots` | White line; `wide` is about twice as wide, and `dots` are short dashes |
+| `y`, `ydash`, `yy` | Yellow line: solid, broken, or double |
+| `yturn` | Yellow line beside a two-way left-turn lane |
+
+Lanes are `drive`, `bus`, `bike`, `parking`, `center` (two-way left turns),
+`express`, `median` (raised), and `shoulder` (painted medians, buffers, and
+paved strips).  Write `>` before a lane whose traffic runs to the right on the
+sheet, and `<` before one which runs to the left.  `median` and `center` have
+neither.  Painted buffers take the direction of the lanes beside them.
+
+Turns follow the lane as the arrows show them: `>drive:left`,
+`<drive:through+right`.  A lane without arrows gets no turns.
+
+### Places by hand
+
+The program places each line by itself.  Where the result is wrong, add the
+distance from the line of the street: `dash@-3.4`.  Several numbers spread
+evenly over the row: `curb@-9.2/-11` for a curb which leaves the street.  The
+program still snaps to paint or to a curb nearby.
+
+### Junctions
+
+End the rows at the stop bars or where the curbs turn away, and begin again on
+the other side.  The lanes cross a break of up to 45 m by themselves.
+
+### Other lines
+
+| Line | |
+| --- | --- |
+| `stop > 49.8` | Stop bar of the `>` lanes at 49.8 m; `231.7/228.8` gives both ends of a slanted bar, upper end first |
+| `walk 239/234.5` | Middle of a crosswalk at the upper and the lower curb |
+| `island 439,-10 452,-9.9 454.5,-11.5` | Corners of an island beside the lanes, as meters along and to the left |
+| `photo esri 676 1628` | Uses the newer photo there |
+| `half 26` | Meters to look at on each side, 20 unless given |
+| `gap 700 745 bridge work` | The photo does not show the lanes, and why |
+| `note 302 338 text` | Anything the next reader should know |
+| `good 700 712` | You looked at a poor fit there, and the fit is right |
+
+`street`, `line`, `trips`, and `map` come with the file.  `line` is the line of
+the street, from which rows measure, so never change it.  `map` lines show the
+lanes which the map had before, for orientation only: they are often wrong.
+
+## Which photo
+
+Use DRAPP's photo from 2022 wherever the street looks the same in both photos.
+A pixel covers 7.6 cm, and paint shows clearly.
+
+Use `photo esri` where the street changed, e.g., new bike lanes, islands, or
+turn lanes.  Paint is fainter there, so give each border a place by hand.  Read
+the date which `sheet --photo esri` prints, and add a `note` with the date.
+
+Where the newer photo shows construction, trace what is finished, and write a
+`gap` for the rest.
+
+## Trees and shadows
+
+- Lines run straight on below a tree.  Leave the row as is when the lines on
+  both sides agree.  The `.fit` file lists such stretches as `unseen`.
+- Where a line stays hidden for more than about 40 m, compare Esri's photo, and
+  street photos which our source rules allow.
+- Where no photo shows whether a lane exists, write a `gap`.  Never fill in
+  what seems likely.
+
+## When a street is finished
+
+- Rows cover the street from end to end, except for junctions and `gap` lines.
+- You have looked at every meter in a sheet with `--fit`.  Lines lie on the
+  paint, curbs on the curbs, and arrows match the turns.
+- `fit` lists no poor fits, or each has a `good` line.
+- Stop bars and crosswalks are in.
+
+Typical faults:
+
+- A right-turn lane or a bus stop's bay is missing at the lower or upper curb.
+- The curb follows a driveway or a side street.
+- Parking is a painted bike lane with a buffer, or the reverse.
+- A dashed line snapped to a crack, a seam in the concrete, or a row of parked
+  cars.

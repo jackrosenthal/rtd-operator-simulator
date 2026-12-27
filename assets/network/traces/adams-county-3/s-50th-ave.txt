@@ -1,0 +1,7 @@
+street South 50th Avenue
+line 39.9853554,-104.7521976 39.9855916,-104.7521913 39.9856995,-104.7521900 39.9857895,-104.7521908 39.9860862,-104.7521958 39.9863742,-104.7521983 39.9867084,-104.7521998 39.9868118,-104.7521993 39.9869096,-104.7521980
+trips 14
+map 0 40 >drive:left >drive >drive
+map 40 118 >shoulder >drive >drive >shoulder
+map 118 153 >parking >drive >drive >parking
+map 153 165 >shoulder >drive >drive >shoulder

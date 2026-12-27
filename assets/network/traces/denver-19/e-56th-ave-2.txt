@@ -1,0 +1,11 @@
+street East 56th Avenue
+line 39.7983646,-104.8841805 39.7983621,-104.8841263 39.7983604,-104.8840731 39.7983592,-104.8840125 39.7983584,-104.8839361 39.7983565,-104.8833316 39.7983567,-104.8832266 39.7983574,-104.8831334 39.7983607,-104.8829235 39.7983661,-104.8826782 39.7983696,-104.8825613 39.7983806,-104.8822454 39.7983861,-104.8820583 39.7983886,-104.8819297 39.7983896,-104.8818012 39.7983907,-104.8804227 39.7983917,-104.8800135 39.7983917,-104.8797906 39.7983898,-104.8792518 39.7983850,-104.8784543 39.7983845,-104.8782447 39.7983846,-104.8779081 39.7983853,-104.8777228 39.7983871,-104.8775484 39.7983990,-104.8766809 39.7984048,-104.8763300 39.7984062,-104.8761880 39.7984064,-104.8759881 39.7984052,-104.8757897 39.7984028,-104.8756437 39.7983989,-104.8755151
+trips 4
+map 0 78 <drive <drive <drive <drive:left <drive:left median >drive >drive >drive >shoulder
+map 78 123 <shoulder <drive <drive <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 123 165 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 165 504 <shoulder <drive <drive <drive median >drive >drive >drive >shoulder
+map 504 549 <drive <drive <drive median >drive >drive >drive >shoulder
+map 549 644 <shoulder <drive <drive <drive median >drive >drive >drive >shoulder
+map 644 686 <shoulder <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 686 742 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive >shoulder

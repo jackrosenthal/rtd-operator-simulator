@@ -1,0 +1,4 @@
+street Conestoga Street
+line 40.0177220,-105.2281812 40.0150356,-105.2281631 40.0148272,-105.2281608 40.0146612,-105.2281575
+trips 51
+map 0 340 <parking <drive >drive >parking

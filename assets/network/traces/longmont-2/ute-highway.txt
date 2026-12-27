@@ -1,0 +1,11 @@
+street Ute Highway
+line 40.2032954,-105.0978632 40.2032972,-105.0980475 40.2032976,-105.0981817 40.2032940,-105.0986747 40.2032935,-105.0991586 40.2032918,-105.0993204 40.2032864,-105.0996350 40.2032853,-105.0997653 40.2032861,-105.0999081 40.2032904,-105.1001782 40.2032917,-105.1003171 40.2032914,-105.1004561 40.2032890,-105.1007621 40.2032891,-105.1009291 40.2032902,-105.1010481 40.2032946,-105.1013893 40.2032983,-105.1018002 40.2033022,-105.1021263 40.2033034,-105.1021959 40.2033060,-105.1022775 40.2033099,-105.1023465 40.2033161,-105.1024214 40.2033237,-105.1024903
+trips 84
+map 0 11 <drive:through <drive:through <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 11 21 <shoulder <drive:through <drive:through <drive:left median >shoulder >drive >drive >shoulder
+map 21 76 <shoulder <drive:through <drive:through <drive:left median >drive:through >drive:through >drive:right >shoulder
+map 76 109 <drive <drive median >drive:through >drive:through >drive:right >shoulder
+map 109 247 <drive <drive median >shoulder >drive >drive >shoulder
+map 247 265 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 265 356 <shoulder <drive <drive <shoulder median >shoulder >drive:left >drive:left >drive:through >drive:through >drive:right
+map 356 385 <shoulder <drive <drive <shoulder median >shoulder >drive:left >drive:left >drive:through >drive:through

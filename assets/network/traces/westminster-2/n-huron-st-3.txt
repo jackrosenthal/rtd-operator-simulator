@@ -1,0 +1,9 @@
+street North Huron Street
+line 39.9540906,-104.9968070 39.9541314,-104.9968039 39.9541722,-104.9968016 39.9542276,-104.9967995 39.9542876,-104.9967979 39.9544303,-104.9967963 39.9545652,-104.9967973 39.9546913,-104.9968001 39.9549435,-104.9968085 39.9550607,-104.9968116 39.9551688,-104.9968134 39.9554939,-104.9968169 39.9555924,-104.9968188 39.9556814,-104.9968212 39.9558143,-104.9968263 39.9561095,-104.9968400 39.9563249,-104.9968484 39.9564934,-104.9968575 39.9565671,-104.9968604 39.9566324,-104.9968611 39.9566970,-104.9968604 39.9569591,-104.9968526
+trips 16
+map 0 132 <shoulder <drive <drive <drive:left <shoulder median >drive >drive >drive
+map 132 189 <shoulder <drive <drive <shoulder median >drive >drive >drive
+map 189 253 <shoulder <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 253 278 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >drive:right >shoulder
+map 278 310 <shoulder <drive <drive <shoulder median >drive:left >drive:left >drive >drive >drive:right
+map 310 319 <drive <drive <shoulder median >drive:left >drive:left >drive >drive >drive:right

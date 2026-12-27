@@ -1,0 +1,35 @@
+street Kipling Street
+line 39.8394545,-105.1100469 39.8397685,-105.1100516 39.8401010,-105.1100539 39.8402259,-105.1100555 39.8408185,-105.1100688 39.8410713,-105.1100728 39.8411238,-105.1100746 39.8411672,-105.1100768 39.8413193,-105.1100882 39.8413847,-105.1100921 39.8415603,-105.1100985 39.8416874,-105.1101038 39.8417520,-105.1101056 39.8418356,-105.1101060 39.8419909,-105.1101034 39.8420724,-105.1101026 39.8423188,-105.1101023 39.8424712,-105.1101043 39.8427138,-105.1101107 39.8428402,-105.1101118 39.8429393,-105.1101111 39.8430379,-105.1101094 39.8431188,-105.1101070 39.8434020,-105.1100969 39.8435024,-105.1100946 39.8436021,-105.1100934 39.8440788,-105.1100940 39.8441769,-105.1100952 39.8444362,-105.1101007 39.8445355,-105.1101012 39.8446353,-105.1101003 39.8450153,-105.1100922 39.8450964,-105.1100895 39.8452463,-105.1100834 39.8455327,-105.1100733 39.8455960,-105.1100715 39.8456588,-105.1100705 39.8457213,-105.1100705 39.8457927,-105.1100713 39.8460960,-105.1100778 39.8463098,-105.1100833 39.8463727,-105.1100842 39.8464449,-105.1100843 39.8465628,-105.1100829 39.8468071,-105.1100777 39.8470701,-105.1100731 39.8476808,-105.1100573 39.8478513,-105.1100546 39.8479679,-105.1100542 39.8480847,-105.1100548 39.8484365,-105.1100608 39.8486079,-105.1100622 39.8488781,-105.1100619 39.8491026,-105.1100585 39.8491745,-105.1100579 39.8492465,-105.1100582 39.8494268,-105.1100603 39.8495707,-105.1100604 39.8498478,-105.1100584 39.8501345,-105.1100529 39.8502513,-105.1100514 39.8503591,-105.1100510 39.8506376,-105.1100516 39.8509162,-105.1100502 39.8512947,-105.1100494 39.8521857,-105.1100412 39.8526536,-105.1100354 39.8527344,-105.1100350 39.8527972,-105.1100354 39.8528508,-105.1100366 39.8529040,-105.1100390 39.8529565,-105.1100430 39.8529994,-105.1100477 39.8530412,-105.1100541 39.8530739,-105.1100605 39.8531136,-105.1100705 39.8531447,-105.1100804 39.8531678,-105.1100891 39.8531831,-105.1100955 39.8532138,-105.1101098 39.8532445,-105.1101262 39.8532827,-105.1101494 39.8533125,-105.1101696 39.8533478,-105.1101958 39.8533855,-105.1102263 39.8534237,-105.1102594
+trips 34
+map 8 77 <bike <drive <drive median >drive:left >drive >drive >drive:right >bike
+map 79 120 <drive:right <drive <drive <drive:left median >parking >drive >drive >parking
+map 120 194 <parking <drive <drive median >parking >drive >drive >parking
+map 194 212 <parking <drive <drive median >drive >drive >drive:right >parking
+map 212 231 <parking <drive <drive median >drive:left >drive >drive >drive:right
+map 231 241 <parking <drive <drive median >drive:left >drive >drive
+map 241 261 <drive <drive <shoulder median >drive:left >drive >drive
+map 261 272 <drive <drive <shoulder median >shoulder >drive:left >drive >drive
+map 273 284 <drive:through <drive:through <drive:left median >drive >drive >drive
+map 290 323 <parking <drive:through <drive:through <drive:left median >drive >drive
+map 323 339 <drive:right <drive:through <drive:through <drive:left+through <drive:left median >drive >drive
+map 339 356 <drive:right <drive:through <drive:through <drive:left+through <drive:left median >shoulder >drive >drive >drive >shoulder
+map 361 387 <shoulder <drive <drive <shoulder median >shoulder >drive:left >drive:through >drive:through >drive:right
+map 389 422 <drive:through <drive:through <drive:left median >shoulder >drive >drive
+map 422 475 <drive <drive <shoulder median >shoulder >drive >drive
+map 483 563 <drive <drive median >drive >drive >parking
+map 563 586 <drive:through <drive:through <drive:through median >drive >drive >parking
+map 586 648 <drive:through <drive:through <drive:through median >drive:left >drive:through >drive:through >drive:right
+map 650 692 <drive:right <drive:through <drive:through <drive:left median >drive:through >drive:through >drive:through
+map 695 719 <drive <drive <drive <drive median >drive >drive >parking
+map 719 743 <parking <drive <drive <parking median >drive >drive >parking
+map 745 882 <parking <drive <drive median >drive >drive
+map 884 1015 <drive <drive median >drive >drive >parking
+map 1015 1054 <drive:through <drive:through <drive:through median >drive >drive >parking
+map 1054 1084 <drive:right <drive:through <drive:through median >drive >drive >parking
+map 1084 1120 <parking <drive <drive <parking median >drive >drive >parking
+map 1120 1132 <parking <drive <drive <parking median >drive:left >drive:through >drive:through >drive:right
+map 1132 1168 <parking <drive:through <drive:through <drive:through median >drive:left >drive:through >drive:through >drive:right
+map 1171 1222 <drive:right <drive:through <drive:through <drive:left median >drive >drive
+map 1222 1255 <parking <drive <drive <parking median >drive >drive
+map 1255 1520 <parking <drive <drive median >drive >drive
+map 1533 1549 <parking <drive >drive >parking

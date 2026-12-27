@@ -1,0 +1,42 @@
+street West South Boulder Road
+line 39.9867927,-105.1642909 39.9868017,-105.1642484 39.9868077,-105.1642131 39.9868131,-105.1641734 39.9868175,-105.1641308 39.9868207,-105.1640861 39.9868228,-105.1640404 39.9868244,-105.1639824 39.9868252,-105.1639241 39.9868256,-105.1638423 39.9868254,-105.1637371 39.9868225,-105.1632918 39.9868229,-105.1631041 39.9868238,-105.1630102 39.9868254,-105.1629048 39.9868335,-105.1625298 39.9868363,-105.1623539 39.9868384,-105.1621192 39.9868418,-105.1615557 39.9868420,-105.1613550 39.9868403,-105.1609568 39.9868411,-105.1605973 39.9868403,-105.1602251 39.9868409,-105.1600855 39.9868422,-105.1599807 39.9868468,-105.1596988 39.9868496,-105.1593918 39.9868514,-105.1592639 39.9868542,-105.1591371 39.9868630,-105.1588117 39.9868722,-105.1583600 39.9868742,-105.1582438 39.9868754,-105.1581269 39.9868758,-105.1580100 39.9868739,-105.1576256 39.9868738,-105.1574625 39.9868748,-105.1572870 39.9868775,-105.1569931 39.9868865,-105.1563616 39.9868895,-105.1562344 39.9868991,-105.1558955 39.9869013,-105.1557888 39.9869023,-105.1556933 39.9869025,-105.1556096 39.9869019,-105.1555378 39.9868969,-105.1552813 39.9868956,-105.1551569 39.9868964,-105.1548817 39.9868965,-105.1546598 39.9868980,-105.1544005 39.9868963,-105.1541064 39.9868962,-105.1539430 39.9868970,-105.1537795 39.9868986,-105.1536041 39.9869042,-105.1532177 39.9869055,-105.1530768 39.9869064,-105.1527488 39.9869087,-105.1524452 39.9869091,-105.1523167 39.9869087,-105.1521765 39.9869063,-105.1518375 39.9869063,-105.1516269 39.9869121,-105.1507261 39.9869194,-105.1497435 39.9869212,-105.1495564 39.9869234,-105.1493813 39.9869332,-105.1487628 39.9869355,-105.1485874 39.9869364,-105.1484335 39.9869356,-105.1481611 39.9869360,-105.1480445 39.9869411,-105.1476683 39.9869456,-105.1471634 39.9869484,-105.1469069 39.9869591,-105.1462667 39.9869620,-105.1461510 39.9869701,-105.1458720 39.9869740,-105.1457074 39.9869763,-105.1455655 39.9869776,-105.1454235 39.9869780,-105.1452938 39.9869778,-105.1449085 39.9869787,-105.1444651 39.9869780,-105.1442527 39.9869696,-105.1435379 39.9869670,-105.1433964 39.9869601,-105.1431133 39.9869576,-105.1429615 39.9869564,-105.1427985 39.9869561,-105.1424464 39.9869533,-105.1421662 39.9869536,-105.1420736 39.9869562,-105.1418504 39.9869567,-105.1417206 39.9869563,-105.1415207 39.9869540,-105.1411222 39.9869540,-105.1409821 39.9869547,-105.1409122 39.9869561,-105.1408308 39.9869620,-105.1406091 39.9869638,-105.1405267 39.9869648,-105.1404441 39.9869648,-105.1403615 39.9869634,-105.1402436 39.9869565,-105.1398912 39.9869497,-105.1394224 39.9869487,-105.1392947 39.9869482,-105.1391435 39.9869490,-105.1386622 39.9869483,-105.1384742 39.9869471,-105.1383574 39.9869453,-105.1382550 39.9869431,-105.1381717 39.9869397,-105.1380854
+trips 58
+map 4 14 <bike <drive:right <drive <drive <drive:left <shoulder median >drive >drive >bike
+map 14 32 <bike <drive:right <drive <drive <drive:left median >drive >drive >bike
+map 32 104 <bike <drive <drive <drive:left median >drive >drive >bike
+map 104 297 <bike <drive <drive median >drive >drive >bike
+map 297 360 <bike <drive <drive median >drive >drive >drive:right >bike
+map 362 428 <bike <drive <drive <drive:left median >drive >drive >bike
+map 428 443 <bike <drive <drive <drive <shoulder median >drive >drive >bike
+map 443 471 <bike <drive <drive <drive <shoulder median >drive >drive >drive:right >bike
+map 472 511 <bike <drive:right <drive <drive median >shoulder >drive >drive >drive >bike
+map 511 523 <bike <drive <drive <drive median >shoulder >drive >drive >drive >bike
+map 523 587 <bike <drive <drive <drive median >drive:left >drive >drive >drive:right >bike
+map 589 625 <bike <drive:right <drive <drive <drive:left median >drive >drive >bike
+map 625 664 <bike <drive <drive <drive <shoulder median >drive >drive >bike
+map 664 736 <bike <drive:right <drive <drive median >drive >drive >bike
+map 736 746 <bike <drive <drive <drive median >drive >drive >bike
+map 746 781 <bike <drive <drive <drive median >shoulder >drive:left >drive >drive >bike
+map 781 837 <bike <drive <drive <drive median >drive:left >drive >drive >drive:right >bike
+map 837 879 <bike <drive:right <drive <drive <drive:left median >shoulder >drive >drive >bike
+map 879 921 <bike <drive <drive <drive <drive:left median >shoulder >drive >drive >bike
+map 921 978 <bike <drive <drive <drive <shoulder median >shoulder >drive >drive >bike
+map 978 1020 <bike <drive:right <drive <drive median >shoulder >drive >drive >bike
+map 1020 1338 <bike <drive <drive median >shoulder >drive >drive >bike
+map 1338 1348 <parking <bike <drive <drive <shoulder median >shoulder >drive >drive >bike
+map 1350 1386 <bike <drive:right <drive <drive <drive:left median >drive >drive >bike
+map 1393 1434 <bike <drive <drive <drive <shoulder median >drive >drive >drive >bike
+map 1434 1487 <bike <drive <drive <drive <drive:left median >drive >drive >drive >bike
+map 1488 1533 <bike <drive <drive <drive <shoulder median >drive >drive >drive:right >bike
+map 1536 1566 <bike <drive:right <drive <drive median >drive >drive >bike
+map 1566 1618 <bike <drive <drive <drive median >drive >drive >bike
+map 1618 1701 <bike <drive <drive <drive median >drive:left >drive >drive >bike
+map 1704 1758 <bike <drive:right <drive <drive median >drive >drive >bike
+map 1758 1839 <bike <drive <drive median >drive >drive >bike
+map 1839 1892 <bike <drive <drive median >drive >drive >drive:right >bike
+map 1893 1989 <bike <drive <drive <drive:left median >drive >drive >bike
+map 1989 2047 <bike <drive <drive median >drive >drive >bike
+map 2047 2089 <bike <drive <drive median >drive:left >drive >drive >bike
+map 2092 2157 <bike <drive <drive <drive:left median >drive >drive >bike
+map 2157 2183 <bike <drive <drive median >drive >drive >bike
+map 2183 2239 <bike <drive <drive median >drive:left >drive >drive:right >bike >parking

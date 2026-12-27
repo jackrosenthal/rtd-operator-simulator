@@ -1,0 +1,4 @@
+street 35th Street
+line 39.7669828,-104.9745411 39.7673036,-104.9749568 39.7675903,-104.9753303
+trips 34
+map 0 96 <parking <drive >drive >parking

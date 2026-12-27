@@ -1,0 +1,30 @@
+street West Oxford Avenue
+line 39.6422767,-105.0175604 39.6422774,-105.0173039 39.6422774,-105.0170708 39.6422736,-105.0159982 39.6422733,-105.0152106 39.6422720,-105.0149057 39.6422694,-105.0146250 39.6422588,-105.0138556 39.6422518,-105.0132611 39.6422467,-105.0128874 39.6422450,-105.0127354 39.6422424,-105.0122683 39.6422376,-105.0119070 39.6422364,-105.0117788 39.6422351,-105.0113712 39.6422307,-105.0108020 39.6422274,-105.0100323 39.6422275,-105.0099387 39.6422283,-105.0098448 39.6422299,-105.0097507 39.6422324,-105.0096451 39.6422359,-105.0095294 39.6422392,-105.0094377 39.6422542,-105.0091128 39.6422610,-105.0089363 39.6422633,-105.0088533 39.6422646,-105.0087818 39.6422652,-105.0087103 39.6422651,-105.0086271 39.6422629,-105.0084381 39.6422611,-105.0083432 39.6422590,-105.0082598 39.6422552,-105.0081528 39.6422459,-105.0079439 39.6422415,-105.0078294 39.6422362,-105.0076567 39.6422330,-105.0075075 39.6422317,-105.0074045 39.6422313,-105.0073012 39.6422318,-105.0069285 39.6422314,-105.0067640 39.6422291,-105.0064486 39.6422271,-105.0063065 39.6422248,-105.0062233 39.6422219,-105.0061527 39.6422182,-105.0060834 39.6422098,-105.0059492 39.6422065,-105.0058830 39.6422039,-105.0058051 39.6422026,-105.0057259 39.6422022,-105.0056336 39.6422029,-105.0054463 39.6422028,-105.0053639 39.6422019,-105.0052697 39.6421980,-105.0050269 39.6421976,-105.0049484 39.6421981,-105.0048589 39.6422004,-105.0047232 39.6422043,-105.0045764 39.6422082,-105.0044794 39.6422153,-105.0043555 39.6422178,-105.0043023 39.6422194,-105.0042469 39.6422198,-105.0041893 39.6422193,-105.0041304 39.6422163,-105.0039294 39.6422132,-105.0036477 39.6422110,-105.0035075 39.6422073,-105.0033331 39.6421987,-105.0030089 39.6421952,-105.0028574 39.6421918,-105.0026722 39.6421895,-105.0024758 39.6421879,-105.0022660 39.6421868,-105.0020366 39.6421875,-105.0017272 39.6421879,-105.0011760 39.6421864,-105.0006928
+trips 59
+map 0 442 <parking <drive <drive >drive >drive
+map 442 542 <drive <drive >drive >drive
+map 542 661 <parking <drive <drive >drive >drive
+map 666 729 <shoulder <drive <drive <shoulder median >shoulder >drive >drive
+map 729 756 <shoulder <drive <drive <shoulder median >drive:left >drive >drive
+map 756 807 <shoulder <drive <drive <shoulder median >drive:left >drive:left >drive >drive
+map 809 826 <shoulder <drive:right <drive <drive <drive:left <shoulder median >shoulder >drive >drive
+map 827 868 <drive:right <drive <drive <drive:left median >drive >drive
+map 868 896 <parking <drive <drive <parking median >drive >drive
+map 896 939 <parking <drive <drive <parking median >drive:left >drive:left >drive >drive >drive:right >parking
+map 939 961 <parking <drive <drive <parking median >parking >drive:left >drive:left >drive >drive
+map 961 975 <drive <drive median >parking >drive:left >drive:left >drive >drive
+map 975 990 <drive <drive median >drive:left >drive:left >drive >drive >parking
+map 990 1000 <drive <drive median >drive:left >drive:left >drive >drive
+map 1000 1008 <parking <drive <drive <drive:left <drive:left median >drive:left >drive:left >drive >drive
+map 1008 1032 <parking <drive <drive <drive:left <drive:left median >drive >drive
+map 1032 1062 <drive <drive <drive:left <drive:left <parking median >drive >drive
+map 1062 1075 <drive:right <drive <drive <drive:left <drive:left median >drive >drive
+map 1083 1097 <parking <drive:right <drive <drive <drive <parking median >drive >drive >parking
+map 1097 1106 <drive <drive median >drive >drive >parking
+map 1106 1139 <drive <drive median >drive >drive >drive:right
+map 1146 1242 <shoulder <drive center:left >drive >shoulder
+map 1242 1261 <parking <drive center:left >drive >parking
+map 1261 1297 <shoulder <drive center:left >drive >shoulder
+map 1304 1328 <shoulder <drive <shoulder median >shoulder >drive >shoulder
+map 1328 1370 <drive median >shoulder >drive >shoulder
+map 1374 1448 <shoulder <drive center:left >drive >shoulder

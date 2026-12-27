@@ -1,0 +1,35 @@
+street West Baseline Road
+line 40.0001895,-105.1107346 40.0001910,-105.1105455 40.0001916,-105.1102273 40.0001912,-105.1100739 40.0001895,-105.1098387 40.0001895,-105.1097458 40.0001906,-105.1096533 40.0001951,-105.1093839 40.0001983,-105.1091360 40.0002000,-105.1089368 40.0002006,-105.1087499 40.0001996,-105.1085274 40.0001945,-105.1080706 40.0001929,-105.1078716 40.0001926,-105.1077080 40.0001939,-105.1074259 40.0001939,-105.1073076 40.0001931,-105.1071892 40.0001898,-105.1068721 40.0001893,-105.1067438 40.0001894,-105.1066155 40.0001910,-105.1063480 40.0001972,-105.1059172 40.0001984,-105.1057885 40.0001992,-105.1056481 40.0001993,-105.1053203 40.0001986,-105.1052141 40.0001957,-105.1049787 40.0001957,-105.1048272 40.0001972,-105.1046626 40.0002075,-105.1037404 40.0002084,-105.1036235 40.0002087,-105.1035183 40.0002081,-105.1033559 40.0002043,-105.1029656 40.0002018,-105.1028706 40.0001953,-105.1027188 40.0001935,-105.1026621 40.0001923,-105.1025949 40.0001922,-105.1025057 40.0001941,-105.1021764 40.0001953,-105.1020844 40.0001971,-105.1020040 40.0001991,-105.1019351 40.0002021,-105.1018547 40.0002131,-105.1016107 40.0002174,-105.1015049 40.0002219,-105.1013651 40.0002252,-105.1012260 40.0002264,-105.1011442 40.0002269,-105.1010621 40.0002259,-105.1008273 40.0002260,-105.1007461 40.0002272,-105.1006654 40.0002311,-105.1005153 40.0002328,-105.1004335 40.0002340,-105.1003394 40.0002345,-105.1002214 40.0002338,-105.1000206 40.0002308,-105.0997492 40.0002280,-105.0995742 40.0002224,-105.0993176 40.0002209,-105.0992126 40.0002206,-105.0991308 40.0002212,-105.0989306 40.0002209,-105.0986699 40.0002229,-105.0981545 40.0002268,-105.0974986 40.0002322,-105.0957118 40.0002358,-105.0948454 40.0002361,-105.0946681 40.0002350,-105.0943969 40.0002351,-105.0942792 40.0002367,-105.0941267 40.0002426,-105.0937886 40.0002434,-105.0937072 40.0002437,-105.0936260 40.0002428,-105.0935105 40.0002378,-105.0932343 40.0002365,-105.0930947 40.0002370,-105.0929538 40.0002404,-105.0927058 40.0002402,-105.0926231 40.0002393,-105.0925759 40.0002377,-105.0925288 40.0002300,-105.0923757 40.0002274,-105.0923168 40.0002250,-105.0922224 40.0002241,-105.0921046 40.0002247,-105.0914064 40.0002239,-105.0912077 40.0002226,-105.0911141 40.0002205,-105.0910205 40.0002178,-105.0909386 40.0002119,-105.0907877 40.0002104,-105.0907202 40.0002106,-105.0906669 40.0002120,-105.0906277 40.0002150,-105.0905847 40.0002196,-105.0905444
+trips 127
+map 0 18 <bike <drive <drive <shoulder median >drive >drive >shoulder
+map 18 85 <bike <drive <drive <shoulder median >drive:left >drive >drive >shoulder
+map 88 97 <bike <drive <drive <drive median >shoulder >drive >drive
+map 102 167 <bike <drive:right <drive <drive <drive:left median >drive >drive >shoulder
+map 167 310 <bike <drive <drive <shoulder median >drive >drive >shoulder
+map 310 407 <bike <drive <drive <shoulder median >shoulder >drive >drive
+map 407 479 <bike <drive <drive <shoulder median >drive:left >drive >drive
+map 480 488 <parking <drive <drive <drive:left median >drive >drive
+map 488 545 <drive <drive <drive:left median >drive >drive
+map 545 557 <drive <drive <drive:left median >drive:through >drive:through >drive:through >drive:right
+map 557 630 <parking <drive <drive median >drive:through >drive:through >drive:through >drive:right
+map 630 654 <parking <drive <drive median >drive:left >drive:left >drive:through >parking
+map 667 676 <drive:through <drive:left <drive:left median >drive:left >drive:left >drive:through
+map 676 690 <drive:through <drive:left <drive:left <shoulder median >shoulder >drive >shoulder
+map 690 705 <parking <drive:through <drive:left <drive:left median >shoulder >drive >shoulder
+map 709 763 <drive:right <drive:through <drive:left <drive:left median >shoulder >drive:through >drive:right >shoulder
+map 763 781 <parking <drive <drive <drive median >shoulder >drive:through >drive:right >shoulder
+map 781 796 <parking <drive <drive <drive median >drive >drive >shoulder
+map 803 858 <shoulder <drive <shoulder median >drive:left >drive:through >drive:right
+map 858 871 <shoulder <drive <shoulder median >shoulder >drive:left >drive:through >drive:right
+map 880 920 <parking <drive:right <drive:through <drive:left >drive >parking
+map 920 957 <parking <drive:right <drive >drive >parking
+map 957 990 <parking <drive center:left >drive >parking
+map 990 1063 <parking <drive center:left >drive
+map 1063 1120 <parking <drive:through <drive:left >drive
+map 1120 1331 <parking <drive center:left >drive
+map 1331 1413 <parking <drive >drive:left >drive:through
+map 1413 1479 <parking <drive >drive:left >drive:through >parking
+map 1479 1551 <parking <drive:right <drive:through >drive >parking
+map 1551 1596 <parking <drive >drive >drive >parking
+map 1596 1640 <parking <drive >drive:through >drive:right >parking
+map 1640 1724 <drive >drive:left >drive:through >drive:right >parking

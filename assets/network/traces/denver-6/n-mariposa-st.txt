@@ -1,0 +1,4 @@
+street North Mariposa Street
+line 39.7289719,-105.0028443 39.7293808,-105.0028418 39.7300298,-105.0028407 39.7304666,-105.0028393
+trips 14
+map 0 166 <parking <bike <drive >drive >bike >parking

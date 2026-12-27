@@ -1,0 +1,12 @@
+street Diamond Circle
+line 40.0038609,-105.1028747 40.0038653,-105.1029228 40.0038693,-105.1029761 40.0038723,-105.1030267 40.0038747,-105.1030808 40.0038768,-105.1031485 40.0038783,-105.1032177 40.0038791,-105.1032876 40.0038792,-105.1033573 40.0038779,-105.1034500 40.0038748,-105.1035425 40.0038697,-105.1036350 40.0038592,-105.1037856 40.0038556,-105.1038439 40.0038530,-105.1039026 40.0038519,-105.1039499 40.0038518,-105.1039972 40.0038525,-105.1040447 40.0038581,-105.1042217 40.0038598,-105.1042922 40.0038606,-105.1043626 40.0038607,-105.1044328 40.0038592,-105.1045847 40.0038512,-105.1049926 40.0038486,-105.1052018 40.0038478,-105.1053746 40.0038475,-105.1059787 40.0038462,-105.1063311
+trips 46
+map 0 10 <bike <drive median >drive >bike
+map 10 24 <parking <bike <drive:right <drive:through <drive:left <drive:left <parking median >drive >bike
+map 24 54 <bike <drive:right <drive:through <drive:left <drive:left median >drive >bike
+map 57 76 <parking <bike <drive <parking median >drive:through >bike
+map 76 96 <parking <bike <drive <parking median >drive:through >bike >parking
+map 96 123 <parking <bike <drive <parking median >drive:left >drive >bike
+map 126 209 <bike <drive:through+right <drive:left >drive >bike
+map 209 235 <parking <bike <drive >drive >bike >parking
+map 235 295 <bike <drive >drive:left >drive:through+right >bike

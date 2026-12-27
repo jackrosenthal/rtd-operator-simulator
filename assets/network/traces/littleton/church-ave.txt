@@ -1,0 +1,8 @@
+street Church Avenue
+line 39.6102765,-105.0212193 39.6102796,-105.0211713 39.6102819,-105.0211273 39.6102851,-105.0210351 39.6102868,-105.0209238 39.6102874,-105.0207640 39.6102857,-105.0200842 39.6102836,-105.0185760 39.6102816,-105.0177335 39.6102816,-105.0172437 39.6102838,-105.0168264 39.6102825,-105.0167099 39.6102766,-105.0164545 39.6102745,-105.0162825
+trips 215
+map 8 37 <parking <drive <drive:left >drive >parking
+map 37 62 <parking <drive >drive >parking
+map 62 334 <parking <bike <drive >drive >bike >parking
+map 334 384 <drive <drive >drive:left >drive:right
+map 384 424 <parking <drive >drive:left >drive:right >parking

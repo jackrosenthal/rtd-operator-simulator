@@ -1,0 +1,22 @@
+street East 88th Avenue
+line 39.8562854,-104.9871068 39.8562855,-104.9866942 39.8562866,-104.9862745 39.8562892,-104.9856801 39.8562942,-104.9849225 39.8562951,-104.9845344 39.8562946,-104.9843216 39.8562934,-104.9841450 39.8562912,-104.9839457 39.8562845,-104.9834672 39.8562833,-104.9833264 39.8562830,-104.9832089 39.8562835,-104.9831149 39.8562846,-104.9830325 39.8562903,-104.9827850 39.8562919,-104.9826910 39.8562928,-104.9825856 39.8562928,-104.9824573 39.8562915,-104.9820966 39.8562904,-104.9819332 39.8562886,-104.9817929 39.8562834,-104.9814886 39.8562816,-104.9812896 39.8562810,-104.9810198 39.8562810,-104.9800536 39.8562798,-104.9797297 39.8562769,-104.9794628 39.8562663,-104.9787307 39.8562653,-104.9786350 39.8562650,-104.9785398 39.8562656,-104.9783511 39.8562699,-104.9778115 39.8562726,-104.9776943 39.8562811,-104.9774479 39.8562826,-104.9773775 39.8562833,-104.9773071 39.8562833,-104.9772366 39.8562827,-104.9771662 39.8562761,-104.9767205 39.8562744,-104.9765682 39.8562736,-104.9764393 39.8562738,-104.9762400 39.8562774,-104.9758874 39.8562777,-104.9757580 39.8562771,-104.9756993 39.8562760,-104.9756408 39.8562745,-104.9755942 39.8562724,-104.9755477 39.8562675,-104.9754665 39.8562541,-104.9752815 39.8562507,-104.9752236 39.8562486,-104.9751771 39.8562467,-104.9751189 39.8562454,-104.9750606 39.8562434,-104.9748970 39.8562425,-104.9746515 39.8562432,-104.9744055 39.8562452,-104.9742527 39.8562507,-104.9740053 39.8562523,-104.9739114 39.8562532,-104.9737947 39.8562530,-104.9736669 39.8562499,-104.9732460 39.8562445,-104.9723437 39.8562336,-104.9708776 39.8562177,-104.9685624 39.8562123,-104.9676282 39.8562036,-104.9663459 39.8562011,-104.9659134 39.8561932,-104.9648391 39.8561753,-104.9622273
+trips 78
+map 0 211 <bike <drive <drive >drive >drive >bike
+map 211 275 <bike <drive <drive >drive:left >drive:through >drive:through+right >bike
+map 275 286 <bike <drive <drive >drive >drive >bike
+map 286 343 <bike <drive:through+right <drive:through <drive:left >drive >drive >bike
+map 343 382 <bike <drive <drive center:left >drive >drive >bike
+map 382 435 <bike <drive:right <drive:through <drive:through center:left >drive >drive >bike
+map 435 608 <bike <drive <drive center:left >drive >drive >bike
+map 608 667 <bike <drive <drive >drive:left >drive:through >drive:through+right >bike
+map 667 717 <shoulder <drive:through+right <drive:through <drive:left >drive >drive >shoulder
+map 717 789 <shoulder <drive <drive >drive:left >drive:left >drive:through >drive:through >drive:right >shoulder
+map 789 868 <bike <drive:right <drive:through <drive:through <drive:left <drive:left >drive >drive >bike
+map 868 945 <bike <drive:right <drive:through <drive:through <drive:left <drive:left >drive:through >drive:through >drive:right >bike
+map 945 1020 <bike <drive:right <drive:through <drive:through <drive:left >drive >drive >bike
+map 1020 1089 <bike <drive <drive >drive:left >drive:through >drive:through >drive:right >bike
+map 1089 1172 <bike <drive:through+right <drive:through <drive:left >drive >drive >bike
+map 1172 1628 <bike <drive <drive center:left >drive >drive >bike
+map 1628 1699 <bike <drive <drive >drive:left >drive:through >drive:through+right >bike
+map 1699 1772 <bike <drive:through+right <drive:through <drive:left >drive >drive >bike
+map 1772 2129 <bike <drive <drive center:left >drive >drive >bike

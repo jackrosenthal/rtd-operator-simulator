@@ -1,0 +1,5 @@
+street Lee Hill Drive
+line 40.0618293,-105.2821767 40.0617837,-105.2830089 40.0617755,-105.2831821 40.0617690,-105.2833535
+trips 147
+map 0 65 <bike <drive:through+right <drive:left >drive >bike
+map 65 98 <bike <drive >drive >bike >parking

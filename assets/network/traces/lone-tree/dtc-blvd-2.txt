@@ -1,0 +1,7 @@
+street DTC Boulevard
+line 39.6334532,-104.8931669 39.6340372,-104.8932315 39.6341611,-104.8932467 39.6342761,-104.8932627 39.6344273,-104.8932863 39.6344899,-104.8932968 39.6345433,-104.8933065 39.6346227,-104.8933225 39.6347830,-104.8933583 39.6348640,-104.8933745
+trips 116
+map 0 52 <parking <drive <drive <drive median >drive >drive >drive:right
+map 52 89 <drive:right <drive:through+right <drive:through <drive:through median >drive >drive >drive:right
+map 91 116 <parking <drive <drive median >shoulder >drive:left+through >drive:through+right
+map 116 154 <parking <drive <drive median >shoulder >drive:through >drive >drive

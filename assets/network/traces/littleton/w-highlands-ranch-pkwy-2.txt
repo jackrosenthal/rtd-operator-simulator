@@ -1,0 +1,35 @@
+street West Highlands Ranch Parkway
+line 39.5492879,-104.9917893 39.5493230,-104.9919965 39.5493404,-104.9921042 39.5493530,-104.9921910 39.5493640,-104.9922782 39.5493688,-104.9923221 39.5493742,-104.9923775 39.5493835,-104.9924899 39.5493938,-104.9926385 39.5494014,-104.9927753 39.5494079,-104.9929341 39.5494171,-104.9932204 39.5494317,-104.9937543 39.5494348,-104.9939040 39.5494355,-104.9939844 39.5494358,-104.9940765 39.5494343,-104.9943316 39.5494332,-104.9944239 39.5494316,-104.9945042 39.5494297,-104.9945727 39.5494272,-104.9946410 39.5494217,-104.9947549 39.5494138,-104.9948803 39.5493885,-104.9952438 39.5493818,-104.9953321 39.5493744,-104.9954233 39.5493637,-104.9955399 39.5493512,-104.9956565 39.5493371,-104.9957720 39.5493187,-104.9959098 39.5492971,-104.9960578 39.5492770,-104.9961818 39.5492550,-104.9963054 39.5492126,-104.9965316 39.5491672,-104.9967698 39.5491292,-104.9969617 39.5490964,-104.9971188 39.5490792,-104.9971970 39.5490615,-104.9972751 39.5490378,-104.9973751 39.5490159,-104.9974636 39.5489931,-104.9975518 39.5489667,-104.9976507 39.5489394,-104.9977493 39.5489083,-104.9978586 39.5488733,-104.9979787 39.5488376,-104.9980988 39.5488045,-104.9982079 39.5487776,-104.9982948 39.5487501,-104.9983812 39.5487221,-104.9984668 39.5486934,-104.9985517 39.5486641,-104.9986361 39.5486342,-104.9987204 39.5485998,-104.9988150 39.5485609,-104.9989200 39.5485136,-104.9990456 39.5483013,-104.9996010 39.5482380,-104.9997688 39.5481765,-104.9999364 39.5480720,-105.0002298 39.5480493,-105.0002918 39.5480261,-105.0003534 39.5479943,-105.0004350 39.5478870,-105.0007050 39.5478532,-105.0007889 39.5477603,-105.0010166 39.5477232,-105.0011099 39.5476868,-105.0012035 39.5476110,-105.0014018 39.5474179,-105.0019147 39.5473383,-105.0021238 39.5472773,-105.0022805 39.5471612,-105.0025722 39.5470966,-105.0027390 39.5470129,-105.0029605 39.5469148,-105.0032262 39.5468712,-105.0033421 39.5463855,-105.0046112 39.5463295,-105.0047565 39.5462887,-105.0048600 39.5462551,-105.0049421 39.5462286,-105.0050029 39.5462102,-105.0050429 39.5461911,-105.0050825 39.5461713,-105.0051215 39.5461510,-105.0051602 39.5460839,-105.0052850 39.5459870,-105.0054671 39.5459451,-105.0055426 39.5459076,-105.0056078 39.5458748,-105.0056631 39.5458413,-105.0057177 39.5458073,-105.0057717 39.5457668,-105.0058339 39.5457316,-105.0058866 39.5456898,-105.0059474 39.5456535,-105.0059988 39.5456106,-105.0060582 39.5455359,-105.0061587 39.5454412,-105.0062827 39.5452188,-105.0065701 39.5449078,-105.0069743 39.5444107,-105.0076162 39.5431907,-105.0091977 39.5430770,-105.0093443 39.5429881,-105.0094578 39.5428983,-105.0095709 39.5428144,-105.0096752 39.5427297,-105.0097787 39.5426377,-105.0098894 39.5425448,-105.0099993 39.5424511,-105.0101082 39.5423633,-105.0102085 39.5422750,-105.0103077 39.5421859,-105.0104060 39.5420894,-105.0105108 39.5419784,-105.0106295 39.5418529,-105.0107621 39.5409645,-105.0116933 39.5400422,-105.0126626 39.5399308,-105.0127808 39.5398272,-105.0128928
+trips 38
+map 2 18 <bike <drive <drive <drive <drive median >drive >drive >drive >bike
+map 18 58 <bike <drive <drive <drive <drive median >parking >drive >drive >drive >bike
+map 58 89 <bike <drive <drive <drive <drive median >drive >drive >drive >drive:right >bike
+map 93 118 <bike <drive <drive <drive median >drive >drive >drive >drive >bike >parking
+map 118 178 <bike <drive <drive <drive median >drive >drive >drive >drive >bike
+map 178 229 <bike <drive <drive <drive median >drive >drive >drive >bike >parking
+map 229 280 <bike <drive <drive <drive median >parking >drive >drive >drive >drive:right >bike
+map 280 325 <bike <drive <drive <drive median >drive:left >drive >drive >drive >drive:right >bike
+map 327 387 <bike <drive <drive <drive >drive:left >drive >drive >drive >drive >bike
+map 387 439 <bike <drive <drive <drive <drive:left >drive >drive >drive >bike >parking
+map 439 538 <parking <bike <drive <drive center:left >drive >drive >bike >parking
+map 538 598 <bike <drive <drive <drive >drive:left >drive >drive >drive >bike >parking
+map 598 669 <bike <drive <drive <drive <drive:left >drive >drive >drive >bike >parking
+map 669 704 <parking <bike <drive <drive <drive >drive >drive >drive >bike >parking
+map 704 764 <bike <drive <drive <drive >drive:left >drive >drive >drive >bike >parking
+map 764 774 <parking <bike <drive <drive <drive >drive:left >drive >drive >drive >bike >parking
+map 774 787 <bike <drive:through <drive:through <drive:through <drive:left >drive:left >drive:through >drive:through >drive:through >bike
+map 787 798 <bike <drive <drive <drive <drive:left >drive >drive >drive >bike
+map 798 868 <bike <drive <drive <drive <drive:left >drive >drive >drive >bike >parking
+map 868 941 <parking <bike <drive <drive <drive >drive >drive >drive >bike >parking
+map 941 991 <bike <drive <drive <drive >drive:left >drive >drive >drive >bike >parking
+map 991 1004 <parking <bike <drive <drive <drive >drive:left >drive >drive >drive >bike >parking
+map 1004 1015 <parking <bike <drive <drive <drive <drive:left >drive >drive >drive >bike >parking
+map 1015 1057 <bike <drive <drive <drive <drive:left >drive >drive >drive >bike >parking
+map 1057 1125 <parking <bike <drive <drive <drive >drive >drive >drive >bike >parking
+map 1125 1144 <parking <bike <drive <drive <drive >drive >drive >drive:right >bike >parking
+map 1144 1218 <bike <drive <drive <drive >drive:left >drive:through >drive:through >drive:right >bike >parking
+map 1218 1404 <bike <drive <drive <drive:left <drive:left >drive >drive >bike
+map 1404 1689 <parking <bike <drive <drive >drive >drive >bike >parking
+map 1689 1737 <bike <drive <drive >drive:left >drive >drive >bike >parking
+map 1737 1789 <bike <drive <drive <drive:left >drive >drive >bike >parking
+map 1789 2198 <parking <bike <drive <drive >drive >drive >bike >parking

@@ -1,0 +1,11 @@
+street South Dunkirk Street
+line 39.6820147,-104.7629806 39.6820674,-104.7629753 39.6821134,-104.7629721 39.6821558,-104.7629705 39.6822092,-104.7629699 39.6822637,-104.7629706 39.6824093,-104.7629748 39.6824910,-104.7629762 39.6829888,-104.7629795 39.6836432,-104.7629810 39.6839677,-104.7629808 39.6844428,-104.7629826 39.6850646,-104.7629860 39.6859390,-104.7629889 39.6866147,-104.7629919 39.6870214,-104.7629925
+trips 62
+map 0 9 <drive <drive >drive:left >drive >drive
+map 9 22 <drive <drive <drive:left >drive >drive >bike >parking
+map 22 69 <drive <drive <drive:left >drive >drive >bike
+map 69 167 <parking <drive <drive >drive >drive >bike >parking
+map 167 217 <parking <drive <drive >drive:left >drive >drive >bike
+map 217 266 <bike <drive <drive <drive:left >drive >drive >bike
+map 266 495 <bike <drive <drive >drive >drive >bike >parking
+map 495 556 <bike <drive <drive >drive:left >drive >drive >bike

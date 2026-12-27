@@ -1,0 +1,4 @@
+street West Mosier Place
+line 39.6957886,-105.0067722 39.6957891,-105.0070688 39.6957930,-105.0078069 39.6957967,-105.0086696
+trips 9
+map 0 163 <parking <drive >drive >parking

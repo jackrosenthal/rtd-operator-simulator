@@ -1,0 +1,6 @@
+street Chestnut Place
+line 39.7567265,-104.9998677 39.7568926,-104.9996524 39.7572438,-104.9992018 39.7574424,-104.9989460 39.7575953,-104.9987472 39.7577235,-104.9985776
+trips 63
+map 7 65 <parking <drive >drive >parking
+map 65 148 <parking <drive >drive:left >drive >parking
+map 148 156 <drive >drive:left >drive

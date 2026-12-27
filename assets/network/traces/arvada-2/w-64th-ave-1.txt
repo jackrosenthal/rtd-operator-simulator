@@ -1,0 +1,32 @@
+street West 64th Avenue
+line 39.8126995,-105.1426971 39.8126987,-105.1426658 39.8126987,-105.1426348 39.8127006,-105.1424864 39.8127011,-105.1423976 39.8127000,-105.1420189 39.8127003,-105.1418909 39.8127022,-105.1417622 39.8127090,-105.1414922 39.8127115,-105.1413515 39.8127130,-105.1411521 39.8127138,-105.1408003 39.8127133,-105.1402612 39.8127128,-105.1401792 39.8127108,-105.1400738 39.8127047,-105.1398982 39.8127030,-105.1398397 39.8127021,-105.1397812 39.8127020,-105.1397109 39.8127035,-105.1395936 39.8127107,-105.1392772 39.8127147,-105.1390556 39.8127167,-105.1388922 39.8127210,-105.1384149 39.8127271,-105.1380297 39.8127273,-105.1379696 39.8127267,-105.1378970 39.8127221,-105.1376711 39.8127208,-105.1375551 39.8127201,-105.1372170 39.8127189,-105.1368902 39.8127189,-105.1367510 39.8127199,-105.1366121 39.8127274,-105.1359506 39.8127299,-105.1354256 39.8127355,-105.1350286 39.8127378,-105.1348277 39.8127385,-105.1347205 39.8127384,-105.1344386 39.8127398,-105.1341850 39.8127397,-105.1340807 39.8127379,-105.1339645 39.8127328,-105.1337920 39.8127313,-105.1337236 39.8127303,-105.1336437 39.8127303,-105.1335633 39.8127313,-105.1334709 39.8127334,-105.1333668 39.8127368,-105.1332627 39.8127443,-105.1330762 39.8127467,-105.1330053 39.8127486,-105.1329221 39.8127494,-105.1328388 39.8127482,-105.1325443 39.8127482,-105.1322867 39.8127474,-105.1321694 39.8127448,-105.1320165 39.8127368,-105.1316887 39.8127352,-105.1315842 39.8127346,-105.1314800 39.8127348,-105.1313874 39.8127366,-105.1311544 39.8127379,-105.1308620 39.8127414,-105.1303364 39.8127429,-105.1301860 39.8127476,-105.1298619 39.8127492,-105.1296875 39.8127496,-105.1295350 39.8127482,-105.1292753 39.8127482,-105.1291582 39.8127489,-105.1290411 39.8127517,-105.1287940 39.8127523,-105.1286881 39.8127516,-105.1285471 39.8127478,-105.1283236 39.8127467,-105.1282305 39.8127438,-105.1276475 39.8127438,-105.1273905 39.8127459,-105.1269461 39.8127463,-105.1267241 39.8127460,-105.1265255 39.8127441,-105.1259882
+trips 53
+map 10 41 <drive:right <drive <drive <drive:left median >drive >drive >drive
+map 41 74 <parking <drive <drive <drive:left median >drive >drive >drive
+map 74 113 <drive <drive median >drive >drive >drive
+map 113 219 <drive:right <drive <drive median >drive >drive >drive
+map 219 249 <drive <drive <drive:left median >drive >drive >drive
+map 249 309 <drive <drive median >drive >drive >drive
+map 309 396 <drive <drive median >drive:left >drive >drive >parking
+map 396 414 <drive <drive median >drive:left >drive >drive
+map 414 429 <drive <drive <drive <drive <shoulder median >drive >drive
+map 429 519 <drive <drive <drive <drive median >drive >drive
+map 531 570 <parking <drive <drive <drive median >drive >drive >drive >parking
+map 573 663 <drive <drive median >drive >drive >parking
+map 663 686 <drive <drive median >parking >drive >drive >parking
+map 686 753 <drive <drive median >drive >drive >drive
+map 754 808 <drive <drive <drive median >drive >drive
+map 808 821 <drive <drive <drive median >parking >drive >drive >parking
+map 821 843 <drive <drive median >parking >drive >drive >parking
+map 843 909 <drive <drive median >drive >drive >drive
+map 912 975 <drive <drive <drive median >drive >drive
+map 983 1032 <parking <drive <drive median >drive >drive >drive >parking
+map 1032 1076 <drive <drive <drive <drive median >parking >drive >drive >parking
+map 1076 1128 <parking <drive <drive <parking median >parking >drive >drive >parking
+map 1128 1142 <parking <drive <drive <parking median >shoulder >drive >drive >shoulder
+map 1142 1155 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 1155 1193 <shoulder <drive <drive <shoulder median >shoulder >drive >drive >drive
+map 1194 1212 <drive <drive median >drive >drive >drive
+map 1212 1222 <shoulder <drive <drive <shoulder median >drive >drive >drive
+map 1224 1305 <drive <drive <drive <drive <shoulder median >drive >drive
+map 1305 1431 <drive <drive median >drive >drive

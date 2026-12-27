@@ -1,0 +1,15 @@
+street East 58th Avenue
+line 39.8018165,-104.9873614 39.8018184,-104.9871477 39.8018234,-104.9868552 39.8018244,-104.9867728 39.8018244,-104.9866787 39.8018228,-104.9864789 39.8018231,-104.9863848 39.8018246,-104.9862907 39.8018300,-104.9860341 39.8018325,-104.9858597 39.8018340,-104.9856961 39.8018369,-104.9852624 39.8018392,-104.9849935 39.8018502,-104.9840119 39.8018507,-104.9839197 39.8018506,-104.9838531 39.8018483,-104.9836785 39.8018478,-104.9836173 39.8018481,-104.9835537 39.8018489,-104.9834989 39.8018524,-104.9833741 39.8018628,-104.9830937 39.8018711,-104.9828016 39.8018771,-104.9826525 39.8018823,-104.9825497 39.8018889,-104.9824354 39.8019099,-104.9821208 39.8019165,-104.9820143 39.8019222,-104.9819079 39.8019262,-104.9818136 39.8019289,-104.9817315 39.8019311,-104.9816499 39.8019330,-104.9815582 39.8019338,-104.9814916 39.8019340,-104.9814385 39.8019335,-104.9813894 39.8019324,-104.9813461 39.8019306,-104.9813049
+trips 29
+map 0 51 <shoulder <drive:right <drive:left <drive:left >drive >drive >shoulder
+map 51 82 <parking <drive:right <drive:left <drive:left >drive >drive >drive:right >parking
+map 82 98 <drive <drive >drive >drive
+map 98 139 <drive <drive >drive:left >drive >drive
+map 139 302 <parking <drive <drive <drive:left <drive:left >drive:left >drive >drive >parking
+map 309 335 <drive <drive <drive:through <drive:through median >drive:left >drive >drive
+map 335 354 <drive <drive <drive:through <drive:through median >drive:left >drive >drive >parking
+map 361 373 <parking <drive <drive <drive:left <parking median >drive:left >drive >drive >parking
+map 373 391 <parking <drive <drive <drive:left <parking median >drive >drive
+map 391 435 <drive <drive <drive:left median >drive >drive
+map 435 464 <drive <drive median >drive >drive
+map 464 512 <drive <drive median >drive:left >drive >drive

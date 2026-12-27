@@ -1,0 +1,4 @@
+street East 51st Avenue
+line 39.7892249,-104.9864460 39.7892222,-104.9866417 39.7892208,-104.9868283 39.7892199,-104.9875052
+trips 29
+map 0 91 <parking <drive >drive >parking

@@ -1,0 +1,5 @@
+street South Parker Road
+line 39.5912759,-104.8001767 39.5908982,-104.7999462 39.5901321,-104.7994805 39.5898458,-104.7993081 39.5895811,-104.7991513
+trips 22
+map 0 97 <drive <drive <drive median >shoulder >drive >drive >drive >drive:right >shoulder
+map 97 208 <shoulder <drive <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >drive:right >shoulder

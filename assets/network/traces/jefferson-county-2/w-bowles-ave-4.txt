@@ -1,0 +1,16 @@
+street West Bowles Avenue
+line 39.6097177,-105.0913951 39.6097119,-105.0913273 39.6097078,-105.0912708 39.6097046,-105.0912094 39.6097027,-105.0911561 39.6097016,-105.0911015 39.6097009,-105.0910234 39.6097008,-105.0907825 39.6097025,-105.0905508 39.6097055,-105.0903308 39.6097089,-105.0901683 39.6097198,-105.0897133 39.6097224,-105.0895848 39.6097242,-105.0894682 39.6097255,-105.0893399 39.6097277,-105.0890265 39.6097293,-105.0888649 39.6097317,-105.0886914 39.6097374,-105.0883415 39.6097395,-105.0881770 39.6097439,-105.0876170 39.6097491,-105.0871752 39.6097502,-105.0870463 39.6097504,-105.0868817 39.6097489,-105.0867286 39.6097463,-105.0866108 39.6097383,-105.0863395 39.6097310,-105.0860228 39.6097286,-105.0858721 39.6097277,-105.0857215 39.6097285,-105.0855357 39.6097310,-105.0853611 39.6097349,-105.0851980 39.6097431,-105.0849300 39.6097459,-105.0848252 39.6097484,-105.0846970 39.6097498,-105.0845689 39.6097504,-105.0844292 39.6097514,-105.0839285 39.6097515,-105.0837190 39.6097505,-105.0835560 39.6097471,-105.0832860 39.6097461,-105.0831721
+trips 62
+map 0 16 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive
+map 16 30 <drive <drive <drive <drive <drive median >drive >drive >drive
+map 30 58 <shoulder <drive <drive <drive <drive <drive median >drive >drive >drive
+map 58 84 <shoulder <drive <drive <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 84 95 <shoulder <drive <drive <drive <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 95 180 <drive <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 180 237 <shoulder <drive <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 237 380 <shoulder <drive <drive <drive <drive median >drive >drive >drive
+map 380 435 <shoulder <drive <drive <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 435 444 <shoulder <drive <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >shoulder
+map 444 455 <shoulder <drive <drive <drive <drive <drive <shoulder median >shoulder >drive >drive >drive >shoulder
+map 455 537 <shoulder <drive <drive <drive <drive <drive <shoulder median >drive >drive >drive
+map 537 706 <shoulder <drive <drive <drive <drive median >drive >drive >drive

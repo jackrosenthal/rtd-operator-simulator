@@ -1,0 +1,4 @@
+street 31st Street
+line 39.7598455,-104.9749127 39.7594177,-104.9743568 39.7592434,-104.9741284
+trips 34
+map 0 95 <parking <drive >drive >parking

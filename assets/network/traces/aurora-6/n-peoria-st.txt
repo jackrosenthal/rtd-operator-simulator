@@ -1,0 +1,13 @@
+street North Peoria Street
+line 39.7149705,-104.8472530 39.7156757,-104.8472549 39.7166008,-104.8472592 39.7172487,-104.8472612 39.7184466,-104.8472632 39.7188739,-104.8472619 39.7191714,-104.8472600 39.7198057,-104.8472541 39.7209220,-104.8472485 39.7214354,-104.8472448 39.7217237,-104.8472443 39.7220399,-104.8472416 39.7221395,-104.8472395 39.7222385,-104.8472355 39.7223711,-104.8472279 39.7225087,-104.8472182
+trips 132
+map 0 93 <drive <drive >drive:left >drive >drive
+map 93 153 <drive <drive <drive:left >drive >drive
+map 153 333 <drive <drive >drive >drive
+map 333 386 <drive <drive >drive:left >drive >drive:through+right
+map 386 442 <drive:through+right <drive <drive:left >drive >drive
+map 442 624 <drive <drive >drive >drive
+map 624 748 <drive <drive >drive:left >drive:right
+map 748 773 <drive <drive >drive >drive
+map 773 808 <drive <drive >drive >drive >parking
+map 808 837 <shoulder <drive >drive:left >drive:right

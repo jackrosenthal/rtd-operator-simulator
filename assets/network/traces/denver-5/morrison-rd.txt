@@ -1,0 +1,27 @@
+street Morrison Road
+line 39.7112121,-105.0327389 39.7111796,-105.0327788 39.7111481,-105.0328190 39.7111192,-105.0328575 39.7110892,-105.0328989 39.7110411,-105.0329680 39.7109300,-105.0331318 39.7108250,-105.0332822 39.7107959,-105.0333254 39.7107729,-105.0333609 39.7107502,-105.0333973 39.7106939,-105.0334898 39.7106653,-105.0335358 39.7106363,-105.0335811 39.7106009,-105.0336346 39.7105532,-105.0337048 39.7102609,-105.0341304 39.7101174,-105.0343377 39.7100441,-105.0344406 39.7098883,-105.0346528 39.7098085,-105.0347642 39.7095378,-105.0351518 39.7091945,-105.0356369 39.7079818,-105.0373612 39.7075426,-105.0379885 39.7072636,-105.0383827 39.7069204,-105.0388708 39.7067949,-105.0390471 39.7065706,-105.0393603 39.7064621,-105.0395134 39.7063068,-105.0397359 39.7059798,-105.0402085 39.7055673,-105.0408004 39.7054532,-105.0409634 39.7053322,-105.0411348 39.7050761,-105.0414935 39.7049485,-105.0416737 39.7048280,-105.0418457 39.7044681,-105.0423627 39.7041972,-105.0427493 39.7040580,-105.0429464 39.7037584,-105.0433677 39.7035808,-105.0436185 39.7034221,-105.0438453 39.7031555,-105.0442297 39.7031014,-105.0443059 39.7029975,-105.0444484 39.7029420,-105.0445261 39.7028080,-105.0447178 39.7025174,-105.0451310 39.7019522,-105.0459319 39.7013600,-105.0467739 39.7008928,-105.0474370 39.7006926,-105.0477221 39.7004455,-105.0480757
+trips 45
+map 0 8 <drive:through <drive:left median >drive:left >drive:through
+map 15 52 <drive:right <drive <drive:left median >drive >drive
+map 52 72 <drive:right <drive <drive median >drive >drive
+map 72 84 <shoulder <drive <shoulder median >drive >drive
+map 85 104 <bike <drive >drive:left >drive:through >drive:through+right >bike
+map 104 128 <bike <drive:through+right <drive:left >drive >drive >bike
+map 128 186 <bike <drive center:left >drive >drive:through >bike
+map 186 229 <parking <drive center:left >drive >parking
+map 229 266 <parking <drive >drive:left >drive:through+right >parking
+map 266 317 <parking <drive:through+right <drive:left >drive >parking
+map 317 702 <parking <bike <drive >drive >bike >parking
+map 702 806 <parking <drive >drive:left >drive >parking
+map 806 873 <parking <drive <drive:left >drive >parking
+map 873 1022 <parking <bike <drive >drive >bike >parking
+map 1022 1075 <drive center:left >drive
+map 1075 1150 <parking <drive center:left >drive >parking
+map 1150 1196 <drive center:left >drive
+map 1196 1258 <parking <drive center:left >drive >parking
+map 1258 1307 <parking <bike <drive >drive >bike >parking
+map 1314 1339 <bike <drive <shoulder median >shoulder >drive >bike
+map 1339 1351 <bike <drive <shoulder median >drive >bike
+map 1351 1368 <bike <drive <shoulder median >shoulder >drive >bike
+map 1369 1726 <parking <bike <drive >drive >bike >parking
+map 1726 1777 <parking <drive >drive:left >drive >parking

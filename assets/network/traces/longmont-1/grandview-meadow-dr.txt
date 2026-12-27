@@ -1,0 +1,5 @@
+street Grandview Meadow Drive
+line 40.1492567,-105.1640405 40.1505435,-105.1640350 40.1514688,-105.1640275 40.1517906,-105.1640283 40.1523889,-105.1640186
+trips 47
+map 0 273 <parking <bike <drive >drive >bike >parking
+map 273 348 <parking <bike <drive >drive >parking

@@ -1,0 +1,10 @@
+street Jordan Road
+line 39.5346319,-104.7934223 39.5340720,-104.7934219 39.5339709,-104.7934225 39.5339153,-104.7934237 39.5338598,-104.7934258 39.5336820,-104.7934356 39.5336388,-104.7934370 39.5335864,-104.7934378 39.5334884,-104.7934378 39.5331626,-104.7934350 39.5329996,-104.7934346 39.5328191,-104.7934358 39.5326132,-104.7934394 39.5325687,-104.7934411 39.5325333,-104.7934433 39.5324983,-104.7934468 39.5324642,-104.7934519 39.5324316,-104.7934587 39.5324013,-104.7934669 39.5323744,-104.7934758 39.5323419,-104.7934885
+trips 25
+map 0 86 <shoulder <drive <drive <drive <shoulder median >drive:left >drive:left >drive >drive >drive:right
+map 86 104 <drive <drive median >drive >drive
+map 105 178 <drive:right <drive <drive <drive:left <drive:left median >drive >drive >drive:right
+map 178 190 <drive:right <drive <drive <drive <shoulder median >drive >drive >drive:right
+map 190 210 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive:right
+map 211 232 <drive <drive <drive median >drive >drive >drive
+map 232 251 <drive <drive <drive:left median >drive >drive >drive

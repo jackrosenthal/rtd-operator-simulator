@@ -1,0 +1,10 @@
+street West 136th Avenue
+line 39.9431028,-104.9961324 39.9431003,-104.9957585 39.9431003,-104.9956553 39.9431010,-104.9955635 39.9431025,-104.9954598 39.9431046,-104.9953554 39.9431139,-104.9950040 39.9431169,-104.9948739 39.9431189,-104.9947433 39.9431201,-104.9946010 39.9431206,-104.9943186 39.9431204,-104.9938854 39.9431216,-104.9935457 39.9431219,-104.9932349 39.9431216,-104.9931801 39.9431208,-104.9931285 39.9431194,-104.9930828 39.9431177,-104.9930455
+trips 29
+map 0 28 <drive <drive <drive:left <drive:left median >drive >drive >drive >shoulder
+map 28 115 <drive:right <drive <drive <drive:left <drive:left median >drive >drive >drive >shoulder
+map 115 129 <shoulder <drive <drive <drive median >drive >drive >drive >shoulder
+map 129 215 <shoulder <drive <drive <drive median >drive:left >drive:left >drive >drive >drive
+map 215 223 <shoulder <drive <drive <drive median >drive:left >drive:left >drive >drive >drive >shoulder
+map 223 249 <drive <drive <drive median >drive:left >drive:left >drive >drive >drive >shoulder
+map 249 260 <drive <drive <drive median >shoulder >drive:left >drive:left >drive >drive >drive

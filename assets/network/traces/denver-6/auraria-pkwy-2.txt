@@ -1,0 +1,6 @@
+street Auraria Parkway
+line 39.7484899,-105.0031908 39.7484457,-105.0033361 39.7483655,-105.0036020 39.7483318,-105.0037095 39.7482971,-105.0038164 39.7482611,-105.0039227 39.7482239,-105.0040271 39.7481870,-105.0041250 39.7481461,-105.0042274
+trips 93
+map 0 18 >drive >drive >drive
+map 18 49 >drive:left >drive:left+through >drive:through >drive:through >drive:right
+map 49 97 >drive:through >drive:through >drive:through >drive:right

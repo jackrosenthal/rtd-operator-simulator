@@ -1,0 +1,5 @@
+street Interlocken Boulevard
+line 39.9299102,-105.1309406 39.9299708,-105.1310408 39.9300205,-105.1311201 39.9300797,-105.1312108 39.9301399,-105.1313002 39.9302008,-105.1313879 39.9302561,-105.1314646 39.9303090,-105.1315349 39.9303637,-105.1316044
+trips 27
+map 4 50 <drive:through+right <drive:through <drive:left <drive:left median >drive:left >drive:right
+map 50 76 <drive:through+right <drive:through <drive:left <drive:left median >drive:left

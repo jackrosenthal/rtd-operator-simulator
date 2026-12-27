@@ -1,0 +1,17 @@
+street East Bruce Randolph Avenue
+line 39.7645113,-104.9732863 39.7645114,-104.9726116 39.7645100,-104.9715457 39.7645080,-104.9709264 39.7645068,-104.9702543 39.7645056,-104.9687792 39.7645036,-104.9681507 39.7645011,-104.9670158 39.7645011,-104.9660989 39.7644999,-104.9653366 39.7644999,-104.9646466 39.7644977,-104.9634060 39.7644982,-104.9627523 39.7644972,-104.9603632 39.7644965,-104.9602008 39.7644953,-104.9600482 39.7644936,-104.9599190 39.7644878,-104.9595574 39.7644865,-104.9594297 39.7644857,-104.9593015 39.7644848,-104.9588094 39.7644838,-104.9577774 39.7644794,-104.9567285 39.7644727,-104.9543943 39.7644704,-104.9539605
+trips 69
+map 0 60 <parking <drive:right <drive:left >drive >parking
+map 60 185 <parking <drive center:left >drive >parking
+map 185 206 <parking <drive >drive:left >drive:through+right >parking
+map 206 235 <parking <drive:through+right <drive:left >drive >parking
+map 235 390 <parking <drive center:left >drive >parking
+map 390 417 <parking <drive >drive:left >drive:through+right >parking
+map 417 457 <bike <drive:through+right <drive:left >drive >bike
+map 457 603 <bike <drive center:left >drive >bike
+map 603 629 <bike <drive >drive:left >drive:through+right >bike
+map 629 666 <parking <drive:through+right <drive:left >drive >parking
+map 666 1118 <parking <drive center:left >drive >parking
+map 1118 1160 <parking <drive >drive:left >drive:through+right >parking
+map 1160 1196 <parking <drive:through+right <drive:left >drive >parking
+map 1196 1656 <parking <drive center:left >drive >parking

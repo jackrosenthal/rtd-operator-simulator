@@ -1,0 +1,30 @@
+street East Quincy Avenue
+line 39.6385755,-104.8289666 39.6385714,-104.8288514 39.6385694,-104.8287567 39.6385686,-104.8286462 39.6385692,-104.8285110 39.6385710,-104.8283387 39.6385729,-104.8282220 39.6385758,-104.8281049 39.6385822,-104.8279193 39.6385841,-104.8278502 39.6385855,-104.8277693 39.6385857,-104.8276880 39.6385847,-104.8275938 39.6385824,-104.8274979 39.6385795,-104.8274131 39.6385717,-104.8272235 39.6385693,-104.8271328 39.6385688,-104.8270762 39.6385689,-104.8270191 39.6385711,-104.8267726 39.6385718,-104.8266076 39.6385715,-104.8264326 39.6385705,-104.8262816 39.6385689,-104.8261655 39.6385669,-104.8260607 39.6385639,-104.8259438 39.6385548,-104.8256410 39.6385527,-104.8255370 39.6385518,-104.8254445 39.6385519,-104.8253170 39.6385552,-104.8249799 39.6385565,-104.8246212 39.6385595,-104.8242374 39.6385593,-104.8240728 39.6385562,-104.8237122 39.6385556,-104.8235044 39.6385565,-104.8233315 39.6385604,-104.8230174 39.6385607,-104.8229117 39.6385596,-104.8228064 39.6385545,-104.8225865 39.6385504,-104.8223414 39.6385382,-104.8218619 39.6385360,-104.8217466 39.6385349,-104.8216435 39.6385349,-104.8215636 39.6385356,-104.8214835 39.6385402,-104.8212082 39.6385418,-104.8210929 39.6385424,-104.8209880 39.6385423,-104.8208941 39.6385412,-104.8207644 39.6385393,-104.8206228 39.6385368,-104.8204933 39.6385309,-104.8202256 39.6385288,-104.8200874 39.6385284,-104.8200069 39.6385285,-104.8199262 39.6385319,-104.8195553 39.6385322,-104.8194624 39.6385319,-104.8193695 39.6385300,-104.8191952 39.6385237,-104.8188816 39.6385215,-104.8187422 39.6385201,-104.8185910 39.6385195,-104.8183933 39.6385196,-104.8181606 39.6385204,-104.8179744 39.6385248,-104.8173370 39.6385296,-104.8168242 39.6385304,-104.8166713 39.6385305,-104.8165536 39.6385295,-104.8164357 39.6385274,-104.8163177 39.6385239,-104.8161996 39.6385160,-104.8159765 39.6385127,-104.8158717 39.6385101,-104.8157559 39.6385090,-104.8156520 39.6385091,-104.8155130 39.6385122,-104.8152217 39.6385130,-104.8150700 39.6385129,-104.8149182 39.6385109,-104.8144049 39.6385105,-104.8141959 39.6385111,-104.8140338 39.6385143,-104.8136018 39.6385145,-104.8131570 39.6385140,-104.8129808 39.6385126,-104.8128273 39.6385104,-104.8126974 39.6385043,-104.8124059 39.6385024,-104.8122568 39.6385023,-104.8121192 39.6385045,-104.8118398 39.6385051,-104.8116986
+trips 57
+map 2 13 <drive median >drive >drive >drive
+map 15 25 <drive:left+through median >drive >drive >drive >parking
+map 25 60 <shoulder <drive:left+through <shoulder median >drive >drive >drive >parking
+map 60 72 <drive:right <drive:right <drive:right <drive:left+through median >drive >drive >drive >parking
+map 72 102 <drive:right <drive:right <drive:right <drive:left+through median >drive:left >drive >drive >drive
+map 102 129 <drive:right <drive:right <drive:left+through median >drive:left >drive >drive >drive
+map 132 142 <drive:right <drive:right <drive:left+through <shoulder median >shoulder >drive:left >drive >drive >drive
+map 142 151 <drive:through <drive:through <drive:through <drive:left median >shoulder >drive >drive >drive >shoulder
+map 151 189 <drive:through <drive:through <drive:through <drive:left median >drive >drive >drive
+map 194 248 <parking <drive <drive <drive median >drive:left >drive >drive >drive
+map 250 298 <drive <drive <drive <drive:left median >drive >drive >drive:right
+map 298 421 <drive <drive <drive median >drive >drive >drive:right
+map 421 525 <drive <drive <drive median >drive:left >drive:through >drive:through+right >drive:right
+map 525 538 <drive <drive <drive median >shoulder >drive:left >drive:through >drive:through+right >drive:right
+map 549 630 <drive:through <drive:through <drive:through <drive:left median >drive >drive
+map 630 650 <drive <drive <drive median >drive >drive
+map 650 672 <drive <drive <drive median >drive >drive >drive >shoulder
+map 672 713 <drive <drive <drive median >drive >drive >drive >drive
+map 713 761 <drive:through <drive:through <drive:through <drive:left median >drive >drive >drive
+map 761 884 <drive <drive <drive median >drive >drive >drive
+map 884 932 <drive:through <drive:through <drive:through <drive:left median >drive >drive >drive
+map 932 1045 <drive <drive <drive median >drive >drive >drive
+map 1045 1093 <drive <drive <drive median >drive >drive >drive >drive
+map 1097 1139 <drive <drive <drive <drive median >drive >drive >drive
+map 1139 1329 <drive <drive <drive median >drive >drive >drive
+map 1329 1379 <drive <drive <drive median >drive >drive >drive >drive
+map 1379 1483 <drive <drive <drive median >drive >drive >drive

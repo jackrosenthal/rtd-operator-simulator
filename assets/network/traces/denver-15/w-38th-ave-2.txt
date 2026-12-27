@@ -1,0 +1,27 @@
+street West 38th Avenue
+line 39.7692763,-105.0232497 39.7692778,-105.0225027 39.7692777,-105.0216158 39.7692797,-105.0201517 39.7692801,-105.0189772 39.7692815,-105.0175086 39.7692815,-105.0164765 39.7692821,-105.0161947 39.7692848,-105.0154279 39.7692855,-105.0147503 39.7692854,-105.0139473 39.7692846,-105.0133005 39.7692859,-105.0123450 39.7692852,-105.0115792 39.7692857,-105.0081603 39.7692849,-105.0071752 39.7692849,-105.0059660 39.7692838,-105.0052120 39.7692832,-105.0041430 39.7692820,-105.0034745 39.7692829,-105.0031938 39.7692874,-105.0026428 39.7692882,-105.0023124 39.7692867,-105.0005663 39.7692851,-105.0003587 39.7692793,-104.9999771 39.7692781,-104.9998143 39.7692792,-104.9993250 39.7692777,-104.9981013 39.7692784,-104.9967486 39.7692779,-104.9965266 39.7692767,-104.9963862 39.7692748,-104.9962588 39.7692724,-104.9961560 39.7692694,-104.9960758 39.7692651,-104.9959947 39.7692598,-104.9959242 39.7692539,-104.9958648 39.7692465,-104.9958050 39.7692370,-104.9957450 39.7692303,-104.9957090 39.7692253,-104.9956850 39.7692171,-104.9956492 39.7692111,-104.9956255 39.7691980,-104.9955789 39.7691910,-104.9955561 39.7691799,-104.9955230 39.7691608,-104.9954714 39.7691494,-104.9954435 39.7691385,-104.9954184 39.7691171,-104.9953723
+trips 80
+map 0 570 <drive <drive center:left >drive >drive
+map 570 632 <drive <drive >drive:left >drive:through >drive:through+right
+map 632 681 <drive:through+right <drive:through <drive:left >drive >drive
+map 681 727 <drive <drive center:left >drive >drive
+map 727 768 <drive <drive >drive >drive
+map 768 981 <drive <drive center:left >drive >drive
+map 981 1032 <drive <drive >drive:left >drive:through >drive:through+right
+map 1032 1082 <drive:through+right <drive:through <drive:left >drive >drive
+map 1082 1392 <drive <drive center:left >drive >drive
+map 1392 1438 <drive <drive >drive:left >drive >drive
+map 1438 1489 <drive <drive <drive:left >drive >drive
+map 1489 1527 <drive <drive >drive:left >drive >drive
+map 1527 1537 <drive <drive >drive >drive
+map 1537 1582 <drive <drive <drive:left >drive >drive
+map 1582 1636 <drive <drive >drive:left >drive >drive
+map 1636 1685 <drive:through <drive:through <drive:left >drive >drive
+map 1685 1790 <drive <drive center:left >drive >drive
+map 1790 1840 <drive <drive >drive:left >drive >drive
+map 1840 1882 <drive <drive <drive:left >drive >drive
+map 1882 1942 <drive <drive center:left >drive >drive
+map 1942 1992 <drive <drive >drive >drive >parking
+map 1992 2292 <drive <drive >drive >drive
+map 2296 2365 <drive <drive median >drive >drive
+map 2365 2392 <drive <drive median >drive:left >drive:left >drive:right >drive:right

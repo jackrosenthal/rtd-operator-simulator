@@ -1,0 +1,12 @@
+street East 136th Avenue
+line 39.9430356,-104.9782512 39.9430339,-104.9783747 39.9430335,-104.9784578 39.9430337,-104.9787027 39.9430329,-104.9792601 39.9430333,-104.9794688 39.9430364,-104.9798406 39.9430382,-104.9801607 39.9430395,-104.9803029 39.9430420,-104.9804688 39.9430478,-104.9807283 39.9430487,-104.9808335 39.9430477,-104.9809388 39.9430414,-104.9812320 39.9430366,-104.9815810 39.9430356,-104.9816980 39.9430352,-104.9818270 39.9430357,-104.9820867 39.9430366,-104.9821929 39.9430383,-104.9822866 39.9430406,-104.9823676 39.9430460,-104.9825158 39.9430478,-104.9825951 39.9430483,-104.9826636 39.9430481,-104.9828752 39.9430488,-104.9829580 39.9430503,-104.9830522 39.9430549,-104.9832510 39.9430670,-104.9836934 39.9430699,-104.9838327 39.9430728,-104.9840068 39.9430750,-104.9841804 39.9430758,-104.9843185 39.9430753,-104.9844534 39.9430734,-104.9846211
+trips 11
+map 15 101 <drive:right <drive <drive <drive:left <drive:left median >shoulder >drive >drive >shoulder
+map 101 117 <shoulder <drive <drive <drive:left <drive:left <shoulder median >shoulder >drive >drive >shoulder
+map 117 143 <shoulder <drive <drive <drive:left <drive:left <shoulder median >drive >drive
+map 143 216 <drive <drive <drive:left <drive:left median >drive >drive
+map 216 248 <shoulder <drive <drive <drive:left median >drive >drive
+map 249 370 <drive <drive median >shoulder >drive:left >drive >drive >drive >drive:right >shoulder
+map 371 389 <drive:right <drive <drive <drive:left <drive:left <shoulder median >shoulder >drive >drive >drive >drive >shoulder
+map 389 474 <drive:right <drive <drive <drive:left <drive:left median >drive >drive >drive >drive >shoulder
+map 474 545 <drive:right <drive <drive <drive:left <drive:left median >drive >drive >drive >drive:right >shoulder

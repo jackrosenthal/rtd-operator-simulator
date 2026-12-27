@@ -1,0 +1,4 @@
+street North Madison Street
+line 39.7367337,-104.9461803 39.7351613,-104.9461846
+trips 47
+map 0 175 <parking <drive >drive >parking

@@ -1,0 +1,38 @@
+street West 92nd Avenue
+line 39.8636009,-105.0551288 39.8636034,-105.0549985 39.8636045,-105.0548801 39.8636046,-105.0545530 39.8636056,-105.0542396 39.8636049,-105.0540868 39.8636015,-105.0538082 39.8636002,-105.0535540 39.8635989,-105.0534945 39.8635972,-105.0534466 39.8635948,-105.0533985 39.8635919,-105.0533503 39.8635838,-105.0532418 39.8635623,-105.0529818 39.8635582,-105.0529257 39.8635555,-105.0528813 39.8635524,-105.0528149 39.8635495,-105.0527367 39.8635459,-105.0526124 39.8635431,-105.0524979 39.8635410,-105.0523702 39.8635399,-105.0522414 39.8635397,-105.0521003 39.8635405,-105.0519592 39.8635418,-105.0518538 39.8635437,-105.0517492 39.8635518,-105.0514470 39.8635544,-105.0513299 39.8635563,-105.0511787 39.8635563,-105.0510505 39.8635548,-105.0509448 39.8635518,-105.0508388 39.8635474,-105.0507337 39.8635369,-105.0505153 39.8635322,-105.0503861 39.8635288,-105.0502424 39.8635273,-105.0500891 39.8635267,-105.0498111 39.8635272,-105.0496134 39.8635286,-105.0494617 39.8635337,-105.0490425 39.8635370,-105.0485894 39.8635373,-105.0484002 39.8635362,-105.0482467 39.8635335,-105.0480008 39.8635266,-105.0475565 39.8635222,-105.0471895 39.8635164,-105.0468253 39.8635143,-105.0466396 39.8635132,-105.0464781 39.8635130,-105.0463861 39.8635135,-105.0462938 39.8635180,-105.0459894 39.8635186,-105.0459184 39.8635187,-105.0458475 39.8635175,-105.0457297 39.8635131,-105.0454963 39.8635113,-105.0453683 39.8635081,-105.0450416 39.8635076,-105.0449031 39.8635086,-105.0447772 39.8635127,-105.0445466 39.8635142,-105.0444179 39.8635173,-105.0440085 39.8635178,-105.0437981 39.8635158,-105.0432723 39.8635144,-105.0426901 39.8635091,-105.0410977 39.8635072,-105.0400335 39.8635044,-105.0389260 39.8635031,-105.0386231 39.8634985,-105.0378184 39.8634929,-105.0370370 39.8634904,-105.0362295 39.8634867,-105.0356946 39.8634848,-105.0351796 39.8634824,-105.0349673 39.8634762,-105.0346844 39.8634749,-105.0345687 39.8634753,-105.0344657 39.8634800,-105.0340224 39.8634818,-105.0339165 39.8634865,-105.0337046 39.8634879,-105.0335863 39.8634875,-105.0332909 39.8634882,-105.0328711 39.8634878,-105.0320106
+trips 49
+map 0 41 <parking <drive <drive <drive median >drive:left >drive:left >drive >drive >drive >drive:right
+map 41 60 <parking <drive <drive <drive median >drive:left >drive:left >drive >drive >drive:right
+map 60 99 <drive <drive <drive <drive <drive:left median >drive:left >drive:left >drive >drive >drive:right
+map 99 115 <drive <drive <drive median >drive:left >drive:left >drive >drive >drive:right
+map 115 146 <drive <drive <drive median >drive:left >drive:left >drive >drive
+map 146 159 <drive <drive <drive median >shoulder >drive:left >drive:left >drive >drive
+map 159 177 <drive:through <drive:through <drive:through <drive:left <drive:left median >drive:left >drive:left >drive:through >drive:through
+map 177 207 <drive:through <drive:through <drive:through <drive:left <drive:left median >drive >drive
+map 207 219 <drive:right <drive:through <drive:through <drive:through <drive:left <drive:left median >drive >drive
+map 219 281 <drive:right <drive:through <drive:through <drive:through <drive:left <drive:left median >drive >drive >drive
+map 281 306 <drive <drive <drive <drive median >drive >drive >drive
+map 306 334 <drive <drive <drive <drive median >drive >drive >drive >parking
+map 334 353 <drive <drive <drive <drive median >drive:left >drive:through >drive:through >drive:right
+map 353 395 <drive <drive <drive median >drive:left >drive:through >drive:through >drive:right
+map 398 408 <drive:through <drive:through <drive:through <drive:left median >drive:left >drive:through >drive:through
+map 410 420 <drive:through <drive:through <drive:through <drive:left <shoulder median >drive >drive >drive
+map 420 438 <drive:through <drive:through <drive:through <drive:left median >drive >drive >drive
+map 438 473 <drive:through+right <drive:through <drive:through <drive:left median >drive >drive >drive
+map 473 581 <drive <drive <drive median >drive >drive >drive
+map 581 662 <drive <drive <drive median >drive:left >drive >drive >drive:right
+map 665 708 <drive:right <drive <drive <drive:left median >drive >drive >drive
+map 708 722 <drive <drive median >drive >drive >drive
+map 722 753 <drive <drive median >drive >drive >drive:right
+map 753 775 <drive <drive median >drive:through >drive:through >drive:through
+map 775 843 <drive <drive median >drive >drive
+map 843 875 <drive:through <drive:through <drive:left median >drive >drive
+map 875 923 <parking <drive <drive median >drive >drive
+map 924 1682 <drive <drive center:left >drive >drive
+map 1682 1702 <drive <drive center:left >drive >drive >parking
+map 1702 1735 <drive <drive center:left >drive >drive
+map 1735 1770 <drive <drive >drive:left >drive >drive >parking
+map 1770 1781 <parking <drive <drive <drive:left >drive >drive >parking
+map 1781 1814 <drive <drive <drive:left >drive >drive >parking
+map 1814 1859 <drive <drive center:left >drive >drive
+map 1859 1979 <drive <drive center:left >drive >drive >parking

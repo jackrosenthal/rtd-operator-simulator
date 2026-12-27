@@ -1,0 +1,54 @@
+street East 104th Avenue
+line 39.8852670,-104.9875105 39.8852760,-104.9874914 39.8852849,-104.9874690 39.8852931,-104.9874435 39.8852980,-104.9874251 39.8853023,-104.9874056 39.8853076,-104.9873748 39.8853104,-104.9873534 39.8853135,-104.9873204 39.8853150,-104.9872979 39.8853164,-104.9872638 39.8853172,-104.9872293 39.8853177,-104.9871829 39.8853172,-104.9869835 39.8853159,-104.9868645 39.8853136,-104.9867805 39.8853106,-104.9867088 39.8853068,-104.9866377 39.8852967,-104.9864649 39.8852919,-104.9863637 39.8852892,-104.9862851 39.8852809,-104.9860090 39.8852659,-104.9856347 39.8852632,-104.9855528 39.8852609,-104.9854710 39.8852593,-104.9853892 39.8852580,-104.9852957 39.8852546,-104.9848983 39.8852506,-104.9845473 39.8852476,-104.9843479 39.8852399,-104.9839013 39.8852381,-104.9837486 39.8852352,-104.9834201 39.8852337,-104.9833267 39.8852314,-104.9832333 39.8852287,-104.9831516 39.8852250,-104.9830581 39.8852102,-104.9827454 39.8852025,-104.9825264 39.8851988,-104.9824434 39.8851960,-104.9823957 39.8851918,-104.9823361 39.8851748,-104.9821265 39.8851674,-104.9820253 39.8851615,-104.9819248 39.8851571,-104.9818226 39.8851517,-104.9816479 39.8851478,-104.9814595 39.8851455,-104.9812954 39.8851398,-104.9807805 39.8851394,-104.9806881 39.8851397,-104.9806079 39.8851407,-104.9805280 39.8851428,-104.9804372 39.8851478,-104.9802894 39.8851626,-104.9799433 39.8851657,-104.9798494 39.8851678,-104.9797667 39.8851694,-104.9796721 39.8851705,-104.9795539 39.8851709,-104.9794235 39.8851707,-104.9793044 39.8851675,-104.9788810 39.8851655,-104.9782606 39.8851637,-104.9780708 39.8851618,-104.9779880 39.8851588,-104.9779053 39.8851560,-104.9778463 39.8851455,-104.9776572 39.8851429,-104.9775984 39.8851409,-104.9775398 39.8851391,-104.9774699 39.8851375,-104.9773771 39.8851351,-104.9771455 39.8851320,-104.9763144 39.8851316,-104.9758228 39.8851307,-104.9756941 39.8851277,-104.9754366 39.8851270,-104.9753196 39.8851273,-104.9751793 39.8851296,-104.9748288 39.8851295,-104.9746184 39.8851257,-104.9739288 39.8851241,-104.9733087 39.8851212,-104.9729694 39.8851194,-104.9726537 39.8851166,-104.9723385 39.8851160,-104.9722230 39.8851167,-104.9720742 39.8851236,-104.9716905 39.8851246,-104.9715960 39.8851247,-104.9715125 39.8851236,-104.9714170 39.8851197,-104.9712439 39.8851181,-104.9711428 39.8851152,-104.9707840 39.8851072,-104.9701572 39.8851012,-104.9695043 39.8851003,-104.9693756 39.8851002,-104.9692703 39.8851018,-104.9689663 39.8851019,-104.9688495 39.8851011,-104.9687331 39.8850988,-104.9685370 39.8850983,-104.9684460 39.8850986,-104.9683663 39.8851007,-104.9681321 39.8851005,-104.9679531 39.8850985,-104.9677745 39.8850931,-104.9674789 39.8850912,-104.9673504 39.8850902,-104.9672226 39.8850897,-104.9669324 39.8850888,-104.9667811 39.8850869,-104.9666184 39.8850818,-104.9662967 39.8850805,-104.9661609 39.8850803,-104.9660363 39.8850811,-104.9658995 39.8850824,-104.9657979 39.8850858,-104.9656281 39.8850866,-104.9655453 39.8850849,-104.9652472 39.8850850,-104.9647716 39.8850855,-104.9646204 39.8850879,-104.9642688 39.8850879,-104.9640461 39.8850801,-104.9628511 39.8850784,-104.9627338 39.8850733,-104.9625217 39.8850712,-104.9624040 39.8850619,-104.9615274 39.8850612,-104.9613754 39.8850615,-104.9610483 39.8850611,-104.9608615 39.8850563,-104.9602086 39.8850524,-104.9599575 39.8850450,-104.9596243 39.8850400,-104.9594639 39.8850369,-104.9593941 39.8850338,-104.9593355 39.8850277,-104.9592412 39.8850204,-104.9591468 39.8849991,-104.9589005 39.8849797,-104.9586677 39.8849574,-104.9584113 39.8849469,-104.9582844
+trips 78
+map 2 44 <parking <drive <drive <drive <drive:left <drive:left median >drive:left >drive:left >drive >drive >drive:through >parking
+map 44 58 <drive <drive <drive <drive:left median >drive:left >drive:left >drive >drive >drive:through >parking
+map 59 98 <drive <drive <drive <drive:through median >drive >drive >drive
+map 106 143 <drive:right <drive <drive <drive <drive:left median >drive >drive >drive >drive
+map 143 152 <drive:right <drive <drive <drive <drive:left median >drive >drive >drive >drive:through+right
+map 152 288 <drive <drive <drive <drive median >drive >drive >drive >drive:through+right
+map 288 344 <drive <drive <drive <drive median >drive:left+through >drive:through >drive:through >drive:right
+map 349 410 <drive <drive <drive median >drive:left >drive:through >drive:through >drive:through >drive:right >parking
+map 410 442 <drive <drive <drive median >shoulder >drive:left >drive:through >drive:through >drive:through >shoulder
+map 442 452 <drive <drive <drive median >drive:left >drive:through >drive:through >drive:through
+map 452 463 <shoulder <drive:through+right <drive:through <drive:through <drive:left <drive:left median >drive:left >drive:through >drive:through >drive:through
+map 463 568 <shoulder <drive:through+right <drive:through <drive:through <drive:left <drive:left median >drive >drive >drive:through+right
+map 568 601 <shoulder <drive <drive <drive median >drive >drive >drive:through+right
+map 601 676 <shoulder <drive <drive <drive median >drive:left+through >drive:through >drive:through >drive:right
+map 676 685 <shoulder <drive <drive <drive median >parking >drive:left >drive:through >drive:through >drive:through+right >parking
+map 685 738 <shoulder <drive <drive <drive median >drive:left >drive:left >drive:through >drive:through >drive:through+right >parking
+map 738 839 <shoulder <drive <drive <drive median >drive:left >drive:left >drive:through >drive:through >drive:through >drive:right >shoulder
+map 841 896 <shoulder <drive:through+right <drive:through <drive:through <drive:left <drive:left median >drive >drive >drive
+map 896 1033 <shoulder <drive:through+right <drive:through <drive:through <drive:left <drive:left median >drive >drive >drive >shoulder
+map 1033 1111 <shoulder <drive <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 1111 1150 <drive <drive <drive median >drive >drive >drive >shoulder
+map 1150 1234 <shoulder <drive <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 1234 1255 <shoulder <drive <drive <drive <shoulder median >drive >drive >drive >shoulder
+map 1255 1318 <shoulder <drive <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 1318 1352 <shoulder <drive <drive <drive median >drive >drive >drive >shoulder
+map 1352 1378 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive >shoulder
+map 1378 1390 <shoulder <drive <drive <drive median >shoulder >drive:left >drive >drive >drive >shoulder
+map 1390 1411 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive >drive
+map 1411 1455 <shoulder <drive <drive <drive median >drive:left >drive >drive >drive >drive:right
+map 1455 1496 <shoulder <drive <drive <drive:left median >drive >drive >drive >drive >shoulder
+map 1496 1551 <shoulder <drive <drive <drive:left median >drive >drive >drive >drive:right >shoulder
+map 1551 1631 <shoulder <drive <drive median >drive >drive >drive >drive:right >shoulder
+map 1631 1649 <shoulder <drive <drive median >drive >drive >drive >shoulder
+map 1649 1707 <shoulder <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 1707 1748 <shoulder <drive <drive median >drive >drive >drive >shoulder
+map 1748 1785 <shoulder <drive <drive median >drive >drive >drive >drive:right >shoulder
+map 1785 1839 <shoulder <drive <drive median >shoulder >drive >drive >drive >shoulder
+map 1839 1876 <shoulder <drive <drive median >drive >drive >drive >drive:right >shoulder
+map 1885 1898 <shoulder <drive <drive <drive:left <shoulder median >shoulder >drive >drive >drive >shoulder
+map 1900 1939 <shoulder <drive <drive <drive:left median >drive >drive >drive >shoulder
+map 1939 1949 <shoulder <drive <drive median >drive >drive >drive >shoulder
+map 1949 2134 <shoulder <drive <drive median >drive:left >drive >drive >shoulder
+map 2134 2221 <shoulder <drive <drive <drive:left median >drive:left >drive >drive >shoulder
+map 2221 2242 <shoulder <drive <drive <shoulder median >drive:left >drive >drive >shoulder
+map 2242 2324 <shoulder <drive <drive <drive:left median >drive:left >drive >drive >shoulder
+map 2324 2332 <shoulder <drive <drive <drive <shoulder median >shoulder >drive:left >drive >drive >shoulder
+map 2332 2352 <shoulder <drive <drive <drive <shoulder median >shoulder >drive >drive >shoulder
+map 2352 2447 <shoulder <drive <drive median >shoulder >drive >drive >shoulder
+map 2447 2458 <shoulder <drive <drive <drive:left median >shoulder >drive >drive >shoulder
+map 2458 2466 <shoulder <drive <drive <drive:left median >drive >drive
+map 2466 2502 <shoulder <drive <drive <drive:left median >drive:left >drive >drive >shoulder
