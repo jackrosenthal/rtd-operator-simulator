@@ -1040,10 +1040,6 @@ impl Corner<'_> {
         /// there have to brake for the bus, and the cost of each meter more.
         const SWERVE: f64 = 1.7;
         const BRAKING: f64 = 10.0;
-        /// Meters before the curb of the new street, up to which the bus is still
-        /// on the old one, even where the curb there already opens, e.g., for
-        /// another lane.
-        const CORNER: f64 = 12.0;
         let Self { curb, rooms, .. } = self;
         let ((p0, d0), (p1, d1)) = (self.turn.from, self.turn.to);
         let n = rear.len();
@@ -1058,8 +1054,9 @@ impl Corner<'_> {
             let nose = wheel + d * OVERHANG;
             far |= past_line(self.island, wheel) > -WHEEL || past_line(self.island, nose) > HANG;
             let past = (nose - curb.to.0).dot(d1);
+            // The curb of the old street may open early, e.g., for another lane.
             let along = |p: DVec2| (nose - p).dot(d0);
-            if along(curb.from.0) < 0.0 || along(curb.to.0) < -CORNER {
+            if along(curb.from.0) < 0.0 || along(curb.to.0) < -STOP_LINE {
                 let (p, side) = self.street(self.turn.meets + (nose - p0).dot(d0), true);
                 let off = (nose - p).dot(side);
                 let (over, other) = (off - rooms[0].lane, past_line(&self.limits[0], nose));
