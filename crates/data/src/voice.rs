@@ -413,8 +413,10 @@ impl Speaker {
         // Sentence punctuation stays; the feed's stray "St." does not.
         let base = word.trim_end_matches(['.', ',', '!', '?', ':']);
         let end = &word[base.len()..];
-        let end = if next.is_some_and(|n| n == "and") || end == ":" {
+        let end = if next.is_some_and(|n| n == "and") {
             ""
+        } else if end == ":" {
+            ","
         } else {
             end
         };
@@ -690,6 +692,7 @@ mod tests {
             ),
             ("Next stop,", "Next stop,"),
             ("and", "and."),
+            ("Attention: ramp", "Attention, ramp."),
         ] {
             assert_eq!(speaker.expand(text), expect, "{text}");
         }
