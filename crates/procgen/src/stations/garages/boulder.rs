@@ -18,7 +18,7 @@ use crate::props::Site;
 use crate::roofs::{self, Flat};
 
 /// Ribbed panels, and the smooth concrete around.
-const PANEL: Color = rgb(0x968471);
+const PANEL: Color = rgb(0xbba58d);
 const TRIM: Color = rgb(0xada08d);
 const YELLOW: Color = rgb(0xe9c33a);
 
