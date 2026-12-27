@@ -274,7 +274,7 @@ fn fountain(w: &mut Work, f: &Frame) {
     if w.far() {
         return;
     }
-    let steel = Skin::new(w.k.slab.mat, rgb(0x9da1a2));
+    let steel = w.iron(0x54585a);
     let mut rng = Rng::new(77);
     for r in 0..5 {
         for i in 0..16 {
@@ -284,7 +284,7 @@ fn fountain(w: &mut Work, f: &Frame) {
                 continue;
             }
             let g = stand(w, f, u, d);
-            w.b.disc(steel, g.at(0.0, 0.036, 0.0), Vec3::Z, 0.17, 12);
+            w.b.disc(steel, g.at(0.0, 0.036, 0.0), Vec3::Z, 0.13, 12);
             if !flows {
                 continue;
             }
