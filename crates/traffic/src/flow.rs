@@ -1320,7 +1320,9 @@ impl Traffic {
         }
         let at = self.drivers[i].course.lane(self.drivers[i].x);
         let at = at.map(|(s, l, left)| (s.clone(), l, s.lanes[l].line.len() - left));
-        self.drivers[i].trapped = at.is_some_and(|(s, l, x)| !self.open(&s, l, x));
+        // Cars which start out of a bus lane leave that lane soon.
+        self.drivers[i].trapped =
+            at.is_some_and(|(s, l, x)| s.lanes[l].kind == LaneKind::Bus || !self.open(&s, l, x));
         let d = &self.drivers[i];
         let v = &self.vehicles[i];
         if !d.trapped && !turn.is_multiple_of(5)
@@ -1461,7 +1463,7 @@ impl Traffic {
         let found = self
             .streets
             .all()
-            .flat_map(|s| s.car_lanes().map(move |l| (s, l)))
+            .flat_map(|s| (0..s.lanes.len()).map(move |l| (s, l)))
             .filter_map(|(s, l)| {
                 let line = &s.lanes[l].line;
                 let (at, aside) = line.project(front.truncate(), 0.0..line.len());
