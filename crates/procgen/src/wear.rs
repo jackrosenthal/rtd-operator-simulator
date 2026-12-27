@@ -40,6 +40,7 @@ impl Road<'_> {
 struct Brush<'a> {
     out: &'a mut MeshData,
     drape: &'a Drape<'a>,
+    plan: &'a markings::Plan,
     origin: DVec2,
 }
 
@@ -83,7 +84,8 @@ impl Brush<'_> {
             })
             .collect();
         for (i, w) in sides.windows(2).enumerate() {
-            if near(points[i].0) || near(points[i + 1].0) {
+            let [a, b] = [points[i].0, points[i + 1].0];
+            if (near(a) || near(b)) && !self.plan.renewed((a + b) / 2.0) {
                 let q = [w[0][0], w[1][0], w[1][1], w[0][1]];
                 self.drape.polygon(self.out, m, &q, LIFT, on_road);
             }
@@ -160,7 +162,12 @@ pub fn build(
         .map(|p| DVec2::new(p.pos[0] as f64, p.pos[1] as f64) - origin)
         .collect();
     if part == 0 {
-        let mut brush = Brush { out, drape, origin };
+        let mut brush = Brush {
+            out,
+            drape,
+            plan,
+            origin,
+        };
         for [a, b] in boulder::joints() {
             let (a, b) = (a - origin, b - origin);
             if near(a) || near(b) {
@@ -180,7 +187,12 @@ pub fn build(
             r: markings::rounded(Ribbon::new(&b.roads, ix, origin, &drift, |_| false), e),
             drift,
         };
-        let mut brush = Brush { out, drape, origin };
+        let mut brush = Brush {
+            out,
+            drape,
+            plan,
+            origin,
+        };
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
         let slab = crate::stations::poured(e);
         match e.surface {
@@ -207,7 +219,12 @@ pub fn build(
             grates(&mut brush, &road, &mut dice, m);
         }
     }
-    let mut brush = Brush { out, drape, origin };
+    let mut brush = Brush {
+        out,
+        drape,
+        plan,
+        origin,
+    };
     for line in median::feet(b, part, origin) {
         swept(&mut brush, &line, m);
     }
@@ -496,7 +513,9 @@ fn repairs(
         let at = |k: usize, o: f64| road.at(a + (b - a) * k as f64 / n as f64, o).0;
         for k in 0..n {
             let q = [at(k, from), at(k + 1, from), at(k + 1, to), at(k, to)];
-            if q.iter().any(|p| near(*p)) {
+            let middle = q.iter().sum::<DVec2>() / 4.0;
+            let renewed = q.iter().chain([&middle]).any(|p| brush.plan.renewed(*p));
+            if q.iter().any(|p| near(*p)) && !renewed {
                 brush.polygon(m.patch, &q, [shade, shade, shade, 0.95], LIFT);
             }
         }

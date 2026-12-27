@@ -214,6 +214,15 @@ impl Plan {
         }
     }
 
+    /// Whether new asphalt covers this place in a junction.
+    pub fn renewed(&self, p: DVec2) -> bool {
+        self.squares.iter().any(|s| {
+            let next = s.outline.iter().cycle().skip(1);
+            let mut sides = s.outline.iter().zip(next);
+            sides.all(|(&a, &b)| (b - a).perp_dot(p - a) >= 0.0)
+        })
+    }
+
     /// Meters at the start and the end of an edge which junctions take.
     pub fn taken(&self, e: EdgeIx) -> [f64; 2] {
         [true, false].map(|at_from| self.end(e, at_from).clear)
