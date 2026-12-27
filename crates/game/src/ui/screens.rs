@@ -337,7 +337,7 @@ pub fn extras(ui: &mut Ui, scenic: &Scenic<'_>) -> (bool, Option<ExtrasChoice>) 
             }
             ui.horizontal(|ui| {
                 ui.add_space(24.0);
-                ui.label(theme::muted(line).size(15.0));
+                ui.label(RichText::new(line).color(TEXT).size(16.0));
             });
             ui.add_space(12.0);
         }
