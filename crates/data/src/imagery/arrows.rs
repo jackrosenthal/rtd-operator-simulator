@@ -75,6 +75,16 @@ static LEFT: LazyLock<Vec<f32>> = LazyLock::new(|| {
     out
 });
 
+/// Cells of the template with paint, among all and among every other.
+static PAINT: LazyLock<[Vec<(usize, usize)>; 2]> = LazyLock::new(|| {
+    [1, 2].map(|skip| {
+        let cells = (0..TALL)
+            .step_by(skip)
+            .flat_map(|r| (0..WIDE).step_by(skip).map(move |c| (r, c)));
+        cells.filter(|(r, c)| LEFT[r * WIDE + c] > 0.6).collect()
+    })
+});
+
 /// Brightness of a street against the ground around: rows along the street, and
 /// columns from left to right.
 struct Grid {
@@ -119,31 +129,41 @@ impl Grid {
 
     /// Likeness to the template at a place, from every `skip`th cell.
     fn likeness(&self, at: (usize, usize), left: bool, forward: bool, skip: usize) -> f32 {
+        let sign = if forward { 1 } else { -1 };
+        // Cell under a row and a column of the left arrow.
+        let cell = |r: usize, c: usize| {
+            let c = if left { c } else { WIDE - 1 - c };
+            let r = at.0 as i32 + sign * (TALL as i32 / 2 - r as i32);
+            let c = at.1 as i32 + sign * (c as i32 - WIDE as i32 / 2);
+            (r, c)
+        };
+        let inside = |(r, c): (i32, i32)| {
+            (0..self.rows as i32).contains(&r) && (0..self.cols as i32).contains(&c)
+        };
+        if !inside(cell(0, 0)) || !inside(cell(TALL - 1, WIDE - 1)) {
+            return 0.0;
+        }
+        let value = |r, c| {
+            let (r, c) = cell(r, c);
+            self.v[r as usize * self.cols + c as usize]
+        };
+        // Faint patterns in the asphalt are no paint, and most places are bare.
+        let paint = &PAINT[skip - 1];
+        let lit: f32 = paint.iter().map(|&(r, c)| value(r, c)).sum();
+        if lit < 0.1 * paint.len() as f32 {
+            return 0.0;
+        }
         let (mut n, mut a, mut b, mut aa, mut bb, mut ab) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-        let (mut on, mut lit) = (0.0, 0.0);
         for r in (0..TALL).step_by(skip) {
             for c in (0..WIDE).step_by(skip) {
-                let t = LEFT[r * WIDE + if left { c } else { WIDE - 1 - c }];
-                let ahead = TALL as i32 / 2 - r as i32;
-                let right = c as i32 - WIDE as i32 / 2;
-                let Some(v) = self.at(at, ahead, right, forward) else {
-                    return 0.0;
-                };
+                let (t, v) = (LEFT[r * WIDE + c], value(r, c));
                 n += 1.0;
                 a += v;
                 b += t;
                 aa += v * v;
                 bb += t * t;
                 ab += v * t;
-                if t > 0.6 {
-                    on += 1.0;
-                    lit += v;
-                }
             }
-        }
-        // Faint patterns in the asphalt are no paint.
-        if lit < 0.1 * on {
-            return 0.0;
         }
         let spread = ((aa - a * a / n) * (bb - b * b / n)).sqrt();
         (ab - a * b / n) / spread.max(1e-6)

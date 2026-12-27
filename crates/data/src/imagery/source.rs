@@ -4,9 +4,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::{Cursor, Read, Seek, SeekFrom};
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
@@ -14,6 +15,7 @@ use flate2::read::ZlibDecoder;
 use glam::{DVec2, IVec2};
 use image::codecs::jpeg::JpegEncoder;
 use image::{GrayImage, RgbaImage};
+use lru::LruCache;
 use rayon::prelude::*;
 use rtd_core::geo;
 use serde::{Deserialize, Serialize};
@@ -53,7 +55,7 @@ const CACHE_LIMIT: u64 = 100 << 30;
 /// Part of a source's pixel lattice, with infrared in the alpha channel.
 struct Piece {
     corner: IVec2,
-    image: RgbaImage,
+    image: Arc<RgbaImage>,
 }
 
 /// Pieces which cover a window, and how to find a place in them.
@@ -249,6 +251,24 @@ fn load(path: &Path) -> Option<RgbaImage> {
     Some(image)
 }
 
+/// Blocks read last.  A DRAPP block takes 4.5 MB.
+static BLOCKS: LazyLock<Mutex<LruCache<PathBuf, Arc<RgbaImage>>>> =
+    LazyLock::new(|| Mutex::new(LruCache::new(const { NonZeroUsize::new(128).unwrap() })));
+
+fn recent(path: &Path) -> Option<Arc<RgbaImage>> {
+    BLOCKS.lock().expect("a block").get(path).cloned()
+}
+
+fn block(path: &Path) -> Option<Arc<RgbaImage>> {
+    if let Some(image) = recent(path) {
+        return Some(image);
+    }
+    let image = Arc::new(load(path)?);
+    let mut blocks = BLOCKS.lock().expect("a block");
+    blocks.put(path.to_owned(), image.clone());
+    Some(image)
+}
+
 /// Runs downloads side by side.
 pub fn pooled<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     static POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
@@ -307,13 +327,18 @@ pub(super) fn drapp_index(dir: &Path) -> Result<Vec<(String, f64, DVec2)>> {
 }
 
 /// Names of the 3 in DRAPP files by column and row of the lattice.
-fn drapp_files(dir: &Path) -> Result<HashMap<(i32, i32), String>> {
+fn drapp_files(dir: &Path) -> Result<&'static HashMap<(i32, i32), String>> {
+    static FILES: OnceLock<HashMap<(i32, i32), String>> = OnceLock::new();
+    if let Some(files) = FILES.get() {
+        return Ok(files);
+    }
     let place = |(name, feet, corner): (String, f64, DVec2)| {
         let q = (corner - DRAPP_ORIGIN) / DRAPP_FEET / f64::from(DRAPP_SIZE);
         // Files with 6 in and 1 ft pixels cover more ground than one cell.
         (feet == DRAPP_FEET).then_some(((q.x.round() as i32, (-q.y).round() as i32), name))
     };
-    Ok(drapp_index(dir)?.into_iter().filter_map(place).collect())
+    let files = drapp_index(dir)?.into_iter().filter_map(place).collect();
+    Ok(FILES.get_or_init(|| files))
 }
 
 /// Offset of the first pixel of a DRAPP file, which holds uncompressed rows of
@@ -358,12 +383,33 @@ fn drapp(dir: &Path, lo: IVec2, hi: IVec2) -> Result<Vec<Piece>> {
             rows.entry(key).or_default().push(x.rem_euclid(per));
         }
     }
+    let short = |name: &'static str| name.rsplit('/').next().unwrap_or(name);
+    let path = |name: &'static str, r: i32, c: i32| {
+        let file = format!("{r}-{c}.jpg");
+        dir.join("blocks").join(short(name)).join(file)
+    };
+    let corner =
+        |i: i32, j: i32, r: i32, c: i32| IVec2::new(i * per + c, j * per + r) * DRAPP_BLOCK;
+    let rows: Vec<_> = rows
+        .into_iter()
+        .filter_map(|((i, j, r), cols)| Some((files.get(&(i, j))?.as_str(), i, j, r, cols)))
+        .collect();
+    let ready = rows.iter().flat_map(|(name, i, j, r, cols)| {
+        cols.iter().map(move |&c| {
+            Some(Piece {
+                corner: corner(*i, *j, *r, c),
+                image: recent(&path(name, *r, c))?,
+            })
+        })
+    });
+    if let Some(pieces) = ready.collect::<Option<Vec<_>>>() {
+        return Ok(pieces);
+    }
     let pieces: Vec<Vec<Piece>> = pooled(|| {
         rows.into_par_iter()
-            .filter_map(|((i, j, r), cols)| Some((files.get(&(i, j))?, i, j, r, cols)))
             .map(|(name, i, j, r, cols)| {
-                let short = name.rsplit('/').next().unwrap_or(name);
-                let path = |c: i32| dir.join("blocks").join(short).join(format!("{r}-{c}.jpg"));
+                let short = short(name);
+                let path = |c: i32| path(name, r, c);
                 let missing: Vec<i32> = cols
                     .iter()
                     .copied()
@@ -407,9 +453,11 @@ fn drapp(dir: &Path, lo: IVec2, hi: IVec2) -> Result<Vec<Piece>> {
                 cols.par_iter()
                     .map(|&c| {
                         let image =
-                            load(&path(c)).with_context(|| format!("{short}: bad block"))?;
-                        let corner = IVec2::new(i * per + c, j * per + r) * DRAPP_BLOCK;
-                        Ok(Piece { corner, image })
+                            block(&path(c)).with_context(|| format!("{short}: bad block"))?;
+                        Ok(Piece {
+                            corner: corner(i, j, r, c),
+                            image,
+                        })
                     })
                     .collect()
             })
@@ -616,7 +664,7 @@ fn naip_window(dir: &Path, f: &NaipFile, level: u32, lo: IVec2, hi: IVec2) -> Re
             .map(|t| {
                 let path = own.join(format!("{level}-{}-{}.jpg", t.x, t.y));
                 let corner = corner + *t * size;
-                if let Some(image) = load(&path) {
+                if let Some(image) = block(&path) {
                     return Ok(Piece { corner, image });
                 }
                 let i = t.y as u32 * across + t.x as u32;
@@ -631,6 +679,7 @@ fn naip_window(dir: &Path, f: &NaipFile, level: u32, lo: IVec2, hi: IVec2) -> Re
                 }
                 let image = RgbaImage::from_raw(tw, th, v).context("expected four bands")?;
                 store_block(&path, &image)?;
+                let image = Arc::new(image);
                 Ok(Piece { corner, image })
             })
             .collect()
@@ -656,7 +705,7 @@ fn esri(dir: &Path, level: u32, lo: IVec2, hi: IVec2) -> Result<Vec<Piece>> {
                 let image = image::load(Cursor::new(fs::read(&path)?), image::ImageFormat::Jpeg)?;
                 Ok(Piece {
                     corner: *t * ESRI_TILE,
-                    image: image.into_rgba8(),
+                    image: Arc::new(image.into_rgba8()),
                 })
             })
             .collect()

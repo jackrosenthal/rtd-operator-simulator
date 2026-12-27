@@ -357,9 +357,8 @@ impl Reader<'_> {
         street.doubt = (large && !known).then_some(self.tuning.doubt);
         street.turn_lane = self.tuning.turn_lane;
         street.parted = parted;
-        let lay = |lanes: &[Lane], w: &Window| {
-            let stripes = w.stripes();
-            let marks = w.marks(&stripes);
+        let lay = |lanes: &[Lane], w: &Window, stripes: &[Stripe]| {
+            let marks = w.marks(stripes);
             let street = Street {
                 shared: w.shared,
                 ..street
@@ -419,6 +418,7 @@ impl Reader<'_> {
                 .min_by(|a, b| a.1.total_cmp(b.1))
                 .map_or((0, 0.0), |x| (x.0, *x.1));
             let mut came = Vec::new();
+            let stripes = w.stripes();
             for (k, t) in tries.iter().enumerate() {
                 if least + self.tuning.change < cost[k] {
                     cost[k] = least + self.tuning.change;
@@ -427,7 +427,7 @@ impl Reader<'_> {
                     came.push(k);
                 }
                 // Lanes which do not fit are bad, and yet a flare is no change.
-                let fit = lay(&t.lanes, w).map_or(12.0, |l| l.cost.min(12.0));
+                let fit = lay(&t.lanes, w, &stripes).map_or(12.0, |l| l.cost.min(12.0));
                 cost[k] += (fit + t.edits) * (w.to - w.from) / CYCLE / 3.0;
             }
             back.push(came);
@@ -472,6 +472,7 @@ impl Reader<'_> {
             let Some(w) = Window::joined(&all[a..b]) else {
                 continue;
             };
+            let stripes = w.stripes();
             let mut kinds = tries[way[a]].lanes.clone();
             if w.to - w.from < SPOTS {
                 let lone = |left: bool| {
@@ -487,7 +488,7 @@ impl Reader<'_> {
                 if left {
                     less.remove(0);
                 }
-                if lay(&less, &w).is_some() {
+                if lay(&less, &w, &stripes).is_some() {
                     kinds = less;
                 }
             }
@@ -506,11 +507,10 @@ impl Reader<'_> {
                 continue;
             }
             let t = &tries[way[a]];
-            let Some(best) = lay(&kinds, &w) else {
+            let Some(best) = lay(&kinds, &w, &stripes) else {
                 continue;
             };
             let mut lanes = best.lanes;
-            let stripes = w.stripes();
             let (found, needed) = layout::support(&lanes, e.class, &stripes, w.median.is_some());
             let covered = w.paint.meters() > (w.to - w.from) * 0.25;
             let read = covered && found as f64 >= needed as f64 * self.tuning.trust;
@@ -534,20 +534,12 @@ impl Reader<'_> {
             for l in &mut stay {
                 l.turns = 0;
             }
-            let kept = lay(
-                &stay,
-                &Window {
-                    arrows: vec![],
-                    ..w.clone()
-                },
-            );
-            let bare = lay(
-                &kinds,
-                &Window {
-                    arrows: vec![],
-                    ..w.clone()
-                },
-            );
+            let unmarked = Window {
+                arrows: vec![],
+                ..w.clone()
+            };
+            let kept = lay(&stay, &unmarked, &stripes);
+            let bare = lay(&kinds, &unmarked, &stripes);
             let gain = match (kept, bare) {
                 (Some(k), Some(b)) => k.cost - b.cost - t.edits,
                 _ => 99.0,
@@ -709,7 +701,12 @@ pub fn run(
         ways,
         curbs: Curbs::new(&pavement::load(data)?, &near),
     };
-    let chains = chains(&survey, &take);
+    let mut chains = chains(&survey, &take);
+    // Neighbors in turn, since they share photos.
+    chains.sort_by_cached_key(|c| {
+        let p = survey.lines[c[0]][0] / 250.0;
+        (p.x.floor() as i32, p.y.floor() as i32)
+    });
     info!("{} stretches", chains.len());
     // Threads of their own, because a rayon worker that waits for the pool that
     // downloads would start on the next stretch, and nest without end.

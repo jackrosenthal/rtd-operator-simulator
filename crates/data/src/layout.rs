@@ -1,6 +1,8 @@
 //! Chooses the lanes that best explain the curbs and the paint of a street,
 //! starting from the lanes that OpenStreetMap gives.
 
+use std::cell::OnceCell;
+
 use rtd_core::world::*;
 
 use crate::imagery::arrows::Arrow;
@@ -159,6 +161,8 @@ struct Paint<'a> {
     median: Option<(f64, f64)>,
     /// Whether anyone looked for paint.
     seen: bool,
+    /// What paint gains along the street's width, by the border expected.
+    gains: [OnceCell<Vec<f64>>; 6],
 }
 
 fn weight(s: &Stripe) -> f64 {
@@ -238,6 +242,8 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
             })
             .collect()
     };
+    let limits =
+        |w: &(f64, f64, f64, f64)| ((w.2 / GRID).round() as usize, (w.3 / GRID).round() as usize);
     let arrows: Vec<(usize, &Arrow)> = paint
         .arrows
         .iter()
@@ -249,7 +255,7 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
     for (k, &(mean, sd, lo, hi)) in spec.iter().enumerate() {
         let mut next = vec![f64::INFINITY; n + 1];
         let mut from = vec![0u16; n + 1];
-        let (lo, hi) = ((lo / GRID).round() as usize, (hi / GRID).round() as usize);
+        let (lo, hi) = limits(&(mean, sd, lo, hi));
         // A lane may take up much room at the curb, where the paint shows no
         // parking.
         let wide = paint.seen && (k == 0 || k == last) && travels(lanes[k].kind);
@@ -263,34 +269,52 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
             let raised = [k, k + 1]
                 .into_iter()
                 .any(|k| lanes[k].kind == LaneKind::Median && paint.median.is_some());
-            (gain(&b), if raised { 0.0 } else { b.bare })
+            let style = b.solid.map_or(0, |s| 1 + usize::from(s));
+            let gains = &paint.gains[2 * style + usize::from(b.yellow)];
+            (
+                gains.get_or_init(|| gain(&b)),
+                if raised { 0.0 } else { b.bare },
+            )
         });
         let raised = paint
             .median
             .filter(|_| lanes[k].kind == LaneKind::Median)
             .map(|m| (m.0 / GRID, m.1 / GRID));
-        for end in lo..=n {
-            if k == last && end != n {
-                continue;
-            }
+        let unusual: Vec<f64> = (lo..=hi)
+            .map(|w| {
+                let off = w as f64 * GRID - mean;
+                let z = off / if off > 0.0 { above } else { sd };
+                // Far misses count in proportion.
+                if z.abs() < 2.0 {
+                    z * z / 2.0
+                } else {
+                    2.0 * z.abs() - 2.0
+                }
+            })
+            .collect();
+        let pointed: Vec<(usize, f64)> = arrows
+            .iter()
+            .map(|(x, a)| (*x, arrow(&lanes[k], a)))
+            .collect();
+        // Leave room for the other lanes.
+        let (least, most) = spec[k + 1..]
+            .iter()
+            .map(limits)
+            .fold((0, 0), |s, w| (s.0 + w.0, s.1 + w.1));
+        for end in lo.max(n.saturating_sub(most))..=n.saturating_sub(least) {
             for w in lo..=hi.min(end) {
                 let start = best[end - w];
                 if start.is_finite() {
-                    let off = w as f64 * GRID - mean;
-                    let z = off / if off > 0.0 { above } else { sd };
-                    // Far misses count in proportion.
                     let c = start
                         + if let Some((a, b)) = raised {
                             ((end - w) as f64 - a).abs() + (end as f64 - b).abs()
-                        } else if z.abs() < 2.0 {
-                            z * z / 2.0
                         } else {
-                            2.0 * z.abs() - 2.0
+                            unusual[w - lo]
                         }
-                        + arrows
+                        + pointed
                             .iter()
                             .filter(|(x, _)| end - w < *x && *x <= end)
-                            .map(|(_, a)| arrow(&lanes[k], a))
+                            .map(|(_, cost)| cost)
                             .sum::<f64>();
                     if c < next[end] {
                         next[end] = c;
@@ -298,14 +322,14 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
                     }
                 }
             }
-            if let Some((gain, bare)) = &edge
+            if let Some((gain, bare)) = edge
                 && next[end].is_finite()
             {
                 let g = gain[end];
                 next[end] += if g > 0.4 {
                     -g
                 } else if paint.seen {
-                    *bare
+                    bare
                 } else {
                     0.0
                 };
@@ -481,6 +505,7 @@ pub fn lay(lanes: &[Lane], width: f64, street: Street, marks: Marks) -> Option<L
         arrows: marks.arrows,
         median: marks.median,
         seen: true,
+        gains: Default::default(),
     };
     let (w, cost) = place(lanes, width, street.class, &paint)?;
     Some(Layout {
@@ -567,6 +592,7 @@ pub fn options(
         arrows: marks.map_or(&[], |m| m.arrows),
         median: marks.and_then(|m| m.median),
         seen,
+        gains: Default::default(),
     };
     let Some(first) = lanes.iter().position(|l| travels(l.kind)) else {
         return vec![];
