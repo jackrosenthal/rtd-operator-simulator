@@ -338,7 +338,8 @@ fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
     out.uv = v.uv;
     out.color = v.color;
     out.sky = f32(v.material >> 16u & 255u) / 255.0;
-    out.indoor = f32(v.material >> 25u);
+    // Interpolation may round down, and pixels below 1 are outdoors.
+    out.indoor = f32(v.material >> 25u) * 1.01;
     if inst.figure != NONE && figures[inst.figure].sky < 1.0 {
         out.sky *= figures[inst.figure].sky;
         // The whole of every lamp, as nobody bakes a moving figure.
