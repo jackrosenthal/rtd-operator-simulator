@@ -386,7 +386,7 @@ sources = [
   "reference-images/cu-boulder-broadway/broadway-116.jpg",
   "reference-images/cu-boulder-broadway/broadway-120.jpg",
 ]
-side = "BrickRed 7a4c42"
+side = "BrickRed 694c46"
 coping = "Paint 3a3b3d"
 part = [
   # The glass bridge.
@@ -399,7 +399,7 @@ part = [
 [[building.front]]
 lines = [[[-23658.3, 28587.7], [-23658.4, 28635.2]]]
 v = [0.0, 15.3]
-walls = [[8.2, "Paint 3b3d41"], [15.4, "BrickRed 7a4c42"]]
+walls = [[8.2, "Paint 3b3d41"], [15.4, "BrickRed 694c46"]]
 rows = [
   { at = [8.0, 11.0, 15.0, 18.0, 22.0, 25.0, 29.0, 32.0, 36.0, 39.0, 43.0, 46.0], v = 12.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
   { at = [8.0, 11.0, 15.0, 18.0, 22.0, 25.0, 29.0, 32.0, 36.0, 39.0, 43.0, 46.0], v = 9.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
@@ -410,7 +410,7 @@ bands = [{ v = 15.0, steps = [[0.3, 0.06]], finish = "Paint 3a3b3d" }]
 [[building.front]]
 lines = [[[-23657.8, 28556.5], [-23657.9, 28584.5]]]
 v = [0.0, 15.3]
-walls = [[8.2, "Paint 3b3d41"], [15.4, "BrickRed 7a4c42"]]
+walls = [[8.2, "Paint 3b3d41"], [15.4, "BrickRed 694c46"]]
 rows = [
   { at = { n = 4, each = 2, step = 3.0 }, v = 12.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
   { at = { n = 4, each = 2, step = 3.0 }, v = 9.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
@@ -421,7 +421,7 @@ bands = [{ v = 15.0, steps = [[0.3, 0.06]], finish = "Paint 3a3b3d" }]
 [[building.front]]
 lines = [[[-23672.5, 28556.5], [-23657.8, 28556.5]], [[-23700.0, 28554.3], [-23685.5, 28554.3]]]
 v = [0.0, 15.3]
-walls = [[7.6, "Paint 3b3d41"], [15.4, "BrickRed 7a4c42"]]
+walls = [[7.6, "Paint 3b3d41"], [15.4, "BrickRed 694c46"]]
 rows = [
   { at = { n = 2, each = 2, step = 3.0 }, v = 12.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
   { at = { n = 2, each = 2, step = 3.0 }, v = 9.0, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14, hood = { finish = "Paint 34363a", thick = 0.22 } },
@@ -482,14 +482,14 @@ address = "1247 Pleasant Street"
 evidence = """A photo from Broadway shows the blank wall with the raised pattern and
 the sign.  The windows toward the north are assumed."""
 sources = ["reference-images/cu-boulder-broadway/broadway-120.jpg"]
-side = "BrickRed 7a4c42"
+side = "BrickRed 694c46"
 coping = "Paint 3a3b3d"
 part = [{ at = [-23666.0, 28640.0], fronts = true, bare = true, height = 13.4, parapet = 0.3 }]
 
 [[building.front]]
 lines = [[[-23657.8, 28635.2], [-23657.8, 28644.7]]]
 v = [0.0, 13.4]
-walls = [[13.5, "BrickRed 7a4c42"]]
+walls = [[13.5, "BrickRed 694c46"]]
 panels = [{ u = [0.0, 1.2], v = [0.0, 13.4], out = 0.06, finish = "Paint 4a4d51" }]
 rods = [
   { at = [3.6, 4.7, 5.8, 6.9], from = [7.9, 0.02], to = [9.65, 0.02], lean = 1.1, r = 0.06, finish = "BrickRed 5c3a33" },
@@ -503,7 +503,7 @@ rails = [{ at = [4.75], w = 9.4, v = 13.4, out = -0.3, bar = "3a3c3e", glass = t
 [[building.front]]
 lines = [[[-23657.8, 28644.7], [-23675.4, 28644.7]]]
 v = [0.0, 13.4]
-walls = [[13.5, "BrickRed 7a4c42"]]
+walls = [[13.5, "BrickRed 694c46"]]
 rows = [
   { at = { n = 5 }, v = 9.8, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14 },
   { at = { n = 5 }, v = 6.8, w = 2.0, h = 2.1, frame = "2e3033", lights = [2, 1], recess = 0.14 },
@@ -521,7 +521,7 @@ coping = "Paint 34363a"
 part = [
   { at = [-23655.0, 28570.0], fronts = true, blind = true, bare = true, height = 4.4, parapet = 0.2 },
   { at = [-23675.0, 28556.0], blind = true, bare = true, height = 4.4, parapet = 0.2 },
-  { at = [-23675.6, 28600.0], blind = true, bare = true, side = "BrickRed 7a4c42" },
+  { at = [-23675.6, 28600.0], blind = true, bare = true, side = "BrickRed 694c46" },
 ]
 
 [[building.front]]
