@@ -23,7 +23,7 @@ struct CrossingLog {
     speed: f64,
     stopped: bool,
     gated: bool,
-    quiet: bool,
+    quiet: Option<bool>,
 }
 
 struct RedHold {
@@ -397,7 +397,7 @@ impl Rail {
                 .tag("speed_over_60", fast)
                 .tag("speed_60_or_less", !fast),
         ));
-        if log.quiet {
+        if log.quiet == Some(true) {
             out.push(Check::new(
                 "quiet_zone_crossing",
                 Facts::new()

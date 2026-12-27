@@ -1990,7 +1990,7 @@ impl Sim {
                         .is_some_and(|s| s.crossing_active(course.at(c.end).0)),
                     stop_exempt: c.exempt,
                     gated: c.gated,
-                    quiet_zone: false,
+                    quiet_zone: None,
                 });
             entered = near
                 .iter()
@@ -2034,6 +2034,10 @@ impl Sim {
             if self.hook.is_none() && rear_gap.is_finite() {
                 self.events.push(Event::RightTurnMade { rear_gap });
             }
+        }
+
+        if self.rail() {
+            around.crossing = self.rail_crossing();
         }
 
         self.shoulder = self.street.as_ref().and_then(|street| {
@@ -2164,6 +2168,23 @@ impl Sim {
         }
         let speed = self.speed().abs();
         self.enforcer.step(speed, allowed, &self.controls);
+    }
+
+    /// The grade crossing ahead of the train.
+    fn rail_crossing(&self) -> Option<Crossing> {
+        /// Meters between a crossing of the map and the point in the list.
+        const SAME: f64 = 60.0;
+        let (ahead, c) = self.street.as_ref()?.traffic.crossing_ahead()?;
+        let at = c.position.truncate();
+        let quiet = &self.schedule.curated.quiet_crossings;
+        Some(Crossing {
+            id: ahead.crossing,
+            distance: ahead.distance as f32,
+            warning_active: c.active || c.gates > 0.05,
+            stop_exempt: true,
+            gated: c.gated,
+            quiet_zone: quiet.iter().any(|q| q.distance(at) < SAME).then_some(true),
+        })
     }
 
     fn rail_scene(&self) -> RailScene {

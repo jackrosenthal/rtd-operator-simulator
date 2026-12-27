@@ -180,6 +180,8 @@ pub struct Curated {
     pub rail_platforms: FxHashMap<String, Vec<RailPlatform>>,
     pub rail_speeds: Vec<SpeedLimit>,
     pub speed_signs: Vec<SurveyedSign>,
+    /// Grade crossings which a source names as a quiet zone.
+    pub quiet_crossings: Vec<DVec2>,
     /// Fleet numbers kept at a garage.
     pub(crate) rosters: FxHashMap<(GarageIx, SpecIx), Vec<u32>>,
     /// Rail cars which never enter service.
@@ -250,6 +252,26 @@ struct RailFile {
     estimate: Vec<SpeedRow>,
     speed_sign: Vec<SurveyedSign>,
     yard: Vec<YardRow>,
+    crossings: CrossingRows,
+}
+
+#[derive(Default, Deserialize)]
+struct CrossingRows {
+    list: Vec<CrossingRow>,
+}
+
+#[derive(Deserialize)]
+struct CrossingRow {
+    lat: f64,
+    lon: f64,
+    /// `true`, or `"unverified"`.
+    quiet_zone: Option<toml::Value>,
+}
+
+impl CrossingRow {
+    fn quiet(&self) -> bool {
+        self.quiet_zone == Some(toml::Value::Boolean(true))
+    }
 }
 
 #[derive(Default, Deserialize)]
@@ -474,6 +496,8 @@ impl Curated {
                     }));
             }
         }
+        let quiet = file.crossings.list.iter().filter(|c| c.quiet());
+        self.quiet_crossings = quiet.map(|c| point([c.lat, c.lon])).collect();
         for y in file.yard {
             // A yard without a position cannot place a pull-out.
             let (Some(lat), Some(lon)) = (y.lat, y.lon) else {

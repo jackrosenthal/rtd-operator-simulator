@@ -354,7 +354,7 @@ fn cross(r: &mut Rig, stop_short: Option<f64>, active: bool) {
         warning_active: active,
         stop_exempt: false,
         gated: true,
-        quiet_zone: false,
+        quiet_zone: None,
     });
     let rail = r.x + 120.0;
     r.drive(rail - 70.0, 20.0, false);
@@ -393,7 +393,7 @@ fn an_exempt_crossing_needs_no_stop() {
         warning_active: false,
         stop_exempt: true,
         gated: true,
-        quiet_zone: false,
+        quiet_zone: None,
     });
     r.drive(r.x + 120.0, 28.0, false);
     assert_eq!(r.broken(), [""; 0]);

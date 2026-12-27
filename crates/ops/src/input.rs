@@ -129,8 +129,8 @@ pub struct Crossing {
     /// business district removes the duty to stop.
     pub stop_exempt: bool,
     pub gated: bool,
-    /// Trains do not sound the horn.
-    pub quiet_zone: bool,
+    /// Trains do not sound the horn.  `None` where no source tells.
+    pub quiet_zone: Option<bool>,
 }
 
 /// The scene at a stop of the current trip.

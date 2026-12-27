@@ -126,7 +126,7 @@ fn a_red_signal_needs_permission() {
 
 /// Crosses at 25 mph, and sounds blasts of the given lengths, which end in
 /// the crossing.
-fn cross(class: VehicleClass, blasts: &[f64], quiet_zone: bool) -> Vec<String> {
+fn cross(class: VehicleClass, blasts: &[f64], quiet_zone: Option<bool>) -> Vec<String> {
     let mut r = train(class);
     leave(&mut r, 40.0);
     r.around.crossing = Some(Crossing {
@@ -154,13 +154,21 @@ fn cross(class: VehicleClass, blasts: &[f64], quiet_zone: bool) -> Vec<String> {
 fn the_horn_pattern_ends_in_the_crossing() {
     use VehicleClass::*;
     let good = [4.0, 4.0, 0.5, 4.5];
-    assert_eq!(cross(CommuterRail, &good, false), [""; 0]);
-    assert_eq!(
-        cross(CommuterRail, &[4.0, 4.0], false),
-        ["cr-crossing-horn"]
-    );
-    assert_eq!(cross(CommuterRail, &[], true), [""; 0]);
-    assert_eq!(cross(CommuterRail, &good, true), ["cr-quiet-zone"]);
+    let loud = Some(false);
+    assert_eq!(cross(CommuterRail, &good, loud), [""; 0]);
+    assert_eq!(cross(CommuterRail, &[4.0, 4.0], loud), ["cr-crossing-horn"]);
+    assert_eq!(cross(CommuterRail, &[], Some(true)), [""; 0]);
+    assert_eq!(cross(CommuterRail, &good, Some(true)), ["cr-quiet-zone"]);
+}
+
+#[test]
+fn nobody_judges_the_horn_where_a_quiet_zone_is_unconfirmed() {
+    use VehicleClass::*;
+    for class in [LightRail, CommuterRail] {
+        for blasts in [&[][..], &[4.0], &[4.0, 4.0, 0.5, 4.5]] {
+            assert_eq!(cross(class, blasts, None), [""; 0]);
+        }
+    }
 }
 
 #[test]

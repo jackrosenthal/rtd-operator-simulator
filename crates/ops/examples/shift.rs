@@ -171,7 +171,7 @@ fn main() {
         warning_active: false,
         stop_exempt: false,
         gated: true,
-        quiet_zone: false,
+        quiet_zone: Some(false),
     });
     r.serve(1, 2);
     r.around.crossing = None;
