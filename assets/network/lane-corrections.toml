@@ -464,6 +464,7 @@ street = "14th Street"
 from = [40.016340, -105.276657]
 to = [40.016231, -105.276621]
 lanes = "<drive 4.0 >drive 5.4"
+rebuilt = true
 source = "Esri, October 2025"
 place = "Boulder, at Canyon Boulevard: rebuilt in 2025"
 
@@ -472,6 +473,7 @@ street = "14th Street"
 from = [40.016231, -105.276621]
 to = [40.015730, -105.276453]
 lanes = "<drive 3.6 >drive 5.7"
+rebuilt = true
 source = "Esri, October 2025"
 place = "Boulder, Canyon Boulevard to Gate S: rebuilt in 2025, without parking"
 
@@ -480,6 +482,7 @@ street = "14th Street"
 from = [40.015730, -105.276453]
 to = [40.015211, -105.276279]
 lanes = "<drive 4.4 >drive 4.9"
+rebuilt = true
 source = "Esri, October 2025"
 place = "Boulder, Gate S to Arapahoe Avenue: rebuilt in 2025, without parking"
 

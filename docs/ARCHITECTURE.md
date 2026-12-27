@@ -222,11 +222,11 @@ OpenStreetMap gives the lanes, and three later sources correct them, in order:
 
 1. `assets/network/lanes-surveyed.tsv`: paint in aerial photos from 2022, along
    the streets that buses use, except freeways.  `rtd-data inspect survey` reads
-   the lines and arrows.  Kinds of changes which were right at 19 of 20 random
-   places go in by program: center turn lanes, painted medians, parking, and
-   the widths of lanes.  Through lanes and turn lanes go in only where a person
-   checked the photo.  Elsewhere, e.g., in shade, on new asphalt, or where a
-   city repainted the street since, the street keeps the map's lanes.
+   the lines and arrows.  Kinds of changes which came closer to the photo at 19
+   of 20 random places go in by program: center turn lanes, painted medians,
+   parking, and the widths of lanes.  Through lanes and turn lanes go in only
+   where a person checked the photo.  Elsewhere, e.g., in shade, on new asphalt,
+   or where photos of 2025 show other lines, the street keeps the map's lanes.
 2. `assets/network/lane-corrections.toml`: lanes read by eye.  Each entry names
    the street, both ends, the photos, and the place.  `rebuilt = true` skips step 3
    for streets rebuilt since DRCOG's outlines.
