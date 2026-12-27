@@ -19,10 +19,14 @@ const LENGTH: f64 = 62.0;
 const BUS_LANE: f32 = 3.5;
 /// Meters between the platform and the middle of the crosswalk.
 const CROSSWALK: f64 = 3.0;
-/// The same to the middle of a cross street, where the map lacks the crosswalk.
-const CROSS_STREET: f64 = 12.0;
+/// From the middle of a crosswalk which the map lacks to the middle of the cross
+/// street, and to the middle of Colfax's nearer half.
+const BESIDE: f64 = 4.5;
+const ACROSS: f64 = 10.0;
 /// Meters past the crosswalk beyond a station until the lanes have closed in.
 const CLOSES: f64 = 7.0;
+/// The same past the end of a platform which faces the station.
+const FACING: f64 = 6.0;
 
 /// Meters by which the yellow line moves away from a platform, with the
 /// longitude of the platform's middle.  The line at other platforms, which stood
@@ -286,10 +290,10 @@ impl Bow {
         Self { from, to, by }
     }
 
-    /// Meters past this platform until the strip has closed, when another
-    /// platform faces this one across the cross street.  The lanes for cars close
-    /// in as the middle moves toward them, and so run nearly straight.
-    fn closes(&self, bows: &[Self]) -> Option<f64> {
+    /// Meters to a platform which faces this one across the cross street, and
+    /// meters until the strip has closed when the lanes for cars close in as the
+    /// middle moves toward them, and so run nearly straight.
+    fn facing(&self, bows: &[Self]) -> Option<(f64, f64)> {
         const HALF: f64 = SWING / 2.0;
         let along = (self.to - self.from).normalize_or_zero();
         let facing = bows.iter().filter_map(|b| {
@@ -302,7 +306,7 @@ impl Bow {
         });
         let (gap, by) = facing.min_by(|a, b| a.0.total_cmp(&b.0))?;
         let middle = (self.by * HALF + by * (gap - HALF)) / (self.by + by);
-        Some((middle + HALF).max(SWING))
+        Some((gap, (middle + HALF).max(SWING)))
     }
 
     /// Whether any of a line may move.
@@ -407,6 +411,45 @@ fn crossed(roads: &Roads, n: NodeIx) -> bool {
         || node.edges.iter().any(across)
 }
 
+/// Adds a crosswalk `s` meters along an edge.
+fn cross(roads: &mut Roads, i: u32, s: f64) {
+    split(roads, i, s);
+    if let Some(n) = roads.nodes.last_mut() {
+        n.crosswalk = true;
+    }
+}
+
+/// Adds crosswalks over the cross street at a station, unless the map shows some
+/// at the intersection.
+fn cross_sides(roads: &mut Roads, j: JunctionIx) {
+    const NEAR: f64 = 25.0;
+    let mut sides = Vec::new();
+    for &n in &roads.junctions[j.ix()].nodes {
+        for &e in &roads.nodes[n.ix()].edges {
+            let a = &roads.edges[e as usize].attr;
+            let far = if a.from == n { a.to } else { a.from };
+            let far = &roads.nodes[far.ix()];
+            if a.class > RoadClass::Residential || far.junction == Some(j) {
+                continue;
+            }
+            let total = length(roads, e);
+            let traced = a.traced.as_ref();
+            if traced.is_some_and(|t| t.crosswalks[usize::from(a.from != n)].is_some())
+                || far.crosswalk && total < NEAR
+            {
+                return;
+            }
+            if !center_running(a) && traced.is_none() && total > ACROSS + 2.0 {
+                let s = if a.from == n { ACROSS } else { total - ACROSS };
+                sides.push((e, s));
+            }
+        }
+    }
+    for (e, s) in sides {
+        cross(roads, e, s);
+    }
+}
+
 /// Edges which make up `need` meters of a bus lane back from the end of edge
 /// `i`, or fewer, up to a node where `stop` holds, given the edge which starts
 /// there and the meters still missing.
@@ -477,10 +520,20 @@ fn legs(roads: &Roads, i: u32) -> (Vec<u32>, f64) {
     (out, (walk + CLOSES).max(SWING - done))
 }
 
-/// Edges which carry the strip past the platform that ends with edge `i`, for
-/// `closes` meters, or else past the crosswalk beyond the cross street.
-fn past(roads: &mut Roads, i: u32, closes: Option<f64>) -> Vec<u32> {
-    let (mut beyond, mut need) = closes.map_or_else(|| legs(roads, i), |need| (vec![i], need));
+/// Edges which carry the strip past the platform that ends with edge `i`, given
+/// what [`Bow::facing`] found.
+fn past(roads: &mut Roads, i: u32, facing: Option<(f64, f64)>) -> Vec<u32> {
+    /// Farthest that the strip runs on beside a platform across the street.
+    const BEYOND: f64 = 15.0;
+    let (mut beyond, mut need) = legs(roads, i);
+    if let Some((gap, straight)) = facing {
+        let done: f64 = beyond[1..].iter().map(|&j| length(roads, j)).sum();
+        if done + need > gap + BEYOND {
+            (beyond, need) = (vec![i], straight);
+        } else {
+            need = need.max(gap + FACING - done);
+        }
+    }
     let mut at = beyond[beyond.len() - 1];
     while let Some(j) = next(roads, at, true).filter(|_| need > 2.0) {
         let total = length(roads, j);
@@ -540,11 +593,14 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
         let mut end = loop {
             if stops_at(roads, roads.edges[i as usize].attr.to) && ahead < 35.0 {
                 let end = roads.edges[i as usize].attr.to;
-                break if roads.nodes[end.ix()].crosswalk {
-                    total - CROSSWALK
-                } else {
-                    total - CROSS_STREET
-                };
+                if !roads.nodes[end.ix()].crosswalk {
+                    if let Some(j) = roads.nodes[end.ix()].junction {
+                        cross_sides(roads, j);
+                    }
+                    total = (total - BESIDE).max(total / 2.0);
+                    cross(roads, i, total);
+                }
+                break total - CROSSWALK;
             }
             match next(roads, i, true) {
                 Some(j) if ahead < 35.0 => {
@@ -598,7 +654,7 @@ pub fn build(roads: &mut Roads, stations: &[(DVec2, DVec2)]) -> usize {
     for (bow, [platform, approach]) in bows.iter().zip(platforms) {
         // From the far end back.
         let flat = |i: u32| (i, LaneKind::Shoulder);
-        let ahead = past(roads, platform[0], bow.closes(&bows));
+        let ahead = past(roads, platform[0], bow.facing(&bows));
         let raised = platform.into_iter().map(|i| (i, LaneKind::Median));
         strips.push(
             ahead
