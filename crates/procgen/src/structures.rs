@@ -432,6 +432,7 @@ impl<'a> Works<'a> {
                 return false;
             }
             !crate::stations::opens(mid.truncate() + self.origin.as_vec2())
+                && !self.between_tracks(mid)
                 && buried(mid, self.ground)
         });
         (walls.collect(), open)
