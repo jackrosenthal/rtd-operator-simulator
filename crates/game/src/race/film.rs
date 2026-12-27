@@ -16,7 +16,7 @@ use rtd_race::wire::{Entry, Hour, Load, Settings, Sky};
 use rtd_render::{Capture, Gpu};
 use rtd_world::Focus;
 
-use super::arena::conflicts;
+use super::arena::{conflicts, plan};
 use super::pavement::Pavement;
 use crate::app::Game;
 use crate::config::Config;
@@ -68,6 +68,16 @@ pub struct FilmArgs {
     /// List what the map has in the way of each course.
     #[arg(long)]
     pub race_check: bool,
+    /// With --race-check, write a plan of the ground around each course into a
+    /// folder: white where a bus fits, gray where none may drive, and dark where
+    /// something stands.
+    #[arg(
+        long,
+        value_name = "FOLDER",
+        requires = "race_check",
+        help_heading = "Development"
+    )]
+    pub race_survey: Option<PathBuf>,
 }
 
 impl FilmArgs {
@@ -294,7 +304,7 @@ fn report(run: &Run, mut frames: Vec<(f32, f32)>) {
 }
 
 /// Lists what the map has in the way of each course.
-pub fn check(dir: &Path) -> Result<()> {
+pub fn check(dir: &Path, survey: Option<&Path>) -> Result<()> {
     let mut world = load_world(dir).context("no streets")?;
     let mut count = 0;
     for id in IDS {
@@ -316,6 +326,12 @@ pub fn check(dir: &Path) -> Result<()> {
         }
         world.finish(&focuses);
         let pave = Pavement::survey(&world, course.clone()).context("no ground")?;
+        if let Some(folder) = survey {
+            std::fs::create_dir_all(folder)?;
+            let (plan, corner) = plan(&world, &pave);
+            let name = format!("{id}_{}_{}.png", corner.x, corner.y);
+            plan.save(folder.join(name))?;
+        }
         let found = conflicts(&world, &pave);
         println!("{}: {} in the way", course.name, found.len());
         for f in &found {

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use glam::{DQuat, DVec2, DVec3, Vec2};
+use image::{GrayImage, Luma};
 use jiff::civil::Date;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_race::body::{Body, Model, Roster};
@@ -635,6 +636,46 @@ pub fn conflicts(world: &World, pave: &Pavement) -> Vec<String> {
         format!("{from:.0} to {to:.0} m, at {:.1}, {:.1}: {what}", p.x, p.y)
     };
     out.into_iter().map(line).collect()
+}
+
+/// The ground around a course, four pixels to the meter with north up, and the
+/// world position of the southwest corner.
+pub fn plan(world: &World, pave: &Pavement) -> (GrayImage, DVec2) {
+    const SCALE: f64 = 4.0;
+    /// Meters from the middle of the course.
+    const REACH: f64 = 40.0;
+    let course = &pave.course;
+    let count = (course.length / 4.0) as usize;
+    let places: Vec<(DVec2, f64)> = (0..count)
+        .map(|i| pave.at(i as f32 * 4.0, 0.0))
+        .map(|p| (p.truncate(), p.z))
+        .collect();
+    let plan = places.iter().map(|p| p.0);
+    let low = plan.clone().reduce(DVec2::min).unwrap_or_default() - REACH;
+    let high = plan.reduce(DVec2::max).unwrap_or_default() + REACH;
+    let low = low.floor();
+    let size = ((high - low) * SCALE).ceil().as_uvec2();
+    let image = GrayImage::from_fn(size.x, size.y, |x, y| {
+        let p = low + (DVec2::new(f64::from(x), f64::from(size.y - 1 - y)) + 0.5) / SCALE;
+        let far = |q: &DVec2| q.distance_squared(p);
+        let near = places.iter().min_by(|a, b| far(&a.0).total_cmp(&far(&b.0)));
+        let Some((_, z)) = near.filter(|q| far(&q.0) < REACH * REACH) else {
+            return Luma([0]);
+        };
+        let Some(hit) = world.ground_within(p, *z, 1.5) else {
+            return Luma([0]);
+        };
+        let mut solid = false;
+        world.obstacles_near(p, 0.5, |o| {
+            solid |= o.z.1 > hit.z + 0.2 && o.z.0 < hit.z + 3.6 && o.distance(p) <= 0.3;
+        });
+        Luma([match (solid, drivable(hit.ground)) {
+            (true, _) => 80,
+            (_, true) => 255,
+            _ => 160,
+        }])
+    });
+    (image, low)
 }
 
 /// Whether a race may lead over the ground.

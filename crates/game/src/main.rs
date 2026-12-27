@@ -322,7 +322,7 @@ fn main() -> Result<()> {
         };
     }
     if cli.race.race_check {
-        return race::film::check(&dir);
+        return race::film::check(&dir, cli.race.race_survey.as_deref());
     }
     if cli.race.takes_part() {
         return race::film::take_part(config, dir, &cli.race, cli.size);
