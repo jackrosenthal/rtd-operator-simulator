@@ -368,6 +368,63 @@ impl<'a> Survey<'a> {
     }
 }
 
+/// Gaps between the lanes of streets where the survey shows only paint.
+/// Streets in `rebuilt` have changed since.
+pub fn painted(surface: &SurfaceBuilder, outlines: &Shapes, rebuilt: &SegIndex) -> Vec<Vec<DVec2>> {
+    /// Largest gap to pave, in square meters.
+    const MOST: f64 = 300.0;
+    /// Meters by which lanes may miss a real median, and the largest share of
+    /// a gap's outline which may have one so close.
+    const MISS: [f64; 3] = [1.0, 2.5, 4.0];
+    const SHARE: f64 = 0.3;
+    /// Meters from a rebuilt street.
+    const NEW: f64 = 20.0;
+    let survey = Survey::new(outlines);
+    let paint = |gap: &Vec<DVec2>| {
+        let ring = || gap.iter().zip(gap.iter().cycle().skip(1));
+        let spots: Vec<(DVec2, f64)> = ring()
+            .flat_map(|(&a, &b)| {
+                let n = a.distance(b).ceil().max(1.0) as usize;
+                let inside = geom::left((b - a).normalize_or_zero()) * 0.2;
+                (0..n).map(move |k| {
+                    let t = (k as f64 + 0.5) / n as f64;
+                    (a.lerp(b, t) + inside, a.distance(b) / n as f64)
+                })
+            })
+            .collect();
+        let new = |p: DVec2| {
+            let mut near = rebuilt.locate(geom::around(p, NEW));
+            near.any(|s| geom::seg_dist(p, s.a, s.b).0 < NEW)
+        };
+        if survey.find(&spots) != Found::Pavement || spots.iter().any(|s| new(s.0)) {
+            return false;
+        }
+        let near = survey.near(spots.iter().map(|s| s.0), 5.0);
+        let island = |p: DVec2| {
+            let turn = |k: i32| DVec2::from_angle(f64::from(k) * std::f64::consts::TAU / 8.0);
+            let mut around = (0..8).flat_map(|k| MISS.map(|r| p + turn(k) * r));
+            around.any(|q| Survey::at(&near, q) == Some(Found::Island))
+        };
+        let missed = spots.iter().filter(|s| island(s.0)).count();
+        (missed as f64) < SHARE * spots.len() as f64
+    };
+    let gaps = tiles(&surface.roads)
+        .into_par_iter()
+        .flat_map_iter(|t| surface.gaps(t, MOST));
+    gaps.filter(paint).collect()
+}
+
+/// Tiles with streets.
+fn tiles(g: &RoadGraph) -> Vec<geo::TileId> {
+    let points = g.edges.iter().flat_map(|e| &e.points);
+    let mut tiles: Vec<geo::TileId> = points
+        .map(|p| geo::TileId::containing(DVec2::new(p[0].into(), p[1].into())))
+        .collect();
+    tiles.sort_by_key(|t| (t.x, t.y));
+    tiles.dedup();
+    tiles
+}
+
 /// What makes an island: a platform or a median in the lane list, a measured
 /// curb, a bus's turn, a driveway, or only a gap between streets.
 fn cause(g: &RoadGraph, p: &Piece) -> &'static str {

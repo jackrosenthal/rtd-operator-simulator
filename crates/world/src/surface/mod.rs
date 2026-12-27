@@ -246,6 +246,12 @@ impl SurfaceBuilder {
         }
     }
 
+    /// Outlines, in world meters, of the raised ground of up to `most` square
+    /// meters which the streets of a tile enclose.
+    pub fn gaps(&self, tile: TileId, most: f64) -> Vec<Vec<DVec2>> {
+        build::gaps(self, tile, most)
+    }
+
     /// How the edge's lanes and pavement change along the way.
     pub fn drift(&self, edge: EdgeIx) -> ribbon::Drift {
         ribbon::Drift::new(&self.roads, edge).with_curbs(&self.roads, edge, &self.curbs)

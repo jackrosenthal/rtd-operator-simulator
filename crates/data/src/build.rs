@@ -37,7 +37,7 @@ use crate::turns::{self, Bus, Done, Outcome};
 use crate::vertical::{self, Line};
 use crate::{
     abutments, apart, bends, boarding, busways, corners, curbing, ends, folds, geom, glide, ground,
-    halls, hop, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
+    halls, hop, islands, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
     strands, tiles, traced, underpass, whole,
 };
 
@@ -2325,6 +2325,14 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         tiles::build(
             &tiles::Inputs {
                 corners: &surface.rounded(),
+                paint: {
+                    let rebuilt = rebuilt(&roads)?;
+                    let lines = rebuilt.iter().map(|&e| (0, &roads.edges[e].pts[..]));
+                    let paint =
+                        islands::painted(&surface, &pavement::load(data)?, &geom::index(lines));
+                    info!("{} gaps between lanes which are only paint", paint.len());
+                    paint
+                },
                 sources: &sources,
                 pack_dir: &pack_dir,
                 osm: &osm,

@@ -56,6 +56,8 @@ pub struct Inputs<'a> {
     pub osm: &'a Osm,
     pub roads: &'a Roads,
     pub corners: &'a [Corner],
+    /// Outlines of pavement between the lanes of streets.
+    pub paint: Vec<Vec<DVec2>>,
     pub rails: &'a Rails,
     pub feed: &'a Feed,
     pub served: &'a [Option<Site>],

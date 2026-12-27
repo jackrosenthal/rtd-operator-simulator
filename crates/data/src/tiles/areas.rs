@@ -143,7 +143,8 @@ impl Zones {
         let osm = input.osm;
         let mut list: Vec<Zone> = Vec::new();
         let mut paved = paved(input, in_view)?;
-        let roadways = roadways::find(input, &mut paved);
+        let mut roadways = roadways::find(input, &mut paved);
+        roadways.extend(input.paint.iter().map(|p| (p.clone(), vec![])));
         let drives = driveways(input, footprints, streets, &paved);
         paved.extend(drives);
         let surveyed = RTree::bulk_load(

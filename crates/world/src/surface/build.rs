@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use glam::{DVec2, DVec3, Vec2, Vec3};
 use rtd_core::curbs::Curb;
-use rtd_core::geo::TILE_SIZE;
+use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::underpasses::Cover;
 use rtd_core::world::*;
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
@@ -76,6 +76,68 @@ struct Inputs<'a> {
     edges: Vec<(EdgeIx, bool)>,
     paths: Vec<EdgeIx>,
     rails: Vec<(RailEdgeIx, bool)>,
+}
+
+/// [`SurfaceBuilder::gaps`]
+pub fn gaps(b: &SurfaceBuilder, id: TileId, most: f64) -> Vec<Vec<DVec2>> {
+    let origin = id.origin();
+    let (lo, hi) = (origin - MARGIN, origin + TILE_SIZE + MARGIN);
+    let ground = b.road_index.within(lo, hi).into_iter();
+    let ground = ground.filter(|e| b.road_group[*e as usize] == 0);
+    let (edges, paths): (Vec<u32>, Vec<u32>) =
+        ground.partition(|e| drivable(b.roads.edges[*e as usize].class));
+    let rails = b.rail_index.within(lo, hi).into_iter();
+    let tile = Tile {
+        id,
+        terrain: vec![0.0; (TERRAIN_CELLS + 1).pow(2)],
+        holes: vec![],
+        roads: vec![],
+        rails: vec![],
+        buildings: vec![],
+        areas: vec![],
+        lines: vec![],
+        props: vec![],
+        cover: vec![],
+    };
+    let inputs = Inputs {
+        builder: b,
+        tile: &tile,
+        relief: None,
+        origin,
+        part: 0,
+        level: Level::Base,
+        edges: edges.into_iter().map(|e| (EdgeIx(e), true)).collect(),
+        paths: paths.into_iter().map(EdgeIx).collect(),
+        rails: rails
+            .filter(|r| b.rail_group[*r as usize] == 0)
+            .map(|r| (RailEdgeIx(r), true))
+            .collect(),
+    };
+    let layout = inputs.layout();
+    // Raised medians between two halves of a street, by the trace.
+    let curbs: Vec<Vec<DVec2>> = layout
+        .ribbons
+        .iter()
+        .filter_map(|r| {
+            let e = &b.roads.edges[r.edge as usize];
+            let t = e.traced.as_ref()?;
+            let median = t.paint[0] == Paint::Curb && r.one_way && e.lanes[0].forward;
+            let at = |k: usize| r.p[k] - r.n[k] * t.border(0, r.s[k]);
+            median.then(|| (0..r.p.len()).map(at).collect())
+        })
+        .collect();
+    let traced = |c: &Contour| {
+        c.iter()
+            .any(|&p| curbs.iter().any(|l| distance(l, unsnap(p)) < 0.6))
+    };
+    let gaps = layout.pavement.contours.iter().filter(|c| {
+        // A neighbor sees the same gap.
+        let low = c.iter().map(|&p| unsnap(p)).reduce(DVec2::min);
+        let here = |p: DVec2| p.cmpge(DVec2::ZERO).all() && p.cmplt(DVec2::splat(TILE_SIZE)).all();
+        (-most..0.0).contains(&area(c)) && low.is_some_and(here) && !traced(c)
+    });
+    gaps.map(|c| c.iter().rev().map(|&p| unsnap(p) + origin).collect())
+        .collect()
 }
 
 /// Sheets in full detail, and without curbs, gutters, and ramps.
@@ -1091,7 +1153,28 @@ impl Inputs<'_> {
                     all += n;
                     poured += if e.surface == Surface::Concrete { n } else { 0 };
                 }
-                let concrete = poured * 2 > all;
+                // Pavement between lanes holds no edge.
+                let beside = || {
+                    let at = r.contours.first().map(|c| unsnap(c[0]) + self.origin)?;
+                    let far = |e: &RoadEdge| {
+                        let lines = e.points.windows(2).map(|w| {
+                            let (a, b) = (xy(w[0]), xy(w[1]));
+                            let t = (at - a).dot(b - a) / (b - a).length_squared().max(1e-9);
+                            at.distance(a.lerp(b, t.clamp(0.0, 1.0)))
+                        });
+                        lines.fold(f64::MAX, f64::min)
+                    };
+                    let edges = self.edges.iter().map(|(e, _)| &g.edges[e.ix()]);
+                    let edges = edges
+                        .filter(|e| street(e.class))
+                        .map(|e| (far(e), e.surface));
+                    edges.min_by(|a, b| a.0.total_cmp(&b.0)).map(|e| e.1)
+                };
+                let concrete = if all == 0 {
+                    beside() == Some(Surface::Concrete)
+                } else {
+                    poured * 2 > all
+                };
                 let s = if concrete {
                     Surface::Concrete
                 } else {
