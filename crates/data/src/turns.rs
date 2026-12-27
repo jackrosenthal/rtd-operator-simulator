@@ -1187,6 +1187,10 @@ impl Corner<'_> {
     /// and those which cross the far curb, by how far.  The `tight` ones move
     /// aside on fewer meters.
     fn ways(&self, end: f64, tight: bool) -> (Vec<Way>, Vec<Way>) {
+        /// Cost of each meter to the outside of the old turn.
+        const STRAY: f64 = 4.0;
+        /// Most meters to the outside of an old left turn.
+        const FARTHEST_OUT: f64 = 4.0;
         let Self { turn, base, .. } = *self;
         let ((p0, d0), (p1, d1)) = (turn.from, turn.to);
         let bend = d0.perp_dot(d1).atan2(d0.dot(d1)).abs();
@@ -1196,6 +1200,7 @@ impl Corner<'_> {
         // path.  Were the rear to lead the way back, the front would swing past.
         let behind = |off: f64, front: f64| off + (front - off) * (STEP / base);
         let mut all = Vec::new();
+        let old = self.line.places(turn.start - 10.0, turn.end + 10.0);
         // Rear axle: along the old street, around the arc, and along the new
         // street, where the arc moves to the left by `a` and `b`.  The rear may
         // run closer to the curb of the new street, which keeps the front in the
@@ -1207,6 +1212,9 @@ impl Corner<'_> {
                 break;
             }
             let cut = r * (bend / 2.0).tan();
+            // A tight circle leaves the path of the old turn on the outside.
+            let sec = 1.0 / (bend / 2.0).cos();
+            let usual = if self.mirrored { 2.0 } else { 0.5 + 3.3 * sec };
             for (a, b) in (0..=7).flat_map(|a| (-5..=8).map(move |b| (f64::from(a), f64::from(b))))
             {
                 let (a, b) = (a * 0.5, b * 0.5);
@@ -1216,6 +1224,12 @@ impl Corner<'_> {
                 let (q0, q1) = (p0 + left(d0) * a, p1 + left(d1) * b);
                 let corner = q0 + d0 * ((q1 - q0).perp_dot(d1) / cross);
                 let (enter, leave) = (corner - d0 * cut, corner + d1 * cut);
+                let center = enter - left(d0) * r;
+                let out = DVec2::from_angle(-bend / 2.0).rotate(left(d0));
+                let stray = past_line(&old, center + out * r.hypot(base));
+                if self.mirrored && stray > FARTHEST_OUT {
+                    continue;
+                }
                 let s0 = turn.meets + (enter - p0).dot(d0);
                 let s1 = turn.end + (leave - p1).dot(d1);
                 let lead = (s0 - begin).min(APPROACH);
@@ -1252,7 +1266,6 @@ impl Corner<'_> {
                     let gone = ease((u - 2.0) / (lead - 4.0).max(2.0));
                     rear.push(p + side * (off * (1.0 - gone)));
                 }
-                let center = enter - left(d0) * r;
                 let steps = count(bend * r).max(1);
                 for k in 0..=steps {
                     let turned = -bend * f64::from(k) / f64::from(steps);
@@ -1280,7 +1293,8 @@ impl Corner<'_> {
                         };
                         (from, self.along(last, false))
                     };
-                    all.push(self.judge(&rear, 0.2 * (a + b.abs()), count, ends));
+                    let more = 0.2 * (a + b.abs()) + STRAY * (stray - usual).max(0.0);
+                    all.push(self.judge(&rear, more, count, ends));
                 }
             }
         }
@@ -1650,6 +1664,30 @@ mod tests {
             };
             assert!(old.end == new.start, "{swings:?}");
         }
+    }
+
+    #[test]
+    fn a_wide_bend_stays_a_wide_bend() {
+        const R: f64 = 60.0;
+        let (mut path, outlines) = street(R, R - 1.7, 1.7);
+        let (_, seen) = redraw(
+            &mut path,
+            &[FORTY_FOOT],
+            &[],
+            |s| {
+                Some(Room {
+                    link: true,
+                    ..lanes(s, 12.0)
+                })
+            },
+            |_, _| Some(paved(&outlines)),
+            |_, _| vec![],
+        );
+        assert!(matches!(seen[0].done, Done::Drawn { .. }), "{seen:?}");
+        let center = DVec2::new(R, -R);
+        let bend = path.pts.iter().filter(|p| p.x < R && p.y > -R);
+        let out = bend.map(|p| p.truncate().distance(center));
+        assert!(out.fold(0.0, f64::max) < R + 3.0);
     }
 
     #[test]
