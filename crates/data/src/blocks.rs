@@ -277,7 +277,7 @@ pub fn agree(roads: &Roads, fitted: &mut [Option<Fitted>], streets: &[Option<Str
                         let mut choices = vec![];
                         if let Some(street) = streets[i] {
                             let width = now.iter().map(|l| f64::from(l.width)).sum();
-                            let all = layout::options(&e.attr.lanes, width, street);
+                            let all = layout::all(&e.attr.lanes, width, street);
                             choices.extend(all.into_iter().map(|o| Choice {
                                 lanes: turned(&o.lanes),
                                 cost: o.cost,
@@ -367,8 +367,10 @@ mod tests {
             shared: false,
             parks: true,
             adds: [true; 2],
+            doubtful: false,
+            parted: false,
         };
-        let all = layout::options(&[drive(false), drive(true)], width, street);
+        let all = layout::all(&[drive(false), drive(true)], width, street);
         let choices = all.into_iter().map(|o| Choice {
             lanes: o.lanes,
             cost: o.cost,

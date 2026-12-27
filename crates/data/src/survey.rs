@@ -12,14 +12,23 @@ use tracing::{info, warn};
 
 use crate::curbs::{self, Curbs, Section, Survey, Way, cells, describe};
 use crate::geom;
+use crate::imagery::arrows::{self, Arrow};
 use crate::imagery::stripes::{Profile, Stripe};
 use crate::imagery::{Source, local_shift};
-use crate::layout::{self, Street};
+use crate::layout::{self, Layout, Marks, Street};
 use crate::{busways, lanes, pavement};
 
 /// Longest and shortest stretch to read at once, in meters.
 const LONGEST: f64 = 220.0;
 const SHORTEST: f64 = 16.0;
+/// Length of a window, in meters: a dash and the gap after.
+const CYCLE: f64 = 12.2;
+/// Cost of lanes which change from one window to the next.
+const CHANGE: f64 = 2.5;
+/// Ways to lay the lanes to try from each window.
+const TRIES: usize = 6;
+/// Share of the lines between lanes which must show, to trust a reading.
+const TRUST: f64 = 0.6;
 
 /// Edges which carry the same lanes on, head to tail.
 fn chains(s: &Survey, take: &[bool]) -> Vec<Vec<usize>> {
@@ -82,43 +91,57 @@ fn chains(s: &Survey, take: &[bool]) -> Vec<Vec<usize>> {
 /// Edge, and the meters along the edge.
 type Place = (usize, f64);
 
-/// A stretch with the same curbs from end to end.
-struct Piece {
-    /// Edge, with the meters along the edge and the section there.
-    parts: Vec<(usize, f64, Section)>,
-}
-
 fn median(v: impl Iterator<Item = f64>) -> f64 {
     let mut v: Vec<f64> = v.collect();
     v.sort_by(f64::total_cmp);
     v.get(v.len() / 2).copied().unwrap_or(0.0)
 }
 
-/// Splits a chain where the pavement widens or narrows to stay.
-fn pieces(all: Vec<(usize, f64, Section)>) -> Vec<Piece> {
-    let mut out: Vec<Piece> = Vec::new();
-    let mut now: Vec<(usize, f64, Section)> = Vec::new();
-    for (k, x) in all.iter().enumerate() {
-        let far = |s: &Section| {
-            let m = median(now.iter().rev().take(12).map(|x| x.2.width()));
-            (s.width() - m).abs() > 0.8
-        };
-        let moved = now.len() >= 3 && all[k..].iter().take(3).all(|x| far(&x.2));
-        if moved {
-            out.push(Piece {
-                parts: std::mem::take(&mut now),
-            });
+/// A short stretch of a street, with the paint in meters from the left curb.
+#[derive(Clone)]
+struct Window {
+    /// Meters along the chain.
+    from: f64,
+    to: f64,
+    width: f64,
+    shared: bool,
+    paint: Profile,
+    arrows: Vec<Arrow>,
+}
+
+impl Window {
+    fn joined(all: &[Self]) -> Option<Self> {
+        let (first, last) = (all.first()?, all.last()?);
+        let mut paint = first.paint.clone();
+        for w in &all[1..] {
+            paint.join(&w.paint);
         }
-        now.push(*x);
+        Some(Self {
+            from: first.from,
+            to: last.to,
+            width: median(all.iter().map(|w| w.width)),
+            shared: all.iter().filter(|w| w.shared).count() * 2 > all.len(),
+            paint,
+            arrows: all.iter().flat_map(|w| w.arrows.clone()).collect(),
+        })
     }
-    out.push(Piece { parts: now });
-    out
+
+    /// Lines from the left curb.
+    fn stripes(&self) -> Vec<Stripe> {
+        let from_curb = |x: &Stripe| Stripe {
+            at: self.width / 2.0 - x.at,
+            ..*x
+        };
+        self.paint.stripes().iter().rev().map(from_curb).collect()
+    }
 }
 
 struct Row {
     trips: u32,
     /// How much better the paint fits these lanes than the map's.
     gain: f64,
+    /// Whether enough paint shows to trust the lanes.
+    read: bool,
     street: String,
     ends: [DVec2; 2],
     seen: Vec<Lane>,
@@ -138,80 +161,65 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    fn read(&self, chain: &[usize]) -> Result<Vec<Row>> {
-        let mut all = Vec::new();
-        for &i in chain {
-            let found = curbs::sections(&self.curbs, &self.ways, &self.index, i);
-            all.extend(found.into_iter().map(|(s, x)| (i, s, x)));
-        }
-        let Some(last) = chain.last() else {
-            return Ok(vec![]);
-        };
-        // Short pieces join the one before.
-        let mut kept: Vec<(Piece, Place)> = Vec::new();
-        for p in pieces(all) {
-            let Some(x) = p.parts.first() else { continue };
-            let start = if kept.is_empty() {
-                (chain[0], 0.0)
-            } else {
-                (x.0, x.1)
-            };
-            if self.long(&p) >= SHORTEST {
-                kept.push((p, start));
-            }
-        }
-        let end = (*last, geom::length(&self.survey.lines[*last]));
-        let ends: Vec<Place> = kept.iter().skip(1).map(|x| x.1).chain([end]).collect();
-        let mut out = Vec::new();
-        for ((p, start), end) in kept.iter().zip(ends) {
-            out.extend(self.piece(p, *start, end)?);
-        }
-        Ok(out)
-    }
-
-    /// Meters that a piece covers.
-    fn long(&self, p: &Piece) -> f64 {
-        p.parts
-            .chunk_by(|a, b| a.0 == b.0)
-            .map(|r| r[r.len() - 1].1 - r[0].1)
-            .sum()
-    }
-
     fn point(&self, (e, s): Place) -> DVec2 {
         let line = &self.survey.lines[e];
         geom::point_at(line, &geom::cumulative(line), s).0
     }
 
-    fn piece(&self, p: &Piece, start: Place, end: Place) -> Result<Option<Row>> {
+    /// Whether the other half of a divided street runs left of edge `i`.
+    fn parted(&self, i: usize) -> bool {
+        let g = &self.survey.graph;
+        let e = &g.edges[i];
+        if e.lanes.iter().any(|l| !l.forward) || e.name.is_none() {
+            return false;
+        }
+        let line = &self.survey.lines[i];
+        let middle = geom::length(line) / 2.0;
+        let (p, d) = geom::point_at(line, &geom::cumulative(line), middle);
+        let far = p + geom::left(d) * 40.0;
+        let (lo, hi) = (p.min(far), p.max(far));
+        self.index
+            .locate(rstar::AABB::from_corners(lo.to_array(), hi.to_array()))
+            .any(|o| {
+                g.edges[o.id as usize].name == e.name
+                    && (o.b - o.a).normalize_or_zero().dot(d) < -0.9
+                    && geom::seg_cross(p, far, o.a, o.b).is_some()
+            })
+    }
+
+    fn windows(&self, chain: &[usize]) -> Result<(Vec<Window>, String)> {
         let s = self.survey;
-        // Runs along each edge.
-        let runs: Vec<&[(usize, f64, Section)]> = p.parts.chunk_by(|a, b| a.0 == b.0).collect();
-        let long = self.long(p);
-        let width = median(p.parts.iter().map(|x| x.2.width()));
-        let first = &p.parts[0];
-        // Inset, so that the ends lie on this road and not on the next.
-        let inset = |e: usize| (geom::length(&s.lines[e]) / 3.0).min(5.0);
-        let (a, b) = (
-            self.point((start.0, start.1 + inset(start.0))),
-            self.point((end.0, end.1 - inset(end.0))),
-        );
-        let mut profile = Profile::new(-width / 2.0 - 1.0, width / 2.0 + 1.0);
-        let shift = local_shift(self.source, self.data, (a + b) / 2.0)?;
         let mut date = String::new();
-        for r in &runs {
-            let line = &s.lines[r[0].0];
-            let (from, to) = (r[0].1, r[r.len() - 1].1);
+        let found: Vec<Vec<(f64, Section)>> = chain
+            .iter()
+            .map(|&i| curbs::sections(&self.curbs, &self.ways, &self.index, i))
+            .collect();
+        let widest = found.iter().flatten().map(|x| x.1.width());
+        let half = widest.fold(0.0, f64::max) / 2.0 + 1.0;
+        let mut out: Vec<Window> = Vec::new();
+        let mut start = 0.0;
+        for (&i, r) in chain.iter().zip(&found) {
+            let line = &s.lines[i];
+            let long = geom::length(line);
+            let begin = start;
+            start += long;
+            let (Some(first), Some(last)) = (r.first(), r.last()) else {
+                continue;
+            };
+            let (from, to) = (first.0, last.0);
             if to - from < 2.0 {
                 continue;
             }
-            let at: Vec<f64> = r.iter().map(|x| x.1).collect();
+            let at: Vec<f64> = r.iter().map(|x| x.0).collect();
             // Smooth out bus bulbs and bad traces.
-            let middle: Vec<f64> = (0..r.len())
-                .map(|k| {
-                    let near = &r[k.saturating_sub(3)..(k + 4).min(r.len())];
-                    median(near.iter().map(|x| (x.2.left + x.2.right) / 2.0))
-                })
-                .collect();
+            let near = |f: &dyn Fn(&Section) -> f64| -> Vec<f64> {
+                let around = |k: usize| &r[k.saturating_sub(3)..(k + 4).min(r.len())];
+                (0..r.len())
+                    .map(|k| median(around(k).iter().map(|x| f(&x.1))))
+                    .collect()
+            };
+            let middle = near(&|x| (x.left + x.right) / 2.0);
+            let wide = near(&Section::width);
             let cum = geom::cumulative(line);
             let ends = [from, to].map(|s| geom::point_at(line, &cum, s).0);
             let inner = line
@@ -220,88 +228,317 @@ impl Reader<'_> {
                 .filter(|(_, c)| **c > from && **c < to)
                 .map(|(p, _)| *p);
             let (lo, hi) = geom::bounds(inner.chain(ends));
-            let margin = width / 2.0 + 6.0;
+            let shift = local_shift(self.source, self.data, (lo + hi) / 2.0)?;
+            let margin = half + 6.0;
             let photo =
                 self.source
                     .read(self.data, &[lo - margin + shift, hi + margin + shift], 0.05)?;
             date.clone_from(&photo.date);
-            let drift = |s: f64| match at.len() {
-                1 => middle[0],
-                _ => geom::lerp_at(&at, &middle, s),
-            };
-            profile.add(&photo, shift, line, (from, to), drift);
+            let drift = |s: f64| geom::lerp_at(&at, &middle, s);
+            let width = |s: f64| geom::lerp_at(&at, &wide, s);
+            let arrows = arrows::find(&photo, shift, line, (from, to), half, drift);
+            let parts = ((to - from) / CYCLE).round().max(1.0) as usize;
+            for k in 0..parts {
+                let cut = |k: usize| from + (to - from) * k as f64 / parts as f64;
+                let (a, b) = (cut(k), cut(k + 1));
+                let mut paint = Profile::new(-half, half);
+                paint.add(&photo, shift, line, (a, b), drift);
+                let mid = f64::midpoint(a, b);
+                let shared = r
+                    .iter()
+                    .min_by(|x, y| (x.0 - mid).abs().total_cmp(&(y.0 - mid).abs()));
+                out.push(Window {
+                    from: begin + a,
+                    to: begin + b,
+                    width: width(mid),
+                    shared: shared.is_some_and(|x| x.1.shared),
+                    paint,
+                    arrows: arrows
+                        .iter()
+                        .filter(|x| x.along >= a && x.along < b)
+                        .map(|x| Arrow {
+                            along: begin + x.along,
+                            at: width(x.along) / 2.0 + x.at,
+                            ..*x
+                        })
+                        .collect(),
+                });
+            }
         }
-        // From the left curb.
-        let stripes: Vec<Stripe> = profile
-            .stripes()
-            .iter()
-            .rev()
-            .map(|x| Stripe {
-                at: width / 2.0 - x.at,
-                ..*x
-            })
-            .collect();
-        let e = &s.graph.edges[first.0];
-        let shared = p.parts.iter().filter(|x| x.2.shared).count() * 2 > p.parts.len();
+        Ok((out, date))
+    }
+
+    fn read(&self, chain: &[usize]) -> Result<Vec<Row>> {
+        let s = self.survey;
+        let (all, date) = self.windows(chain)?;
+        let e = &s.graph.edges[chain[0]];
         let mut street = Street::of(e);
-        street.shared = shared;
-        let Some((best, kept)) = layout::choose(&e.lanes, width, street, Some(&stripes)) else {
-            return Ok(None);
-        };
-        let trips = p
-            .parts
-            .iter()
-            .map(|x| s.traffic[x.0].values().sum::<u32>())
-            .max();
-        let seen: Vec<String> = stripes
-            .iter()
-            .map(|x| {
-                let hue = if x.yellow { "y" } else { "w" };
-                format!("{:.1}{hue}{:.0}", x.at, x.duty * 100.0)
-            })
-            .collect();
-        let mut lanes = best.lanes;
-        // A lane added on the way into a signal is a turn pocket.
-        let signal = |n: NodeIx| s.graph.nodes[n.ix()].control == Control::Signal;
-        for (forward, to) in [(true, end.0), (false, start.0)] {
-            let edge = &s.graph.edges[to];
-            let node = if forward { edge.to } else { edge.from };
-            let count = |v: &[Lane]| {
-                let mine = |l: &&Lane| l.forward == forward && l.kind == LaneKind::Drive;
-                v.iter().filter(mine).count()
+        // Cars seldom park on arterials here, but the map guesses that they do.
+        street.doubtful = e.speed_limit > 17.0 || e.class <= RoadClass::Primary;
+        street.parted = self.parted(chain[chain.len() / 2]);
+        let lay = |lanes: &[Lane], w: &Window| {
+            let stripes = w.stripes();
+            let marks = Marks {
+                stripes: &stripes,
+                arrows: &w.arrows,
             };
-            let one_way = lanes.iter().all(|l| l.forward);
-            if !one_way && long < 130.0 && signal(node) && count(&lanes) > count(&e.lanes) {
-                let mine = |l: &&mut Lane| l.forward == forward && l.kind == LaneKind::Drive;
-                let inner = if forward {
-                    lanes.iter_mut().find(mine)
-                } else {
-                    lanes.iter_mut().rev().find(mine)
-                };
-                if let Some(l) = inner {
-                    l.turns = TURN_LEFT;
+            let street = Street {
+                shared: w.shared,
+                ..street
+            };
+            layout::lay(lanes, w.width, street, marks)
+        };
+        // Lanes to try, from windows and those beside them.
+        let mut tries: Vec<Layout> = Vec::new();
+        let key = |l: &Layout| -> Vec<(LaneKind, bool, u8)> {
+            l.lanes
+                .iter()
+                .map(|l| (l.kind, l.forward, l.turns))
+                .collect()
+        };
+        let alike = |i: usize| {
+            let (mut a, mut b) = (i, i + 1);
+            let like = |k: usize| (all[k].width - all[i].width).abs() < 0.8;
+            if a > 0 && like(a - 1) {
+                a -= 1;
+            }
+            if b < all.len() && like(b) {
+                b += 1;
+            }
+            a..b
+        };
+        for i in 0..all.len() {
+            // Every window with an arrow, and else every other.
+            if i % 2 == 1 && all[i].arrows.is_empty() && i + 1 < all.len() {
+                continue;
+            }
+            let Some(w) = Window::joined(&all[alike(i)]) else {
+                continue;
+            };
+            let stripes = w.stripes();
+            let marks = Marks {
+                stripes: &stripes,
+                arrows: &w.arrows,
+            };
+            let street = Street {
+                shared: w.shared,
+                ..street
+            };
+            for l in layout::options(&e.lanes, w.width, street, Some(marks), TRIES) {
+                match tries.iter_mut().find(|x| key(x) == key(&l)) {
+                    Some(x) => x.edits = x.edits.min(l.edits),
+                    None => tries.push(l),
                 }
             }
         }
-        Ok(Some(Row {
-            trips: trips.unwrap_or(0),
-            gain: kept.map_or(99.0, |k| k.cost - best.cost),
-            street: e
-                .name
-                .map_or(String::new(), |n| s.graph.names[n as usize].clone()),
-            ends: [a, b],
-            seen: lanes,
-            captured: date,
-            stripes: seen.join(" "),
-            notes: format!(
-                "{long:.0}\t{}\t{:?}\t{width:.1}\t{}\t{}\t{:.1}",
-                trips.unwrap_or(0),
-                e.class,
-                u8::from(shared),
-                describe(&e.lanes),
-                best.cost,
-            ),
-        }))
+        if tries.is_empty() {
+            return Ok(vec![]);
+        }
+        // The cheapest way through the windows.
+        let mut cost = vec![0.0; tries.len()];
+        let mut back: Vec<Vec<usize>> = Vec::new();
+        for w in &all {
+            let (from, least) = cost
+                .iter()
+                .enumerate()
+                .min_by(|a, b| a.1.total_cmp(b.1))
+                .map_or((0, 0.0), |x| (x.0, *x.1));
+            let mut came = Vec::new();
+            for (k, t) in tries.iter().enumerate() {
+                if least + CHANGE < cost[k] {
+                    cost[k] = least + CHANGE;
+                    came.push(from);
+                } else {
+                    came.push(k);
+                }
+                // Lanes which do not fit are bad, and yet a flare is no change.
+                let fit = lay(&t.lanes, w).map_or(12.0, |l| l.cost.min(12.0));
+                cost[k] += (fit + t.edits) * (w.to - w.from) / CYCLE / 3.0;
+            }
+            back.push(came);
+        }
+        let mut at = (0..tries.len())
+            .min_by(|&a, &b| cost[a].total_cmp(&cost[b]))
+            .unwrap_or(0);
+        let mut way = vec![0; all.len()];
+        for i in (0..all.len()).rev() {
+            way[i] = at;
+            at = back[i][at];
+        }
+        // Runs with the same lanes and the same curbs.
+        let mut runs: Vec<(usize, usize)> = Vec::new();
+        let mut first = 0;
+        for i in 1..=all.len() {
+            let moved = i < all.len() && {
+                let m = median(all[first..i].iter().rev().take(4).map(|w| w.width));
+                let far = |w: &Window| (w.width - m).abs() > 0.8;
+                far(&all[i]) && all.get(i + 1).is_none_or(far)
+            };
+            if i == all.len() || way[i] != way[i - 1] || moved {
+                if all[i - 1].to - all[first].from >= SHORTEST * 0.6 || runs.is_empty() {
+                    runs.push((first, i));
+                } else if let Some(r) = runs.last_mut() {
+                    r.1 = i;
+                }
+                first = i;
+            }
+        }
+        let total: f64 = chain.iter().map(|&i| geom::length(&s.lines[i])).sum();
+        let place = |x: f64| -> Place {
+            let mut at = x;
+            for &i in chain {
+                let l = geom::length(&s.lines[i]);
+                if at <= l {
+                    return (i, at);
+                }
+                at -= l;
+            }
+            let last = chain[chain.len() - 1];
+            (last, geom::length(&s.lines[last]))
+        };
+        let mut out = Vec::new();
+        for (n, &(a, b)) in runs.iter().enumerate() {
+            let Some(w) = Window::joined(&all[a..b]) else {
+                continue;
+            };
+            // Inset, so that the ends lie on this road and not on the next.
+            let from = if a == 0 {
+                (total / 3.0).min(5.0)
+            } else {
+                w.from + 1.0
+            };
+            let to = if n + 1 == runs.len() {
+                total - (total / 3.0).min(5.0)
+            } else {
+                w.to - 1.0
+            };
+            if to - from < 6.0 {
+                continue;
+            }
+            let t = &tries[way[a]];
+            let Some(best) = lay(&t.lanes, &w) else {
+                continue;
+            };
+            let mut lanes = best.lanes;
+            let stripes = w.stripes();
+            let (found, needed) = layout::support(&lanes, e.class, &stripes);
+            let covered = w.paint.meters() > (w.to - w.from) * 0.5;
+            let read = covered && found as f64 >= needed as f64 * TRUST;
+            lanes.iter_mut().for_each(layout::painted);
+            turn(&mut lanes, &w.arrows);
+            // A lane added on the way into a signal is a turn pocket.
+            let signal = |n: NodeIx| s.graph.nodes[n.ix()].control == Control::Signal;
+            for (forward, edge, near) in [
+                (true, chain[chain.len() - 1], total - w.to < 30.0),
+                (false, chain[0], w.from < 30.0),
+            ] {
+                let edge = &s.graph.edges[edge];
+                let node = if forward { edge.to } else { edge.from };
+                pocket(&mut lanes, &e.lanes, forward, near && signal(node));
+            }
+            let trips = chain.iter().map(|&i| s.traffic[i].values().sum::<u32>());
+            let trips = trips.max().unwrap_or(0);
+            let mut stay: Vec<Lane> = e.lanes.clone();
+            for l in &mut stay {
+                l.turns = 0;
+            }
+            let kept = lay(
+                &stay,
+                &Window {
+                    arrows: vec![],
+                    ..w.clone()
+                },
+            );
+            let bare = lay(
+                &t.lanes,
+                &Window {
+                    arrows: vec![],
+                    ..w.clone()
+                },
+            );
+            let gain = match (kept, bare) {
+                (Some(k), Some(b)) => k.cost - b.cost - t.edits,
+                _ => 99.0,
+            };
+            let seen: Vec<String> = stripes
+                .iter()
+                .map(|x| {
+                    let hue = if x.yellow { "y" } else { "w" };
+                    format!("{:.1}{hue}{:.0}", x.at, x.duty * 100.0)
+                })
+                .collect();
+            let painted: Vec<String> = w
+                .arrows
+                .iter()
+                .map(|x| {
+                    let way = if x.forward { ">" } else { "<" };
+                    format!("{:.1}{way}{}", x.at, x.turns)
+                })
+                .collect();
+            out.push(Row {
+                trips,
+                gain,
+                read,
+                street: e
+                    .name
+                    .map_or(String::new(), |n| s.graph.names[n as usize].clone()),
+                ends: [self.point(place(from)), self.point(place(to))],
+                seen: lanes,
+                captured: date.clone(),
+                stripes: seen.join(" "),
+                notes: format!(
+                    "{:.0}\t{trips}\t{:?}\t{:.1}\t{}\t{}\t{:.1}\t{found}/{needed}{}\t{}",
+                    to - from,
+                    e.class,
+                    w.width,
+                    u8::from(w.shared),
+                    describe(&e.lanes),
+                    best.cost,
+                    if covered { "" } else { " dark" },
+                    painted.join(" "),
+                ),
+            });
+        }
+        Ok(out)
+    }
+}
+
+/// Gives lanes the turns of the arrows painted in them.
+fn turn(lanes: &mut [Lane], arrows: &[Arrow]) {
+    let mut left = 0.0;
+    for l in lanes {
+        let right = left + f64::from(l.width);
+        let mine = arrows
+            .iter()
+            .filter(|a| a.at > left && a.at <= right && a.forward == l.forward && a.weight > 0.6);
+        let seen = mine.fold(0, |t, a| t | a.turns);
+        let travels = matches!(l.kind, LaneKind::Drive | LaneKind::Bus);
+        if travels && seen != 0 && l.turns & seen != seen {
+            l.turns = seen;
+        }
+        left = right;
+    }
+}
+
+/// Marks the inner lane one way as a left-turn pocket where the map has fewer
+/// lanes.
+fn pocket(lanes: &mut [Lane], map: &[Lane], forward: bool, near: bool) {
+    let mine = |l: &Lane| l.forward == forward && l.kind == LaneKind::Drive;
+    let through = |v: &[Lane]| {
+        let ahead = |l: &&Lane| mine(l) && l.turns & 7 != TURN_RIGHT;
+        v.iter().filter(ahead).count()
+    };
+    let two_way = lanes.iter().any(|l| l.forward != lanes[0].forward);
+    if !near || !two_way || through(lanes) <= through(map) {
+        return;
+    }
+    let inner = if forward {
+        lanes.iter_mut().find(|l| mine(l))
+    } else {
+        lanes.iter_mut().rev().find(|l| mine(l))
+    };
+    if let Some(l) = inner.filter(|l| l.turns == 0) {
+        l.turns = TURN_LEFT;
     }
 }
 
@@ -311,7 +548,8 @@ fn degrees(p: DVec2) -> [f64; 2] {
 
 /// Writes a table of the lanes seen on every street with at least `trips` bus
 /// trips on a weekday, or on the streets in `only`.  With a `gain`, keeps only
-/// the rows which beat the map by that much, as `assets/network` wants them.
+/// the rows which beat the map by that much, as `assets/network` wants them, and
+/// leaves out stretches whose paint cannot be read.
 pub fn run(
     data: &Path,
     source: Source,
@@ -390,11 +628,14 @@ pub fn run(
     let mut text =
         String::from("street\tfrom_lat\tfrom_lon\tto_lat\tto_lon\tlanes\tcaptured\tstripes");
     text += if gain.is_none() {
-        "\tgain\tmeters\ttrips\tclass\twidth\tshared\tmap\tcost\n"
+        "\tgain\tmeters\ttrips\tclass\twidth\tshared\tmap\tcost\tlines\tarrows\n"
     } else {
         "\n"
     };
-    for r in rows.iter().filter(|r| gain.is_none_or(|g| r.gain >= g)) {
+    for r in rows
+        .iter()
+        .filter(|r| gain.is_none_or(|g| r.read && r.gain >= g))
+    {
         let [[la, lo], [lb, lp]] = r.ends.map(degrees);
         write!(
             text,

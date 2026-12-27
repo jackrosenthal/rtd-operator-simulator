@@ -3,6 +3,7 @@
 
 use rtd_core::world::*;
 
+use crate::imagery::arrows::Arrow;
 use crate::imagery::stripes::Stripe;
 
 /// Meters between places where a lane may end.
@@ -21,6 +22,10 @@ pub struct Street {
     pub parks: bool,
     /// Whether the left and the right curb may get parking which the map lacks.
     pub adds: [bool; 2],
+    /// Whether to doubt parking on the map until the paint shows some.
+    pub doubtful: bool,
+    /// Whether the left curb is a median's.
+    pub parted: bool,
 }
 
 impl Street {
@@ -31,6 +36,8 @@ impl Street {
             shared: false,
             parks: !a.link,
             adds: [true; 2],
+            doubtful: false,
+            parted: false,
         }
     }
 
@@ -45,15 +52,27 @@ pub struct Layout {
     pub lanes: Vec<Lane>,
     /// Lower is better.
     pub cost: f64,
+    /// The part of the cost for changes to the map.
+    pub edits: f64,
+}
+
+/// Paint seen on a street, in meters from the left curb.
+#[derive(Clone, Copy)]
+pub struct Marks<'a> {
+    pub stripes: &'a [Stripe],
+    pub arrows: &'a [Arrow],
 }
 
 /// What a street offers besides lanes for traffic, from the traffic outward.
-const SIDES: [&[LaneKind]; 5] = [
+/// A drive lane there is a right-turn lane, which only paint can show.
+const SIDES: [&[LaneKind]; 7] = [
     &[],
     &[LaneKind::Parking],
     &[LaneKind::Bike],
     &[LaneKind::Shoulder],
     &[LaneKind::Bike, LaneKind::Parking],
+    &[LaneKind::Drive],
+    &[LaneKind::Bike, LaneKind::Drive],
 ];
 
 /// Typical width, tolerance, and limits.
@@ -71,7 +90,7 @@ fn widths(k: LaneKind, curb: bool, class: RoadClass) -> (f64, f64, f64, f64) {
         Bike => (1.7 + pan / 2.0, 0.35, 1.1, 3.0),
         Shoulder if class == RoadClass::Motorway => (2.7, 1.2, 0.4, 6.0),
         Shoulder => (1.8, 1.0, 0.4, 4.5),
-        Median => (2.0, 2.0, 0.5, 8.0),
+        Median => (2.0, 1.0, 0.6, 6.0),
     }
 }
 
@@ -105,6 +124,9 @@ fn border(a: &Lane, b: &Lane, one_way: bool, class: RoadClass) -> Border {
     if has(CenterTurn) {
         return line(1.8, true, None);
     }
+    if has(Median) {
+        return line(1.8, true, Some(true));
+    }
     if a.forward != b.forward {
         return line(if quiet { 0.3 } else { 1.0 }, true, Some(true));
     }
@@ -128,12 +150,25 @@ fn border(a: &Lane, b: &Lane, one_way: bool, class: RoadClass) -> Border {
 
 struct Paint<'a> {
     stripes: &'a [Stripe],
+    arrows: &'a [Arrow],
     /// Whether anyone looked for paint.
     seen: bool,
 }
 
 fn weight(s: &Stripe) -> f64 {
     (s.duty / 0.25).min(1.0)
+}
+
+/// Cost of an arrow in a lane.
+fn arrow(l: &Lane, a: &Arrow) -> f64 {
+    let cost = match l.kind {
+        LaneKind::CenterTurn if a.turns == TURN_LEFT => -1.2,
+        k if !travels(k) || l.forward != a.forward => 2.5,
+        _ if l.turns & a.turns != 0 => -1.5,
+        _ if l.turns == 0 => -0.8,
+        _ => 0.8,
+    };
+    cost * a.weight
 }
 
 /// Lays `lanes` between the curbs, `width` meters apart, and returns their
@@ -191,6 +226,11 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
             })
             .collect()
     };
+    let arrows: Vec<(usize, &Arrow)> = paint
+        .arrows
+        .iter()
+        .map(|a| (((a.at / GRID).round() as usize).clamp(1, n), a))
+        .collect();
     let mut best = vec![f64::INFINITY; n + 1];
     best[0] = 0.0;
     let mut back: Vec<Vec<u16>> = Vec::with_capacity(lanes.len());
@@ -198,6 +238,10 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
         let mut next = vec![f64::INFINITY; n + 1];
         let mut from = vec![0u16; n + 1];
         let (lo, hi) = ((lo / GRID).round() as usize, (hi / GRID).round() as usize);
+        // A lane may take up much room at the curb, where the paint shows no
+        // parking.
+        let wide = paint.seen && (k == 0 || k == last) && travels(lanes[k].kind);
+        let above = if wide { 0.9 } else { sd };
         let edge = (k < last).then(|| {
             let b = border(&lanes[k], &lanes[k + 1], one_way, class);
             (gain(&b), b.bare)
@@ -209,14 +253,20 @@ fn place(lanes: &[Lane], width: f64, class: RoadClass, paint: &Paint) -> Option<
             for w in lo..=hi.min(end) {
                 let start = best[end - w];
                 if start.is_finite() {
-                    let z = (w as f64 * GRID - mean) / sd;
+                    let off = w as f64 * GRID - mean;
+                    let z = off / if off > 0.0 { above } else { sd };
                     // Far misses count in proportion.
                     let c = start
                         + if z.abs() < 2.0 {
                             z * z / 2.0
                         } else {
                             2.0 * z.abs() - 2.0
-                        };
+                        }
+                        + arrows
+                            .iter()
+                            .filter(|(x, _)| end - w < *x && *x <= end)
+                            .map(|(_, a)| arrow(&lanes[k], a))
+                            .sum::<f64>();
                     if c < next[end] {
                         next[end] = c;
                         from[end] = w as u16;
@@ -269,6 +319,7 @@ fn changed(from: &[LaneKind], to: &[LaneKind], street: Street) -> f64 {
             .filter(|k| !b.contains(k))
             .map(|k| match k {
                 LaneKind::Bike => bike,
+                LaneKind::Drive => 2.0,
                 LaneKind::Parking if !street.parks => 6.0,
                 LaneKind::Parking if street.fast || street.shared => 2.5,
                 LaneKind::Parking => 1.0,
@@ -283,19 +334,48 @@ fn changed(from: &[LaneKind], to: &[LaneKind], street: Street) -> f64 {
     lost + won
 }
 
-/// Lanes with one more or fewer for traffic.
-fn resized(travel: &[Lane], by: i32) -> Option<Vec<Lane>> {
+/// Changes to the number of lanes for traffic one way.
+#[derive(Clone, Copy, PartialEq)]
+enum Step {
+    Keep,
+    /// One more, beside the median, where pockets open.
+    Add,
+    /// One plain lane fewer.
+    Drop,
+    /// Before a turn pocket opens.
+    Close,
+}
+
+impl Step {
+    fn cost(self) -> f64 {
+        match self {
+            Self::Keep => 0.0,
+            Self::Close => 1.0,
+            _ => 2.0,
+        }
+    }
+}
+
+fn resized(travel: &[Lane], by: Step) -> Option<Vec<Lane>> {
     let mut v = travel.to_vec();
     match by {
-        0 => {}
-        1 => {
+        Step::Keep => {}
+        Step::Add => {
             let mut l = *travel.iter().find(|l| l.kind == LaneKind::Drive)?;
             l.turns = 0;
-            // Beside the median, where pockets open.
             let i = if l.forward { 0 } else { v.len() };
             v.insert(i, l);
         }
-        _ => {
+        Step::Close => {
+            let pocket = |l: &Lane| l.kind == LaneKind::Drive && l.turns & 7 == TURN_LEFT;
+            let right = |l: &Lane| l.kind == LaneKind::Drive && l.turns & 7 == TURN_RIGHT;
+            let i = v.iter().position(pocket).or(v.iter().position(right))?;
+            v.remove(i);
+            if !v.iter().any(|l| travels(l.kind)) {
+                return None;
+            }
+        }
+        Step::Drop => {
             if v.len() < 2 {
                 return None;
             }
@@ -309,56 +389,117 @@ fn resized(travel: &[Lane], by: i32) -> Option<Vec<Lane>> {
     Some(v)
 }
 
-fn assemble(back: &Half, center: bool, ahead: &Half, one_way: bool) -> Vec<Lane> {
+/// `center` is a center turn lane, or a median when only paint parts the
+/// directions.
+fn assemble(back: &Half, center: Option<LaneKind>, ahead: &Half, one_way: bool) -> Vec<Lane> {
     let flat = |kind, forward| Lane {
         kind,
         forward,
         width: 0.0,
-        turns: 0,
+        turns: match kind {
+            LaneKind::Drive => TURN_RIGHT,
+            LaneKind::CenterTurn => TURN_LEFT,
+            _ => 0,
+        },
     };
     let mut v: Vec<Lane> = Vec::new();
     v.extend(back.side.iter().rev().map(|&k| flat(k, one_way)));
     v.extend(&back.travel);
-    if center {
-        v.push(Lane {
-            turns: TURN_LEFT,
-            ..flat(LaneKind::CenterTurn, true)
-        });
-    }
+    v.extend(center.map(|k| flat(k, true)));
     v.extend(&ahead.travel);
     v.extend(ahead.side.iter().map(|&k| flat(k, true)));
     v
 }
 
 /// The best lanes between curbs `width` meters apart, and the best that keep
-/// to the map.  `stripes` are in meters from the left curb, and `None` when
-/// nobody has looked.
+/// to the map.  `marks` are `None` when nobody has looked.
 pub fn choose(
     lanes: &[Lane],
     width: f64,
     street: Street,
-    stripes: Option<&[Stripe]>,
+    marks: Option<Marks>,
 ) -> Option<(Layout, Option<Layout>)> {
-    let (mut kept, mut best): (Option<Layout>, Option<Layout>) = (None, None);
-    each(lanes, width, street, stripes, |layout, same| {
-        if same {
-            kept = Some(layout.clone());
+    let mut all = options(lanes, width, street, marks, 1);
+    for l in all.iter_mut().flat_map(|l| &mut l.lanes) {
+        painted(l);
+    }
+    let kept = all
+        .iter()
+        .position(|l| l.edits == 0.0)
+        .map(|i| all[i].clone());
+    (!all.is_empty()).then(|| (all.swap_remove(0), kept))
+}
+
+/// Turns the median of `options` into the lane which stands for painted ground.
+pub fn painted(l: &mut Lane) {
+    if l.kind == LaneKind::Median {
+        l.kind = LaneKind::Shoulder;
+    }
+}
+
+/// Paint with the lines at the curbs left out.
+fn trimmed(stripes: &[Stripe], width: f64) -> Vec<Stripe> {
+    // The joint between gutter and asphalt looks like a line.
+    let inner = |s: &&Stripe| s.at > 0.75 && s.at < width - 0.75;
+    stripes.iter().filter(inner).copied().collect()
+}
+
+/// Lays the given kinds of lanes by the paint, and returns the lanes with their
+/// widths and the cost.
+pub fn lay(lanes: &[Lane], width: f64, street: Street, marks: Marks) -> Option<Layout> {
+    let stripes = trimmed(marks.stripes, width);
+    let paint = Paint {
+        stripes: &stripes,
+        arrows: marks.arrows,
+        seen: true,
+    };
+    let (w, cost) = place(lanes, width, street.class, &paint)?;
+    Some(Layout {
+        lanes: sized(lanes, &w),
+        cost,
+        edits: 0.0,
+    })
+}
+
+fn sized(lanes: &[Lane], widths: &[f64]) -> Vec<Lane> {
+    let with = |(l, w): (&Lane, &f64)| Lane {
+        width: *w as f32,
+        ..*l
+    };
+    lanes.iter().zip(widths).map(with).collect()
+}
+
+/// How many of the lines which these lanes need show in the paint, and how many
+/// they need.
+pub fn support(lanes: &[Lane], class: RoadClass, stripes: &[Stripe]) -> (usize, usize) {
+    let one_way = lanes.iter().all(|l| l.forward);
+    let mut at = 0.0;
+    let (mut found, mut needed) = (0, 0);
+    for l in lanes.windows(2) {
+        at += f64::from(l[0].width);
+        let b = border(&l[0], &l[1], one_way, class);
+        if b.bare >= 0.6 {
+            needed += 1;
+            let near = |s: &Stripe| (s.at - at).abs() < 0.4 && s.duty > 0.12;
+            found += usize::from(stripes.iter().any(near));
         }
-        if best.as_ref().is_none_or(|x| layout.cost < x.cost) {
-            best = Some(layout);
-        }
-        best.as_ref().map_or(f64::INFINITY, |x| x.cost)
-    })?;
-    Some((best?, kept))
+    }
+    (found, needed)
+}
+
+/// Whether lane `i` is a median of paint alone.
+fn painted_median(lanes: &[Lane], i: usize) -> bool {
+    lanes[i].kind == LaneKind::Shoulder
+        && i > 0
+        && lanes
+            .get(i + 1)
+            .is_some_and(|r| r.forward != lanes[i - 1].forward)
 }
 
 /// All lanes which fit between curbs `width` meters apart.
-pub fn options(lanes: &[Lane], width: f64, street: Street) -> Vec<Layout> {
-    let mut all = vec![];
-    each(lanes, width, street, None, |layout, _| {
-        all.push(layout);
-        f64::INFINITY
-    });
+pub fn all(lanes: &[Lane], width: f64, street: Street) -> Vec<Layout> {
+    let mut all = options(lanes, width, street, None, usize::MAX);
+    all.iter_mut().flat_map(|l| &mut l.lanes).for_each(painted);
     all
 }
 
@@ -368,41 +509,42 @@ pub fn limits(k: LaneKind, class: RoadClass) -> (f64, f64) {
     (least, most)
 }
 
-/// Hands each layout to `take`, and whether the layout keeps to the map.  `take`
-/// returns the greatest cost of interest.
-fn each(
+/// The `most` best ways to lay lanes between curbs `width` meters apart, best
+/// first, and then the best that keep to the map.  A median of paint alone
+/// comes as a lane of the kind `Median`.
+pub fn options(
     lanes: &[Lane],
     width: f64,
     street: Street,
-    stripes: Option<&[Stripe]>,
-    mut take: impl FnMut(Layout, bool) -> f64,
-) -> Option<()> {
-    let mut most = f64::INFINITY;
+    marks: Option<Marks>,
+    most: usize,
+) -> Vec<Layout> {
     let reversed = lanes.iter().all(|l| !l.forward);
     let class = street.class;
     let one_way = reversed || lanes.iter().all(|l| l.forward);
     if reversed || lanes.is_empty() || lanes.iter().any(|l| l.kind == LaneKind::Median) {
-        return None;
+        return vec![];
     }
-    let marks: Vec<Stripe> = stripes
-        .unwrap_or(&[])
-        .iter()
-        // The joint between gutter and asphalt looks like a line.
-        .filter(|s| s.at > 0.75 && s.at < width - 0.75)
-        .copied()
-        .collect();
+    let seen = marks.is_some();
+    let stripes = trimmed(marks.map_or(&[], |m| m.stripes), width);
     let paint = Paint {
-        stripes: &marks,
-        seen: stripes.is_some(),
+        stripes: &stripes,
+        arrows: marks.map_or(&[], |m| m.arrows),
+        seen,
     };
-    let first = lanes.iter().position(|l| travels(l.kind))?;
-    let last = lanes.iter().rposition(|l| travels(l.kind))?;
-    let had_center = lanes.iter().any(|l| l.kind == LaneKind::CenterTurn);
+    let Some(first) = lanes.iter().position(|l| travels(l.kind)) else {
+        return vec![];
+    };
+    let last = lanes.iter().rposition(|l| travels(l.kind)).unwrap_or(first);
+    let middle = (first..=last).find_map(|i| match lanes[i].kind {
+        LaneKind::CenterTurn => Some(LaneKind::CenterTurn),
+        _ => painted_median(lanes, i).then_some(LaneKind::Median),
+    });
     let of = |forward: bool| -> Vec<Lane> {
-        lanes[first..=last]
-            .iter()
+        (first..=last)
+            .filter(|&i| !painted_median(lanes, i))
+            .map(|i| lanes[i])
             .filter(|l| l.kind != LaneKind::CenterTurn && l.forward == forward)
-            .copied()
             .collect()
     };
     let back = Half {
@@ -414,36 +556,66 @@ fn each(
         side: lanes[last + 1..].iter().map(|l| l.kind).collect(),
     };
     let parked = |s: &[LaneKind]| s.contains(&LaneKind::Parking);
-    let sides = |now: &[LaneKind], adds: bool| -> Vec<Vec<LaneKind>> {
+    let sides = |now: &[LaneKind], turns: bool, adds: bool| -> Vec<Vec<LaneKind>> {
         let mut v: Vec<Vec<LaneKind>> = SIDES.iter().map(|s| s.to_vec()).collect();
+        v.retain(|s| turns && seen || !s.contains(&LaneKind::Drive));
         if !v.iter().any(|s| s == now) {
             v.push(now.to_vec());
         }
-        if stripes.is_none() {
+        if !seen {
             // Width alone cannot tell a bike lane.
             let bikes = |s: &[LaneKind]| s.iter().filter(|k| **k == LaneKind::Bike).count();
             v.retain(|s| bikes(s) == bikes(now) && (adds || parked(now) || !parked(s)));
         }
         v
     };
-    let steps: &[i32] = if stripes.is_some() { &[0, 1, -1] } else { &[0] };
+    let steps: &[Step] = if seen {
+        &[Step::Keep, Step::Close, Step::Add, Step::Drop]
+    } else {
+        &[Step::Keep]
+    };
     // Of the bus streets surveyed from photos, most this wide have a center
     // turn lane, and few narrower ones do.
     let travel = back.travel.len() + ahead.travel.len();
     let pocket = lanes.iter().any(|l| l.turns == TURN_LEFT);
     let roomy = !pocket && class <= RoadClass::Tertiary && width >= 12.0 + 2.25 * travel as f64;
     // Without paint, both sides of a street look alike.
-    let even = stripes.is_none() && !one_way && back.side == ahead.side;
+    let even = !seen && !one_way && back.side == ahead.side;
+    let new = |now: &[LaneKind], side: &[LaneKind]| parked(side) && !parked(now);
     // Streets wide enough for a center lane seldom have parking off the map.
     let parks = |left: &[LaneKind], right: &[LaneKind]| {
-        let new = |now: &[LaneKind], side: &[LaneKind]| parked(side) && !parked(now);
-        stripes.is_none() && (new(&back.side, left) || new(&ahead.side, right))
+        !seen && (new(&back.side, left) || new(&ahead.side, right))
     };
+    let doubt = |side: &[LaneKind], now: &[LaneKind], left: bool| {
+        if !side.contains(&LaneKind::Parking) {
+            0.0
+        } else if left && street.parted {
+            6.0
+        } else if street.doubtful && !new(now, side) {
+            1.5
+        } else {
+            0.0
+        }
+    };
+    // Doubtful parking goes without a charge.
+    let had = |side: &[LaneKind], left: bool| -> Vec<LaneKind> {
+        let keep =
+            |k: &&LaneKind| **k != LaneKind::Parking || !(street.doubtful || left && street.parted);
+        side.iter().filter(keep).copied().collect()
+    };
+    let (had_left, had_right) = (had(&back.side, true), had(&ahead.side, false));
+    let centers: &[Option<LaneKind>] = match (one_way, seen) {
+        (true, _) => &[None],
+        (_, true) => &[None, Some(LaneKind::CenterTurn), Some(LaneKind::Median)],
+        _ => &[None, Some(LaneKind::CenterTurn)],
+    };
+    let mut kept: Option<Layout> = None;
+    let mut best: Vec<Layout> = Vec::new();
     for a in steps {
         let Some(ahead_travel) = resized(&ahead.travel, *a) else {
             continue;
         };
-        for b in if one_way { &[0][..] } else { steps } {
+        for b in if one_way { &[Step::Keep][..] } else { steps } {
             let Some(back_travel) = (if one_way {
                 Some(vec![])
             } else {
@@ -451,29 +623,39 @@ fn each(
             }) else {
                 continue;
             };
-            for center in [had_center, !had_center] {
-                let clear = stripes.is_some() || center && roomy;
-                if center && one_way || center != had_center && !clear {
+            for &center in centers {
+                let added = center.is_some() && center != middle;
+                if center != middle && !seen && !(added && roomy) {
                     continue;
                 }
-                for left in sides(&back.side, street.adds[0]) {
+                for left in sides(&back.side, !one_way, street.adds[0]) {
                     let centered = if street.shared && !left.contains(&LaneKind::Shoulder) {
                         0.5
                     } else {
                         0.0
                     };
-                    for right in sides(&ahead.side, street.adds[1]) {
-                        let edits = f64::from(a.abs() + b.abs()) * 2.0
-                            + if center == had_center { 0.0 } else { 1.0 }
-                            + changed(&back.side, &left, street)
-                            + changed(&ahead.side, &right, street)
+                    for right in sides(&ahead.side, true, street.adds[1]) {
+                        let same = center == middle
+                            && *a == Step::Keep
+                            && *b == Step::Keep
+                            && left == back.side
+                            && right == ahead.side;
+                        let edits = a.cost()
+                            + b.cost()
+                            + if center == middle { 0.0 } else { 1.0 }
+                            + changed(&had_left, &left, street)
+                            + changed(&had_right, &right, street)
+                            + doubt(&left, &back.side, true)
+                            + doubt(&right, &ahead.side, false)
                             + if even && left != right { 1.5 } else { 0.0 }
-                            + if center && roomy && !had_center && parks(&left, &right) {
+                            + if added && roomy && parks(&left, &right) {
                                 5.0
                             } else {
                                 0.0
                             };
-                        if edits - 3.0 * marks.len() as f64 > most {
+                        let marks = stripes.len() + paint.arrows.len();
+                        let limit = best.get(most - 1).map(|x| x.cost);
+                        if !same && limit.is_some_and(|x| edits - 3.0 * marks as f64 > x) {
                             continue;
                         }
                         let one = |travel: &Vec<Lane>, side| Half {
@@ -489,25 +671,30 @@ fn each(
                         let Some((w, cost)) = place(&list, width, class, &paint) else {
                             continue;
                         };
-                        let lanes = list
-                            .iter()
-                            .zip(w)
-                            .map(|(l, w)| Lane {
-                                width: w as f32,
-                                ..*l
-                            })
-                            .collect();
                         let layout = Layout {
-                            lanes,
+                            lanes: sized(&list, &w),
                             cost: cost + edits + centered,
+                            edits: if same {
+                                0.0
+                            } else {
+                                (edits + centered).max(0.01)
+                            },
                         };
-                        most = take(layout, edits == 0.0);
+                        if same {
+                            kept = Some(layout.clone());
+                        }
+                        let i = best.partition_point(|x| x.cost <= layout.cost);
+                        if i < most {
+                            best.insert(i, layout);
+                            best.truncate(most);
+                        }
                     }
                 }
             }
         }
     }
-    Some(())
+    best.extend(kept);
+    best
 }
 
 #[cfg(test)]
@@ -531,6 +718,13 @@ mod tests {
         Stripe { at, duty, yellow }
     }
 
+    fn marks(stripes: &[Stripe]) -> Marks<'_> {
+        Marks {
+            stripes,
+            arrows: &[],
+        }
+    }
+
     fn street(class: RoadClass) -> Street {
         Street {
             class,
@@ -538,6 +732,8 @@ mod tests {
             shared: false,
             parks: true,
             adds: [true; 2],
+            doubtful: false,
+            parted: false,
         }
     }
 
@@ -565,7 +761,8 @@ mod tests {
             stripe(6.5, 0.3, false),
             stripe(9.8, 0.95, false),
         ];
-        let (best, _) = choose(&list, 12.7, street(RoadClass::Primary), Some(&paint)).unwrap();
+        let (best, _) =
+            choose(&list, 12.7, street(RoadClass::Primary), Some(marks(&paint))).unwrap();
         use LaneKind::*;
         assert_eq!(kinds(&best), [Parking, Drive, Drive, Bus]);
     }
@@ -580,7 +777,8 @@ mod tests {
             stripe(14.0, 1.0, true),
             stripe(17.6, 0.35, false),
         ];
-        let (best, _) = choose(&four, 24.2, street(RoadClass::Primary), Some(&paint)).unwrap();
+        let (best, _) =
+            choose(&four, 24.2, street(RoadClass::Primary), Some(marks(&paint))).unwrap();
         assert!(kinds(&best).contains(&LaneKind::CenterTurn));
         let travel = best.lanes.iter().filter(|l| travels(l.kind)).count();
         assert_eq!(travel, 4);

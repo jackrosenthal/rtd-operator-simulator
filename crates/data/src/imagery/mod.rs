@@ -2,6 +2,7 @@
 //! other.  The imagery is for looking and measuring, and never enters a pack.
 
 mod align;
+pub mod arrows;
 mod draw;
 pub mod leafless;
 pub mod project;

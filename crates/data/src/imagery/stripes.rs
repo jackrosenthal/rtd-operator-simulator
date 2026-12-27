@@ -21,6 +21,7 @@ pub struct Stripe {
 }
 
 /// Paint seen across a street, added up along the street.
+#[derive(Clone)]
 pub struct Profile {
     /// Meters left of the middle where the profile starts and ends.
     right: f64,
@@ -68,7 +69,11 @@ impl Profile {
             let step = (photo.pixel(p + side * self.left) - a) / (n - 1) as f64;
             let row: Option<Vec<[f32; 4]>> =
                 (0..n).map(|i| photo.sample(a + step * i as f64)).collect();
-            let Some(row) = row else { continue };
+            // Photos are black where nobody flew.
+            let dark = |v: &[f32; 4]| v[0] + v[1] + v[2] < 6.0;
+            let Some(row) = row.filter(|r| r.iter().filter(|v| dark(v)).count() * 4 < n) else {
+                continue;
+            };
             self.rows += 1.0;
             let bright: Vec<f32> = row.iter().map(|v| v[0].min(v[1]).min(v[2])).collect();
             let warm: Vec<f32> = row.iter().map(|v| (v[0] + v[1]) / 2.0 - v[2]).collect();
@@ -87,6 +92,22 @@ impl Profile {
                 }
             }
         }
+    }
+
+    /// Adds what another profile of the same size saw.
+    pub fn join(&mut self, other: &Self) {
+        for (a, b) in [
+            (&mut self.white, &other.white),
+            (&mut self.yellow, &other.yellow),
+        ] {
+            a.iter_mut().zip(b).for_each(|(a, b)| *a += b);
+        }
+        self.rows += other.rows;
+    }
+
+    /// Meters of street which the photo shows.
+    pub fn meters(&self) -> f64 {
+        f64::from(self.rows) * ALONG
     }
 
     /// Lines from right to left.
