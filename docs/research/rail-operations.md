@@ -362,6 +362,25 @@ Use the bell unless conditions call for the horn.  "o" is short, and "-" is long
 | Horn, - - | Stronger warning |
 | Horn, - - o - | Crossing ahead; the last blast sounds in the crossing |
 
+- **Sound of the bell.**  On St. Paul's light rail cars, a signal generator plays
+  the bell and both horns through a speaker on the roof.  At 50 feet, the bell
+  measured 73 to 79 dBA, the low horn 88, and the high horn 95, and the bell's
+  energy lay in the octaves around 500 Hz, 1 kHz, and 2 kHz.  **C** for St. Paul
+  [Metropolitan Council][mcbell], **A** for RTD.
+- **SD-100 bell.**  A hammer strikes about every 0.56 seconds, give or take 1.5%,
+  and the last blow rings out.  Partials lie at 799, 1379, 2029, 2730, 3488,
+  4305, 5205, 6158, 7160, 7635, 8250, and 9384 Hz, and 4305 rings loudest after
+  the blow.  **I** (measured from the owner's recording of car 126)
+- **SD-160 bell.**  A recording starts over at each press, and stops dead on
+  release, so an operator can tap ten times a second.  Partials lie at 459, 748,
+  1219, 1318 with 1321, 1966, 2670, and 3430 Hz.  **I** (measured from
+  [a recording of car 241][bell241])  How soon a held bell repeats is unknown.
+  The recording shows only that the period is longer than 0.7 seconds.
+- **Horn.**  Light rail cars have an electronic horn, which sounds much like a
+  real train horn.  **C** (the project owner)  The notes and maker were not
+  found.  The commuter cars carry air horns on the roof.  **C** (photo of car
+  4001)
+
 ### Crossings
 
 - **Light rail.**  Check that the gates are down before entering.  If the warning
@@ -466,6 +485,8 @@ controls.
 [qg]: https://www.cbsnews.com/colorado/news/rtd-g-line-quiet-zones-wheat-ridge-arvada-commuter-rail
 [rail]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/rail
 [crada]: https://rtd-denver.com/how-to-ride/accessibility/accessible-commuter-rail-vehicles
+[mcbell]: https://metrocouncil.org/getattachment/2e3c6dae-b482-4897-88a2-7927a4f42012/File.aspx
+[bell241]: https://www.youtube.com/shorts/tRNRtynWu-4
 [c222]: https://www.ecfr.gov/current/title-49/section-222.21
 [c234]: https://www.ecfr.gov/current/title-49/section-234.107
 [winter]: https://www.rtd-denver.com/community/news/take-a-peek-inside-rtd-s-winter-prep-for-rail
