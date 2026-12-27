@@ -7,7 +7,7 @@ use glam::DVec2;
 use rtd_core::world::*;
 
 use super::SurfaceBuilder;
-use super::crosswalk::{Leg, Outward, Walk, crosswalks, traced};
+use super::crosswalk::{Leg, Outward, Walk, crosswalks, traced_stop};
 use super::ribbon::{self, continuation, minor, smooth, street, xy};
 use super::ways::{Side, crossed};
 
@@ -403,7 +403,7 @@ impl SurfaceBuilder {
         for (a, walk) in arms.iter_mut().zip(walks) {
             a.crosswalk = walk;
             if g.edges[a.chain[0].0.ix()].traced.is_some() {
-                a.stop = traced(g, &a.chain, |t| t.stops).map(|s| s - STOP_WIDTH / 2.0);
+                a.stop = traced_stop(g, &a.chain).map(|s| s - STOP_WIDTH / 2.0);
             } else if a.control != Control::None && self.arrives(a) {
                 a.stop = Some(a.clear() + 1.2);
             }

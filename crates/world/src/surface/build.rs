@@ -553,7 +553,10 @@ impl Inputs<'_> {
         if !base {
             parts.extend(self.necks(&drawn, &nodes));
         }
-        let mut pavement = seal(fill(Region::union(&parts)));
+        let paved = Region::union(&parts);
+        let (mut islands, slim) = self.islands(&drawn, &nodes);
+        islands.extend(Region::union(&slim).minus(&paved).contours);
+        let mut pavement = seal(fill(paved));
         pavement.contours.retain(|h| {
             let raised = Region {
                 contours: vec![h.iter().rev().copied().collect()],
@@ -598,7 +601,6 @@ impl Inputs<'_> {
             pavement = joined;
         }
         let platforms = Region::union(&self.platforms(&drawn));
-        let mut islands = self.islands(&drawn, &nodes);
         islands.extend(platforms.contours.iter().cloned());
         let islands = Region::union(&islands);
         let pavement = pavement
@@ -1736,8 +1738,10 @@ impl Inputs<'_> {
             .collect()
     }
 
-    /// Other raised medians that the lane list carries inside one roadway.
-    fn islands(&self, drawn: &[&Ribbon], nodes: &[NodeIx]) -> Vec<Contour> {
+    /// Other raised medians that the lane list carries inside one roadway, and
+    /// strips on the left of traced halves, whose medians may be slimmer than the
+    /// gaps which close between roadways.
+    fn islands(&self, drawn: &[&Ribbon], nodes: &[NodeIx]) -> (Vec<Contour>, Vec<Contour>) {
         let g = &*self.builder.roads;
         // Meters to leave open at the ends of edges, and whether the end is
         // the start of the edge.
@@ -1760,6 +1764,7 @@ impl Inputs<'_> {
             }
         }
         let mut out = Vec::new();
+        let mut slim = Vec::new();
         for r in drawn {
             let ix = EdgeIx(r.edge);
             let e = &g.edges[ix.ix()];
@@ -1778,6 +1783,28 @@ impl Inputs<'_> {
                 open.get(&(ix, start)).map_or(least, |d| d.max(least))
             };
             let (from, to) = (clear(e.from, true), clear(e.to, false));
+            if let Some(t) = &e.traced
+                && t.paint[0] == Paint::Curb
+                && r.one_way
+                && e.lanes[0].forward
+            {
+                const WIDTH: f64 = 0.42;
+                let clear = |node: NodeIx, start| {
+                    let crossed = g.nodes[node.ix()].crosswalk;
+                    let least = if crossed { CROSSWALK_WIDTH / 2.0 } else { -1.0 };
+                    open.get(&(ix, start)).copied().unwrap_or(least)
+                };
+                let (from, to) = (clear(e.from, true), clear(e.to, false));
+                let on = (0..r.p.len()).filter(|&k| r.s[k] > from && r.s[k] < r.len() - to);
+                let side = |past: f64| {
+                    let at = |k: usize| r.p[k] - r.n[k] * (t.border(0, r.s[k]) - past);
+                    on.clone().map(at).collect::<Vec<_>>()
+                };
+                let (near, far) = (side(0.0), side(WIDTH));
+                if near.len() > 1 {
+                    slim.push(shape(far.into_iter().chain(near.into_iter().rev())));
+                }
+            }
             for (i, l) in e.lanes.iter().enumerate() {
                 if l.kind != LaneKind::Median {
                     continue;
@@ -1813,7 +1840,7 @@ impl Inputs<'_> {
                 }
             }
         }
-        out
+        (out, slim)
     }
 
     /// Meters of grass between the curb and the walk, as in Denver's older

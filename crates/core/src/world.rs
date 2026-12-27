@@ -193,13 +193,43 @@ pub struct Traced {
     /// For each `s`, meters from the centerline to each border, positive to the
     /// right.
     pub borders: Vec<f32>,
-    /// Meters from `from` and from `to` to the middle of the stop bar there, and
-    /// of the crosswalk.
-    pub stops: [Option<f32>; 2],
-    pub crosswalks: [Option<f32>; 2],
+    /// Near `from` and near `to`.
+    pub stops: [Vec<Bar>; 2],
+    pub crosswalks: [Option<Bar>; 2],
+}
+
+/// A stop bar or a crosswalk, traced from aerial photos.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Bar {
+    /// Meters from the centerline to the left and the right end, positive to the
+    /// right.
+    pub x: [f32; 2],
+    /// Meters from the end of the edge to the middle of the paint, at both.
+    pub s: [f32; 2],
+}
+
+impl Bar {
+    pub fn at(&self, x: f64) -> f64 {
+        f64::from(self.s[0]) + (x - f64::from(self.x[0])) * self.slope()
+    }
+
+    /// Meters farther from the end of the edge for each meter to the right.
+    pub fn slope(&self) -> f64 {
+        f64::from(self.s[1] - self.s[0]) / f64::from((self.x[1] - self.x[0]).max(0.1))
+    }
+
+    pub fn middle(&self) -> f64 {
+        f64::from(f32::midpoint(self.s[0], self.s[1]))
+    }
 }
 
 impl Traced {
+    /// Where traffic stops near both ends of the edge.
+    pub fn stop(&self) -> [Option<f64>; 2] {
+        let far = |b: &Vec<Bar>| b.iter().map(Bar::middle).max_by(f64::total_cmp);
+        self.stops.each_ref().map(far)
+    }
+
     pub fn border(&self, i: usize, s: f64) -> f64 {
         let k = self.s.partition_point(|&x| f64::from(x) < s);
         let at = |k: usize| f64::from(self.borders[k * self.paint.len() + i]);

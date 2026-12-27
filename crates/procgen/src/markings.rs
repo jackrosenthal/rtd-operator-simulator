@@ -202,11 +202,8 @@ impl Plan {
                     if street(r.class) && if at_from { r.from } else { r.to } == n {
                         let k = ends.entry((e, at_from)).or_default();
                         k.clear = k.clear.max(CROSSWALK_WIDTH / 2.0 + 0.6);
-                        let stop = r
-                            .traced
-                            .as_ref()
-                            .and_then(|t| t.stops[usize::from(!at_from)]);
-                        if let Some(s) = stop.map(f64::from) {
+                        let stops = r.traced.as_ref().map(|t| t.stop());
+                        if let Some(s) = stops.and_then(|s| s[usize::from(!at_from)]) {
                             k.stop = Some(s - STOP_WIDTH / 2.0);
                             k.clear = k.clear.max(s + STOP_WIDTH / 2.0);
                         }
@@ -1508,6 +1505,17 @@ fn edge(
         _ => FAST,
     };
     let measured = r.p.iter().any(|p| boulder::lined(p + plan.origin));
+    // Traced lines end at the stop bars, which may lie at an angle.
+    let up_to_bars = |border: usize| {
+        let Some(t) = &e.traced else { return span };
+        let [a, b] = [(0, span.0), (1, len - span.1)].map(|(k, clear)| {
+            let x = t.border(border, if k == 0 { clear } else { len - clear });
+            let over = |b: &&Bar| b.x[0] - 0.4 < x as f32 && b.x[1] + 0.4 > x as f32;
+            let bar = t.stops[k].iter().find(over);
+            bar.map_or(clear, |b| (b.at(x) + STOP_WIDTH / 2.0).clamp(0.0, len))
+        });
+        (a, (len - b).max(a))
+    };
     let strip = ribbon::spread(e).is_some() && middle_bus(e, 0);
     if strip {
         let panels = panels(len, ends, true);
@@ -1517,6 +1525,7 @@ fn edge(
         if strip && i < 2 {
             continue;
         }
+        let span = up_to_bars(i + 1);
         let (style, yellow) = between(e, i);
         if turns && yellow {
             continue;
@@ -1742,6 +1751,7 @@ fn edge(
         .flat_map(|t| [(0, 0), (t.paint.len() - 1, t.paint.len() - 2)])
     {
         let t = e.traced.as_ref().expect("filtered");
+        let span = up_to_bars(border);
         let (style, yellow) = traced(e, t, border);
         let paint = if yellow { yellow_paint } else { white };
         let at = |s: f64| {
@@ -1830,17 +1840,20 @@ fn edge(
         }
         // Distance from the junction's end to a position along the edge.
         let at = |d: f64| if forward { len - d } else { d };
-        let place = |i: usize, d: f64| {
+        // `x` meters to the right of the centerline.
+        let spot = |x: f64, d: f64| {
             let s = at(d);
             let k = r.s.partition_point(|&x| x <= s).clamp(1, r.s.len() - 1);
             let t = (s - r.s[k - 1]) / (r.s[k] - r.s[k - 1]).max(1e-6);
             let dir = (r.p[k] - r.p[k - 1]).normalize_or(DVec2::X);
-            let p = r.p[k - 1].lerp(r.p[k], t) - dir.perp() * center(i, s);
+            let p = r.p[k - 1].lerp(r.p[k], t) - dir.perp() * x;
             (p, if forward { dir } else { -dir })
         };
+        let place = |i: usize, d: f64| spot(center(i, at(d)), d);
         // Lanes which reach the crossing lanes one after the other stop one
         // after the other.
-        let stepped = against[usize::from(forward)].is_some() && end.walk.is_none();
+        let stepped =
+            against[usize::from(forward)].is_some() && end.walk.is_none() && e.traced.is_none();
         let stop_at = |i: usize| {
             const BEFORE: f64 = 5.0;
             let stop = end.stop?;
@@ -1864,7 +1877,15 @@ fn edge(
         } else {
             e.control_from
         };
-        if control == Control::Yield
+        if let Some(t) = &e.traced {
+            for bar in &t.stops[usize::from(forward)] {
+                let half = STOP_WIDTH / 2.0;
+                let [a, b] = [0, 1].map(|k| (f64::from(bar.x[k]), f64::from(bar.s[k])));
+                let corners = [(a, half), (a, -half), (b, -half), (b, half)];
+                let corners = corners.map(|((x, s), w)| spot(x, s + w).0);
+                painter.polygon(white, &corners, LIFT_LINE);
+            }
+        } else if control == Control::Yield
             && let Some(stop) = end.stop
             && full
         {
@@ -1881,7 +1902,7 @@ fn edge(
                 }
             }
         } else if let Some(stop) = end.stop
-            && (end.signal || e.traced.is_some() || e.class <= RoadClass::Tertiary)
+            && (end.signal || e.class <= RoadClass::Tertiary)
         {
             let mut bars: Vec<(usize, usize, f64)> = Vec::new();
             for &i in &arriving {

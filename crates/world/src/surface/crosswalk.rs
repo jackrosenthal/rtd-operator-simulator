@@ -96,18 +96,29 @@ pub fn crosswalks<T: Outward>(g: &RoadGraph, guess: bool, legs: &[Leg<T>]) -> Ve
         let places: Vec<(usize, f64)> = from.iter().filter_map(|&i| Some((i, at(i)?))).collect();
         let line = Line::through(legs, &places, !known.is_empty());
         // Traced crosswalks stay in place.
-        let exact = |i: usize| mapped[i].is_some() && drawn(g, &legs[i]);
-        let line = line.map(|l| match halves.iter().any(|&i| exact(i)) {
+        let exact = |i: usize| traced_walk(g, &legs[i].chain).filter(|_| drawn(g, &legs[i]));
+        let line = line.map(|l| match halves.iter().any(|&i| exact(i).is_some()) {
             true => l,
             false => l.past_lanes(legs, &halves),
         });
-        for &i in halves.iter().filter(|&&i| exact(i) || !drawn(g, &legs[i])) {
-            let place = |s: f64| match exact(i) {
-                true => s,
-                false => past_lanes(legs, i, s),
-            };
-            let own = at(i).map(|s| (place(s), way(legs[i].line, s).perp()));
-            let shared = line.as_ref();
+        for &i in &halves {
+            if let Some((at, slope)) = exact(i) {
+                let out_way = way(legs[i].line, at);
+                let across = (out_way.perp() + out_way * slope).normalize();
+                out[i] = Some(Walk { at, across, street });
+                continue;
+            }
+            if drawn(g, &legs[i]) {
+                continue;
+            }
+            let path = mapped[i].and_then(|s| trodden(g, &legs[i], s));
+            let own = at(i).map(|s| {
+                let square = way(legs[i].line, s).perp();
+                (past_lanes(legs, i, s), path.unwrap_or(square))
+            });
+            // On a single roadway, the path shows the angle.
+            let single = halves.len() == 1 && path.is_some();
+            let shared = line.as_ref().filter(|_| !single);
             let shared = shared.and_then(|l| Some((l.meets(legs[i].line)?, l.across)));
             let shared = shared.filter(|&(s, _)| mapped[i].is_some() || off_lanes(legs, i, s));
             out[i] = shared
@@ -216,24 +227,38 @@ fn streets<T: Outward>(legs: &[Leg<T>]) -> Vec<Vec<usize>> {
     out
 }
 
-/// Meters outward along an arm to the first mark which was traced there.
-pub fn traced(
+/// First mark which was traced along an arm, with the meters outward to that
+/// edge, and whether the edge runs outward.
+fn first<M>(
     g: &RoadGraph,
     chain: &[(EdgeIx, bool)],
-    mark: impl Fn(&Traced) -> [Option<f32>; 2],
-) -> Option<f64> {
+    marks: impl Fn(&Traced) -> [Option<M>; 2],
+) -> Option<(f64, bool, M)> {
     const FAR: f64 = 45.0;
     let mut before = 0.0;
     for &(e, outward) in chain {
         let e = &g.edges[e.ix()];
-        let marks = e.traced.as_ref().map(|t| mark(t));
-        let near = marks.and_then(|m| m[usize::from(!outward)]);
+        let marks = e.traced.as_ref().map(|t| marks(t));
+        let near = marks.and_then(|[from, to]| if outward { from } else { to });
         if near.is_some() || before > FAR {
-            return near.map(|s| before + f64::from(s));
+            return near.map(|m| (before, outward, m));
         }
         before += ribbon::length(e);
     }
     None
+}
+
+/// Meters outward along an arm to the middle of the stop bar traced there.
+pub fn traced_stop(g: &RoadGraph, chain: &[(EdgeIx, bool)]) -> Option<f64> {
+    first(g, chain, Traced::stop).map(|(before, _, s)| before + s)
+}
+
+/// Meters outward to the crosswalk traced on an arm, and how much farther out
+/// people get with each meter to the left.
+fn traced_walk(g: &RoadGraph, chain: &[(EdgeIx, bool)]) -> Option<(f64, f64)> {
+    let (before, outward, bar) = first(g, chain, |t| t.crosswalks)?;
+    let slope = if outward { -bar.slope() } else { bar.slope() };
+    Some((before + bar.at(0.0), slope))
 }
 
 /// Whether a trace, rather than the map, shows where an arm is crossed.
@@ -253,7 +278,7 @@ fn way(line: &impl Outward, s: f64) -> DVec2 {
 /// Meters outward to the crosswalk which a survey found.
 fn mapped<T>(g: &RoadGraph, leg: &Leg<T>) -> Option<f64> {
     if drawn(g, leg) {
-        return traced(g, &leg.chain, |t| t.crosswalks);
+        return traced_walk(g, &leg.chain).map(|w| w.0);
     }
     let ends: Vec<(f64, NodeIx)> = leg
         .chain
@@ -279,6 +304,41 @@ fn mapped<T>(g: &RoadGraph, leg: &Leg<T>) -> Option<f64> {
         }
     }
     None
+}
+
+/// Way of the mapped path which crosses an arm `s` meters outward, to the left as
+/// seen outward.
+fn trodden<T: Outward>(g: &RoadGraph, leg: &Leg<T>, s: f64) -> Option<DVec2> {
+    let mut end = 0.0;
+    let &(e, outward) = leg.chain.iter().find(|&&(e, _)| {
+        end += ribbon::length(&g.edges[e.ix()]);
+        end > s - 0.1
+    })?;
+    let e = &g.edges[e.ix()];
+    let node = if outward { e.to } else { e.from };
+    path_across(g, node, way(leg.line, s))
+}
+
+/// Unit way of the path which crosses a street at `node`, to the left of
+/// `along`.
+fn path_across(g: &RoadGraph, node: NodeIx, along: DVec2) -> Option<DVec2> {
+    const LOOK: f64 = 5.0;
+    /// Paths which bend more, or cross at a sharper angle, are not marked so.
+    const BEND: f64 = 0.95;
+    const SHARP: f64 = 0.6;
+    let edges = g.nodes[node.ix()].edges.iter().map(|e| &g.edges[e.ix()]);
+    let mut paths = edges
+        .filter(|e| matches!(e.class, RoadClass::Footway | RoadClass::Cycleway))
+        .map(|e| ribbon::away(e, node, LOOK));
+    let (Some(a), Some(b), None) = (paths.next(), paths.next(), paths.next()) else {
+        return None;
+    };
+    if a.normalize_or_zero().dot(b.normalize_or_zero()) > -BEND {
+        return None;
+    }
+    let across = (a - b).normalize();
+    let across = across * across.dot(along.perp()).signum();
+    (across.dot(along).abs() < SHARP).then_some(across)
 }
 
 const STEP: f64 = 0.5;
@@ -423,7 +483,8 @@ impl SurfaceBuilder {
             r.points.len() - 2
         };
         let along = (xy(r.points[k + 1]) - xy(r.points[k])).normalize_or(DVec2::X);
-        let side = along.perp() * r.width() as f64 / 2.0;
+        let across = path_across(g, node, along).unwrap_or(along.perp());
+        let side = across * r.width() as f64 / 2.0 / across.dot(along.perp());
         let p = xy(n.pos);
         Some(Crosswalk {
             ends: [p - side, p + side],

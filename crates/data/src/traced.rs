@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use glam::DVec2;
 use rtd_core::geo::project;
 use rtd_core::world::*;
-use rtd_world::surface::ribbon::{smooth, street as is_street, travel};
+use rtd_world::surface::ribbon::{normals, smooth, street as is_street, travel};
 use tracing::warn;
 
 use crate::busways;
@@ -52,7 +52,7 @@ const NODE: f64 = 3.0;
 /// Meters between points of a street.
 const STEP: f64 = 4.0;
 /// Meters over which a half of a divided street leaves the middle.
-const LEAVE: f64 = 10.0;
+const LEAVE: f64 = 24.0;
 /// Farthest from the junction that a stop bar or a crosswalk lies, in meters.
 const MARK: f64 = 45.0;
 /// Farthest from a junction that people cross there, in meters.
@@ -96,10 +96,31 @@ impl Section {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Mark {
     /// Whether the marked lanes lead along the line, for stop bars.
     along: bool,
-    s: f64,
+    /// Stations and offsets of the left and the right end.
+    s: [f64; 2],
+    at: [f64; 2],
+}
+
+impl Mark {
+    fn read(along: bool, words: &[&str]) -> Result<Self> {
+        let [s, left, right] = words else {
+            bail!("a mark needs both ends");
+        };
+        let (a, b) = s.split_once('/').unwrap_or((s, s));
+        Ok(Self {
+            along,
+            s: [number(a)?, number(b)?],
+            at: [number(left)?, number(right)?],
+        })
+    }
+
+    fn middle(&self) -> f64 {
+        f64::midpoint(self.s[0], self.s[1])
+    }
 }
 
 struct Street {
@@ -120,7 +141,7 @@ struct Street {
 #[derive(Default)]
 struct Walks {
     /// Those on the sides of junctions, before and after along the line.
-    at: HashMap<(JunctionIx, bool), f64>,
+    at: HashMap<(JunctionIx, bool), Mark>,
     between: Vec<f64>,
 }
 
@@ -350,12 +371,6 @@ fn number(word: &str) -> Result<f64> {
         .with_context(|| format!("{word:?} is no number"))
 }
 
-/// Mean of numbers such as `12.5/14`.
-fn mean(word: &str) -> Result<f64> {
-    let all = word.split('/').map(number).collect::<Result<Vec<_>>>()?;
-    Ok(all.iter().sum::<f64>() / all.len() as f64)
-}
-
 impl Street {
     fn read(&mut self, text: &str) -> Result<()> {
         let words: Vec<&str> = text.split_whitespace().collect();
@@ -375,14 +390,11 @@ impl Street {
                 ensure!(points.len() > 1, "a line needs two points");
                 self.set_line(&points);
             }
-            "stop" => self.stops.push(Mark {
-                along: words.get(1) == Some(&">"),
-                s: mean(words.get(2).context("where?")?)?,
-            }),
-            "walk" => self.walks.push(Mark {
-                along: true,
-                s: mean(words.get(1).context("where?")?)?,
-            }),
+            "stop" if words.len() > 2 => {
+                let mark = Mark::read(words[1] == ">", &words[2..])?;
+                self.stops.push(mark);
+            }
+            "walk" => self.walks.push(Mark::read(true, &words[1..])?),
             w if paint(w).is_ok() => {
                 ensure!(
                     words.len() % 2 == 1 && words.len() > 2,
@@ -642,23 +654,24 @@ fn crossings(roads: &Roads, street: &Street, pieces: &[Piece]) -> Walks {
         }
     }
     let mut out = Walks::default();
-    let mut near: Vec<(f64, JunctionIx, bool, f64)> = Vec::new();
-    for w in &street.walks {
+    let mut near: Vec<(f64, JunctionIx, bool, Mark)> = Vec::new();
+    for &w in &street.walks {
+        let s = w.middle();
         let sides = spans.iter().map(|(&j, &(a, b))| {
-            let after = w.s > (a + b) / 2.0;
-            (if after { w.s - b } else { a - w.s }, j, after, w.s)
+            let after = s > (a + b) / 2.0;
+            (if after { s - b } else { a - s }, j, after, w)
         });
         match sides.min_by(|x, y| x.0.total_cmp(&y.0)) {
             Some(x) if x.0 < CROSS => near.push(x),
-            _ => out.between.push(w.s),
+            _ => out.between.push(s),
         }
     }
     near.sort_by(|x, y| x.0.total_cmp(&y.0));
-    for (_, j, after, s) in near {
+    for (_, j, after, w) in near {
         if let Entry::Vacant(e) = out.at.entry((j, after)) {
-            e.insert(s);
+            e.insert(w);
         } else {
-            out.between.push(s);
+            out.between.push(w.middle());
         }
     }
     out
@@ -862,7 +875,7 @@ fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
     };
     let aside = [off(0, ends[0]), off(last, ends[1])];
     let center = |k: usize| {
-        let t = |d: f64| smooth(1.0 - d / LEAVE);
+        let t = |d: f64| smooth(1.0 - d / LEAVE.min(l.s[last] - l.s[0]));
         let (a, b) = (l.s[k] - l.s[0], l.s[last] - l.s[k]);
         middle(&l.at[k]) + aside[0] * t(a) + aside[1] * t(b)
     };
@@ -871,9 +884,18 @@ fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
         .collect();
     pts[0] = roads.nodes[ends[0].ix()].p;
     pts[last] = roads.nodes[ends[1].ix()].p;
+    let borders: Vec<Vec<DVec2>> = (0..l.at[0].len())
+        .map(|i| {
+            (0..=last)
+                .map(|k| street.place(l.s[k], l.at[k][i]))
+                .collect()
+        })
+        .collect();
+    let normals = normals(&pts);
     let right = |k: usize| -> Vec<f32> {
         let c = center(k);
-        let row = l.at[k].iter().map(|o| (c - o) as f32);
+        let row = borders.iter().zip(&l.at[k]);
+        let row = row.map(|(b, o)| -across(b, pts[k], normals[k], o - c) as f32);
         if along {
             row.collect()
         } else {
@@ -886,27 +908,36 @@ fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
         rows.reverse();
     }
     let cum = geom::cumulative(&pts);
+    // As seen from the start or from the end of the line.
+    let bar = |m: &Mark, start: bool| {
+        let mut ends = [0, 1].map(|i| beside(&pts, &cum, street.place(m.s[i], m.at[i])));
+        if !along {
+            ends.reverse();
+        }
+        if start != along {
+            ends = ends.map(|(x, s)| (x, cum[last] - s));
+        }
+        Bar {
+            x: ends.map(|e| e.0 as f32),
+            s: ends.map(|e| e.1 as f32),
+        }
+    };
     // Traffic stops at the end of an edge.
-    let mut stops = [None; 2];
+    let mut stops = [vec![], vec![]];
     for m in &street.stops {
         let goes = |x: &Lane| travel(x.kind) && (x.forward == along) == m.along;
-        let inside = m.s >= l.s[0] && m.s < l.s[last];
-        let d = if m.along {
-            l.s[last] - m.s
-        } else {
-            m.s - l.s[0]
-        };
-        if inside && d < MARK && l.lanes.iter().any(goes) {
-            stops[usize::from(m.along == along)] = Some(d as f32);
+        let inside = (l.s[0]..l.s[last]).contains(&m.middle());
+        let bar = bar(m, !m.along);
+        if inside && bar.middle() < MARK && l.lanes.iter().any(goes) {
+            stops[usize::from(m.along == along)].push(bar);
         }
     }
     let mut crosswalks = [None; 2];
     for (n, after) in ends.into_iter().zip([true, false]) {
         let j = roads.nodes[n.ix()].junction;
-        let d = j
-            .and_then(|j| walks.at.get(&(j, after)))
-            .map(|s| if after { s - l.s[0] } else { l.s[last] - s });
-        crosswalks[usize::from(after != along)] = d.filter(|&d| d > 0.0).map(|d| d as f32);
+        let walk = j.and_then(|j| walks.at.get(&(j, after)));
+        let walk = walk.map(|m| bar(m, after));
+        crosswalks[usize::from(after != along)] = walk.filter(|b| b.at(0.0) > 0.0);
     }
     let e = &mut roads.edges[ix];
     e.pts = pts;
@@ -921,6 +952,41 @@ fn place(roads: &mut Roads, street: &Street, walks: &Walks, l: Laid) {
     }));
 }
 
+/// Meters along the unit way `n` from `p` to a line, close to `guess`.
+fn across(line: &[DVec2], p: DVec2, n: DVec2, guess: f64) -> f64 {
+    const PAST: f64 = 10.0;
+    let last = line.len() - 1;
+    let beyond = |a: DVec2, b: DVec2| b + (b - a).normalize_or_zero() * PAST;
+    let mut line = line.to_vec();
+    line.push(beyond(line[last - 1], line[last]));
+    line.insert(0, beyond(line[1], line[0]));
+    let met = line.windows(2).filter_map(|w| {
+        let [a, b] = [w[0] - p, w[1] - p].map(|q| (n.perp_dot(q), n.dot(q)));
+        (a.0 * b.0 <= 0.0 && a.0 != b.0).then(|| a.1 + (b.1 - a.1) * a.0 / (a.0 - b.0))
+    });
+    met.min_by(|a, b| (a - guess).abs().total_cmp(&(b - guess).abs()))
+        .unwrap_or(guess)
+}
+
+/// Meters to the right of a line, and along the line, also before the start and
+/// past the end.
+fn beside(line: &[DVec2], cum: &[f64], p: DVec2) -> (f64, f64) {
+    let last = line.len() - 2;
+    let all = (0..=last).map(|i| {
+        let (a, d) = (line[i], (line[i + 1] - line[i]).normalize_or(DVec2::X));
+        let low = if i == 0 { f64::MIN } else { 0.0 };
+        let high = if i == last {
+            f64::MAX
+        } else {
+            cum[i + 1] - cum[i]
+        };
+        let t = (p - a).dot(d).clamp(low, high);
+        (p.distance(a + d * t), (p - a).perp_dot(d), cum[i] + t)
+    });
+    let near = all.min_by(|a, b| a.0.total_cmp(&b.0));
+    near.map_or((0.0, 0.0), |(_, x, s)| (x, s))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -932,6 +998,23 @@ mod tests {
         let before = [3.1, 0.2, -3.1];
         let row = follow(&with_pocket, &before);
         assert_eq!(row, vec![3.1, 0.2, -3.1, -3.1]);
+    }
+
+    #[test]
+    fn a_slanted_normal_meets_the_border_farther_on() {
+        let border = [DVec2::new(0.0, 5.0), DVec2::new(20.0, 5.0)];
+        let n = DVec2::new(-0.6, 0.8);
+        assert!((across(&border, DVec2::new(10.0, 0.0), n, 5.0) - 6.25).abs() < 1e-9);
+        // Also past the end of the border.
+        assert!((across(&border, DVec2::new(1.0, 0.0), n, 5.0) - 6.25).abs() < 1e-9);
+    }
+
+    #[test]
+    fn marks_lie_beside_the_line() {
+        let line = [DVec2::ZERO, DVec2::new(10.0, 0.0), DVec2::new(20.0, 0.0)];
+        let cum = geom::cumulative(&line);
+        assert_eq!(beside(&line, &cum, DVec2::new(12.0, -3.0)), (3.0, 12.0));
+        assert_eq!(beside(&line, &cum, DVec2::new(-2.0, 3.0)), (-3.0, -2.0));
     }
 
     #[test]
