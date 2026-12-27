@@ -5,3 +5,34 @@ map 0 165 <bike <drive >drive >bike
 map 165 176 <drive >drive
 map 176 202 <parking <drive >drive >parking
 map 202 631 <bike <drive >drive >bike
+note 72 100 a raised concrete table with white marks at the underpass; the crosswalk at 77.5 shows on DRAPP's photo, and faintly on Esri's
+note 508 537 bridge over the creek
+stop < 4.7/4.7 4.7/.2
+6 71 curb@=5.1/4.8 <bike solid@3.4/3 <drive yy@0/-.4 >drive solid@-3.5/-3.9 >bike curb
+walk 77.6 3/-3.8
+82 100 curb@=4.8/4.8 <bike none@3 <drive none@-.3 >drive none@-3.7 >bike curb
+100 138 curb@=4.8/4.9 <bike solid@3.1/3.1 <drive yy@-.1/-.2 >drive:right solid@-3.6 >bike curb
+138 159 curb@=4.9/5.0 <bike solid@3.1/3.1 <drive yy@-.2/-.3 >drive:right dots@-3.6 >bike curb@=-5.5/-6
+walk 166 -.3/-2.8
+stop > 162/162 -.7/-5.2
+walk 201 3/-1.7
+stop < 204.5/204 4.6/-.1
+207 235 curb@=5.0/5.0 <bike solid@3.1 <drive yy@-.1 >drive solid@-3.5 >bike curb
+235 239 curb@=5.0/5.0 <bike none@3.1 <drive yy@-.1 >drive none@-3.5 >bike curb
+stop > 239.8/239.8 -.1/-5
+stop < 262/262 4.3/-.5
+263 271 curb@=5.1/5.0 <bike none@2.8 <drive yy@-.6 >drive solid@-3.8 >bike curb
+271 282 curb@=5.0/5.0 <bike solid@2.7 <drive yy@-.6 >drive solid@-3.8/-3.9 >bike curb
+282 303 curb@=5.0/4.9 <bike solid@2.8/2.9 <drive yy@-.6/-.5 >drive dots@-3.9/-3.7 >bike curb@=-5.4/-5.4
+303 320 curb@=4.9/4.8 <bike solid@2.9 <drive yy@-.5 >drive none@-3.7 >bike curb@=-5.4/-5.4
+320 412 curb@=4.8/4.6/4.5 <bike solid@2.9/2.6/2.4 <drive yy@-.5/-.7/-.7 >drive solid@-3.7/-4/-4.2 >bike curb
+412 423 curb@=4.5/4.5 <bike solid@2.4 <drive yy@-.8 >drive dots@-4.2 >bike curb@=-5.9/-6
+423 436 curb@=4.5/4.5 <bike solid@2.4/2.5 <drive none@-.8/-.7 >drive none@-4.2/-4.1 >bike curb@=-5.9/-5.9
+436 443 curb@=4.5/4.5 <bike solid@2.5 <drive yy@-.7/-.6 >drive none@-4.1 >bike curb
+443 508 curb@=4.5/4.6 <bike solid@2.6/2.6/2.9 <drive yy@-.6/-.6/-.4 >drive solid@-4.1/-4/-4 >bike curb
+508 555 curb@=4.6/4.7 <bike solid@2.9/2.9 <drive yy@-.5 >drive solid@-4 >bike curb
+555 563 curb@=4.7/4.7 <bike solid@2.9 <drive yy@-.5 >drive dots@-4 >bike curb@=-6/-6
+563 577 curb@=4.7/4.7 <bike solid@2.9 <drive none@-.5 >drive none@-3.9 >bike curb@=-5.8/-5.8
+577 584 curb@=4.7/4.7 <bike solid@2.9 <drive yy@-.5 >drive none@-3.8 >bike curb@=-5.8/-5.8
+584 621 curb@=4.7/4.8 <bike solid@2.9 <drive yy@-.5 >drive solid@-3.8 >bike curb
+stop > 622.8/622.8 -.5/-3.8

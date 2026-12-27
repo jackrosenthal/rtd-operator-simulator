@@ -6,3 +6,21 @@ map 40 66 <drive:right <drive:through <drive:left median >parking >drive:left >d
 map 67 159 <shoulder <drive <shoulder median >shoulder >drive >shoulder
 map 160 228 <drive >drive >parking
 map 228 411 <drive >drive
+note 15 100 DRAPP's photo shows roadwork at Arapahoe Avenue; Esri's photo of October 22, 2025 has the same lines
+note 190 195 speed cushions with white marks; also at 331 336
+note 175 410 green shared lane legends, with white bars across the lane before the speed cushions
+walk 14.5 10.3/-9.3
+stop < 17.3/17.3 10.2/0
+18 32 curb <bike dots@7/6.6 <drive solid@3.5/3 <drive:left curb@0/-.6 median curb@-1.9/-2.1 >drive none@-5.9 >bike solid@-7.4/-7.8 >parking curb
+33 38 curb <bike solid@8.2 <shoulder solid@6.4/6.3 <drive solid@3/2.8 <drive:left curb@-.7/-.8 median curb@-2.1/-2.2 >drive solid@-5.8 >shoulder solid@-6.1/-6.3 >bike solid@-7.8/-8 >parking curb
+38 49 curb <bike solid@8.2/8.1 <shoulder solid@6.3/6.2 <drive curb@-.8/-.7/1.6/2.6 median curb@-2.2/-2.3/-.6/.9 >drive solid@-5.8/-6.1 >shoulder solid@-6.3/-6.6 >bike solid@-8/-8.3 >parking curb
+49 62 curb <bike solid@8.1/8 <shoulder solid@6.2/6 <drive curb@2.6/2.5 median curb@.9 >drive:left solid@-2.7 >drive solid@-6.1/-6.2 >shoulder solid@-6.6/-6.8 >bike solid@-8.3/-8.4 >parking curb
+63 72 curb <bike solid@8 <shoulder solid@6/5.9 <drive none@2.4/-1.1 >drive:left none@-2.7/-2.5 >drive solid@-6.2 >shoulder solid@-6.8 >bike solid@-8.4 >parking curb
+74 82 curb <parking solid@9.3/8 <bike solid@7.8/6.7 <shoulder solid@5.9/6 <drive curb@0/2 median curb@-2.4 >drive solid@-6.1/-5.8 >shoulder solid@-6.7/-6.4 >bike solid@-8.2/-8 >parking curb
+82 122 curb@=10.5/10.2/8.8/7.8 <parking solid@8/8.3/8.3/7.7 <bike solid@6.6/6.7/6.7/6.3 <shoulder solid@6.1/6.1/5.9/5.4 <drive curb@2/3.1/2.7/.4 median curb@-2.4/-1.7/-1.5/-2 >drive solid@-5.8/-5.2/-5/-5.2 >shoulder solid@-6.4/-5.8/-5.7/-5.9 >bike solid@-8/-7.3/-7.2/-7.4 >parking curb
+123 139 curb <bike solid@6.3/5.6 <shoulder solid@5.4/4.6 <drive yy@.4/-.2/-.4 <shoulder yy@-2/-1.4/-.6 >drive solid@-5.2/-5/-4.5 >shoulder solid@-5.9/-6/-5.7 >bike solid@-7.4/-7.6 >parking curb
+139 146 curb@=7.2/6.9 <drive yy@-.5 >drive dots@-4.4/-3.9 >bike curb@=-8.2/-7.8
+146 168 curb@=6.8/6.2 <drive none@-.5 >drive curb@=-7.6/-6.3
+170 218 curb <drive yy@-.4/-.4/.4/1.2 >drive curb
+218 241 curb <drive none@1.2/1.5 >drive curb@=-3.4/-3
+241 406 curb <drive yy@1.5/1.4/1.2/.6/.9/.5 >drive curb
