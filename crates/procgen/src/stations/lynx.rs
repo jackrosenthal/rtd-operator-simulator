@@ -800,7 +800,23 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, name: &str, fine: bool) {
         up: n.cross(r),
         n,
     };
-    b.bar(white, &deck, 0.0, length, 0.03, 0.06, -depth, 0.0, 0);
+    // Faint lines where the sheets meet, without relief, which flickers.
+    let sheets = if fine { 18 } else { 1 };
+    let pitch = length / sheets as f32;
+    for i in 0..sheets {
+        let (u, tone) = (pitch * i as f32, white.shaded([0.74, 0.7][i % 2]));
+        b.bar(
+            tone,
+            &deck,
+            u,
+            u + pitch,
+            0.03,
+            0.06,
+            -depth,
+            0.0,
+            skip::ENDS,
+        );
+    }
     for d in [-0.06, -depth] {
         b.bar(white, &deck, 0.0, length, -0.1, 0.12, d, d + 0.06, 0);
     }
@@ -846,17 +862,6 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, name: &str, fine: bool) {
         if fine {
             for u in [0.25, 0.75] {
                 let u = -step * (i as f32 + u);
-                b.bar(
-                    white,
-                    &deck,
-                    u - 0.33,
-                    u + 0.33,
-                    0.005,
-                    0.03,
-                    -depth + 0.06,
-                    -0.06,
-                    skip::TOP,
-                );
                 b.bar(
                     p.painted(DARK),
                     &deck,
