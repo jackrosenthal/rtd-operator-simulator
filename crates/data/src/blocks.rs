@@ -10,7 +10,7 @@ use rtd_world::surface::ribbon::travel;
 use crate::geom;
 use crate::lanes::{Fitted, reversed};
 use crate::layout::{self, Street};
-use crate::roads::Roads;
+use crate::roads::{Roads, RoadsExt};
 
 /// Cost of parking, a shoulder, or a center lane which begins or ends.
 const SWITCH: f64 = 2.0;
