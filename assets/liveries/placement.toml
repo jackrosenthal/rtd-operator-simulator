@@ -8012,3 +8012,2943 @@ layer = 32
 uncertainty = 0.5
 confidence = "assumed"
 evidence = "Via's bus 16, 2025, a different model"
+
+# RTD's stripes of the 1980s and 1990s.
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "RTD's buses wore these stripes in the 1980s and 1990s, before this type was built."
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+retired = true
+base = "#F3F2EE"
+groups = ["gillig-ends"]
+evidence = "carried over from 9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 0.985], [1.4, 0.985], [1.4, 0.885], [-1.4, 0.885]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 0.885], [1.4, 0.885], [1.4, 0.733], [-1.4, 0.733]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 0.733], [1.4, 0.733], [1.4, 0.58], [-1.4, 0.58]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.35], [1.4, 1.35], [1.4, 1.25], [-1.4, 1.25]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.25], [1.4, 1.25], [1.4, 1.15], [-1.4, 1.15]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.15], [1.4, 1.15], [1.4, 1.05], [-1.4, 1.05]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/gillig-40-street.svg"
+anchor = [4.83, 0.965]
+size = [9.659, 0.77]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [10.352, 1.2]
+size = [1.603, 0.304]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.1, 1.22]
+size = [0.34, 0.157]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/gillig-40-curb.svg"
+anchor = [4.83, 0.965]
+size = [9.659, 0.77]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [10.352, 1.2]
+size = [1.603, 0.304]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [1.56, 1.305]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [1.56, 1.206]
+size = [0.3, 0.035]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-white.svg"
+anchor = [0.12, 0.81]
+size = [0.33, 0.152]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.5, 1.1]
+height = 0.11
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/battery-disconnect.svg"
+anchor = [0.745, 0.54]
+size = [0.19, 0.065]
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "6225 and 6226, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-rtd.svg"
+anchor = [3.335, 0.99]
+size = [0.57, 0.075]
+garages = [""]
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "moved below the bands"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-rtd.svg"
+anchor = [3.185, 0.99]
+size = [0.57, 0.075]
+garages = [""]
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "moved below the bands"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-1002211.svg"
+anchor = [3.335, 0.99]
+size = [0.53, 0.047]
+garages = ["C", "D", "E", "F", "L"]
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "moved below the bands"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-1002211.svg"
+anchor = [3.185, 0.99]
+size = [0.53, 0.047]
+garages = ["C", "D", "E", "F", "L"]
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "moved below the bands"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/ownership.svg"
+anchor = [3.185, 0.8]
+size = [0.54, 0.27]
+garages = ["C", "D", "E", "F", "L", "X"]
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "moved below the bands"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.565, 2.66]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6026"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/atu-1001.svg"
+anchor = [1.945, 2.663]
+size = [0.23, 0.115]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6026"
+garages = [""]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/atu-1001.svg"
+anchor = [2.03, 2.658]
+size = [0.24, 0.115]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6257 and 6022"
+garages = [""]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.62, 2.66]
+size = [0.24, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6257 and 6022"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.93, 2.66]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6026"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [11.6, 2.665]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6026"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [11.77, 2.665]
+height = 0.1
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6257 and 6022"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.24, 2.65]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6257 and 6022"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.405, 2.82]
+height = 0.088
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6257"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "RTD's buses wore these stripes in the 1980s and 1990s, before this type was built."
+vehicles = ["gillig-lf29-3000"]
+retired = true
+base = "#F3F2EE"
+groups = ["gillig-ends"]
+evidence = "carried over from 9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 0.985], [1.4, 0.985], [1.4, 0.885], [-1.4, 0.885]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 0.885], [1.4, 0.885], [1.4, 0.733], [-1.4, 0.733]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 0.733], [1.4, 0.733], [1.4, 0.58], [-1.4, 0.58]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.35], [1.4, 1.35], [1.4, 1.25], [-1.4, 1.25]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.25], [1.4, 1.25], [1.4, 1.15], [-1.4, 1.15]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.15], [1.4, 1.15], [1.4, 1.05], [-1.4, 1.05]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/gillig-29-street.svg"
+anchor = [3.454, 0.965]
+size = [6.909, 0.77]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [7.602, 1.2]
+size = [1.603, 0.304]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.1, 1.22]
+size = [0.34, 0.157]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/gillig-29-curb.svg"
+anchor = [3.454, 0.965]
+size = [6.909, 0.77]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [7.602, 1.2]
+size = [1.603, 0.304]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [0.52, 1.22]
+size = [0.34, 0.157]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [0.52, 1.112]
+size = [0.34, 0.039]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-white.svg"
+anchor = [0.12, 0.81]
+size = [0.33, 0.152]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.5, 1.1]
+height = 0.11
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.41, 2.66]
+size = [0.22, 0.16]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3006X"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.24, 2.65]
+size = [0.25, 0.14]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3007X"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.865, 2.66]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3006X"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [8.85, 2.745]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "inferred"
+evidence = "6626L"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [8.85, 2.745]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3007X; 3018L"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.63, 2.755]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3007X"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.355, 2.82]
+height = 0.088
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "3018L, 2026"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-505166.svg"
+anchor = [3.335, 0.99]
+size = [0.69, 0.047]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3006X"
+garages = ["X"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-505166.svg"
+anchor = [3.4, 0.99]
+size = [0.65, 0.044]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3007X"
+garages = ["X"]
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-1002211.svg"
+anchor = [3.335, 0.99]
+size = [0.53, 0.047]
+layer = 30
+uncertainty = 0.03
+confidence = "inferred"
+evidence = "6626L"
+garages = ["C", "D", "E", "F", "L"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-1002211.svg"
+anchor = [3.4, 0.99]
+size = [0.53, 0.047]
+layer = 30
+uncertainty = 0.03
+confidence = "inferred"
+evidence = "6626L"
+garages = ["C", "D", "E", "F", "L"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/ownership.svg"
+anchor = [3.4, 0.79]
+size = [0.53, 0.265]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3007X"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/kneeling.svg"
+anchor = [0.43, 1.37]
+size = [0.13, 0.05]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3007X"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/ramp.svg"
+anchor = [0.6, 1.37]
+size = [0.1, 0.05]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3007X"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/battery-disconnect.svg"
+anchor = [0.69, 0.52]
+size = [0.2, 0.07]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3006X"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "RTD's buses wore these stripes in the 1980s and 1990s, before this type was built."
+vehicles = ["newflyer-xd60-9300", "newflyer-xd60-9300-colfax"]
+retired = true
+base = "#F3F2EE"
+evidence = "carried over from 9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 0.945], [1.4, 0.945], [1.4, 0.86], [-1.4, 0.86]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 0.86], [1.4, 0.86], [1.4, 0.76], [-1.4, 0.76]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 0.76], [1.4, 0.76], [1.4, 0.66], [-1.4, 0.66]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.275], [1.4, 1.275], [1.4, 1.19], [-1.4, 1.19]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.19], [1.4, 1.19], [1.4, 1.105], [-1.4, 1.105]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.105], [1.4, 1.105], [1.4, 1.02], [-1.4, 1.02]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/xd60-street.svg"
+anchor = [7.928, 0.968]
+size = [15.855, 0.615]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [16.451, 1.147]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.0, 1.15]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/xd60-curb.svg"
+anchor = [7.928, 0.968]
+size = [15.855, 0.615]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [16.451, 1.147]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [1.665, 1.23]
+size = [0.28, 0.129]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [1.665, 1.136]
+size = [0.28, 0.032]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-white.svg"
+anchor = [0.42, 0.8]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.35, 1.2]
+height = 0.13
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [1.81, 1.52]
+size = [0.18, 0.18]
+layer = 30
+glass = "only"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331 and 9310"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.285, 2.66]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9305"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.38, 2.655]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [17.63, 2.655]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9354, 2016"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [17.625, 2.655]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.745, 2.475]
+height = 0.085
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9354, 2016; RTD's 2025 ad guide"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.71, 2.66]
+size = [0.24, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9305"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/atu-1001.svg"
+anchor = [2.075, 2.66]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9305"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/atu-1001.svg"
+anchor = [2.18, 2.66]
+size = [0.24, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.805, 2.66]
+size = [0.25, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-rtd.svg"
+anchor = [3.105, 0.975]
+size = [0.57, 0.065]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-rtd.svg"
+anchor = [3.075, 0.975]
+size = [0.57, 0.065]
+layer = 30
+uncertainty = 0.06
+confidence = "confirmed"
+evidence = "9305"
+
+[[livery.graphic]]
+view = "front"
+file = "decals/notice-bicycle.svg"
+anchor = [-0.59, 1.1]
+size = [0.29, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303"
+
+[[livery.graphic]]
+view = "rear"
+file = "decals/yield-to-bus.svg"
+anchor = [1.09, 2.41]
+size = [0.19, 0.56]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [-0.003, 0.804]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.005, 0.799]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [-0.052, 0.904]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [-0.06, 0.899]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "RTD's buses wore these stripes in the 1980s and 1990s, before this type was built."
+vehicles = ["newflyer-xd60-1800"]
+retired = true
+base = "#F3F2EE"
+evidence = "carried over from 9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 0.945], [1.4, 0.945], [1.4, 0.86], [-1.4, 0.86]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 0.86], [1.4, 0.86], [1.4, 0.76], [-1.4, 0.76]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 0.76], [1.4, 0.76], [1.4, 0.66], [-1.4, 0.66]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.24], [1.4, 1.24], [1.4, 1.16], [-1.4, 1.16]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.16], [1.4, 1.16], [1.4, 1.08], [-1.4, 1.08]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.08], [1.4, 1.08], [1.4, 1.0], [-1.4, 1.0]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/xd60-1800-street.svg"
+anchor = [7.924, 0.95]
+size = [15.847, 0.58]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [16.411, 1.12]
+size = [1.283, 0.243]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.0, 1.15]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/xd60-1800-curb.svg"
+anchor = [7.924, 0.95]
+size = [15.847, 0.58]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [16.411, 1.12]
+size = [1.283, 0.243]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [1.665, 1.195]
+size = [0.28, 0.129]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [1.665, 1.101]
+size = [0.28, 0.032]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-white.svg"
+anchor = [0.42, 0.8]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.35, 1.2]
+height = 0.13
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.285, 2.65]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.31, 2.65]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [17.98, 2.65]
+height = 0.099
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [17.71, 2.65]
+height = 0.094
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.745, 2.475]
+height = 0.085
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1802"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.71, 2.65]
+size = [0.24, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/atu-1001.svg"
+anchor = [2.105, 2.65]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809; 1812, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/atu-1001.svg"
+anchor = [2.145, 2.65]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.745, 2.65]
+size = [0.25, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-rtd.svg"
+anchor = [3.105, 0.975]
+size = [0.6, 0.075]
+layer = 30
+glass = "film"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-rtd.svg"
+anchor = [3.075, 0.975]
+size = [0.58, 0.075]
+layer = 30
+glass = "film"
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "1812, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [1.575, 1.325]
+size = [0.17, 0.17]
+layer = 30
+glass = "film"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "rear"
+file = "decals/yield-to-bus.svg"
+anchor = [1.09, 2.41]
+size = [0.19, 0.56]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [-0.003, 0.804]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.005, 0.799]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [-0.052, 0.904]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [-0.06, 0.899]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "RTD's buses wore these stripes in the 1980s and 1990s, before this type was built."
+vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
+retired = true
+base = "#F3F2EE"
+groups = ["coach-decals"]
+evidence = "carried over from 9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 1.38], [1.4, 1.38], [1.4, 1.26], [-1.4, 1.26]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 1.26], [1.4, 1.26], [1.4, 1.06], [-1.4, 1.06]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 1.06], [1.4, 1.06], [1.4, 0.86], [-1.4, 0.86]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.95], [1.4, 1.95], [1.4, 1.83], [-1.4, 1.83]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.83], [1.4, 1.83], [1.4, 1.71], [-1.4, 1.71]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.71], [1.4, 1.71], [1.4, 1.59], [-1.4, 1.59]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/coach-street.svg"
+anchor = [5.595, 1.405]
+size = [11.191, 1.09]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [12.012, 1.77]
+size = [1.924, 0.364]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.5, 1.86]
+size = [0.36, 0.166]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/coach-curb.svg"
+anchor = [5.595, 1.405]
+size = [11.191, 1.09]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [12.012, 1.77]
+size = [1.924, 0.364]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [1.5, 1.87]
+size = [0.36, 0.166]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [1.5, 1.757]
+size = [0.36, 0.041]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-white.svg"
+anchor = [0.12, 1.16]
+size = [0.38, 0.175]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.45, 1.53]
+height = 0.12
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.725, 2.325]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "3739, RTD's 2025 ad guide"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.45, 3.16]
+height = 0.125
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1526, GDT; 3728, 2025"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [12.9, 3.16]
+height = 0.125
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1526, GDT; 3728, 2025"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [12.89, 3.16]
+height = 0.125
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1526, GDT; 3728, 2025"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.49, 3.16]
+height = 0.114
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1526, GDT; 3728, 2025"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "RTD's buses wore these stripes in the 1980s and 1990s, before this type was built."
+vehicles = ["byd-k10mr-1650"]
+retired = true
+base = "#F3F2EE"
+evidence = "carried over from 9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 0.965], [1.4, 0.965], [1.4, 0.88], [-1.4, 0.88]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 0.88], [1.4, 0.88], [1.4, 0.79], [-1.4, 0.79]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 0.79], [1.4, 0.79], [1.4, 0.7], [-1.4, 0.7]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.275], [1.4, 1.275], [1.4, 1.19], [-1.4, 1.19]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.19], [1.4, 1.19], [1.4, 1.105], [-1.4, 1.105]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.105], [1.4, 1.105], [1.4, 1.02], [-1.4, 1.02]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/byd-street.svg"
+anchor = [5.568, 0.987]
+size = [11.135, 0.575]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [11.731, 1.147]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.0, 1.15]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/byd-curb.svg"
+anchor = [6.85, 0.987]
+size = [13.7, 0.575]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [6.331, 1.147]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [1.0, 1.15]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [1.0, 1.051]
+size = [0.3, 0.035]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-white.svg"
+anchor = [0.42, 0.835]
+size = [0.28, 0.129]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.45, 1.16]
+height = 0.114
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.25, 2.88]
+height = 0.1
+layer = 30
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "1660"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.34, 2.88]
+height = 0.1
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1683, 2025"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [13.0, 2.62]
+height = 0.114
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1674, 2025"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [13.0, 2.62]
+height = 0.114
+layer = 30
+uncertainty = 0.1
+confidence = "inferred"
+evidence = "the curb side of 1674"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.83, 2.89]
+size = [0.23, 0.14]
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1683, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/atu-1001.svg"
+anchor = [2.31, 2.89]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1683, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.7, 2.89]
+size = [0.23, 0.14]
+layer = 30
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "1660"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/atu-1001.svg"
+anchor = [2.12, 2.89]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "1660"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-rtd.svg"
+anchor = [5.0, 0.95]
+size = [0.53, 0.07]
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "1680 and 1683"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-rtd.svg"
+anchor = [3.4, 0.95]
+size = [0.53, 0.07]
+layer = 30
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "1660 and 1665"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [3.765, 1.4]
+size = [0.15, 0.15]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1683, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [-0.003, 0.93]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1683, 2025"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.005, 0.925]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "RTD's buses wore these stripes in the 1980s and 1990s, before this type was built."
+vehicles = ["ford-e450-cutaway"]
+retired = true
+base = "#F3F2EE"
+evidence = "carried over from 9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 1.16], [1.4, 1.16], [1.4, 1.075], [-1.4, 1.075]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 1.075], [1.4, 1.075], [1.4, 0.99], [-1.4, 0.99]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 0.99], [1.4, 0.99], [1.4, 0.905], [-1.4, 0.905]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.45], [1.4, 1.45], [1.4, 1.365], [-1.4, 1.365]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.365], [1.4, 1.365], [1.4, 1.28], [-1.4, 1.28]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.28], [1.4, 1.28], [1.4, 1.195], [-1.4, 1.195]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/cutaway-street.svg"
+anchor = [2.668, 1.177]
+size = [5.335, 0.545]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [5.931, 1.323]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.55, 1.265]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/cutaway-curb.svg"
+anchor = [2.668, 1.177]
+size = [5.335, 0.545]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [5.931, 1.323]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [3.4, 1.08]
+size = [0.36, 0.166]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [3.4, 0.967]
+size = [0.36, 0.041]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-red.svg"
+anchor = [0.0, 2.45]
+size = [0.5, 0.231]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.76, 2.45]
+height = 0.109
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.63, 2.43]
+height = 0.104
+layer = 30
+fleet = ["400-439"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V and 417V"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [2.38, 2.595]
+height = 0.099
+layer = 30
+fleet = ["400-439"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.56, 2.59]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-1166745.svg"
+anchor = [2.88, 0.715]
+size = [0.54, 0.06]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V"
+garages = ["V"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-1166745.svg"
+anchor = [3.2, 0.73]
+size = [0.66, 0.06]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+garages = ["V"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [6.652, 1.542]
+size = [0.195, 0.195]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/operated-by-via.svg"
+anchor = [3.42, 0.475]
+size = [0.34, 0.15]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+garages = ["V"]
+
+[[livery.graphic]]
+view = "rear"
+file = "decals/ownership.svg"
+anchor = [-0.65, 1.555]
+size = [0.3, 0.27]
+layer = 30
+uncertainty = 0.03
+confidence = "inferred"
+evidence = "425M, 2023; the words cannot be read"
+garages = ["M", "T"]
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [0.432, 0.604]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "416V and 417V; the bicycle rack pushes the plate off center"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.44, 0.599]
+height = 0.069
+layer = 31
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "416V and 417V; the bicycle rack pushes the plate off center"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [0.922, 0.724]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.915, 0.719]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "425M, 2023"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "RTD's buses wore these stripes in the 1980s and 1990s, before this type was built."
+vehicles = ["ford-e450-access-a-ride"]
+retired = true
+base = "#F3F2EE"
+evidence = "carried over from 9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 1.16], [1.4, 1.16], [1.4, 1.075], [-1.4, 1.075]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 1.075], [1.4, 1.075], [1.4, 0.99], [-1.4, 0.99]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 0.99], [1.4, 0.99], [1.4, 0.905], [-1.4, 0.905]]
+layer = 10
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.45], [1.4, 1.45], [1.4, 1.365], [-1.4, 1.365]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.365], [1.4, 1.365], [1.4, 1.28], [-1.4, 1.28]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.28], [1.4, 1.28], [1.4, 1.195], [-1.4, 1.195]]
+layer = 10
+evidence = "assumed; no photo shows the rear of a bus"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/cutaway-street.svg"
+anchor = [2.668, 1.177]
+size = [5.335, 0.545]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [5.931, 1.323]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.55, 1.265]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/cutaway-curb.svg"
+anchor = [2.668, 1.177]
+size = [5.335, 0.545]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [5.931, 1.323]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; Gillig Phantom 8311, 2000"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [3.4, 1.08]
+size = [0.36, 0.166]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987; another MAN articulated bus, 1993-02"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [3.4, 0.967]
+size = [0.36, 0.041]
+color = "#1B1B1D"
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-red.svg"
+anchor = [0.0, 2.45]
+size = [0.5, 0.231]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992; 5130, 1987"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.76, 2.45]
+height = 0.109
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "9061, 1992"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.82, 1.36]
+height = 0.125
+layer = 30
+uncertainty = 0.15
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.82, 1.36]
+height = 0.125
+layer = 30
+uncertainty = 0.2
+confidence = "assumed"
+evidence = "the curb side of 458T"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.56, 2.59]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [4.06, 1.49]
+size = [0.28, 0.28]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/safety-first.svg"
+anchor = [4.075, 1.245]
+size = [0.21, 0.21]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+garages = ["T"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [2.717, 2.654]
+size = [0.245, 0.112]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [2.623, 2.645]
+size = [0.245, 0.13]
+layer = 30
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "623, in the older scheme"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-505166-plain.svg"
+anchor = [3.13, 0.74]
+size = [0.48, 0.08]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+garages = ["T"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/ownership-cutaway.svg"
+anchor = [3.35, 0.425]
+size = [0.5, 0.25]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+garages = ["T"]
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [0.003, 0.604]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.01, 0.599]
+height = 0.069
+layer = 31
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [0.922, 0.724]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.915, 0.719]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "425M, 2023"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "The first light rail cars wore these stripes from 1994."
+vehicles = ["siemens-sd100"]
+retired = true
+base = "#F1F1EE"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 1.415], [1.4, 1.415], [1.4, 1.33], [-1.4, 1.33]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 1.33], [1.4, 1.33], [1.4, 1.245], [-1.4, 1.245]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 1.245], [1.4, 1.245], [1.4, 1.16], [-1.4, 1.16]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.415], [1.4, 1.415], [1.4, 1.33], [-1.4, 1.33]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.33], [1.4, 1.33], [1.4, 1.245], [-1.4, 1.245]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.245], [1.4, 1.245], [1.4, 1.16], [-1.4, 1.16]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/light-rail-side.svg"
+anchor = [12.4, 1.462]
+size = [24.8, 0.605]
+layer = 10
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [6.73, 1.637]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [18.065, 1.637]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.17, 1.635]
+size = [0.27, 0.124]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [23.63, 1.635]
+size = [0.27, 0.124]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.415, 3.03]
+height = 0.094
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [23.385, 3.03]
+height = 0.094
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [10.91, 3.02]
+height = 0.073
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [13.89, 3.02]
+height = 0.073
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/light-rail-side.svg"
+anchor = [12.4, 1.462]
+size = [24.8, 0.605]
+layer = 10
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [18.07, 1.637]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [6.735, 1.637]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [1.17, 1.635]
+size = [0.27, 0.124]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [23.63, 1.635]
+size = [0.27, 0.124]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.415, 3.03]
+height = 0.094
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [23.385, 3.03]
+height = 0.094
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [10.91, 3.02]
+height = 0.073
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [13.89, 3.02]
+height = 0.073
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.0, 1.7]
+height = 0.09
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-red.svg"
+anchor = [0.0, 1.54]
+size = [0.38, 0.175]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.0, 1.7]
+height = 0.09
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "rear"
+file = "rtd/older-red.svg"
+anchor = [0.0, 1.54]
+size = [0.38, 0.175]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery]]
+id = "retro"
+name = "Retro"
+label = "Retro"
+note = "The older SD-100 cars wore these stripes."
+vehicles = ["siemens-sd160"]
+retired = true
+base = "#F1F1EE"
+evidence = "carried over from the SD-100"
+
+[[livery.paint]]
+view = "front"
+color = "#F2B51C"
+region = [[-1.4, 1.415], [1.4, 1.415], [1.4, 1.33], [-1.4, 1.33]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "front"
+color = "#EE6A1E"
+region = [[-1.4, 1.33], [1.4, 1.33], [1.4, 1.245], [-1.4, 1.245]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "front"
+color = "#CF2327"
+region = [[-1.4, 1.245], [1.4, 1.245], [1.4, 1.16], [-1.4, 1.16]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "rear"
+color = "#F2B51C"
+region = [[-1.4, 1.415], [1.4, 1.415], [1.4, 1.33], [-1.4, 1.33]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "rear"
+color = "#EE6A1E"
+region = [[-1.4, 1.33], [1.4, 1.33], [1.4, 1.245], [-1.4, 1.245]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.paint]]
+view = "rear"
+color = "#CF2327"
+region = [[-1.4, 1.245], [1.4, 1.245], [1.4, 1.16], [-1.4, 1.16]]
+layer = 10
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/light-rail-side.svg"
+anchor = [12.4, 1.462]
+size = [24.8, 0.605]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [6.73, 1.637]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "retro/the-ride.svg"
+anchor = [18.065, 1.637]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [1.17, 1.635]
+size = [0.27, 0.124]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/older-red.svg"
+anchor = [23.63, 1.635]
+size = [0.27, 0.124]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.415, 3.03]
+height = 0.094
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [23.385, 3.03]
+height = 0.094
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [10.91, 3.02]
+height = 0.073
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [13.89, 3.02]
+height = 0.073
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/light-rail-side.svg"
+anchor = [12.4, 1.462]
+size = [24.8, 0.605]
+layer = 10
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [18.07, 1.637]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "retro/the-ride.svg"
+anchor = [6.735, 1.637]
+size = [1.363, 0.258]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [1.17, 1.635]
+size = [0.27, 0.124]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/older-red.svg"
+anchor = [23.63, 1.635]
+size = [0.27, 0.124]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [1.415, 3.03]
+height = 0.094
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [23.385, 3.03]
+height = 0.094
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [10.91, 3.02]
+height = 0.073
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [13.89, 3.02]
+height = 0.073
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.0, 1.7]
+height = 0.09
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/older-red.svg"
+anchor = [0.0, 1.54]
+size = [0.38, 0.175]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [0.0, 1.7]
+height = 0.09
+layer = 30
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"
+
+[[livery.graphic]]
+view = "rear"
+file = "rtd/older-red.svg"
+anchor = [0.0, 1.54]
+size = [0.38, 0.175]
+layer = 20
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "105, 1995-08-25; photos of 2008-2012"

@@ -930,6 +930,7 @@ fallback, so pick a free lookalike.
 | FlexRide | White, with a red roof band and small chevrons | Cutaways |
 | Light rail | White, with a blue belt and pinstripes | 101-352 |
 | Commuter rail | Bare steel, with a blue belt | 4001-4066 |
+| Retro | White, with yellow, orange, and red bands and a black "TheRide" | None today; SD-100s, and buses of the 1980s and 1990s |
 
 - Contracts from January 1, 2026 may not cover windows.  **C** (meeting 3852
   minutes)  Older wraps stay until their contracts end.
@@ -937,6 +938,40 @@ fallback, so pick a free lookalike.
   FreeRide" in RTD's 2025 templates.  **C** (meeting 3852, page 147)
 - No current SkyRide scheme was found.  SkyRide trips use the legacy coach
   scheme, e.g., 1526 on the 104L.  **C** [photo][gdt]
+
+### Retro stripes
+
+Which version belongs to which years:
+
+| Years | Look | Seen on |
+|---|---|---|
+| 1974 to the early 1980s | White, with a red outlined logo and a brown "The Ride", and no stripes | Buses.  **I** [comment][brainstorm] |
+| 1987 to 1993 | Three even bands on the sides, and taller orange and red bands which fill the front down to the bumper | Neoplan 5130, 1987; MAN articulated 9061, 1992, and another in February 1993.  **C** [5130][h5130], [9061][h9061], [1993][h1993] |
+| 1994 on | Three even bands on the sides and the front | Gillig Phantom 8311, 2000; SD-100s from new until between 2014 and 2024.  **C** [8311][h8311], [1995][h105] |
+
+RTD still striped new buses in 1998 and 1999.  **C** [builder's account][ecomark]
+The blue legacy scheme followed.  No photo shows an SD-160 or a coach in the
+stripes, and no bus in service repainted in them was found.
+
+The game draws the 1987 to 1993 version on buses, and the 1994 version on
+light rail cars.  Today's types never wore the bus version, so the bands keep
+the proportions and move to fit each body.  **A** for the vans.
+
+**Buses.**  Each side band is about 0.1 m high, with yellow on top, just below
+the windows.  Ahead of the front wheel the bands fold down at about 30 degrees
+and cross the front door.  On the diagonal, red leads, with orange and yellow
+behind.  "TheRide" is as high as the three bands, leans about 28 degrees, and
+follows the end of the bands behind the rear wheel.  The red logo and a small
+"Welcome Aboard" sit behind the front door.  The front has a white logo on the
+orange or red, and a yellow plate.  Framed advertisements cover the bands.
+**C** for the arrangement, **I** for sizes.  No photo shows the rear of a bus,
+so bands across the rear are **A**.
+
+**Light rail.**  Measured on SD-100s, with an error of about 0.05 m.  Each band is
+0.085 m high.  The bands cross each end at z 1.16 to 1.415, fold up between s
+4.1 and 5.4, and run under the windows at z 1.51 to 1.765 to the joint.  A black
+"TheRide" fills a gap from s 5.9 to 7.5.  Here `s` counts from the coupler face,
+and both sides and both ends match.  **C**
 
 ### Measured geometry
 
@@ -1139,6 +1174,13 @@ signs, screens, and fare equipment.
 [bbg]: https://github.com/jackrosenthal/boulder-bus-graphics
 [dash-photo]: https://www.flickr.com/photos/beyonddc/4286455382
 [brand]: https://www.rtd-denver.com/about-rtd/media-resources/brand-elements
+[brainstorm]: https://denverurbanism.com/2011/09/brainstorming-a-better-rtd-bus-livery.html
+[h5130]: https://www.ebay.com/itm/117416398029
+[h9061]: https://www.ebay.com/itm/117416399077
+[h1993]: https://www.flickr.com/photos/steven_rinker/3241859071
+[h8311]: https://www.ebay.com/itm/385380642469
+[h105]: https://commons.wikimedia.org/wiki/File:19950825_18th_%26_California_(5371116029).jpg
+[ecomark]: https://64scalecarracer.substack.com/p/a-free-mall-ride-chapter-3
 [seattle-farebox]: https://commons.wikimedia.org/wiki/File:GFI_farebox_-_driver%27s_side.jpg
 [shields]: https://www.rtd-denver.com/community/news/barrier-to-entry-new-operator-safety-shields-aim-to-keep-bus-operators-out-of-harm-s-way
 [transview]: https://www.genfare.com/wp-content/uploads/2017/09/Genfare_Sell-Sheet_Transview-v3.pdf
