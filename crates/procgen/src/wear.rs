@@ -43,6 +43,8 @@ struct Brush<'a> {
     plan: &'a markings::Plan,
     origin: DVec2,
     on: fn(&Triangle) -> bool,
+    /// Paint only what belongs to this road, where roads overlap.
+    only: Option<EdgeIx>,
 }
 
 /// Point at `t`, 0 to 1, between the middle two points of a smooth curve
@@ -66,11 +68,17 @@ fn off_slabs(t: &Triangle) -> bool {
 }
 
 impl Brush<'_> {
+    fn paints(&self) -> impl Fn(&Triangle) -> bool + use<> {
+        let (on, only) = (self.on, self.only);
+        move |t| on(t) && only.is_none_or(|e| t.edge == Some(e))
+    }
+
     fn polygon(&mut self, m: MaterialId, p: &[DVec2], color: [f32; 4], lift: f32) {
         let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
         glyphs::orient(&mut q);
         let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, p, color)).collect();
-        self.drape.polygon(self.out, m, &c, lift, self.on);
+        let on = self.paints();
+        self.drape.polygon(self.out, m, &c, lift, on);
     }
 
     /// Strip through `points`, each with the width and the opacity there.  The
@@ -96,7 +104,8 @@ impl Brush<'_> {
             let [a, b] = [points[i].0, points[i + 1].0];
             if (near(a) || near(b)) && !self.plan.renewed((a + b) / 2.0) {
                 let q = [w[0][0], w[1][0], w[1][1], w[0][1]];
-                self.drape.polygon(self.out, m, &q, LIFT, self.on);
+                let on = self.paints();
+                self.drape.polygon(self.out, m, &q, LIFT, on);
             }
         }
     }
@@ -177,6 +186,7 @@ pub fn build(
             plan,
             origin,
             on: on_road,
+            only: None,
         };
         for [a, b] in boulder::joints() {
             let (a, b) = (a - origin, b - origin);
@@ -203,6 +213,7 @@ pub fn build(
             plan,
             origin,
             on: on_road,
+            only: None,
         };
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
         let slab = crate::stations::poured(e);
@@ -212,7 +223,7 @@ pub fn build(
             _ if slab && e.points.iter().all(within) => {}
             s if slab || s == Surface::Concrete => {
                 if !slab {
-                    brush.on = on_slabs;
+                    (brush.on, brush.only) = (on_slabs, Some(ix));
                 }
                 let slabs = ground::slabs_from(&b.roads, ix);
                 joints(&mut brush, &road, slabs, yards, m);
@@ -224,13 +235,14 @@ pub fn build(
                 if e.link {
                     // Turn lanes begin on the slabs of their street.
                     brush.on = on_slabs;
+                    brush.only = Some(ix);
                     let slabs = ground::slabs_from(&b.roads, ix);
                     joints(&mut brush, &road, slabs, yards, m);
                 }
             }
             _ => {}
         }
-        brush.on = on_road;
+        (brush.on, brush.only) = (on_road, None);
         if markings::rebuilt(e) {
             anew(&mut brush, &road, plan.taken(ix), m);
         }
@@ -253,6 +265,7 @@ pub fn build(
         plan,
         origin,
         on: on_road,
+        only: None,
     };
     for line in median::feet(b, part, origin) {
         swept(&mut brush, &line, m);
