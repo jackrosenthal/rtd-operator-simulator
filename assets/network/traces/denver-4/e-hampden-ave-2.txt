@@ -27,3 +27,101 @@ map 1895 2009 <drive <drive <drive >drive:left >drive >drive >drive
 map 2009 2071 <shoulder <drive <drive <drive >drive >drive >drive >shoulder
 map 2071 2263 <shoulder <drive <drive >drive >drive >drive >shoulder
 map 2263 2314 <drive:through <drive <drive >drive:left >drive >drive >drive
+0 107 curb <drive dash@9.8 <drive dash@6.4 <drive solid@3.1 <drive:left yy@.2/.3 >drive:left solid@-2.7 >drive dash@-5.9 >drive dash@-9.6/-9.5 >drive curb
+107 123 curb@=13/12.9 <drive dash@9.9 <drive dash@6.4 <drive none@3.1 <drive:left ydash@.3 >drive:left dots@-2.6 >drive dash@-5.8 >drive dash@-9.5 >drive curb
+123 220 curb <drive dash@9.9 <drive dash@6.5 <drive yy@3.1 >shoulder yy@.4 >drive:left solid@-2.7 >drive dash@-5.8/-5.6 >drive dash@-9.5/-9.3 >drive curb
+220 235 curb <drive dash@9.9/9.7 <drive dash@6.5/6.3 <drive yy@3.1/2.9 >shoulder yy@.4/.3 >drive:left solid@-2.7/-2.9 >drive dash@-5.6/-5.8 >drive dash@-9.2 >drive curb
+235 249 curb <drive dash@9.7/9.4 <drive dash@6.3/6 <drive curb@2.6/2.5 median curb@-.5 >drive:left solid@-2.9/-3.2 >drive dash@-5.8/-6.1 >drive dash@-9.3/-9.8 >drive curb
+249 284 curb <drive dash@9.4/9.1 <drive dash@6/5.8 <drive curb@2.5/2.4 median curb@-.5/-.8 >drive:left solid@-3.2/-3.5 >drive solid@-6.2/-6.6 >drive solid@-9.9/-10.2 >drive curb
+284 289.5 curb <drive dash@9.1 <drive dash@5.8 <drive curb@2.4/1.9 median curb@-.8/.9 >drive:left solid@-3.5 >drive solid@-6.6 >drive solid@-10.2 >drive curb
+note 289 299 The three lanes toward the right stop at bars of their own, at 299, 295, and 289.7
+stop > 299/289.6
+289.5 299 curb@=12.6/12.7 <drive dash@9.2 <drive dash@5.9 <drive none@2.4 >drive:left none@-3.5/-3 >drive solid@-6.6 >drive none@-10.2 >drive curb@=-13.6
+299 305 curb@=12.7/12.8 <drive dash@9.3 <drive dash@5.9 <drive none@2.4 >shoulder curb@=-2.7/2.3 median curb@-3 >drive none@-6.4 >drive none@-10 >drive curb@=-13.6
+305 320 curb@=12.8/13 <drive dash@9.5 <drive dash@6/6.2 <drive curb@2.5/2.7 median curb@-3 >drive none@-6.3/-6 >drive none@-9.9/-9.7 >drive curb@=-13.6/-13.4
+walk 316.4/316.4
+stop < 333.1/333.3
+320 361 curb <drive dash@9.7/9.5 <drive dash@6.3/6.2 <drive curb@2.7/2.6 median curb@-3/-2.9 >drive dash@-6 >drive dash@-9.7 >drive curb
+366 412 curb <drive dash@9.6/9.8 <drive dash@6.2/6.5 <drive yy@2.8/3.1 >shoulder yy@-2.7/-.9 >drive dash@-6.1/-5.9 >drive dash@-9.6 >drive curb
+412 453 curb <drive dash@9.8/9.7 <drive dash@6.5 <drive yy@3.1/3 >shoulder yy@-.9/.1 >drive:left none@-2.6 >drive dash@-5.9/-6 >drive dash@-9.5 >drive curb
+453 612 curb <drive dash@9.7 <drive dash@6.4/6.2 <drive yy@3/2.7 >shoulder yy@.2/.3 >drive:left solid@-2.6 >drive dash@-6 >drive dash@-9.6 >drive curb
+612 631 curb <drive dash@9.7 <drive dash@6.2 <drive yy@2.7 >shoulder yy@.3/.8/2.6 >drive:left solid@-2.6 >drive dash@-6 >drive dash@-9.6 >drive curb
+660 667 curb@=13.5 <drive dash@9.7 <drive dash@6.2 <drive none@2.9 <shoulder yy@2.7/1.9 >shoulder yy@2.5/.4 >drive dash@-5.9 >drive dash@-9.5 >drive curb
+667 677 curb <drive dash@9.7/9.8 <drive dash@6.2/6.3 <drive none@2.9 <shoulder yy@1.9/.3/-2.3 >shoulder yy@.4/-1.1/-2.4 >drive dash@-5.9 >drive dash@-9.5/-9.4 >drive curb
+688.5 700 curb <drive dash@9.9/10.1 <drive dash@6.5/6.7 <drive solid@3/3.2 <drive:left yy@-2.2/-.3/.5 >shoulder yy@-2.4/-2.2 >drive dash@-5.8/-5.6 >drive dash@-9.3/-9.1 >drive curb
+note 727 740 The lower yellow line bends up to the upper one by November 13, 2025
+700 728 curb <drive dash@10.1/10.6 <drive dash@6.7/7.3 <drive solid@3.2/3.8 <drive:left yy@.5/.9 >shoulder yy@-2.2/-1.8 >drive dash@-5.6/-5.1 >drive dash@-9.1/-8.8 >drive curb
+728 739 curb <drive dash@10.6/10.8 <drive dash@7.3/7.4 <drive solid@3.8/3.9 <drive:left yy@.9/1 >shoulder yy@=-1.8/-.8/.8 >drive dash@-5.1/-4.9 >drive dash@-8.8/-8.7 >drive curb
+739 756 curb <drive dash@10.8/10.9 <drive dash@7.4/7.6 <drive solid@3.9/4.2 <drive:left yy@1/1.2 >drive:left none@-1.6 >drive dash@-4.9/-4.7 >drive dash@-8.7/-8.5 >drive curb
+756 773 curb <drive dash@10.9/11.1 <drive dash@7.6/7.7 <drive solid@4.2/4.4 <drive:left yy@1.2/1.4 >drive:left solid@-1.5/-1.3 >drive dash@-4.7/-4.6 >drive dash@-8.5/-8.3 >drive none@-11.8 >drive:right curb
+773 827 curb <drive dash@11.1/10.9 <drive dash@7.7/7.6 <drive solid@4.4/4.1 <drive:left yy@1.4 >drive:left solid@-1.3/-1.4 >drive dash@-4.6/-4.8 >drive dash@-8.3/-8.6 >drive solid@-11.8/-11.9 >drive:right curb
+827 847 curb <drive dash@10.9 <drive dash@7.5 <drive none@4.1 <drive:left yy@1.4 >drive:left solid@-1.4 >drive dash@-4.8 >drive dash@-8.6 >drive solid@-11.9 >drive:right curb
+847 860 curb <drive dash@10.9 <drive dash@7.5 <drive yy@1.5/3.1/4.2 >shoulder yy@1.3 >drive:left solid@-1.4 >drive dash@-4.8 >drive dash@-8.6 >drive solid@-11.9 >drive:right curb
+860 880 curb <drive dash@10.9/10.8 <drive dash@7.5/7.4 <drive yy@4.2 >shoulder yy@1.3/1.4 >drive:left solid@-1.5/-1.6 >drive dash@-4.8/-5 >drive dash@-8.6/-8.7 >drive solid@-11.9 >drive:right curb
+880 888 curb <drive dash@10.8 <drive dash@7.3 <drive yy@4.2/4 >shoulder yy@1.4/2/3.6 >drive:left solid@-1.7 >drive dash@-5 >drive dash@-8.7 >drive solid@-11.9 >drive:right curb
+stop > 889/887.6
+walk 893.2/890.2
+walk 926/929.3
+stop < 929/931
+932 995.5 curb <drive:right solid@11.8 <drive dash@8.3 <drive dash@4.8 <drive solid@1.5 <drive:left solid@-1.4 <drive:left yy@-4.3 >drive dash@-8 >drive dash@-11.4 >drive curb
+995.5 1012 curb <drive:right none@11.8 <drive dash@8.3 <drive dash@4.8 <drive solid@1.5 <drive:left none@-1.4 <drive:left yy@-4.3 >drive dash@-8 >drive dash@-11.4 >drive curb
+1012 1030 curb <drive:right none@11.8 <drive dash@8.4 <drive dash@4.9/5.1 <drive solid@1.6/2 <drive:left yy@-4.2/-2.5/-1.2 >drive dash@-7.9/-7.8 >drive dash@-11.4/-11.1 >drive curb
+1030 1060 curb <drive dash@8.4/9 <drive dash@5.1/5.9 <drive solid@2/2.6 <drive:left yy@-1.2/-.6/-.3 >drive:left solid@-4/-3.3 >drive dash@-7.8/-7 >drive dash@-11.1/-10.4 >drive curb
+1060 1115 curb <drive dash@9/9.5 <drive dash@5.9/6.2 <drive solid@2.6/2.8 <drive:left yy@-.3/0 >drive:left solid@-3.3/-3 >drive dash@-7/-6.7 >drive dash@-10.4/-10 >drive curb
+1115 1127 curb <drive dash@9.5 <drive dash@6.2 <drive none@2.8 <drive:left yy@0 >drive:left solid@-3 >drive dash@-6.7 >drive dash@-10 >drive curb
+1127 1145 curb <drive dash@9.5 <drive dash@6.2 <drive yy@.1/1.4/2.6 >shoulder yy@0 >drive:left solid@-3 >drive dash@-6.7 >drive dash@-10 >drive curb
+1145 1171 curb <drive dash@9.5 <drive dash@6.2 <drive yy@2.8 >shoulder yy@-.1 >drive:left solid@-2.9 >drive dash@-6.7 >drive dash@-10 >drive curb
+1171 1177 curb <drive dash@9.5 <drive dash@6.2 <drive yy@2.8 >shoulder yy@0/.9/2.5 >drive:left solid@-2.9 >drive dash@-6.7 >drive dash@-10 >drive curb
+stop > 1178.6/1178
+walk 1182.2/1181.2
+walk 1215.6/1213.7
+stop < 1218.3/1218.6
+note 1219 1625 Yellow lines moved by November 13, 2025, and placed from Esri's photo of that day
+1219 1276 curb <drive dash@9.6 <drive dash@6.2 <drive solid@2.8 <drive:left yy@=-.2 >shoulder yy@=-3 >drive dash@-6.7/-6.5 >drive dash@-10/-9.9 >drive curb
+1276 1333 curb <drive dash@9.6/9.9 <drive dash@6.2/6.4 <drive solid@2.8/3.1 <drive:left yy@=-.1/.2 >shoulder yy@=-3/-2.8 >drive dash@-6.5/-6.4 >drive dash@-9.9 >drive curb
+1333 1348 curb <drive dash@9.9/9.8 <drive dash@6.4 <drive none@3.1 <drive:left yy@=.2/.9 >shoulder yy@=-2.8 >drive dash@-6.4 >drive dash@-9.9 >drive curb
+1348 1375 curb <drive dash@9.8/9.7 <drive dash@6.4/6.3 <drive yy@=.9/2.1/3 >shoulder yy@=-2.8/-2.9 >drive dash@-6.4/-6.6 >drive dash@-9.9 >drive curb
+1375 1490 curb <drive dash@9.7/9.6 <drive dash@6.3 <drive yy@=3/3.1 >shoulder yy@=-2.9/-3 >drive dash@-6.6 >drive dash@-9.9 >drive curb
+1490 1513 curb <drive dash@9.6 <drive dash@6.3 <drive yy@=3.1 >shoulder yy@=-3/-2.3/-1.2 >drive dash@-6.6 >drive dash@-9.9 >drive curb
+1513 1531 curb <drive dash@9.6 <drive dash@6.3 <drive yy@=3.1 >shoulder yy@=-1.2/0 >drive:left none@-3 >drive dash@-6.6 >drive dash@-9.9 >drive curb
+1531 1560 curb <drive dash@9.6/9.9 <drive dash@6.3/6.4 <drive yy@=3.1/3.2 >shoulder yy@0/.2 >drive:left solid@-3/-2.8 >drive dash@-6.6/-6.5 >drive dash@-9.9/-9.8 >drive curb
+1560 1606 curb <drive dash@9.9/10.5/11.1 <drive dash@6.4/7/7.7 <drive yy@=3.2/3.6/4.3 >shoulder yy@.2/.7/1.4 >drive:left solid@-2.8/-2.2/-1.5 >drive dash@-6.5/-6/-5.2 >drive dash@-9.8/-9.2/-8.5 >drive curb
+1606 1614 curb <drive dash@11.1/11.3 <drive dash@7.7/7.9 <drive yy@=4.3 >shoulder yy@1.4/1.6 >drive:left solid@-1.5/-1.3 >drive dash@-5.2/-5 >drive dash@-8.5/-8.4 >drive none@-11.8/-11.6 >drive:right curb@-12.3/-15.2
+1614 1628 curb <drive dash@11.3/11.6 <drive dash@7.9/8.1 <drive yy@=4.3 >shoulder yy@1.6/1.9 >drive:left solid@-1.3/-1.1 >drive dash@-5/-4.8 >drive dash@-8.4/-8.2 >drive none@-11.6 >drive:right curb
+note 1628 1679 The median is new since 2022, and placed from Esri's photo of November 13, 2025
+1628 1640 curb <drive dash@11.6/11.5 <drive dash@8.1 <drive yy@=4.4 >shoulder curb@=2.2/4.1 median curb@=1.6/1.5 >drive:left solid@-1.1 >drive dash@-4.8/-4.9 >drive dash@-8.2 >drive solid@-11.5 >drive:right curb
+1640 1664 curb <drive dash@11.5/10.7 <drive dash@8/7.2 <drive curb@=4.3/4.2/3.6 median curb@=1.5/1.2/.6 >drive:left solid@-1.1/-1.7 >drive dash@-4.9/-5.5 >drive dash@-8.2/-8.9 >drive solid@-11.5/-12.2 >drive:right curb
+1664 1671 curb <drive dash@10.7/10.4 <drive dash@7.2/6.9 <drive curb@=3.6/3.2 median curb@=.6/.4 >drive:left solid@-1.7/-2.1 >drive dash@-5.5/-5.7 >drive dash@-8.9/-9.2 >drive solid@-12.2/-12.6
+stop > 1671.5/1671.5
+walk 1676.8/1676.2
+walk 1715.6/1707.8
+stop < 1718.6/1714.6
+note 1719 1900 Lines beside the left-turn lane moved by November 13, 2025, and placed from Esri's photo of that day
+1719 1760 curb <drive dash@9.7 <drive dash@6.4 <drive solid@=3.6 <shoulder solid@=.6/.7 <drive:left yy@=-2.2/-2 >shoulder yy@-2.8 >drive dash@-6.2 >drive dash@-9.9 >drive curb
+1760 1800 curb <drive dash@9.7 <drive dash@6.4 <drive solid@=3.6 <shoulder solid@=.7/1.6/2.2 <drive:left yy@=-2/-1.4/-.3 >shoulder yy@-2.8/-2.6 >drive dash@-6.2 >drive dash@-9.9 >drive curb
+1800 1826 curb <drive dash@9.7 <drive dash@6.4 <drive solid@=3.6/3.5 <shoulder solid@=2.2/2.7/3.4 <drive:left yy@=-.3/.1/.6 >shoulder yy@-2.6/-2.4 >drive dash@-6.2/-5.9 >drive dash@-9.9/-9.8 >drive curb
+1826 1846 curb <drive dash@9.7 <drive dash@6.4/6.3 <drive none@3.4/3.2 <drive:left yy@=.6/1.4 >shoulder yy@-2.4/-2.2 >drive dash@-5.9/-5.7 >drive dash@-9.8 >drive curb
+1846 1896 curb <drive dash@9.7/9.4 <drive dash@6.3/6.2 <drive yy@=1.4/2/2.6 >shoulder yy@-2.2/-1.9/-1.6 >drive dash@-5.7/-4.9 >drive dash@-9.8/-9 >drive curb
+1896 1908 curb <drive dash@9.4 <drive dash@6.2/6 <drive yy@2.6 >shoulder yy@-1.6/-.3 >drive dash@-4.9 >drive dash@-9/-8.8 >drive curb
+1908 1925 curb <drive dash@9.4/9 <drive dash@6/5.7 <drive yy@2.6/2.1 >shoulder yy@-.3/1.9 >drive:left none@-1.5 >drive dash@-4.9/-4.8 >drive dash@-8.8/-8.7 >drive curb
+1925 1937 curb <drive dash@9/8.8 <drive dash@5.7/5.4 <drive yy@2.1/1.9 >drive:left none@-1.4 >drive dash@-4.8/-4.7 >drive dash@-8.7/-8.5 >drive curb
+1937 1994 curb <drive dash@8.8/8.1 <drive dash@5.4/4.7 <drive yy@1.9/1.4 >drive:left solid@-1.4/-1.7 >drive dash@-4.7/-4.9 >drive dash@-8.5/-8.4 >drive curb
+stop > 1995.1/1994.8
+walk 1998.2/1998
+walk 2019.8/2020.8
+stop < 2022.9/2023.6
+note 2016 2238 The median is new since 2022, and replaced two yellow lines, seen in Esri's photo of November 13, 2025
+2024 2060 curb <drive dash@7.9/7.7 <drive dash@4.5/4.3 <drive curb@=1.1/.9 median curb@=-1.9/-2 >drive dash@-5.1/-5.3 >drive dash@-8.6/-8.9 >drive curb
+2060 2070 curb <drive dash@7.6 <drive dash@4.3/4.2 <drive curb@=.9/.8 median curb@=-2 >drive dash@-5.3 >drive dash@-8.9 >drive curb
+2070 2100 curb <drive dash@4.2/4.5 <drive curb@=.8/.8/1.2 median curb@=-2/-2/-1.5 >drive dash@-5.3/-4.8 >drive dash@-8.9/-8.2 >drive curb
+2100 2130 curb <drive dash@4.5/5.2/5.6 <drive curb@=1.2/1.9/2.1 median curb@=-1.5/-.9/-.6 >drive dash@-4.8/-4.1/-3.6 >drive dash@-8.2/-7.6/-7.2 >drive curb
+2130 2180 curb <drive dash@5.6/5.8/5.7 <drive curb@=2.1/2.2/2.1 median curb@=-.6/-.4/-.6 >drive dash@-3.6/-3.5/-3.8 >drive dash@-7.2/-7/-7.3 >drive curb
+2180 2220 curb <drive dash@5.7/5.5 <drive curb@=2.1/2 median curb@=-.6/-.9/-1.2 >drive dash@-3.8/-4.3/-4.9 >drive dash@-7.3/-7.7/-8.4 >drive curb
+2220 2235 curb <drive none@8.5 <drive dash@5.5 <drive curb@=2/1.7 median curb@=-1.2/-1.2/-.4 >drive dash@-4.9/-5.3 >drive dash@-8.4/-9 >drive curb
+2237.5 2257 curb <drive none@8.7 <drive dash@5.5 <drive yy@2/1.9 >shoulder yy@-.4/.8/1.8 >drive:left none@-2.2 >drive dash@-5.4/-5.9 >drive dash@-9.1/-9.7 >drive curb
+note 2256 2304 The buffer beside the left-turn lane is new since 2022, and placed from Esri's photo of November 13, 2025
+2257 2272 curb <drive none@8.7 <drive dash@5.5/5.4 <drive yy@1.9 >drive:left solid@=-2.3/-1.8 >shoulder solid@=-2.6/-3 >drive dash@-5.9/-6.2 >drive dash@-9.7/-9.9 >drive curb
+2272 2303.5 curb <drive solid@8.6/8.4 <drive dash@5.4/5 <drive yy@1.9/1.7 >drive:left solid@=-1.8/-1.6/-1.5 >shoulder solid@=-3/-3.1 >drive dash@-6.2/-6.4 >drive dash@-9.9/-10 >drive curb
+stop > 2304.2/2308.3
+walk 2308.4/2311.2
+good 1171 1177

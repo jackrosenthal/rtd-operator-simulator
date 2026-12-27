@@ -4,3 +4,39 @@ trips 63
 map 0 33 <drive >drive
 map 33 1328 <parking <drive >drive >parking
 map 1328 1378 <drive >drive:left >drive:left+right >parking
+stop < 4.3
+4.5 12 none@7.4/7.4/6.6 <drive yy@0.5/0.4 >drive solid@-5.4/-5.6
+12 19 curb@6.6/6.1/6 <drive yy@0.4/0.3 >drive solid@-5.6/-5.8
+19 28 curb@6/5.9 <parking none@3.8/3.7 <drive yy@0.3 >drive none@-6
+28 33 curb@5.9/5.8 <parking none@3.7/3.6 <drive yy@0.3/0.2 >drive curb@-6.2/-6.1
+33 130 curb@5.8/5.4/5.3/5.2/5.3/5.3 <parking none@3.6/3.2/3.1/3/3.1/3.1 <drive ydash@0.2/0/-0.1/-0.1/-0.2/-0.3/-0.3 >drive none@-3.9/-3.9/-4/-3.9/-3.9/-4/-4.1 >parking curb@-6.1/-6.1/-6.2/-6.1/-6.1/-6.2/-6.3
+130 138 curb@5.3 <shoulder none@3.1 <drive ydash@-0.3 >drive none@-4.1 >parking curb@-6.3
+138 150 none@5.3 <shoulder none@3.1 <drive ydash@-0.3 >drive none@-4.1/-4.2 >parking curb@-6.3/-6.4
+150 155 curb@5.3/5.4 <shoulder none@3.1/3.2 <drive ydash@-0.3/-0.2 >drive none@-4.2 >parking curb@-6.4
+155 193.5 curb@5.4/6/6 <parking none@3.2/3.8/3.8 <drive ydash@-0.2/0.4/0.9 >drive none@-4.2/-4/-3.6/-3.3/-3.2 >parking curb@-6.4/-6.2/-5.8/-5.5/-5.4
+193.5 200 curb@6 <parking none@3.8 <drive yy@0.9/0.6 >drive none@-3.2/-3.3 >parking curb@-5.4/-5.5
+200 209 curb@6/5.7 <parking none@3.8/3.5 <drive yy@0.6/0.2 >drive none@-3.3/-3.5 >shoulder curb@-5.5/-5.7
+stop > 208.7
+209 235 curb@5.7/5.5/5.4 <shoulder none@3.5/3.3/3.2 <drive none@0.2/-0.3 >drive none@-3.5/-3.9 >shoulder curb@-5.7/-6.1
+note 230-235 crosswalk new since 2022: from Esri's photo of November 2025
+walk 232.7
+235 240 curb@5.4 <shoulder none@3.2 <drive yy@-0.3 >drive none@-3.9/-4 >shoulder curb@-6.1/-6.2
+stop < 235.6
+240 245 curb@5.4 <parking none@3.2 <drive yy@-0.3 >drive none@-4 >shoulder curb@-6.2
+245 249.5 curb@5.4 <parking none@3.2 <drive yy@-0.3 >drive none@-4 >parking curb@-6.2
+249.5 480 curb@5.4/5.5/5.5/5.5/5.5/5.5/5.5/5.5/5.5/5.8/5.8/5.7/5.7 <parking none@3.2/3.3/3.3/3.3/3.3/3.3/3.3/3.3/3.3/3.6/3.6/3.5/3.5 <drive ydash@-0.3/-0.3/-0.3/-0.3/-0.3/-0.3/-0.3/-0.3/-0.3/-0.3/-0.3/-0.2/0 >drive none@-4/-4.1/-4.1/-4.1/-4/-4/-4/-4/-4/-4/-4.1/-4.1/-4.1 >parking curb@-6.2/-6.3/-6.3/-6.3/-6.2/-6.2/-6.2/-6.2/-6.2/-6.2/-6.3/-6.3/-6.3
+480 485 curb@5.7 <parking none@3.5 <drive yy@0 >drive none@-4.1 >shoulder curb@-6.3
+485 494 curb@5.7 <shoulder none@3.5 <drive yy@0 >drive none@-4.1/-4 >shoulder curb@-6.3/-6.2
+stop > 493.3
+494 511.5 none@5.7/5.8 <shoulder none@3.5/3.6 <drive none@0 >drive none@-4/-3.7 >shoulder none@-6.2/-5.9
+511.5 516 curb@5.8 <shoulder none@3.6 <drive none@0 >drive none@-3.7/-3.8 >shoulder curb@-5.9/-6
+516 520 curb@5.8 <shoulder none@3.6 <drive yy@0 >drive none@-3.8/-3.9 >shoulder curb@-6/-6.1
+520 525 curb@5.8/5.9 <parking none@3.6/3.7 <drive yy@0 >drive none@-3.9/-4 >shoulder curb@-6.1/-6.2
+525 533 curb@5.9 <parking none@3.7 <drive yy@0/-0.1 >drive none@-4 >parking curb@-6.2
+533 1310 curb@5.9/6/5.9/5.9/5.8/5.9/6.1/6.1/6/6/6/5.7/5.5/5.4/5.6/5.7/5.8/5.9/6.1/6.1/6/5.8/5.6/5.5/5.5/5.6/5.7/5.8/5.9/6/6.1/6/6/5.9/6/6.2/6.4/6.7/6.8/7 <parking none@3.7/3.8/3.7/3.7/3.6/3.7/3.9/3.9/3.8/3.8/3.8/3.5/3.3/3.2/3.4/3.5/3.6/3.7/3.9/3.9/3.8/3.6/3.4/3.3/3.3/3.4/3.5/3.6/3.7/3.8/3.9/3.8/3.8/3.7/3.8/4/4.2/4.5/4.6/4.8 <drive ydash@-0.1/-0.1/-0.2/-0.3/-0.3/-0.3/-0.4/-0.5/-0.5/-0.5/-0.6/-0.8/-0.9/-0.7/-0.6/-0.6/-0.7/-0.6/-0.4/-0.3/-0.3/-0.2/0/0.1/0.1/0/-0.3/-0.9/-1/-0.8/-0.7/-0.7/-0.7/-0.5/-0.4/-0.4/-0.5/-0.4/-0.4/-0.3/-0.4/-0.3/-0.3/-0.3/-0.3/0/0.3/0/0.1 >drive none@-4/-4.2/-4.3/-4.4/-4.4/-4.3/-4.2/-4.3/-4.4/-4.6/-4.8/-4.9/-4.8/-4.8/-4.8/-4.7/-4.7/-4.6/-4.5/-4.4/-4.5/-4.6/-4.8/-4.9/-5.1/-5.1/-5/-4.9/-4.6/-4.7/-4.7/-4.7/-4.7/-4.7/-4.7/-4.8/-4.5/-4.2/-4/-4 >parking curb@-6.2/-6.4/-6.5/-6.6/-6.6/-6.5/-6.4/-6.5/-6.6/-6.8/-7/-7.1/-7/-7/-7/-6.9/-6.9/-6.8/-6.7/-6.6/-6.7/-6.8/-7/-7.1/-7.3/-7.3/-7.2/-7.1/-6.8/-6.9/-6.9/-6.9/-6.9/-6.9/-6.9/-7/-6.7/-6.4/-6.2/-6.2
+1310 1314 curb@=7 <drive ydash@0.1/0.2 >drive none@-4/-3.9 >parking curb@-6.2/-6.1
+1314 1320 curb@=7/7.1 <drive ydash@0.2/0.4 >drive:left none@-2.6 >drive:left+right curb@-6.1/-6
+1320 1325.5 curb@=7.1/7.2 <drive yy@0.4/0.6 >drive:left none@-2.6 >drive:left+right curb@-6/-5.8
+1325.5 1364 curb@=7.2/7.5/7.1/6.5 <drive yy@0.6/1/0.7/-0.3 >drive:left solid@-2.6/-2.3/-2.4/-2.8/-3.3 >drive:left+right curb@-5.8/-5.7/-5.7/-6.2/-7
+stop > 1363.6
+walk 1367.8

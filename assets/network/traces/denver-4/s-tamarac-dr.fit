@@ -1,0 +1,314 @@
+street South Tamarac Drive
+line 39.6601145,-104.9023031 39.6600485,-104.9022472 39.6598855,-104.9021048 39.6598328,-104.9020600 39.6597118,-104.9019587 39.6596445,-104.9019003 39.6596077,-104.9018667 39.6595642,-104.9018254 39.6594427,-104.9017047 39.6593924,-104.9016557 39.6593561,-104.9016214 39.6593121,-104.9015810 39.6592677,-104.9015415 39.6592155,-104.9014962 39.6590195,-104.9013301 39.6589454,-104.9012663 39.6588660,-104.9011953 39.6587219,-104.9010609 39.6586472,-104.9009934 39.6585795,-104.9009345 39.6583854,-104.9007691 39.6583040,-104.9006982 39.6582225,-104.9006262 39.6581633,-104.9005730 39.6581119,-104.9005255 39.6580682,-104.9004838 39.6579736,-104.9003918 39.6579291,-104.9003498 39.6578764,-104.9003021 39.6578229,-104.9002560 39.6577383,-104.9001860 39.6576461,-104.9001114 39.6575844,-104.9000628 39.6574768,-104.8999796 39.6574167,-104.8999317 39.6573648,-104.8998887 39.6572218,-104.8997682 39.6571369,-104.8996988 39.6570362,-104.8996189 39.6569136,-104.8995242 39.6567077,-104.8993681 39.6566523,-104.8993274 39.6566036,-104.8992929 39.6565536,-104.8992594 39.6565109,-104.8992326 39.6564588,-104.8992025 39.6564149,-104.8991793 39.6563885,-104.8991662 39.6563533,-104.8991498 39.6562920,-104.8991234 39.6562142,-104.8990926 39.6560857,-104.8990442 39.6559731,-104.8990026 39.6558939,-104.8989749 39.6558142,-104.8989487 39.6557254,-104.8989215 39.6556190,-104.8988909 39.6555120,-104.8988617 39.6554134,-104.8988364 39.6553324,-104.8988174 39.6552602,-104.8988023 39.6551789,-104.8987875 39.6550977,-104.8987748 39.6550076,-104.8987625 39.6549443,-104.8987549 39.6548897,-104.8987490 39.6548347,-104.8987440 39.6547795,-104.8987400 39.6547242,-104.8987369 39.6546600,-104.8987345 39.6545961,-104.8987330 39.6545235,-104.8987321 39.6544416,-104.8987326 39.6543683,-104.8987350 39.6543132,-104.8987383 39.6541600,-104.8987502 39.6540717,-104.8987559 39.6538774,-104.8987656 39.6537817,-104.8987689 39.6537305,-104.8987686 39.6536884,-104.8987666 39.6536463,-104.8987628 39.6535607,-104.8987526 39.6535255,-104.8987490 39.6534899,-104.8987463 39.6534450,-104.8987445 39.6533998,-104.8987441 39.6533457,-104.8987450 39.6530818,-104.8987534
+curb <bike none <shoulder none <drive dash <drive solid <drive:left y >shoulder y >drive dash >drive solid >shoulder solid >bike none
+6.5 14.04 12.00 10.80 7.18 3.45 -0.50 -0.50 -5.50 -9.43 -10.70 -12.70
+9.5 13.64 12.00 10.80 7.12 3.39 -0.33 -0.84 -5.48 -9.39 -10.64 -12.70
+10.0 13.51 12.00 10.80 7.10 3.37 -0.30 -0.90 -5.48 -9.38 -10.61 -12.71
+curb <bike none <shoulder none <drive dash <drive solid <drive:left y >shoulder y >drive dash >drive solid >shoulder solid >bike curb
+10.0 13.51 12.00 10.80 7.10 3.37 -0.30 -0.90 -5.48 -9.38 -10.61 -12.71
+13.0 13.44 12.02 10.82 7.06 3.41 -0.10 -1.20 -5.47 -9.38 -10.61 -12.62
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+13.0 13.44 12.02 10.82 7.06 3.41 -0.10 -1.20 -5.47 -9.38 -10.61 -12.62
+16.0 13.42 12.04 10.83 7.08 3.43 0.14 -1.62 -5.50 -9.38 -10.60 -12.52
+20.0 13.40 12.05 10.86 7.10 3.45 0.45 -1.88 -5.53 -9.38 -10.60 -12.40
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+20.0 13.40 12.05 10.86 7.10 3.45 0.45 -1.88 -5.53 -9.38 -10.60 -12.40
+24.5 13.50 12.04 10.91 7.16 3.45 0.52 -1.82 -5.59 -9.33 -10.59 -12.30
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left curb median curb >drive dash >drive dots >shoulder dots >bike curb
+24.5 13.50 12.04 10.91 7.16 3.45 0.52 -1.82 -5.59 -9.33 -10.59 -12.30
+29.0 13.50 12.05 10.90 7.13 3.47 0.54 -1.74 -5.52 -9.35 -10.61 -12.19
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive dots >shoulder dots >bike curb
+29.0 13.50 12.05 10.90 7.13 3.47 0.54 -1.74 -5.52 -9.35 -10.61 -12.19
+38.0 13.55 12.16 10.97 7.28 3.61 0.62 -1.55 -5.41 -9.23 -10.52 -12.08
+49.5 13.61 12.37 11.19 7.47 3.80 0.83 -1.33 -5.18 -8.97 -10.16 -11.89
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+49.5 13.61 12.37 11.19 7.47 3.80 0.83 -1.33 -5.18 -8.97 -10.16 -11.89
+55.5 13.60 12.44 11.28 7.58 3.88 0.89 -1.34 -5.05 -8.88 -10.08 -11.84
+curb <bike solid <shoulder solid <drive dash <drive none <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+55.5 13.60 12.44 11.28 7.58 3.88 0.89 -1.34 -5.05 -8.88 -10.08 -11.84
+61.5 13.49 12.46 11.31 7.58 3.93 1.06 -1.36 -5.10 -8.87 -10.09 -11.78
+64.5 13.44 12.43 11.29 7.55 3.95 1.26 -1.38 -5.15 -8.89 -10.12 -11.78
+68.5 13.36 12.34 11.20 7.47 3.98 1.67 -1.45 -5.23 -8.97 -10.19 -11.83
+71.5 13.31 12.26 11.11 7.41 4.00 2.07 -1.53 -5.32 -9.04 -10.27 -11.90
+72.0 13.30 12.23 11.08 7.39 4.00 2.20 -1.56 -5.34 -9.07 -10.30 -11.93
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+72.0 13.30 12.23 11.08 7.39 2.20 -1.56 -5.34 -9.07 -10.30 -11.93
+78.0 13.09 11.93 10.78 7.08 2.82 -1.84 -5.60 -9.41 -10.62 -12.08
+83.5 12.90 11.61 10.46 6.76 3.10 -2.15 -5.85 -9.70 -10.93 -12.13
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive dots >shoulder dots >bike curb
+83.5 12.90 11.61 10.46 6.76 3.10 -2.15 -5.85 -9.70 -10.93 -12.13
+89.5 12.62 11.26 10.11 6.47 2.98 -2.52 -6.23 -10.07 -11.23 -12.66
+98.0 12.25 10.81 9.66 5.98 2.50 -2.97 -6.73 -10.47 -11.68 -13.55
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+98.0 12.25 10.81 9.66 5.98 2.50 -2.97 -6.73 -10.47 -11.68 -13.55
+105.0 12.09 10.60 9.44 5.82 2.19 -3.18 -6.93 -10.68 -11.88 -13.55
+110.0 12.03 10.51 9.35 5.73 2.11 -3.28 -7.01 -10.78 -11.96 -13.52
+119.0 12.05 10.49 9.33 5.72 2.17 -3.24 -7.03 -10.80 -11.98 -13.42
+133.0 12.30 10.70 9.56 5.93 2.29 -3.09 -6.84 -10.58 -11.79 -13.29
+143.0 12.39 10.86 9.73 6.07 2.45 -2.87 -6.68 -10.41 -11.61 -13.21
+153.0 12.45 10.98 9.85 6.17 2.62 -2.78 -6.57 -10.28 -11.47 -13.21
+163.0 12.43 10.92 9.82 6.13 2.57 -2.81 -6.56 -10.29 -11.50 -13.28
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive none >shoulder none >bike curb
+163.0 12.43 10.92 9.82 6.13 2.57 -2.81 -6.56 -10.29 -11.50 -13.28
+171.0 12.31 10.78 9.68 5.99 2.46 -2.67 -6.79 -10.46 -11.66 -13.31
+176.5 12.19 10.64 9.52 5.85 2.30 -2.28 -6.95 -10.58 -11.77 -13.48
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+176.5 12.19 10.64 9.52 5.85 2.30 -2.28 -6.95 -10.58 -11.77 -13.48
+182.0 12.00 10.48 9.37 5.65 1.99 -1.78 -7.14 -10.72 -11.87 -13.49
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left none >drive dash >drive solid >shoulder solid >bike curb
+182.0 12.00 10.48 9.37 5.65 1.99 -1.78 -4.00 -7.14 -10.72 -11.87 -13.49
+193.5 11.92 10.21 9.10 5.41 1.80 -1.20 -3.92 -7.46 -10.96 -12.11 -13.78
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive solid >shoulder solid >bike curb
+193.5 11.92 10.21 9.10 5.41 1.80 -1.20 -3.92 -7.46 -10.96 -12.11 -13.78
+196.5 11.87 10.19 9.08 5.38 1.70 -1.10 -3.94 -7.48 -10.98 -12.14 -13.81
+205.5 11.78 10.19 9.08 5.37 1.70 -0.91 -3.89 -7.49 -10.96 -12.13 -13.81
+218.5 11.77 10.36 9.22 5.47 1.68 -0.69 -3.74 -7.34 -10.81 -11.97 -13.68
+221.5 11.76 10.40 9.26 5.50 1.37 -0.47 -3.71 -7.29 -10.78 -11.93 -13.66
+224.5 11.74 10.45 9.29 5.53 0.50 0.50 -3.67 -7.24 -10.74 -11.88 -13.64
+curb <bike solid <shoulder solid <drive dash <drive none >shoulder none >drive:left solid >drive dash >drive solid >shoulder solid >bike curb
+224.5 11.74 10.45 9.29 5.53 1.50 0.00 -3.67 -7.24 -10.74 -11.88 -13.64
+228.5 11.60 10.45 9.33 5.58 1.55 -0.20 -3.64 -7.20 -10.69 -11.94 -13.76
+curb <bike dots <shoulder dots <drive dash <drive none >shoulder none >drive dash >drive none >shoulder none >bike curb
+228.5 11.60 10.45 9.33 5.58 1.55 -3.64 -7.20 -10.69 -11.94 -13.76
+239.5 11.80 10.55 9.42 5.72 1.84 -3.65 -7.12 -10.80 -12.10 -13.83
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left none >shoulder none >drive dash >drive none >shoulder none >bike curb
+239.5 11.80 10.55 9.42 5.72 1.84 -1.60 -3.65 -7.12 -10.80 -12.10 -13.83
+246.5 11.90 10.62 9.38 5.73 1.97 -1.80 -3.60 -7.07 -10.76 -12.00 -13.85
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+246.5 11.90 10.62 9.38 5.73 1.97 -1.80 -2.00 -7.07 -10.76 -12.00 -13.85
+250.5 11.85 10.61 9.37 5.71 1.99 -1.04 -3.32 -7.09 -10.74 -11.95 -13.89
+254.0 11.81 10.59 9.35 5.69 2.01 -0.98 -3.59 -7.12 -10.72 -11.90 -13.92
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+254.0 11.81 10.59 9.35 5.69 2.01 -0.98 -3.59 -7.12 -10.72 -11.90 -13.92
+269.0 11.52 10.33 9.11 5.48 1.78 -0.95 -3.93 -7.28 -11.00 -12.19 -14.05
+curb <bike solid <shoulder solid <drive dash <drive none <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+269.0 11.52 10.33 9.11 5.48 1.78 -0.95 -3.93 -7.28 -11.00 -12.19 -14.05
+273.0 11.37 10.18 8.97 5.33 1.68 -0.90 -3.98 -7.45 -11.17 -12.35 -14.25
+277.0 11.22 10.02 8.81 5.17 1.58 -0.73 -3.88 -7.62 -11.34 -12.52 -14.43
+281.0 11.05 9.83 8.63 5.00 1.49 -0.42 -3.61 -7.81 -11.53 -12.70 -14.59
+285.0 10.89 9.64 8.44 4.83 1.40 -0.01 -3.24 -8.01 -11.72 -12.88 -14.74
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+285.0 10.89 9.64 8.44 4.83 -0.01 -3.24 -8.01 -11.72 -12.88 -14.74
+289.5 10.80 9.44 8.26 4.67 0.41 -2.90 -8.16 -11.93 -13.09 -14.70
+curb <bike dots <shoulder dots <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+289.5 10.80 9.44 8.26 4.67 0.41 -2.90 -8.16 -11.93 -13.09 -14.70
+295.0 10.70 9.26 8.22 4.44 0.77 -2.36 -8.37 -12.11 -13.24 -14.90
+curb <bike dots <shoulder dots <drive dash <drive curb median curb >drive:left none >drive dash >drive solid >shoulder solid >bike curb
+295.0 10.70 9.26 8.22 4.44 0.77 -2.36 -4.70 -8.37 -12.11 -13.24 -14.90
+301.0 10.70 9.16 8.02 4.38 0.76 -1.90 -4.70 -8.43 -12.17 -13.31 -15.00
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left none >drive dash >drive solid >shoulder solid >bike curb
+301.0 10.70 9.16 8.02 4.38 0.76 -1.90 -4.70 -8.43 -12.17 -13.31 -15.00
+305.5 10.69 9.18 8.00 4.39 0.92 -1.67 -4.64 -8.36 -12.16 -13.30 -15.00
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive solid >shoulder solid >bike curb
+305.5 10.69 9.18 8.00 4.39 0.92 -1.67 -4.64 -8.36 -12.16 -13.30 -15.00
+308.5 10.71 9.22 8.07 4.41 0.99 -1.62 -4.57 -8.36 -12.11 -13.29 -15.00
+curb <bike dots <shoulder dots <drive dash <drive curb median curb >drive:left solid >drive dash >drive solid >shoulder solid >bike curb
+308.5 10.71 9.22 8.07 4.41 0.99 -1.62 -4.57 -8.36 -12.11 -13.29 -15.00
+318.0 10.88 9.50 8.35 4.69 1.08 -1.08 -4.31 -8.09 -11.82 -13.02 -14.90
+curb <bike dots <shoulder dots <drive dash <drive curb median curb >drive:left solid >drive dash >drive dots >shoulder dots >bike curb
+318.0 10.88 9.50 8.35 4.69 1.08 -1.08 -4.31 -8.09 -11.82 -13.02 -14.90
+324.0 11.21 9.60 8.52 4.80 1.24 -0.85 -4.09 -7.92 -11.61 -12.79 -14.76
+331.0 11.61 9.89 8.60 4.98 1.41 -0.66 -3.81 -7.71 -11.36 -12.60 -14.68
+curb <bike dots <shoulder dots <drive dash <drive curb median curb >drive:left solid >drive dash >drive dots >shoulder dots >bike curb
+331.0 11.61 9.89 8.60 4.98 1.41 -0.66 -3.81 -7.71 -11.36 -12.60 -14.68
+333.5 11.93 9.86 8.60 5.08 1.30 -0.60 -3.69 -7.61 -11.34 -12.63 -14.59
+none <bike none <shoulder none <drive dash <drive curb median curb >drive:left solid >drive dash >drive none >shoulder none >bike curb
+333.5 11.93 9.86 8.60 5.08 1.30 -0.60 -3.69 -7.61 -11.34 -12.63 -14.59
+335.5 12.04 9.95 8.73 5.07 0.90 0.03 -3.52 -7.53 -11.38 -12.61 -14.87
+336.5 12.10 10.00 8.80 5.07 0.70 0.50 -3.44 -7.50 -11.40 -12.60 -15.01
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left curb median curb >drive dash >drive none >shoulder none >bike curb
+362.0 13.30 11.82 10.40 6.60 2.84 -1.00 -1.50 -6.18 -9.90 -10.90 -12.66
+364.0 13.29 11.73 10.45 6.65 2.89 -0.29 -2.09 -6.15 -9.83 -10.85 -12.64
+365.0 13.29 11.68 10.47 6.67 2.92 -0.20 -2.19 -6.14 -9.79 -10.83 -12.63
+366.5 13.29 11.58 10.50 6.71 2.98 -0.21 -2.24 -6.11 -9.74 -10.79 -12.61
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left curb median curb >drive dash >drive dots >shoulder dots >bike curb
+366.5 13.29 11.58 10.50 6.71 2.98 -0.21 -2.24 -6.11 -9.74 -10.79 -12.61
+373.5 13.48 11.74 10.62 6.80 3.15 -0.09 -2.27 -5.98 -9.57 -10.69 -12.39
+379.0 13.60 11.86 10.61 6.90 3.29 -0.00 -2.26 -5.87 -9.52 -10.59 -12.19
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive dots >shoulder dots >bike curb
+379.0 13.60 11.86 10.61 6.90 3.29 -0.00 -2.26 -5.87 -9.52 -10.59 -12.19
+390.5 13.91 12.02 10.86 7.04 3.44 0.10 -2.16 -5.59 -9.25 -10.41 -12.00
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+390.5 13.91 12.02 10.86 7.04 3.44 0.10 -2.16 -5.59 -9.25 -10.41 -12.00
+395.5 13.99 12.11 10.98 7.10 3.60 0.30 -2.11 -5.62 -9.23 -10.35 -11.92
+curb <bike solid <shoulder solid <drive dash <drive none <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+395.5 13.99 12.11 10.98 7.10 3.60 0.30 -2.11 -5.62 -9.23 -10.35 -11.92
+404.5 14.11 12.26 11.14 7.29 3.66 0.76 -1.96 -5.50 -9.22 -10.30 -11.80
+411.0 14.20 12.34 11.17 7.36 3.70 1.10 -1.99 -5.44 -9.22 -10.30 -11.82
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+411.0 14.20 12.34 11.17 7.36 1.10 -1.99 -5.44 -9.22 -10.30 -11.82
+421.5 14.20 12.26 11.10 7.33 2.70 -1.94 -5.52 -9.27 -10.41 -12.00
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive dots >shoulder dots >bike curb
+421.5 14.20 12.26 11.10 7.33 2.70 -1.94 -5.52 -9.27 -10.41 -12.00
+427.0 13.99 12.14 10.99 7.28 3.36 -1.94 -5.61 -9.36 -10.56 -12.21
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive dots >shoulder dots >bike curb
+427.0 13.99 12.14 10.99 7.28 3.36 -1.94 -5.61 -9.36 -10.56 -12.21
+432.0 13.85 12.00 10.85 7.14 3.46 -2.00 -5.76 -9.50 -10.63 -12.34
+437.5 13.68 11.82 10.68 6.96 3.41 -2.13 -5.93 -9.69 -10.73 -12.51
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive none >shoulder none >bike curb
+437.5 13.68 11.82 10.68 6.96 3.41 -2.13 -5.93 -9.69 -10.73 -12.51
+444.5 13.34 11.49 10.37 6.58 3.21 -2.36 -6.33 -10.04 -11.15 -12.93
+451.5 12.90 11.09 9.97 6.17 2.97 -2.69 -6.76 -10.39 -11.56 -13.39
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive dots >shoulder dots >bike curb
+451.5 12.90 11.09 9.97 6.17 2.97 -2.69 -6.76 -10.39 -11.56 -13.39
+461.5 12.30 10.43 9.27 5.56 2.13 -3.38 -7.40 -11.03 -12.20 -14.00
+465.5 12.05 10.18 9.01 5.33 1.85 -3.52 -7.63 -11.26 -12.46 -14.23
+469.5 11.85 9.95 8.78 5.10 1.61 -3.41 -7.84 -11.47 -12.68 -14.44
+473.5 11.66 9.74 8.57 4.86 1.39 -3.05 -8.04 -11.66 -12.87 -14.64
+474.0 11.62 9.69 8.52 4.80 1.33 -2.94 -8.08 -11.70 -12.91 -14.69
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+474.0 11.62 9.69 8.52 4.80 1.33 -2.94 -8.08 -11.70 -12.91 -14.69
+482.0 11.30 9.42 8.24 4.61 1.00 -2.00 -8.29 -11.97 -13.10 -15.18
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left none >drive dash >drive solid >shoulder solid >bike curb
+482.0 11.30 9.42 8.24 4.61 1.00 -2.00 -4.70 -8.29 -11.97 -13.10 -15.18
+490.5 11.20 9.42 8.27 4.57 0.78 -1.40 -4.60 -8.34 -11.99 -13.15 -15.31
+curb <bike dots <shoulder dots <drive dash <drive curb median curb >drive:left none >drive dash >drive solid >shoulder solid >bike curb
+490.5 11.20 9.42 8.27 4.57 0.78 -1.40 -4.60 -8.34 -11.99 -13.15 -15.31
+495.0 11.20 9.52 8.42 4.68 0.87 -1.34 -4.50 -8.26 -11.91 -13.07 -15.21
+curb <bike dots <shoulder dots <drive dash <drive curb median curb >drive:left none >drive dash >drive solid >shoulder solid >bike curb
+495.0 11.20 9.52 8.42 4.68 0.87 -1.34 -4.50 -8.26 -11.91 -13.07 -15.21
+501.5 11.51 9.83 8.63 4.90 1.20 -1.22 -4.38 -8.02 -11.62 -12.84 -14.92
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive solid >shoulder solid >bike curb
+501.5 11.51 9.83 8.63 4.90 1.20 -1.22 -4.38 -8.02 -11.62 -12.84 -14.92
+508.5 11.90 10.17 8.97 5.23 1.62 -0.95 -4.04 -7.68 -11.25 -12.54 -14.54
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive dots >shoulder dots >bike curb
+508.5 11.90 10.17 8.97 5.23 1.62 -0.95 -4.04 -7.68 -11.25 -12.54 -14.54
+518.0 12.51 10.70 9.53 5.70 2.06 -0.49 -3.49 -7.16 -10.72 -11.92 -13.98
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive dots >shoulder dots >bike curb
+518.0 12.51 10.70 9.53 5.70 2.06 -0.49 -3.49 -7.16 -10.72 -11.92 -13.98
+525.5 12.80 11.05 9.84 5.94 2.20 0.00 -3.09 -6.79 -10.45 -11.80 -13.73
+curb <bike dots <shoulder dots <drive dash <drive curb median curb >drive:left solid >drive dash >drive none >shoulder none >bike curb
+525.5 12.80 11.05 9.84 5.94 2.20 0.00 -3.09 -6.79 -10.45 -11.80 -13.73
+526.5 12.80 11.09 9.87 5.95 2.04 0.16 -3.05 -6.75 -10.43 -11.76 -13.70
+528.0 12.81 11.16 9.92 6.00 1.50 0.70 -2.96 -6.69 -10.40 -11.70 -13.65
+curb <bike dots <shoulder dots <drive dash <drive none >shoulder none >drive:left solid >drive dash >drive none >shoulder none >bike none
+528.0 12.81 11.16 9.92 6.00 2.00 0.20 -2.96 -6.69 -10.40 -11.70 -13.65
+532.5 12.91 11.27 10.14 6.10 2.15 0.20 -2.75 -6.53 -10.30 -11.50 -13.40
+curb <bike dots <shoulder dots <drive dash <drive none >shoulder none >drive dash >drive none >shoulder none >bike none
+532.5 12.91 11.27 10.14 6.10 2.15 -2.75 -6.53 -10.30 -11.50 -13.40
+538.5 12.94 11.41 10.29 6.23 2.43 -2.59 -6.44 -10.21 -11.37 -13.04
+546.0 13.01 11.57 10.34 6.40 2.73 -2.35 -6.31 -10.10 -11.20 -12.60
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left none >shoulder none >drive dash >drive none >shoulder none >bike none
+546.0 13.01 11.57 10.34 6.40 2.73 -0.70 -2.35 -6.31 -10.10 -11.20 -12.60
+551.5 13.00 11.66 10.48 6.60 2.92 -0.70 -2.30 -6.17 -10.00 -11.10 -12.30
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive none >shoulder none >bike none
+551.5 13.00 11.66 10.48 6.60 2.92 -1.40 -1.40 -6.17 -10.00 -11.10 -12.30
+553.5 13.09 11.69 10.50 6.65 2.98 -0.69 -2.11 -6.10 -9.96 -11.06 -12.26
+556.0 13.23 11.74 10.53 6.72 3.08 -0.10 -2.40 -5.99 -9.90 -11.00 -12.20
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive none >shoulder none >bike curb
+556.0 13.23 11.74 10.53 6.72 3.08 -0.10 -2.40 -5.99 -9.90 -11.00 -12.20
+559.5 13.28 11.80 10.60 6.92 3.13 0.10 -2.40 -6.06 -9.71 -10.87 -12.22
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+559.5 13.28 11.80 10.60 6.92 3.13 0.10 -2.40 -6.06 -9.71 -10.87 -12.22
+566.0 13.51 11.91 10.69 6.95 3.28 0.19 -2.40 -5.91 -9.53 -10.78 -12.20
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+566.0 13.51 11.91 10.69 6.95 3.28 0.19 -2.40 -5.91 -9.53 -10.78 -12.20
+575.5 13.60 12.02 10.82 7.06 3.38 0.18 -2.41 -5.82 -9.45 -10.70 -12.10
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+575.5 13.60 12.02 10.82 7.06 3.38 0.18 -2.41 -5.82 -9.45 -10.70 -12.10
+588.0 13.59 12.04 10.82 7.11 3.36 0.29 -2.41 -5.81 -9.42 -10.68 -12.11
+curb <bike solid <shoulder solid <drive dash <drive none <drive:left curb median curb >drive dash >drive solid >shoulder solid >bike curb
+588.0 13.59 12.04 10.82 7.11 3.36 0.29 -2.41 -5.81 -9.42 -10.68 -12.11
+598.0 13.51 11.90 10.65 6.99 3.24 0.45 -2.47 -5.87 -9.54 -10.80 -12.20
+606.0 13.43 11.77 10.52 6.84 3.20 0.93 -2.53 -6.05 -9.67 -10.95 -12.34
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive solid >shoulder solid >bike curb
+606.0 13.43 11.77 10.52 6.84 0.93 -2.53 -6.05 -9.67 -10.95 -12.34
+614.0 13.25 11.62 10.36 6.68 1.99 -2.58 -6.19 -9.81 -11.09 -12.46
+618.0 13.19 11.54 10.31 6.62 2.36 -2.60 -6.28 -9.89 -11.17 -12.55
+621.0 13.14 11.49 10.27 6.58 2.54 -2.66 -6.34 -9.94 -11.23 -12.64
+626.0 13.10 11.42 10.18 6.51 2.61 -2.79 -6.42 -10.03 -11.32 -12.76
+633.0 13.05 11.33 10.11 6.45 2.52 -2.91 -6.49 -10.13 -11.41 -12.95
+648.5 12.89 11.14 9.91 6.22 2.38 -2.96 -6.60 -10.29 -11.64 -13.27
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive dots >shoulder none >bike curb
+648.5 12.89 11.14 9.91 6.22 2.38 -2.96 -6.60 -10.29 -11.64 -13.27
+652.5 12.81 11.07 9.85 6.12 2.42 -2.90 -6.83 -10.35 -11.80 -13.32
+curb <bike none <shoulder none <drive dash <drive curb median curb >drive dash >drive dots >shoulder none >bike curb
+652.5 12.81 11.07 9.85 6.12 2.42 -2.90 -6.83 -10.35 -11.80 -13.32
+657.5 12.70 10.90 9.74 5.95 2.39 -2.80 -6.79 -10.48 -11.90 -13.40
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive dots >shoulder none >bike curb
+657.5 12.70 10.90 9.74 5.95 2.39 -2.80 -6.79 -10.48 -11.90 -13.40
+673.0 12.21 10.67 9.36 5.74 1.91 -1.30 -7.20 -10.77 -12.10 -13.60
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left none >drive dash >drive dots >shoulder none >bike curb
+673.0 12.21 10.67 9.36 5.74 1.91 -1.30 -3.60 -7.20 -10.77 -12.10 -13.60
+676.5 12.19 10.60 9.29 5.65 1.85 -1.10 -3.60 -7.20 -10.84 -12.09 -13.60
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left none >drive dash >drive solid >shoulder solid >bike curb
+676.5 12.19 10.60 9.29 5.65 1.85 -1.10 -3.60 -7.20 -10.84 -12.09 -13.60
+687.5 11.76 10.41 9.08 5.52 1.80 -0.80 -3.66 -7.38 -11.00 -12.26 -13.78
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive solid >shoulder solid >bike curb
+687.5 11.76 10.41 9.08 5.52 1.80 -0.80 -3.66 -7.38 -11.00 -12.26 -13.78
+690.0 11.60 10.34 9.05 5.55 1.72 -0.74 -3.83 -7.52 -11.04 -12.33 -13.82
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive solid >shoulder solid >bike curb
+690.0 11.60 10.34 9.05 5.55 1.72 -0.74 -3.83 -7.52 -11.04 -12.33 -13.82
+702.5 11.39 10.14 8.83 5.24 1.56 -0.88 -4.08 -7.70 -11.25 -12.54 -14.11
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left solid >drive dash >drive dots >shoulder dots >bike curb
+702.5 11.39 10.14 8.83 5.24 1.56 -0.88 -4.08 -7.70 -11.25 -12.54 -14.11
+713.5 11.81 10.01 8.89 5.32 1.46 -0.83 -4.11 -7.73 -11.31 -12.59 -14.29
+none <shoulder none <drive dash <drive curb median curb >drive:left solid >drive dash >drive dots >shoulder dots >bike curb
+713.5 11.81 8.89 5.32 1.46 -0.83 -4.11 -7.73 -11.31 -12.59 -14.29
+717.0 11.80 9.00 5.19 1.20 -0.70 -4.05 -7.75 -11.34 -12.55 -14.31
+none <shoulder none <drive dash <drive curb median curb >drive:left solid >drive dash >drive dots >shoulder dots >bike none
+717.0 11.80 9.00 5.19 1.20 -0.70 -4.05 -7.75 -11.34 -12.55 -14.31
+718.0 11.80 9.07 5.16 1.13 -0.57 -4.01 -7.76 -11.31 -12.56 -14.34
+719.0 11.80 9.13 5.13 0.93 -0.30 -3.97 -7.78 -11.28 -12.57 -14.37
+720.0 11.80 9.20 5.10 0.60 0.10 -3.94 -7.80 -11.24 -12.58 -14.40
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left curb median curb >drive dash >drive curb
+745.5 13.50 11.69 10.33 6.90 2.89 -0.70 -1.50 -6.14 -12.90
+748.5 13.50 11.68 10.40 6.96 3.01 -0.08 -2.17 -6.07 -12.89
+751.0 13.50 11.69 10.47 7.01 3.13 0.03 -2.14 -6.01 -12.86
+curb <bike dots <shoulder dots <drive dash <drive solid <drive:left curb median curb >drive dash >drive curb
+751.0 13.50 11.69 10.47 7.01 3.13 0.03 -2.14 -6.01 -12.86
+762.0 13.80 12.19 11.03 7.39 3.54 0.49 -1.96 -5.60 -12.57
+curb <bike solid <shoulder solid <drive dash <drive solid <drive:left curb median curb >drive dash >drive curb
+762.0 13.80 12.19 11.03 7.39 3.54 0.49 -1.96 -5.60 -12.57
+769.5 13.90 12.46 11.27 7.57 3.82 0.74 -1.80 -5.26 -12.29
+curb <bike solid <shoulder solid <drive dash <drive none <drive:left curb median curb >drive dash >drive curb
+769.5 13.90 12.46 11.27 7.57 3.82 0.74 -1.80 -5.26 -12.29
+774.5 14.05 12.63 11.44 7.71 3.87 0.91 -1.61 -5.09 -12.10
+778.5 14.15 12.75 11.55 7.78 3.91 1.09 -1.33 -4.96 -11.98
+782.5 14.26 12.85 11.63 7.82 3.96 1.39 -0.79 -4.83 -11.88
+785.5 14.35 12.92 11.68 7.84 3.99 1.71 -0.28 -4.73 -11.82
+786.0 14.38 12.94 11.70 7.85 4.00 1.82 -0.09 -4.70 -11.79
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive dash >drive curb
+786.0 14.38 12.94 11.70 7.85 1.82 -0.09 -4.70 -11.79
+790.0 14.33 12.95 11.76 7.85 2.52 0.55 -4.67 -11.78
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left none >drive dash >drive curb
+790.0 14.33 12.95 11.76 7.85 2.52 0.55 -1.80 -4.67 -11.78
+796.0 14.19 12.82 11.64 7.75 3.42 1.64 -1.80 -4.74 -11.97
+curb <bike solid <shoulder solid <drive dash <drive curb median curb >drive:left none >drive dash >drive none >drive:right curb
+796.0 14.19 12.82 11.64 7.75 3.42 1.64 -1.80 -4.74 -7.80 -11.97
+798.5 14.10 12.71 11.60 7.55 3.60 1.86 -1.90 -4.87 -7.90 -12.10
+curb <shoulder dots <drive dash <drive curb median curb >drive:left none >drive dash >drive none >drive:right curb
+798.5 14.10 11.60 7.55 3.60 1.86 -1.90 -4.87 -7.90 -12.10
+802.5 13.89 11.33 7.27 3.61 2.01 -2.14 -5.11 -8.11 -12.38
+807.0 13.59 10.97 6.90 3.48 2.09 -2.40 -5.42 -8.34 -12.75
+curb <shoulder dots <drive dash <drive yy >drive:left none >drive dash >drive solid >drive:right curb
+807.0 13.59 10.97 6.90 3.48 -2.40 -5.42 -8.34 -12.75
+813.0 13.33 10.50 6.30 2.92 -2.84 -6.00 -8.99 -12.90
+curb <shoulder dots <drive dash <drive yy >drive:left none >drive:left solid >drive dash >drive solid >drive:right curb
+813.0 13.33 10.50 6.30 2.92 -0.10 -2.84 -6.00 -8.99 -12.90
+818.5 13.03 10.04 5.88 2.46 -0.18 -3.33 -6.45 -9.44 -13.09
+curb <shoulder dots <drive dash <drive yy >drive:left solid >drive:left solid >drive dash >drive solid >drive:right curb
+818.5 13.03 10.04 5.88 2.46 -0.18 -3.33 -6.45 -9.44 -13.09
+825.5 12.72 9.72 5.56 2.24 -0.49 -3.57 -6.64 -9.68 -13.22
+832.5 12.56 9.55 5.39 2.14 -0.62 -3.69 -6.72 -9.76 -13.30
+curb <bike solid <shoulder solid <drive dash <drive yy >drive:left solid >drive:left solid >drive dash >drive solid >drive:right curb
+832.5 12.56 10.70 9.55 5.39 2.14 -0.62 -3.69 -6.72 -9.76 -13.30
+838.0 12.55 10.79 9.61 5.45 2.16 -0.48 -3.57 -6.64 -9.75 -13.30
+none <bike solid <shoulder solid <drive dash <drive yy >drive:left solid >drive:left solid >drive dash >drive solid >drive:right curb
+838.0 12.55 10.79 9.61 5.45 2.16 -0.48 -3.57 -6.64 -9.75 -13.30
+841.0 12.60 10.85 9.68 5.47 2.23 -0.46 -3.44 -6.64 -9.62 -13.30
+none <shoulder solid <drive dash <drive yy >drive:left solid >drive:left solid >drive dash >drive solid >drive:right none
+841.0 12.60 9.68 5.47 2.23 -0.46 -3.44 -6.64 -9.62 -13.30
+844.0 12.60 9.68 5.40 2.23 -0.39 -3.47 -6.58 -9.56 -13.30
+walk 3.4/4.4 14.0 -12.7
+stop < 6.8/7.5 13.9 -0.4
+stop > 336.2/336.5 0.5 -15.0
+walk 339.0/339.4 12.1 -15.0
+walk 361.1/359.1 13.3 -12.7
+stop < 364.3/362.2 13.3 -0.6
+stop > 719.9/720.2 0.1 -14.4
+walk 722.7/723.5 11.8 -14.4
+walk 744.3/742.8 13.5 -12.9
+stop < 747.4/745.6 13.5 -0.5
+stop > 840.2/841.0 2.2 -13.3
+walk 843.6/844.0 12.6 -13.3

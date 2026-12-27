@@ -2,3 +2,10 @@ street South Akron Street
 line 39.6531190,-104.8814443 39.6531692,-104.8814406 39.6532201,-104.8814378 39.6532682,-104.8814361 39.6533177,-104.8814352 39.6533671,-104.8814353 39.6534148,-104.8814362 39.6534653,-104.8814381 39.6535150,-104.8814407
 trips 64
 map 0 43 <parking <drive:right <drive:left+through median >shoulder >drive >shoulder
+walk 9.6
+11 15 curb@14.8/14.7 <drive solid@9.6/9.2 <shoulder solid@8.1/8.3 <drive none@3.3/4.8 >shoulder none@-3.5/-5.8 >drive curb@-15.9
+note 12-43 both approach lanes have no arrows in either photo
+stop < 12.8
+15 24 curb@14.7/14.6 <drive solid@9.2/8.6 <shoulder solid@8.3/8.4 <drive curb@5/5.2/5.3/5.3 median curb@-6/-6.1 >drive curb@-15.9
+24 28 curb@14.6/14.5 <drive solid@8.5 <drive curb@5.3/5.1 median curb@-6.1 >drive curb@-15.9/-15.8
+28 43.5 curb@14.5 <drive solid@8.5/8.1 <drive curb@5.1/4.6 median curb@-6.1/-7 >drive none@-13.4 >parking curb@-15.8

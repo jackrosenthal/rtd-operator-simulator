@@ -1,0 +1,253 @@
+street South Syracuse Way
+line 39.6675511,-104.8940108 39.6674137,-104.8938675 39.6673163,-104.8937644 39.6672334,-104.8936745 39.6671588,-104.8935908 39.6671055,-104.8935288 39.6670400,-104.8934503 39.6667919,-104.8931487 39.6666939,-104.8930289 39.6660354,-104.8922178 39.6654054,-104.8914388 39.6648250,-104.8907230 39.6642027,-104.8899531 39.6637370,-104.8893810 39.6634435,-104.8890193 39.6628619,-104.8882996 39.6627374,-104.8881473 39.6625001,-104.8878612 39.6624023,-104.8877415 39.6623252,-104.8876451 39.6621202,-104.8873853 39.6619906,-104.8872235 39.6616311,-104.8867809 39.6612002,-104.8862484 39.6608990,-104.8858785 39.6607882,-104.8857408 39.6607105,-104.8856427 39.6606400,-104.8855519 39.6605771,-104.8854685 39.6604854,-104.8853437 39.6604501,-104.8852965 39.6604121,-104.8852473 39.6603740,-104.8851998
+curb <drive solid <drive:left yy >drive curb
+15.0 6.10 1.81 -2.01 -7.10
+28.0 6.10 1.61 -2.18 -7.10
+none <drive solid <drive:left yy >drive curb
+28.0 6.10 1.61 -2.18 -6.60
+35.0 6.29 1.47 -2.32 -6.77
+48.0 5.81 1.28 -2.49 -6.96
+curb <drive solid <drive:left yy >drive curb
+48.0 5.81 1.28 -2.49 -6.96
+56.0 5.79 1.25 -2.48 -6.91
+66.0 5.93 1.25 -2.43 -6.89
+78.0 5.98 1.20 -2.34 -6.76
+88.0 5.98 1.20 -2.11 -6.79
+none <drive none center none >drive none
+88.0 5.98 1.20 -2.11 -6.79
+97.0 6.10 1.20 -2.00 -6.80
+curb <bike solid <drive none center none >drive none
+97.0 6.60 5.31 1.20 -2.00 -6.80
+102.0 6.65 5.08 1.19 -1.99 -6.79
+106.5 6.70 4.98 1.18 -1.97 -6.78
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+106.5 6.16 4.98 1.18 -1.97 -5.68 -6.78
+124.5 6.22 5.06 1.30 -1.78 -5.40 -6.78
+138.5 6.20 5.09 1.35 -1.68 -5.42 -6.78
+151.0 6.19 5.07 1.31 -1.71 -5.42 -6.83
+none <bike none <drive none center none >drive solid >bike curb
+151.0 6.19 5.07 1.31 -1.71 -5.42 -6.83
+161.0 6.20 5.00 1.30 -1.80 -5.32 -6.80
+none <bike none <drive none center none >drive none >bike none
+161.0 6.20 5.00 1.30 -1.80 -5.32 -6.80
+168.0 6.21 5.00 1.27 -1.67 -5.32 -6.80
+curb <bike none <drive yturn center yturn >drive solid >bike curb
+168.0 6.21 5.00 1.27 -1.67 -5.32 -6.80
+171.0 6.20 5.00 1.22 -1.53 -5.34 -6.83
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+171.0 6.20 5.00 1.22 -1.53 -5.34 -6.83
+185.0 6.16 5.02 1.38 -1.54 -5.27 -6.86
+198.0 6.19 5.03 1.34 -1.51 -5.28 -6.85
+216.5 6.22 5.03 1.23 -1.66 -5.31 -6.97
+unseen 2 172 181
+unseen 2 196 205
+unseen 2 206 216
+unseen 3 183 192
+unseen 3 206 216
+none <bike none <drive none center none >drive none >bike none
+216.5 6.22 5.03 1.23 -1.66 -5.31 -6.97
+237.0 6.20 5.00 1.20 -1.70 -5.50 -6.90
+none <bike none <drive none center none >drive solid >bike curb
+237.0 6.20 5.00 1.20 -1.70 -5.50 -6.90
+242.0 6.22 5.01 1.22 -1.69 -5.50 -6.97
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+242.0 6.22 5.01 1.22 -1.69 -5.50 -6.97
+249.0 6.16 5.06 1.23 -1.67 -5.50 -6.94
+264.0 6.20 5.05 1.25 -1.69 -5.50 -6.83
+290.0 6.27 5.03 1.28 -1.66 -5.50 -6.88
+313.0 6.30 5.00 1.20 -1.69 -5.50 -6.94
+unseen 2 252 262
+unseen 2 265 274
+unseen 3 251 275
+unseen 3 277 286
+unseen 3 289 310
+unseen 4 242 313
+curb <bike solid <drive none center none >drive none >bike none
+313.0 6.30 5.00 1.20 -1.69 -5.50 -6.94
+334.0 6.31 5.01 1.22 -1.70 -5.53 -7.00
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+334.0 6.31 5.01 1.22 -1.70 -5.53 -7.00
+342.0 6.31 5.01 1.26 -1.75 -5.49 -6.99
+354.0 6.32 5.06 1.29 -1.73 -5.62 -6.99
+368.0 6.34 5.06 1.28 -1.70 -5.63 -6.99
+388.5 6.43 5.06 1.37 -1.71 -5.49 -7.03
+unseen 2 335 344
+unseen 2 360 369
+unseen 3 335 344
+unseen 3 345 356
+unseen 4 344 353
+unseen 4 354 369
+unseen 4 369 388
+curb <bike solid <drive yturn center yturn >drive none >bike none
+388.5 6.43 5.06 1.37 -1.71 -5.49 -7.03
+392.0 6.41 5.04 1.30 -1.75 -5.50 -7.00
+none <bike none <drive none center none >drive none >bike none
+392.0 6.41 5.04 1.30 -1.75 -5.50 -7.00
+401.0 6.40 5.00 1.30 -1.79 -5.50 -7.01
+410.5 6.42 5.02 1.30 -1.70 -5.57 -7.12
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+410.5 6.42 5.02 1.30 -1.70 -5.57 -7.12
+423.5 6.48 5.14 1.34 -1.70 -5.43 -6.91
+430.5 6.50 5.13 1.34 -1.72 -5.46 -6.84
+450.5 6.54 5.13 1.34 -1.72 -5.50 -6.92
+458.5 6.61 5.13 1.34 -1.71 -5.50 -7.04
+465.0 6.67 5.13 1.46 -1.69 -5.50 -7.16
+unseen 2 412 420
+unseen 2 448 458
+unseen 4 422 465
+curb <bike solid <drive yturn center yturn >drive none >bike none
+465.0 6.67 5.13 1.46 -1.69 -5.50 -7.16
+472.0 6.70 5.11 1.30 -1.75 -5.50 -7.00
+curb <bike solid <drive none center none >drive none >bike none
+472.0 6.70 5.11 1.30 -1.75 -5.50 -7.00
+482.0 6.70 5.13 1.30 -1.80 -5.50 -7.00
+curb <bike none <drive none center none >drive none >bike none
+482.0 6.70 5.13 1.30 -1.80 -5.50 -7.00
+488.5 6.80 5.07 1.34 -1.77 -5.49 -7.01
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+488.5 6.80 5.07 1.34 -1.77 -5.49 -7.01
+502.5 6.85 5.11 1.38 -1.75 -5.46 -6.93
+515.0 6.91 5.12 1.30 -1.73 -5.43 -6.91
+unseen 3 490 510
+none <bike none <drive yturn center yturn >drive solid >bike curb
+515.0 6.91 5.12 1.30 -1.73 -5.43 -6.91
+519.0 6.90 5.10 1.36 -1.69 -5.44 -6.90
+none <bike none <drive none center none >drive solid >bike curb
+519.0 6.90 5.10 1.36 -1.69 -5.44 -6.90
+534.5 6.90 5.20 1.40 -1.71 -5.47 -6.97
+none <bike none <drive yturn center yturn >drive none >bike curb
+534.5 6.90 5.20 1.40 -1.71 -5.47 -6.97
+542.5 7.01 5.17 1.43 -1.59 -5.50 -6.73
+curb <bike solid <drive none center none >drive none >bike none
+542.5 7.01 5.17 1.43 -1.59 -5.50 -6.73
+552.5 7.06 5.25 1.44 -1.67 -5.50 -6.90
+559.0 7.04 5.28 1.51 -1.60 -5.50 -6.90
+curb <bike solid <drive yturn center yturn >drive none >bike none
+559.0 7.04 5.28 1.51 -1.60 -5.50 -6.90
+568.5 7.00 5.29 1.45 -1.61 -5.48 -6.89
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+568.5 7.00 5.29 1.45 -1.61 -5.48 -6.89
+578.5 7.00 5.30 1.49 -1.53 -5.35 -6.92
+592.5 7.05 5.33 1.49 -1.55 -5.30 -6.87
+606.0 6.99 5.34 1.51 -1.52 -5.28 -6.93
+unseen 2 578 588
+unseen 3 578 588
+none <bike none <drive yturn center yturn >drive solid >bike curb
+606.0 6.99 5.34 1.51 -1.52 -5.28 -6.93
+612.0 7.00 5.30 1.49 -1.55 -5.35 -6.90
+none <bike none <drive none center none >drive none >bike curb
+612.0 7.00 5.30 1.49 -1.55 -5.35 -6.90
+617.0 7.00 5.30 1.50 -1.60 -5.40 -6.90
+none <bike none <drive none center none >drive none >bike none
+617.0 7.00 5.30 1.50 -1.60 -5.40 -6.90
+631.0 6.96 5.34 1.50 -1.60 -5.30 -6.90
+curb <bike solid <drive none center none >drive none >bike none
+631.0 6.96 5.34 1.50 -1.60 -5.30 -6.90
+637.5 6.91 5.35 1.49 -1.53 -5.30 -6.76
+curb <bike solid <drive yturn center yturn >drive none >bike curb
+637.5 6.91 5.35 1.49 -1.53 -5.30 -6.76
+643.0 6.91 5.31 1.49 -1.59 -5.20 -6.93
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+643.0 6.91 5.31 1.49 -1.59 -5.20 -6.93
+655.0 6.96 5.32 1.59 -1.52 -5.22 -6.86
+678.0 7.05 5.29 1.47 -1.61 -5.30 -6.74
+691.0 6.85 5.28 1.61 -1.58 -5.20 -6.71
+unseen 2 675 684
+curb <bike solid <drive yturn center yturn >drive none >bike curb
+691.0 6.85 5.28 1.61 -1.58 -5.20 -6.71
+696.5 6.88 5.27 1.51 -1.59 -5.20 -6.81
+none <bike none <drive yturn center yturn >drive none >bike none
+696.5 6.88 5.27 1.51 -1.59 -5.20 -6.81
+700.0 7.00 5.30 1.47 -1.58 -5.20 -6.80
+none <bike none <drive none center none >drive none >bike none
+700.0 7.00 5.30 1.47 -1.58 -5.20 -6.80
+718.5 7.10 5.30 1.49 -1.56 -5.23 -6.80
+none <bike none <drive yturn center yturn >drive solid >bike curb
+718.5 7.10 5.30 1.49 -1.56 -5.23 -6.80
+723.0 7.04 5.29 1.53 -1.57 -5.27 -6.83
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+723.0 7.04 5.29 1.53 -1.57 -5.27 -6.83
+734.0 7.09 5.33 1.53 -1.50 -5.21 -6.83
+753.0 7.37 5.57 1.76 -1.33 -5.03 -6.68
+769.0 7.31 5.75 1.83 -1.12 -4.86 -6.77
+unseen 3 723 732
+unseen 3 734 743
+curb <bike solid <drive none center none >drive none >bike none
+769.0 7.31 5.75 1.83 -1.12 -4.86 -6.77
+778.0 7.37 5.81 1.80 -1.19 -4.85 -6.71
+788.0 7.43 5.81 1.89 -1.08 -4.80 -6.70
+curb <bike solid <drive yturn center yturn >drive none >bike none
+788.0 7.43 5.81 1.89 -1.08 -4.80 -6.70
+792.0 7.42 5.80 1.95 -1.00 -4.77 -6.70
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+792.0 7.42 5.80 1.95 -1.00 -4.77 -6.70
+830.0 7.11 5.38 1.62 -1.48 -5.21 -6.73
+847.5 7.03 5.22 1.47 -1.56 -5.24 -6.52
+none <bike none <drive yturn center yturn >drive none >bike curb
+847.5 7.03 5.22 1.47 -1.56 -5.24 -6.52
+849.5 7.01 5.20 1.48 -1.59 -5.21 -7.05
+850.0 7.00 5.20 1.47 -1.60 -5.20 -7.36
+none <bike none <drive none center none >drive none >bike none
+850.0 7.00 5.20 1.47 -1.60 -5.20 -6.80
+861.0 7.00 5.20 1.50 -1.60 -5.20 -6.80
+871.5 7.00 5.20 1.50 -1.57 -5.23 -6.92
+none <bike none <drive yturn center yturn >drive solid >bike curb
+871.5 7.00 5.20 1.50 -1.57 -5.23 -6.92
+874.5 6.98 5.21 1.50 -1.59 -5.32 -6.71
+875.0 6.98 5.21 1.50 -1.60 -5.35 -6.58
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+875.0 6.98 5.21 1.50 -1.60 -5.35 -6.58
+885.0 6.96 5.27 1.55 -1.60 -5.33 -6.81
+923.0 7.02 5.29 1.52 -1.56 -5.29 -6.77
+928.5 7.02 5.29 1.54 -1.59 -5.28 -6.84
+unseen 2 897 906
+curb <bike solid <drive yturn center yturn >drive none >bike none
+928.5 7.02 5.29 1.54 -1.59 -5.28 -6.84
+934.0 7.02 5.27 1.51 -1.56 -5.30 -6.80
+curb <bike solid <drive none center none >drive none >bike none
+934.0 7.02 5.27 1.51 -1.56 -5.30 -6.80
+952.5 7.03 5.24 1.49 -1.57 -5.29 -6.81
+curb <bike solid <drive yturn center yturn >drive solid >bike curb
+952.5 7.03 5.24 1.49 -1.57 -5.29 -6.81
+969.5 7.04 5.24 1.52 -1.55 -5.34 -6.88
+997.5 7.08 5.31 1.54 -1.50 -5.24 -6.88
+1005.0 7.06 5.36 1.67 -1.46 -5.25 -6.93
+curb <bike solid <drive yturn center yturn >drive none >bike none
+1005.0 7.06 5.36 1.67 -1.46 -5.25 -6.93
+1009.0 7.08 5.37 1.57 -1.52 -5.30 -6.90
+curb <bike solid <drive none center none >drive none >bike none
+1009.0 7.08 5.37 1.57 -1.52 -5.30 -6.90
+1018.0 7.10 5.37 1.50 -1.65 -5.40 -6.90
+curb <bike solid <drive solid <drive:left none >drive none >bike none
+1018.0 7.10 5.37 0.00 -1.65 -5.40 -6.90
+1022.0 7.05 5.35 1.33 -1.63 -5.40 -6.93
+1023.0 7.04 5.34 1.47 -1.63 -5.40 -6.94
+1026.5 6.99 5.31 1.73 -1.61 -5.40 -6.97
+curb <bike solid <drive solid <drive:left yy >drive none >bike curb
+1026.5 6.99 5.31 1.73 -1.61 -5.40 -6.97
+1030.0 6.99 5.30 1.76 -1.54 -5.40 -6.78
+curb <bike solid <drive solid <drive:left yy >drive solid >bike curb
+1030.0 6.99 5.30 1.76 -1.54 -5.40 -6.78
+1047.0 6.81 5.13 1.39 -1.78 -5.59 -7.10
+unseen 4 1030 1047
+curb <drive none <drive:left yy >drive solid >bike curb
+1047.0 6.81 1.39 -1.78 -5.59 -7.10
+1051.0 6.78 1.39 -1.57 -5.72 -7.21
+1054.0 6.76 1.40 -1.27 -5.81 -7.30
+1057.0 6.77 1.40 -0.82 -5.89 -7.39
+1065.0 6.93 1.40 0.67 -6.06 -7.61
+unseen 3 1051 1064
+curb <drive yy >drive:left none >drive solid >bike curb
+1065.0 6.93 0.67 -2.70 -6.06 -7.61
+1069.0 7.16 0.57 -2.64 -6.23 -7.78
+curb <drive yy >drive:left solid >drive solid >bike curb
+1069.0 7.16 0.57 -2.64 -6.23 -7.78
+1076.0 7.52 0.22 -2.96 -6.57 -8.04
+1082.0 7.94 -0.03 -3.23 -6.84 -8.24
+1089.0 8.59 -0.25 -3.48 -7.07 -8.52
+1098.0 9.51 -0.36 -3.56 -7.20 -8.75
+walk 10.0/5.0 6.1 -7.1
+stop < 14.8/15.3 6.1 -2.0
+stop > 796.4/796.3 -1.0 -6.7
+walk 800.3/800.3 7.4 -6.7
+stop < 813.1/813.2 7.3 1.8

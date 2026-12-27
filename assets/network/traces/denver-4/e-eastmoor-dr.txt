@@ -5,3 +5,20 @@ map 0 42 <bike <drive:right <drive:through <drive:through <drive:left median >dr
 map 42 112 <bike <drive <drive median >drive >drive >bike
 map 112 149 <bike <drive <drive median >drive:left >drive >drive >bike
 map 149 238 <bike <drive <drive median >drive >drive >bike
+walk 5.8/7.2
+stop < 8.7/9.6
+note 9 217 Some lines of the lower bike lane changed after 2022; their kind is read from Esri's photo of November 13, 2025
+9 39 curb@12/12.2/12 <drive:right solid@9.4/9.6/9.5 <bike solid@7.5/7.5/7.4 <shoulder solid@6.5 <drive solid@3.3/3.4/3.3 <drive:left curb@0.4/0.6/0.6/0.5 median curb@-1/-2/-2/-2/-2/-2.1/-2.1/-2.1/-2.2/-2.2/-2.3 >drive dash@-5.6/-5.5/-5.6 >drive solid@=-8.4/-8.1/-8 >shoulder solid@=-9.2/-9/-8.9 >bike curb@-11.4/-10.9/-10.8/-10.9
+39 55 curb@12/11.3 <drive:right dots@9.5/9.3 <bike:green dots@7.4/7.3 <shoulder none@6.5/6 <drive none@3.3 <drive:left curb@0.5/0.3/-0.2 median curb@-2.3/-2.8 >drive dash@-5.6/-6.2 >drive dots@=-8/-8.6 >shoulder dots@=-8.9/-9.5 >bike curb@-10.9/-11.6
+55 59 curb@11.3/11.1 <parking solid@9.3/9.2 <bike solid@7.3/7.2 <shoulder solid@6 <drive none@3.3 <drive:left curb@-0.2/-0.3 median curb@-2.8/-3 >drive dash@-6.2/-6.3 >drive dots@=-8.6/-8.9 >shoulder dots@=-9.5/-9.9 >bike curb@-11.6/-11.8
+59 107 curb@11.1/10.4/10 <parking solid@9.2/8.4/8.1 <bike solid@7.2/6.4/6 <shoulder solid@6/5.6/5.3 <drive curb@-0.3/-0.3/0.3/1.1/1.6/1.9/2.1/2.2/2.2/2.1/1.9 median curb@-3/-3.2/-3.3/-3.4/-3.5/-3.6/-3.6/-3.6/-3.4/-2.4 >drive dash@-6.3/-7/-7.3 >drive solid@-8.9/-9.7/-10/-10.1 >shoulder solid@-9.9/-10.6/-10.9/-11 >bike curb@-11.8/-12.6/-13
+107 118 curb@10/9.9 <parking solid@8.1/8 <bike solid@6/5.9 <shoulder solid@5.3/5.2 <drive curb@1.9/1.6 median curb@-2.4/-1.6/-1.2 >drive:left none@-4 >drive dash@-7.3/-7.4 >drive solid@-10.1/-10.2 >shoulder solid@-11 >bike curb@-13
+118 133 curb@9.9/9.6 <parking solid@8/7.8 <bike solid@5.9/5.6 <shoulder solid@5.2/5 <drive curb@1.6/1.2 median curb@-1.2/-0.9 >drive:left solid@-4.1/-3.8 >drive dash@-7.4/-7.7 >drive solid@-10.2/-10.4 >shoulder solid@-11/-11.2 >bike curb@-13/-13.1
+133 154 curb@9.6/9.4/9.5 <parking solid@7.8/7.7 <bike solid@5.6/5.5/5.6 <shoulder solid@5 <drive none@1.2 >shoulder none@-3.8 >drive dash@-7.7 >drive solid@-10.4 >shoulder solid@-11.2/-11.3 >bike curb@-13.1/-13.2
+154 204 curb@9.5/10.6/10.9 <parking solid@7.7/8.5/8.9 <bike solid@5.6/6.2/6.8/6.9 <shoulder solid@5/5.8/6 <drive curb@-0.5/1/1.5/1.7/1.9/2/2.1/2.2/2.4/2.4/2.5/2.5/2.6/2.6/2.6/2.6/2.6 median curb@-2.1/-4.2/-4.1/-4/-3.9/-3.8/-3.7/-3.6/-3.4/-3.4/-3.3/-3.3/-3.3/-3.3/-3.2/-3.2/-3.2 >drive dash@-7.7/-7.4/-7/-6.7/-6.7/-6.7 >drive solid@-10.4/-10.1/-9.6/-9.3/-9.2/-9.3 >shoulder solid@-11.3/-11/-10.4/-10.2/-10.2/-10.2 >bike curb@-13.2/-12/-11.9
+204 216.5 curb@10.9/11/11.3 <parking solid@8.9/9 <bike solid@6.9 <shoulder solid@6 <drive curb@2.6/2.7 median curb@-3.2 >drive dash@-6.7/-6.5 >drive solid@=-9.3/-9.1 >shoulder solid@=-10.2/-10 >bike curb@-11.9/-11.9/-12/-12/-11.8
+216.5 224 curb@11.3/12.1 <bike dots@6.9/7.4 <shoulder dots@6/6.6 <drive curb@2.7/2.5 median curb@-3.2/-2.9 >drive dash@-6.5/-6.4/-6 >drive none@-11.8/-11.2
+note 224 235 The yellow island at the corner was painted anew after 2022, and is read from Esri's photo of November 13, 2025
+224 235 curb@12.1/13.5 <bike dots@7.4/7.9/9.5 <shoulder dots@6.6/7.2/9 <drive yy@=3.2/3.8/4.4/4.2/2 >shoulder yy@=-2.8/-2.5/-2/-1.2/.8 >drive dash@-6/-5.2/-3.9 >drive none@-11.2/-10.8/-9.9/-8.9
+235 239 curb@13.5/14 <bike dots@9.5/11.9 <shoulder dots@9/11.3 <drive none@1.6 >drive dash@-3.9/-2.8 >drive none@-8.9/-7.8
+good 235 239
