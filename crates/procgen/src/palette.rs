@@ -92,8 +92,6 @@ pub enum Font {
     Black,
     /// Helvetica Bold Condensed.
     Narrow,
-    /// The shapes of FF DIN: RTD's newer Park-n-Ride signs.
-    Din,
     /// Close to Proxima Nova: RTD's screens and new prints.
     Nova,
 }
@@ -194,7 +192,7 @@ impl Text {
     }
 }
 
-pub(crate) const FONTS: [&[u8]; 9] = [
+pub(crate) const FONTS: [&[u8]; 8] = [
     include_bytes!("../fonts/SignSans.ttf"),
     include_bytes!("../fonts/Overpass-Bold.ttf"),
     include_bytes!("../fonts/BebasNeue.ttf"),
@@ -202,7 +200,6 @@ pub(crate) const FONTS: [&[u8]; 9] = [
     include_bytes!("../fonts/SignSansHeavy.ttf"),
     include_bytes!("../fonts/SignSansBlack.ttf"),
     include_bytes!("../fonts/SignSansNarrow.ttf"),
-    include_bytes!("../fonts/SignDin.ttf"),
     include_bytes!("../fonts/Metropolis-SemiBold.ttf"),
 ];
 const ATLAS: u32 = 2048;

@@ -827,7 +827,7 @@ pub(super) fn lane_gate(b: &mut Builder, p: &Palette, f: &Frame, gate: &str) {
 }
 
 /// Post or wall sign for Park-n-Ride lots: `rows` of the name and the address
-/// on white under the red oval with a car, a bus, and a train.
+/// on white under the red oval with a car and a bus.
 pub(super) fn park(
     b: &mut Builder,
     p: &Palette,
@@ -841,8 +841,8 @@ pub(super) fn park(
     let white = p.sheeted(rgb(0xf2f3f1));
     let red = p.sheeted(rgb(0xb8202f));
     face(b, white, f, &rounded([-u, 0.0, u, h], [0.05; 4]));
-    let g = f.moved(0.0, 0.72 * h, 0.003);
-    let [a, c] = [0.42 * w, 0.185 * h];
+    let g = f.moved(0.0, 0.78 * h, 0.003);
+    let [a, c] = [0.375 * w, 0.205 * h];
     let oval: Vec<Vec2> = (0..32)
         .map(|i| Vec2::from_angle(std::f32::consts::TAU * i as f32 / 32.0) * Vec2::new(a, c))
         .collect();
@@ -852,68 +852,76 @@ pub(super) fn park(
     }
     oval_vehicles(b, [white, red], &g.moved(0.0, 0.0, 0.002), [a, c]);
     let ink = rgb(0x18191b);
-    let t = Text::new(Font::Din, 0.072 * h, ink);
+    let t = Text::new(Font::Black, 0.074 * h, ink);
     p.label_within(
         b,
-        &f.moved(0.0, 0.43 * h, 0.003),
+        &f.moved(0.0, 0.475 * h, 0.003),
         "Park-n-Ride",
         &t,
-        0.78 * w,
+        0.7 * w,
     );
-    let t = Text::new(Font::Din, 0.06 * h, ink);
+    let t = Text::new(Font::Sans, 0.063 * h, ink);
     for (i, row) in list.iter().enumerate() {
-        let v = 0.315 * h - 0.085 * h * i as f32;
+        let v = 0.388 * h - 0.114 * h * i as f32;
         p.label_within(b, &f.moved(0.0, v, 0.003), row, &t, 0.82 * w);
     }
     p.logo(
         b,
-        &f.moved(-0.27 * w, 0.085 * h, 0.003),
+        &f.moved(-0.345 * w, 0.09 * h, 0.003),
         Logo::OlderRed,
-        0.045 * h,
+        0.056 * h,
     );
-    let t = Text::new(Font::Din, 0.03 * h, ink).align(Align::Left);
+    let t = Text::new(Font::Sans, 0.035 * h, ink).align(Align::Left);
     p.label_within(
         b,
-        &f.moved(-0.14 * w, 0.07 * h, 0.003),
+        &f.moved(-0.22 * w, 0.068 * h, 0.003),
         address,
         &t,
-        0.55 * w,
+        0.65 * w,
     );
 }
 
-/// Fronts of a car, a bus, and a train, cut out of an oval with the half axes
-/// `[a, c]`.
+/// Fronts of a car and a bus, cut out of an oval with the half axes `[a, c]`.
 fn oval_vehicles(b: &mut Builder, [white, red]: [Skin; 2], g: &Frame, [a, c]: [f32; 2]) {
-    let at = |r: [f32; 4]| [r[0] * a, r[1] * c, r[2] * a, r[3] * c];
-    let mut shape = |r: [f32; 4], top: f32, skin, d: f32| {
-        let corner = top * a;
-        let shape = rounded(at(r), [0.0, 0.0, corner, corner]);
-        face(b, skin, &g.moved(0.0, 0.0, d), &shape);
+    let half = Vec2::new(a, c);
+    let mut shape = |points: &[[f32; 2]], skin: Skin, d: f32| {
+        let points: Vec<Vec2> = points.iter().map(|p| Vec2::from(*p) * half).collect();
+        face(b, skin, &g.moved(0.0, 0.0, d), &points);
     };
-    // The car, cut off by the edge of the oval.
-    shape([-0.88, -0.42, -0.6, 0.1], 0.1, white, 0.0);
-    shape([-0.84, -0.06, -0.68, 0.04], 0.03, red, 0.001);
-    // The bus.
-    shape([-0.54, -0.56, 0.13, 0.55], 0.05, white, 0.0);
-    shape([-0.49, -0.1, 0.08, 0.45], 0.03, red, 0.001);
-    for u in [-0.5, -0.04] {
-        shape([u, -0.72, u + 0.13, -0.5], 0.0, white, 0.0);
+    let car = [
+        [-1.02, -0.7],
+        [-0.44, -0.7],
+        [-0.44, -0.25],
+        [-0.5, -0.08],
+        [-0.66, 0.28],
+        [-0.72, 0.33],
+        [-1.02, 0.33],
+    ];
+    shape(&car, white, 0.0);
+    let glass = [
+        [-0.985, -0.12],
+        [-0.655, -0.12],
+        [-0.74, 0.2],
+        [-0.965, 0.2],
+    ];
+    shape(&glass, red, 0.001);
+    let mut plate = |[u0, v0, u1, v1]: [f32; 4], top: f32, skin: Skin, d: f32| {
+        let corner = top * a;
+        let r = [u0 * a, v0 * c, u1 * a, v1 * c];
+        face(
+            b,
+            skin,
+            &g.moved(0.0, 0.0, d),
+            &rounded(r, [0.0, 0.0, corner, corner]),
+        );
+    };
+    plate([-0.4, -0.64, 0.68, 0.89], 0.08, white, 0.0);
+    plate([-0.31, 0.0, 0.59, 0.8], 0.04, red, 0.001);
+    for u in [-0.62, -0.32, 0.46] {
+        plate([u, -0.82, u + 0.16, -0.6], 0.0, white, 0.0);
     }
-    // The train on the track.
-    shape([0.19, -0.54, 0.8, 0.76], 0.07, white, 0.0);
-    shape([0.24, 0.1, 0.74, 0.66], 0.04, red, 0.001);
-    for (v, x) in [(-0.62, 0.13), (-0.73, 0.17), (-0.84, 0.21)] {
-        shape([0.47 - x, v - 0.025, 0.47 + x, v + 0.025], 0.0, white, 0.0);
-    }
-    for (u, v) in [
-        (-0.68, -0.24),
-        (-0.44, -0.33),
-        (0.03, -0.33),
-        (0.33, -0.27),
-        (0.65, -0.27),
-    ] {
-        let q = g.at(u * a, v * c, 0.002);
-        b.disc(red, q, g.n, 0.045 * a, 12);
+    for [u, v] in [[-0.64, -0.38], [-0.22, -0.3], [0.52, -0.3]] {
+        b.disc(red, g.at(u * a, v * c, 0.001), g.n, 0.08 * a, 14);
     }
 }
 

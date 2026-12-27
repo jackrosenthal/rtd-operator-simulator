@@ -42,8 +42,6 @@ Subsets of these typefaces are in `crates/procgen/fonts`, under the
 - Overpass Bold: Copyright 2021 The Overpass Project Authors.
 - Bebas Neue: Copyright 2010 Dharma Type.
 - Lobster: Copyright 2010 The Lobster Project Authors.
-- Sign Din, a renamed subset of D-DIN Bold: Copyright 2017 Datto Inc.  The
-  license is in `SignDin-OFL.txt`.
 - Metropolis SemiBold, a subset: by Chris Simpson, dedicated to the public
   domain in `Metropolis-UNLICENSE.txt`.
 
