@@ -17,6 +17,16 @@ const EDGE: f64 = 1.5;
 /// Frames in which upscaling gathers detail.
 const FRAMES: u32 = 24;
 
+/// What to draw of each shot.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Takes {
+    /// The start, the middle, and the end.
+    Three,
+    Middle,
+    /// So many frames in a row, 60 to the second.
+    Film(u32),
+}
+
 /// Pictures of `only` these shots, or of all.
 pub fn draw(
     config: Config,
@@ -25,7 +35,7 @@ pub fn draw(
     only: &[String],
     size: (u32, u32),
     costs: bool,
-    film: Option<u32>,
+    takes: Takes,
 ) -> Result<()> {
     std::fs::create_dir_all(folder)?;
     let mut studio = Studio::open(config, dir, size)?;
@@ -45,7 +55,7 @@ pub fn draw(
             ..
         } = &mut studio;
         let seconds = show(game)?.0.length();
-        if let Some(film) = film {
+        if let Takes::Film(film) = takes {
             let mut settings = game.view_mut().renderer.settings().clone();
             settings.frame_budget = *budget;
             game.view_mut().renderer.set_settings(settings);
@@ -63,6 +73,7 @@ pub fn draw(
         for (n, at) in [EDGE, seconds / 2.0, seconds - EDGE]
             .into_iter()
             .enumerate()
+            .filter(|&(n, _)| takes == Takes::Three || n == 1)
         {
             let (show, view) = show(game)?;
             show.advance(view, at);

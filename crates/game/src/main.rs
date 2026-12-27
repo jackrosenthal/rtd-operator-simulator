@@ -130,6 +130,9 @@ struct Cli {
     /// while the vehicle turns and changes the livery.
     #[arg(long, value_name = "FRAMES", requires = "filmed")]
     film: Option<u32>,
+    /// With --menu-shots, only the picture from the middle of each shot.
+    #[arg(long, requires = "menu_shots", conflicts_with = "film")]
+    middle: bool,
     /// Draw the picture which the title shows while the city loads.
     #[arg(long, value_name = "FILE")]
     poster: Option<PathBuf>,
@@ -292,9 +295,13 @@ fn main() -> Result<()> {
         return show::strip::draw_poster(config, dir, path);
     }
     if let Some(folder) = &cli.menu_shots {
-        return show::strip::draw(
-            config, dir, folder, &cli.only, cli.size, cli.costs, cli.film,
-        );
+        use show::strip::{self, Takes};
+        let takes = match cli.film {
+            Some(frames) => Takes::Film(frames),
+            None if cli.middle => Takes::Middle,
+            None => Takes::Three,
+        };
+        return strip::draw(config, dir, folder, &cli.only, cli.size, cli.costs, takes);
     }
     if let Some(folder) = cli.places {
         let order = explore::album::Order {
