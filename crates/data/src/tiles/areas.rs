@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use geo::{BooleanOps, Coord, LineString, MultiPolygon, Simplify};
+use geo::{Area as _, BooleanOps, Coord, Intersects, LineString, MultiPolygon, Simplify};
 use glam::DVec2;
 use rayon::prelude::*;
 use rstar::RTree;
@@ -168,13 +168,17 @@ impl Zones {
                 AreaKind::Platform => platform_level(input, &outer, t),
                 _ => None,
             };
-            list.push(Zone {
+            let parts = match (kind, base) {
+                (AreaKind::Platform, Some(top)) => beside_tracks(input, outer, holes, top),
+                _ => vec![(outer, holes)],
+            };
+            list.extend(parts.into_iter().map(|(outer, holes)| Zone {
                 outer,
                 holes,
                 kind,
                 base,
                 size,
-            });
+            }));
         };
         for w in &osm.ways {
             let Some(k) = kind(&w.tags) else {
@@ -580,6 +584,91 @@ fn water_level(grader: &Grader, ring: &[DVec2], t: &Tags) -> Option<f64> {
     let lo = z.iter().copied().fold(f64::MAX, f64::min);
     let mean = z.iter().sum::<f64>() / z.len() as f64;
     (mean - lo < 1.2).then_some(lo - 0.1)
+}
+
+type Shape = (Vec<DVec2>, Vec<Vec<DVec2>>);
+
+/// Cuts a platform with its `top` back to the sides of the trains.
+fn beside_tracks(
+    input: &Inputs,
+    outer: Vec<DVec2>,
+    holes: Vec<Vec<DVec2>>,
+    top: f64,
+) -> Vec<Shape> {
+    /// Between the train and the platform.
+    const GAP: f64 = 0.07;
+    /// Tightest curve with a platform.
+    const TIGHTEST: f64 = 1.0 / 60.0;
+    /// Smallest piece to keep, in square meters.
+    const LEAST: f64 = 10.0;
+    let (lo, hi) = geom::bounds(outer.iter().copied());
+    let near = |p: &DVec2| p.cmpge(lo - 60.0).all() && p.cmple(hi + 60.0).all();
+    let ring = |r: &[DVec2]| {
+        let close = r.iter().chain(r.first());
+        LineString::new(
+            close
+                .map(|p| Coord {
+                    x: p.x - lo.x,
+                    y: p.y - lo.y,
+                })
+                .collect(),
+        )
+    };
+    let whole = geo::Polygon::new(ring(&outer), holes.iter().map(|h| ring(h)).collect());
+    let mut left = MultiPolygon::new(vec![whole]);
+    let mut cut = false;
+    for e in &input.rails.edges {
+        if e.attr.kind == RailKind::Freight || !e.pts.iter().any(near) {
+            continue;
+        }
+        // Half of the width, and how far the cars reach out in a curve of 1 m.
+        let (half, reach, step) = match e.attr.kind {
+            RailKind::LightRail => (1.33, 24.0, platform::LIGHT_RAIL),
+            _ => (1.6, 41.0, platform::COMMUTER_RAIL),
+        };
+        let bend = |i: usize| {
+            if i == 0 || i + 1 == e.pts.len() {
+                return 0.0;
+            }
+            let (a, b) = (e.pts[i] - e.pts[i - 1], e.pts[i + 1] - e.pts[i]);
+            let turn = a.angle_to(b).abs();
+            (turn / ((a.length() + b.length()) / 2.0).max(1.0)).min(TIGHTEST)
+        };
+        for (i, w) in e.pts.windows(2).enumerate() {
+            let level = (e.z[i] + e.z[i + 1]) / 2.0 + step;
+            if (level - top).abs() > 1.5 {
+                continue;
+            }
+            let side = half + GAP + reach * bend(i).max(bend(i + 1));
+            if w[0].max(w[1]).cmplt(lo - side).any() || w[0].min(w[1]).cmpgt(hi + side).any() {
+                continue;
+            }
+            let ahead = (w[1] - w[0]).normalize_or_zero() * 0.2;
+            let strip = grade::strip(&[w[0] - ahead, w[1] + ahead], side);
+            let strip: Vec<DVec2> = strip
+                .outer
+                .iter()
+                .map(|p| DVec2::new(p[0].into(), p[1].into()))
+                .collect();
+            let strip = geo::Polygon::new(ring(&strip), vec![]);
+            if left.intersects(&strip) {
+                left = left.difference(&strip);
+                cut = true;
+            }
+        }
+    }
+    if !cut {
+        return vec![(outer, holes)];
+    }
+    let back = |l: &LineString| -> Vec<DVec2> {
+        let mut v: Vec<DVec2> = l.0.iter().map(|c| DVec2::new(c.x, c.y) + lo).collect();
+        v.pop();
+        v
+    };
+    left.iter()
+        .filter(|p| p.unsigned_area() > LEAST)
+        .map(|p| (back(p.exterior()), p.interiors().iter().map(back).collect()))
+        .collect()
 }
 
 /// Platform height above the nearest track, or beside a road off the ground.
