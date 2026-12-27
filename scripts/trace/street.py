@@ -143,6 +143,11 @@ def _alignment(street, a, b, step=45.0, pixel=0.15, most=20):
     # A bridge or a rebuilt block misleads single places.
     moves = np.pad(np.array(moves), ((2, 2), (0, 0)), mode="edge")
     moves = np.median(np.stack([moves[k : len(moves) - 4 + k] for k in range(5)]), 0)
+    # So does a longer one, while the photos drift apart slowly.
+    usually = np.stack([np.median(moves[abs(at - c) < 500], 0) for c in at])
+    good = (abs(moves - usually) < 0.7).all(1)
+    if good.any():
+        moves = np.stack([np.interp(at, at[good], m[good]) for m in moves.T], 1)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(pickle.dumps((state, usual, at, moves)))
     return usual, at, moves
@@ -171,7 +176,8 @@ def flat(street):
     """Lays the street flat, or takes the last result from the cache."""
     base = CACHE / street.key
     code = b"".join(Path(__file__).with_name(f).read_bytes() for f in ("street.py", "paint.py"))
-    state = hashlib.md5(code + repr((street.head, street.half, street.newer)).encode()).hexdigest()
+    what = (street.head, street.half, street.newer, street.aligned)
+    state = hashlib.md5(code + repr(what).encode()).hexdigest()
     try:
         kept = pickle.loads(Path(f"{base}.pkl").read_bytes())
         if kept["state"] == state:

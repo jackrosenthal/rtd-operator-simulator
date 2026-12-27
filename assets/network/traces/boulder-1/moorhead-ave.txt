@@ -89,7 +89,7 @@ walk 2370 5.5/-2.8
 2433 2446 curb <shoulder solid@3/4.4 <drive yy@.4/1.1 >drive none@-3.6/-4 >bike curb
 2446 2456 curb <shoulder solid@4.4/4.6 <drive yy@1.1/1.2 >drive:left none@-1.3 >drive solid@-4.1/-4.4 >bike curb
 2456 2466 curb <shoulder solid@4.6/4.5 <drive yy@1.2 >drive:left solid@-1.2 >drive solid@-4.4/-4.5 >bike curb
-2466 2480 curb <shoulder solid@4.5/4.1 <drive yy@1.2/1 >drive:left solid@-1.2 >drive dots@-4.7 >bike curb
+2466 2480 curb <shoulder solid@4.4/4.4 <drive yy@1.3 >drive:left solid@-1.2 >drive dots@-4.3 >bike curb
 stop > 2481.5/2481.5 1.2/-6
 walk 2484.3 4.8/-5.5
 297 333 curb <parking solid@3.9/3.8/3.7 <bike solid@2.1/2.0/1.9 <drive none@-1 >drive solid@-4 >bike curb
