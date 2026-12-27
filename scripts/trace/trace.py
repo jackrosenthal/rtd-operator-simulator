@@ -41,7 +41,7 @@ def run_fit(args):
     for key in args.street:
         start = time.time()
         s = streets.Street(key)
-        poor, hidden = fit.fit(s)
+        poor, jumps, hidden = fit.fit(s)
         rows = sum(fit.is_row(t) for t in s.rows)
         print(
             f"{key}: {rows} rows, {s.len:.0f} m, {hidden:.0%} of the lines unseen,"
@@ -50,6 +50,8 @@ def run_fit(args):
         for r, widths in poor:
             wide = " ".join(f"{w:.1f}" for w in widths)
             print(f"  look at {r.a:.0f}-{r.b:.0f}, cost {r.cost:.0f}, widths {wide}: {r.text}")
+        for at, p, q in jumps:
+            print(f"  look at {at:.0f}, where a border jumps from {p:.1f} to {q:.1f}")
 
 
 def run_sheet(args):
@@ -60,7 +62,7 @@ def run_sheet(args):
     end = min(args.to, s.len)
     show(args.out, sheet.sheet(flat, args.start, end, args.each, wanted, rows, marks))
     if "esri" in wanted:
-        print("Esri's photo was taken on", photos.esri_date(s.at((args.start + end) / 2)[0]))
+        print("Esri's photo was taken on", photos.esri_date(s.at([(args.start + end) / 2])[0][0]))
 
 
 def run_status(args):

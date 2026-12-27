@@ -28,7 +28,7 @@ USUAL = {
 # Share of the length which is painted.
 PAINTED = {"dash": 0.18, "dots": 0.1, "ydash": 0.18}
 # Cost beyond which a reader should look at a row again.
-POOR = 14.0
+POOR = 17
 # Meters by which a border may be off after rows are thinned.
 OFF = 0.05
 
@@ -437,6 +437,21 @@ def _join(rows):
                         r.at[:, c] += (mid - r.at[k, c]) * np.clip(t, 0, 1)
 
 
+def _jumps(rows):
+    """Where a curb, or a line which runs on, lies elsewhere in the next row."""
+    out = []
+    for r, after in zip(rows, rows[1:]):
+        if after.a - r.b > 0.5:
+            continue
+        same = len(r.borders) == len(after.borders)
+        ends = []
+        for row, at in ((r, r.at[-1]), (after, after.at[0])):
+            ends.append([v for b, v in zip(row.borders, at) if same or b == "curb"])
+        if len(ends[0]) == len(ends[1]):
+            out += [(r.b, p, q) for p, q in zip(*ends) if abs(p - q) > 0.7]
+    return out
+
+
 def _mark(flat, bright, text, rows):
     """Moves a stop bar onto the whitest band close by."""
     w = text.split()
@@ -485,8 +500,9 @@ def _mark(flat, bright, text, rows):
 
 
 def fit(street):
-    """Writes the `.fit` file, and returns the stretches to look at again and the
-    share of the lines which nobody can see."""
+    """Writes the `.fit` file, and returns the stretches to look at again, the
+    borders which jump between rows, and the share of the lines which nobody can
+    see."""
     flat = streets.flat(street)
     path = streets.CACHE / f"{street.key}.fit"
     code = b"".join(Path(__file__).with_name(f).read_bytes() for f in ("fit.py", "street.py"))
@@ -538,7 +554,8 @@ def fit(street):
     marks = ("stop", "walk")
     out += [_mark(flat, bright, t, rows) if t.startswith(marks) else t for t in other]
     street.path.with_suffix(".fit").write_text("\n".join(out) + "\n")
-    return poor, hidden / max(total, 1)
+    jumps = [j for j in _jumps(rows) if not any(a - 1 <= j[0] <= b + 1 for a, b in fine)]
+    return poor, jumps, hidden / max(total, 1)
 
 
 def read(street):

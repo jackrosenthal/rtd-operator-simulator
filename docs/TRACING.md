@@ -33,7 +33,8 @@ uv run scripts/trace/trace.py sheet denver-1/15th-st-1 0 440 /tmp/a.jpg --fit
 2. Look at the photos in a sheet, 440 m at a time.  Compare DRAPP's photo from
    2022 (`used`) with Esri's newest one (`esri`).
 3. Correct the rows.
-4. `fit` finds the lines, and lists the rows which fit poorly.
+4. `fit` finds the lines, and lists the rows which fit poorly, and the borders
+   which jump from one row to the next.
 5. Look at a sheet with `--fit`.  Repair what does not lie on the paint, and
    repeat from step 4.  The program fits only rows which changed.
 

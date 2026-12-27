@@ -25,7 +25,8 @@ def _across(flat):
         while hi + 1 < len(big) and big[hi][1] - big[hi + 1][0] < 9:
             hi += 1
         curbs[i] = (big[lo][0], big[hi][1])
-        medians[i] = [(big[j][1], big[j + 1][0]) for j in range(lo, hi)]
+        between = [(big[j][1], big[j + 1][0]) for j in range(lo, hi)]
+        medians[i] = [(a, b) for a, b in between if a - b > 0.4]
     return curbs, medians
 
 
@@ -33,7 +34,7 @@ def _paint_at(s, lines, curbs, medians):
     """Which lines of paint lie on the pavement here, from left to right."""
     found = []
     for j, q in enumerate(lines):
-        past = 0 if q["duty"] > 0.6 else 4.5
+        past = 9 if _dashed(q) else 0
         if q["s"][0] - past <= s <= q["s"][-1] + past:
             o = float(np.interp(s, q["s"], q["o"]))
             on_median = any(a + 0.5 > o > b - 0.5 for a, b in medians)
@@ -50,9 +51,14 @@ def _paint_at(s, lines, curbs, medians):
     return tuple(j for _, j in keep)
 
 
+def _dashed(q):
+    long = np.median([b - a for a, b in q["parts"]])
+    return q["duty"] < 0.55 and (long < 4.6 or q["duty"] < 0.4)
+
+
 def _recolor(lines, strokes):
     """Bright yellow paint may show as white."""
-    yellow = [q for q in strokes if q["yellow"]]
+    yellow = [q for q in strokes if q["yellow"] and q["strength"] > 12]
     for q in lines:
         length = q["s"][-1] - q["s"][0]
         shared = 0
@@ -120,6 +126,16 @@ def _lanes(borders, widths, mapped):
             out.append(f"{way}parking")
         else:
             out.append(f"{way}drive")
+    # A solid line cuts a pocket off from the lanes beside it.
+    middle = ("curb", "yy")
+    for i, lane in enumerate(out):
+        if lane == "<drive" and 0 < i < n - 1 and out[i - 1] == lane:
+            pocket = borders[i] == "solid" and borders[i + 1] in middle
+        elif lane == ">drive" and 0 < i < n - 1 and out[i + 1] == lane:
+            pocket = borders[i + 1] == "solid" and borders[i] in middle
+        else:
+            continue
+        out[i] += ":left" * pocket
     return out
 
 
@@ -129,8 +145,7 @@ def propose(street):
 
     def real(q):
         newer = any(a <= q["s"].mean() <= b for a, b in street.newer)
-        dashed = 0.17 <= q["duty"] < 0.55 and q["s"][-1] - q["s"][0] > 35
-        least = 11 if newer else 18 if q["yellow"] or dashed else 28
+        least = 11 if newer else 18 if q["yellow"] else 24
         return q["painted"] >= 8 and q["strength"] >= least and q["duty"] >= 0.17
 
     lines = [q for q in flat.strokes if real(q)]
@@ -159,7 +174,7 @@ def propose(street):
         found = [("curb", np.interp(ends, ok, row[:, j])) for j in range(row.shape[1])]
         for j in key[0]:
             q = lines[j]
-            name = "yy" if q["yellow"] else "solid" if q["duty"] > 0.6 else "dash"
+            name = "yy" if q["yellow"] else "dash" if _dashed(q) else "solid"
             found.append((name, np.interp(ends, q["s"], q["o"])))
         found.sort(key=lambda f: -f[1].mean())
         borders = [f[0] for f in found]

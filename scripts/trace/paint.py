@@ -43,6 +43,16 @@ def _ridges(img, pixel):
     return best
 
 
+def _clear(strength, least, pixel):
+    """Where a stroke is clear paint, and not a seam which runs on from there."""
+    k = int(0.5 / pixel) | 1
+    on = (np.convolve(np.pad(strength, k // 2, mode="edge"), np.ones(k) / k, "valid") > least) * 1
+    on = on.astype(np.uint8)[None]
+    close, open_ = (np.ones((1, int(d / pixel) | 1), np.uint8) for d in (2, 1.2))
+    on = cv2.morphologyEx(cv2.morphologyEx(on, cv2.MORPH_CLOSE, close), cv2.MORPH_OPEN, open_)
+    return on[0].astype(bool)
+
+
 def _strokes(images, pixel, half, least=1.1):
     out = []
     for img, threshold, yellow in images:
@@ -60,7 +70,9 @@ def _strokes(images, pixel, half, least=1.1):
             on = weight > 0
             xs = np.nonzero(on)[0]
             ys = (v * np.arange(h)[:, None]).sum(0)[on] / weight[on]
-            jumps = (np.abs(np.diff(ys)) > 2.5) | (np.diff(xs) > 3)
+            strong = v.max(0)[on]
+            clear = _clear(strong, 14 if yellow else 20, pixel)
+            jumps = (np.abs(np.diff(ys)) > 2.5) | (np.diff(xs) > 3) | np.diff(clear)
             cuts = [0, *(np.nonzero(jumps)[0] + 1), len(xs)]
             for a, b in zip(cuts, cuts[1:]):
                 if (b - a) * pixel < least:
@@ -71,7 +83,7 @@ def _strokes(images, pixel, half, least=1.1):
                     continue
                 keep = np.r_[np.arange(0, b - a, max(1, int(1 / pixel))), b - a - 1]
                 even = np.convolve(np.pad(o, 8, mode="edge"), np.ones(17) / 17, "valid")
-                out.append({"s": s[keep], "o": even[keep], "yellow": yellow})
+                out.append({"s": s[keep], "o": even[keep], "yellow": yellow, "clear": clear[a]})
     return _without_twins(out)
 
 
@@ -144,7 +156,9 @@ def find(image, pixel, half, newer=()):
     """Lines of paint: stations, offsets to the left, color, how much of the
     length is painted, and how strong the paint is."""
     w, y = contrast(image, pixel, newer)
-    lines = _link(_strokes(((w, 11, False), (y, 9, True)), pixel, half))
+    strokes = _strokes(((w, 11, False), (y, 9, True)), pixel, half)
+    lines = _link([q for q in strokes if q["clear"]])
+    lines += _link([q for q in strokes if not q["clear"]])
     for q in lines:
         r = np.clip(((half - q["o"]) / pixel).round().astype(int), 1, w.shape[0] - 2)
         c = np.clip((q["s"] / pixel).round().astype(int), 0, w.shape[1] - 1)
