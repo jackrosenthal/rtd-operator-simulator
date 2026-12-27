@@ -12,6 +12,7 @@ use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{Prop, PropKind};
 use rtd_render::{MaterialId, MeshData, Surface};
 use rtd_world::surface::Triangle;
+use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
 use super::growth::sprout;
@@ -399,14 +400,28 @@ pub(super) fn walled(path: &[Vec3]) -> bool {
     points.all(|p| beside(p.truncate())) && path.last().is_some_and(|p| beside(p.truncate()))
 }
 
+/// Outlines of paving and beds, by the tiles which they touch.
+static COVERED: LazyLock<FxHashMap<TileId, Vec<&'static Outline>>> = LazyLock::new(|| {
+    let mut tiles: FxHashMap<TileId, Vec<_>> = FxHashMap::default();
+    for k in KNOWN.iter() {
+        let paving = k.paving.iter().flat_map(|p| &p.outline);
+        for o in k.bed.iter().map(|b| &b.outline).chain(paving) {
+            let [low, high] = [o.low, o.high].map(|p| TileId::containing(p.as_dvec2()));
+            for x in low.x..=high.x {
+                for y in low.y..=high.y {
+                    tiles.entry(TileId { x, y }).or_default().push(o);
+                }
+            }
+        }
+    }
+    tiles
+});
+
 /// Whether paving or a bed covers a place, so that no grass grows there.
 pub(crate) fn covers(at: DVec2) -> bool {
     let at = at.as_vec2();
-    KNOWN.iter().any(|k| {
-        let paving = k.paving.iter().flat_map(|p| &p.outline);
-        let mut beds = k.bed.iter().map(|b| &b.outline).chain(paving);
-        beds.any(|o| o.contains(at))
-    })
+    let near = COVERED.get(&TileId::containing(at.as_dvec2()));
+    near.is_some_and(|all| all.iter().any(|o| o.contains(at)))
 }
 
 /// Stalls along the streets of the tile: the middle, and radians
