@@ -262,7 +262,7 @@ impl Page<'_> {
             0.002,
         );
         let high = (v[1] - v[0]) * 0.52;
-        let t = Text::new(Font::Sans, high, WHITE).ink(Ink::Shown);
+        let t = Text::new(Font::Nova, high, WHITE).ink(Ink::Shown);
         let v = (v[0] + v[1] - high) / 2.0;
         for (u, s) in [c.route, c.place, c.time, c.last].into_iter().zip(names) {
             self.text([from + u, v], s, t, f32::MAX);
@@ -274,7 +274,7 @@ impl Page<'_> {
     fn trip(&mut self, d: &Departure, c: &Columns, from: f32, v: f32, high: f32) {
         let [r, g, b] = d.color;
         let color = [r, g, b, 255];
-        let t = Text::new(Font::Sans, high * 0.3, WHITE).ink(Ink::Shown);
+        let t = Text::new(Font::Nova, high * 0.3, WHITE).ink(Ink::Shown);
         let room = if d.mode == Mode::Bus {
             let half = [high * 0.62, high * 0.36];
             self.pill(color, [from + c.route, v], half, high * 0.13);
@@ -286,7 +286,7 @@ impl Page<'_> {
         };
         let base = v - high * 0.15;
         self.text([from + c.route, base], &d.route, t, room);
-        let t = Text::new(Font::Sans, high * 0.33, INK);
+        let t = Text::new(Font::Nova, high * 0.33, INK);
         self.text([from + c.place, v - high * 0.165], &d.place, t, c.wide);
     }
 
@@ -295,13 +295,13 @@ impl Page<'_> {
         self.fill(0xf4f6fa, [0.0, w, 0.0, h], 0.0);
         let title = 0.115;
         self.tile(title);
-        let t = Text::new(Font::Sans, 0.034, WHITE)
+        let t = Text::new(Font::Nova, 0.034, WHITE)
             .align(Align::Left)
             .ink(Ink::ShownRed);
         self.text([title + 0.02, h - 0.05], station, t, f32::MAX);
         let name = format!("Gate {gate}");
         self.text([title + 0.02, h - 0.1], &name, t, f32::MAX);
-        let t = Text::new(Font::Sans, 0.046, INK).align(Align::Right);
+        let t = Text::new(Font::Nova, 0.046, INK).align(Align::Right);
         self.text([w - 0.05, h - 0.08], &stamp(minute), t, f32::MAX);
         let c = Columns {
             route: 0.12,
@@ -327,14 +327,14 @@ impl Page<'_> {
             let v = top - high / 2.0;
             self.trip(d, &c, 0.0, v, high);
             if !d.overdue {
-                let t = Text::new(Font::Sans, high * 0.35, INK);
+                let t = Text::new(Font::Nova, high * 0.35, INK);
                 self.text([c.time, v - high * 0.175], &stamp(d.minute), t, 0.2);
             }
             let (color, ink, status) = if d.late > 0 {
-                let t = Text::new(Font::Sans, high * 0.21, INK);
+                let t = Text::new(Font::Nova, high * 0.21, INK);
                 (0xf5b942, t, format!("+{} min", d.late))
             } else {
-                let t = Text::new(Font::Sans, high * 0.21, WHITE).ink(Ink::Shown);
+                let t = Text::new(Font::Nova, high * 0.21, WHITE).ink(Ink::Shown);
                 (0x7b8494, t, "Scheduled".to_owned())
             };
             let half = [0.018 + high * 0.6, high * 0.22];
@@ -343,7 +343,7 @@ impl Page<'_> {
         }
         if let Some(d) = held {
             self.fill(DARK, [0.0, w, 0.0, foot], 0.002);
-            let t = Text::new(Font::Sans, 0.021, WHITE).ink(Ink::Shown);
+            let t = Text::new(Font::Nova, 0.021, WHITE).ink(Ink::Shown);
             let first = format!(
                 "{} Trip {} from {station} Gate {gate} experiencing",
                 d.route,
@@ -361,11 +361,11 @@ impl Page<'_> {
         self.fill(0xf4f6fa, [0.0, w, 0.0, h], 0.0);
         let title = 0.27;
         self.tile(title);
-        let black = Text::new(Font::Sans, 0.135, INK).align(Align::Left);
+        let black = Text::new(Font::Nova, 0.135, INK).align(Align::Left);
         let v = h - title / 2.0 - 0.068;
         let u = title + 0.12;
         self.text([u, v], "Welcome to ", black, f32::MAX);
-        let u = u + self.p.text_width(Font::Sans, 0.135, "Welcome to ");
+        let u = u + self.p.text_width(Font::Nova, 0.135, "Welcome to ");
         self.text([u, v], "Union Station", black.ink(Ink::ShownRed), f32::MAX);
         let t = black.align(Align::Right);
         self.text([w - 0.2, v], &stamp(minute), t, f32::MAX);
@@ -388,7 +388,7 @@ impl Page<'_> {
             let from = half * (i / LINES) as f32;
             let v = head - high * ((i % LINES) as f32 + 0.5);
             self.trip(d, &c, from, v, high);
-            let t = Text::new(Font::Sans, high * 0.32, INK);
+            let t = Text::new(Font::Nova, high * 0.32, INK);
             self.text([from + c.time, v - high * 0.16], &d.expected(), t, 0.5);
             self.text([from + c.last, v - high * 0.16], &d.gate, t, 0.26);
         }
@@ -414,12 +414,15 @@ impl Page<'_> {
         self.fill(0xf4f6fa, [0.0, w, 0.0, h], 0.0);
         let top = 0.1;
         self.tile(top);
-        let t = Text::new(Font::Sans, 0.029, WHITE)
+        let t = Text::new(Font::Nova, 0.029, WHITE)
             .align(Align::Left)
             .ink(Ink::ShownRed);
-        self.text([top + 0.018, h - 0.064], title, t, 0.36);
-        let t = Text::new(Font::Sans, 0.03, INK).align(Align::Right);
-        self.text([w - 0.02, h - 0.065], &stamp(minute), t, f32::MAX);
+        let clock = stamp(minute);
+        let (left, right) = (top + 0.018, w - 0.02);
+        let room = right - left - self.p.text_width(Font::Nova, 0.03, &clock) - 0.02;
+        self.text([left, h - 0.064], title, t, room);
+        let t = Text::new(Font::Nova, 0.03, INK).align(Align::Right);
+        self.text([right, h - 0.065], &clock, t, f32::MAX);
         let c = Columns {
             route: 0.075,
             place: 0.27,
@@ -434,7 +437,7 @@ impl Page<'_> {
         for (i, d) in next.take(ROWS).enumerate() {
             let v = head - high * (i as f32 + 0.5);
             self.trip(d, &c, 0.0, v, high * 0.8);
-            let t = Text::new(Font::Sans, high * 0.23, INK);
+            let t = Text::new(Font::Nova, high * 0.23, INK);
             self.text([c.time, v - high * 0.115], &d.expected(), t, 0.15);
             self.text([c.last, v - high * 0.115], &d.gate, t, 0.08);
         }
@@ -450,7 +453,7 @@ impl Page<'_> {
             let v = |k: usize| h * k as f32 / BANDS as f32;
             self.fill(hex, [0.0, w, v(i), v(i + 1)], 0.0);
         }
-        let t = Text::new(Font::Sans, 0.09, WHITE).ink(Ink::Shown);
+        let t = Text::new(Font::Nova, 0.09, WHITE).ink(Ink::Shown);
         if half == 0 {
             let t = t.align(Align::Left);
             self.text([0.06, h * 0.62], "Tap-n-Ride", t, w - 0.1);

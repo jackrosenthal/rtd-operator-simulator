@@ -70,13 +70,23 @@ pub enum Glass {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Font {
-    /// Close to the Helvetica on RTD's signs.
+    /// The shapes of Helvetica Bold, as on most of RTD's signs.
     Sans,
     /// Highway Gothic's shapes, for road signs.
     Highway,
     /// Tall, narrow capitals.
     Poster,
     Script,
+    /// Helvetica Heavy: names of stations.
+    Heavy,
+    /// Helvetica Black: gates, titles, and notices.
+    Black,
+    /// Helvetica Bold Condensed.
+    Narrow,
+    /// The shapes of FF DIN: RTD's newer Park-n-Ride signs.
+    Din,
+    /// Close to Proxima Nova: RTD's screens and new prints.
+    Nova,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +106,12 @@ pub struct Text {
     pub ink: Ink,
     /// Material of the wall under [`Ink::Worn`].
     pub over: Option<MaterialId>,
+    /// Space after each letter, in capital heights.
+    pub track: f32,
+    /// Width over the typeface's.
+    pub stretch: f32,
+    /// Rise of the letters' lean to the right, as a tangent.
+    pub slant: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,6 +144,9 @@ impl Text {
             align: Align::Center,
             ink: Ink::Paint,
             over: None,
+            track: 0.0,
+            stretch: 1.0,
+            slant: 0.0,
         }
     }
 
@@ -137,6 +156,21 @@ impl Text {
 
     pub fn ink(self, ink: Ink) -> Self {
         Self { ink, ..self }
+    }
+
+    pub fn track(self, track: f32) -> Self {
+        Self { track, ..self }
+    }
+
+    pub fn stretch(self, stretch: f32) -> Self {
+        Self { stretch, ..self }
+    }
+
+    pub fn oblique(self) -> Self {
+        Self {
+            slant: 0.21,
+            ..self
+        }
     }
 
     /// Painted long ago on a `wall`.  Brick shows through, and the color's
@@ -151,17 +185,32 @@ impl Text {
     }
 }
 
-pub(crate) const FONTS: [&[u8]; 4] = [
-    include_bytes!("../fonts/LiberationSans-Bold.ttf"),
+pub(crate) const FONTS: [&[u8]; 9] = [
+    include_bytes!("../fonts/SignSans.ttf"),
     include_bytes!("../fonts/Overpass-Bold.ttf"),
     include_bytes!("../fonts/BebasNeue.ttf"),
     include_bytes!("../fonts/Lobster.ttf"),
+    include_bytes!("../fonts/SignSansHeavy.ttf"),
+    include_bytes!("../fonts/SignSansBlack.ttf"),
+    include_bytes!("../fonts/SignSansNarrow.ttf"),
+    include_bytes!("../fonts/SignDin.ttf"),
+    include_bytes!("../fonts/Metropolis-SemiBold.ttf"),
 ];
 const ATLAS: u32 = 2048;
 /// Pixels per capital height.
 const CAPITAL: f32 = 64.0;
 const FIRST: u32 = 0x20;
 const LAST: u32 = 0xff;
+
+/// Whether the atlas has room for a character, which leaves out symbols and
+/// letters that no sign here needs.
+fn drawn(ch: char) -> bool {
+    match ch {
+        ' '..='~' => true,
+        '\u{c0}'..='\u{ff}' => !"ÃÅÆÐÕ×ØÝÞßãåæðõ÷øýþÿ".contains(ch),
+        _ => "©®°·¼½¾".contains(ch),
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Glyph {
@@ -182,8 +231,8 @@ impl Letters {
         let mut alpha = vec![0u8; (ATLAS * ATLAS) as usize];
         let count = (LAST - FIRST + 1) as usize;
         let mut glyphs = vec![Glyph::default(); count * FONTS.len()];
-        const PAD: u32 = 5;
-        let (mut x, mut y, mut row) = (PAD, PAD, 0);
+        const PAD: u32 = 4;
+        let mut shapes = Vec::new();
         for (f, data) in FONTS.iter().enumerate() {
             let font = FontRef::try_from_slice(data).expect("bundled font");
             let em = font.units_per_em().unwrap_or(1000.0);
@@ -192,49 +241,51 @@ impl Letters {
                 .map_or(em * 0.7, |o| o.bounds.height().abs());
             let scale = PxScale::from(CAPITAL / cap * font.height_unscaled());
             let scaled = font.as_scaled(scale);
-            for code in FIRST..=LAST {
-                let Some(ch) = char::from_u32(code) else {
-                    continue;
-                };
-                // The accented capitals and symbols are rare, and large.
-                if (0x7f..0xa0).contains(&code) {
-                    continue;
-                }
+            for ch in (FIRST..=LAST).filter_map(char::from_u32) {
                 let id = font.glyph_id(ch);
-                let g = &mut glyphs[f * count + (code - FIRST) as usize];
-                g.advance = scaled.h_advance(id) / CAPITAL;
-                let Some(o) = font.outline_glyph(id.with_scale(scale)) else {
+                // The poster font has no small letters.
+                let small = f == Font::Poster as usize && ch.is_lowercase();
+                if !drawn(ch) || small || id.0 == 0 {
                     continue;
-                };
-                let b = o.px_bounds();
-                let (w, h) = (b.width() as u32 + 1, b.height() as u32 + 1);
-                if x + w + PAD > ATLAS {
-                    x = PAD;
-                    y += row + 2 * PAD;
-                    row = 0;
                 }
-                assert!(y + h + PAD <= ATLAS, "letter atlas is full");
-                row = row.max(h);
-                o.draw(|px, py, a| {
-                    let i = (y + py) * ATLAS + x + px;
-                    alpha[i as usize] = (a * 255.0) as u8;
-                });
-                let m = 2.0;
-                let s = ATLAS as f32;
-                g.uv = [
-                    (x as f32 - m) / s,
-                    (y as f32 - m) / s,
-                    ((x + w) as f32 + m) / s,
-                    ((y + h) as f32 + m) / s,
-                ];
-                g.cell = [
-                    (b.min.x - m) / CAPITAL,
-                    (-b.min.y - h as f32 - m) / CAPITAL,
-                    (b.min.x + w as f32 + m) / CAPITAL,
-                    (-b.min.y + m) / CAPITAL,
-                ];
-                x += w + 2 * PAD;
+                let at = f * count + (ch as u32 - FIRST) as usize;
+                glyphs[at].advance = scaled.h_advance(id) / CAPITAL;
+                shapes.extend(font.outline_glyph(id.with_scale(scale)).map(|o| (at, o)));
             }
+        }
+        // Rows of equal height fill the atlas best.
+        shapes.sort_by_key(|(_, o)| std::cmp::Reverse(o.px_bounds().height() as u32));
+        let (mut x, mut y, mut row) = (PAD, PAD, 0);
+        for (at, o) in shapes {
+            let g = &mut glyphs[at];
+            let b = o.px_bounds();
+            let (w, h) = (b.width() as u32 + 1, b.height() as u32 + 1);
+            if x + w + PAD > ATLAS {
+                x = PAD;
+                y += row + 2 * PAD;
+                row = 0;
+            }
+            assert!(y + h + PAD <= ATLAS, "letter atlas is full");
+            row = row.max(h);
+            o.draw(|px, py, a| {
+                let i = (y + py) * ATLAS + x + px;
+                alpha[i as usize] = (a * 255.0) as u8;
+            });
+            let m = 2.0;
+            let s = ATLAS as f32;
+            g.uv = [
+                (x as f32 - m) / s,
+                (y as f32 - m) / s,
+                ((x + w) as f32 + m) / s,
+                ((y + h) as f32 + m) / s,
+            ];
+            g.cell = [
+                (b.min.x - m) / CAPITAL,
+                (-b.min.y - h as f32 - m) / CAPITAL,
+                (b.min.x + w as f32 + m) / CAPITAL,
+                (-b.min.y + m) / CAPITAL,
+            ];
+            x += w + 2 * PAD;
         }
         let rgba = alpha.iter().flat_map(|&a| [255, 255, 255, a]).collect();
         (
@@ -251,11 +302,18 @@ impl Letters {
         let ch = match ch {
             '\u{2019}' | '\u{2018}' => '\'',
             '\u{2013}' | '\u{2014}' => '-',
-            c if (FIRST..=LAST).contains(&(c as u32)) => c,
-            _ => '?',
+            '\u{2022}' => '\u{b7}',
+            c if font == Font::Poster => c.to_uppercase().next().unwrap_or(c),
+            c => c,
         };
         let count = (LAST - FIRST + 1) as usize;
-        &self.glyphs[font as usize * count + (ch as u32 - FIRST) as usize]
+        let at = |c: char| {
+            let i = (c as u32).checked_sub(FIRST)? as usize;
+            let g = self.glyphs.get(font as usize * count + i);
+            g.filter(|g| i < count && g.advance > 0.0)
+        };
+        at(ch)
+            .unwrap_or_else(|| &self.glyphs[font as usize * count + ('?' as u32 - FIRST) as usize])
     }
 }
 
@@ -725,6 +783,13 @@ impl Palette {
             * height
     }
 
+    /// Width of a line with the style's spacing.
+    pub fn measure(&self, style: &Text, s: &str) -> f32 {
+        let gaps = s.chars().count().saturating_sub(1) as f32;
+        self.text_width(style.font, style.height, s) * style.stretch
+            + gaps * style.track * style.height
+    }
+
     /// Writes one line with the baseline at `v` and `u` at the alignment
     /// point, `d` meters out.  Returns the width.
     pub fn write(
@@ -748,7 +813,7 @@ impl Palette {
         max: f32,
         s: &str,
     ) -> f32 {
-        let natural = self.text_width(style.font, style.height, s);
+        let natural = self.measure(&style, s);
         let squeeze = (max / natural.max(1e-6)).min(1.0);
         let width = natural * squeeze;
         let mut pen = match style.align {
@@ -765,7 +830,8 @@ impl Palette {
             None => (self.ink[style.ink as usize], [0.0; 2]),
         };
         let skin = Skin::new(mat, style.color);
-        let (hx, hy) = (style.height * squeeze, style.height);
+        let (hx, hy) = (style.height * squeeze * style.stretch, style.height);
+        let gap = style.track * style.height * squeeze;
         for c in s.chars() {
             let g = self.letters.glyph(style.font, c);
             if g.uv[2] > 0.0 {
@@ -776,9 +842,22 @@ impl Palette {
                     v + g.cell[3] * hy,
                 ];
                 let [u0, v0, u1, v1] = g.uv;
-                b.picture(skin, f, r, d + 0.006, [u0 + x, v0 + y, u1 + x, v1 + y]);
+                let uv = [u0 + x, v0 + y, u1 + x, v1 + y];
+                if style.slant == 0.0 {
+                    b.picture(skin, f, r, d + 0.006, uv);
+                } else {
+                    let at = |u: f32, w: f32| f.at(u + style.slant * (w - v), w, d + 0.006);
+                    let q = [
+                        at(r[0], r[2]),
+                        at(r[1], r[2]),
+                        at(r[1], r[3]),
+                        at(r[0], r[3]),
+                    ];
+                    let uv = [(0, 3), (2, 3), (2, 1), (0, 1)].map(|(i, j)| Vec2::new(uv[i], uv[j]));
+                    b.quad_uv(skin, q, uv);
+                }
             }
-            pen += g.advance * hx;
+            pen += g.advance * hx + gap;
         }
         width
     }

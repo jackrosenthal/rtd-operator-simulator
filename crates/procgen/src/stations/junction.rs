@@ -927,11 +927,12 @@ impl Hall<'_> {
         for (f, u) in [(f, g.sign), (f.flipped(), -g.sign)] {
             let at = f.moved(u, 1.72, 0.125);
             self.b.disc(black, at.o, at.n, 0.29, 20);
-            let text = |h| Text::new(Font::Sans, h, WHITE);
-            let top = at.moved(0.0, 0.1, 0.004);
-            self.p.label(&mut self.b, &top, "GATE", &text(0.055));
-            let name = at.moved(0.0, -0.12, 0.004);
-            self.p.label(&mut self.b, &name, g.name, &text(0.15));
+            let text = |h| Text::new(Font::Black, h, WHITE);
+            let top = at.moved(-0.01, 0.1, 0.004);
+            self.p
+                .label(&mut self.b, &top, "GATE", &text(0.062).oblique());
+            let name = at.moved(0.0, -0.13, 0.004);
+            self.p.label(&mut self.b, &name, g.name, &text(0.18));
         }
         let screen = g.screen();
         let white = self.p.painted(rgb(0xdfe0dc));
@@ -1030,7 +1031,7 @@ impl Hall<'_> {
             Logo::OlderRed,
             0.3,
         );
-        let text = Text::new(Font::Sans, 0.085, rgb(0x232323));
+        let text = Text::new(Font::Narrow, 0.11, rgb(0x232323)).track(0.05);
         let at = east.moved(2.5, 2.2, 0.012);
         p.label(&mut self.b, &at, "INFORMATION - TICKETING", &text);
         for u in [1.6, 2.5, 3.4] {

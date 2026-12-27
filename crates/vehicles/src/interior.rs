@@ -1202,10 +1202,10 @@ fn cash_fares(a: &mut Art) {
     a.svg(LOGO, v2(0.0105, 0.0105), 0.0190);
     for dx in [0.0, 0.0003] {
         a.text(
-            Face::Regular,
+            Face::Print,
             v2(0.0365 + dx, 0.0215),
             Align::Left,
-            0.0092,
+            0.0088,
             0x17181a,
             "CASH FARES",
         );
@@ -1260,10 +1260,10 @@ fn cash_fares(a: &mut Art) {
     for (k, line) in FARE_TERMS.iter().enumerate() {
         let y = 0.1205 + 0.0055 * k as f32;
         a.text(
-            Face::Regular,
+            Face::Print,
             v2(0.010, y),
             Align::Left,
-            0.0029,
+            0.0026,
             0x5a5d6b,
             line,
         );
@@ -1452,14 +1452,16 @@ fn draw_signs() -> Signs {
     let two = |a: &mut Art, bg: u32, top: (&str, u32), low: (&str, u32)| {
         a.fill(bg);
         let s = a.size;
-        a.label(
+        a.label_in(
+            Face::Narrow,
             v2(s.x * 0.5, s.y * 0.30),
             s.x * 0.92,
             s.y * 0.30,
             top.1,
             top.0,
         );
-        a.label(
+        a.label_in(
+            Face::Narrow,
             v2(s.x * 0.5, s.y * 0.72),
             s.x * 0.92,
             s.y * 0.26,
@@ -1485,9 +1487,23 @@ fn draw_signs() -> Signs {
     });
     add("caution", 0.110, 0.080, 600.0, &|a| {
         a.fill(0xf0701c);
-        a.label(v2(0.055, 0.026), 0.090, 0.020, 0x17181a, "CAUTION");
+        a.label_in(
+            Face::Narrow,
+            v2(0.055, 0.026),
+            0.090,
+            0.020,
+            0x17181a,
+            "CAUTION",
+        );
         a.rect(v2(0.006, 0.041), v2(0.104, 0.0425), 0x17181a);
-        a.label(v2(0.055, 0.060), 0.090, 0.020, 0x17181a, "CUIDADO");
+        a.label_in(
+            Face::Narrow,
+            v2(0.055, 0.060),
+            0.090,
+            0.020,
+            0x17181a,
+            "CUIDADO",
+        );
     });
     add("plate", 0.150, 0.135, 500.0, &|a| {
         a.fill(0xc9cacb);
@@ -1515,7 +1531,7 @@ fn draw_signs() -> Signs {
         let p = |x: f32, y: f32| v2(x, y) * (0.28 / 990.0);
         let line = |a: &mut Art, x: f32, y: f32, height: f32, color: u32, text: &str| {
             let height = height * (0.28 / 990.0);
-            a.text(Face::Regular, p(x, y), Align::Left, height, color, text);
+            a.text(Face::Print, p(x, y), Align::Left, height, color, text);
         };
         // `x` and `y` are the hub of the front wheel, at the left.
         let bike = |a: &mut Art, x: f32, y: f32, color: u32| {
@@ -1552,7 +1568,14 @@ fn draw_signs() -> Signs {
             (110.0, 160.0),
         ];
         a.line(&rider.map(|(x, y)| p(x, y)), 0.0022, white);
-        a.label(p(570.0, 122.0), 0.208, 0.0150, white, "BIKE PARKING ZONE");
+        a.label_in(
+            Face::Print,
+            p(570.0, 122.0),
+            0.208,
+            0.0150,
+            white,
+            "BIKE PARKING ZONE",
+        );
         a.rect(p(53.0, 234.0), p(711.0, 655.0), white);
         a.label(
             p(382.0, 275.0),
@@ -1631,7 +1654,7 @@ fn draw_signs() -> Signs {
         for (i, c) in text.chars().enumerate() {
             let y = p * (i as f32 + 1.1);
             a.text(
-                Face::Regular,
+                Face::Sign,
                 v2(a.size.x * 0.5, y),
                 Align::Center,
                 p * 0.66,
@@ -1652,7 +1675,7 @@ fn draw_signs() -> Signs {
         let p = a.size.y / 15.6;
         for (i, c) in text.chars().enumerate() {
             a.text(
-                Face::Regular,
+                Face::Sign,
                 v2(0.025, p * (i as f32 + 1.1)),
                 Align::Center,
                 p * 0.62,
@@ -2014,8 +2037,22 @@ fn draw_signs() -> Signs {
     add("welcome", 0.40, 0.13, 420.0, &|a| {
         a.fill(0xe8872a);
         a.rect(v2(0.006, 0.006), v2(0.394, 0.064), 0x17181a);
-        a.label(v2(0.20, 0.036), 0.36, 0.040, 0xf0b61e, "WATCH YOUR STEP");
-        a.label(v2(0.20, 0.098), 0.36, 0.044, 0x17181a, "WELCOME ABOARD");
+        a.label_in(
+            Face::Narrow,
+            v2(0.20, 0.036),
+            0.36,
+            0.040,
+            0xf0b61e,
+            "WATCH YOUR STEP",
+        );
+        a.label_in(
+            Face::Narrow,
+            v2(0.20, 0.098),
+            0.36,
+            0.044,
+            0x17181a,
+            "WELCOME ABOARD",
+        );
     });
     add("refrain", 0.22, 0.32, 420.0, &|a| {
         a.fill(0x17181a);
