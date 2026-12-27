@@ -164,6 +164,12 @@ impl Plan {
         [true, false].map(|at_from| self.end(e, at_from).clear)
     }
 
+    /// Meters from an end of an edge to where the lines begin, past the stop
+    /// line and the crosswalk.
+    pub fn clear(&self, e: EdgeIx, at_from: bool) -> f64 {
+        self.end(e, at_from).clear
+    }
+
     fn end(&self, e: EdgeIx, at_from: bool) -> End {
         self.ends.get(&(e, at_from)).copied().unwrap_or_default()
     }

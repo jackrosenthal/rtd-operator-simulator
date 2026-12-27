@@ -204,7 +204,7 @@ pub fn build(
         }
         if !e.bridge && !e.tunnel && road.drift.curbed {
             covers(&mut brush, &road, &mut dice, m);
-            grates(&mut brush, &road, &mut dice, m);
+            grates(&mut brush, b, &road, plan, m);
         }
     }
     let mut brush = Brush { out, drape, origin };
@@ -662,15 +662,68 @@ fn pads(brush: &mut Brush, road: &Road, stops: &[DVec2], m: &GroundMaterials) {
     }
 }
 
-/// Storm drains in the gutters.
-fn grates(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials) {
-    let len = road.r.len();
+/// Storm drains in the gutters, where water arrives: before the crosswalk at the
+/// low end of a block, and along long slopes.  A median's curb has none.
+fn grates(
+    brush: &mut Brush,
+    b: &SurfaceBuilder,
+    road: &Road,
+    plan: &markings::Plan,
+    m: &GroundMaterials,
+) {
+    /// Meters over which to tell the slope, and the least fall over them.
+    const RUN: f64 = 25.0;
+    const FALL: f64 = 0.1;
+    const APART: f64 = 110.0;
+    let g = &*b.roads;
+    let (e, r) = (road.e, &road.r);
+    let ix = EdgeIx(r.edge);
+    let len = r.len();
+    let height = |s: f64| {
+        let s = s.clamp(0.0, len);
+        let k = r.s.partition_point(|&x| x <= s).clamp(1, r.s.len() - 1);
+        let t = (s - r.s[k - 1]) / (r.s[k] - r.s[k - 1]).max(1e-6);
+        r.z[k - 1] + (r.z[k] - r.z[k - 1]) * t
+    };
+    let mut places = Vec::new();
+    for (node, at_from) in [(e.from, true), (e.to, false)] {
+        let from = |d: f64| if at_from { d } else { len - d };
+        let run = RUN.min(len);
+        if height(from(run)) - height(from(0.0)) < FALL * run / RUN {
+            continue;
+        }
+        let first = plan.clear(ix, at_from) + 1.5;
+        if g.nodes[node.ix()].junction.is_some() && first < len - 3.0 {
+            places.push(from(first));
+        }
+        let mut d = first + APART;
+        while d < len - 10.0 && height(from(d)) > height(from(d - RUN)) {
+            places.push(from(d));
+            d += APART;
+        }
+    }
+    // The other half of a divided street, past the median.
+    let forward = e.lanes.first().is_none_or(|l| l.forward);
+    let way = if forward { 1.0 } else { -1.0 };
+    let (p, d) = road.at(len / 2.0, -way * r.half[0]);
+    let p = p + brush.origin;
+    let divided = r.one_way
+        && e.name.is_some()
+        && b.edges_within(p - 12.0, p + 12.0).into_iter().any(|o| {
+            let o = &g.edges[o.ix()];
+            let ends = [o.points[0], o.points[o.points.len() - 1]].map(xy);
+            let along = (ends[1] - ends[0]).normalize_or_zero();
+            let same = o.lanes.iter().all(|l| l.forward == forward);
+            let against = o.lanes.iter().all(|l| l.forward != forward);
+            let turn = along.dot(d);
+            o.name == e.name && (same && turn < -0.8 || against && turn > 0.8)
+        });
     for side in [-1.0, 1.0] {
-        let mut s = dice.range(6.0, 40.0) as f64;
-        while s < len - 5.0 {
-            let half = road.drift.half(road.e, s);
-            let (p, d) = road.at(s, side * (half - 0.24));
-            s += dice.range(55.0, 130.0) as f64;
+        if divided && side != way {
+            continue;
+        }
+        for &s in &places {
+            let (p, d) = road.at(s, side * (road.drift.half(e, s) - 0.24));
             if !near(p) {
                 continue;
             }
