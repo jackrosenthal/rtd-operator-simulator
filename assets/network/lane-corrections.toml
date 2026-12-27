@@ -6,7 +6,7 @@
 # `shoulder` between lanes is a painted buffer.
 #
 # DRAPP dates from 2022, NAIP from 2023-09-25, and Esri from 2025-09-06 in
-# Denver.
+# Denver, and from 2025-10-22 in Boulder, unless `source` gives a date.
 
 [[lanes]]
 street = "Wynkoop Street"
@@ -375,14 +375,6 @@ to = [39.748800, -104.989639]
 lanes = ">bike 1.9 >shoulder 0.6 >drive:left 3.0 >drive 3.0 >drive 2.9 >bus 3.3"
 source = "DRAPP"
 place = "Stout Street to California Street"
-
-[[lanes]]
-street = "South Broadway"
-from = [39.706980, -104.987580]
-to = [39.707400, -104.987580]
-lanes = "<bus 3.7 <drive 2.8 <drive 3.0 <drive 3.0 <parking 2.7 median 0.6 <bike 2.4"
-source = "Esri; the bikeway came after DRAPP"
-place = "South of Center Avenue"
 
 [[lanes]]
 street = "West Colfax Avenue"
@@ -1174,6 +1166,53 @@ lanes = ">parking 2.5 >drive 3.2 >drive 3.2 >drive 3.2 >parking 2.7 >shoulder 1.
 source = "Esri, 2025-09-06"
 
 [[lanes]]
+street = "Lawrence Street"
+from = [39.747668, -104.997660]
+to = [39.748191, -104.997018]
+lanes = ">parking 2.4 >drive 3.6 >drive 3.3 >drive 3.5 >parking 2.6 >shoulder 0.6 >bike 2.0"
+source = "DRAPP"
+place = "same in 2025"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.749619, -104.995155]
+to = [39.750158, -104.994450]
+lanes = ">parking 2.6 >drive 3.5 >drive 3.3 >drive 3.4 >parking 2.8 >shoulder 0.6 >bike 2.1"
+source = "DRAPP"
+place = "same in 2025"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.750582, -104.993927]
+to = [39.751011, -104.993361]
+lanes = ">parking 2.6 >drive 3.5 >drive 3.3 >drive 3.4 >parking 2.8 >shoulder 0.6 >bike 2.1"
+source = "DRAPP"
+place = "same in 2025"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.751037, -104.993328]
+to = [39.751287, -104.992992]
+lanes = ">parking 2.6 >drive 3.4 >drive 3.3 >drive 3.3 >bike 2.2 >drive:right 3.1"
+source = "DRAPP"
+place = "bike lane left of the right-turn lane"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.751467, -104.992764]
+to = [39.752106, -104.991941]
+lanes = ">parking 2.6 >drive 3.5 >drive 3.2 >drive 3.5 >parking 2.5 >shoulder 0.9 >bike 2.0"
+source = "DRAPP"
+
+[[lanes]]
+street = "Lawrence Street"
+from = [39.752360, -104.991611]
+to = [39.753763, -104.989797]
+lanes = ">parking 2.4 >drive 3.2 >drive 3.2 >drive 3.3 >parking 2.4 >shoulder 0.7 >bike 1.8"
+source = "DRAPP"
+place = "same in 2025"
+
+[[lanes]]
 street = "15th Street"
 from = [39.742349, -104.990916]
 to = [39.742615, -104.991264]
@@ -1292,6 +1331,37 @@ to = [39.747540, -104.997655]
 lanes = ">bike 2.1 >shoulder 0.8 >drive 3.2 >drive 3.2 >bus 3.2 >drive:right 4.0"
 source = "DRAPP"
 place = "right-turn arrows at the curb"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.708083, -104.987634]
+to = [39.707813, -104.987632]
+lanes = ">bike 2.1 median 0.9 >parking 2.6 >drive 2.9 >drive 3.1 >drive 3.1 >bus 3.3 >parking 2.8"
+source = "Esri, 2025-09-06"
+place = "bikeway behind a concrete curb"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.707795, -104.987632]
+to = [39.707651, -104.987631]
+lanes = ">bike 2.1 median 0.9 >drive:left 2.6 >drive 2.9 >drive 3.1 >drive 3.1 >bus 3.3 >parking 2.8"
+source = "Esri, 2025-09-06"
+place = "left-turn pocket"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.707254, -104.987626]
+to = [39.706138, -104.987586]
+lanes = ">bike 2.1 median 0.9 >parking 2.6 >drive 2.9 >drive 3.1 >drive 3.1 >bus 3.2 >parking 2.8"
+source = "Esri, 2025-09-06"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.706120, -104.987586]
+to = [39.705886, -104.987575]
+lanes = ">bike 2.1 median 0.9 >drive:left 2.7 >drive 2.9 >drive 3.1 >drive 3.1 >bus 3.3 >shoulder 2.8"
+source = "Esri, 2025-09-06"
+place = "left-turn pocket"
 
 [[lanes]]
 street = "North Broadway"
