@@ -574,8 +574,10 @@ pub(crate) fn build(s: &mut Site) {
             }
             // Union Station's hall has seats of another kind.
             PropKind::BusShelter
-                if freeride::clears(p) || table_mesa::replaces(p) || mccaslin_lots::replaces(p) => {
-            }
+                if freeride::clears(p)
+                    || table_mesa::replaces(p)
+                    || mccaslin_lots::replaces(p)
+                    || crate::props::grounds::shelters(p) => {}
             PropKind::BusShelter
                 if union::opens(Vec2::new(p.pos[0], p.pos[1])) || union::below(p.pos.into()) => {}
             PropKind::BusShelter

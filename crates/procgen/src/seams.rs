@@ -11,6 +11,7 @@ use rustc_hash::FxHashMap as HashMap;
 use crate::ground::{paved_land, places};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
+use crate::props::grounds;
 
 const LIFT: f32 = 0.002;
 
@@ -166,6 +167,10 @@ fn strip(out: &mut MeshData, indices: &mut Vec<u32>, sheet: &Sheet, tile: &Tile,
     for k in 0..=count as u32 {
         let at = a + along * (k as f32 / count);
         let world = origin + at.truncate().as_dvec2();
+        if grounds::covers(world) {
+            last = None;
+            continue;
+        }
         let width = width * (0.35 + 1.1 * value(world, 2.5, 31));
         // Pavement on both sides leaves no soil to spill.
         let paved = paved_land(tile, border.beside, (at - into * 0.5).truncate());

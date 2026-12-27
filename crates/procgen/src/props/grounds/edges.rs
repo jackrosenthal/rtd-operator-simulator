@@ -127,9 +127,12 @@ fn start(line: &[[f32; 2]]) -> Vec2 {
 }
 
 impl Wall {
+    pub(super) fn pieces(&self) -> impl Iterator<Item = [Vec2; 2]> {
+        self.line.windows(2).map(|w| [w[0].into(), w[1].into()])
+    }
+
     pub(super) fn distance(&self, p: Vec2) -> f32 {
-        let pieces = self.line.windows(2);
-        let far = pieces.map(|w| crate::kit::segment(p, w[0].into(), w[1].into()).0);
+        let far = self.pieces().map(|[a, b]| crate::kit::segment(p, a, b).0);
         far.fold(f32::MAX, f32::min)
     }
 

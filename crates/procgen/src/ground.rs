@@ -975,6 +975,10 @@ fn mesh(
         let [a, z] = side.map(place);
         if wide > 0.1 && firm.contains(&[z, a]) {
             let line = side.map(|i| lowered(positions[i as usize]));
+            let middle = line[0].midpoint(line[1]).truncate();
+            if grounds::covers(origin + middle.as_dvec2()) {
+                continue;
+            }
             let broken = lots.contains(&[z, a]);
             // Soil shows only between dry grass.
             let (material, look) = if broken {

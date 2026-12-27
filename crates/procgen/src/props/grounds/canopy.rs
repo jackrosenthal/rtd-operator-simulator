@@ -7,7 +7,7 @@ use serde::Deserialize;
 use super::super::Site;
 use super::foot;
 use crate::buildings::fronts::Tone;
-use crate::kit::{Frame, rgb};
+use crate::kit::{Frame, rgb, segment};
 use crate::palette::Lamp;
 
 /// Roof between two edges, over a wall of glass and a bench along the back.
@@ -26,6 +26,13 @@ pub(super) struct Canopy {
 impl Canopy {
     pub(super) fn start(&self) -> Vec2 {
         self.back[0].into()
+    }
+
+    /// Whether a place lies within `off` meters of the back or the front.
+    pub(super) fn covers(&self, p: Vec2, off: f32) -> bool {
+        let lines = [&self.back, &self.front];
+        let mut parts = lines.into_iter().flat_map(|l| l.windows(2));
+        parts.any(|w| segment(p, w[0].into(), w[1].into()).0 < off)
     }
 
     pub(super) fn draw(&self, s: &mut Site) {

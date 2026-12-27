@@ -135,12 +135,9 @@ impl Underpass {
         far < self.wide / 2.0 + 3.0
     }
 
-    /// Whether a place lies along the wall of a portal.
-    pub(super) fn faces(&self, p: Vec2, off: f32) -> bool {
-        self.portal.iter().any(|w| {
-            let [a, b] = w.face.map(Vec2::from);
-            crate::kit::segment(p, a, b).0 < off
-        })
+    /// Ends of the walls of both portals.
+    pub(super) fn faces(&self) -> impl Iterator<Item = [Vec2; 2]> {
+        self.portal.iter().map(|w| w.face.map(Vec2::from))
     }
 
     /// Where the wall at `side` meters left of the middle meets the face of a
@@ -347,6 +344,9 @@ impl Underpass {
         });
         open.sort_by(f32::total_cmp);
         let [from, to] = open;
+        // The box may meet the wall at an angle.
+        let behind = self.corner(end, half, p.thick) - self.corner(end, half, 0.0);
+        let slip = behind.dot(f.r.truncate());
         let [spring, crown] = p.arch;
         // Part of a circle, close enough to a parabola where the arch is flat.
         let arch = |u: f32| {
@@ -374,10 +374,11 @@ impl Underpass {
                     ];
                     out.quad_uv(wall, c.map(|c| c.0), c.map(|c| c.1));
                 };
-                piece(0.0, from, [-0.3; 2]);
-                piece(to, long, [-0.3; 2]);
+                let slip = if d > 0.0 { slip } else { 0.0 };
+                piece(0.0, from + slip, [-0.3; 2]);
+                piece(to + slip, long, [-0.3; 2]);
                 for w in cuts.windows(2) {
-                    piece(w[0], w[1], [arch(w[0]), arch(w[1])]);
+                    piece(w[0] + slip, w[1] + slip, [arch(w[0]), arch(w[1])]);
                 }
             }
             // The soffit, and both sides of the opening.
@@ -386,8 +387,8 @@ impl Underpass {
                 out.quad(
                     ceiling,
                     [
-                        f.at(a, arch(a), -p.thick),
-                        f.at(b, arch(b), -p.thick),
+                        f.at(a + slip, arch(a), -p.thick),
+                        f.at(b + slip, arch(b), -p.thick),
                         f.at(b, arch(b), 0.0),
                         f.at(a, arch(a), 0.0),
                     ],
@@ -398,18 +399,18 @@ impl Underpass {
                 wall,
                 [
                     jamb(from, 0.0, -0.3),
-                    jamb(from, -p.thick, -0.3),
-                    jamb(from, -p.thick, spring),
+                    jamb(from + slip, -p.thick, -0.3),
+                    jamb(from + slip, -p.thick, spring),
                     jamb(from, 0.0, spring),
                 ],
             );
             out.quad(
                 wall,
                 [
-                    jamb(to, -p.thick, -0.3),
+                    jamb(to + slip, -p.thick, -0.3),
                     jamb(to, 0.0, -0.3),
                     jamb(to, 0.0, spring),
-                    jamb(to, -p.thick, spring),
+                    jamb(to + slip, -p.thick, spring),
                 ],
             );
             if let Some((finish, wide)) = p.band {

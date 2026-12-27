@@ -25,7 +25,9 @@ use super::plaza::{Animal, Kiosk};
 use super::{Item, Site, lamp_post, pearl, plant, plaza};
 use crate::buildings::fronts::{Finish, split, tint};
 use crate::drape::{Corner, Drape};
-use crate::kit::{Builder, Color, Rng, Skin, area, contains, inset, polygon, rgb, triangulate};
+use crate::kit::{
+    Builder, Color, Rng, Skin, area, contains, inset, polygon, rgb, segment, triangulate,
+};
 use crate::paint::GroundMaterials;
 use crate::palette::Palette;
 use crate::stations::freeride::paving::{street, walk};
@@ -412,6 +414,20 @@ pub(super) fn replaces(p: &Prop) -> bool {
     furniture && KNOWN.iter().flat_map(|k| &k.clear).any(|o| o.contains(at))
 }
 
+/// Whether a known roof or shelter stands for a shelter of the map.
+pub(crate) fn shelters(p: &Prop) -> bool {
+    /// Between two surveys of one shelter.
+    const OFF: f32 = 2.5;
+    let at = Vec2::new(p.pos[0], p.pos[1]);
+    KNOWN.iter().any(|k| {
+        let mut pieces = k.piece.iter().filter(|p| p.style.0 == Item::ShelterHip);
+        pieces.any(|p| {
+            p.at.iter()
+                .any(|q| at.distance(Vec2::new(q[0], q[1])) < OFF)
+        }) || k.canopy.iter().any(|c| c.covers(at, OFF))
+    })
+}
+
 /// Whether a piece replaces the building of the map around an outline.
 pub(crate) fn stands_for(outline: &[Vec2]) -> bool {
     let gone = KNOWN.iter().flat_map(|k| &k.gone);
@@ -460,14 +476,33 @@ pub(super) fn fenced(p: Vec2) -> bool {
     walls.any(|w| w.fenced() && w.distance(p) < 0.75)
 }
 
-/// Whether a wall with surveyed heights stands for a face of cut ground.
+/// Whether a wall with surveyed heights stands for a face of cut ground, which
+/// runs along the wall.
 pub(crate) fn faces(corners: [DVec2; 3]) -> bool {
     /// Between the outline of a cut and the middle of the wall.
     const OFF: f32 = 0.75;
-    corners.into_iter().map(DVec2::as_vec2).all(|p| {
+    /// Cosine of the angle between both.
+    const TURN: f32 = 0.85;
+    let [a, b, c] = corners.map(DVec2::as_vec2);
+    let sides = [b - a, c - b, a - c];
+    let run = sides.into_iter().fold(Vec2::ZERO, |long, s| {
+        if s.length_squared() > long.length_squared() {
+            s
+        } else {
+            long
+        }
+    });
+    let run = run.normalize_or_zero();
+    [a, b, c].into_iter().all(|p| {
         KNOWN.iter().any(|k| {
-            let mut walls = k.wall.iter().filter(|w| w.surveyed());
-            walls.any(|w| w.distance(p) < OFF) || k.underpass.iter().any(|u| u.faces(p, OFF))
+            let walls = k.wall.iter().filter(|w| w.surveyed());
+            let mut pieces = walls
+                .flat_map(edges::Wall::pieces)
+                .chain(k.underpass.iter().flat_map(underpass::Underpass::faces));
+            pieces.any(|[from, to]| {
+                segment(p, from, to).0 < OFF
+                    && (to - from).normalize_or_zero().dot(run).abs() > TURN
+            })
         })
     })
 }
