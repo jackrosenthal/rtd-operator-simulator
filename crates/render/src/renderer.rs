@@ -640,7 +640,11 @@ impl Renderer {
         let from_above = all || index % 8 == 1;
         if from_above {
             let height = (scene.aloft, self.growth);
-            self.above = Some(shadows::precipitation(camera, height, PRECIPITATION_RESOLUTION));
+            self.above = Some(shadows::precipitation(
+                camera,
+                height,
+                PRECIPITATION_RESOLUTION,
+            ));
         }
         let above = &self.above;
 

@@ -297,6 +297,7 @@ fn add(
                 path: way.path,
                 dist: way.dist,
                 legs: way.legs,
+                swings: Vec::new(),
             });
         }
         let mut numbers = [0; DAYS.len()];

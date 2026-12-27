@@ -525,6 +525,9 @@ impl Flight {
             let roof = limits::roof(&self.world, eye.truncate());
             self.inside |= roof.is_some_and(|r| eye.z < r);
         }
+        if self.begun {
+            self.hasten();
+        }
         let out = outdoors(
             &self.catalog,
             &self.world,
@@ -542,7 +545,6 @@ impl Flight {
             events = there.map(TileEvent::Loaded).collect();
             self.begun = true;
         }
-        self.hasten();
         self.set.tiles.height = eye.z;
         self.set.rise(self.height as f32, dt as f32);
         view.build_set(&mut self.set, &out, eye.truncate(), dt as f32, events);

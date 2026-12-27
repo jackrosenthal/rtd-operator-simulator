@@ -328,7 +328,7 @@ fn main() -> Result<()> {
                     let long = long.1.positions.iter().fold(0.0, |a: f32, p| a.max(p.x));
                     Some((at, (g.down * Vec3::X).truncate(), long))
                 });
-                let mut found = trains::report(samples, &solid, &net);
+                let mut found = trains::report(samples, &solid, net);
                 found.extend(trains::gates(arms, &streets, &roads));
                 found
             })

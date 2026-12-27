@@ -170,9 +170,6 @@ struct End {
     crossing: Option<(f64, f64)>,
 }
 
-/// Longest turn lane, in meters.
-const TURN: f64 = 100.0;
-
 /// Farthest from the end of a road that a crossing changes the lanes.
 const CROSSING: f64 = 40.0;
 
