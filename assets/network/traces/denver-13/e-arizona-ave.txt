@@ -2,3 +2,8 @@ street East Arizona Avenue
 line 39.6947880,-104.9340505 39.6947867,-104.9343688 39.6947850,-104.9346024 39.6947831,-104.9347777 39.6947771,-104.9352337 39.6947747,-104.9355028 39.6947738,-104.9357954 39.6947749,-104.9361608
 trips 49
 map 0 181 <parking <drive >drive >parking
+0 8 none@6 <drive none@0.1 >drive none@-5.4
+8 73 curb@5.8 <parking none@3 <drive none@0.1/0 >drive none@-2.9/-3.1 >parking curb@-5.3/-5.7
+73 99 none@5.9/6.4 <drive none@0/0.1 >drive none@-3.1/-3.4 >parking curb@-5.7/-6
+99 172 curb@6.5/6.7 <parking none@4 <drive none@0.2/0.3 >drive none@-3.5 >parking curb@-6.1
+172 180.8 none@6.7 <drive none@0.3 >drive none@-6.1

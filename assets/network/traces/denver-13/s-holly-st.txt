@@ -5,3 +5,29 @@ map 0 125 <parking <drive center:left >drive >parking
 map 125 182 <parking <drive >drive >parking
 map 182 235 <parking <drive >drive:left >drive >parking
 map 235 316 <drive:right <drive >drive >drive:right
+0 5 none@7.5 <shoulder none@5 <drive none@1.6 <shoulder none@-1.6 >drive solid@-4.9 >parking curb@-7.2
+5 28.5 curb@7.5 <shoulder none@5 <drive yturn@1.6 center yturn@-1.6 >drive solid@-4.9 >parking curb@-7.2
+28.5 46 curb@7.5 <shoulder none@5 <drive yy@1.5 <shoulder yy@-1.55 >drive solid@-4.9 >parking curb@-7.2
+46 116.7 curb@7.5 <shoulder none@5 <drive yturn@1.7 center yturn@-1.4 >drive solid@-4.9 >parking curb@-7.1
+116.7 118.7 curb@7.3 <drive yturn@1.8 center yturn@-1.3 >drive none@-7
+118.7 132 curb@7.3/7.5 <drive none@1.8 <shoulder none@-1.3 >drive none@-7
+132 135 curb@7.5 <drive solid@1.8 <drive:left yy@-1.25 >drive none@-6.9
+135 152 curb@7.6 <drive solid@1.9 <drive:left yy@-1.2/-0.95 >drive curb@-6.8
+152 157 curb@7.8 <drive none@1.95 <drive:left yy@-0.95/-0.6 >drive curb@-6.8/-6.7
+157 168 curb@7.8/8 <drive yy@=-0.35/0.6/1.7/2.3 <shoulder yy@=-0.8/-0.7/-0.5/-0.1 >drive curb@-6.7/-6.6
+168 180 curb@8 <drive yy@2.4/2.8 >shoulder yy@=0/0.7/1.6 >drive none@-3.4 >drive curb@-6.6
+180 189 curb@8 <drive yy@2.8 >shoulder yy@=1.6/2.2/2.65 >drive:left none@-0.3 >drive none@-3.4 >drive curb@-6.6
+189 219.8 curb@7.9/7.6 <drive yy@2.7/2.2 >drive:left solid@-0.3/-0.7 >drive solid@-3.4/-3.9 >drive curb@-6.6/-7.1
+219.8 249 none@7.6/11 <drive none@2.2 <shoulder none@-0.8/-1 >drive none@-3.9/-5.1 >drive none@-7.1/-9.7
+249 253.5 none@11/10.5 <drive:right solid@6.1 <drive yy@2.2 <shoulder yy@-1 >drive none@-5.1 >drive none@-9.8
+253.5 302.5 curb@10.5/10.4/10.2/10 <drive:right solid@6.1/5.8 <drive yy@2.3/2.4/2.2/1.8 >shoulder yy@-1.1/-1.4 >drive solid@-5.1/-5.7 >drive:right curb
+302.5 307.5 curb@9.9/9.7 <drive:right none@5.8/5.6 <drive yy@=1.8/0.6/-1.6 >shoulder yy@-1.75 >drive solid@-5.7/-6 >drive:right none@-10.5
+307.5 315.5 none@9.5 <drive none@5.6 <drive none@1.8 <shoulder none@-1.8 >drive none@-6 >drive:right none@-10.7
+stop > 19.2
+walk 36.6/35.2
+stop < 52.6
+stop > 219.6/217.8
+walk 224.5/221.2
+stop < 251.7/248.3
+stop > 307.3/304.2
+note The signal and crosswalk at 36 and the two stop bars beside them are new since 2022, and come from the photo of November 13, 2025.

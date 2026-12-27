@@ -3,6 +3,56 @@ line 39.6966356,-104.9175293 39.6966359,-104.9164491 39.6966370,-104.9151734 39.
 trips 66
 map 0 392 <parking <drive >drive >parking
 map 392 404 <drive >drive
+shift -0.25
 map 404 1182 <parking <drive >drive >parking
 map 1182 1222 <drive >drive:left >drive >parking
 map 1222 1231 <drive >drive:left >drive
+note 0 30 stop bar and yellow line repainted 3 m farther east by November 2025, at the same offsets
+photo esri 140 250 aligned
+note 140 250 crosswalk and painted median new since 2022, from Esri's photo of November 2025; a tree hides the median from 187 to 204
+stop < 10.5
+10.8 20 curb <shoulder none@4.1 <drive yy@-0.2 >drive none@-4.6 >shoulder curb
+20 140 curb <parking none@4.1 <drive ydash@-0.1 >drive none@-4.6 >parking curb
+140 154 curb@6.3 <parking none@4 <drive ydash@-0.1 >drive none@-4.4 >parking curb@-6.7
+154 164 curb@6.3 <drive yy@=0.05/0.9 <shoulder yy@=-0.15/-1.1 >drive curb@-6.7
+164 183 curb@6.3 <drive yy@0.9/1.8 <shoulder yy@-1.1/-2.5/-2.7 >drive curb@-6.7
+walk 184.7
+187 205.5 none@6.3 <drive none@1.9/2.7 <shoulder none@-2.6/-1.5 >drive curb@-6.7
+205.5 221 curb@6.3 <drive yy@2.7/1.5 <shoulder yy@-1.5/-0.7 >drive curb@-6.7
+221 232 curb@6.3 <drive yy@1.5/0.3 <shoulder yy@=-0.7/0 >drive none@-6.7
+232 237 curb@6.3 <drive yy@0.05 >drive curb@-6.7
+237 250 curb@6.3 <parking none@4 <drive ydash@-0.1 >drive none@-4.4 >parking curb@-6.7
+250 284 curb <parking none@4.2 <drive ydash@-0.2 >drive none@-4.6 >parking curb
+284 303 none@6.2 <drive ydash@-0.2 >drive none@-4.6 >parking curb
+303 370.7 curb <parking none@4.2 <drive ydash@-0.2 >drive none@-4.6 >parking curb
+370.7 378.7 curb <shoulder none@4.3 <drive yy@-0.1 >drive none@-4.6 >shoulder curb
+stop > 378.9
+walk 382.3
+walk 415.7
+stop < 419.1
+417 425 curb <shoulder none@4.2 <drive yy@-0.5 >drive none@-4.6 >shoulder curb
+425 438 curb <parking none@4.2 <drive yy@-0.4/-0.2 >drive none@-4.6 >shoulder curb
+438 441 curb <parking none@4.2 <drive yy@-0.2 >drive none@-4.6 >parking curb
+441 755 curb <parking none@4.2 <drive ydash@-0.1 >drive none@-4.6 >parking curb
+755 774.5 curb <shoulder none@4.2 <drive ydash@-0.2 >drive none@-4.6 >parking curb
+774.5 785.5 curb <shoulder none@4.2 <drive yy@-0.4 >drive none@-4.6 >shoulder curb
+stop > 785.7
+walk 788.4/790
+walk 806.8/808.8
+stop < 810.7/811.3
+811.3 825 curb <shoulder none@4.3/4.9 <drive yy@-0.1/0.5 >drive none@-4.2/-4 >shoulder curb
+825 852 curb <parking none@4.9 <drive ydash@0.6/0.8 >drive none@-4/-3.8 >shoulder curb
+852 912 curb <parking none@4.9/4.9/4.1 <drive ydash@0.8/0.8/0.8/0/-0.3 >drive none@-3.8/-4.4 >parking curb
+912 928 curb <parking none@4.1 <drive ydash@-0.3/-0.1 >drive none@-4.4 >shoulder curb
+928 1000 curb <parking none@4.2/4.2/3.9/3.6 <drive ydash@-0.1/0/-0.1/-0.8/-1.2/-1.1 >drive none@-4.4/-4.4/-5/-5.2 >parking curb
+1000 1060 curb <parking none@3.6/3.6/4.2/4.4 <drive ydash@-1/-1.2/-1.2/-0.4/0/0 >drive none@-5.1/-4.9/-4.5/-4.3 >parking curb
+1060 1145 curb <parking none@4.3/4.2 <drive ydash@-0.1/-0.2/-0.2/-0.2 >drive none@-4.4/-4.6 >parking curb
+1145 1157.7 curb <parking none@4.2 <drive ydash@-0.2 >drive none@-4.6 >shoulder curb
+1157.7 1168 curb <parking none@4.2 <drive yy@-0.3 >drive none@-4.6 >shoulder curb
+1168 1181 curb <parking none@4.2 <drive yy@-0.2 >drive none@-3.3 >drive curb
+1181 1186.5 curb <parking none@4.2 <drive yy@-0.2 >drive solid@-3.3 >drive curb
+1186.5 1217 curb <shoulder none@4.2 <drive yy@-0.2/-0.3 >drive solid@-3.3 >drive curb
+1217 1219.3 none@6 <drive yy@-0.3 >drive solid@-3.3 >drive none@-6.8
+stop > 1219.5
+walk 1222.6
+183 187 curb@=6.2/6.3 <drive none@1.8/1.9 <shoulder none@-2.7/-2.6 >drive curb@=-6.8/-6.7

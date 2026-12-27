@@ -5,3 +5,27 @@ map 0 200 <bike <drive >drive >bike
 map 200 209 <drive >drive
 map 209 428 <parking <drive >drive >parking
 map 428 490 <drive >drive >parking
+0 5.3 none@5.3 <bike none@3.8 <drive none@0.2 >drive none@-3.1 >bike none@-5.2
+5.3 12.3 curb@5.4 <bike solid@3.8 <shoulder solid@3.2 <drive yy@0.2 >drive solid@-2.9 >shoulder solid@-3.5 >bike curb@-5.2
+12.3 106 curb@5.4 <bike solid@3.75 <shoulder solid@3.2 <drive ydash@0.2 >drive solid@-2.9 >shoulder solid@-3.5 >bike curb@-5.2
+106 124 none@5 <bike none@3.7 <drive ydash@0.2 >drive solid@-2.9 >shoulder solid@-3.5 >bike curb@-5.2
+124 198.5 curb@5.5 <bike solid@3.9 <shoulder solid@3.3 <drive ydash@0.25 >drive solid@-2.8 >shoulder solid@-3.4 >bike curb@-5.1
+198.5 217 none@5.4 <drive ydash@0.25 >drive curb@-5
+217 245 curb@5.5 <shoulder none@3.2 <drive ydash@0.25 >drive none@-2.8 >shoulder curb@-5
+245 258 curb@5.5 <shoulder none@3.2 <drive ydash@0.25 >drive none@-2.8 >shoulder none@-5
+258 278 curb@5.5 <shoulder none@3.2 <drive ydash@0.25 >drive none@-2.8 >shoulder curb@-5
+278 325 curb@5.5 <parking none@3.3 <drive ydash@0.25 >drive none@-2.8 >shoulder curb@-5
+325 356 curb@5.5 <parking none@3.3 <drive ydash@0.2/0.1 >drive none@-2.8 >parking curb@-5.1
+356 373 curb@5.5 <parking none@3.2 <drive ydash@0.1 >drive none@-2.9 >shoulder none@-5.2
+373 399 curb@5.5 <parking none@3.2 <drive ydash@0.1/0 >drive none@-3 >parking curb@-5.3
+399 411 curb@5.4 <parking none@3.1 <drive ydash@0/-0.2 >drive none@-3.1 >shoulder none@-5.4
+411 416 curb@5.3 <parking none@3 <drive ydash@-0.2/-0.3 >drive none@-3.2 >parking curb@-5.5
+416 441 none@5 <drive ydash@-0.4/-0.1 >drive none@-3.2 >parking curb@-5.5
+441 449 curb@4.9/5.3 <drive ydash@-0.1/0.2 >drive none@-3.1/-3 >parking curb@-5.5/-5.3
+449 456 curb@5.3/6.1 <drive ydash@0.2/0.7 >drive curb@-5.3/-4.9
+456 465 curb@6.1/7 <drive yy@0.8/2.3 >drive curb@=-4.9/-4/-2.9
+465 489 none@7/6.2/6.1/6.3/7.5 <drive none@2.3/2 >drive curb@=-2.9/-2.4/-2.7/-3.8/-5.2
+walk 2.1
+stop < 5.3
+stop > 464.8/466
+note Above 460 the left edge is the wall of the ramp.

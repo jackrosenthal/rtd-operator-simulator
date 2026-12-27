@@ -3,3 +3,16 @@ line 39.6959197,-104.9222703 39.6959664,-104.9223580 39.6960097,-104.9224374 39.
 trips 66
 map 0 80 <drive:right <drive:left >drive
 map 80 156 <parking <drive >drive >parking
+0 11 none@7 <drive none@3.8 <drive none@0.3 >drive none@-7
+11 14.4 none@7.2 <drive:right solid@3.6 <drive:left none@0.2 >drive none@-8.5/-7.8
+14.4 24 none@7.2/7 <drive:right solid@3.4/3.1 <drive:left yy@0.2/-0.1 >drive none@=-7.8/-6.8/-6.2
+24 36 edge@=6.9/6.6 <drive:right solid@3/2.8 <drive:left yy@-0.2 >drive solid@-5 >shoulder edge@-5.9
+36 74 edge@6.7 <shoulder solid@6.1 <drive:right solid@2.8 <drive:left yy@-0.3/-0.5 >drive solid@-5 >shoulder edge@-5.8
+74 80 edge@6.6 <shoulder solid@6 <drive yy@-0.5 >drive solid@-5 >shoulder edge@-5.8
+80 129 edge@6.5/5.9 <shoulder solid@5.9/5.3 <drive yy@-0.5/-1.1 >drive solid@-5.1/-5.6 >shoulder edge@-5.8/-6.3
+129 134 edge@5.9 <shoulder solid@5.3 <drive yy@=-1.15/-0.6/0.2 >drive solid@-5.6 >shoulder edge@-6.3
+134 139 edge@5.9 <shoulder solid@5.25 <drive yy@=0.2/0.75/0.95 >drive:left none@-2 >drive solid@-5.65 >shoulder edge@-6.3
+139 151.5 edge@=6 <shoulder solid@=5.25/5.15 <drive yy@0.95 >drive:left solid@-2.1 >drive solid@-5.7 >shoulder edge@-6.3
+151.5 155.6 none@5.9 <drive yy@0.95 >drive:left solid@-2.1 >drive solid@-5.7 >shoulder edge@-6.3
+walk 7.6/15.2
+stop < 11/14.2

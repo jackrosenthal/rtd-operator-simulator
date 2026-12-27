@@ -2,3 +2,8 @@ street South Kearney Street
 line 39.6987111,-104.9175848 39.6981842,-104.9175847 39.6970857,-104.9175828 39.6968880,-104.9175836 39.6966786,-104.9175859
 trips 66
 map 0 226 <parking <drive >drive >parking
+0 5 none@5.2 <drive none@0.1 >drive none@-7
+5 22 curb@5.3 <drive none@0.1 >drive curb@-5
+22 41 none@5.3 <drive none@0.1 >drive none@-2.7 >parking curb@-5
+41 217 curb@5.4 <parking none@3 <drive none@0.15 >drive none@-2.7 >parking curb@-5/-4.9
+217 225.6 none@5.4 <drive none@0.15 >drive curb@-4.9

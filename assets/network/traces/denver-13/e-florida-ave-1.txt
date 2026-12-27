@@ -2,3 +2,22 @@ street East Florida Avenue
 line 39.6893541,-104.9034532 39.6893526,-104.9032033 39.6893493,-104.9022826 39.6893416,-104.8997708 39.6893350,-104.8973665 39.6893338,-104.8971001 39.6893314,-104.8967744
 trips 59
 map 0 573 <parking <drive >drive >parking
+0 13.4 none@6.5 <drive:left+right none@2.5 <drive:left none@-0.8 >drive none@-6.8
+13.4 20 none@6.5 <drive:left+right solid@2.6 <drive:left yy@-0.9 >drive curb@-6.8
+20 83 curb@6.4 <drive:left+right solid@2.6 <drive:left yy@-0.9 >drive none@-4.5 >parking curb@-6.8
+83 90 curb@6.4 <drive none@-0.6 >drive none@-4.5 >parking curb@-6.8
+90 200 curb@6.4 <parking none@4.1 <drive ydash@-0.35 >drive none@-4.5 >parking curb@-6.8
+200 216 none@6.3 <shoulder none@4 <drive ydash@-0.4 >drive none@-4.5 >parking curb@-6.8
+216 384 curb@6.4 <parking none@4.1 <drive ydash@-0.4/-0.3 >drive none@-4.5 >parking curb@-6.8
+384 416 curb@6.4 <parking none@4.1 <drive ydash@-0.35 >drive none@-4.5 >shoulder none@-6.8
+416 470 curb@6.4 <parking none@4.1 <drive ydash@-0.35 >drive none@-4.5 >parking curb@-6.8
+470 505 curb@6.3 <shoulder none@4 <drive ydash@-0.35 >drive none@-4.5 >parking curb@-6.8
+505 541 curb@6.3 <shoulder none@4 <drive ydash@-0.35/-0.25 >drive none@-4.5 >shoulder curb@-6.8
+541 547 curb@6.4 <drive yy@-0.2 >drive curb@-6.8
+547 564.3 none@6.4 <drive yy@-0.15 >drive curb@-6.8
+564.3 572.5 none@6.3 <drive none@-0.1 >drive none@-6.7
+walk 9/10.5
+stop < 13.3/13.6
+stop > 564.3
+walk 564/570.6
+island 559.3,7.4 560,6.6 566.6,6.5 567.3,7.2 564.5,11 561.3,15 560.4,15

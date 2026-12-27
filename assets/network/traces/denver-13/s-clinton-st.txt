@@ -4,3 +4,33 @@ trips 49
 map 4 42 <parking <drive <drive median >parking >drive >parking
 map 42 88 <parking <drive <parking median >parking >drive >parking
 map 89 790 <parking <drive >drive >parking
+0 4.5 none@14.2 <drive none@10 <drive none@4.6 <median none@-3.4 >drive none@-13.3
+4.5 41.5 curb@14/13.3/12.6 <drive solid@9.9/9.2/8.2 <drive curb@5.3/5.1/4.4 <median curb@-3.8/-4.2/-4.6 >drive none@-10.7 >parking curb@-13.4/-13.3
+41.5 47 curb@12.6/12.3 <drive curb@4.4/4.2 <median curb@-4.6/-4.5 >drive none@-10.7 >parking curb@-13.3/-13.2
+47 60 curb@12.3/10.9 <drive yy@4.1/2.9 <shoulder curb@=3.9/2.9/1.6 <median curb@-4.5/-3 >drive none@-10.7/-10.2 >parking curb@-13.2/-12.6
+60 63 curb@10.9/10.4 <drive yy@2.9/2.6 <shoulder yy@-3.9/-3.5 >drive none@-10.2/-9.9 >parking curb@-12.6/-12.2
+63 95 curb@=10.4/8.9/7.9/7.5 <drive yy@2.6/0.8/-0.2 <shoulder yy@-3.5/-1.4/-0.4 >drive none@-9.9/-7.3/-5.4 >parking curb@=-12.3/-9.9/-7.8
+95 110 curb@7.5/6.6 <drive yy@-0.3/-0.5 >drive none@-5.2/-4.5 >parking curb@-7.6/-6.9
+110 147 curb@6.6/6.8 <parking none@4.2/4.4 <drive yy@-0.5/0.2/0.3 >drive none@-4.4/-3.9 >parking curb@-6.8/-6.3
+147 149.2 none@6.8 <drive yy@0.25 >drive curb@-6.3
+149.2 172 none@6.8/6.6 <drive none@0.2 >drive none@-6.3
+172 238 curb@6.6/6.4/7 <parking none@4.2/4.5 <drive ydash@0.2/0.1 >drive none@-3.8 >shoulder curb@-6.2
+238 262 curb@7/7.4 <parking none@4.6/4.9 <drive yy@0.1/0.6 >drive curb@-6.2/-6
+262 287.8 none@7.5/7.3 <drive none@0.6/0.8 >drive none@-6
+287.8 303.5 curb@7.2 <parking none@4.8 <drive yy@0.85/1 >drive none@-3.5 >parking curb@-5.9
+303.5 560 curb@7.2/7.5/6.9/6.8/6.8/7.3/7/6.7 <parking none@4.8/5.1/4.5/4.4/4.5/4.9/4.6/4.3 <drive ydash@1/1/0.8/0.2/0.2/1.1/0.4/0.2 >drive none@-3.5/-3.4/-3.7/-3.9/-3.9/-3.2/-3.6/-4.1 >parking curb@-5.9/-5.7/-6/-6.2/-6.2/-5.4/-6/-6.5
+560 768 curb@6.7/6.2/6.2/6.8/6.7/6.7 <parking none@4.3/3.8/3.8/4.4/4.3/4.3 <drive ydash@0.2/-0.4/-0.3/0.3/0.3/0.2 >drive none@-4.1/-4.4/-4.3/-4/-3.9/-3.9 >parking curb@-6.5/-6.8/-6.7/-6.4/-6.3/-6.3
+768 778 curb@6.7 <parking none@4.3 <drive yy@0.2 >drive none@-3.9 >parking curb@-6.3
+778 783.7 curb@6.8 <drive yy@0.2 >drive curb@-6.3
+783.7 790 none@6.9 <drive none@0.2 >drive none@-6.3
+walk 1.4
+stop < 4.6
+stop > 149.1
+walk 151.5/153.4
+stop < 169.7
+stop > 261.8
+walk 269.3/264.9
+walk 284.8/285.1
+stop < 287.7
+stop > 783.6
+walk 787
