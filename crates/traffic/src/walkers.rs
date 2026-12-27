@@ -1560,12 +1560,18 @@ impl Traffic {
         if m.shift != m.detour {
             let to = m.shift + (m.detour - m.shift).clamp(-0.8 * DT, 0.8 * DT);
             let (p, t) = m.at(m.s);
-            let spot = Rect {
-                center: p.truncate() + t.perp() * (m.aside + to),
-                axis: t,
-                half: DVec2::splat(0.3),
+            let near = |shift: f64| {
+                let spot = Rect {
+                    center: p.truncate() + t.perp() * (m.aside + shift),
+                    axis: t,
+                    half: DVec2::splat(0.3),
+                };
+                self.space.vehicle_at(&spot, p.z)
             };
-            if self.space.vehicle_at(&spot, p.z).is_none() {
+            // Whoever stands close beside a stopped vehicle can still walk along
+            // its side.
+            let stopped = |v: DVec2| v.length() < 0.3;
+            if near(to).is_none_or(|v| stopped(v) && near(m.shift).is_some_and(stopped)) {
                 m.shift = to;
             }
         }
