@@ -15,8 +15,8 @@ use crate::app::Game;
 use crate::config::{Config, Preset};
 use crate::input::{Bindings, Button, Command};
 use crate::play::Play;
-use crate::show::orbit::Angle;
 use crate::ride::{Ride, Stance};
+use crate::show::orbit::Angle;
 use crate::window;
 
 /// Text on the screen, in the order of drawing.

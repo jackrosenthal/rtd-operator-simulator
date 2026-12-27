@@ -7095,6 +7095,8 @@ evidence = "Via's bus 16, 2025"
 
 [[livery]]
 id = "boulder-hop"
+name = "HOP"
+note = "Via runs the HOP in Boulder."
 vehicles = ["gillig-lf35ev-hop"]
 default = true
 base = "#EF6F22"
@@ -7392,6 +7394,8 @@ evidence = "Via's bus 34, 2026"
 
 [[livery]]
 id = "boulder-hop"
+name = "HOP"
+note = "Via runs the HOP in Boulder."
 vehicles = ["proterra-be35-hop"]
 default = true
 base = "#EC6A2C"
@@ -7761,6 +7765,8 @@ evidence = "Via's 30 and 31, 2024"
 
 [[livery]]
 id = "boulder-hop"
+name = "HOP"
+note = "Via runs the HOP in Boulder."
 vehicles = ["enc-ezr35-hop"]
 default = true
 base = "#EC6A2C"

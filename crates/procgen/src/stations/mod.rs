@@ -21,7 +21,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use geo::{LineString, Simplify};
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
-use rtd_core::world::{AreaKind, Building, Prop, PropKind, RailSpeedSign, RoadClass, RoadEdge, Tile};
+use rtd_core::world::{
+    AreaKind, Building, Prop, PropKind, RailSpeedSign, RoadClass, RoadEdge, Tile,
+};
 use rtd_world::surface::{Ground, TileSurface};
 use rtd_world::{Obstacle, ObstacleKind};
 
