@@ -50,7 +50,7 @@ pub use show::{Now, Program, Show, Stand};
 pub use stage::Stage;
 pub use style::{Finish, Glow, Materials};
 pub(crate) use table_mesa::covers;
-pub(crate) use union::{PAVING, paving, solids};
+pub(crate) use union::{PAVING, paving};
 
 use crate::clocks::Clock;
 use crate::facades::Detail;

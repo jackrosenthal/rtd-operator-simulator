@@ -4,7 +4,6 @@
 use super::*;
 use crate::kit::{WHITE, centroid, inset, mix, polygon, shade};
 use crate::palette::{Align, Font, Lamp, Logo, Text};
-use crate::stations::signs;
 
 /// Teardrop beds behind stone seat walls: the outer edge, counterclockwise.
 pub(super) const BEDS: [&[[f32; 2]]; 6] = [
@@ -625,7 +624,7 @@ fn signs(s: &mut Site, y: &mut Yard, ground: Ground) {
         }
         let t = Text::new(Font::Sans, 0.05, WHITE);
         p.label(b, &f.moved(0.0, 2.81, 0.002), "AMTRAK", &t);
-        signs::arrow(b, p.painted(WHITE), &f.moved(0.0, 2.54, 0.003), 0.28, 0.0);
+        arrow(b, p, &f.moved(0.0, 2.54, 0.003), 0.14);
         let t = Text::new(Font::Sans, 0.035, WHITE);
         p.label_within(b, &f.moved(0.0, 2.04, 0.002), "FreeRide", &t, 0.22);
         p.label_within(b, &f.moved(0.0, 1.54, 0.002), "MyRide", &t, 0.22);
@@ -717,7 +716,7 @@ fn information(b: &mut Builder, p: &Palette, l: Vec2, r: Vec2, level: usize) {
         let g = g.moved(u, 0.0, 0.037);
         let left = 0.18;
         p.logo(b, &g.moved(left + 0.1, 2.66, 0.0), Logo::OlderRed, 0.07);
-        let t = Text::new(Font::Black, 0.075, WHITE).align(Align::Left);
+        let t = Text::new(Font::Sans, 0.075, WHITE).align(Align::Left);
         p.label_within(b, &g.moved(left, 2.48, 0.0), "INFORMATION", &t, 0.8);
         // Map of the station.
         b.rect(
@@ -751,10 +750,23 @@ fn information(b: &mut Builder, p: &Palette, l: Vec2, r: Vec2, level: usize) {
         {
             let v = 1.33 - 0.085 * i as f32;
             p.label_within(b, &g.moved(left + 0.12, v, 0.0), text, &t, 0.74);
-            let at = g.moved(left + 0.04, v + 0.018, 0.001);
-            signs::arrow(b, p.painted(WHITE), &at, 0.07, 0.0);
+            arrow(b, p, &g.moved(left + 0.04, v + 0.018, 0.001), 0.035);
         }
     }
+}
+
+/// White arrow that points up, `h` meters tall on either side of the origin.
+fn arrow(b: &mut Builder, p: &Palette, f: &Frame, h: f32) {
+    let white = p.painted(WHITE);
+    b.rect(white, f, -h * 0.16, h * 0.16, -h, h * 0.3, 0.0);
+    b.tri(
+        white,
+        [
+            f.at(-h * 0.7, h * 0.1, 0.0),
+            f.at(h * 0.7, h * 0.1, 0.0),
+            f.at(0.0, h, 0.0),
+        ],
+    );
 }
 
 /// Red ring with a bar from the upper left.

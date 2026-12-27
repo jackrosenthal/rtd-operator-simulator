@@ -39,18 +39,10 @@
 Subsets of these typefaces are in `crates/procgen/fonts`, under the
 [SIL Open Font License](https://openfontlicense.org):
 
+- Liberation Sans Bold: Copyright 2012 Red Hat, Inc.
 - Overpass Bold: Copyright 2021 The Overpass Project Authors.
 - Bebas Neue: Copyright 2010 Dharma Type.
 - Lobster: Copyright 2010 The Lobster Project Authors.
-- Sign Din, a renamed subset of D-DIN Bold: Copyright 2017 Datto Inc.  The
-  license is in `SignDin-OFL.txt`.
-- Metropolis SemiBold, a subset: by Chris Simpson, dedicated to the public
-  domain in `Metropolis-UNLICENSE.txt`.
-
-Sign Sans, Sign Sans Heavy, Sign Sans Black, and Sign Sans Narrow in the same
-folder are derived from TeX Gyre Heros: Copyright 2006, 2009 for TeX Gyre
-extensions by B. Jackowski and J.M. Nowacki (on behalf of TeX users groups),
-under the GUST Font License.  `SignSans-LICENSE.txt` lists the changes.
 
 ## Lettering on cab displays
 

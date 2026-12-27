@@ -106,34 +106,21 @@ pub fn ribbed_floor() -> Image {
 
 /// Reddish-brown laminate, with the grain along x; 0.5 m on a side.
 pub fn wood() -> Image {
-    // Clouds, bands, grain, and pores: cells along and across, and strength.
-    const LAYERS: [(usize, usize, f32); 4] =
-        [(2, 3, 0.20), (2, 10, 0.18), (3, 38, 0.16), (18, 170, 0.16)];
     let mut rng = Noise::new(31);
-    let cells = LAYERS.map(|(along, across, _)| {
-        let mut cell = || rng.unit() - 0.5;
-        (0..along * across).map(|_| cell()).collect::<Vec<f32>>()
-    });
-    let near = |t: f32, n: usize| {
-        let p = t * n as f32;
-        let f = p.fract();
-        let i = p as usize;
-        (i % n, (i + 1) % n, f * f * (3.0 - 2.0 * f))
-    };
-    image(512, 512, |x, y| {
-        let u = x as f32 / 512.0;
-        let bend = 0.005 * (std::f32::consts::TAU * u).sin();
-        let v = (y as f32 / 512.0 + bend).rem_euclid(1.0);
-        let mut k = 1.0;
-        for ((along, across, strength), cell) in LAYERS.iter().zip(&cells) {
-            let (x0, x1, fx) = near(u, *along);
-            let (y0, y1, fy) = near(v, *across);
-            let row = |y: usize| {
-                let (a, b) = (cell[y * along + x0], cell[y * along + x1]);
-                a + (b - a) * fx
-            };
-            k += strength * (row(y0) + (row(y1) - row(y0)) * fy);
+    let phase: Vec<f32> = (0..24)
+        .map(|_| rng.unit() * std::f32::consts::TAU)
+        .collect();
+    image(256, 256, |x, y| {
+        let (u, v) = (x as f32 / 256.0, y as f32 / 256.0);
+        let tau = std::f32::consts::TAU;
+        let bend = 0.018 * (tau * u + phase[0]).sin() + 0.01 * (2.0 * tau * u + phase[1]).sin();
+        let mut g = 0.0;
+        for (k, shift) in phase.iter().enumerate().take(12).skip(1) {
+            let f = (k * 5) as f32;
+            g += (tau * f * (v + bend) + shift).sin() / (k as f32).sqrt();
         }
+        let fine = rng.unit() - 0.5;
+        let k = 1.0 + 0.045 * g + 0.10 * fine;
         hex(0x552a1e).map(|c| c * k)
     })
 }
@@ -252,7 +239,7 @@ fn draw() -> Signs {
         for item in items {
             a.circle(v2(x - size * 0.8, y - size * 0.45), size * 0.2, 0xffffff);
             for line in *item {
-                a.text(Face::Print, v2(x, y), Align::Left, size, 0xffffff, line);
+                a.text(Face::Condensed, v2(x, y), Align::Left, size, 0xffffff, line);
                 y += size * 1.7;
             }
             y += size * 0.9;
@@ -351,14 +338,7 @@ fn draw() -> Signs {
     add("bike_zone", 0.20, 0.23, 700.0, &|a| {
         let (green, white) = (0x4fb848, 0xffffff);
         a.fill(green);
-        a.label_in(
-            Face::Print,
-            v2(0.10, 0.034),
-            0.126,
-            0.0165,
-            white,
-            "BIKE ZONE",
-        );
+        a.label(v2(0.10, 0.034), 0.118, 0.0210, white, "BIKE ZONE");
         bullets(
             a,
             0.067,
@@ -388,30 +368,16 @@ fn draw() -> Signs {
         let black = include_str!("../../../../assets/liveries/rtd/current-red.svg")
             .replace("#CE0E2D", "#1a1a1a");
         a.svg(&black, v2(0.117, 0.2135), 0.0165);
-        a.label_in(
-            Face::Print,
-            v2(0.166, 0.2175),
-            0.046,
-            0.0068,
-            green,
-            "Bike-n-Ride",
-        );
+        a.label(v2(0.166, 0.2175), 0.046, 0.0068, green, "Bike-n-Ride");
     });
     add("bike_zone_b", 0.20, 0.28, 700.0, &|a| {
         let (blue, white) = (0x23378b, 0xffffff);
         a.fill(blue);
-        a.label_in(
-            Face::Print,
-            v2(0.10, 0.030),
-            0.140,
-            0.0150,
-            white,
-            "BIKE ZONE B",
-        );
+        a.label(v2(0.10, 0.030), 0.140, 0.0185, white, "BIKE ZONE B");
         bullets(
             a,
             0.062,
-            0.0047,
+            0.0062,
             &[
                 &[
                     "RTD is currently allowing passengers with",

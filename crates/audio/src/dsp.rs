@@ -264,13 +264,6 @@ impl Modes {
         out
     }
 
-    /// Silences every mode at once.
-    pub fn stop(&mut self) {
-        for m in &mut self.0 {
-            (m.y1, m.y2) = (0.0, 0.0);
-        }
-    }
-
     /// True once `settle` has cleared every mode.
     pub fn quiet(&self) -> bool {
         self.0.iter().all(|m| m.y1 == 0.0 && m.y2 == 0.0)

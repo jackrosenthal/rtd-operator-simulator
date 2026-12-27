@@ -1,6 +1,6 @@
-//! Curated TOML, the ads, and the pictures of the places, under `assets/`.
-//! Release builds embed the files; debug builds read them from the source tree.
-//! Paths are relative to `assets/`.
+//! Curated TOML and the ads under `assets/`.  Release builds embed the files;
+//! debug builds read them from the source tree.  Paths are relative to
+//! `assets/`.
 
 use anyhow::{Context, Result};
 use rust_embed::RustEmbed;
@@ -12,20 +12,15 @@ use crate::vehicle::VehicleSpec;
 #[folder = "../../assets"]
 #[include = "*.toml"]
 #[include = "liveries/ads/*.svg"]
-#[include = "menu/places/*.jpg"]
 struct Assets;
 
 pub fn exists(path: &str) -> bool {
     Assets::get(path).is_some()
 }
 
-pub fn bytes(path: &str) -> Result<Vec<u8>> {
-    let file = Assets::get(path).with_context(|| format!("no asset {path}"))?;
-    Ok(file.data.into_owned())
-}
-
 pub fn text(path: &str) -> Result<String> {
-    String::from_utf8(bytes(path)?).with_context(|| path.to_owned())
+    let file = Assets::get(path).with_context(|| format!("no asset {path}"))?;
+    String::from_utf8(file.data.into_owned()).with_context(|| path.to_owned())
 }
 
 /// Parses one file, e.g., `service/operating_rules.toml`.

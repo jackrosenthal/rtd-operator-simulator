@@ -172,7 +172,7 @@ fn sun(date: Date, time: f64) -> f64 {
 }
 
 /// Seconds of the service day for `H:MM`, `sunrise+10`, or `sunset-40`.
-pub fn moment(text: &str, date: Date) -> Result<f64> {
+fn moment(text: &str, date: Date) -> Result<f64> {
     let bad = || format!("{text} is not a time");
     let from_sun = |rest: &str, rises: bool| -> Result<f64> {
         let minutes: f64 = if rest.is_empty() {
@@ -404,8 +404,7 @@ impl Plan {
     }
 }
 
-/// Looks along a direction, given in radians left of east and above the horizon.
-pub fn heading(yaw: f64, pitch: f64) -> Quat {
+fn heading(yaw: f64, pitch: f64) -> Quat {
     (DQuat::from_rotation_z(yaw) * DQuat::from_rotation_y(-pitch)).as_quat()
 }
 

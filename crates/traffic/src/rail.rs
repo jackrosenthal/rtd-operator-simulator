@@ -32,8 +32,7 @@ const ENTER: f64 = 1700.0;
 const LEAVE: f64 = 1900.0;
 /// Meters of the longest train.
 const LONGEST: f64 = 110.0;
-/// Crossings and signals within this distance work, unless [`Config`] says
-/// more.
+/// Crossings and signals within this distance work.
 const RANGE: f64 = 1100.0;
 /// Between signals where stations and junctions are far apart.
 const LIGHT_SPACING: f64 = 900.0;
@@ -1245,13 +1244,12 @@ impl Traffic {
     fn enter_trains(&mut self) {
         let day = self.day.clone();
         let center = self.focus.truncate();
-        let farther = self.config.trains;
         for i in 0..self.vehicles.len() {
             let Role::Train(run) = &self.drivers[i].role else {
                 continue;
             };
             let v = run.vehicle;
-            let far = self.vehicles[i].front().truncate().distance(center) > LEAVE + farther;
+            let far = self.vehicles[i].front().truncate().distance(center) > LEAVE;
             let d = &self.drivers[i];
             // The map has one track where a terminal has two, so whoever lays
             // over makes room for the player.
@@ -1292,7 +1290,7 @@ impl Traffic {
             let Some((ghost, late)) = self.fleets[RTD].ghost(&day, v, self.time) else {
                 continue;
             };
-            if ghost.pos.truncate().distance(center) < ENTER + farther {
+            if ghost.pos.truncate().distance(center) < ENTER {
                 self.enter_train(&day, &ghost, late);
             }
             if let LegKind::Trip(k) = ghost.leg
@@ -1588,12 +1586,6 @@ impl Traffic {
         }
     }
 
-    /// Meters within which crossings work.  A change of [`Config::span`] must not
-    /// open gates in front of a train, so all crossings that trains reach count.
-    fn guarded(&self) -> f64 {
-        RANGE * self.config.span + self.config.trains
-    }
-
     /// Seconds until bars turn vertical for a train which calls now or has
     /// called; 0 for other signals.
     fn wait_at_bars(&self, ix: SignalIx) -> f64 {
@@ -1602,7 +1594,7 @@ impl Traffic {
         };
         let s = &self.rail.sites[site as usize];
         // No train can call a crossing which does not work.
-        if s.center.distance(self.focus.truncate()) > self.guarded() {
+        if s.center.distance(self.focus.truncate()) > RANGE {
             return 0.0;
         }
         if !s.state.active {
@@ -1653,7 +1645,6 @@ impl Traffic {
 
     fn run_crossings(&mut self) {
         let (now, center) = (self.time, self.focus.truncate());
-        let range = self.guarded();
         let opening = self.opening();
         let mut eta: FxHashMap<u32, (f64, bool)> = FxHashMap::default();
         for t in &self.rail.trains {
@@ -1680,7 +1671,7 @@ impl Traffic {
         }
         self.rail.crossings.clear();
         for (k, s) in self.rail.sites.iter_mut().enumerate() {
-            if s.center.distance(center) > range {
+            if s.center.distance(center) > RANGE {
                 s.state.active = false;
                 s.state.gates = 0.0;
                 s.since = f64::NEG_INFINITY;
@@ -1735,13 +1726,12 @@ impl Traffic {
 
     fn show_signals(&mut self) {
         let center = self.focus.truncate();
-        let range = RANGE * self.config.span;
         let day = self.day.clone();
         let mut out = std::mem::take(&mut self.rail.signals);
         out.clear();
         for i in 0..self.rail.posts.len() {
             let p = &self.rail.posts[i];
-            if p.position.truncate().distance(center) > range {
+            if p.position.truncate().distance(center) > RANGE {
                 continue;
             }
             let (kind, position, heading) = (p.kind, p.position, p.heading);
@@ -1929,7 +1919,7 @@ impl Traffic {
                 let gap = c - site.radius - 8.0 - x;
                 if gap > 0.0
                     && gap < sight
-                    && site.center.distance(self.focus.truncate()) < self.guarded()
+                    && site.center.distance(self.focus.truncate()) < RANGE
                     && site.state.gated
                     && site.state.gates < 1.0
                 {

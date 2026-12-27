@@ -227,8 +227,6 @@ pub struct Fleet {
     asleep: Vec<f64>,
     /// Vehicles simulated now.
     pub active: FxHashMap<VehicleIx, VehicleId>,
-    /// See [`Traffic::expect_riders`].
-    pub expected: FxHashMap<(VehicleIx, usize, usize), f64>,
 }
 
 impl Fleet {
@@ -244,7 +242,6 @@ impl Fleet {
             delays: FxHashMap::default(),
             drift: FxHashMap::default(),
             active: FxHashMap::default(),
-            expected: FxHashMap::default(),
         }
     }
 
@@ -589,7 +586,6 @@ impl Traffic {
 
     fn manage_buses(&mut self, f: usize, world: &World) {
         let day = self.fleets[f].day.clone();
-        let farther = self.config.buses;
         // Look at a tenth of the vehicles in each step.
         let (part, parts) = if self.opening() {
             (0, 1)
@@ -612,7 +608,7 @@ impl Traffic {
                 continue;
             };
             // Neither the bus nor the player covers the distance sooner.
-            let away = ghost.pos.truncate().distance(self.focus.truncate()) - ENTER - farther;
+            let away = ghost.pos.truncate().distance(self.focus.truncate()) - ENTER;
             self.fleets[f].asleep[v.ix()] = self.time + (away - 500.0).max(0.0) / 60.0;
             self.enter(f, world, &ghost, late);
         }
@@ -626,7 +622,7 @@ impl Traffic {
             }
             let (v, late) = (run.vehicle, run.late);
             let players = f == RTD && self.players(v);
-            let far = self.vehicles[i].front().truncate().distance(center) > LEAVE + farther;
+            let far = self.vehicles[i].front().truncate().distance(center) > LEAVE;
             if (far || players) && !self.drivers[i].leaving {
                 self.drivers[i].leaving = true;
                 if players {
@@ -661,8 +657,7 @@ impl Traffic {
         let day = self.fleets[f].day.clone();
         let net = &day.schedule.net;
         let center = self.focus.truncate();
-        let enter = ENTER + self.config.buses;
-        let far = |p: DVec3| p.truncate().distance(center) > enter;
+        let far = |p: DVec3| p.truncate().distance(center) > ENTER;
         let v = ghost.vehicle;
         let vehicle = day.vehicle(v);
         let shape = |trip: u16| {
@@ -1442,8 +1437,6 @@ impl Traffic {
         let stop_at = |k: usize| stops[k].dist as f64;
         let track = run.track.clone();
         let place = |k: usize| track.stand(stop_at(k));
-        let (who, trip, calls) = (run.vehicle, run.trip, &self.fleets[run.fleet].expected);
-        let expected = |k: usize| calls.get(&(who, trip, k)).copied();
         let mut pace = 1.0;
         let mut stop;
         let mut open = false;
@@ -1464,7 +1457,6 @@ impl Traffic {
                 if gap < 80.0 && run.skip != Some(k) {
                     // Most stops have nobody waiting on most trips.
                     let quiet = d.rng.random::<f64>() < 0.45;
-                    let quiet = expected(k).map_or(quiet, |s| s <= 0.0);
                     if quiet && !stops[k].timepoint && !last && k > 0 {
                         run.phase = Phase::Toward(k + 1);
                         run.skip = None;
@@ -1482,8 +1474,7 @@ impl Traffic {
                     let dwell = if gap < -2.0 {
                         0.0
                     } else {
-                        let usual = 6.0 + d.rng.random::<f64>().powi(2) * 32.0;
-                        expected(k).unwrap_or(usual)
+                        6.0 + d.rng.random::<f64>().powi(2) * 32.0
                     };
                     run.phase = if last {
                         Phase::Unloading(time + 20.0 + dwell)

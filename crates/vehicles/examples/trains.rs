@@ -11,9 +11,7 @@ use rtd_core::vehicle::{Controls, VehicleClass, VehicleSpec, VehicleState};
 use rtd_render::*;
 use rtd_vehicles::bus::Detail;
 use rtd_vehicles::rail;
-use rtd_vehicles::{
-    Animator, Identity, Level, Placed, Scheme, Signals, Uploaded, VehicleModel, operate,
-};
+use rtd_vehicles::{Animator, Identity, Level, Placed, Scheme, Signals, Uploaded, VehicleModel};
 
 mod studio;
 use studio::look;
@@ -34,9 +32,6 @@ struct Args {
     sky: studio::Sky,
     #[arg(long)]
     open: bool,
-    /// Sets a control of the cab, e.g., `cab_door=1`.
-    #[arg(long, value_parser = setting)]
-    set: Vec<(String, f32)>,
     /// Added to the names of the images.
     #[arg(long, default_value = "")]
     tag: String,
@@ -63,11 +58,6 @@ struct Args {
     data: DataArgs,
     #[command(flatten)]
     gpu: GpuArgs,
-}
-
-fn setting(s: &str) -> Result<(String, f32)> {
-    let (name, position) = s.split_once('=').context("not name=position")?;
-    Ok((name.into(), position.parse()?))
 }
 
 fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
@@ -223,7 +213,7 @@ fn main() -> Result<()> {
     }
     let open = if args.open { 1.0 } else { 0.0 };
     let bend = args.bend.to_radians();
-    let mut controls = Controls {
+    let controls = Controls {
         headlights: args.sky.night,
         high_beams: args.sky.high,
         interior_lights: true,
@@ -241,9 +231,6 @@ fn main() -> Result<()> {
             ..Default::default()
         };
         let mut signals = Signals::default();
-        for (name, position) in &args.set {
-            operate(name, *position, &mut controls, &mut signals);
-        }
         signals.readings.insert("pantograph".into(), args.wire);
         rail::end_lamps(&mut signals, spec.class, i, args.cars);
         let turned = rail::turned(spec.class, i);

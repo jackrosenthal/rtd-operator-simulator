@@ -1184,7 +1184,7 @@ impl Cab<'_> {
 
     /// Dispatch telephone, hung over a cradle.  `at` is the middle of the
     /// handset, 0.056 m in front of the wall behind the cradle.  `turn` is
-    /// the angle from straight back, away from the operator's window.
+    /// the angle from straight back toward the middle of the bus.
     pub fn handset(&mut self, at: Vec3, turn: f32) {
         let c = self.place.at(at.x, at.y, at.z);
         let xf = Affine3A::from_rotation_translation(

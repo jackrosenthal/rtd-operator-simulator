@@ -14,7 +14,6 @@ use crate::palette::{Mat, Noise, texture_scale};
 use crate::parts::{shift, turn_z, v2, v3};
 use crate::patch::{Flat, Patch};
 use crate::region::{Region, rounded_rect};
-use crate::skin::SideLayout;
 
 pub const STAINLESS: u32 = 0xe4e4e4;
 const FITTING: u32 = 0x7d8184;
@@ -149,19 +148,6 @@ impl Seating {
                 width: 0.445,
             });
         }
-    }
-
-    /// Floor points below the aisle seats of the transverse pairs, each with the
-    /// number of the row on that side.
-    pub fn rows(&self) -> impl Iterator<Item = (usize, Vec3)> + '_ {
-        let mut count = [0; 2];
-        let aisle = |p: &&Place| p.loop_grip && !p.seat.window;
-        self.places.iter().filter(aisle).map(move |p| {
-            let at = p.seat.pos;
-            let n = &mut count[usize::from(at.y > 0.0)];
-            *n += 1;
-            (*n - 1, at)
-        })
     }
 
     /// Row across the rear, facing forward.
@@ -575,13 +561,6 @@ pub fn pole(b: &mut Builder, points: &[Vec3], bend: f32) {
     b.rail(points);
 }
 
-/// Pole clamped to the grip of a seat or a barrier at the first point.
-pub fn grip_pole(b: &mut Builder, points: &[Vec3], bend: f32) {
-    let foot = points[0];
-    fitting(b, foot - Vec3::Z * 0.05, foot + Vec3::Z * 0.10, 0.028);
-    pole(b, points, bend);
-}
-
 /// Gray sleeve that joins a pole to a rail, a loop, or the ceiling.
 pub fn fitting(b: &mut Builder, a: Vec3, c: Vec3, radius: f32) {
     if b.detail < 0.35 {
@@ -604,29 +583,26 @@ pub fn fitting(b: &mut Builder, a: Vec3, c: Vec3, radius: f32) {
     );
 }
 
-/// Gray loop which hangs `length` below a rail or a ceiling at `at`.
-pub fn strap(b: &mut Builder, at: Vec3, length: f32) {
-    b.rail(&[at + v3(0.0, -0.04, -length), at + v3(0.0, 0.04, -length)]);
+/// Loop strap below a rail at `at`.
+pub fn strap(b: &mut Builder, at: Vec3) {
+    b.rail(&[at + v3(-0.03, 0.0, -0.24), at + v3(0.03, 0.0, -0.24)]);
     if b.detail < 0.35 {
         return;
     }
     b.within(Affine3A::from_translation(at), |b| {
-        b.set(Mat::Steel, STAINLESS);
-        b.block(v3(-0.012, -0.022, -0.045), v3(0.012, 0.022, 0.020), 0.005);
+        b.set(Mat::Matte, 0x1d1e20);
+        b.block(v3(-0.013, -0.019, -0.15), v3(0.013, 0.019, 0.022), 0.004);
         let path = fillet(
             &[
-                v3(0.0, 0.0, -0.035),
-                v3(0.0, -0.058, -0.78 * length),
-                v3(0.0, -0.042, -length),
-                v3(0.0, 0.042, -length),
-                v3(0.0, 0.058, -0.78 * length),
-                v3(0.0, 0.0, -0.035),
+                v3(0.0, 0.0, -0.14),
+                v3(-0.055, 0.0, -0.24),
+                v3(0.055, 0.0, -0.24),
+                v3(0.0, 0.0, -0.14),
             ],
-            0.045,
+            0.02,
             4,
         );
-        b.set(Mat::Matte, 0x8f918f);
-        b.tube(&path, 0.007, 8);
+        b.tube(&path, 0.009, 8);
     });
 }
 
@@ -750,18 +726,6 @@ pub fn wheelchair_barrier(b: &mut Builder, side: f32) {
         v3(0.10, inner + 0.05, 0.36),
         0.01,
     );
-}
-
-/// Grip on top of a [`wheelchair_barrier`], toward the aisle.
-pub fn barrier_grip(b: &mut Builder, side: f32) {
-    let at = |y: f32, z: f32| v3(-0.004, side * y, z);
-    let path = [
-        at(-0.38, 0.97),
-        at(-0.36, 1.15),
-        at(-0.04, 1.15),
-        at(-0.02, 0.97),
-    ];
-    pole(b, &path, 0.08);
 }
 
 /// Belt webbing between two points, facing +x.
@@ -1183,18 +1147,6 @@ pub fn overhead_rail(b: &mut Builder, x: [f32; 2], y: f32, z: f32, ceiling: f32)
     }
 }
 
-/// Arm from an overhead rail to the wall, at the post behind a window which is
-/// nearest to `s`.
-pub fn rail_arm(b: &mut Builder, side: &SideLayout, s: f32, y: f32, z: f32, wall: f32) {
-    let posts = side.windows.iter().map(|w| w.max.x + 0.04);
-    let Some(post) = posts.min_by(|a, c| (a - s).abs().total_cmp(&(c - s).abs())) else {
-        return;
-    };
-    let at = v3(-post, y, z);
-    pole(b, &[at, at.with_y(wall)], 0.0);
-    fitting(b, at - Vec3::X * 0.035, at + Vec3::X * 0.035, 0.026);
-}
-
 type Signs = (Image, HashMap<&'static str, (Uv, Vec2)>);
 
 static SIGNS: LazyLock<Signs> = LazyLock::new(draw_signs);
@@ -1250,10 +1202,10 @@ fn cash_fares(a: &mut Art) {
     a.svg(LOGO, v2(0.0105, 0.0105), 0.0190);
     for dx in [0.0, 0.0003] {
         a.text(
-            Face::Print,
+            Face::Regular,
             v2(0.0365 + dx, 0.0215),
             Align::Left,
-            0.0088,
+            0.0092,
             0x17181a,
             "CASH FARES",
         );
@@ -1308,10 +1260,10 @@ fn cash_fares(a: &mut Art) {
     for (k, line) in FARE_TERMS.iter().enumerate() {
         let y = 0.1205 + 0.0055 * k as f32;
         a.text(
-            Face::Print,
+            Face::Regular,
             v2(0.010, y),
             Align::Left,
-            0.0026,
+            0.0029,
             0x5a5d6b,
             line,
         );
@@ -1500,16 +1452,14 @@ fn draw_signs() -> Signs {
     let two = |a: &mut Art, bg: u32, top: (&str, u32), low: (&str, u32)| {
         a.fill(bg);
         let s = a.size;
-        a.label_in(
-            Face::Narrow,
+        a.label(
             v2(s.x * 0.5, s.y * 0.30),
             s.x * 0.92,
             s.y * 0.30,
             top.1,
             top.0,
         );
-        a.label_in(
-            Face::Narrow,
+        a.label(
             v2(s.x * 0.5, s.y * 0.72),
             s.x * 0.92,
             s.y * 0.26,
@@ -1535,23 +1485,9 @@ fn draw_signs() -> Signs {
     });
     add("caution", 0.110, 0.080, 600.0, &|a| {
         a.fill(0xf0701c);
-        a.label_in(
-            Face::Narrow,
-            v2(0.055, 0.026),
-            0.090,
-            0.020,
-            0x17181a,
-            "CAUTION",
-        );
+        a.label(v2(0.055, 0.026), 0.090, 0.020, 0x17181a, "CAUTION");
         a.rect(v2(0.006, 0.041), v2(0.104, 0.0425), 0x17181a);
-        a.label_in(
-            Face::Narrow,
-            v2(0.055, 0.060),
-            0.090,
-            0.020,
-            0x17181a,
-            "CUIDADO",
-        );
+        a.label(v2(0.055, 0.060), 0.090, 0.020, 0x17181a, "CUIDADO");
     });
     add("plate", 0.150, 0.135, 500.0, &|a| {
         a.fill(0xc9cacb);
@@ -1579,7 +1515,7 @@ fn draw_signs() -> Signs {
         let p = |x: f32, y: f32| v2(x, y) * (0.28 / 990.0);
         let line = |a: &mut Art, x: f32, y: f32, height: f32, color: u32, text: &str| {
             let height = height * (0.28 / 990.0);
-            a.text(Face::Print, p(x, y), Align::Left, height, color, text);
+            a.text(Face::Regular, p(x, y), Align::Left, height, color, text);
         };
         // `x` and `y` are the hub of the front wheel, at the left.
         let bike = |a: &mut Art, x: f32, y: f32, color: u32| {
@@ -1616,14 +1552,7 @@ fn draw_signs() -> Signs {
             (110.0, 160.0),
         ];
         a.line(&rider.map(|(x, y)| p(x, y)), 0.0022, white);
-        a.label_in(
-            Face::Print,
-            p(570.0, 122.0),
-            0.208,
-            0.0150,
-            white,
-            "BIKE PARKING ZONE",
-        );
+        a.label(p(570.0, 122.0), 0.208, 0.0150, white, "BIKE PARKING ZONE");
         a.rect(p(53.0, 234.0), p(711.0, 655.0), white);
         a.label(
             p(382.0, 275.0),
@@ -1702,7 +1631,7 @@ fn draw_signs() -> Signs {
         for (i, c) in text.chars().enumerate() {
             let y = p * (i as f32 + 1.1);
             a.text(
-                Face::Sign,
+                Face::Regular,
                 v2(a.size.x * 0.5, y),
                 Align::Center,
                 p * 0.66,
@@ -1723,7 +1652,7 @@ fn draw_signs() -> Signs {
         let p = a.size.y / 15.6;
         for (i, c) in text.chars().enumerate() {
             a.text(
-                Face::Sign,
+                Face::Regular,
                 v2(0.025, p * (i as f32 + 1.1)),
                 Align::Center,
                 p * 0.62,
@@ -2085,22 +2014,8 @@ fn draw_signs() -> Signs {
     add("welcome", 0.40, 0.13, 420.0, &|a| {
         a.fill(0xe8872a);
         a.rect(v2(0.006, 0.006), v2(0.394, 0.064), 0x17181a);
-        a.label_in(
-            Face::Narrow,
-            v2(0.20, 0.036),
-            0.36,
-            0.040,
-            0xf0b61e,
-            "WATCH YOUR STEP",
-        );
-        a.label_in(
-            Face::Narrow,
-            v2(0.20, 0.098),
-            0.36,
-            0.044,
-            0x17181a,
-            "WELCOME ABOARD",
-        );
+        a.label(v2(0.20, 0.036), 0.36, 0.040, 0xf0b61e, "WATCH YOUR STEP");
+        a.label(v2(0.20, 0.098), 0.36, 0.044, 0x17181a, "WELCOME ABOARD");
     });
     add("refrain", 0.22, 0.32, 420.0, &|a| {
         a.fill(0x17181a);

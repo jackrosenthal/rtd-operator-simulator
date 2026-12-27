@@ -19,7 +19,6 @@ pub mod hull;
 pub mod lrv;
 mod lrv_cab;
 mod lrv_cabin;
-mod lrv_door;
 mod panels;
 mod pantograph;
 mod truck;

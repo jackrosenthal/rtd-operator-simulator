@@ -3,9 +3,9 @@
 use glam::{Vec2, Vec3};
 use rtd_core::world::{PropKind, RoadClass};
 
-use super::{Call, Stop, signs};
+use super::{Call, Stop};
 use crate::buildings::district::{District, district};
-use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb};
+use crate::kit::{Builder, Color, Frame, Rng, WHITE, rgb};
 use crate::palette::{Align, Font, Logo, Palette, Text};
 use crate::props::{Item, Site, face, galvanized, rounded};
 
@@ -231,13 +231,11 @@ fn the_ride(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
     let (r0, r1) = span(side, near + 0.066, far - 0.007);
     let panel = rounded([r0, 0.008, r1, HEIGHT - 0.008], [0.03; 4]);
     face(b, p.sheeted(MAROON), &f.moved(0.0, 0.0, 0.001), &panel);
-    let t = Text::new(Font::Sans, 0.064, WHITE)
-        .align(Align::Left)
-        .track(0.05);
+    let t = Text::new(Font::Sans, 0.062, WHITE).align(Align::Left);
     let print = f.moved(0.0, 0.0, -0.003);
     p.label_within(b, &upward(&print, r0 + 0.081, 0.018), "The Ride", &t, 0.42);
     let c = r1 - 0.071;
-    bus(b, p, &f.moved(c, 0.317, 0.002), 0.1, false, plain(p));
+    bus(b, p, &f.moved(c, 0.317, 0.002), 0.1, false);
     // Decals shrink when a stop has many.
     let routes = &stop.routes[..stop.routes.len().min(6)];
     let step = (0.3 / routes.len().max(1) as f32).min(0.054);
@@ -252,7 +250,7 @@ fn the_ride(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
         [u - 0.019, 0.142, u + 0.019, 0.305],
         0.002,
     );
-    let t = Text::new(Font::Sans, 0.027, BLACK).track(0.12);
+    let t = Text::new(Font::Sans, 0.027, BLACK);
     p.label_within(b, &downward(&print, u - 0.0135, 0.2235), &stop.id, &t, 0.14);
     bolts(b, p, f, side, BOLTS);
 }
@@ -274,18 +272,11 @@ fn my_stop(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
         [r1 - 0.142, 0.374, r1 - 0.018, 0.422],
         0.002,
     );
-    let n = Text::new(Font::Sans, 0.031, BLACK).track(0.06);
+    let n = Text::new(Font::Sans, 0.031, BLACK);
     p.label_within(b, &print.moved(r1 - 0.08, 0.383, 0.0), &stop.id, &n, 0.112);
     let big = Text::new(Font::Sans, 0.07, WHITE).align(Align::Left);
     p.label_within(b, &downward(&print, r0 + 0.02, 0.362), "STOP", &big, 0.222);
-    bus(
-        b,
-        p,
-        &f.moved(r0 + 0.055, 0.03, 0.002),
-        0.074,
-        true,
-        plain(p),
-    );
+    bus(b, p, &f.moved(r0 + 0.055, 0.03, 0.002), 0.074, true);
     let small = Text::new(Font::Sans, 0.011, WHITE).align(Align::Right);
     let large = Text::new(Font::Sans, 0.0155, WHITE).align(Align::Right);
     for (row, v, t) in [
@@ -320,9 +311,9 @@ fn list(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
         0.026,
     );
     let print = f.moved((r0 + r1) / 2.0, 0.0, -0.003);
-    let t = Text::new(Font::Black, 0.044, WHITE).track(0.03);
+    let t = Text::new(Font::Sans, 0.044, WHITE);
     p.label_within(b, &print.moved(0.0, h - 0.108, 0.0), "ROUTES", &t, 0.29);
-    let name = Text::new(Font::Black, 0.029, WHITE);
+    let name = Text::new(Font::Sans, 0.029, WHITE);
     let small = Text::new(Font::Sans, 0.0135, WHITE);
     for (i, call) in stop.routes.iter().take(11).enumerate() {
         let v = h - 0.12 - i as f32 * 0.078;
@@ -373,9 +364,7 @@ fn downtown(b: &mut Builder, p: &Palette, f: &Frame, stop: &Stop) {
         &f.moved(0.0, 0.0, 0.001),
         &rounded([-u + 0.012, 0.4, -0.012, 0.785], [0.012; 4]),
     );
-    let ride = Text::new(Font::Sans, 0.066, WHITE)
-        .align(Align::Left)
-        .track(0.04);
+    let ride = Text::new(Font::Sans, 0.066, WHITE).align(Align::Left);
     p.label_within(
         b,
         &upward(&print, -u + 0.092, 0.415),
@@ -383,7 +372,7 @@ fn downtown(b: &mut Builder, p: &Palette, f: &Frame, stop: &Stop) {
         &ride,
         0.355,
     );
-    bus(b, p, &f.moved(-0.068, 0.6, 0.002), 0.092, false, plain(p));
+    bus(b, p, &f.moved(-0.068, 0.6, 0.002), 0.092, false);
     if stop.routes.len() >= 5 {
         let r = [-u + 0.012, 0.245, -0.012, 0.392];
         b.panel(p.sheeted(BLACK), f, r, 0.001);
@@ -419,22 +408,11 @@ fn downtown(b: &mut Builder, p: &Palette, f: &Frame, stop: &Stop) {
     p.label(b, &print.moved(u - 0.02, 0.018, 0.0), "303.299.6000", &t);
 }
 
-/// Colors of the bus on red signs.
-fn plain(p: &Palette) -> [Skin; 2] {
-    [WHITE, MAROON].map(|c| p.sheeted(c))
-}
-
-/// Front of a bus in the first of two colors, `w` meters wide, standing on the frame's origin.
+/// Front of a bus in white, `w` meters wide, standing on the frame's origin.
 /// RTD's logo can take the place of the windshield.
-pub(super) fn bus(
-    b: &mut Builder,
-    p: &Palette,
-    f: &Frame,
-    w: f32,
-    logo: bool,
-    [white, dark]: [Skin; 2],
-) {
+fn bus(b: &mut Builder, p: &Palette, f: &Frame, w: f32, logo: bool) {
     let u = w / 2.0;
+    let (white, dark) = (p.sheeted(WHITE), p.sheeted(MAROON));
     let body = rounded(
         [-u, w * 0.14, u, w * 1.27],
         [w * 0.05, w * 0.05, w * 0.1, w * 0.1],
@@ -505,15 +483,35 @@ pub(super) fn blade(
     gate: &str,
     stop: Option<&Stop>,
 ) {
+    let black = p.painted(BLACK);
     let f = Frame::facing(o, heading);
-    let (w, h) = (0.42, 0.98);
-    let calls = stop.map_or(&[][..], |s| &s.routes);
-    let id = stop.map(|s| s.id.as_str());
+    let (w, h) = (0.44, 0.98);
     for (f, side) in [(f, 1.0f32), (f.flipped(), -1.0)] {
         let (u0, u1) = span(side, 0.06, 0.06 + w);
-        let f = f.moved(0.0, 0.0, 0.012);
-        signs::gate(near, p, &f, [u0, u1, h], gate, calls, id, true);
-        signs::gate(far, p, &f, [u0, u1, h], gate, calls, id, false);
+        let mid = (u0 + u1) / 2.0;
+        for b in [&mut *near, &mut *far] {
+            b.rect(p.sheeted(rgb(0x8d9294)), &f, u0, u1, 0.0, h, 0.012);
+            b.rect(black, &f, u0 + 0.01, u1 - 0.01, 0.01, h - 0.01, 0.014);
+        }
+        let c = f.moved(mid, 0.0, 0.016);
+        let t = Text::new(Font::Sans, 0.07, WHITE).align(Align::Center);
+        p.label(near, &c.moved(0.0, h - 0.12, 0.0), "GATE", &t);
+        let size = if gate.len() > 1 { 0.21 } else { 0.32 };
+        let big = Text::new(Font::Sans, size, WHITE).align(Align::Center);
+        for b in [&mut *near, &mut *far] {
+            p.label_within(b, &c.moved(0.0, h - 0.17 - size, 0.0), gate, &big, w - 0.06);
+        }
+        near.rect(p.sheeted(WHITE), &c, -0.18, 0.18, h - 0.525, h - 0.52, 0.0);
+        let bold = Text::new(Font::Sans, 0.06, WHITE).align(Align::Center);
+        let small = Text::new(Font::Sans, 0.032, WHITE).align(Align::Center);
+        let mut v = h - 0.6;
+        for call in stop.iter().flat_map(|s| s.routes.iter()).take(3) {
+            p.label_within(near, &c.moved(0.0, v, 0.0), &call.route, &bold, w - 0.08);
+            let place = title(&call.headsign);
+            p.label_within(near, &c.moved(0.0, v - 0.05, 0.0), &place, &small, w - 0.06);
+            v -= 0.125;
+        }
+        p.logo(near, &c.moved(0.13, 0.055, 0.0), Logo::OlderRed, 0.045);
     }
 }
 

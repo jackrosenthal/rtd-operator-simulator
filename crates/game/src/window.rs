@@ -76,7 +76,7 @@ pub fn run(config: Config, dir: PathBuf, benchmark: Option<PathBuf>) -> Result<(
 /// Passes a key on to the game, unless a menu took the key.
 pub fn key(game: &mut Game, code: KeyCode, pressed: bool, taken: bool) {
     // Tab moves the focus between widgets only in menus.
-    if !taken || game.playing() || game.flying() {
+    if !taken || game.playing() {
         game.input.key(code, pressed);
     }
 }
@@ -162,8 +162,7 @@ impl Open {
         if self.benchmark.is_some() {
             return 0;
         }
-        let away = !self.game.playing() && !self.game.flying();
-        if !self.focused && away && !self.game.opening() {
+        if !self.focused && !self.game.playing() && !self.game.opening() {
             return 5;
         }
         let limit = self.game.frame_limit();
@@ -343,8 +342,6 @@ impl ApplicationHandler for App {
                 };
                 if o.game.playing() {
                     o.game.view_mut().rig.zoom(notches);
-                } else if o.game.flying() {
-                    o.game.explore.wheel += notches;
                 }
             }
             WindowEvent::RedrawRequested => {

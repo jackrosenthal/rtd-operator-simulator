@@ -27,7 +27,7 @@ use super::outdoors::Outdoors;
 use crate::sim::{PLAYER, Sim};
 
 const REACH: f64 = 250.0;
-/// Usual meters within which passersby show.
+/// Passersby show within this distance, the nearest ones first.
 const PASSING: f64 = 160.0;
 const PASSERSBY: usize = 90;
 /// Passersby of one kind share this many bodies.
@@ -96,8 +96,6 @@ pub struct People {
     crowd: Crowd,
     /// Above 1 with cheaper graphics, which show fewer passersby.
     pub thrift: f32,
-    /// Meters within which passersby show, the nearest ones first.
-    pub passing: f64,
     known: FxHashMap<RiderId, Known>,
     /// Passersby, and the frame which each walks in.
     walkers: FxHashMap<u64, DVec3>,
@@ -123,7 +121,6 @@ impl People {
             tailor: tailor.map(Arc::new),
             crowd: Crowd::new(),
             thrift: 1.0,
-            passing: PASSING,
             known: FxHashMap::default(),
             walkers: FxHashMap::default(),
             guests: Vec::new(),
@@ -144,7 +141,6 @@ impl People {
             tailor: self.tailor.clone(),
             crowd: Crowd::new(),
             thrift: self.thrift,
-            passing: PASSING,
             known: FxHashMap::default(),
             walkers: FxHashMap::default(),
             guests: Vec::new(),
@@ -329,8 +325,7 @@ impl People {
         let near: Vec<&Bystander> = near.collect();
         let day = i64::from(rtd_schedule::calendar::ymd(out.date));
         let now = day * 1440 + (out.time / 60.0) as i64;
-        // At a faster pace, whoever watches expects people to come and go.
-        if out.pace > 1.0 || !near.iter().any(|b| b.pos.distance(eye) < SEEN) {
+        if !near.iter().any(|b| b.pos.distance(eye) < SEEN) {
             self.visit = None;
         }
         let minute = *self.visit.get_or_insert(now);
@@ -441,10 +436,9 @@ impl People {
         let mut walkers: Vec<(f64, &Walker)> = traffic
             .walkers()
             .iter()
-            .chain(out.patrons)
             .filter(|w| w.presence > 0.3 && (w.position - eye).dot(ahead) >= 0.0)
             .map(|w| (w.position.distance(eye), w))
-            .filter(|w| w.0 < self.passing)
+            .filter(|w| w.0 < PASSING)
             .collect();
         walkers.sort_by(|a, b| a.0.total_cmp(&b.0));
         walkers.truncate((PASSERSBY as f32 / self.thrift.max(1.0)) as usize);

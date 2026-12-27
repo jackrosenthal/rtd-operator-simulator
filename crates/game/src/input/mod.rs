@@ -209,36 +209,6 @@ impl Input {
         taken
     }
 
-    /// Whether one of these buttons was pressed since the last call.  Their
-    /// commands do not run.
-    pub fn take(&mut self, buttons: &[Button]) -> bool {
-        let before = self.pressed.len();
-        self.pressed.retain(|b| !buttons.contains(b));
-        self.pressed.len() < before
-    }
-
-    pub fn down(&self, button: Button) -> bool {
-        self.held.contains(&button)
-    }
-
-    /// A stick of whichever gamepad moves the most, from -1 to 1.
-    pub fn stick(&self, axis: gilrs::Axis) -> f32 {
-        self.most(Source::Pad(axis))
-    }
-
-    /// A trigger, from 0 to 1.
-    pub fn trigger(&self, button: gilrs::Button) -> f32 {
-        self.most(Source::Trigger(button))
-    }
-
-    fn most(&self, source: Source) -> f32 {
-        let all = self.raw.iter().filter(|(k, _)| k.1 == source);
-        let most = all
-            .map(|(_, &v)| v)
-            .max_by(|a, b| a.abs().total_cmp(&b.abs()));
-        most.unwrap_or(0.0)
-    }
-
     pub fn held(&self, bindings: &Bindings, command: Command) -> bool {
         bindings
             .buttons

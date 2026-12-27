@@ -2,7 +2,7 @@
 //! trains on the way.  One shot plays while the next one loads.
 
 mod power;
-pub mod shots;
+mod shots;
 pub mod still;
 pub mod strip;
 
@@ -767,11 +767,8 @@ fn around<'a>(
         date: plan.date,
         weather: &plan.weather,
         time: plan.start,
-        pace: 1.0,
-        pulse: plan.start,
         world: Some(world),
         traffic: None,
-        patrons: &[],
         tick: 0.0,
         own: None,
     }

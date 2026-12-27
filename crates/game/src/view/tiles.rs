@@ -164,8 +164,6 @@ struct Dressing {
 
 struct Entry {
     tile: Arc<LoadedTile>,
-    /// Elevation of the highest roof.
-    top: f64,
     ground: Option<Owned>,
     scenery: Option<Dressing>,
     /// Where cars park.  The same at every detail.
@@ -477,7 +475,6 @@ impl Tiles {
                     let id = tile.id();
                     self.unload(scene, id);
                     let entry = Entry {
-                        top: top(&tile.tile),
                         tile,
                         ground: None,
                         scenery: None,
@@ -519,7 +516,7 @@ impl Tiles {
                     && away(*id, eye) < WATCHED
                 {
                     s.signals
-                        .update(scene, &stock.library, traffic, out.pulse, dt);
+                        .update(scene, &stock.library, traffic, out.time, dt);
                 }
             }
         }
@@ -722,7 +719,7 @@ impl Tiles {
             .count()
             .saturating_sub(1) as u32;
         let fresh = (self.winter.0.snow * 9.0).min(0.9);
-        let up = self.up(&stock, eye);
+        let up = self.height - f64::from(stock.backdrop.ground(eye));
         let doubled = (up / HIGH).log2().ceil().clamp(0.0, 12.0) as u32;
         // The way of a camera on a path may leave the tile.
         let above = self.path.is_empty().then(|| HIGH * f64::from(1 << doubled));
@@ -749,11 +746,6 @@ impl Tiles {
                 .upload_close_lods(&far.lods, 1);
             Product::Horizon((mesh, far.origin, false, "horizon"), season, dress)
         });
-    }
-
-    /// Meters from the ground to the camera.
-    fn up(&self, stock: &Stock, eye: DVec2) -> f64 {
-        self.height - f64::from(stock.backdrop.ground(eye))
     }
 
     /// Meters within which the ground has the fine pavement, and the levels
@@ -784,14 +776,8 @@ impl Tiles {
         for &id in self.entries.keys() {
             ranges.insert(id, self.range(id, eye));
         }
-        // A camera on a path keeps the detail for the lowest part of the path.
-        let up = if self.path.is_empty() {
-            self.up(&stock, eye).max(0.0)
-        } else {
-            0.0
-        };
         for (&id, e) in &mut self.entries {
-            let d = ranges[&id].hypot(up);
+            let d = ranges[&id];
             let cover = (d < drifts[2]).then(|| choose(e.winter.1, d, [drifts[0], drifts[1]]));
             if e.winter != (self.winter.1, cover) {
                 e.winter = (self.winter.1, cover);
@@ -802,7 +788,6 @@ impl Tiles {
                 e.paved = Some(paved);
                 grounds.push((d, id, paved, e.tile.clone()));
             }
-            let d = ranges[&id].hypot(up.min((self.height - e.top).max(0.0)));
             let detail = choose(e.asked, d, [near, middle]);
             if e.asked != Some(detail) {
                 e.asked = Some(detail);
@@ -1546,12 +1531,6 @@ fn free(up: &Uploader, meshes: &[Mesh]) {
     for m in meshes {
         up.free_mesh(m.0);
     }
-}
-
-/// Elevation of the highest roof on a tile.
-fn top(tile: &Tile) -> f64 {
-    let roofs = tile.buildings.iter().map(|b| b.base + b.height);
-    roofs.fold(f32::MIN, f32::max).into()
 }
 
 /// Meters from a point to the closest part of a tile.

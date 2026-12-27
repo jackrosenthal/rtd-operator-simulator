@@ -46,12 +46,6 @@ pub struct Config {
     /// Limits on what moves at once, apart from RTD vehicles.
     pub vehicles: usize,
     pub walkers: usize,
-    /// Multiplies how far from the player traffic, signals, and crossings run.
-    pub span: f64,
-    /// Meters farther from the player where RTD's buses and trains appear and
-    /// leave.
-    pub buses: f64,
-    pub trains: f64,
 }
 
 impl Default for Config {
@@ -63,9 +57,6 @@ impl Default for Config {
             incidents: 1.0,
             vehicles: 300,
             walkers: 200,
-            span: 1.0,
-            buses: 0.0,
-            trains: 0.0,
         }
     }
 }
@@ -781,29 +772,6 @@ impl Traffic {
         self.work.vehicles = self.vehicles.len();
     }
 
-    /// Changes [`Config::span`] and [`Config::vehicles`].
-    pub fn resize(&mut self, span: f64, vehicles: usize) {
-        if (span, vehicles) != (self.config.span, self.config.vehicles) {
-            (self.config.span, self.config.vehicles) = (span, vehicles);
-            self.flow.surveyed = None;
-        }
-    }
-
-    /// Sets for how many seconds RTD's buses stand at the stops of trips.  With 0,
-    /// a bus passes the stop, except a timepoint, and the first and the last
-    /// stop of the trip.  At stops without an entry, chance decides.  Keys are
-    /// the vehicle, the trip of the vehicle, and the stop of the trip.
-    pub fn expect_riders(&mut self, stands: FxHashMap<(VehicleIx, usize, usize), f64>) {
-        self.fleets[RTD].expected = stands;
-    }
-
-    /// Sets the lights of vehicles for other weather, without a step.
-    pub fn relight(&mut self, weather: &Weather) {
-        for v in self.vehicles.iter_mut().filter(|v| v.kind != Kind::Train) {
-            v.shine(weather.dark());
-        }
-    }
-
     fn reset(&mut self) {
         self.vehicles.clear();
         self.drivers.clear();
@@ -1000,18 +968,17 @@ impl Traffic {
 
     fn run_signals(&mut self) {
         let center = self.focus.truncate();
-        let range = SIGNAL_RANGE * self.config.span;
         if self.ticks.is_multiple_of(10) {
             self.signals
-                .retain(|_, s| s.hub.center.distance(center) < range * 1.2);
-            let (a, b) = (cell(center - range), cell(center + range));
+                .retain(|_, s| s.hub.center.distance(center) < SIGNAL_RANGE * 1.2);
+            let (a, b) = (cell(center - SIGNAL_RANGE), cell(center + SIGNAL_RANGE));
             let mut fresh: Vec<(f64, JunctionIx)> = Vec::new();
             for y in a.1..=b.1 {
                 for x in a.0..=b.0 {
                     for &j in self.signal_cells.get(&(x, y)).into_iter().flatten() {
                         let c = self.streets.graph.junctions[j.ix()].center;
                         let gap = DVec2::new(c[0] as f64, c[1] as f64).distance(center);
-                        if gap < range && !self.signals.contains_key(&j) {
+                        if gap < SIGNAL_RANGE && !self.signals.contains_key(&j) {
                             fresh.push((gap, j));
                         }
                     }
@@ -3426,16 +3393,15 @@ impl Traffic {
 }
 
 impl Vehicle {
-    fn shine(&mut self, dark: bool) {
-        self.lights.head = dark || self.kind == Kind::Motorcycle || self.kind == Kind::Bus;
-        self.lights.interior = dark && matches!(self.kind, Kind::Bus | Kind::OtherBus);
-    }
-
     /// Sets lights and signals, and fades in or out.
     fn show(&mut self, d: &mut Driver, dark: bool, time: f64) {
-        self.shine(dark);
-        self.lights.brake =
-            self.acceleration < -0.6 || self.speed < 0.1 && self.activity == Activity::Driving;
+        self.lights = Lights {
+            head: dark || self.kind == Kind::Motorcycle || self.kind == Kind::Bus,
+            brake: self.acceleration < -0.6
+                || self.speed < 0.1 && self.activity == Activity::Driving,
+            interior: dark && matches!(self.kind, Kind::Bus | Kind::OtherBus),
+            ..self.lights
+        };
         // Waiting at an intersection's line starts the driver's turn.
         match &d.gate {
             Some(g) => {

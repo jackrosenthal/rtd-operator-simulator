@@ -13,12 +13,10 @@ use rtd_core::world::{Building, Prop, PropKind};
 use rtd_render::{Surface, kelvin};
 
 use crate::kit::{Builder, Frame, Rng, Skin, WHITE, contains, rgb, skip};
-use crate::palette::{Font, Lamp, Palette, Text};
+use crate::palette::{Font, Lamp, Logo, Palette, Text};
 use crate::props::regulatory::{self, Regulatory};
 use crate::props::{Item, Site, face, galvanized, plant};
 use crate::trees::Species;
-
-use super::signs;
 
 const ORIGIN: Vec2 = Vec2::new(-19_951.908, 25_976.725);
 const X: Vec2 = Vec2::new(0.859_424, -0.511_264);
@@ -515,9 +513,37 @@ fn pylon(site: &mut Site, m: &Models, fine: bool) {
     let back = f.moved(0.35, 1.85, -0.2).flipped();
     for g in [front, back] {
         b.bar(m.white, &g, -0.72, 0.72, 0.0, 2.05, 0.0, 0.05, 0);
-        let rows = ["US 36 \u{b7}", "Table Mesa", "Station"];
-        let on = g.moved(0.0, 0.0, 0.052);
-        signs::park(b, p, &on, [1.44, 2.05], &rows, "5170 Table Mesa Dr.", fine);
+        let red = p.painted(rgb(0xa32030));
+        let oval = (0..24)
+            .map(|i| Vec2::from_angle(TAU * i as f32 / 24.0) * Vec2::new(0.52, 0.4))
+            .collect::<Vec<_>>();
+        face(b, red, &g.moved(0.0, 1.55, 0.054), &oval);
+        if !fine {
+            continue;
+        }
+        // The front of a bus, and half of a car behind.
+        let on = g.moved(0.0, 1.55, 0.058);
+        b.rect(m.white, &on, -0.17, 0.34, -0.33, 0.33, 0.0);
+        b.rect(red, &on, -0.13, 0.3, -0.06, 0.28, 0.002);
+        b.rect(m.white, &on, -0.42, -0.21, -0.26, 0.1, 0.0);
+        b.rect(red, &on, -0.38, -0.25, -0.05, 0.06, 0.002);
+        for u in [-0.08, 0.25, -0.31] {
+            let c = on.at(u, -0.17, 0.003);
+            b.disc(red, c, on.n, 0.045, 10);
+        }
+        let ink = rgb(0x17181a);
+        for (v, size, row) in [
+            (0.98, 0.13, "Park-n-Ride"),
+            (0.77, 0.11, "US 36 \u{b7}"),
+            (0.55, 0.11, "Table Mesa"),
+            (0.33, 0.11, "Station"),
+        ] {
+            let t = Text::new(Font::Sans, size, ink);
+            p.label(b, &g.moved(0.0, v, 0.054), row, &t);
+        }
+        p.logo(b, &g.moved(-0.46, 0.13, 0.054), Logo::OlderRed, 0.1);
+        let t = Text::new(Font::Sans, 0.062, ink);
+        p.label(b, &g.moved(0.16, 0.14, 0.054), "5170 Table Mesa Dr.", &t);
     }
 }
 
