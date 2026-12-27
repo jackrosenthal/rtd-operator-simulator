@@ -606,6 +606,55 @@ fn areas(inside: impl Fn(usize) -> bool) -> Vec<Vec<usize>> {
 
 const FACE: Vec2 = Vec2::new(0.5, 0.30);
 
+/// Where hair ends on the layout which every head shares: the distance from
+/// the middle of the face, and the height, from the forehead to the nape.
+const HAIRLINE: [[f32; 2]; 13] = [
+    [0.0, 0.130],
+    [0.07, 0.135],
+    [0.11, 0.155],
+    [0.14, 0.200],
+    [0.165, 0.250],
+    [0.19, 0.295],
+    [0.22, 0.310],
+    [0.26, 0.315],
+    [0.30, 0.355],
+    [0.325, 0.410],
+    [0.38, 0.445],
+    [0.44, 0.460],
+    [0.5, 0.464],
+];
+
+/// 1 inside the hairline and 0 outside, with a soft edge.
+fn hairline(clipped: bool) -> Vec<f32> {
+    let nape = |p: usize| {
+        let x = (uv(p)[0] - 0.5).abs();
+        if clipped {
+            smoothstep(0.27, 0.34, x)
+        } else {
+            0.0
+        }
+    };
+    let mut near: Vec<f32> = (0..N)
+        .map(|p| {
+            let [u, v] = uv(p);
+            let x = (u - 0.5).abs();
+            let k = HAIRLINE.partition_point(|l| l[0] <= x).clamp(1, 12);
+            let ([x0, y0], [x1, y1]) = (HAIRLINE[k - 1], HAIRLINE[k]);
+            let line = y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+            f32::from(u8::from(v + 0.045 * nape(p) < line))
+        })
+        .collect();
+    let mut far = near.clone();
+    blur(&mut near, 14);
+    if clipped {
+        blur(&mut far, 30);
+        for (p, (n, f)) in near.iter_mut().zip(far).enumerate() {
+            *n += (f - *n) * nape(p);
+        }
+    }
+    near
+}
+
 fn head(
     list: &mut [Island],
     image: &mut Pixels,
@@ -698,8 +747,16 @@ fn head(
     let gap = ((luminance(hair) + 0.004) / (luminance(skin) + 0.004))
         .ln()
         .abs();
+    // Blond hair and fair skin look alike.
+    let alike = gap < 0.7;
+    let short = matches!(&*about.hair, "Short" | "Buzzed");
+    let within_line = hairline(short && !about.woman);
     let mut mix: Vec<f32> = (0..N)
         .map(|p| {
+            let light = (to(rgb[p], skin, 0.5) - to(rgb[p], hair, 0.6)).clamp(-14.0, 14.0);
+            if alike {
+                return light * 0.5;
+            }
             let uv = Vec2::new((p % SIZE) as f32, (p / SIZE) as f32) / SIZE as f32;
             // Hair never grows on the middle of the face, nor low on the
             // neck, and always on the crown.
@@ -707,18 +764,25 @@ fn head(
             let crown = smoothstep(0.17, 0.06, uv.y);
             let neck = smoothstep(0.50, 0.58, uv.y);
             let prior = 2.6 * smoothstep(0.75, 1.5, mid) - 1.6 + 3.0 * crown - 5.0 * neck;
-            let c = rgb[p];
-            let light = (to(c, skin, 0.5) - to(c, hair, 0.6)).clamp(-14.0, 14.0);
             light * 0.5 + prior
         })
         .collect();
-    blur(&mut mix, 2);
-    let sharp = if gap > 0.7 { 1.0 } else { 0.7 };
+    blur(&mut mix, if alike { 4 } else { 2 });
+    if alike {
+        // The picture only moves the line a little, and frays the edge.
+        let light: Vec<f32> = rgb.iter().map(|&c| (luminance(c) + 0.004).ln()).collect();
+        let mut low = light.clone();
+        blur(&mut low, 6);
+        for (p, m) in mix.iter_mut().enumerate() {
+            let strand = (8.0 * (light[p] - low[p])).clamp(-2.0, 2.0);
+            *m = 7.0 * (2.0 * within_line[p] - 1.0) + m.clamp(-2.0, 2.0) + strand;
+        }
+    }
     // Skin shows through shaved hair.
-    let shaved = gap > 0.7 && matches!(&*about.hair, "Short" | "Buzzed" | "Bald");
+    let shaved = !alike && (short || about.hair == "Bald");
     for (p, m) in mix.iter_mut().enumerate() {
         let uv = Vec2::new((p % SIZE) as f32, (p / SIZE) as f32) / SIZE as f32;
-        *m = 1.0 / (1.0 + (-*m * sharp).exp());
+        *m = 1.0 / (1.0 + (-*m).exp());
         // Lids, nostrils, and lips are dark, but are skin.
         let lips = ((uv - Vec2::new(0.5, 0.405)) / Vec2::new(0.055, 0.03)).length();
         let eyes = ((Vec2::new((uv.x - 0.5).abs(), uv.y) - Vec2::new(0.072, 0.285))
@@ -731,6 +795,14 @@ fn head(
             let through =
                 (luminance(rgb[p]) - luminance(hair)) / (luminance(skin) - luminance(hair));
             *m = m.min(smoothstep(0.90, 0.20, through));
+        }
+        // Bright strands deep in the hair are not skin.
+        let deep = smoothstep(0.9, 1.0, within_line[p]);
+        if short {
+            let crown = smoothstep(0.16, 0.13, uv.y) * smoothstep(0.15, 0.18, (uv.x - 0.5).abs());
+            *m += (1.0 - *m) * deep * crown;
+        } else {
+            *m += (smoothstep(0.05, 0.35, *m) - *m) * deep;
         }
         if !haired {
             *m = 0.0;
