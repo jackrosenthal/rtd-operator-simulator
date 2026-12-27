@@ -454,6 +454,12 @@ pub(super) fn walled(path: &[Vec3]) -> bool {
     points.all(|p| beside(p.truncate())) && path.last().is_some_and(|p| beside(p.truncate()))
 }
 
+/// Whether a known wall with a chain-link fence on top stands at a point.
+pub(super) fn fenced(p: Vec2) -> bool {
+    let mut walls = KNOWN.iter().flat_map(|k| &k.wall);
+    walls.any(|w| w.fenced() && w.distance(p) < 0.75)
+}
+
 /// Whether a wall with surveyed heights stands for a face of cut ground.
 pub(crate) fn faces(corners: [DVec2; 3]) -> bool {
     /// Between the outline of a cut and the middle of the wall.

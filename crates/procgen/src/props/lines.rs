@@ -140,6 +140,9 @@ fn off_streets(
         if in_tunnel(p) || streets.tracks(p.truncate(), 2.1).into_iter().any(in_track) {
             return true;
         }
+        if kind == LineKind::Fence && super::grounds::fenced(p.truncate()) {
+            return true;
+        }
         // The median's barrier stands there.
         if barrier
             && streets.in_median(
