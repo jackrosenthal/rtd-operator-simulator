@@ -26,18 +26,9 @@ use crate::kit::{Builder, Color, Frame, Skin, contains, rgb, ring, skip};
 use crate::letters;
 use crate::palette::{Font, Glass, Ink, Lamp, Palette, Text};
 
-/// Files in `assets/facades`.
-const FILES: [&str; 3] = ["boulder", "chestnut", "lodo"];
-
 static KNOWN: LazyLock<Vec<Known>> = LazyLock::new(|| {
-    FILES
-        .iter()
-        .flat_map(|f| {
-            let path = format!("facades/{f}.toml");
-            let file: File = rtd_core::assets::load(&path).expect("bundled facades parse");
-            file.building
-        })
-        .collect()
+    let files: Vec<File> = rtd_core::assets::load_all("facades/").expect("bundled facades parse");
+    files.into_iter().flat_map(|f| f.building).collect()
 });
 
 #[derive(Debug, Deserialize)]

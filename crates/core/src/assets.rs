@@ -28,11 +28,16 @@ pub fn load<T: DeserializeOwned>(path: &str) -> Result<T> {
     toml::from_str(&text(path)?).with_context(|| format!("parsing {path}"))
 }
 
-/// Every `assets/vehicles/<id>.toml`, sorted by id.
-pub fn vehicle_specs() -> Result<Vec<VehicleSpec>> {
+/// Parses every TOML file below a folder, e.g., `facades/`, sorted by path.
+pub fn load_all<T: DeserializeOwned>(folder: &str) -> Result<Vec<T>> {
     let mut paths: Vec<_> = Assets::iter()
-        .filter(|p| p.starts_with("vehicles/"))
+        .filter(|p| p.starts_with(folder) && p.ends_with(".toml"))
         .collect();
     paths.sort();
     paths.iter().map(|p| load(p)).collect()
+}
+
+/// Every `assets/vehicles/<id>.toml`, sorted by id.
+pub fn vehicle_specs() -> Result<Vec<VehicleSpec>> {
+    load_all("vehicles/")
 }
