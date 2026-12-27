@@ -833,9 +833,9 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, name: &str, fine: bool) {
                 smoky(0x70787c),
                 smoky(0x8c9890),
                 smoky(0xd8dcda),
-                lit(0x8a4a34),
+                lit(0x5a3024),
             ],
-            [lit(0xa85c38), lit(0x8a4a34), lit(0x7e8c80), smoky(0x8c9890)],
+            [lit(0x7a4028), lit(0x5a3024), lit(0x5e6a60), smoky(0x8c9890)],
         )
     } else {
         let mix = [lit(0x6f9490), lit(0x8a9290), lit(0xc8683c), smoky(0x70787c)];
@@ -849,9 +849,9 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, name: &str, fine: bool) {
                 b.bar(
                     white,
                     &deck,
-                    u - 0.14,
-                    u + 0.14,
-                    -0.04,
+                    u - 0.33,
+                    u + 0.33,
+                    0.005,
                     0.03,
                     -depth + 0.06,
                     -0.06,
@@ -917,13 +917,13 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, name: &str, fine: bool) {
     if fine {
         // Cables hang the roof from the arch.
         for i in 0..8 {
-            let x = r0 - 1.3 - 1.75 * i as f32;
+            let x = r0 - 1.0 - 1.7 * i as f32;
             let (x0, x1) = ARCH;
             let t = ((2.0 * x - x0 - x1) / (x0 - x1)).clamp(-1.0, 1.0).acos() / PI;
             b.tube(
                 p.steel,
                 on(t),
-                along(x - 2.1, 0.5, 0.1),
+                along(x - 2.6, 0.3, 0.1),
                 0.014,
                 0.014,
                 4,
