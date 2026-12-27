@@ -223,8 +223,30 @@ impl Plan {
                 .map(|m| m as u8)
                 .collect()
         };
+        let clash = |x: &[u8], y: &[u8]| {
+            x.iter()
+                .any(|&p| y.iter().any(|&q| hub.conflict(p as usize, q as usize)))
+        };
+        let apart = |x: &[u8], y: &[u8]| {
+            let pair = |p, q| crowded.contains(&(p, q)) || crowded.contains(&(q, p));
+            clash(x, y) || x.iter().any(|&p| y.iter().any(|&q| pair(p, q)))
+        };
+        let approach = |i: usize| [moves(&[i], false), moves(&[i], true)].concat();
         let mut weights = Vec::new();
+        // Phase and stage of the approaches which run one after the other.
+        let mut turns: Vec<(u8, usize)> = vec![];
         for (a, sides) in axes.iter().enumerate() {
+            // E.g., a ramp's right turn at a diverging diamond, which runs with
+            // the half of the street which does not cross the ramp's way.
+            if let [i] = sides.concat()[..] {
+                let own = approach(i);
+                let open = |t: &&(u8, usize)| !apart(&plan.phases[t.0 as usize].protected, &own);
+                if let Some((phase, stage)) = turns.iter().find(open).copied() {
+                    plan.join(phase, own);
+                    weights[stage] = weight(i).max(weights[stage]);
+                    continue;
+                }
+            }
             let lefts = [moves(&sides[0], true), moves(&sides[1], true)];
             let rest = [moves(&sides[0], false), moves(&sides[1], false)];
             let busy = sides
@@ -232,10 +254,6 @@ impl Plan {
                 .flatten()
                 .map(|&i| weight(i))
                 .fold(0.0, f64::max);
-            let clash = |x: &[u8], y: &[u8]| {
-                x.iter()
-                    .any(|&p| y.iter().any(|&q| hub.conflict(p as usize, q as usize)))
-            };
             // Whether a side's left turns need an arrow.
             let pocket = |k: usize| -> (bool, bool) {
                 let mut lanes = 0;
@@ -281,29 +299,27 @@ impl Plan {
                 || clash(&rest[0], &rest[1])
             {
                 // One after the other.
-                let mut turns: Vec<(Vec<u8>, f64)> = vec![];
-                for side in sides {
-                    let before = turns.len();
-                    for &i in side {
-                        let own = [moves(&[i], false), moves(&[i], true)].concat();
-                        if own.is_empty() {
-                            continue;
+                for &i in sides.iter().flatten() {
+                    let own = approach(i);
+                    if own.is_empty() {
+                        continue;
+                    }
+                    let open =
+                        |t: &&(u8, usize)| !apart(&plan.phases[t.0 as usize].protected, &own);
+                    match turns.iter().find(open).copied() {
+                        Some((phase, stage)) => {
+                            plan.join(phase, own);
+                            weights[stage] = weight(i).max(weights[stage]);
                         }
-                        match turns[before..].iter_mut().find(|t| !clash(&t.0, &own)) {
-                            Some(t) => {
-                                t.0.extend(own);
-                                t.1 = t.1.max(weight(i));
-                            }
-                            None => turns.push((own, weight(i))),
+                        None => {
+                            let ix = plan.add(own, vec![]);
+                            turns.push((ix, plan.stages.len()));
+                            plan.stages.push(Stage([Some(ix), None]));
+                            weights.push(weight(i));
                         }
                     }
                 }
                 plan.rests &= a > 0 || turns.len() < 2;
-                for (p, weight) in turns {
-                    let ix = plan.add(p, vec![]);
-                    plan.stages.push(Stage([Some(ix), None]));
-                    weights.push(weight);
-                }
             } else {
                 let mut kinds = [(false, false); 2];
                 if opposed {
@@ -392,6 +408,13 @@ impl Plan {
             ..Phase::default()
         });
         ix
+    }
+
+    fn join(&mut self, phase: u8, moves: Vec<u8>) {
+        for &m in &moves {
+            self.protected_in[m as usize] = Some(phase);
+        }
+        self.phases[phase as usize].protected.extend(moves);
     }
 
     /// Lets people cross an arm beside the parallel through traffic, clear of
