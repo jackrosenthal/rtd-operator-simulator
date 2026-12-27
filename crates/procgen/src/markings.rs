@@ -359,6 +359,11 @@ fn travel(k: LaneKind) -> bool {
     matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express)
 }
 
+/// Whether paint tells bus lanes apart.  Busways and bus ramps have signs.
+fn painted(e: &RoadEdge) -> bool {
+    e.class != RoadClass::Busway && !e.link
+}
+
 /// Whether a bus lane runs in the middle of the street, with other traffic to
 /// its right.
 pub fn middle_bus(e: &RoadEdge, i: usize) -> bool {
@@ -1154,7 +1159,7 @@ fn edge(
                     );
                 }
             }
-            LaneKind::Bus if e.class != RoadClass::Busway && denver => {
+            LaneKind::Bus if painted(e) && denver => {
                 painter.mapped_band(
                     m.red_lane,
                     r,
@@ -1642,7 +1647,7 @@ fn edge(
                         painter.stamp(white, &word, p - f * (PANEL / 2.0 - 0.25), f);
                     }
                 }
-            } else if l.kind == LaneKind::Bus && e.class != RoadClass::Busway {
+            } else if l.kind == LaneKind::Bus && painted(e) {
                 let count = ((len - first) / 75.0).floor() as i32;
                 for k in 0..=count {
                     // Traffic reads the nearer word first.

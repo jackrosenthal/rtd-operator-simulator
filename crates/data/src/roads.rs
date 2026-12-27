@@ -112,6 +112,31 @@ fn yes(v: Option<&str>) -> bool {
     matches!(v, Some("yes" | "designated" | "permissive"))
 }
 
+/// Whether the map names a sign for buses only.
+fn signed(t: &Tags) -> bool {
+    ["name", "description"].iter().any(|k| {
+        let v = t.get(k).unwrap_or_default().to_lowercase();
+        v.contains("bus only") || v.contains("buses only")
+    })
+}
+
+/// Whether a road is closed to general traffic, but not to buses.
+fn buses_only(t: &Tags) -> bool {
+    let says = signed(t);
+    let bus = says || yes(t.get("bus")) || yes(t.get("psv")) || t.is("access", "bus");
+    let closed = matches!(t.get("access"), Some("no" | "private" | "bus"))
+        || matches!(t.get("motor_vehicle"), Some("no" | "private"))
+        || matches!(t.get("motorcar"), Some("no"));
+    let permit = t.is("access", "permit") || t.is("motor_vehicle", "permit");
+    bus && (closed || says && permit)
+}
+
+/// Whether a road which is closed to most lets some cars in, e.g., carpools,
+/// or taxis at the airport.
+fn some_cars(t: &Tags) -> bool {
+    t.is("hov", "designated") || t.is("rideshare", "yes") || t.is("motor_vehicle", "customers")
+}
+
 pub fn classify(t: &Tags) -> Option<(RoadClass, bool)> {
     use RoadClass::*;
     let hw = t.get("highway")?;
@@ -119,9 +144,6 @@ pub fn classify(t: &Tags) -> Option<(RoadClass, bool)> {
         return None;
     }
     let bus = yes(t.get("bus")) || yes(t.get("psv"));
-    let closed = matches!(t.get("access"), Some("no" | "private"))
-        || matches!(t.get("motor_vehicle"), Some("no" | "private"))
-        || matches!(t.get("motorcar"), Some("no"));
     let (class, link) = match hw {
         "motorway" => (Motorway, false),
         "motorway_link" => (Motorway, true),
@@ -146,7 +168,7 @@ pub fn classify(t: &Tags) -> Option<(RoadClass, bool)> {
         "footway" | "path" | "steps" => (Footway, false),
         _ => return None,
     };
-    if bus && closed && class.drivable() && class >= Tertiary {
+    if buses_only(t) && class.drivable() && class >= Tertiary {
         return Some((Busway, link));
     }
     Some((class, link))
@@ -283,6 +305,19 @@ pub const LANE_WIDTH: &str = "rtd-sim:lane_width";
 pub const LANES: &str = "rtd-sim:lanes";
 
 pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> {
+    let mut lanes = shares(t, class, link, oneway);
+    // Bus ramps keep the shape, the speed, and the paint of a ramp.
+    if class < RoadClass::Tertiary && buses_only(t) && (signed(t) || !some_cars(t)) {
+        let open = |l: &&mut Lane| matches!(l.kind, LaneKind::Drive | LaneKind::Express);
+        lanes
+            .iter_mut()
+            .filter(open)
+            .for_each(|l| l.kind = LaneKind::Bus);
+    }
+    lanes
+}
+
+fn shares(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> {
     use RoadClass::*;
     if let Some(lanes) = t.get(LANES).and_then(|l| crate::lanes::parse(l).ok()) {
         return lanes;
@@ -1385,4 +1420,41 @@ fn infer_stops(
         set(r, e, n, Control::MinorStop);
     }
     Control::MinorStop
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bus_ramps_carry_buses_alone() {
+        let kinds = |tags: &[(&str, &str)]| {
+            let t = Tags(tags.iter().map(|&(k, v)| (k.into(), v.into())).collect());
+            let (class, link) = classify(&t).unwrap();
+            let mut lanes = lanes(&t, class, link, true);
+            lanes.retain(|l| l.kind != LaneKind::Shoulder);
+            (class, lanes.iter().map(|l| l.kind).collect::<Vec<_>>())
+        };
+        let ramp = ("highway", "motorway_link");
+        let bus = ("bus", "designated");
+        let closed = ("motor_vehicle", "no");
+        let ramp_for = |kind| (RoadClass::Motorway, vec![kind]);
+        assert_eq!(kinds(&[ramp, bus, closed]), ramp_for(LaneKind::Bus));
+        let carpool = ("hov", "designated");
+        assert_eq!(
+            kinds(&[ramp, bus, closed, carpool]),
+            ramp_for(LaneKind::Express)
+        );
+        let sign = ("description", "RTD Buses Only");
+        let permit = ("motor_vehicle", "permit");
+        assert_eq!(
+            kinds(&[ramp, carpool, sign, permit]),
+            ramp_for(LaneKind::Bus)
+        );
+        // Cars reach the garage of Table Mesa Station on such a street.
+        let street = ("highway", "unclassified");
+        let named = ("name", "RTD Buses Only");
+        assert_eq!(kinds(&[street, named, bus]).0, RoadClass::Residential);
+        assert_eq!(kinds(&[street, named, closed]).0, RoadClass::Busway);
+    }
 }

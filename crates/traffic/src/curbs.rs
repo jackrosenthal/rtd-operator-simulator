@@ -268,7 +268,7 @@ pub(crate) fn used(g: &RoadGraph, e: &RoadEdge) -> bool {
 
 /// The curb of a street where cars may park, at any hour.
 pub(crate) fn curb(s: &Street) -> Option<&Line> {
-    let parks = s.class > RoadClass::Trunk && !s.link;
+    let parks = s.class > RoadClass::Trunk && s.class != RoadClass::Busway && !s.link;
     s.parking.as_ref().filter(|_| parks)
 }
 

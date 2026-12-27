@@ -22,7 +22,7 @@ use crate::fleet::chain;
 use crate::geom::{Line, Rect, xy};
 use crate::incidents::Call;
 use crate::space::{Body, Owner};
-use crate::streets::{Hub, Link, Next, Road, Street, travel};
+use crate::streets::{Hub, Link, Next, Road, Street, class, travel};
 use crate::traffic::{Cause, Driver, Role, Traffic, hash};
 use crate::vehicle::*;
 
@@ -172,7 +172,7 @@ impl Flow {
         }
         let mut edges: FxHashMap<(i32, i32), Vec<EdgeIx>> = FxHashMap::default();
         for (i, e) in graph.edges.iter().enumerate() {
-            if !street(e.class) || matches!(e.class, RoadClass::Busway | RoadClass::Pedestrian) {
+            if !street(e.class) || matches!(class(e), RoadClass::Busway | RoadClass::Pedestrian) {
                 continue;
             }
             let line: Vec<DVec2> = e.points.iter().map(|p| xy(*p)).collect();

@@ -263,6 +263,16 @@ impl Hub {
     }
 }
 
+/// Class of a road for traffic, where ramps with only bus lanes are busways.
+pub(crate) fn class(e: &RoadEdge) -> RoadClass {
+    let mut lanes = e.lanes.iter().filter(|l| travel(l.kind)).peekable();
+    if lanes.peek().is_some() && lanes.all(|l| l.kind == LaneKind::Bus) {
+        RoadClass::Busway
+    } else {
+        e.class
+    }
+}
+
 /// How far to look for the ends of an intersection's arms.
 const REACH: f64 = 60.0;
 
@@ -357,8 +367,7 @@ fn carries_on(g: &RoadGraph, road: Road, behind: bool) -> Option<Road> {
         };
         (if r.forward() { d } else { -d }).normalize_or_zero()
     };
-    let class = |e: EdgeIx| g.edges[e.ix()].class;
-    let bus = class(road.edge()) == RoadClass::Busway;
+    let bus = class(&g.edges[road.edge().ix()]) == RoadClass::Busway;
     let mine = way(road);
     let mut best: Option<(bool, f64, Road)> = None;
     for &e in &g.nodes[node.ix()].edges {
@@ -375,7 +384,7 @@ fn carries_on(g: &RoadGraph, road: Road, behind: bool) -> Option<Road> {
         if !open || along < 0.3 {
             continue;
         }
-        let fits = bus || r.class != RoadClass::Busway;
+        let fits = bus || class(r) != RoadClass::Busway;
         if best.is_none_or(|b| (fits, along) > (b.0, b.1)) {
             best = Some((fits, along, on));
         }
@@ -613,7 +622,7 @@ impl Streets {
                     let side = w.across * w.reach(half, t);
                     (p + side, p - side)
                 }),
-                class: edge.class,
+                class: class(edge),
                 link: edge.link,
                 name: edge.name,
                 speed: edge.speed_limit as f64,
@@ -771,7 +780,7 @@ impl Streets {
         let mut s = Street {
             road,
             lanes,
-            class: e.class,
+            class: class(e),
             link: e.link,
             speed: e.speed_limit as f64,
             next,
@@ -830,7 +839,7 @@ impl Streets {
         Some(Arc::new(Street {
             road,
             lanes,
-            class: e.class,
+            class: class(e),
             link: e.link,
             speed: e.speed_limit as f64,
             next: Next::End,
