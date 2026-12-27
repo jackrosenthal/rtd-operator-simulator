@@ -240,6 +240,25 @@ impl<'a> Works<'a> {
         })
     }
 
+    /// Whether `p`, on the side of a deck, lies in the way of trains on the next
+    /// track.
+    fn between_tracks(&self, p: Vec3) -> bool {
+        /// Less than from a track to the side of the track's deck.
+        const NEXT: f32 = 2.3;
+        let q = p.truncate();
+        self.rails.iter().any(|e| {
+            let points = &self.b.rails.edges[e.ix()].points;
+            points.windows(2).any(|w| {
+                let [a, b] = [w[0], w[1]].map(|v| {
+                    let xy = DVec2::new(v[0].into(), v[1].into()) - self.origin;
+                    xy.as_vec2().extend(v[2])
+                });
+                let (d, t) = segment(q, a.truncate(), b.truncate());
+                d < NEXT && (a.lerp(b, t).z - p.z).abs() < 1.0
+            })
+        })
+    }
+
     /// Whether traffic turns off right past the end of a deck.
     fn corner(&self, c: &Mouth) -> bool {
         const NEAR: f64 = 14.0;
@@ -290,7 +309,9 @@ impl<'a> Works<'a> {
                 let q = mid.truncate() - c.p;
                 q.dot(c.out).abs() < CORNER && q.perp_dot(c.out).abs() < c.half + 2.0
             };
-            if corners.iter().any(at_corner) || !walk && self.overlapped(mid) {
+            if corners.iter().any(at_corner)
+                || !walk && (self.overlapped(mid) || self.between_tracks(mid))
+            {
                 return true;
             }
             // The map draws a path closer than a wide road leaves room for.
