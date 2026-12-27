@@ -707,20 +707,15 @@ impl Porch {
             } else {
                 p.painted(Lamp::Warm.off())
             };
-            b.rect(glass, f, u - 0.06, u + 0.06, v + 1.74, v + 1.92, 0.145);
+            let (x, up) = ([u - 0.07, u + 0.07], [v + 1.74, v + 1.92]);
+            b.bar(glass, f, x[0], x[1], up[0], up[1], 0.0, 0.14, skip::BACK);
         }
         if d == Detail::Near {
-            b.bar(
-                p.painted(rgb(0x2a2a2a)),
-                f,
-                u - 0.09,
-                u + 0.09,
-                v + 1.7,
-                v + 1.98,
-                0.0,
-                0.14,
-                skip::BACK,
-            );
+            for up in [[v + 1.7, v + 1.74], [v + 1.92, v + 1.98]] {
+                let iron = p.painted(rgb(0x2a2a2a));
+                let (x, out) = ([u - 0.09, u + 0.09], 0.16);
+                b.bar(iron, f, x[0], x[1], up[0], up[1], 0.0, out, skip::BACK);
+            }
             if let Some((u, width)) = self.garage {
                 let _ = width;
                 let lens = facades::shelf_down(f, u, lift + 2.4);
