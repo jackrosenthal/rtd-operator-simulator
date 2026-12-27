@@ -1087,11 +1087,15 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &m
         .iter()
         .fold((f32::MAX, f32::MIN), |(l, h), z| (l.min(*z), h.max(*z)));
     if mean > 1900.0 || high - low > 120.0 {
-        let to_creek = creeks(lines);
+        let creek = creeks(lines);
+        let aspens = aspens(env, id, &creek);
+        let to_creek = |p: DVec2| creek(p, 16.0).map_or(f64::MAX, |c| c.distance(p));
         // Few trees but those along creeks lose their leaves in the mountains.
-        let evergreen = |c: &Crown| c.evergreen != Some(false) || to_creek(c.center) > 13.0;
+        let evergreen = |c: &Crown| {
+            !aspens(c.center) && (c.evergreen != Some(false) || to_creek(c.center) > 13.0)
+        };
         surveyed(env, id, evergreen, props);
-        return forest(env, id, terrain, to_creek, props);
+        return forest(env, id, terrain, to_creek, aspens, props);
     }
     surveyed(env, id, |c| c.evergreen.unwrap_or(false), props);
     if let Some(cover) = &env.landcover
@@ -1425,8 +1429,8 @@ fn trees_of(props: &[Prop]) -> impl Iterator<Item = DVec2> {
         .map(|p| DVec2::new(p.pos[0] as f64, p.pos[1] as f64))
 }
 
-/// Meters to the nearest creek, where one runs within 16 m.
-fn creeks(lines: &[Line]) -> impl Fn(DVec2) -> f64 {
+/// Finds the closest place on a creek within a distance.
+fn creeks(lines: &[Line]) -> impl Fn(DVec2, f64) -> Option<DVec2> {
     let creeks = geom::index(
         lines
             .iter()
@@ -1441,11 +1445,59 @@ fn creeks(lines: &[Line]) -> impl Fn(DVec2) -> f64 {
             .iter()
             .map(|(i, p)| (*i, &p[..])),
     );
-    move |p: DVec2| {
+    move |p: DVec2, reach: f64| {
         creeks
-            .locate(geom::around(p, 16.0))
-            .map(|s| geom::seg_dist(p, s.a, s.b).0)
-            .fold(f64::MAX, f64::min)
+            .locate(geom::around(p, reach))
+            .map(|s| s.a.lerp(s.b, geom::seg_dist(p, s.a, s.b).1))
+            .filter(|q| q.distance(p) < reach)
+            .min_by(|a, b| a.distance(p).total_cmp(&b.distance(p)))
+    }
+}
+
+/// Tells which trees are aspens.  These grow in groves, low on the slopes
+/// beside creeks and lakes.
+fn aspens(
+    env: &Env,
+    id: TileId,
+    creek: impl Fn(DVec2, f64) -> Option<DVec2>,
+) -> impl Fn(DVec2) -> bool {
+    /// Meters between groves.
+    const APART: f64 = 70.0;
+    const SHARE: f64 = 0.5;
+    const FROM_WATER: f64 = 80.0;
+    const ABOVE_WATER: f64 = 25.0;
+    /// Lowest elevation of the groves.
+    const LEAST: f64 = 2100.0;
+    /// Few evergreens stand among the aspens.
+    const MIXED: f64 = 0.15;
+    let shore = |p: DVec2| {
+        let mut around = (1..=4).flat_map(|k| {
+            (0..12).map(move |i| {
+                let turn = f64::from(i) * std::f64::consts::TAU / 12.0;
+                p + DVec2::from_angle(turn) * (f64::from(k) * FROM_WATER / 4.0)
+            })
+        });
+        around.find(|q| env.zones.cover(*q) == Some(AreaKind::Water))
+    };
+    let lo = (id.origin() / APART).floor().as_i64vec2() - 1;
+    let n = (TILE_SIZE / APART).ceil() as i64 + 2;
+    let cells = (0..n * n).map(|i| lo + glam::I64Vec2::new(i % n, i / n));
+    let groves: Vec<(DVec2, f64)> = cells
+        .filter_map(|c| {
+            let r = |s| geom::hash01(c.x, c.y, s);
+            let p = (c.as_dvec2() + 0.2 + 0.6 * DVec2::new(r(71), r(72))) * APART;
+            if r(73) > SHARE {
+                return None;
+            }
+            let water = creek(p, FROM_WATER).or_else(|| shore(p))?;
+            let z = env.grader.surface(p);
+            let low = z > LEAST && z - env.grader.surface(water) < ABOVE_WATER;
+            low.then_some((p, 10.0 + 10.0 * r(74)))
+        })
+        .collect();
+    move |p| {
+        let r = geom::hash01((p.x * 8.0) as i64, (p.y * 8.0) as i64, 75);
+        r > MIXED && groves.iter().any(|(c, size)| c.distance(p) < *size)
     }
 }
 
@@ -1456,6 +1508,7 @@ fn forest(
     id: TileId,
     terrain: &[f32],
     to_creek: impl Fn(DVec2) -> f64,
+    aspens: impl Fn(DVec2) -> bool,
     props: &mut Vec<Prop>,
 ) {
     const CELL: f64 = 5.0;
@@ -1492,7 +1545,7 @@ fn forest(
                 continue;
             }
             let r = |s| geom::hash01((p.x * 8.0) as i64, (p.y * 8.0) as i64, s);
-            let leafy = r(5) < if creek < 13.0 { 0.45 } else { 0.02 };
+            let leafy = aspens(p) || creek < 13.0 && r(5) < 0.45;
             let height = if leafy {
                 2.5 + radius * 2.0
             } else {
@@ -1528,7 +1581,7 @@ fn forest(
             if closed(p) || env.on_street(p, if cut { 8.5 } else { 3.0 }) {
                 continue;
             }
-            let leafy = r(5) < if bank { 0.6 } else { 0.02 };
+            let leafy = aspens(p) || bank && r(5) < 0.6;
             let height = if leafy {
                 4.0 + 7.0 * r(4)
             } else {
