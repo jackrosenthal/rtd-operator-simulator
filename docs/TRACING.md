@@ -81,6 +81,11 @@ leads only to a turn, e.g., a pocket before the first arrow: write `:left` or
 from end to end: `>bike:green`, `>bus:left+red`.  A green lane with `dots` on a
 side gets green bars instead, as where cars cross the lane.
 
+Write `parking:angled` where cars stand nose to the curb and lean forward in the
+lane's direction, about 50 degrees from the curb.  The lane reaches from the curb
+to the open end of the painted lines.  Cars fill the row from end to end, so end
+the row where a corner or a loading zone interrupts the stalls.
+
 At the curb, write `parking` where cars may park, and `shoulder` at bus stops and
 near corners.  `bus` is for lanes which paint or signs give to buses, and for bays
 at least 3 m wide.

@@ -356,6 +356,7 @@ fn lane(word: &str) -> Result<TracedLane> {
             "uturn" => TURN_UTURN,
             "green" => GREEN,
             "red" => RED,
+            "angled" if kind == LaneKind::Parking => ANGLED,
             _ => bail!("no turn is named {turn:?}"),
         };
     }

@@ -9,6 +9,7 @@ use super::Site;
 use super::items::Item;
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::Rng;
+use crate::parking::angled;
 use crate::parking::plan::{Plan, marked};
 
 /// What a street's walks look like.
@@ -166,6 +167,7 @@ pub(super) fn build(s: &mut Site, plan: &Plan) {
             let parked = (0..edge.lanes.len()).any(|i| {
                 edge.lanes[i].kind == LaneKind::Parking && edge.lane_offset(i) * side > 0.0
             });
+            let overhang = angled::overhang(edge, side);
             for w in edge.points.windows(2) {
                 let (a, z) = (Vec3::from(w[0]), Vec3::from(w[1]));
                 let Some(dir) = (z - a).truncate().try_normalize() else {
@@ -180,7 +182,7 @@ pub(super) fn build(s: &mut Site, plan: &Plan) {
                     let (p, q) = (a.lerp(z, i as f32 / n), a.lerp(z, (i + 1) as f32 / n));
                     let (lo, hi) = (axis(p).min(axis(q)), axis(p).max(axis(q)));
                     let spot = Spot {
-                        at: p.truncate() + away * (edge.width() / 2.0 + 0.6),
+                        at: p.truncate() + away * (edge.width() / 2.0 + 0.6 + overhang),
                         z: p.z,
                         along,
                         away,

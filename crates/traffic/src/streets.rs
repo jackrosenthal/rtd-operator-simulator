@@ -785,7 +785,8 @@ impl Streets {
         let ride = ride(e, road.forward());
         let one_way = (e.lanes.iter()).all(|l| !travel(l.kind) || l.forward == road.forward());
         let parking = |i: usize| {
-            (e.lanes[i].kind == LaneKind::Parking)
+            // Cars at an angle are scenery, as in parking lots.
+            (e.lanes[i].kind == LaneKind::Parking && !e.lanes[i].angled())
                 .then(|| lane_line(e, i, &drift, road.forward(), start..end))
         };
         let mut s = Street {

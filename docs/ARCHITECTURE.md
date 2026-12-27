@@ -346,7 +346,8 @@ and `assets/traffic/parking.toml` the change through the day.
 the map has: a parking lane where nobody parks stays empty.
 
 `assets/network/stall-marks.toml` lists the rows of T marks between parking stalls.
-Parking lanes elsewhere have no marks.
+Parking lanes elsewhere have no marks.  Traced lanes with `parking:angled` get lines
+and cars at an angle, which are scenery, as in parking lots.
 
 `assets/network/freeway-surfaces.tsv` corrects concrete and asphalt on freeways
 and highways.  To measure the surfaces again, run `rtd-data inspect surfaces`.

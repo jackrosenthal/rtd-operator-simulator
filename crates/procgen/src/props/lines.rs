@@ -13,6 +13,7 @@ use super::{Site, growth};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
 use crate::mall::Street;
+use crate::parking::angled;
 use crate::stations::plaza;
 use crate::streets::{Streets, Track};
 use crate::trees::undergrowth::Growth;
@@ -850,6 +851,7 @@ pub(super) fn curbs(s: &mut Site) {
             let parked = (0..edge.lanes.len()).any(|i| {
                 edge.lanes[i].kind == LaneKind::Parking && edge.lane_offset(i) * side > 0.0
             });
+            let overhang = angled::overhang(edge, side);
             let mut along = 11.0;
             let mut r = Rng::at(first[0] + side, first[1]);
             for (a, z) in points.windows(2).map(|w| (w[0], w[1])) {
@@ -857,7 +859,7 @@ pub(super) fn curbs(s: &mut Site) {
                 let dir = (z - a).truncate().normalize_or(Vec2::X);
                 while along < len {
                     let right = -dir.perp() * side;
-                    let q = a.lerp(z, along / len).truncate() + right * (half + 0.5);
+                    let q = a.lerp(z, along / len).truncate() + right * (half + 0.5 + overhang);
                     along += SPACE;
                     if s.streets.signalized(q, 15.0).is_some()
                         || s.streets.clearance(q) < 0.3

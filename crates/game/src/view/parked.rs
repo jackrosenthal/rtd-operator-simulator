@@ -280,7 +280,7 @@ fn in_lot(scene: &mut Scene, now: &Moment<'_>, stall: &Stall) -> Option<Car> {
     let variant = pick_parked(None, stall.seed);
     // Nobody parks quite straight.
     let chance = |salt| unit(i64::from(stall.seed), 0, salt);
-    let backed = if chance(1) < BACKED {
+    let backed = if !stall.forward && chance(1) < BACKED {
         std::f32::consts::PI
     } else {
         0.0

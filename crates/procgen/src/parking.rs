@@ -1,20 +1,23 @@
 //! Stalls in parking lots: rows along the straight sides, beside mapped aisles,
 //! and through the middle, each with room to drive out.  Paint, oil, and where
-//! cars stand.
+//! cars stand.  Also stalls along streets, at an angle to the curb.
 
+pub(crate) mod angled;
 pub(crate) mod plan;
 
 use std::collections::HashMap;
 
 use glam::{DVec2, Vec2, Vec3};
+use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{AreaKind, PropKind};
 use rtd_render::{MaterialId, MeshData};
-use rtd_world::surface::{Ground, SurfaceBuilder};
+use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
 use crate::buildings::pole;
 use crate::chunks::Chunks;
 use crate::drape::{Corner, Drape};
 use crate::kit::{contains, edge_distance, ring};
+use crate::markings::paved;
 use crate::noise::{Dice, hash, unit, value};
 use crate::paint::GroundMaterials;
 use crate::stations::Service;
@@ -117,6 +120,8 @@ pub struct Stall {
     /// east.
     pub heading: f32,
     pub place: Place,
+    /// Whether drivers only pull in forward.
+    pub forward: bool,
     /// A car stands here while [`Place::share`] is above this, which may
     /// exceed 1.
     pub rank: f32,
@@ -136,7 +141,7 @@ fn stripes(plan: &Plan) -> Vec<Stripe> {
     plan.rows.iter().enumerate().flat_map(of).collect()
 }
 
-/// Paint and oil on the pavement of the lots.
+/// Paint and oil on the pavement of the lots, and lines of stalls along streets.
 pub fn build(
     chunks: &mut Chunks,
     input: &TileInput,
@@ -147,9 +152,13 @@ pub fn build(
     let plan = Plan::new(input.tile, input.roads, streets, Extent::Lots);
     let (lots, stripes) = (&plan.lots, stripes(&plan));
     let o = input.tile.id.origin();
-    let on_lot =
-        |t: &rtd_world::surface::Triangle| t.ground == Ground::Land(Some(AreaKind::Parking));
-    let line = |mesh: &mut MeshData, material, a: DVec2, z: DVec2, alpha: [f32; 2]| {
+    let on_lot = |t: &Triangle| t.ground == Ground::Land(Some(AreaKind::Parking));
+    let line = |mesh: &mut MeshData,
+                on: fn(&Triangle) -> bool,
+                material,
+                a: DVec2,
+                z: DVec2,
+                alpha: [f32; 2]| {
         let n = (z - a).normalize_or(DVec2::X).perp() * (LINE / 2.0);
         let mut quad = [a - n, z - n, z + n, a + n].map(|p| p.as_vec2());
         glyphs::orient(&mut quad);
@@ -158,7 +167,7 @@ pub fn build(
             let t = ((p - from).dot(d) / d.length_squared()).clamp(0.0, 1.0);
             Corner::new(p, p, [1.0, 1.0, 1.0, alpha[0] + (alpha[1] - alpha[0]) * t])
         });
-        drape.polygon(mesh, material, &quad, LIFT, on_lot);
+        drape.polygon(mesh, material, &quad, LIFT, on);
     };
     let look: Vec<(MaterialId, f32, bool)> = lots
         .iter()
@@ -180,22 +189,37 @@ pub fn build(
         };
         chunks.near(s.p.as_vec2(), |mesh, level| {
             if level > 0 {
-                line(mesh, paint, end(0.0), end(1.0), [0.75 * fresh; 2]);
+                line(mesh, on_lot, paint, end(0.0), end(1.0), [0.75 * fresh; 2]);
                 return;
             }
             for (a, z) in [(0.0, 0.4), (0.4, 1.0)] {
-                line(mesh, paint, end(a), end(z), [wear(a), wear(z)]);
+                line(mesh, on_lot, paint, end(a), end(z), [wear(a), wear(z)]);
             }
             if twice {
                 let old = s.d.perp() * 0.8;
                 let faint = [0.18 * wear(0.0), 0.3 * wear(1.0)];
-                line(mesh, paint, end(0.1) + old, end(0.9) + old, faint);
+                line(mesh, on_lot, paint, end(0.1) + old, end(0.9) + old, faint);
             }
         });
         let next = stripes.get(i + 1).filter(|n| n.row == s.row);
         if let Some(n) = next {
             let middle = s.p.lerp(n.p, 0.5) + s.d * (DEPTH / 2.0);
             drips(chunks, drape, m, o, middle, s.d);
+        }
+    }
+    let size = DVec2::splat(TILE_SIZE);
+    for &e in &input.tile.roads {
+        for [a, z] in angled::row(input.roads, e, streets).lines {
+            let (a, z) = (a - o, z - o);
+            let middle = a.midpoint(z);
+            if middle.cmplt(DVec2::splat(-DEPTH)).any() || middle.cmpgt(size + DEPTH).any() {
+                continue;
+            }
+            // A line across the tile's side belongs to both tiles.
+            let block = middle.clamp(DVec2::ZERO, size - 0.01);
+            chunks.near(block.as_vec2(), |mesh, _| {
+                line(mesh, paved, m.white, a, z, [0.6, 0.85]);
+            });
         }
     }
 }
@@ -243,9 +267,9 @@ fn drips(
 }
 
 /// Every stall of the tile where a car fits: on the pavement of the lot, and
-/// clear of buildings, trees, posts, and other stalls.  Known stalls along
-/// streets come from `assets/grounds`.  `free` tells whether every bus passes
-/// at least [`ASIDE`] meters from a point of the world.
+/// clear of buildings, trees, posts, and other stalls.  Stalls along streets come
+/// from lanes with angled parking, and from `assets/grounds`.  `free` tells
+/// whether every bus passes at least [`ASIDE`] meters from a point of the world.
 pub fn stalls(
     input: &TileInput,
     b: &SurfaceBuilder,
@@ -295,6 +319,18 @@ pub fn stalls(
             (outer, lo, hi)
         })
         .collect();
+    let blocked = |taken: &HashMap<(i32, i32), Vec<(Vec2, f32)>>, p: Vec2| {
+        let c = cell(p);
+        let near = (-1..=1).flat_map(|x| (-1..=1).map(move |y| (c.0 + x, c.1 + y)));
+        near.filter_map(|c| taken.get(&c))
+            .flatten()
+            .any(|t| t.0.distance(p) < t.1 + REACH)
+            || walls.iter().any(|(r, lo, hi)| {
+                p.cmpge(*lo).all()
+                    && p.cmple(*hi).all()
+                    && (contains(r, p) || edge_distance(r, p) < REACH)
+            })
+    };
     let mut out = Vec::new();
     for w in stripes.windows(2) {
         let (a, z) = (&w[0], &w[1]);
@@ -305,21 +341,9 @@ pub fn stalls(
         let d = (a.d + z.d).normalize_or(a.d).as_vec2();
         let middle = (a.p.lerp(z.p, 0.5)).as_vec2() + d * (DEPTH / 2.0) as f32;
         let car = SPACED.map(|s| middle + d * s);
-        let c = cell(middle);
-        let blocked = |p: Vec2| {
-            let near = (-1..=1).flat_map(|x| (-1..=1).map(move |y| (c.0 + x, c.1 + y)));
-            near.filter_map(|c| taken.get(&c))
-                .flatten()
-                .any(|t| t.0.distance(p) < t.1 + REACH)
-                || walls.iter().any(|(r, lo, hi)| {
-                    p.cmpge(*lo).all()
-                        && p.cmple(*hi).all()
-                        && (contains(r, p) || edge_distance(r, p) < REACH)
-                })
-        };
         if car
             .iter()
-            .any(|p| blocked(*p) || !free((o + *p).as_dvec2()))
+            .any(|p| blocked(&taken, *p) || !free((o + *p).as_dvec2()))
         {
             continue;
         }
@@ -346,19 +370,34 @@ pub fn stalls(
             up: hit.normal,
             heading: d.to_angle(),
             place: places[a.lot],
+            forward: false,
             rank: unit(x, y, 93) / (busy * corner),
             seed: crate::noise::hash(x, y, 94) as u32,
         });
     }
-    out.extend(known(input, &free));
+    let rows = input.tile.roads.iter();
+    let rows = rows.flat_map(|&e| angled::row(input.roads, e, &streets).cars);
+    let angled = rows
+        .filter(|(p, _)| TileId::containing(*p) == input.tile.id)
+        .map(|(p, facing)| (p.as_vec2(), facing.to_angle() as f32))
+        .filter(|(p, heading)| {
+            let d = Vec2::from_angle(*heading);
+            SPACED.iter().all(|&s| !blocked(&taken, *p - o + d * s))
+        });
+    let known = crate::props::grounds::stalls(input.tile.id);
+    out.extend(along_streets(input, known.chain(angled), &free));
     out
 }
 
-/// Stalls along the streets of known places.
-fn known(input: &TileInput, free: impl Fn(DVec2) -> bool) -> impl Iterator<Item = Stall> {
+/// Stalls along streets, given the middle and the heading of each.
+fn along_streets(
+    input: &TileInput,
+    places: impl Iterator<Item = (Vec2, f32)>,
+    free: impl Fn(DVec2) -> bool,
+) -> impl Iterator<Item = Stall> {
     // Below 1, since spaces at the doors of the shops fill first.
     const RANK: f32 = 0.6;
-    crate::props::grounds::stalls(input.tile.id).filter_map(move |(at, heading)| {
+    places.filter_map(move |(at, heading)| {
         let near = crate::buildings::terrain(input.tile, at);
         let hit = input.surface.at(at.as_dvec2(), near.into(), 1.0)?;
         let d = Vec2::from_angle(heading);
@@ -371,6 +410,7 @@ fn known(input: &TileInput, free: impl Fn(DVec2) -> bool) -> impl Iterator<Item 
             up: hit.normal,
             heading,
             place: Place::Shop,
+            forward: true,
             rank: unit(x, y, 93) * RANK,
             seed: hash(x, y, 94) as u32,
         })
