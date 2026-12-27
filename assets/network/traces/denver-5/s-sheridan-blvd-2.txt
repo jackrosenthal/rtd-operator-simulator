@@ -19,8 +19,7 @@ map 1953 2001 <drive <drive <drive >drive:left >drive >drive >drive:right
 map 2001 2056 <drive <drive <drive <drive:left >drive >drive
 map 2056 2246 <drive <drive <drive center:left >drive >drive
 map 2246 2362 <drive <drive center:left >drive >drive
-0 55 curb@11/10.9 <drive dash@5.6/5.5/5.1 <drive yturn@2.2/2.1/1.7 center yturn@-1.5/-1.6/-1.9 >drive dash@-5.4/-5.6/-5.8 >drive curb
-55 92 curb@10.9/11 <drive dash@5.1/5/5.3 <drive yturn@1.7/1.8/2.1 center yturn@-1.9/-1.8/-1.4 >drive dash@-5.8/-5.7/-5.4 >drive curb
+0 92 curb@11/11/10.9/10.9/11 <drive dash@5.6/5.5/5.2/5/5.3 <drive yturn@2.2/2.1/1.8/1.8/2.1 center yturn@-1.5/-1.6/-1.8/-1.9/-1.4 >drive dash@-5.4/-5.5/-5.7/-5.7/-5.4 >drive curb
 92 110 curb@11.2 <drive dash@5.3/5.7 <drive yturn@2.1/2.6 center yturn@-1.4/-.9 >drive dash@-5.4/-4.8 >drive none@-9/-8.5 >drive:right curb@-10.6/-11.5
 110 120.5 curb@11.4 <drive dash@5.7 <drive yy@2.6 >drive:left none@-.9 >drive dash@-4.8 >drive none@-8.4 >drive:right curb@-11.6
 120.5 154 curb@11.4 <drive dash@5.6 <drive yy@2.7/2.5 >drive:left solid@-.9/-1.2 >drive dash@-4.8/-5 >drive solid@-8.4/-8.7 >drive:right curb@-11.7
@@ -54,7 +53,6 @@ stop < 580.8
 889 952.5 curb <drive dash@4.5 <drive yturn@1.5/1.5/1.4 center yturn@-1.2/-1.3 >drive dash@-4.3 >drive curb
 972 1072 curb <drive dash@4.4 <drive yturn@1.3/1.4/1.3 center yturn@-1.4/-1.5/-1.4 >drive dash@-4.4/-4.5 >drive curb
 1081 1156 curb <drive dash@4.4/4.4/4.2 <drive yturn@1.3/1.2 center yturn@-1.4/-1.5 >drive dash@-4.5 >drive curb
-1176.5 1182.5 curb@7.8/9.4 <shoulder none@7.4 <drive dash@4.3 <drive yturn@1.2 center yturn@-1.5 >drive dash@-4.5 >drive curb
 1182.5 1208.5 curb@10.3 <shoulder solid@7.4 <drive dash@4.3 <drive yturn@1.2 center yturn@-1.5 >drive dash@-4.5 >drive curb
 1208.5 1222 curb@10/7.3 <shoulder none@7.3/7 <drive dash@4.3 <drive yturn@1.2 center yturn@-1.5 >drive dash@-4.5 >drive curb
 note 1176 1222 pavement beside the curb with a solid line, without arrows or a bus stop
@@ -93,4 +91,3 @@ stop < 2014/2012
 2231 2286 curb <drive none@5.8 <drive dash@2.8/2.8/3 <drive yturn@-.1/0/.2 center yturn@-3.2/-3.2/-2.9 >drive dash@-6/-6/-5.75 >drive curb
 2286 2314 curb@8.5/7.1 <drive dash@3/3.25/3.65 <drive yturn@.2/.5/.85 center yturn@-2.9/-2.6/-2.2 >drive dash@-5.75/-5.5/-5 >drive curb
 2314 2362 curb <drive dash@3.65/4/4.4/4.9/5.5 <drive yturn@.85/1.35/1.8/2.2/2.6 center yturn@-2.2/-1.75/-1.3/-.75/-.3 >drive dash@-5/-4.55/-4.1/-3.6/-3.1 >drive curb
-good 1182 1182
