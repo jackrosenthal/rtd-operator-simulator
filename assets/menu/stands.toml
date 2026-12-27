@@ -1,7 +1,8 @@
 # Where the vehicle stands while the player picks one, by the id of the garage.
 # `at` is the middle of a bus, or the front of a train, which moves over to the
 # nearest track of the yard.  `bearing` is the compass direction of the front.
-# Chosen on NAIP imagery of September 2023.
+# Chosen on NAIP imagery of September 2023.  Mariposa has none, since a row of
+# poles hides every train there, so those trains stand at Elati.
 
 # The drive between the main building and the row of buses along 31st Street.
 [[stand]]
@@ -44,12 +45,6 @@ bearing = 90
 garage = "longmont"
 at = [40.149053, -105.117635]
 bearing = 90
-
-# The tracks west of the shop.
-[[stand]]
-garage = "Mariposa"
-at = [39.726966, -105.004102]
-bearing = 160
 
 # The empty pavement south of the concrete, as in Esri World Imagery of October 2025.
 [[stand]]

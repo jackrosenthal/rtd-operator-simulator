@@ -86,7 +86,12 @@ pub fn draw(
         for (vehicle, livery) in all {
             let (_, picker) = game.yard_mut().context("no yard")?;
             picker.choose(&vehicle, Some(&livery));
-            while !game.portrait(0.5, capture.target()) {
+            loop {
+                let done = game.portrait(0.5, capture.target());
+                let (yard, _) = game.yard_mut().context("no yard")?;
+                if done && !yard.orbit.moving() {
+                    break;
+                }
                 std::thread::sleep(Duration::from_millis(5));
             }
             for _ in 0..FRAMES {
