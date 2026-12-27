@@ -15,3 +15,33 @@ map 468 485 <shoulder <drive <drive <drive median >shoulder >drive:left >drive:t
 map 485 505 <shoulder <drive <drive <drive median >drive:left >drive:left >drive:through >drive:right >shoulder
 map 509 542 <shoulder <drive <drive median >drive:left >drive:left >drive:through
 map 548 557 <shoulder <drive center:left >drive >shoulder
+6 57 curb@12.6/11.6 <drive dash@7.1/7 <drive solid@3.7/3.3 <drive:left curb@-2/-.8 median curb@-3.3/-2.5 >drive dash@-7.4/-6.6 >drive dash@-10.6/-10 >drive curb@-14.2/-13.5
+57 68 curb@11.6/11.3 <drive dash@7/7.2 <drive none@3.3/3.5 <drive:left curb@=-.8/-.7/-.4 median curb@-2.5/-2.4 >drive dash@-6.6 >drive dash@-10/-9.8 >drive curb@-13.5/-13.4
+68 98 curb@11.3/11.2 <drive dash@7.2/7.4 <drive curb@=-.4/.9/2.3/3.3/3.8 median curb@-2.4 >drive dash@-6.6/-6.4 >drive dash@-9.9/-9.7 >drive curb@-13.4/-13.1
+98 230 curb@11.2/11 <drive dash@7.4/7.1 <drive curb@3.9/3.8 median curb@-2.4 >drive dash@-6.5/-6.8 >drive dash@-9.8/-10.2 >drive curb@-13.1/-13.6
+230 244 curb@11/10.9 <drive dash@7.1/6.9 <drive curb@3.7/3.3 median curb@=-1.8/-.9/.1 >drive dash@-6.9/-7.2 >drive dash@-10.2/-10.5 >drive curb@-13.6/-13.9
+244 255 curb@10.9/10.7 <drive dash@6.9/6.7 <drive curb@3.3/2.9 median curb@=.1/.8/1.4 >drive:left none@-3.7 >drive dash@-7.2/-7.5 >drive dash@-10.5/-10.8 >drive curb@-13.9/-14
+255 266 curb@10.7/10.6 <drive dash@6.7/6.4 <drive curb@2.9/2.8 median curb@1.5/1.6 >drive:left solid@-3.6/-2.9 >shoulder solid@-3.8/-3.9 >drive dash@-7.5/-7.6 >drive dash@-10.8/-11 >drive curb@-14/-14.2
+266 296 curb@10.6 <drive dash@6.4/6.5 <drive curb@2.8/2.5 median curb@1.6/1.9 >drive:left solid@-2.9/-2.4 >shoulder solid@-3.9/-3.5 >drive dash@-7.6/-7.4 >drive dash@-11/-10.7 >drive curb@-14.2/-14.3
+stop > 301.5 1.7/-14
+walk 304 11/-14
+walk 331.7/334 12.5/-12.5
+stop < 334.2/335.4 12.8/.3
+337 343 curb@13.4 <drive dash@8.5/8.7 <drive solid@4.9/5.1 <shoulder solid@3.4/3.7 <drive:left curb@-.2 median curb@-1.3/-1.1 >drive:left none@-5 >drive none@-8.4 >drive:right curb@-12.5
+343 400 curb@13.3/12.8 <drive dash@8.8/8.6 <drive solid@5.1/4.9 <shoulder solid@3.7/4.7 <drive:left curb@0/.1 median curb@-1/-.7 >drive:left dots@-4.9/-4.4 >drive dots@-8.3/-8.1 >drive:right curb@-12.4/-11.9
+400 413 curb@12.8/12.6 <drive dash@8.6/8.4 <drive solid@4.9/4.7 <shoulder solid@4.6/4.5 <drive:left curb@.1/0 median curb@-.8 >drive:left solid@-4.4/-4.5 >drive dots@-8.1 >drive:right curb@-11.9/-12
+413 421 curb@12.6 <drive dash@8.4/8.3 <drive solid@4.6 <drive:left curb@0 median curb@-.9 >drive:left solid@-4.6/-4.8 >drive solid@-8.2/-8.3 >drive:right curb@-12/-12.2
+421 440 curb@=12.6/13/14.2 <drive dash@8.3/7.6 <drive none@4.6/4 <drive:left curb@-.1/-.3 median curb@-.9/-1.4 >drive:left solid@-4.8/-5.3 >drive solid@-8.4/-9.1 >drive:right curb@-12.3/-13.3
+440 458 curb@14.6 <drive dash@7.6/6.7 <drive curb@-.3/-.5 median curb@-1.5/-1.7 >drive:left solid@-5.3/-6.1 >drive solid@-9.2/-9.9 >drive:right curb@-13.4/-13.9
+458 473 curb@14.6/14.1 <drive dash@10.4/9.9 <drive dash@6.7/6 <drive curb@=-.4/.2/1.1 median curb@=-1.7/-1.1/-.3 >drive:left solid@-6.1/-6.7 >drive solid@-9.9/-10.5 >drive:right curb@-13.9/-14.4
+473 485 curb@14.1/13.3 <drive dash@9.9/9.4 <drive dash@6/5.5 <drive curb@=1.1/1.5/1.5 median curb@=-.3/.3/.3 >drive:left none@-3.3 >drive:left solid@-6.7/-7 >drive solid@-10.5/-10.8 >drive:right curb@-14.4/-14.9
+485 506 curb@=13.3/12.7/12.5/12.9 <drive solid@9.3/9 <drive dash@5.5/5 <drive curb@1.4/1 median curb@.3/0 >drive:left solid@-3.4/-3.8 >drive:left solid@-7/-7.3 >drive solid@-10.9/-11.3 >drive:right curb@-14.9/-15.6
+506 515 solid@8.9 <drive dash@5 <drive curb@1/.7 median curb@0/-.3 >drive:left solid@-3.8/-4 >drive:left solid@-7.3/-7.4 >drive solid@-11.3/-11.4 >drive:right curb@-15.6/-16.1
+515 531 solid@8.8 <drive dash@4.9 <drive curb@.7/.4 median curb@-.3/-.6 >drive:left solid@-4/-4.2 >drive:left solid@-7.4/-7.7 >drive solid@-11.4/-11.2
+island 519.5,10.5 523.5,14.5 528,19.5 533,19.8 540,10.4 522,9.9
+island 535,-12.3 546,-11.3 549,-17 547,-19.5 540,-16
+walk 533.8/541.8 9/-11
+stop > 534.6/537.8 .3/-11
+stop < 15.7/16 11.6/3.8
+note 0 16 signal and stop bar added after 2022, from the photo of November 16, 2025
+good 439 441

@@ -18,3 +18,114 @@ map 1775 2088 <shoulder <drive center:left >drive >shoulder
 map 2088 2554 <parking <drive >drive >parking
 map 2554 2577 >drive
 map 2577 2644 <shoulder <drive median >drive
+photo esri 500 535 aligned
+photo esri 932 1106 aligned
+photo esri 1306 1467 aligned
+photo esri 1640 1758 aligned
+photo esri 2551 2644 aligned
+0 100 curb@5.4 <bike solid@3/3.5 <drive yy@-.3/.1 >drive solid@-3.7/-3.2 >bike edge@-5.8/-5.6
+100 117 curb@5.4 <bike solid@3.5 <drive yy@.1/.3 >drive solid@-3.2 >bike edge@-5.6
+117 137 none@5.5/6.0 <bike none@3.6/3.8 <drive none@0.3/0.5 >drive solid@-3.1/-3.0 >bike edge@-5.6/-5.4
+137 192 curb@6 <bike solid@3.8/3.4 <drive yy@.4/0 >drive solid@-3.1/-3.3 >bike edge@-5.6/-5.8
+192 198.8 curb@6.1/6.0 <bike solid@3.4/3.5 <drive none@0.1/0.1 >drive none@-3.3/-3.4 >bike none@-5.8/-5.9
+211.5 222 curb@5.9/5.8 <bike none@3.7/3.8 <drive none@0.2/0.2 >drive solid@-3.7/-4.0 >bike edge@-6.0/-6.1
+222 236 curb@5.8 <bike solid@3.8 <drive yy@.2 >drive solid@-4 >bike edge@-6.1
+236 266 curb@5.8 <bike solid@4.3/4.8/4.8 <drive yy@.7/1.5 <shoulder yy@-.4/-1.5 >drive solid@-4.3/-4.8 >bike edge@-6.1
+266 318 curb@5.7 <bike solid@4.8 <drive yturn@1.6 center yturn@-1.6 >drive solid@-5 >bike edge@-6.1/-6.3
+318 338.8 none@6.2/6.1 <bike none@4.8/4.9 <drive none@1.4/1.6 center none@-1.6/-1.6 >drive solid@-5.0/-4.8 >bike edge@-6.2/-6.9
+338.8 343 none@6.1/6.1 <bike none@4.9/4.9 <drive yturn@1.6/1.6 center yturn@-1.6/-1.6 >drive none@-4.8/-4.8 >bike none@-6.9/-7.1
+343 410 curb@5.8 <bike solid@4.8/5.1 <drive yturn@1.6/1.8 center yturn@-1.6/-1.4 >drive solid@-4.8 >bike edge@-6
+410 428 curb@6.2/6.3 <bike solid@4.8/5.0 <drive none@1.9/1.8 center none@-1.4/-0.9 >drive none@-4.7/-4.3 >bike none@-6.4/-6.0
+428 463 curb@5.9 <bike solid@4.9/4.7 <drive yturn@1.8/1.5 center yturn@-1/-1.3 >drive solid@-4.3/-4.4 >bike curb@-6
+463 478 curb@5.8 <bike solid@4.7 <drive yy@1.4 >drive:left none@-1.6 >drive solid@-4.5 >bike curb@-6
+478 505 curb@5.6 <bike solid@4.7 <drive yy@1.4/1.1 >drive:left solid@-1.7/-1.9 >drive solid@-4.6/-5.2 >bike curb@-6/-6.4
+stop > 506.7 1.3/-5.8
+walk 511
+walk 527.8
+stop < 532.1 .9/-1.7
+note 506 533 stop bars from the photo of November 16, 2025
+535 561 curb@6 <bike solid@4.9 <drive solid@1.4 <drive:left yy@-1.7 >drive solid@-5 >bike curb@-6
+561 574 curb@6 <bike solid@4.9 <drive none@1.4 <drive:left yy@-1.6 >drive solid@-4.9 >bike curb@-6
+574 576 curb@6.4/6.4 <bike solid@5.0/5.0 <drive none@1.4/-1.4 shoulder yy@-1.5/-1.4 >drive solid@-4.9/-4.8 >bike curb@-6.4/-6.4
+576 592 curb@6 <bike solid@5 <drive yy@=-1.4/.5/1.6 <shoulder yy@-1.5/-1.4 >drive solid@-4.8/-4.7 >bike curb@-5.6
+592 620 curb@6 <bike solid@5/4.9 <drive yy@1.7/1.4 <shoulder yy@-1.4/-.3 >drive solid@-4.7/-4/-3.6 >bike edge@-5.6
+620 655 edge@5.9/5.5 <bike solid@4.9/4.3 <drive yy@1.4/1.3/.6 <shoulder yy@-.3/.3 >drive solid@-3.6/-3.1 >bike edge@-5.5/-5.1
+655 686 edge@5.3 <bike solid@4.2/3.9 <drive yy@.5/.2 >drive solid@-3.1 >bike edge@-5
+686 701 none@5.1/5.3 <bike none@3.9/3.9 <drive none@0.3/0.2 >drive solid@-3.0/-3.1 >bike edge@-4.9/-5.1
+701 780 edge@5.3 <bike solid@3.8/3.6 <drive yy@.1 >drive solid@-3.2/-3.3 >bike edge@-5
+780 793 edge@5.3/5.5 <bike solid@3.7/3.7 <drive none@0.1/0.1 >drive none@-3.3/-3.2 >bike none@-5.0/-4.9
+793 824 edge@5.3 <bike solid@3.6 <drive yy@.1 >drive solid@-3.3 >bike edge@-5
+824 835 none@5.1/5.1 <bike none@3.7/3.8 <drive none@0.2/0.3 >drive solid@-3.0/-2.9 >bike edge@-5.0/-4.9
+835 868 edge@5 <bike solid@3.6/3.3 <drive yy@.2/0 >drive solid@-3.2/-3.6 >bike edge@-4.8
+868 885 edge@4.8 <bike solid@3.3 <drive yy@0/-.1 >drive dots@-3.6/-3.8 >bike edge@-4.6
+885 900 edge@4.6/4.2 <bike solid@3.3/3.2 <drive yy@-.2/.1 >drive edge@-3.9/-3.4
+900 925 edge@4/3.9 <drive yy@.1/.6 >drive edge@-3.2/-2.7
+939 955 curb@4.1 <drive yy@1.1/.9 >drive edge@-2.4/-3
+955 970 curb@4.1 <drive yy@=.9/.9/.8 <shoulder yy@=.6/-.5/-1.4 >drive edge@-3.5/-5
+970 983 curb@4.3 <drive yy@=.8/0/-1.9 <shoulder yy@=-1.4/-1.9/-2.2 >drive edge@-5/-5.8
+994 1000 curb@4.8 <drive yy@=-2.9/.8 <shoulder yy@=-3.2/-3.2 >drive curb@-6.9
+1000 1014.5 curb@4.6/4.4 <drive curb@1.6 median curb@-3.3 >drive curb@-7
+1014.5 1031 curb@4.4 <drive yy@=1.5/-.4 <shoulder yy@=-3.3/-2 >drive curb@-7/-6.2
+1031 1042 curb@=4.4/2.6/2.6/2.6 <drive yy@=-.4/-.5 <shoulder yy@=-2/-.9 >drive curb@-6.2/-4.7
+1042 1066 curb@2.7/3.5 <drive yy@-.7/.2 >drive curb@-4.7/-3
+1066 1080.5 curb@3.6/5.3 <drive yy@=.3/2 <shoulder yy@=0/-1.6 >drive curb@-3.1/-4.4
+1080.5 1102.5 curb@5.5/6.3 <drive curb@=1.9/2.4/1.6 median curb@=-1.5/-2/-2.7 >drive curb@=-4.4/-6/-6.5
+walk 1100.5/1098.5
+1124 1155 curb@7/7 <drive curb@3.4 median curb@-3 >drive curb@-5.8
+1155 1184 curb@6.4/6.4/5.6 <drive yy@3.3/2.1/.6 <shoulder yy@-3.2/-2.4/-1.2 >drive curb@=-6.2/-6.1/-6/-4.8
+1184 1196 curb@=5.6/4/3.7 <drive yy@.7/.3 <shoulder yy@-1.2/0 >drive curb@=-4.8/-3.7/-3.1
+1196 1216 curb@3.7 <drive yy@.2/.4 >drive curb@-2.9
+1232 1236 none@4.0/4.0 <drive yy@0.3/0.3 >drive none@-3.0/-3.0
+note 932 1106 rebuilt after 2022 with islands and a new crosswalk, traced from the photo of November 16, 2025
+1236 1306 edge@5.8 <bike solid@4/3.5 <drive yy@.4/.3 >drive solid@-3/-3.2 >bike edge@-5.5/-6
+1312 1400 edge@6.2 <bike solid@3 <drive yy@.2/-.1/.1 >drive solid@-2.8/-3.1 >bike curb@-6.1
+1400 1422 edge@6.6 <bike solid@3/3.4 <drive yy@.1/.5 >drive solid@-3.1/-2.8 >bike edge@-6
+1438 1464 edge@6 <bike solid@4 <drive yy@.7/.5 >drive solid@-2.6/-2.7 >bike curb@-5.6
+note 1312 1464 a second white line runs about 1.1 m into each bike lane, without bars between the lines
+note 1306 1467 bike lane buffers added after 2022, traced from the photo of November 16, 2025
+1464 1516 edge@5.8 <bike solid@3.8/3.6 <drive yy@.5/.2 >drive solid@-2.8/-3.2 >bike edge@-5.6
+1530 1598 edge@5.3 <bike solid@3.6/4.2 <drive yy@.2 >drive solid@-3.2/-3.8 >bike edge@-5
+1598 1616 none@5.5/7.0 <bike none@4.2/4.5 <drive none@0.3/0.4 shoulder none@0.3/-0.3 >drive solid@-3.8/-3.9 >bike none@-4.9/-5.7
+1616 1638 edge@7 <bike solid@4.6/5.3 <drive yy@.5/1.1 <shoulder yy@-.3/-.9 >drive solid@-3.9/-4.7 >bike curb@-5.5
+1638 1650 edge@7.4/8.1 <bike solid@5.4/5.3 <drive none@1.4/1.8 <shoulder none@-0.8/-1.0 >drive none@-6.3/-8.6
+1650 1656 curb@8 <bike solid@5.2/5.4 <drive yy@1.8 <shoulder yy@-1 >drive curb@-8.6
+1656 1665 curb@8.5 <bike solid@5.4/5.8 <drive yy@1.9/2.2 <shoulder yy@-1/-1.1 >drive solid@-5.4 >bike solid@-6.9 >shoulder curb@-8.6
+1665 1678 curb@8.5 <bike solid@5.9/6.3 <drive yy@=2.2/2.9 <shoulder yy@=-1.1/-.1/1.1 >drive solid@-5.4 >bike solid@-6.9 >shoulder curb@-8.6/-8.4
+1678 1687 curb@8.6 <bike solid@6.4/6.5 <drive yy@=2.9/3 <shoulder yy@=1.1/2.8 >drive dots@-5.2/-4.6 >bike dots@-6.8/-6 >drive:right curb@-8.3/-8
+1687 1704 curb@8.7 <bike solid@6.5/6.2 <drive yy@3/2.8 >drive dots@-4.6/-3.3 >bike dots@-6/-4.8 >drive:right curb@-8/-8
+1704 1711 curb@8.7 <bike solid@6.2/6 <drive yy@2.8/2.5 >drive:left solid@-.4/-.6 >drive solid@-3.2/-3.4 >bike solid@-4.7/-5 >drive:right curb@-8/-8.4
+1711 1721 curb@8.5 <bike solid@6/5.7 <drive yy@2.5/2.1 >drive:left solid@-.6/-1.1 >drive solid@-3.4/-3.8 >bike:green solid@-5/-5.7 >drive:right curb@-8.4/-9
+walk 1723
+walk 1749.5
+stop < 1752.2 9.6/-1.4
+note 1640 1758 bike lane and crosswalks repainted after 2022, traced from the photo of November 16, 2025
+1753.5 1796 curb@9.7/11 <drive solid@6 <drive solid@2.1/1.6 <drive:left yy@-1.3/-3.2 >drive none@-5.4/-7 >shoulder curb@-8.6/-10.6
+1796 1812 curb@11 <drive none@6 <drive yy@-3.2/-3.6 >drive none@-7.2/-7.6 >shoulder curb@-10.6
+1812 1819 curb@11.4/11.3 <drive dash@6 <drive yy@-3.6 >drive none@-7.6/-7.9 >shoulder curb@-10.6
+1819 1846 curb@11.3 <drive dash@6.1/6.3 <drive yy@=-3.1/-1.7/.2/1.6/2.4 <shoulder yy@=-3.5/-3/-1.9/-.7/-.2 >drive solid@-7.9 >parking curb@-10.7
+1846 1882 curb@11.3 <drive dash@6.3 <drive yy@2.4/2.1 <shoulder yy@0 >drive:left solid@-3.8 >drive solid@-8/-8.2 >parking curb@-10.8
+1882 1907 curb@11.2/11.2 <drive none@6.3/6.3 <drive none@2.1/2.1 shoulder none@-3.9/2.1 >drive solid@-8.1/-7.8 >parking none@-10.8/-10.6
+1907 1922 curb@11 <drive dash@6.3 <drive yy@2.2 <shoulder yy@=2.1/.5/-1.3/-2.6/-3.2 >drive solid@-7.8 >parking curb@-10.6
+1922 1950 curb@11/10.8 <drive dash@6.2/6 <drive yy@2.2/2 <shoulder yy@=-3.1/-2.9/-.9/1.1/1.9 >drive solid@-7.6/-7.1 >parking curb@-10.4/-10
+1950 1995 curb@10.7/9.2 <drive dash@5.9/5.6 <drive yy@2/1.8 >drive:left solid@-2.7/-2.2 >drive solid@-7/-6.4 >parking curb@-9.7/-9
+2011 2080 curb@9/8.4/8 <shoulder none@5.6/4 <drive yy@1.6/.2/0 >drive solid@-6.1/-5.3 >parking curb@-8.7/-8
+2093 2160 curb@7.8/7 <shoulder none@4 <drive yy@0/.1 >drive solid@-5.2/-4.8/-4.7 >shoulder curb@-7.8/-7
+2160 2174 curb@7 <shoulder none@4 <drive yy@.1 >drive solid@-4.7/-4.8/-5.6 >shoulder curb@-7
+2174 2183 curb@6.5 <drive yy@.1 >drive curb@-7
+2197 2248 curb@6.3 <drive yy@.1 >drive curb@-7/-6
+2265 2336 curb@6.2 <drive yy@.1/.2 >drive curb@-6
+2352 2431 curb@6.3 <drive yy@.3/0 >drive curb@-6/-6.2
+2431 2499 curb@6.3 <drive yy@=.05/.1/.3 >drive curb@=-6.2
+note 2432 2499 highway bridges hide the street, except at 2462 to 2467
+2499 2551 curb@6.2 <drive yy@.3/.1 >drive curb@-6.2
+2551 2583 curb@6.1/7.3 <drive none@0 >drive curb@-5.5/-6.8
+2583 2604 curb@7.4/9.3 <drive curb@=.9/1.8/2.5 median curb@=-.6/-2/-3/-2.6 >drive curb@-6.9/-9.7
+2604 2614 curb@9.3/9.9 <drive curb@=2.5/2.9 median curb@=-2.6/-.6/2.2 >drive curb@=-10/-11.2/-12.2
+2614 2618 curb@9.9 <drive curb@=2.9 median curb@=2.3 >drive:left none@-3 >drive none@-8 >drive curb@-12.2
+2618 2636 curb@10 <drive curb@=3 median curb@=2.4 >drive:left solid@-3 >drive dash@-8 >drive curb@-12.5
+note 2551 2644 rebuilt after 2022 with a median, traced from the photo of November 16, 2025
+good 591 593
+good 999 1001
+good 1703 1705
+good 1949 1951
+good 2550 2552

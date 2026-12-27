@@ -4,3 +4,7 @@ trips 42
 map 0 91 <parking <drive >drive >parking
 map 91 101 <drive >drive
 map 101 394 <drive >drive >parking
+9 84 curb@5.2/5.1 <drive yy@-.1/-.5 >drive curb@-4.6
+104 112 curb@=5.6/5/4.8 <drive yy@-.1 >drive curb@-4.5
+112 330 curb@4.7/4.6 <drive yy@-.1/.1 >drive curb@-4.5/-4.3
+330 393 curb@=4.6/4.1/3.4/3.2/3.9 <drive yy@=.1/-.6/-1.6/-1.8/-1.2 >drive curb@=-4.3/-4.8/-6/-6.4/-5.9

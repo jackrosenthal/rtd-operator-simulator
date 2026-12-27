@@ -2,3 +2,4 @@ street Parfet Street
 line 39.7291145,-105.1194250 39.7286918,-105.1194285 39.7281281,-105.1194351 39.7273884,-105.1194419 39.7268551,-105.1194475 39.7260067,-105.1194579 39.7257528,-105.1194625
 trips 60
 map 0 373 <parking <drive >drive >parking
+8 364 curb@6.4 <shoulder none@3.8 <drive none@.2 >drive none@-3.5 >shoulder curb@-6

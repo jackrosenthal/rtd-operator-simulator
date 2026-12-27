@@ -6,3 +6,38 @@ map 10 86 <drive:right <drive:left >drive
 map 86 447 <drive center:left >drive >parking
 map 447 844 <drive center:left >drive
 map 844 910 <parking <drive >drive >parking
+stop < 18.4 6/-1
+24 45 edge@6.6/6.1/6.1 <shoulder solid@5.8/5.3/5.3 <drive solid@2.3/1.6/1.8 <drive:left yy@-1.4/-2.0/-1.9 >drive solid@-6.2/-6.6/-6.6 >shoulder curb@-6.9/-7.3/-7.3
+45 67 edge@6.1/6.4/7.1 <shoulder solid@5.3/5.6/6.3 <drive solid@1.8/2.3/2.8 <drive:left yy@-1.9/-1.1/-0.6 >drive solid@-6.6/-5.9/-5.3 >shoulder curb@-7.3/-6.6/-6.0
+67 85 edge@7.1/7.4/7.5 <shoulder solid@6.3/6.6/6.7 <drive none@2.8/2.8/2.9 <drive:left yy@-0.6/-0.5/-0.5 >drive solid@-5.3/-5.0/-4.9 >shoulder curb@-6.0/-5.7/-5.6
+85 118 edge@7.5/7.4/7.2/6.9 <shoulder solid@6.7/6.6/6.4/6.1 <drive yturn@2.9/2.9/2.8/2.6 center yturn@-0.5/-0.7/-0.9/-1.2 >drive solid@-4.9/-5.0/-5.3/-6.0 >shoulder curb@-5.6/-5.7/-6.0/-6.7
+118 162 edge@6.9/6.5/6.2/6.1/5.9 <shoulder solid@6.1/5.7/5.4/5.3/5.1 <drive yturn@2.6/2.2/1.9/1.9/1.4 center yturn@-1.2/-1.7/-2.0/-2.2/-2.4 >drive solid@-6.0/-6.5/-6.8/-6.9/-7.0 >shoulder curb@-6.7/-7.2/-7.5/-7.6/-7.7
+162 176 edge@5.9/5.5 <shoulder solid@5.1/4.7 <drive yturn@1.4/0.8 center yturn@-2.4/-2.7 >drive none@-7.4/-7.7
+176 200 edge@5.5/5.3/5.6 <shoulder solid@4.7/4.5/4.8 <drive yturn@0.8/0.7/1.2 center yturn@-2.7/-2.8/-2.4 >drive solid@-7.2/-7.8/-7.5 >shoulder curb@-8.0/-8.5/-8.2
+200 222 edge@5.6/6.8/8.5 <shoulder solid@4.8/6.0/7.7 <drive yturn@1.2/2.2/3.3 center yturn@-2.4/-1.3/-0.3 >drive solid@-7.5/-6.1/-4.2 >shoulder curb@-8.2/-6.8/-4.9
+222 245 edge@8.5/9.4/9.2 <shoulder solid@7.7/8.6/8.4 <drive yturn@3.3/4.0/3.6 center yturn@-0.3/-0.0/-0.2 >drive solid@-4.2/-3.5/-4.3 >shoulder curb@-4.9/-4.2/-5.0
+245 270 edge@9.2/8.1/7.3 <shoulder solid@8.4/7.3/6.5 <drive yturn@3.6/2.4/1.9 center yturn@-0.2/-0.7/-1.3 >drive solid@-4.3/-4.8/-5.2 >shoulder curb@-5.0/-5.5/-5.9
+270 300 edge@7.3/6.7/6.3/6.2 <shoulder solid@6.5/5.9/5.5/5.4 <drive yturn@1.9/1.7/1.7/1.7 center yturn@-1.3/-1.5/-1.7/-1.8 >drive solid@-5.2/-5.7/-5.9/-6.0 >shoulder curb@-5.9/-6.4/-6.6/-6.7
+300 346 edge@6.2/6.1/6.0/6.0/6.0 <shoulder solid@5.4/5.3/5.2/5.2/5.2 <drive yturn@1.7/1.7/1.7/1.7/1.7 center yturn@-1.8/-1.9/-2.0/-2.0/-2.1 >drive solid@-6.0/-6.1/-6.1/-6.1/-6.1 >shoulder curb@-6.7/-6.8/-6.8/-6.8/-6.8
+346 356 edge@6.0/6.0 <shoulder solid@5.2/5.2 <drive yturn@1.7/1.7 center yturn@-2.1/-2.2 >drive none@-6.5/-6.4
+356 400 edge@6.0/6.0/6.0/6.0/6.0 <shoulder solid@5.2/5.2/5.2/5.2/5.2 <drive yturn@1.7/1.7/1.8/1.8/1.8 center yturn@-2.2/-2.1/-2.0/-1.9/-1.8 >drive solid@-6.0/-5.9/-5.9/-5.8/-5.7 >shoulder curb@-6.7/-6.6/-6.6/-6.5/-6.4
+400 434 edge@6.0/6.1/6.2/6.3 <shoulder solid@5.2/5.3/5.4/5.5 <drive yturn@1.8/1.8/1.9/1.9 center yturn@-1.8/-1.6/-1.5/-1.5 >drive solid@-5.7/-5.4/-5.1/-4.9 >shoulder curb@-6.4/-6.1/-5.8/-5.6
+434 450 edge@6.3/6.4 <shoulder solid@5.5/5.6 <drive yturn@1.9/2.0 center yturn@-1.5/-1.5 >drive none@-5.3/-5.4
+450 465 edge@6.4/6.2 <shoulder solid@5.6/5.4 <drive yturn@2.0/1.9 center yturn@-1.5/-1.7 >drive solid@-5.0/-5.0 >shoulder curb@-5.7/-5.7
+465 482 edge@6.2/6.0 <shoulder solid@5.4/5.2 <drive yturn@1.9/1.8 center yturn@-1.7/-2.0 >drive none@-5.4/-5.5
+482 510 edge@6.0/6.0/5.9/5.9 <shoulder solid@5.2/5.2/5.1/5.1 <drive yturn@1.8/1.7/1.7/1.6 center yturn@-2.0/-2.1/-2.2/-2.3 >drive solid@-5.1/-5.3/-5.4/-5.5 >shoulder curb@-5.8/-6.0/-6.1/-6.2
+510 515.5 none@6.0/6.1 <shoulder solid@5.1/5.3 <drive none@1.6/1.5 center none@-2.1/-2.2 >drive solid@-5.5/-5.6 >shoulder curb@-6.3/-6.4
+515.5 531.8 none@6.1/6.6 <shoulder solid@5.3/5.8 <drive none@1.5/1.4 center none@-2.2/-2.6 >drive none@-5.6/-5.9 >shoulder none@-6.4/-6.8
+531.8 536 edge@6.6/6.7 <shoulder solid@5.8/5.9 <drive yturn@1.4/1.3 center yturn@-2.6/-2.6 >drive none@-5.9/-5.9 >shoulder none@-6.8/-6.8
+536 570 edge@6.7/6.8/6.8/6.6 <shoulder solid@5.9/6.0/6.0/5.8 <drive yturn@1.3/1.3/1.3/1.3 center yturn@-2.6/-2.6/-2.5/-2.5 >drive solid@-6.1/-6.0/-6.0/-6.0 >shoulder curb@-6.8/-6.7/-6.7/-6.7
+570 610 edge@6.6/6.5/6.3/6.2/6.2 <shoulder solid@5.8/5.7/5.5/5.5/5.4 <drive yturn@1.3/1.3/1.3/1.4/1.5 center yturn@-2.5/-2.3/-2.2/-2.1/-2.1 >drive solid@-6.0/-5.9/-5.9/-5.7/-5.6 >shoulder curb@-6.7/-6.6/-6.6/-6.4/-6.3
+610 656 edge@6.2/6.2/6.2/6.2/6.1 <shoulder solid@5.4/5.4/5.4/5.4/5.3 <drive yturn@1.5/1.5/1.4/1.4/1.4 center yturn@-2.1/-2.0/-2.0/-2.0/-2.0 >drive solid@-5.6/-5.5/-5.4/-5.4/-5.3 >shoulder curb@-6.3/-6.2/-6.1/-6.1/-6.0
+656 664 edge@6.1/6.1 <shoulder solid@5.3/5.3 <drive yturn@1.4/1.3 center yturn@-2.0/-2.0 >drive none@-5.7/-5.7
+664 724 edge@6.1/6.1/6.0/6.0/6.0 <shoulder solid@5.3/5.3/5.2/5.2/5.2 <drive yturn@1.3/1.3/1.3/1.2/1.1 center yturn@-2.0/-2.1/-2.1/-2.1/-2.0 >drive solid@-5.3/-5.3/-5.3/-5.3/-5.3 >shoulder curb@-6.0/-6.0/-6.0/-6.0/-6.0
+724 734 edge@6.0/6.0 <shoulder solid@5.2/5.2 <drive yturn@1.1/1.1 center yturn@-2.0/-2.0 >drive none@-5.7/-5.7
+734 800 edge@6.0/5.9/5.8/5.7/5.7 <shoulder solid@5.2/5.1/5.0/4.9/4.9 <drive yturn@1.1/1.0/1.0/1.0/1.0 center yturn@-2.0/-2.0/-2.1/-2.1/-2.1 >drive solid@-5.3/-5.3/-5.3/-5.3/-5.3 >shoulder curb@-6.0/-6.0/-6.0/-6.0/-6.0
+800 833 edge@5.7/5.6/5.6/5.6 <shoulder solid@4.9/4.8/4.8/4.8 <drive yturn@1.0/1.2/1.3/1.4 center yturn@-2.1/-2.0/-1.9/-1.8 >drive solid@-5.3/-5.3/-5.3/-5.3 >shoulder curb@-6.0/-6.0/-6.0/-6.0
+833 839 edge@5.5/5.6 <shoulder solid@4.7/4.8 <drive yturn@1.5/1.6 center none@-1.9/-1.9 >drive solid@-5.2/-5.1 >shoulder none@-6.3/-6.1
+839 850.2 edge@5.6/5.8 <shoulder solid@4.8/4.9 <drive none@1.6/1.6 center none@-1.9/-1.9 >drive none@-5.1/-5.1 >shoulder none@-6.1/-5.7
+850.2 854 edge@5.8/5.8 <shoulder solid@4.9/4.9 <drive yturn@1.6/1.6 center yturn@-1.9/-1.9 >drive none@-5.1/-5.0 >shoulder none@-5.7/-5.6
+854 900 edge@5.8/5.8/5.8/5.9/5.9 <shoulder solid@5.0/5.0/5.0/5.1/5.1 <drive yturn@1.7/1.7/1.7/1.7/1.7 center yturn@-1.8/-1.9/-1.9/-1.9/-2.0 >drive solid@-5.0/-5.2/-5.3/-5.5/-5.6 >shoulder curb@-5.7/-5.9/-6.0/-6.2/-6.3

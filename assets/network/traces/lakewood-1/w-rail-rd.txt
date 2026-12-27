@@ -2,3 +2,12 @@ street West Rail Road
 line 39.7377660,-105.1236400 39.7377471,-105.1235035 39.7377303,-105.1233699 39.7377162,-105.1232431 39.7377051,-105.1231272 39.7376960,-105.1230109 39.7376889,-105.1228945 39.7376839,-105.1227779 39.7376808,-105.1226611 39.7376792,-105.1225560 39.7376783,-105.1224274 39.7376771,-105.1218549 39.7376691,-105.1196042 39.7376691,-105.1194412 39.7376697,-105.1193148 39.7376711,-105.1191955 39.7376733,-105.1190818
 trips 222
 map 0 391 <bike <drive >drive >bike
+13 155 curb@4.9 <bike solid@3.6/3.7 <drive yy@-.2/0 >drive solid@-3.8/-3.7 >bike curb@-5.2/-5.1
+155 158 curb@4.8/4.9 <bike solid@3.7/3.7 <drive yy@0.0/0.0 >drive solid@-3.7/-3.7 >bike curb@-5.2/-5.0
+158 184 curb@4.9 <bike solid@3.7 <drive yy@0 >drive none@-3.7 >bike none@-5
+184 186 curb@4.9/4.8 <bike solid@3.7/3.7 <drive yy@0.0/-0.0 >drive solid@-3.7/-3.7 >bike none@-5.0/-5.1
+186 303 curb@4.9 <bike solid@3.7 <drive yy@0 >drive solid@-3.7 >bike curb@-5.1
+walk 309.8
+316 348 curb@4.9 <bike solid@3.7 <drive yy@0 >drive solid@-3.7 >bike curb@-5.1
+348 364 curb@4.9 <bike solid@3.7/3.6 <drive yy@0/-.1 >drive solid@-3.7/-3.8 >bike none@-5.1
+364 380 curb@4.9/4.6 <bike solid@3.6/3.5 <drive yy@-.1/-.2 >drive solid@-3.8/-3.9 >bike curb@-5.5
