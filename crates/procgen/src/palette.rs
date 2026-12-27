@@ -451,6 +451,9 @@ pub struct Palette {
     /// because the light which halls throw around is fitted to gray concrete.
     pub panels: MaterialId,
     pub plaster: MaterialId,
+    /// Underside of a story or a roof, with the light which a pale floor throws
+    /// back.
+    pub soffit: MaterialId,
     /// Formed concrete of underground halls; see [`lining`].
     pub lining: MaterialId,
     /// Polished stone and glossy yellow glass.
@@ -735,6 +738,11 @@ impl Palette {
             matte: plain(0.85),
             panels: indoors(finishes::panel(), 0.85, 16.0),
             plaster: indoors(solid(WHITE), 0.85, 26.0),
+            soffit: up.add_material(&Material {
+                emissive: srgb(0xf0dfc8).map(|c| c * 7.0),
+                weathered: false,
+                ..Material::plain([1.0; 3], 0.85)
+            }),
             lining: up.add_material(&lining()),
             terrazzo: indoors(finishes::terrazzo(), 0.15, 0.0),
             mosaic: indoors(finishes::mosaic(), 0.12, 0.0),

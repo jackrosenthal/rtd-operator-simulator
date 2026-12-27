@@ -885,7 +885,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::Soldier => plaza::soldier(b, p, fine),
         Item::Stele => plaza::stele(b),
         Item::Fountain => plaza::fountain(b, p, fine),
-        Item::Bandshell => plaza::bandshell(b, p, fine),
+        Item::Bandshell => plaza::bandshell(b, fine),
         Item::Plank => plaza::plank(b, p),
         Item::BikeHoop => pearl::hoop(b, p, fine),
         Item::MedianPost => pearl::median_post(b, p, fine),

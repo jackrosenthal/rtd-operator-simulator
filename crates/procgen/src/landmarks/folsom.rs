@@ -485,6 +485,9 @@ fn board(s: &mut Stage, k: &Skins) {
             align: Align::Left,
             ink: Ink::Paint,
             over: None,
+            track: 0.0,
+            stretch: 1.0,
+            slant: 0.0,
         };
         let wide = s.p.text_width(style.font, height, text);
         let mid = (TURN[0] + TURN[1]) / 2.0;

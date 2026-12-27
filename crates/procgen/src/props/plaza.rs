@@ -675,7 +675,7 @@ fn vault(r: f32, k: f32, n: u32) -> Vec<[f32; 2]> {
 }
 
 /// Central Park's shell of 1938: arches inside each other above a stage.
-pub(super) fn bandshell(b: &mut Builder, p: &Palette, fine: bool) {
+pub(super) fn bandshell(b: &mut Builder, fine: bool) {
     const STAGE: f32 = 1.05;
     const HIGH: f32 = 1.16;
     const DEEP: f32 = 9.0;

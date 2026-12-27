@@ -6,7 +6,7 @@ use rtd_render::{Surface, kelvin};
 use super::Ctx;
 use super::lot::Wall;
 use super::storefront::{Tenant, aged};
-use crate::facades::{self, Fill, Opening};
+use crate::facades::{self, Detail, Fill, Opening};
 use crate::kit::{Builder, Frame, Rng, Skin, rgb, skip};
 use crate::palette::{Font, Palette, Text};
 

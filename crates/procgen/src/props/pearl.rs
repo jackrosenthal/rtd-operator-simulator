@@ -551,6 +551,9 @@ pub(super) fn clock(b: &mut Builder, p: &Palette, fine: bool) {
             align: Align::Center,
             ink: Ink::Paint,
             over: None,
+            track: 0.0,
+            stretch: 1.0,
+            slant: 0.0,
         };
         for (v, word) in [(3.48, "NATIONAL"), (3.335, "STATE"), (3.19, "BANK")] {
             p.write_within(b, &g, style, [0.0, v, 0.004], 0.54, word);

@@ -14,7 +14,7 @@ use crate::build::{Builder, rim};
 use crate::model::VehicleModel;
 use crate::palette::Mat;
 use crate::parts::*;
-use crate::patch::{Curve, End, Shell};
+use crate::patch::{Curve, End, Patch, Shell};
 use crate::region::{Region, rounded_rect};
 use crate::skin::{Sheet, SideLayout, Skin, drip_rail, underbody};
 
