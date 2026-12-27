@@ -1635,7 +1635,8 @@ fn edge(
                     let d = len - 9.0 - k as f64 * 60.0;
                     let (p, f) = place(i, d);
                     let walled = mccaslin::walled((p + plan.origin).as_vec2());
-                    if d > first + 4.0 && !walled {
+                    let clear = [0.0, 2.5, 5.0].iter().all(|k| !crossed(p + f * *k));
+                    if d > first + 4.0 && !walled && clear {
                         painter.stamp(white, &glyphs::bicycle(), p, f);
                         let head = glyphs::arrow(TURN_THROUGH);
                         painter.stamp(white, &head, p + f * 2.6, f);
