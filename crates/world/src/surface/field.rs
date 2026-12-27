@@ -742,7 +742,11 @@ impl<'a> Field<'a> {
         if let Some(r) = s.rail {
             if total > 0.0 {
                 // Track beside a bridge's end lies far below the road.
-                let level = smooth((3.0 - (r.z - s.road).abs()) / 1.5);
+                let level = if r.in_street {
+                    1.0
+                } else {
+                    smooth((3.0 - (r.z - s.road).abs()) / 1.5)
+                };
                 let k = smooth(1.0 - (r.distance - 1.7) / 3.5) * level;
                 s.road += (r.z - s.road) * k;
             } else if r.in_street {
