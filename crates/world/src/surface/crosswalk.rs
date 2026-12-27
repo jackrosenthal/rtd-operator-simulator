@@ -95,8 +95,9 @@ impl Stripes {
 const NEAR: f64 = 16.0;
 /// Widest median between two halves of a street.
 const MEDIAN: f64 = 14.0;
-/// Most that a crosswalk turns away from square, as a sine.
-const SLANT: f64 = 0.42;
+/// Most that a crosswalk turns away from square, as a sine: in a guess, and
+/// between two places from a survey.
+const SLANT: [f64; 2] = [0.42, 0.6];
 /// Most that a rounded corner widens the pavement.
 const CORNER: f64 = 9.0;
 /// Most that people stop before the nominal edge of the pavement.
@@ -183,7 +184,7 @@ impl Line {
         let (&(p, _), &(q, _)) = (on.first()?, on.last()?);
         let out = on.iter().map(|x| x.1).sum::<DVec2>().normalize_or(on[0].1);
         let straight = (q - p).normalize_or(out.perp());
-        if on.len() > 1 && straight.dot(out).abs() < SLANT {
+        if on.len() > 1 && straight.dot(out).abs() < SLANT[usize::from(mapped)] {
             let across = straight * straight.dot(out.perp()).signum();
             return Some(Self { p, across });
         }
@@ -361,9 +362,8 @@ fn trodden<T: Outward>(g: &RoadGraph, leg: &Leg<T>, s: f64) -> Option<DVec2> {
 /// `along`.
 fn path_across(g: &RoadGraph, node: NodeIx, along: DVec2) -> Option<DVec2> {
     const LOOK: f64 = 5.0;
-    /// Paths which bend more, or cross at a sharper angle, are not marked so.
+    /// Paths which bend more are not marked so.
     const BEND: f64 = 0.95;
-    const SHARP: f64 = 0.6;
     let edges = g.nodes[node.ix()].edges.iter().map(|e| &g.edges[e.ix()]);
     let mut paths = edges
         .filter(|e| matches!(e.class, RoadClass::Footway | RoadClass::Cycleway))
@@ -376,7 +376,7 @@ fn path_across(g: &RoadGraph, node: NodeIx, along: DVec2) -> Option<DVec2> {
     }
     let across = (a - b).normalize();
     let across = across * across.dot(along.perp()).signum();
-    (across.dot(along).abs() < SHARP).then_some(across)
+    (across.dot(along).abs() < SLANT[1]).then_some(across)
 }
 
 const STEP: f64 = 0.5;
