@@ -164,6 +164,24 @@ impl Stripes {
         (self.ends[0] + self.ends[1]) / 2.0
     }
 
+    /// Whether some stripes lie on those of another crosswalk.
+    fn overlaps(&self, o: &Self) -> bool {
+        const HALF: f64 = 1.4;
+        let line = |s: &Self| {
+            let d = s.ends[1] - s.ends[0];
+            (d.normalize_or(s.along.perp()), d.length())
+        };
+        let ((mine, long), (theirs, far)) = (line(self), line(o));
+        let mut points = (0..=long as u32).flat_map(|k| {
+            let p = self.ends[0] + mine * f64::from(k);
+            [-HALF, 0.0, HALF].map(|d| p + mine.perp() * d)
+        });
+        points.any(|p| {
+            let d = p - o.ends[0];
+            (0.0..=far).contains(&d.dot(theirs)) && d.dot(theirs.perp()).abs() < HALF
+        })
+    }
+
     /// Whether both cross the same street, with no other street between.
     fn doubles(&self, b: &SurfaceBuilder, o: &Self) -> bool {
         let across = (self.ends[1] - self.ends[0]).normalize_or(self.along.perp());
@@ -203,7 +221,7 @@ impl Stripes {
 fn stripes(plan: &Plan) -> Vec<Stripes> {
     let all = plan.crosswalks.iter();
     all.map(|c| Stripes {
-        ends: c.ends,
+        ends: c.reached(),
         along: c.along,
     })
     .collect()
@@ -221,6 +239,7 @@ fn around(s: &TileSurface, p: DVec2, z: f64, reach: f64) -> Vec<Ground> {
 }
 
 const DOUBLED: &str = "crosswalks which double another on the same leg";
+const OVERLAPPING: &str = "crosswalks which overlap another";
 const NO_RAMP: &str = "ends of crosswalks at a curb without a ramp";
 const NO_WALK: &str = "ramps away from every crosswalk";
 const POLES: &str = "signal poles on the street, a curb, or a ramp";
@@ -253,6 +272,10 @@ fn faults(b: &SurfaceBuilder, scene: &Scene, input: &TileInput) -> Vec<(&'static
         let mut others = all.iter().enumerate();
         if others.any(|(k, o)| k != i && c.doubles(b, o)) {
             out.push((DOUBLED, c.middle()));
+        }
+        let mut others = all.iter().enumerate();
+        if others.any(|(k, o)| k != i && c.overlaps(o)) {
+            out.push((OVERLAPPING, c.middle()));
         }
         let Some(z) = height(c.middle()) else {
             continue;
