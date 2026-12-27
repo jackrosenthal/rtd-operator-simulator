@@ -32,6 +32,9 @@ pub struct Flags {
     /// Folder with the settings, saved shifts, screenshots, and logs.
     #[arg(id = "config", long = "config", value_name = "FOLDER", default_value_os_t = files::config_dir())]
     pub folder: PathBuf,
+    /// With --menu-shots, leave out the menu.
+    #[arg(long, requires = "menu_shots", help_heading = "Development")]
+    pub bare: bool,
     /// Read the scenes behind the menu from this file, to try changes without a
     /// build.
     #[arg(long, value_name = "FILE", help_heading = "Development")]
@@ -106,6 +109,7 @@ impl Default for Flags {
     fn default() -> Self {
         Self {
             folder: files::config_dir(),
+            bare: false,
             shots: None,
             flights: None,
             stands: None,

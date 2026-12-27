@@ -759,7 +759,9 @@ impl Game {
             // The press which opened the pause menu must not close the menu.
             let resume =
                 !playing && !flying && (pressed.contains(&Command::Pause) || screens::escape(ui));
-            self.show(ui, camera.as_ref(), resume, poster);
+            if !self.config.flags.bare {
+                self.show(ui, camera.as_ref(), resume, poster);
+            }
         });
         let platform = output.platform_output.clone();
         let mut painter = std::mem::take(&mut self.painter);
