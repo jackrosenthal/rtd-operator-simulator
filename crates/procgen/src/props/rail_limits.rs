@@ -54,7 +54,7 @@ pub(super) fn poles(s: &Site) -> Vec<Vec3> {
             let tracks = s.streets.tracks(at.truncate() + left * 5.0, 4.0);
             let gaps = tracks.iter().map(gap).filter(|g| *g > 3.0);
             // Tracks far apart have a pole each.
-            let side = gaps.min_by(f32::total_cmp).map_or(2.3, |g| g / 2.0);
+            let side = gaps.min_by(f32::total_cmp).map_or(2.3, |g| g / 2.0 + 0.1);
             let p = at.truncate() + left * side;
             p.extend(s.ground(p, at.z))
         })

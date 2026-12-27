@@ -78,9 +78,8 @@ pub(super) fn catenary(s: &mut Site) -> Vec<Vec3> {
         ));
     }
     for p in rail_limits::poles(s) {
-        if poles.iter().all(|q| q.0.distance(p) > 6.0) {
-            poles.push((p, false));
-        }
+        poles.retain(|q| q.0.distance(p) > 6.0);
+        poles.push((p, false));
     }
     let decks = decks(s.input.roads, s.origin, 512.0);
     let rails = s.input.rails;
