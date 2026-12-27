@@ -330,7 +330,9 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
     }
     // Rails along the ceiling.
     for y in [-0.36, 0.36] {
-        overhead_rail(b, [-DRIVER - 0.45, -BACK + 0.30], y, 2.56, TOP);
+        let x = [-DRIVER - 0.45, -BACK + 0.30];
+        overhead_rail(b, x, y, 2.56, TOP);
+        rail_hangers(b, x, y, 2.56, TOP);
     }
     if !cab {
         return;

@@ -1186,7 +1186,7 @@ impl Ceiling {
     }
 }
 
-/// Overhead rail along the aisle, hung from the ceiling.
+/// Overhead rail along the aisle, which turns up into the ceiling at both ends.
 pub fn overhead_rail(b: &mut Builder, x: [f32; 2], y: f32, z: f32, ceiling: f32) {
     let end = y * 1.25;
     pole(
@@ -1199,6 +1199,10 @@ pub fn overhead_rail(b: &mut Builder, x: [f32; 2], y: f32, z: f32, ceiling: f32)
         ],
         0.12,
     );
+}
+
+/// Tubes which hang an overhead rail from the ceiling between its ends.
+pub fn rail_hangers(b: &mut Builder, x: [f32; 2], y: f32, z: f32, ceiling: f32) {
     let n = ((x[0] - x[1]) / 1.6).round().max(1.0) as i32;
     for i in 1..n {
         let at = x[0] + (x[1] - x[0]) * i as f32 / n as f32;

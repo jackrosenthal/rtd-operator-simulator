@@ -398,8 +398,13 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     let rail_end = r.deck + if p.short { 1.6 } else { 2.9 };
     let first = 2.75;
     for side in [-1.0f32, 1.0] {
-        overhead_rail(b, [-first, -r.deck + 0.12], side * 0.46, 2.28, 2.74);
-        overhead_rail(b, [-r.deck - 0.35, -rail_end], side * 0.46, 2.34, 2.74);
+        for (x, z) in [
+            ([-first, -r.deck + 0.12], 2.28),
+            ([-r.deck - 0.35, -rail_end], 2.34),
+        ] {
+            overhead_rail(b, x, side * 0.46, z, 2.74);
+            rail_hangers(b, x, side * 0.46, z, 2.74);
+        }
         // Poles at the steps and at the end of the front housings.
         let s = r.deck - 0.03;
         post(
