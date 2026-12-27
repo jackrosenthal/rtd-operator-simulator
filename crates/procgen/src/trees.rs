@@ -1221,7 +1221,7 @@ impl Trees {
                 .map(|(b, size)| lod(b.finish(), size))
                 .collect();
             let bare = !s.evergreen() && s.foliage(i as usize, day).share < 0.35;
-            let (picture, span) = impostor(&lods[0].mesh, &sprigs, s.evergreen());
+            let (picture, span) = impostor(&lods[0].mesh, &sprigs, bare, s.evergreen());
             let id = up.create_image(picture.clone());
             let skin = up.add_material(&whole(id, bare, s.evergreen()));
             lods.push(lod(cards(skin, span, bare), 0.006));
@@ -1379,6 +1379,7 @@ fn whole(picture: TextureId, bare: bool, evergreen: bool) -> Material {
 fn impostor(
     mesh: &MeshData,
     sprigs: &HashMap<Sprig, (Image, MaterialId)>,
+    bare: bool,
     evergreen: bool,
 ) -> (Image, Vec2) {
     const SIZE: [usize; 2] = [256, 256];
@@ -1426,6 +1427,7 @@ fn impostor(
     // Thin crowns keep their density at the alpha test, but two crossed pictures
     // of needles would hide all of the sky.
     const DENSE: f32 = 1.4;
+    const TWIGS: f32 = 0.65;
     let crown = if evergreen { 0.65 } else { DENSE };
     let leaves = |m: MaterialId| sprigs.iter().any(|(k, s)| *k != Sprig::Bare && s.1 == m);
     let mut heights: Vec<f32> = mesh
@@ -1446,7 +1448,14 @@ fn impostor(
         } else {
             DENSE
         };
-        p[3] = (p[3] as f32 * dense).min(255.0) as u8;
+        p[3] = if bare {
+            // Two crossed pictures hide more than one, except where a limb hides
+            // all in both.
+            let gap = 1.0 - p[3] as f32 / 255.0;
+            (255.0 * (1.0 - gap.powf(TWIGS))) as u8
+        } else {
+            (p[3] as f32 * dense).min(255.0) as u8
+        };
     }
     (picture, span)
 }
