@@ -55,8 +55,8 @@ stop < 84
 143 147 curb@12.7 <drive:right dash@9.5/9.4 <drive dash@6 <drive y@2.3/2.4 >shoulder y@1.1/1.2 >drive:left solid@-2.4/-2.3 >drive:left solid@-6.2/-6.1 >drive dash@-9.7/-9.6 >drive solid@-13/-12.9 >drive:right curb@=-16.8/-17.8
 147 160 curb@12.7/12.9/13.7 <drive:right dash@9.4/9.3/9.3 <drive dash@6/5.9/6.1 <drive y@2.4/2.8 >shoulder y@1.2/1.7 >drive:left solid@-2.3/-2 >drive:left solid@-6.1/-5.7 >drive dash@-9.6/-9.2 >drive solid@-12.9/-12.6
 160 174 curb@13.7/14 <drive:right none@9.3/9.9 <drive dash@6.1/6.7 <drive y@2.8/3.1 >shoulder y@1.7/2.1 >drive:left solid@-2/-1.5 >drive:left solid@-5.7/-5.2 >drive dash@-9.2/-8.8 >drive solid@-12.6/-12.2
-stop > 175.3/162.7
-walk 189/166.5
+stop > 172.6/160.6
+walk 186.8/164.5
 walk 248/234.7
 249 254 curb@13.2/13.4 <drive dash@8.4 <drive solid@4.9 <drive:left solid@1.5 <drive:left y@-1.8 >shoulder y@-3.6 >drive dash@-7 >drive curb@-10
 stop < 250.5/242.7
