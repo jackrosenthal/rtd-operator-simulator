@@ -97,7 +97,7 @@ Mono (SIL Open Font License), and TeX Gyre Heros (GUST Font License).
 | `bound/` | Traced; corrected by us: shadows and gradients that did not render |
 | `bolt/wordmark.svg` | From a file in the traced archive |
 | Other files in `bolt/` | Drawn by us after a sticker |
-| `hop/` | Drawn by us from photos |
+| `hop/` | Drawn by us from photos; two slogans are set in Rokkitt, copyright 2016 The Rokkitt Project Authors, and the lettering of `drive-with-us.svg` and `electric-slip.svg` in Liberation Sans, under the SIL Open Font License |
 | `rtd/current-*.svg`, `../icon.svg` | RTD's logo, from the files on RTD's [brand page](https://www.rtd-denver.com/about-rtd/media-resources/brand-elements), in the brand book's red; the letters of `current-badge-vehicle.svg` enlarged by us to match a photo |
 | `rtd/older-*.svg` | The older form of RTD's logo, drawn by us from photos |
 | `decals/`, `plate/`, `lettering/` | Drawn by us from photos |

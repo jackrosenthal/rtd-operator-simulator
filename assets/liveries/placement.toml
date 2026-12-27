@@ -6761,10 +6761,29 @@ evidence = "the City of Boulder's sticker; no photo of a bus was found"
 id = "boulder-hop"
 name = "HOP"
 note = "Via runs the HOP in Boulder."
-vehicles = ["gillig-lf29-hop", "gillig-lf35ev-hop", "proterra-be35-hop", "enc-ezr35-hop"]
+vehicles = ["gillig-lf29-hop"]
 default = true
 base = "#EC6A2C"
-evidence = "Via's bus 21, 2022; Via's 30 and 31, 2024, for the rear.  Via operates the HOP, not RTD"
+evidence = "Via's 16, 20, 21, and 29, 2022 to 2025.  Via operates the HOP, not RTD"
+
+[[livery.paint]]
+view = "roof"
+color = "#E9E8E4"
+region = [[0.25, -1.1], [9.2, -1.1], [9.2, 1.1], [0.25, 1.1]]
+layer = 0
+uncertainty = 0.1
+confidence = "confirmed"
+evidence = "Via's 20, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/sides.svg"
+anchor = [4.725, 0.89]
+size = [9.45, 1.22]
+layer = 5
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 21, 2022"
 
 [[livery.graphic]]
 view = "street"
@@ -6822,186 +6841,1168 @@ view = "street"
 text = "{number}"
 glyphs = "hop/number"
 color = "#F3F1EC"
-anchor = [8.62, 1.44]
-height = 0.36
-spacing = -0.062
+anchor = [9.05, 1.56]
+height = 0.5
+spacing = -0.03
 layer = 30
-uncertainty = 0.05
+uncertainty = 0.03
 confidence = "confirmed"
 evidence = "Via's bus 21, 2022"
 
 [[livery.graphic]]
 view = "curb"
-file = "hop/scene.svg"
-anchor = [4.725, 1.61]
-size = [9.45, 3.22]
-mirror = true
+file = "hop/sides.svg"
+anchor = [4.725, 0.89]
+size = [9.45, 1.22]
+layer = 5
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 29, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/curb-29.svg"
+anchor = [4.725, 1.7]
+size = [9.45, 3.4]
 layer = 10
 wraps = ["roof-edge"]
-uncertainty = 0.3
-confidence = "inferred"
-evidence = "Via's bus 21, 2022, street side"
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 29, 2025"
 
 [[livery.graphic]]
 view = "curb"
 file = "hop/script.svg"
-anchor = [7.97, 1.858]
-size = [0.88, 1.083]
+anchor = [7.9, 1.09]
+size = [1.04, 1.28]
+layer = 12
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 29, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/frog.svg"
+anchor = [9.025, 1.505]
+size = [0.75, 0.65]
 layer = 20
-glass = "film"
-uncertainty = 0.3
-confidence = "inferred"
-evidence = "Via's bus 21, 2022, street side"
+wraps = ["rear-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 29, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/phone.svg"
+anchor = [8.185, 2.62]
+size = [1.27, 0.2]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 29, 2025"
 
 [[livery.graphic]]
 view = "curb"
 file = "hop/hop-to-it-boulder.svg"
-anchor = [1.65, 2.66]
-size = [1.6, 0.1]
-layer = 20
-uncertainty = 0.3
-confidence = "inferred"
-evidence = "Via's bus 21, 2022, street side"
-
-[[livery.graphic]]
-view = "curb"
-file = "hop/phone.svg"
-anchor = [7.94, 2.645]
-size = [1.26, 0.229]
-layer = 20
-uncertainty = 0.3
-confidence = "inferred"
-evidence = "Via's bus 21, 2022, street side"
-
-[[livery.graphic]]
-view = "curb"
-text = "{number}"
-glyphs = "hop/number"
-color = "#F3F1EC"
-anchor = [8.72, 1.44]
-height = 0.36
-spacing = -0.062
-layer = 30
-uncertainty = 0.3
-confidence = "inferred"
-evidence = "Via's bus 21, 2022, street side"
-
-[[livery.graphic]]
-view = "front"
-file = "hop/bands.svg"
-anchor = [0.0, 0.85]
-size = [2.59, 0.58]
-layer = 5
-uncertainty = 0.03
-confidence = "confirmed"
-evidence = "Via's bus 21, 2022"
-
-[[livery.graphic]]
-view = "front"
-file = "hop/script.svg"
-anchor = [-0.21, 0.86]
-size = [0.57, 0.55]
+anchor = [1.8, 2.675]
+size = [1.8, 0.11]
 layer = 20
 uncertainty = 0.05
 confidence = "confirmed"
-evidence = "Via's bus 21, 2022"
+evidence = "Via's bus 29, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/operator.svg"
+anchor = [1.86, 1.365]
+size = [0.48, 0.17]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 29, 2025"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [8.6, 1.77]
+height = 0.32
+spacing = -0.02
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 29, 2025"
+
+[[livery.paint]]
+view = "curb"
+color = "#B9B7B2"
+region = [[7.18, 0.37], [8.98, 0.37], [8.98, 1.17], [7.18, 1.17]]
+layer = 15
+fleet = ["29"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 29, 2025"
+
+[[livery.paint]]
+view = "curb"
+color = "#E9E8E4"
+region = [[7.15, 0.37], [9.36, 0.37], [9.36, 1.14], [7.15, 1.2]]
+layer = 15
+fleet = ["16"]
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "Via's bus 16, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "hop/bands.svg"
+anchor = [0.0, 0.975]
+size = [2.6, 0.71]
+layer = 5
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 20, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "hop/front-29.svg"
+anchor = [0.0, 1.0]
+size = [2.6, 0.9]
+layer = 10
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 20, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "hop/script.svg"
+anchor = [-0.02, 1.055]
+size = [0.58, 0.66]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 20, 2025"
 
 [[livery.graphic]]
 view = "front"
 text = "{number}"
 glyphs = "hop/number"
 color = "#F3F1EC"
-anchor = [-1.105, 0.99]
-height = 0.229
-spacing = -0.04
+anchor = [-1.05, 1.125]
+height = 0.28
+spacing = -0.02
 layer = 30
-uncertainty = 0.06
+uncertainty = 0.03
 confidence = "confirmed"
-evidence = "Via's bus 21, 2022"
+evidence = "Via's bus 20, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [0.81, 1.1]
+size = [0.305, 0.152]
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 20, 2025"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.817, 1.095]
+height = 0.069
+layer = 32
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 20, 2025"
 
 [[livery.graphic]]
 view = "rear"
 file = "hop/bands.svg"
-anchor = [0.0, 0.85]
-size = [2.59, 0.58]
+anchor = [0.0, 0.98]
+size = [2.6, 0.36]
 layer = 5
-uncertainty = 0.3
-confidence = "inferred"
-evidence = "Via's 30, 2024, a different model"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 16, 2025"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/rear-29.svg"
+anchor = [0.0, 1.7]
+size = [2.6, 3.4]
+layer = 4
+wraps = ["rear-corner"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 16, 2025"
 
 [[livery.graphic]]
 view = "rear"
 file = "hop/script.svg"
-anchor = [-0.17, 0.95]
-size = [0.57, 0.7]
+anchor = [0.015, 1.345]
+size = [1.13, 1.29]
 layer = 20
-uncertainty = 0.3
-confidence = "inferred"
-evidence = "Via's 30, 2024, a different model"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 16, 2025"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/via.svg"
+anchor = [1.02, 2.315]
+size = [0.36, 0.37]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 16, 2025"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/drive-with-us.svg"
+anchor = [-0.545, 1.805]
+size = [0.7, 0.42]
+layer = 25
+fleet = ["16"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 16, 2025"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [-0.67, 0.86]
+size = [0.305, 0.152]
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 16, 2025"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [-0.663, 0.855]
+height = 0.069
+layer = 32
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "Via's bus 16, 2025"
+
+[[livery]]
+id = "boulder-hop"
+vehicles = ["gillig-lf35ev-hop"]
+default = true
+base = "#EF6F22"
+evidence = "Via's 34, 2026, from the curb side and the rear.  Via operates the HOP, not RTD"
+
+[[livery.paint]]
+view = "curb"
+color = "#A8CC2E"
+region = [[0.0, 0.2], [10.87, 0.2], [10.87, 0.61], [0.0, 0.61]]
+layer = 0
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/curb-34.svg"
+anchor = [5.435, 1.7]
+size = [10.87, 3.4]
+layer = 10
+wraps = ["roof-edge"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/script.svg"
+anchor = [4.045, 1.23]
+size = [1.55, 1.7]
+layer = 20
+glass = "film"
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/bolts-34.svg"
+anchor = [3.62, 1.87]
+size = [0.48, 0.42]
+layer = 21
+glass = "film"
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/bolts-low-34.svg"
+anchor = [4.87, 0.995]
+size = [0.42, 0.31]
+layer = 21
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/electric-slip.svg"
+anchor = [3.215, 0.94]
+size = [0.85, 0.38]
+layer = 21
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/operator.svg"
+anchor = [1.965, 1.27]
+size = [0.57, 0.18]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [10.23, 2.0]
+height = 0.6
+spacing = -0.04
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.paint]]
+view = "street"
+color = "#A8CC2E"
+region = [[0.0, 0.2], [10.87, 0.2], [10.87, 0.61], [0.0, 0.61]]
+layer = 0
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, curb side"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/street-34.svg"
+anchor = [5.435, 1.7]
+size = [10.87, 3.4]
+layer = 10
+wraps = ["roof-edge"]
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, curb side"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/script.svg"
+anchor = [3.925, 1.23]
+size = [1.55, 1.7]
+layer = 20
+glass = "film"
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, curb side"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/bolts-34.svg"
+anchor = [4.39, 1.87]
+size = [0.48, 0.42]
+layer = 21
+glass = "film"
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, curb side"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/bolts-low-34.svg"
+anchor = [3.06, 0.995]
+size = [0.42, 0.31]
+layer = 21
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, curb side"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/electric-slip.svg"
+anchor = [4.775, 0.94]
+size = [0.85, 0.38]
+layer = 21
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, curb side"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/operator.svg"
+anchor = [1.985, 1.27]
+size = [0.57, 0.18]
+layer = 20
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, curb side"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [10.23, 2.0]
+height = 0.6
+spacing = -0.04
+layer = 30
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, curb side"
+
+[[livery.graphic]]
+view = "front"
+file = "hop/script.svg"
+anchor = [-0.02, 1.055]
+size = [0.58, 0.66]
+layer = 20
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, other sides"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [-1.05, 1.125]
+height = 0.28
+spacing = -0.02
+layer = 30
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, other sides"
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [0.81, 1.1]
+size = [0.305, 0.152]
+layer = 31
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, other sides"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.817, 1.095]
+height = 0.069
+layer = 32
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 34, 2026, other sides"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/rear-34.svg"
+anchor = [0.0, 1.7]
+size = [2.6, 2.6]
+layer = 10
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/script.svg"
+anchor = [-0.025, 2.106]
+size = [1.004, 1.063]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/electric-slip.svg"
+anchor = [-0.543, 1.936]
+size = [0.52, 0.235]
+layer = 21
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
 
 [[livery.graphic]]
 view = "rear"
 text = "{number}"
 glyphs = "hop/number"
 color = "#F3F1EC"
-anchor = [0.595, 0.95]
-height = 0.354
-spacing = -0.06
+anchor = [0.869, 2.447]
+height = 0.31
+spacing = -0.03
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/via.svg"
+anchor = [-0.576, 1.229]
+size = [0.33, 0.34]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [-0.56, 0.949]
+size = [0.305, 0.152]
+layer = 31
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [-0.553, 0.944]
+height = 0.069
+layer = 32
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 34, 2026"
+
+[[livery]]
+id = "boulder-hop"
+vehicles = ["proterra-be35-hop"]
+default = true
+base = "#EC6A2C"
+evidence = "Via's 30 and 31, 2024 and 2025.  Via operates the HOP, not RTD"
+
+[[livery.paint]]
+view = "street"
+color = "#D9481F"
+region = [[0.0, 0.2], [11.25, 0.2], [11.25, 1.0], [0.0, 1.0]]
+layer = 0
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/sides.svg"
+anchor = [5.625, 0.86]
+size = [11.25, 1.2]
+layer = 5
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/street-30.svg"
+anchor = [5.625, 1.7]
+size = [11.25, 3.4]
+layer = 10
+wraps = ["roof-edge", "rear-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/script.svg"
+anchor = [4.51, 0.92]
+size = [1.3, 1.4]
+layer = 20
+glass = "film"
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/electric-tag.svg"
+anchor = [5.69, 0.775]
+size = [1.46, 1.11]
+layer = 21
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/bolts-34.svg"
+anchor = [4.88, 1.475]
+size = [0.52, 0.41]
+layer = 21
+glass = "film"
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/bolts-low-34.svg"
+anchor = [4.45, 0.38]
+size = [0.34, 0.28]
+layer = 21
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/roof-electric.svg"
+anchor = [3.25, 2.89]
+size = [2.5, 0.26]
+layer = 20
+wraps = ["roof-edge"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/phone.svg"
+anchor = [9.385, 2.995]
+size = [1.37, 0.23]
+layer = 20
+wraps = ["roof-edge"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/operator.svg"
+anchor = [1.75, 1.27]
+size = [0.8, 0.18]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [10.73, 1.84]
+height = 0.43
+spacing = -0.02
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.paint]]
+view = "curb"
+color = "#D9481F"
+region = [[0.0, 0.2], [11.25, 0.2], [11.25, 1.0], [0.0, 1.0]]
+layer = 0
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/sides.svg"
+anchor = [5.625, 0.86]
+size = [11.25, 1.2]
+layer = 5
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/curb-30.svg"
+anchor = [5.625, 1.7]
+size = [11.25, 3.4]
+layer = 10
+wraps = ["roof-edge", "rear-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/script.svg"
+anchor = [5.225, 0.905]
+size = [1.35, 1.39]
+layer = 20
+glass = "film"
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/electric-tag.svg"
+anchor = [4.13, 0.765]
+size = [1.46, 1.11]
+layer = 21
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/bolts-34.svg"
+anchor = [4.88, 1.475]
+size = [0.52, 0.41]
+layer = 21
+glass = "film"
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/bolts-low-34.svg"
+anchor = [5.19, 0.38]
+size = [0.34, 0.28]
+layer = 21
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/quiet-ride.svg"
+anchor = [3.44, 2.99]
+size = [1.88, 0.34]
+layer = 20
+wraps = ["roof-edge"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/phone.svg"
+anchor = [9.085, 2.995]
+size = [1.37, 0.23]
+layer = 20
+wraps = ["roof-edge"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/operator.svg"
+anchor = [2.325, 1.25]
+size = [0.79, 0.18]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2024 and 2025"
+
+[[livery.paint]]
+view = "curb"
+color = "#E9E8E4"
+region = [[5.3, 0.2], [8.25, 0.2], [8.25, 0.87], [5.3, 0.87]]
+layer = 25
+fleet = ["30"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2025"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [10.73, 1.84]
+height = 0.43
+spacing = -0.02
 layer = 30
 uncertainty = 0.3
 confidence = "inferred"
-evidence = "Via's 30, 2024, a different model"
+evidence = "Via's bus 30, 2024, street side"
+
+[[livery.graphic]]
+view = "front"
+file = "hop/bands.svg"
+anchor = [0.0, 1.0]
+size = [2.6, 0.55]
+layer = 5
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "hop/front-30.svg"
+anchor = [0.0, 0.95]
+size = [2.6, 0.9]
+layer = 4
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2025"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [-1.13, 1.08]
+height = 0.2
+spacing = -0.01
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [1.05, 0.48]
+size = [0.305, 0.152]
+layer = 31
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2025"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [1.057, 0.475]
+height = 0.069
+layer = 32
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 30, 2025"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/rear-30.svg"
+anchor = [0.0, 1.85]
+size = [2.6, 2.3]
+layer = 10
+uncertainty = 0.1
+confidence = "confirmed"
+evidence = "Via's 30 and 31, 2024"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/bands.svg"
+anchor = [0.0, 1.06]
+size = [2.05, 0.2]
+layer = 11
+uncertainty = 0.1
+confidence = "confirmed"
+evidence = "Via's 30 and 31, 2024"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/script.svg"
+anchor = [0.502, 1.876]
+size = [0.905, 0.741]
+layer = 20
+uncertainty = 0.1
+confidence = "confirmed"
+evidence = "Via's 30 and 31, 2024"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/electric-tag.svg"
+anchor = [-0.42, 1.876]
+size = [1.103, 0.675]
+layer = 21
+uncertainty = 0.1
+confidence = "confirmed"
+evidence = "Via's 30 and 31, 2024"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [1.175, 2.22]
+height = 0.12
+spacing = -0.008
+layer = 30
+uncertainty = 0.1
+confidence = "confirmed"
+evidence = "Via's 30 and 31, 2024"
 
 [[livery.graphic]]
 view = "rear"
 file = "hop/phone.svg"
-anchor = [0.215, 2.773]
-size = [0.96, 0.175]
+anchor = [0.049, 1.24]
+size = [0.6, 0.11]
 layer = 20
-uncertainty = 0.3
-confidence = "inferred"
-evidence = "Via's 30, 2024, a different model"
+uncertainty = 0.1
+confidence = "confirmed"
+evidence = "Via's 30 and 31, 2024"
+
+[[livery]]
+id = "boulder-hop"
+vehicles = ["enc-ezr35-hop"]
+default = true
+base = "#EC6A2C"
+evidence = "Via's 25, 2025, from the street side and the front.  Via operates the HOP, not RTD"
 
 [[livery.graphic]]
-view = "front"
-file = "plate/background.svg"
-anchor = [0.627, 0.924]
-size = [0.305, 0.152]
+view = "street"
+file = "hop/sides.svg"
+anchor = [5.415, 0.9]
+size = [10.83, 1.2]
+layer = 5
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/street-25.svg"
+anchor = [5.415, 1.7]
+size = [10.83, 3.4]
+layer = 10
+wraps = ["roof-edge"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/script.svg"
+anchor = [6.77, 0.975]
+size = [1.08, 1.15]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/script.svg"
+anchor = [1.825, 1.905]
+size = [0.49, 0.57]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/hop-to-it-boulder.svg"
+anchor = [2.63, 2.72]
+size = [1.88, 0.12]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/phone.svg"
+anchor = [10.15, 2.685]
+size = [0.94, 0.17]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "hop/operator.svg"
+anchor = [2.465, 1.405]
+size = [0.59, 0.13]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [10.17, 1.62]
+height = 0.43
+spacing = -0.02
 layer = 30
-uncertainty = 0.03
+uncertainty = 0.05
 confidence = "confirmed"
-evidence = "Via's bus 21, 2022; the rear is inferred"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/sides.svg"
+anchor = [5.415, 0.9]
+size = [10.83, 1.2]
+layer = 5
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 25, 2025, street side"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/curb-25.svg"
+anchor = [5.415, 1.7]
+size = [10.83, 3.4]
+layer = 10
+wraps = ["roof-edge"]
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 25, 2025, street side"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/hop-to-it-boulder.svg"
+anchor = [2.63, 2.72]
+size = [1.88, 0.12]
+layer = 20
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 25, 2025, street side"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/phone.svg"
+anchor = [10.0, 2.7]
+size = [1.24, 0.2]
+layer = 20
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 25, 2025, street side"
+
+[[livery.graphic]]
+view = "curb"
+file = "hop/operator.svg"
+anchor = [1.95, 1.36]
+size = [0.4, 0.16]
+layer = 20
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 25, 2025, street side"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "hop/number"
+color = "#F3F1EC"
+anchor = [10.17, 1.62]
+height = 0.43
+spacing = -0.02
+layer = 30
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 25, 2025, street side"
 
 [[livery.graphic]]
 view = "front"
-text = "{plate}"
-glyphs = "plate/glyph"
-color = "#1E5B49"
-anchor = [0.635, 0.919]
-height = 0.069
-layer = 31
-uncertainty = 0.03
+file = "hop/bands.svg"
+anchor = [0.0, 1.05]
+size = [2.6, 0.7]
+layer = 5
+uncertainty = 0.05
 confidence = "confirmed"
-evidence = "Via's bus 21, 2022; the rear is inferred"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "hop/front-25.svg"
+anchor = [0.0, 0.95]
+size = [2.6, 0.9]
+layer = 10
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "front"
+file = "hop/script.svg"
+anchor = [-0.02, 0.86]
+size = [0.52, 0.6]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "Via's bus 25, 2025"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/bands.svg"
+anchor = [0.0, 0.98]
+size = [2.6, 0.36]
+layer = 5
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 16, 2025, a different model"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/rear-29.svg"
+anchor = [0.0, 1.7]
+size = [2.6, 3.4]
+layer = 4
+wraps = ["rear-corner"]
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 16, 2025, a different model"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/script.svg"
+anchor = [0.015, 1.345]
+size = [1.13, 1.29]
+layer = 20
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 16, 2025, a different model"
+
+[[livery.graphic]]
+view = "rear"
+file = "hop/via.svg"
+anchor = [1.02, 2.315]
+size = [0.36, 0.37]
+layer = 20
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 16, 2025, a different model"
 
 [[livery.graphic]]
 view = "rear"
 file = "plate/background.svg"
-anchor = [-0.596, 1.32]
+anchor = [-0.67, 0.86]
 size = [0.305, 0.152]
-layer = 30
-uncertainty = 0.03
-confidence = "confirmed"
-evidence = "Via's bus 21, 2022; the rear is inferred"
+layer = 31
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 16, 2025, a different model"
 
 [[livery.graphic]]
 view = "rear"
 text = "{plate}"
 glyphs = "plate/glyph"
 color = "#1E5B49"
-anchor = [-0.603, 1.315]
+anchor = [-0.663, 0.855]
 height = 0.069
-layer = 31
-uncertainty = 0.03
-confidence = "confirmed"
-evidence = "Via's bus 21, 2022; the rear is inferred"
+layer = 32
+uncertainty = 0.5
+confidence = "assumed"
+evidence = "Via's bus 16, 2025, a different model"
