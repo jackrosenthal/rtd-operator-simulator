@@ -7,6 +7,7 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 crossbeam-channel.workspace = true
+earcut.workspace = true
 geo.workspace = true
 glam.workspace = true
 i_overlay = "9.4"

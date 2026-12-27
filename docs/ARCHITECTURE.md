@@ -280,6 +280,12 @@ ramp and the roof over the landing, and the front of a train stops at the point.
 of the bus ramp to Union Station, from USGS's lidar survey.  Where footbridges
 meet at an elevator or above the ground, each level becomes a node.
 
+Where a path leads down to a tunnel below a street, the ground is cut open.
+`rtd-data` takes the floor from the lidar survey (`underpass.rs`), and
+`rtd-world` cuts the ground along the paths, with a bank where there is room, and
+a wall elsewhere (`surface/cut.rs`).  `assets/network/underpasses.toml` holds what
+the map leaves out, e.g., the outline of a court in front of a portal.
+
 `RoadGraph::shoulders` holds the shoulders on which buses may drive, traced
 from `assets/network/bus-shoulders.toml`: the bus's path through each gore, and
 the places where the path crosses the lane of an on-ramp.  A path ends before

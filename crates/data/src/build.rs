@@ -15,8 +15,10 @@ use rtd_core::curbs::{Bay, measured};
 use rtd_core::geo::{self, TILE_SIZE, TileId, project};
 use rtd_core::network::*;
 use rtd_core::pack;
+use rtd_core::underpasses;
 use rtd_core::world::*;
 use rtd_world::surface::SurfaceBuilder;
+use rtd_world::surface::cut::depths;
 use rtd_world::surface::ribbon::Drift;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -35,7 +37,7 @@ use crate::vertical::{self, Line};
 use crate::{
     abutments, apart, bends, boarding, busways, corners, curbing, ends, folds, geom, glide, ground,
     halls, lanes, layers, paths, pavement, paving, restored, ridership, shoulders, sidewalks,
-    strands, tiles, whole,
+    strands, tiles, underpass, whole,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -818,10 +820,34 @@ fn profiles(
         .filter(|l| l.track.is_none())
         .flat_map(|l| l.pts.iter().copied())
         .filter(|p| bends::in_mountains(*p));
-    let beds = Roadbeds::load(&Lidar::open(&data.join("sources"))?, uphill)?;
+    let far = {
+        let paths = lines.iter().filter(|l| l.walk && !l.bridge);
+        depths(
+            nodes as usize,
+            paths.map(|l| (l.from, l.to, geom::length(&l.pts), l.tunnel)),
+        )
+    };
+    let below = underpass::places(&lines, &far);
+    let beds = Roadbeds::load(&Lidar::open(&data.join("sources"))?, uphill.chain(below))?;
+    let steps: HashSet<(u32, u32)> = lines
+        .iter()
+        .filter(|l| l.rank == STAIRS_RANK)
+        .map(|l| (l.from, l.to))
+        .collect();
+    let surveyed = underpass::survey(&mut lines, &far, &beds, |l| steps.contains(&(l.from, l.to)));
+    info!(
+        "{} mouths of tunnels for paths with a surveyed floor",
+        surveyed.mouths.len()
+    );
+    for l in lines.iter_mut().filter(|l| l.walk && l.rank != STAIRS_RANK) {
+        if l.deck.iter().any(|z| z.is_finite()) {
+            l.rank = l.rank.min(DECK_RANK);
+        }
+    }
     let ground = |p| {
-        let z = dem.at(p);
-        beds.at(p).map_or(z, |bed| z.lerp(bed, bends::uphill(p)))
+        let (z, bed) = (dem.at(p), beds.at(p));
+        let z = bed.map_or(z, |bed| z.lerp(bed, bends::uphill(p)));
+        surveyed.land(p, z, bed)
     };
     let report = vertical::solve(dem, ground, &mut lines, &all, nodes as usize, &follow);
     drop(beds);
@@ -2323,8 +2349,20 @@ fn realign(osm: &mut Osm) -> Result<()> {
     }
     let file: File = toml::from_str(REALIGNED).context("parsing realigned-ways.toml")?;
     osm.ways.retain(|w| file.gone.iter().all(|g| g.way != w.id));
+    let widths = underpasses::measured().iter().flat_map(|u| &u.widths);
+    for (way, meters) in widths {
+        for w in osm.ways.iter_mut().filter(|w| w.id == *way) {
+            w.tags.set("width", &meters.to_string());
+        }
+    }
     let project =
         |line: &[[f64; 2]]| -> Vec<DVec2> { line.iter().map(|p| project(p[0], p[1])).collect() };
+    let open = underpasses::measured().iter().flat_map(|u| &u.open);
+    for way in open {
+        for w in osm.ways.iter_mut().filter(|w| w.id == *way) {
+            w.tags.0.retain(|(k, _)| &**k != "tunnel");
+        }
+    }
     for d in file.divided {
         let line = project(&d.line);
         divide(osm, d.way, d.onto, &line).with_context(|| format!("dividing way {}", d.way))?;

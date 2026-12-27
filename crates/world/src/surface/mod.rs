@@ -8,6 +8,7 @@ mod code;
 pub mod cover;
 mod creek;
 pub mod crosswalk;
+pub mod cut;
 mod field;
 pub mod freeride;
 pub mod halls;
@@ -162,6 +163,7 @@ pub struct SurfaceBuilder {
     arms: Vec<OnceLock<Vec<junction::Arm>>>,
     curbs: Vec<bool>,
     poured: OnceLock<links::Poured>,
+    sunken: cut::Sunken,
     /// Where the pack with finished surfaces lies.
     stored: Option<PathBuf>,
 }
@@ -199,7 +201,9 @@ impl SurfaceBuilder {
             let index = Index::new(roads.edges.iter().map(|e| &e.points[..]));
             (index, curbs.join().expect("a loader thread panicked"))
         });
+        let sunken = cut::Sunken::new(&roads, |lo, hi| road_index.within(lo, hi));
         Self {
+            sunken,
             road_index,
             rail_index: Index::new(rails.edges.iter().map(|e| &e.points[..])),
             road_group,

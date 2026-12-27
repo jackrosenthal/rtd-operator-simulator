@@ -11,6 +11,7 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
 use super::crosswalk::{CROSSWALK_WIDTH, Crosswalk};
+use super::cut::Cut;
 use super::field::{
     Apron, BALLAST, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, Span, TRACKWAY, Track,
     elevation, wedge,
@@ -179,6 +180,7 @@ struct Layout {
     curbs: Vec<Curb>,
     /// Openings in the ground where tunnels enter a hill.
     bores: Region,
+    cut: Option<Cut>,
 }
 
 /// Smallest contour in square meters, and the greatest error in meters.
@@ -208,6 +210,9 @@ struct Labels {
     trail: Lookup,
     deck: Option<Lookup>,
     bores: Lookup,
+    /// The bottom of cuts to tunnels, the same with the upright sides, and the
+    /// paved part.
+    cut: [Lookup; 3],
     areas: Vec<(DVec2, DVec2, Lookup, AreaKind, Option<f32>)>,
 }
 
@@ -811,6 +816,10 @@ impl Inputs<'_> {
                 .tidy(1.0, FINE.1);
         }
 
+        let cut = base.then(|| {
+            let (sunken, paths) = (&self.builder.sunken, &self.paths);
+            Cut::new(sunken, g, paths, self.origin, &pavement, along)
+        });
         let mut gravel = Region::default();
         if base {
             let open = drawn.iter().filter(|r| {
@@ -927,6 +936,7 @@ impl Inputs<'_> {
                 vec![]
             },
             curbs,
+            cut: cut.flatten(),
             bores: if base {
                 self.bores()
             } else {
@@ -1283,6 +1293,10 @@ impl Inputs<'_> {
             trail: Lookup::new(&trail),
             deck: deck.as_ref().map(Lookup::new),
             bores: Lookup::new(&l.bores),
+            cut: match &l.cut {
+                Some(c) => [&c.open, &c.rim, &c.paved].map(Lookup::new),
+                None => [(); 3].map(|()| Lookup::new(&Region::default())),
+            },
             areas: l
                 .areas
                 .iter()
@@ -1308,6 +1322,7 @@ impl Inputs<'_> {
             &l.curbs,
         );
         field.relief = self.relief.filter(|_| base);
+        field.cut = l.cut.as_ref();
         if base {
             let sign = |p: &&Prop| matches!(p.kind, PropKind::BusStopSign { .. });
             for p in self.tile.props.iter().filter(sign) {
@@ -1422,6 +1437,13 @@ impl Inputs<'_> {
         for t in &l.tracks {
             points.extend(resample(&t.p, step));
         }
+        if let Some(cut) = &l.cut {
+            points.extend(
+                cut.points()
+                    .into_iter()
+                    .filter(|p| !labels.street.contains(*p) && !labels.back.contains(*p)),
+            );
+        }
         if full {
             points.extend(field.pad_points());
             let dry = |p: &DVec2| !labels.gravel.contains(*p) && !labels.back.contains(*p);
@@ -1441,6 +1463,9 @@ impl Inputs<'_> {
         lines.extend(deck.iter());
         lines.extend(l.surfaces.iter().map(|s| &s.1));
         lines.push(&ramp_region);
+        if let Some(c) = &l.cut {
+            lines.extend([&c.open, &c.rim, &c.paved]);
+        }
         let shared = lines.len();
         lines.push(&sides);
         lines.extend(l.areas.iter().map(|a| &a.0));
@@ -1922,8 +1947,21 @@ impl Inputs<'_> {
             {
                 ground = land;
             }
-            // Rings around the pavement change along their length.
-            if matches!(
+            // Rings around the pavement change along their length, as do the sides
+            // of a cut.
+            if labels.side(c) {
+                if field.cut.is_some_and(|cut| cut.opens(c)) {
+                    continue;
+                }
+                let z = v.map(|i| field.beside(at[i as usize], &samples[i as usize]));
+                let [low, high] = [f64::min, f64::max].map(|f| z.into_iter().fold(z[0], f));
+                ground = match high - low < 0.2 {
+                    false => Ground::Wall,
+                    true if labels.walk.contains(c) => Ground::Sidewalk,
+                    true if labels.cycle.contains(c) => Ground::Path,
+                    true => Ground::Land(None),
+                };
+            } else if matches!(
                 ground,
                 Ground::CurbFace
                     | Ground::CurbTop
@@ -2082,6 +2120,9 @@ impl Inputs<'_> {
         if full && l.back.contains(p) && !drive {
             return Some((Ground::CurbTop, false));
         }
+        if l.side(p) {
+            return Some((Ground::Wall, false));
+        }
         if l.slab.contains(p) && !l.ballast.contains(p) {
             return Some((Ground::TrackSlab, false));
         }
@@ -2116,6 +2157,10 @@ impl Inputs<'_> {
         }
         if l.trail.contains(p) {
             return Some((Ground::Trail, false));
+        }
+        let [open, _, paved] = &l.cut;
+        if open.contains(p) && paved.contains(p) {
+            return Some((Ground::Sidewalk, false));
         }
         if s.curb < 0.5 && l.gravel.contains(p) {
             return Some((Ground::Shoulder, false));
@@ -2220,6 +2265,11 @@ fn close_seams(pavement: &Region, asphalt: &Region, surfaces: &mut Vec<(Surface,
 }
 
 impl Labels {
+    /// Whether `p` lies in the upright side of a cut.
+    fn side(&self, p: DVec2) -> bool {
+        self.cut[1].contains(p) && !self.cut[0].contains(p)
+    }
+
     fn surface(&self, p: DVec2) -> Surface {
         self.surfaces
             .iter()

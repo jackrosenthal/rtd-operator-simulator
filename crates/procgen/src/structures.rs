@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_4;
 
 use glam::{DVec2, Vec2, Vec3};
+use rtd_core::underpasses;
 use rtd_core::world::{Area, AreaKind, EdgeIx, NodeIx, RailEdgeIx, RoadClass, RoadEdge};
 use rtd_render::{Lod, MaterialId, Surface};
 use rtd_world::surface::ribbon::{Ribbon, drivable};
@@ -26,6 +27,8 @@ pub(crate) const BEAM: f32 = 0.5;
 const TUNNEL: f32 = 5.3;
 /// The same below a street with little room.
 const LOW: f32 = 4.6;
+/// The same for paths.  Boulder's guidelines ask for 8 to 10 feet.
+const WALK: f32 = 2.7;
 const SPAN: f64 = 30.0;
 
 /// Line where a deck or a tunnel meets the ground outside.
@@ -579,6 +582,32 @@ pub fn build(
             Level::Base => {}
         }
     }
+    if let Some(base) = sheets.iter().find(|s| s.level == Level::Base) {
+        for side in drops(base, ground, origin) {
+            railing(&mut out, &side, m);
+        }
+    }
+    // Ground with measured heights has models of the stairs.
+    let modeled: Vec<Vec<Vec2>> = (underpasses::measured().iter())
+        .flat_map(|u| u.courts.iter().filter(|c| !c.z.is_empty()))
+        .map(|c| c.ring.iter().map(|p| (*p - origin).as_vec2()).collect())
+        .collect();
+    let edges = works.edges.iter().map(|e| &b.roads.edges[e.ix()]);
+    for e in edges.filter(|e| !drivable(e.class) && !e.bridge && !e.tunnel) {
+        for w in e.points.windows(2) {
+            let ends =
+                [w[0], w[1]].map(|q| (Vec3::from(q).as_dvec3() - origin.extend(0.0)).as_vec3());
+            let mid = ends[0].midpoint(ends[1]).truncate();
+            if modeled.iter().any(|r| contains(r, mid)) {
+                continue;
+            }
+            steps(&mut out, ends, e.width(), ground, m);
+        }
+    }
+    for s in underpasses::measured().iter().flat_map(|u| &u.steps) {
+        let end = |k: usize| (s.ends[k] - origin).extend(s.z[k]).as_vec3();
+        steps(&mut out, [end(0), end(1)], s.width as f32, ground, m);
+    }
     crate::median::build(&mut out, b, drapes, origin, m);
     if !open.is_empty() {
         for p in &works.platforms {
@@ -945,6 +974,102 @@ fn railing(out: &mut Builder, s: &Side, m: &GroundMaterials) {
     }
 }
 
+/// Tops of the walls above paths to a tunnel, with the drop at the right.
+/// Measured underpasses have models of their railings.
+fn drops(base: &Sheet, ground: &Drape, origin: DVec2) -> Vec<Side> {
+    /// Meters down which need a railing.
+    const DROP: f32 = 0.75;
+    let known: Vec<DVec2> = underpasses::measured()
+        .iter()
+        .flat_map(|u| {
+            u.courts
+                .iter()
+                .flat_map(|c| c.ring.iter().map(|p| *p - origin))
+        })
+        .collect();
+    let modeled = |p: Vec2| known.iter().any(|k| k.distance(p.as_dvec2()) < 12.0);
+    let walls = base.triangles.iter().filter(|t| t.ground == Ground::Wall);
+    walls
+        .filter_map(|t| {
+            let p = t.v.map(|i| base.positions[i as usize]);
+            let k = (0..3).min_by(|&a, &b| p[a].z.total_cmp(&p[b].z))?;
+            // The triangle lies at the left of its sides, as seen from above.
+            let (low, b, a) = (p[k], p[(k + 1) % 3], p[(k + 2) % 3]);
+            if a.z.min(b.z) - low.z < DROP {
+                return None;
+            }
+            let away = -(b - a).truncate().normalize_or_zero().perp();
+            let away = if (low - a).truncate().dot(away) > 0.0 {
+                -away
+            } else {
+                away
+            };
+            let (a, b) = match (b - a).truncate().perp_dot(away) > 0.0 {
+                true => (a, b),
+                false => (b, a),
+            };
+            let mid = a.midpoint(b).truncate();
+            // Streets and tracks in a cut have barriers instead.
+            let floor = ground.ground(mid - away * 0.6)?.1;
+            let other = matches!(
+                floor,
+                Ground::Road(_)
+                    | Ground::Gutter
+                    | Ground::Shoulder
+                    | Ground::Ballast
+                    | Ground::TrackSlab
+            );
+            let skip = other || modeled(mid) || a.distance(b) < 0.05;
+            (!skip).then_some(Side {
+                a,
+                b,
+                ia: away,
+                ib: away,
+            })
+        })
+        .collect()
+}
+
+/// Steps on a path steeper than any ramp.
+fn steps(out: &mut Builder, ends: [Vec3; 2], width: f32, ground: &Drape, m: &GroundMaterials) {
+    /// Rise for each meter of a ramp, at the most.
+    const RAMP: f32 = 0.35;
+    const RISER: f32 = 0.16;
+    let [low, high] = if ends[0].z < ends[1].z {
+        ends
+    } else {
+        [ends[1], ends[0]]
+    };
+    let run = (high - low).truncate();
+    let rise = high.z - low.z;
+    let mid = low.midpoint(high);
+    let open = |p: Vec3| {
+        let near = ground.ground(p.truncate());
+        near.is_some_and(|(z, _)| (z - p.z).abs() < 0.4)
+    };
+    if rise < 0.3 || rise < RAMP * run.length() || !inside(mid.truncate().as_dvec2()) || !open(mid)
+    {
+        return;
+    }
+    let count = (rise / RISER).round().max(1.0);
+    let side = (run.normalize_or_zero().perp() * width / 2.0).extend(0.0);
+    let (tread, riser) = (run.extend(0.0) / count, Vec3::Z * rise / count);
+    for i in 0..count as usize {
+        let foot = low + (tread + riser) * i as f32;
+        let (near, far) = (foot + riser, foot + riser + tread);
+        out.quad(
+            m.sidewalk,
+            [foot + side, foot - side, near - side, near + side],
+        );
+        out.quad(
+            m.sidewalk,
+            [near + side, near - side, far - side, far + side],
+        );
+        out.tri(m.sidewalk, [foot - side, far - side, near - side]);
+        out.tri(m.sidewalk, [foot + side, near + side, far + side]);
+    }
+}
+
 /// Chain-link fence on the parapet, which keeps litter off the freeway below.
 fn fence(out: &mut Builder, s: &Side, m: &GroundMaterials) {
     const TOP: f32 = 2.05;
@@ -1291,12 +1416,13 @@ fn buried(p: Vec3, ground: &Drape) -> bool {
 /// their height.
 fn headroom(p: Vec3, ground: &Drape, walk: bool) -> f32 {
     // Closer to the street, the light probes there would shine on the walls.
-    let room = |gap: f32| {
-        let room = (gap - 1.3).clamp(LOW, TUNNEL);
-        if walk { room.min(gap - 0.4) } else { room }
+    let room = |gap: f32| match walk {
+        true => (gap - 0.4).min(WALK),
+        false => (gap - 1.3).clamp(LOW, TUNNEL),
     };
     match ground.ground(p.truncate()) {
         Some((z, _)) if z > p.z + 1.5 => room(z - p.z),
+        Some(_) if walk => WALK,
         Some(_) => TUNNEL,
         // The tile may end between a path and the street above.
         None if walk => {
@@ -1305,7 +1431,7 @@ fn headroom(p: Vec3, ground: &Drape, walk: bool) -> f32 {
                 let q = p.truncate() + way * (1 + i / 8) as f32;
                 ground.ground(q).map(|g| g.0).filter(|z| *z > p.z + 1.5)
             });
-            above.reduce(f32::max).map_or(LOW, |z| room(z - p.z))
+            above.reduce(f32::max).map_or(WALK, |z| room(z - p.z))
         }
         // The surface leaves out ground which lies too close above.
         None => LOW,

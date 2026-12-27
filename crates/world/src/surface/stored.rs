@@ -11,7 +11,7 @@ use rtd_core::world::Tile;
 
 use super::build::{self, MARGIN};
 use super::halls::BOULDER_JUNCTION;
-use super::{Relief, SurfaceBuilder, TileSurface, code};
+use super::{Relief, SurfaceBuilder, TileSurface, code, cut};
 
 /// Bump when [`build`] or [`code`] changes what a tile's surface looks like.
 const VERSION: u32 = 20;
@@ -142,6 +142,16 @@ impl SurfaceBuilder {
         for s in super::slabs_near(origin) {
             let ring: Vec<[f64; 2]> = s.ring.iter().map(|p| p.to_array()).collect();
             h = postcard::to_extend(&(ring, s.surface), h)?;
+        }
+        for u in cut::near(origin) {
+            for c in &u.courts {
+                let ring: Vec<[f64; 2]> = c.ring.iter().map(|p| p.to_array()).collect();
+                h = postcard::to_extend(&(ring, &c.z, c.walled, c.paved), h)?;
+            }
+            for s in &u.steps {
+                let ends = s.ends.map(|p| p.to_array());
+                h = postcard::to_extend(&(ends, s.z, s.width), h)?;
+            }
         }
         let station = BOULDER_JUNCTION.outline();
         if super::reaches(origin, &station) {

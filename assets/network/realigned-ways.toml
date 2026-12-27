@@ -2413,3 +2413,41 @@ line = [
 part = true
 confidence = "inferred"
 source = "Lanes of 12 ft around the busway's center in the city's plans of 2024, between the property lines in DRAPP 2022; agrees with the warning tiles at Arapahoe in Esri World Imagery of 2025-09-06"
+[[redrawn]]
+place = "Underpass below Baseline Road, between the faces of the two portals, with ends square to each"
+way = 505877661
+line = [
+  [40.0003809, -105.2622122],
+  [40.0003701, -105.2622107],
+  [40.0001678, -105.2619645],
+  [40.0001581, -105.2619584],
+]
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[redrawn]]
+place = "Way down to the Baseline Road underpass from the bus stop"
+way = 505877788
+line = [
+  [40.0001581, -105.2619584],
+  [40.0001406, -105.2619428],
+  [40.0001151, -105.2618998],
+  [40.0001042, -105.2618373],
+  [40.0001020, -105.2617202],
+  [40.0001017, -105.2616148],
+  [40.0001170, -105.2615314],
+]
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[redrawn]]
+place = "Stairs to the Baseline Road underpass"
+way = 505877789
+line = [
+  [40.0001581, -105.2619584],
+  [40.0001210, -105.2619759],
+  [40.0000714, -105.2619777],
+  [40.0000497, -105.2619910],
+]
+confidence = "confirmed"
+source = "DRAPP 2022"

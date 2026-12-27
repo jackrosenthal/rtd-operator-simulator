@@ -879,6 +879,15 @@ confidence = "inferred"
 source = "DRAPP 2022: front end of the concrete pad, where RTD placed the stop in 2024; the pole from its shadow"
 
 [[bay]]
+stop_id = "12348"
+place = "Baseline Road and Broadway, eastbound"
+front = [40.0002221, -105.2612935]
+heading = 84.5
+sign = [40.0002045, -105.2612911]
+confidence = "inferred"
+source = "DRAPP 2022: the pole at the east end of the platform, and the front end of the concrete pad; exhibit A of the agreement between Boulder and RTD of March 10, 2017"
+
+[[bay]]
 stop_id = "34449"
 place = "Boulder Junction at Depot Square, Gate B3"
 front = [40.0242771, -105.2508032]

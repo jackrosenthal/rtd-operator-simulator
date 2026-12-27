@@ -192,27 +192,36 @@ impl Roadbeds {
         ))
     }
 
-    /// Height of the land across the middle of a road.
-    pub fn at(&self, p: DVec2) -> Option<f64> {
-        const AROUND: [DVec2; 5] = [
-            DVec2::ZERO,
-            DVec2::new(1.5, 1.5),
-            DVec2::new(-1.5, 1.5),
-            DVec2::new(-1.5, -1.5),
-            DVec2::new(1.5, -1.5),
-        ];
+    /// Heights at `p`, and at the corners of a square around.
+    fn around(&self, p: DVec2, half: f64) -> Option<[f64; 5]> {
         let id = TileId::containing(p);
         let z = self.0.get(&id)?;
-        let sum: f64 = AROUND
-            .iter()
-            .map(|d| {
-                let q = (p - id.origin() + *d)
-                    .round()
-                    .clamp(DVec2::ZERO, DVec2::splat(TILE_SIZE));
-                f64::from(z[q.y as usize * RELIEF_SIDE + q.x as usize])
-            })
-            .sum();
-        sum.is_finite().then_some(sum / AROUND.len() as f64)
+        let corners = [
+            (0.0, 0.0),
+            (1.0, 1.0),
+            (-1.0, 1.0),
+            (-1.0, -1.0),
+            (1.0, -1.0),
+        ];
+        Some(corners.map(|d| {
+            let q = (p - id.origin() + DVec2::from(d) * half)
+                .round()
+                .clamp(DVec2::ZERO, DVec2::splat(TILE_SIZE));
+            f64::from(z[q.y as usize * RELIEF_SIDE + q.x as usize])
+        }))
+    }
+
+    /// Height of the land across the middle of a road.
+    pub fn at(&self, p: DVec2) -> Option<f64> {
+        let z = self.around(p, 1.5)?;
+        let sum: f64 = z.iter().sum();
+        sum.is_finite().then_some(sum / z.len() as f64)
+    }
+
+    /// Height of a narrow path between walls or banks.
+    pub fn floor(&self, p: DVec2) -> Option<f64> {
+        let low = self.around(p, 0.7)?.into_iter().reduce(f64::min);
+        low.filter(|z| z.is_finite())
     }
 }
 

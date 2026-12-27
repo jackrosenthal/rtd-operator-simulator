@@ -11,6 +11,7 @@ pub mod people;
 pub mod ridership;
 pub mod signals;
 pub mod time;
+pub mod underpasses;
 pub mod vehicle;
 pub mod voice;
 pub mod world;

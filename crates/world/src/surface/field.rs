@@ -7,6 +7,7 @@ use rtd_core::curbs::Curb;
 use rtd_core::geo::TILE_SIZE;
 
 use super::creek::Creek;
+use super::cut::{Beside, Cut};
 use super::junction::{Ramp, lowered};
 use super::plan::{Contour, Lookup, Region, unsnap};
 use super::relief::Relief;
@@ -281,6 +282,7 @@ pub struct Field<'a> {
     /// Finer heights, in place of the terrain's.
     pub relief: Option<&'a Relief>,
     pub spans: Vec<Span>,
+    pub cut: Option<&'a Cut>,
     creeks: &'a [Creek],
     apron: Apron,
     curbs: &'a [Curb],
@@ -372,6 +374,7 @@ impl<'a> Field<'a> {
             terrain,
             relief: None,
             spans: Vec::new(),
+            cut: None,
             creeks,
             apron,
             curbs,
@@ -810,6 +813,21 @@ impl<'a> Field<'a> {
 
     /// Finished height off the pavement.
     pub fn beside(&self, p: DVec2, s: &Sample) -> f64 {
+        let whole = self.uncut(p, s);
+        let Some(cut) = self.cut else { return whole };
+        cut.carve(p, whole, |q| {
+            let s = self.sample(q);
+            Beside {
+                z: self.uncut(q, &s),
+                street: s.street,
+                minor: s.minor,
+                track: s.rail.map_or(f64::MAX, |r| r.distance),
+            }
+        })
+    }
+
+    /// Height before paths to tunnels cut the ground open.
+    fn uncut(&self, p: DVec2, s: &Sample) -> f64 {
         let terrain = self.terrain(p);
         let mut z = terrain;
         if s.near > 0.0 {

@@ -67,6 +67,11 @@ struct Pin {
 const PIN: f64 = 5e3;
 const SURVEYED: f64 = 2e4;
 const FIXED: f64 = 1e7;
+/// Height which a path with a surveyed floor needs below a street.
+const SURVEYED_NEED: f64 = 2.8;
+/// Meters from a structure within which the terrain counts less, and from a
+/// tunnel for paths, whose way down the terrain leaves out.
+const BLEND: (f64, f64) = (15.0, 40.0);
 /// Stiffness which keeps one grade from end to end of a platform.
 const STATION: f64 = 150.0;
 
@@ -440,11 +445,38 @@ fn level_across(lines: &[Line], index: &SegIndex, ground: Vec<Vec<f64>>) -> Vec<
         .collect()
 }
 
+/// Fills heights which are not numbers from those before and after.  `None` where
+/// a line has no other.
+fn bridged(l: &Line, mut z: Vec<f64>) -> Option<Vec<f64>> {
+    let known: Vec<usize> = (0..z.len()).filter(|&i| !z[i].is_nan()).collect();
+    if known.len() == z.len() {
+        return Some(z);
+    }
+    let (first, last) = (*known.first()?, *known.last()?);
+    let cum = geom::cumulative(&l.pts);
+    for i in 0..z.len() {
+        let next = known.partition_point(|&k| k < i);
+        if known.get(next) == Some(&i) {
+            continue;
+        }
+        let a = next.checked_sub(1).map_or(first, |k| known[k]);
+        let b = known.get(next).copied().unwrap_or(last);
+        let t = (cum[i] - cum[a]) / (cum[b] - cum[a]).max(1e-9);
+        z[i] = if a == b {
+            z[a]
+        } else {
+            z[a] + (z[b] - z[a]) * t
+        };
+    }
+    Some(z)
+}
+
 /// `follow` ties samples of one line to a point along another, for tracks
 /// laid in a street, and sidewalks on a road's bridge:
 /// `(line, sample) -> (line, segment, parameter)`.
 ///
-/// `ground` returns the height of the land under a road.
+/// `ground` returns the height of the land under a road, or not a number where
+/// that is unknown.
 pub fn solve(
     dem: &Raster,
     ground: impl Fn(DVec2) -> f64 + Sync,
@@ -469,10 +501,19 @@ pub fn solve(
     for c in cross.iter_mut().filter(|c| passage[c.under.0 as usize]) {
         c.lift_over = 1.0;
     }
+    for c in &mut cross {
+        let under = &lines[c.under.0 as usize];
+        if under.walk && !under.deck.is_empty() {
+            c.need = c.need.min(SURVEYED_NEED);
+        }
+    }
     tracing::debug!("crossings {:?}", t0.elapsed());
     let ground: Vec<Vec<f64>> = lines
         .par_iter()
-        .map(|l| l.pts.iter().map(|p| ground(*p)).collect())
+        .map(|l| {
+            let z = l.pts.iter().map(|p| ground(*p)).collect();
+            bridged(l, z).unwrap_or_else(|| l.pts.iter().map(|p| dem.at(*p)).collect())
+        })
         .collect();
     let ground = level_across(lines, &index, ground);
     // Tracks at a station pull on each other, since each has bridges and
@@ -509,9 +550,12 @@ pub fn solve(
         .collect();
     // Terrain beside a portal or an abutment blends both levels.
     let mut near_structure = vec![false; nodes];
+    let mut underpass = vec![false; nodes];
     for l in lines.iter().filter(|l| l.bridge || l.tunnel) {
-        near_structure[l.from as usize] = true;
-        near_structure[l.to as usize] = true;
+        for n in [l.from, l.to] {
+            near_structure[n as usize] = true;
+            underpass[n as usize] |= l.walk && l.tunnel;
+        }
     }
     lines.par_iter().zip(&mut weight).for_each(|(l, w)| {
         if l.bridge || l.tunnel {
@@ -520,14 +564,14 @@ pub fn solve(
         let cum = geom::cumulative(&l.pts);
         let total = cum[cum.len() - 1];
         for (i, w) in w.iter_mut().enumerate() {
-            let mut d = f64::MAX;
-            if near_structure[l.from as usize] {
-                d = d.min(cum[i]);
+            let mut share: f64 = 1.0;
+            for (n, d) in [(l.from, cum[i]), (l.to, total - cum[i])] {
+                if near_structure[n as usize] {
+                    let down = l.walk && underpass[n as usize];
+                    share = share.min(d / if down { BLEND.1 } else { BLEND.0 });
+                }
             }
-            if near_structure[l.to as usize] {
-                d = d.min(total - cum[i]);
-            }
-            *w *= (d / 15.0).clamp(0.05, 1.0);
+            *w *= share.max(0.05);
         }
     });
 

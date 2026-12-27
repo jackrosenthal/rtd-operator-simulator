@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use glam::DVec2;
 use rtd_core::assets;
 use rtd_core::geo::project;
+use rtd_core::world::PropKind;
 use serde::Deserialize;
 
 const INVENTORY: &str = include_str!("../../../assets/service/stop_amenities.csv");
@@ -27,6 +28,8 @@ pub struct Amenities {
     pub trash: bool,
     /// Middles of the measured shelters, and the ways the open fronts face.
     pub places: Vec<(DVec2, DVec2)>,
+    /// Measured pieces, with the ways the fronts face.
+    pub furniture: Vec<(PropKind, DVec2, DVec2)>,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +43,7 @@ struct Row {
 #[derive(Deserialize)]
 struct Measured {
     shelter: Vec<Place>,
+    furniture: Vec<Piece>,
     removed: Vec<Removed>,
 }
 
@@ -51,10 +55,23 @@ struct Removed {
 }
 
 #[derive(Deserialize)]
+struct Piece {
+    stop_id: String,
+    kind: PropKind,
+    at: [f64; 2],
+    faces: f64,
+}
+
+#[derive(Deserialize)]
 struct Place {
     stop_id: String,
     at: [f64; 2],
     faces: f64,
+}
+
+fn compass(heading: f64) -> DVec2 {
+    let (sin, cos) = heading.to_radians().sin_cos();
+    DVec2::new(sin, cos)
 }
 
 /// Amenities by stop ID.  Stops newer than the inventory are missing, unless
@@ -73,7 +90,7 @@ pub fn load() -> Result<HashMap<String, Amenities>> {
             shelter,
             bench: r.bench == "yes",
             trash: r.trash == "yes",
-            places: vec![],
+            ..Default::default()
         };
         out.insert(r.stop_id, amenities);
     }
@@ -88,11 +105,13 @@ pub fn load() -> Result<HashMap<String, Amenities>> {
         if a.shelter == Shelter::Missing {
             a.shelter = Shelter::Removable;
         }
-        let faces = m.faces.to_radians();
-        a.places.push((
-            project(m.at[0], m.at[1]),
-            DVec2::new(faces.sin(), faces.cos()),
-        ));
+        a.places.push((project(m.at[0], m.at[1]), compass(m.faces)));
+    }
+    for f in measured.furniture {
+        let a = out.entry(f.stop_id).or_default();
+        a.trash &= f.kind != PropKind::TrashCan;
+        let piece = (f.kind, project(f.at[0], f.at[1]), compass(f.faces));
+        a.furniture.push(piece);
     }
     for r in measured.removed {
         let a = out.entry(r.stop_id).or_default();

@@ -2,7 +2,9 @@
 # OpenStreetMap has them.  `at` is the middle of the roof, and `faces` the
 # compass heading of the open front.  A stop with several shelters, or with one
 # long roof, has several entries.  `[[removed]]` lists stops where
-# OpenStreetMap has a shelter and photos show none.
+# OpenStreetMap has a shelter and photos show none.  `[[furniture]]` lists the
+# bins, benches, and bike racks which photos show, in place of those nearby which
+# OpenStreetMap has, and of the bin which stands beside the sign otherwise.
 
 [[shelter]]
 stop_id = "24591"
@@ -192,3 +194,100 @@ at = [39.9572140, -105.1657433]
 faces = 99
 confidence = "confirmed"
 source = "DRAPP 2022, Street View 2026"
+
+[[shelter]]
+stop_id = "12348"
+name = "Baseline Road and Broadway, eastbound"
+at = [40.0001552, -105.2615149]
+faces = 354
+confidence = "confirmed"
+source = "DRAPP 2022; exhibit G of the agreement between Boulder and RTD of March 10, 2017"
+
+[[furniture]]
+stop_id = "12348"
+kind = "TrashCan"
+at = [40.0001539, -105.2615603]
+faces = 354
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "Bench"
+at = [40.0001797, -105.2613994]
+faces = 354
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "Bench"
+at = [40.0001830, -105.2613657]
+faces = 354
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "BikeRack"
+at = [40.0001653, -105.2616396]
+faces = 84
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "BikeRack"
+at = [40.0001662, -105.2616267]
+faces = 84
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "BikeRack"
+at = [40.0001671, -105.2616138]
+faces = 84
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "BikeRack"
+at = [40.0001680, -105.2616006]
+faces = 84
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "BikeRack"
+at = [40.0001690, -105.2615877]
+faces = 84
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "BikeRack"
+at = [40.0001656, -105.2614022]
+faces = 84
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "BikeRack"
+at = [40.0001663, -105.2613914]
+faces = 84
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[furniture]]
+stop_id = "12348"
+kind = "BikeRack"
+at = [40.0001695, -105.2613700]
+faces = 354
+confidence = "confirmed"
+source = "DRAPP 2022"
+

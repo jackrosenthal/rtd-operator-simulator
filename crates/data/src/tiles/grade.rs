@@ -6,6 +6,7 @@ use glam::DVec2;
 use rayon::prelude::*;
 use rtd_core::geo::TileId;
 use rtd_core::world::*;
+use rtd_world::surface::cut::{REACH, depths};
 
 use crate::dem::Raster;
 use crate::geom::{self, Seg, SegIndex};
@@ -276,7 +277,8 @@ impl<'a> Grader<'a> {
         }
     }
 
-    /// Lays paths on the finished ground.
+    /// Lays paths on the finished ground, except where they lead down to a
+    /// tunnel.
     pub fn drape_footways(&self, roads: &mut Roads, mask: &Mask) {
         let mut fixed = vec![false; roads.nodes.len()];
         let path =
@@ -285,13 +287,32 @@ impl<'a> Grader<'a> {
             fixed[e.attr.from.ix()] = true;
             fixed[e.attr.to.ix()] = true;
         }
+        let paths = roads.edges.iter();
+        let paths = paths.filter(|e| !e.attr.class.drivable() && !e.attr.bridge);
+        let far = depths(
+            roads.nodes.len(),
+            paths.map(|e| {
+                (
+                    e.attr.from.0,
+                    e.attr.to.0,
+                    geom::length(&e.pts),
+                    e.attr.tunnel,
+                )
+            }),
+        );
+        // The streets fill the land around a way down, so the solved height
+        // counts there, and gives way to the land's farther out.
+        let sunk = |far: f64, land: f64, solved: f64| {
+            land + (solved - land).min(0.0) * ((REACH - far) / 12.0).clamp(0.0, 1.0)
+        };
         roads
             .nodes
             .par_iter_mut()
             .zip(&fixed)
-            .for_each(|(n, fixed)| {
+            .zip(&far)
+            .for_each(|((n, fixed), far)| {
                 if !fixed && !n.edges.is_empty() && mask.contains(&TileId::containing(n.p)) {
-                    n.z = self.surface(n.p);
+                    n.z = sunk(*far, self.surface(n.p), n.z);
                 }
             });
         let nodes = &roads.nodes;
@@ -307,6 +328,18 @@ impl<'a> Grader<'a> {
             let cum = geom::cumulative(&pts);
             let total = cum[cum.len() - 1];
             let mut z: Vec<f64> = pts.iter().map(|p| self.surface(*p)).collect();
+            let ends = [e.attr.from, e.attr.to].map(|n| far[n.ix()]);
+            if ends.iter().any(|f| f.is_finite()) {
+                let before = geom::cumulative(&e.pts);
+                let solved = |s: f64| {
+                    let i = before.partition_point(|&v| v < s).clamp(1, e.z.len() - 1);
+                    let t = (s - before[i - 1]) / (before[i] - before[i - 1]).max(1e-9);
+                    e.z[i - 1] + (e.z[i] - e.z[i - 1]) * t.clamp(0.0, 1.0)
+                };
+                for (z, &s) in z.iter_mut().zip(&cum) {
+                    *z = sunk((ends[0] + s).min(ends[1] + total - s), *z, solved(s));
+                }
+            }
             let n = z.len() - 1;
             let da = nodes[e.attr.from.ix()].z - z[0];
             let db = nodes[e.attr.to.ix()].z - z[n];

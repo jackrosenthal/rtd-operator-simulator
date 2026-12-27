@@ -180,6 +180,9 @@ fn mapped(out: &mut Placer) -> Result<()> {
     let osm = env.input.osm;
     let mut nodes: Vec<_> = osm.node_tags.iter().collect();
     nodes.sort_by_key(|n| n.0);
+    let mut stops: Vec<(String, Amenities)> = amenities::load()?.into_iter().collect();
+    stops.sort_by(|a, b| a.0.cmp(&b.0));
+    let measured: Vec<_> = stops.into_iter().flat_map(|s| s.1.furniture).collect();
     for (&n, t) in nodes {
         let p = osm.pos[n as usize];
         if !env.input.mask.contains(&TileId::containing(p)) {
@@ -206,7 +209,13 @@ fn mapped(out: &mut Placer) -> Result<()> {
             },
             _ => continue,
         };
-        out.ground(p, to_street(env, p), kind);
+        let known = |(k, q, _): &(PropKind, DVec2, DVec2)| *k == kind && p.distance(*q) < 8.0;
+        if !measured.iter().any(known) {
+            out.ground(p, to_street(env, p), kind);
+        }
+    }
+    for (kind, p, facing) in measured {
+        out.put(p, env.grader.surface(p), facing, kind);
     }
     Ok(())
 }

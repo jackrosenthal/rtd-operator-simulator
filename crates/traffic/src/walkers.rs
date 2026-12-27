@@ -485,7 +485,7 @@ impl Walkers {
         let mut cells: FxHashMap<(i32, i32), Vec<EdgeIx>> = FxHashMap::default();
         for (i, e) in graph.edges.iter().enumerate() {
             let walk = foot(e.class) || e.sidewalk_left || e.sidewalk_right;
-            if !walk || e.tunnel || e.points.len() < 2 {
+            if !walk || e.tunnel && !foot(e.class) || e.points.len() < 2 {
                 continue;
             }
             // Older packs hold a footway without a length or a position.
@@ -963,7 +963,7 @@ impl Traffic {
         let mut total = 0.0;
         for &o in &g.nodes[node.ix()].edges {
             let e = &g.edges[o.ix()];
-            if o == came || !foot(e.class) || e.points.len() < 2 || e.tunnel {
+            if o == came || !foot(e.class) || e.points.len() < 2 {
                 continue;
             }
             let ahead = e.from == node;
