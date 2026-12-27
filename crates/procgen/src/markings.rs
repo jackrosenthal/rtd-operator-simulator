@@ -2041,10 +2041,11 @@ fn edge(
         };
         if let Some(t) = &e.traced {
             for bar in &t.stops[usize::from(forward)] {
-                let half = STOP_WIDTH / 2.0;
-                let [a, b] = [0, 1].map(|k| (f64::from(bar.x[k]), f64::from(bar.s[k])));
-                let corners = [(a, half), (a, -half), (b, -half), (b, half)];
-                let corners = corners.map(|((x, s), w)| spot(x, s + w).0);
+                // The centerline may bend within the width of the bar.
+                let [(a, dir), (b, _)] =
+                    [0, 1].map(|k| spot(f64::from(bar.x[k]), f64::from(bar.s[k])));
+                let side = (b - a).normalize_or(-dir.perp()).perp() * (STOP_WIDTH / 2.0);
+                let corners = [a - side, a + side, b + side, b - side];
                 painter.polygon(white, &corners, LIFT_LINE);
             }
             for bar in t.yields[usize::from(forward)].iter().filter(|_| full) {
