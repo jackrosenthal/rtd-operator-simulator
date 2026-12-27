@@ -31,7 +31,7 @@ buses = { total = 270, forty_foot = 111, coach = 65, articulated = 58, mall = 36
 capacity = 252
 weekday_blocks = 151
 weekday_routes = 33
-layout = "Buses park inside a long hall and outdoors in two angled rows along the side away from Ringsby Ct.  Wash and fuel lanes stand between the parking hall and the maintenance bays, which are at the 31st St end.  Administration is at the opposite end.  Outdoor rows hold 60-foot buses, including the Free MetroRide.  The Employee Lot is at the Administration end, and the Maintenance Lot is at the west corner by 31st St."
+layout = "Buses park inside a long hall in lanes 1 to 42, facing the yard on the side away from Ringsby Ct, and outdoors under a canopy in two angled rows across the yard, facing 31st St.  Wash and fuel lanes stand between the parking hall and the maintenance bays, which are at the 31st St end.  Administration is at the opposite end.  Outdoor rows hold 60-foot buses, including the Free MetroRide.  The Employee Lot is at the Administration end, and the Maintenance Lot is at the west corner by 31st St."
 confidence = "confirmed"
 source = ["addresses", "blueprint", "board-3834", "website"]
 

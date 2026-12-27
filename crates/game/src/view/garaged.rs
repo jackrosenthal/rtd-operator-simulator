@@ -106,14 +106,21 @@ impl Garaged {
                     self.absent = true;
                     continue;
                 };
+                let front = stand.spot.front;
+                let roofed = g.indoors(front);
+                let ground = || {
+                    let middle = front - stand.spot.along * f64::from(spec.length) / 2.0;
+                    out.world?.ground_within(middle, g.floor, 3.0).map(|h| h.z)
+                };
+                let floor = if roofed { None } else { ground() };
                 *drawn = Some(Placed::still(
                     &product.model,
                     &product.uploaded,
                     up,
                     scene,
-                    place(stand, g.floor),
+                    place(stand, floor.unwrap_or(g.floor)),
                     &who,
-                    !g.indoors(stand.spot.front),
+                    !roofed,
                 ));
             }
         }

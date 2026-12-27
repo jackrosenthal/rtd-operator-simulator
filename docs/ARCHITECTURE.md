@@ -163,7 +163,8 @@ these stand closest to the lines which buses drive.
 the ways between the lanes and the street.  `rtd_core::garages` reads the file.
 A garage in the file gets:
 
-- a level floor, laid as a tile loads, so that the packs stay as they are
+- a level floor in the hall, laid as a tile loads, so that the packs stay as they
+  are; outdoor lanes keep the ground of the map
 - the building in `crates/procgen/src/stations/garages/`, with the walls and
   columns as solids in place of the map's building
 - a line for the player from a lane to the street, and back
@@ -171,7 +172,8 @@ A garage in the file gets:
 - the buses which the schedule leaves there at each hour (`sim/yard.rs` gives
   each a spot, and `view/garaged.rs` shows them)
 
-At other garages, a shift starts and ends at the garage's point in the road graph.
+Platte, East Metro, and Boulder are in the file.  At other garages, a shift starts
+and ends at the garage's point in the road graph.
 
 ## Curated data
 

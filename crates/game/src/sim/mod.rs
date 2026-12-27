@@ -698,7 +698,7 @@ impl Sim {
                     0
                 };
                 let (to, facing) = self.first_place(t);
-                let inside = |y: &&Yard| y.garage.indoors(front.truncate());
+                let inside = |y: &&Yard| y.garage.within(front.truncate());
                 let yard = self.yard.as_ref().filter(inside);
                 self.world.as_ref().and_then(|w| match yard {
                     Some(y) => {
@@ -1865,7 +1865,7 @@ impl Sim {
                     let braked = self.controls.parking_brake && lane;
                     let back = self.ops.phase() == Phase::PostTrip;
                     (there || braked) && self.speed().abs() < 0.3
-                        || back && y.garage.indoors(front.truncate())
+                        || back && y.garage.within(front.truncate())
                 }
                 _ => self.dist < to,
             }),

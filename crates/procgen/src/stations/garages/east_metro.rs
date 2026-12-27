@@ -258,6 +258,7 @@ fn hall() -> &'static Hall {
             height: 4.4,
             leaf: Leaf::Up,
             hood: false,
+            arched: false,
         });
         let [nx, ny] = COUNT;
         let lanes = (0..nx * ny).map(|i| {
@@ -284,6 +285,7 @@ fn hall() -> &'static Hall {
             doors: doors.collect(),
             columns: lanes.chain(COLUMNS.map(world)).collect(),
             stripe: Some(rgb(0xa8443a)),
+            cones: true,
             skylights: SKYLIGHTS
                 .map(|[x, y]| {
                     [[-1.35, -0.7], [1.35, -0.7], [1.35, 0.7], [-1.35, 0.7]]

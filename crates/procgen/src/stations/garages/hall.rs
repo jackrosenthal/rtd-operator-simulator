@@ -43,6 +43,7 @@ pub(super) struct Door {
     pub leaf: Leaf,
     /// Whether a hood of sloped glass juts out above.
     pub hood: bool,
+    pub arched: bool,
 }
 
 pub(super) struct Hall {
@@ -59,6 +60,8 @@ pub(super) struct Hall {
     pub columns: Vec<Vec2>,
     /// Painted around the columns above the buses' windows.
     pub stripe: Option<Color>,
+    /// Whether yellow cones guard the columns.
+    pub cones: bool,
     /// Counterclockwise corners.
     pub skylights: Vec<[Vec2; 4]>,
 }
@@ -248,7 +251,9 @@ impl Hall {
             let half = Vec3::new(POST, POST, 0.0);
             b.shaded(SKY, |b| {
                 b.cuboid(paint, c - half, c + half + Vec3::Z * top);
-                b.tube(bumper, c, c + Vec3::Z * 1.0, 0.46, 0.32, 8, false);
+                if self.cones {
+                    b.tube(bumper, c, c + Vec3::Z * 1.0, 0.46, 0.32, 8, false);
+                }
                 if let Some(color) = self.stripe {
                     let [low, high] = [4.0, 4.6].map(|v| Vec3::Z * v);
                     let wide = half * 1.03;
@@ -315,6 +320,9 @@ impl Hall {
             0,
         );
         for ([from, to], door) in doors {
+            if door.arched {
+                arch(b, f, [from, to], door.height, [self.wall, inner]);
+            }
             door.draw(b, p, f, [from, to], trim, fine);
         }
     }
@@ -372,7 +380,8 @@ impl Hall {
         }
     }
 
-    /// Lines beside the lanes, and a sign with the number at both ends of each.
+    /// Lines beside the lanes in the hall, and a sign with the number at both ends
+    /// of each.
     pub fn lanes(
         &self,
         b: &mut Builder,
@@ -393,6 +402,9 @@ impl Hall {
                 let [Some(first), Some(last)] = ends else {
                     continue;
                 };
+                if !plan.indoors(first.front) {
+                    continue;
+                }
                 let front = first.front.as_vec2() - origin.truncate();
                 let rear = last.front.as_vec2() - along * row.length as f32 - origin.truncate();
                 let f = Frame::ground(rear.extend(base + 0.012), along.to_angle());
@@ -510,6 +522,26 @@ impl Door {
                 );
             }
         }
+    }
+}
+
+/// Fills the corners of a door below the lintel down to an arch, with the skins
+/// outside and inside.
+fn arch(b: &mut Builder, f: &Frame, [u0, u1]: [f32; 2], h: f32, [wall, inner]: [Skin; 2]) {
+    const RISE: f32 = 0.9;
+    const PARTS: i32 = 10;
+    let half = (u1 - u0) / 2.0;
+    let edge = |i: i32| {
+        let t = i as f32 / PARTS as f32 * 2.0 - 1.0;
+        (u0 + half * (1.0 + t), h - RISE * t * t)
+    };
+    for i in 0..PARTS {
+        let [(a, v), (e, w)] = [edge(i), edge(i + 1)];
+        let face = |d: f32| [f.at(a, v, d), f.at(e, w, d), f.at(e, h, d), f.at(a, h, d)];
+        b.quad(wall, face(0.0));
+        let [p, q, r, s] = face(-WALL);
+        b.shaded(SKY, |b| b.quad(inner, [q, p, s, r]));
+        b.quad(wall, [p, q, f.at(e, w, 0.0), f.at(a, v, 0.0)]);
     }
 }
 

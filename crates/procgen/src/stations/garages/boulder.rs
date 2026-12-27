@@ -244,6 +244,7 @@ fn hall() -> Hall {
             height: 4.6,
             leaf: Leaf::Up,
             hood: true,
+            arched: false,
         })
         .collect();
     for y in BAY_WALLS {
@@ -252,6 +253,7 @@ fn hall() -> Hall {
             height: 4.6,
             leaf: Leaf::Shut,
             hood: false,
+            arched: false,
         }));
     }
     let lines = (0..LINES).map(|i| FIRST_LINE + PITCH * i as f32);
@@ -285,6 +287,7 @@ fn hall() -> Hall {
         doors,
         columns,
         stripe: None,
+        cones: true,
         skylights: SKYLIGHTS
             .map(|[x0, y0, x1, y1]| [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(Vec2::from))
             .to_vec(),

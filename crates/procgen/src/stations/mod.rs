@@ -10,7 +10,6 @@ pub(crate) mod junction;
 mod lynx;
 mod platforms;
 pub(crate) mod plaza;
-mod shell;
 mod signs;
 mod stops;
 pub(crate) mod table_mesa;
