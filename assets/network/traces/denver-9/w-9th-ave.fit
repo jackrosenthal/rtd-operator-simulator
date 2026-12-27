@@ -1,0 +1,19 @@
+street West 9th Avenue
+line 39.7312539,-105.0462772 39.7312444,-105.0452046
+curb <parking none <drive none >drive none >parking curb
+6.0 5.45 3.30 0.00 -3.10 -5.58
+30.0 5.48 3.30 0.00 -3.10 -5.47
+curb <parking none <drive none >drive none >shoulder curb
+30.0 5.48 3.30 0.00 -3.10 -5.47
+52.0 5.51 3.30 0.00 -3.10 -5.57
+curb <parking none <drive none >drive none >parking curb
+52.0 5.51 3.30 0.00 -3.10 -5.57
+61.0 5.49 3.30 0.00 -3.10 -5.59
+76.0 5.52 3.30 0.00 -3.10 -5.40
+curb <shoulder none <drive none >drive none >shoulder curb
+76.0 5.52 3.30 0.00 -3.10 -5.40
+81.0 5.56 3.30 0.00 -3.10 -5.33
+walk 1.8/1.8 5.5 -5.6
+stop < 4.8/4.8 3.3 0.0
+stop > 81.9/81.9 0.0 -3.1
+walk 90.0/88.7 5.6 -5.3

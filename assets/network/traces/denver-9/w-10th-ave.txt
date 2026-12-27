@@ -20,3 +20,88 @@ map 1798 1807 <drive >drive
 map 1807 1897 <parking <drive >drive >parking
 map 1897 1908 <drive >drive
 map 1908 2070 <parking <drive >drive >parking
+photo esri 874 881 aligned
+photo esri 1977 2048 aligned
+note 1897 1915 a crosswalk, new since 2022, and a stop bar moved for it; from Esri's photo of September 6, 2025
+walk 6.5
+stop < 8.6
+10 18 curb@4.4 <drive ydash@.1 >drive curb@-3.5
+18 31 curb <parking none@3.3 <drive ydash@.1 >drive curb@-3.5
+31 120 curb <parking none@3.5 <drive ydash@.1 >drive none@-3.4 >parking curb
+120 218 curb <parking none@3 <drive ydash@0/-.1 >drive none@-3.1 >parking curb
+218 226 curb <shoulder none@3.4 <drive yy@-.2 >drive none@-3.7 >shoulder curb
+226 246 curb <shoulder none@3.4/4.2 <drive yy@.05/1.15 shoulder yy@-.4/-.65/.3 >drive curb
+246 250.5 curb <shoulder none@4.3 <drive yy@1.2/1.35 >drive:left none@-1.8 >drive curb
+250.5 265 curb <shoulder none@4.4 <drive yy@1.35/1.4 >drive:left solid@-1.8 >drive curb
+stop > 265.6
+walk 269
+walk 307
+stop < 310.5
+312 329.5 curb <drive solid@2.1/1.6 <drive:left yy@-1.1/-1.3 >drive none@-5.2
+329.5 336 curb <drive none@1.6 <drive:left yy@-1.3 >drive curb
+336 351 none@4.6 <shoulder none@2.4 <drive yy@-1/0/-1 shoulder yy@-1.4 >drive curb
+351 384 curb <parking none@2.2 <drive yy@-1.35 >drive curb
+384 403.5 none@4.6 <shoulder none@2.1 <drive none@-1.35 >drive none@-4.8
+403.5 484 curb <parking none@2.1 <drive yy@-1.35/-1.4 >drive solid@-3.7 >shoulder curb
+484 503 none@4.6 <shoulder none@2 <drive none@-1.4 >drive none@-4.8
+503 555 curb <parking solid@1.95 <drive yy@-1.4 >drive curb
+555 583.5 curb <shoulder solid@1.95 <drive yy@-1.4 >drive curb
+583.5 601 none@4.5 <shoulder none@1.95 <drive none@-1.4 >drive none@-4.8
+601 682.5 curb <shoulder solid@1.95 <drive yy@-1.4 >drive curb
+682.5 700 none@4.5 <shoulder none@1.95 <drive none@-1.4 >drive none@-4.8
+700 781.5 curb <shoulder solid@1.95 <drive yy@-1.4/-1.3 >drive curb
+781.5 800 none@4.5 <shoulder none@1.95 <drive none@-1.3 >drive none@-4.8
+800 875.5 curb <shoulder solid@1.95 <drive yy@-1.35/-1.6 >drive curb
+stop > 877.8
+walk 882.7
+walk 897.2
+stop < 900.3
+903 977.5 curb <shoulder solid@1.6 <drive yy@-2.05/-1.7/-1.6/-1.8 >drive curb
+977.5 996 none@4.6 <shoulder none@2.2 <drive none@-1.4 >drive none@-5.2
+996 1030 curb <shoulder solid@3.3 <drive yy@-1/-.75 >drive solid@-3.9 >shoulder curb
+1030 1048 curb <shoulder dots@3.45 <drive yy@-.7/-.6 >drive dots@-3.9 >shoulder curb
+1048 1083 curb <shoulder solid@3.5 <drive yy@-.6/-.5 >drive solid@-3.85 >shoulder curb
+1083 1110 none@5.3 <shoulder none@3.5 <drive none@-.5 >drive none@-3.85 >shoulder none@-5.7
+1110 1139 curb <shoulder solid@3.5 <drive yy@-.55/-.7 >drive solid@-3.85 >parking curb
+1139 1155 none@5.3 <shoulder none@3.5 <drive none@-.7 >drive dots@-3.9 >shoulder curb
+1155 1179 curb <parking solid@3.45 <drive yy@-.6/-.4 >drive dots@-3.95 >shoulder curb
+1179 1192 curb <shoulder dots@3.45 <drive yy@-.4/-.25 >drive none@-3.95 >shoulder curb
+1192 1213 curb <shoulder solid@3.45 <drive none@-.2 >drive none@-3.9 >shoulder none@-5.8
+1213 1230 curb <shoulder none@3.4 <drive yy@-.1 >drive solid@-3.8 >parking curb
+1230 1247 none@5.3 <shoulder none@3.4 <drive none@-.2 >drive dots@-3.85 >parking curb
+1247 1257 curb <shoulder none@3.35 <drive yy@-.3 >drive dots@-3.85 >parking curb
+1257 1294 curb <shoulder solid@3.35 <drive yy@-.3 >drive solid@-3.9 >parking curb
+1294 1313 curb <shoulder solid@3.35 <drive none@-.2 >drive none@-3.9 >shoulder none@-5.8
+1313 1324 curb <shoulder none@3.35 <drive yy@-.1 >drive solid@-3.9 >shoulder curb
+1324 1341.5 none@5.5 <shoulder none@3.4 <drive none@-.1 >drive dots@-3.85 >shoulder curb
+1341.5 1366 curb <shoulder none@3.4 <drive yy@-.2/-.3 >drive solid@-3.85 >shoulder curb
+1366 1399 curb <shoulder solid@3.5/3.3 <drive yy@-.3/-.55 >drive solid@-3.9/-4.2 >shoulder curb
+1399 1420.5 curb <shoulder none@3.4 <drive yy@-.55/-.4 >drive solid@-4.2/-3.9 >shoulder curb
+1420.5 1435 none@5.4 <shoulder none@3.4 <drive none@-.3 >drive solid@-3.8 >shoulder curb
+1435 1489.5 curb <shoulder none@3.5 <drive yy@-.1/-.1/-.3 >drive solid@-3.8/-3.95 >parking curb
+stop > 1494.8
+walk 1523.5/1512.3
+stop < 1527.7
+1529 1593.5 curb <shoulder none@3.5 <drive yy@.1/-.25 >drive none@-3.7 >shoulder curb
+1593.5 1614.5 none@5.3 <shoulder none@3.5 <drive none@-.2 >drive none@-3.8 >shoulder none@-5.2
+1614.5 1695.5 curb <shoulder solid@3.5 <drive yy@-.2/0 >drive solid@-3.9 >shoulder curb
+1695.5 1717.5 none@5.6 <shoulder none@3.6 <drive none@0 >drive none@-3.8 >shoulder none@-5.6
+1717.5 1742 curb <shoulder none@3.6 <drive yy@.05 >drive solid@-3.8 >parking curb
+1742 1762 curb <shoulder none@3.6 <drive yy@.05 >drive solid@-3.8 >shoulder curb
+1762 1791 curb <shoulder none@3.6 <drive yy@.05 >drive solid@-3.85 >parking curb
+1791 1812 none@5.4 <shoulder none@3.6 <drive none@.05 >drive none@-3.8 >shoulder none@-5.6
+1812 1888 curb <parking none@3.7 <drive yy@.05 >drive solid@-3.8 >parking curb
+stop > 1890.5
+walk 1902.9/1900.9
+stop < 1911.5
+1919 1980 curb <shoulder none@3.6 <drive yy@.2/.05 >drive none@-3.4 >parking curb
+1980 1988.5 curb <shoulder none@3.6 <drive yy@0 >drive solid@-3.2 >shoulder curb
+1988.5 1995 curb <shoulder none@3.6 <drive yy@0/-.05 >drive none@-3.4 >shoulder curb
+1995 2009 none@5.6 <shoulder none@3.4 <drive none@-.1/-.35 >drive none@-3.5 >shoulder curb
+walk 2012/2008.3
+stop < 2015.6
+2013.5 2018 curb <shoulder solid@2.8 <drive yy@-.35 >drive solid@-3.7 >shoulder curb
+2018 2022 curb <shoulder solid@2.8 <drive yy@-.4 >drive none@-3.9 >shoulder curb
+2022 2047 curb <shoulder none@3.5 <drive yy@-.4/-.5 >drive none@-3.9 >parking curb
+2047 2070 curb <shoulder solid@3.6 <drive yy@-.5/-.6 >drive none@-3.9 >parking curb
+note 1980 2048 the crossing was moved from 2035 and corners were marked off since 2022; from Esri's photo of September 6, 2025

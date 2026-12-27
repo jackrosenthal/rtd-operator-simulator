@@ -2,3 +2,15 @@ street West 14th Avenue
 line 39.7384766,-105.0299005 39.7384757,-105.0305206 39.7384771,-105.0315189 39.7384770,-105.0317069 39.7384762,-105.0318359 39.7384748,-105.0319526 39.7384726,-105.0320652 39.7384692,-105.0322050
 trips 36
 map 0 198 <parking <drive >drive >parking
+photo esri 0 14 aligned
+note 0 14 crosswalk and stop bar painted since 2022; from Esri's photo of September 6, 2025
+walk 5.1
+stop < 8.3
+10 66 curb <parking none@3.3 <drive none@-.1 >drive none@-3.5 >parking curb
+66 97 curb <shoulder none@3.3 <drive none@-.1 >drive none@-3.5 >parking curb
+97 113 none@4.5 <drive none@-.1 >drive none@-4.8
+113 152 curb <shoulder none@3.3 <drive none@-.1 >drive none@-3.5 >shoulder curb
+152 180 curb <parking none@3.1 <drive none@-.2 >drive none@-3.6 >parking curb
+180 189.5 curb <shoulder none@3.1 <drive none@-.2 >drive none@-3.6 >shoulder curb
+stop > 190.6
+walk 193.9

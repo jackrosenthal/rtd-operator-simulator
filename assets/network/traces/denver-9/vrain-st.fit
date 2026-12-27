@@ -1,0 +1,18 @@
+street Vrain Street
+line 39.7330086,-105.0463468 39.7329203,-105.0463428 39.7328362,-105.0463401 39.7327471,-105.0463382 39.7326481,-105.0463372 39.7312991,-105.0463352
+curb <shoulder none <drive none >drive solid >shoulder curb
+10.0 5.70 3.30 0.20 -2.50 -5.19
+15.5 5.58 3.25 0.20 -4.40 -5.27
+curb <parking none <drive none >drive none >parking curb
+15.5 5.58 3.25 0.20 -2.80 -5.27
+31.5 5.35 3.20 0.20 -2.80 -5.38
+52.5 5.31 3.20 0.20 -2.80 -5.54
+139.5 5.48 3.20 0.20 -2.80 -5.56
+152.5 5.42 3.20 0.20 -2.80 -5.59
+181.0 5.23 3.20 0.20 -2.80 -5.45
+photo esri 0 22 aligned
+note 0 22 repaved since 2022, with a painted corner; from Esri's photo of September 6, 2025
+walk 6.0/2.6 5.7 -5.2
+stop < 8.8/8.8 3.3 0.2
+stop > 183.2/183.2 0.2 -2.8
+walk 186.7/186.7 5.2 -5.5

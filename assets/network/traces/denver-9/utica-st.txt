@@ -2,3 +2,13 @@ street Utica Street
 line 39.7312864,-105.0451496 39.7314505,-105.0451455 39.7316200,-105.0451439 39.7321321,-105.0451464 39.7326082,-105.0451467 39.7327160,-105.0451474 39.7328142,-105.0451489 39.7329075,-105.0451514 39.7329975,-105.0451548
 trips 27
 map 0 190 <parking <drive >drive >parking
+note 176 183 painted corners from Esri's photo of September 6, 2025, which lies about 1.1 m to the right of the photo of 2022 here
+walk 2.7
+stop < 5.7
+7 62 curb <shoulder none@2.8 <drive none@-.1 >drive none@-3 >parking curb
+62 150 curb <parking none@2.8 <drive none@-.1 >drive none@-3.1 >parking curb
+150 171 curb <parking none@2.9 <drive none@-.1 >drive none@-3.1 >shoulder curb
+171 176.5 curb <shoulder none@2.9 <drive none@-.1 >drive none@-3.1 >shoulder curb
+176.5 182.3 curb <shoulder solid@=3.8/2.2/2.2 <drive none@=-.4 >drive solid@=-4.8/-3.7/-3.7 >shoulder curb
+stop > 183.4
+walk 185/187.6

@@ -5,3 +5,23 @@ map 2 28 <shoulder <drive median >drive >shoulder
 map 31 96 <parking <bike <drive >drive >bike >parking
 map 101 135 <bike <drive <shoulder median >parking >drive:left >drive >bike
 map 135 187 <bike <drive <shoulder median >drive:left >drive:left >drive:right >bike
+photo esri 0 187 aligned
+note 0 88 under construction in 2022, now with a roundabout to the west; from Esri's photo of September 6, 2025
+note 15 71 trees hide the southern curb and line
+note 25 113 no photo shows a bike symbol in the strip along the southern curb; written as a shoulder
+walk 7/6.4
+8.3 21 curb@=6.2/6.3/7.4/8 <drive curb@=2.1/1.6 median curb@=-.4/-1.05 >drive curb@=-4.4/-5.9/-7.7
+21 26.5 curb@=8 <shoulder none@=5.5 <drive curb@=1.6/1.35 median curb@=-1.05/.6 center yturn@=-1.2 >drive curb@=-7.7/-8
+26.5 40 curb@=8/7.8 <bike none@=5.5 <drive yturn@1.45/1.8 center yturn@-1.2 >drive none@=-6 >shoulder curb
+40 71 curb@=7.8/7.6/7.3 <bike solid@=5.4/5.2/5 <drive yturn@=1.9/2.1/1.8 center yturn@=-1.2/-1.3/-1.45 >drive none@=-6/-6.2 >shoulder curb
+71 78 curb@=7.3/7.1 <bike solid@=5/4.9 <drive yturn@=1.8/1.7 center yturn@=-1.45/-1.55 >drive solid@=-6.2/-6.4 >shoulder curb
+78 88 none@6.4 <bike none@5 <drive none@1.75 center none@-1.6 >drive solid@=-6.4/-6.9 >shoulder curb
+88 103 none@7 <bike none@5.2/5.5 <drive none@1.8/2.1 >drive:left none@-1.7/-2.4 >drive none@=-7/-8.2 >shoulder curb
+103 108.5 curb <shoulder solid@=7.05 <bike solid@=5.55 <drive curb@=2.05/1.95 median curb@=.8/.7 >drive:left none@=-2.5 >drive solid@=-8.4/-8.6 >shoulder curb
+108.5 118 curb <shoulder solid@=7/6.85 <bike solid@=5.5/5.3 <drive curb@=1.9/1.75 median curb@=.7/.55 >drive:left solid@-2.65 >drive none@-6 >drive:right curb
+118 134 curb@=8.1/7.9 <shoulder solid@=6.85/6.6 <bike none@5.3 <drive curb@=1.75/1.6 median curb@=.55/.4 >drive:left solid@-2.8 >drive none@-6 >drive:right curb
+134 145 curb@=7.9/7.8 <shoulder dots@=6.6 <bike dots@=5.2 <drive curb@=1.6 median curb@=.4 >drive:left solid@-2.9 >drive solid@-6 >drive:right curb
+145 161 curb@=7.8/7.9 <shoulder solid@=6.7 <bike none@=5.2 <drive curb@=1.6 median curb@=.4 >drive:left solid@-2.9 >drive solid@-5.9 >drive:right curb
+161 171 curb <shoulder none@=6.7 <bike none@=5.2 <drive curb@=1.6/1.7 median curb@=.4 >drive:left solid@-2.8 >drive solid@-5.8 >drive:right curb
+stop > 173.6/171.8
+walk 178/175.2

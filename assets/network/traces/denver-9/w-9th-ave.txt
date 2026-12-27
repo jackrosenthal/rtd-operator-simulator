@@ -2,3 +2,11 @@ street West 9th Avenue
 line 39.7312539,-105.0462772 39.7312444,-105.0452046
 trips 27
 map 0 92 <parking <drive >drive >parking
+walk 1.8
+stop < 4.7
+6 30 curb <parking none@3.3 <drive none@0 >drive none@-3.1 >parking curb
+30 52 curb <parking none@3.3 <drive none@0 >drive none@-3.1 >shoulder curb
+52 76 curb <parking none@3.3 <drive none@0 >drive none@-3.1 >parking curb
+76 81 curb <shoulder none@3.3 <drive none@0 >drive none@-3.1 >shoulder curb
+stop > 82.1
+walk 90/88.7

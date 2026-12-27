@@ -1,0 +1,61 @@
+street West 20th Avenue
+line 39.7475885,-105.0554603 39.7475954,-105.0554351 39.7476023,-105.0554042 39.7476086,-105.0553682 39.7476126,-105.0553385 39.7476160,-105.0553070 39.7476194,-105.0552629 39.7476218,-105.0552171 39.7476237,-105.0551585 39.7476251,-105.0550754 39.7476263,-105.0548381 39.7476281,-105.0546971 39.7476310,-105.0545679 39.7476404,-105.0542380 39.7476425,-105.0541334 39.7476437,-105.0540420 39.7476444,-105.0539068 39.7476443,-105.0537010 39.7476415,-105.0532816
+curb <drive curb median curb >drive curb
+8.3 6.20 2.10 -0.40 -4.40
+12.3 6.29 1.94 -0.61 -5.34
+14.3 6.76 1.86 -0.73 -5.82
+17.3 7.48 1.75 -0.91 -6.65
+21.0 8.00 1.60 -1.12 -7.70
+curb <shoulder none <drive curb median curb center yturn >drive curb
+21.0 8.00 5.50 1.60 -1.05 -1.12 -7.70
+26.5 8.00 5.50 1.38 0.60 -1.20 -8.17
+curb <bike none <drive yturn center yturn >drive none >shoulder curb
+26.5 8.00 5.50 1.38 -1.20 -6.00 -8.17
+34.5 7.88 5.48 1.68 -1.20 -6.00 -8.47
+40.0 7.80 5.45 1.85 -1.20 -6.00 -8.52
+unseen 3 26 40
+curb <bike solid <drive yturn center yturn >drive none >shoulder curb
+40.0 7.80 5.45 1.85 -1.20 -6.00 -8.52
+55.0 7.61 5.21 2.09 -1.30 -6.10 -8.57
+71.0 7.30 5.00 1.80 -1.45 -6.20 -8.88
+unseen 3 40 70
+curb <bike solid <drive yturn center yturn >drive solid >shoulder curb
+71.0 7.30 5.00 1.80 -1.45 -6.20 -8.88
+78.0 7.10 4.95 1.73 -1.58 -6.40 -9.12
+none <bike none <drive none center none >drive solid >shoulder curb
+78.0 6.40 4.95 1.73 -1.58 -6.40 -9.12
+88.0 6.40 5.10 1.77 -1.65 -6.95 -9.49
+none <bike none <drive none >drive:left none >drive none >shoulder curb
+88.0 7.00 5.10 1.77 -1.65 -6.95 -9.49
+103.0 7.03 5.53 2.08 -2.45 -8.30 -9.97
+curb <shoulder solid <bike solid <drive curb median curb >drive:left none >drive solid >shoulder curb
+103.0 8.62 7.03 5.53 2.08 0.80 -2.45 -8.30 -9.97
+108.5 8.45 7.03 5.53 1.92 0.70 -2.55 -8.60 -9.99
+curb <shoulder solid <bike solid <drive curb median curb >drive:left solid >drive none >drive:right curb
+108.5 8.45 7.03 5.53 1.92 0.70 -2.55 -6.00 -9.99
+118.0 8.17 6.85 5.30 1.75 0.55 -2.71 -6.00 -10.34
+unseen 1 108 118
+unseen 2 108 118
+curb <shoulder solid <bike none <drive curb median curb >drive:left solid >drive none >drive:right curb
+118.0 8.17 6.85 5.30 1.75 0.55 -2.71 -6.00 -10.34
+125.0 8.03 6.74 5.29 1.68 0.48 -2.82 -6.00 -10.41
+134.0 7.90 6.60 5.25 1.60 0.40 -2.81 -5.98 -10.46
+unseen 1 118 134
+curb <shoulder dots <bike dots <drive curb median curb >drive:left solid >drive solid >drive:right curb
+134.0 7.90 6.60 5.25 1.60 0.40 -2.81 -5.98 -10.46
+145.0 7.80 6.65 5.20 1.60 0.40 -2.89 -5.95 -10.47
+curb <shoulder solid <bike none <drive curb median curb >drive:left solid >drive solid >drive:right curb
+145.0 7.80 6.65 5.20 1.60 0.40 -2.89 -5.95 -10.47
+151.0 7.84 6.68 5.20 1.60 0.40 -2.84 -6.02 -10.43
+161.0 8.11 6.70 5.20 1.60 0.40 -2.71 -6.06 -10.28
+unseen 1 146 161
+curb <shoulder none <bike none <drive curb median curb >drive:left solid >drive solid >drive:right curb
+161.0 8.11 6.70 5.20 1.60 0.40 -2.71 -5.46 -10.28
+171.0 8.58 6.70 5.20 1.70 0.40 -2.68 -5.78 -10.14
+photo esri 0 187 aligned
+note 0 88 under construction in 2022, now with a roundabout to the west; from Esri's photo of September 6, 2025
+note 15 71 trees hide the southern curb and line
+note 25 113 no photo shows a bike symbol in the strip along the southern curb; written as a shoulder
+walk 7.0/6.4 6.2 -4.4
+stop > 173.6/172.0 0.4 -10.1
+walk 178.0/175.2 8.6 -10.1

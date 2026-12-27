@@ -27,3 +27,125 @@ map 1975 2048 <drive:through+right <drive:through <drive:left >drive >drive
 map 2048 2170 <drive <drive center:left >drive >drive
 map 2170 2208 <drive:through+right <drive:through <drive:left >drive >drive
 map 2208 2310 <parking <drive <drive >drive >drive >parking
+0 40 curb <drive dash@4.15 <drive yturn@1.2 center yturn@-1.35 >drive dash@-4.35 >drive curb
+40 85 curb <drive dash@4.2/4.6/6 <drive yturn@1.2/1.55/2.75 center yturn@-1.35/-1/.1 >drive dash@-4.35/-4.1/-3 >drive curb
+85 94 curb <drive dash@6/6.55 <drive yy@2.75/3.5 >drive:left none@.1/.7 >drive dash@-3/-2.4 >drive none@-6/-5.4 >drive curb
+94 106.5 curb <drive dash@6.55/7.1 <drive yy@3.5/4 >drive:left none@.7/1.25 >drive dash@-2.4/-1.9 >drive solid@-5.4/-4.9 >drive curb
+106.5 117 curb <drive dash@7.1/7.3 <drive yy@4/4.1 >drive:left solid@1.3 >drive dash@-1.9/-1.65 >drive solid@-4.9/-4.65 >drive curb
+117 131 curb <drive dash@7.3 <drive yy@4.1/4.15 >drive:left solid@1.35 >drive dash@-1.65 >drive dots@-4.6 >drive curb
+131 144 curb <drive dash@7.3 <drive yy@4.15 >drive:left solid@1.45 >drive dash@-1.65 >drive solid@-4.6 >drive curb
+stop > 146.3
+walk 149.3
+walk 168.7/171
+stop < 171.9/173.1
+176 181 curb <drive dash@6.05/6 <drive solid@2.85/2.6 <drive:left yy@.05/-.1 >drive dash@-3/-3.1 >drive none@-7
+181 215 curb <drive dash@6/5.8 <drive solid@2.6/2.5 <drive:left yy@-.1/-.45/-.1 >drive dash@-3.1/-3.35/-3.3 >drive none@-7 >parking curb
+215 243 curb <drive dash@5.8 <drive none@2.5/2.7 <drive:left yy@-.1/1/2.4 >drive dash@-3.3/-3.2 >drive none@-7 >parking curb
+243 253 curb <drive dash@5.85 <drive yy@2.4/2.7 >drive:left none@.1/-.1 >drive dash@-3.2 >drive none@-7 >parking curb
+254 271.5 curb <drive none@9 <drive dash@5.85/5.75 <drive yy@2.7 >drive:left none@-.1/-.3 >drive dash@-3.25/-3.3 >drive none@-7 >parking curb
+271.5 300 curb <drive none@9 <drive dash@5.75/5.6 <drive yy@2.7/2.5 >drive:left solid@-.35/-.5 >drive dash@-3.3/-3.5 >drive none@-7 >parking curb
+300 320 curb <drive solid@9 <drive dash@5.6/5.5 <drive yy@2.5/2.35 >drive:left solid@-.5/-.6 >drive dash@-3.5/-3.75 >drive none@-7 >parking curb
+320 337 curb <drive dots@8.95/8.85 <drive dash@5.5/5.3 <drive yy@2.35/2.15 >drive:left solid@-.6/-.7 >drive dash@-3.75/-3.85 >drive none@-7.1 >parking curb
+337 347.5 curb <drive solid@8.85 <drive dash@5.3/5.2 <drive yy@2.15/2.05 >drive:left solid@-.7/-.85 >drive dash@-3.85/-3.9 >drive none@-7.2 >shoulder curb
+stop > 349.3
+walk 352.4
+walk 370.5/372.9
+stop < 374/374.9
+377 434 curb <drive dash@5.95/5.7/5.5 <drive solid@2.65/2.5/2.3 <drive:left yy@-.25/-.35/-.5 >drive dash@-3.35/-3.5/-3.7 >drive none@-7/-7.2 >shoulder curb
+434 449 curb <drive dash@5.5/5.35 <drive none@2.3 <drive:left yy@-.5/-.6 >drive dash@-3.7/-3.8 >drive none@-7.2 >shoulder curb
+449 500 curb <drive dash@5.35/5.15 <drive yturn@2.3/2.1/1.95 center yturn@-.6/-.9/-1.05 >drive dash@-3.8/-3.9 >drive none@-7.2 >shoulder curb
+500 521 curb <drive dash@5.15/5.7 <drive yturn@1.95/2.55 center yturn@-1.05/-.4 >drive dash@-3.9/-3.3 >drive none@-7.2/-6.5 >shoulder curb
+521 550 curb <drive dash@5.7/6/5.85 <drive yturn@2.55/2.75/2.7 center yturn@-.4/-.2/-.3 >drive dash@-3.35/-3.05/-3 >drive solid@-6.2/-6/-5.95 >shoulder curb
+550 554.5 curb <drive dash@5.8/5.7 <drive yturn@2.65/2.55 center yturn@-.35 >drive dash@-3.05/-3.1 >drive solid@-6
+554.5 565 curb <drive dash@5.7 <drive none@2.55 center none@-.4 >drive dash@-3.1/-3.15 >drive none@-6
+565 570 curb <drive dash@5.65 <drive yturn@2.5 center yturn@-.45 >drive dash@-3.15 >drive none@-6
+570 608.5 curb <drive dash@5.6 <drive yturn@2.5/2.45 center yturn@-.5/-.65 >drive dash@-3.2 >drive solid@-6.05/-6.1 >drive curb
+608.5 689.5 curb <drive dash@5.55/5.45 <drive yturn@2.45/2.4 center yturn@-.6/-.5 >drive dash@-3.2/-3.3 >drive dots@-6.2/-6.35/-6.45 >drive curb
+689.5 708 curb <drive dash@5.4 <drive yturn@2.4 center yturn@-.55 >drive dash@-3.3 >drive solid@-6.5 >drive curb
+708 719 curb <drive dash@5.4 <drive yturn@2.4 center yturn@-.5 >drive dash@-3.25 >drive none@-6.5 >drive curb
+719 751 curb <drive dash@5.35 <drive yturn@2.4/2.45 center yturn@-.5/-.35 >drive dash@-3.25/-3.2 >drive solid@-6.5 >drive curb
+751 766 curb <drive dash@5.4 <drive none@2.45 center none@-.3 >drive dash@-3.2 >drive none@-6.45
+767 810 curb <drive dash@5.45/5.55/5.7 <drive yturn@2.5/2.65 center yturn@-.25/-.05 >drive dash@-3.2/-3.1 >drive dash@-6.4/-6.3 >drive curb
+810 876.5 curb <drive dash@5.65/6.2/6.55 <drive yturn@2.7/2.85/2.95 center yturn@-.05/.15/.2 >drive dash@-3.1/-3/-2.9 >drive dash@-6.3/-6.2/-6 >drive curb
+876.5 926 curb <drive dash@6.55/6.65/6.6 <drive yy@2.95/2.85/2.75 shoulder yy@.2/.25/.15 >drive dash@-2.9/-3/-3.15 >drive solid@-6/-6.2/-6.35 >drive curb
+926 943 curb <drive dash@6.6/6.4 <drive yy@2.75/2.35/1.45 shoulder yy@.15/0 >drive dash@-3.15/-3.2 >drive solid@-6.35/-6.5 >drive curb
+stop > 946.7/943.7
+walk 952.1/946.5
+walk 969/973.3
+stop < 972/973.8
+977 1020.5 curb <drive dash@5.45/5.7/6.25 <drive solid@1.95/2.15/2.85 <drive:left yy@-.9/-.65/-.05 >drive dash@-4.5/-4.2/-3.7 >drive none@-7.9 >shoulder curb
+1020.5 1034 curb <drive dash@6.25/6.55 <drive none@2.85/3.2 <drive:left yy@-.05/.2 >drive dash@-3.7/-3.5 >drive none@-7.9 >shoulder curb
+1034 1040 curb <drive dash@6.55 <drive yturn@3.2/3.3 center yturn@.2/.3 >drive dash@-3.5 >drive none@-7.9 >shoulder curb
+1040 1078 curb <drive dash@6.55/6.6/6.2 <drive yturn@3.3/3.4/3.15 center yturn@.3/.25/0 >drive dash@-3.5/-3.5/-3.7 >drive solid@-7.9/-7.8/-8 >shoulder curb
+1078 1082.5 curb <drive dash@6.2/6.05 <drive yturn@3.15/3 center yturn@0/-.1 >drive dash@-3.7/-3.85 >drive solid@-8/-8.05
+1082.5 1090.5 curb <drive dash@6.05/5.7 <drive yturn@3/2.75 center yturn@-.1/-.3 >drive dash@-3.85/-4.2 >drive none@-8
+1090.5 1105.5 curb <drive dash@5.7/4.9 <drive none@2.75/2.1 center none@-.3/-.95 >drive dash@-4.2/-4.75 >drive none@-8
+1105.5 1112 curb <drive dash@4.9/4.8 <drive yturn@2.1/1.95 center yturn@-.95/-1 >drive dash@-4.75/-4.9 >drive none@-8.1
+1112 1140 curb <drive dash@4.75/4.7/4.8 <drive yturn@1.95/1.85/2 center yturn@-1/-1.05/-1 >drive dash@-4.9/-4.95/-4.7 >drive none@-8.1 >shoulder curb
+1140 1197 curb <drive dash@4.8/5.2/5.45 <drive yturn@2/2.45/2.55 center yturn@-1/-.7/-.5 >drive dash@-4.7/-4.2/-3.95 >drive none@-8/-7.3 >shoulder curb
+1197 1232 curb <drive dash@5.45/5.65 <drive yturn@2.55/2.6 center yturn@-.5/-.55 >drive dash@-3.95/-3.85 >drive none@-7.2 >shoulder solid@-11.5/-11.8 >parking curb
+1232 1238 curb <drive dash@5.65 <drive yturn@2.6 center yturn@-.55 >drive dash@-3.85 >drive none@-7.2
+1238 1253 curb <drive dash@5.65 <drive none@2.6 center none@-.6 >drive dash@-3.85 >drive none@-7.2
+1253 1260 curb <drive dash@5.65 <drive yturn@2.55 center yturn@-.65 >drive dash@-3.85 >drive none@-7.1
+1260 1306 curb <drive dash@5.6/5.4 <drive yturn@2.55/2.45 center yturn@-.65/-.8 >drive dash@-3.85/-3.95 >drive none@-7 >shoulder curb
+1306 1311 curb <drive dash@5.4/5.35 <drive yy@2.45/2.4 >drive:left none@-.8/-.85 >drive dash@-3.95/-4 >drive none@-7 >shoulder curb
+1311 1323.5 curb <drive dash@5.35/5.25 <drive yy@2.4/2.15 >drive:left none@-.85/-.95 >drive dash@-4/-4.1 >drive solid@-6.95 >shoulder solid@-7.1/-8 >drive:right curb
+1323.5 1349.5 curb <drive dash@5.25/5.05 <drive yy@2.15/1.95 >drive:left solid@-.95/-1.15 >drive dash@-4.1/-4.2 >drive solid@-6.95/-7.2 >shoulder solid@-8.05/-8.65 >drive:right curb
+stop > 1351.3
+walk 1354.4
+walk 1375.6
+stop < 1378.8
+1381 1438 curb <drive dash@4.55/4.5/4.65 <drive solid@1.35/1.2/1.35 <drive:left yy@-1.7/-1.8/-1.65 >drive dash@-4.35/-4.5/-4.4 >drive curb
+1438 1461 curb <drive dash@4.65/4.85 <drive none@1.35/1.65 <drive:left yy@-1.65/-1.3 >drive dash@-4.4/-4.05 >drive curb
+1461 1501 curb <drive dash@4.85/5.05 <drive yturn@1.65/1.9/2.05 center yturn@-1.3/-.9/-.65 >drive dash@-4.05/-3.6/-3.2 >drive curb
+1501 1518 none@7.9 <drive dash@5.05 <drive yturn@2.05 center yturn@-.65 >drive dash@-3.2/-3 >drive curb
+1518 1538 curb <drive dash@5/4.65 <drive yturn@2/1.7 center yturn@-.65/-.95 >drive dash@-3/-3.2 >drive curb
+1538.5 1556 curb <drive dash@4.65/4.4 <drive curb@1.2/.95 median curb@-.6/-.9 >drive dash@-3.3/-3.6 >drive curb
+1556 1575 curb <drive dash@4.4/3.9 <drive curb@.95/.65 median curb@-.9/-1.2 >drive dash@-3.6/-3.95 >drive none@-7
+1575 1585.5 curb <drive dash@3.9/3.55 <drive curb@.65/.3 median curb@-1.2/-1.65 >drive dash@-3.95/-4.35 >drive curb
+1585.5 1601.5 none@6.6 <drive dash@3.55/3.4 <drive curb@.3/0 median curb@-1.65/-1.9 >drive dash@-4.35/-4.65 >drive curb
+1601.5 1607.5 curb <drive dash@3.4/3.55 <drive curb@0 median curb@-1.9 >drive dash@-4.65/-4.55 >drive curb
+1608 1640 curb <drive dash@3.55/4/4.1 <drive yturn@.45/.75/.8 center yturn@-1.95/-1.55/-1.35 >drive dash@-4.55/-4.2/-4.25 >drive curb
+1640 1677 curb <drive dash@4.1/4.2/4.45 <drive yturn@.8/.85/1.2 center yturn@-1.35/-1.35/-1.2 >drive dash@-4.25/-4.3/-4.25 >drive curb
+1677 1685 curb <drive dash@4.45/4.7 <drive yy@1.2/1.5 >drive:left dots@-1.15/-1.05 >drive dash@-4.25/-4.2 >drive curb
+1685 1699 curb <drive dash@4.7/5.35 <drive yy@1.5/1.8 >drive:left dots@-1.05/-.95 >drive dash@-4.2 >drive none@-7.7
+1700 1709 curb <drive dash@5.35/5.7 <drive yy@1.85/2 >drive:left dots@-.95/-1 >drive dash@-4.2/-4.3 >drive none@-7.7/-7.6
+1709 1716 curb <drive dash@5.7/5.8 <drive yy@2 >drive:left solid@-1/-1.1 >drive dash@-4.3/-4.45 >drive none@-7.6 >drive:right curb
+1716 1748.5 curb <drive dash@5.8/5.6/5.05 <drive yy@2/1.95/1.85 >drive:left solid@-1.1/-1.4/-1.7 >drive dash@-4.45/-4.65/-4.9 >drive solid@-7.7/-8.05/-8.35 >drive:right curb
+stop > 1750.4
+walk 1753.5
+walk 1782.7
+stop < 1785.8
+1788 1831 curb <drive dash@6.4/6.6 <drive solid@3.1/3.5/3.8 <drive:left curb@.2/.35 median curb@-1.5/-1.35 >drive dash@-5/-4.95/-4.6 >drive curb
+1832 1847 curb <drive dash@6.7/7.3 <drive solid@3.8/4.15 <drive:left yy@.55/.85 shoulder yy@-1.35/-.95 >drive dash@-4.6/-3.95 >drive curb
+1847 1866 curb <drive dash@7.3/7.5/7.25 <drive none@4.15/4.4 <drive:left yy@.85/1.25 shoulder yy@-.95/-.35 >drive dash@-3.95/-3.85 >drive curb
+1866 1886 curb <drive dash@7.25/6.55 <drive yy@1.25/2.35 shoulder yy@-.35/1.85 >drive dash@-3.85/-3.6 >drive dots@-7/-6.75 >drive:right curb
+1886 1890 curb <drive dash@6.55/6.35 <drive yy@2.45/2.6 >drive:left none@-.3/-.2 >drive dash@-3.55/-3.45 >drive dots@-6.75/-6.7 >drive:right curb
+1891 1907 curb <shoulder none@9.2 <drive dash@6.35/6.1 <drive yy@2.6/3 >drive:left none@-.2/0 >drive dash@-3.45/-3.2 >drive dots@-6.7/-6.1 >drive:right curb
+1907 1932 curb <shoulder none@9.2 <drive dash@6.1/5.95 <drive yy@3 >drive:left solid@0/-.3 >drive dash@-3.2/-3.45 >drive solid@-6.05/-6.3 >drive:right curb
+1933 1962 curb <drive dash@5.95 <drive yy@3 >drive:left solid@-.3/-.55 >drive dash@-3.45/-3.55 >drive solid@-6.3/-6.65 >drive:right curb
+stop > 1964
+walk 1967/1968
+walk 1985.9/1984.3
+stop < 1988.9/1987.7
+1991 2035.5 curb <drive dash@5/4.95/5.15 <drive solid@1.95 <drive:left yy@-1.6/-1.85/-1.8 >drive dash@-4.55/-4.95/-4.85 >drive curb
+2035.5 2045 curb <drive dash@5.15/5.3 <drive none@1.95/2.1 <drive:left yy@-1.8/-1.15 >drive dash@-4.85/-4.75 >drive curb
+2045 2052 curb <drive dash@5.3 <drive none@2.1/2.2 <drive:left yy@-1.1/.5 shoulder yy@-1.4/-1.35 >drive dash@-4.75/-4.55 >drive curb
+2052 2058 curb <drive dash@5.3/5.35 <drive yy@.5/2.15 shoulder yy@-1.35/-1.3 >drive dash@-4.55/-4.45 >drive curb
+2058 2100 curb <drive dash@5.35/5.45/5.35 <drive yturn@2.15/2.35/2.2 center yturn@-1.3/-1.05/-.85 >drive dash@-4.45/-4.15/-4 >drive curb
+2100 2162 curb <drive dash@5.35/4.9/4.5 <drive yturn@2.2/1.75/1.35 center yturn@-.85/-1/-1.15 >drive dash@-4/-4/-4.15 >drive curb
+2162 2172 none@7 <drive dash@4.5 <drive none@1.35/1.2 center none@-1.15/-1.25 >drive dash@-4.15 >drive curb@=-6.85/-6.9
+2172 2178 curb <drive dash@4.5 <drive solid@.65/1.5 <drive:left yy@-1.25/-1.3 >drive dash@-4.15/-4.2 >drive curb
+2178 2205.5 curb <drive dash@4.5/4.7/4.95 <drive solid@1.5/1.8/1.8 <drive:left yy@-1.3/-1.3/-1.5 >drive dash@-4.2/-4.4/-4.75 >drive curb
+2205.5 2223 curb <drive dash@4.95/5.3 <drive yy@-1.4/-.4/.7 shoulder yy@-1.55/-1.8/-1.9 >drive dash@-4.75/-5.1 >drive curb
+2223 2231 curb <drive dash@=5.12/5.09 <drive yy@=0.79/1.56 shoulder yy@=-1.96/-2.17 >drive dash@=-5.14/-5.55 >drive curb
+note 2223 2310 the 2022 photo leans up to 1.4 m to the left before the bridge; lines moved to fit the surveyed curbs
+2231 2270 curb <drive dash@=5.09/5.06/5.02/4.97/4.89 <drive yy@=1.56/1.59/1.42/1.29/1.22 shoulder yy@=-2.17/-2.3/-2.28/-2.21/-2.14 >drive dash@=-5.55/-5.74/-5.83/-5.8/-5.78 >drive curb
+2270 2310 curb <drive dash@=4.89/4.95/5.01/5.15/5.29 <drive yy@=1.22/1.26/1.34/1.49/1.64 shoulder yy@=-2.14/-2.03/-1.99/-1.8/-1.62 >drive dash@=-5.78/-5.71/-5.63/-5.48/-5.33 >drive curb
+good 84 86
+good 242 244
+good 1865 1867
+good 1885 1887
+good 2171 2173
+good 2205 2207
+good 2223 2310
