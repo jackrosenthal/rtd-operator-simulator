@@ -131,7 +131,6 @@ fn street(l: &Line, beds: &Roadbeds) -> Option<f64> {
 /// Floors by node of the tunnels below a street which are newer than the survey.
 fn newer(
     lines: &[Line],
-    dark: &HashMap<u32, Vec<usize>>,
     light: &HashMap<u32, Vec<usize>>,
     known: &HashMap<u32, f64>,
     beds: &Roadbeds,
@@ -156,13 +155,11 @@ fn newer(
         .filter(|l| !l.walk && l.track.is_none() && !l.tunnel)
         .map(|l| (l, bounds(l)))
         .collect();
-    let mut out = HashMap::new();
+    let mut out: HashMap<u32, f64> = HashMap::new();
     for l in lines.iter().filter(|l| tunnel(l)) {
         let ends = [l.from, l.to];
-        let alone = ends
-            .iter()
-            .all(|n| dark[n].len() == 1 && light.contains_key(n));
-        if !alone || ends.iter().any(|n| known.contains_key(n)) {
+        let outside = ends.iter().all(|n| light.contains_key(n));
+        if !outside || ends.iter().any(|n| known.contains_key(n)) {
             continue;
         }
         let (low, high) = bounds(l);
@@ -174,8 +171,12 @@ fn newer(
         if above.is_empty() || above.iter().any(|s| s.bridge) {
             continue;
         }
-        if let Some(z) = street(l, beds) {
-            out.extend(ends.map(|n| (n, z - USUAL)));
+        let Some(floor) = street(l, beds).map(|z| z - USUAL) else {
+            continue;
+        };
+        for n in ends {
+            let z = out.entry(n).or_insert(floor);
+            *z = floor.min(*z);
         }
     }
     out
@@ -220,7 +221,7 @@ pub fn survey(
             mouths.insert(n, floor);
         }
     }
-    let assumed = newer(lines, &dark, &light, &mouths, beds);
+    let assumed = newer(lines, &light, &mouths, beds);
     let mut ramps: HashMap<u32, f64> = HashMap::new();
     for (&n, &floor) in &assumed {
         mouths.insert(n, floor);
