@@ -30,6 +30,17 @@ struct Args {
     minutes: f64,
     #[arg(long, default_value_t = 1)]
     seeds: u64,
+    /// Multiplies how far from the center traffic runs.
+    #[arg(long, default_value_t = 1.0)]
+    span: f64,
+    /// Meters farther where RTD's buses and trains appear.
+    #[arg(long, default_value_t = 0.0)]
+    buses: f64,
+    #[arg(long, default_value_t = 0.0)]
+    trains: f64,
+    /// Limit on vehicles apart from RTD's.
+    #[arg(long, default_value_t = Config::default().vehicles)]
+    vehicles: usize,
     /// Lists the longest waits, and the slowest steps.
     #[arg(long)]
     verbose: bool,
@@ -100,6 +111,10 @@ fn main() -> Result<()> {
     for seed in 1..=args.seeds {
         let config = Config {
             seed,
+            span: args.span,
+            buses: args.buses,
+            trains: args.trains,
+            vehicles: args.vehicles,
             ..Config::default()
         };
         let mut traffic = Traffic::new(&world, day.clone(), config);

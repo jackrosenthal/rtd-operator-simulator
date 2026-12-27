@@ -46,6 +46,12 @@ pub struct Config {
     /// Limits on what moves at once, apart from RTD vehicles.
     pub vehicles: usize,
     pub walkers: usize,
+    /// Multiplies how far from the player traffic, signals, and crossings run.
+    pub span: f64,
+    /// Meters farther from the player where RTD's buses and trains appear and
+    /// leave.
+    pub buses: f64,
+    pub trains: f64,
 }
 
 impl Default for Config {
@@ -57,6 +63,9 @@ impl Default for Config {
             incidents: 1.0,
             vehicles: 300,
             walkers: 200,
+            span: 1.0,
+            buses: 0.0,
+            trains: 0.0,
         }
     }
 }
@@ -968,17 +977,18 @@ impl Traffic {
 
     fn run_signals(&mut self) {
         let center = self.focus.truncate();
+        let range = SIGNAL_RANGE * self.config.span;
         if self.ticks.is_multiple_of(10) {
             self.signals
-                .retain(|_, s| s.hub.center.distance(center) < SIGNAL_RANGE * 1.2);
-            let (a, b) = (cell(center - SIGNAL_RANGE), cell(center + SIGNAL_RANGE));
+                .retain(|_, s| s.hub.center.distance(center) < range * 1.2);
+            let (a, b) = (cell(center - range), cell(center + range));
             let mut fresh: Vec<(f64, JunctionIx)> = Vec::new();
             for y in a.1..=b.1 {
                 for x in a.0..=b.0 {
                     for &j in self.signal_cells.get(&(x, y)).into_iter().flatten() {
                         let c = self.streets.graph.junctions[j.ix()].center;
                         let gap = DVec2::new(c[0] as f64, c[1] as f64).distance(center);
-                        if gap < SIGNAL_RANGE && !self.signals.contains_key(&j) {
+                        if gap < range && !self.signals.contains_key(&j) {
                             fresh.push((gap, j));
                         }
                     }

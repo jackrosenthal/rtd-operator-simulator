@@ -586,6 +586,7 @@ impl Traffic {
 
     fn manage_buses(&mut self, f: usize, world: &World) {
         let day = self.fleets[f].day.clone();
+        let farther = self.config.buses;
         // Look at a tenth of the vehicles in each step.
         let (part, parts) = if self.opening() {
             (0, 1)
@@ -608,7 +609,7 @@ impl Traffic {
                 continue;
             };
             // Neither the bus nor the player covers the distance sooner.
-            let away = ghost.pos.truncate().distance(self.focus.truncate()) - ENTER;
+            let away = ghost.pos.truncate().distance(self.focus.truncate()) - ENTER - farther;
             self.fleets[f].asleep[v.ix()] = self.time + (away - 500.0).max(0.0) / 60.0;
             self.enter(f, world, &ghost, late);
         }
@@ -622,7 +623,7 @@ impl Traffic {
             }
             let (v, late) = (run.vehicle, run.late);
             let players = f == RTD && self.players(v);
-            let far = self.vehicles[i].front().truncate().distance(center) > LEAVE;
+            let far = self.vehicles[i].front().truncate().distance(center) > LEAVE + farther;
             if (far || players) && !self.drivers[i].leaving {
                 self.drivers[i].leaving = true;
                 if players {
@@ -657,7 +658,8 @@ impl Traffic {
         let day = self.fleets[f].day.clone();
         let net = &day.schedule.net;
         let center = self.focus.truncate();
-        let far = |p: DVec3| p.truncate().distance(center) > ENTER;
+        let enter = ENTER + self.config.buses;
+        let far = |p: DVec3| p.truncate().distance(center) > enter;
         let v = ghost.vehicle;
         let vehicle = day.vehicle(v);
         let shape = |trip: u16| {
