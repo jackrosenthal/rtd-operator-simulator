@@ -492,6 +492,10 @@ of the time, and the clock loses the steps which did not fit, so the clock runs
 slower on a slow computer, but traffic never skips.  Whatever flashes follows
 `Outdoors::pulse` instead of the clock.
 
+Riders come to the stops only while the drone is low (`patrons.rs`).  They follow
+the ridership pack, and `Traffic::expect_riders` tells the buses where to stop,
+and for how long.  The player's riders in `rtd-passengers` are not involved.
+
 For a picture, a flight can stand still.  The `Light` then sets the sun, the
 weather, and the clocks apart from the traffic, which keeps its moment.
 

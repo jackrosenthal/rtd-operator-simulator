@@ -441,6 +441,7 @@ impl People {
         let mut walkers: Vec<(f64, &Walker)> = traffic
             .walkers()
             .iter()
+            .chain(out.patrons)
             .filter(|w| w.presence > 0.3 && (w.position - eye).dot(ahead) >= 0.0)
             .map(|w| (w.position.distance(eye), w))
             .filter(|w| w.0 < self.passing)

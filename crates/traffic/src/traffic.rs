@@ -789,6 +789,14 @@ impl Traffic {
         }
     }
 
+    /// Sets for how many seconds RTD's buses stand at the stops of trips.  With 0,
+    /// a bus passes the stop, except a timepoint, and the first and the last
+    /// stop of the trip.  At stops without an entry, chance decides.  Keys are
+    /// the vehicle, the trip of the vehicle, and the stop of the trip.
+    pub fn expect_riders(&mut self, stands: FxHashMap<(VehicleIx, usize, usize), f64>) {
+        self.fleets[RTD].expected = stands;
+    }
+
     /// Sets the lights of vehicles for other weather, without a step.
     pub fn relight(&mut self, weather: &Weather) {
         for v in self.vehicles.iter_mut().filter(|v| v.kind != Kind::Train) {

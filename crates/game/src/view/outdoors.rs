@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use jiff::civil::Date;
 use rtd_schedule::{Day, Schedule};
-use rtd_traffic::Traffic;
+use rtd_traffic::{Traffic, Walker};
 use rtd_world::World;
 
 use crate::sim::{Progress, Sim};
@@ -23,6 +23,8 @@ pub struct Outdoors<'a> {
     pub pulse: f64,
     pub world: Option<&'a World>,
     pub traffic: Option<&'a Traffic>,
+    /// People on foot apart from those of the traffic.
+    pub patrons: &'a [Walker],
     /// Fraction of the way from the last step of traffic to the next.
     pub tick: f64,
     pub own: Option<Progress>,
@@ -51,6 +53,7 @@ impl<'a> Outdoors<'a> {
             pulse: sim.time,
             world: sim.world.as_ref(),
             traffic: sim.street.as_ref().map(|s| &s.traffic),
+            patrons: &[],
             tick: sim.tick_fraction(f),
             own: Some(sim.progress()),
         }
