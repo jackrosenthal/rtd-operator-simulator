@@ -9,6 +9,7 @@ use glam::{DQuat, DVec3, Vec2, Vec3};
 use rtd_core::network::{RouteIx, StopIx};
 use rtd_core::vehicle::VehicleClass;
 use rtd_passengers::{Interior, SeatKind};
+use rtd_physics::Comfort;
 use rtd_schedule::TripQuery;
 
 use crate::config::Config;
@@ -654,13 +655,17 @@ fn stop_ahead(sim: &Sim) -> Option<String> {
     Some(t.trip.stops.get(next)?.name.clone())
 }
 
+fn comfort(sim: &Sim, car: usize) -> Comfort {
+    match &sim.player {
+        Player::Bus(b) => *b.comfort(),
+        Player::Train(t) => *t.comfort(car),
+    }
+}
+
 /// Which way the body gives, against the motion of the vehicle.
 fn sway(sim: &Sim, car: Option<usize>) -> Vec3 {
-    let c = match (&sim.player, car) {
-        (_, None) => return Vec3::ZERO,
-        (Player::Bus(b), _) => *b.comfort(),
-        (Player::Train(t), Some(car)) => *t.comfort(car),
-    };
+    let Some(car) = car else { return Vec3::ZERO };
+    let c = comfort(sim, car);
     let a = Vec3::new(c.longitudinal as f32, c.lateral as f32, 0.0);
     (Vec3::new(-0.02, -0.024, 0.0) * a).clamp_length_max(0.07)
 }

@@ -113,6 +113,18 @@ impl Tracker {
         t
     }
 
+    /// Goes on from `dist` meters along the path, without the stops before.
+    pub(crate) fn resume(&mut self, dist: f64) {
+        for (r, s) in self.records.iter_mut().zip(&self.trip.stops) {
+            if s.dist <= dist && matches!(r.status, StopStatus::Ahead | StopStatus::Serving) {
+                r.status = StopStatus::Excluded;
+            }
+        }
+        self.dist = dist;
+        (self.begun, self.located, self.off_route) = (true, true, false);
+        (self.deviating_since, self.aligned_since, self.rest) = (None, None, None);
+    }
+
     /// Meters along the path.
     pub fn dist(&self) -> f64 {
         self.dist

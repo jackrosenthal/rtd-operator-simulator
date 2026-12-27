@@ -162,6 +162,20 @@ fn passing_a_waiting_customer_depends_on_the_reason() {
 }
 
 #[test]
+fn a_vehicle_which_appears_farther_on_heads_for_the_stop_ahead() {
+    let mut r = one_trip();
+    let next = |r: &Rig| r.ops.tracker().and_then(|t| t.next_stop());
+    r.x = r.stop_x(0, 2) - 60.0;
+    let dist = r.ops.trip_plan(0).stops[2].dist - 60.0;
+    r.ops.resume(dist, r.time);
+    r.tick();
+    assert_eq!(next(&r), Some(2));
+    assert_eq!(r.ops.phase(), Phase::InService { trip: 0 });
+    r.serve(0, 2);
+    assert_eq!(next(&r), Some(3));
+}
+
+#[test]
 fn a_missed_request_ends_at_the_next_stop_served() {
     for serve_next in [true, false] {
         let mut r = one_trip();

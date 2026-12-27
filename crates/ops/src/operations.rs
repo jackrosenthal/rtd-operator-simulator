@@ -449,6 +449,17 @@ impl Operations {
     }
 
     /// The current or next trip, with the state of every stop.
+    /// The vehicle appears `dist` meters along the trip's path, past the first
+    /// stop.
+    pub fn resume(&mut self, dist: f64, time: f64) {
+        if matches!(self.phase, Phase::Layover { .. }) {
+            self.leave_layover(time);
+        }
+        if let Some(t) = &mut self.tracker {
+            t.resume(dist);
+        }
+    }
+
     pub fn tracker(&self) -> Option<&Tracker> {
         self.tracker.as_ref()
     }

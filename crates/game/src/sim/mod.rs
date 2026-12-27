@@ -2367,8 +2367,16 @@ impl Sim {
 
     /// Moves the vehicle along the current leg.
     pub fn jump(&mut self, dist: f64) {
+        /// Meters past the first stop at which the trip is under way.
+        const LEFT: f64 = 100.0;
         self.end_riding();
-        self.appear(dist.clamp(0.0, self.leg.line.length()));
+        let dist = dist.clamp(0.0, self.leg.line.length());
+        if let LegKind::Trip(t) = self.leg.kind
+            && dist > self.ops.trip_plan(t).stops[0].dist + LEFT
+        {
+            self.ops.resume(dist, self.time);
+        }
+        self.appear(dist);
     }
 
     /// Goes on along the trip, to shortly before a stop farther ahead, with
@@ -2409,6 +2417,7 @@ impl Sim {
         if stop > due {
             self.end_riding();
         }
+        self.ops.resume(to, self.time);
         self.appear(to);
         true
     }

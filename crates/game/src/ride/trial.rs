@@ -8,7 +8,7 @@ use rtd_core::geo;
 use rtd_core::time::ServiceTime;
 use rtd_render::{Capture, Gpu};
 
-use super::{Ride, Stance, interior};
+use super::{Ride, Stance, comfort, interior};
 use crate::app::Game;
 use crate::config::Config;
 use crate::data::{Catalog, load_world};
@@ -79,12 +79,24 @@ pub fn check(catalog: &Catalog, work: &WorkArgs, seat: Option<Near>) -> Result<(
     let (mut stands, mut longest) = (0.0f64, 0.0f64);
     let mut eye: Option<DVec3> = None;
     let mut done = [false; 4];
-    let mut harsh = 0;
+    let mut jolts = 0;
     let mut frame = 0u64;
     while ride.end.is_none() && sim.time < end {
         sim.stream_all(400.0);
         for _ in 0..4 {
             sim.step();
+            let c = comfort(&sim, 0);
+            if let Some(kind) = c.harsh {
+                jolts += 1;
+                println!(
+                    "{}  a jolt: {kind:?}, {:.1} m/s² along, {:.1} aside, at {:.1} m/s, {}",
+                    clock(sim.time),
+                    c.longitudinal,
+                    c.lateral,
+                    sim.speed(),
+                    place(&sim)
+                );
+            }
         }
         frame += 1;
         let share = sim.dist / plan.stops[last].dist;
@@ -147,10 +159,6 @@ pub fn check(catalog: &Catalog, work: &WorkArgs, seat: Option<Near>) -> Result<(
                 faults += 1;
             }
         }
-        if sim.harsh != harsh {
-            harsh = sim.harsh;
-            println!("{}  a jolt at {}", clock(sim.time), place(&sim));
-        }
         if let Some((_, stop)) = sim.called
             && named.last() != Some(&stop)
         {
@@ -191,7 +199,7 @@ pub fn check(catalog: &Catalog, work: &WorkArgs, seat: Option<Near>) -> Result<(
         }
     }
     println!(
-        "{} stops, {} named; {harsh} jolts; stood {longest:.0} s at most; {} minutes; {faults} faults",
+        "{} stops, {} named; {jolts} jolts; stood {longest:.0} s at most; {} minutes; {faults} faults",
         served.len(),
         named.len(),
         frame / 1800
@@ -214,7 +222,8 @@ pub fn pose(game: &mut Game, name: &str, after: f64, at: Option<f64>) -> Result<
     if let Some(at) = to {
         let p = game.play_mut().context("no ride")?;
         p.sim.jump(at);
-        p.sim.stream_all(500.0);
+        let events = p.sim.stream_all(500.0);
+        game.load(events);
     }
     for _ in 0..(after / DT) as u64 {
         game.tick(DT, Vec2::ZERO);
