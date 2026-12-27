@@ -23,9 +23,9 @@ curb <drive dash <drive dash <drive yy >drive:left solid >drive dash >drive curb
 163.0 9.68 6.39 3.35 0.28 -2.86 -5.83 -9.66
 curb <drive none <drive dash <drive yy >drive:left solid >drive dash >drive curb
 163.0 9.68 6.39 3.35 0.28 -2.86 -5.83 -9.66
-173.0 9.61 6.40 3.30 0.25 -2.86 -5.94 -9.67
+173.0 9.63 6.40 3.30 0.25 -2.86 -5.94 -9.67
 curb <shoulder solid <drive dash <drive yy >drive:left solid >drive dash >drive curb
-173.0 9.63 9.61 3.30 0.25 -2.86 -5.94 -9.67
+173.0 9.63 9.60 3.30 0.25 -2.86 -5.94 -9.67
 180.0 9.60 6.85 3.31 0.21 -2.88 -5.83 -9.68
 curb <shoulder solid <drive dash <drive yy >drive:left solid >drive dash >drive curb
 180.0 9.60 6.85 3.31 0.21 -2.88 -5.83 -9.68
@@ -39,20 +39,20 @@ curb <drive:right solid <drive dash <drive none <drive:left yy >drive dash >driv
 254.0 10.71 7.70 4.21 0.90 -1.89 -4.97 -8.59
 curb <drive:right dots <drive dash <drive none <drive:left yy >drive dash >drive curb
 254.0 10.71 7.70 4.21 0.90 -1.89 -4.97 -8.59
-269.0 10.99 8.18 4.52 1.00 -1.59 -4.67 -8.18
+269.0 10.99 8.22 4.52 1.00 -1.44 -4.67 -8.18
 curb <shoulder solid <drive dash <drive none <drive:left yy shoulder yy >drive dash >drive curb
-269.0 8.20 8.18 4.52 1.00 -1.39 -1.59 -4.67 -8.18
-275.5 8.10 8.10 4.54 1.05 -0.10 -1.55 -4.61 -8.14
+269.0 8.22 8.12 4.52 1.00 -1.44 -1.69 -4.67 -8.18
+275.5 8.14 8.08 4.54 1.05 -0.10 -1.55 -4.61 -8.14
 curb <shoulder solid <drive dash <drive none <drive:left curb median curb >drive dash >drive curb
-275.5 8.11 8.11 4.54 1.05 -0.10 -1.55 -4.61 -8.14
-281.0 8.00 8.00 4.51 0.99 0.95 -1.61 -4.75 -8.29
+275.5 8.14 8.08 4.54 1.05 -0.10 -1.55 -4.61 -8.14
+281.0 8.01 7.99 4.51 1.00 0.89 -1.61 -4.75 -8.29
 curb <shoulder solid <drive dash <drive curb median curb >drive dash >drive curb
-281.0 8.00 8.00 4.51 0.95 -1.61 -4.75 -8.29
-287.0 7.76 7.76 4.36 1.25 -1.87 -4.97 -8.56
+281.0 8.01 7.99 4.51 1.00 -1.61 -4.75 -8.29
+287.0 7.76 7.76 4.36 1.27 -1.87 -4.97 -8.56
 293.0 7.56 7.56 4.19 1.21 -2.11 -5.24 -8.86
 curb <shoulder none <drive dash <drive curb median curb >drive dash >drive curb
-293.0 10.40 7.65 4.19 1.21 -2.11 -5.24 -8.86
-301.0 10.08 7.45 3.87 1.05 -2.27 -5.49 -9.22
+293.0 10.40 7.56 4.19 1.21 -2.11 -5.24 -8.86
+301.0 10.08 7.43 3.87 1.05 -2.27 -5.49 -9.22
 306.0 9.93 7.34 3.78 0.94 -2.36 -5.65 -9.39
 curb <shoulder solid <drive dash <drive curb median curb >drive dash >drive curb
 306.0 9.93 7.34 3.78 0.94 -2.36 -5.65 -9.39
@@ -77,6 +77,57 @@ curb <shoulder solid <drive dash <drive yy >drive:left solid >drive dash >drive 
 377.0 10.15 7.26 3.77 0.76 -2.41 -5.36 -9.06
 392.0 10.29 7.20 3.84 0.88 -2.25 -5.14 -8.99
 unseen 1 378 392
+curb <drive dash <drive solid <drive:left yy >drive dash >drive curb
+422.5 8.04 4.78 1.64 -0.72 -4.12 -7.74
+429.5 8.08 4.91 1.78 -0.53 -3.89 -7.59
+436.0 8.30 5.04 1.95 -0.39 -3.74 -7.52
+curb <drive dash <drive none <drive:left yy >drive dash >drive curb
+436.0 8.30 5.04 1.95 -0.39 -3.74 -7.52
+443.0 8.47 5.16 1.95 -0.14 -3.69 -7.44
+curb <drive dash <drive yy shoulder yy >drive dash >drive curb
+443.0 8.47 5.16 -0.14 -0.14 -3.69 -7.44
+444.0 8.48 5.18 0.01 -0.05 -3.66 -7.41
+452.0 8.60 5.30 1.12 -0.07 -3.44 -7.20
+456.0 8.64 5.31 1.48 -0.05 -3.38 -7.12
+462.0 8.71 5.43 1.87 -0.04 -3.36 -7.01
+curb <drive dash <drive curb median curb >drive dash >drive curb
+462.0 8.71 5.43 1.87 -0.04 -3.36 -7.01
+474.0 8.57 5.26 1.70 -0.40 -3.47 -7.13
+486.0 8.22 5.00 1.30 -0.70 -3.78 -7.46
+500.0 8.01 4.66 1.18 -0.86 -4.02 -7.75
+510.0 7.99 4.62 1.10 -0.90 -4.12 -7.80
+curb <drive dash <drive curb median curb >drive dash >drive curb
+510.0 7.99 4.62 1.10 -0.90 -4.12 -7.80
+523.0 8.07 4.50 1.00 -1.00 -4.16 -7.86
+550.0 7.93 4.38 1.02 -0.98 -4.19 -7.82
+560.0 8.04 4.40 1.10 -0.90 -4.19 -7.87
+curb <drive dash <drive curb median curb >drive dash >drive curb
+560.0 8.04 4.40 1.10 -0.90 -4.19 -7.87
+573.0 8.25 4.73 1.30 -0.65 -3.80 -7.74
+581.0 8.36 4.90 1.50 -0.47 -3.63 -7.65
+600.0 8.30 5.28 1.95 -0.10 -3.31 -7.40
+613.0 8.26 5.46 2.10 0.10 -3.09 -7.25
+curb <drive dash <drive curb median curb >drive dash >drive curb
+639.0 8.11 5.36 1.80 0.10 -3.20 -7.35
+653.0 8.16 5.22 1.70 0.00 -3.33 -7.45
+670.0 8.25 5.06 1.60 0.00 -3.50 -7.57
+678.0 8.31 4.97 1.60 0.00 -3.51 -7.62
+684.0 8.35 4.99 1.60 0.00 -3.54 -7.65
+693.0 8.41 5.05 1.60 0.00 -3.43 -7.70
+curb <drive dash <drive curb median curb >drive dash >drive curb
+717.0 7.88 4.89 1.30 -0.60 -3.70 -8.16
+724.0 7.78 4.88 1.26 -0.68 -3.88 -8.38
+735.0 7.95 4.94 1.20 -0.62 -4.24 -8.74
+curb <drive dash <drive curb median curb >shoulder y >drive dash >drive curb
+735.0 7.95 4.94 1.20 -0.62 -0.84 -4.24 -8.74
+745.0 7.98 4.81 1.20 -0.40 -1.18 -4.60 -9.44
+756.0 7.96 4.72 1.30 -0.40 -1.50 -5.11 -9.88
+solid <drive dash <drive curb median curb >shoulder y >drive dash >drive curb
+769.0 9.03 5.10 1.60 -0.20 -1.88 -5.56 -10.48
+775.0 9.35 5.49 1.91 -0.04 -2.25 -6.00 -10.83
+780.0 9.67 5.85 2.17 0.09 -2.64 -6.40 -10.93
+781.0 9.75 5.93 2.25 0.06 -2.73 -6.48 -10.95
+792.0 10.71 6.99 3.40 -0.90 -3.75 -7.35 -11.30
 curb <drive dash <drive solid <drive:left solid <drive:left curb median curb >drive:left none >drive dash >drive solid >shoulder curb
 831.0 14.24 10.45 7.03 3.56 0.30 -1.20 -4.60 -8.48 -12.49 -14.80
 839.0 14.34 10.68 7.13 3.70 0.31 -1.09 -4.64 -8.38 -12.40 -14.76
@@ -310,9 +361,13 @@ stop < 218.7/218.7 9.9 -2.7
 note 269 397 painted buffer with slanted lines beside the upper curb; in the shadow of a building, seen in a lighter print
 stop > 391.1/392.0 0.9 -9.0
 walk 394.2/398.2 10.3 -9.0
-walk 418.3/418.8 10.3 -9.0
-stop < 421.7/421.7 7.2 0.9
-gap 422.5 822 the underpass is being rebuilt in Esri's photo of September 6, 2025, with both directions on one side
+walk 418.3/418.8 8.0 -7.7
+stop < 421.8/421.8 8.0 -0.7
+note 422.5 822 lanes from DRAPP 2022; the underpass is under construction in Esri's photo of September 6, 2025, with both directions on one side
+note 613 639 railroad bridge over the street
+note 693 717 light rail and railroad bridges over the street
+walk 793.8/804.3 10.7 -11.3
+stop > 797.9/801.6 -4.6 -12.3
 walk 822.0/829.0 14.2 -14.8
 stop < 825.4/828.5 14.2 0.3
 stop > 906.0/911.1 -0.6 -11.9
