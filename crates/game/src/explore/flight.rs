@@ -546,7 +546,13 @@ impl Flight {
             self.begun = true;
         }
         self.set.tiles.height = eye.z;
-        self.set.rise(self.height as f32, dt as f32);
+        // The land and the lamps load for the height of the start.
+        let ease = if self.loading() {
+            f32::INFINITY
+        } else {
+            dt as f32
+        };
+        self.set.rise(self.height as f32, ease);
         view.build_set(&mut self.set, &out, eye.truncate(), dt as f32, events);
     }
 
