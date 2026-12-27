@@ -45,28 +45,34 @@ def smooth(s, y, weight, stiff):
 
 def _outline_shift(flat, step=40.0, window=90.0, reach=0.75):
     """How far the photo lies from DRCOG's outlines, sideways, every 40 m."""
-    im = cv2.cvtColor(flat.image[:, :, ::-1], cv2.COLOR_BGR2LAB).astype(np.float32)
-    im = cv2.blur(im, (21, 3))
-    edges = np.zeros(im.shape[:2], np.float32)
+    # The strongest edge is that of the gutter, which lies about 0.6 m inside of
+    # the curbs on both sides, and is brighter than the road.
+    light = cv2.cvtColor(flat.image[:, :, ::-1], cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32)
+    light = cv2.blur(light, (21, 3))
+    up = np.zeros_like(light)
     n = 3
-    for c, weight in enumerate((1, 2, 2)):
-        edges[n:-n] += np.minimum(np.abs(im[2 * n :, :, c] - im[: -2 * n, :, c]), 25) * weight
+    up[n:-n] = light[: -2 * n] - light[2 * n :]
     s, pavement = flat.pavement
-    tries = np.arange(-reach, reach + 0.01, PIXEL)
-    score, count = np.zeros((len(s), len(tries))), np.zeros(len(s))
+    m = round(reach / PIXEL)
+    tries = np.arange(-m, m + 1) * PIXEL
+    inside = np.arange(6, 12) * PIXEL
+    around = (tries[:, None] - inside, tries[:, None] + inside)
+    score, count = np.zeros((2, len(s), len(tries), len(inside))), np.zeros((2, len(s)))
     for i, col in enumerate(flat.columns(s)):
-        for a, b, _ in pavement[i]:
-            for o in (a, b):
-                if a - b >= 2.0 and abs(o) <= flat.half - 1.6:
-                    score[i] += edges[flat.rows(o + tries), col]
-                    count[i] += 1
+        row = [x for x in pavement[i] if not x[2] and x[0] - x[1] >= 2.0]
+        for side, o in enumerate((row[0][0], row[-1][1]) if row else ()):
+            if abs(o) <= flat.half - 1.6:
+                seen = up[flat.rows(o + around[side]), col] * (1 - 2 * side)
+                score[side, i] = np.clip(seen, 0, 40)
+                count[side, i] = 1
     at = np.arange(0, flat.len + step, step)
     total = np.zeros((len(at), len(tries)))
     for k, c in enumerate(at):
         m = np.abs(s - c) < window / 2
-        total[k] = score[m].sum(0) / max(count[m].sum(), 1) - np.abs(tries) * 4
+        sides = score[:, m].sum(1) / np.maximum(count[:, m].sum(1), 1)[:, None, None]
+        total[k] = 5 * sides.sum(0).max(1) - np.abs(tries) * 50
     # The outlines drift slowly.  Gutters and sidewalks look like curbs in places.
-    stay = 200 * np.abs(tries[:, None] - tries[None])
+    stay = 1000 * np.abs(tries[:, None] - tries[None])
     back = np.zeros(total.shape, int)
     for k in range(1, len(at)):
         ways = total[k - 1][:, None] - stay
@@ -240,7 +246,7 @@ class Fitter:
                         out[yellow].append((y + sign * o, share, float(np.median(k[m, 2]))))
         return out
 
-    def row(self, a, b, borders, goals, lanes):
+    def row(self, a, b, borders, goals, exact, lanes):
         """Stations, offsets of each border, stretches of each border without
         anything to see, and the cost."""
         s = np.arange(a, b + 1e-6, 1.0) if b - a > 2 else np.array([a, b], float)
@@ -264,7 +270,10 @@ class Fitter:
         beside = self._beside_curbs(s, base, wide)
 
         choices = []
-        for border, goal in zip(borders, goals):
+        for border, goal, fixed in zip(borders, goals, exact):
+            if fixed:
+                choices.append([(goal, 0, "exact", None)])
+                continue
             if border in ("curb", "edge"):
                 c = self._curb_choices(s, goal, edges, chains, newer)
             elif border == "none":
@@ -311,12 +320,13 @@ class Fitter:
             if how == "curb":
                 y = self._calm_curb(s, y, seen, (j == 0) - (j == len(borders) - 1))
                 unseen.append([])
-            elif how == "edge" or borders[j] == "none":
-                unseen.append([])
-            elif how == "free":
+            elif how == "free" and borders[j] != "none":
                 unseen.append([(a, b)])
+            elif borders[j] in ("none", "curb", "edge"):
+                unseen.append([])
             else:
-                y, holes = self._onto_paint(s, y, borders[j])
+                snapped, holes = self._onto_paint(s, y, borders[j], goals[j])
+                y = y if how == "exact" else snapped
                 unseen.append(holes)
             lines.append(y)
         return s, np.stack(lines, 1), unseen, total
@@ -333,7 +343,12 @@ class Fitter:
             w[bad & (out > out[bad].max() * 0.5)] = 0
         return smooth(s, y, w, 40.0)
 
-    def _onto_paint(self, s, y, border):
+    def _onto_paint(self, s, y, border, goal):
+        # Without paint, a line stays where it was, or where the reader put it.
+        rest, pull = y, 0.03
+        if goal is not None:
+            rest, pull = goal, 0.1
+            y = goal + np.clip(y - goal, -0.6, 0.6)
         y = y.copy()
         for reach in (0.35, 0.22, 0.18):
             total, weight = np.zeros(len(s)), np.zeros(len(s))
@@ -346,6 +361,8 @@ class Fitter:
                         continue
                     o = np.interp(s[m], q["s"], q["o"])
                     near = np.abs(o - y[m]) < reach
+                    if goal is not None:
+                        near &= np.abs(o - goal[m]) < 0.6
                     w = max(q["strength"], 1) * min(q["painted"], 25) / 25
                     w *= (1 if v - u > 1.6 else 0.3) * (0.25 if q["strength"] < 9 else 1)
                     total[m[near]] += o[near] * w
@@ -354,7 +371,8 @@ class Fitter:
             if on.sum() < 2:
                 break
             w = np.minimum(weight / np.median(weight[on]), 1.5) * on
-            y = smooth(s, np.where(on, total / np.maximum(weight, 1e-9), 0), w, 60.0)
+            seen = total / np.maximum(weight, 1e-9)
+            y = smooth(s, (w * seen + pull * rest) / (w + pull), w + pull, 60.0)
         marks = np.r_[s[0], s[weight > 0], s[-1]]
         most = 14 if border in PAINTED else 8
         return y, [(p, q) for p, q in zip(marks, marks[1:]) if q - p > most]
@@ -401,9 +419,11 @@ class Row:
         first, last, rest = text.split(maxsplit=2)
         self.a, self.b = float(first), min(float(last), end - 0.5)
         words = rest.split()
-        self.goals = []
+        self.goals, self.exact = [], []
         for i in range(0, len(words), 2):
             words[i], _, goal = words[i].partition("@")
+            self.exact.append(goal.startswith("="))
+            goal = goal.removeprefix("=")
             self.goals.append([float(v) for v in goal.split("/")] if goal else None)
         self.text = " ".join(words)
         self.borders, self.lanes = streets.words(self.text)
@@ -544,7 +564,7 @@ def fit(street):
         r = Row(text, street.len)
         if text not in kept:
             fitter = fitter or Fitter(flat)
-            kept[text] = fitter.row(r.a, r.b, r.borders, r.goals, r.lanes)
+            kept[text] = fitter.row(r.a, r.b, r.borders, r.goals, r.exact, r.lanes)
         used[text] = kept[text]
         r.s, at, r.unseen, r.cost = kept[text]
         r.at = at.copy()

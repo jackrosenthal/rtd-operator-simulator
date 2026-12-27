@@ -6,10 +6,19 @@ import cv2
 import numpy as np
 
 
+def _out_of_shadow(image, pixel):
+    """The photo, softened, with the road in shadows as bright as elsewhere."""
+    k = max(1, round(0.3 / pixel))
+    small = cv2.resize(image.min(2), None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA)
+    road = cv2.resize(cv2.medianBlur(small, 15), image.shape[1::-1]).astype(np.float32)
+    im = cv2.GaussianBlur(image.astype(np.float32), (3, 3), 0)
+    return im * np.clip(80 / np.maximum(road, 1), 1, 4)[..., None]
+
+
 def contrast(image, pixel, newer=()):
     """How much whiter, and how much yellower, each pixel is than the road on
     both sides."""
-    im = cv2.GaussianBlur(image.astype(np.float32), (3, 3), 0)
+    im = _out_of_shadow(image, pixel)
     white = im.min(2)
     yellow = (im[..., 0] + im[..., 1]) / 2 - im[..., 2]
 

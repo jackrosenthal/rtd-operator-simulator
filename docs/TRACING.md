@@ -81,7 +81,8 @@ The program places each line by itself.  Where the result is wrong, add the
 distance from the line of the street: `dash@-3.4`.  Several numbers spread
 evenly over the row: `curb@-9.2/-11` for a curb which leaves the street.  Lines
 still snap to paint nearby.  Curbs keep the shape which the survey gives them,
-within about 0.25 m of your number.
+within about 0.25 m of your number.  To hold a line exactly at your numbers,
+e.g., below a bridge, add `=`: `dash@=-3.4`, `curb@=-9.2/-11`.
 
 ### Junctions
 

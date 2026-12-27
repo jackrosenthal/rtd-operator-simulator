@@ -4,13 +4,13 @@ line 40.0069502,-105.2740470 40.0069668,-105.2740885 40.0069838,-105.2741298 40.
 14 49.8 curb <drive dash@4.7/4.4 <drive curb@1.2 median curb@.6 >drive:left solid >drive dash >drive curb
 stop > 49.8
 stop < 75.5
-76 244 curb <drive dash <drive curb@1.5 median curb@-1.8 >drive dash >drive curb
+76 244 curb <drive dash@5.1 <drive curb@1.5 median curb@-1.8 >drive dash >drive curb
 stop > 231.7/228.8
 walk 239/234.5
 stop < 264.2
 264.2 290 curb <drive dash <drive curb@1.5 median curb@-2.4 >drive dash >drive curb
 290 302.5 curb <drive dash <drive curb@1 median curb@-1.6/0 >drive:left none@-2.8/-3.6 >drive dash >drive curb
-302.5 338 curb <drive dash <drive curb@.8 median curb@.2 >drive:left solid@-3.5/-3 >drive dash >drive curb
+302.5 338 curb <drive dash@3.7/4.6 <drive curb@.8 median curb@.2 >drive:left solid@-3.5/-3 >drive dash >drive curb
 stop > 338.3
 note 302.5 338 the left turn lane was coned off in 2022
 walk 354.5/349.5
