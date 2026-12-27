@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use glam::{Quat, Vec3};
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg32;
-use rtd_passengers::{Bag, BagColor, BagKind, Guide, Item, Mobility, Rider, Vision};
+use rtd_passengers::{Bag, BagColor, BagKind, Guide, Item, Look, Mobility, Rider, Vision};
 use rtd_render::{Lod, MaterialId, MeshHandle, Uploader};
 
 use crate::bones::Bone;
@@ -17,6 +17,45 @@ use crate::materials::{Fabric, Materials};
 use crate::mesh::Mesh;
 use crate::noise::lerp;
 use crate::toddler::{Child, Seat, Seated};
+
+/// The color of the bag which somebody has in leather, canvas (`Denim`), or
+/// nylon, in sRGB.
+pub(crate) fn bag_color(look: &Look, of: Fabric) -> [u8; 3] {
+    const BLACK: [u8; 3] = [36, 36, 39];
+    let list = match of {
+        Fabric::Leather => [
+            BLACK,
+            BLACK,
+            [62, 42, 32],
+            [122, 78, 48],
+            [158, 116, 78],
+            [92, 36, 40],
+            [40, 48, 68],
+            [112, 106, 100],
+        ],
+        Fabric::Denim => [
+            BLACK,
+            [186, 174, 148],
+            [186, 174, 148],
+            [170, 160, 140],
+            [44, 54, 78],
+            [92, 94, 70],
+            [104, 102, 98],
+            [128, 62, 46],
+        ],
+        _ => [
+            BLACK,
+            BLACK,
+            [68, 70, 76],
+            [96, 98, 102],
+            [38, 48, 72],
+            [48, 66, 56],
+            [98, 38, 44],
+            [66, 92, 118],
+        ],
+    };
+    list[(look.seed >> 16) as usize % list.len()]
+}
 
 /// Something carried, worn, pushed, or ridden, or the service animal beside a
 /// person.  Colors are sRGB.
@@ -239,13 +278,24 @@ impl Prop {
     pub fn of(rider: &Rider) -> Vec<Prop> {
         let p = &rider.person;
         let [_, _, accent] = p.look.colors;
+        let bag = |of| bag_color(&p.look, of);
         let mut out: Vec<Prop> = p
             .belongings
             .iter()
             .flat_map(|item| {
                 let (prop, n) = match *item {
-                    Item::Handbag => (Prop::Handbag { color: accent }, 1),
-                    Item::ToteBag => (Prop::Tote { color: accent }, 1),
+                    Item::Handbag => (
+                        Prop::Handbag {
+                            color: bag(Fabric::Leather),
+                        },
+                        1,
+                    ),
+                    Item::ToteBag => (
+                        Prop::Tote {
+                            color: bag(Fabric::Denim),
+                        },
+                        1,
+                    ),
                     Item::GroceryBags { count } => (Prop::Groceries, count.min(3)),
                     Item::FoldingCart => (Prop::FoldingCart, 1),
                     Item::Bicycle { electric } => (
@@ -285,7 +335,12 @@ impl Prop {
                     ),
                     Item::CoffeeCup => (Prop::Cup, 1),
                     Item::Dog(_) => (Prop::ServiceDog, 1),
-                    Item::PetCarrier => (Prop::PetCarrier { color: accent }, 1),
+                    Item::PetCarrier => (
+                        Prop::PetCarrier {
+                            color: bag(Fabric::Nylon),
+                        },
+                        1,
+                    ),
                     Item::Flowers => (Prop::Flowers, 1),
                     Item::TeamFlag => (
                         Prop::Flag {
@@ -732,15 +787,12 @@ pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
         Prop::Scooter { color } => scooter(&mut k, &mut extra, color),
         Prop::Handbag { color } => {
             let f = k.fabric(Fabric::Leather);
-            k.block(f, color, v(0.0, 0.0, -0.26), v(0.15, 0.052, 0.10), 0.045, Q);
-            k.block(
-                f,
-                color.map(|c| c / 2 + c / 4),
-                v(0.0, 0.0, -0.205),
-                v(0.152, 0.056, 0.05),
-                0.04,
-                Q,
-            );
+            let (body, flap) = (v(0.0, 0.0, -0.26), v(0.0, 0.0, -0.205));
+            let dark = color.map(|c| c / 2 + c / 4);
+            k.block(f, color, body, v(0.15, 0.052, 0.10), 0.045, Q);
+            k.piping(f, dark, body, v(0.15, 0.052, 0.10), 0.045, false);
+            k.block(f, dark, flap, v(0.152, 0.056, 0.05), 0.04, Q);
+            k.piping(f, color, flap, v(0.152, 0.056, 0.05), 0.04, false);
             k.block(
                 m.metal,
                 [212, 180, 110],
@@ -761,7 +813,9 @@ pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
         }
         Prop::Tote { color } => {
             let f = k.fabric(Fabric::Denim);
-            k.block(f, color, v(0.0, 0.0, -0.46), v(0.19, 0.055, 0.19), 0.05, Q);
+            let (c, h) = (v(0.0, 0.0, -0.46), v(0.19, 0.055, 0.19));
+            k.block(f, color, c, h, 0.05, Q);
+            k.piping(f, color.map(|c| c / 2 + c / 4), c, h, 0.05, false);
             k.block(
                 f,
                 color.map(|c| c / 2),
@@ -880,13 +934,7 @@ pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
                 3,
                 None,
             );
-            for v in &mut k.mesh.vertices {
-                let tint = v.color;
-                for (c, by) in v.color.iter_mut().zip(color) {
-                    *c = (u16::from(*c) * u16::from(by) / 255) as u8;
-                }
-                v.color[3] = tint[3];
-            }
+            k.mesh.dye(color);
         }
         Prop::Bedroll => {
             let f = k.fabric(Fabric::Nylon);
@@ -1085,16 +1133,12 @@ pub(crate) fn pack(
     let all = [255; 3];
     let h = half;
     k.block(nylon, all, center, h, 0.062, Q);
+    k.piping(nylon, [140; 3], center, h, 0.062, true);
     // Front pocket, side pockets, and the zippers between.
     let low = center + v(-h.x * 0.86, 0.0, -h.z * 0.30);
-    k.block(
-        nylon,
-        [226; 3],
-        low,
-        v(h.x * 0.42, h.y * 0.80, h.z * 0.56),
-        0.035,
-        Q,
-    );
+    let pocket = v(h.x * 0.42, h.y * 0.80, h.z * 0.56);
+    k.block(nylon, [226; 3], low, pocket, 0.035, Q);
+    k.piping(nylon, [140; 3], low, pocket, 0.035, true);
     if seed.is_multiple_of(3) {
         let top = center + v(-h.x * 0.80, 0.0, h.z * 0.55);
         k.block(

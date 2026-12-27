@@ -179,6 +179,15 @@ impl Mesh {
         }
     }
 
+    /// Multiplies the tints by a color.
+    pub fn dye(&mut self, color: [u8; 3]) {
+        for v in &mut self.vertices {
+            for (c, by) in v.color.iter_mut().zip(color) {
+                *c = (u16::from(*c) * u16::from(by) / 255) as u8;
+            }
+        }
+    }
+
     /// Moves every vertex to a joint of its own.
     pub fn on_joint(&mut self, joint: u8) {
         for v in &mut self.vertices {

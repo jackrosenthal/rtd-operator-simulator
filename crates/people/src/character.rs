@@ -21,7 +21,7 @@ use crate::library::{Library, Loaded};
 use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::Mesh;
 use crate::outfit::{self, Dress};
-use crate::props::{Model, Prop, Shop};
+use crate::props::{Model, Prop, Shop, bag_color};
 use crate::wear::Skull;
 use crate::{hair, head, shape, shoes, wear};
 
@@ -45,8 +45,8 @@ pub struct Character {
     pub(crate) backpack: bool,
     pub(crate) shop: Arc<Shop>,
     pub(crate) colors: [[f32; 3]; 7],
-    /// sRGB.
-    pub(crate) accent: [u8; 3],
+    /// Color of the backpack, in sRGB.
+    pub(crate) pack: [u8; 3],
     pub age: u8,
     pub shoes: Shoes,
     /// Between the ankles when standing, in meters.
@@ -374,8 +374,10 @@ impl Tailor {
             belly,
         } = cut;
         let backpack = pack.is_some();
+        let dye = bag_color(&a.look, Fabric::Nylon);
         if let Some(mut pack) = pack {
             pack.on_joint(PACK);
+            pack.dye(dye);
             let m = self.shop.materials();
             for (i, all) in levels.iter_mut().enumerate() {
                 all.append(&match i {
@@ -416,7 +418,7 @@ impl Tailor {
             mesh,
             backpack,
             colors,
-            accent: a.look.colors[2],
+            pack: dye,
             age: a.age,
             shoes: a.shoes,
             triangles,
