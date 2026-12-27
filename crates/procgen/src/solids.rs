@@ -12,7 +12,7 @@ use rtd_world::{Obstacle, ObstacleKind};
 use crate::buildings::pole;
 use crate::drape::Drape;
 use crate::streets::Streets;
-use crate::{TileInput, median, props, stations, structures};
+use crate::{TileInput, landmarks, median, props, stations, structures};
 
 /// Lists what stands on a tile besides the buildings and the props.
 pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> Vec<Obstacle> {
@@ -30,6 +30,7 @@ pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> V
     };
     out.extend(props::mountain::solids(&input, builder));
     out.extend(stations::solids(tile));
+    out.extend(landmarks::solids(surface));
     let poles = pole::all(tile, &builder.roads, surface, &streets);
     out.extend(poles.into_iter().map(pole::solid));
     out.extend(props::billboards::solids(tile));
