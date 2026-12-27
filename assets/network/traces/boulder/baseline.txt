@@ -32,3 +32,14 @@ stop < 415
 718 726 curb <bike none@6.8 <drive yy >drive:left solid >drive solid@-3.6 >bike solid@-5.2/-5.5 >drive:right curb
 stop > 726.5/732.5
 walk 727/736
+photo esri 774 1064
+note 774 1064 rebuilt since DRAPP 2022; Esri's photo is from October 22, 2025
+island 772,9.7 777,9.7 777,8.3 772,8.3
+stop < 770.5/773
+777 812 curb <drive:right solid@9.7 <bike solid@8.3 <shoulder solid@7.6 <drive solid@4.3 <drive:left curb@.5 median curb@-.9 >drive dash@-4 >drive dots@-7.8 >bike:green dots@-9.5 >drive:right curb
+814 838 curb <drive:right dots@10/10.3 <bike:green dots@7.7/7.9 <drive none@4.4/4.2 <drive:left curb@.4/1 median curb@-2 >drive dash@-4.8 >drive dots@-8.2 >bike:green dots@-9.9 >drive:right curb
+838 844 curb <bike:green dots@8.6 <drive:right dots@6.3 <drive curb@1 median curb@-2.1 >drive dash@-4.9 >drive dots@-8.3 >bike:green dots@-10.2 >drive:right curb@-13.6
+844 865 curb <bike:green dots@8.7/9.2 <drive:right dots@6.3 <drive curb@1/2.7 median curb@-2.2 >drive dash@-5 >drive solid@-8.3 >shoulder solid@-8.9 >bike solid@-10.5 >drive:right curb@-13.6
+865 880 curb <bike solid@9.3/9.8 <shoulder solid@8.7/9.2 <drive:right dots@6.3 <drive curb@2.7/3 median curb@-2.2/-1.9 >drive dash@-5 >drive solid@-8.3 >shoulder solid@-8.9 >bike solid@-10.5 >drive:right curb@-13.6
+893 950 curb <bike solid@10.7 <shoulder solid@10 <drive:right dots@6.9 <drive solid@3.8 <drive:left curb@.2 median curb@-1.2 >drive dash@-4.6 >drive dots@-7.9 >bike:green dots@-10.2 >bus curb@-13.4
+950 965 curb <bike solid@10.7 <shoulder solid@10 <drive:right dots@6.9 <drive solid@3.8 <drive:left curb@.2 median curb@-1.2 >drive dash@-4.6 >drive dots@-8.6 >drive:right curb@-12.3

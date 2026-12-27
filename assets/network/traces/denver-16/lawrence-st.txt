@@ -19,3 +19,4 @@ map 788 865 >parking >drive >drive >drive >parking
 map 865 874 >drive >drive >drive
 map 874 1093 >parking >drive >drive >drive >parking
 map 1093 1155 >parking >drive:left >drive:through >drive:through >parking
+note 0 100 raised boarding islands at 16th, 18th, and 20th Streets lie between the right traffic lane and the bike lane: write median

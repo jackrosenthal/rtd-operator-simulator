@@ -36,3 +36,4 @@ map 2000 2145 <shoulder <drive <drive >drive >drive >shoulder
 map 2145 2179 <shoulder <drive <drive center:left >drive:through >drive:through >drive:right >shoulder
 map 2179 2227 <shoulder <drive <drive <drive:left >drive >drive >drive >shoulder
 map 2227 2255 <shoulder <drive <drive center:left >drive >drive >drive >shoulder
+note 1390 1440 on the map a bus runs over the yellow line here; expect two lanes each way and one two-way left-turn lane

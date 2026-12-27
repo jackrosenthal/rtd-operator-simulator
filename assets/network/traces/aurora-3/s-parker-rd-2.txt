@@ -39,3 +39,4 @@ map 2232 2271 <shoulder <drive <drive <drive <shoulder median >shoulder >drive:l
 map 2271 2286 <shoulder <drive <drive <drive <shoulder median >drive:left >drive >drive >drive >drive:right
 map 2286 2304 <drive:right <drive <drive <drive <shoulder median >drive:left >drive >drive >drive >drive:right
 map 2304 2322 <drive:right <drive <drive <drive <shoulder median >drive:left >drive >drive >drive >drive
+note 1300 1340 on the map a bus runs over the yellow line here

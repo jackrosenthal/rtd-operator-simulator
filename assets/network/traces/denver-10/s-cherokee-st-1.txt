@@ -3,3 +3,4 @@ line 39.7147619,-104.9923674 39.7146943,-104.9923643 39.7146296,-104.9923625 39.
 trips 193
 map 0 398 <parking <drive >drive >parking
 map 398 808 <parking <bike <drive >drive >bike >parking
+note 0 20 on the map a bus runs over the yellow line here
