@@ -81,7 +81,34 @@ pub struct Plan {
     bricks: Vec<DVec2>,
     pub edges: Vec<EdgeIx>,
     squares: Vec<Square>,
+    platforms: Platforms,
     origin: DVec2,
+}
+
+/// Lines through the platforms beside bus lanes, in world meters.
+struct Platforms(Vec<[DVec2; 2]>);
+
+impl Platforms {
+    fn new(g: &RoadGraph, edges: &[EdgeIx]) -> Self {
+        let edges = edges.iter().map(|e| &g.edges[e.ix()]);
+        let lines = edges.filter(|e| ribbon::platform(e).is_some());
+        Self(
+            lines
+                .flat_map(|e| e.points.windows(2).map(|w| [xy(w[0]), xy(w[1])]))
+                .collect(),
+        )
+    }
+
+    /// Whether a platform closes the middle of the street at a point, so that
+    /// nobody crosses there.
+    fn close(&self, p: DVec2) -> bool {
+        const HALF_STREET: f64 = 14.0;
+        self.0.iter().any(|[a, b]| {
+            let d = *b - *a;
+            let along = (p - *a).dot(d) / d.length_squared();
+            (0.0..=1.0).contains(&along) && (p - *a - d * along).length() < HALF_STREET
+        })
+    }
 }
 
 /// New asphalt where a rebuilt street meets others.
@@ -143,12 +170,13 @@ impl Plan {
             .map(|&j| b.arms(j))
             .flat_map(|a| a.iter().map(|x| (x, signalized(a))))
             .collect();
+        let platforms = Platforms::new(g, &edges);
         let mut ends: HashMap<(EdgeIx, bool), End> = HashMap::new();
         let mut crosswalks: Vec<Crosswalk> = js.iter().flat_map(|&j| b.crosswalks(j)).collect();
         for (a, signal) in arms {
-            // Nobody crosses the middle of rebuilt Colfax without a signal, so
-            // the lines run on past side streets.
-            let on = !signal
+            // Nobody crosses the middle of rebuilt Colfax without a signal or
+            // beside a platform, so the lines run on past side streets.
+            let on = (!signal || platforms.close(xy(g.nodes[a.node.ix()].pos)))
                 && a.crosswalk.is_none()
                 && a.stop.is_none()
                 && rebuilt(&g.edges[a.chain[0].0.ix()]);
@@ -185,9 +213,10 @@ impl Plan {
                 }
             }
         }
-        for &e in edges.iter().filter(|&&e| offset(g, e)) {
+        for &e in edges.iter().filter(|&&e| offset(g, &platforms, e)) {
             let ends_of = [(g.edges[e.ix()].from, true), (g.edges[e.ix()].to, false)];
-            for (_, at_from) in ends_of.into_iter().filter(|&(n, _)| !through(g, n)) {
+            let open = |n: NodeIx| !through(g, n) && !platforms.close(xy(g.nodes[n.ix()].pos));
+            for (_, at_from) in ends_of.into_iter().filter(|&(n, _)| open(n)) {
                 ends.entry((e, at_from)).or_default().clear = LEG;
             }
         }
@@ -234,6 +263,7 @@ impl Plan {
             bricks,
             edges,
             squares,
+            platforms,
             origin,
         }
     }
@@ -278,32 +308,32 @@ fn through(g: &RoadGraph, n: NodeIx) -> bool {
 }
 
 /// Whether an edge of rebuilt Colfax, inside one intersection, is on the way
-/// from one leg of a cross street to the other, farther along.
-fn offset(g: &RoadGraph, ix: EdgeIx) -> bool {
+/// from one leg of a cross street to another beside a platform, as at Madison.
+/// The photo which shows the lines there leaves the last meters before the open
+/// leg unconfirmed.
+fn offset(g: &RoadGraph, platforms: &Platforms, ix: EdgeIx) -> bool {
     let e = &g.edges[ix.ix()];
     let junction = |n: NodeIx| g.nodes[n.ix()].junction;
     let inside = junction(e.from);
     if inside.is_none() || inside != junction(e.to) || !signaled(g, e) || !rebuilt(e) {
         return false;
     }
-    let mut run = length(e);
-    for mut node in [e.from, e.to] {
+    [e.from, e.to].into_iter().any(|mut node| {
         let mut at = ix;
-        while through(g, node) && run < 2.5 * LEG {
+        while through(g, node) {
             let edges = &g.nodes[node.ix()].edges;
             let Some(&next) = edges.iter().find(|&&o| o != at) else {
-                break;
+                return false;
             };
             let o = &g.edges[next.ix()];
             node = if o.from == node { o.to } else { o.from };
-            if junction(node) != inside {
-                break;
+            if junction(node) != inside || next == ix {
+                return false;
             }
-            run += length(o);
             at = next;
         }
-    }
-    run > 2.5 * LEG
+        platforms.close(xy(g.nodes[node.ix()].pos))
+    })
 }
 
 pub struct Painter<'a> {
@@ -1043,7 +1073,7 @@ pub fn paint(
         let (from, to) = (&g.nodes[e.from.ix()], &g.nodes[e.to.ix()]);
         let inner = from.junction.is_some() && from.junction == to.junction;
         let crossed = || [e.from, e.to].iter().any(|&n| against(g, ix, n).is_some());
-        let on = || rebuilt(e) && (!signaled(g, e) || offset(g, ix));
+        let on = || rebuilt(e) && (!signaled(g, e) || offset(g, &plan.platforms, ix));
         let marked = street(e.class)
             && (!inner || crossed() || on())
             && matches!(e.surface, Surface::Asphalt | Surface::Concrete)
@@ -1710,8 +1740,14 @@ fn edge(
             Style::Solid => draw(painter, span, 0.0, width),
             Style::Wide => draw(painter, span, 0.0, WIDE),
             Style::DoubleWide => {
-                for side in [-1.0, 1.0] {
-                    draw(painter, span, side * (WIDE / 2.0 + 0.04), WIDE);
+                let beside = |p: DVec2, _| plan.platforms.close(p + plan.origin);
+                for s in except(r, span, mid, beside) {
+                    for side in [-1.0, 1.0] {
+                        draw(painter, s, side * (WIDE / 2.0 + 0.04), WIDE);
+                    }
+                }
+                for s in except(r, span, mid, |p, dir| !beside(p, dir)) {
+                    draw(painter, s, 0.0, WIDE);
                 }
             }
             Style::Broken => dashes(span).for_each(|d| draw(painter, d, 0.0, width)),

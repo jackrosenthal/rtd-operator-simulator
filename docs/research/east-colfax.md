@@ -30,6 +30,13 @@ the other traffic, some with a wide gap.  One crossing between Madison and Fillm
 has green blocks beside the white bars.  A curb divides the two directions in
 places, and cars turn left only from lanes with an arrow.  [colfax-east]
 
+- Madison Street's two legs lie 30 m apart, and the westbound platform closes the
+  middle at the south leg.  Photos of October 26, 2026 show the double yellow line
+  and one white line running past that leg.  Unconfirmed: the lines on the last
+  meters before the north leg.
+- Unconfirmed: lane lines between the two legs of Downing Street.  The game
+  paints none there.
+
 ## Colorado Blvd to Yosemite St
 
 At least one lane stays open in each direction.  [RTD, May 1][may]  Work named by a
