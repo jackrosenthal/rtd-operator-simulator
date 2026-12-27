@@ -469,6 +469,8 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
     const ROOM: [f64; 2] = [2.2, 1.5];
     /// Least room where a street joins right beside the track.
     const TIGHT: f64 = 0.8;
+    /// Height of the middle of an open arm.
+    const RAISED: f64 = 5.0;
     let env = out.env;
     let roads = env.input.roads;
     let drivable = |e: u32| {
@@ -567,7 +569,7 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
                     true => geom::lerp_at(&cum, &heights, s),
                     false => env.grader.surface(p),
                 };
-                let beside = (0..5)
+                let beside = (0..=8)
                     .map(|k| p + right * (half + 1.0 + 0.5 * f64::from(k)))
                     .find(|q| !env.on_street(*q, 0.2));
                 let mast = beside.unwrap_or(p + right * (half + 1.0));
@@ -576,7 +578,10 @@ fn crossing_gates(out: &mut Placer) -> Result<()> {
                 let arm = (0..=8)
                     .map(|k| room(mast.lerp(tip, f64::from(k) / 8.0), z))
                     .fold(f64::MAX, f64::min);
-                let spare = (room(mast, z) - ROOM[0]).min(arm - ROOM[1]);
+                // Open arms point up, so a gate under a bridge would reach the
+                // trains above.
+                let mast_room = room(mast, z).min(room(mast, z + RAISED));
+                let spare = (mast_room - ROOM[0]).min(arm - ROOM[1]);
                 (spare, mast, back, beside.is_some(), level(mast))
             });
             // Another street may join right behind the crossing.  A mast in the
