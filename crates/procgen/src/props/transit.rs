@@ -45,13 +45,15 @@ pub(super) fn ticket_machine(b: &mut Builder, p: &Palette, fine: bool) {
         b.rect(p.painted(BLACK), &g, -0.41, -0.06, 1.1, 1.36, 0.002);
         return;
     }
-    let t = Text::new(Font::Sans, 0.075, WHITE);
-    p.label(b, &f.moved(-0.05, 1.93, 0.402), "Tickets", &t);
+    let t = Text::new(Font::Black, 0.06, WHITE).oblique();
+    p.label(b, &f.moved(0.03, 1.93, 0.402), "Tickets", &t);
     b.rect(p.sheeted(rgb(0xf1efe6)), &f, -0.24, 0.42, 1.74, 1.84, 0.362);
     let t = Text::new(Font::Sans, 0.05, BLACK).align(Align::Left);
     p.label_within(b, &f.moved(-0.22, 1.77, 0.364), "CASH & CARDS", &t, 0.6);
-    let t = Text::new(Font::Sans, 0.055, WHITE);
-    p.label(b, &g.moved(-0.09, 1.6, 0.003), "Welcome Aboard", &t);
+    let t = Text::new(Font::Sans, 0.05, WHITE)
+        .align(Align::Right)
+        .oblique();
+    p.label(b, &g.moved(0.43, 1.585, 0.003), "Welcome Aboard", &t);
     p.logo(b, &g.moved(0.35, 1.455, 0.003), Logo::OlderWhite, 0.05);
     // RTD's mountains, and stripes that run to the logo.
     for (k, c) in [(0.0, 0xd8283c), (0.014, 0xef7d2a), (0.028, 0xf5c93a)] {
@@ -109,6 +111,9 @@ pub(super) fn ticket_machine(b: &mut Builder, p: &Palette, fine: bool) {
         );
     }
     b.rect(p.sheeted(NAVY), &g, -0.41, -0.06, 1.02, 1.07, 0.052);
+    let t = Text::new(Font::Sans, 0.017, WHITE);
+    let at = g.moved(-0.235, 1.037, 0.054);
+    p.label(b, &at, "PRESS 5 FOR AUDIO", &t.align(Align::Center));
     b.bar(p.painted(BLACK), &g, 0.0, 0.1, 1.24, 1.36, 0.0, 0.03, 0);
     b.bar(p.steel, &g, 0.0, 0.1, 1.08, 1.2, 0.0, 0.01, 0);
     for i in 0..12 {
@@ -119,6 +124,8 @@ pub(super) fn ticket_machine(b: &mut Builder, p: &Palette, fine: bool) {
         b.rect(p.painted(BLACK), &g, x, x + 0.016, y, y + 0.016, 0.012);
     }
     b.rect(p.sheeted(rgb(0xf0a92c)), &g, 0.25, 0.44, 1.2, 1.3, 0.002);
+    let t = Text::new(Font::Sans, 0.018, BLACK).align(Align::Center);
+    p.label(b, &g.moved(0.345, 1.272, 0.004), "ATTENTION", &t);
     b.rect(p.sheeted(NAVY), &g, 0.25, 0.44, 1.31, 1.38, 0.002);
     b.rect(p.sheeted(NAVY), &g, 0.15, 0.21, 0.66, 1.36, 0.002);
     // Ticket tray and lock.

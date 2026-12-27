@@ -239,7 +239,7 @@ fn draw() -> Signs {
         for item in items {
             a.circle(v2(x - size * 0.8, y - size * 0.45), size * 0.2, 0xffffff);
             for line in *item {
-                a.text(Face::Condensed, v2(x, y), Align::Left, size, 0xffffff, line);
+                a.text(Face::Print, v2(x, y), Align::Left, size, 0xffffff, line);
                 y += size * 1.7;
             }
             y += size * 0.9;
@@ -338,7 +338,14 @@ fn draw() -> Signs {
     add("bike_zone", 0.20, 0.23, 700.0, &|a| {
         let (green, white) = (0x4fb848, 0xffffff);
         a.fill(green);
-        a.label(v2(0.10, 0.034), 0.118, 0.0210, white, "BIKE ZONE");
+        a.label_in(
+            Face::Print,
+            v2(0.10, 0.034),
+            0.126,
+            0.0165,
+            white,
+            "BIKE ZONE",
+        );
         bullets(
             a,
             0.067,
@@ -368,16 +375,30 @@ fn draw() -> Signs {
         let black = include_str!("../../../../assets/liveries/rtd/current-red.svg")
             .replace("#CE0E2D", "#1a1a1a");
         a.svg(&black, v2(0.117, 0.2135), 0.0165);
-        a.label(v2(0.166, 0.2175), 0.046, 0.0068, green, "Bike-n-Ride");
+        a.label_in(
+            Face::Print,
+            v2(0.166, 0.2175),
+            0.046,
+            0.0068,
+            green,
+            "Bike-n-Ride",
+        );
     });
     add("bike_zone_b", 0.20, 0.28, 700.0, &|a| {
         let (blue, white) = (0x23378b, 0xffffff);
         a.fill(blue);
-        a.label(v2(0.10, 0.030), 0.140, 0.0185, white, "BIKE ZONE B");
+        a.label_in(
+            Face::Print,
+            v2(0.10, 0.030),
+            0.140,
+            0.0150,
+            white,
+            "BIKE ZONE B",
+        );
         bullets(
             a,
             0.062,
-            0.0062,
+            0.0047,
             &[
                 &[
                     "RTD is currently allowing passengers with",

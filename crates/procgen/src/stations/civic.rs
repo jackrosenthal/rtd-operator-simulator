@@ -620,7 +620,7 @@ fn outer(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
         ] {
             for d in 0..4 {
                 let shade = if d == 3 { WHITE } else { rgb(0x9a9a98) };
-                let t = Text::new(Font::Sans, high, shade).align(Align::Center);
+                let t = Text::new(Font::Black, high, shade).align(Align::Center);
                 p.label(b, &f.moved(24.0, u, 0.02 + 0.012 * d as f32), text, &t);
             }
         }
@@ -920,9 +920,9 @@ fn hang(b: &mut Builder, p: &Palette, f: &Frame, gate: &str, rod: f32) {
         f.moved(0.0, 0.0, 0.032),
         f.moved(0.0, 0.0, -0.032).flipped(),
     ] {
-        let t = Text::new(Font::Sans, 0.105, WHITE).align(Align::Center);
-        p.label(b, &f.moved(0.0, 0.22, 0.0), "GATE", &t);
-        let t = Text { height: 0.36, ..t };
+        let t = Text::new(Font::Black, 0.095, WHITE).oblique();
+        p.label(b, &f.moved(-0.01, 0.22, 0.0), "GATE", &t);
+        let t = Text::new(Font::Black, 0.34, WHITE);
         p.label(b, &f.moved(0.0, -0.28, 0.0), gate, &t);
     }
 }
@@ -973,7 +973,7 @@ fn letters(b: &mut Builder, p: &Palette, line: &[Vec2], z: f32, from: f32, text:
     let mut pen = from;
     for c in text.chars() {
         let glyph = c.to_string();
-        let w = p.text_width(Font::Sans, size, &glyph);
+        let w = p.text_width(Font::Black, size, &glyph);
         let mut at = pen + w / 2.0;
         pen += w + 0.2 * size;
         for s in line.windows(2) {
@@ -985,7 +985,7 @@ fn letters(b: &mut Builder, p: &Palette, line: &[Vec2], z: f32, from: f32, text:
             let f = wall(s[0], s[1], z).moved(at - w / 2.0, 0.0, 0.66);
             for d in [0.0, 0.03, 0.06] {
                 let shade = if d < 0.05 { rgb(0xb9bab8) } else { WHITE };
-                let t = Text::new(Font::Sans, size, shade).ink(if d < 0.05 {
+                let t = Text::new(Font::Black, size, shade).ink(if d < 0.05 {
                     Ink::Paint
                 } else {
                     Ink::Lit

@@ -435,7 +435,7 @@ impl Pen<'_> {
             if panel.layout != Layout::Row {
                 // Tall plates have smaller letters for long words, and small
                 // plates have narrower ones.
-                let width = |r: &String| self.p.text_width(Font::Sans, size, r);
+                let width = |r: &String| self.p.text_width(Font::Narrow, size, r);
                 let widest = panel.text.iter().map(width).fold(0.0, f32::max);
                 size *= (1.2 * max / widest.max(1e-6)).min(1.0);
             }
@@ -509,7 +509,7 @@ impl Pen<'_> {
     /// Centers a line on `u`, with the baseline at `v`.
     fn line(&self, b: &mut Builder, s: &str, u: f32, v: f32, size: f32, max: f32) {
         if self.fine {
-            let t = Text::new(Font::Sans, size, self.ink)
+            let t = Text::new(Font::Narrow, size, self.ink)
                 .align(Align::Center)
                 .ink(Ink::Reflective);
             // The label stands 6 mm off the frame.

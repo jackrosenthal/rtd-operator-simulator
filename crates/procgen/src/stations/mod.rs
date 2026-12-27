@@ -11,6 +11,7 @@ mod lynx;
 mod platforms;
 pub(crate) mod plaza;
 mod shell;
+mod signs;
 mod stops;
 pub(crate) mod table_mesa;
 pub(crate) mod union;

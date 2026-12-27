@@ -656,7 +656,7 @@ fn signs(site: &mut Site, plan: &Plan) {
         for f in [f, f.flipped()] {
             b.bar(silver, &f, -0.5, 0.5, -0.22, 0.22, 0.0, 0.05, skip::BACK);
             b.rect(black, &f, -0.46, 0.46, -0.18, 0.18, 0.052);
-            let t = Text::new(Font::Sans, 0.24, WHITE).align(Align::Left);
+            let t = Text::new(Font::Nova, 0.24, WHITE).align(Align::Left);
             p.label(b, &f.moved(-0.4, -0.12, 0.054), &gate, &t);
         }
         for w in [-0.3, 0.3] {

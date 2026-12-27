@@ -9,6 +9,7 @@ use rtd_render::{Light, Surface, kelvin};
 use rtd_world::Obstacle;
 
 use super::concourse;
+use super::signs::{self, Symbol};
 use crate::boards::{Boards, Sheet};
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, bounding_box, rgb, ring, skip};
 use crate::letters::raised;
@@ -728,33 +729,6 @@ fn entrance(b: &mut Builder, p: &Palette, f: &Frame, shed: &Shed, wide: f32, fin
     }
 }
 
-/// White front of a bus or a train on a colored disc of radius `r`.
-fn symbol(b: &mut Builder, p: &Palette, f: &Frame, r: f32, train: bool) {
-    let color = if train { 0x2f6b47 } else { 0x1f69ad };
-    let color = p.painted(rgb(color));
-    b.disc(color, f.at(0.0, 0.0, 0.01), f.n, r, 28);
-    let mut mark = |s: Skin, [a, z]: [f32; 2], [lo, hi]: [f32; 2], d: f32| {
-        b.rect(s, f, a * r, z * r, lo * r, hi * r, 0.01 + d);
-    };
-    let white = p.painted(WHITE);
-    if train {
-        mark(white, [-0.16, 0.16], [0.5, 0.72], 0.002);
-        mark(white, [-0.36, 0.36], [-0.42, 0.52], 0.002);
-        mark(color, [-0.24, 0.24], [0.02, 0.32], 0.004);
-        mark(color, [-0.24, -0.12], [-0.3, -0.18], 0.004);
-        mark(color, [0.12, 0.24], [-0.3, -0.18], 0.004);
-        mark(white, [-0.5, 0.5], [-0.62, -0.52], 0.002);
-    } else {
-        mark(white, [-0.48, 0.48], [-0.42, 0.6], 0.002);
-        mark(color, [-0.3, 0.3], [0.42, 0.5], 0.004);
-        mark(color, [-0.38, 0.38], [-0.08, 0.34], 0.004);
-        mark(color, [-0.38, -0.24], [-0.3, -0.2], 0.004);
-        mark(color, [0.24, 0.38], [-0.3, -0.2], 0.004);
-        mark(white, [-0.4, -0.22], [-0.6, -0.42], 0.002);
-        mark(white, [0.22, 0.4], [-0.6, -0.42], 0.002);
-    }
-}
-
 /// The name in black letters on the rail over the doors, and a post with
 /// directions between them.
 fn name(b: &mut Builder, p: &Palette, f: &Frame, title: Option<&str>) {
@@ -772,12 +746,24 @@ fn name(b: &mut Builder, p: &Palette, f: &Frame, title: Option<&str>) {
             0,
         );
         b.rect(p.painted(BLACK), &g, -2.55, 2.55, 0.05, 0.75, 0.062);
-        let t = Text::new(Font::Sans, 0.21, WHITE).align(Align::Center);
-        let g = g.moved(0.0, 0.42, 0.064);
-        p.label_within(b, &g, "UNION STATION BUS CONCOURSE", &t, 4.8);
-        let t = Text::new(Font::Sans, 0.15, WHITE).align(Align::Center);
-        let g = g.moved(0.0, -0.28, 0.0);
-        p.label_within(b, &g, "Gates B1 - B22", &t, 4.8);
+        let g = g.moved(-2.0, 0.0, 0.064);
+        signs::symbol(b, p, &g.moved(0.0, 0.6, -0.009), 0.085, Symbol::Bus);
+        let t = Text::new(Font::Sans, 0.13, WHITE)
+            .align(Align::Left)
+            .track(0.03);
+        let words = ["UNION STATION", "BUS CONCOURSE"];
+        signs::pair(b, p, &g.moved(0.16, 0.54, 0.0), words, t);
+        let down = g.moved(0.0, 0.41, 0.0);
+        signs::arrow(b, p.painted(WHITE), &down, 0.13, std::f32::consts::PI);
+        let t = Text::new(Font::Sans, 0.1, WHITE).align(Align::Left);
+        let rows = [
+            "Bus Concourse Gates B1 - B22",
+            "To Train Tracks 2 - 8",
+            "Light Rail",
+        ];
+        for (i, row) in rows.into_iter().enumerate() {
+            p.label(b, &g.moved(0.16, 0.37 - 0.135 * i as f32, 0.0), row, &t);
+        }
         return;
     };
     let trains = title == "WEWATTA";
@@ -785,13 +771,16 @@ fn name(b: &mut Builder, p: &Palette, f: &Frame, title: Option<&str>) {
     let g = f.moved(0.0, 3.27, 0.0);
     b.bar(p.steel, &g, -2.5, 2.4, -0.05, 0.0, 0.1, 0.13, 0);
     let first = if trains { [-2.4, -0.5] } else { [-2.37, -0.1] };
-    for (u, text) in [(first, title), ([0.5, 2.28], "PAVILION")] {
-        raised(b, [black; 2], &g, (Font::Sans, 0.21), u, [0.07, 0.11], text);
+    for (u, font, text) in [
+        (first, Font::Sans, title),
+        ([0.5, 2.28], Font::Black, "PAVILION"),
+    ] {
+        raised(b, [black; 2], &g, (font, 0.21), u, [0.07, 0.11], text);
     }
     if trains {
-        symbol(b, p, &g.moved(-0.21, 0.17, 0.1), 0.18, true);
+        signs::symbol(b, p, &g.moved(-0.21, 0.17, 0.1), 0.18, Symbol::Train);
     }
-    symbol(b, p, &g.moved(0.21, 0.17, 0.1), 0.18, false);
+    signs::symbol(b, p, &g.moved(0.21, 0.17, 0.1), 0.18, Symbol::Bus);
 
     let g = f.moved(0.0, 0.0, 0.35);
     b.tube(p.steel, g.o, g.at(0.0, 0.45, 0.0), 0.05, 0.05, 8, false);
@@ -824,30 +813,29 @@ fn name(b: &mut Builder, p: &Palette, f: &Frame, title: Option<&str>) {
     let g = g.moved(-0.17, 0.0, 0.044);
     p.logo(b, &g.moved(0.05, 2.143, 0.0), Logo::OlderRed, 0.046);
     let line = |b: &mut Builder, u: f32, v: f32, high: f32, text: &str| {
-        let t = Text::new(Font::Sans, high, WHITE).align(Align::Left);
+        let font = if high > 0.04 { Font::Black } else { Font::Sans };
+        let t = Text::new(font, high, WHITE).align(Align::Left);
         p.label_within(b, &g.moved(u, v, 0.0), text, &t, 0.33);
     };
     line(b, 0.0, 2.045, 0.045, title);
     line(b, 0.0, 1.985, 0.045, "PAVILION");
     let white = p.painted(WHITE);
-    b.bar(white, &g, 0.02, 0.03, 1.86, 1.92, 0.0, 0.001, 0);
-    b.tri(
+    signs::arrow(
+        b,
         white,
-        [
-            g.at(0.0, 1.885, 0.0),
-            g.at(0.025, 1.85, 0.0),
-            g.at(0.05, 1.885, 0.0),
-        ],
+        &g.moved(0.025, 1.885, 0.0),
+        0.065,
+        std::f32::consts::PI,
     );
-    symbol(b, p, &g.moved(0.1, 1.885, -0.008), 0.028, false);
-    symbol(b, p, &g.moved(0.17, 1.885, -0.008), 0.028, true);
+    signs::symbol(b, p, &g.moved(0.1, 1.885, -0.008), 0.028, Symbol::Bus);
+    signs::symbol(b, p, &g.moved(0.17, 1.885, -0.008), 0.028, Symbol::Train);
     let concourse = ["Bus", "Concourse", "Gates", "B1 - B22"];
     let tracks = ["", "Train", "Tracks", "1 - 8"];
     let lines = concourse.iter().chain(tracks.iter().filter(|_| trains));
     for (i, text) in lines.enumerate() {
         line(b, 0.07, 1.78 - 0.058 * i as f32, 0.038, text);
     }
-    symbol(b, p, &g.moved(0.2, 2.3, -0.03), 0.06, false);
+    signs::symbol(b, p, &g.moved(0.2, 2.3, -0.03), 0.06, Symbol::Bus);
 }
 
 /// Glass boxes that light the hall, and the exhaust shafts beside them.
@@ -1214,9 +1202,9 @@ fn endings(site: &mut Site) {
         }
         let q = g.moved(0.0, 0.35, 0.04);
         b.bar(p.painted(BLACK), &q, -0.34, 0.34, 0.0, 0.72, 0.0, 0.02, 0);
-        let t = Text::new(Font::Sans, 0.12, WHITE).align(Align::Center);
-        p.label(b, &q.moved(0.0, 0.52, 0.022), "TRACK", &t);
-        let t = Text::new(Font::Sans, 0.36, WHITE).align(Align::Center);
+        let t = Text::new(Font::Black, 0.11, WHITE).oblique();
+        p.label(b, &q.moved(-0.01, 0.52, 0.022), "TRACK", &t);
+        let t = Text::new(Font::Black, 0.36, WHITE);
         p.label(b, &q.moved(0.0, 0.1, 0.022), &track.to_string(), &t);
         site.far
             .bar(p.painted(BLACK), &q, -0.34, 0.34, 0.0, 0.72, 0.0, 0.02, 0);
