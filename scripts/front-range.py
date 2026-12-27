@@ -2,16 +2,19 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy", "scipy", "rasterio", "pyproj", "zstandard", "requests"]
 # ///
-"""Compiles assets/front: measured heights and land cover of the mountains.
+"""Compiles assets/front: measured heights and land cover of the mountains, and
+the land cover of the metro area.
 
 Run with `uv run scripts/front-range.py`.  Needs the elevation files under
-`sources/dem` that `rtd-data` downloads, and downloads photos and land cover.
+`sources/dem` and the land cover under `sources/drcog` that `rtd-data` downloads,
+and downloads photos and more land cover.
 `crates/procgen/src/front.rs` reads the results and describes the format.
 """
 
 import argparse
 import os
 import struct
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -37,6 +40,14 @@ FRONT = (-58, 36, 16, 38)
 VALLEY = (-42, 36, 16, 38)
 
 MEADOW, FOREST, ROCK, BUILT = range(4)
+
+# Southwest tiles of the squares of the metro area, each an image.
+METRO = [(x, y) for y in (-56, -24, 8) for x in (-40, -8, 24)] + [(-32, 40), (0, 40), (-32, 72)]
+SQUARE, METRO_CELL = 32, 8
+# By DRCOG's classes, from no data to shrubs, and then by brightness.
+PRAIRIE, TURF, TREES, SOIL, WATER, CROPS, BRUSH, ASPHALT, CONCRETE = range(9)
+DARK_ROOF, ROOF, PALE_ROOF = range(9, 12)
+DRCOG = (PRAIRIE, ROOF, ASPHALT, WATER, PRAIRIE, TREES, TURF, SOIL, CROPS, BRUSH)
 
 
 def warp(files, x0, y0, width, height, cell, how, bands=1, dtype="f4"):
@@ -172,7 +183,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--sources", type=Path, default=data / "sources")
     a.add_argument("--out", type=Path, default=Path(__file__).parent.parent / "assets/front")
-    a.add_argument("--only", choices=["slabs", "front", "valley", "range"])
+    a.add_argument("--only", choices=["slabs", "front", "valley", "range", "metro"])
     a = a.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     dem, cache = a.sources / "dem", a.sources / "aerial/front"
@@ -207,6 +218,36 @@ def main():
         write(a.out / f"{name}-cover.zst", x0, y0, grain, [pack2(kinds)])
     if a.only in (None, "range"):
         far_cover(a.out, cache)
+    if a.only in (None, "metro"):
+        survey = a.sources / "drcog/landcover/LULC_2020_DRCOG.tif"
+        if not survey.exists():
+            with zipfile.ZipFile(a.sources / "drcog/landcover-2020.zip") as z:
+                z.extract(survey.name, survey.parent)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda at: metro(a.out, cache, survey, *at), METRO))
+
+
+def metro(out, cache, survey, tx, ty):
+    """Kinds of ground in a square of the city.  Photos tell pale roofs from dark ones."""
+    x0, y0, side = tx * TILE, ty * TILE, SQUARE * TILE
+    n = side // METRO_CELL
+    photo = photos(x0, y0, x0 + side, y0 + side, METRO_CELL, cache / f"naip-metro{tx:+}{ty:+}.npy")
+    found = np.zeros((n, n), "u1")
+    with rasterio.open(survey, overview_level=1) as d:
+        reproject(
+            rasterio.band(d, 1),
+            found,
+            dst_transform=from_origin(x0, y0 + side, METRO_CELL, METRO_CELL),
+            dst_crs=WORLD.to_wkt(),
+            resampling=Resampling.mode,
+        )
+    kinds = np.array(DRCOG, "u1")[found[::-1]]
+    light = photo[..., :3].mean(-1)
+    kinds[(kinds == ASPHALT) & (light > 150)] = CONCRETE
+    roof = kinds == ROOF
+    kinds[roof & (light < 122)] = DARK_ROOF
+    kinds[roof & (light > 180)] = PALE_ROOF
+    write(out / f"metro{tx:+}{ty:+}.zst", x0, y0, METRO_CELL, [kinds[:, ::2] | kinds[:, 1::2] << 4])
 
 
 def far_cover(out, cache):

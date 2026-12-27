@@ -34,6 +34,22 @@ struct Mapped {
     planar: bool,
 }
 
+// Samples ground which reaches the horizon.  Pixels there are up to a hundred
+// times longer than wide, and the sampler alone would blur them both ways.
+fn sample_far(id: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
+    let upright = dot(dy, dy) > dot(dx, dx);
+    let long = select(dx, dy, upright);
+    let short = select(dy, dx, upright);
+    let taps = clamp(ceil(length(long) / max(length(short), 1e-9) / 3.0), 1.0, 12.0);
+    var sum = vec4f(0.0);
+    for (var i = 0.5; i < taps; i += 1.0) {
+        // Images which fill a layer would repeat past the edge.
+        let at = clamp(uv + long * view.footprint * (i / taps - 0.5), vec2f(0.0), vec2f(1.0));
+        sum += sample_image(id, at, short, long / taps, true);
+    }
+    return sum / taps;
+}
+
 // Geometric mean of a pixel's sides on the surface, where `p` lies.
 fn pixel_size(p: vec3f) -> f32 {
     return sqrt(length(dpdx(p)) * length(dpdy(p))) * view.footprint;
@@ -1243,7 +1259,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     // Color without the surface's texture, which `m.color` makes up for.
     var dye = vertex_tint * tint;
     if m.maps.x != NONE {
-        let c = sample_image(m.maps.x, uv, uv_dx, uv_dy, true);
+        var c: vec4f;
+        if (m.flags & MAT_LIT_BY_ALPHA) != 0u {
+            c = sample_far(m.maps.x, uv, uv_dx, uv_dy);
+        } else {
+            c = sample_image(m.maps.x, uv, uv_dx, uv_dy, true);
+        }
         if (m.flags & MAT_SECOND_TINT) != 0u {
             s.albedo = m.color * vertex_tint * mix(second_tint(inst, m.flags), tint, c.a);
             if m.kind == KIND_SKIN { scalp = c.a; }
@@ -1277,6 +1298,13 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         s.roughness = mix(s.roughness, select(0.3, 0.6, m.maps.x != NONE), polish);
     }
     s.emissive = m.emissive * inst.emissive;
+    if (m.flags & MAT_LIT_BY_ALPHA) != 0u {
+        // Lamps shine to the side as brightly as down, while the ground which they
+        // stand on narrows.  Trees and houses hide some of them at a low angle.
+        let sine = abs(v.position.z) / max(length(v.position), 1.0);
+        s.emissive *= s.alpha / clamp(sine, 0.33, 1.0);
+        s.alpha = 1.0;
+    }
     if m.maps.w != NONE {
         s.emissive *= sample_image(m.maps.w, uv, uv_dx, uv_dy, true).rgb;
         // Dash lights dim in the dark.

@@ -272,6 +272,9 @@ pub struct Tiles {
 /// Meters over the ground up to which a camera sees the land in the distance.
 const HIGH: f64 = 30.0;
 
+/// Heights of the sun, as a sine, between which the street lamps come on.
+const LAMPS: [f32; 2] = [-0.035, 0.01];
+
 /// Takes the center and the radius.
 type Sight = Box<dyn Fn(DVec2, f64) -> bool + Send>;
 type Job = Box<dyn FnOnce() + Send>;
@@ -1178,9 +1181,16 @@ impl Tiles {
     /// slightly different moment.
     fn light(&mut self, scene: &mut Scene, eye: DVec2) {
         let sun = scene.environment.celestial().sun.z;
+        if let Some((land, _)) = self.horizon {
+            // As many lamps burn in the distance as in the tiles.
+            let share = ((LAMPS[1] - sun) / (LAMPS[1] - LAMPS[0])).clamp(0.0, 1.0);
+            if scene.instance(land).emissive != share {
+                scene.instance_mut(land).emissive = share;
+            }
+        }
         for (id, e) in &mut self.entries {
             let Some(s) = &mut e.scenery else { continue };
-            let when = kit::Rng::at(id.x as f32, id.y as f32).range(-0.035, 0.01);
+            let when = kit::Rng::at(id.x as f32, id.y as f32).range(LAMPS[0], LAMPS[1]);
             let dark = sun < when;
             if dark != s.glowing {
                 s.glowing = dark;

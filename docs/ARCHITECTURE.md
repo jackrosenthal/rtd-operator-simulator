@@ -302,7 +302,11 @@ holds what outlasts the weather, a `Dress` the colors for a day and its fresh
 snow, and `build` shapes the land around the camera's tile, with smaller
 triangles where the land is near or rough.
 
-The mountains behind Boulder come from `assets/front`, which
+An image of the land cover, in cells of 8 m, stands for the city.  The image
+holds kinds of ground instead of colors, so that `Dress` can turn lawns to straw
+and lay snow.  The alpha channel holds the light of lamps along the roads.
+
+The city and the mountains behind Boulder come from `assets/front`, which
 `scripts/front-range.py` compiles; see [The
 Flatirons](research/landmarks.md#the-flatirons).  `Backdrop::claims` names the
 tiles of rock faces without a street, e.g., the First Flatiron's.  Leave

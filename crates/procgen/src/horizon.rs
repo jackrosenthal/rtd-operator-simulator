@@ -6,14 +6,14 @@ use std::sync::{Arc, Mutex};
 use glam::{DVec2, DVec3, Vec2, Vec3, Vec4};
 use rayon::prelude::*;
 use rtd_core::geo::{TILE_SIZE, TileId};
-use rtd_core::world::Horizon;
+use rtd_core::world::{Horizon, RoadClass, RoadEdge, RoadGraph};
 use rtd_render::{Image, Lod, Material, MaterialId, MeshData, TextureId, Uploader};
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::ribbon::street;
 use rustc_hash::FxHashSet;
 
 use crate::Placed;
-use crate::front::{BUILT, FOREST, FRONT, Grid, ROCK, Sheet};
+use crate::front::{self, BUILT, FOREST, FRONT, Grid, ROCK, Sheet, metro};
 use crate::noise::{unit, value};
 use crate::paint::GroundMaterials;
 use crate::sight::{EARTH, Sight};
@@ -93,7 +93,10 @@ pub struct Backdrop {
     relief: Grid<[f32; 2]>,
     /// Tiles of rock faces without a street, drawn here even when loaded.
     claimed: FxHashSet<TileId>,
-    /// In the order of `Dress::sheets`.
+    /// Squares of the metro area: what covers each cell, and in the upper 4 bits
+    /// the light of lamps.
+    metro: Vec<Grid<u8>>,
+    /// In the order of `Dress::sheets`, without the metro area.
     normals: Vec<TextureId>,
     /// As in `Budget`.
     shrink: usize,
@@ -106,9 +109,9 @@ pub struct Backdrop {
 /// dropped, so remove the meshes first.
 pub struct Dress {
     land: Arc<Backdrop>,
-    /// Materials of the images of the slabs, the front, the valley, and the
-    /// range.
-    sheets: [Vec<MaterialId>; 4],
+    /// Materials of the images of the slabs, the front, the valley, the range,
+    /// and the metro area.
+    sheets: [Vec<MaterialId>; 5],
     images: Vec<TextureId>,
     snow: SnowLine,
 }
@@ -204,6 +207,7 @@ impl Backdrop {
             relief: relief(f64::from(horizon.cell)),
             horizon,
             claimed,
+            metro: lit(front::metro(), &streets.roads),
             normals: Vec::new(),
             shrink: budget.shrink,
             spare: Mutex::default(),
@@ -295,13 +299,26 @@ impl Backdrop {
             });
             images.push(image);
         }
+        let colors = city_colors(snow);
+        images.extend(self.metro.iter().map(|g| {
+            paint(self.shrink, [g.width, g.height], |i, j| {
+                let cell = g.values[j * g.width + i];
+                let (i, j) = (i as i64, j as i64);
+                let grain = (unit(i, j, 97) * GRAINS as f32) as usize;
+                let [r, g, b] = colors[usize::from(standing(g, i, j))][grain];
+                [r, g, b, (cell >> 4) * 17]
+            })
+        }));
         let images = self.send(images, false);
         let mut spare = self.spare.lock().expect("no panic");
-        let mut materials = images.iter().zip(&self.normals).map(|(&c, &n)| {
+        let mut materials = images.iter().enumerate().map(|(k, &c)| {
+            let normal_map = self.normals.get(k).copied();
             let look = Material {
                 weathered: false,
                 roughness: 1.0,
-                normal_map: Some(n),
+                normal_map,
+                lit_by_alpha: normal_map.is_none(),
+                emissive: LAMPLIGHT,
                 ..Material::image(c)
             };
             match spare.pop() {
@@ -318,6 +335,7 @@ impl Backdrop {
             take(FRONT_ROWS.len()),
             take(VALLEY_ROWS.len()),
             take(RANGE_ROWS.len()),
+            take(self.metro.len()),
         ];
         drop(spare);
         Dress {
@@ -451,9 +469,24 @@ impl Backdrop {
             let id = TileId::containing(corner + 1.0);
             let part = RANGE_ROWS.iter().position(|r| r.contains(&(j / BLOCK)));
             let painted = part.filter(|_| i + BLOCK <= FRONT.range.width);
+            let square = self.metro.iter().position(|g| {
+                let at = (corner + 1.0 - g.corner) / (g.width as f64 * g.cell);
+                at.floor() == DVec2::ZERO
+            });
             let patch = |i: usize, j: usize, n: usize| {
                 let corner = DVec2::from(h.origin) + DVec2::new(i as f64, j as f64) * cell;
                 let at = |x: usize, y: usize| h.elevation[(j + y) * h.width as usize + i + x];
+                if let Some(k) = square {
+                    let g = &self.metro[k];
+                    let from = corner - g.corner;
+                    let point = |x: usize, y: usize| {
+                        let p = from + DVec2::new(x as f64, y as f64) * cell;
+                        let uv = p / (g.width as f64 * g.cell);
+                        (self.slope(i + x, j + y), uv.as_vec2(), [255; 4])
+                    };
+                    let material = dress.sheets[4][k];
+                    return mesh(at, n, corner, cell, view, 0.12, material, point);
+                }
                 let Some(part) = painted else {
                     // Colors at the corners need triangles of some size.
                     let point = |x: usize, y: usize| {
@@ -1003,12 +1036,133 @@ fn near_color(s: &Sheet, crowns: f32, i: usize, j: usize, snow: &SnowLine) -> [u
     bytes(land.lerp(SNOW, cover))
 }
 
+/// Luminance of 8 m with a lamp inside, seen from afar, in cd/m^2.
+const LAMPLIGHT: [f32; 3] = [1.6, 1.2, 0.75];
+
+/// Variants of each color of the city.
+const GRAINS: usize = 16;
+
+/// Colors of what covers the metro area, in sRGB, as seen from far above.
+fn city_colors(snow: &SnowLine) -> [[[u8; 3]; GRAINS]; metro::KINDS] {
+    // Lawns fade after the leaves, and turn green again in April.
+    let winter = ramp(3300.0, 2900.0, snow.elevation);
+    let grass = PRAIRIE[0].lerp(PRAIRIE[1], snow.straw);
+    let color = |kind: u8, k: f32| {
+        let turf = hex(0x51613a).lerp(hex(0x67754a), k);
+        let turf = turf.lerp(hex(0x7d7355), 0.75 * winter);
+        let (land, hold) = match kind {
+            metro::TURF => (turf, 1.0),
+            // Yards show between the crowns.
+            metro::TREES => (crown(k, 1600.0, snow).lerp(turf, 0.25), 0.25),
+            metro::SOIL => (hex(0x85775f).lerp(hex(0xa09077), k), 1.0),
+            metro::WATER => (hex(0x34434b), 0.0),
+            metro::CROPS => (hex(0x6b6a42).lerp(hex(0x8a7c58), snow.straw), 1.0),
+            metro::BRUSH => (grass * (0.72 + 0.16 * k), 0.8),
+            // Plows and tires clear the streets.
+            metro::ASPHALT => (hex(0x5c5c5a).lerp(hex(0x72716e), k), 0.3),
+            metro::CONCRETE => (hex(0x8c8982).lerp(hex(0xa6a29a), k), 0.3),
+            // Walls stay dark below the snow.
+            metro::DARK_ROOF => (hex(0x4b4744).lerp(hex(0x69635d), k), 0.55),
+            metro::ROOF => (hex(0x79736b).lerp(hex(0x928b81), k), 0.55),
+            metro::PALE_ROOF => (hex(0xb7b3ab).lerp(hex(0xd1cec7), k), 0.55),
+            _ => (grass * (1.0 - 0.14 * k), 1.0),
+        };
+        let fresh = ramp(0.04, 0.42, snow.fresh + 0.25 * (k - 0.5));
+        let white = if snow.fresh > 0.0 { fresh * hold } else { 0.0 };
+        let [r, g, b, _] = bytes(land.lerp(SNOW, white));
+        [r, g, b]
+    };
+    std::array::from_fn(|kind| {
+        std::array::from_fn(|k| color(kind as u8, k as f32 / (GRAINS - 1) as f32))
+    })
+}
+
+/// What a cell shows from a low angle, where crowns and roofs hide much of the
+/// ground around them.
+fn standing(g: &Grid<u8>, i: i64, j: i64) -> u8 {
+    let stands = |kind| kind == metro::TREES || kind >= metro::DARK_ROOF;
+    let kind = g.at(i, j) & 15;
+    if stands(kind) || kind == metro::WATER {
+        return kind;
+    }
+    let reach = |salt| (unit(i, j, salt) * 7.0) as i64 - 3;
+    let around = |k| g.at(i + reach(k), j + reach(k + 1)) & 15;
+    let mut found = [98, 100, 102].into_iter().map(around);
+    found.find(|&k| stands(k)).unwrap_or(kind)
+}
+
+/// Adds the light of lamps, by the kinds of roads.
+fn lit(mut squares: Vec<Grid<u8>>, roads: &RoadGraph) -> Vec<Grid<u8>> {
+    squares.par_iter_mut().for_each(|g| {
+        let mut light = vec![0f32; g.values.len()];
+        let size = DVec2::new(g.width as f64, g.height as f64) * g.cell;
+        let near = |e: &&RoadEdge| {
+            e.points.iter().any(|&[x, y, _]| {
+                let p = DVec2::new(x.into(), y.into()) - g.corner;
+                p.cmpge(DVec2::ZERO).all() && p.cmplt(size).all()
+            })
+        };
+        for (at, bright) in roads.edges.iter().filter(near).flat_map(lamps) {
+            let q = (at - g.corner) / g.cell - 0.5;
+            let low = q.floor();
+            let f = (q - low).as_vec2();
+            // The share of the light in each of the four cells around.
+            for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let (i, j) = (low.x as i64 + x, low.y as i64 + y);
+                if (0..g.width as i64).contains(&i) && (0..g.height as i64).contains(&j) {
+                    let part = [1.0 - f.x, f.x][x as usize] * [1.0 - f.y, f.y][y as usize];
+                    light[j as usize * g.width + i as usize] += bright * part;
+                }
+            }
+        }
+        for (v, l) in g.values.iter_mut().zip(light) {
+            *v |= ((l * 15.0).round().min(15.0) as u8) << 4;
+        }
+    });
+    squares
+}
+
+/// Lamps along a road, and the pavement between, with 1 for the brightest.
+fn lamps(e: &RoadEdge) -> Vec<(DVec2, f32)> {
+    /// Meters between two points on the pavement.
+    const STEP: f64 = 8.0;
+    // Steps between lamps, the light of a lamp, and that of the pavement.
+    let (apart, lamp, pavement) = match e.class {
+        RoadClass::Motorway | RoadClass::Trunk => (8, 1.2, 0.12),
+        RoadClass::Primary | RoadClass::Secondary => (6, 1.2, 0.17),
+        RoadClass::Tertiary => (8, 0.9, 0.12),
+        RoadClass::ParkingAisle => (5, 0.6, 0.25),
+        RoadClass::Residential => (10, 0.6, 0.06),
+        _ => return Vec::new(),
+    };
+    let mut out = Vec::new();
+    if e.tunnel {
+        return out;
+    }
+    let mut next = STEP / 2.0;
+    for p in e.points.windows(2) {
+        let [a, b] = [p[0], p[1]].map(|[x, y, _]| DVec2::new(x.into(), y.into()));
+        let length = a.distance(b);
+        while next < length {
+            let burns = out.len() % apart == apart / 2;
+            let light = pavement + if burns { lamp } else { 0.0 };
+            out.push((a.lerp(b, next / length), light));
+            next += STEP;
+        }
+        next -= length;
+    }
+    out
+}
+
+/// Dry grass on the plains, green and as straw.
+const PRAIRIE: [Vec3; 2] = [Vec3::new(0.29, 0.31, 0.19), Vec3::new(0.41, 0.37, 0.26)];
+
 /// Land cover by elevation and slope, in sRGB.  `kind` is the surveyed cover.
 fn color(p: DVec2, z: f32, n: Vec3, kind: Option<u8>, snow: &SnowLine) -> Vec3 {
     let wide = value(p, 5200.0, 90);
     let fine = value(p, 900.0, 91);
     let patchy = 0.6 * wide + 0.4 * fine;
-    let grass = Vec3::new(0.29, 0.31, 0.19).lerp(Vec3::new(0.41, 0.37, 0.26), snow.straw);
+    let grass = PRAIRIE[0].lerp(PRAIRIE[1], snow.straw);
     let prairie = grass.lerp(grass * 0.86, patchy);
     // Roofs, streets, and trees of the metro area, seen from afar.
     let city = Vec3::new(0.36, 0.38, 0.33).lerp(Vec3::new(0.47, 0.46, 0.43), fine);
@@ -1059,6 +1213,24 @@ fn color(p: DVec2, z: f32, n: Vec3, kind: Option<u8>, snow: &SnowLine) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_metro_area_lies_where_blocks_of_land_do() {
+        let block = f64::from(BLOCK_TILES) * TILE_SIZE;
+        let squares = front::metro();
+        for g in &squares {
+            assert_eq!(g.corner % block, DVec2::ZERO);
+            assert_eq!(g.width as f64 * g.cell % block, 0.0);
+        }
+        // Sloan's Lake.
+        let water = squares.iter().any(|g| {
+            let q = (DVec2::new(-4000.0, -500.0) - g.corner) / g.cell;
+            q.min_element() >= 0.0
+                && q.max_element() < g.width as f64
+                && g.at(q.x as i64, q.y as i64) == metro::WATER
+        });
+        assert!(water);
+    }
 
     #[test]
     fn triangles_cover_a_square_and_follow_a_spike() {
