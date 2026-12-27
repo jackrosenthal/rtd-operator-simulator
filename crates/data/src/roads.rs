@@ -510,6 +510,10 @@ pub fn speed_limit(t: &Tags, class: RoadClass, link: bool) -> f32 {
 }
 
 fn surface(t: &Tags, class: RoadClass) -> Surface {
+    // Crossings which only the color of the pavement shows.
+    if class == RoadClass::Footway && t.is("crossing:markings", "surface") {
+        return Surface::Pavers;
+    }
     match t.get("surface") {
         Some(s) if s.starts_with("concrete") => Surface::Concrete,
         Some(
