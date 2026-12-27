@@ -585,12 +585,16 @@ impl Inputs<'_> {
         let paved = |s: Surface| {
             let mut parts: Vec<Contour> = drawn
                 .iter()
-                .filter(|r| !r.minor && g.edges[r.edge as usize].surface == s)
+                .filter(|r| !r.minor)
                 .flat_map(|r| {
                     let r = *r;
-                    r.stretches(CLIP)
-                        .into_iter()
-                        .map(move |k| shape(r.outline(k, 0.3, [0.02; 2])))
+                    let parts = self.builder.paved(r, s).into_iter();
+                    parts.map(move |(a, b)| r.cut(a, b))
+                })
+                .flat_map(|r| {
+                    let parts = r.stretches(CLIP).into_iter();
+                    let parts = parts.map(|k| shape(r.outline(k, 0.3, [0.02; 2])));
+                    parts.collect::<Vec<_>>()
                 })
                 .collect();
             parts.extend(buffers(&|e| e.surface == s));
@@ -1604,20 +1608,24 @@ impl Inputs<'_> {
         let mut out: [Vec<Contour>; 2] = Default::default();
         for j in js {
             let arms = self.builder.arms(j);
-            let edge = |a: &Arm| a.chain.first().map(|c| &g.edges[c.0.ix()]);
-            let mut kinds = arms.iter().filter_map(edge).map(|e| e.surface);
+            let edge = |a: &Arm| {
+                let &(e, outward) = a.chain.first()?;
+                let surface = self.builder.pavement_at(e, outward);
+                Some((g.edges[e.ix()].class as u8, surface))
+            };
+            let mut kinds = arms.iter().filter_map(edge).map(|e| e.1);
             let first = kinds.next();
             if kinds.all(|k| Some(k) == first) {
                 continue;
             }
-            let Some(best) = arms.iter().filter_map(edge).map(|e| e.class as u8).min() else {
+            let Some(best) = arms.iter().filter_map(edge).map(|e| e.0).min() else {
                 continue;
             };
             let concrete = arms
                 .iter()
                 .filter_map(edge)
-                .filter(|e| e.class as u8 == best)
-                .all(|e| e.surface == Surface::Concrete);
+                .filter(|e| e.0 == best)
+                .all(|e| e.1 == Surface::Concrete);
             let quads: Vec<Contour> = arms
                 .iter()
                 .filter(|a| !a.path.is_empty())

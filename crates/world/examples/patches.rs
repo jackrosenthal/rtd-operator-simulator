@@ -1,5 +1,6 @@
 //! Lists the patches of pavement on bus streets which are made of something
-//! other than the roads they belong to, the largest first.
+//! other than the roads they belong to, the largest first, and counts the
+//! asphalt which reaches into the lanes of concrete streets.
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -12,7 +13,7 @@ use rtd_core::geo::{self, TILE_SIZE, TileId};
 use rtd_core::network::{Mode, Network};
 use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{RoadClass, RoadGraph, Surface, Tile};
-use rtd_world::surface::{Ground, Sheet, SurfaceBuilder};
+use rtd_world::surface::{Ground, Sheet, SurfaceBuilder, ribbon};
 
 #[derive(Parser)]
 struct Args {
@@ -41,6 +42,8 @@ struct Args {
 const EVERY: f64 = 2.0;
 /// Meters of height between a path and the pavement below.
 const LEVEL: f64 = 3.0;
+/// Meters from a junction within which streets of two kinds may mix.
+const JUNCTION: f64 = 25.0;
 
 struct Patch {
     at: DVec2,
@@ -181,6 +184,57 @@ fn patches(
     out
 }
 
+/// Square meters of asphalt in the lanes of each concrete street, away from
+/// junctions.
+fn wedges(surfaces: &SurfaceBuilder, sheet: &Sheet, origin: DVec2) -> Vec<(u32, f64)> {
+    let roads = &surfaces.roads;
+    let near = surfaces.edges_within(origin, origin + DVec2::splat(TILE_SIZE));
+    let streets = near.into_iter().filter(|e| {
+        let e = &roads.edges[e.ix()];
+        ribbon::street(e.class) && !e.link && e.surface == Surface::Concrete
+    });
+    let asphalt: Vec<(DVec3, f64)> = sheet
+        .triangles
+        .iter()
+        .filter(|t| t.ground == Ground::Road(Surface::Asphalt))
+        .map(|t| {
+            let p = t.v.map(|v| sheet.positions[v as usize].as_dvec3());
+            let area = (p[1] - p[0]).cross(p[2] - p[0]).length() / 2.0;
+            ((p[0] + p[1] + p[2]) / 3.0 + origin.extend(0.0), area)
+        })
+        .collect();
+    let mut out = Vec::new();
+    for ix in streets {
+        let e = &roads.edges[ix.ix()];
+        let half = e.width() as f64 / 2.0 - 0.4;
+        let crossings: Vec<DVec2> = [e.from, e.to]
+            .iter()
+            .map(|n| &roads.nodes[n.ix()])
+            .filter(|n| n.junction.is_some())
+            .map(|n| ribbon::xy(n.pos))
+            .collect();
+        let inside = |p: DVec3| {
+            let q = p.truncate();
+            let clear = crossings.iter().all(|c| c.distance(q) > JUNCTION);
+            clear
+                && e.points.windows(2).any(|w| {
+                    let [a, b] = [w[0], w[1]].map(|v| DVec3::from(v.map(f64::from)));
+                    let d = (b - a).truncate();
+                    let t = (q - a.truncate()).dot(d) / d.length_squared().max(1e-9);
+                    let on = a.lerp(b, t);
+                    (0.0..=1.0).contains(&t)
+                        && on.truncate().distance(q) < half
+                        && (on.z - p.z).abs() < LEVEL
+                })
+        };
+        let area: f64 = asphalt.iter().filter(|a| inside(a.0)).map(|a| a.1).sum();
+        if area > 0.0 {
+            out.push((ix.0, area));
+        }
+    }
+    out
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     let dir = &args.data.dir;
@@ -223,12 +277,12 @@ fn main() -> Result<()> {
             .map(|e| &roads.edges[e.ix()])
             .any(|e| e.surface != Surface::Asphalt && e.class as u8 <= RoadClass::Busway as u8)
     };
-    let found: Vec<Vec<Patch>> = tiles
+    let found: Vec<(Vec<Patch>, Vec<(u32, f64)>)> = tiles
         .par_iter()
         .filter(|(id, _)| mixed(id))
         .map(|(id, paths)| {
             let Ok(tile) = pack::load::<Tile>(&pack::tile_path(dir, *id)) else {
-                return vec![];
+                return Default::default();
             };
             let paths: Vec<(DVec3, String)> = paths
                 .iter()
@@ -236,7 +290,12 @@ fn main() -> Result<()> {
                 .collect();
             let built = surfaces.build(&tile);
             let of = |s| patches(&args, &roads, s, id.origin(), &paths);
-            built.sheets.iter().flat_map(of).collect()
+            let inside = |s| wedges(&surfaces, s, id.origin());
+            let sheets = built.sheets.iter();
+            (
+                sheets.clone().flat_map(of).collect(),
+                sheets.flat_map(inside).collect(),
+            )
         })
         .collect();
     println!(
@@ -244,6 +303,7 @@ fn main() -> Result<()> {
         tiles.len(),
         found.len()
     );
+    let (found, inside): (Vec<_>, Vec<_>) = found.into_iter().unzip();
     let mut found: Vec<Patch> = found.into_iter().flatten().collect();
     found.sort_by(|a, b| b.area.total_cmp(&a.area));
     println!(
@@ -266,6 +326,25 @@ fn main() -> Result<()> {
             p.name,
             routes.join(" ")
         );
+    }
+    // Streets cross the borders of tiles.
+    let mut streets: HashMap<u32, f64> = HashMap::new();
+    for (e, area) in inside.into_iter().flatten() {
+        *streets.entry(e).or_default() += area;
+    }
+    let mut streets: Vec<(u32, f64)> = streets.into_iter().filter(|s| s.1 > 2.0).collect();
+    streets.sort_by(|a, b| b.1.total_cmp(&a.1));
+    println!(
+        "asphalt in the lanes of {} pieces of concrete streets, {:.0} m2",
+        streets.len(),
+        streets.iter().map(|s| s.1).sum::<f64>(),
+    );
+    for (e, area) in streets.iter().take(args.count) {
+        let e = &roads.edges[*e as usize];
+        let middle = e.points[e.points.len() / 2];
+        let (lat, lon) = geo::unproject(ribbon::xy(middle));
+        let name = e.name.map_or("", |n| roads.names[n as usize].as_str());
+        println!("{area:.1}\t{lat:.6}\t{lon:.6}\t{name}");
     }
     Ok(())
 }

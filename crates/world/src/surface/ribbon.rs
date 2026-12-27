@@ -897,6 +897,50 @@ impl Ribbon {
         out
     }
 
+    /// The part from `a` to `b` meters along the edge.
+    pub fn cut(&self, a: f64, b: f64) -> Self {
+        let mut out = Self {
+            p: vec![],
+            z: vec![],
+            s: vec![],
+            n: vec![],
+            half: vec![],
+            bank: vec![],
+            trench: vec![],
+            ..self.clone()
+        };
+        let mut push = |i: usize, t: f64| {
+            let j = (i + 1).min(self.p.len() - 1);
+            let mix = |v: &[f64]| v[i] + (v[j] - v[i]) * t;
+            out.p.push(self.p[i].lerp(self.p[j], t));
+            out.n.push(if t > 0.0 {
+                (self.p[j] - self.p[i]).normalize_or_zero().perp()
+            } else {
+                self.n[i]
+            });
+            out.z.push(mix(&self.z));
+            out.s.push(mix(&self.s));
+            out.half.push(mix(&self.half));
+            out.bank.push(mix(&self.bank));
+            out.trench.push(self.trench[i]);
+        };
+        for i in 0..self.p.len() {
+            let s = self.s[i];
+            if (a..=b).contains(&s) {
+                push(i, 0.0);
+            }
+            let Some(&next) = self.s.get(i + 1) else {
+                break;
+            };
+            for cut in [a, b] {
+                if s < cut && cut < next {
+                    push(i, (cut - s) / (next - s));
+                }
+            }
+        }
+        out
+    }
+
     /// Strip along one side, from `a` to `b` meters beyond the pavement edge.
     /// `side` is 1 for left, and -1 for right.
     pub fn strip(

@@ -12,6 +12,7 @@ mod field;
 pub mod freeride;
 pub mod halls;
 pub mod junction;
+mod links;
 pub mod paved;
 mod plan;
 pub mod platform;
@@ -160,6 +161,7 @@ pub struct SurfaceBuilder {
     group_level: Vec<Level>,
     arms: Vec<OnceLock<Vec<junction::Arm>>>,
     curbs: Vec<bool>,
+    poured: OnceLock<links::Poured>,
     /// Where the pack with finished surfaces lies.
     stored: Option<PathBuf>,
 }
@@ -206,6 +208,7 @@ impl SurfaceBuilder {
             horizon: None,
             stored: None,
             curbs,
+            poured: OnceLock::new(),
             arms: roads.junctions.iter().map(|_| OnceLock::new()).collect(),
             roads,
             rails,
