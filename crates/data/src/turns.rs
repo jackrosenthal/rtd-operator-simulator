@@ -1132,11 +1132,11 @@ impl Corner<'_> {
                     let count = rear.len() - (base / STEP) as usize;
                     let ends = |first: DVec2, last: DVec2| {
                         let from = if turn.lane.is_empty() {
-                            turn.start - (p0 - first).dot(d0)
+                            self.along(first, true)
                         } else {
                             s0 - f64::from(back) * STEP + base
                         };
-                        (from, turn.end + (last - p1).dot(d1))
+                        (from, self.along(last, false))
                     };
                     all.push(self.judge(&rear, 0.2 * (a + b.abs()), count, ends));
                 }
@@ -1174,6 +1174,31 @@ impl Corner<'_> {
         beyond.sort_by(|a, b| a.1.beyond.total_cmp(&b.1.beyond));
         let only = |ways: Vec<(bool, Way)>| ways.into_iter().map(|w| w.1).collect();
         (only(ways), only(beyond))
+    }
+
+    /// Meters along the path to the place beside `p`, as [`Self::street`] counts
+    /// on the old street or on the new one.
+    fn along(&self, p: DVec2, old: bool) -> f64 {
+        let ((from, way), limit) = if old {
+            (self.turn.from, self.turn.meets)
+        } else {
+            (self.turn.to, self.turn.end)
+        };
+        let whole = self.line.cum[self.line.cum.len() - 1];
+        let mut s = limit + (p - from).dot(way);
+        // Where the street curves, a straight line on would count too few meters.
+        for _ in 0..8 {
+            if (s > limit) == old {
+                break;
+            }
+            let (q, side) = self.street(s, old);
+            let more = -side.perp_dot(p - q);
+            s = (s + more).min(whole);
+            if more.abs() < 0.05 {
+                break;
+            }
+        }
+        s
     }
 
     /// A place on the old street, or on the new one, and the way to the left
@@ -1224,7 +1249,7 @@ impl Corner<'_> {
         /// Cost of each meter beyond [`SWERVE`].
         const BRAKING: f64 = 10.0;
         let Self { curb, rooms, .. } = self;
-        let ((p0, d0), (p1, d1)) = (self.turn.from, self.turn.to);
+        let ((_, d0), (p1, d1)) = (self.turn.from, self.turn.to);
         let n = rear.len();
         let ahead = |i: usize| (rear[(i + 1).min(n - 1)] - rear[i.saturating_sub(1)]).normalize();
         let front: Vec<DVec2> = (0..n).map(|i| rear[i] + ahead(i) * self.base).collect();
@@ -1242,7 +1267,7 @@ impl Corner<'_> {
             // The curb of the old street may open early, e.g., for another lane.
             let along = |p: DVec2| (nose - p).dot(d0);
             if along(curb.from.0) < 0.0 || along(curb.to.0) < -STOP_LINE {
-                let (p, side) = self.street(self.turn.meets + (nose - p0).dot(d0), true);
+                let (p, side) = self.street(self.along(nose, true), true);
                 let off = (nose - p).dot(side);
                 let over = off - rooms[0].lane;
                 let other = past_line(&self.limits[0], nose).min(over);
@@ -1253,7 +1278,7 @@ impl Corner<'_> {
             }
             split = split.or(Some(i));
             if past > 0.0 {
-                let (p, side) = self.street(self.turn.end + (nose - p1).dot(d1), false);
+                let (p, side) = self.street(self.along(nose, false), false);
                 let off = (nose - p).dot(side);
                 let over = off - rooms[1].lane;
                 let mut other = past_line(&self.limits[1], nose);
@@ -1658,6 +1683,53 @@ mod tests {
         let turn = line.without_curve(turn, room);
         assert!((turn.end - corner).abs() < 4.0, "{} {corner}", turn.end);
         assert!((turn.apex - corner + FRAC_PI_2 * R / 2.0).abs() < 4.0);
+    }
+
+    #[test]
+    fn a_bus_never_turns_back_where_the_new_street_curves_left() {
+        const CURVE: f64 = 14.0;
+        let (straight, mut outlines) = street(13.0, 4.6, 2.0);
+        let mut p: Vec<DVec2> = straight.pts.iter().map(|p| p.truncate()).collect();
+        p.retain(|p| p.x < 25.0);
+        p.push(DVec2::new(26.0, 0.0));
+        let bend = geom::cumulative(&p)[p.len() - 1];
+        let center = DVec2::new(26.0, CURVE);
+        p.extend(
+            (1..=40).map(|i| center + DVec2::from_angle(-FRAC_PI_2 + 0.07 * f64::from(i)) * CURVE),
+        );
+        outlines.push(
+            [[8.0, -2.0], [60.0, -2.0], [60.0, 60.0], [8.0, 60.0]]
+                .map(DVec2::from)
+                .to_vec(),
+        );
+        let dist = geom::cumulative(&p);
+        let total = dist[dist.len() - 1];
+        let mut path = Path {
+            pts: p.iter().map(|p| p.extend(0.0)).collect(),
+            dist: dist.clone(),
+            legs: vec![(0, 0.0, total)],
+        };
+        let room = |s: f64| {
+            let way = DVec2::from_angle(((s - bend) / CURVE).max(0.0));
+            let (at, _) = point_at(&p, &dist, s);
+            let straight = lanes(s, 5.4);
+            Some(if s > bend {
+                Room {
+                    edge: (at + left(way) * 5.4, way),
+                    ..straight
+                }
+            } else {
+                straight
+            })
+        };
+        let paved = |_, _| Some(paved(&outlines));
+        let (_, seen) = redraw(&mut path, &[FORTY_FOOT], &[], room, paved, |_, _| vec![]);
+        assert!(matches!(seen[0].done, Done::Drawn { .. }), "{seen:?}");
+        let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
+        let on = flat
+            .windows(3)
+            .all(|w| (w[1] - w[0]).dot(w[2] - w[1]) >= 0.0);
+        assert!(on, "{flat:?}");
     }
 
     #[test]
