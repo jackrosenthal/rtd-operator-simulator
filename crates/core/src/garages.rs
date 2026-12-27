@@ -45,6 +45,9 @@ pub struct Row {
     /// Middle of the front bumper of the first bus in the first lane.
     front: DVec2,
     step: DVec2,
+    /// Lanes before the first column, lanes from column to column, and the
+    /// meters which a column takes.
+    bays: Option<(u8, u8, f64)>,
     gap: f64,
 }
 
@@ -61,7 +64,12 @@ pub struct Spot {
 
 impl Row {
     fn front(&self, lane: u8) -> DVec2 {
-        self.front + self.step * f64::from(lane - self.lanes[0])
+        let n = lane - self.lanes[0];
+        let wide = self.bays.map_or(0.0, |(first, each, extra)| {
+            let columns = (n + each).saturating_sub(first) / each;
+            f64::from(columns) * extra
+        });
+        self.front + self.step * f64::from(n) + self.step.normalize() * wide
     }
 
     pub fn spots(&self) -> impl Iterator<Item = Spot> + '_ {
@@ -92,7 +100,7 @@ impl Row {
         let pitch = self.step.dot(across);
         let d = p - self.front;
         let lane = d.dot(across) / pitch;
-        let last = f64::from(self.lanes[1] - self.lanes[0]);
+        let last = (self.front(self.lanes[1]) - self.front).dot(across) / pitch;
         // Lanes may start one behind the other.
         let ahead = (d - self.step * lane).dot(self.along);
         (-0.5..=last + 0.5).contains(&lane) && (-deep..=2.0).contains(&ahead)
@@ -237,6 +245,7 @@ struct RawRow {
     holds: Vec<VehicleClass>,
     front: DVec2,
     step: DVec2,
+    bays: Option<(u8, u8, f64)>,
     heading: f64,
     length: f64,
     gap: f64,
@@ -279,6 +288,7 @@ fn load() -> Result<Vec<Garage>> {
                         swing: r.swing,
                         front: r.front,
                         step: r.step,
+                        bays: r.bays,
                         gap: r.gap,
                     }
                 })
@@ -352,6 +362,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn columns_push_the_lanes_after_them_aside() {
+        let g = garage("east-metro").unwrap();
+        let row = g.row(1).unwrap();
+        let at = |lane| row.spot(lane, 0).unwrap().front;
+        let gaps = [2, 3, 4, 5, 6, 7].map(|l| at(l).distance(at(l - 1)) - row.width());
+        let wide = gaps.map(|gap| gap > 0.3);
+        assert_eq!(wide, [false, true, false, false, false, true]);
+        assert!(row.covers(at(row.lanes[1])));
     }
 
     #[test]

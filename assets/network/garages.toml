@@ -15,7 +15,8 @@
 # `home` on the aisle behind.  Where a lane meets the aisle, the radius of the
 # outer end applies.  With `swing = [past, back, radius]`, a bus turns into the lane
 # as drivers do: `past` meters beyond the lane, and onto the lane `back` meters
-# from the aisle.
+# from the aisle.  With `bays = [first, each, extra]`, columns stand between the
+# lanes, after the `first` lanes and then after `each`, and take `extra` meters.
 #
 # A door is `[east, north, east, north]`, with the hall at the left.
 
@@ -90,7 +91,7 @@ swing = [4.0, 20.0, 30.0]
 # The north aisle, the exit door, and the yard to the driveway on 33rd Street.
 [garage.ways]
 out = [
-  [-21150.0, 29391.6, 11.0],
+  [-21150.0, 29391.6, 12.0],
   [-21276.0, 29391.6, 30.0],
   [-21311.5, 29383.6, 16.0],
   [-21323.5, 29369.7, 14.0],
@@ -104,4 +105,101 @@ home = [
   [-21262.0, 29299.6, 40.0],
   [-21255.0, 29298.6, 40.0],
   [-21150.0, 29298.6, 12.0],
+]
+
+[[garage]]
+id = "east-metro"
+hall = [
+  [15058.80, -1738.56],
+  [15175.18, -1746.56],
+  [15193.03, -1486.77],
+  [15076.66, -1478.78],
+]
+floor = 1637.9
+doors = [
+  [15087.08, -1479.49, 15081.70, -1479.12],
+  [15187.35, -1486.38, 15181.96, -1486.01],
+]
+confidence = "confirmed"
+source = "Trailblazer website, test copy, East Metro Garage; Facilities Transition Blueprint, Figures 22 and 23; DRAPP 2022"
+note = "The Blueprint's site plan shows every lane, and every bus facing east.  The drawing gives the columns and the way around.  Assumed: the elevation of the floor, the width of the doors, and the gaps between buses.  The plan has a lane without a number north of lane 2, which counts as lane 1 here.  Also assumed: coaches beyond the coach lanes stand in free articulated spots, since 30 coaches belong here, and the plan shows 11 spots for coaches."
+
+[[garage.row]]
+lanes = [1, 22]
+holds = ["transit-bus"]
+front = [15165.49, -1594.44]
+step = [-0.2496, -3.6314]
+heading = 93.931
+length = 12.4
+gap = 0.71
+spots = 6
+starts = [5, 9, 13, 17, 21]
+swing = [4.0, 20.0, 30.0]
+bays = [2, 4, 0.35]
+
+[[garage.row]]
+lanes = [23, 24]
+holds = ["coach"]
+front = [15159.55, -1676.40]
+step = [-0.2496, -3.6314]
+heading = 93.931
+length = 13.84
+gap = 1.4
+spots = 5
+starts = [24]
+swing = [4.0, 20.0, 30.0]
+bays = [4, 4, 0.35]
+
+[[garage.row]]
+lanes = [25, 25]
+holds = ["coach"]
+front = [15098.30, -1679.49]
+step = [-0.2496, -3.6314]
+heading = 93.931
+length = 13.84
+gap = 1.4
+spots = 1
+starts = []
+
+[[garage.row]]
+lanes = [26, 26]
+holds = ["articulated-bus", "coach"]
+front = [15119.40, -1684.59]
+step = [-0.2496, -3.6314]
+heading = 93.931
+length = 18.5
+gap = 1.4
+spots = 2
+starts = []
+
+[[garage.row]]
+lanes = [27, 40]
+holds = ["articulated-bus", "coach"]
+front = [15158.83, -1691.30]
+step = [-0.2496, -3.6314]
+heading = 93.931
+length = 18.5
+gap = 1.4
+spots = 4
+starts = [28, 29]
+swing = [4.0, 20.0, 30.0]
+bays = [4, 4, 0.35]
+
+# The east aisle, the northeast door, and the driveway to Colfax Avenue.
+[garage.ways]
+out = [
+  [15171.16, -1740.87, 12.0],
+  [15181.79, -1586.24, 60.0],
+  [15180.64, -1546.06, 60.0],
+  [15185.30, -1478.22, 60.0],
+  [15190.30, -1436.00, 60.0],
+  [15191.30, -1417.00, 0.0],
+]
+# From the lane along the front lawn through the northwest door to the west aisle.
+home = [
+  [15112.00, -1444.80, 0.0],
+  [15086.71, -1444.08, 14.0],
+  [15081.00, -1527.19, 60.0],
+  [15073.57, -1563.76, 60.0],
+  [15061.71, -1736.36, 12.0],
 ]

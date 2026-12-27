@@ -2,9 +2,13 @@
 //! columns, and lamps.  Plans are in world meters, and heights count from the
 //! floor.
 
-use glam::{Vec2, Vec3};
+use std::borrow::Cow;
+
+use glam::{DVec2, Vec2, Vec3};
 use rtd_core::garages::Garage;
+use rtd_core::geo::TileId;
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::Obstacle;
 
 use crate::facades::Detail;
 use crate::kit::{
@@ -13,11 +17,13 @@ use crate::kit::{
 use crate::palette::{Font, Glass, Lamp, Palette, Text};
 use crate::props::Site;
 use crate::roofs::{self, Flat};
+use crate::stations::{dim, solid};
 
 /// Part of a hall below one level of the roof.
+#[derive(Clone)]
 pub(super) struct Block {
     /// Counterclockwise.  Neighbors share whole edges.
-    pub ring: &'static [[f32; 2]],
+    pub ring: Cow<'static, [[f32; 2]]>,
     pub top: f32,
     pub ceiling: f32,
 }
@@ -42,7 +48,7 @@ pub(super) struct Door {
 pub(super) struct Hall {
     /// Elevation.
     pub floor: f32,
-    pub blocks: &'static [Block],
+    pub blocks: Vec<Block>,
     pub wall: Skin,
     pub inner: Color,
     pub ceiling: Color,
@@ -53,8 +59,8 @@ pub(super) struct Hall {
     pub columns: Vec<Vec2>,
     /// Painted around the columns above the buses' windows.
     pub stripe: Option<Color>,
-    /// West, south, east, and north edges.
-    pub skylights: &'static [[f32; 4]],
+    /// Counterclockwise corners.
+    pub skylights: Vec<[Vec2; 4]>,
 }
 
 /// Thickness of the outer walls.
@@ -66,9 +72,80 @@ const RISE: f32 = 0.45;
 /// Share of the sky which walls and ceilings see.
 pub(super) const SKY: u8 = 48;
 
+/// The tile which draws a garage.
+pub(super) fn home(g: &Garage) -> TileId {
+    TileId::containing(g.hall.iter().sum::<DVec2>() / g.hall.len() as f64)
+}
+
+/// Share of the sky which a garage's floor at `p` sees.
+pub(super) fn sky(g: &Garage, p: Vec3) -> Option<u8> {
+    /// Longer than any hall.
+    const FAR: f32 = 330.0;
+    let q = p.truncate();
+    let near = q.distance(g.hall[0].as_vec2()) < FAR;
+    let inside = near && p.z < g.floor as f32 + 6.0 && g.indoors(q.as_dvec2());
+    inside.then(|| {
+        let door = |[a, e]: &[DVec2; 2]| segment(q, a.as_vec2(), e.as_vec2()).0;
+        let deep = g.doors.iter().map(door).fold(f32::MAX, f32::min);
+        dim(deep, SKY.into())
+    })
+}
+
+/// A floor plan at any angle: meters along two walls from a corner.
+pub(super) struct Place {
+    pub frame: Frame,
+}
+
+impl Place {
+    /// `corner` relative to the origin of the tile.
+    pub fn new(corner: Vec3, heading: f32) -> Self {
+        Self {
+            frame: Frame::ground(corner, heading),
+        }
+    }
+
+    pub fn at(&self, [x, y]: [f32; 2], v: f32) -> Vec3 {
+        self.frame.at(x, y, v)
+    }
+
+    /// Box over west, south, east, and north edges.
+    pub fn cuboid(&self, b: &mut Builder, s: impl Into<Skin>, r: [f32; 4], v: [f32; 2]) {
+        b.bar(s, &self.frame, r[0], r[2], r[1], r[3], v[0], v[1], 0);
+    }
+
+    /// Paint or steel on the floor.
+    pub fn sheet(&self, b: &mut Builder, s: impl Into<Skin>, r: [f32; 4], v: f32) {
+        b.rect(s, &self.frame, r[0], r[2], r[1], r[3], v);
+    }
+
+    /// The same floor from `a`, with the first axis toward `e`, and the distance.
+    pub fn along(&self, [a, e]: [[f32; 2]; 2]) -> (Self, f32) {
+        let (a, e) = (self.at(a, 0.0), self.at(e, 0.0));
+        let d = (e - a).truncate();
+        (Self::new(a, d.to_angle()), d.length())
+    }
+
+    pub fn line(&self, b: &mut Builder, s: Skin, line: [[f32; 2]; 2], wide: f32, v: f32) {
+        let (place, long) = self.along(line);
+        place.sheet(b, s, [0.0, -wide / 2.0, long, wide / 2.0], v);
+    }
+
+    pub fn wall(&self, b: &mut Builder, s: Skin, line: [[f32; 2]; 2], wide: f32, top: f32) {
+        let (place, long) = self.along(line);
+        place.cuboid(b, s, [0.0, -wide / 2.0, long, wide / 2.0], [0.0, top]);
+    }
+
+    pub fn outline(&self, b: &mut Builder, s: Skin, [x0, y0, x1, y1]: [f32; 4], wide: f32) {
+        let r = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        for i in 0..4 {
+            self.line(b, s, [r[i], r[(i + 1) % 4]], wide, 0.012);
+        }
+    }
+}
+
 impl Hall {
     pub fn block(&self, p: Vec2) -> Option<&Block> {
-        self.blocks.iter().find(|b| contains(&points(b.ring), p))
+        self.blocks.iter().find(|b| contains(&points(&b.ring), p))
     }
 
     pub fn ceiling(&self, p: Vec2) -> f32 {
@@ -108,10 +185,23 @@ impl Hall {
         out
     }
 
+    /// The walls, the columns, the closed doors, and lines `inside`.
+    pub fn solids(&self, inside: &[[Vec2; 2]]) -> Vec<Obstacle> {
+        let z = [self.floor - 1.0, self.floor + 6.0];
+        let shut = self.doors.iter().filter(|d| d.leaf == Leaf::Shut);
+        let lines = self.walls().into_iter().chain(shut.map(|d| d.jambs));
+        let lines = lines.chain(inside.iter().copied());
+        let columns = self.columns.iter().map(|q| solid(*q, *q, POST, z));
+        lines
+            .map(|[a, e]| solid(a, e, 0.1, z))
+            .chain(columns)
+            .collect()
+    }
+
     /// Edges of the blocks, each with the block behind.
     fn edges(&self) -> Vec<(Vec2, Vec2, Option<&Block>)> {
         let all = self.blocks.iter().flat_map(|b| {
-            let r = points(b.ring);
+            let r = points(&b.ring);
             (0..r.len())
                 .map(|i| (r[i], r[(i + 1) % r.len()]))
                 .collect::<Vec<_>>()
@@ -129,7 +219,7 @@ impl Hall {
         let base = self.floor - origin.z;
         let inner = Skin::new(Surface::ConcreteWall.into(), self.inner);
         let mut edges = self.edges().into_iter();
-        for block in self.blocks {
+        for block in &self.blocks {
             for (a, e, behind) in edges.by_ref().take(block.ring.len()) {
                 let f = Frame::wall((a - shift).extend(base), (e - shift).extend(base));
                 let len = a.distance(e);
@@ -160,7 +250,7 @@ impl Hall {
                 b.cuboid(paint, c - half, c + half + Vec3::Z * top);
                 b.tube(bumper, c, c + Vec3::Z * 1.0, 0.46, 0.32, 8, false);
                 if let Some(color) = self.stripe {
-                    let [low, high] = [3.0, 3.6].map(|v| Vec3::Z * v);
+                    let [low, high] = [4.0, 4.6].map(|v| Vec3::Z * v);
                     let wide = half * 1.03;
                     b.cuboid(p.painted(color), c - wide + low, c + wide + high);
                 }
@@ -233,22 +323,20 @@ impl Hall {
         let ring: Vec<Vec2> = block.ring.iter().map(|q| Vec2::from(*q) - s).collect();
         debug_assert!(area(&ring) > 0.0);
         let mut poly = polygon(&ring);
-        for r in self.skylights {
-            let middle = Vec2::new(r[0] + r[2], r[1] + r[3]) / 2.0;
-            if !contains(&points(block.ring), middle) {
+        for r in &self.skylights {
+            if !contains(&points(&block.ring), r[0].midpoint(r[2])) {
                 continue;
             }
-            let [x0, y0, x1, y1] = [r[0] - s.x, r[1] - s.y, r[2] - s.x, r[3] - s.y];
             // Clockwise, so that the edges face into the opening.
-            let hole = [[x0, y0], [x0, y1], [x1, y1], [x1, y0]];
+            let hole = [r[3], r[2], r[1], r[0]].map(|q| q - s);
             let (low, high) = (base + block.ceiling, base + block.top - RISE);
             b.shaded(110, |b| {
-                b.band(p.painted(rgb(0xeceae2)), &hole.map(Vec2::from), low, high);
+                b.band(p.painted(rgb(0xeceae2)), &hole, low, high);
             });
-            let mut pane = hole.map(|q| Vec2::from(q).extend(base + block.top));
+            let mut pane = hole.map(|q| q.extend(base + block.top));
             pane.reverse();
             b.quad(p.fabric, pane);
-            poly.holes.push(hole.to_vec());
+            poly.holes.push(hole.map(|q| q.to_array()).to_vec());
         }
         let deck = Skin::new(Surface::RoofMembrane.into(), rgb(0xe8e0d2));
         let cap = p.painted(self.trim);

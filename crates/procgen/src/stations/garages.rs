@@ -1,9 +1,11 @@
 //! RTD's bus divisions: Platte, East Metro, and Boulder.
 
 mod boulder;
+mod east_metro;
 mod hall;
 
 use glam::{Vec2, Vec3};
+use rtd_core::garages::garages;
 use rtd_core::geo::TileId;
 use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
@@ -37,68 +39,42 @@ struct Garage {
 }
 
 const PLATTE: Vec2 = Vec2::new(-0.7252, 0.6885);
-const EAST: Vec2 = Vec2::new(-0.9977, 0.0675);
 
-const GARAGES: [Garage; 2] = [
-    Garage {
-        title: "PLATTE DIVISION",
-        building: Some("RTD Maintenance"),
-        outline: &[
-            [1164.5, 1841.7],
-            [1178.9, 1828.1],
-            [1181.7, 1831.0],
-            [1241.0, 1775.0],
-            [1279.6, 1802.8],
-            [1249.5, 1831.2],
-            [1262.0, 1844.3],
-            [1283.6, 1866.3],
-            [1314.2, 1837.4],
-            [1323.8, 1837.7],
-            [1425.3, 1944.3],
-            [1380.2, 1986.8],
-            [1398.5, 2006.1],
-            [1376.9, 2026.5],
-            [1358.3, 2006.9],
-            [1352.4, 2012.5],
-            [1225.6, 1879.2],
-            [1234.3, 1871.0],
-            [1221.6, 1857.7],
-            [1199.5, 1878.5],
-        ],
-        drive: PLATTE,
-        first: Vec2::new(1384.0, 1968.0),
-        step: Vec2::new(-2.86, -3.02),
-        lanes: 32,
-        service: 3,
-        height: 7.6,
-        wall: Surface::ConcreteBlock,
-        tint: rgb(0xd4b592),
-        arched: true,
-    },
-    Garage {
-        title: "EAST METRO DIVISION",
-        building: None,
-        outline: &[
-            [15067.9, -1480.8],
-            [15081.7, -1472.0],
-            [15182.9, -1478.3],
-            [15200.9, -1487.1],
-            [15183.3, -1746.3],
-            [15166.6, -1756.0],
-            [15059.9, -1748.0],
-            [15050.3, -1738.8],
-        ],
-        drive: EAST,
-        first: Vec2::new(15132.5, -1551.0),
-        step: Vec2::new(-0.3, -4.49),
-        lanes: 40,
-        service: 2,
-        height: 8.4,
-        wall: Surface::ConcreteWall,
-        tint: rgb(0xe3d9c4),
-        arched: false,
-    },
-];
+const GARAGES: [Garage; 1] = [Garage {
+    title: "PLATTE DIVISION",
+    building: Some("RTD Maintenance"),
+    outline: &[
+        [1164.5, 1841.7],
+        [1178.9, 1828.1],
+        [1181.7, 1831.0],
+        [1241.0, 1775.0],
+        [1279.6, 1802.8],
+        [1249.5, 1831.2],
+        [1262.0, 1844.3],
+        [1283.6, 1866.3],
+        [1314.2, 1837.4],
+        [1323.8, 1837.7],
+        [1425.3, 1944.3],
+        [1380.2, 1986.8],
+        [1398.5, 2006.1],
+        [1376.9, 2026.5],
+        [1358.3, 2006.9],
+        [1352.4, 2012.5],
+        [1225.6, 1879.2],
+        [1234.3, 1871.0],
+        [1221.6, 1857.7],
+        [1199.5, 1878.5],
+    ],
+    drive: PLATTE,
+    first: Vec2::new(1384.0, 1968.0),
+    step: Vec2::new(-2.86, -3.02),
+    lanes: 32,
+    service: 3,
+    height: 7.6,
+    wall: Surface::ConcreteBlock,
+    tint: rgb(0xd4b592),
+    arched: true,
+}];
 
 impl Garage {
     fn ring(&self) -> Vec<Vec2> {
@@ -112,15 +88,17 @@ impl Garage {
 }
 
 pub(super) fn solids(tile: TileId) -> Vec<Obstacle> {
-    boulder::solids(tile)
+    let mut out = boulder::solids(tile);
+    out.extend(east_metro::solids(tile));
+    out
 }
 
 pub(super) fn sky(p: Vec3) -> Option<u8> {
-    boulder::sky(p)
+    garages().iter().find_map(|g| hall::sky(g, p))
 }
 
 pub(super) fn replaces(b: &Building) -> bool {
-    if boulder::covers(b) {
+    if boulder::covers(b) || east_metro::covers(b) {
         return true;
     }
     if let Some(name) = &b.name {
@@ -134,6 +112,7 @@ pub(super) fn replaces(b: &Building) -> bool {
 
 pub(super) fn build(site: &mut Site) {
     boulder::build(site);
+    east_metro::build(site);
     let id = site.input.tile.id;
     for g in &GARAGES {
         let world = g.ring();

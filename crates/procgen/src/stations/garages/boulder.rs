@@ -1,14 +1,16 @@
 //! The Boulder Division, after RTD's drawing, the photos and the plan in the
 //! Facilities Transition Blueprint, and aerial photos from 2022.
 
-use glam::{DVec2, Vec2, Vec3};
+use std::borrow::Cow;
+
+use glam::{Vec2, Vec3};
 use rtd_core::garages::{Garage, garage};
 use rtd_core::geo::TileId;
 use rtd_core::world::Building;
 use rtd_render::Surface;
 use rtd_world::Obstacle;
 
-use super::hall::{Block, Door, Hall, Leaf, POST, SKY};
+use super::hall::{Block, Door, Hall, Leaf, Place, SKY, home};
 use crate::facades::{Detail, Fill, Opening, Window, punched, wall_lamp};
 use crate::kit::{
     Builder, Color, Frame, Skin, bounding_box, contains, polygon, rgb, ring, segment, skip,
@@ -23,10 +25,10 @@ const PANEL: Color = rgb(0x968471);
 const TRIM: Color = rgb(0xada08d);
 const YELLOW: Color = rgb(0xe9c33a);
 
-const BLOCKS: [Block; 4] = [
+static BLOCKS: [Block; 4] = [
     // The lanes, and the aisles at both ends.
     Block {
-        ring: &[
+        ring: Cow::Borrowed(&[
             [-21271.1, 29295.2],
             [-21154.2, 29295.2],
             [-21147.3, 29301.7],
@@ -45,13 +47,13 @@ const BLOCKS: [Block; 4] = [
             [-21289.2, 29317.9],
             [-21291.6, 29312.3],
             [-21271.1, 29303.8],
-        ],
+        ]),
         top: 6.95,
         ceiling: 5.95,
     },
     // Inspection and repair.
     Block {
-        ring: &[
+        ring: Cow::Borrowed(&[
             [-21318.6, 29371.0],
             [-21318.6, 29334.8],
             [-21317.0, 29333.4],
@@ -65,30 +67,30 @@ const BLOCKS: [Block; 4] = [
             [-21299.2, 29370.9],
             [-21299.2, 29372.4],
             [-21317.0, 29372.4],
-        ],
+        ]),
         top: 8.95,
         ceiling: 7.85,
     },
     // Parts, and the entry on the north side.
     Block {
-        ring: &[
+        ring: Cow::Borrowed(&[
             [-21298.7, 29353.5],
             [-21298.7, 29333.4],
             [-21289.2, 29333.4],
             [-21289.2, 29320.7],
             [-21281.4, 29320.7],
             [-21281.4, 29353.5],
-        ],
+        ]),
         top: 4.95,
         ceiling: 4.1,
     },
     Block {
-        ring: &[
+        ring: Cow::Borrowed(&[
             [-21299.2, 29370.9],
             [-21282.0, 29370.9],
             [-21282.0, 29373.5],
             [-21299.2, 29373.5],
-        ],
+        ]),
         top: 5.2,
         ceiling: 4.1,
     },
@@ -277,7 +279,7 @@ fn hall() -> Hall {
     }
     Hall {
         floor: g.floor as f32,
-        blocks: &BLOCKS,
+        blocks: BLOCKS.to_vec(),
         wall: Skin::new(Surface::ConcreteWall.into(), PANEL),
         inner: rgb(0xe6dfd1),
         ceiling: rgb(0x3b3833),
@@ -286,21 +288,10 @@ fn hall() -> Hall {
         doors,
         columns,
         stripe: None,
-        skylights: &SKYLIGHTS,
+        skylights: SKYLIGHTS
+            .map(|[x0, y0, x1, y1]| [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(Vec2::from))
+            .to_vec(),
     }
-}
-
-/// Share of the sky which the floor at `p` sees.
-pub(super) fn sky(p: Vec3) -> Option<u8> {
-    let g = plan();
-    let q = p.truncate();
-    let near = q.distance(g.hall[0].as_vec2()) < 200.0;
-    let inside = near && p.z < g.floor as f32 + 6.0 && g.indoors(q.as_dvec2());
-    inside.then(|| {
-        let door = |[a, e]: &[DVec2; 2]| segment(q, a.as_vec2(), e.as_vec2()).0;
-        let deep = g.doors.iter().map(door).fold(f32::MAX, f32::min);
-        dim(deep, SKY.into())
-    })
 }
 
 /// Whether the garage's model takes the place of a building.
@@ -309,34 +300,20 @@ pub(super) fn covers(b: &Building) -> bool {
     plan().indoors(c.as_dvec2()) || contains(&ring(&OFFICE), c)
 }
 
-fn here(id: TileId) -> bool {
-    TileId::containing(plan().hall[0]) == id
-}
-
 pub(super) fn solids(tile: TileId) -> Vec<Obstacle> {
-    if !here(tile) {
+    if home(plan()) != tile {
         return Vec::new();
     }
-    let h = hall();
-    let z = [h.floor - 1.0, h.floor + 6.0];
-    let mut out: Vec<Obstacle> = Vec::new();
-    out.extend(h.walls().iter().map(|[a, e]| solid(*a, *e, 0.1, z)));
-    out.extend(h.columns.iter().map(|q| solid(*q, *q, POST, z)));
-    let shut = h.doors.iter().filter(|d| d.leaf == Leaf::Shut);
-    out.extend(shut.map(|d| solid(d.jambs[0], d.jambs[1], 0.1, z)));
-    for (line, _) in &WALLS {
-        let [a, e] = line.map(Vec2::from);
-        out.push(solid(a, e, 0.1, z));
-    }
+    let mut lines: Vec<[Vec2; 2]> = WALLS.iter().map(|w| w.0.map(Vec2::from)).collect();
     for ([x0, y0, x1, y1], _) in ROOMS {
         let r = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(Vec2::from);
-        out.extend((0..4).map(|i| solid(r[i], r[(i + 1) % 4], 0.0, z)));
+        lines.extend((0..4).map(|i| [r[i], r[(i + 1) % 4]]));
     }
-    out
+    hall().solids(&lines)
 }
 
 pub(super) fn build(site: &mut Site) {
-    if !here(site.input.tile.id) {
+    if home(plan()) != site.input.tile.id {
         return;
     }
     let h = hall();
@@ -349,6 +326,8 @@ pub(super) fn build(site: &mut Site) {
     let m = Model {
         palette: &site.lib.palette,
         origin,
+        // World axes, counted from the tile's corner.
+        place: Place::new(Vec3::new(-origin.x, -origin.y, h.floor - origin.z), 0.0),
         base: h.floor - origin.z,
         ground: ground - origin.z,
     };
@@ -399,53 +378,25 @@ pub(super) fn build(site: &mut Site) {
 struct Model<'a> {
     palette: &'a Palette,
     origin: Vec3,
+    place: Place,
     /// The hall's floor, and the ground at the administration building.
     base: f32,
     ground: f32,
 }
 
 impl Model<'_> {
-    fn at(&self, p: [f32; 2], v: f32) -> Vec3 {
-        (Vec2::from(p) - self.origin.truncate()).extend(self.base + v)
-    }
-
-    /// Box over west, south, east, and north edges.
-    fn cuboid(&self, b: &mut Builder, s: impl Into<Skin>, r: [f32; 4], v: [f32; 2]) {
-        b.cuboid(s, self.at([r[0], r[1]], v[0]), self.at([r[2], r[3]], v[1]));
-    }
-
-    /// Paint or steel on the floor.
-    fn sheet(&self, b: &mut Builder, s: impl Into<Skin>, r: [f32; 4], v: f32) {
-        let f = Frame::ground(self.at([r[0], r[1]], v), 0.0);
-        b.rect(s, &f, 0.0, r[2] - r[0], 0.0, r[3] - r[1], 0.0);
-    }
-
-    fn line(&self, b: &mut Builder, s: Skin, [a, e]: [[f32; 2]; 2], wide: f32, v: f32) {
-        let (a, e) = (self.at(a, v), self.at(e, v));
-        let d = (e - a).truncate();
-        let f = Frame::ground(a, d.to_angle());
-        b.rect(s, &f, 0.0, d.length(), -wide / 2.0, wide / 2.0, 0.0);
-    }
-
-    fn outline(&self, b: &mut Builder, s: Skin, [x0, y0, x1, y1]: [f32; 4], wide: f32) {
-        let r = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-        for i in 0..4 {
-            self.line(b, s, [r[i], r[(i + 1) % 4]], wide, 0.012);
-        }
-    }
-
     fn inside(&self, b: &mut Builder, h: &Hall) {
         let p = self.palette;
         let block = Skin::new(Surface::ConcreteBlock.into(), rgb(0xe9e5d8));
         let steel = Skin::from(p.steel);
         for ([a, e], top) in WALLS {
-            let f = Frame::wall(self.at(a, 0.0), self.at(e, 0.0));
+            let f = Frame::wall(self.place.at(a, 0.0), self.place.at(e, 0.0));
             let len = Vec2::from(a).distance(e.into());
             let wide = if top < 2.0 { 0.35 } else { 0.1 };
             b.bar(block, &f, 0.0, len, 0.0, top, -wide, wide, skip::BOTTOM);
         }
         for (r, top) in ROOMS {
-            self.cuboid(b, block, r, [0.0, top]);
+            self.place.cuboid(b, block, r, [0.0, top]);
         }
         let door = p.painted(rgb(0x4f6f86));
         // In the walls of the rooms: a place, and whether the wall faces west.
@@ -458,11 +409,14 @@ impl Model<'_> {
             ([-21231.7, 29346.5], false),
         ] {
             let heading = if west { std::f32::consts::PI } else { 0.0 };
-            let f = Frame::facing(self.at(q, 0.0), heading);
+            let f = Frame::facing(self.place.at(q, 0.0), heading);
             b.bar(door, &f, -0.48, 0.48, 0.0, 2.1, 0.0, 0.05, skip::BACK);
         }
         // To the drivers' room.
-        let f = Frame::facing(self.at([-21147.6, 29315.5], 0.0), std::f32::consts::PI);
+        let f = Frame::facing(
+            self.place.at([-21147.6, 29315.5], 0.0),
+            std::f32::consts::PI,
+        );
         b.bar(door, &f, -0.5, 0.5, 0.0, 2.1, 0.0, 0.05, skip::BACK);
         b.rect(p.glass(Glass::Office), &f, 0.1, 0.38, 1.1, 1.8, 0.06);
         let text = Text::new(Font::Sans, 0.14, rgb(0x2b2b2b));
@@ -473,25 +427,29 @@ impl Model<'_> {
         let top = h.blocks[0].ceiling;
         for y in ROWS {
             let r = [-21259.0, y - 0.25, -21147.8, y + 0.25];
-            self.cuboid(b, girder, r, [top - 0.8, top]);
+            self.place.cuboid(b, girder, r, [top - 0.8, top]);
         }
         let (line, wide) = CHASSIS_WASH;
         let grate = Skin::from(Surface::MetalTread);
-        self.line(b, grate.shaded(0.6), line, wide, 0.015);
+        self.place.line(b, grate.shaded(0.6), line, wide, 0.015);
 
         for [x0, y0, x1, y1] in PITS {
-            self.sheet(b, p.void, [x0, y0, x1, y1], 0.012);
+            self.place.sheet(b, p.void, [x0, y0, x1, y1], 0.012);
             for x in [x0 - 0.14, x1 + 0.02] {
-                self.cuboid(b, steel, [x, y0, x + 0.12, y1], [0.0, 0.03]);
+                self.place
+                    .cuboid(b, steel, [x, y0, x + 0.12, y1], [0.0, 0.03]);
             }
             // Gratings over the ends.
             let grate = Skin::from(Surface::MetalTread);
-            self.sheet(b, grate.shaded(0.6), [x0, y0 + 1.9, x1, y0 + 4.5], 0.02);
-            self.sheet(b, grate.shaded(0.6), [x0, y1 - 3.0, x1, y1], 0.02);
+            self.place
+                .sheet(b, grate.shaded(0.6), [x0, y0 + 1.9, x1, y0 + 4.5], 0.02);
+            self.place
+                .sheet(b, grate.shaded(0.6), [x0, y1 - 3.0, x1, y1], 0.02);
             for i in 0..5 {
                 let y = y0 + 0.3 * i as f32;
                 let k = 0.8 - 0.15 * i as f32;
-                self.sheet(b, grate.shaded(k), [x0, y, x1, y + 0.24], 0.016);
+                self.place
+                    .sheet(b, grate.shaded(k), [x0, y, x1, y + 0.24], 0.016);
             }
         }
         for x in WASH {
@@ -501,8 +459,9 @@ impl Model<'_> {
         for x in BAYS {
             for [y0, y1] in [[29354.0, 29365.3], [29335.6, 29346.5]] {
                 let plate = Skin::from(Surface::MetalTread);
-                self.sheet(b, plate, [x - 0.35, y0, x + 0.35, y1], 0.015);
-                self.cuboid(
+                self.place
+                    .sheet(b, plate, [x - 0.35, y0, x + 0.35, y1], 0.015);
+                self.place.cuboid(
                     b,
                     steel,
                     [x - 0.5, y0 + 3.0, x + 0.5, y0 + 3.5],
@@ -513,23 +472,25 @@ impl Model<'_> {
         for x in [-21311.6, -21305.6] {
             for y in [29341.6, 29359.4] {
                 let r = [x - 0.25, y - 0.5, x + 0.25, y + 0.5];
-                self.cuboid(b, p.painted(rgb(0xa8262a)), r, [0.12, 1.1]);
+                self.place
+                    .cuboid(b, p.painted(rgb(0xa8262a)), r, [0.12, 1.1]);
             }
         }
         // Fuel and fluids between the two lanes.
         for y in [29358.5, 29364.5] {
             let x = (WASH[0] + WASH[1]) / 2.0;
             let curb = Skin::from(Surface::Sidewalk);
-            self.cuboid(b, curb, [x - 0.4, y - 1.2, x + 0.4, y + 1.2], [0.0, 0.12]);
+            self.place
+                .cuboid(b, curb, [x - 0.4, y - 1.2, x + 0.4, y + 1.2], [0.0, 0.12]);
             let white = p.painted(rgb(0xe8e6df));
-            self.cuboid(
+            self.place.cuboid(
                 b,
                 white,
                 [x - 0.25, y - 0.4, x + 0.25, y + 0.4],
                 [0.12, 1.75],
             );
             let red = p.painted(rgb(0xc4283a));
-            self.cuboid(
+            self.place.cuboid(
                 b,
                 red,
                 [x - 0.26, y - 0.41, x + 0.26, y + 0.41],
@@ -545,17 +506,25 @@ impl Model<'_> {
         for (y, shift) in [(29336.5, 0.9), (29328.2, 0.9)] {
             for (side, along) in [(-1.87, shift), (1.87, -shift)] {
                 let q = [x + side, y + along];
-                b.tube(blue, self.at(q, 0.3), self.at(q, 3.6), 0.34, 0.34, 12, true);
+                b.tube(
+                    blue,
+                    self.place.at(q, 0.3),
+                    self.place.at(q, 3.6),
+                    0.34,
+                    0.34,
+                    12,
+                    true,
+                );
                 let r = [q[0] - 0.08, q[1] - 0.08, q[0] + 0.08, q[1] + 0.08];
-                self.cuboid(b, p.steel, r, [0.0, 4.0]);
+                self.place.cuboid(b, p.steel, r, [0.0, 4.0]);
             }
         }
         for y in [29331.2, 29332.4, 29340.0, 29323.0] {
             for side in [-2.0, 2.0] {
                 let r = [x + side - 0.06, y - 0.06, x + side + 0.06, y + 0.06];
-                self.cuboid(b, p.steel, r, [0.0, 4.1]);
+                self.place.cuboid(b, p.steel, r, [0.0, 4.1]);
             }
-            self.cuboid(
+            self.place.cuboid(
                 b,
                 p.steel,
                 [x - 2.06, y - 0.06, x + 2.06, y + 0.06],
@@ -565,13 +534,14 @@ impl Model<'_> {
         // Rails keep the wheels in line.
         for side in [-1.55, 1.55] {
             let r = [x + side - 0.05, 29321.8, x + side + 0.05, 29341.6];
-            self.cuboid(b, p.painted(YELLOW), r, [0.0, 0.14]);
+            self.place.cuboid(b, p.painted(YELLOW), r, [0.0, 0.14]);
         }
         let grate = Skin::from(Surface::MetalTread).shaded(0.5);
-        self.sheet(b, grate, [x - 0.3, 29322.0, x + 0.3, 29341.6], 0.012);
+        self.place
+            .sheet(b, grate, [x - 0.3, 29322.0, x + 0.3, 29341.6], 0.012);
         for side in [-1.7, 1.7] {
             let r = [x + side - 0.12, 29355.4, x + side + 0.12, 29371.0];
-            self.sheet(b, grate, r, 0.012);
+            self.place.sheet(b, grate, r, 0.012);
         }
     }
 
@@ -579,7 +549,8 @@ impl Model<'_> {
     fn marks(&self, b: &mut Builder) {
         let yellow = self.palette.painted(YELLOW);
         for [x0, y0, x1, y1] in PITS {
-            self.outline(b, yellow, [x0 - 0.3, y0 - 0.2, x1 + 0.3, y1 + 0.2], 0.1);
+            self.place
+                .outline(b, yellow, [x0 - 0.3, y0 - 0.2, x1 + 0.3, y1 + 0.2], 0.1);
         }
     }
 
@@ -590,14 +561,14 @@ impl Model<'_> {
         let joint = p.painted(rgb(0x6e6b65));
         for ([x, y], [x0, y0, x1, y1]) in DRAINS {
             let g = [x - 0.6, y - 2.7, x + 0.6, y + 2.7];
-            self.sheet(b, grate, g, 0.012);
+            self.place.sheet(b, grate, g, 0.012);
             for (from, to) in [
                 ([g[0], g[1]], [x0, y0]),
                 ([g[2], g[1]], [x1, y0]),
                 ([g[2], g[3]], [x1, y1]),
                 ([g[0], g[3]], [x0, y1]),
             ] {
-                self.line(b, joint, [from, to], 0.03, 0.006);
+                self.place.line(b, joint, [from, to], 0.03, 0.006);
             }
         }
     }
@@ -606,11 +577,11 @@ impl Model<'_> {
         let gray = Skin::new(Surface::MetalPanel.into(), rgb(0xdedcd4));
         for r in MACHINES {
             let middle = Vec2::new(r[0] + r[2], r[1] + r[3]) / 2.0;
-            let block = BLOCKS.iter().find(|b| contains(&ring(b.ring), middle));
+            let block = BLOCKS.iter().find(|b| contains(&ring(&b.ring), middle));
             let Some(top) = block.map(|b| b.top) else {
                 continue;
             };
-            self.cuboid(b, gray, r, [top - 0.3, top + 1.5]);
+            self.place.cuboid(b, gray, r, [top - 0.3, top + 1.5]);
         }
     }
 
@@ -738,7 +709,7 @@ mod tests {
                 .collect();
             area(&r)
         };
-        let blocks: f32 = BLOCKS.iter().map(|b| sum(b.ring)).sum();
+        let blocks: f32 = BLOCKS.iter().map(|b| sum(&b.ring)).sum();
         let hall: Vec<[f32; 2]> = plan().hall.iter().map(|p| p.as_vec2().to_array()).collect();
         assert!((blocks - sum(&hall)).abs() < 20.0, "{blocks}");
     }
