@@ -2,3 +2,29 @@ street South Jason Street
 line 39.6967395,-104.9991519 39.6968701,-104.9991561 39.6969858,-104.9991588 39.6970950,-104.9991605 39.6972314,-104.9991615 39.6981650,-104.9991648 39.6994682,-104.9991711 39.7000111,-104.9991728 39.7007311,-104.9991763 39.7026770,-104.9991842 39.7040211,-104.9991907 39.7061835,-104.9991972 39.7072893,-104.9992011 39.7075157,-104.9992013
 trips 54
 map 0 1196 <parking <bike <drive >drive >bike >parking
+walk 4.4
+stop < 7.8
+9 33 curb <shoulder solid@5.1/5 <bike solid@3.3/3 <drive yy@0 >drive solid@-3.2/-3.3 >bike solid@-5/-5.1 >shoulder curb
+33 87 curb <parking solid@4.9 <bike solid@3 <drive ydash@-.1 >drive solid@-3.3 >bike solid@-5.2 >parking curb
+96 238 curb <parking solid@4.8 <bike solid@3 <drive ydash@-.1 >drive solid@-3.4 >bike solid@-5.2 >parking curb
+238 255 curb <shoulder solid@4.8 <bike solid@2.9 <drive ydash@-.2 >drive solid@-3.4 >bike solid@-5.2 >parking curb
+255 298 curb <parking solid@4.8 <bike solid@2.9 <drive ydash@-.2 >drive solid@-3.4 >bike solid@-5.2 >parking curb
+298 313 curb <shoulder solid@4.8 <bike solid@2.9 <drive ydash@-.2 >drive solid@-3.4 >bike solid@-5.2 >shoulder curb
+313 498 curb <parking solid@4.9 <bike solid@3 <drive ydash@-.1 >drive solid@-3.3 >bike solid@-5.1 >parking curb
+498 547 curb <parking solid@4.9 <bike solid@3 <drive ydash@-.1 >drive solid@-3.3 >bike solid@-5.1 >parking curb
+547 565 curb <shoulder solid@4.9 <bike solid@3 <drive ydash@-.1 >drive solid@-3.3 >bike solid@-5.1 >shoulder curb
+565 700 curb <parking solid@4.9 <bike solid@3 <drive ydash@-.1 >drive solid@-3.3 >bike solid@-5.1 >parking curb
+700 791 curb <parking solid@4.8 <bike solid@3 <drive ydash@-.2 >drive solid@-3.4 >bike solid@-5.2 >parking curb
+791 797 curb <shoulder solid@4.8 <bike solid@2.9 <drive ydash@-.3 >drive solid@-3.4 >bike solid@-5.2 >parking curb
+817 823 curb <shoulder solid@4.8 <bike solid@2.9 <drive ydash@-.3 >drive solid@-3.4 >bike solid@-5.2 >parking curb
+823 848 curb <parking solid@4.8 <bike solid@2.9 <drive ydash@-.3 >drive solid@-3.4 >bike solid@-5.2 >parking curb
+848 868 curb <shoulder solid@4.8 <bike solid@3 <drive ydash@-.2 >drive solid@-3.4 >bike solid@-5.2 >parking curb
+868 891 curb <parking solid@4.9 <bike solid@3 <drive ydash@-.1 >drive solid@-3.3 >bike solid@-5.1 >shoulder curb
+note 891 1189 the bike lanes end here in both photos
+914 993 curb <parking none@4.9 <drive ydash@-.1 >drive none@-5 >parking curb
+993 997 curb <shoulder none@4.9 <drive ydash@-.1 >drive none@-5 >parking curb
+1010 1016 curb <shoulder none@4.9 <drive ydash@-.1 >drive none@-5 >parking curb
+1016 1090 curb <parking none@4.9 <drive ydash@-.1 >drive none@-5 >parking curb
+1112 1171 curb <parking none@4.9 <drive ydash@-.1 >drive none@-5 >parking curb
+1171 1188 curb <parking none@4.9 <drive yy@-.1 >drive none@-5 >parking curb
+stop > 1189 -.8/-6

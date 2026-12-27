@@ -2,3 +2,15 @@ street South Depew Street
 line 39.6792045,-105.0572599 39.6794327,-105.0572657 39.6795321,-105.0572672 39.6796320,-105.0572678 39.6800057,-105.0572675 39.6815163,-105.0572691 39.6822264,-105.0572685
 trips 89
 map 0 336 <parking <drive >drive >parking
+walk 5.4/4
+stop < 9.9 3.8/.4
+11 18 curb <shoulder none@3.8 <drive none@0 >drive none@-3.9 >shoulder curb
+18 24 curb <parking none@3.8 <drive none@0 >drive none@-3.9 >shoulder curb
+24 42 curb <parking none@3.8 <drive none@0 >drive none@-3.9 >shoulder curb
+42 260 curb <parking none@3.8 <drive none@0 >drive none@-3.9 >parking curb
+260 280 curb <parking none@3.8 <drive none@0 >drive none@-3.9 >shoulder curb
+280 306 curb <parking none@3.8 <drive none@0/-.1 >drive none@-3.9 >parking curb
+306 315 curb <parking none@3.8 <drive yy@-.1 >drive none@-3.9 >parking curb
+315 323 curb <shoulder none@3.8 <drive yy@-.1 >drive none@-3.9 >shoulder curb
+stop > 323.5 -.2/-5.5
+walk 329/327

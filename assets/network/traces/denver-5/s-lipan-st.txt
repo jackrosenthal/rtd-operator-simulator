@@ -2,3 +2,12 @@ street South Lipan Street
 line 39.7040070,-105.0015412 39.7042341,-105.0015247 39.7043418,-105.0015185 39.7044139,-105.0015156 39.7044859,-105.0015136 39.7045670,-105.0015122 39.7046481,-105.0015115 39.7048465,-105.0015122 39.7054524,-105.0015181 39.7070774,-105.0015353 39.7072218,-105.0015352 39.7074399,-105.0015309 39.7075150,-105.0015307
 trips 54
 map 0 390 <drive >drive >parking
+stop < 5.3 4/0
+6 31 curb <drive yy@-.3/-.5 >drive curb
+31 88 curb <drive ydash@-.7/-.9 >drive curb
+106 184 curb <drive ydash@-.9 >drive curb
+206 244 curb <drive ydash@-1 >drive curb
+252 285 curb <drive ydash@-1.1 >drive curb
+304 343 curb <drive ydash@-1.1 >drive curb
+343 368 curb <drive ydash@-1/-.7 >drive curb
+368 379 curb <drive ydash@-.6 >drive edge@-4.6

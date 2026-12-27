@@ -1,0 +1,34 @@
+street West Virginia Avenue
+line 39.7075591,-105.0014783 39.7075597,-105.0009329 39.7075591,-105.0000452 39.7075593,-104.9995297 39.7075588,-104.9992573
+curb <parking none <drive yy >drive none >parking curb
+10.5 6.44 3.70 -0.43 -4.20 -6.74
+22.5 6.40 3.70 -0.43 -4.20 -6.85
+32.5 6.39 3.70 -0.48 -4.20 -6.79
+curb <parking none <drive ydash >drive none >parking curb
+32.5 6.39 3.70 -0.48 -4.20 -6.79
+43.5 6.39 3.70 -0.46 -4.20 -7.04
+60.0 6.43 3.70 -0.49 -4.20 -7.14
+curb <parking none <drive ydash >drive none >shoulder curb
+60.0 6.43 3.70 -0.49 -4.20 -7.14
+70.0 6.49 3.70 -0.51 -4.20 -7.02
+80.0 6.51 3.70 -0.55 -4.20 -7.04
+curb <parking none <drive ydash >drive none >parking curb
+80.0 6.51 3.70 -0.55 -4.20 -7.04
+88.0 6.44 3.70 -0.46 -4.20 -7.04
+curb <shoulder none <drive ydash >drive none >parking curb
+88.0 6.44 3.70 -0.46 -4.20 -7.04
+108.0 6.33 3.70 -0.54 -4.25 -6.97
+curb <parking none <drive ydash >drive none >parking curb
+108.0 6.33 3.70 -0.54 -4.25 -6.97
+125.0 6.33 3.70 -0.59 -4.30 -7.06
+151.0 6.34 3.70 -0.53 -4.30 -6.81
+168.0 6.42 3.70 -0.56 -4.30 -7.03
+curb <parking none <drive yy >drive none >parking curb
+168.0 6.42 3.70 -0.56 -4.30 -7.03
+176.0 6.45 3.70 -0.56 -4.30 -6.93
+curb <shoulder none <drive yy >drive none >shoulder curb
+176.0 6.45 3.70 -0.56 -4.30 -6.93
+183.0 6.55 3.70 -0.52 -4.30 -6.98
+note 0 8 the junction with South Lipan Street
+stop > 183.6/183.6 -0.8 -6.4
+walk 186.9/186.9 6.5 -7.0

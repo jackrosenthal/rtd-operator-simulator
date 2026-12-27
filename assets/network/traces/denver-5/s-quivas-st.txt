@@ -2,3 +2,6 @@ street South Quivas Street
 line 39.6966841,-105.0066188 39.6965781,-105.0066298 39.6964836,-105.0066403 39.6961899,-105.0066766 39.6960742,-105.0066901 39.6959608,-105.0067016 39.6958314,-105.0067126
 trips 9
 map 0 95 <parking <drive >drive >parking
+8 14 curb <shoulder none@3 <drive none@.2 >drive none@-2.6 >shoulder curb
+14 86 curb <parking none@3 <drive none@0/-.1 >drive none@-2.6/-3 >parking curb
+86 92 curb <parking none@3 <drive none@-.1 >drive none@-3 >shoulder curb

@@ -1,0 +1,328 @@
+street West Exposition Avenue
+line 39.7039643,-105.0015996 39.7039660,-105.0019875 39.7039707,-105.0037043 39.7039722,-105.0041255 39.7039752,-105.0054957 39.7039751,-105.0057178 39.7039741,-105.0059031 39.7039724,-105.0060649 39.7039680,-105.0063539 39.7039663,-105.0064928 39.7039650,-105.0066665 39.7039645,-105.0068635 39.7039725,-105.0096847 39.7039731,-105.0102363 39.7039742,-105.0106930 39.7039740,-105.0109851 39.7039731,-105.0111604 39.7039714,-105.0113706 39.7039597,-105.0126542 39.7039518,-105.0134522 39.7039401,-105.0147669 39.7039359,-105.0151856 39.7039330,-105.0153601 39.7039295,-105.0154879 39.7039252,-105.0155923 39.7039153,-105.0157890 39.7039114,-105.0158929 39.7039091,-105.0159969 39.7039078,-105.0161125 39.7039072,-105.0163206 39.7039074,-105.0176275 39.7039066,-105.0181264 39.7039055,-105.0183726 39.7039039,-105.0186075 39.7039019,-105.0188073 39.7038982,-105.0190893 39.7038975,-105.0191831 39.7038975,-105.0192650 39.7038985,-105.0194518 39.7038986,-105.0195450 39.7038965,-105.0199996 39.7038943,-105.0209388 39.7038903,-105.0222495 39.7038900,-105.0231749 39.7038904,-105.0235605 39.7038897,-105.0236660 39.7038872,-105.0238885 39.7038860,-105.0241456 39.7038836,-105.0243784 39.7038832,-105.0244708 39.7038843,-105.0245629 39.7038858,-105.0246089 39.7038873,-105.0246434 39.7038901,-105.0246892 39.7038928,-105.0247236 39.7038960,-105.0247579 39.7038997,-105.0247920 39.7039041,-105.0248261 39.7039089,-105.0248601 39.7039143,-105.0248940 39.7039223,-105.0249389 39.7039356,-105.0250061 39.7039617,-105.0251285 39.7039732,-105.0251843 39.7039838,-105.0252403 39.7039931,-105.0252968 39.7039980,-105.0253309 39.7040023,-105.0253651 39.7040060,-105.0253995 39.7040092,-105.0254340 39.7040139,-105.0255032 39.7040167,-105.0255725 39.7040178,-105.0256419 39.7040175,-105.0257230 39.7040164,-105.0257927 39.7040117,-105.0259909 39.7040097,-105.0260960 39.7040083,-105.0262246 39.7040078,-105.0263648 39.7040082,-105.0265284 39.7040110,-105.0271830 39.7040124,-105.0281177 39.7040161,-105.0293792 39.7040166,-105.0297472
+curb <shoulder none <drive none >drive none >shoulder curb
+5.0 5.48 3.00 0.05 -2.90 -5.44
+11.0 5.48 3.00 0.05 -2.90 -5.45
+curb <parking none <drive none >drive none >parking curb
+11.0 5.48 3.00 0.05 -2.90 -5.45
+32.0 5.58 3.00 0.05 -2.90 -5.48
+curb <parking none <drive none >drive none >shoulder curb
+32.0 5.58 3.00 0.05 -2.90 -5.48
+47.0 5.66 3.00 0.05 -2.90 -5.52
+curb <shoulder none <drive none >drive none >shoulder curb
+47.0 5.66 3.00 0.05 -2.90 -5.52
+62.0 5.67 2.99 0.05 -2.90 -5.52
+curb <shoulder none <drive none >drive none >parking curb
+62.0 5.67 2.99 0.05 -2.90 -5.52
+70.0 5.66 2.99 0.05 -2.90 -5.49
+curb <parking none <drive none >drive none >parking curb
+70.0 5.66 2.99 0.05 -2.90 -5.49
+83.0 5.60 2.99 0.05 -2.90 -5.51
+curb <shoulder none <drive none >drive none >shoulder curb
+83.0 5.60 2.99 0.05 -2.90 -5.51
+89.0 5.64 2.99 0.05 -2.90 -5.53
+curb <shoulder none <drive none >drive none >shoulder curb
+100.0 5.76 2.99 0.05 -2.90 -5.52
+106.0 5.55 2.99 0.05 -2.90 -5.51
+curb <parking none <drive none >drive none >parking curb
+106.0 5.55 2.99 0.05 -2.90 -5.51
+180.0 5.69 2.98 0.05 -2.90 -5.46
+curb <shoulder none <drive none >drive none >shoulder curb
+180.0 5.69 2.98 0.05 -2.90 -5.46
+186.0 5.83 2.98 0.05 -2.90 -5.87
+curb <shoulder none <drive none >drive none >shoulder curb
+201.0 5.70 2.98 0.05 -2.90 -5.62
+207.0 5.61 2.98 0.05 -2.90 -5.56
+curb <parking none <drive none >drive none >parking curb
+207.0 5.61 2.98 0.05 -2.90 -5.56
+221.0 5.58 2.98 0.05 -2.90 -5.46
+286.0 5.63 2.98 0.05 -2.90 -5.44
+curb <shoulder none <drive none >drive none >shoulder curb
+286.0 5.63 2.98 0.05 -2.90 -5.44
+292.0 5.34 2.98 0.05 -2.90 -5.46
+curb <shoulder none <drive none >drive none >shoulder curb
+304.0 5.67 2.97 0.05 -2.90 -5.47
+310.0 5.66 2.97 0.05 -2.90 -5.44
+curb <parking none <drive none >drive none >parking curb
+310.0 5.66 2.97 0.05 -2.90 -5.44
+326.0 5.57 2.97 0.05 -2.90 -5.50
+349.0 5.62 2.97 0.05 -2.90 -5.55
+364.0 5.56 2.97 0.05 -2.90 -5.71
+384.0 5.22 2.97 0.05 -2.90 -6.01
+curb <shoulder none <drive none >drive none >shoulder curb
+384.0 5.22 2.97 0.05 -2.90 -6.01
+390.0 5.13 2.97 0.05 -2.90 -6.49
+curb <shoulder none <drive none >drive none >shoulder curb
+406.0 6.47 2.97 0.05 -2.90 -4.99
+411.0 6.11 2.97 0.05 -2.90 -5.11
+curb <parking none <drive none >drive none >shoulder curb
+411.0 6.11 2.97 0.05 -2.90 -5.11
+432.0 5.69 2.97 0.05 -2.90 -5.33
+446.0 5.65 2.96 0.05 -2.90 -5.50
+455.0 5.59 2.96 0.05 -2.90 -5.51
+curb <shoulder none <drive none >drive none >parking curb
+455.0 5.59 2.96 0.05 -2.90 -5.51
+480.0 5.70 2.96 0.05 -2.90 -5.53
+curb <parking none <drive none >drive none >parking curb
+480.0 5.70 2.96 0.05 -2.90 -5.53
+488.0 5.74 2.96 0.05 -2.90 -5.49
+curb <shoulder none <drive none >drive none >shoulder curb
+488.0 5.74 2.96 0.05 -2.90 -5.49
+494.0 5.81 2.96 0.05 -2.90 -5.60
+curb <shoulder none <drive none >drive none >shoulder curb
+508.0 5.75 2.96 0.05 -2.90 -5.62
+514.0 5.68 2.96 0.05 -2.90 -5.56
+curb <parking none <drive none >drive none >parking curb
+514.0 5.68 2.96 0.05 -2.90 -5.56
+530.0 5.65 2.96 0.05 -2.90 -5.43
+552.0 5.68 2.95 0.05 -2.90 -5.39
+569.0 5.67 2.95 0.05 -2.90 -5.53
+589.0 5.64 2.95 0.05 -2.90 -5.53
+curb <shoulder none <drive none >drive none >shoulder curb
+589.0 5.64 2.95 0.05 -2.90 -5.53
+595.0 5.86 2.95 0.05 -2.90 -5.61
+curb <shoulder none <drive none >drive none >shoulder curb
+609.0 5.95 2.95 0.05 -2.90 -5.39
+615.0 5.59 2.95 0.05 -2.90 -5.50
+curb <parking none <drive none >drive none >parking curb
+615.0 5.59 2.95 0.05 -2.90 -5.50
+630.0 5.60 2.95 0.05 -2.90 -5.42
+669.0 5.70 2.94 0.05 -2.90 -5.52
+curb <shoulder none <drive none >drive none >parking curb
+669.0 5.70 2.94 0.05 -2.90 -5.52
+690.0 5.64 2.94 0.05 -2.90 -5.49
+curb <shoulder none <drive none >drive none >shoulder curb
+690.0 5.64 2.94 0.05 -2.90 -5.49
+696.0 5.85 2.94 0.05 -2.90 -5.62
+curb <shoulder none <drive none >drive none >shoulder curb
+710.0 5.89 2.94 0.05 -2.90 -5.51
+716.0 5.65 2.94 0.05 -2.90 -5.48
+curb <parking none <drive none >drive none >parking curb
+716.0 5.65 2.94 0.05 -2.90 -5.48
+738.0 5.60 2.94 0.05 -2.90 -5.47
+curb <parking none <drive none >drive none >shoulder curb
+738.0 5.60 2.94 0.05 -2.90 -5.47
+759.0 5.70 2.94 0.05 -2.90 -5.54
+768.0 5.64 2.94 0.05 -2.90 -5.55
+curb <parking none <drive none >drive none >parking curb
+768.0 5.64 2.94 0.05 -2.90 -5.55
+778.0 5.59 2.94 0.05 -2.90 -5.49
+788.0 5.69 2.93 0.05 -2.90 -5.54
+curb <shoulder none <drive none >drive none >shoulder curb
+788.0 5.69 2.93 0.05 -2.90 -5.54
+794.0 5.59 2.93 0.05 -2.90 -5.67
+curb <shoulder none <drive none >drive none >shoulder curb
+817.0 5.48 2.93 0.05 -2.90 -5.61
+823.0 5.50 2.93 0.05 -2.90 -5.45
+curb <parking none <drive none >drive none >parking curb
+823.0 5.50 2.93 0.05 -2.90 -5.45
+835.0 5.55 2.93 0.05 -2.90 -5.38
+844.0 5.58 2.93 0.05 -2.90 -5.45
+863.0 5.50 2.93 0.05 -2.90 -5.38
+884.0 5.59 2.93 0.05 -2.90 -5.41
+894.0 5.52 2.93 0.05 -2.90 -5.42
+curb <shoulder none <drive none >drive none >shoulder curb
+894.0 5.52 2.93 0.05 -2.90 -5.42
+900.0 5.68 2.92 0.05 -2.90 -5.42
+curb <shoulder none <drive none >drive none >shoulder curb
+913.0 5.71 2.92 0.05 -2.90 -5.42
+919.0 5.66 2.92 0.05 -2.90 -5.42
+curb <parking none <drive none >drive none >parking curb
+919.0 5.66 2.92 0.05 -2.90 -5.42
+934.0 5.69 2.92 0.05 -2.90 -5.49
+963.0 5.56 2.92 0.05 -2.90 -5.52
+973.0 5.56 2.92 0.05 -2.90 -5.43
+curb <shoulder none <drive none >drive none >parking curb
+973.0 5.56 2.92 0.05 -2.90 -5.43
+994.0 5.49 2.92 0.05 -2.90 -5.49
+curb <shoulder none <drive none >drive none >shoulder curb
+994.0 5.49 2.92 0.05 -2.90 -5.49
+1000.0 5.50 2.92 0.05 -2.90 -5.67
+curb <shoulder none <drive none >drive none >shoulder curb
+1013.0 5.67 2.92 0.05 -2.90 -5.53
+1019.0 5.56 2.91 0.05 -2.90 -5.39
+curb <parking none <drive none >drive none >shoulder curb
+1019.0 5.56 2.91 0.05 -2.90 -5.39
+1052.0 5.55 2.91 0.05 -2.90 -5.37
+curb <parking none <drive none >drive none >parking curb
+1052.0 5.55 2.91 0.05 -2.90 -5.37
+1123.0 5.46 2.91 0.05 -2.90 -5.41
+1146.0 5.57 2.90 0.05 -2.90 -5.47
+1163.0 5.48 2.90 0.05 -2.90 -5.49
+1178.0 5.36 2.90 0.05 -2.90 -5.64
+curb <shoulder none <drive none >drive none >parking curb
+1178.0 5.36 2.90 0.05 -2.90 -5.64
+1188.0 5.15 2.89 0.04 -2.90 -5.87
+1196.0 4.89 2.89 0.04 -2.90 -6.16
+curb <shoulder none <drive none >drive none >shoulder curb
+1196.0 4.89 2.89 0.04 -2.90 -6.16
+1202.0 4.71 2.84 0.00 -2.90 -6.74
+curb <shoulder none <drive none >drive none >shoulder curb
+1217.0 6.15 2.70 -0.10 -2.90 -4.86
+1223.0 5.87 2.69 -0.11 -2.90 -5.10
+curb <parking none <drive none >drive none >parking curb
+1223.0 5.87 2.69 -0.11 -2.90 -5.10
+1236.0 5.36 2.65 -0.12 -2.90 -5.50
+curb <parking none <drive none >drive none >shoulder curb
+1236.0 5.36 2.65 -0.12 -2.90 -5.50
+1246.0 5.16 2.63 -0.13 -2.90 -5.59
+1266.0 5.03 2.58 -0.16 -2.90 -5.59
+curb <parking none <drive none >drive none >parking curb
+1266.0 5.03 2.58 -0.16 -2.90 -5.59
+1300.0 4.95 2.50 -0.20 -2.90 -5.45
+curb <shoulder none <drive none >drive none >shoulder curb
+1300.0 4.95 2.50 -0.20 -2.90 -5.45
+1306.0 5.21 2.49 -0.20 -2.90 -5.60
+curb <shoulder none <drive none >drive none >shoulder curb
+1320.0 5.25 2.48 -0.20 -2.90 -5.53
+1326.0 5.10 2.47 -0.20 -2.90 -5.47
+curb <parking none <drive none >drive none >parking curb
+1326.0 5.10 2.47 -0.20 -2.90 -5.47
+1336.0 5.12 2.46 -0.20 -2.90 -5.56
+1380.0 5.23 2.42 -0.20 -2.90 -5.60
+curb <shoulder none <drive none >drive none >parking curb
+1380.0 5.23 2.42 -0.20 -2.90 -5.60
+1395.0 5.31 2.40 -0.20 -2.90 -5.70
+curb <shoulder none <drive none >drive none >shoulder curb
+1395.0 5.31 2.40 -0.20 -2.90 -5.70
+1401.0 5.31 2.40 -0.20 -2.90 -5.74
+curb <shoulder none <drive none >drive none >shoulder curb
+1426.0 5.26 2.37 -0.21 -2.87 -5.77
+1432.0 5.22 2.37 -0.22 -2.87 -5.74
+curb <parking none <drive none >drive none >shoulder curb
+1432.0 5.22 2.37 -0.22 -2.87 -5.74
+1457.0 5.03 2.34 -0.23 -2.84 -5.50
+curb <parking none <drive none >drive none >parking curb
+1457.0 5.03 2.34 -0.23 -2.84 -5.50
+1485.0 4.81 2.31 -0.24 -2.81 -5.55
+1500.0 4.54 2.30 -0.25 -2.80 -5.59
+curb <shoulder none <drive none >drive none >shoulder curb
+1500.0 4.54 2.30 -0.25 -2.80 -5.59
+1506.0 4.75 2.24 -0.25 -2.74 -5.79
+curb <shoulder none <drive none >drive none >shoulder curb
+1518.0 4.43 2.12 -0.25 -2.62 -4.87
+1524.0 4.27 2.10 -0.25 -2.60 -4.79
+curb <parking none <drive none >drive none >parking curb
+1524.0 4.27 2.10 -0.25 -2.60 -4.79
+1539.0 4.28 2.10 -0.25 -2.60 -4.74
+1585.0 4.40 2.10 -0.25 -2.60 -4.81
+1599.0 4.30 2.10 -0.25 -2.60 -4.77
+curb <shoulder none <drive none >drive none >shoulder curb
+1599.0 4.30 2.10 -0.25 -2.60 -4.77
+1605.0 4.51 2.10 -0.25 -2.60 -5.02
+curb <shoulder none <drive none >drive none >shoulder curb
+1617.0 4.37 2.10 -0.25 -2.60 -4.92
+1623.0 4.32 2.10 -0.25 -2.60 -4.75
+curb <parking none <drive none >drive none >parking curb
+1623.0 4.32 2.10 -0.25 -2.60 -4.75
+1637.0 4.34 2.10 -0.25 -2.60 -4.83
+1659.0 4.37 2.10 -0.25 -2.60 -4.78
+1681.0 4.38 2.10 -0.25 -2.60 -4.92
+curb <shoulder none <drive none >drive none >parking curb
+1681.0 4.38 2.10 -0.25 -2.60 -4.92
+1698.0 4.45 2.10 -0.25 -2.60 -4.76
+curb <shoulder none <drive none >drive none >shoulder curb
+1698.0 4.45 2.10 -0.25 -2.60 -4.76
+1704.0 4.55 2.10 -0.24 -2.59 -4.90
+curb <shoulder none <drive none >drive none >shoulder curb
+1716.0 4.90 2.11 -0.23 -2.57 -5.31
+1720.0 4.39 2.12 -0.22 -2.56 -4.93
+curb <parking none <drive none >drive none >shoulder curb
+1720.0 4.39 2.12 -0.22 -2.56 -4.93
+1732.0 4.44 2.13 -0.20 -2.54 -4.83
+1749.0 4.39 2.14 -0.18 -2.51 -4.77
+curb <parking none <drive none >drive none >parking curb
+1749.0 4.39 2.14 -0.18 -2.51 -4.77
+1765.0 4.37 2.16 -0.16 -2.48 -4.81
+1790.0 4.49 2.18 -0.13 -2.44 -4.82
+1798.0 4.44 2.19 -0.12 -2.42 -4.94
+curb <shoulder none <drive none >drive none >shoulder curb
+1798.0 4.44 2.19 -0.12 -2.42 -4.94
+1804.0 4.25 2.19 -0.11 -2.41 -5.44
+curb <shoulder none <drive none >drive none >shoulder curb
+1817.0 4.45 2.22 -0.09 -2.40 -5.04
+1823.0 4.31 2.23 -0.09 -2.40 -4.82
+curb <parking none <drive none >drive none >parking curb
+1823.0 4.31 2.23 -0.09 -2.40 -4.82
+1844.0 4.36 2.28 -0.06 -2.40 -4.89
+1855.0 4.46 2.30 -0.05 -2.40 -4.82
+1865.0 4.44 2.32 -0.03 -2.40 -4.74
+1883.0 4.66 2.36 -0.02 -2.40 -4.59
+1897.0 4.55 2.39 0.00 -2.40 -4.72
+curb <shoulder none <drive none >drive none >shoulder curb
+1897.0 4.55 2.39 0.00 -2.40 -4.72
+1903.0 4.88 2.49 0.00 -2.49 -5.11
+curb <shoulder none <drive none >drive none >shoulder curb
+1916.0 5.06 2.88 0.00 -2.88 -5.76
+1922.0 4.88 3.01 0.01 -2.99 -5.79
+curb <parking none <drive none >drive none >parking curb
+1922.0 4.88 3.01 0.01 -2.99 -5.79
+1934.0 4.89 3.10 0.08 -2.90 -5.91
+1950.0 4.79 3.22 0.17 -2.78 -6.12
+curb <shoulder none <drive none >drive none >parking curb
+1950.0 4.79 3.22 0.17 -2.78 -6.12
+1955.0 4.76 3.26 0.19 -2.74 -6.16
+curb <shoulder none <drive none >drive none >shoulder curb
+1955.0 4.76 3.26 0.19 -2.74 -6.16
+1965.0 4.85 3.33 0.25 -2.67 -6.05
+1974.0 5.19 3.40 0.30 -2.60 -5.84
+curb <shoulder none <drive yy >drive:left solid >drive curb
+1975.0 5.18 3.60 0.50 -2.57 -5.77
+1983.0 6.03 4.06 1.18 -1.81 -5.02
+1989.0 6.83 4.64 1.98 -1.06 -4.21
+1990.0 6.98 4.77 2.14 -0.90 -4.06
+1997.0 8.11 6.30 3.44 0.32 -3.10
+curb <drive solid <drive:left yy >drive curb
+2033.0 4.13 -0.03 -3.17 -7.28
+2041.0 5.16 1.19 -1.97 -5.85
+curb <shoulder none <drive none <drive:left yy >drive curb
+2041.0 5.31 5.16 1.19 -1.97 -5.85
+2048.0 5.92 4.63 1.14 -0.50 -5.10
+2055.0 6.32 4.05 1.09 1.09 -4.59
+unseen 3 2041 2053
+curb <shoulder none <drive ydash >drive none >parking curb
+2055.0 6.32 4.05 1.10 -2.00 -4.59
+2065.0 6.38 3.96 1.30 -2.04 -4.45
+2070.0 6.34 3.93 1.28 -2.07 -4.46
+2078.0 6.20 3.88 1.09 -2.12 -4.61
+2100.0 5.56 3.15 0.33 -2.80 -5.35
+curb <parking none <drive ydash >drive none >parking curb
+2100.0 5.56 3.15 0.33 -2.80 -5.35
+2113.0 5.36 3.08 0.17 -2.82 -5.54
+2129.0 5.30 3.05 0.04 -2.85 -5.64
+2184.0 5.21 2.94 0.02 -2.96 -5.62
+2207.0 5.32 2.90 -0.03 -3.00 -5.61
+unseen 2 2179 2207
+curb <shoulder none <drive yy >drive none >shoulder curb
+2207.0 5.32 2.90 -0.03 -3.00 -5.61
+2215.0 5.41 2.90 0.14 -3.00 -5.62
+curb <shoulder none <drive yy >drive none >shoulder curb
+2236.5 5.42 2.90 0.04 -3.00 -5.80
+2244.0 5.43 2.90 0.00 -3.00 -5.72
+curb <parking none <drive ydash >drive none >parking curb
+2244.0 5.43 2.90 0.00 -3.00 -5.72
+2256.0 5.41 2.90 0.00 -3.00 -5.63
+2293.0 5.35 2.90 -0.05 -3.00 -5.65
+2316.0 5.41 2.90 0.01 -3.00 -5.65
+2340.0 5.45 2.90 -0.04 -3.00 -5.72
+2368.0 5.34 2.90 0.02 -3.00 -5.63
+curb <shoulder none <drive ydash >drive none >parking curb
+2368.0 5.34 2.90 0.02 -3.00 -5.63
+2396.0 5.34 2.90 -0.10 -3.00 -5.72
+unseen 2 2376 2396
+curb <shoulder none <drive yy >drive none >shoulder curb
+2396.0 5.34 2.90 -0.10 -3.00 -5.72
+2408.0 5.40 2.90 -0.14 -3.00 -5.74
+note 0 1974 no center line; parked cars stand at both curbs
+stop > 794.1/794.1 0.0 -4.8
+stop < 817.2/817.2 4.7 -0.1
+stop > 1401.7/1401.7 -0.2 -4.8
+stop < 1426.1/1426.1 3.9 -0.1
+note 1975 1997 no photo shows arrows; the lane beside the center line turns left
+stop > 1997.2/1998.8 3.4 -3.1
+walk 1999.4/2002.0 8.1 -3.1
+walk 2026.7/2029.8 4.1 -7.3
+stop < 2030.6/2032.0 4.1 -3.2
+stop > 2215.2/2215.2 0.0 -4.9
+stop < 2236.2/2236.2 4.8 0.1
+stop > 2408.0/2408.0 -0.3 -5.0

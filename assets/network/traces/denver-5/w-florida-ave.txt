@@ -13,3 +13,90 @@ map 824 1601 <bike <drive center:left >drive >bike
 map 1601 1641 <bike <drive >drive:left >drive >bike
 map 1641 1682 <bike <drive <drive:left >drive >bike
 map 1682 2269 <bike <drive center:left >drive >bike
+walk 9.3/11.9
+stop < 12/14
+14.5 59 curb <drive:right solid@4.4 <drive solid@1.5/1.3 <drive:left yy@-1.4/-1.7 >drive dash@-4.5 >drive curb
+59 75 curb <drive:right none@4.3/4.7 <drive none@1.3/1.6 <drive:left yy@-1.7 >drive none@-4.5 >drive curb
+75 88 curb <drive:right none@4.7/5 <drive none@1.6/2 <drive:left yy@-1.7 >drive none@-4.5 >shoulder curb
+88 115 curb <bike dots@5.1/4.8 <drive yturn@2/1.7 center yturn@-1.6/-1.2 >drive none@-4.5 >shoulder curb
+note 14 115 the outer lane toward Federal's far side ends without a line; a shared lane until the bike lane begins at 115
+115 120 curb <bike dots@4.8 <drive yturn@1.7 center yturn@-1.2 >drive dots@-4.4 >bike curb
+120 133 curb <bike solid@4.7 <drive yturn@1.6 center yturn@-1.2 >drive dots@-4.4 >bike curb
+133 186 curb <bike solid@4.5/4.4 <drive yturn@1.5/1.3 center yturn@-1.2 >drive solid@-4.4 >bike curb
+yield > 183.2
+walk 202.5/203.2
+yield < 213.8
+note 183 214 the crosswalk and its yield lines were painted after 2022; from Esri's photo of September 6, 2025
+205 320 curb <bike solid@4.4 <drive yturn@1.4 center yturn@-1.3 >drive solid@-4.4 >bike curb
+320 335 curb <bike solid@4.4 <drive yturn@1.5 center yturn@-1.3 >drive dots@-4.4 >bike curb
+335 343.5 curb <bike solid@4.4 <drive yy@1.5 center yturn@-1.3 >drive solid@-4.4 >bike curb
+343.5 364 curb <bike solid@4.4/4.2 <drive yy@1.4/1.2 >drive:left none@-1.4 >drive solid@-4.4/-4.6 >bike curb
+364 381 curb <bike solid@4.2/4 <drive yy@1.2/.9 >drive:left solid@-1.5/-1.9 >drive solid@-4.6/-4.9 >bike curb
+stop > 382.2
+walk 386
+walk 402.7/400.9
+stop < 406.1
+406.5 422 curb <bike solid@5.2 <drive solid@1.8 <drive:left yy@-1.1/-1.4 >drive solid@-4.5 >bike curb
+422 440 curb <bike solid@5.1 <drive none@1.7 <drive:left yy@-1.4 >drive solid@-4.6 >bike curb
+440 480 curb <bike solid@5 <drive yturn@1.6 center yturn@-1.5 >drive solid@-4.7 >bike curb
+480 497 curb <bike solid@4.9 <drive yturn@1.5 center yturn@-1.5 >drive dots@-4.7 >bike curb
+497 584 curb <bike solid@4.8/4.5 <drive yturn@1.5/1.2 center yturn@-1.6/-1.9 >drive solid@-4.7/-4.9 >bike curb
+601.5 629 curb <bike solid@4.3 <drive yturn@1.4 center yturn@-1.8 >drive solid@-4.8 >bike curb
+643.5 708 curb <bike solid@4.3 <drive yturn@1.4 center yturn@-1.9 >drive solid@-4.9 >bike curb
+720 742 curb <bike solid@4.3 <drive yturn@1.4 center yturn@-2 >drive solid@-5 >bike curb
+742 752 curb <bike dots@4.3 <drive yy@1.3 center yturn@-2 >drive solid@-5 >bike curb
+752 765 curb <bike solid@4.4 <drive yy@1.4 >drive:left none@-1.8/-1.6 >drive solid@-5/-4.8 >bike curb
+765 780 curb <bike solid@4.5/4.9 <drive yy@1.5/1.8 >drive:left solid@-1.5/-1.2 >drive solid@-4.8/-4.3 >bike curb
+stop > 780.8/782.8
+walk 783.3/785.6
+walk 801.9/799.8
+stop < 805.3/803.8
+805.5 821 curb <bike solid@5.6 <drive solid@2.5/2.3 <drive:left yy@-.6/-1 >drive dots@-5.1 >bike curb
+821 831 curb <bike solid@5.5 <drive none@2.2 <drive:left yy@-1/-1.2 >drive solid@-5.2 >bike curb
+831 886 curb <bike solid@5.4/5.2 <drive yturn@2.1/1.7 center yturn@-1.3/-2.1 >drive solid@-5.3/-5.7 >bike curb
+902.5 983 curb <bike solid@5.2/5.1 <drive yturn@1.6 center yturn@-2.1/-2.3 >drive solid@-5.7/-5.8 >bike curb
+1002.5 1080 curb <bike solid@5.1/5.5 <drive yturn@1.5/1.9 center yturn@-2.2/-1.9 >drive solid@-5.8/-5.5 >bike curb
+1101 1106 curb <bike solid@5.7 <drive yturn@2 center yturn@-1.7 >drive dots@-5.4 >bike curb
+1106 1124 curb <bike dots@5.7 <drive yturn@2 center yturn@-1.7 >drive dots@-5.4 >bike curb
+1124 1185 curb <bike solid@5.7 <drive yturn@2.1 center yturn@-1.8 >drive solid@-5.4 >bike curb
+1204.5 1270 curb <bike solid@5.7 <drive yturn@2.1 center yturn@-1.8 >drive solid@-5.3 >bike curb
+1289.5 1321 curb <bike solid@5.7 <drive yturn@2 center yturn@-1.7 >drive solid@-5.3 >bike curb
+1321 1342 curb <bike dots@5.6 <drive yturn@2 center yturn@-1.8 >drive solid@-5.3 >bike curb
+1342 1357 curb <bike solid@5.6 <drive yturn@2 center yturn@-1.8 >drive solid@-5.3 >bike curb
+1375.5 1409 curb <bike solid@5.6 <drive yturn@2 center yturn@-1.8 >drive solid@-5.4 >bike curb
+1409 1428 curb <bike solid@5.6 <drive yturn@1.9 center yturn@-1.8 >drive dots@-5.5 >bike curb
+1428 1453 curb <bike solid@5.6 <drive yturn@1.9 center yturn@-1.8 >drive solid@-5.4 >bike curb
+1473 1549 curb <bike solid@5.5 <drive yturn@1.9 center yturn@-1.7 >drive solid@-5.4 >bike curb
+1556 1569 curb <bike solid@5.5 <drive yturn@1.8 center yturn@-1.7 >drive solid@-5.4 >bike curb
+1569 1596 curb <bike dots@5.5 <drive yturn@1.6/1.2 center yturn@-1.8/-2.1 >drive solid@-5.4 >bike curb
+1596 1612 curb <bike solid@5.4 <drive yy@1.2/1 >drive:left none@-2.2 >drive solid@-5.4 >bike curb
+1612 1628 curb <bike solid@5.4 <drive yy@1/.8 >drive:left solid@-2.2/-2.1 >drive solid@-5.3 >bike curb
+stop > 1629.7/1628.5
+walk 1633.3/1631
+walk 1650.1
+stop < 1653.8/1652.9
+1654 1670 curb <bike solid@4.5 <drive solid@1.2/1.4 <drive:left yy@-1.7 >drive dots@-4.8 >bike curb
+1670 1686 curb <bike solid@4.5 <drive none@1.4 <drive:left yy@-1.6 >drive dots@-4.7 >bike curb
+1686 1691 curb <bike solid@4.6 <drive none@1.5 <drive:left yy@-1.5 >drive solid@-4.6 >bike curb
+1691 1716 curb <bike solid@4.6 <drive yturn@1.5 center yturn@-1.4 >drive solid@-4.6 >bike curb
+1734 1799 curb <bike solid@4.5/4.4 <drive yturn@1.4 center yturn@-1.6/-1.8 >drive solid@-4.7/-4.8 >bike curb
+1812.5 1860 curb <bike solid@4.3 <drive yturn@1.3 center yturn@-1.8 >drive solid@-4.9 >bike curb
+1860 1870 curb <bike dots@4.3 <drive yturn@1.3 center yturn@-1.8 >drive solid@-4.9 >bike curb
+1870 1877 curb <bike solid@4.3 <drive yturn@1.3 center yturn@-1.8 >drive solid@-4.9 >bike curb
+1892 1904 curb <bike solid@4.3 <drive yturn@1.3 center yturn@-1.8 >drive solid@-4.9 >bike curb
+1904 1922 curb <bike solid@4.3 <drive yturn@1.3 center yturn@-1.8 >drive dots@-4.9 >bike curb
+stop > 1910 1.4/-5.8
+walk 1928/1923.8
+stop < 1937.9 5/-1.8
+1922 1957 curb <bike solid@4.3 <drive yturn@1.3 center yturn@-1.8 >drive solid@-4.9 >bike curb
+1973 2038 curb <bike solid@4.2 <drive yturn@1.3 center yturn@-1.9 >drive solid@-4.9 >bike curb
+2060 2092 curb <bike solid@4.2 <drive yturn@1.2 center yturn@-1.9 >drive solid@-4.9 >bike curb
+2092 2109 curb <bike dots@4.3 <drive yturn@1.2 center yturn@-1.9 >drive solid@-4.9 >bike curb
+2109 2126.5 curb <bike solid@4.3 <drive yturn@1.2 center yturn@-1.9 >drive solid@-4.9 >bike curb
+2149 2171 curb <bike solid@4.2 <drive yturn@1.2 center yturn@-1.9 >drive solid@-4.9 >bike curb
+2171 2188 curb <bike solid@4.2 <drive yturn@1.2 center yturn@-1.9 >drive dots@-5 >bike curb
+2188 2215 curb <bike solid@4.2 <drive yturn@1.2 center yturn@-2 >drive solid@-5 >bike curb
+2232 2269 curb <bike solid@4.2/4.4 <drive yturn@1.1/1.3 center yturn@-2.1/-1.9 >drive solid@-5/-4.7 >bike curb
+shift 320 820 -0.05
+shift 860 1640 -0.15
+shift 1660 2269 -0.3

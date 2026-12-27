@@ -2,3 +2,6 @@ street South Raritan Street
 line 39.6958397,-105.0087245 39.6962698,-105.0087217 39.6964050,-105.0087200 39.6964863,-105.0087183 39.6965573,-105.0087160 39.6966229,-105.0087133 39.6966915,-105.0087096
 trips 9
 map 0 95 <parking <drive >drive >parking
+5 10 curb <shoulder none@2.7 <drive none@-.2 >drive none@-3.3 >shoulder curb
+10 80 curb <parking none@2.7 <drive none@-.2 >drive none@-3.2 >parking curb
+80 88 curb <shoulder none@2.9 <drive none@0 >drive none@-3 >shoulder curb

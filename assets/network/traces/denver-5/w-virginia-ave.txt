@@ -2,3 +2,14 @@ street West Virginia Avenue
 line 39.7075591,-105.0014783 39.7075597,-105.0009329 39.7075591,-105.0000452 39.7075593,-104.9995297 39.7075588,-104.9992573
 trips 54
 map 0 190 <parking <drive >drive >parking
+note 0 8 the junction with South Lipan Street
+10.5 32.5 curb <parking none@3.7 <drive yy@-.5 >drive none@-4.2 >parking curb
+32.5 60 curb <parking none@3.7 <drive ydash@-.5 >drive none@-4.2 >parking curb
+60 80 curb <parking none@3.7 <drive ydash@-.5 >drive none@-4.2 >shoulder curb
+80 88 curb <parking none@3.7 <drive ydash@-.5 >drive none@-4.2 >parking curb
+88 108 curb <shoulder none@3.7 <drive ydash@-.5 >drive none@-4.2 >parking curb
+108 168 curb <parking none@3.7 <drive ydash@-.6 >drive none@-4.3 >parking curb
+168 176 curb <parking none@3.7 <drive yy@-.6 >drive none@-4.3 >parking curb
+176 183 curb <shoulder none@3.7 <drive yy@-.6 >drive none@-4.3 >shoulder curb
+stop > 183.6 -.8/-6.4
+walk 186.9
