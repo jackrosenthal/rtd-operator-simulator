@@ -361,6 +361,25 @@ impl Street {
         Ok([row[first], row[last + 1]])
     }
 
+    /// Whether section `k` has lanes which lead one way.
+    fn leads(&self, k: usize, along: bool) -> bool {
+        let lanes = &self.sections[k].lanes;
+        lanes
+            .iter()
+            .any(|l| travel(l.kind) && l.along == Some(along))
+    }
+
+    /// Stations between which the lanes that lead `way` go on from section `k`.
+    fn run(&self, k: usize, way: bool) -> (f64, f64) {
+        let ends = |j: &usize| !self.leads(*j, way);
+        let before = (0..k).rev().find(ends);
+        let after = (k + 1..self.sections.len()).find(ends);
+        (
+            before.map_or(f64::NEG_INFINITY, |j| self.sections[j + 1].from()),
+            after.map_or(f64::INFINITY, |j| self.sections[j - 1].to()),
+        )
+    }
+
     /// Whether the lanes at `s` are traced, or cross a junction.
     fn covers(&self, s: f64) -> bool {
         let k = self.sections.partition_point(|x| x.to() < s);
@@ -972,13 +991,22 @@ struct Laid {
 }
 
 fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
+    let e = &roads.edges[piece.edge as usize];
+    let ways = |f: bool| {
+        let mut lanes = e.attr.lanes.iter();
+        lanes.any(|l| travel(l.kind) && l.forward == f)
+    };
+    let both = ways(true) && ways(false);
+    let way = leads(e, piece.along);
     let parts = shares(street, piece.span);
     let longest = parts
         .iter()
+        .filter(|x| way.is_none_or(|w| street.leads(x.0, w)))
         .max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)));
     let mid = f64::midpoint(piece.span.0, piece.span.1);
     let k = match longest {
         Some(x) => x.0,
+        None if !parts.is_empty() => return None,
         None => {
             // Inside a junction, the turn lanes have ended.
             let k = street.sections.partition_point(|x| x.to() < mid);
@@ -987,22 +1015,18 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
                 .into_iter()
                 .flatten()
                 .filter(|&k| k < street.sections.len());
-            sides.min_by_key(|&k| street.sections[k].lanes.len())?
+            // Beyond the junction, the street may lack one direction.
+            let lacks = |k: usize| match way {
+                Some(w) => !street.leads(k, w),
+                None => both && !(street.leads(k, true) && street.leads(k, false)),
+            };
+            sides.min_by_key(|&k| (lacks(k), street.sections[k].lanes.len()))?
         }
     };
     let sec = &street.sections[k];
-    let e = &roads.edges[piece.edge as usize].attr;
-    let ways = |f: bool| e.lanes.iter().any(|l| travel(l.kind) && l.forward == f);
-    let traced = |f: bool| {
-        sec.lanes
-            .iter()
-            .any(|l| travel(l.kind) && l.along == Some(f))
-    };
-    let both = ways(true) && ways(false);
+    let traced = |f: bool| street.leads(k, f);
     // A trace may hold only the other half.
-    if leads(&roads.edges[piece.edge as usize], piece.along)
-        .is_some_and(|way| traced(!way) && !traced(way))
-    {
+    if way.is_some_and(|w| traced(!w) && !traced(w)) {
         return None;
     }
     // One half of a divided street.
@@ -1029,9 +1053,14 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
     s.extend(rows.filter(|&&x| x > from + 0.5 && x < to - 0.5));
     s.sort_by(f64::total_cmp);
     s.dedup_by(|b, a| *b - *a < 0.5 && *b != to);
+    // Past the last lanes of a half, the lines would lead across to the other.
+    let run = match way {
+        Some(w) if traced(w) => street.run(k, w),
+        _ => (f64::NEG_INFINITY, f64::INFINITY),
+    };
     let at: Vec<Vec<f64>> = s
         .iter()
-        .map(|&s| street.borders(k, s)[first..=last + 1].to_vec())
+        .map(|&s| street.borders(k, s.clamp(run.0, run.1))[first..=last + 1].to_vec())
         .collect();
     let width = |i: usize| {
         let sum: f64 = at.iter().map(|r| (r[i] - r[i + 1]).max(0.0)).sum();
