@@ -19,6 +19,7 @@ pub mod kit;
 pub mod lamplight;
 pub mod landmarks;
 mod letters;
+mod mall;
 pub mod markings;
 pub mod median;
 pub mod names;

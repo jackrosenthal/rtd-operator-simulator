@@ -2,7 +2,7 @@
 
 use rtd_render::{Mapping, Material, MaterialId, Shading, Surface, Uploader, kelvin, srgb};
 
-use crate::{fracture, paving};
+use crate::{fracture, mall, paving};
 
 /// sRGB value of 1 / 1.6.
 pub const VERGE_SHADE: f32 = 0.808;
@@ -21,8 +21,7 @@ pub struct GroundMaterials {
     /// Concrete of yards.
     pub slabs: MaterialId,
     pub pavers: MaterialId,
-    /// Granite of 16th Street; see [`crate::paving::uv`].
-    pub mall: MaterialId,
+    pub mall: mall::Materials,
     /// Granite around Union Station; see [`crate::stations::plaza::paved`].
     pub station: MaterialId,
     /// Banded pavers around the bus concourse's pavilions; see
@@ -124,7 +123,7 @@ const TIE_WOOD: u32 = 0x4f4338;
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 27] {
+    pub fn decals(&self) -> [MaterialId; 28] {
         [
             self.ties,
             self.wood_ties,
@@ -137,6 +136,7 @@ impl GroundMaterials {
             self.turf,
             self.soil,
             self.warning,
+            self.mall.domes,
             self.red_lane,
             self.green_lane,
             self.brick,
@@ -227,10 +227,7 @@ impl GroundMaterials {
             yard: lot(false),
             slabs: up.add_material(&Material::surface(Surface::ConcreteRoad)),
             pavers: world(Surface::GranitePavers, None),
-            mall: up.add_material(&Material {
-                roughness: 0.72,
-                ..Material::image(up.create_image(paving::granite()))
-            }),
+            mall: mall::Materials::new(up),
             station: {
                 let [color, normal] = crate::landmarks::paving();
                 up.add_material(&Material {
