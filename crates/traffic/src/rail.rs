@@ -1544,11 +1544,17 @@ impl Traffic {
                 continue;
             }
             let reach = t.speed * t.speed / 1.2 + 250.0;
+            // Two trains would wait for each other for good if the second took
+            // a switch before the first asked.
+            let others = rail.trains.iter().filter(|o| o.who != t.who);
+            let ahead = others
+                .filter_map(|o| tail_on(o, &t.track, t.x, t.x + reach))
+                .fold(t.x + reach, f64::min);
             let first = t.track.signals.partition_point(|s| s.0 < t.x);
             let mut wanted: Vec<(Lock, bool)> = Vec::new();
             for k in first..t.track.signals.len() {
                 let (from, _) = t.track.signals[k];
-                if from > t.x + reach {
+                if from > ahead {
                     break;
                 }
                 let to = t.track.signals.get(k + 1).map_or(f64::INFINITY, |s| s.0);
