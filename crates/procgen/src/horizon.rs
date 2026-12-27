@@ -1106,7 +1106,31 @@ fn standing(g: &Grid<u8>, i: i64, j: i64) -> u8 {
 
 /// Adds the light of lamps, by the kinds of roads.
 fn lit(mut squares: Vec<Grid<u8>>, roads: &RoadGraph) -> Vec<Grid<u8>> {
+    /// Cells across a block in which roofs count.
+    const YARD: usize = 8;
     squares.par_iter_mut().for_each(|g| {
+        let across = g.width / YARD;
+        let mut roofs = vec![0u16; across * g.height / YARD];
+        for (k, _) in (g.values.iter().enumerate()).filter(|(_, v)| **v >= metro::DARK_ROOF) {
+            roofs[k / g.width / YARD * across + k % g.width / YARD] += 1;
+        }
+        // Mountain and prairie roads are dark.  Main roads stay lit past parks.
+        let settled = |at: DVec2, class: RoadClass| {
+            let reach = match class {
+                RoadClass::Motorway => return true,
+                RoadClass::Trunk | RoadClass::Primary | RoadClass::Secondary => 2,
+                _ => 1,
+            };
+            let mid = ((at - g.corner) / (g.cell * YARD as f64))
+                .floor()
+                .as_ivec2();
+            let around = |v: i32, n: usize| {
+                (v - reach).clamp(0, n as i32) as usize..(v + reach + 1).clamp(0, n as i32) as usize
+            };
+            let rows = around(mid.y, roofs.len() / across);
+            let found = rows.flat_map(|j| &roofs[j * across..][around(mid.x, across)]);
+            i32::from(found.sum::<u16>()) >= 8 * reach
+        };
         let mut light = vec![0f32; g.values.len()];
         let size = DVec2::new(g.width as f64, g.height as f64) * g.cell;
         let near = |e: &&RoadEdge| {
@@ -1115,6 +1139,7 @@ fn lit(mut squares: Vec<Grid<u8>>, roads: &RoadGraph) -> Vec<Grid<u8>> {
                 p.cmpge(DVec2::ZERO).all() && p.cmplt(size).all()
             })
         };
+        let lamps = |e| lamps(e).into_iter().filter(move |l| settled(l.0, e.class));
         for (at, bright) in roads.edges.iter().filter(near).flat_map(lamps) {
             let q = (at - g.corner) / g.cell - 0.5;
             let low = q.floor();
