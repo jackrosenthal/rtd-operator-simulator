@@ -98,6 +98,12 @@ fn start(line: &[[f32; 2]]) -> Vec2 {
 }
 
 impl Wall {
+    pub(super) fn distance(&self, p: Vec2) -> f32 {
+        let pieces = self.line.windows(2);
+        let far = pieces.map(|w| crate::kit::segment(p, w[0].into(), w[1].into()).0);
+        far.fold(f32::MAX, f32::min)
+    }
+
     pub(super) fn start(&self) -> Vec2 {
         start(&self.line)
     }

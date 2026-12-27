@@ -30,7 +30,9 @@ pub(super) fn build(s: &mut Site) {
     let tile = s.input.tile;
     for l in &tile.lines {
         let Some(path) = path(l) else { continue };
-        if l.kind == LineKind::Wall && crate::stations::freeride::beds(&path) {
+        if l.kind == LineKind::Wall
+            && (crate::stations::freeride::beds(&path) || super::grounds::walled(&path))
+        {
             continue;
         }
         if l.kind == LineKind::PowerLine {

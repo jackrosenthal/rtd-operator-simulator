@@ -383,6 +383,18 @@ pub(crate) fn stands_for(outline: &[Vec2]) -> bool {
     gone.copied().any(|p| contains(outline, p.into()))
 }
 
+/// Whether a known wall runs beside a whole wall of the map.
+pub(super) fn walled(path: &[Vec3]) -> bool {
+    let beside = |p: Vec2| {
+        KNOWN
+            .iter()
+            .flat_map(|k| &k.wall)
+            .any(|w| w.distance(p) < 2.5)
+    };
+    let mut points = path.windows(2).flat_map(|w| [w[0], w[0].midpoint(w[1])]);
+    points.all(|p| beside(p.truncate())) && path.last().is_some_and(|p| beside(p.truncate()))
+}
+
 /// Whether paving or a bed covers a place, so that no grass grows there.
 pub(crate) fn covers(at: DVec2) -> bool {
     let at = at.as_vec2();
