@@ -84,12 +84,13 @@ const PLANTERS: [(f32, i32); 8] = [
 ];
 const PLANTER: f32 = 36.0;
 /// Extent of a restaurant's tables behind a rail, and the umbrellas' color.
+/// The map's walks pass between the western ones and the station.
 type Patio = ([f32; 2], [f32; 2], u32);
 const WEST: [Patio; 4] = [
-    ([-79.0, -66.5], [13.9, 17.6], 0x6c7073),
-    ([-59.5, -49.5], [13.9, 17.6], 0x6c7073),
-    ([-46.0, -38.5], [13.9, 17.6], 0xe6dfd0),
-    ([-37.4, -26.5], [18.2, 26.8], 0x9cc22e),
+    ([-79.0, -66.5], [14.3, 18.0], 0x6c7073),
+    ([-59.5, -49.5], [14.3, 18.0], 0x6c7073),
+    ([-46.0, -38.5], [14.3, 18.0], 0xe6dfd0),
+    ([-37.4, -31.6], [18.2, 26.8], 0x9cc22e),
 ];
 const EAST: [Patio; 2] = [
     ([39.0, 48.4], [13.4, 18.6], 0xe8c53a),
@@ -175,7 +176,9 @@ pub fn solids(surface: &TileSurface) -> Vec<Obstacle> {
     let roofed = (PERGOLA[0], [PERGOLA[1][0] + 0.6, PERGOLA[1][1]]);
     let patios = WEST.into_iter().chain(EAST).chain([MIDDLE]);
     for (along, deep) in patios.map(|p| (p.0, p.1)).chain([roofed]) {
-        for rail in rails(along, deep) {
+        // Passersby stay out of the open side too.
+        let open = along.map(|u| [u, deep[0]]);
+        for rail in rails(along, deep).into_iter().chain([open]) {
             add(Barrier, rail, 0.03, 0.98);
         }
     }
