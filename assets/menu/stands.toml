@@ -51,6 +51,12 @@ garage = "Mariposa"
 at = [39.726966, -105.004102]
 bearing = 160
 
+# The empty pavement south of the concrete, as in Esri World Imagery of October 2025.
+[[stand]]
+garage = "via"
+at = [40.027010, -105.212286]
+bearing = 90
+
 # The storage tracks west of the shop.
 [[stand]]
 garage = "Elati"
