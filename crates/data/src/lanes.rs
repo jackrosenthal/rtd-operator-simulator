@@ -24,7 +24,7 @@ use crate::osm::Osm;
 use crate::parked::Parked;
 use crate::pavement::{self, Shapes};
 use crate::roads::{Roads, RoadsExt};
-use crate::{paving, shoulders, traced};
+use crate::{paving, shoulders};
 
 const REVIEWED: &str = include_str!("../../../assets/network/lane-corrections.toml");
 const SURVEYED: &str = include_str!("../../../assets/network/lanes-surveyed.tsv");
@@ -271,7 +271,6 @@ pub fn fingerprint(data: &Path) -> Result<String> {
         shoulders::STRETCHES,
         paving::REVIEWED,
         build::REALIGNED,
-        traced::FITS,
     ]
     .map(|t| {
         let mut h = std::hash::DefaultHasher::new();

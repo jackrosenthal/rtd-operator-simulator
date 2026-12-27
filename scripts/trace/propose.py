@@ -50,6 +50,21 @@ def _paint_at(s, lines, curbs, medians):
     return tuple(j for _, j in keep)
 
 
+def _recolor(lines, strokes):
+    """Bright yellow paint may show as white."""
+    yellow = [q for q in strokes if q["yellow"]]
+    for q in lines:
+        length = q["s"][-1] - q["s"][0]
+        shared = 0
+        for y in yellow:
+            lo, hi = max(q["s"][0], y["s"][0]), min(q["s"][-1], y["s"][-1])
+            mid = (lo + hi) / 2
+            apart = np.interp(mid, q["s"], q["o"]) - np.interp(mid, y["s"], y["o"])
+            if hi > lo and abs(apart) < 0.25:
+                shared += hi - lo
+        q["yellow"] = q["yellow"] or shared > 0.25 * length
+
+
 def _runs(keys):
     """Stretches with the same key.  Short ones join a neighbor."""
     runs = []
@@ -99,7 +114,7 @@ def _lanes(borders, widths, mapped):
             out.append("center" if w > 2.4 else f"{way}shoulder")
         elif w < 1.15:
             out.append(f"{way}shoulder")
-        elif w < 2.2 and (outer or "solid" in borders[i : i + 2]):
+        elif w < (2.5 if outer else 2.2) and (outer or "solid" in borders[i : i + 2]):
             out.append(f"{way}bike")
         elif outer and w < 3 and any("parking" in m for m in mapped):
             out.append(f"{way}parking")
@@ -111,9 +126,15 @@ def _lanes(borders, widths, mapped):
 def propose(street):
     flat = streets.flat(street)
     n = int(flat.len)
-    lines = [
-        q for q in flat.strokes if q["painted"] >= 8 and q["strength"] >= 11 and q["duty"] >= 0.17
-    ]
+
+    def real(q):
+        newer = any(a <= q["s"].mean() <= b for a, b in street.newer)
+        dashed = 0.17 <= q["duty"] < 0.55 and q["s"][-1] - q["s"][0] > 35
+        least = 11 if newer else 18 if q["yellow"] or dashed else 28
+        return q["painted"] >= 8 and q["strength"] >= least and q["duty"] >= 0.17
+
+    lines = [q for q in flat.strokes if real(q)]
+    _recolor(lines, flat.strokes)
     curbs, medians = _across(flat)
     width = np.array([c[0] - c[1] if c else np.nan for c in curbs])
     usual = np.full(n, np.nan)
@@ -147,12 +168,21 @@ def propose(street):
         mapped = next((m[2] for m in street.map if m[0] <= mid <= m[1]), [])
         lanes = _lanes(borders, (at[:-1] - at[1:]).mean(1), mapped)
         text = f"{a} {b}"
+        # Parked cars stand beside the lane without a line.
+        wide = at[:-1] - at[1:]
+        parked = [j in (0, len(lanes) - 1) and wide[j].mean() > 4.8 for j in range(len(lanes))]
+        parked = parked if any("parking" in m for m in mapped) else [False] * len(lanes)
         for j, border in enumerate(borders):
             text += f" {border}"
             if border != "curb" or 0 < j < len(borders) - 1:
                 p, q = at[j]
                 text += f"@{p:.1f}" if abs(p - q) < 0.3 else f"@{p:.1f}/{q:.1f}"
-            if j < len(lanes):
+            if j < len(lanes) and parked[j]:
+                way = lanes[j][0]
+                first, then = ("parking", "drive") if j == 0 else ("drive", "parking")
+                p = at[j] - 2.3 if j == 0 else at[j + 1] + 2.3
+                text += f" {way}{first} none@{p[0]:.1f}/{p[1]:.1f} {way}{then}"
+            elif j < len(lanes):
                 text += f" {lanes[j]}"
         out.append(text)
     return out

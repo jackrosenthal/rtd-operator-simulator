@@ -42,6 +42,9 @@ on top are meters along the street.  Numbers on the side are meters from the
 line of the street, positive to the left, i.e., up.  Use `--each 55` for a
 closer look.
 
+`rtd-data build --traces assets/network/traces` lays changed traces without
+compiling the program again.
+
 ## Rows
 
 ```

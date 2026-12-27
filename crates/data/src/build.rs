@@ -54,6 +54,7 @@ pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways
 pub struct Options {
     pub bbox: Option<Bounds>,
     pub tiles: bool,
+    pub traces: Option<PathBuf>,
 }
 
 struct Timer(Instant);
@@ -2150,11 +2151,13 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     close_dam(&mut osm);
     t.lap("OpenStreetMap and elevation");
 
+    let traces = traced::text(opt.traces.as_deref())?;
     let key = format!(
-        "{GRAPH_VERSION} {key} {timetable} {} {} {:?}",
+        "{GRAPH_VERSION} {key} {timetable} {} {} {:?} {}",
         layers::fingerprint(&sources, &["denver-signals", "denver-transit-lanes"]),
         lanes::fingerprint(data)?,
         opt.bbox,
+        traced::fingerprint(&traces),
     );
     let (mut roads, rails): (Roads, Rails) = cached(data, "graph.bin", &key, || {
         let signals: Vec<DVec2> = layers::read(&sources, "denver-signals")?
@@ -2194,7 +2197,10 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         measured.restore(&mut roads);
         let graph = pack_roads(&roads);
         whole::lay(&mut roads, &graph, &outlines, &osm, &placed()?);
-        info!("{:.1} km of traced streets", traced::lay(&mut roads)? / 1e3);
+        info!(
+            "{:.1} km of traced streets",
+            traced::lay(&mut roads, &traces)? / 1e3
+        );
         let platforms = busways::build(&mut roads, &stations(&feed));
         info!("{platforms} platforms beside center-running bus lanes");
         info!(

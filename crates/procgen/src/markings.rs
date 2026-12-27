@@ -1672,7 +1672,7 @@ fn edge(
     }
 
     // Half of the double yellow line between bus lanes in the middle.
-    if r.one_way && has_middle_bus(e) {
+    if r.one_way && e.traced.is_none() && has_middle_bus(e) {
         let i = if e.lanes[0].forward {
             0
         } else {

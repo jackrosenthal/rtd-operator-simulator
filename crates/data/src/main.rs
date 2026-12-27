@@ -107,6 +107,10 @@ struct BuildArgs {
     /// Build the network and graphs, but not the tiles.
     #[arg(long)]
     skip_tiles: bool,
+    /// Read the traces of streets from a folder laid out as
+    /// `assets/network/traces`, instead of those in the program.
+    #[arg(long, value_name = "FOLDER")]
+    traces: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -175,6 +179,7 @@ fn main() -> Result<()> {
             .bbox
             .map(|v| (geo::project(v[0], v[1]), geo::project(v[2], v[3]))),
         tiles: !b.skip_tiles,
+        traces: b.traces,
     };
     match cli.command {
         Command::Fetch(f) => sources::fetch(&data, f.refresh),

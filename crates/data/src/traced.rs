@@ -1,7 +1,10 @@
 //! Lays streets as traced from aerial photos.  See "Traces" in
 //! `docs/ARCHITECTURE.md` for the files.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -16,7 +19,28 @@ use crate::geom;
 use crate::measured::move_node;
 use crate::roads::{Edge, Roads};
 
-pub const FITS: &str = include_str!(concat!(env!("OUT_DIR"), "/traces.txt"));
+#[path = "join.rs"]
+mod join;
+
+const FITS: &str = include_str!(concat!(env!("OUT_DIR"), "/traces.txt"));
+
+/// All traces, from the program or from a folder.
+pub fn text(folder: Option<&Path>) -> Result<Cow<'static, str>> {
+    let Some(folder) = folder else {
+        return Ok(FITS.into());
+    };
+    let mut all = String::new();
+    for f in join::fits(folder)? {
+        all.push_str(&join::entry(folder, &f)?);
+    }
+    Ok(all.into())
+}
+
+pub fn fingerprint(text: &str) -> String {
+    let mut h = DefaultHasher::new();
+    text.hash(&mut h);
+    format!("{:x}", h.finish())
+}
 
 /// Longest place between two sections which the lanes cross, e.g., a junction,
 /// in meters.
@@ -372,7 +396,7 @@ impl Street {
                 let sec = self.sections.last_mut().context("a row before its lanes")?;
                 ensure!(v.len() == sec.paint.len() + 1, "one number for each line");
                 ensure!(sec.s.last().is_none_or(|&s| v[0] > s), "rows go forward");
-                ensure!(v[1..].is_sorted_by(|a, b| a + 0.05 >= *b), "lines cross");
+                ensure!(v[1..].is_sorted_by(|a, b| a + 0.1 >= *b), "lines cross");
                 sec.s.push(v[0]);
                 sec.at.push(v[1..].to_vec());
             }
@@ -686,11 +710,8 @@ fn dress(roads: &Roads, street: &Street, piece: Piece) -> Option<Laid> {
 }
 
 /// Lays the traced streets, and returns their length in meters.
-pub fn lay(roads: &mut Roads) -> Result<f64> {
-    lay_all(roads, &read(FITS)?)
-}
-
-fn lay_all(roads: &mut Roads, streets: &[Street]) -> Result<f64> {
+pub fn lay(roads: &mut Roads, text: &str) -> Result<f64> {
+    let streets = read(text)?;
     let mut laid: Vec<(usize, Laid)> = Vec::new();
     for (i, street) in streets.iter().enumerate() {
         let found = pieces(roads, street);
