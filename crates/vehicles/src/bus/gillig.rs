@@ -466,13 +466,21 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
         window_band(b, &p.skin, false, z, &[[2.54, 9.92]]);
     }
     if b.detail > 0.35 {
-        // Fuel, coolant, and service doors with latches.
+        // Fuel, coolant, and service doors with latches.  No photo shows where
+        // the short bus has the one which its rear door leaves no room for.
         for (p, s, z, w, h) in [
             (&right, l - 1.92, 0.72, 0.30, 0.20),
-            (&right, spec.axles[1].offset - 1.25, 0.72, 0.32, 0.20),
             (&right, l - 0.72, 0.62, 0.24, 0.14),
             (&left, 1.02, 1.02, 0.18, 0.14),
-        ] {
+        ]
+        .into_iter()
+        .chain((l > 10.0).then_some((
+            &right,
+            spec.axles[1].offset - 1.25,
+            0.72,
+            0.32,
+            0.20,
+        ))) {
             b.set(Mat::Paint, 0xffffff);
             b.sheet(
                 p,
@@ -929,7 +937,13 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
             );
             let sp = shell.side_patch(side < 0.0);
             let s2 = spec.axles[1].offset;
-            for s in [1.68, s2 - 0.72, s2 + 0.72] {
+            // The short bus has the rear door close to the wheels.
+            let ahead = if side < 0.0 && spec.length < 10.0 {
+                0.42
+            } else {
+                0.72
+            };
+            for s in [1.68, s2 - ahead, s2 + 0.72] {
                 marker(b, &sp, v2(s, 1.12), v2(0.12, 0.05), Mat::LampAmber, AMBER);
             }
             tail_lens(b, &rear, tail(side, 3), 0.034, 0.069);
