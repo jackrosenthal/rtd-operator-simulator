@@ -625,7 +625,7 @@ fn populate(
             .collect()
     });
     let mut stands = Vec::new();
-    for b in models {
+    for (b, entry) in models.into_iter().zip(&seen) {
         for show in b.shows {
             let mesh = up.upload_lods(&show.lods);
             handles.push(mesh);
@@ -634,7 +634,10 @@ fn populate(
         for piece in &b.pieces {
             let mesh = up.upload_lods(piece);
             handles.push(mesh);
-            scene.add(Instance::new(mesh, Transform::at(b.origin)));
+            scene.add(Instance {
+                cast_shadows: !entry.on_hillside(),
+                ..Instance::new(mesh, Transform::at(b.origin))
+            });
         }
         clocks.extend(b.clocks);
         if b.origin.truncate().distance(center) < 1500.0 {

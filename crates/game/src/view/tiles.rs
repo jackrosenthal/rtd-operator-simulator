@@ -1371,6 +1371,8 @@ impl Stock {
         let up = palette.uploader();
         let mut range = 0.0..f64::MAX;
         let mut meshes = Vec::new();
+        // Letters on a slope lie flat, and a shadow would show each gap below.
+        let casts = !entry.on_hillside();
         // The size of a station's piece says little about the details, so the
         // last level comes by distance, too.
         let joined = JOINED * fineness.max(1.0);
@@ -1382,7 +1384,7 @@ impl Stock {
             }
             let screen_size = 0.0;
             let mesh = up.upload_lods(&[Lod { mesh, screen_size }]);
-            meshes.push((mesh, b.origin, true, "landmarks"));
+            meshes.push((mesh, b.origin, casts, "landmarks"));
         } else {
             if b.pieces.len() > 1 {
                 range.end = joined * APART;
@@ -1391,7 +1393,7 @@ impl Stock {
                 let (first, fits) = levels(lods, d, fineness);
                 range = range.start.max(fits.start)..range.end.min(fits.end);
                 let mesh = up.upload_lods(&lods[first..]);
-                meshes.push((mesh, b.origin, true, "landmarks"));
+                meshes.push((mesh, b.origin, casts, "landmarks"));
             }
         }
         let mut shows = Vec::new();
