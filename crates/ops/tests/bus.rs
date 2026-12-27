@@ -773,7 +773,11 @@ fn a_shift_starts_with_an_inspection() {
             block: "15 1".into(),
         });
         r.act(Action::ProgramFarebox);
+        r.controls.parking_brake = true;
         r.wait_until(f64::from(noon().0 - 600));
+        r.controls.parking_brake = false;
+        // The way through a large garage does not make the pull-out late.
+        r.drive(100.0, 2.0, false);
         r.around.place.division = false;
         r.drive(150.0, 20.0, false);
         r.pull_up(0, 0);

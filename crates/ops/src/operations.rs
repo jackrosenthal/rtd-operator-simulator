@@ -255,6 +255,8 @@ pub struct Operations {
     stop_requested: bool,
     warned_hot: f64,
     checked_yard: bool,
+    /// When the parking brake was last on before the pull-out.
+    held: Option<f64>,
 
     baggage: Baggage,
     tickets: Tickets,
@@ -377,6 +379,7 @@ impl Operations {
             stop_requested: false,
             warned_hot: f64::NEG_INFINITY,
             checked_yard: false,
+            held: None,
             baggage: Baggage::default(),
             tickets: Tickets::default(),
             tips: BTreeMap::new(),
@@ -1830,7 +1833,9 @@ impl Operations {
         let rail = self.is_rail();
         if !relief {
             let due = f64::from(self.piece().starts_at().0);
-            let mut facts = Facts::new().number("schedule_deviation", self.time - due);
+            // The way through a large garage takes minutes.
+            let left = self.held.unwrap_or(self.time);
+            let mut facts = Facts::new().number("schedule_deviation", left - due);
             if rail {
                 self.check(Check::new(
                     "yard_departure",
@@ -2003,6 +2008,7 @@ impl Operations {
                 self.tracker = Some(Tracker::new(self.trip_plan(self.trip).clone()));
                 self.enter(Phase::PullOut);
             }
+            Phase::PreTrip if o.controls.parking_brake => self.held = Some(self.time),
             Phase::PullIn if place.division => {
                 self.settle_sweep_if_moved(0.0);
                 self.enter(Phase::PostTrip);
@@ -3471,6 +3477,7 @@ impl Operations {
             self.report_submitted = false;
             self.took_over = false;
             self.checked_yard = false;
+            self.held = None;
             self.parked_gap = None;
             self.open_defects.clear();
             self.unreported_defects.clear();
