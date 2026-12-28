@@ -331,7 +331,7 @@ fn ggx(nh: f32, nv: f32, nl: f32, a: f32) -> f32 {
 }
 
 fn schlick(f0: vec3f, c: f32) -> vec3f {
-    let f = pow(1.0 - c, 5.0);
+    let f = pow(saturate(1.0 - c), 5.0);
     return f0 + (saturate(50.0 * f0.g) - f0) * f;
 }
 
@@ -406,8 +406,10 @@ fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
         let root = clamp(strand.z * 4.0, -1.0, 1.0);
         let t1 = normalize(strand + s.normal * 0.06 * root);
         let t2 = normalize(strand - s.normal * 0.12 * root);
-        let s1 = pow(max(1.0 - pow(dot(t1, h), 2.0), 0.0), 360.0);
-        let s2 = pow(max(1.0 - pow(dot(t2, h), 2.0), 0.0), 88.0);
+        let th1 = dot(t1, h);
+        let th2 = dot(t2, h);
+        let s1 = pow(max(1.0 - th1 * th1, 0.0), 360.0);
+        let s2 = pow(max(1.0 - th2 * th2, 0.0), 88.0);
         // Light strands shine brighter, which breaks up the band.
         let shine = min(0.004 + 0.3 * luminance(s.albedo), 0.03);
         out.diffuse += s.albedo / PI * e * lit * 0.7;

@@ -191,7 +191,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
 
     let bare = s.f0.x;
-    let f = bare + (1.0 - bare) * pow(1.0 - nv, 5.0);
+    let f = bare + (1.0 - bare) * pow(saturate(1.0 - nv), 5.0);
     let mirror = reflect(-to_eye, s.normal);
     // Look past the edge of the vehicle's roof.
     let open = open_air(s.main + n * select(select(2.5, -2.5, inside), 0.0, lens), noise);

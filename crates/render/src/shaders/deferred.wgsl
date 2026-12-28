@@ -392,7 +392,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             hit = coarse_smooth(reflection_map, in.uv);
         }
         if coated {
-            let fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * s.param;
+            let fc = (0.04 + 0.96 * pow(saturate(1.0 - nv), 5.0)) * s.param;
             let coat = coat_env * (1.0 - hit.a) + hit.rgb / state.exposure;
             specular += coat * fc + env * env_brdf(s.f0, s.roughness, nv) * (1.0 - fc) * under_coat(s);
             diffuse *= 1.0 - fc;
@@ -403,7 +403,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             if (frame.features & FEATURE_RAY_REFLECTIONS) == 0u { mirrored = image; }
         }
         if s.model == MODEL_CLOTH {
-            diffuse += irradiance * mix(tint, vec3f(luminance(tint)), 0.4) * pow(1.0 - nv, 3.0) * s.param * ao * sky;
+            diffuse += irradiance * mix(tint, vec3f(luminance(tint)), 0.4) * pow(saturate(1.0 - nv), 3.0) * s.param * ao * sky;
         }
     }
     var color = diffuse + specular;

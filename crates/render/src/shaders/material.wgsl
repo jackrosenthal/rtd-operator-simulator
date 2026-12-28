@@ -232,11 +232,13 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, parke
         // The noise changes fast across the road, and slowly along the road.
         let streak = tile_noise(vec3f(place.xy / 128.0, lanes.y * meter / 4.0), pixel / 4.0);
         (*s).albedo *= 1.0 + (streak.r - 0.45) * select(0.4, 0.12, old < 0.0) * distinct;
-        let path = exp(-pow((x - 0.26) / 0.1, 2.0)) * on * distinct * saturate(0.35 + 1.3 * streak.g);
+        let d_path = (x - 0.26) / 0.1;
+        let path = exp(-(d_path * d_path)) * on * distinct * saturate(0.35 + 1.3 * streak.g);
         if old < 0.0 {
             // Tires wear the black binder off the stones in flecks of a few
             // centimeters, which crowd into ragged streaks along the wheel paths.
-            let track = exp(-pow((x - 0.26) / 0.13, 2.0)) * on * distinct;
+            let d_track = (x - 0.26) / 0.13;
+            let track = exp(-(d_track * d_track)) * on * distinct;
             let long = tile_noise(vec3f(place.xy / 64.0, lanes.y * meter / 2.0), pixel / 2.0);
             let broad = tile_noise(vec3f(place.xy / 16.0, 0.19), pixel / 16.0);
             let ragged = tile_noise(vec3f(place.xy / 4.0, lanes.y * meter / 2.0), pixel / 2.0);
@@ -253,7 +255,8 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, parke
         } else {
             (*s).albedo *= 1.0 + path * mix(0.07, 0.13, old);
             // Engines drip between the paths.
-            let oil = exp(-pow(x / 0.13, 2.0)) * on * distinct;
+            let d_oil = x / 0.13;
+            let oil = exp(-(d_oil * d_oil)) * on * distinct;
             (*s).albedo *= 1.0 - oil * 0.34 * smoothstep(0.3, 0.75, streak.b);
         }
         (*s).roughness *= 1.0 - 0.16 * path;
@@ -265,7 +268,8 @@ fn traffic(s: ptr<function, Surf>, height: f32, stones: f32, lanes: vec2f, parke
         if old < 0.0 {
             let seam = (1.0 - smoothstep(0.5, 1.5, (0.5 - x) * meter / width)) * 0.015 / width;
             // The roller leaves a band beside the seam a little smoother.
-            let band = exp(-pow((0.5 - x) * meter / 0.12, 2.0));
+            let d_band = (0.5 - x) * meter / 0.12;
+            let band = exp(-(d_band * d_band));
             (*s).albedo *= 1.0 - (0.7 * seam * smoothstep(0.2, 0.5, fine.a) + 0.14 * band) * on;
         } else {
             // Thin cracks open where two passes of the paver met, beside the
@@ -1505,7 +1509,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             if m.params.z > 0.0 {
                 // Tires thin the paint of a lane, and leave rubber.
                 let x = abs(uv.y - floor(uv.y + 0.5));
-                let track = exp(-pow((x - 0.26) / 0.13, 2.0));
+                let d_track = (x - 0.26) / 0.13;
+                let track = exp(-(d_track * d_track));
                 let mark = tile_noise(vec3f(place.xy / 32.0, uv.y * 5.0), pixel);
                 s.albedo *= 0.84 + 0.35 * mark.g;
                 s.albedo = mix(s.albedo, vec3f(0.04, 0.037, 0.034), (0.06 + 0.44 * track) * smoothstep(0.56, 0.82, mark.r));
@@ -1595,7 +1600,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                     s.normal = normalize(mix(n, side, wall * 0.9));
                     s.ao = 1.0 - 0.45 * wall;
                 }
-                let through = 1.0 - pow(1.0 - facing, 5.0);
+                let through = 1.0 - pow(saturate(1.0 - facing), 5.0);
                 s.emissive += r.color * is_glass * through * 0.8 * vec3f(0.86, 0.95, 0.93) * inst.emissive;
                 s.albedo = mix(s.albedo, vec3f(0.015), is_glass);
                 s.roughness = mix(s.roughness, 0.04, is_glass);
@@ -1761,7 +1766,8 @@ fn poured(s: ptr<function, Surf>, lanes: f32, uv: vec2f, ground: vec2f, fine: ve
 
     // Rubber darkens the paths of tires.
     let streak = tile_noise(vec3f(uv.x / 128.0, uv.y / 4.0, 0.37), pixel / 4.0);
-    let path = exp(-pow((x - 0.26) / 0.11, 2.0)) * on * distinct;
+    let d_path = (x - 0.26) / 0.11;
+    let path = exp(-(d_path * d_path)) * on * distinct;
     (*s).albedo *= 1.0 - path * (0.11 + 0.12 * streak.g);
     (*s).roughness *= 1.0 - 0.12 * path;
 
@@ -1905,7 +1911,8 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         let count = floor(lanes.x);
         let x = abs(lanes.y - floor(lanes.y + 0.5));
         let on = step(-0.5, lanes.y) * step(lanes.y, count - 0.5) * saturate((fract(lanes.x) - 0.05) / 0.9);
-        let track = exp(-pow((x - 0.26) / 0.1, 2.0)) * on;
+        let d_track = (x - 0.26) / 0.1;
+        let track = exp(-(d_track * d_track)) * on;
         let dip = tile_noise(vec3f(v.wrapped.xy / 16.0, 0.4), pixel / 16.0).r * 0.65 + blot.g * 0.25 + (1.0 - height) * 0.18;
         let level = smoothstep(0.985, 0.9995, up);
         // Rain covers pavement whole, and only the tallest stones show.
