@@ -7,6 +7,7 @@ use rtd_render::{Gpu, Ui as Pass};
 #[derive(Default)]
 pub struct Painter {
     renderer: Option<(wgpu::TextureFormat, egui_wgpu::Renderer)>,
+    pending_free: Vec<egui::TextureId>,
 }
 
 impl Painter {
@@ -18,6 +19,7 @@ impl Painter {
         if self.renderer.as_ref().is_none_or(|r| r.0 != format) {
             let r = egui_wgpu::Renderer::new(device, format, Default::default());
             self.renderer = Some((format, r));
+            self.pending_free.clear();
         }
         &mut self.renderer.as_mut().expect("made above").1
     }
@@ -47,6 +49,7 @@ impl Painter {
         mut output: FullOutput,
         clear: bool,
     ) {
+        self.finish();
         let renderer = self.renderer(ui.device, ui.target.format);
         for (id, deltas) in &output.textures_delta.set {
             for delta in deltas {
@@ -83,9 +86,66 @@ impl Painter {
             .forget_lifetime();
         renderer.render(&mut pass, &jobs, &screen);
         drop(pass);
+        // Textures retired in this frame may still be drawn by `ui.encoder`;
+        // free them in `finish` once the caller submits the command buffer.
         for id in &output.textures_delta.free {
-            renderer.free_texture(id);
+            self.pending_free.push(*id);
         }
         output.textures_delta.clear();
+    }
+
+    /// Frees textures retired by the last [`Self::paint`], after its command
+    /// buffer has been submitted.
+    pub fn finish(&mut self) {
+        if let Some((_, renderer)) = &mut self.renderer {
+            for id in self.pending_free.drain(..) {
+                renderer.free_texture(&id);
+            }
+        } else {
+            self.pending_free.clear();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rtd_render::Capture;
+
+    #[test]
+    fn a_texture_dropped_on_the_frame_it_draws_survives_until_submit() {
+        let Ok(gpu) = Gpu::headless(&Default::default()) else {
+            return;
+        };
+        let capture = Capture::with_format(&gpu, wgpu::TextureFormat::Rgba8UnormSrgb, 64, 64);
+        let ctx = egui::Context::default();
+        let mut painter = Painter::default();
+        let output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let image = egui::ColorImage::filled([4, 4], egui::Color32::WHITE);
+            let handle = ui
+                .ctx()
+                .load_texture("ephemeral", image, egui::TextureOptions::LINEAR);
+            ui.image((handle.id(), egui::vec2(16.0, 16.0)));
+            drop(handle);
+        });
+        assert!(
+            !output.textures_delta.free.is_empty(),
+            "dropping the handle during the frame should schedule it to be freed"
+        );
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        painter.paint(
+            &ctx,
+            &mut Pass {
+                device: &gpu.device,
+                queue: &gpu.queue,
+                encoder: &mut encoder,
+                target: capture.target(),
+            },
+            output,
+            true,
+        );
+        gpu.queue.submit([encoder.finish()]);
+        painter.finish();
+        assert!(painter.pending_free.is_empty());
     }
 }

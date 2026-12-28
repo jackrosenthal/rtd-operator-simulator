@@ -806,6 +806,7 @@ impl Game {
         } else {
             paint(&gpu, &mut painter, &ctx, target, output);
         }
+        painter.finish();
         self.painter = painter;
         let sim = self.play.as_ref().and_then(|p| p.cost.back().copied());
         self.overlay.record(
@@ -1452,6 +1453,7 @@ fn paint(
         true,
     );
     gpu.queue.submit([encoder.finish()]);
+    painter.finish();
 }
 
 /// Draws the poster, before the game takes a few seconds to set up.
