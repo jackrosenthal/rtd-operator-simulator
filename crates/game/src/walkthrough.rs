@@ -706,6 +706,8 @@ impl Player {
     /// Tries the views, the doors, and the choice with the pointer and keys.
     fn pick_bus(&mut self) -> Result<()> {
         self.click("Pick your bus")?;
+        // The yard is complete only once drawn.
+        self.game.draw_world = true;
         ensure!(
             self.wait(300, |p| !p.game.arranging()),
             "the yard never loads"
@@ -733,10 +735,12 @@ impl Player {
             angle == Some(Angle::Rear),
             "the 4 key does not show the rear",
         );
+        self.game.draw_world = true;
         ensure!(
             self.wait(300, |p| !p.game.arranging()),
             "another bus never comes"
         );
+        self.game.draw_world = false;
         self.frames(60);
         self.picture("another bus");
         self.press(KeyCode::ArrowUp);
