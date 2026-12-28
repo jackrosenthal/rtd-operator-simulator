@@ -2,6 +2,7 @@
 
 mod binding;
 mod pedals;
+mod steam;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use winit::keyboard::KeyCode;
@@ -65,6 +66,14 @@ impl Input {
             .collect()
     }
 
+    /// Whether a connected controller may keep to itself until the player
+    /// holds its Menu button.
+    pub fn may_sleep(&self) -> bool {
+        let pads = self.pads.iter().flat_map(|g| g.gamepads());
+        let mut models = pads.filter_map(|(_, p)| steam::Model::of(&p));
+        models.any(steam::Model::may_sleep)
+    }
+
     pub fn key(&mut self, code: KeyCode, down: bool) {
         self.button(Button::Key(code), down);
     }
@@ -84,6 +93,7 @@ impl Input {
         if down {
             self.device = match (button, self.device) {
                 (Button::Key(_), _) => Device::Keyboard,
+                (Button::Paddle(_), _) => Device::Pad,
                 // Buttons on a wheel's rim may carry a gamepad's names.
                 (Button::Raw(_), _) | (_, Device::Wheel) => Device::Wheel,
                 _ => Device::Pad,
@@ -110,11 +120,18 @@ impl Input {
         let mut events = Vec::new();
         if let Some(g) = &mut self.pads {
             while let Some(e) = g.next_event() {
-                events.push((g.gamepad(e.id).name().to_owned(), e.event));
+                let pad = g.gamepad(e.id);
+                events.push((pad.name().to_owned(), steam::Model::of(&pad), e.event));
             }
         }
-        for (device, e) in events {
+        for (device, model, e) in events {
             use gilrs::EventType::*;
+            if let Some(model) = model
+                && !matches!(e, Disconnected)
+            {
+                self.steam(device, model, e);
+                continue;
+            }
             match e {
                 ButtonPressed(b, code) => {
                     self.button(Button::from_pad(b, code.into_u32()), true);
@@ -137,6 +154,24 @@ impl Input {
                 }
                 _ => {}
             }
+        }
+    }
+
+    fn steam(&mut self, device: String, model: steam::Model, e: gilrs::EventType) {
+        use gilrs::EventType::*;
+        use steam::Part;
+        let (code, down, value) = match e {
+            ButtonPressed(_, c) => (c, Some(true), None),
+            ButtonReleased(_, c) => (c, Some(false), None),
+            ButtonChanged(_, v, c) | AxisChanged(_, v, c) => (c, None, Some(v)),
+            _ => return,
+        };
+        match (model.part(code.into_u32()), down, value) {
+            (Some(Part::Button(b)), Some(down), _) => self.button(b, down),
+            (Some(Part::Trigger(b)), Some(down), _) => self.button(Button::Pad(b), down),
+            (Some(Part::Trigger(b)), _, Some(v)) => self.moved(device, Source::Trigger(b), v),
+            (Some(Part::Stick(s)), _, Some(v)) => self.moved(device, s, v),
+            _ => {}
         }
     }
 

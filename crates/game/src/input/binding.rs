@@ -149,8 +149,24 @@ pub enum Button {
     Key(KeyCode),
     /// `gilrs` button code, for pads and for wheels alike.
     Pad(gilrs::Button),
+    /// A button which only Valve's controllers have.
+    Paddle(Paddle),
     /// A button which `gilrs` cannot name, by code.
     Raw(u32),
+}
+
+/// Buttons of Valve's controllers beyond those of other gamepads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Paddle {
+    L4,
+    R4,
+    L5,
+    R5,
+    /// The left trackpad, pressed.
+    LeftPad,
+    RightPad,
+    /// Quick access, with the three dots.
+    Quick,
 }
 
 /// One end of an analog input's travel is `rest`, and the other is `full`, in
@@ -224,6 +240,16 @@ const PAD_BUTTONS: &[(&str, &str, gilrs::Button)] = {
     ]
 };
 
+const PADDLES: &[(&str, &str, Paddle)] = &[
+    ("l4", "L4", Paddle::L4),
+    ("r4", "R4", Paddle::R4),
+    ("l5", "L5", Paddle::L5),
+    ("r5", "R5", Paddle::R5),
+    ("left-pad", "Left trackpad press", Paddle::LeftPad),
+    ("right-pad", "Right trackpad press", Paddle::RightPad),
+    ("quick", "Quick access", Paddle::Quick),
+];
+
 const PAD_AXES: &[(&str, &str, gilrs::Axis)] = {
     use gilrs::Axis::*;
     &[
@@ -254,6 +280,10 @@ impl Button {
                 .iter()
                 .find(|x| x.2 == b)
                 .map_or_else(|| format!("{b:?}"), |x| x.1.into()),
+            Self::Paddle(p) => PADDLES
+                .iter()
+                .find(|x| x.2 == p)
+                .map_or_else(|| format!("{p:?}"), |x| x.1.into()),
             Self::Raw(code) => format!("Button {code:X}"),
         }
     }
@@ -320,6 +350,10 @@ impl fmt::Display for Button {
                 let name = PAD_BUTTONS.iter().find(|x| x.2 == *b).map_or("?", |x| x.0);
                 write!(f, "pad:{name}")
             }
+            Self::Paddle(p) => {
+                let name = PADDLES.iter().find(|x| x.2 == *p).map_or("?", |x| x.0);
+                write!(f, "steam:{name}")
+            }
             Self::Raw(code) => write!(f, "raw:{code}"),
         }
     }
@@ -342,6 +376,13 @@ impl FromStr for Button {
                     .iter()
                     .find(|x| x.0 == name)
                     .with_context(|| format!("no pad button {name}"))?
+                    .2,
+            ),
+            "steam" => Self::Paddle(
+                PADDLES
+                    .iter()
+                    .find(|x| x.0 == name)
+                    .with_context(|| format!("no Steam button {name}"))?
                     .2,
             ),
             "raw" => Self::Raw(name.parse()?),
@@ -419,6 +460,9 @@ serde_as_string!(Button, Travel);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bindings {
+    /// The file dates from after the paddles' default commands.
+    #[serde(default)]
+    pub paddles: bool,
     pub buttons: BTreeMap<Command, Vec<Button>>,
     pub axes: BTreeMap<Axis, Vec<Travel>>,
     /// The player drives a train.
@@ -432,6 +476,15 @@ pub const ON_TRAINS: [(Command, Command); 3] = [
     (Command::Kneel, Command::Bell),
     (Command::SignalRight, Command::Coast),
     (Command::SignalLeft, Command::EmergencyBrake),
+];
+
+/// Default commands of the paddles: what a driver needs, and other buttons
+/// lack the room for.  The first model of the controller has only L4 and R4.
+const ON_PADDLES: [(Command, Paddle); 4] = [
+    (Command::GlanceLeft, Paddle::L4),
+    (Command::GlanceRight, Paddle::R4),
+    (Command::GearReverse, Paddle::L5),
+    (Command::Skip, Paddle::R5),
 ];
 
 impl Default for Bindings {
@@ -521,6 +574,9 @@ impl Default for Bindings {
         ] {
             buttons.entry(command).or_default().push(button);
         }
+        for (command, p) in ON_PADDLES {
+            buttons.entry(command).or_default().push(Button::Paddle(p));
+        }
         let stick = |a, full| Travel::new(Source::Pad(a), 0.0, full);
         let trigger = |b| Travel::new(Source::Trigger(b), 0.0, 1.0);
         let axes = [
@@ -534,6 +590,7 @@ impl Default for Bindings {
         .map(|(a, t)| (a, vec![t]))
         .collect();
         Self {
+            paddles: true,
             buttons,
             axes,
             rail: false,
@@ -549,6 +606,15 @@ impl Bindings {
         for (command, mut keys) in Self::default().buttons {
             keys.retain(|k| !taken.contains(k));
             self.buttons.entry(command).or_insert(keys);
+        }
+        if !std::mem::replace(&mut self.paddles, true) {
+            for (command, p) in ON_PADDLES {
+                let list = self.buttons.entry(command).or_default();
+                let button = Button::Paddle(p);
+                if !list.contains(&button) {
+                    list.push(button);
+                }
+            }
         }
     }
 
@@ -596,6 +662,21 @@ mod tests {
         for b in bindings.buttons.values().flatten() {
             assert!(seen.insert(*b), "{b} has two commands");
         }
+    }
+
+    #[test]
+    fn an_older_file_gains_the_paddles_once() {
+        let old = "[buttons]\nglance-left = [\"key:Comma\"]\n";
+        let mut b: Bindings = toml::from_str(old).unwrap();
+        b.complete();
+        assert!(
+            b.of(Command::GlanceLeft)
+                .eq([Button::Key(KeyCode::Comma), Button::Paddle(Paddle::L4),])
+        );
+        b.buttons.insert(Command::GlanceLeft, Vec::new());
+        let mut b: Bindings = toml::from_str(&toml::to_string(&b).unwrap()).unwrap();
+        b.complete();
+        assert_eq!(b.of(Command::GlanceLeft).count(), 0);
     }
 
     #[test]

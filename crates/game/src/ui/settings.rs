@@ -106,6 +106,12 @@ impl SettingsScreen {
         } else {
             format!("Connected: {}", found.join(", "))
         }));
+        if input.may_sleep() {
+            ui.label(theme::muted(
+                "If the Steam Controller moves the mouse instead, hold its Menu button \
+                 for a second.",
+            ));
+        }
         ui.horizontal(|ui| {
             if theme::secondary(ui, "Reset to defaults") {
                 config.bindings = Bindings::default();
