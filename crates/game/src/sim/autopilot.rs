@@ -163,6 +163,9 @@ pub struct Autopilot {
     served: Option<usize>,
     /// The stop at which the bus stops a second time, at the sign.
     again: Option<usize>,
+    /// The stop at which the bus lets time pass.  Braking uses up some of the
+    /// time in hand, so the choice stands once made.
+    waits_at: Option<usize>,
     bays: Vec<(usize, Bay)>,
     /// Where a way out of a stop along the curb ends.
     along: Option<f64>,
@@ -244,6 +247,7 @@ impl Default for Autopilot {
             task: Task::default(),
             served: None,
             again: None,
+            waits_at: None,
             bays: Vec::new(),
             along: None,
             obeyed: f64::NEG_INFINITY,
@@ -380,6 +384,7 @@ impl Autopilot {
             self.task = Task::Drive;
             self.served = None;
             self.again = None;
+            self.waits_at = None;
             self.bays.clear();
             self.along = None;
             self.obeyed = f64::NEG_INFINITY;
@@ -728,7 +733,6 @@ impl Autopilot {
                 let mark = (stop.dist - short).max(0.0);
                 let left = mark - sim.dist;
                 let ahead = f64::from(stop.departure.0) - sim.time;
-                let early = ahead > 5.0;
                 // Seconds in hand on arrival at the usual speed.
                 let spare = ahead - left.max(0.0) / CRUISE;
                 let ride = left.max(0.0) / CRUISE + 20.0;
@@ -736,16 +740,27 @@ impl Autopilot {
                 let pace = (ride / (ride + (spare - early_by).max(0.0))).max(0.65);
                 self.pace += (pace - self.pace).clamp(-0.05 * TICK_DT, 0.05 * TICK_DT);
                 self.goal.pace = Some(self.pace);
-                let needed = self.standby
-                    || next == 0
-                    || next == last
-                    || stop.timepoint && early
-                    || spare > 2.0 * EARLY && left < 150.0
-                    || sim.ops.status().hold.is_some_and(|h| h.stop == next)
-                    || self.wanted(sim, next) && !sim.riders.may_pass(PLAYER, next);
                 // A request too late for a comfortable stop waits for the
                 // next stop.
                 let feasible = speed * speed / (2.0 * 1.5) < left + 2.0;
+                let arrives = ahead - left.max(0.0) / speed.max(CRUISE);
+                let early = stop.timepoint && arrives > 5.0 || spare > 2.0 * EARLY;
+                let light = sim.street.as_ref().and_then(|s| s.light);
+                if light.is_some_and(|l| {
+                    (sim.dist..mark).contains(&l.line)
+                        && matches!(l.aspect, Aspect::Red | Aspect::Yellow | Aspect::YellowArrow)
+                }) {
+                    // The signal may use up the time.
+                    self.waits_at = None;
+                } else if early && feasible && left < 150.0 {
+                    self.waits_at = Some(next);
+                }
+                let needed = self.standby
+                    || next == 0
+                    || next == last
+                    || self.waits_at == Some(next)
+                    || sim.ops.status().hold.is_some_and(|h| h.stop == next)
+                    || self.wanted(sim, next) && !sim.riders.may_pass(PLAYER, next);
                 // The curb of a stop far ahead is not loaded yet.
                 if left < 150.0 && !self.bays.iter().any(|b| b.0 == next) {
                     let bay = if sim.rail() {
